@@ -87,9 +87,9 @@ fn auth_url(client_id: &str, redirect_uri: &str, challenge: &str, state: &str, h
             .append_pair("code_challenge_method", "S256")
             .append_pair("state", state)
             .append_pair("access_type", "offline")
-            // every permission gets its own checkbox, and the ones given earlier stay
+            // every permission gets its own checkbox. Each sign-in asks for all of them: Google has no
+            // incremental authorization for desktop apps, so what this consent gives is all the account has
             .append_pair("enable_granular_consent", "true")
-            .append_pair("include_granted_scopes", "true")
             // select_account: Google lets you choose an account instead of silently signing in to the one open in the browser
             .append_pair("prompt", if hint.is_some() { "consent" } else { "select_account consent" })
             // Google consent screen in the UI language, not the browser's
@@ -616,7 +616,8 @@ mod tests {
             assert!(has_scope(&scope, f.scope()), "{} is not asked for", f.scope());
         }
         assert_eq!(query(&url, "enable_granular_consent").as_deref(), Some("true"));
-        assert_eq!(query(&url, "include_granted_scopes").as_deref(), Some("true"));
+        // not supported for desktop apps: the consent of this sign-in is the whole truth
+        assert_eq!(query(&url, "include_granted_scopes"), None);
         assert_eq!(query(&url, "prompt").as_deref(), Some("select_account consent"));
         assert_eq!(query(&url, "hl").as_deref(), Some("pl"));
         assert_eq!(query(&url, "login_hint"), None);
