@@ -145,6 +145,13 @@ export const be: Dict = {
     addAttachment: "Устаўце спасылку на файл Google Дыска",
     badAttachment: "Прымацаваць можна толькі спасылку на файл Google Дыска",
     removeAttachment: (title: string) => `Прыбраць ${title}`,
+    upload: "Загрузіць з камп’ютара",
+    uploading: "Загружаецца…",
+    uploadTooLarge: "Файл большы за 100 МБ",
+    shareTitle: "Адкрыць гасцям доступ да загружаных файлаў на прагляд?",
+    share: "Адкрыць",
+    noShare: "Не адкрываць",
+    shareFailed: (message: string) => `Падзея захавана, але адкрыць гасцям доступ да файлаў не ўдалося: ${message}`,
   },
   repeat: {
     label: "Паўтор",

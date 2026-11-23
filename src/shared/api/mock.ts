@@ -381,6 +381,7 @@ const google = (
   const feature = needs(path);
   if (feature && !features.includes(feature)) throw { kind: "no_access", message: "mock" };
   if (path.startsWith("/tasks/v1/")) return googleTasks(account, method, path, q, body);
+  if (path.startsWith("/drive/v3/files/")) return googleDrive(method, path, body);
   if (path === "/calendar/v3/users/me/calendarList") {
     return { items: calendars.filter((c) => ownerOf(c.id) === account) };
   }
@@ -473,11 +474,57 @@ const google = (
 /** outage — network or Google failure; signIn "hang" — the browser never came back from sign-in (wait until cancel);
  *  reopened — how many times the sign-in page was opened again */
 /** slow — Google response delay, ms (to check the "Loading…" state) */
-const mockControl: { outage: "network" | "503" | null; signIn: "hang" | null; reopened: number; slow: number } = {
+/** upload — what "Upload from computer" does: a file by default, "cancel" — the dialog was closed,
+ *  "too_large" — the file is over the limit; uploaded, shared, trashed — what happened to Drive files */
+const mockControl: {
+  outage: "network" | "503" | null;
+  signIn: "hang" | null;
+  reopened: number;
+  slow: number;
+  upload: "cancel" | "too_large" | null;
+  uploaded: string[];
+  shared: { fileId: string; email: string }[];
+  trashed: string[];
+} = {
   outage: null,
   slow: 0,
   signIn: null,
   reopened: 0,
+  upload: null,
+  uploaded: [],
+  shared: [],
+  trashed: [],
+};
+
+/** Google Drive of the mock accounts: only sharing and the trash, as the app uses them */
+const googleDrive = (method: string, path: string, body?: Json): unknown => {
+  const m = path.match(/^\/drive\/v3\/files\/([^/]+)(\/permissions)?$/);
+  const fileId = m ? decodeURIComponent(m[1]) : "";
+  if (!m || !mockControl.uploaded.includes(fileId)) throw { kind: "google", message: "404: File not found" };
+  if (m[2] && method === "POST") {
+    mockControl.shared.push({ fileId, email: String(body?.emailAddress) });
+    return { id: `p${++seq}`, role: body?.role, type: body?.type };
+  }
+  if (!m[2] && method === "PATCH") {
+    if (body?.trashed) mockControl.trashed.push(fileId);
+    return { id: fileId };
+  }
+  throw { kind: "other", message: `mock: ${method}` };
+};
+
+const mockUpload = (account: string): unknown => {
+  if (!accounts.includes(account)) throw { kind: "not_signed_in", message: "mock" };
+  if (!features.includes("drive")) throw { kind: "no_access", message: "mock" };
+  if (mockControl.upload === "cancel") return null;
+  if (mockControl.upload === "too_large") throw { kind: "file_too_large", message: "mock" };
+  const id = `file${++seq}`;
+  mockControl.uploaded.push(id);
+  return {
+    id,
+    name: english ? "Quarterly report.pdf" : "Квартальный отчёт.pdf",
+    mime_type: "application/pdf",
+    web_view_link: `https://drive.google.com/file/d/${id}/view?usp=drivesdk`,
+  };
 };
 let cancelSignIn: (() => void) | null = null;
 (globalThis as unknown as { calmMock: typeof mockControl }).calmMock = mockControl;
@@ -552,6 +599,9 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
         ),
         250 + mockControl.slow,
       );
+    case "upload_attachment":
+      if (mockControl.outage === "network") throw { kind: "network", message: "mock: no network" };
+      return delay(mockUpload(String(args.account)), 400);
     case "fetch_feed":
       return delay(mockFeed(String(args.url)));
     default:

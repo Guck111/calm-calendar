@@ -20,6 +20,7 @@ const localize = (e: AppError): AppError => {
     timeout: t.errors.timeout,
     missing_scope: t.errors.missingScope,
     no_access: t.errors.noAccess,
+    file_too_large: t.editor.uploadTooLarge,
     network: t.errors.network,
   };
   // a Google error arrives as "403: Rate limit exceeded"
@@ -44,6 +45,7 @@ const MOCKED = new Set([
   "sign_out",
   "save_client_config",
   "google_request",
+  "upload_attachment",
   "fetch_feed",
 ]);
 
@@ -58,8 +60,8 @@ const run = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =
 /** Rust logs Google requests and sign-in itself */
 const LOGGED_IN_RUST = new Set(["google_request", "sign_in"]);
 
-/** not failures: the UI offers to sign in again, or to give the missing permission */
-const EXPECTED = new Set<AppError["kind"]>(["not_signed_in", "cancelled", "no_access"]);
+/** not failures: the UI offers to sign in again, to give the missing permission, or to pick a smaller file */
+const EXPECTED = new Set<AppError["kind"]>(["not_signed_in", "cancelled", "no_access", "file_too_large"]);
 
 const call = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
   try {
@@ -100,6 +102,14 @@ export const cancelSignIn = (): Promise<void> => call("sign_in_cancel");
 /** Sign out of one account, without account — of all. Saved responses are erased too */
 export const signOut = (account?: string): Promise<void> =>
   call<void>("sign_out", account ? { account } : {}).finally(clearCache);
+
+/** the file as Google Drive saved it */
+export type UploadedFile = { id: string; name: string; mime_type: string; web_view_link: string };
+
+/** Rust opens the system dialog and uploads the chosen file to the account's Google Drive.
+ *  null — the dialog was closed without a file */
+export const pickAndUpload = (account: string): Promise<UploadedFile | null> =>
+  call<UploadedFile | null>("upload_attachment", { account });
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 

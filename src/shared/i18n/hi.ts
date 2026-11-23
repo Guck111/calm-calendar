@@ -120,6 +120,13 @@ export const hi: Dict = {
     addAttachment: "Google Drive लिंक पेस्ट करें",
     badAttachment: "सिर्फ़ Google Drive फ़ाइलों के लिंक जोड़े जा सकते हैं",
     removeAttachment: (title: string) => `${title} हटाएँ`,
+    upload: "कंप्यूटर से अपलोड करें",
+    uploading: "अपलोड हो रहा है…",
+    uploadTooLarge: "फ़ाइल 100 MB से बड़ी है",
+    shareTitle: "क्या मेहमानों को अपलोड की गई फ़ाइलें देखने दें?",
+    share: "अनुमति दें",
+    noShare: "साझा न करें",
+    shareFailed: (message: string) => `इवेंट सहेज लिया गया, पर फ़ाइलें मेहमानों के साथ साझा नहीं हो सकीं: ${message}`,
   },
   repeat: {
     label: "दोहराएँ",

@@ -35,6 +35,7 @@ tauri-plugin-log = "2"
 # system-wide Windows hotkey for quick add
 tauri-plugin-global-shortcut = "2"
 log = "0.4"
+tauri-plugin-dialog = "2"
 
 # The sign-in token is stored in the system password store
 [target.'cfg(windows)'.dependencies]

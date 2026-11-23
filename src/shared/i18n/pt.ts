@@ -122,6 +122,13 @@ export const pt: Dict = {
     addAttachment: "Cole um link do Google Drive",
     badAttachment: "Só é possível anexar links de arquivos do Google Drive",
     removeAttachment: (title: string) => `Remover ${title}`,
+    upload: "Enviar do computador",
+    uploading: "Enviando…",
+    uploadTooLarge: "O arquivo tem mais de 100 MB",
+    shareTitle: "Permitir que os convidados vejam os arquivos enviados?",
+    share: "Dar acesso",
+    noShare: "Não compartilhar",
+    shareFailed: (message: string) => `O evento foi salvo, mas não foi possível compartilhar os arquivos com os convidados: ${message}`,
   },
   repeat: {
     label: "Repetir",

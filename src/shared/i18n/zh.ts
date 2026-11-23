@@ -117,6 +117,13 @@ export const zh: Dict = {
     addAttachment: "粘贴 Google 云端硬盘链接",
     badAttachment: "只能附加 Google 云端硬盘文件的链接",
     removeAttachment: (title: string) => `移除 ${title}`,
+    upload: "从电脑上传",
+    uploading: "正在上传…",
+    uploadTooLarge: "文件超过 100 MB",
+    shareTitle: "允许来宾查看已上传的文件吗？",
+    share: "允许查看",
+    noShare: "不共享",
+    shareFailed: (message: string) => `日程已保存，但无法与来宾共享文件：${message}`,
   },
   repeat: {
     label: "重复",

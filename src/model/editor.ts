@@ -270,7 +270,7 @@ export const validate = (d: EventDraft): string | null => {
 
 /** Number of the card or form on screen: grows each time one opens or closes. The form can be closed while a save is
  *  on the way and another event opened: the end of that save must not close or mark the new form */
-const $editorSession = createStore(0).on(
+export const $editorSession = createStore(0).on(
   [eventOpened, slotClicked, createClicked, draftOpened, editorClosed, deleteRequested],
   (n) => n + 1,
 );

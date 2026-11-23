@@ -145,6 +145,13 @@ export const ru = {
     addAttachment: "Вставьте ссылку на файл Google Диска",
     badAttachment: "Прикрепить можно только ссылку на файл Google Диска",
     removeAttachment: (title: string) => `Убрать ${title}`,
+    upload: "Загрузить с компьютера",
+    uploading: "Загружается…",
+    uploadTooLarge: "Файл больше 100 МБ",
+    shareTitle: "Открыть гостям доступ к загруженным файлам на просмотр?",
+    share: "Открыть",
+    noShare: "Не открывать",
+    shareFailed: (message: string) => `Событие сохранено, но открыть гостям доступ к файлам не удалось: ${message}`,
   },
   repeat: {
     label: "Повтор",

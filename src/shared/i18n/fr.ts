@@ -122,6 +122,13 @@ export const fr: Dict = {
     addAttachment: "Collez un lien Google Drive",
     badAttachment: "Seuls les liens vers des fichiers Google Drive peuvent être joints",
     removeAttachment: (title: string) => `Retirer ${title}`,
+    upload: "Importer depuis l’ordinateur",
+    uploading: "Importation…",
+    uploadTooLarge: "Le fichier dépasse 100 Mo",
+    shareTitle: "Autoriser les invités à consulter les fichiers importés ?",
+    share: "Autoriser",
+    noShare: "Ne pas partager",
+    shareFailed: (message: string) => `L’événement est enregistré, mais les fichiers n’ont pas pu être partagés avec les invités : ${message}`,
   },
   repeat: {
     label: "Répétition",

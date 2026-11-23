@@ -122,6 +122,13 @@ export const de: Dict = {
     addAttachment: "Google Drive-Link einfügen",
     badAttachment: "Nur Links zu Google Drive-Dateien können angehängt werden",
     removeAttachment: (title: string) => `${title} entfernen`,
+    upload: "Vom Computer hochladen",
+    uploading: "Wird hochgeladen…",
+    uploadTooLarge: "Die Datei ist größer als 100 MB",
+    shareTitle: "Dürfen die Gäste die hochgeladenen Dateien ansehen?",
+    share: "Freigeben",
+    noShare: "Nicht freigeben",
+    shareFailed: (message: string) => `Der Termin ist gespeichert, aber die Dateien konnten nicht für die Gäste freigegeben werden: ${message}`,
   },
   repeat: {
     label: "Wiederholen",

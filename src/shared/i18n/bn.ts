@@ -118,6 +118,13 @@ export const bn: Dict = {
     addAttachment: "Google Drive-এর লিংক পেস্ট করুন",
     badAttachment: "শুধু Google Drive ফাইলের লিংক যুক্ত করা যায়",
     removeAttachment: (title: string) => `${title} সরান`,
+    upload: "কম্পিউটার থেকে আপলোড করুন",
+    uploading: "আপলোড হচ্ছে…",
+    uploadTooLarge: "ফাইলটি 100 MB-এর চেয়ে বড়",
+    shareTitle: "অতিথিদের কি আপলোড করা ফাইল দেখতে দেবেন?",
+    share: "অনুমতি দিন",
+    noShare: "শেয়ার করবেন না",
+    shareFailed: (message: string) => `ইভেন্ট সংরক্ষিত হয়েছে, কিন্তু অতিথিদের সঙ্গে ফাইল শেয়ার করা যায়নি: ${message}`,
   },
   repeat: {
     label: "পুনরাবৃত্তি",

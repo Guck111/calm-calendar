@@ -16,6 +16,8 @@ pub enum Error {
     MissingScope,
     #[error("The account has not given the permission for this")]
     NoAccess,
+    #[error("The file is too large to attach")]
+    FileTooLarge,
     // the UI parses "403: text" and writes its own message with the code
     #[error("{status}: {message}")]
     Google { status: u16, message: String },
@@ -35,6 +37,7 @@ impl Error {
             Error::Cancelled => "cancelled",
             Error::MissingScope => "missing_scope",
             Error::NoAccess => "no_access",
+            Error::FileTooLarge => "file_too_large",
             Error::Google { .. } => "google",
             Error::Network(_) => "network",
             Error::Other(_) => "other",

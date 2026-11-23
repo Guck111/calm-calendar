@@ -84,7 +84,7 @@ fn lacks_permission(status: u16, body: &Value) -> bool {
             || reason("/error/details", "reason", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"))
 }
 
-async fn google_error(resp: reqwest::Response) -> Error {
+pub(crate) async fn google_error(resp: reqwest::Response) -> Error {
     let status = resp.status().as_u16();
     let body: Value = resp.json().await.unwrap_or(Value::Null);
     if lacks_permission(status, &body) {

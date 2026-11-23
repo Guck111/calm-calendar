@@ -145,6 +145,13 @@ export const uk: Dict = {
     addAttachment: "Вставте посилання на файл Google Диска",
     badAttachment: "Прикріпити можна лише посилання на файл Google Диска",
     removeAttachment: (title: string) => `Прибрати ${title}`,
+    upload: "Завантажити з комп’ютера",
+    uploading: "Завантаження…",
+    uploadTooLarge: "Файл більший за 100 МБ",
+    shareTitle: "Надати гостям доступ до завантажених файлів для перегляду?",
+    share: "Надати",
+    noShare: "Не надавати",
+    shareFailed: (message: string) => `Подію збережено, але надати гостям доступ до файлів не вдалося: ${message}`,
   },
   repeat: {
     label: "Повтор",

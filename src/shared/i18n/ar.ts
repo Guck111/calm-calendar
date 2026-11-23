@@ -133,6 +133,13 @@ export const ar: Dict = {
     addAttachment: "الصق رابط ملف من Google Drive",
     badAttachment: "يمكن إرفاق روابط ملفات Google Drive فقط",
     removeAttachment: (title: string) => `إزالة ${title}`,
+    upload: "رفع من الحاسوب",
+    uploading: "جارٍ الرفع…",
+    uploadTooLarge: "حجم الملف يتجاوز 100 ميغابايت",
+    shareTitle: "هل تسمح للضيوف بعرض الملفات المرفوعة؟",
+    share: "السماح",
+    noShare: "عدم المشاركة",
+    shareFailed: (message: string) => `تم حفظ الحدث، لكن تعذّرت مشاركة الملفات مع الضيوف: ${message}`,
   },
   repeat: {
     label: "التكرار",

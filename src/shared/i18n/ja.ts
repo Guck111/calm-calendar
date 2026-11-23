@@ -117,6 +117,13 @@ export const ja: Dict = {
     addAttachment: "Google ドライブのリンクを貼り付け",
     badAttachment: "添付できるのは Google ドライブのファイルへのリンクだけです",
     removeAttachment: (title: string) => `${title} を削除`,
+    upload: "パソコンからアップロード",
+    uploading: "アップロード中…",
+    uploadTooLarge: "ファイルが 100 MB を超えています",
+    shareTitle: "アップロードしたファイルをゲストが閲覧できるようにしますか？",
+    share: "許可する",
+    noShare: "共有しない",
+    shareFailed: (message: string) => `予定は保存されましたが、ファイルをゲストと共有できませんでした: ${message}`,
   },
   repeat: {
     label: "繰り返し",
