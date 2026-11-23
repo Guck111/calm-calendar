@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "../i18n";
-import type { AppError, AuthStatus } from "./types";
+import type { AppError, AuthStatus, Feature } from "./types";
 import { inTauri } from "./bus";
 import { clearCache } from "./cache";
 import { logWarn } from "../lib/log";
@@ -19,6 +19,7 @@ const localize = (e: AppError): AppError => {
     denied: t.errors.denied,
     timeout: t.errors.timeout,
     missing_scope: t.errors.missingScope,
+    no_access: t.errors.noAccess,
     network: t.errors.network,
   };
   // a Google error arrives as "403: Rate limit exceeded"
@@ -57,27 +58,30 @@ const run = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =
 /** Rust logs Google requests and sign-in itself */
 const LOGGED_IN_RUST = new Set(["google_request", "sign_in"]);
 
+/** not failures: the UI offers to sign in again, or to give the missing permission */
+const EXPECTED = new Set<AppError["kind"]>(["not_signed_in", "cancelled", "no_access"]);
+
 const call = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
   try {
     return await run<T>(cmd, args);
   } catch (e) {
     const error = toAppError(e);
     // an expired sign-in is not a failure: the UI will offer to sign in again
-    if (!LOGGED_IN_RUST.has(cmd) && error.kind !== "not_signed_in" && error.kind !== "cancelled") logWarn(`command ${cmd} failed`, error);
+    if (!LOGGED_IN_RUST.has(cmd) && !EXPECTED.has(error.kind)) logWarn(`command ${cmd} failed`, error);
     throw localize(error);
   }
 };
 
 type RawAuthStatus = {
   client_source: AuthStatus["clientSource"];
-  accounts: { email: string; signed_in: boolean }[];
+  accounts: { email: string; signed_in: boolean; features?: Feature[] }[];
 };
 
 export const getAuthStatus = async (): Promise<AuthStatus> => {
   const raw = await call<RawAuthStatus>("auth_status");
   return {
     clientSource: raw.client_source,
-    accounts: raw.accounts.map((a) => ({ email: a.email, signedIn: a.signed_in })),
+    accounts: raw.accounts.map((a) => ({ email: a.email, signedIn: a.signed_in, features: a.features ?? [] })),
   };
 };
 
@@ -87,8 +91,9 @@ export const fetchFeed = (url: string): Promise<string> => call<string>("fetch_f
 export const saveClientConfig = (clientId: string, clientSecret: string): Promise<void> =>
   call("save_client_config", { clientId, clientSecret });
 
-/** Sign in to one more account: Google lets you choose which. Returns its email */
-export const signIn = (): Promise<string> => call<string>("sign_in");
+/** Sign in to one more account: Google lets you choose which. Returns its email.
+ *  hint — sign in to this account again, to give it one more permission */
+export const signIn = (hint?: string): Promise<string> => call<string>("sign_in", hint ? { hint } : {});
 export const reopenSignIn = (): Promise<void> => call("sign_in_reopen");
 export const cancelSignIn = (): Promise<void> => call("sign_in_cancel");
 

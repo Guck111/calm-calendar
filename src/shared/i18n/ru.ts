@@ -64,7 +64,8 @@ export const ru = {
     notSignedIn: "Нужно войти в Google",
     denied: "Вход отменён",
     timeout: "Время ожидания входа истекло",
-    missingScope: "Не выданы права на календарь. Войдите заново и отметьте все галочки",
+    missingScope: "Не выданы права на календарь. Войдите заново и отметьте обе галочки календаря",
+    noAccess: "Этот аккаунт Google не дал на это разрешение",
     network: "Нет связи с Google. Проверьте интернет",
     google: (status: number) => `Google ответил ошибкой ${status}`,
     calendarsFailed: (names: string) => `Не загрузились календари: ${names}`,
@@ -192,6 +193,13 @@ export const ru = {
     alsoIn: (list: string) => `Также в: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `Пересекается с: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "Чтобы видеть здесь задачи, дай доступ к Google Задачам.",
+    drive: "Чтобы прикрепить файл с компьютера, разреши сохранять его на твой Google Диск.",
+    freebusy: "Чтобы видеть, когда гости заняты, разреши проверять занятость в Google Календаре.",
+    give: "Дать доступ",
   },
   meeting: {
     /** video meeting button: Meet, Zoom, Teams */

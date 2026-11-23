@@ -36,7 +36,8 @@ export const zh: Dict = {
     notSignedIn: "请登录 Google",
     denied: "已取消登录",
     timeout: "登录超时",
-    missingScope: "未授予日历访问权限。请重新登录并勾选所有选项",
+    missingScope: "未授予日历访问权限。请重新登录并勾选日历的两个选项",
+    noAccess: "此 Google 账号尚未授予这项权限",
     network: "无法连接 Google，请检查网络连接",
     google: (status: number) => `Google 返回错误 ${status}`,
     calendarsFailed: (names: string) => `无法加载日历：${names}`,
@@ -161,6 +162,13 @@ export const zh: Dict = {
     alsoIn: (list: string) => `也在：${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `时间冲突：${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "要在这里查看任务，请授予 Google Tasks 的访问权限。",
+    drive: "要附加这台电脑上的文件，请允许将它保存到你的 Google 云端硬盘。",
+    freebusy: "要查看来宾何时有安排，请允许在 Google 日历中查询忙闲状态。",
+    give: "授予权限",
   },
   meeting: {
     join: "加入",

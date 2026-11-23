@@ -1,0 +1,39 @@
+.box {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 6px;
+}
+
+.text,
+.error {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.give {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.give:hover {
+  text-decoration: underline;
+}
+
+.give:disabled {
+  color: var(--text-3);
+  cursor: default;
+  text-decoration: none;
+}

@@ -36,7 +36,8 @@ export const ja: Dict = {
     notSignedIn: "Google にログインしてください",
     denied: "ログインがキャンセルされました",
     timeout: "ログインがタイムアウトしました",
-    missingScope: "カレンダーへのアクセスが許可されていません。もう一度ログインし、すべての項目にチェックを入れてください",
+    missingScope: "カレンダーへのアクセスが許可されていません。もう一度ログインし、カレンダーの 2 つのチェックを入れてください",
+    noAccess: "この Google アカウントでは、この操作が許可されていません",
     network: "Google に接続できません。インターネット接続を確認してください",
     google: (status: number) => `Google がエラー ${status} を返しました`,
     calendarsFailed: (names: string) => `カレンダーを読み込めませんでした: ${names}`,
@@ -161,6 +162,13 @@ export const ja: Dict = {
     alsoIn: (list: string) => `次のアカウントにもあります: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `時間が重複: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "ここにタスクを表示するには、Google ToDo リストへのアクセスを許可してください。",
+    drive: "このパソコンのファイルを添付するには、Google ドライブへの保存を許可してください。",
+    freebusy: "ゲストの予定の有無を表示するには、Google カレンダーでの空き時間の確認を許可してください。",
+    give: "アクセスを許可",
   },
   meeting: {
     join: "参加",

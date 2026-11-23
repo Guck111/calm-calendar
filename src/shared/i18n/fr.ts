@@ -41,7 +41,8 @@ export const fr: Dict = {
     notSignedIn: "Connectez-vous à Google",
     denied: "Connexion annulée",
     timeout: "Le délai de connexion est dépassé",
-    missingScope: "L’accès à l’agenda n’a pas été accordé. Reconnectez-vous et cochez toutes les cases",
+    missingScope: "L’accès à l’agenda n’a pas été accordé. Reconnectez-vous et cochez les deux cases de l’agenda",
+    noAccess: "Ce compte Google n’a pas donné l’autorisation pour cela",
     network: "Impossible de joindre Google. Vérifiez votre connexion internet",
     google: (status: number) => `Google a renvoyé l’erreur ${status}`,
     calendarsFailed: (names: string) => `Impossible de charger les agendas : ${names}`,
@@ -169,6 +170,13 @@ export const fr: Dict = {
     alsoIn: (list: string) => `Aussi dans : ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `Chevauche : ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "Pour voir vos tâches ici, autorisez l’accès à Google Tasks.",
+    drive: "Pour joindre un fichier de cet ordinateur, autorisez son enregistrement dans votre Google Drive.",
+    freebusy: "Pour voir quand les invités sont occupés, autorisez la consultation des disponibilités dans Google Agenda.",
+    give: "Autoriser l’accès",
   },
   meeting: {
     join: "Rejoindre",

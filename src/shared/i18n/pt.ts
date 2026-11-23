@@ -41,7 +41,8 @@ export const pt: Dict = {
     notSignedIn: "Faça login no Google",
     denied: "O login foi cancelado",
     timeout: "O tempo para fazer login acabou",
-    missingScope: "O acesso à agenda não foi concedido. Faça login de novo e marque todas as caixas",
+    missingScope: "O acesso à agenda não foi concedido. Faça login de novo e marque as duas caixas da agenda",
+    noAccess: "Esta conta do Google não deu permissão para isso",
     network: "Sem conexão com o Google. Verifique sua internet",
     google: (status: number) => `O Google retornou o erro ${status}`,
     calendarsFailed: (names: string) => `Não foi possível carregar as agendas: ${names}`,
@@ -175,6 +176,13 @@ export const pt: Dict = {
     alsoIn: (list: string) => `Também em: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `Coincide com: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "Para ver suas tarefas aqui, permita o acesso ao Google Tarefas.",
+    drive: "Para anexar um arquivo deste computador, permita salvá-lo no seu Google Drive.",
+    freebusy: "Para ver quando os convidados estão ocupados, permita consultar a disponibilidade no Google Agenda.",
+    give: "Dar acesso",
   },
   meeting: {
     join: "Participar",

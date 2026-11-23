@@ -1,6 +1,8 @@
 // Replacement of Rust commands for developing the UI in a regular browser (npm run dev without Tauri).
 // Not included in the app build: loaded dynamically, only when there is no Tauri.
 import { lang } from "../i18n";
+import { readJson } from "../lib/storage";
+import type { Feature } from "./types";
 import { addDays, localTimeZone, startOfDay, startOfWeek, toDateKey } from "../lib/date";
 import { occurrences, parseRecurrence, utcStamp } from "../lib/rrule";
 
@@ -36,6 +38,18 @@ const ZOOM = "https://us02web.zoom.us/j/81234567890?pwd=calm";
 const ME = "me@example.com";
 const WORK = "work@example.com";
 let accounts = [ME, WORK];
+const FEATURES: Feature[] = ["tasks", "drive", "freebusy"];
+/** Optional Google permissions of the mock accounts: all by default; localStorage "calm.mockFeatures" starts
+ *  with fewer (tests of "Give access"). A sign-in gives all of them */
+let features: Feature[] = readJson<Feature[]>("calm.mockFeatures", FEATURES);
+const needs = (path: string): Feature | null =>
+  path.startsWith("/tasks/v1/")
+    ? "tasks"
+    : path.startsWith("/drive/v3/files/")
+      ? "drive"
+      : path === "/calendar/v3/freeBusy"
+        ? "freebusy"
+        : null;
 const ownerOf = (calendarId: string) => (calendarId === "work" ? WORK : ME);
 let seq = 100;
 
@@ -284,6 +298,8 @@ const google = (
 ): unknown => {
   const q = Object.fromEntries(query);
   if (!accounts.includes(account)) throw { kind: "not_signed_in", message: "mock" };
+  const feature = needs(path);
+  if (feature && !features.includes(feature)) throw { kind: "no_access", message: "mock" };
   if (path === "/calendar/v3/users/me/calendarList") {
     return { items: calendars.filter((c) => ownerOf(c.id) === account) };
   }
@@ -419,7 +435,7 @@ const mockFeed = (url: string): string => {
 export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown> => {
   switch (cmd) {
     case "auth_status":
-      return { client_source: "file", accounts: accounts.map((email) => ({ email, signed_in: true })) };
+      return { client_source: "file", accounts: accounts.map((email) => ({ email, signed_in: true, features })) };
     case "sign_in_reopen":
       mockControl.reopened += 1;
       return null;
@@ -431,9 +447,10 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
         return new Promise((_, reject) => {
           cancelSignIn = () => reject({ kind: "cancelled", message: "Sign-in cancelled" });
         });
-      // sign in to the first of two accounts that isn't added yet
-      const next = [ME, WORK].find((a) => !accounts.includes(a)) ?? ME;
+      // sign in to the first of two accounts that isn't added yet; with a hint — to that account again
+      const next = (args.hint as string | undefined) ?? [ME, WORK].find((a) => !accounts.includes(a)) ?? ME;
       accounts = [...new Set([...accounts, next])];
+      features = FEATURES;
       return delay(next, 800);
     }
     case "sign_out":

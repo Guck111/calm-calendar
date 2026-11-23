@@ -31,6 +31,76 @@ const CALENDAR_SCOPES: [&str; 2] = [
 ];
 const ID_SCOPES: [&str; 2] = ["openid", "email"];
 
+/// What an account may do beyond the calendar. Each one is its own Google permission that the person
+/// can leave unticked on the consent screen: the app then works without that feature
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Feature {
+    Tasks,
+    Drive,
+    Freebusy,
+}
+
+impl Feature {
+    pub const ALL: [Feature; 3] = [Feature::Tasks, Feature::Drive, Feature::Freebusy];
+
+    pub fn scope(self) -> &'static str {
+        match self {
+            Feature::Tasks => "https://www.googleapis.com/auth/tasks",
+            Feature::Drive => "https://www.googleapis.com/auth/drive.file",
+            Feature::Freebusy => "https://www.googleapis.com/auth/calendar.events.freebusy",
+        }
+    }
+}
+
+fn has_scope(granted: &str, scope: &str) -> bool {
+    granted.split(' ').any(|g| g == scope)
+}
+
+/// The calendar cannot work without these: a sign-in that lacks one is refused
+fn has_calendar_scopes(granted: &str) -> bool {
+    CALENDAR_SCOPES.iter().all(|s| has_scope(granted, s))
+}
+
+fn granted_features(granted: &str) -> Vec<Feature> {
+    Feature::ALL.into_iter().filter(|f| has_scope(granted, f.scope())).collect()
+}
+
+/// The Google consent page. hint — the account to sign in to again (to give it one more permission)
+fn auth_url(client_id: &str, redirect_uri: &str, challenge: &str, state: &str, hl: &str, hint: Option<&str>) -> Result<Url> {
+    let scope = CALENDAR_SCOPES
+        .iter()
+        .chain(ID_SCOPES.iter())
+        .copied()
+        .chain(Feature::ALL.iter().map(|f| f.scope()))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut url = Url::parse(AUTH_URL)?;
+    {
+        let mut query = url.query_pairs_mut();
+        query
+            .append_pair("client_id", client_id)
+            .append_pair("redirect_uri", redirect_uri)
+            .append_pair("response_type", "code")
+            .append_pair("scope", &scope)
+            .append_pair("code_challenge", challenge)
+            .append_pair("code_challenge_method", "S256")
+            .append_pair("state", state)
+            .append_pair("access_type", "offline")
+            // every permission gets its own checkbox, and the ones given earlier stay
+            .append_pair("enable_granular_consent", "true")
+            .append_pair("include_granted_scopes", "true")
+            // select_account: Google lets you choose an account instead of silently signing in to the one open in the browser
+            .append_pair("prompt", if hint.is_some() { "consent" } else { "select_account consent" })
+            // Google consent screen in the UI language, not the browser's
+            .append_pair("hl", hl);
+        if let Some(email) = hint {
+            query.append_pair("login_hint", email);
+        }
+    }
+    Ok(url)
+}
+
 /// the single token of versions before 0.5; moved under a key with the email
 const LEGACY_KEYRING_USER: &str = "google-refresh-token";
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
@@ -94,6 +164,7 @@ async fn wait_or_cancel<T>(wait: impl Future<Output = Result<T>>, cancel: &Notif
 pub struct AccountStatus {
     pub email: String,
     pub signed_in: bool,
+    pub features: Vec<Feature>,
 }
 
 #[derive(Deserialize)]
@@ -172,7 +243,7 @@ pub fn migrate_legacy(app: &AppHandle) {
     if let (Some(email), Some(token)) = (config::legacy_email(app), token)
         && keyring_entry(service, &keyring_user(&email)).and_then(|e| Ok(e.set_password(&token)?)).is_ok()
     {
-        accounts.push(Account { email });
+        accounts.push(Account { email, features: vec![] });
     }
     let _ = config::save_accounts(app, &accounts);
 }
@@ -322,8 +393,17 @@ impl Auth {
             .map(|a| AccountStatus {
                 signed_in: stored_refresh_token(&self.keyring_service, &a.email).is_some(),
                 email: a.email,
+                features: a.features,
             })
             .collect()
+    }
+
+    /// Whether the account gave the permission this feature needs
+    pub fn has_feature(&self, app: &AppHandle, account: &str, feature: Feature) -> bool {
+        config::load_accounts(app)
+            .unwrap_or_default()
+            .iter()
+            .any(|a| a.email.eq_ignore_ascii_case(account) && a.features.contains(&feature))
     }
 
     /// account — whose refresh token to delete if Google no longer accepts it
@@ -344,8 +424,9 @@ impl Auth {
         Err(failure)
     }
 
-    /// Sign in to one more account (or again to an already added one). Returns the email
-    pub async fn sign_in(&self, app: &AppHandle) -> Result<String> {
+    /// Sign in to one more account (or again to an already added one). Returns the email.
+    /// hint — the account that is asked for one more permission
+    pub async fn sign_in(&self, app: &AppHandle, hint: Option<&str>) -> Result<String> {
         let client = config::client(app)?;
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let redirect_uri = format!("http://127.0.0.1:{}", listener.local_addr()?.port());
@@ -353,28 +434,7 @@ impl Auth {
         let verifier = random_string(64);
         let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
         let state = random_string(32);
-        let scope = CALENDAR_SCOPES
-            .iter()
-            .chain(ID_SCOPES.iter())
-            .copied()
-            .collect::<Vec<_>>()
-            .join(" ");
-
-        let mut auth_url = Url::parse(AUTH_URL)?;
-        auth_url
-            .query_pairs_mut()
-            .append_pair("client_id", &client.client_id)
-            .append_pair("redirect_uri", &redirect_uri)
-            .append_pair("response_type", "code")
-            .append_pair("scope", &scope)
-            .append_pair("code_challenge", &challenge)
-            .append_pair("code_challenge_method", "S256")
-            .append_pair("state", &state)
-            .append_pair("access_type", "offline")
-            // select_account: Google lets you choose an account instead of silently signing in to the one open in the browser
-            .append_pair("prompt", "select_account consent")
-            // Google consent screen in the UI language, not the browser's
-            .append_pair("hl", i18n::current(app).hl());
+        let auth_url = auth_url(&client.client_id, &redirect_uri, &challenge, &state, i18n::current(app).hl(), hint)?;
 
         let cancel = Arc::new(Notify::new());
         if let Ok(mut p) = self.pending.lock() {
@@ -402,7 +462,8 @@ impl Auth {
             .exchange_code(&client, &code, &verifier, &redirect_uri)
             .await?;
 
-        if !has_calendar_scopes(tokens.scope.as_deref().unwrap_or_default()) {
+        let granted = tokens.scope.clone().unwrap_or_default();
+        if !has_calendar_scopes(&granted) {
             return Err(Error::MissingScope);
         }
         let refresh = tokens
@@ -417,7 +478,11 @@ impl Auth {
             .ok_or_else(|| Error::Other("Google did not return the account email".into()))?;
         keyring_entry(&self.keyring_service, &keyring_user(&email))?.set_password(&refresh)?;
 
-        let accounts = config::with_account(config::load_accounts(app).unwrap_or_default(), &email);
+        let accounts = config::with_account(
+            config::load_accounts(app).unwrap_or_default(),
+            &email,
+            granted_features(&granted),
+        );
         config::save_accounts(app, &accounts)?;
 
         self.tokens.lock().await.insert(
@@ -503,6 +568,71 @@ impl Auth {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const CALENDAR: &str = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events openid email";
+
+    #[test]
+    fn optional_permissions_become_features() {
+        assert_eq!(granted_features(CALENDAR), vec![]);
+        assert_eq!(
+            granted_features(&format!("{CALENDAR} https://www.googleapis.com/auth/tasks")),
+            vec![Feature::Tasks]
+        );
+        let all = format!(
+            "https://www.googleapis.com/auth/calendar.events.freebusy {CALENDAR} https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/tasks"
+        );
+        assert_eq!(granted_features(&all), vec![Feature::Tasks, Feature::Drive, Feature::Freebusy]);
+        // a wider or narrower permission with a similar name is not the same permission
+        assert_eq!(
+            granted_features("https://www.googleapis.com/auth/tasks.readonly https://www.googleapis.com/auth/drive"),
+            vec![]
+        );
+    }
+
+    #[test]
+    fn sign_in_needs_both_calendar_permissions_and_nothing_else() {
+        assert!(has_calendar_scopes(CALENDAR));
+        assert!(!has_calendar_scopes(
+            "https://www.googleapis.com/auth/calendar.events openid email https://www.googleapis.com/auth/tasks"
+        ));
+        assert!(!has_calendar_scopes(
+            "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/tasks"
+        ));
+        assert!(!has_calendar_scopes(""));
+    }
+
+    fn query(url: &Url, name: &str) -> Option<String> {
+        url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.into_owned())
+    }
+
+    #[test]
+    fn consent_page_asks_for_every_permission_with_its_own_checkbox() {
+        let url = auth_url("client", "http://127.0.0.1:5000", "challenge", "state", "pl", None).unwrap();
+        let scope = query(&url, "scope").unwrap();
+        for s in CALENDAR_SCOPES.iter().chain(ID_SCOPES.iter()) {
+            assert!(has_scope(&scope, s), "{s} is not asked for");
+        }
+        for f in Feature::ALL {
+            assert!(has_scope(&scope, f.scope()), "{} is not asked for", f.scope());
+        }
+        assert_eq!(query(&url, "enable_granular_consent").as_deref(), Some("true"));
+        assert_eq!(query(&url, "include_granted_scopes").as_deref(), Some("true"));
+        assert_eq!(query(&url, "prompt").as_deref(), Some("select_account consent"));
+        assert_eq!(query(&url, "hl").as_deref(), Some("pl"));
+        assert_eq!(query(&url, "login_hint"), None);
+    }
+
+    #[test]
+    fn asking_one_account_for_more_goes_straight_to_that_account() {
+        let url = auth_url("client", "http://127.0.0.1:5000", "challenge", "state", "en", Some("a@b.com")).unwrap();
+        assert_eq!(query(&url, "login_hint").as_deref(), Some("a@b.com"));
+        assert_eq!(query(&url, "prompt").as_deref(), Some("consent"));
+    }
+
+    #[test]
+    fn feature_names_for_the_interface() {
+        assert_eq!(serde_json::to_string(&Feature::ALL).unwrap(), r#"["tasks","drive","freebusy"]"#);
+    }
 
     #[test]
     fn reads_email_from_id_token() {

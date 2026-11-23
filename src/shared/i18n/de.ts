@@ -41,7 +41,8 @@ export const de: Dict = {
     notSignedIn: "Bei Google anmelden",
     denied: "Die Anmeldung wurde abgebrochen",
     timeout: "Zeitüberschreitung bei der Anmeldung",
-    missingScope: "Kein Zugriff auf den Kalender. Melde dich erneut an und setze alle Häkchen",
+    missingScope: "Kein Zugriff auf den Kalender. Melde dich erneut an und setze beide Kalender-Häkchen",
+    noAccess: "Dieses Google-Konto hat dafür keine Berechtigung erteilt",
     network: "Keine Verbindung zu Google. Prüfe deine Internetverbindung",
     google: (status: number) => `Google meldet Fehler ${status}`,
     calendarsFailed: (names: string) => `Kalender konnten nicht geladen werden: ${names}`,
@@ -169,6 +170,13 @@ export const de: Dict = {
     alsoIn: (list: string) => `Auch in: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `Überschneidet sich mit: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "Um deine Aufgaben hier zu sehen, erlaube den Zugriff auf Google Tasks.",
+    drive: "Um eine Datei von diesem Computer anzuhängen, erlaube das Speichern in deinem Google Drive.",
+    freebusy: "Um zu sehen, wann Gäste beschäftigt sind, erlaube die Abfrage der Verfügbarkeit im Google Kalender.",
+    give: "Zugriff erlauben",
   },
   meeting: {
     join: "Beitreten",

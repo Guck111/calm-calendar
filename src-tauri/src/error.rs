@@ -14,6 +14,8 @@ pub enum Error {
     Cancelled,
     #[error("Calendar scopes were not granted")]
     MissingScope,
+    #[error("The account has not given the permission for this")]
+    NoAccess,
     // the UI parses "403: text" and writes its own message with the code
     #[error("{status}: {message}")]
     Google { status: u16, message: String },
@@ -32,6 +34,7 @@ impl Error {
             Error::Timeout => "timeout",
             Error::Cancelled => "cancelled",
             Error::MissingScope => "missing_scope",
+            Error::NoAccess => "no_access",
             Error::Google { .. } => "google",
             Error::Network(_) => "network",
             Error::Other(_) => "other",

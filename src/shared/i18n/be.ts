@@ -64,7 +64,8 @@ export const be: Dict = {
     notSignedIn: "Трэба ўвайсці ў Google",
     denied: "Уваход скасаваны",
     timeout: "Час чакання ўваходу скончыўся",
-    missingScope: "Не дадзены правы на каляндар. Увайдзіце зноў і адзначце ўсе птушкі",
+    missingScope: "Не дадзены правы на каляндар. Увайдзіце зноў і адзначце абедзве птушкі календара",
+    noAccess: "Гэты ўліковы запіс Google не даў на гэта дазволу",
     network: "Няма сувязі з Google. Праверце інтэрнэт",
     google: (status: number) => `Google адказаў памылкай ${status}`,
     calendarsFailed: (names: string) => `Не загрузіліся календары: ${names}`,
@@ -189,6 +190,13 @@ export const be: Dict = {
     confirmSignOut: "Сапраўды выйсці?",
     alsoIn: (list: string) => `Таксама ў: ${list}`,
     conflict: (list: string) => `Перасякаецца з: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "Каб бачыць тут задачы, дайце доступ да Google Задач.",
+    drive: "Каб прымацаваць файл з камп’ютара, дазвольце захоўваць яго на вашым Google Дыску.",
+    freebusy: "Каб бачыць, калі госці занятыя, дазвольце правяраць занятасць у Google Календары.",
+    give: "Даць доступ",
   },
   meeting: {
     join: "Падключыцца",

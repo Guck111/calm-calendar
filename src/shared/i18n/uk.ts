@@ -64,7 +64,8 @@ export const uk: Dict = {
     notSignedIn: "Потрібно увійти в Google",
     denied: "Вхід скасовано",
     timeout: "Час очікування входу минув",
-    missingScope: "Не надано доступ до календаря. Увійдіть знову й позначте всі пункти",
+    missingScope: "Не надано доступ до календаря. Увійдіть знову й позначте обидва пункти календаря",
+    noAccess: "Цей обліковий запис Google не надав на це дозволу",
     network: "Немає зв'язку з Google. Перевірте інтернет",
     google: (status: number) => `Google відповів помилкою ${status}`,
     calendarsFailed: (names: string) => `Не завантажилися календарі: ${names}`,
@@ -189,6 +190,13 @@ export const uk: Dict = {
     confirmSignOut: "Точно вийти?",
     alsoIn: (list: string) => `Також у: ${list}`,
     conflict: (list: string) => `Перетинається з: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "Щоб бачити тут завдання, надайте доступ до Google Завдань.",
+    drive: "Щоб прикріпити файл з комп’ютера, дозвольте зберігати його на вашому Google Диску.",
+    freebusy: "Щоб бачити, коли гості зайняті, дозвольте перевіряти зайнятість у Google Календарі.",
+    give: "Надати доступ",
   },
   meeting: {
     join: "Приєднатися",

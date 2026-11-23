@@ -42,6 +42,7 @@ Last updated: 2026-11-24 (mutation tests of the unit tests: StrykerJS and cargo-
 - If Google stops accepting an account's sign-in, its group says so with "Sign in again"; the other accounts keep working.
 - Overlaps between accounts: a timed event that overlaps an event of another account gets a red edge, a warning sign and a note in its card ("Overlaps with: …"). All-day events, events marked "free" and the same meeting in both accounts don't count. Travel time counts.
 - Tokens are kept per account by the Rust side; the sign-in of version 0.4 is moved over on the first start.
+- Optional Google permissions. The Google consent screen shows each permission as its own checkbox. The two calendar ones are required: a sign-in without them is refused. Three more are optional: Google Tasks (`tasks`), files the app uploads to Google Drive (`drive.file`) and availability of guests (`calendar.events.freebusy`). Which ones an account gave is saved with the account (`features` in `accounts.json`). A feature whose permission is missing shows a line about what it is for and "Give access": the same sign-in again, straight to that account, with the new checkbox (`src/ui/GiveAccess.tsx`, `accessRequested` in `src/model/auth.ts`). Accounts signed in before this version have none of the three and keep working as before. The Rust proxy sends no request to an API the account did not allow (`feature_for` in `src-tauri/src/google.rs`).
 - After the first sign-in, a card "What else Calm Calendar can do" in the bottom corner (`src/ui/Welcome.tsx`): switches for the desktop widget, starting with Windows and the hard-to-miss alert for calls (they change the same settings as the tray menu and Settings, and the tray check marks follow, `get_desktop`, `set_widget`, `set_autostart`), a line about quick add from any app with the chosen shortcut and one about the tray agenda. It does not take the focus, Esc closes it only when the focus is in it, and it is shown once (`calm.welcome` in localStorage); Ctrl+K → "What Calm Calendar can do" opens it again.
 
 ## Views
@@ -233,7 +234,9 @@ Command menu (`Ctrl+K`, also from a text field): one line for a date in words in
 
 ## Privacy and permissions
 
-- Two Google permissions: calendar events (`calendar.events`) and the calendar list (`calendarlist.readonly`). Everything else (holidays, travel time, shared meetings, guests) works within them.
+- Two required Google permissions: calendar events (`calendar.events`) and the calendar list (`calendarlist.readonly`). Holidays, travel time, shared meetings and guests work within them.
+- Three optional ones, each asked for by the feature that needs it and each can stay unticked: `tasks`, `drive.file` (only files the app itself uploaded) and `calendar.events.freebusy`.
+- The Rust proxy lets the interface reach only the Calendar API, the Tasks API and single Drive files (`/calendar/v3/`, `/tasks/v1/`, `/drive/v3/files/…`).
 - No servers of our own: the app talks to Google directly, and to the sites of .ics subscriptions you add. No analytics. Privacy policy: https://calmcalendar.co.uk/privacy.html.
 
 ## Installation and updates

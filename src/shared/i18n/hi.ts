@@ -39,7 +39,8 @@ export const hi: Dict = {
     notSignedIn: "Google में साइन इन करें",
     denied: "साइन इन रद्द कर दिया गया",
     timeout: "साइन इन का समय खत्म हो गया",
-    missingScope: "कैलेंडर की अनुमति नहीं मिली। फिर से साइन इन करें और सभी बॉक्स चुनें",
+    missingScope: "कैलेंडर की अनुमति नहीं मिली। फिर से साइन इन करें और कैलेंडर के दोनों बॉक्स चुनें",
+    noAccess: "इस Google खाते ने इसकी अनुमति नहीं दी है",
     network: "Google से कनेक्ट नहीं हो पा रहा। इंटरनेट कनेक्शन जाँचें",
     google: (status: number) => `Google ने त्रुटि ${status} लौटाई`,
     calendarsFailed: (names: string) => `ये कैलेंडर लोड नहीं हुए: ${names}`,
@@ -164,6 +165,13 @@ export const hi: Dict = {
     alsoIn: (list: string) => `इनमें भी: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `इससे टकराता है: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "यहाँ अपने टास्क देखने के लिए Google Tasks की अनुमति दें।",
+    drive: "इस कंप्यूटर से फ़ाइल जोड़ने के लिए उसे अपने Google Drive में सहेजने की अनुमति दें।",
+    freebusy: "मेहमान कब व्यस्त हैं यह देखने के लिए Google Calendar में उपलब्धता जाँचने की अनुमति दें।",
+    give: "अनुमति दें",
   },
   meeting: {
     join: "जुड़ें",

@@ -38,7 +38,8 @@ export const en: Dict = {
     notSignedIn: "Sign in to Google",
     denied: "Sign-in was cancelled",
     timeout: "Sign-in timed out",
-    missingScope: "Calendar access was not granted. Sign in again and tick all the boxes",
+    missingScope: "Calendar access was not granted. Sign in again and tick both calendar boxes",
+    noAccess: "This Google account has not given the permission for this",
     network: "Can't reach Google. Check your internet connection",
     google: (status: number) => `Google returned error ${status}`,
     calendarsFailed: (names: string) => `Couldn't load calendars: ${names}`,
@@ -166,6 +167,13 @@ export const en: Dict = {
     alsoIn: (list: string) => `Also in: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `Overlaps with: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "To see your tasks here, allow access to Google Tasks.",
+    drive: "To attach a file from this computer, allow the app to save it to your Google Drive.",
+    freebusy: "To see when guests are busy, allow the app to check availability in Google Calendar.",
+    give: "Give access",
   },
   meeting: {
     join: "Join",

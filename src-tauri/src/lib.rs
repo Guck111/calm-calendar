@@ -43,8 +43,8 @@ fn save_client_config(app: AppHandle, client_id: String, client_secret: String) 
 }
 
 #[tauri::command]
-async fn sign_in(app: AppHandle, auth: State<'_, Auth>) -> Result<String> {
-    let result = auth.sign_in(&app).await;
+async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) -> Result<String> {
+    let result = auth.sign_in(&app, hint.as_deref()).await;
     match &result {
         Ok(email) => log::info!("signed in: {}", logging::mask(email)),
         Err(e) => logging::command_failed("sign-in", e),

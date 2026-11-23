@@ -52,7 +52,8 @@ export const ar: Dict = {
     notSignedIn: "سجّل الدخول إلى Google",
     denied: "تم إلغاء تسجيل الدخول",
     timeout: "انتهت مهلة تسجيل الدخول",
-    missingScope: "لم يُمنح الوصول إلى التقويم. سجّل الدخول مرة أخرى وحدّد كل المربعات",
+    missingScope: "لم يُمنح الوصول إلى التقويم. سجّل الدخول مرة أخرى وحدّد مربعَي التقويم",
+    noAccess: "لم يمنح حساب Google هذا الإذن اللازم لذلك",
     network: "تعذّر الاتصال بـ Google. تحقّق من اتصالك بالإنترنت",
     google: (status: number) => `أعادت Google الخطأ ${status}`,
     calendarsFailed: (names: string) => `تعذّر تحميل التقويمات: ${names}`,
@@ -182,6 +183,13 @@ export const ar: Dict = {
     alsoIn: (list: string) => `موجود أيضًا في: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `يتعارض مع: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "لعرض مهامك هنا، امنح الوصول إلى مهام Google.",
+    drive: "لإرفاق ملف من هذا الحاسوب، اسمح بحفظه في Google Drive الخاص بك.",
+    freebusy: "لمعرفة متى يكون الضيوف مشغولين، اسمح بالتحقق من التوفر في تقويم Google.",
+    give: "منح الوصول",
   },
   meeting: {
     join: "انضمام",

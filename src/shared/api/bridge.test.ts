@@ -54,6 +54,7 @@ describe("errors from Rust", () => {
       ["denied", t.errors.denied],
       ["timeout", t.errors.timeout],
       ["missing_scope", t.errors.missingScope],
+      ["no_access", t.errors.noAccess],
       ["network", t.errors.network],
     ];
     for (const [kind, text] of texts) {
@@ -104,8 +105,20 @@ describe("errors from Rust", () => {
 
 describe("commands", () => {
   it("sign-in status arrives in the app's field names", async () => {
-    invoke.mockResolvedValueOnce({ client_source: "file", accounts: [{ email: "me@x", signed_in: false }] });
-    expect(await getAuthStatus()).toEqual({ clientSource: "file", accounts: [{ email: "me@x", signedIn: false }] });
+    invoke.mockResolvedValueOnce({
+      client_source: "file",
+      accounts: [
+        { email: "me@x", signed_in: false },
+        { email: "work@x", signed_in: true, features: ["tasks"] },
+      ],
+    });
+    expect(await getAuthStatus()).toEqual({
+      clientSource: "file",
+      accounts: [
+        { email: "me@x", signedIn: false, features: [] },
+        { email: "work@x", signedIn: true, features: ["tasks"] },
+      ],
+    });
     expect(invoke).toHaveBeenCalledWith("auth_status", undefined);
   });
 
@@ -131,12 +144,18 @@ describe("commands", () => {
     await saveClientConfig("id", "secret");
     await fetchFeed("webcal://example.com/a.ics");
     expect(invoke.mock.calls).toEqual([
-      ["sign_in", undefined],
+      ["sign_in", {}],
       ["sign_in_reopen", undefined],
       ["sign_in_cancel", undefined],
       ["save_client_config", { clientId: "id", clientSecret: "secret" }],
       ["fetch_feed", { url: "webcal://example.com/a.ics" }],
     ]);
+  });
+
+  it("asking one account for a missing permission names it", async () => {
+    invoke.mockResolvedValue("me@x");
+    await signIn("me@x");
+    expect(invoke).toHaveBeenLastCalledWith("sign_in", { hint: "me@x" });
   });
 
   it("signing out of one account or all of them erases saved responses, even when it fails", async () => {
@@ -172,7 +191,13 @@ describe("where commands run", () => {
   it("in a browser without Tauri the commands work on mock data", async () => {
     host.tauri = false;
     callEverything();
-    expect(await getAuthStatus()).toMatchObject({ clientSource: "file" });
+    expect(await getAuthStatus()).toEqual({
+      clientSource: "file",
+      accounts: [
+        { email: "me@example.com", signedIn: true, features: ["tasks", "drive", "freebusy"] },
+        { email: "work@example.com", signedIn: true, features: ["tasks", "drive", "freebusy"] },
+      ],
+    });
     expect(invoke).not.toHaveBeenCalled();
   });
 

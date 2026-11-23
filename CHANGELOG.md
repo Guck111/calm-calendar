@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- **Permissions one by one**: the Google sign-in page now shows a separate checkbox for each permission. Only the two calendar ones are needed. Tasks, files in Google Drive and guests' availability are optional: leave any of them unticked and the rest of the app works; "Give access" next to the feature asks for it later.
+
 ## 0.14.2 — 2026-11-27
 
 ### Fixed

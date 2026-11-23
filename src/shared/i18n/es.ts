@@ -41,7 +41,8 @@ export const es: Dict = {
     notSignedIn: "Inicia sesión en Google",
     denied: "Se canceló el inicio de sesión",
     timeout: "Se agotó el tiempo para iniciar sesión",
-    missingScope: "No se dio acceso al calendario. Vuelve a iniciar sesión y marca todas las casillas",
+    missingScope: "No se dio acceso al calendario. Vuelve a iniciar sesión y marca las dos casillas del calendario",
+    noAccess: "Esta cuenta de Google no ha dado permiso para esto",
     network: "No hay conexión con Google. Revisa tu conexión a internet",
     google: (status: number) => `Google devolvió el error ${status}`,
     calendarsFailed: (names: string) => `No se pudieron cargar los calendarios: ${names}`,
@@ -169,6 +170,13 @@ export const es: Dict = {
     alsoIn: (list: string) => `También en: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `Coincide con: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "Para ver tus tareas aquí, da acceso a Google Tasks.",
+    drive: "Para adjuntar un archivo de este equipo, permite guardarlo en tu Google Drive.",
+    freebusy: "Para ver cuándo están ocupados los invitados, permite consultar la disponibilidad en Google Calendar.",
+    give: "Dar acceso",
   },
   meeting: {
     join: "Unirse",

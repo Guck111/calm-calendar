@@ -54,17 +54,18 @@ pub fn mask(email: &str) -> String {
     }
 }
 
-/// Google request path without calendar and event ids: "calendars/…/events/…/instances"
+/// Google request path without calendar, event, task and file ids: "calendars/…/events/…/instances"
 pub fn path_shape(path: &str) -> String {
     let mut out = Vec::new();
     let mut hide_next = false;
-    for part in path.trim_start_matches('/').split('/') {
+    for (i, part) in path.trim_start_matches('/').split('/').enumerate() {
         if hide_next {
             out.push("…");
             hide_next = false;
             continue;
         }
-        hide_next = matches!(part, "calendars" | "events" | "calendarList");
+        // the first "tasks" is the name of the API, not a collection
+        hide_next = matches!(part, "calendars" | "events" | "calendarList" | "lists" | "files") || (part == "tasks" && i > 0);
         out.push(part);
     }
     out.join("/")
@@ -178,5 +179,9 @@ mod tests {
         );
         assert_eq!(path_shape("/calendar/v3/calendars/primary/events"), "calendar/v3/calendars/…/events");
         assert_eq!(path_shape("/calendar/v3/users/me/calendarList"), "calendar/v3/users/me/calendarList");
+        assert_eq!(path_shape("/tasks/v1/users/@me/lists"), "tasks/v1/users/@me/lists");
+        assert_eq!(path_shape("/tasks/v1/lists/MTIz/tasks/abc"), "tasks/v1/lists/…/tasks/…");
+        assert_eq!(path_shape("/tasks/v1/lists/MTIz/clear"), "tasks/v1/lists/…/clear");
+        assert_eq!(path_shape("/drive/v3/files/1AbC/permissions"), "drive/v3/files/…/permissions");
     }
 }

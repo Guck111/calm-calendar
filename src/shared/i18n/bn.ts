@@ -37,7 +37,8 @@ export const bn: Dict = {
     notSignedIn: "Google-এ সাইন ইন করুন",
     denied: "সাইন ইন বাতিল করা হয়েছে",
     timeout: "সাইন ইনের সময় শেষ হয়ে গেছে",
-    missingScope: "ক্যালেন্ডারের অনুমতি দেওয়া হয়নি। আবার সাইন ইন করে সব বাক্সে টিক দিন",
+    missingScope: "ক্যালেন্ডারের অনুমতি দেওয়া হয়নি। আবার সাইন ইন করে ক্যালেন্ডারের দুটি বাক্সেই টিক দিন",
+    noAccess: "এই Google অ্যাকাউন্ট এর অনুমতি দেয়নি",
     network: "Google-এর সাথে সংযোগ হচ্ছে না। ইন্টারনেট সংযোগ দেখুন",
     google: (status: number) => `Google ত্রুটি ${status} ফেরত দিয়েছে`,
     calendarsFailed: (names: string) => `এই ক্যালেন্ডারগুলো লোড হয়নি: ${names}`,
@@ -165,6 +166,13 @@ export const bn: Dict = {
     alsoIn: (list: string) => `এখানেও আছে: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `একই সময়ে: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "এখানে আপনার টাস্ক দেখতে Google Tasks-এর অনুমতি দিন।",
+    drive: "এই কম্পিউটার থেকে ফাইল যুক্ত করতে সেটি আপনার Google Drive-এ সংরক্ষণের অনুমতি দিন।",
+    freebusy: "অতিথিরা কখন ব্যস্ত তা দেখতে Google Calendar-এ ব্যস্ততা যাচাইয়ের অনুমতি দিন।",
+    give: "অনুমতি দিন",
   },
   meeting: {
     join: "যোগ দিন",
