@@ -201,6 +201,31 @@ export const ru = {
     freebusy: "Чтобы видеть, когда гости заняты, разреши проверять занятость в Google Календаре.",
     give: "Дать доступ",
   },
+  tasks: {
+    /** Google Tasks in the side panel and in the calendar */
+    title: "Задачи",
+    calendarsTab: "Календари",
+    add: "Новая задача",
+    completed: (n: number) => `Выполненные (${n})`,
+    clearCompleted: "Очистить выполненные",
+    confirmClear: "Очистить?",
+    delete: "Удалить",
+    confirmDelete: "Удалить?",
+    deleteTask: (title: string) => `Удалить «${title}»`,
+    name: "Название",
+    notes: "Заметки",
+    due: "Дата",
+    noDue: "Без даты",
+    done: (title: string) => `Отметить «${title}» выполненной`,
+    undone: (title: string) => `Вернуть «${title}» в невыполненные`,
+    showInCalendar: (list: string) => `Показывать задачи списка «${list}» в календаре`,
+    /** in Schedule, where an event has its time */
+    label: "задача",
+    empty: "Задач нет",
+    loadFailed: (message: string) => `Не удалось загрузить задачи: ${message}`,
+    saveFailed: (message: string) => `Не удалось сохранить задачу: ${message}`,
+    noCalendar: "В этом аккаунте нет календаря, куда можно добавить событие",
+  },
   meeting: {
     /** video meeting button: Meet, Zoom, Teams */
     join: "Подключиться",

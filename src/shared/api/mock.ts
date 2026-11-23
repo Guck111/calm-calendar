@@ -231,6 +231,86 @@ const english = lang !== "ru";
 const calendars = english ? enCalendars : ruCalendars;
 const events: Record<string, Json[]> = english ? enEvents() : ruEvents();
 
+// Google Tasks: two lists in the personal account, one in the work one. Days are relative to this week;
+// Google keeps a task's day as midnight UTC
+const dueOn = (day: number) => `${toDateKey(addDays(week, day))}T00:00:00.000Z`;
+const openTask = (id: string, title: string, position: number, more: Json = {}): Json => ({
+  id,
+  title,
+  status: "needsAction",
+  position: String(position).padStart(20, "0"),
+  ...more,
+});
+const taskLists: Record<string, Json[]> = english
+  ? { [ME]: [{ id: "mine", title: "My Tasks" }, { id: "home", title: "Home" }], [WORK]: [{ id: "office", title: "Office" }] }
+  : { [ME]: [{ id: "mine", title: "Мои задачи" }, { id: "home", title: "Дом" }], [WORK]: [{ id: "office", title: "Офис" }] };
+const tasks: Record<string, Json[]> = english
+  ? {
+      mine: [
+        openTask("t1", "Book flights to Lisbon", 1, { due: dueOn(3) }),
+        openTask("t2", "Renew passport", 2, { notes: "Photos are in the top drawer" }),
+        openTask("t3", "Call the bank", 3, { due: dueOn(0) }),
+        openTask("t4", "Plan the birthday party", 4),
+        openTask("t5", "Order the cake", 1, { parent: "t4", due: dueOn(4) }),
+        openTask("t6", "Send invitations", 2, { parent: "t4" }),
+        { ...openTask("t7", "Pay rent", 5, { due: dueOn(1) }), status: "completed", completed: soon(-24 * 60), hidden: true },
+      ],
+      home: [openTask("h1", "Buy groceries", 1, { due: dueOn(2) }), openTask("h2", "Fix the kitchen tap", 2)],
+      office: [openTask("w1", "Prepare the quarterly report", 1, { due: dueOn(4) }), openTask("w2", "Review pull requests", 2)],
+    }
+  : {
+      mine: [
+        openTask("t1", "Купить билеты в Лиссабон", 1, { due: dueOn(3) }),
+        openTask("t2", "Продлить паспорт", 2, { notes: "Фото лежат в верхнем ящике" }),
+        openTask("t3", "Позвонить в банк", 3, { due: dueOn(0) }),
+        openTask("t4", "Подготовить день рождения", 4),
+        openTask("t5", "Заказать торт", 1, { parent: "t4", due: dueOn(4) }),
+        openTask("t6", "Разослать приглашения", 2, { parent: "t4" }),
+        { ...openTask("t7", "Заплатить за квартиру", 5, { due: dueOn(1) }), status: "completed", completed: soon(-24 * 60), hidden: true },
+      ],
+      home: [openTask("h1", "Купить продукты", 1, { due: dueOn(2) }), openTask("h2", "Починить кран на кухне", 2)],
+      office: [openTask("w1", "Подготовить квартальный отчёт", 1, { due: dueOn(4) }), openTask("w2", "Посмотреть пул-реквесты", 2)],
+    };
+
+const googleTasks = (account: string, method: string, path: string, q: Record<string, string>, body?: Json): unknown => {
+  if (path === "/tasks/v1/users/@me/lists") return { items: taskLists[account] ?? [] };
+  const m = path.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?$/);
+  const listId = m ? decodeURIComponent(m[1]) : "";
+  if (!m || !(taskLists[account] ?? []).some((l) => l.id === listId)) throw { kind: "google", message: "404: Not Found" };
+  const list = (tasks[listId] ??= []);
+  const id = m[2] ? decodeURIComponent(m[2]) : undefined;
+  if (!id && method === "GET") {
+    const min = q.completedMin ? new Date(q.completedMin).getTime() : 0;
+    return {
+      items: list.filter((t) =>
+        t.status === "completed"
+          ? q.showCompleted !== "false" && (q.showHidden === "true" || !t.hidden) && new Date(String(t.completed)).getTime() >= min
+          : true,
+      ),
+    };
+  }
+  if (!id && method === "POST") {
+    // a new task goes first in its list, as in Google
+    const created = { ...openTask(`t${++seq}`, "", 0), ...body, position: String(1_000_000 - seq).padStart(20, "-") };
+    list.unshift(created);
+    return created;
+  }
+  const index = list.findIndex((t) => t.id === id);
+  if (index < 0) throw { kind: "google", message: "404: Not Found" };
+  if (method === "PATCH") {
+    const next: Json = { ...list[index], ...body };
+    for (const key of Object.keys(next)) if (next[key] === null) delete next[key];
+    if (next.status === "completed") next.completed ??= new Date().toISOString();
+    list[index] = next;
+    return next;
+  }
+  if (method === "DELETE") {
+    tasks[listId] = list.filter((t) => t.id !== id && t.parent !== id);
+    return null;
+  }
+  throw { kind: "other", message: `mock: ${method}` };
+};
+
 type Time = { dateTime?: string | null; date?: string | null };
 const time = (t: unknown) => String((t as Time).dateTime ?? (t as Time).date);
 const startOf = (e: Json) => new Date(time(e.start));
@@ -300,6 +380,7 @@ const google = (
   if (!accounts.includes(account)) throw { kind: "not_signed_in", message: "mock" };
   const feature = needs(path);
   if (feature && !features.includes(feature)) throw { kind: "no_access", message: "mock" };
+  if (path.startsWith("/tasks/v1/")) return googleTasks(account, method, path, q, body);
   if (path === "/calendar/v3/users/me/calendarList") {
     return { items: calendars.filter((c) => ownerOf(c.id) === account) };
   }

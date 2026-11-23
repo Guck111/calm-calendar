@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const googleRequest = vi.fn();
+vi.mock("./bridge", () => ({
+  googleRequest: (...args: unknown[]) => googleRequest(...args),
+  isAppError: (e: unknown) => typeof e === "object" && e !== null && "kind" in e,
+}));
+
+const { clearCache } = await import("./cache");
+const { calendarRef } = await import("./calendar");
+const { clearCompleted, createTask, deleteTask, dueFromApi, dueToApi, listTaskLists, listTasks, patchTask } = await import(
+  "./tasks"
+);
+type Task = import("./tasks").Task;
+type TaskList = import("./tasks").TaskList;
+
+const ME = "me@gmail.com";
+const list: TaskList = { id: calendarRef(ME, "MTIz"), googleId: "MTIz", account: ME, title: "My Tasks" };
+const NOW = new Date(2026, 10, 11, 9, 50);
+
+const task = (over: Partial<Task> = {}): Task => ({
+  key: `${list.id}\u0000t1`,
+  id: "t1",
+  listId: list.id,
+  account: ME,
+  title: "Call the bank",
+  completed: false,
+  position: "00000000000000000001",
+  ...over,
+});
+
+beforeEach(() => {
+  googleRequest.mockReset();
+  clearCache();
+});
+
+describe("the day of a task", () => {
+  it("is the date Google stores, whatever the time zone of the computer", () => {
+    // Google keeps only the date and sends it as midnight UTC: read through a local clock it would
+    // land on the day before west of Greenwich
+    expect(dueFromApi("2026-11-25T00:00:00.000Z")).toBe("2026-11-25");
+    expect(dueFromApi("2026-11-25T23:59:59.000Z")).toBe("2026-11-25");
+    expect(dueToApi("2026-11-25")).toBe("2026-11-25T00:00:00.000Z");
+    expect(dueFromApi(dueToApi("2026-03-01"))).toBe("2026-03-01");
+  });
+});
+
+describe("reading", () => {
+  it("task lists belong to their account", async () => {
+    googleRequest.mockResolvedValue({ items: [{ id: "MTIz", title: "My Tasks" }, { id: "aG9tZQ" }] });
+    expect(await listTaskLists(ME)).toEqual([
+      list,
+      { id: calendarRef(ME, "aG9tZQ"), googleId: "aG9tZQ", account: ME, title: "" },
+    ]);
+    expect(googleRequest).toHaveBeenCalledWith(ME, "GET", "/tasks/v1/users/@me/lists", { maxResults: "100" });
+  });
+
+  it("open tasks come whole, completed ones only for the last 30 days, both through every page", async () => {
+    const open = { showCompleted: "false", maxResults: "100" };
+    googleRequest.mockImplementation(async (_account, _method, _path, query: Record<string, string>) => {
+      if (query.showCompleted === "false") {
+        return query.pageToken
+          ? { items: [{ id: "t2", title: "Renew passport", status: "needsAction", position: "2", parent: "t1" }] }
+          : {
+              items: [
+                { id: "t1", title: "Call the bank", notes: "Ask about the card", status: "needsAction", due: "2026-11-09T00:00:00.000Z", position: "1" },
+                { id: "gone", title: "Deleted", status: "needsAction", deleted: true, position: "0" },
+              ],
+              nextPageToken: "p2",
+            };
+      }
+      return {
+        items: [
+          { id: "t3", title: "Pay rent", status: "completed", completed: "2026-11-10T08:00:00.000Z", hidden: true, position: "3" },
+          // Google may answer this request with open tasks too: they are already in the first one
+          { id: "t1", title: "Call the bank", status: "needsAction", position: "1" },
+        ],
+      };
+    });
+
+    const tasks = await listTasks(list, NOW);
+
+    expect(tasks).toEqual([
+      { ...task({ notes: "Ask about the card", due: "2026-11-09", position: "1" }) },
+      task({ key: `${list.id}\u0000t2`, id: "t2", title: "Renew passport", position: "2", parent: "t1" }),
+      task({ key: `${list.id}\u0000t3`, id: "t3", title: "Pay rent", completed: true, position: "3" }),
+    ]);
+    const queries = googleRequest.mock.calls.map((c) => c[3]);
+    expect(googleRequest.mock.calls.every((c) => c[2] === "/tasks/v1/lists/MTIz/tasks")).toBe(true);
+    expect(queries).toContainEqual(open);
+    expect(queries).toContainEqual({ ...open, pageToken: "p2" });
+    expect(queries).toContainEqual({
+      showCompleted: "true",
+      showHidden: "true",
+      maxResults: "100",
+      completedMin: new Date(2026, 9, 12).toISOString(),
+    });
+  });
+
+  it("without a network the last saved list is shown", async () => {
+    googleRequest.mockResolvedValue({ items: [{ id: "t1", title: "Call the bank", status: "needsAction", position: "1" }] });
+    await listTasks(list, NOW);
+    googleRequest.mockRejectedValue({ kind: "network", message: "offline" });
+    expect((await listTasks(list, NOW)).map((t) => t.title)).toEqual(["Call the bank"]);
+  });
+});
+
+describe("changing", () => {
+  it("a new task goes to its list with a title, notes and a day", async () => {
+    googleRequest.mockResolvedValue({ id: "t9", title: "Book flights", status: "needsAction", due: "2026-11-12T00:00:00.000Z", position: "0" });
+    const created = await createTask(list, { title: "Book flights", due: "2026-11-12" });
+    expect(googleRequest).toHaveBeenCalledWith(ME, "POST", "/tasks/v1/lists/MTIz/tasks", undefined, {
+      title: "Book flights",
+      due: "2026-11-12T00:00:00.000Z",
+    });
+    expect(created).toMatchObject({ id: "t9", listId: list.id, account: ME, due: "2026-11-12", completed: false });
+  });
+
+  it("only what changed is sent", async () => {
+    googleRequest.mockResolvedValue({ id: "t1", title: "Call the bank", status: "needsAction", position: "1" });
+    const path = "/tasks/v1/lists/MTIz/tasks/t1";
+
+    await patchTask(task(), { title: "Call the bank today" });
+    expect(googleRequest).toHaveBeenLastCalledWith(ME, "PATCH", path, undefined, { title: "Call the bank today" });
+
+    await patchTask(task(), { due: "2026-11-13" });
+    expect(googleRequest).toHaveBeenLastCalledWith(ME, "PATCH", path, undefined, { due: "2026-11-13T00:00:00.000Z" });
+
+    await patchTask(task({ due: "2026-11-13" }), { due: null });
+    expect(googleRequest).toHaveBeenLastCalledWith(ME, "PATCH", path, undefined, { due: null });
+
+    await patchTask(task(), { notes: "" });
+    expect(googleRequest).toHaveBeenLastCalledWith(ME, "PATCH", path, undefined, { notes: "" });
+  });
+
+  it("done and not done are Google's two statuses", async () => {
+    googleRequest.mockResolvedValue({ id: "t1", status: "completed", position: "1" });
+    await patchTask(task(), { completed: true });
+    expect(googleRequest.mock.lastCall?.[4]).toEqual({ status: "completed" });
+    await patchTask(task({ completed: true }), { completed: false });
+    expect(googleRequest.mock.lastCall?.[4]).toEqual({ status: "needsAction", completed: null });
+  });
+
+  it("ids are encoded in the path", async () => {
+    googleRequest.mockResolvedValue(null);
+    await deleteTask(task({ id: "a/b?c" }));
+    expect(googleRequest).toHaveBeenCalledWith(ME, "DELETE", "/tasks/v1/lists/MTIz/tasks/a%2Fb%3Fc");
+  });
+
+  it("clearing deletes every completed task given and reports the ones that stayed", async () => {
+    googleRequest.mockImplementation(async (_a, _m, path: string) => {
+      if (path.endsWith("/t3")) throw { kind: "google", message: "500: Backend Error" };
+      return null;
+    });
+    const done = [task({ id: "t2", completed: true }), task({ id: "t3", completed: true })];
+    await expect(clearCompleted(done)).rejects.toMatchObject({ kind: "google" });
+    expect(googleRequest.mock.calls.map((c) => `${c[1]} ${c[2]}`)).toEqual([
+      "DELETE /tasks/v1/lists/MTIz/tasks/t2",
+      "DELETE /tasks/v1/lists/MTIz/tasks/t3",
+    ]);
+  });
+});

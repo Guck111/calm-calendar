@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import type { Task } from "../api/tasks";
+import { isOverdue, orderTasks, tasksForDay } from "./tasks";
+
+const task = (id: string, over: Partial<Task> = {}): Task => ({
+  key: `l\u0000${id}`,
+  id,
+  listId: "l",
+  account: "me@gmail.com",
+  title: id,
+  completed: false,
+  position: "5",
+  ...over,
+});
+
+describe("order in a list", () => {
+  it("follows Google's positions, subtasks right under their task", () => {
+    const tasks = [
+      task("cake", { parent: "party", position: "2" }),
+      task("bank", { position: "3" }),
+      task("party", { position: "1" }),
+      task("invites", { parent: "party", position: "1" }),
+    ];
+    expect(orderTasks(tasks).map((r) => `${"  ".repeat(r.depth)}${r.task.id}`)).toEqual([
+      "party",
+      "  invites",
+      "  cake",
+      "bank",
+    ]);
+  });
+
+  it("a subtask whose task is not in the list stands on its own", () => {
+    // the parent was completed: it lives in another part of the panel
+    const rows = orderTasks([task("cake", { parent: "party", position: "2" }), task("bank", { position: "1" })]);
+    expect(rows).toEqual([
+      { task: expect.objectContaining({ id: "bank" }), depth: 0 },
+      { task: expect.objectContaining({ id: "cake" }), depth: 0 },
+    ]);
+  });
+});
+
+describe("a task on its day", () => {
+  const tasks = [task("a", { due: "2026-11-11" }), task("b", { due: "2026-11-12" }), task("c")];
+
+  it("stands on the day of its date", () => {
+    expect(tasksForDay(tasks, new Date(2026, 10, 11, 15, 30)).map((t) => t.id)).toEqual(["a"]);
+    expect(tasksForDay(tasks, new Date(2026, 10, 13))).toEqual([]);
+  });
+
+  it("is overdue from the next day, unless it is done or has no day", () => {
+    const now = new Date(2026, 10, 12, 0, 5);
+    expect(isOverdue(task("a", { due: "2026-11-11" }), now)).toBe(true);
+    expect(isOverdue(task("b", { due: "2026-11-12" }), now)).toBe(false);
+    expect(isOverdue(task("a", { due: "2026-11-11", completed: true }), now)).toBe(false);
+    expect(isOverdue(task("c"), now)).toBe(false);
+    // a month boundary compares as dates, not as text of a different length
+    expect(isOverdue(task("d", { due: "2026-10-31" }), new Date(2026, 10, 1))).toBe(true);
+  });
+});
