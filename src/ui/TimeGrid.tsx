@@ -21,6 +21,9 @@ import {
   viewDays,
 } from "../shared/lib/date";
 import { eventsForDay, isAllDayLike, layoutDay } from "../shared/lib/layout";
+import { tasksForDay } from "../shared/lib/tasks";
+import { $gridTasks } from "../model/tasks";
+import { TaskChip, byDone } from "./TaskChip";
 import { zoneHours, zoneLabel, zoneShort } from "../shared/lib/tz";
 import { $secondZone } from "../model/zones";
 import { cx } from "./Button";
@@ -71,6 +74,7 @@ export const TimeGrid = () => {
     $writableCalendars,
   ]);
   const days = viewDays(view, cursor);
+  const tasks = useUnit($gridTasks);
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -156,7 +160,8 @@ export const TimeGrid = () => {
   };
 
   const allDayRows = days.map((d) => eventsForDay(shown, d).filter(isAllDayLike));
-  const hasAllDay = allDayRows.some((r) => r.length);
+  const taskRows = days.map((d) => tasksForDay(tasks, d).sort(byDone));
+  const hasAllDay = allDayRows.some((r) => r.length) || taskRows.some((r) => r.length);
   const columns = { gridTemplateColumns: `repeat(${gutters}, ${GUTTER}px) repeat(${days.length}, minmax(0, 1fr))` };
   // the second time zone offset is taken for today if it's on screen, otherwise for the first day
   const refDay = days.find((d) => isSameDay(d, today)) ?? days[0];
@@ -204,6 +209,9 @@ export const TimeGrid = () => {
                 >
                   {e.title}
                 </button>
+              ))}
+              {taskRows[i].map((task) => (
+                <TaskChip key={task.key} task={task} />
               ))}
             </div>
           ))}

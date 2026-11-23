@@ -7,6 +7,9 @@ import { $conflicts, $events } from "../model/events";
 import { $cursor, $now, $today, $view, dayOpened } from "../model/view";
 import { formatTime, formatWeekdayDayMonth, isSameDay, viewDays } from "../shared/lib/date";
 import { eventsForDay, isAllDayLike } from "../shared/lib/layout";
+import { tasksForDay } from "../shared/lib/tasks";
+import { $gridTasks } from "../model/tasks";
+import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
 import { Repeat, Video, Warning } from "./icons";
@@ -26,9 +29,10 @@ export const ScheduleView = () => {
     $conflicts,
   ]);
   const [openEvent, openDay] = useUnit([eventOpened, dayOpened]);
+  const tasks = useUnit($gridTasks);
   const days = viewDays(view, cursor)
-    .map((day) => ({ day, list: eventsForDay(events, day) }))
-    .filter((d) => d.list.length);
+    .map((day) => ({ day, list: eventsForDay(events, day), todo: tasksForDay(tasks, day).sort(byDone) }))
+    .filter((d) => d.list.length || d.todo.length);
   const scrollRef = useRef<HTMLDivElement>(null);
   // each page starts from the top
   useLayoutEffect(() => {
@@ -38,12 +42,17 @@ export const ScheduleView = () => {
   return (
     <div className={s.schedule} ref={scrollRef}>
       {!days.length && <p className={s.empty}>{t.schedule.empty}</p>}
-      {days.map(({ day, list }) => (
+      {days.map(({ day, list, todo }) => (
         <section key={day.getTime()} className={cx(s.day, isSameDay(day, today) && s.today)}>
           <button className={s.date} onClick={() => openDay(day)} title={t.common.openDay}>
             {formatWeekdayDayMonth(day)}
           </button>
           <ul className={s.list}>
+            {todo.map((task) => (
+              <li key={task.key} className={s.row}>
+                <TaskChip task={task} line />
+              </li>
+            ))}
             {list.map((e) => {
               const clash = conflicts.get(e.key);
               const clashText = clash ? t.accounts.conflict(clash.map((c) => c.title).join(", ")) : "";

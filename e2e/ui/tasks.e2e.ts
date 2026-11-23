@@ -1,7 +1,7 @@
 // Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
-import { test, expect, openApp } from "./fixtures";
+import { test, expect, openApp, dayOfBlock } from "./fixtures";
 
 type Dict = typeof en;
 
@@ -57,7 +57,7 @@ test("a subtask stands indented under its task; a task shows its day, an overdue
   const [a, b] = [await parent.getByRole("checkbox").boundingBox(), await child.getByRole("checkbox").boundingBox()];
   expect(b!.x).toBeGreaterThan(a!.x + 8);
 
-  await expect(row(list(page, "Home"), "Buy groceries").locator("[data-task-due]")).toHaveText(t.common.today);
+  await expect(row(list(page, "Home"), "Buy groceries").locator("[data-task-due]")).toHaveText("Sat 14 Nov");
   await expect(row(list(page, "My Tasks"), "Book flights to Lisbon").locator("[data-task-due]")).toHaveText(t.common.tomorrow);
   const overdue = row(list(page, "My Tasks"), "Call the bank").locator("[data-task-due]");
   await expect(overdue).toHaveAttribute("data-overdue", "true");
@@ -190,5 +190,86 @@ test.describe("Arabic", () => {
     const tick = await first.getByRole("checkbox").boundingBox();
     const title = await first.locator("[data-task-title]").boundingBox();
     expect(tick!.x).toBeGreaterThan(title!.x + title!.width - 1);
+  });
+});
+
+// --- tasks with a day in the calendar ---
+
+/** a task in Week, Day, Month or Schedule */
+const chip = (page: Page, title: string) => page.locator("main [data-task-key]").filter({ hasText: title });
+
+test("Week: a task stands in the all-day row of its day, a completed one struck through", async ({ page }) => {
+  await openApp(page);
+  await expect(chip(page, "Buy groceries")).toBeVisible();
+  expect(await dayOfBlock(page, chip(page, "Buy groceries"))).toBe("14");
+  expect(await dayOfBlock(page, chip(page, "Book flights to Lisbon"))).toBe("12");
+  expect(await dayOfBlock(page, chip(page, "Call the bank"))).toBe("9");
+  expect(await dayOfBlock(page, chip(page, "Order the cake"))).toBe("15");
+  expect(await dayOfBlock(page, chip(page, "Prepare the quarterly report"))).toBe("14");
+  expect(await dayOfBlock(page, chip(page, "Pay rent"))).toBe("9");
+  await expect(chip(page, "Pay rent")).toHaveAttribute("data-done", "true");
+  await expect(chip(page, "Buy groceries")).toHaveAttribute("data-done", "false");
+  // tasks without a day stay in the panel only
+  await expect(chip(page, "Renew passport")).toHaveCount(0);
+});
+
+test("Day: the all-day row shows for a task alone", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("d");
+  // Thursday has no all-day event, only the task
+  await page.keyboard.press("ArrowRight");
+  await expect(chip(page, "Book flights to Lisbon")).toBeVisible();
+  await expect(page.locator("main").getByText(t.common.allDayLower, { exact: true })).toBeVisible();
+  await expect(chip(page, "Call the bank")).toHaveCount(0);
+});
+
+test("Month and Schedule show the tasks of each day", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("m");
+  const cell = page.locator('main [class*="cell"]').filter({ has: page.getByRole("button", { name: "12", exact: true }) });
+  await expect(cell.locator("[data-task-key]")).toHaveText(/Book flights to Lisbon/);
+  await page.keyboard.press("a");
+  const thursday = page.locator("main section").filter({ hasText: "12 November" });
+  await expect(thursday.locator("[data-task-key]")).toContainText("Book flights to Lisbon");
+  await expect(thursday.locator("[data-task-key]")).toContainText(t.tasks.label);
+  // a task is the first line of its day
+  await expect(thursday.locator("li").first()).toContainText("Book flights to Lisbon");
+});
+
+test("a tick in the calendar completes the task there and in the panel", async ({ page, t }) => {
+  await openTasks(page, t);
+  await chip(page, "Buy groceries").getByRole("checkbox", { name: t.tasks.done("Buy groceries") }).click();
+  await expect(chip(page, "Buy groceries")).toHaveAttribute("data-done", "true");
+  await expect(list(page, "Home").locator("details summary")).toHaveText(t.tasks.completed(1));
+  await chip(page, "Buy groceries").getByRole("checkbox", { name: t.tasks.undone("Buy groceries") }).click();
+  await expect(chip(page, "Buy groceries")).toHaveAttribute("data-done", "false");
+});
+
+test("the switch of a list hides its tasks in the calendar and is remembered", async ({ page, t }) => {
+  await openTasks(page, t);
+  await expect(chip(page, "Buy groceries")).toBeVisible();
+  await list(page, "Home").getByRole("checkbox", { name: t.tasks.showInCalendar("Home") }).uncheck({ force: true });
+  await expect(chip(page, "Buy groceries")).toHaveCount(0);
+  await expect(chip(page, "Call the bank")).toBeVisible();
+  // the task itself stays in the panel
+  await expect(row(list(page, "Home"), "Buy groceries")).toBeVisible();
+  await page.reload();
+  await expect(chip(page, "Call the bank")).toBeVisible();
+  await expect(chip(page, "Buy groceries")).toHaveCount(0);
+});
+
+test("a click on a task in the calendar opens it in the panel", async ({ page, t }) => {
+  await openApp(page);
+  await chip(page, "Buy groceries").getByRole("button", { name: "Buy groceries", exact: true }).click();
+  await expect(panel(page).getByRole("tab", { name: t.tasks.title })).toHaveAttribute("aria-selected", "true");
+  await expect(list(page, "Home").getByRole("textbox", { name: t.tasks.name })).toHaveValue("Buy groceries");
+});
+
+test.describe("no account allowed tasks", () => {
+  test.use({ storage: { mockFeatures: [] } });
+
+  test("the calendar has no tasks", async ({ page }) => {
+    await openApp(page);
+    await expect(page.locator("main [data-task-key]")).toHaveCount(0);
   });
 });

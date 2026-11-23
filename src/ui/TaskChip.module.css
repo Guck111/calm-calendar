@@ -1,0 +1,69 @@
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  /* as high as an event line in Month, so four lines fit a cell */
+  height: 20px;
+  flex: none;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.chip:hover {
+  background: var(--surface-2);
+}
+
+/* the tick is the same as in the panel, a little smaller and without its offset for multi-line rows */
+.chip > [role="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.done .title {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+/* Schedule: the same columns as an event line — mark, time, title */
+.line {
+  display: grid;
+  grid-template-columns: 10px 120px minmax(0, 1fr);
+  gap: 10px;
+  height: auto;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.line > [role="checkbox"] {
+  width: 12px;
+  height: 12px;
+  justify-self: center;
+}
+
+.line .title {
+  font-weight: 500;
+}
+
+.kind {
+  color: var(--text-2);
+  white-space: nowrap;
+}

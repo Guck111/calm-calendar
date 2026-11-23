@@ -20,6 +20,9 @@ import {
   weekdayLabels,
 } from "../shared/lib/date";
 import { eventsForDay, isAllDayLike } from "../shared/lib/layout";
+import { tasksForDay } from "../shared/lib/tasks";
+import { $gridTasks } from "../model/tasks";
+import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
 import s from "./MonthView.module.css";
@@ -36,6 +39,7 @@ export const MonthView = () => {
     $weekNumbers,
   ]);
   const [openEvent, openDay, createAt] = useUnit([eventOpened, dayOpened, slotClicked]);
+  const tasks = useUnit($gridTasks);
   const days = monthGrid(cursor);
 
   const onCellClick = (day: Date) => (e: MouseEvent) => {
@@ -74,7 +78,13 @@ export const MonthView = () => {
       </div>
       <div className={s.grid}>
         {days.map((day, i) => {
-          const list = eventsForDay(events, day);
+          // events first, then the tasks of the day: together they share the lines of the cell
+          const list = [
+            ...eventsForDay(events, day).map((e) => chip(e, day)),
+            ...tasksForDay(tasks, day)
+              .sort(byDone)
+              .map((task) => <TaskChip key={task.key} task={task} />),
+          ];
           const hidden = list.length - MAX_VISIBLE;
           const visible = hidden > 0 ? list.slice(0, MAX_VISIBLE - 1) : list;
           return (
@@ -95,7 +105,7 @@ export const MonthView = () => {
               >
                 {day.getDate() === 1 ? `${formatDayNumber(day)} ${formatMonthShort(day)}` : formatDayNumber(day)}
               </button>
-              {visible.map((e) => chip(e, day))}
+              {visible}
               {hidden > 0 && (
                 <button className={s.more} onClick={() => openDay(day)}>
                   {t.month.more(hidden + 1)}

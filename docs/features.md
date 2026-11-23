@@ -112,6 +112,7 @@ Google Tasks of every account that gave the optional `tasks` permission (`src/mo
 - Without a network the last saved lists are shown, as for events.
 - An account that has not given the permission shows what it is for and "Give access" instead of its lists.
 - The checkbox next to a list's name switches its tasks on and off in the calendar (`calm.taskListVisibility`).
+- Tasks with a day in the calendar (`src/ui/TaskChip.tsx`): in the all-day row of Week and Day (the row shows for a task alone), in the day's cell in Month after the events (they share the four lines of a cell, events first), and as the first lines of the day in Schedule with "task" where an event has its time. A task has a round tick and no fill; a completed one stays on its day struck through. The tick completes it, a click on the title opens it for editing in the side panel (the panel comes on screen if it was hidden). Tasks are not in the desktop widget, the tray agenda or reminders.
 
 ## Travel time
 
