@@ -49,6 +49,7 @@ import {
 } from "../model/upload";
 import { splitRef } from "../shared/api/calendar";
 import { GiveAccess } from "./GiveAccess";
+import { FindTime, GuestBusy } from "./FindTime";
 import { COLOR_IDS, EVENT_COLORS, eventColor } from "../shared/lib/colors";
 import s from "./EventEditor.module.css";
 import { plainText } from "../shared/lib/plain-text";
@@ -478,6 +479,7 @@ const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (gues
               ) : (
                 g.responseStatus && <small>{t.editor.guestStatus[g.responseStatus]}</small>
               )}
+              {!g.self && <GuestBusy email={g.email} />}
               {!g.organizer && !g.self && (
                 <button
                   type="button"
@@ -515,6 +517,7 @@ const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (gues
       />
       {bad && <small className={s.error}>{t.editor.badEmail}</small>}
       {hasGuests(guests) && <small className={s.hintText}>{t.editor.invitesNote}</small>}
+      <FindTime />
     </div>
   );
 };

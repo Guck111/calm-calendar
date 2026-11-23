@@ -223,6 +223,16 @@ export const ar: Dict = {
     saveFailed: (message: string) => `تعذّر حفظ المهمة: ${message}`,
     noCalendar: "لا يوجد في هذا الحساب تقويم يمكن إضافة أحداث إليه",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "البحث عن وقت",
+    busy: (range: string) => `مشغول ${range}`,
+    free: "متاح",
+    noData: "لا توجد بيانات",
+    none: "لا يوجد وقت في الأيام السبعة القادمة يكون فيه الجميع متاحين",
+    unknown: (list: string) => `التوفر غير معروف: ${list}`,
+    failed: (message: string) => `تعذّر التحقق من التوفر: ${message}`,
+  },
   meeting: {
     join: "انضمام",
     joinTitle: (provider: string) => `الانضمام عبر ${provider}`,

@@ -233,6 +233,16 @@ export const ru = {
     saveFailed: (message: string) => `Не удалось сохранить задачу: ${message}`,
     noCalendar: "В этом аккаунте нет календаря, куда можно добавить событие",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "Подобрать время",
+    busy: (range: string) => `занят(а) ${range}`,
+    free: "свободен(на)",
+    noData: "нет данных",
+    none: "В ближайшие 7 дней нет времени, когда свободны все",
+    unknown: (list: string) => `Занятость неизвестна: ${list}`,
+    failed: (message: string) => `Не удалось проверить занятость: ${message}`,
+  },
   meeting: {
     /** video meeting button: Meet, Zoom, Teams */
     join: "Подключиться",

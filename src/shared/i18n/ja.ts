@@ -202,6 +202,16 @@ export const ja: Dict = {
     saveFailed: (message: string) => `タスクを保存できませんでした: ${message}`,
     noCalendar: "このアカウントには予定を追加できるカレンダーがありません",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "時間を探す",
+    busy: (range: string) => `予定あり ${range}`,
+    free: "空き",
+    noData: "データなし",
+    none: "今後 7 日間に全員が空いている時間はありません",
+    unknown: (list: string) => `空き状況が不明: ${list}`,
+    failed: (message: string) => `空き状況を確認できませんでした: ${message}`,
+  },
   meeting: {
     join: "参加",
     joinTitle: (provider: string) => `${provider} で参加`,

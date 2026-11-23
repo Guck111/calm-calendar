@@ -216,6 +216,16 @@ export const pt: Dict = {
     saveFailed: (message: string) => `Não foi possível salvar a tarefa: ${message}`,
     noCalendar: "Esta conta não tem agenda em que você possa adicionar eventos",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "Encontrar um horário",
+    busy: (range: string) => `ocupado ${range}`,
+    free: "livre",
+    noData: "sem dados",
+    none: "Não há horário nos próximos 7 dias em que todos estejam livres",
+    unknown: (list: string) => `Disponibilidade desconhecida: ${list}`,
+    failed: (message: string) => `Não foi possível verificar a disponibilidade: ${message}`,
+  },
   meeting: {
     join: "Participar",
     joinTitle: (provider: string) => `Participar pelo ${provider}`,

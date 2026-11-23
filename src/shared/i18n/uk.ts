@@ -230,6 +230,16 @@ export const uk: Dict = {
     saveFailed: (message: string) => `Не вдалося зберегти завдання: ${message}`,
     noCalendar: "У цьому обліковому записі немає календаря, куди можна додати подію",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "Підібрати час",
+    busy: (range: string) => `зайнято ${range}`,
+    free: "вільно",
+    noData: "немає даних",
+    none: "У найближчі 7 днів немає часу, коли вільні всі",
+    unknown: (list: string) => `Зайнятість невідома: ${list}`,
+    failed: (message: string) => `Не вдалося перевірити зайнятість: ${message}`,
+  },
   meeting: {
     join: "Приєднатися",
     joinTitle: (provider: string) => `Приєднатися до зустрічі (${provider})`,

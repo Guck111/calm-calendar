@@ -206,6 +206,16 @@ export const bn: Dict = {
     saveFailed: (message: string) => `টাস্ক সংরক্ষণ করা যায়নি: ${message}`,
     noCalendar: "এই অ্যাকাউন্টে ইভেন্ট যোগ করার মতো কোনো ক্যালেন্ডার নেই",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "সময় খুঁজুন",
+    busy: (range: string) => `ব্যস্ত ${range}`,
+    free: "ফাঁকা",
+    noData: "তথ্য নেই",
+    none: "আগামী ৭ দিনে এমন কোনো সময় নেই যখন সবাই ফাঁকা",
+    unknown: (list: string) => `ব্যস্ততা অজানা: ${list}`,
+    failed: (message: string) => `ব্যস্ততা যাচাই করা যায়নি: ${message}`,
+  },
   meeting: {
     join: "যোগ দিন",
     joinTitle: (provider: string) => `${provider}-এ যোগ দিন`,

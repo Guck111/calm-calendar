@@ -230,6 +230,16 @@ export const be: Dict = {
     saveFailed: (message: string) => `Не ўдалося захаваць задачу: ${message}`,
     noCalendar: "У гэтым уліковым запісе няма календара, куды можна дадаць падзею",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "Падабраць час",
+    busy: (range: string) => `занята ${range}`,
+    free: "вольна",
+    noData: "няма даных",
+    none: "У бліжэйшыя 7 дзён няма часу, калі вольныя ўсе",
+    unknown: (list: string) => `Занятасць невядомая: ${list}`,
+    failed: (message: string) => `Не ўдалося праверыць занятасць: ${message}`,
+  },
   meeting: {
     join: "Падключыцца",
     joinTitle: (provider: string) => `Падключыцца да сустрэчы (${provider})`,

@@ -99,6 +99,8 @@ Last updated: 2026-11-24 (mutation tests of the unit tests: StrykerJS and cargo-
 - Google emails the guests about the new meeting, its changes and its cancellation, as on the Google Calendar website.
 - Answer an invitation in its card: "Going? Yes · No · Maybe", shown for someone else's meeting that this account is invited to. Only your own answer goes to Google (`attendeesOmitted`), the organizer gets Google's email; in a series the answer is for that occurrence.
 - Only the organizer can change the guest list; for someone else's meeting the field is hidden and the list is left alone.
+- Guests' availability, in the form of a timed event of your own (`src/model/find-time.ts`, `src/shared/lib/find-time.ts`, `src/ui/FindTime.tsx`). Needs the optional `calendar.events.freebusy` permission of the event's account: Google tells only the busy stretches of time, never what the events are. Next to each guest: "busy 14:00–15:00", "free" or "no data" for the time in the form. "no data" is a person Google does not tell about (another organization, a hidden calendar): never shown as free. The note follows the time in the form without a new request; Google is asked again when the guests or the day change, 0.4 s after the last change, and a late answer is dropped.
+- "Find a time" under the guests lists the nearest times when you and every guest with known time are free: as long as the event, starting on the hour or half hour, in the working hours and with the weekend choice of "Free time" (`calm.freeSlots`), from the day of the event but not before now, for 7 days, at most 3 a day and 6 in all. A click sets the time of the event. Your own busy time comes from each of your accounts that gave the permission. The event being edited does not block its own old time, for you or the guests. Guests with "no data" do not narrow the list and are named under it. An account without the permission is offered "Give access" when the button is pressed. Nothing of this is saved: it lives while the form is open.
 - A meeting that two of your accounts are invited to is shown once; its card says "Also in: <other account>". The copy you can edit is the one shown.
 
 ## Tasks
@@ -269,7 +271,7 @@ Command menu (`Ctrl+K`, also from a text field): one line for a date in words in
 
 ## Not there yet
 
-Planned next: finding a time by colleagues' availability (needs a new Google permission), tasks in the desktop widget and the tray agenda, creating subtasks, picking an existing Google Drive file from a list, Outlook accounts (not only .ics links), location suggestions and a map in the card, native-speaker review of the translations.
+Planned next: tasks in the desktop widget and the tray agenda, creating subtasks, picking an existing Google Drive file from a list, Outlook accounts (not only .ics links), location suggestions and a map in the card, native-speaker review of the translations.
 
 ## Tests
 

@@ -202,6 +202,16 @@ export const zh: Dict = {
     saveFailed: (message: string) => `无法保存任务：${message}`,
     noCalendar: "此账号没有可添加日程的日历",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "查找时间",
+    busy: (range: string) => `忙碌 ${range}`,
+    free: "空闲",
+    noData: "无数据",
+    none: "未来 7 天内没有所有人都空闲的时间",
+    unknown: (list: string) => `忙闲状态未知：${list}`,
+    failed: (message: string) => `无法查询忙闲状态：${message}`,
+  },
   meeting: {
     join: "加入",
     joinTitle: (provider: string) => `通过 ${provider} 加入`,

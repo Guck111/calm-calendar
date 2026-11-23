@@ -210,6 +210,16 @@ export const de: Dict = {
     saveFailed: (message: string) => `Aufgabe konnte nicht gespeichert werden: ${message}`,
     noCalendar: "In diesem Konto gibt es keinen Kalender, in den du Termine eintragen kannst",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "Zeit finden",
+    busy: (range: string) => `beschäftigt ${range}`,
+    free: "frei",
+    noData: "keine Daten",
+    none: "In den nächsten 7 Tagen gibt es keine Zeit, in der alle frei sind",
+    unknown: (list: string) => `Verfügbarkeit unbekannt: ${list}`,
+    failed: (message: string) => `Verfügbarkeit konnte nicht geprüft werden: ${message}`,
+  },
   meeting: {
     join: "Beitreten",
     joinTitle: (provider: string) => `Über ${provider} beitreten`,

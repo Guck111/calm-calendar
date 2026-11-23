@@ -210,6 +210,16 @@ export const fr: Dict = {
     saveFailed: (message: string) => `Impossible d’enregistrer la tâche : ${message}`,
     noCalendar: "Ce compte n’a aucun agenda où ajouter des événements",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "Trouver un créneau",
+    busy: (range: string) => `occupé ${range}`,
+    free: "libre",
+    noData: "pas de données",
+    none: "Aucun créneau dans les 7 prochains jours où tout le monde est libre",
+    unknown: (list: string) => `Disponibilité inconnue : ${list}`,
+    failed: (message: string) => `Impossible de vérifier les disponibilités : ${message}`,
+  },
   meeting: {
     join: "Rejoindre",
     joinTitle: (provider: string) => `Rejoindre avec ${provider}`,

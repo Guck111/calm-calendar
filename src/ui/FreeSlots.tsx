@@ -5,8 +5,8 @@ import { $events, $loadError, $loading } from "../model/events";
 import { freeSlotsRequested } from "../model/free";
 import { $cursor, $now, $view, nextClicked } from "../model/view";
 import { toTimeKey, viewDays } from "../shared/lib/date";
-import { formatFreeSlots, freeSlots, type FreeOptions } from "../shared/lib/free";
-import { readJson, writeJson } from "../shared/lib/storage";
+import { FREE_KEY as KEY, FREE_LENGTHS as LENGTHS, formatFreeSlots, freeSlots, readFreeOptions as readOptions, type FreeOptions } from "../shared/lib/free";
+import { writeJson } from "../shared/lib/storage";
 import { copyText } from "../shared/lib/clipboard";
 import { Button } from "./Button";
 import { Clock, Close } from "./icons";
@@ -14,22 +14,6 @@ import s from "./Settings.module.css";
 import p from "./Popup.module.css";
 import f from "./FreeSlots.module.css";
 
-const KEY = "calm.freeSlots";
-const DEFAULT: FreeOptions = { from: 9 * 60, to: 18 * 60, minLength: 30, weekends: false };
-const LENGTHS = [15, 30, 60, 90, 120];
-
-const readOptions = (): FreeOptions => {
-  const o = readJson<Partial<FreeOptions>>(KEY, DEFAULT);
-  const minutes = (v: unknown, d: number) => (typeof v === "number" && v >= 0 && v <= 24 * 60 ? v : d);
-  const from = minutes(o.from, DEFAULT.from);
-  const to = minutes(o.to, DEFAULT.to);
-  return {
-    from: from < to ? from : DEFAULT.from,
-    to: from < to ? to : DEFAULT.to,
-    minLength: LENGTHS.includes(o.minLength as number) ? (o.minLength as number) : DEFAULT.minLength,
-    weekends: o.weekends === true,
-  };
-};
 
 /** «09:30» → 570 */
 const minutesOf = (key: string): number => {

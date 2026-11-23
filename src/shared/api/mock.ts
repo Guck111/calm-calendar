@@ -352,6 +352,29 @@ const flatten = (list: Json[], before: Date): Json[] => {
 
 const FAR = new Date(2100, 0, 1);
 
+/** Busy time of a person, as Google's freeBusy tells it. My own accounts are busy with their timed events;
+ *  anna@example.com is busy 14:00–15:00 on weekdays; Google does not tell about people at unknown.test;
+ *  everyone else is free */
+const mockBusy = (id: string, from: Date, to: Date): Json => {
+  if (id.endsWith("@unknown.test")) return { errors: [{ domain: "global", reason: "notFound" }], busy: [] };
+  const busy: { start: string; end: string }[] = [];
+  if (id === ME || id === WORK) {
+    for (const c of calendars.filter((x) => ownerOf(x.id) === id)) {
+      for (const e of flatten(events[c.id] ?? [], to)) {
+        if (!(e.start as Time).dateTime || e.status === "cancelled" || e.transparency === "transparent") continue;
+        if (endOf(e) > from && startOf(e) < to) busy.push({ start: startOf(e).toISOString(), end: endOf(e).toISOString() });
+      }
+    }
+  } else if (id === "anna@example.com") {
+    for (let d = startOfDay(from); d < to; d = addDays(d, 1)) {
+      if (d.getDay() === 0 || d.getDay() === 6) continue;
+      const at = (h: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h).toISOString();
+      busy.push({ start: at(14), end: at(15) });
+    }
+  }
+  return { busy: busy.sort((a, b) => a.start.localeCompare(b.start)) };
+};
+
 /** Google Meet request (conferenceData.createRequest): Google creates the meeting and returns the link.
  *  Without conferenceDataVersion=1 Google silently skips the request */
 const withMeet = (body: Json | undefined, q: Record<string, string>): Json | undefined => {
@@ -382,6 +405,11 @@ const google = (
   if (feature && !features.includes(feature)) throw { kind: "no_access", message: "mock" };
   if (path.startsWith("/tasks/v1/")) return googleTasks(account, method, path, q, body);
   if (path.startsWith("/drive/v3/files/")) return googleDrive(method, path, body);
+  if (path === "/calendar/v3/freeBusy" && method === "POST") {
+    const [from, to] = [new Date(String(body?.timeMin)), new Date(String(body?.timeMax))];
+    const ids = ((body?.items as { id: string }[] | undefined) ?? []).map((i) => i.id);
+    return { calendars: Object.fromEntries(ids.map((id) => [id, mockBusy(id, from, to)])) };
+  }
   if (path === "/calendar/v3/users/me/calendarList") {
     return { items: calendars.filter((c) => ownerOf(c.id) === account) };
   }

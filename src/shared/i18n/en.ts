@@ -207,6 +207,16 @@ export const en: Dict = {
     saveFailed: (message: string) => `Couldn't save the task: ${message}`,
     noCalendar: "This account has no calendar you can add events to",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "Find a time",
+    busy: (range: string) => `busy ${range}`,
+    free: "free",
+    noData: "no data",
+    none: "No time in the next 7 days when everyone is free",
+    unknown: (list: string) => `Availability unknown: ${list}`,
+    failed: (message: string) => `Couldn't check availability: ${message}`,
+  },
   meeting: {
     join: "Join",
     joinTitle: (provider: string) => `Join with ${provider}`,

@@ -205,6 +205,16 @@ export const hi: Dict = {
     saveFailed: (message: string) => `टास्क सहेजा नहीं जा सका: ${message}`,
     noCalendar: "इस खाते में ऐसा कोई कैलेंडर नहीं है जिसमें इवेंट जोड़े जा सकें",
   },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "समय खोजें",
+    busy: (range: string) => `व्यस्त ${range}`,
+    free: "खाली",
+    noData: "कोई डेटा नहीं",
+    none: "अगले 7 दिनों में ऐसा कोई समय नहीं जब सब खाली हों",
+    unknown: (list: string) => `उपलब्धता अज्ञात: ${list}`,
+    failed: (message: string) => `उपलब्धता जाँची नहीं जा सकी: ${message}`,
+  },
   meeting: {
     join: "जुड़ें",
     joinTitle: (provider: string) => `${provider} से जुड़ें`,
