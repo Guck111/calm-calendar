@@ -3,8 +3,10 @@
 import { createEvent, createStore } from "effector";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { quickFocusRequested } from "./quick";
+import { taskOpened } from "./tasks";
 
 const PINNED_KEY = "calm.sidebar";
+const MODE_KEY = "calm.sidebarMode";
 /** below this the period title would not fit next to the panel */
 const NARROW = "(max-width: 960px)";
 
@@ -28,6 +30,21 @@ const $state = createStore<State>({
   .on(sidebarClosed, (s) => ({ ...s, pulledOut: false }))
   // the quick add field lives in the panel
   .on(quickFocusRequested, (s) => (s.narrow ? { ...s, pulledOut: true } : { ...s, pinned: true }));
+
+/** what the panel lists under the mini month */
+export type SidebarMode = "calendars" | "tasks";
+export const sidebarModeChanged = createEvent<SidebarMode>();
+/** show the tasks, bringing the panel on screen if it is hidden (Ctrl+K, a task opened from the calendar) */
+export const tasksPanelRequested = createEvent();
+
+export const $sidebarMode = createStore<SidebarMode>(readJson<unknown>(MODE_KEY, "calendars") === "tasks" ? "tasks" : "calendars")
+  .on(sidebarModeChanged, (_, mode) => mode)
+  .on(tasksPanelRequested, () => "tasks");
+$sidebarMode.updates.watch((mode) => writeJson(MODE_KEY, mode));
+
+$state.on(tasksPanelRequested, (s) => (s.narrow ? { ...s, pulledOut: true } : { ...s, pinned: true }));
+// a task is edited in the panel
+taskOpened.watch((key) => key !== null && tasksPanelRequested());
 
 $state.map((s) => s.pinned).watch((pinned) => writeJson(PINNED_KEY, pinned));
 

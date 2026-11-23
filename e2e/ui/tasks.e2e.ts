@@ -1,0 +1,194 @@
+// Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
+import type { Locator, Page } from "@playwright/test";
+import type { en } from "../../src/shared/i18n/en";
+import { test, expect, openApp } from "./fixtures";
+
+type Dict = typeof en;
+
+const panel = (page: Page) => page.locator("aside");
+
+/** the side panel shows tasks instead of calendars */
+const openTasks = async (page: Page, t: Dict) => {
+  await openApp(page);
+  await panel(page).getByRole("tab", { name: t.tasks.title }).click();
+};
+
+/** a task list with its tasks, by the list's name */
+const list = (page: Page, name: string) => panel(page).locator("[data-task-list]").filter({ has: page.getByText(name, { exact: true }) });
+
+const row = (scope: Page | Locator, title: string) => scope.locator("li").filter({ hasText: title }).first();
+
+/** titles of the open tasks of a list, top to bottom */
+const openTitles = (page: Page, name: string) => list(page, name).locator("[data-open-tasks] > li [data-task-title]").allInnerTexts();
+
+test("the tasks tab shows the lists of every account and is remembered", async ({ page, t }) => {
+  await openTasks(page, t);
+  const tasksTab = panel(page).getByRole("tab", { name: t.tasks.title });
+  await expect(tasksTab).toHaveAttribute("aria-selected", "true");
+  await expect(panel(page).getByRole("group", { name: "me@example.com" })).toContainText("My Tasks");
+  await expect(panel(page).getByRole("group", { name: "me@example.com" })).toContainText("Home");
+  await expect(panel(page).getByRole("group", { name: "work@example.com" })).toContainText("Office");
+  expect(await openTitles(page, "My Tasks")).toEqual([
+    "Book flights to Lisbon",
+    "Renew passport",
+    "Call the bank",
+    "Plan the birthday party",
+    "Order the cake",
+    "Send invitations",
+  ]);
+  // the mini month and "Create" stay where they were
+  await expect(panel(page).getByRole("button", { name: t.sidebar.create })).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: t.common.nextMonth })).toBeVisible();
+
+  await page.reload();
+  await expect(tasksTab).toHaveAttribute("aria-selected", "true");
+  await expect(list(page, "Home")).toBeVisible();
+
+  await panel(page).getByRole("tab", { name: t.tasks.calendarsTab }).click();
+  await expect(panel(page).getByText("Personal", { exact: true })).toBeVisible();
+  await expect(panel(page).locator("[data-task-list]")).toHaveCount(0);
+});
+
+test("a subtask stands indented under its task; a task shows its day, an overdue one in red", async ({ page, t }) => {
+  await openTasks(page, t);
+  const parent = row(list(page, "My Tasks"), "Plan the birthday party");
+  const child = row(list(page, "My Tasks"), "Order the cake");
+  await expect(child).toHaveAttribute("data-depth", "1");
+  const [a, b] = [await parent.getByRole("checkbox").boundingBox(), await child.getByRole("checkbox").boundingBox()];
+  expect(b!.x).toBeGreaterThan(a!.x + 8);
+
+  await expect(row(list(page, "Home"), "Buy groceries").locator("[data-task-due]")).toHaveText(t.common.today);
+  await expect(row(list(page, "My Tasks"), "Book flights to Lisbon").locator("[data-task-due]")).toHaveText(t.common.tomorrow);
+  const overdue = row(list(page, "My Tasks"), "Call the bank").locator("[data-task-due]");
+  await expect(overdue).toHaveAttribute("data-overdue", "true");
+  await expect(row(list(page, "My Tasks"), "Renew passport").locator("[data-task-due]")).toHaveCount(0);
+});
+
+test("Enter in \"New task\" adds the task first in its list", async ({ page, t }) => {
+  await openTasks(page, t);
+  const field = list(page, "Home").getByPlaceholder(t.tasks.add);
+  await field.fill("Water the plants");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect.poll(() => openTitles(page, "Home")).toEqual(["Water the plants", "Buy groceries", "Fix the kitchen tap"]);
+  // the keys of the calendar do not fire while typing a task
+  await field.pressSequentially("dm");
+  await expect(page.getByRole("tab", { name: t.toolbar.views.week })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a ticked task moves to Completed, and un-ticking brings it back", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  const completed = mine.locator("details");
+  await expect(completed.locator("summary")).toHaveText(t.tasks.completed(1));
+  await mine.getByRole("checkbox", { name: t.tasks.done("Call the bank") }).click();
+  await expect(completed.locator("summary")).toHaveText(t.tasks.completed(2));
+  expect(await openTitles(page, "My Tasks")).not.toContain("Call the bank");
+
+  await completed.locator("summary").click();
+  await expect(completed.getByText("Call the bank")).toBeVisible();
+  await completed.getByRole("checkbox", { name: t.tasks.undone("Call the bank") }).click();
+  await expect(completed.locator("summary")).toHaveText(t.tasks.completed(1));
+  await expect.poll(() => openTitles(page, "My Tasks")).toContain("Call the bank");
+});
+
+test("a click on a task opens it for editing: title, notes and day", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+  const title = mine.getByRole("textbox", { name: t.tasks.name });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("Renew passport");
+  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
+  await title.fill("Renew the passport");
+  await mine.getByLabel(t.tasks.due).fill("2026-11-11");
+  await title.press("Enter");
+  const changed = row(mine, "Renew the passport");
+  await expect(changed.locator("[data-task-due]")).toHaveText(t.common.today);
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+
+  // Esc leaves the task as it was; "No date" takes the day away
+  await mine.getByRole("button", { name: "Renew the passport", exact: true }).click();
+  await mine.getByRole("textbox", { name: t.tasks.name }).fill("Something else");
+  await page.keyboard.press("Escape");
+  await expect(row(mine, "Renew the passport")).toBeVisible();
+  await mine.getByRole("button", { name: "Renew the passport", exact: true }).click();
+  await mine.getByRole("button", { name: t.tasks.noDue }).click();
+  await mine.getByRole("button", { name: t.common.save }).click();
+  await expect(row(mine, "Renew the passport").locator("[data-task-due]")).toHaveCount(0);
+});
+
+test("Delete asks a second time", async ({ page, t }) => {
+  await openTasks(page, t);
+  const home = list(page, "Home");
+  await home.getByRole("button", { name: "Fix the kitchen tap", exact: true }).click();
+  await home.getByRole("button", { name: t.tasks.delete, exact: true }).click();
+  await expect(home.getByRole("textbox", { name: t.tasks.name })).toHaveValue("Fix the kitchen tap");
+  await home.getByRole("button", { name: t.tasks.confirmDelete, exact: true }).click();
+  await expect.poll(() => openTitles(page, "Home")).toEqual(["Buy groceries"]);
+});
+
+test("completed tasks: delete one, clear them all", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("checkbox", { name: t.tasks.done("Call the bank") }).click();
+  const completed = mine.locator("details");
+  await completed.locator("summary").click();
+  await completed.getByRole("button", { name: t.tasks.deleteTask("Pay rent") }).click();
+  await expect(completed.locator("summary")).toHaveText(t.tasks.completed(1));
+  await expect(completed.getByText("Pay rent")).toHaveCount(0);
+
+  await completed.getByRole("button", { name: t.tasks.clearCompleted }).click();
+  await expect(completed.getByText("Call the bank")).toBeVisible();
+  await completed.getByRole("button", { name: t.tasks.confirmClear }).click();
+  await expect(mine.locator("details")).toHaveCount(0);
+  // nothing came back after the list was read again
+  await page.waitForTimeout(800);
+  await expect(mine.locator("details")).toHaveCount(0);
+});
+
+test.describe("an account that has not allowed tasks", () => {
+  test.use({ storage: { mockFeatures: [] } });
+
+  test("is asked for access, and the tasks come after it", async ({ page, t }) => {
+    await openTasks(page, t);
+    const mine = panel(page).getByRole("group", { name: "me@example.com" });
+    await expect(mine).toContainText(t.access.tasks);
+    await expect(panel(page).locator("[data-task-list]")).toHaveCount(0);
+    await mine.getByRole("button", { name: t.access.give }).click();
+    await expect(list(page, "My Tasks")).toBeVisible();
+    await expect(panel(page).getByText(t.access.tasks)).toHaveCount(0);
+  });
+});
+
+test("without a network a tick goes back and the reason is shown", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await expect(row(mine, "Call the bank")).toBeVisible();
+  await page.evaluate(() => ((globalThis as unknown as { calmMock: { outage: string } }).calmMock.outage = "network"));
+  await mine.getByRole("checkbox", { name: t.tasks.done("Call the bank") }).click();
+  await expect(page.getByText(t.tasks.saveFailed(t.errors.network))).toBeVisible();
+  await expect.poll(() => openTitles(page, "My Tasks")).toContain("Call the bank");
+  await expect(mine.locator("details summary")).toHaveText(t.tasks.completed(1));
+});
+
+test("Ctrl+K: \"Tasks\" opens the tasks in the panel", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill(t.tasks.title);
+  await page.getByRole("option", { name: t.tasks.title, exact: true }).click();
+  await expect(panel(page).getByRole("tab", { name: t.tasks.title })).toHaveAttribute("aria-selected", "true");
+  await expect(list(page, "My Tasks")).toBeVisible();
+});
+
+test.describe("Arabic", () => {
+  test.use({ lang: "ar" });
+
+  test("the panel is mirrored: the tick is at the start of the line, on the right", async ({ page, t }) => {
+    await openTasks(page, t);
+    const first = panel(page).locator("[data-open-tasks] > li").first();
+    const tick = await first.getByRole("checkbox").boundingBox();
+    const title = await first.locator("[data-task-title]").boundingBox();
+    expect(tick!.x).toBeGreaterThan(title!.x + title!.width - 1);
+  });
+});

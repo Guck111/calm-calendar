@@ -71,7 +71,7 @@ test.describe("narrow window", () => {
     await page.setViewportSize({ width: 1000, height: 700 });
     await openApp(page);
     await expect(page.locator("aside")).toBeVisible();
-    await expect(page.getByRole("tablist")).toBeHidden();
+    await expect(page.getByRole("tablist", { name: t.toolbar.view })).toBeHidden();
     await expectToolbarFits(page);
 
     await page.keyboard.press("w");
@@ -118,19 +118,19 @@ test.describe("the toolbar follows the calendar panel, not the window", () => {
     await page.setViewportSize({ width: 1320, height: 800 });
     await openApp(page);
     await expect(page.locator("aside")).toBeVisible();
-    await expect(page.getByRole("tablist")).toBeHidden();
+    await expect(page.getByRole("tablist", { name: t.toolbar.view })).toBeHidden();
     await expectToolbarFits(page);
 
     await page.getByRole("button", { name: t.toolbar.sidebar }).click();
     await expect(page.locator("aside")).toBeHidden();
-    await expect(page.getByRole("tablist")).toBeVisible();
+    await expect(page.getByRole("tablist", { name: t.toolbar.view })).toBeVisible();
     await expectToolbarFits(page);
   });
 });
 
 test("wide window: the button hides the side panel, the choice survives a restart, + creates", async ({ page, t }) => {
   await openApp(page);
-  await expect(page.getByRole("tablist")).toBeVisible();
+  await expect(page.getByRole("tablist", { name: t.toolbar.view })).toBeVisible();
   const main = page.locator("main");
   const widthBefore = (await main.boundingBox())!.width;
   const toggle = page.getByRole("button", { name: t.toolbar.sidebar });

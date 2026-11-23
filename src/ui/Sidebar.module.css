@@ -180,6 +180,55 @@
   gap: 2px;
 }
 
+/* the heading of the list and the two icons that switch it between calendars and tasks */
+.lists {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.modeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modeRow .heading {
+  margin-block-end: 0;
+}
+
+.modes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.modeTab {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.modeTab:hover {
+  color: var(--text);
+}
+
+.modeTab.modeOn {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
 .heading {
   margin: 0 0 4px 4px;
   font-size: 12px;

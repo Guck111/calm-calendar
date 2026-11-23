@@ -6,6 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### New
 
+- **Google Tasks in the side panel**: two icons under the mini month switch the panel between calendars and tasks. Tasks of every account, by list: tick one to complete it, add a new one, click a task to change its title, notes and day, or delete it. Completed tasks fold under their list, where you can bring one back, delete one or clear them all. Needs the new optional permission for Google Tasks.
 - **Permissions one by one**: the Google sign-in page now shows a separate checkbox for each permission. Only the two calendar ones are needed. Tasks, files in Google Drive and guests' availability are optional: leave any of them unticked and the rest of the app works; "Give access" next to the feature asks for it later.
 
 ## 0.14.2 — 2026-11-27

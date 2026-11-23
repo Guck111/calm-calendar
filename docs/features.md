@@ -12,6 +12,7 @@ Last updated: 2026-11-24 (mutation tests of the unit tests: StrykerJS and cargo-
 - [Recurring events](#recurring-events)
 - [Time zones](#time-zones)
 - [Guests and shared meetings](#guests-and-shared-meetings)
+- [Tasks](#tasks)
 - [Travel time](#travel-time)
 - [Free time](#free-time)
 - [Holidays and week numbers](#holidays-and-week-numbers)
@@ -96,6 +97,21 @@ Last updated: 2026-11-24 (mutation tests of the unit tests: StrykerJS and cargo-
 - Answer an invitation in its card: "Going? Yes · No · Maybe", shown for someone else's meeting that this account is invited to. Only your own answer goes to Google (`attendeesOmitted`), the organizer gets Google's email; in a series the answer is for that occurrence.
 - Only the organizer can change the guest list; for someone else's meeting the field is hidden and the list is left alone.
 - A meeting that two of your accounts are invited to is shown once; its card says "Also in: <other account>". The copy you can edit is the one shown.
+
+## Tasks
+
+Google Tasks of every account that gave the optional `tasks` permission (`src/model/tasks.ts`, `src/shared/api/tasks.ts`, `src/ui/TaskPanel.tsx`).
+
+- Two icons under the mini month switch the side panel between calendars and tasks, as in the macOS calendar; the choice is remembered (`calm.sidebarMode`). "Create", quick add, the mini month and "Add account" stay in both. Ctrl+K → "Tasks" opens the tasks, also when the panel is hidden.
+- Tasks are grouped by account, then by task list, in Google's order. A subtask stands indented under its task; subtasks can be ticked, edited and deleted, but not created or moved under another task.
+- A task shows its day at the end of the line ("Today", "Tomorrow" or a short date); a day that has passed is red. Google keeps only the date of a task, never a time: the date is shown as Google stores it, without a time zone.
+- "New task" under each list: Enter adds the task first in the list, as Google does.
+- The round tick completes a task. It moves to "Completed (N)" under its list, folded by default; a tick there brings it back, the cross deletes that one task, "Clear completed" deletes them all (asks a second time). Completed tasks are read for the last 30 days.
+- A click on a task opens it in place: title, notes, day ("No date" takes the day away), "Delete" (asks a second time). Enter, "Save" and moving on to something else save; Esc leaves the task as it was.
+- Every change shows at once and then goes to Google; if Google refuses or there is no network, the task goes back and the error bar says why. An answer that arrives after a newer change or after a sign-out is dropped.
+- Without a network the last saved lists are shown, as for events.
+- An account that has not given the permission shows what it is for and "Give access" instead of its lists.
+- The checkbox next to a list's name switches its tasks on and off in the calendar (`calm.taskListVisibility`).
 
 ## Travel time
 
@@ -253,6 +269,6 @@ Planned next: Google Tasks, attaching a file from the computer through Google Dr
 ## Tests
 
 - Unit tests (`npm test`, `cargo test`), including property tests on random inputs (fast-check, proptest) and tests of single interface components (Testing Library).
-- Interface tests in Chrome on mock data with a fixed clock, on every push (`e2e/ui`, README → Checks).
+- Interface tests in Chrome on mock data with a fixed clock, on every push (`e2e/ui`, README → Checks). The mock data has Google Tasks too: two lists in the personal account, one in the work one; `calm.mockFeatures` in localStorage starts the accounts without optional permissions.
 - Tests of the real app on Windows under Edge WebDriver, without Google: main window, widget, hard-to-miss alert, tray agenda, the log without personal data (`e2e/app`, on pull requests that change the app and weekly).
 - Mutation tests of the unit tests: StrykerJS for TypeScript, cargo-mutants for Rust; on pull requests and weekly; a surviving Rust mutant in a pull request's changed lines fails the check (README → Mutation tests).
