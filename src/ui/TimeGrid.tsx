@@ -19,10 +19,14 @@ import {
   minutesOfDay,
   startOfDay,
   viewDays,
+  toDateKey,
+  addMinutes,
 } from "../shared/lib/date";
 import { eventsForDay, isAllDayLike, layoutDay } from "../shared/lib/layout";
 import { tasksForDay } from "../shared/lib/tasks";
 import { $gridTasks } from "../model/tasks";
+import { $taskDragging, $taskDrop } from "../model/task-drag";
+import { TASK_EVENT_MINUTES } from "../shared/lib/task-drop";
 import { TaskChip, byDone } from "./TaskChip";
 import { zoneHours, zoneLabel, zoneShort } from "../shared/lib/tz";
 import { $secondZone } from "../model/zones";
@@ -75,6 +79,7 @@ export const TimeGrid = () => {
   ]);
   const days = viewDays(view, cursor);
   const tasks = useUnit($gridTasks);
+  const [taskDragging, taskDrop] = useUnit([$taskDragging, $taskDrop]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -161,7 +166,8 @@ export const TimeGrid = () => {
 
   const allDayRows = days.map((d) => eventsForDay(shown, d).filter(isAllDayLike));
   const taskRows = days.map((d) => tasksForDay(tasks, d).sort(byDone));
-  const hasAllDay = allDayRows.some((r) => r.length) || taskRows.some((r) => r.length);
+  // a task being dragged needs the row to land on, also in a week that has nothing in it
+  const hasAllDay = taskDragging || allDayRows.some((r) => r.length) || taskRows.some((r) => r.length);
   const columns = { gridTemplateColumns: `repeat(${gutters}, ${GUTTER}px) repeat(${days.length}, minmax(0, 1fr))` };
   // the second time zone offset is taken for today if it's on screen, otherwise for the first day
   const refDay = days.find((d) => isSameDay(d, today)) ?? days[0];
@@ -197,7 +203,12 @@ export const TimeGrid = () => {
             {t.common.allDayLower}
           </div>
           {allDayRows.map((list, i) => (
-            <div key={days[i].getTime()} className={s.allDayCell}>
+            <div
+              key={days[i].getTime()}
+              className={cx(s.allDayCell, taskDrop?.kind === "day" && taskDrop.day === toDateKey(days[i]) && s.dropOver)}
+              data-drop-day={toDateKey(days[i])}
+              data-drop-over={taskDrop?.kind === "day" && taskDrop.day === toDateKey(days[i])}
+            >
               {list.map((e) => (
                 <button
                   key={e.key}
@@ -239,7 +250,26 @@ export const TimeGrid = () => {
           {days.map((day) => {
             const isToday = isSameDay(day, today);
             return (
-              <div key={day.getTime()} className={cx(s.column, isToday && s.todayColumn)} onClick={onColumnClick(day)}>
+              <div
+                key={day.getTime()}
+                className={cx(s.column, isToday && s.todayColumn)}
+                onClick={onColumnClick(day)}
+                // a dragged task dropped here becomes an event at that time
+                data-drop-time={toDateKey(day)}
+              >
+                {taskDrop?.kind === "time" && taskDrop.day === toDateKey(day) && (
+                  <div
+                    className={s.taskGhost}
+                    data-task-ghost=""
+                    style={{
+                      top: `${(taskDrop.minutes / MINUTES_IN_DAY) * 100}%`,
+                      height: `${(TASK_EVENT_MINUTES / MINUTES_IN_DAY) * 100}%`,
+                    }}
+                  >
+                    {formatTime(addMinutes(startOfDay(day), taskDrop.minutes))}–
+                    {formatTime(addMinutes(startOfDay(day), taskDrop.minutes + TASK_EVENT_MINUTES))}
+                  </div>
+                )}
                 {layoutDay(shown, day).map(({ event, startMin, endMin, column, columns: count }) => {
                   const short = endMin - startMin < 45;
                   const canDrag = editable.has(event.calendarId);

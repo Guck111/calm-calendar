@@ -25,6 +25,7 @@ import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
 import { GiveAccess } from "./GiveAccess";
 import { Check, Close, Plus } from "./icons";
+import { useTaskDrag } from "./useTaskDrag";
 import side from "./Sidebar.module.css";
 import s from "./TaskPanel.module.css";
 
@@ -133,6 +134,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
 const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
   const [toggle, open, openKey, today] = useUnit([taskToggled, taskOpened, $openTask, $today]);
   const editing = openKey === task.key;
+  const startDrag = useTaskDrag();
   return (
     <li className={cx(s.row, depth === 1 && s.sub, editing && s.editing)} data-depth={depth}>
       <TaskCheck task={task} onToggle={() => toggle(task.key)} />
@@ -140,7 +142,14 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
         <TaskEditor task={task} />
       ) : (
         <>
-          <button type="button" className={s.title} data-task-title="" onClick={() => open(task.key)} title={titleOf(task)}>
+          <button
+            type="button"
+            className={s.title}
+            data-task-title=""
+            onClick={() => open(task.key)}
+            onPointerDown={startDrag(task)}
+            title={titleOf(task)}
+          >
             {titleOf(task)}
           </button>
           {task.due && (

@@ -67,3 +67,28 @@
   color: var(--text-2);
   white-space: nowrap;
 }
+
+/* the task under the pointer while it is dragged */
+.dragged {
+  position: fixed;
+  inset-block-start: 0;
+  left: 0;
+  z-index: 50;
+  max-width: 240px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+:global(body).draggingTask {
+  user-select: none;
+  cursor: grabbing;
+}

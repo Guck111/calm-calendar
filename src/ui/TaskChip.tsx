@@ -4,6 +4,7 @@ import type { Task } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
 import { cx } from "./Button";
 import { TaskCheck } from "./TaskPanel";
+import { useTaskDrag } from "./useTaskDrag";
 import s from "./TaskChip.module.css";
 
 type Props = {
@@ -16,12 +17,13 @@ type Props = {
  *  in the side panel. Unlike an event it has no fill: it is something to do, not time that is taken */
 export const TaskChip = ({ task, line }: Props) => {
   const [toggle, open] = useUnit([taskToggled, taskOpened]);
+  const startDrag = useTaskDrag();
   const title = task.title || t.common.untitled;
   return (
     <div className={cx(s.chip, line && s.line, task.completed && s.done)} data-task-key={task.key} data-done={task.completed}>
       <TaskCheck task={task} onToggle={() => toggle(task.key)} />
       {line && <span className={s.kind}>{t.tasks.label}</span>}
-      <button type="button" className={s.title} onClick={() => open(task.key)} title={title}>
+      <button type="button" className={s.title} onClick={() => open(task.key)} onPointerDown={startDrag(task)} title={title}>
         {title}
       </button>
     </div>

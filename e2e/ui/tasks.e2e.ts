@@ -1,7 +1,7 @@
 // Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
-import { test, expect, openApp, dayOfBlock } from "./fixtures";
+import { test, expect, openApp, dayOfBlock, rangeText } from "./fixtures";
 
 type Dict = typeof en;
 
@@ -272,4 +272,108 @@ test.describe("no account allowed tasks", () => {
     await openApp(page);
     await expect(page.locator("main [data-task-key]")).toHaveCount(0);
   });
+});
+
+// --- dragging a task ---
+
+const center = async (target: Locator) => {
+  const box = (await target.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** press on a task, move to a point in a few steps (as a hand does), and stay there with the button down */
+const dragTo = async (page: Page, from: Locator, to: { x: number; y: number }) => {
+  const start = await center(from);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 6, start.y + 6, { steps: 2 });
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+};
+
+const dayCell = (page: Page, day: string) => page.locator(`main [data-drop-day="${day}"]`);
+
+test("a task from the panel dropped on a day of the all-day row gets that day", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await dragTo(page, mine.getByRole("button", { name: "Renew passport", exact: true }), await center(dayCell(page, "2026-11-13")));
+  // the task follows the pointer and the day under it is marked
+  await expect(page.locator("[data-task-drag]")).toHaveText("Renew passport");
+  await expect(dayCell(page, "2026-11-13")).toHaveAttribute("data-drop-over", "true");
+  await page.mouse.up();
+  await expect(page.locator("[data-task-drag]")).toHaveCount(0);
+  await expect(row(mine, "Renew passport").locator("[data-task-due]")).toHaveText("Fri 13 Nov");
+  expect(await dayOfBlock(page, chip(page, "Renew passport"))).toBe("13");
+  // the drag was not a click: the task is not open for editing
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+});
+
+test("the all-day row is there to drop on even when the week has nothing in it", async ({ page, t }) => {
+  await openTasks(page, t);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("main header h2")).toHaveText("16 – 22 November 2026");
+  await expect(dayCell(page, "2026-11-18")).toHaveCount(0);
+  const mine = list(page, "My Tasks");
+  const title = mine.getByRole("button", { name: "Send invitations", exact: true });
+  const start = await center(title);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 8, start.y + 8, { steps: 2 });
+  await expect(dayCell(page, "2026-11-18")).toBeVisible();
+  await page.mouse.move((await center(dayCell(page, "2026-11-18"))).x, (await center(dayCell(page, "2026-11-18"))).y, { steps: 8 });
+  await page.mouse.up();
+  await expect(chip(page, "Send invitations")).toBeVisible();
+  expect(await dayOfBlock(page, chip(page, "Send invitations"))).toBe("18");
+});
+
+test("Month: a task moves from its day to another", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("m");
+  await dragTo(page, chip(page, "Call the bank").getByRole("button", { name: "Call the bank", exact: true }), await center(dayCell(page, "2026-11-18")));
+  await page.mouse.up();
+  await expect(dayCell(page, "2026-11-18").locator("[data-task-key]")).toHaveText(/Call the bank/);
+  await expect(dayCell(page, "2026-11-09").locator("[data-task-key]").filter({ hasText: "Call the bank" })).toHaveCount(0);
+  await expect(panel(page).getByRole("tab", { name: t.tasks.title })).toHaveAttribute("aria-selected", "false");
+});
+
+test("a task dropped into the time grid becomes an hour-long event, and the task gets that day", async ({ page, t }) => {
+  await openTasks(page, t);
+  const home = list(page, "Home");
+  const column = (await page.locator('main [data-drop-time="2026-11-11"]').boundingBox())!;
+  // a little below the 14:00 line of Wednesday
+  const at = { x: column.x + column.width / 2, y: column.y + (column.height * 14) / 24 + 4 };
+  await dragTo(page, home.getByRole("button", { name: "Fix the kitchen tap", exact: true }), at);
+  const ghost = page.locator("main [data-task-ghost]");
+  await expect(ghost).toBeVisible();
+  await expect(ghost).toContainText(await rangeText(page, 11, [14, 0], [15, 0]));
+  await page.mouse.up();
+  // the task of the same name stands in the all-day row: the event is the block in the day column
+  const block = page.locator("main button[data-event-key]").filter({ hasText: "Fix the kitchen tap" });
+  await expect(block).toBeVisible();
+  await expect(block).toHaveAttribute("title", new RegExp(await rangeText(page, 11, [14, 0], [15, 0])));
+  expect(await dayOfBlock(page, block)).toBe("11");
+  // the task stays, on the day of the event
+  await expect(row(home, "Fix the kitchen tap").locator("[data-task-due]")).toHaveText(t.common.today);
+  await expect(chip(page, "Fix the kitchen tap")).toBeVisible();
+});
+
+test("Esc while dragging leaves everything as it was", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await dragTo(page, mine.getByRole("button", { name: "Renew passport", exact: true }), await center(dayCell(page, "2026-11-13")));
+  await expect(page.locator("[data-task-drag]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-task-drag]")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(row(mine, "Renew passport").locator("[data-task-due]")).toHaveCount(0);
+  await expect(chip(page, "Renew passport")).toHaveCount(0);
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+});
+
+test("a completed task stays where it is", async ({ page }) => {
+  await openApp(page);
+  const done = chip(page, "Pay rent");
+  await dragTo(page, done.locator("span, button").last(), await center(dayCell(page, "2026-11-13")));
+  await expect(page.locator("[data-task-drag]")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await dayOfBlock(page, chip(page, "Pay rent"))).toBe("9");
 });

@@ -27,6 +27,7 @@ import { eventElement, useEventKeys } from "./useEventKeys";
 import { EventEditor } from "../ui/EventEditor";
 import { CommandMenu } from "../ui/CommandMenu";
 import { UndoToast } from "../ui/UndoToast";
+import { TaskDragLayer } from "../ui/TaskDragLayer";
 import { Welcome } from "../ui/Welcome";
 import { RateCard } from "../ui/RateCard";
 import { Shortcuts } from "../ui/Shortcuts";
@@ -203,6 +204,7 @@ export const App = () => {
       </main>
       <EventEditor />
       <UndoToast />
+      <TaskDragLayer />
       <Welcome />
       <RateCard />
       <CommandMenu />

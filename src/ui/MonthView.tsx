@@ -18,10 +18,12 @@ import {
   startOfDay,
   weekdayIndex,
   weekdayLabels,
+  toDateKey,
 } from "../shared/lib/date";
 import { eventsForDay, isAllDayLike } from "../shared/lib/layout";
 import { tasksForDay } from "../shared/lib/tasks";
 import { $gridTasks } from "../model/tasks";
+import { $taskDrop } from "../model/task-drag";
 import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
@@ -40,6 +42,7 @@ export const MonthView = () => {
   ]);
   const [openEvent, openDay, createAt] = useUnit([eventOpened, dayOpened, slotClicked]);
   const tasks = useUnit($gridTasks);
+  const drop = useUnit($taskDrop);
   const days = monthGrid(cursor);
 
   const onCellClick = (day: Date) => (e: MouseEvent) => {
@@ -90,8 +93,11 @@ export const MonthView = () => {
           return (
             <div
               key={day.getTime()}
-              className={cx(s.cell, !isSameMonth(day, cursor) && s.outside)}
+              className={cx(s.cell, !isSameMonth(day, cursor) && s.outside, drop?.day === toDateKey(day) && s.dropOver)}
               onClick={onCellClick(day)}
+              // a dragged task dropped here gets this day
+              data-drop-day={toDateKey(day)}
+              data-drop-over={drop?.day === toDateKey(day)}
             >
               {weekNumbers && i % 7 === 0 && (
                 <span className={s.weekNo} title={t.time.week(formatWeekNumber(day))}>

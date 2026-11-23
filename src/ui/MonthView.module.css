@@ -38,6 +38,11 @@
   cursor: default;
 }
 
+/* a dragged task is over this day */
+.dropOver {
+  background: var(--accent-soft);
+}
+
 /* week number in the corner of the row's first cell */
 .cell {
   position: relative;
