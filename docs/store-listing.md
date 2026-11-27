@@ -87,9 +87,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - "What's new" under the app version in Settings opens the notes of your version.
-> - With the side panel open, the search and the view buttons no longer run off the edge of the window.
-> - In a narrow window the pulled-out side panel is no longer see-through with the glass effect or the Obsidian style.
+> - The translations in all 13 languages were checked: wrong and inconsistent words are corrected.
+> - Quick add understands an hour right after the day: "tomorrow 9 hockey".
+> - An event with a time zone Windows doesn't know now opens.
+> - Month view with weeks starting on Sunday: a long event shows its title at the start of each week row.
 
 **Copyright and trademark info:** © 2026 Hushwhale
 
@@ -150,9 +151,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «Что нового» под версией приложения в настройках открывает изменения вашей версии.
-> - При открытой боковой панели поиск и выбор вида больше не уходят за край окна.
-> - В узком окне выдвинутая боковая панель больше не просвечивает со стеклянным эффектом и стилем «Обсидиан».
+> - Переводы на всех 13 языках проверены: неточные и несогласованные слова исправлены.
+> - Быстрое создание понимает час сразу после дня: «завтра 9 чай с Олей».
+> - Событие с часовым поясом, которого Windows не знает, теперь открывается.
+> - Вид «Месяц» с неделей от воскресенья: длинное событие показывает название в начале каждой недели.
 
 ## Ukrainian (uk-ua)
 
@@ -209,9 +211,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «Що нового» під версією застосунку в налаштуваннях відкриває зміни вашої версії.
-> - Коли бічна панель відкрита, пошук і вибір вигляду більше не виходять за край вікна.
-> - У вузькому вікні висунута бічна панель більше не просвічується з ефектом скла та стилем «Обсидіан».
+> - Переклади всіма 13 мовами перевірено: неточні й неузгоджені слова виправлено.
+> - Швидке створення розуміє годину одразу після дня: «завтра 9 гра».
+> - Подія з часовим поясом, якого Windows не знає, тепер відкривається.
+> - Вигляд «Місяць» із тижнем від неділі: довга подія показує назву на початку кожного тижня.
 
 ## Belarusian (be-by)
 
@@ -268,9 +271,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «Што новага» пад версіяй праграмы ў наладах адкрывае змены вашай версіі.
-> - Калі бакавая панэль адкрытая, пошук і выбар выгляду больш не выходзяць за край акна.
-> - У вузкім акне высунутая бакавая панэль больш не прасвечвае са шкляным эфектам і стылем «Абсідыян».
+> - Пераклады на ўсіх 13 мовах правераны: недакладныя і няўзгодненыя словы выпраўлены.
+> - Хуткае стварэнне разумее гадзіну адразу пасля дня: «заўтра 9 гульня».
+> - Падзея з часавым поясам, якога Windows не ведае, цяпер адкрываецца.
+> - Выгляд «Месяц» з тыднем ад нядзелі: доўгая падзея паказвае назву ў пачатку кожнага тыдня.
 
 ## Spanish (es-es)
 
@@ -327,9 +331,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «Novedades», bajo la versión de la app en Ajustes, abre los cambios de tu versión.
-> - Con el panel lateral abierto, la búsqueda y las vistas ya no se salen del borde de la ventana.
-> - En una ventana estrecha, el panel lateral desplegado ya no es transparente con el efecto cristal o el estilo Obsidiana.
+> - Se revisaron las traducciones de los 13 idiomas: se corrigieron palabras erróneas e incoherentes.
+> - La creación rápida entiende la hora justo después del día: «mañana 9 hockey».
+> - Un evento con una zona horaria que Windows no conoce ahora se abre.
+> - Vista Mes con semanas que empiezan en domingo: un evento largo muestra su título al inicio de cada semana.
 
 ## French (fr-fr)
 
@@ -386,9 +391,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - « Nouveautés », sous la version de l’application dans Paramètres, ouvre les changements de votre version.
-> - Avec le panneau latéral ouvert, la recherche et les vues ne dépassent plus du bord de la fenêtre.
-> - Dans une fenêtre étroite, le panneau latéral déployé n’est plus transparent avec l’effet verre ou le style Obsidienne.
+> - Les traductions des 13 langues ont été relues : les mots erronés ou incohérents sont corrigés.
+> - Un événement dont le fuseau horaire est inconnu de Windows s’ouvre désormais.
+> - Vue Mois avec des semaines commençant le dimanche : un événement long affiche son titre au début de chaque semaine.
 
 ## Portuguese, Brazil (pt-br)
 
@@ -445,9 +450,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - "Novidades", abaixo da versão do app em Configurações, abre as mudanças da sua versão.
-> - Com o painel lateral aberto, a busca e as visualizações não passam mais da borda da janela.
-> - Em uma janela estreita, o painel lateral aberto sobre a agenda não fica mais transparente com o efeito de vidro ou o estilo Obsidiana.
+> - As traduções dos 13 idiomas foram revisadas: palavras erradas e inconsistentes foram corrigidas.
+> - Um evento com um fuso horário que o Windows não conhece agora abre.
+> - Visualização Mês com semanas que começam no domingo: um evento longo mostra o título no início de cada semana.
 
 ## German (de-de)
 
@@ -504,9 +509,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - „Neuigkeiten“ unter der App-Version in den Einstellungen zeigt die Änderungen deiner Version.
-> - Bei geöffneter Seitenleiste ragen Suche und Ansichten nicht mehr über den Fensterrand hinaus.
-> - In einem schmalen Fenster ist die ausgeklappte Seitenleiste mit Glaseffekt oder dem Stil Obsidian nicht mehr durchsichtig.
+> - Die Übersetzungen in allen 13 Sprachen wurden geprüft: Falsche und uneinheitliche Wörter sind korrigiert.
+> - „Schnell hinzufügen“ versteht die Stunde direkt nach dem Tag: „morgen 9 Hockey“.
+> - Ein Termin mit einer Zeitzone, die Windows nicht kennt, lässt sich jetzt öffnen.
+> - Monatsansicht mit Wochenbeginn am Sonntag: Ein langer Termin zeigt seinen Titel am Anfang jeder Woche.
 
 ## Japanese (ja-jp)
 
@@ -563,9 +569,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 設定のアプリバージョンの下にある「新機能」から、お使いのバージョンの変更点を開けます。
-> - サイドパネルを開いたときに、検索と表示の切り替えがウィンドウの端からはみ出さなくなりました。
-> - 狭いウィンドウで引き出したサイドパネルが、ガラス効果や「オブシディアン」スタイルで透けなくなりました。
+> - 13言語すべての翻訳を見直し、誤った表現や不統一な用語を修正しました。
+> - Windowsが認識できないタイムゾーンの予定を開けるようになりました。
+> - 週が日曜日から始まる「月」表示で、複数日にわたる予定のタイトルが各週の先頭に表示されるようになりました。
 
 ## Chinese, Simplified (zh-cn)
 
@@ -622,9 +628,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 设置中应用版本下方的“更新内容”可打开当前版本的更新说明。
-> - 侧边栏打开时，搜索和视图切换不再超出窗口边缘。
-> - 在窄窗口中，拉出的侧边栏在玻璃效果或 “黑曜石”风格下不再透明。
+> - 已检查全部 13 种语言的翻译，修正了错误和不一致的用词。
+> - 现在可以打开时区不被 Windows 识别的活动。
+> - 在每周从周日开始的“月”视图中，跨多天的活动会在每周的开头显示标题。
 
 ## Hindi (hi-in)
 
@@ -681,9 +687,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - सेटिंग में ऐप संस्करण के नीचे "नया क्या है" आपके संस्करण के बदलाव खोलता है।
-> - साइड पैनल खुला होने पर खोज और व्यू बटन अब विंडो के किनारे से बाहर नहीं जाते।
-> - संकरी विंडो में बाहर खींचा गया साइड पैनल अब ग्लास इफ़ेक्ट या ऑब्सीडियन शैली में पारदर्शी नहीं दिखता।
+> - सभी 13 भाषाओं के अनुवाद जाँचे गए: गलत और असंगत शब्द ठीक किए गए हैं।
+> - जिस इवेंट का टाइम ज़ोन Windows नहीं पहचानता, वह अब खुल जाता है।
+> - रविवार से शुरू होने वाले हफ़्तों में महीना व्यू अब कई दिनों के इवेंट का शीर्षक हर हफ़्ते की शुरुआत में दिखाता है।
 
 ## Arabic (ar-sa)
 
@@ -740,9 +746,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «ما الجديد» تحت إصدار التطبيق في الإعدادات يفتح تغييرات إصدارك.
-> - عندما تكون اللوحة الجانبية مفتوحة، لم يعد البحث وأزرار العرض يتجاوزان حافة النافذة.
-> - في النافذة الضيقة، لم تعد اللوحة الجانبية المسحوبة شفافة مع تأثير الزجاج أو نمط «أوبسيديان».
+> - تمت مراجعة الترجمات في جميع اللغات الـ13: صُحّحت الكلمات الخاطئة وغير المتسقة.
+> - الإضافة السريعة تفهم الساعة مباشرة بعد اليوم: «غدا 9 هوكي».
+> - الحدث الذي له منطقة زمنية لا يعرفها Windows أصبح يُفتح الآن.
+> - عرض الشهر عندما يبدأ الأسبوع يوم الأحد: الحدث الطويل يُظهر عنوانه في بداية كل أسبوع.
 
 ## Bengali (bn-bd)
 
@@ -799,9 +806,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - সেটিংসে অ্যাপের সংস্করণের নিচে "নতুন কী" আপনার সংস্করণের পরিবর্তনগুলো খোলে।
-> - সাইড প্যানেল খোলা থাকলে খোঁজার বক্স ও ভিউ বোতাম আর উইন্ডোর কিনারা ছাড়িয়ে যায় না।
-> - সরু উইন্ডোতে টেনে আনা সাইড প্যানেল গ্লাস ইফেক্ট বা “অবসিডিয়ান” স্টাইলে আর স্বচ্ছ দেখায় না।
+> - 13টি ভাষার সব অনুবাদ যাচাই করা হয়েছে: ভুল ও অসংগত শব্দ ঠিক করা হয়েছে।
+> - যে ইভেন্টের টাইম জোন Windows চেনে না, সেটি এখন খোলে।
+> - রবিবার থেকে সপ্তাহ শুরু হলে মাস ভিউতে কয়েক দিনের ইভেন্ট এখন প্রতিটি সপ্তাহের শুরুতে শিরোনাম দেখায়।
 
 ## Screenshots
 
