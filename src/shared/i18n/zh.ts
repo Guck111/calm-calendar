@@ -120,10 +120,10 @@ export const zh: Dict = {
     upload: "从电脑上传",
     uploading: "正在上传…",
     uploadTooLarge: "文件超过 100 MB",
-    shareTitle: "允许来宾查看已上传的文件吗？",
+    shareTitle: "允许邀请对象查看已上传的文件吗？",
     share: "允许查看",
     noShare: "不共享",
-    shareFailed: (message: string) => `日程已保存，但无法与来宾共享文件：${message}`,
+    shareFailed: (message: string) => `活动已保存，但无法与邀请对象共享文件：${message}`,
   },
   repeat: {
     label: "重复",
@@ -174,7 +174,7 @@ export const zh: Dict = {
     /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "要在这里查看任务，请授予 Google Tasks 的访问权限。",
     drive: "要附加这台电脑上的文件，请允许将它保存到你的 Google 云端硬盘。",
-    freebusy: "要查看来宾何时有安排，请允许在 Google 日历中查询忙闲状态。",
+    freebusy: "要查看邀请对象何时有安排，请允许在 Google 日历中查询忙闲状态。",
     give: "授予权限",
   },
   tasks: {
@@ -200,7 +200,7 @@ export const zh: Dict = {
     empty: "没有任务",
     loadFailed: (message: string) => `无法加载任务：${message}`,
     saveFailed: (message: string) => `无法保存任务：${message}`,
-    noCalendar: "此账号没有可添加日程的日历",
+    noCalendar: "此账号没有可添加活动的日历",
   },
   findTime: {
     /** guests' availability in the event form */

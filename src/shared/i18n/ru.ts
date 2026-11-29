@@ -203,9 +203,9 @@ export const ru = {
   },
   access: {
     /** optional Google permissions: each feature asks for its own when it is first needed */
-    tasks: "Чтобы видеть здесь задачи, дай доступ к Google Задачам.",
-    drive: "Чтобы прикрепить файл с компьютера, разреши сохранять его на твой Google Диск.",
-    freebusy: "Чтобы видеть, когда гости заняты, разреши проверять занятость в Google Календаре.",
+    tasks: "Чтобы видеть здесь задачи, дайте доступ к Google Задачам.",
+    drive: "Чтобы прикрепить файл с компьютера, разрешите сохранять его на ваш Google Диск.",
+    freebusy: "Чтобы видеть, когда гости заняты, разрешите проверять занятость в Google Календаре.",
     give: "Дать доступ",
   },
   tasks: {
@@ -236,8 +236,8 @@ export const ru = {
   findTime: {
     /** guests' availability in the event form */
     find: "Подобрать время",
-    busy: (range: string) => `занят(а) ${range}`,
-    free: "свободен(на)",
+    busy: (range: string) => `занято ${range}`,
+    free: "свободно",
     noData: "нет данных",
     none: "В ближайшие 7 дней нет времени, когда свободны все",
     unknown: (list: string) => `Занятость неизвестна: ${list}`,

@@ -136,10 +136,10 @@ export const ar: Dict = {
     upload: "رفع من الحاسوب",
     uploading: "جارٍ الرفع…",
     uploadTooLarge: "حجم الملف يتجاوز 100 ميغابايت",
-    shareTitle: "هل تسمح للضيوف بعرض الملفات المرفوعة؟",
+    shareTitle: "هل تسمح للمدعوّين بعرض الملفات المرفوعة؟",
     share: "السماح",
     noShare: "عدم المشاركة",
-    shareFailed: (message: string) => `تم حفظ الحدث، لكن تعذّرت مشاركة الملفات مع الضيوف: ${message}`,
+    shareFailed: (message: string) => `تم حفظ الحدث، لكن تعذّرت مشاركة الملفات مع المدعوّين: ${message}`,
   },
   repeat: {
     label: "التكرار",
@@ -195,7 +195,7 @@ export const ar: Dict = {
     /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "لعرض مهامك هنا، امنح الوصول إلى مهام Google.",
     drive: "لإرفاق ملف من هذا الحاسوب، اسمح بحفظه في Google Drive الخاص بك.",
-    freebusy: "لمعرفة متى يكون الضيوف مشغولين، اسمح بالتحقق من التوفر في تقويم Google.",
+    freebusy: "لمعرفة متى يكون المدعوّون مشغولين، اسمح بالتحقق من التوفر في تقويم Google.",
     give: "منح الوصول",
   },
   tasks: {
