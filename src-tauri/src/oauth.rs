@@ -193,11 +193,6 @@ fn token_failure(status: u16, err: TokenError) -> Error {
     }
 }
 
-/// Google may grant only some of the requested scopes: the calendar needs all of them
-fn has_calendar_scopes(granted: &str) -> bool {
-    CALENDAR_SCOPES.iter().all(|s| granted.split(' ').any(|g| g == *s))
-}
-
 fn random_string(len: usize) -> String {
     rand::thread_rng()
         .sample_iter(&Alphanumeric)

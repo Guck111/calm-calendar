@@ -9,7 +9,7 @@ import { $draft } from "../model/editor";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
 import { narrowChanged, sidebarToggled } from "../model/sidebar";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
-import type { Calendar } from "../shared/api/types";
+import type { Account, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, MINE, WORK, appScope, calendar, renderIn } from "./app-scope.test-utils";
@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 type Setup = {
-  accounts?: { email: string; signedIn: boolean }[];
+  accounts?: Account[];
   calendars?: Calendar[];
   values?: [unknown, unknown][];
   handlers?: [unknown, unknown][];
@@ -171,7 +171,7 @@ describe("calendars", () => {
   const feed = calendar("feed\u0000f1", { name: "Matches", feed: true, accessRole: "reader" });
 
   it("each account is a group with its calendars and Sign out; holidays and subscriptions have their own", async () => {
-    await show({ accounts: [{ email: ME, signedIn: true }, { email: WORK, signedIn: true }], calendars: [...CALENDARS, holiday, feed] });
+    await show({ accounts: [{ email: ME, signedIn: true, features: [] }, { email: WORK, signedIn: true, features: [] }], calendars: [...CALENDARS, holiday, feed] });
     const mine = screen.getByRole("group", { name: ME });
     expect(within(mine).getAllByRole("checkbox").map((c) => c.closest("label")?.title)).toEqual(["Personal", "Team", "Shared"]);
     expect(within(screen.getByRole("group", { name: WORK })).getAllByRole("checkbox")).toHaveLength(1);
@@ -202,7 +202,7 @@ describe("calendars", () => {
   it("an account whose sign-in Google no longer accepts offers to sign in again", async () => {
     let finish = () => {};
     const { scope } = await show({
-      accounts: [{ email: ME, signedIn: false }],
+      accounts: [{ email: ME, signedIn: false, features: [] }],
       handlers: [[signInFx, () => new Promise<string>((r) => (finish = () => r(ME)))]],
     });
     const group = screen.getByRole("group", { name: ME });

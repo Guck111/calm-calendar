@@ -124,7 +124,7 @@ describe("calendar DST regressions", () => {
   });
 
   it("7. keeps the selected month and avoids reloading until the date changes", async () => {
-    const statuses = { clientSource: "build" as const, accounts: [{ email: "user@example.com", signedIn: true }] };
+    const statuses = { clientSource: "build" as const, accounts: [{ email: "user@example.com", signedIn: true, features: [] }] };
     const loadCalendars = vi.fn(async () => []);
     const loadMonth = vi.fn(async ({ month }: { month: Date }) => ({ month, events: [] }));
     const scope = fork({

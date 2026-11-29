@@ -323,7 +323,7 @@ mod tests {
             list.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(),
             ["me@gmail.com", "Work@Company.com"]
         );
-        assert_eq!(without_account(list, "work@company.com"), [Account { email: "me@gmail.com".into() }]);
+        assert_eq!(without_account(list, "work@company.com"), [Account { email: "me@gmail.com".into(), features: vec![] }]);
     }
 
     #[test]
@@ -362,7 +362,7 @@ mod tests {
     #[test]
     fn saved_files_are_read_back() {
         let dir = temp_dir("round-trip");
-        let accounts = vec![Account { email: "me@gmail.com".into() }];
+        let accounts = vec![Account { email: "me@gmail.com".into(), features: vec![Feature::Tasks] }];
         write_json(&dir, ACCOUNTS_FILE, &accounts).unwrap();
         assert_eq!(read_json::<Vec<Account>>(&dir, ACCOUNTS_FILE), Some(accounts));
         let settings = Settings { alerts: AlertMode::All, ..Settings::default() };

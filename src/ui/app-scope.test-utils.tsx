@@ -60,7 +60,7 @@ export type AppSetup = {
 
 /** Loaded calendars ask for the events and the sign-in status: both come from here */
 export const appScope = async ({ accounts = [ME], calendars = CALENDARS, events = [], values = [], handlers = [] }: AppSetup = {}) => {
-  const status = { clientSource: "build" as const, accounts: accounts.map((email) => ({ email, signedIn: true })) };
+  const status = { clientSource: "build" as const, accounts: accounts.map((email) => ({ email, signedIn: true, features: [] })) };
   const scope: Scope = fork({
     values: [[$status, status], ...values] as never,
     handlers: [

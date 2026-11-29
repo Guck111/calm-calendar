@@ -65,7 +65,7 @@ const ev = (key: string, calendarId: string, account: string, h = 9, over: Parti
 });
 /** retries after a failure would load again and again: in these tests a failure stays a failure */
 const noRetry: [typeof retryFx, () => Promise<never>] = [retryFx, async () => { throw new Error("no retries in tests"); }];
-const signedIn: AuthStatus = { clientSource: "file", accounts: [{ email: "me@x", signedIn: true }] };
+const signedIn: AuthStatus = { clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] };
 const watch = (scope: Scope, unit: Parameters<typeof createWatch>[0]["unit"]) => {
   const fn = vi.fn();
   createWatch({ unit, fn, scope });
@@ -264,7 +264,7 @@ describe("what starts a load", () => {
     const calendarsFx = vi.fn();
     const eventsFx = vi.fn();
     const scope = fork({
-      handlers: [noRetry, [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: false }] })], [fetchCalendarsFx, calendarsFx], [fetchEventsFx, eventsFx]],
+      handlers: [noRetry, [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: false, features: [] }] })], [fetchCalendarsFx, calendarsFx], [fetchEventsFx, eventsFx]],
     });
     await allSettled(fetchStatusFx, { scope });
     await allSettled(reloadRequested, { scope });
