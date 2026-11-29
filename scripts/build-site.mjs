@@ -109,7 +109,7 @@ const jsonLd = (lang, s) => {
       downloadUrl: "https://github.com/Guck111/calm-calendar/releases/latest",
       image: `${BASE_URL}/icon-512.png`,
       screenshot: ["week", "month", "quick-add", "widget"].map((n) => `${BASE_URL}/screenshot-${n}.png`),
-      featureList: Array.from({ length: 10 }, (_, i) => s[`feature_h_${i + 1}`]),
+      featureList: Array.from({ length: 12 }, (_, i) => s[`feature_h_${i + 1}`]),
       author: { "@type": "Person", name: "Arseni" },
     },
     {
