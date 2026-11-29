@@ -15,6 +15,11 @@ import { localTimeZone } from "../shared/lib/date";
 import { MINE, SHARED, appScope, event, renderIn } from "./app-scope.test-utils";
 import { CommandMenu } from "./CommandMenu";
 
+// jsdom has no matchMedia; the side panel's model asks it whether the window is narrow when it loads
+vi.hoisted(() => {
+  window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;
+});
+
 // Wednesday, November 11, 2026, 12:00
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
