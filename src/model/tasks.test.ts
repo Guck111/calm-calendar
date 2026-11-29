@@ -1,0 +1,308 @@
+import { allSettled, fork, type Scope } from "effector";
+import { describe, expect, it } from "vitest";
+import type { Task, TaskList } from "../shared/api/tasks";
+import type { Account } from "../shared/api/types";
+import { fetchStatusFx, signOutFx } from "./auth";
+import { $loadError } from "./events";
+import {
+  $gridTasks,
+  $openTask,
+  $taskLists,
+  $tasks,
+  $tasksError,
+  clearCompletedFx,
+  completedCleared,
+  createTaskFx,
+  deleteTaskFx,
+  fetchTasksFx,
+  patchTaskFx,
+  taskChanged,
+  taskCreated,
+  taskDeleted,
+  taskListToggled,
+  taskOpened,
+  taskToggled,
+  tasksRequested,
+} from "./tasks";
+
+const ME = "me@gmail.com";
+const WORK = "work@company.com";
+const me: Account = { email: ME, signedIn: true, features: ["tasks"] };
+const work: Account = { email: WORK, signedIn: true, features: [] };
+
+const mine: TaskList = { id: "mine", googleId: "mine", account: ME, title: "My Tasks" };
+const home: TaskList = { id: "home", googleId: "home", account: ME, title: "Home" };
+
+const task = (id: string, over: Partial<Task> = {}): Task => ({
+  key: `mine\u0000${id}`,
+  id,
+  listId: "mine",
+  account: ME,
+  title: id,
+  completed: false,
+  position: id,
+  ...over,
+});
+
+const bank = task("bank", { due: "2026-11-09" });
+const rent = task("rent", { completed: true, due: "2026-11-10" });
+const tap = task("tap", { key: "home\u0000tap", listId: "home" });
+
+const deferred = <T>() => {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((ok, fail) => ((resolve = ok), (reject = fail)));
+  return { promise, resolve, reject };
+};
+
+type Handlers = Parameters<typeof fork>[0] extends infer O ? (O extends { handlers?: infer H } ? H : never) : never;
+
+/** a signed-in app with the tasks already on screen */
+const started = async (handlers: unknown[] = [], accounts: Account[] = [me]): Promise<Scope> => {
+  const scope = fork({
+    handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts })],
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine, home], tasks: [bank, rent, tap], failed: [], id })],
+      ...handlers,
+    ] as Handlers,
+  });
+  await allSettled(fetchStatusFx, { scope });
+  return scope;
+};
+
+const titles = (scope: Scope) => scope.getState($tasks).map((t) => t.title);
+const byId = (scope: Scope, id: string) => scope.getState($tasks).find((t) => t.id === id);
+
+describe("loading", () => {
+  it("tasks are read as soon as an account that allowed them is signed in", async () => {
+    const scope = await started();
+    expect(scope.getState($taskLists)).toEqual([mine, home]);
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
+  });
+
+  it("only accounts that gave the permission are asked", async () => {
+    const asked: string[][] = [];
+    const scope = await started(
+      [[fetchTasksFx, async ({ accounts, id }: { accounts: string[]; id: number }) => (asked.push(accounts), { lists: [], tasks: [], failed: [], id })]],
+      [me, work, { email: "old@gmail.com", signedIn: false, features: ["tasks"] }],
+    );
+    await allSettled(tasksRequested, { scope });
+    expect(asked).toEqual([[ME], [ME]]);
+  });
+
+  it("no account allowed tasks: nothing is asked and nothing is shown", async () => {
+    let asked = 0;
+    const scope = await started([[fetchTasksFx, async () => (asked++, { lists: [mine], tasks: [bank], failed: [], id: 1 })]], [work]);
+    await allSettled(tasksRequested, { scope });
+    expect(asked).toBe(0);
+    expect(scope.getState($tasks)).toEqual([]);
+  });
+
+  it("a late answer to an older request does not replace a newer one", async () => {
+    const first = deferred<unknown>();
+    let calls = 0;
+    const scope = await started([
+      [
+        fetchTasksFx,
+        ({ id }: { id: number }) =>
+          ++calls === 2 ? first.promise : Promise.resolve({ lists: [mine], tasks: [task("fresh")], failed: [], id }),
+      ],
+    ]);
+    const old = allSettled(tasksRequested, { scope });
+    const fresh = allSettled(tasksRequested, { scope });
+    first.resolve({ lists: [mine], tasks: [task("stale")], failed: [], id: 2 });
+    await Promise.all([old, fresh]);
+    expect(titles(scope)).toEqual(["fresh"]);
+  });
+
+  it("signing out empties the panel, and an answer still on the way stays out", async () => {
+    const pending = deferred<unknown>();
+    let calls = 0;
+    const scope = await started([
+      [fetchTasksFx, ({ id }: { id: number }) => (++calls === 1 ? Promise.resolve({ lists: [mine], tasks: [bank], failed: [], id }) : pending.promise)],
+      [signOutFx, async () => undefined],
+    ]);
+    const request = allSettled(tasksRequested, { scope });
+    const signOut = allSettled(signOutFx, { scope, params: undefined });
+    pending.resolve({ lists: [mine], tasks: [bank], failed: [], id: 2 });
+    await Promise.all([request, signOut]);
+    expect(scope.getState($tasks)).toEqual([]);
+    expect(scope.getState($taskLists)).toEqual([]);
+  });
+
+  it("a failure says why and keeps what was on screen", async () => {
+    let calls = 0;
+    const scope = await started([
+      [
+        fetchTasksFx,
+        async ({ id }: { id: number }) => {
+          if (++calls === 1) return { lists: [mine], tasks: [bank], failed: [], id };
+          throw { kind: "google", message: "Google returned error 500" };
+        },
+      ],
+    ]);
+    await allSettled(tasksRequested, { scope });
+    expect(titles(scope)).toEqual(["bank"]);
+    expect(scope.getState($tasksError)).toContain("Google returned error 500");
+  });
+});
+
+describe("ticking a task", () => {
+  it("shows at once and goes to Google as one change", async () => {
+    const sent: unknown[] = [];
+    const answer = deferred<Task>();
+    const scope = await started([[patchTaskFx, (p: { changes: unknown }) => (sent.push(p.changes), answer.promise)]]);
+    const done = allSettled(taskToggled, { scope, params: bank.key });
+    await Promise.resolve();
+    expect(byId(scope, "bank")?.completed).toBe(true);
+    answer.resolve({ ...bank, completed: true, position: "9" });
+    await done;
+    expect(sent).toEqual([{ completed: true }]);
+    // Google's answer is the truth from then on
+    expect(byId(scope, "bank")).toMatchObject({ completed: true, position: "9" });
+  });
+
+  it("goes back when Google refuses, with the reason in the error bar", async () => {
+    const scope = await started([[patchTaskFx, async () => Promise.reject({ kind: "network", message: "Can't reach Google" })]]);
+    await allSettled(taskToggled, { scope, params: bank.key });
+    expect(byId(scope, "bank")?.completed).toBe(false);
+    expect(scope.getState($loadError)).toContain("Can't reach Google");
+  });
+
+  it("twice in a row: the answer to the first tick does not undo the second", async () => {
+    const answers = [deferred<Task>(), deferred<Task>()];
+    let n = 0;
+    const scope = await started([[patchTaskFx, () => answers[n++].promise]]);
+    const first = allSettled(taskToggled, { scope, params: bank.key });
+    const second = allSettled(taskToggled, { scope, params: bank.key });
+    answers[0].resolve({ ...bank, completed: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(byId(scope, "bank")?.completed).toBe(false);
+    answers[1].resolve({ ...bank, completed: false });
+    await Promise.all([first, second]);
+    expect(byId(scope, "bank")?.completed).toBe(false);
+  });
+
+  it("un-ticking a completed task brings it back", async () => {
+    const scope = await started([[patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })]]);
+    await allSettled(taskToggled, { scope, params: rent.key });
+    expect(byId(scope, "rent")?.completed).toBe(false);
+  });
+});
+
+describe("editing", () => {
+  it("a new title, notes and day show at once; removing the day sends null", async () => {
+    const sent: unknown[] = [];
+    const scope = await started([
+      [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => (sent.push(changes), { ...t })],
+    ]);
+    const edit = allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "Call the bank today", due: null } } });
+    expect(byId(scope, "bank")).toMatchObject({ title: "Call the bank today" });
+    expect(byId(scope, "bank")?.due).toBeUndefined();
+    await edit;
+    expect(sent).toEqual([{ title: "Call the bank today", due: null }]);
+  });
+
+  it("a change that changes nothing is not sent", async () => {
+    let sent = 0;
+    const scope = await started([[patchTaskFx, async ({ task: t }: { task: Task }) => (sent++, t)]]);
+    await allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "bank", due: "2026-11-09" } } });
+    await allSettled(taskChanged, { scope, params: { key: tap.key, changes: { due: null, notes: "" } } });
+    expect(sent).toBe(0);
+  });
+
+  it("an empty title is not saved: the old one stays", async () => {
+    let sent = 0;
+    const scope = await started([[patchTaskFx, async ({ task: t }: { task: Task }) => (sent++, t)]]);
+    await allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "   " } } });
+    expect(sent).toBe(0);
+    expect(byId(scope, "bank")?.title).toBe("bank");
+  });
+});
+
+describe("creating", () => {
+  it("the task shows first in its list at once, then becomes Google's", async () => {
+    const answer = deferred<Task>();
+    const scope = await started([[createTaskFx, () => answer.promise]]);
+    const create = allSettled(taskCreated, { scope, params: { listId: "mine", title: "  Book flights " } });
+    await Promise.resolve();
+    expect(titles(scope)).toEqual(["Book flights", "bank", "rent", "tap"]);
+    answer.resolve(task("t9", { title: "Book flights", position: "0" }));
+    await create;
+    expect(scope.getState($tasks)[0]).toMatchObject({ id: "t9", title: "Book flights" });
+    expect(scope.getState($tasks)).toHaveLength(4);
+  });
+
+  it("a title of spaces creates nothing", async () => {
+    let sent = 0;
+    const scope = await started([[createTaskFx, async () => (sent++, task("t9"))]]);
+    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "   " } });
+    expect(sent).toBe(0);
+    expect(scope.getState($tasks)).toHaveLength(3);
+  });
+
+  it("a refusal removes it again and says why", async () => {
+    const scope = await started([[createTaskFx, async () => Promise.reject({ kind: "network", message: "Can't reach Google" })]]);
+    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Book flights" } });
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
+    expect(scope.getState($loadError)).toContain("Can't reach Google");
+  });
+});
+
+describe("deleting", () => {
+  it("a task leaves with its subtasks", async () => {
+    const party = task("party");
+    const cake = task("cake", { parent: "party" });
+    const deleted: string[] = [];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: deleted.length ? [bank] : [party, cake, bank], failed: [], id })],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    await allSettled(taskDeleted, { scope, params: party.key });
+    expect(deleted).toEqual(["party"]);
+    expect(titles(scope)).toEqual(["bank"]);
+  });
+
+  it("comes back when Google refuses", async () => {
+    const scope = await started([[deleteTaskFx, async () => Promise.reject({ kind: "google", message: "Google returned error 500" })]]);
+    await allSettled(taskDeleted, { scope, params: bank.key });
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
+    expect(scope.getState($loadError)).toContain("Google returned error 500");
+  });
+
+  it("the task open for editing closes when it is deleted", async () => {
+    const scope = await started([[deleteTaskFx, async () => undefined]]);
+    await allSettled(taskOpened, { scope, params: bank.key });
+    expect(scope.getState($openTask)).toBe(bank.key);
+    await allSettled(taskDeleted, { scope, params: bank.key });
+    expect(scope.getState($openTask)).toBeNull();
+  });
+
+  it("clearing removes the completed tasks of that list only", async () => {
+    const cleared: string[][] = [];
+    const doneAtHome = task("dishes", { key: "home\u0000dishes", listId: "home", completed: true });
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine, home], tasks: cleared.length ? [bank, doneAtHome] : [bank, rent, doneAtHome], failed: [], id })],
+      [clearCompletedFx, async (list: Task[]) => void cleared.push(list.map((t) => t.id))],
+    ]);
+    await allSettled(completedCleared, { scope, params: "mine" });
+    expect(cleared).toEqual([["rent"]]);
+    expect(titles(scope)).toEqual(["bank", "dishes"]);
+  });
+});
+
+describe("tasks in the calendar", () => {
+  it("are the ones with a day from the lists that are switched on", async () => {
+    const dated = task("tap", { key: "home\u0000tap", listId: "home", due: "2026-11-12" });
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine, home], tasks: [bank, rent, dated, task("someday")], failed: [], id })],
+    ]);
+    await allSettled(tasksRequested, { scope });
+    expect(scope.getState($gridTasks).map((t) => t.id)).toEqual(["bank", "rent", "tap"]);
+    await allSettled(taskListToggled, { scope, params: "home" });
+    expect(scope.getState($gridTasks).map((t) => t.id)).toEqual(["bank", "rent"]);
+    await allSettled(taskListToggled, { scope, params: "home" });
+    expect(scope.getState($gridTasks).map((t) => t.id)).toEqual(["bank", "rent", "tap"]);
+  });
+});

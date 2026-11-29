@@ -5,6 +5,7 @@ import { formatTime, formatWeekdayDayMonth, localTimeZone, startOfDay } from "./
 import { busyStart } from "./conflicts";
 import { isAllDayLike } from "./layout";
 import { zoneCity, zoneShort } from "./tz";
+import { readJson } from "./storage";
 
 export type FreeOptions = {
   /** start and end of the working day, minutes from midnight */
@@ -16,6 +17,25 @@ export type FreeOptions = {
 };
 
 export type Slot = { start: Date; end: Date };
+
+/** where the "Free time" window keeps its choices; finding a time for a meeting uses the same hours */
+export const FREE_KEY = "calm.freeSlots";
+export const FREE_LENGTHS = [15, 30, 60, 90, 120];
+const DEFAULT: FreeOptions = { from: 9 * 60, to: 18 * 60, minLength: 30, weekends: false };
+
+/** working hours and the rest as saved, with anything broken replaced by the default */
+export const readFreeOptions = (): FreeOptions => {
+  const o = readJson<Partial<FreeOptions>>(FREE_KEY, DEFAULT);
+  const minutes = (v: unknown, d: number) => (typeof v === "number" && v >= 0 && v <= 24 * 60 ? v : d);
+  const from = minutes(o.from, DEFAULT.from);
+  const to = minutes(o.to, DEFAULT.to);
+  return {
+    from: from < to ? from : DEFAULT.from,
+    to: from < to ? to : DEFAULT.to,
+    minLength: FREE_LENGTHS.includes(o.minLength as number) ? (o.minLength as number) : DEFAULT.minLength,
+    weekends: o.weekends === true,
+  };
+};
 export type FreeDay = { day: Date; slots: Slot[] };
 
 /** gaps start on round quarter hours: "from 10:15", not "from 10:07" */

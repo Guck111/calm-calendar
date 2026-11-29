@@ -93,5 +93,8 @@ describe("command menu: theme and free time", () => {
     expect(commandLabel({ kind: "theme", theme: "dark" })).toBe(`${t.settings.theme}: ${t.settings.themes.dark}`);
     expect(buildCommands(t.free.title.slice(0, 5), now)).toContainEqual({ kind: "free" });
     expect(commandLabel({ kind: "free" })).toBe(t.free.title);
+    expect(kinds("")).not.toContain("tasks");
+    expect(buildCommands(t.tasks.title, now)).toContainEqual({ kind: "tasks" });
+    expect(commandLabel({ kind: "tasks" })).toBe(t.tasks.title);
   });
 });

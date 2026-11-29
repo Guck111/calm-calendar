@@ -185,7 +185,7 @@ describe("deletion log edge cases", () => {
       const scope = fork({
         values: [[$leftoverDeletes, left], [$deleteJournal, journal]],
         handlers: [[deleteFx, (c: Change) => void deleted.push(c)], [persistDeleteFx, () => undefined],
-          [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true }] })]],
+          [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })]],
       });
       await allSettled(fetchStatusFx, { scope });
       return ids(deleted);

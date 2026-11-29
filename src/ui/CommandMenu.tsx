@@ -17,6 +17,7 @@ import { dateSelected, todayClicked, viewChanged } from "../model/view";
 import { buildCommands, commandLabel, type Command } from "../shared/lib/commands";
 import { addDays, addMinutes, localTimeZone } from "../shared/lib/date";
 import { parseQuick, quickToDraft } from "../shared/lib/quick";
+import { tasksPanelRequested } from "../model/sidebar";
 import { cx } from "./Button";
 import s from "./CommandMenu.module.css";
 
@@ -32,12 +33,13 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const [move, patch, showShortcuts, showWelcome, openFree] = useUnit([
+  const [move, patch, showShortcuts, showWelcome, openFree, showTasks] = useUnit([
     eventMoved,
     eventPatched,
     shortcutsRequested,
     welcomeRequested,
     freeSlotsRequested,
+    tasksPanelRequested,
   ]);
   const [writable, goTo, today, setView, create, openDraft, search, request, focusSearch] = useUnit([
     $writableCalendars,
@@ -74,6 +76,8 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
         return showShortcuts();
       case "free":
         return openFree();
+      case "tasks":
+        return showTasks();
       case "theme":
         return saveTheme(c.theme);
       case "welcome":

@@ -595,6 +595,31 @@
 }
 
 /* attachments: Google Drive files */
+/* "Upload from computer" under the attachments */
+.upload {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.upload:hover {
+  text-decoration: underline;
+}
+
+.upload:disabled {
+  color: var(--text-3);
+  cursor: default;
+  text-decoration: none;
+}
+
 .files {
   display: flex;
   flex-direction: column;

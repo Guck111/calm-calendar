@@ -1,0 +1,379 @@
+// Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
+import type { Locator, Page } from "@playwright/test";
+import type { en } from "../../src/shared/i18n/en";
+import { test, expect, openApp, dayOfBlock, rangeText } from "./fixtures";
+
+type Dict = typeof en;
+
+const panel = (page: Page) => page.locator("aside");
+
+/** the side panel shows tasks instead of calendars */
+const openTasks = async (page: Page, t: Dict) => {
+  await openApp(page);
+  await panel(page).getByRole("tab", { name: t.tasks.title }).click();
+};
+
+/** a task list with its tasks, by the list's name */
+const list = (page: Page, name: string) => panel(page).locator("[data-task-list]").filter({ has: page.getByText(name, { exact: true }) });
+
+const row = (scope: Page | Locator, title: string) => scope.locator("li").filter({ hasText: title }).first();
+
+/** titles of the open tasks of a list, top to bottom */
+const openTitles = (page: Page, name: string) => list(page, name).locator("[data-open-tasks] > li [data-task-title]").allInnerTexts();
+
+test("the tasks tab shows the lists of every account and is remembered", async ({ page, t }) => {
+  await openTasks(page, t);
+  const tasksTab = panel(page).getByRole("tab", { name: t.tasks.title });
+  await expect(tasksTab).toHaveAttribute("aria-selected", "true");
+  await expect(panel(page).getByRole("group", { name: "me@example.com" })).toContainText("My Tasks");
+  await expect(panel(page).getByRole("group", { name: "me@example.com" })).toContainText("Home");
+  await expect(panel(page).getByRole("group", { name: "work@example.com" })).toContainText("Office");
+  expect(await openTitles(page, "My Tasks")).toEqual([
+    "Book flights to Lisbon",
+    "Renew passport",
+    "Call the bank",
+    "Plan the birthday party",
+    "Order the cake",
+    "Send invitations",
+  ]);
+  // the mini month and "Create" stay where they were
+  await expect(panel(page).getByRole("button", { name: t.sidebar.create })).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: t.common.nextMonth })).toBeVisible();
+
+  await page.reload();
+  await expect(tasksTab).toHaveAttribute("aria-selected", "true");
+  await expect(list(page, "Home")).toBeVisible();
+
+  await panel(page).getByRole("tab", { name: t.tasks.calendarsTab }).click();
+  await expect(panel(page).getByText("Personal", { exact: true })).toBeVisible();
+  await expect(panel(page).locator("[data-task-list]")).toHaveCount(0);
+});
+
+test("a subtask stands indented under its task; a task shows its day, an overdue one in red", async ({ page, t }) => {
+  await openTasks(page, t);
+  const parent = row(list(page, "My Tasks"), "Plan the birthday party");
+  const child = row(list(page, "My Tasks"), "Order the cake");
+  await expect(child).toHaveAttribute("data-depth", "1");
+  const [a, b] = [await parent.getByRole("checkbox").boundingBox(), await child.getByRole("checkbox").boundingBox()];
+  expect(b!.x).toBeGreaterThan(a!.x + 8);
+
+  await expect(row(list(page, "Home"), "Buy groceries").locator("[data-task-due]")).toHaveText("Sat 14 Nov");
+  await expect(row(list(page, "My Tasks"), "Book flights to Lisbon").locator("[data-task-due]")).toHaveText(t.common.tomorrow);
+  const overdue = row(list(page, "My Tasks"), "Call the bank").locator("[data-task-due]");
+  await expect(overdue).toHaveAttribute("data-overdue", "true");
+  await expect(row(list(page, "My Tasks"), "Renew passport").locator("[data-task-due]")).toHaveCount(0);
+});
+
+test("Enter in \"New task\" adds the task first in its list", async ({ page, t }) => {
+  await openTasks(page, t);
+  const field = list(page, "Home").getByPlaceholder(t.tasks.add);
+  await field.fill("Water the plants");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect.poll(() => openTitles(page, "Home")).toEqual(["Water the plants", "Buy groceries", "Fix the kitchen tap"]);
+  // the keys of the calendar do not fire while typing a task
+  await field.pressSequentially("dm");
+  await expect(page.getByRole("tab", { name: t.toolbar.views.week })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a ticked task moves to Completed, and un-ticking brings it back", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  const completed = mine.locator("details");
+  await expect(completed.locator("summary")).toHaveText(t.tasks.completed(1));
+  await mine.getByRole("checkbox", { name: t.tasks.done("Call the bank") }).click();
+  await expect(completed.locator("summary")).toHaveText(t.tasks.completed(2));
+  expect(await openTitles(page, "My Tasks")).not.toContain("Call the bank");
+
+  await completed.locator("summary").click();
+  await expect(completed.getByText("Call the bank")).toBeVisible();
+  await completed.getByRole("checkbox", { name: t.tasks.undone("Call the bank") }).click();
+  await expect(completed.locator("summary")).toHaveText(t.tasks.completed(1));
+  await expect.poll(() => openTitles(page, "My Tasks")).toContain("Call the bank");
+});
+
+test("a click on a task opens it for editing: title, notes and day", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+  const title = mine.getByRole("textbox", { name: t.tasks.name });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("Renew passport");
+  await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
+  await title.fill("Renew the passport");
+  await mine.getByLabel(t.tasks.due).fill("2026-11-11");
+  await title.press("Enter");
+  const changed = row(mine, "Renew the passport");
+  await expect(changed.locator("[data-task-due]")).toHaveText(t.common.today);
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+
+  // Esc leaves the task as it was; "No date" takes the day away
+  await mine.getByRole("button", { name: "Renew the passport", exact: true }).click();
+  await mine.getByRole("textbox", { name: t.tasks.name }).fill("Something else");
+  await page.keyboard.press("Escape");
+  await expect(row(mine, "Renew the passport")).toBeVisible();
+  await mine.getByRole("button", { name: "Renew the passport", exact: true }).click();
+  await mine.getByRole("button", { name: t.tasks.noDue }).click();
+  await mine.getByRole("button", { name: t.common.save }).click();
+  await expect(row(mine, "Renew the passport").locator("[data-task-due]")).toHaveCount(0);
+});
+
+test("Delete asks a second time", async ({ page, t }) => {
+  await openTasks(page, t);
+  const home = list(page, "Home");
+  await home.getByRole("button", { name: "Fix the kitchen tap", exact: true }).click();
+  await home.getByRole("button", { name: t.tasks.delete, exact: true }).click();
+  await expect(home.getByRole("textbox", { name: t.tasks.name })).toHaveValue("Fix the kitchen tap");
+  await home.getByRole("button", { name: t.tasks.confirmDelete, exact: true }).click();
+  await expect.poll(() => openTitles(page, "Home")).toEqual(["Buy groceries"]);
+});
+
+test("completed tasks: delete one, clear them all", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("checkbox", { name: t.tasks.done("Call the bank") }).click();
+  const completed = mine.locator("details");
+  await completed.locator("summary").click();
+  await completed.getByRole("button", { name: t.tasks.deleteTask("Pay rent") }).click();
+  await expect(completed.locator("summary")).toHaveText(t.tasks.completed(1));
+  await expect(completed.getByText("Pay rent")).toHaveCount(0);
+
+  await completed.getByRole("button", { name: t.tasks.clearCompleted }).click();
+  await expect(completed.getByText("Call the bank")).toBeVisible();
+  await completed.getByRole("button", { name: t.tasks.confirmClear }).click();
+  await expect(mine.locator("details")).toHaveCount(0);
+  // nothing came back after the list was read again
+  await page.waitForTimeout(800);
+  await expect(mine.locator("details")).toHaveCount(0);
+});
+
+test.describe("an account that has not allowed tasks", () => {
+  test.use({ storage: { mockFeatures: [] } });
+
+  test("is asked for access, and the tasks come after it", async ({ page, t }) => {
+    await openTasks(page, t);
+    const mine = panel(page).getByRole("group", { name: "me@example.com" });
+    await expect(mine).toContainText(t.access.tasks);
+    await expect(panel(page).locator("[data-task-list]")).toHaveCount(0);
+    await mine.getByRole("button", { name: t.access.give }).click();
+    await expect(list(page, "My Tasks")).toBeVisible();
+    await expect(panel(page).getByText(t.access.tasks)).toHaveCount(0);
+  });
+});
+
+test("without a network a tick goes back and the reason is shown", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await expect(row(mine, "Call the bank")).toBeVisible();
+  await page.evaluate(() => ((globalThis as unknown as { calmMock: { outage: string } }).calmMock.outage = "network"));
+  await mine.getByRole("checkbox", { name: t.tasks.done("Call the bank") }).click();
+  await expect(page.getByText(t.tasks.saveFailed(t.errors.network))).toBeVisible();
+  await expect.poll(() => openTitles(page, "My Tasks")).toContain("Call the bank");
+  await expect(mine.locator("details summary")).toHaveText(t.tasks.completed(1));
+});
+
+test("Ctrl+K: \"Tasks\" opens the tasks in the panel", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill(t.tasks.title);
+  await page.getByRole("option", { name: t.tasks.title, exact: true }).click();
+  await expect(panel(page).getByRole("tab", { name: t.tasks.title })).toHaveAttribute("aria-selected", "true");
+  await expect(list(page, "My Tasks")).toBeVisible();
+});
+
+test.describe("Arabic", () => {
+  test.use({ lang: "ar" });
+
+  test("the panel is mirrored: the tick is at the start of the line, on the right", async ({ page, t }) => {
+    await openTasks(page, t);
+    const first = panel(page).locator("[data-open-tasks] > li").first();
+    const tick = await first.getByRole("checkbox").boundingBox();
+    const title = await first.locator("[data-task-title]").boundingBox();
+    expect(tick!.x).toBeGreaterThan(title!.x + title!.width - 1);
+  });
+});
+
+// --- tasks with a day in the calendar ---
+
+/** a task in Week, Day, Month or Schedule */
+const chip = (page: Page, title: string) => page.locator("main [data-task-key]").filter({ hasText: title });
+
+test("Week: a task stands in the all-day row of its day, a completed one struck through", async ({ page }) => {
+  await openApp(page);
+  await expect(chip(page, "Buy groceries")).toBeVisible();
+  expect(await dayOfBlock(page, chip(page, "Buy groceries"))).toBe("14");
+  expect(await dayOfBlock(page, chip(page, "Book flights to Lisbon"))).toBe("12");
+  expect(await dayOfBlock(page, chip(page, "Call the bank"))).toBe("9");
+  expect(await dayOfBlock(page, chip(page, "Order the cake"))).toBe("15");
+  expect(await dayOfBlock(page, chip(page, "Prepare the quarterly report"))).toBe("14");
+  expect(await dayOfBlock(page, chip(page, "Pay rent"))).toBe("9");
+  await expect(chip(page, "Pay rent")).toHaveAttribute("data-done", "true");
+  await expect(chip(page, "Buy groceries")).toHaveAttribute("data-done", "false");
+  // tasks without a day stay in the panel only
+  await expect(chip(page, "Renew passport")).toHaveCount(0);
+});
+
+test("Day: the all-day row shows for a task alone", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("d");
+  // Thursday has no all-day event, only the task
+  await page.keyboard.press("ArrowRight");
+  await expect(chip(page, "Book flights to Lisbon")).toBeVisible();
+  await expect(page.locator("main").getByText(t.common.allDayLower, { exact: true })).toBeVisible();
+  await expect(chip(page, "Call the bank")).toHaveCount(0);
+});
+
+test("Month and Schedule show the tasks of each day", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("m");
+  const cell = page.locator('main [class*="cell"]').filter({ has: page.getByRole("button", { name: "12", exact: true }) });
+  await expect(cell.locator("[data-task-key]")).toHaveText(/Book flights to Lisbon/);
+  await page.keyboard.press("a");
+  const thursday = page.locator("main section").filter({ hasText: "12 November" });
+  await expect(thursday.locator("[data-task-key]")).toContainText("Book flights to Lisbon");
+  await expect(thursday.locator("[data-task-key]")).toContainText(t.tasks.label);
+  // a task is the first line of its day
+  await expect(thursday.locator("li").first()).toContainText("Book flights to Lisbon");
+});
+
+test("a tick in the calendar completes the task there and in the panel", async ({ page, t }) => {
+  await openTasks(page, t);
+  await chip(page, "Buy groceries").getByRole("checkbox", { name: t.tasks.done("Buy groceries") }).click();
+  await expect(chip(page, "Buy groceries")).toHaveAttribute("data-done", "true");
+  await expect(list(page, "Home").locator("details summary")).toHaveText(t.tasks.completed(1));
+  await chip(page, "Buy groceries").getByRole("checkbox", { name: t.tasks.undone("Buy groceries") }).click();
+  await expect(chip(page, "Buy groceries")).toHaveAttribute("data-done", "false");
+});
+
+test("the switch of a list hides its tasks in the calendar and is remembered", async ({ page, t }) => {
+  await openTasks(page, t);
+  await expect(chip(page, "Buy groceries")).toBeVisible();
+  await list(page, "Home").getByRole("checkbox", { name: t.tasks.showInCalendar("Home") }).uncheck({ force: true });
+  await expect(chip(page, "Buy groceries")).toHaveCount(0);
+  await expect(chip(page, "Call the bank")).toBeVisible();
+  // the task itself stays in the panel
+  await expect(row(list(page, "Home"), "Buy groceries")).toBeVisible();
+  await page.reload();
+  await expect(chip(page, "Call the bank")).toBeVisible();
+  await expect(chip(page, "Buy groceries")).toHaveCount(0);
+});
+
+test("a click on a task in the calendar opens it in the panel", async ({ page, t }) => {
+  await openApp(page);
+  await chip(page, "Buy groceries").getByRole("button", { name: "Buy groceries", exact: true }).click();
+  await expect(panel(page).getByRole("tab", { name: t.tasks.title })).toHaveAttribute("aria-selected", "true");
+  await expect(list(page, "Home").getByRole("textbox", { name: t.tasks.name })).toHaveValue("Buy groceries");
+});
+
+test.describe("no account allowed tasks", () => {
+  test.use({ storage: { mockFeatures: [] } });
+
+  test("the calendar has no tasks", async ({ page }) => {
+    await openApp(page);
+    await expect(page.locator("main [data-task-key]")).toHaveCount(0);
+  });
+});
+
+// --- dragging a task ---
+
+const center = async (target: Locator) => {
+  const box = (await target.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** press on a task, move to a point in a few steps (as a hand does), and stay there with the button down */
+const dragTo = async (page: Page, from: Locator, to: { x: number; y: number }) => {
+  const start = await center(from);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 6, start.y + 6, { steps: 2 });
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+};
+
+const dayCell = (page: Page, day: string) => page.locator(`main [data-drop-day="${day}"]`);
+
+test("a task from the panel dropped on a day of the all-day row gets that day", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await dragTo(page, mine.getByRole("button", { name: "Renew passport", exact: true }), await center(dayCell(page, "2026-11-13")));
+  // the task follows the pointer and the day under it is marked
+  await expect(page.locator("[data-task-drag]")).toHaveText("Renew passport");
+  await expect(dayCell(page, "2026-11-13")).toHaveAttribute("data-drop-over", "true");
+  await page.mouse.up();
+  await expect(page.locator("[data-task-drag]")).toHaveCount(0);
+  await expect(row(mine, "Renew passport").locator("[data-task-due]")).toHaveText("Fri 13 Nov");
+  expect(await dayOfBlock(page, chip(page, "Renew passport"))).toBe("13");
+  // the drag was not a click: the task is not open for editing
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+});
+
+test("the all-day row is there to drop on even when the week has nothing in it", async ({ page, t }) => {
+  await openTasks(page, t);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("main header h2")).toHaveText("16 – 22 November 2026");
+  await expect(dayCell(page, "2026-11-18")).toHaveCount(0);
+  const mine = list(page, "My Tasks");
+  const title = mine.getByRole("button", { name: "Send invitations", exact: true });
+  const start = await center(title);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 8, start.y + 8, { steps: 2 });
+  await expect(dayCell(page, "2026-11-18")).toBeVisible();
+  await page.mouse.move((await center(dayCell(page, "2026-11-18"))).x, (await center(dayCell(page, "2026-11-18"))).y, { steps: 8 });
+  await page.mouse.up();
+  await expect(chip(page, "Send invitations")).toBeVisible();
+  expect(await dayOfBlock(page, chip(page, "Send invitations"))).toBe("18");
+});
+
+test("Month: a task moves from its day to another", async ({ page, t }) => {
+  await openApp(page);
+  await page.keyboard.press("m");
+  await dragTo(page, chip(page, "Call the bank").getByRole("button", { name: "Call the bank", exact: true }), await center(dayCell(page, "2026-11-18")));
+  await page.mouse.up();
+  await expect(dayCell(page, "2026-11-18").locator("[data-task-key]")).toHaveText(/Call the bank/);
+  await expect(dayCell(page, "2026-11-09").locator("[data-task-key]").filter({ hasText: "Call the bank" })).toHaveCount(0);
+  await expect(panel(page).getByRole("tab", { name: t.tasks.title })).toHaveAttribute("aria-selected", "false");
+});
+
+test("a task dropped into the time grid becomes an hour-long event, and the task gets that day", async ({ page, t }) => {
+  await openTasks(page, t);
+  const home = list(page, "Home");
+  const column = (await page.locator('main [data-drop-time="2026-11-11"]').boundingBox())!;
+  // a little below the 14:00 line of Wednesday
+  const at = { x: column.x + column.width / 2, y: column.y + (column.height * 14) / 24 + 4 };
+  await dragTo(page, home.getByRole("button", { name: "Fix the kitchen tap", exact: true }), at);
+  const ghost = page.locator("main [data-task-ghost]");
+  await expect(ghost).toBeVisible();
+  await expect(ghost).toContainText(await rangeText(page, 11, [14, 0], [15, 0]));
+  await page.mouse.up();
+  // the task of the same name stands in the all-day row: the event is the block in the day column
+  const block = page.locator("main button[data-event-key]").filter({ hasText: "Fix the kitchen tap" });
+  await expect(block).toBeVisible();
+  await expect(block).toHaveAttribute("title", new RegExp(await rangeText(page, 11, [14, 0], [15, 0])));
+  expect(await dayOfBlock(page, block)).toBe("11");
+  // the task stays, on the day of the event
+  await expect(row(home, "Fix the kitchen tap").locator("[data-task-due]")).toHaveText(t.common.today);
+  await expect(chip(page, "Fix the kitchen tap")).toBeVisible();
+});
+
+test("Esc while dragging leaves everything as it was", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await dragTo(page, mine.getByRole("button", { name: "Renew passport", exact: true }), await center(dayCell(page, "2026-11-13")));
+  await expect(page.locator("[data-task-drag]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-task-drag]")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(row(mine, "Renew passport").locator("[data-task-due]")).toHaveCount(0);
+  await expect(chip(page, "Renew passport")).toHaveCount(0);
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+});
+
+test("a completed task stays where it is", async ({ page }) => {
+  await openApp(page);
+  const done = chip(page, "Pay rent");
+  await dragTo(page, done.locator("span, button").last(), await center(dayCell(page, "2026-11-13")));
+  await expect(page.locator("[data-task-drag]")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await dayOfBlock(page, chip(page, "Pay rent"))).toBe("9");
+});

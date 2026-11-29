@@ -9,6 +9,7 @@
 //! the code exchange is protected by PKCE.
 
 use crate::error::{Error, Result};
+use crate::oauth::Feature;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -43,12 +44,17 @@ struct LegacyAccount {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Account {
     pub email: String,
+    /// optional Google permissions given at the last sign-in; accounts saved by earlier versions have none
+    #[serde(default)]
+    pub features: Vec<Feature>,
 }
 
-/// Add an account or keep it in place if it already exists (email, case-insensitive)
-pub fn with_account(mut list: Vec<Account>, email: &str) -> Vec<Account> {
-    if !list.iter().any(|a| a.email.eq_ignore_ascii_case(email)) {
-        list.push(Account { email: email.to_owned() });
+/// Add an account or keep it in place if it already exists (email, case-insensitive).
+/// The permissions are those of this sign-in: a new sign-in may give more or fewer
+pub fn with_account(mut list: Vec<Account>, email: &str, features: Vec<Feature>) -> Vec<Account> {
+    match list.iter_mut().find(|a| a.email.eq_ignore_ascii_case(email)) {
+        Some(known) => known.features = features,
+        None => list.push(Account { email: email.to_owned(), features }),
     }
     list
 }
@@ -310,14 +316,34 @@ mod tests {
 
     #[test]
     fn accounts_are_unique_by_email() {
-        let list = with_account(vec![], "me@gmail.com");
-        let list = with_account(list, "Work@Company.com");
-        let list = with_account(list, "ME@gmail.com");
+        let list = with_account(vec![], "me@gmail.com", vec![]);
+        let list = with_account(list, "Work@Company.com", vec![]);
+        let list = with_account(list, "ME@gmail.com", vec![]);
         assert_eq!(
             list.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(),
             ["me@gmail.com", "Work@Company.com"]
         );
-        assert_eq!(without_account(list, "work@company.com"), [Account { email: "me@gmail.com".into() }]);
+        assert_eq!(without_account(list, "work@company.com"), [Account { email: "me@gmail.com".into(), features: vec![] }]);
+    }
+
+    #[test]
+    fn a_new_sign_in_replaces_the_permissions_of_the_account() {
+        let list = with_account(vec![], "me@gmail.com", vec![Feature::Tasks]);
+        let list = with_account(list, "work@company.com", vec![Feature::Drive]);
+        let list = with_account(list, "ME@gmail.com", vec![Feature::Drive, Feature::Freebusy]);
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].features, [Feature::Drive, Feature::Freebusy]);
+        assert_eq!(list[1].features, [Feature::Drive]);
+        let list = with_account(list, "me@gmail.com", vec![]);
+        assert_eq!(list[0].features, []);
+    }
+
+    #[test]
+    fn accounts_saved_before_optional_permissions_have_none() {
+        let list: Vec<Account> = serde_json::from_str(r#"[{"email":"me@gmail.com"}]"#).unwrap();
+        assert_eq!(list, [Account { email: "me@gmail.com".into(), features: vec![] }]);
+        let saved = serde_json::to_string(&with_account(list, "me@gmail.com", vec![Feature::Tasks])).unwrap();
+        assert_eq!(saved, r#"[{"email":"me@gmail.com","features":["tasks"]}]"#);
     }
 
     #[test]
@@ -336,7 +362,7 @@ mod tests {
     #[test]
     fn saved_files_are_read_back() {
         let dir = temp_dir("round-trip");
-        let accounts = vec![Account { email: "me@gmail.com".into() }];
+        let accounts = vec![Account { email: "me@gmail.com".into(), features: vec![Feature::Tasks] }];
         write_json(&dir, ACCOUNTS_FILE, &accounts).unwrap();
         assert_eq!(read_json::<Vec<Account>>(&dir, ACCOUNTS_FILE), Some(accounts));
         let settings = Settings { alerts: AlertMode::All, ..Settings::default() };

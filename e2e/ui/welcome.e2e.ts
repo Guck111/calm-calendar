@@ -22,7 +22,7 @@ test.describe("first start", () => {
     await card.getByRole("button", { name: t.welcome.done }).click();
     await expect(card).toBeHidden();
     await page.reload();
-    await expect(page.getByRole("tablist")).toBeVisible();
+    await expect(page.getByRole("tablist", { name: t.toolbar.view })).toBeVisible();
     await expect(card).toBeHidden();
   });
 

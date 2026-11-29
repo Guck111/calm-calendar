@@ -73,7 +73,7 @@ afterEach(() => {
   setLang("ru");
 });
 
-const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true }] };
+const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
 
 type Setup = {
   status?: AuthStatus;

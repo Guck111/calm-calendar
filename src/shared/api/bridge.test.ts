@@ -16,7 +16,7 @@ vi.mock("./bus", () => ({
 vi.mock("../lib/log", () => ({ logWarn }));
 
 const bridge = await import("./bridge");
-const { cancelSignIn, fetchFeed, getAuthStatus, googleRequest, isAppError, reopenSignIn, saveClientConfig, signIn, signOut, toAppError } =
+const { cancelSignIn, fetchFeed, getAuthStatus, googleRequest, isAppError, pickAndUpload, reopenSignIn, saveClientConfig, signIn, signOut, toAppError } =
   bridge;
 
 beforeEach(() => {
@@ -54,6 +54,8 @@ describe("errors from Rust", () => {
       ["denied", t.errors.denied],
       ["timeout", t.errors.timeout],
       ["missing_scope", t.errors.missingScope],
+      ["no_access", t.errors.noAccess],
+      ["file_too_large", t.editor.uploadTooLarge],
       ["network", t.errors.network],
     ];
     for (const [kind, text] of texts) {
@@ -104,8 +106,20 @@ describe("errors from Rust", () => {
 
 describe("commands", () => {
   it("sign-in status arrives in the app's field names", async () => {
-    invoke.mockResolvedValueOnce({ client_source: "file", accounts: [{ email: "me@x", signed_in: false }] });
-    expect(await getAuthStatus()).toEqual({ clientSource: "file", accounts: [{ email: "me@x", signedIn: false }] });
+    invoke.mockResolvedValueOnce({
+      client_source: "file",
+      accounts: [
+        { email: "me@x", signed_in: false },
+        { email: "work@x", signed_in: true, features: ["tasks"] },
+      ],
+    });
+    expect(await getAuthStatus()).toEqual({
+      clientSource: "file",
+      accounts: [
+        { email: "me@x", signedIn: false, features: [] },
+        { email: "work@x", signedIn: true, features: ["tasks"] },
+      ],
+    });
     expect(invoke).toHaveBeenCalledWith("auth_status", undefined);
   });
 
@@ -131,12 +145,36 @@ describe("commands", () => {
     await saveClientConfig("id", "secret");
     await fetchFeed("webcal://example.com/a.ics");
     expect(invoke.mock.calls).toEqual([
-      ["sign_in", undefined],
+      ["sign_in", {}],
       ["sign_in_reopen", undefined],
       ["sign_in_cancel", undefined],
       ["save_client_config", { clientId: "id", clientSecret: "secret" }],
       ["fetch_feed", { url: "webcal://example.com/a.ics" }],
     ]);
+  });
+
+  it("asking one account for a missing permission names it", async () => {
+    invoke.mockResolvedValue("me@x");
+    await signIn("me@x");
+    expect(invoke).toHaveBeenLastCalledWith("sign_in", { hint: "me@x" });
+  });
+
+  it("an upload names the account whose Drive gets the file", async () => {
+    const saved = { id: "f1", name: "a.pdf", mime_type: "application/pdf", web_view_link: "https://drive.google.com/file/d/f1/view" };
+    invoke.mockResolvedValueOnce(saved);
+    expect(await pickAndUpload("me@x")).toEqual(saved);
+    expect(invoke).toHaveBeenLastCalledWith("upload_attachment", { account: "me@x" });
+  });
+
+  it("a missing permission and a file that is too large are not logged as failures", async () => {
+    for (const kind of ["no_access", "file_too_large"]) {
+      failWith({ kind, message: "x" });
+      await caught(pickAndUpload("me@x"));
+    }
+    expect(logWarn).not.toHaveBeenCalled();
+    failWith({ kind: "other", message: "disk" });
+    await caught(pickAndUpload("me@x"));
+    expect(logWarn).toHaveBeenCalledTimes(1);
   });
 
   it("signing out of one account or all of them erases saved responses, even when it fails", async () => {
@@ -165,6 +203,7 @@ describe("where commands run", () => {
       saveClientConfig("id", "secret"),
       googleRequest("me@x", "GET", "/calendar/v3/users/me/calendarList"),
       fetchFeed("https://example.com/a.ics"),
+      pickAndUpload("me@example.com"),
     ];
     calls.forEach((p) => p.catch(() => {}));
   };
@@ -172,7 +211,13 @@ describe("where commands run", () => {
   it("in a browser without Tauri the commands work on mock data", async () => {
     host.tauri = false;
     callEverything();
-    expect(await getAuthStatus()).toMatchObject({ clientSource: "file" });
+    expect(await getAuthStatus()).toEqual({
+      clientSource: "file",
+      accounts: [
+        { email: "me@example.com", signedIn: true, features: ["tasks", "drive", "freebusy"] },
+        { email: "work@example.com", signedIn: true, features: ["tasks", "drive", "freebusy"] },
+      ],
+    });
     expect(invoke).not.toHaveBeenCalled();
   });
 
@@ -188,7 +233,13 @@ describe("where commands run", () => {
       mocked.signOut("nobody@x"),
       mocked.saveClientConfig("id", "secret"),
     ]);
-    for (const p of [mocked.signIn(), mocked.googleRequest("me@x", "GET", "/x"), mocked.fetchFeed("https://example.com/a.ics")]) p.catch(() => {});
+    for (const p of [
+      mocked.signIn(),
+      mocked.googleRequest("me@x", "GET", "/x"),
+      mocked.fetchFeed("https://example.com/a.ics"),
+      mocked.pickAndUpload("me@example.com"),
+    ])
+      p.catch(() => {});
     expect(invoke).not.toHaveBeenCalled();
   });
 });

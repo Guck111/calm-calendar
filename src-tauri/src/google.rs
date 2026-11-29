@@ -1,15 +1,37 @@
-//! Narrow proxy to the Google Calendar API. Tokens never leave the Rust side:
+//! Narrow proxy to the Google Calendar, Tasks and Drive APIs. Tokens never leave the Rust side:
 //! the frontend passes only the method, path, parameters and request body.
 
 use crate::error::{Error, Result};
-use crate::oauth::Auth;
+use crate::oauth::{Auth, Feature};
 use reqwest::Method;
 use serde_json::Value;
 use tauri::AppHandle;
 use url::Url;
 
 const API_BASE: &str = "https://www.googleapis.com";
-const ALLOWED_PREFIX: &str = "/calendar/v3/";
+const CALENDAR_PREFIX: &str = "/calendar/v3/";
+const TASKS_PREFIX: &str = "/tasks/v1/";
+/// only the files themselves (sharing, trash); uploads go through their own command
+const DRIVE_PREFIX: &str = "/drive/v3/files/";
+const ALLOWED_PREFIXES: [&str; 3] = [CALENDAR_PREFIX, TASKS_PREFIX, DRIVE_PREFIX];
+const FREEBUSY_PATH: &str = "/calendar/v3/freeBusy";
+
+fn allowed(path: &str) -> bool {
+    ALLOWED_PREFIXES.iter().any(|p| path.starts_with(p))
+}
+
+/// The optional permission a path needs; None — the calendar permissions every account has
+fn feature_for(path: &str) -> Option<Feature> {
+    if path.starts_with(TASKS_PREFIX) {
+        Some(Feature::Tasks)
+    } else if path.starts_with(DRIVE_PREFIX) {
+        Some(Feature::Drive)
+    } else if path == FREEBUSY_PATH {
+        Some(Feature::Freebusy)
+    } else {
+        None
+    }
+}
 
 fn parse_method(method: &str) -> Result<Method> {
     match method.to_ascii_uppercase().as_str() {
@@ -27,7 +49,7 @@ fn build_url(path: &str, query: &[(String, String)]) -> Result<Url> {
     // calendar and event ids are encoded whole, so dot segments,
     // backslashes, "?" and "#" can't be in the path — neither raw nor encoded
     let lower = path.to_ascii_lowercase();
-    if !path.starts_with(ALLOWED_PREFIX)
+    if !allowed(path)
         || path.contains("..")
         || path.contains("://")
         || lower.contains("%2e")
@@ -41,7 +63,7 @@ fn build_url(path: &str, query: &[(String, String)]) -> Result<Url> {
     let mut url = Url::parse(&format!("{API_BASE}{path}"))?;
     // the final check is on the already parsed URL: the parser drops tabs and newlines and then resolves
     // the dot segments they hid. The scheme and host can't change: the path starts with "/" after a fixed base
-    if !url.path().starts_with(ALLOWED_PREFIX) {
+    if !allowed(url.path()) {
         return Err(rejected());
     }
     if !query.is_empty() {
@@ -50,9 +72,24 @@ fn build_url(path: &str, query: &[(String, String)]) -> Result<Url> {
     Ok(url)
 }
 
-async fn google_error(resp: reqwest::Response) -> Error {
+/// Google refused because the token lacks the permission (it was not ticked at sign-in)
+fn lacks_permission(status: u16, body: &Value) -> bool {
+    let reason = |pointer: &str, field: &str, wanted: &str| {
+        body.pointer(pointer)
+            .and_then(Value::as_array)
+            .is_some_and(|list| list.iter().any(|e| e.get(field).and_then(Value::as_str) == Some(wanted)))
+    };
+    status == 403
+        && (reason("/error/errors", "reason", "insufficientPermissions")
+            || reason("/error/details", "reason", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"))
+}
+
+pub(crate) async fn google_error(resp: reqwest::Response) -> Error {
     let status = resp.status().as_u16();
     let body: Value = resp.json().await.unwrap_or(Value::Null);
+    if lacks_permission(status, &body) {
+        return Error::NoAccess;
+    }
     Error::Google { status, message: error_message(&body) }
 }
 
@@ -74,6 +111,10 @@ pub async fn request(
 ) -> Result<Value> {
     let method = parse_method(method)?;
     let url = build_url(path, &query)?;
+    // no request for what the account did not allow: the interface offers "Give access" instead
+    if feature_for(path).is_some_and(|f| !auth.has_feature(app, account, f)) {
+        return Err(Error::NoAccess);
+    }
 
     // one retry if the token suddenly became invalid
     for attempt in 0..2 {
@@ -116,6 +157,60 @@ mod tests {
         assert!(build_url("/oauth2/v1/userinfo", &[]).is_err());
         assert!(build_url("/calendar/v3/../../x", &[]).is_err());
         assert!(build_url("/calendar/v3/@evil.com/x", &[]).is_ok_and(|u| u.host_str() == Some("www.googleapis.com")));
+    }
+
+    #[test]
+    fn allows_tasks_drive_files_and_free_busy() {
+        for p in [
+            "/tasks/v1/users/@me/lists",
+            "/tasks/v1/lists/MTIz/tasks",
+            "/tasks/v1/lists/MTIz/tasks/abc",
+            "/tasks/v1/lists/MTIz/clear",
+            "/drive/v3/files/1AbC/permissions",
+            "/drive/v3/files/1AbC",
+            "/calendar/v3/freeBusy",
+        ] {
+            assert!(build_url(p, &[]).is_ok(), "{p} must be allowed");
+        }
+        for p in [
+            "/upload/drive/v3/files",
+            "/drive/v3/files",
+            "/drive/v3/about",
+            "/drive/v2/files/1AbC",
+            "/tasks/v2/lists/x",
+            "/tasks/v1/../../drive/v3/about",
+            "/gmail/v1/users/me/messages",
+        ] {
+            assert!(build_url(p, &[]).is_err(), "{p} must be rejected");
+        }
+    }
+
+    #[test]
+    fn each_optional_api_needs_its_own_permission() {
+        assert_eq!(feature_for("/tasks/v1/lists/MTIz/tasks"), Some(Feature::Tasks));
+        assert_eq!(feature_for("/drive/v3/files/1AbC/permissions"), Some(Feature::Drive));
+        assert_eq!(feature_for("/calendar/v3/freeBusy"), Some(Feature::Freebusy));
+        assert_eq!(feature_for("/calendar/v3/calendars/primary/events"), None);
+        assert_eq!(feature_for("/calendar/v3/users/me/calendarList"), None);
+    }
+
+    #[test]
+    fn a_refusal_for_a_missing_permission_is_told_apart_from_other_refusals() {
+        let old: Value = serde_json::from_str(
+            r#"{"error":{"code":403,"message":"Insufficient Permission","errors":[{"reason":"insufficientPermissions"}]}}"#,
+        )
+        .unwrap();
+        let new: Value = serde_json::from_str(
+            r#"{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}"#,
+        )
+        .unwrap();
+        let limit: Value =
+            serde_json::from_str(r#"{"error":{"code":403,"errors":[{"reason":"rateLimitExceeded"}]}}"#).unwrap();
+        assert!(lacks_permission(403, &old));
+        assert!(lacks_permission(403, &new));
+        assert!(!lacks_permission(403, &limit));
+        assert!(!lacks_permission(401, &old));
+        assert!(!lacks_permission(403, &Value::Null));
     }
 
     #[test]
@@ -196,17 +291,18 @@ mod tests {
     const TRICKY: [&str; 16] = ["..", ".", "%2e", "%2E", "%2f", "%2F", "/", "//", "\\", "?", "#", "@", ":", "a", "evil.com", "%00"];
 
     proptest::proptest! {
-        /// whatever path the interface sends, the request stays on the Calendar API with nothing extra
+        /// whatever path the interface sends, the request stays on the allowed APIs with nothing extra
         #[test]
-        fn any_path_stays_inside_the_calendar_api(
+        fn any_path_stays_inside_the_allowed_apis(
+            prefix in proptest::sample::select(ALLOWED_PREFIXES.to_vec()),
             pieces in proptest::collection::vec(proptest::sample::select(TRICKY.to_vec()), 0..12),
             noise in "\\PC{0,12}",
         ) {
-            let path = format!("/calendar/v3/{}{noise}", pieces.concat());
+            let path = format!("{prefix}{}{noise}", pieces.concat());
             if let Ok(url) = build_url(&path, &[]) {
                 proptest::prop_assert_eq!(url.scheme(), "https");
                 proptest::prop_assert_eq!(url.host_str(), Some("www.googleapis.com"));
-                proptest::prop_assert!(url.path().starts_with(ALLOWED_PREFIX));
+                proptest::prop_assert!(allowed(url.path()));
                 proptest::prop_assert!(!url.path().split('/').any(|seg| seg == "." || seg == ".."));
                 proptest::prop_assert_eq!(url.query(), None);
                 proptest::prop_assert_eq!(url.fragment(), None);

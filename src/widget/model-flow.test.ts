@@ -72,13 +72,13 @@ const event = (title: string, calendarId = calendar("primary").id): CalendarEven
   recurring: false,
 });
 
-const status = (accounts: { email: string; signedIn: boolean }[], clientSource: AuthStatus["clientSource"] = "build"): AuthStatus => ({
+const status = (accounts: AuthStatus["accounts"], clientSource: AuthStatus["clientSource"] = "build"): AuthStatus => ({
   clientSource,
   accounts,
 });
 const signedIn = status([
-  { email: ME, signedIn: true },
-  { email: OTHER, signedIn: false },
+  { email: ME, signedIn: true, features: [] },
+  { email: OTHER, signedIn: false, features: [] },
 ]);
 
 const error = (kind: AppError["kind"], message: string = kind): AppError => ({ kind, message });
@@ -153,7 +153,7 @@ describe("calendars of the widget", () => {
   });
 
   it("are not asked for while nobody is signed in", async () => {
-    for (const s of [status([{ email: ME, signedIn: false }]), status([{ email: ME, signedIn: true }], "none"), status([])]) {
+    for (const s of [status([{ email: ME, signedIn: false, features: [] }]), status([{ email: ME, signedIn: true, features: [] }], "none"), status([])]) {
       authStatus.mockResolvedValue(s);
       const scope = await started();
       expect(scope.getState($signedIn)).toBe(false);
@@ -235,7 +235,7 @@ describe("errors in the widget", () => {
 
     // the app marks the account signed out by then, or the widget would ask forever
     events.mockRejectedValue(error("not_signed_in"));
-    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false }]));
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
     await allSettled(refreshRequested, { scope });
     expect(authStatus).toHaveBeenCalledTimes(3);
     expect(scope.getState($signedIn)).toBe(false);
@@ -277,7 +277,7 @@ describe("signing out in the widget", () => {
   it("clears calendars and events", async () => {
     const scope = await started();
     expect(scope.getState($calendars)).not.toEqual([]);
-    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false }]));
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
     await allSettled(authChanged, { scope });
     expect(scope.getState($calendars)).toEqual([]);
     expect(scope.getState($upcoming)).toEqual([]);

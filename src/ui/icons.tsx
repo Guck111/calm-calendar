@@ -26,6 +26,21 @@ export const ChevronRight = ({ size = 16 }: P) => (
   </svg>
 );
 
+/** a tick: a completed task */
+export const Check = ({ size = 12 }: P) => (
+  <svg {...base(size)} strokeWidth={2.25}>
+    <path d="M3.5 8.4 6.6 11.4 12.5 4.9" />
+  </svg>
+);
+
+/** tasks: a ticked circle */
+export const Tasks = ({ size = 16 }: P) => (
+  <svg {...base(size)}>
+    <circle cx="8" cy="8" r="5.75" />
+    <path d="M5.5 8.2 7.3 10 10.6 6.3" />
+  </svg>
+);
+
 export const Refresh = ({ size = 16 }: P) => (
   <svg {...base(size)}>
     <path d="M13 8a5 5 0 1 1-1.5-3.6" />

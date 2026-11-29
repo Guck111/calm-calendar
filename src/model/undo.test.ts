@@ -327,7 +327,7 @@ describe("deletion is not lost", () => {
       draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft,
       scope: "this",
     };
-    let accounts = [{ email: "work@example.com", signedIn: true }];
+    let accounts = [{ email: "work@example.com", signedIn: true, features: [] }];
     const scope = fork({
       values: [
         [$leftoverDeletes, [leftover]],
@@ -343,15 +343,15 @@ describe("deletion is not lost", () => {
     await allSettled(fetchStatusFx, { scope });
     expect(deleted).toHaveLength(0);
     // signed in to our own, but the sign-in isn't valid yet: the deletion is not lost
-    accounts = [...accounts, { email: "me@example.com", signedIn: true }];
+    accounts = [...accounts, { email: "me@example.com", signedIn: true, features: [] }];
     await allSettled(fetchStatusFx, { scope });
     expect(deleted).toHaveLength(1);
     expect(scope.getState($deleteJournal)).toHaveLength(1);
     // sign-in lost again and restored — try again, now successfully
     fail = null;
-    accounts = [{ email: "work@example.com", signedIn: true }];
+    accounts = [{ email: "work@example.com", signedIn: true, features: [] }];
     await allSettled(fetchStatusFx, { scope });
-    accounts = [...accounts, { email: "me@example.com", signedIn: true }];
+    accounts = [...accounts, { email: "me@example.com", signedIn: true, features: [] }];
     await allSettled(fetchStatusFx, { scope });
     expect(deleted).toHaveLength(2);
     expect(scope.getState($deleteJournal)).toEqual([]);
@@ -453,7 +453,7 @@ describe("deletion log: each deletion on its own", () => {
   it("a failed attempt won't delete the event if it was later deleted again and undone", async () => {
     const deleted: Deleted[] = [];
     let fail: AppError | null = { kind: "network", message: "нет сети" };
-    let accounts = [{ email: "me@example.com", signedIn: true }];
+    let accounts = [{ email: "me@example.com", signedIn: true, features: [] }];
     const scope = fork({
       values: [[$events, [dentist, lunch]]],
       handlers: [
@@ -473,9 +473,9 @@ describe("deletion log: each deletion on its own", () => {
     expect(scope.getState($leftoverDeletes)).toEqual([]);
     // network is back, sign-in works — nothing to retry
     fail = null;
-    accounts = [{ email: "work@example.com", signedIn: true }];
+    accounts = [{ email: "work@example.com", signedIn: true, features: [] }];
     await allSettled(fetchStatusFx, { scope });
-    accounts = [{ email: "me@example.com", signedIn: true }];
+    accounts = [{ email: "me@example.com", signedIn: true, features: [] }];
     await allSettled(fetchStatusFx, { scope });
     expect(deleted).toHaveLength(1);
   });

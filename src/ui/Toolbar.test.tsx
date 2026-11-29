@@ -113,7 +113,7 @@ describe("toolbar", () => {
   });
 
   it("the refresh button spins while events load", async () => {
-    const status = { clientSource: "build" as const, accounts: [{ email: ME, signedIn: true }] };
+    const status = { clientSource: "build" as const, accounts: [{ email: ME, signedIn: true, features: [] }] };
     const scope = fork({
       values: [[$status, status]] as never,
       handlers: [

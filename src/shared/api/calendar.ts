@@ -151,7 +151,7 @@ const fetchPages = async <T>(
   return { items, timeZone };
 };
 
-const fetchAllPages = async <T>(account: string, path: string, query: Record<string, string>): Promise<T[]> =>
+export const fetchAllPages = async <T>(account: string, path: string, query: Record<string, string>): Promise<T[]> =>
   (await fetchPages<T>(account, path, query)).items;
 
 const toCalendar = (account: string, raw: RawCalendar): Calendar => ({

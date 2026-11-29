@@ -177,7 +177,7 @@ describe("free time", () => {
   });
 
   it("while the days load it waits instead of calling them free", async () => {
-    const status = { clientSource: "build" as const, accounts: [{ email: ME, signedIn: true }] };
+    const status = { clientSource: "build" as const, accounts: [{ email: ME, signedIn: true, features: [] }] };
     const scope: Scope = fork({
       values: [[$status, status], [$now, NOW]] as never,
       handlers: [

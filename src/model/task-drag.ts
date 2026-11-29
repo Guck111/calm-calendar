@@ -1,0 +1,80 @@
+// A task dragged from the side panel or from its day in the calendar. Dropped on a day, it gets that day;
+// dropped on a time, an event is made from it and the task gets the day of the event.
+import { createEffect, createEvent, createStore, sample } from "effector";
+import { broadcast } from "../shared/api/bus";
+import { saveEvent } from "../shared/api/calendar";
+import type { Task } from "../shared/api/tasks";
+import type { AppError, EventDraft } from "../shared/api/types";
+import { t } from "../shared/i18n";
+import { calendarForTask, eventFromTask, sameDrop, type Drop } from "../shared/lib/task-drop";
+import { sessionLost, signOutFx } from "./auth";
+import { $calendars } from "./calendars";
+import { actionFailed, reloadRequested } from "./events";
+import { taskChanged } from "./tasks";
+
+/** the pointer moved far enough with a task under it */
+export const taskDragStarted = createEvent<Task>();
+/** where the pointer is and what is under it: a day, a time, or nothing to drop on */
+export const taskDragMoved = createEvent<{ x: number; y: number; drop: Drop | null }>();
+export const taskDropped = createEvent();
+/** Esc, or the pointer was lost */
+export const taskDragCancelled = createEvent();
+
+export type TaskDrag = { task: Task; x: number; y: number; drop: Drop | null };
+
+export const $taskDrag = createStore<TaskDrag | null>(null)
+  .on(taskDragStarted, (_, task) => ({ task, x: 0, y: 0, drop: null }))
+  // the same place keeps the same object: the calendar redraws only when the target changes
+  .on(taskDragMoved, (drag, move) => drag && { ...drag, ...move, drop: sameDrop(drag.drop, move.drop) ? drag.drop : move.drop })
+  .reset([taskDragCancelled, signOutFx.finally]);
+
+export const $taskDragging = $taskDrag.map((drag) => drag !== null);
+/** what the dragged task is over right now */
+export const $taskDrop = $taskDrag.map((drag) => drag?.drop ?? null);
+
+type Scheduling = { draft: EventDraft; task: Task; day: string };
+export const scheduleTaskFx = createEffect<Scheduling, void, AppError>(({ draft }) => saveEvent(draft));
+
+/** the drag as it was at the moment of the drop; only then the store is emptied (emptied by the drop itself,
+ *  it would be gone before it could be read) */
+const released = sample({ clock: taskDropped, source: $taskDrag });
+$taskDrag.reset(released);
+const dropped = released.filterMap((drag) => (drag?.drop ? { task: drag.task, drop: drag.drop } : undefined));
+
+sample({
+  clock: dropped,
+  filter: ({ drop }) => drop.kind === "day",
+  fn: ({ task, drop }) => ({ key: task.key, changes: { due: drop.day } }),
+  target: taskChanged,
+});
+
+const timed = sample({
+  clock: dropped,
+  source: $calendars,
+  filter: (_, { drop }) => drop.kind === "time",
+  fn: (calendars, { task, drop }) => {
+    const calendar = calendarForTask(task, calendars);
+    return calendar && drop.kind === "time"
+      ? { draft: eventFromTask(task, drop, calendar.id), task, day: drop.day }
+      : null;
+  },
+});
+
+sample({ clock: timed.filterMap((s) => s ?? undefined), target: scheduleTaskFx });
+sample({ clock: timed, filter: (s) => s === null, fn: () => t.tasks.noCalendar, target: actionFailed });
+
+// the event exists: the task now belongs to its day, and the calendar shows the new event
+sample({
+  clock: scheduleTaskFx.done,
+  fn: ({ params }) => ({ key: params.task.key, changes: { due: params.day } }),
+  target: taskChanged,
+});
+sample({ clock: scheduleTaskFx.done, target: reloadRequested });
+scheduleTaskFx.done.watch(() => broadcast("events-changed", { from: "main" }));
+
+sample({
+  clock: scheduleTaskFx.failData,
+  fn: (e) => `${t.errors.createFailed}: ${e.message}`,
+  target: actionFailed,
+});
+sample({ clock: scheduleTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: sessionLost });

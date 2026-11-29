@@ -1,0 +1,274 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.error {
+  margin: 0 0 6px;
+  padding-inline: 6px;
+  font-size: 12.5px;
+  color: var(--danger);
+}
+
+/* one task list: its switch, the open tasks, "New task", the completed ones */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.block + .block {
+  margin-block-start: 8px;
+}
+
+.listName {
+  font-weight: 600;
+}
+
+/* the list's switch looks like a calendar's, in the accent color: a task list has no color of its own */
+.swatch {
+  border-color: var(--accent);
+}
+
+.swatch.on {
+  background: var(--accent);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.row:hover,
+.row.editing {
+  background: var(--surface-2);
+}
+
+.sub {
+  padding-inline-start: 28px;
+}
+
+.check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-block-start: 2px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--text-3);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.check:hover {
+  border-color: var(--accent);
+}
+
+.check.checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.struck {
+  color: var(--text-3);
+  text-decoration: line-through;
+  cursor: default;
+}
+
+.due {
+  flex: none;
+  font-size: 11.5px;
+  line-height: 20px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.overdue {
+  color: var(--danger);
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px;
+  color: var(--text-3);
+  cursor: text;
+}
+
+.addInput {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.addInput::placeholder {
+  color: var(--text-3);
+}
+
+.addInput:focus {
+  outline: none;
+}
+
+.add:focus-within {
+  color: var(--accent);
+}
+
+.completed {
+  margin-block-start: 2px;
+}
+
+.summary {
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.summary:hover {
+  color: var(--text-2);
+}
+
+.clear {
+  display: block;
+  margin: 2px 6px 4px;
+}
+
+.remove {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.doneRow:hover .remove,
+.remove:focus-visible {
+  opacity: 1;
+}
+
+.remove:hover {
+  color: var(--danger);
+}
+
+.editor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block: 1px 4px;
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.field:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.notes {
+  resize: vertical;
+  min-height: 44px;
+  line-height: 1.4;
+}
+
+.date {
+  width: auto;
+  flex: 1;
+}
+
+.editorRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.actions {
+  justify-content: space-between;
+}
+
+.textButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.textButton.danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.save {
+  color: var(--accent);
+  font-weight: 600;
+}

@@ -6,7 +6,9 @@ import type { Calendar } from "../shared/api/types";
 import { $calendarsWithVisibility, $writableCalendars, calendarToggled } from "../model/calendars";
 import { createClicked, draftOpened } from "../model/editor";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
-import { $sidebar, sidebarClosed } from "../model/sidebar";
+import { $sidebar, $sidebarMode, sidebarClosed, sidebarModeChanged, type SidebarMode } from "../model/sidebar";
+import { ConfirmButton } from "./ConfirmButton";
+import { TaskPanel } from "./TaskPanel";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { SignInActions } from "./SignInActions";
 import { $cursor, $range, $today, $view, dateSelected } from "../model/view";
@@ -24,7 +26,7 @@ import {
   weekdayLabels,
 } from "../shared/lib/date";
 import { Button, cx } from "./Button";
-import { ChevronLeft, ChevronRight, Plus } from "./icons";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Tasks } from "./icons";
 import s from "./Sidebar.module.css";
 
 
@@ -98,24 +100,41 @@ const CalendarRow = ({ c, toggle }: { c: Calendar & { visible: boolean }; toggle
 
 /** "Sign out" asks a second time: sign-out revokes access right away, and signing in again means the Google window again.
  *  The question disappears if focus leaves the button or after a wait */
-const SignOutButton = ({ email, onConfirm }: { email: string; onConfirm: () => void }) => {
-  const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    if (!asking) return;
-    const timer = window.setTimeout(() => setAsking(false), 5000);
-    return () => window.clearTimeout(timer);
-  }, [asking]);
-  return (
+const SignOutButton = ({ email, onConfirm }: { email: string; onConfirm: () => void }) => (
+  <ConfirmButton
+    label={t.sidebar.signOut}
+    question={t.accounts.confirmSignOut}
+    onConfirm={onConfirm}
+    className={s.signOut}
+    askingClassName={s.asking}
+    title={t.accounts.signOutTitle(email)}
+  />
+);
+
+/** Calendars or tasks under the mini month: two icons, as in the macOS calendar */
+const ModeSwitch = () => {
+  const [mode, change] = useUnit([$sidebarMode, sidebarModeChanged]);
+  const tab = (id: SidebarMode, label: string, icon: React.ReactNode) => (
     <button
       type="button"
-      className={cx(s.signOut, asking && s.asking)}
-      onClick={() => (asking ? onConfirm() : setAsking(true))}
-      onBlur={() => setAsking(false)}
-      onKeyDown={(e) => e.key === "Escape" && setAsking(false)}
-      title={t.accounts.signOutTitle(email)}
+      role="tab"
+      aria-selected={mode === id}
+      aria-label={label}
+      title={label}
+      className={cx(s.modeTab, mode === id && s.modeOn)}
+      onClick={() => change(id)}
     >
-      {asking ? t.accounts.confirmSignOut : t.sidebar.signOut}
+      {icon}
     </button>
+  );
+  return (
+    <div className={s.modeRow}>
+      <h3 className={s.heading}>{mode === "tasks" ? t.tasks.title : t.sidebar.calendars}</h3>
+      <div className={s.modes} role="tablist" aria-label={`${t.tasks.calendarsTab}, ${t.tasks.title}`}>
+        {tab("calendars", t.tasks.calendarsTab, <CalendarDays size={14} />)}
+        {tab("tasks", t.tasks.title, <Tasks size={14} />)}
+      </div>
+    </div>
   );
 };
 
@@ -132,8 +151,7 @@ const CalendarList = () => {
   const holidays = calendars.filter((c) => c.holiday);
   const feeds = calendars.filter((c) => c.feed);
   return (
-    <section className={s.calendars}>
-      <h3 className={s.heading}>{t.sidebar.calendars}</h3>
+    <section className={s.calendars} aria-label={t.sidebar.calendars}>
       {accounts.map((a) => (
         <div key={a.email} className={s.group} role="group" aria-label={a.email}>
           <div className={s.groupHead}>
@@ -212,7 +230,7 @@ const SidebarQuickAdd = () => {
 };
 
 export const Sidebar = () => {
-  const [create, { shown, over }, close] = useUnit([createClicked, $sidebar, sidebarClosed]);
+  const [create, { shown, over }, close, mode] = useUnit([createClicked, $sidebar, sidebarClosed, $sidebarMode]);
   const pulledOut = shown && over;
 
   useEffect(() => {
@@ -231,7 +249,10 @@ export const Sidebar = () => {
         </Button>
         <SidebarQuickAdd />
         <MiniMonth />
-        <CalendarList />
+        <div className={s.lists}>
+          <ModeSwitch />
+          {mode === "tasks" ? <TaskPanel /> : <CalendarList />}
+        </div>
         <AddAccount />
       </aside>
     </>

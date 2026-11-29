@@ -32,7 +32,7 @@ vi.mock("../shared/api/bus", async (real) => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
 
-const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true }] };
+const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
 
 // Wednesday, November 11, 2026, 12:00
 beforeEach(() => {

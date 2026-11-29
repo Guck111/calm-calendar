@@ -1,6 +1,7 @@
 mod autostart;
 mod config;
 mod desktop;
+mod drive;
 mod error;
 mod feeds;
 mod google;
@@ -43,8 +44,8 @@ fn save_client_config(app: AppHandle, client_id: String, client_secret: String) 
 }
 
 #[tauri::command]
-async fn sign_in(app: AppHandle, auth: State<'_, Auth>) -> Result<String> {
-    let result = auth.sign_in(&app).await;
+async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) -> Result<String> {
+    let result = auth.sign_in(&app, hint.as_deref()).await;
     match &result {
         Ok(email) => log::info!("signed in: {}", logging::mask(email)),
         Err(e) => logging::command_failed("sign-in", e),
@@ -86,6 +87,36 @@ async fn google_request(
         logging::command_failed(&what, e);
     }
     result
+}
+
+/// "Upload from computer" in the event form: the system dialog picks a file, it goes to the account's Google Drive.
+/// None — the dialog was closed without a choice
+#[tauri::command]
+async fn upload_attachment(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    auth: State<'_, Auth>,
+    account: String,
+) -> Result<Option<drive::Uploaded>> {
+    if !auth.has_feature(&app, &account, oauth::Feature::Drive) {
+        return Err(error::Error::NoAccess);
+    }
+    let Some(path) = drive::pick_file(&app, &window).await else {
+        return Ok(None);
+    };
+    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let what = format!("Drive upload ({}, {})", drive::describe(&path, size), logging::mask(&account));
+    // one retry if the token suddenly became invalid
+    let mut result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
+    if matches!(result, Err(error::Error::Google { status: 401, .. })) {
+        auth.forget_access_token(&account).await;
+        result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
+    }
+    match &result {
+        Ok(_) => log::info!("{what}: done"),
+        Err(e) => logging::command_failed(&what, e),
+    }
+    result.map(Some)
 }
 
 /// Errors and important window events are written to the shared log
@@ -281,6 +312,7 @@ pub fn run() {
             desktop::show_main(app, None);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(quick::plugin())
         .plugin(tauri_plugin_notification::init())
         .plugin(
@@ -347,6 +379,7 @@ pub fn run() {
             sign_in_cancel,
             sign_out,
             google_request,
+            upload_attachment,
             open_main,
             get_settings,
             get_desktop,

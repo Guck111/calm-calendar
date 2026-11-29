@@ -21,6 +21,8 @@ export type Command =
   /** find by name: free time, theme (there is no theme button on the toolbar) */
   | { kind: "free" }
   | { kind: "theme"; theme: Theme }
+  /** Google Tasks in the side panel */
+  | { kind: "tasks" }
   /** actions on the selected event */
   | { kind: "tomorrow" }
   | { kind: "later" }
@@ -44,6 +46,7 @@ const STATIC: Command[] = [
 /** only on a text match, they aren't in the empty input */
 const FOUND_BY_NAME: Command[] = [
   { kind: "free" },
+  { kind: "tasks" },
   ...(["light", "dark", "system"] as const).map((theme) => ({ kind: "theme" as const, theme })),
 ];
 
@@ -67,6 +70,8 @@ export const commandLabel = (c: Command): string => {
       return t.shortcuts.title;
     case "free":
       return t.free.title;
+    case "tasks":
+      return t.tasks.title;
     case "theme":
       return `${t.settings.theme}: ${t.settings.themes[c.theme]}`;
     case "welcome":

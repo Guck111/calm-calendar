@@ -83,7 +83,7 @@ describe("schedule sent to the app", () => {
   it("signing in, a calendar change and a reload load the schedule again with a new number; nothing while signed out", async () => {
     const load = vi.fn(async ({ id }: { id: number }) => ({ byCalendar: {}, failed: [] as string[], id }));
     const scope = fork({ handlers: [
-      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true }] })],
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
       [fetchCalendarsFx, async () => ({ calendars: [{ id: "c", selected: true } as Calendar], failed: [], lost: [] })],
       [loadReminderEventsFx, load], [sendRemindersFx, async () => 0],
     ] });

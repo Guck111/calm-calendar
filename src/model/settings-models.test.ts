@@ -212,18 +212,19 @@ describe("stored view and display settings", () => {
 describe("sign-in", () => {
   it("the sign-in requests go to the app", async () => {
     const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file", accounts: [] })]] });
-    await allSettled(signInFx, { scope });
+    await allSettled(signInFx, { scope, params: "" });
     await allSettled(reopenSignInFx, { scope });
     await allSettled(cancelSignInFx, { scope });
     await allSettled(signOutFx, { scope, params: "" });
     await allSettled(saveClientFx, { scope, params: { clientId: "id", clientSecret: "secret" } });
     expect([bridge.signIn, bridge.reopenSignIn, bridge.cancelSignIn].map((f) => vi.mocked(f).mock.calls.length)).toEqual([1, 1, 1]);
+    expect(vi.mocked(bridge.signIn)).toHaveBeenCalledWith(undefined);
     expect(vi.mocked(bridge.signOut)).toHaveBeenCalledWith(undefined);
     expect(vi.mocked(bridge.saveClientConfig)).toHaveBeenCalledWith("id", "secret");
   });
 
   it("without an OAuth client there are no accounts", async () => {
-    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "none", accounts: [{ email: "me@x", signedIn: true }] })]] });
+    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "none", accounts: [{ email: "me@x", signedIn: true, features: [] }] })]] });
     expect(scope.getState($accounts)).toEqual([]);
     await allSettled(fetchStatusFx, { scope });
     expect(scope.getState($accounts)).toEqual([]);

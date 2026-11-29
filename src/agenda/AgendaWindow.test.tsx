@@ -34,7 +34,7 @@ vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
 // Wednesday, November 11, 2026, 12:00
 const NOW = new Date(2026, 10, 11, 12, 0);
 const at = (d: number, h: number, m = 0) => new Date(2026, 10, d, h, m);
-const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true }] };
+const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });

@@ -1,13 +1,15 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
 import * as bridge from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
-import type { Account, AppError, AuthStatus } from "../shared/api/types";
+import type { Account, AppError, AuthStatus, Feature } from "../shared/api/types";
 
 export const appStarted = createEvent();
 /** some Google request reported that the sign-in is no longer valid */
 export const sessionLost = createEvent();
 /** Google sign-in: first account, another one, or again into an account whose sign-in expired */
 export const signInClicked = createEvent();
+/** "Give access": the same sign-in for an account that lacks an optional permission (its email) */
+export const accessRequested = createEvent<string>();
 /** sign out of one account; without email — of all */
 export const signOutClicked = createEvent<string | void>();
 export const clientSubmitted = createEvent<{ clientId: string; clientSecret: string }>();
@@ -15,7 +17,7 @@ export const clientEditRequested = createEvent();
 export const clientEditCancelled = createEvent();
 
 export const fetchStatusFx = createEffect(bridge.getAuthStatus);
-export const signInFx = createEffect<void, string, AppError>(() => bridge.signIn());
+export const signInFx = createEffect<string | void, string, AppError>((hint) => bridge.signIn(hint || undefined));
 /** sign-in tab got lost or closed: open the same Google page again */
 export const signInReopenClicked = createEvent();
 /** changed mind about signing in: Rust stops waiting for the browser, signInFx rejects with kind "cancelled" */
@@ -39,6 +41,9 @@ export const statusRetryClicked = createEvent();
 
 /** all added accounts, including those whose sign-in expired */
 export const $accounts = $status.map((s): Account[] => (s?.clientSource === "none" ? [] : (s?.accounts ?? [])));
+
+export const hasFeature = (accounts: Account[], email: string, feature: Feature): boolean =>
+  accounts.some((a) => a.email.toLowerCase() === email.toLowerCase() && a.signedIn && a.features.includes(feature));
 
 /** accounts with valid sign-in — calendars are read from them */
 export const $activeAccounts = $accounts.map((list) => list.filter((a) => a.signedIn).map((a) => a.email));
@@ -64,7 +69,7 @@ export const $authError = createStore<string | null>(null)
 export const $signingIn = signInFx.pending;
 
 sample({ clock: [appStarted, sessionLost, statusRetryClicked], target: fetchStatusFx });
-sample({ clock: signInClicked, filter: signInFx.pending.map((p) => !p), target: signInFx });
+sample({ clock: [signInClicked, accessRequested], filter: signInFx.pending.map((p) => !p), target: signInFx });
 sample({ clock: signInReopenClicked, target: reopenSignInFx });
 sample({ clock: signInCancelClicked, target: cancelSignInFx });
 /** sign-out is held: a pending deletion must reach Google first (model/undo.ts), otherwise it

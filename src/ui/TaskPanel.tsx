@@ -1,0 +1,276 @@
+// Google Tasks in the side panel: the lists of every account, with their tasks.
+import { useUnit } from "effector-react";
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
+import { $accounts } from "../model/auth";
+import {
+  $openTask,
+  $taskListVisibility,
+  $taskLists,
+  $tasks,
+  $tasksError,
+  completedCleared,
+  taskChanged,
+  taskCreated,
+  taskDeleted,
+  taskListToggled,
+  taskOpened,
+  taskToggled,
+} from "../model/tasks";
+import { $today } from "../model/view";
+import type { Task, TaskList } from "../shared/api/tasks";
+import { t } from "../shared/i18n";
+import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/date";
+import { isOverdue, orderTasks } from "../shared/lib/tasks";
+import { cx } from "./Button";
+import { ConfirmButton } from "./ConfirmButton";
+import { GiveAccess } from "./GiveAccess";
+import { Check, Close, Plus } from "./icons";
+import { useTaskDrag } from "./useTaskDrag";
+import side from "./Sidebar.module.css";
+import s from "./TaskPanel.module.css";
+
+/** "Today", "Tomorrow" or a short date */
+export const dueText = (due: string, today: Date): string => {
+  const day = fromDateKey(due);
+  if (isSameDay(day, today)) return t.common.today;
+  if (isSameDay(day, addDays(today, 1))) return t.common.tomorrow;
+  return formatShortDate(day, today);
+};
+
+const titleOf = (task: Task) => task.title || t.common.untitled;
+
+/** the round tick of a task */
+export const TaskCheck = ({ task, onToggle }: { task: Task; onToggle: () => void }) => (
+  <button
+    type="button"
+    role="checkbox"
+    aria-checked={task.completed}
+    aria-label={(task.completed ? t.tasks.undone : t.tasks.done)(titleOf(task))}
+    className={cx(s.check, task.completed && s.checked)}
+    onClick={onToggle}
+  >
+    {task.completed && <Check size={10} />}
+  </button>
+);
+
+/** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
+ *  Esc leaves the task as it was */
+const TaskEditor = ({ task }: { task: Task }) => {
+  const [change, remove, open] = useUnit([taskChanged, taskDeleted, taskOpened]);
+  const [title, setTitle] = useState(task.title);
+  const [notes, setNotes] = useState(task.notes ?? "");
+  const [due, setDue] = useState(task.due ?? "");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+
+  const save = () => {
+    change({ key: task.key, changes: { title, notes, due: due || null } });
+    open(null);
+  };
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    save();
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    // the pulled-out panel stays: Esc only closes the task
+    e.stopPropagation();
+    open(null);
+  };
+  const onBlur = (e: FocusEvent<HTMLFormElement>) => {
+    // the focus went to another window or stays inside the editor: nothing to save yet
+    if (!e.relatedTarget || e.currentTarget.contains(e.relatedTarget)) return;
+    save();
+  };
+
+  return (
+    <form className={s.editor} onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
+      <input
+        ref={input}
+        className={s.field}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        aria-label={t.tasks.name}
+        placeholder={t.tasks.name}
+      />
+      <textarea
+        className={cx(s.field, s.notes)}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        aria-label={t.tasks.notes}
+        placeholder={t.tasks.notes}
+        rows={2}
+      />
+      <div className={s.editorRow}>
+        <input
+          type="date"
+          className={cx(s.field, s.date)}
+          value={due}
+          onChange={(e) => setDue(e.target.value)}
+          aria-label={t.tasks.due}
+        />
+        {due && (
+          <button type="button" className={s.textButton} onClick={() => setDue("")}>
+            {t.tasks.noDue}
+          </button>
+        )}
+      </div>
+      <div className={cx(s.editorRow, s.actions)}>
+        <ConfirmButton
+          label={t.tasks.delete}
+          question={t.tasks.confirmDelete}
+          onConfirm={() => remove(task.key)}
+          className={s.textButton}
+          askingClassName={s.danger}
+        />
+        <button type="submit" className={cx(s.textButton, s.save)}>
+          {t.common.save}
+        </button>
+      </div>
+    </form>
+  );
+};
+
+const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
+  const [toggle, open, openKey, today] = useUnit([taskToggled, taskOpened, $openTask, $today]);
+  const editing = openKey === task.key;
+  const startDrag = useTaskDrag();
+  return (
+    <li className={cx(s.row, depth === 1 && s.sub, editing && s.editing)} data-depth={depth}>
+      <TaskCheck task={task} onToggle={() => toggle(task.key)} />
+      {editing ? (
+        <TaskEditor task={task} />
+      ) : (
+        <>
+          <button
+            type="button"
+            className={s.title}
+            data-task-title=""
+            onClick={() => open(task.key)}
+            onPointerDown={startDrag(task)}
+            title={titleOf(task)}
+          >
+            {titleOf(task)}
+          </button>
+          {task.due && (
+            <span className={cx(s.due, isOverdue(task, today) && s.overdue)} data-task-due="" data-overdue={isOverdue(task, today)}>
+              {dueText(task.due, today)}
+            </span>
+          )}
+        </>
+      )}
+    </li>
+  );
+};
+
+const NewTask = ({ list }: { list: TaskList }) => {
+  const create = useUnit(taskCreated);
+  const [title, setTitle] = useState("");
+  return (
+    <label className={s.add}>
+      <Plus size={12} />
+      <input
+        className={s.addInput}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !title.trim()) return;
+          create({ listId: list.id, title });
+          setTitle("");
+        }}
+        placeholder={t.tasks.add}
+        aria-label={t.tasks.add}
+      />
+    </label>
+  );
+};
+
+const Completed = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
+  const [toggle, remove, clear] = useUnit([taskToggled, taskDeleted, completedCleared]);
+  return (
+    <details className={s.completed}>
+      <summary className={s.summary}>{t.tasks.completed(tasks.length)}</summary>
+      <ConfirmButton
+        label={t.tasks.clearCompleted}
+        question={t.tasks.confirmClear}
+        onConfirm={() => clear(list.id)}
+        className={cx(s.textButton, s.clear)}
+        askingClassName={s.danger}
+      />
+      <ul className={s.list}>
+        {tasks.map((task) => (
+          <li key={task.key} className={cx(s.row, s.doneRow)}>
+            <TaskCheck task={task} onToggle={() => toggle(task.key)} />
+            <span className={cx(s.title, s.struck)} title={titleOf(task)}>
+              {titleOf(task)}
+            </span>
+            <button
+              type="button"
+              className={s.remove}
+              onClick={() => remove(task.key)}
+              aria-label={t.tasks.deleteTask(titleOf(task))}
+              title={t.tasks.deleteTask(titleOf(task))}
+            >
+              <Close size={12} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+};
+
+const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
+  const [visibility, toggle] = useUnit([$taskListVisibility, taskListToggled]);
+  const visible = visibility[list.id] !== false;
+  const open = orderTasks(tasks.filter((x) => !x.completed));
+  const done = tasks.filter((x) => x.completed);
+  return (
+    <div className={s.block} data-task-list="">
+      <label className={side.calendar} title={t.tasks.showInCalendar(list.title)}>
+        <input
+          type="checkbox"
+          checked={visible}
+          onChange={() => toggle(list.id)}
+          aria-label={t.tasks.showInCalendar(list.title)}
+        />
+        <span className={cx(side.swatch, s.swatch, visible && s.on)} />
+        <span className={cx(side.name, s.listName)}>{list.title}</span>
+      </label>
+      <ul className={s.list} data-open-tasks="">
+        {open.map(({ task, depth }) => (
+          <OpenTask key={task.key} task={task} depth={depth} />
+        ))}
+      </ul>
+      <NewTask list={list} />
+      {done.length > 0 && <Completed list={list} tasks={done} />}
+    </div>
+  );
+};
+
+export const TaskPanel = () => {
+  const [accounts, lists, tasks, error] = useUnit([$accounts, $taskLists, $tasks, $tasksError]);
+  return (
+    <section className={s.panel} aria-label={t.tasks.title}>
+      {error && <p className={s.error}>{error}</p>}
+      {accounts
+        .filter((a) => a.signedIn)
+        .map((a) => (
+          <div key={a.email} className={side.group} role="group" aria-label={a.email}>
+            <div className={side.groupHead}>
+              <span className={side.email} title={a.email}>
+                {a.email}
+              </span>
+            </div>
+            {a.features.includes("tasks") ? (
+              lists
+                .filter((l) => l.account === a.email)
+                .map((l) => <ListBlock key={l.id} list={l} tasks={tasks.filter((x) => x.listId === l.id)} />)
+            ) : (
+              <GiveAccess account={a.email} feature="tasks" />
+            )}
+          </div>
+        ))}
+    </section>
+  );
+};

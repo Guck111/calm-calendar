@@ -76,7 +76,15 @@ export type CalendarEvent = {
 };
 
 /** event attachment: a Google Drive file */
-export type Attachment = { fileUrl: string; title: string; mimeType?: string; fileId?: string };
+export type Attachment = {
+  fileUrl: string;
+  title: string;
+  mimeType?: string;
+  fileId?: string;
+  /** the file was uploaded from this computer in the form on screen, to the Drive of this account.
+   *  Only the app knows it: the mark never goes to Google */
+  uploadedBy?: string;
+};
 
 /** meeting attendee as Google returns it */
 export type Attendee = {
@@ -137,8 +145,12 @@ export type EventDraft = {
 /** which series occurrences to affect */
 export type Scope = "this" | "following";
 
+/** What an account may do beyond the calendar: each needs its own Google permission, which the person
+ *  may leave unticked at sign-in */
+export type Feature = "tasks" | "drive" | "freebusy";
+
 /** Google account; signedIn false — Google revoked access, need to sign in again */
-export type Account = { email: string; signedIn: boolean };
+export type Account = { email: string; signedIn: boolean; features: Feature[] };
 
 export type AuthStatus = {
   clientSource: "build" | "file" | "none";
@@ -153,6 +165,8 @@ export type AppErrorKind =
   | "timeout"
   | "cancelled"
   | "missing_scope"
+  | "no_access"
+  | "file_too_large"
   | "google"
   | "network"
   | "other";

@@ -64,7 +64,8 @@ export const ru = {
     notSignedIn: "Нужно войти в Google",
     denied: "Вход отменён",
     timeout: "Время ожидания входа истекло",
-    missingScope: "Не выданы права на календарь. Войдите заново и отметьте все галочки",
+    missingScope: "Не выданы права на календарь. Войдите заново и отметьте обе галочки календаря",
+    noAccess: "Этот аккаунт Google не дал на это разрешение",
     network: "Нет связи с Google. Проверьте интернет",
     google: (status: number) => `Google ответил ошибкой ${status}`,
     calendarsFailed: (names: string) => `Не загрузились календари: ${names}`,
@@ -144,6 +145,13 @@ export const ru = {
     addAttachment: "Вставьте ссылку на файл Google Диска",
     badAttachment: "Прикрепить можно только ссылку на файл Google Диска",
     removeAttachment: (title: string) => `Убрать ${title}`,
+    upload: "Загрузить с компьютера",
+    uploading: "Загружается…",
+    uploadTooLarge: "Файл больше 100 МБ",
+    shareTitle: "Открыть гостям доступ к загруженным файлам на просмотр?",
+    share: "Открыть",
+    noShare: "Не открывать",
+    shareFailed: (message: string) => `Событие сохранено, но открыть гостям доступ к файлам не удалось: ${message}`,
   },
   repeat: {
     label: "Повтор",
@@ -192,6 +200,48 @@ export const ru = {
     alsoIn: (list: string) => `Также в: ${list}`,
     /** an event from another account at the same time */
     conflict: (list: string) => `Пересекается с: ${list}`,
+  },
+  access: {
+    /** optional Google permissions: each feature asks for its own when it is first needed */
+    tasks: "Чтобы видеть здесь задачи, дайте доступ к Google Задачам.",
+    drive: "Чтобы прикрепить файл с компьютера, разрешите сохранять его на ваш Google Диск.",
+    freebusy: "Чтобы видеть, когда гости заняты, разрешите проверять занятость в Google Календаре.",
+    give: "Дать доступ",
+  },
+  tasks: {
+    /** Google Tasks in the side panel and in the calendar */
+    title: "Задачи",
+    calendarsTab: "Календари",
+    add: "Новая задача",
+    completed: (n: number) => `Выполненные (${n})`,
+    clearCompleted: "Очистить выполненные",
+    confirmClear: "Очистить?",
+    delete: "Удалить",
+    confirmDelete: "Удалить?",
+    deleteTask: (title: string) => `Удалить «${title}»`,
+    name: "Название",
+    notes: "Заметки",
+    due: "Дата",
+    noDue: "Без даты",
+    done: (title: string) => `Отметить «${title}» выполненной`,
+    undone: (title: string) => `Вернуть «${title}» в невыполненные`,
+    showInCalendar: (list: string) => `Показывать задачи списка «${list}» в календаре`,
+    /** in Schedule, where an event has its time */
+    label: "задача",
+    empty: "Задач нет",
+    loadFailed: (message: string) => `Не удалось загрузить задачи: ${message}`,
+    saveFailed: (message: string) => `Не удалось сохранить задачу: ${message}`,
+    noCalendar: "В этом аккаунте нет календаря, куда можно добавить событие",
+  },
+  findTime: {
+    /** guests' availability in the event form */
+    find: "Подобрать время",
+    busy: (range: string) => `занято ${range}`,
+    free: "свободно",
+    noData: "нет данных",
+    none: "В ближайшие 7 дней нет времени, когда свободны все",
+    unknown: (list: string) => `Занятость неизвестна: ${list}`,
+    failed: (message: string) => `Не удалось проверить занятость: ${message}`,
   },
   meeting: {
     /** video meeting button: Meet, Zoom, Teams */

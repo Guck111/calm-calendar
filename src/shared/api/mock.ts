@@ -1,6 +1,8 @@
 // Replacement of Rust commands for developing the UI in a regular browser (npm run dev without Tauri).
 // Not included in the app build: loaded dynamically, only when there is no Tauri.
 import { lang } from "../i18n";
+import { readJson } from "../lib/storage";
+import type { Feature } from "./types";
 import { addDays, localTimeZone, startOfDay, startOfWeek, toDateKey } from "../lib/date";
 import { occurrences, parseRecurrence, utcStamp } from "../lib/rrule";
 
@@ -36,6 +38,18 @@ const ZOOM = "https://us02web.zoom.us/j/81234567890?pwd=calm";
 const ME = "me@example.com";
 const WORK = "work@example.com";
 let accounts = [ME, WORK];
+const FEATURES: Feature[] = ["tasks", "drive", "freebusy"];
+/** Optional Google permissions of the mock accounts: all by default; localStorage "calm.mockFeatures" starts
+ *  with fewer (tests of "Give access"). A sign-in gives all of them */
+let features: Feature[] = readJson<Feature[]>("calm.mockFeatures", FEATURES);
+const needs = (path: string): Feature | null =>
+  path.startsWith("/tasks/v1/")
+    ? "tasks"
+    : path.startsWith("/drive/v3/files/")
+      ? "drive"
+      : path === "/calendar/v3/freeBusy"
+        ? "freebusy"
+        : null;
 const ownerOf = (calendarId: string) => (calendarId === "work" ? WORK : ME);
 let seq = 100;
 
@@ -217,6 +231,86 @@ const english = lang !== "ru";
 const calendars = english ? enCalendars : ruCalendars;
 const events: Record<string, Json[]> = english ? enEvents() : ruEvents();
 
+// Google Tasks: two lists in the personal account, one in the work one. Days are relative to this week
+// and avoid the days whose Month cell is already full of events; Google keeps a task's day as midnight UTC
+const dueOn = (day: number) => `${toDateKey(addDays(week, day))}T00:00:00.000Z`;
+const openTask = (id: string, title: string, position: number, more: Json = {}): Json => ({
+  id,
+  title,
+  status: "needsAction",
+  position: String(position).padStart(20, "0"),
+  ...more,
+});
+const taskLists: Record<string, Json[]> = english
+  ? { [ME]: [{ id: "mine", title: "My Tasks" }, { id: "home", title: "Home" }], [WORK]: [{ id: "office", title: "Office" }] }
+  : { [ME]: [{ id: "mine", title: "Мои задачи" }, { id: "home", title: "Дом" }], [WORK]: [{ id: "office", title: "Офис" }] };
+const tasks: Record<string, Json[]> = english
+  ? {
+      mine: [
+        openTask("t1", "Book flights to Lisbon", 1, { due: dueOn(3) }),
+        openTask("t2", "Renew passport", 2, { notes: "Photos are in the top drawer" }),
+        openTask("t3", "Call the bank", 3, { due: dueOn(0) }),
+        openTask("t4", "Plan the birthday party", 4),
+        openTask("t5", "Order the cake", 1, { parent: "t4", due: dueOn(6) }),
+        openTask("t6", "Send invitations", 2, { parent: "t4" }),
+        { ...openTask("t7", "Pay rent", 5, { due: dueOn(0) }), status: "completed", completed: soon(-24 * 60), hidden: true },
+      ],
+      home: [openTask("h1", "Buy groceries", 1, { due: dueOn(5) }), openTask("h2", "Fix the kitchen tap", 2)],
+      office: [openTask("w1", "Prepare the quarterly report", 1, { due: dueOn(5) }), openTask("w2", "Review pull requests", 2)],
+    }
+  : {
+      mine: [
+        openTask("t1", "Купить билеты в Лиссабон", 1, { due: dueOn(3) }),
+        openTask("t2", "Продлить паспорт", 2, { notes: "Фото лежат в верхнем ящике" }),
+        openTask("t3", "Позвонить в банк", 3, { due: dueOn(0) }),
+        openTask("t4", "Подготовить день рождения", 4),
+        openTask("t5", "Заказать торт", 1, { parent: "t4", due: dueOn(6) }),
+        openTask("t6", "Разослать приглашения", 2, { parent: "t4" }),
+        { ...openTask("t7", "Заплатить за квартиру", 5, { due: dueOn(0) }), status: "completed", completed: soon(-24 * 60), hidden: true },
+      ],
+      home: [openTask("h1", "Купить продукты", 1, { due: dueOn(5) }), openTask("h2", "Починить кран на кухне", 2)],
+      office: [openTask("w1", "Подготовить квартальный отчёт", 1, { due: dueOn(5) }), openTask("w2", "Посмотреть пул-реквесты", 2)],
+    };
+
+const googleTasks = (account: string, method: string, path: string, q: Record<string, string>, body?: Json): unknown => {
+  if (path === "/tasks/v1/users/@me/lists") return { items: taskLists[account] ?? [] };
+  const m = path.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?$/);
+  const listId = m ? decodeURIComponent(m[1]) : "";
+  if (!m || !(taskLists[account] ?? []).some((l) => l.id === listId)) throw { kind: "google", message: "404: Not Found" };
+  const list = (tasks[listId] ??= []);
+  const id = m[2] ? decodeURIComponent(m[2]) : undefined;
+  if (!id && method === "GET") {
+    const min = q.completedMin ? new Date(q.completedMin).getTime() : 0;
+    return {
+      items: list.filter((t) =>
+        t.status === "completed"
+          ? q.showCompleted !== "false" && (q.showHidden === "true" || !t.hidden) && new Date(String(t.completed)).getTime() >= min
+          : true,
+      ),
+    };
+  }
+  if (!id && method === "POST") {
+    // a new task goes first in its list, as in Google
+    const created = { ...openTask(`t${++seq}`, "", 0), ...body, position: String(1_000_000 - seq).padStart(20, "-") };
+    list.unshift(created);
+    return created;
+  }
+  const index = list.findIndex((t) => t.id === id);
+  if (index < 0) throw { kind: "google", message: "404: Not Found" };
+  if (method === "PATCH") {
+    const next: Json = { ...list[index], ...body };
+    for (const key of Object.keys(next)) if (next[key] === null) delete next[key];
+    if (next.status === "completed") next.completed ??= new Date().toISOString();
+    list[index] = next;
+    return next;
+  }
+  if (method === "DELETE") {
+    tasks[listId] = list.filter((t) => t.id !== id && t.parent !== id);
+    return null;
+  }
+  throw { kind: "other", message: `mock: ${method}` };
+};
+
 type Time = { dateTime?: string | null; date?: string | null };
 const time = (t: unknown) => String((t as Time).dateTime ?? (t as Time).date);
 const startOf = (e: Json) => new Date(time(e.start));
@@ -258,6 +352,29 @@ const flatten = (list: Json[], before: Date): Json[] => {
 
 const FAR = new Date(2100, 0, 1);
 
+/** Busy time of a person, as Google's freeBusy tells it. My own accounts are busy with their timed events;
+ *  anna@example.com is busy 14:00–15:00 on weekdays; Google does not tell about people at unknown.test;
+ *  everyone else is free */
+const mockBusy = (id: string, from: Date, to: Date): Json => {
+  if (id.endsWith("@unknown.test")) return { errors: [{ domain: "global", reason: "notFound" }], busy: [] };
+  const busy: { start: string; end: string }[] = [];
+  if (id === ME || id === WORK) {
+    for (const c of calendars.filter((x) => ownerOf(x.id) === id)) {
+      for (const e of flatten(events[c.id] ?? [], to)) {
+        if (!(e.start as Time).dateTime || e.status === "cancelled" || e.transparency === "transparent") continue;
+        if (endOf(e) > from && startOf(e) < to) busy.push({ start: startOf(e).toISOString(), end: endOf(e).toISOString() });
+      }
+    }
+  } else if (id === "anna@example.com") {
+    for (let d = startOfDay(from); d < to; d = addDays(d, 1)) {
+      if (d.getDay() === 0 || d.getDay() === 6) continue;
+      const at = (h: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h).toISOString();
+      busy.push({ start: at(14), end: at(15) });
+    }
+  }
+  return { busy: busy.sort((a, b) => a.start.localeCompare(b.start)) };
+};
+
 /** Google Meet request (conferenceData.createRequest): Google creates the meeting and returns the link.
  *  Without conferenceDataVersion=1 Google silently skips the request */
 const withMeet = (body: Json | undefined, q: Record<string, string>): Json | undefined => {
@@ -284,6 +401,15 @@ const google = (
 ): unknown => {
   const q = Object.fromEntries(query);
   if (!accounts.includes(account)) throw { kind: "not_signed_in", message: "mock" };
+  const feature = needs(path);
+  if (feature && !features.includes(feature)) throw { kind: "no_access", message: "mock" };
+  if (path.startsWith("/tasks/v1/")) return googleTasks(account, method, path, q, body);
+  if (path.startsWith("/drive/v3/files/")) return googleDrive(method, path, body);
+  if (path === "/calendar/v3/freeBusy" && method === "POST") {
+    const [from, to] = [new Date(String(body?.timeMin)), new Date(String(body?.timeMax))];
+    const ids = ((body?.items as { id: string }[] | undefined) ?? []).map((i) => i.id);
+    return { calendars: Object.fromEntries(ids.map((id) => [id, mockBusy(id, from, to)])) };
+  }
   if (path === "/calendar/v3/users/me/calendarList") {
     return { items: calendars.filter((c) => ownerOf(c.id) === account) };
   }
@@ -376,11 +502,57 @@ const google = (
 /** outage — network or Google failure; signIn "hang" — the browser never came back from sign-in (wait until cancel);
  *  reopened — how many times the sign-in page was opened again */
 /** slow — Google response delay, ms (to check the "Loading…" state) */
-const mockControl: { outage: "network" | "503" | null; signIn: "hang" | null; reopened: number; slow: number } = {
+/** upload — what "Upload from computer" does: a file by default, "cancel" — the dialog was closed,
+ *  "too_large" — the file is over the limit; uploaded, shared, trashed — what happened to Drive files */
+const mockControl: {
+  outage: "network" | "503" | null;
+  signIn: "hang" | null;
+  reopened: number;
+  slow: number;
+  upload: "cancel" | "too_large" | null;
+  uploaded: string[];
+  shared: { fileId: string; email: string }[];
+  trashed: string[];
+} = {
   outage: null,
   slow: 0,
   signIn: null,
   reopened: 0,
+  upload: null,
+  uploaded: [],
+  shared: [],
+  trashed: [],
+};
+
+/** Google Drive of the mock accounts: only sharing and the trash, as the app uses them */
+const googleDrive = (method: string, path: string, body?: Json): unknown => {
+  const m = path.match(/^\/drive\/v3\/files\/([^/]+)(\/permissions)?$/);
+  const fileId = m ? decodeURIComponent(m[1]) : "";
+  if (!m || !mockControl.uploaded.includes(fileId)) throw { kind: "google", message: "404: File not found" };
+  if (m[2] && method === "POST") {
+    mockControl.shared.push({ fileId, email: String(body?.emailAddress) });
+    return { id: `p${++seq}`, role: body?.role, type: body?.type };
+  }
+  if (!m[2] && method === "PATCH") {
+    if (body?.trashed) mockControl.trashed.push(fileId);
+    return { id: fileId };
+  }
+  throw { kind: "other", message: `mock: ${method}` };
+};
+
+const mockUpload = (account: string): unknown => {
+  if (!accounts.includes(account)) throw { kind: "not_signed_in", message: "mock" };
+  if (!features.includes("drive")) throw { kind: "no_access", message: "mock" };
+  if (mockControl.upload === "cancel") return null;
+  if (mockControl.upload === "too_large") throw { kind: "file_too_large", message: "mock" };
+  const id = `file${++seq}`;
+  mockControl.uploaded.push(id);
+  return {
+    id,
+    name: english ? "Quarterly report.pdf" : "Квартальный отчёт.pdf",
+    mime_type: "application/pdf",
+    web_view_link: `https://drive.google.com/file/d/${id}/view?usp=drivesdk`,
+  };
 };
 let cancelSignIn: (() => void) | null = null;
 (globalThis as unknown as { calmMock: typeof mockControl }).calmMock = mockControl;
@@ -419,7 +591,7 @@ const mockFeed = (url: string): string => {
 export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown> => {
   switch (cmd) {
     case "auth_status":
-      return { client_source: "file", accounts: accounts.map((email) => ({ email, signed_in: true })) };
+      return { client_source: "file", accounts: accounts.map((email) => ({ email, signed_in: true, features })) };
     case "sign_in_reopen":
       mockControl.reopened += 1;
       return null;
@@ -431,9 +603,10 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
         return new Promise((_, reject) => {
           cancelSignIn = () => reject({ kind: "cancelled", message: "Sign-in cancelled" });
         });
-      // sign in to the first of two accounts that isn't added yet
-      const next = [ME, WORK].find((a) => !accounts.includes(a)) ?? ME;
+      // sign in to the first of two accounts that isn't added yet; with a hint — to that account again
+      const next = (args.hint as string | undefined) ?? [ME, WORK].find((a) => !accounts.includes(a)) ?? ME;
       accounts = [...new Set([...accounts, next])];
+      features = FEATURES;
       return delay(next, 800);
     }
     case "sign_out":
@@ -454,6 +627,9 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
         ),
         250 + mockControl.slow,
       );
+    case "upload_attachment":
+      if (mockControl.outage === "network") throw { kind: "network", message: "mock: no network" };
+      return delay(mockUpload(String(args.account)), 400);
     case "fetch_feed":
       return delay(mockFeed(String(args.url)));
     default:

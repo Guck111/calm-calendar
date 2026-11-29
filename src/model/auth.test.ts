@@ -8,10 +8,13 @@ import {
   $signedIn,
   $status,
   $statusError,
+  accessRequested,
   cancelSignInFx,
   fetchStatusFx,
+  hasFeature,
   reopenSignInFx,
   signInCancelClicked,
+  signInClicked,
   signInFx,
   signInReopenClicked,
   statusRetryClicked,
@@ -27,8 +30,40 @@ const run = async (clientSource: AuthStatus["clientSource"], accounts: Account[]
   };
 };
 
-const me = { email: "me@gmail.com", signedIn: true };
-const work = { email: "work@company.com", signedIn: true };
+const me: Account = { email: "me@gmail.com", signedIn: true, features: [] };
+const work: Account = { email: "work@company.com", signedIn: true, features: ["tasks"] };
+
+describe("optional Google permissions", () => {
+  it("a feature is on only for the account that gave its permission", () => {
+    expect(hasFeature([me, work], "work@company.com", "tasks")).toBe(true);
+    expect(hasFeature([me, work], "WORK@company.com", "tasks")).toBe(true);
+    expect(hasFeature([me, work], "work@company.com", "drive")).toBe(false);
+    expect(hasFeature([me, work], "me@gmail.com", "tasks")).toBe(false);
+    expect(hasFeature([me, work], "other@gmail.com", "tasks")).toBe(false);
+  });
+
+  it("'Give access' signs in to the same account again, and the new permissions are read after it", async () => {
+    const hints: unknown[] = [];
+    let accounts = [me];
+    const scope = fork({
+      handlers: [
+        [signInFx, (hint: unknown) => (hints.push(hint), accounts = [{ ...me, features: ["tasks"] }], "me@gmail.com")],
+        [fetchStatusFx, () => ({ clientSource: "build", accounts })],
+      ],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(accessRequested, { scope, params: "me@gmail.com" });
+    expect(hints).toEqual(["me@gmail.com"]);
+    expect(scope.getState($status)?.accounts[0].features).toEqual(["tasks"]);
+  });
+
+  it("an ordinary sign-in lets Google ask which account", async () => {
+    const hints: unknown[] = [];
+    const scope = fork({ handlers: [[signInFx, (hint: unknown) => (hints.push(hint), "me@gmail.com")], [fetchStatusFx, () => null]] });
+    await allSettled(signInClicked, { scope });
+    expect(hints).toEqual([undefined]);
+  });
+});
 
 describe("sign-in state", () => {
   it("token exists but client file is missing — ask for the client instead of showing the calendar with an error", async () => {
@@ -48,11 +83,11 @@ describe("sign-in state", () => {
 
   it("cancelled sign-in is not an error, but a real sign-in error is shown", async () => {
     const cancelled = fork({ handlers: [[signInFx, () => Promise.reject({ kind: "cancelled", message: "" })]] });
-    await allSettled(signInFx, { scope: cancelled });
+    await allSettled(signInFx, { scope: cancelled, params: undefined });
     expect(cancelled.getState($authError)).toBeNull();
 
     const failed = fork({ handlers: [[signInFx, () => Promise.reject({ kind: "timeout", message: "Время вышло" })]] });
-    await allSettled(signInFx, { scope: failed });
+    await allSettled(signInFx, { scope: failed, params: undefined });
     expect(failed.getState($authError)).toBe("Время вышло");
   });
 

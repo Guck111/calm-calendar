@@ -1,7 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { $accounts } from "../model/auth";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import { $conflicts } from "../model/events";
 import {
@@ -21,7 +20,6 @@ import {
   rsvpClicked,
   editClicked,
   editorClosed,
-  saveClicked,
   scopeCancelled,
   sameSeries,
   scopeChosen,
@@ -38,6 +36,20 @@ import { RepeatField } from "./RepeatField";
 import { Button, cx } from "./Button";
 import { ChevronRight, Close, External, MapPin, Paperclip, Video, Warning } from "./icons";
 import { MAX_ATTACHMENTS, parseDriveLink } from "../shared/lib/attachments";
+import { $accounts, hasFeature } from "../model/auth";
+import {
+  $askShare,
+  $uploadError,
+  $uploading,
+  attachmentRemoved,
+  saveRequested,
+  shareAnswered,
+  shareCancelled,
+  uploadClicked,
+} from "../model/upload";
+import { splitRef } from "../shared/api/calendar";
+import { GiveAccess } from "./GiveAccess";
+import { FindTime, GuestBusy } from "./FindTime";
 import { COLOR_IDS, EVENT_COLORS, eventColor } from "../shared/lib/colors";
 import s from "./EventEditor.module.css";
 import { plainText } from "../shared/lib/plain-text";
@@ -467,6 +479,7 @@ const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (gues
               ) : (
                 g.responseStatus && <small>{t.editor.guestStatus[g.responseStatus]}</small>
               )}
+              {!g.self && <GuestBusy email={g.email} />}
               {!g.organizer && !g.self && (
                 <button
                   type="button"
@@ -504,12 +517,66 @@ const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (gues
       />
       {bad && <small className={s.error}>{t.editor.badEmail}</small>}
       {hasGuests(guests) && <small className={s.hintText}>{t.editor.invitesNote}</small>}
+      <FindTime />
     </div>
   );
 };
 
-/** Attachments in the form: Google Drive files; a new one by link (Enter or leaving the field) */
-const AttachmentsField = ({ files, onChange }: { files: Attachment[]; onChange: (files: Attachment[]) => void }) => {
+/** "Upload from computer": the file goes to the Google Drive of the event's account. An account that has not
+ *  allowed it is asked for the permission when the button is pressed, not before */
+const UploadButton = ({ account }: { account: string }) => {
+  const [upload, uploading, error, accounts] = useUnit([uploadClicked, $uploading, $uploadError, $accounts]);
+  const [asked, setAsked] = useState(false);
+  const allowed = hasFeature(accounts, account, "drive");
+  if (!allowed && asked) return <GiveAccess account={account} feature="drive" />;
+  return (
+    <>
+      <button
+        type="button"
+        className={s.upload}
+        onClick={() => (allowed ? upload() : setAsked(true))}
+        disabled={uploading}
+      >
+        <Paperclip /> {uploading ? t.editor.uploading : t.editor.upload}
+      </button>
+      {error && <small className={s.error}>{error}</small>}
+    </>
+  );
+};
+
+/** Question before saving an event with guests and files uploaded in this form */
+const SharePrompt = () => {
+  const [answer, cancel] = useUnit([shareAnswered, shareCancelled]);
+  return (
+    <div className={s.scope} role="group" aria-label={t.editor.shareTitle}>
+      <p className={s.scopeTitle}>{t.editor.shareTitle}</p>
+      <div className={s.actions}>
+        <div className={s.spacer} />
+        <Button variant="ghost" onClick={() => cancel()}>
+          {t.common.cancel}
+        </Button>
+        <Button onClick={() => answer(false)}>{t.editor.noShare}</Button>
+        <Button variant="primary" onClick={() => answer(true)} autoFocus>
+          {t.editor.share}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+/** Attachments in the form: Google Drive files; a new one by link (Enter or leaving the field)
+ *  or uploaded from the computer */
+const AttachmentsField = ({
+  files,
+  account,
+  onChange,
+}: {
+  files: Attachment[];
+  /** whose Google Drive an uploaded file goes to */
+  account: string;
+  onChange: (files: Attachment[]) => void;
+}) => {
+  const remove = useUnit(attachmentRemoved);
   const [text, setText] = useState("");
   const [bad, setBad] = useState(false);
   const add = () => {
@@ -535,7 +602,7 @@ const AttachmentsField = ({ files, onChange }: { files: Attachment[]; onChange: 
               <button
                 type="button"
                 className={s.removeGuest}
-                onClick={() => onChange(files.filter((x) => x !== f))}
+                onClick={() => remove(f)}
                 aria-label={t.editor.removeAttachment(f.title)}
                 title={t.editor.removeAttachment(f.title)}
               >
@@ -567,6 +634,7 @@ const AttachmentsField = ({ files, onChange }: { files: Attachment[]; onChange: 
         />
       )}
       {bad && <small className={s.error}>{t.editor.badAttachment}</small>}
+      {files.length < MAX_ATTACHMENTS && <UploadButton account={account} />}
     </div>
   );
 };
@@ -596,7 +664,7 @@ export const usesMore = (d: EventDraft): boolean =>
 const EventForm = () => {
   // "More" was expanded or collapsed manually: remember it for this event while the form is open
   const [toggled, setToggled] = useState<{ key: string; open: boolean } | null>(null);
-  const [draft, error, busy, writable, byId, ask, series] = useUnit([
+  const [draft, error, busy, writable, byId, ask, series, askShare, uploading] = useUnit([
     $draft,
     $editorError,
     $busy,
@@ -604,11 +672,14 @@ const EventForm = () => {
     $calendarById,
     $askScope,
     $series,
+    $askShare,
+    $uploading,
   ]);
   const [change, close, save, cancel, remove] = useUnit([
     draftChanged,
     editorClosed,
-    saveClicked,
+    // asks about the guests' access to uploaded files first, then saves
+    saveRequested,
     editCancelled,
     deleteClicked,
   ]);
@@ -765,7 +836,11 @@ const EventForm = () => {
             onChange={(colorId) => change({ colorId })}
           />
           {draft.attachments && (
-            <AttachmentsField files={draft.attachments} onChange={(attachments) => change({ attachments })} />
+            <AttachmentsField
+              files={draft.attachments}
+              account={splitRef(draft.calendarId).account}
+              onChange={(attachments) => change({ attachments })}
+            />
           )}
         </div>
       )}
@@ -773,7 +848,9 @@ const EventForm = () => {
       {/* pinned to the bottom of the form window: "Save" is visible no matter how many fields are open */}
       <div className={s.footer}>
         {error && <p className={s.error}>{error}</p>}
-        {ask ? (
+        {askShare ? (
+          <SharePrompt />
+        ) : ask ? (
           <ScopePrompt kind={ask} />
         ) : (
           <div className={s.actions}>
@@ -784,7 +861,7 @@ const EventForm = () => {
                 {t.common.cancel}
               </Button>
             )}
-            <Button variant="primary" type="submit" disabled={busy}>
+            <Button variant="primary" type="submit" disabled={busy || uploading}>
               {busy ? t.common.saving : t.common.save}
             </Button>
           </div>
@@ -795,7 +872,7 @@ const EventForm = () => {
 };
 
 export const EventEditor = () => {
-  const [draft, opened, mode, writable, byId, ask, close, cancel, cancelScope] = useUnit([
+  const [draft, opened, mode, writable, byId, ask, close, cancel, cancelScope, askShare, cancelShare] = useUnit([
     $draft,
     $opened,
     $mode,
@@ -805,6 +882,8 @@ export const EventEditor = () => {
     editorClosed,
     editCancelled,
     scopeCancelled,
+    $askShare,
+    shareCancelled,
   ]);
 
   // the listener depends on whether the form is open, not on the draft: typing doesn't re-subscribe it
@@ -813,7 +892,8 @@ export const EventEditor = () => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // the occurrences question closes first
+      // a question in the form closes first
+      if (askShare) return cancelShare();
       if (ask) return cancelScope();
       // from editing an existing event Esc returns to the view
       if (mode === "edit" && opened) cancel();
@@ -821,7 +901,7 @@ export const EventEditor = () => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, mode, opened, ask, close, cancel, cancelScope]);
+  }, [open, mode, opened, ask, askShare, close, cancel, cancelScope, cancelShare]);
 
   const viewed = mode === "view" ? opened : null;
   const { card, place } = useBeside(draft && viewed ? viewed.key : null);
