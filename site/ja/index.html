@@ -46,7 +46,7 @@
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Calendar",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.14.2",
+      "softwareVersion": "0.15.0",
       "availableLanguage": [
         "en",
         "es",
@@ -87,7 +87,9 @@
         "5 つのスタイル、ライトとダーク",
         "リマインダー",
         "オフラインでも使える",
-        "プライバシー"
+        "プライバシー",
+        "予定と並ぶタスク",
+        "ゲストとの打ち合わせ"
       ],
       "author": {
         "@type": "Person",
@@ -224,6 +226,13 @@
             </li>
             <li class="card feature">
               <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
+              </div>
+              <h3>予定と並ぶタスク</h3>
+              <p>Google ToDo リストをサイドパネルと各日に表示。別の日へドラッグしたり、時刻へドラッグして 1 時間を確保したりできます。</p>
+            </li>
+            <li class="card feature">
+              <div class="feature-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.3V10l1.1.8M7.5 17h9"/></svg>
               </div>
               <h3>デスクトップ ウィジェット</h3>
@@ -242,6 +251,13 @@
               </div>
               <h3>ワンクリックで通話に参加</h3>
               <p>Google Meet・Zoom・Teams 用の「参加」ボタン。会議の開始時に全ウィンドウの最前面に表示する通知も選べます。</p>
+            </li>
+            <li class="card feature">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+              </div>
+              <h3>ゲストとの打ち合わせ</h3>
+              <p>ゲストの予定の有無を確認し、全員が空いている時間を選べます。パソコンのファイルも添付できます。</p>
             </li>
             <li class="card feature">
               <div class="feature-icon">
@@ -331,7 +347,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="M12 10v5M12 7.5v.01"/></svg>
             Calm Calendar による Google データの使い方
           </h2>
-          <p>Calm Calendar は Google アカウントでログインし、カレンダーに関する 2 つの権限を求めます。</p>
+          <p>カレンダーの 2 つの権限は必須です。「任意」と記した 3 つは、Google のログイン ページで個別のチェックボックスとして表示されます。どれかのチェックを外しても、アプリの残りの機能は動作します。</p>
           <ul class="scope-list">
             <li>
               <strong>カレンダーの一覧の表示</strong>
@@ -340,6 +356,18 @@
             <li>
               <strong>カレンダーの予定の表示と編集</strong>
               <span>予定を表示し、アプリで操作したときに予定を作成・編集・移動・削除するため、またリマインダー通知を表示するため。</span>
+            </li>
+            <li>
+              <strong>すべてのタスクの作成、編集、整理、削除 (任意)</strong>
+              <span>Google ToDo リストのリストとタスクを、サイド パネルとカレンダーの該当日に表示します。アプリ内で操作されたときに、タスクを作成、編集、完了、削除します。</span>
+            </li>
+            <li>
+              <strong>このアプリで使用する Google ドライブのファイルのみの表示、編集、作成、削除 (任意)</strong>
+              <span>予定に添付する際に、パソコン上で選択されたファイルをお使いの Google ドライブにアップロードします。保存時に指定された場合に限り、その予定のゲストにファイルの閲覧権限を付与します。予定を保存する前にファイルを外した場合は、ドライブのゴミ箱に移動します。ドライブ内のほかのファイルを、アプリが表示または変更することはできません。</span>
+            </li>
+            <li>
+              <strong>アクセスできる Google カレンダーの空き状況の表示 (任意)</strong>
+              <span>編集中の予定のゲストがその時間に予定ありかどうかを表示し、全員が空いている時間を提案します。Google が返すのは予定のある時間帯だけで、予定のタイトルや詳細は返しません。この情報は予定のフォームを開いている間だけ表示され、保存されません。</span>
             </li>
           </ul>
           <p>ログイン時には Google アカウントのメールアドレスも共有され、どのアカウントでログインしているかをアプリに表示します。</p>

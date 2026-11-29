@@ -46,7 +46,7 @@
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Calendar",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.14.2",
+      "softwareVersion": "0.15.0",
       "availableLanguage": [
         "en",
         "es",
@@ -87,7 +87,9 @@
         "Cinq styles, clair et sombre",
         "Rappels",
         "Fonctionne hors ligne",
-        "Confidentialité"
+        "Confidentialité",
+        "Les tâches à côté des événements",
+        "Réunions avec invités"
       ],
       "author": {
         "@type": "Person",
@@ -224,6 +226,13 @@
             </li>
             <li class="card feature">
               <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
+              </div>
+              <h3>Les tâches à côté des événements</h3>
+              <p>Google Tasks dans le panneau latéral et à leur date. Faites glisser une tâche sur un autre jour, ou sur une heure pour lui réserver une heure.</p>
+            </li>
+            <li class="card feature">
+              <div class="feature-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.3V10l1.1.8M7.5 17h9"/></svg>
               </div>
               <h3>Widget de bureau</h3>
@@ -242,6 +251,13 @@
               </div>
               <h3>Rejoindre un appel en un clic</h3>
               <p>Un bouton Rejoindre pour Google Meet, Zoom et Teams, et une alerte facultative au-dessus de toutes les fenêtres quand une réunion commence.</p>
+            </li>
+            <li class="card feature">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+              </div>
+              <h3>Réunions avec invités</h3>
+              <p>Voyez si les invités sont occupés, choisissez un moment où tout le monde est libre et joignez un fichier de votre ordinateur.</p>
             </li>
             <li class="card feature">
               <div class="feature-icon">
@@ -331,7 +347,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="M12 10v5M12 7.5v.01"/></svg>
             Comment Calm Calendar utilise vos données Google
           </h2>
-          <p>Calm Calendar se connecte avec votre compte Google et demande deux autorisations d’agenda :</p>
+          <p>Les deux autorisations d’agenda sont obligatoires. Les trois marquées « facultatif » sont des cases distinctes sur la page de connexion de Google : vous pouvez en laisser une décochée et le reste de l’application fonctionne.</p>
           <ul class="scope-list">
             <li>
               <strong>Voir la liste de vos agendas</strong>
@@ -340,6 +356,18 @@
             <li>
               <strong>Voir et modifier les événements de vos agendas</strong>
               <span>pour afficher vos événements, créer, modifier, déplacer et supprimer des événements quand vous le faites dans l’application, et afficher les notifications de rappel.</span>
+            </li>
+            <li>
+              <strong>Créer, modifier, organiser et supprimer toutes vos tâches (facultatif)</strong>
+              <span>Affiche vos listes et vos tâches Google Tasks dans le panneau latéral et à leur jour dans l’agenda ; crée, modifie, termine et supprime une tâche lorsque vous le faites dans l’application.</span>
+            </li>
+            <li>
+              <strong>Afficher, modifier, créer et supprimer uniquement les fichiers Google Drive que vous utilisez avec cette application (facultatif)</strong>
+              <span>Importe dans votre Google Drive un fichier que vous choisissez sur votre ordinateur lorsque vous le joignez à un événement ; donne aux invités de cet événement un accès en lecture au fichier uniquement si vous l’indiquez à l’enregistrement ; place le fichier dans la corbeille de Drive si vous le retirez avant d’enregistrer l’événement. L’application ne peut ni voir ni modifier aucun autre fichier de votre Drive.</span>
+            </li>
+            <li>
+              <strong>Voir les disponibilités dans les agendas Google auxquels vous avez accès (facultatif)</strong>
+              <span>Indique si les invités d’un événement que vous modifiez sont occupés à cette heure et propose des créneaux où tout le monde est libre. Google ne renvoie que les plages occupées, jamais les titres ni les détails des événements. Ces informations sont affichées tant que le formulaire de l’événement est ouvert et ne sont pas enregistrées.</span>
             </li>
           </ul>
           <p>La connexion partage aussi l’adresse e-mail de votre compte Google, afin que l’application indique avec quel compte vous êtes connecté.</p>

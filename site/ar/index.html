@@ -46,7 +46,7 @@
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Calendar",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.14.2",
+      "softwareVersion": "0.15.0",
       "availableLanguage": [
         "en",
         "es",
@@ -87,7 +87,9 @@
         "خمسة أنماط، فاتح وداكن",
         "التذكيرات",
         "يعمل دون اتصال",
-        "الخصوصية"
+        "الخصوصية",
+        "المهام بجانب الأحداث",
+        "اجتماعات مع المدعوّين"
       ],
       "author": {
         "@type": "Person",
@@ -224,6 +226,13 @@
             </li>
             <li class="card feature">
               <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
+              </div>
+              <h3>المهام بجانب الأحداث</h3>
+              <p>مهام Google في اللوحة الجانبية وفي أيامها. اسحب مهمة إلى يوم آخر، أو إلى وقت لتحجز لها ساعة.</p>
+            </li>
+            <li class="card feature">
+              <div class="feature-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.3V10l1.1.8M7.5 17h9"/></svg>
               </div>
               <h3>أداة سطح المكتب</h3>
@@ -242,6 +251,13 @@
               </div>
               <h3>انضم إلى المكالمات بنقرة واحدة</h3>
               <p>زر «انضمام» لـ Google Meet وZoom وTeams، وتنبيه اختياري فوق كل النوافذ عند بدء الاجتماع.</p>
+            </li>
+            <li class="card feature">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+              </div>
+              <h3>اجتماعات مع المدعوّين</h3>
+              <p>اعرف إن كان المدعوّون مشغولين، واختر وقتًا يتاح فيه الجميع، وأرفق ملفًا من حاسوبك.</p>
             </li>
             <li class="card feature">
               <div class="feature-icon">
@@ -331,7 +347,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="M12 10v5M12 7.5v.01"/></svg>
             كيف يستخدم Calm Calendar بياناتك في Google
           </h2>
-          <p>يسجّل Calm Calendar الدخول بحسابك في Google ويطلب إذنين للتقويم:</p>
+          <p>إذنا التقويم مطلوبان. أما الأذونات الثلاثة المشار إليها بكلمة «اختياري» فهي مربعات اختيار مستقلة في صفحة تسجيل الدخول لدى Google: يمكنك ترك أيٍّ منها دون تحديد ويستمر باقي التطبيق في العمل.</p>
           <ul class="scope-list">
             <li>
               <strong>عرض قائمة تقويماتك</strong>
@@ -340,6 +356,18 @@
             <li>
               <strong>عرض الأحداث في تقويماتك وتعديلها</strong>
               <span>لعرض أحداثك، وإنشاء الأحداث وتعديلها ونقلها وحذفها عندما تفعل ذلك في التطبيق، ولعرض إشعارات التذكير.</span>
+            </li>
+            <li>
+              <strong>إنشاء جميع مهامك وتعديلها وتنظيمها وحذفها (اختياري)</strong>
+              <span>يعرض قوائم مهام Google ومهامك في اللوحة الجانبية وفي يومها في التقويم؛ وينشئ المهمة ويعدّلها ويكملها ويحذفها عندما تفعل ذلك في التطبيق.</span>
+            </li>
+            <li>
+              <strong>عرض ملفات Google Drive التي تستخدمها مع هذا التطبيق فقط وتعديلها وإنشاؤها وحذفها (اختياري)</strong>
+              <span>يرفع ملفًا تختاره من حاسوبك إلى Google Drive الخاص بك عند إرفاقه بحدث؛ ويمنح مدعوّي ذلك الحدث حق عرض الملف فقط إذا وافقت على ذلك عند الحفظ؛ وينقل الملف إلى سلة مهملات Drive إذا أزلته قبل حفظ الحدث. لا يستطيع التطبيق رؤية أي ملف آخر في Drive الخاص بك أو تغييره.</span>
+            </li>
+            <li>
+              <strong>عرض التوفر في تقاويم Google التي يمكنك الوصول إليها (اختياري)</strong>
+              <span>يعرض ما إذا كان مدعوّو الحدث الذي تعدّله مشغولين في وقته، ويقترح أوقاتًا يكون فيها الجميع متاحين. لا تُرجع Google سوى الفترات المشغولة، ولا تُرجع أبدًا عناوين الأحداث أو تفاصيلها. تُعرض هذه المعلومات ما دام نموذج الحدث مفتوحًا ولا تُحفظ.</span>
             </li>
           </ul>
           <p>يشارك تسجيل الدخول أيضًا عنوان البريد الإلكتروني لحسابك في Google، ليعرض التطبيق الحساب الذي سجّلت الدخول به.</p>

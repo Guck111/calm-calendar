@@ -1,6 +1,6 @@
 # Calm Calendar — Google Calendar app for Windows
 
-**A free, ad-free desktop calendar for Windows 10 and 11 that works with your Google Calendar.** Day, week, month and schedule views, a desktop widget, quick add from one line in 13 languages, a Join button for Google Meet, Zoom and Teams, reminders as Windows notifications and a tray agenda.
+**A free, ad-free desktop calendar for Windows 10 and 11 that works with your Google Calendar.** Day, week, month and schedule views, a desktop widget, quick add from one line in 13 languages, Google Tasks next to your events, a Join button for Google Meet, Zoom and Teams, reminders as Windows notifications and a tray agenda.
 
 [![Latest release](https://img.shields.io/github/v/release/Guck111/calm-calendar?label=download&color=4f7cff)](https://github.com/Guck111/calm-calendar/releases/latest)
 [![Website](https://img.shields.io/badge/website-calmcalendar.co.uk-2ea44f)](https://calmcalendar.co.uk)
@@ -14,7 +14,7 @@
 ## Download and install
 
 1. Install it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW), or download `Calm.Calendar_…_x64-setup.exe` (or the `.msi`) from the [latest release](https://github.com/Guck111/calm-calendar/releases/latest) and run it.
-2. Click "Sign in with Google" — sign-in happens in your browser, no setup needed.
+2. Click "Sign in with Google" — sign-in happens in your browser, no setup needed. The two calendar permissions are required; Tasks, files in Google Drive and guests' availability are optional, each with its own checkbox.
 
 The app is free, has no ads and no account of its own. Your events go straight between your computer and Google; nothing is sent to us. Details: [privacy policy](https://calmcalendar.co.uk/privacy.html).
 
@@ -26,6 +26,9 @@ Google has no Calendar app for Windows, and the Windows Calendar and Mail apps a
 
 - **Views:** day, week, month and schedule; week numbers; holidays of 76 countries.
 - **Events:** create, edit, drag and resize; recurring events ("this event" / "this and following"); guests, time zones, travel time.
+- **Google Tasks:** your task lists in the side panel and tasks on their day; drag a task to another day, or onto a time to block an hour for it.
+- **Find a time:** see whether guests are busy and pick the nearest time when everyone is free.
+- **Attachments:** a Google Drive file by its link, or a file from your computer uploaded to your Drive.
 - **Quick add:** type "lunch with Anna tomorrow 13:00" in one line — works in 13 languages, also from any app with `Ctrl+Alt+Space`.
 - **Never miss a meeting:** a Join button for Google Meet, Zoom and Teams; Windows notifications; an optional hard-to-miss full-screen alert.
 - **Desktop widget and tray agenda:** today and tomorrow at a glance.
@@ -56,16 +59,17 @@ Stack: Tauri 2 (Rust), React 19, TypeScript, Effector, CSS Modules. Dates use pl
 
 - Sign-in happens in the system browser. The app receives the code on `127.0.0.1` and uses PKCE.
 - The refresh token is stored in Windows Credential Manager (Keychain on macOS), not in a file.
-- Tokens never reach the web view: the Rust side makes all Google Calendar API requests, the frontend sends only the path and parameters. Only `/calendar/v3/…` paths are allowed.
-- Scopes: `calendar.calendarlist.readonly` (calendar list) and `calendar.events` (events), plus `openid email` to show the account address.
+- Tokens never reach the web view: the Rust side makes all Google API requests, the frontend sends only the path and parameters. Only `/calendar/v3/…`, `/tasks/v1/…` and `/drive/v3/files/…` paths are allowed. A file from the computer is picked in a system dialog opened by Rust and uploaded by Rust.
+- Required scopes: `calendar.calendarlist.readonly` (calendar list) and `calendar.events` (events), plus `openid email` to show the account address.
+- Optional scopes, each with its own checkbox on the consent screen: `tasks` (Google Tasks), `drive.file` (upload an attachment; the app reaches only the files it uploaded) and `calendar.events.freebusy` (guests' busy times).
 
 ### Google Cloud setup (once)
 
 1. Open [console.cloud.google.com](https://console.cloud.google.com) and create a project.
-2. APIs & Services → Library → **Google Calendar API** → Enable.
+2. APIs & Services → Library → **Google Calendar API** → Enable. For the optional features also enable **Google Tasks API** and **Google Drive API**.
 3. Google Auth Platform → Branding: app name, support email and developer contact email.
 4. Audience: user type **External**. Then **Publish app** to move it to "In production"; verification is not required for personal use. In "Testing" status the sign-in expires every 7 days, and only test users can sign in.
-5. Data Access → Add or remove scopes: add `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events`.
+5. Data Access → Add or remove scopes: add `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events`, and for the optional features `.../auth/tasks`, `.../auth/drive.file` and `.../auth/calendar.events.freebusy`.
 6. Clients → Create client → **Desktop app** → create it and download the JSON.
 7. Start the app and paste the whole JSON into the "Подключение к Google" form.
 

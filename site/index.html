@@ -46,7 +46,7 @@
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Calendar",
       "operatingSystem": "Windows 10, Windows 11",
-      "softwareVersion": "0.14.2",
+      "softwareVersion": "0.15.0",
       "availableLanguage": [
         "en",
         "es",
@@ -87,7 +87,9 @@
         "Five styles, light and dark",
         "Reminders",
         "Works offline",
-        "Privacy"
+        "Privacy",
+        "Tasks next to events",
+        "Planning meetings"
       ],
       "author": {
         "@type": "Person",
@@ -243,6 +245,13 @@
             </li>
             <li class="card feature">
               <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
+              </div>
+              <h3>Tasks next to events</h3>
+              <p>Google Tasks in the side panel and on their day. Drag a task to another day, or onto a time to block an hour for it.</p>
+            </li>
+            <li class="card feature">
+              <div class="feature-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.3V10l1.1.8M7.5 17h9"/></svg>
               </div>
               <h3>Desktop widget</h3>
@@ -261,6 +270,13 @@
               </div>
               <h3>Join calls in one click</h3>
               <p>A Join button for Google Meet, Zoom and Teams, and an optional alert over all windows when a meeting starts.</p>
+            </li>
+            <li class="card feature">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+              </div>
+              <h3>Planning meetings</h3>
+              <p>See whether guests are busy, pick a time when everyone is free and attach a file from your computer.</p>
             </li>
             <li class="card feature">
               <div class="feature-icon">
@@ -350,7 +366,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="M12 10v5M12 7.5v.01"/></svg>
             How Calm Calendar uses your Google data
           </h2>
-          <p>Calm Calendar signs in with your Google account and asks for two calendar permissions:</p>
+          <p>The two calendar permissions are required. The three marked “optional” are separate checkboxes on Google’s sign-in page: you can leave any of them unticked and the rest of the app works.</p>
           <ul class="scope-list">
             <li>
               <strong>See the list of your calendars</strong>
@@ -359,6 +375,18 @@
             <li>
               <strong>View and edit events on your calendars</strong>
               <span>to show your events and to create, edit, move and delete events when you do so in the app, and to show reminder notifications.</span>
+            </li>
+            <li>
+              <strong>Create, edit, organize and delete all your tasks (optional)</strong>
+              <span>Shows your Google Tasks lists and tasks in the side panel and on their day in the calendar; creates, edits, completes and deletes a task when you do so in the app.</span>
+            </li>
+            <li>
+              <strong>See, edit, create and delete only the Google Drive files you use with this app (optional)</strong>
+              <span>Uploads a file you choose on your computer to your Google Drive when you attach it to an event; gives the guests of that event view access to the file only if you say so when saving; moves the file to the Drive trash if you remove it before saving the event. The app cannot see or change any other file in your Drive.</span>
+            </li>
+            <li>
+              <strong>See the availability on Google calendars you have access to (optional)</strong>
+              <span>Shows whether the guests of an event you are editing are busy at its time, and suggests times when everyone is free. Google returns only the busy time ranges, never the titles or details of events. This information is shown while the event form is open and is not saved.</span>
             </li>
           </ul>
           <p>Sign-in also shares your Google account email address, so the app can show which account you are signed in with.</p>
