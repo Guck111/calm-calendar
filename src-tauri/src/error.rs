@@ -100,6 +100,8 @@ mod tests {
             (Error::Timeout, "timeout"),
             (Error::Cancelled, "cancelled"),
             (Error::MissingScope, "missing_scope"),
+            (Error::NoAccess, "no_access"),
+            (Error::FileTooLarge, "file_too_large"),
             (Error::Google { status: 403, message: "x".into() }, "google"),
             (Error::Network("x".into()), "network"),
             (Error::Other("x".into()), "other"),

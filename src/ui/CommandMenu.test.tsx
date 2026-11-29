@@ -6,6 +6,7 @@ import { $draft, eventMoved, eventOpened, eventPatched } from "../model/editor";
 import { freeSlotsRequested } from "../model/free";
 import { $query, searchFocusRequested, searchRequested } from "../model/search";
 import { shortcutsRequested } from "../model/shortcuts";
+import { tasksPanelRequested } from "../model/sidebar";
 import { $cursor, $view, todayClicked } from "../model/view";
 import { welcomeRequested } from "../model/welcome";
 import type { CalendarEvent } from "../shared/api/types";
@@ -312,5 +313,18 @@ describe("the selected event", () => {
     type("tomorrow");
     expect(labels()).not.toContain("Move to tomorrow");
     expect(moves).not.toHaveBeenCalled();
+  });
+});
+
+describe("tasks", () => {
+  it("found by name, shows the tasks in the side panel", async () => {
+    const { scope } = await show();
+    const asked = watch(scope, tasksPanelRequested);
+    ctrlK();
+    expect(screen.queryByRole("option", { name: "Tasks" })).toBeNull();
+    type("Tasks");
+    await act(async () => void fireEvent.click(screen.getByRole("option", { name: "Tasks" })));
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

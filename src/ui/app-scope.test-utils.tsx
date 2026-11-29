@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { $status, fetchStatusFx } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
 import { fetchEventsFx } from "../model/events";
-import type { Calendar, CalendarEvent } from "../shared/api/types";
+import type { Calendar, CalendarEvent, Feature } from "../shared/api/types";
 
 export const ME = "me@example.com";
 export const WORK = "me@work.com";
@@ -52,6 +52,8 @@ export const event = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
 
 export type AppSetup = {
   accounts?: string[];
+  /** optional Google permissions by account; an account not listed gave none */
+  features?: Record<string, Feature[]>;
   calendars?: Calendar[];
   events?: CalendarEvent[];
   values?: [unknown, unknown][];
@@ -59,8 +61,11 @@ export type AppSetup = {
 };
 
 /** Loaded calendars ask for the events and the sign-in status: both come from here */
-export const appScope = async ({ accounts = [ME], calendars = CALENDARS, events = [], values = [], handlers = [] }: AppSetup = {}) => {
-  const status = { clientSource: "build" as const, accounts: accounts.map((email) => ({ email, signedIn: true, features: [] })) };
+export const appScope = async ({ accounts = [ME], features = {}, calendars = CALENDARS, events = [], values = [], handlers = [] }: AppSetup = {}) => {
+  const status = {
+    clientSource: "build" as const,
+    accounts: accounts.map((email) => ({ email, signedIn: true, features: features[email] ?? [] })),
+  };
   const scope: Scope = fork({
     values: [[$status, status], ...values] as never,
     handlers: [

@@ -1,0 +1,326 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import type { Scope } from "effector";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  $openTask,
+  $taskListVisibility,
+  $taskLists,
+  $tasks,
+  $tasksError,
+  clearCompletedFx,
+  createTaskFx,
+  deleteTaskFx,
+  fetchTasksFx,
+  patchTaskFx,
+} from "../model/tasks";
+import { signInFx } from "../model/auth";
+import { $today } from "../model/view";
+import type { Task, TaskList } from "../shared/api/tasks";
+import { setLang } from "../shared/i18n";
+import { formatShortDate } from "../shared/lib/date";
+import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
+import { TaskPanel, dueText } from "./TaskPanel";
+
+// Wednesday, November 11, 2026
+const TODAY = new Date(2026, 10, 11);
+
+beforeEach(() => {
+  setLang("en");
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  setLang("ru");
+});
+
+const mine: TaskList = { id: "mine", googleId: "mine", account: ME, title: "My Tasks" };
+const home: TaskList = { id: "home", googleId: "home", account: ME, title: "Home" };
+
+const task = (id: string, over: Partial<Task> = {}): Task => ({
+  key: `${over.listId ?? "mine"}\u0000${id}`,
+  id,
+  listId: "mine",
+  account: ME,
+  title: id,
+  completed: false,
+  position: id,
+  ...over,
+});
+
+const bank = task("bank", { title: "Call the bank", position: "1", due: "2026-11-09", notes: "Ask about the card" });
+const papers = task("papers", { title: "Find the papers", position: "2", parent: "bank", due: "2026-11-11" });
+const tap = task("tap", { title: "Fix the tap", position: "3", due: "2026-11-12" });
+const gift = task("gift", { title: "Buy a gift", position: "4", due: "2026-11-20" });
+const rent = task("rent", { title: "Pay the rent", position: "5", completed: true, due: "2026-11-01" });
+
+type Options = { tasks?: Task[]; error?: string; accounts?: string[] };
+
+const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts = [ME] }: Options = {}) => {
+  const sent = {
+    patches: [] as unknown[],
+    created: [] as unknown[],
+    deleted: [] as string[],
+    cleared: [] as string[][],
+    signIns: [] as unknown[],
+  };
+  const scope: Scope = await appScope({
+    accounts,
+    features: { [ME]: ["tasks"] },
+    values: [
+      [$today, TODAY],
+      [$taskLists, [mine, home]],
+      [$tasks, tasks],
+      ...(error ? ([[$tasksError, error]] as [unknown, unknown][]) : []),
+    ],
+    handlers: [
+      // a list read again after a deletion stays on its way
+      [fetchTasksFx, () => new Promise(() => {})],
+      [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => (sent.patches.push(changes), { ...t, ...changes })],
+      [createTaskFx, async ({ list, title }: { list: TaskList; title: string }) => (sent.created.push([list.id, title]), task("new", { title }))],
+      [deleteTaskFx, async (t: Task) => void sent.deleted.push(t.id)],
+      [clearCompletedFx, async (list: Task[]) => void sent.cleared.push(list.map((t) => t.id))],
+      [signInFx, async (hint: unknown) => (sent.signIns.push(hint), ME)],
+    ],
+  });
+  const view = renderIn(scope, <TaskPanel />);
+  return { scope, sent, view };
+};
+
+const settle = () => act(async () => {});
+const click = async (element: HTMLElement) => {
+  fireEvent.click(element);
+  await settle();
+};
+const button = (name: string) => screen.getByRole("button", { name });
+const check = (name: string) => screen.getByRole("checkbox", { name });
+const list = (title: string) => screen.getByText(title).closest("[data-task-list]") as HTMLElement;
+const openRows = (title: string) => [...list(title).querySelectorAll<HTMLElement>("[data-open-tasks] > li")];
+
+describe("lists", () => {
+  it("open tasks in Google's order, subtasks under their task", async () => {
+    await show();
+    const rows = openRows("My Tasks");
+    expect(rows.map((r) => r.querySelector("[data-task-title]")?.textContent)).toEqual([
+      "Call the bank",
+      "Find the papers",
+      "Fix the tap",
+      "Buy a gift",
+    ]);
+    expect(rows.map((r) => r.getAttribute("data-depth"))).toEqual(["0", "1", "0", "0"]);
+    expect(openRows("Home")).toEqual([]);
+  });
+
+  it("a day is named, a passed one is marked", async () => {
+    await show();
+    const due = openRows("My Tasks").map((r) => r.querySelector("[data-task-due]") as HTMLElement);
+    expect(due.map((d) => d.textContent)).toEqual([
+      formatShortDate(new Date(2026, 10, 9), TODAY),
+      "Today",
+      "Tomorrow",
+      formatShortDate(new Date(2026, 10, 20), TODAY),
+    ]);
+    expect(due.map((d) => d.getAttribute("data-overdue"))).toEqual(["true", "false", "false", "false"]);
+  });
+
+  it("a task without a title or a day", async () => {
+    await show({ tasks: [task("blank", { title: "" })] });
+    expect(button("(no title)").title).toBe("(no title)");
+    expect(openRows("My Tasks")[0].querySelector("[data-task-due]")).toBeNull();
+  });
+
+  it("an account without the permission is asked for it; its tasks are not listed", async () => {
+    const { sent } = await show({ accounts: [ME, WORK] });
+    const work = screen.getByRole("group", { name: WORK });
+    expect(work.querySelector("[data-task-list]")).toBeNull();
+    await click(within(work).getByRole("button", { name: "Give access" }));
+    expect(sent.signIns).toEqual([WORK]);
+    expect(within(screen.getByRole("group", { name: ME })).queryByRole("button", { name: "Give access" })).toBeNull();
+  });
+
+  it("says why the tasks could not be read", async () => {
+    await show({ error: "Couldn't load tasks: offline" });
+    expect(screen.getByText("Couldn't load tasks: offline")).toBeTruthy();
+  });
+
+  it("the box of a list hides its tasks from the calendar and shows them again", async () => {
+    const { scope } = await show();
+    const box = check("Show the tasks of “Home” in the calendar") as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await click(box);
+    expect(box.checked).toBe(false);
+    expect(scope.getState($taskListVisibility)).toEqual({ home: false });
+    await click(box);
+    expect(box.checked).toBe(true);
+  });
+});
+
+describe("ticking and adding", () => {
+  it("the tick completes a task", async () => {
+    const { sent } = await show();
+    const tick = check("Mark “Fix the tap” as done");
+    expect(tick.getAttribute("aria-checked")).toBe("false");
+    await click(tick);
+    expect(sent.patches).toEqual([{ completed: true }]);
+    expect(check("Mark “Fix the tap” as not done").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("Enter adds a task to its list and empties the field", async () => {
+    const { sent } = await show();
+    const field = within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "Water the plants" } });
+    fireEvent.keyDown(field, { key: "a" });
+    expect(field.value).toBe("Water the plants");
+    fireEvent.keyDown(field, { key: "Enter" });
+    await settle();
+    expect(sent.created).toEqual([["home", "Water the plants"]]);
+    expect(field.value).toBe("");
+  });
+
+  it("a blank line adds nothing", async () => {
+    const { sent } = await show();
+    const field = within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "   " } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await settle();
+    expect(sent.created).toEqual([]);
+    expect(field.value).toBe("   ");
+  });
+});
+
+describe("editing a task", () => {
+  const open = async (name = "Call the bank") => {
+    const shown = await show();
+    await click(button(name));
+    const title = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
+    const notes = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
+    const date = screen.getByLabelText("Date") as HTMLInputElement;
+    const form = title.closest("form") as HTMLFormElement;
+    return { ...shown, title, notes, date, form };
+  };
+  const editor = () => screen.queryByRole("textbox", { name: "Title" });
+  const type = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
+
+  it("opens in place of its line with what the task has, the cursor in the title", async () => {
+    const { scope, title, notes, date } = await open();
+    expect([title.value, notes.value, date.value]).toEqual(["Call the bank", "Ask about the card", "2026-11-09"]);
+    expect(document.activeElement).toBe(title);
+    expect(scope.getState($openTask)).toBe(bank.key);
+    expect(screen.queryByRole("button", { name: "Call the bank" })).toBeNull();
+  });
+
+  it("Save sends only what changed and closes", async () => {
+    const { sent, title, date } = await open();
+    type(title, "Call the bank again");
+    type(date, "2026-11-13");
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ title: "Call the bank again", due: "2026-11-13" }]);
+    expect(editor()).toBeNull();
+  });
+
+  it("Enter saves", async () => {
+    const { sent, notes, form } = await open();
+    type(notes, "Card number");
+    fireEvent.submit(form);
+    await settle();
+    expect(sent.patches).toEqual([{ notes: "Card number" }]);
+    expect(editor()).toBeNull();
+  });
+
+  it("No date takes the day away", async () => {
+    const { sent, date } = await open();
+    await click(button("No date"));
+    expect(date.value).toBe("");
+    expect(screen.queryByRole("button", { name: "No date" })).toBeNull();
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ due: null }]);
+  });
+
+  it("Esc leaves the task as it was and goes no further", async () => {
+    const { sent, title } = await open();
+    const outside = vi.fn();
+    window.addEventListener("keydown", outside);
+    type(title, "Something else");
+    fireEvent.keyDown(title, { key: "a" });
+    expect(editor()).not.toBeNull();
+    fireEvent.keyDown(title, { key: "Escape" });
+    await settle();
+    window.removeEventListener("keydown", outside);
+    expect(editor()).toBeNull();
+    expect(sent.patches).toEqual([]);
+    expect(outside.mock.calls.map(([e]) => (e as KeyboardEvent).key)).toEqual(["a"]);
+  });
+
+  it("leaving the editor saves; moving inside it or to another window does not", async () => {
+    const { sent, title, notes } = await open();
+    type(title, "Call the bank today");
+    fireEvent.blur(title, { relatedTarget: notes });
+    fireEvent.blur(title, { relatedTarget: null });
+    await settle();
+    expect(sent.patches).toEqual([]);
+    expect(editor()).not.toBeNull();
+    fireEvent.blur(title, { relatedTarget: document.body });
+    await settle();
+    expect(sent.patches).toEqual([{ title: "Call the bank today" }]);
+    expect(editor()).toBeNull();
+  });
+
+  it("Delete asks once more; Esc takes the question back without closing the task", async () => {
+    const { sent } = await open("Fix the tap");
+    const remove = button("Delete");
+    await click(remove);
+    expect(remove.textContent).toBe("Delete?");
+    fireEvent.keyDown(remove, { key: "Escape" });
+    expect(remove.textContent).toBe("Delete");
+    expect(editor()).not.toBeNull();
+    await click(remove);
+    await click(remove);
+    expect(sent.deleted).toEqual(["tap"]);
+    expect(screen.queryByText("Fix the tap")).toBeNull();
+    expect(editor()).toBeNull();
+  });
+});
+
+describe("completed tasks", () => {
+  const done = () => list("My Tasks").querySelector("details") as HTMLDetailsElement;
+
+  it("are folded under their count; a list without them has no section", async () => {
+    await show();
+    expect(done().querySelector("summary")?.textContent).toBe("Completed (1)");
+    expect(done().open).toBe(false);
+    expect(list("Home").querySelector("details")).toBeNull();
+  });
+
+  it("a tick opens a task again", async () => {
+    const { sent } = await show();
+    await click(check("Mark “Pay the rent” as not done"));
+    expect(sent.patches).toEqual([{ completed: false }]);
+    expect(done()).toBeNull();
+  });
+
+  it("the cross deletes one", async () => {
+    const { sent } = await show();
+    await click(button("Delete “Pay the rent”"));
+    expect(sent.deleted).toEqual(["rent"]);
+  });
+
+  it("Clear completed asks once more, then removes them all", async () => {
+    const { sent, scope } = await show();
+    const clear = button("Clear completed");
+    await click(clear);
+    expect(clear.textContent).toBe("Clear?");
+    expect(sent.cleared).toEqual([]);
+    await click(clear);
+    expect(sent.cleared).toEqual([["rent"]]);
+    expect(scope.getState($tasks).map((t) => t.id)).not.toContain("rent");
+  });
+});
+
+describe("the name of a day", () => {
+  it("today, tomorrow, otherwise a short date", () => {
+    expect(dueText("2026-11-11", TODAY)).toBe("Today");
+    expect(dueText("2026-11-12", TODAY)).toBe("Tomorrow");
+    expect(dueText("2026-11-10", TODAY)).toBe(formatShortDate(new Date(2026, 10, 10), TODAY));
+    expect(dueText("2027-01-05", TODAY)).toBe(formatShortDate(new Date(2027, 0, 5), TODAY));
+  });
+});

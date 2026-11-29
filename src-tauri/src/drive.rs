@@ -286,6 +286,11 @@ mod tests {
     }
 
     #[test]
+    fn files_up_to_100_mib_are_taken() {
+        assert_eq!(MAX_BYTES, 104_857_600);
+    }
+
+    #[test]
     fn the_log_gets_the_size_and_the_kind_never_the_name() {
         assert_eq!(describe(Path::new("C:\\Users\\me\\Salary 2026.PDF"), 2048), "2048 bytes, .pdf");
         assert_eq!(describe(Path::new("notes"), 5), "5 bytes, .none");

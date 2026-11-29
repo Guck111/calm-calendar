@@ -335,3 +335,23 @@ describe("small parts", () => {
     expect((container.firstElementChild as HTMLElement).className).toMatch(/row\S* \S*center/);
   });
 });
+
+describe("calendars or tasks", () => {
+  const tab = (name: string) => screen.getByRole("tab", { name });
+  const selected = () => ["Calendars", "Tasks"].map((n) => tab(n).getAttribute("aria-selected"));
+
+  it("two tabs switch the list under the mini month, and the choice is remembered", async () => {
+    await show();
+    expect(selected()).toEqual(["true", "false"]);
+    expect(screen.getByRole("region", { name: "Calendars" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Tasks" })).toBeNull();
+    await act(async () => void fireEvent.click(tab("Tasks")));
+    expect(selected()).toEqual(["false", "true"]);
+    expect(screen.getByRole("heading", { name: "Tasks" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Tasks" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Calendars" })).toBeNull();
+    expect(localStorage.getItem("calm.sidebarMode")).toBe(JSON.stringify("tasks"));
+    await act(async () => void fireEvent.click(tab("Calendars")));
+    expect(screen.getByRole("region", { name: "Calendars" })).toBeTruthy();
+  });
+});

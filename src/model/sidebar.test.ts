@@ -2,7 +2,16 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
 import { quickFocusRequested } from "./quick";
-import { $sidebar, narrowChanged, sidebarClosed, sidebarToggled } from "./sidebar";
+import {
+  $sidebar,
+  $sidebarMode,
+  narrowChanged,
+  sidebarClosed,
+  sidebarModeChanged,
+  sidebarToggled,
+  tasksPanelRequested,
+} from "./sidebar";
+import { taskOpened } from "./tasks";
 
 const setup = async (narrow: boolean) => {
   const scope = fork();
@@ -65,5 +74,41 @@ describe("side panel in a narrow window", () => {
     await allSettled(narrowChanged, { scope, params: false });
     await allSettled(narrowChanged, { scope, params: true });
     expect(state()).toEqual({ shown: false, over: true });
+  });
+});
+
+describe("calendars or tasks in the panel", () => {
+  it("lists calendars until the other tab is chosen", async () => {
+    const { scope } = await setup(false);
+    expect(scope.getState($sidebarMode)).toBe("calendars");
+    await allSettled(sidebarModeChanged, { scope, params: "tasks" });
+    expect(scope.getState($sidebarMode)).toBe("tasks");
+    await allSettled(sidebarModeChanged, { scope, params: "calendars" });
+    expect(scope.getState($sidebarMode)).toBe("calendars");
+  });
+
+  it("asking for the tasks brings a hidden panel back in a wide window", async () => {
+    const { scope, state } = await setup(false);
+    await allSettled(sidebarToggled, { scope });
+    await allSettled(tasksPanelRequested, { scope });
+    expect(state()).toEqual({ shown: true, over: false });
+    expect(scope.getState($sidebarMode)).toBe("tasks");
+  });
+
+  it("asking for the tasks pulls the panel out in a narrow window", async () => {
+    const { scope, state } = await setup(true);
+    await allSettled(tasksPanelRequested, { scope });
+    expect(state()).toEqual({ shown: true, over: true });
+    expect(scope.getState($sidebarMode)).toBe("tasks");
+  });
+
+  it("opening a task shows it in the panel; closing it leaves the panel as it is", async () => {
+    const { scope, state } = await setup(true);
+    await allSettled(taskOpened, { scope, params: "list\u0000task" });
+    expect(state().shown).toBe(true);
+    expect(scope.getState($sidebarMode)).toBe("tasks");
+    await allSettled(sidebarClosed, { scope });
+    await allSettled(taskOpened, { scope, params: null });
+    expect(state().shown).toBe(false);
   });
 });

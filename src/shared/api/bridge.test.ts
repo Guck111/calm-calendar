@@ -16,7 +16,7 @@ vi.mock("./bus", () => ({
 vi.mock("../lib/log", () => ({ logWarn }));
 
 const bridge = await import("./bridge");
-const { cancelSignIn, fetchFeed, getAuthStatus, googleRequest, isAppError, reopenSignIn, saveClientConfig, signIn, signOut, toAppError } =
+const { cancelSignIn, fetchFeed, getAuthStatus, googleRequest, isAppError, pickAndUpload, reopenSignIn, saveClientConfig, signIn, signOut, toAppError } =
   bridge;
 
 beforeEach(() => {
@@ -55,6 +55,7 @@ describe("errors from Rust", () => {
       ["timeout", t.errors.timeout],
       ["missing_scope", t.errors.missingScope],
       ["no_access", t.errors.noAccess],
+      ["file_too_large", t.editor.uploadTooLarge],
       ["network", t.errors.network],
     ];
     for (const [kind, text] of texts) {
@@ -158,6 +159,24 @@ describe("commands", () => {
     expect(invoke).toHaveBeenLastCalledWith("sign_in", { hint: "me@x" });
   });
 
+  it("an upload names the account whose Drive gets the file", async () => {
+    const saved = { id: "f1", name: "a.pdf", mime_type: "application/pdf", web_view_link: "https://drive.google.com/file/d/f1/view" };
+    invoke.mockResolvedValueOnce(saved);
+    expect(await pickAndUpload("me@x")).toEqual(saved);
+    expect(invoke).toHaveBeenLastCalledWith("upload_attachment", { account: "me@x" });
+  });
+
+  it("a missing permission and a file that is too large are not logged as failures", async () => {
+    for (const kind of ["no_access", "file_too_large"]) {
+      failWith({ kind, message: "x" });
+      await caught(pickAndUpload("me@x"));
+    }
+    expect(logWarn).not.toHaveBeenCalled();
+    failWith({ kind: "other", message: "disk" });
+    await caught(pickAndUpload("me@x"));
+    expect(logWarn).toHaveBeenCalledTimes(1);
+  });
+
   it("signing out of one account or all of them erases saved responses, even when it fails", async () => {
     invoke.mockResolvedValueOnce(null);
     remember("k", "saved");
@@ -184,6 +203,7 @@ describe("where commands run", () => {
       saveClientConfig("id", "secret"),
       googleRequest("me@x", "GET", "/calendar/v3/users/me/calendarList"),
       fetchFeed("https://example.com/a.ics"),
+      pickAndUpload("me@example.com"),
     ];
     calls.forEach((p) => p.catch(() => {}));
   };
@@ -213,7 +233,13 @@ describe("where commands run", () => {
       mocked.signOut("nobody@x"),
       mocked.saveClientConfig("id", "secret"),
     ]);
-    for (const p of [mocked.signIn(), mocked.googleRequest("me@x", "GET", "/x"), mocked.fetchFeed("https://example.com/a.ics")]) p.catch(() => {});
+    for (const p of [
+      mocked.signIn(),
+      mocked.googleRequest("me@x", "GET", "/x"),
+      mocked.fetchFeed("https://example.com/a.ics"),
+      mocked.pickAndUpload("me@example.com"),
+    ])
+      p.catch(() => {});
     expect(invoke).not.toHaveBeenCalled();
   });
 });
