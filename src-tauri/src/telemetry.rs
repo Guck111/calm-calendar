@@ -1,0 +1,511 @@
+//! Anonymous usage statistics: how many installs reach a working Google sign-in and keep using the app.
+//!
+//! What leaves the computer: a random install id (not tied to the email, the device or Google), an event
+//! name from a fixed list with its time, the app version, the interface language, the Windows version and
+//! the package type. No event data, no account, no free text.
+//! Events wait in telemetry.json in the settings folder and go to our own server in batches.
+//! Only the released app sends: development and test builds never do. The switch in Settings turns
+//! sending off and deletes what was waiting.
+
+use crate::config::{self, Settings};
+use crate::error::Result;
+use crate::{i18n, store};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Manager};
+
+const ENDPOINT: &str = "https://stats.calmcalendar.co.uk/v1/events";
+const RELEASE_IDENTIFIER: &str = "com.arseni.calmcalendar";
+const FILE: &str = "telemetry.json";
+/// events kept while the server cannot be reached; beyond that the oldest are dropped
+const MAX_QUEUE: usize = 200;
+/// the server refuses longer batches
+const MAX_BATCH: usize = 50;
+const FIRST_SEND: Duration = Duration::from_secs(15);
+const SEND_EVERY: Duration = Duration::from_secs(30 * 60);
+const FIRST_RETRY: Duration = Duration::from_secs(60);
+const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// The one prop of an event and the values it may have
+type Prop = (&'static str, &'static [&'static str]);
+
+/// Every event the app sends, with the one prop it may carry and the values of that prop.
+/// The same list is in analytics/src/events.ts: the server drops whatever is not on it
+const EVENTS: [(&str, Option<Prop>); 9] = [
+    ("app_started", None),
+    ("first_launch", None),
+    ("sign_in_started", None),
+    ("sign_in_ok", None),
+    ("sign_in_failed", Some(("kind", &["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"]))),
+    ("event_created", Some(("via", &["form", "quick_add"]))),
+    ("widget_on", None),
+    ("alert_shown", None),
+    ("settings_changed", Some(("key", &["style", "language", "widget"]))),
+];
+
+type Props = BTreeMap<String, String>;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Event {
+    name: String,
+    /// milliseconds since 1970
+    at: i64,
+    version: String,
+    lang: String,
+    os: String,
+    pkg: String,
+    props: Props,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct State {
+    install_id: String,
+    /// the UTC day (days since 1970) of the last app_started: it is sent once a day
+    #[serde(default)]
+    started_day: Option<i64>,
+    #[serde(default)]
+    queue: Vec<Event>,
+}
+
+impl State {
+    fn new() -> Self {
+        Self { install_id: uuid::Uuid::new_v4().to_string(), started_day: None, queue: Vec::new() }
+    }
+
+    fn push(&mut self, event: Event) {
+        self.queue.push(event);
+        let extra = self.queue.len().saturating_sub(MAX_QUEUE);
+        self.queue.drain(..extra);
+    }
+
+    fn batch(&self) -> &[Event] {
+        &self.queue[..self.queue.len().min(MAX_BATCH)]
+    }
+
+    fn sent(&mut self, count: usize) {
+        self.queue.drain(..count.min(self.queue.len()));
+    }
+
+    /// The switch was turned off: nothing waits to be sent any more; the install id stays for the day it is turned on again
+    fn forget_queue(&mut self) {
+        self.queue.clear();
+    }
+
+    /// true once per UTC day
+    fn starts_day(&mut self, now_ms: i64) -> bool {
+        let day = now_ms.div_euclid(DAY_MS);
+        let fresh = self.started_day != Some(day);
+        self.started_day = Some(day);
+        fresh
+    }
+
+    /// What is posted to the server
+    fn body(&self) -> serde_json::Value {
+        serde_json::json!({ "installId": self.install_id, "events": self.batch() })
+    }
+}
+
+/// The saved state, or a new install id. true — there was no usable file
+fn load(dir: &Path) -> (State, bool) {
+    match config::read_json::<State>(dir, FILE).filter(|s| uuid::Uuid::parse_str(&s.install_id).is_ok()) {
+        Some(state) => (state, false),
+        None => (State::new(), true),
+    }
+}
+
+/// The props an event may carry. None — the event is not on the list or its prop has a value that is not
+fn clean(name: &str, props: &[(&str, &str)]) -> Option<Props> {
+    let (_, prop) = EVENTS.iter().find(|(known, _)| *known == name)?;
+    let Some((key, values)) = prop else { return Some(Props::new()) };
+    let value = props.iter().find(|(k, _)| k == key).map(|(_, v)| *v)?;
+    values.contains(&value).then(|| Props::from([((*key).to_owned(), value.to_owned())]))
+}
+
+/// Only the released app sends: a development or test build has another identifier or is a debug build
+fn sends(identifier: &str, debug_build: bool) -> bool {
+    identifier == RELEASE_IDENTIFIER && !debug_build
+}
+
+#[derive(Debug, PartialEq)]
+enum Outcome {
+    /// stored, or refused for good: the same batch would be refused again, so it is not kept either
+    Done,
+    Retry,
+}
+
+fn outcome(status: u16) -> Outcome {
+    match status {
+        408 | 429 => Outcome::Retry,
+        200..=299 | 400..=499 => Outcome::Done,
+        _ => Outcome::Retry,
+    }
+}
+
+/// When to send next: every half an hour, sooner after a failure, backing off up to the usual half an hour
+fn next_send(failures: u32) -> Duration {
+    match failures {
+        0 => SEND_EVERY,
+        n => FIRST_RETRY.saturating_mul(1u32 << (n - 1).min(16)).min(SEND_EVERY),
+    }
+}
+
+#[cfg(windows)]
+fn os_version() -> String {
+    let v = windows_version::OsVersion::current();
+    format!("{}.{}.{}", v.major, v.minor, v.build)
+}
+
+#[cfg(not(windows))]
+fn os_version() -> String {
+    "0.0.0".into()
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+pub struct Telemetry {
+    state: Mutex<State>,
+    http: reqwest::Client,
+}
+
+fn enabled(app: &AppHandle) -> bool {
+    sends(&app.config().identifier, cfg!(debug_assertions)) && config::load_settings(app).usage_stats
+}
+
+fn save(app: &AppHandle, state: &State) {
+    if let Err(e) = config::config_dir(app).and_then(|dir| config::write_json(&dir, FILE, state)) {
+        log::warn!("statistics queue was not saved: {e}");
+    }
+}
+
+/// Puts an event into the queue. Does nothing in a development build, with the switch off,
+/// or for an event that is not on the list
+pub fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
+    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+    if !enabled(app) {
+        return;
+    }
+    let Some(props) = clean(name, props) else {
+        log::warn!("statistics: no such event: {name}");
+        return;
+    };
+    let event = Event {
+        name: name.to_owned(),
+        at: now_ms(),
+        version: app.package_info().version.to_string(),
+        lang: i18n::current(app).code().to_owned(),
+        os: os_version(),
+        pkg: if store::is_store_build() { "store" } else { "installer" }.to_owned(),
+        props,
+    };
+    if let Ok(mut state) = telemetry.state.lock() {
+        state.push(event);
+        save(app, &state);
+    }
+}
+
+/// The switch in Settings. Turning it off deletes the events that were waiting to be sent
+pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
+    config::save_settings(app, Settings { usage_stats: enabled, ..config::load_settings(app) })?;
+    if !enabled
+        && let Some(telemetry) = app.try_state::<Telemetry>()
+        && let Ok(mut state) = telemetry.state.lock()
+    {
+        state.forget_queue();
+        save(app, &state);
+    }
+    Ok(())
+}
+
+fn track_start_of_day(app: &AppHandle) {
+    let fresh = enabled(app)
+        && app.state::<Telemetry>().state.lock().is_ok_and(|mut state| state.starts_day(now_ms()));
+    if fresh {
+        track(app, "app_started", &[]);
+    }
+}
+
+/// Sends the queue batch by batch. false — the server could not be reached, try again sooner
+async fn flush(app: &AppHandle) -> bool {
+    let telemetry = app.state::<Telemetry>();
+    loop {
+        if !enabled(app) {
+            return true;
+        }
+        let (body, count) = match telemetry.state.lock() {
+            Ok(state) if !state.queue.is_empty() => (state.body(), state.batch().len()),
+            _ => return true,
+        };
+        let status = match telemetry.http.post(ENDPOINT).json(&body).send().await {
+            Ok(response) => response.status().as_u16(),
+            Err(_) => return false,
+        };
+        if outcome(status) == Outcome::Retry {
+            return false;
+        }
+        if let Ok(mut state) = telemetry.state.lock() {
+            state.sent(count);
+            save(app, &state);
+        }
+    }
+}
+
+/// first_run: the app has never been started on this computer; asked before anything is written
+/// to the settings folder
+pub fn setup(app: &AppHandle, first_run: bool) {
+    let (state, created) = config::config_dir(app).map(|dir| load(&dir)).unwrap_or_else(|_| (State::new(), false));
+    let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("HTTP client");
+    app.manage(Telemetry { state: Mutex::new(state), http });
+    if created && first_run {
+        track(app, "first_launch", &[]);
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut wait = FIRST_SEND;
+        let mut failures = 0;
+        loop {
+            tokio::time::sleep(wait).await;
+            track_start_of_day(&app);
+            failures = if flush(&app).await { 0 } else { failures + 1 };
+            wait = next_send(failures);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(name: &str, at: i64) -> Event {
+        Event {
+            name: name.into(),
+            at,
+            version: "0.16.0".into(),
+            lang: "ru".into(),
+            os: "10.0.26100".into(),
+            pkg: "store".into(),
+            props: Props::new(),
+        }
+    }
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("calm-calendar-telemetry-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn identifier(config: &str) -> String {
+        let config: serde_json::Value = serde_json::from_str(config).unwrap();
+        config["identifier"].as_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn a_new_install_gets_a_random_version_4_uuid() {
+        let (a, b) = (State::new(), State::new());
+        let id = uuid::Uuid::parse_str(&a.install_id).unwrap();
+        assert_eq!(id.get_version_num(), 4);
+        assert_eq!(a.install_id, id.hyphenated().to_string());
+        assert_ne!(a.install_id, b.install_id);
+        assert!(a.queue.is_empty());
+        assert_eq!(a.started_day, None);
+    }
+
+    #[test]
+    fn only_the_released_app_sends() {
+        assert!(sends(&identifier(include_str!("../tauri.conf.json")), false));
+        assert!(!sends(&identifier(include_str!("../tauri.conf.json")), true));
+        assert!(!sends(&identifier(include_str!("../tauri.dev.conf.json")), false));
+        assert!(!sends(&identifier(include_str!("../tauri.e2e.conf.json")), false));
+        assert!(!sends("", false));
+    }
+
+    #[test]
+    fn a_full_queue_drops_the_oldest_events() {
+        let mut state = State::new();
+        for at in 0..MAX_QUEUE as i64 {
+            state.push(event("app_started", at));
+        }
+        assert_eq!(state.queue.len(), MAX_QUEUE);
+        assert_eq!(state.queue[0].at, 0);
+        state.push(event("app_started", 1000));
+        state.push(event("app_started", 1001));
+        assert_eq!(state.queue.len(), MAX_QUEUE);
+        assert_eq!(state.queue[0].at, 2);
+        assert_eq!(state.queue[MAX_QUEUE - 1].at, 1001);
+    }
+
+    #[test]
+    fn events_go_in_batches_of_fifty_oldest_first() {
+        let mut state = State::new();
+        assert!(state.batch().is_empty());
+        for at in 0..120 {
+            state.push(event("app_started", at));
+        }
+        assert_eq!(state.batch().len(), MAX_BATCH);
+        assert_eq!((state.batch()[0].at, state.batch()[49].at), (0, 49));
+        state.sent(50);
+        assert_eq!((state.queue.len(), state.batch()[0].at), (70, 50));
+        state.sent(50);
+        assert_eq!(state.batch().len(), 20);
+        // the queue was cleared while the batch was on its way
+        state.sent(50);
+        assert!(state.queue.is_empty());
+    }
+
+    #[test]
+    fn turning_the_switch_off_deletes_the_waiting_events_and_keeps_the_install_id() {
+        let mut state = State::new();
+        let id = state.install_id.clone();
+        state.push(event("app_started", 1));
+        state.push(event("sign_in_ok", 2));
+        state.forget_queue();
+        assert!(state.queue.is_empty());
+        assert!(state.batch().is_empty());
+        assert_eq!(state.install_id, id);
+    }
+
+    #[test]
+    fn the_request_body_is_what_the_server_expects() {
+        let mut state = State::new();
+        state.install_id = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b".into();
+        state.push(event("sign_in_ok", 1_796_040_000_000));
+        state.push(Event { props: clean("sign_in_failed", &[("kind", "timeout")]).unwrap(), ..event("sign_in_failed", 1_796_040_000_001) });
+        assert_eq!(
+            state.body(),
+            serde_json::json!({
+                "installId": "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b",
+                "events": [
+                    { "name": "sign_in_ok", "at": 1_796_040_000_000_i64, "version": "0.16.0", "lang": "ru", "os": "10.0.26100", "pkg": "store", "props": {} },
+                    { "name": "sign_in_failed", "at": 1_796_040_000_001_i64, "version": "0.16.0", "lang": "ru", "os": "10.0.26100", "pkg": "store", "props": { "kind": "timeout" } },
+                ]
+            })
+        );
+    }
+
+    #[test]
+    fn the_body_carries_one_batch_not_the_whole_queue() {
+        let mut state = State::new();
+        for at in 0..60 {
+            state.push(event("app_started", at));
+        }
+        assert_eq!(state.body()["events"].as_array().unwrap().len(), MAX_BATCH);
+    }
+
+    #[test]
+    fn only_listed_events_and_prop_values_pass() {
+        assert_eq!(clean("app_started", &[]), Some(Props::new()));
+        assert_eq!(clean("calendar_opened", &[]), None);
+        assert_eq!(clean("", &[]), None);
+        assert_eq!(clean("event_created", &[("via", "quick_add")]), Some(Props::from([("via".into(), "quick_add".into())])));
+        assert_eq!(clean("event_created", &[("via", "Dentist at 5")]), None);
+        assert_eq!(clean("event_created", &[]), None);
+        assert_eq!(clean("event_created", &[("kind", "form")]), None);
+        assert_eq!(clean("settings_changed", &[("key", "style")]).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn props_that_are_not_on_the_list_are_dropped() {
+        assert_eq!(clean("app_started", &[("email", "me@gmail.com")]), Some(Props::new()));
+        assert_eq!(
+            clean("sign_in_failed", &[("email", "me@gmail.com"), ("kind", "network")]),
+            Some(Props::from([("kind".into(), "network".into())]))
+        );
+    }
+
+    #[test]
+    fn the_server_knows_every_event_and_value_the_app_sends() {
+        let server = include_str!("../../analytics/src/events.ts");
+        for (name, prop) in EVENTS {
+            assert!(server.contains(&format!("  {name}: {{")), "{name}");
+            if let Some((key, values)) = prop {
+                let listed = values.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(", ");
+                assert!(server.contains(&format!("  {name}: {{ {key}: [{listed}] }},")), "{name}.{key}");
+            }
+        }
+        let list = server.split("export const EVENTS").nth(1).unwrap().split("};").next().unwrap();
+        assert_eq!(list.lines().filter(|line| line.starts_with("  ")).count(), EVENTS.len(), "the server lists other events");
+    }
+
+    #[test]
+    fn app_start_is_counted_once_a_utc_day() {
+        let mut state = State::new();
+        let midnight = 20_000 * DAY_MS;
+        assert!(state.starts_day(midnight));
+        assert!(!state.starts_day(midnight + 1));
+        assert!(!state.starts_day(midnight + DAY_MS - 1));
+        assert!(state.starts_day(midnight + DAY_MS));
+        assert_eq!(state.started_day, Some(20_001));
+        // a clock set back to another day counts as a new day too
+        assert!(state.starts_day(midnight));
+    }
+
+    #[test]
+    fn the_install_id_and_the_queue_survive_a_restart() {
+        let dir = temp_dir("restart");
+        let (mut state, created) = load(&dir);
+        assert!(created);
+        state.push(event("first_launch", 1));
+        state.starts_day(5 * DAY_MS);
+        config::write_json(&dir, FILE, &state).unwrap();
+        let (again, created) = load(&dir);
+        assert!(!created);
+        assert_eq!(again, state);
+    }
+
+    #[test]
+    fn a_broken_file_or_a_wrong_id_starts_a_new_install() {
+        let dir = temp_dir("broken");
+        std::fs::write(dir.join(FILE), "{not json").unwrap();
+        assert!(load(&dir).1);
+        std::fs::write(dir.join(FILE), r#"{"install_id":"me@gmail.com","queue":[]}"#).unwrap();
+        let (state, created) = load(&dir);
+        assert!(created);
+        assert!(uuid::Uuid::parse_str(&state.install_id).is_ok());
+    }
+
+    #[test]
+    fn a_file_with_only_the_id_is_enough() {
+        let dir = temp_dir("id-only");
+        std::fs::write(dir.join(FILE), r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b"}"#).unwrap();
+        let (state, created) = load(&dir);
+        assert!(!created);
+        assert_eq!(state.install_id, "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b");
+        assert!(state.queue.is_empty());
+    }
+
+    #[test]
+    fn a_stored_or_refused_batch_is_done_and_a_failed_one_is_retried() {
+        for status in [200, 204, 299, 400, 404, 413, 499] {
+            assert_eq!(outcome(status), Outcome::Done, "{status}");
+        }
+        for status in [199, 301, 408, 429, 500, 502, 503] {
+            assert_eq!(outcome(status), Outcome::Retry, "{status}");
+        }
+    }
+
+    #[test]
+    fn retries_back_off_from_a_minute_to_half_an_hour() {
+        let minutes = |failures| next_send(failures).as_secs() / 60;
+        assert_eq!(minutes(0), 30);
+        assert_eq!([1, 2, 3, 4, 5].map(minutes), [1, 2, 4, 8, 16]);
+        assert_eq!(minutes(6), 30);
+        assert_eq!(minutes(40), 30);
+        assert_eq!(minutes(u32::MAX), 30);
+    }
+
+    #[test]
+    fn windows_version_is_three_numbers() {
+        let version = os_version();
+        let parts: Vec<&str> = version.split('.').collect();
+        assert_eq!(parts.len(), 3, "{version}");
+        assert!(parts.iter().all(|p| p.parse::<u32>().is_ok()), "{version}");
+    }
+}

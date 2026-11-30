@@ -36,6 +36,8 @@ tauri-plugin-log = "2"
 tauri-plugin-global-shortcut = "2"
 log = "0.4"
 tauri-plugin-dialog = "2"
+# the random install id of the anonymous usage statistics
+uuid = { version = "1", features = ["v4"] }
 
 # The sign-in token is stored in the system password store
 [target.'cfg(windows)'.dependencies]
@@ -43,6 +45,8 @@ keyring = { version = "3", features = ["windows-native"] }
 # rounded corners and no border for the widget window (DWM)
 windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_LibraryLoader"] }
 # autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog
+# the Windows version for the anonymous usage statistics
+windows-version = "0.1"
 windows = { version = "0.62", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

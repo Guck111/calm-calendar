@@ -12,6 +12,7 @@ mod quick;
 mod reminders;
 mod settings;
 mod store;
+mod telemetry;
 #[cfg(windows)]
 mod toast;
 mod windowing;
@@ -194,6 +195,20 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
     config::save_settings(&app, settings)
 }
 
+/// An event of the anonymous usage statistics from the interface; names and props outside the list are ignored
+#[tauri::command]
+fn track(app: AppHandle, name: String, props: Option<std::collections::BTreeMap<String, String>>) {
+    let props = props.unwrap_or_default();
+    let pairs: Vec<(&str, &str)> = props.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    telemetry::track(&app, &name, &pairs);
+}
+
+/// The "Send anonymous usage statistics" switch; turning it off deletes the events waiting to be sent
+#[tauri::command]
+fn set_usage_stats(app: AppHandle, enabled: bool) -> Result<()> {
+    telemetry::set_enabled(&app, enabled)
+}
+
 #[tauri::command]
 fn get_settings(app: AppHandle) -> config::Settings {
     config::load_settings(&app)
@@ -334,6 +349,9 @@ pub fn run() {
                 std::env::consts::ARCH
             );
             app.manage(Auth::new(app.config().identifier.clone()));
+            // before the sign-in migration below writes the accounts file
+            let first_run = config::load_accounts(app.handle()).is_none();
+            telemetry::setup(app.handle(), first_run);
             autostart::setup(app.handle());
             // the old version's sign-in (single account) moves into the account list
             oauth::migrate_legacy(app.handle());
@@ -403,7 +421,9 @@ pub fn run() {
             log_message,
             open_logs,
             store_rating_available,
-            request_store_rating
+            request_store_rating,
+            track,
+            set_usage_stats
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

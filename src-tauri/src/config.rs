@@ -63,7 +63,7 @@ pub fn without_account(list: Vec<Account>, email: &str) -> Vec<Account> {
     list.into_iter().filter(|a| !a.email.eq_ignore_ascii_case(email)).collect()
 }
 
-fn config_dir(app: &AppHandle) -> Result<PathBuf> {
+pub(crate) fn config_dir(app: &AppHandle) -> Result<PathBuf> {
     let dir = app
         .path()
         .app_config_dir()
@@ -72,11 +72,11 @@ fn config_dir(app: &AppHandle) -> Result<PathBuf> {
     Ok(dir)
 }
 
-fn read_json<T: DeserializeOwned>(dir: &Path, file: &str) -> Option<T> {
+pub(crate) fn read_json<T: DeserializeOwned>(dir: &Path, file: &str) -> Option<T> {
     serde_json::from_str(&std::fs::read_to_string(dir.join(file)).ok()?).ok()
 }
 
-fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &T) -> Result<()> {
+pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &T) -> Result<()> {
     std::fs::write(dir.join(file), serde_json::to_string_pretty(value)?)?;
     Ok(())
 }
@@ -227,6 +227,8 @@ pub struct Settings {
     pub alerts: AlertMode,
     /// system-wide Windows hotkey for quick add ("ctrl+alt+space"); None — off
     pub quick_hotkey: Option<String>,
+    /// anonymous usage statistics (telemetry.rs); on until the person turns it off
+    pub usage_stats: bool,
 }
 
 /// Hotkeys to choose from in settings; the list is the same as in src/shared/lib/hotkeys.ts
@@ -263,6 +265,7 @@ impl Default for Settings {
             language: None,
             alerts: AlertMode::Off,
             quick_hotkey: Some(QUICK_HOTKEYS[0].to_owned()),
+            usage_stats: true,
         }
     }
 }
@@ -304,6 +307,15 @@ mod tests {
         assert_eq!(s.quick_hotkey, None);
         assert!(valid_hotkey("ctrl+shift+space"));
         assert!(!valid_hotkey("ctrl+alt+delete"));
+    }
+
+    #[test]
+    fn usage_statistics_are_on_until_turned_off() {
+        let s: Settings = serde_json::from_str(r#"{"glass":true}"#).unwrap();
+        assert!(s.usage_stats);
+        let s: Settings = serde_json::from_str(r#"{"usage_stats":false}"#).unwrap();
+        assert!(!s.usage_stats);
+        assert!(serde_json::to_string(&s).unwrap().contains(r#""usage_stats":false"#));
     }
 
     #[test]
