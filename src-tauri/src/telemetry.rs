@@ -4,7 +4,8 @@
 //! name from a fixed list with its time, the app version, the interface language, the Windows version and
 //! the package type. No event data, no account, no free text.
 //! Events wait in telemetry.json in the settings folder and go to our own server in batches.
-//! Only the released app sends: development and test builds never do. The switch in Settings turns
+//! Only the released app sends: development and test builds never do, and neither does a build without
+//! the built-in Google client (one that somebody compiled for themselves). The switch in Settings turns
 //! sending off and deletes what was waiting.
 
 use crate::config::{self, Settings};
@@ -85,8 +86,11 @@ impl State {
         &self.queue[..self.queue.len().min(MAX_BATCH)]
     }
 
-    fn sent(&mut self, count: usize) {
-        self.queue.drain(..count.min(self.queue.len()));
+    /// Removes the events that were just sent. While the request was on its way the queue may have been
+    /// cleared or have dropped its oldest events: only what is still at its start and was sent goes
+    fn sent(&mut self, sent: &[Event]) {
+        let still_there = self.queue.iter().zip(sent).take_while(|(waiting, sent)| waiting == sent).count();
+        self.queue.drain(..still_there);
     }
 
     /// The switch was turned off: nothing waits to be sent any more; the install id stays for the day it is turned on again
@@ -137,22 +141,24 @@ fn sign_in_failure(error: &Error) -> &'static str {
     }
 }
 
-/// Only the released app sends: a development or test build has another identifier or is a debug build
-fn sends(identifier: &str, debug_build: bool) -> bool {
-    identifier == RELEASE_IDENTIFIER && !debug_build
+/// Only the released app sends: a development or test build has another identifier or is a debug build,
+/// and a build somebody compiled for themselves has no built-in Google client
+fn sends(identifier: &str, debug_build: bool, official_build: bool) -> bool {
+    identifier == RELEASE_IDENTIFIER && !debug_build && official_build
 }
 
 #[derive(Debug, PartialEq)]
 enum Outcome {
-    /// stored, or refused for good: the same batch would be refused again, so it is not kept either
+    /// stored, or refused by our server for good: the same batch would be refused again, so it is not kept either
     Done,
     Retry,
 }
 
+/// 400 and 413 are the only refusals our server gives. Any other answer (a failure, or a block page or
+/// a redirect that something in front of the server put there) keeps the batch for the next try
 fn outcome(status: u16) -> Outcome {
     match status {
-        408 | 429 => Outcome::Retry,
-        200..=299 | 400..=499 => Outcome::Done,
+        200..=299 | 400 | 413 => Outcome::Done,
         _ => Outcome::Retry,
     }
 }
@@ -186,10 +192,14 @@ fn now_ms() -> i64 {
 pub struct Telemetry {
     state: Mutex<State>,
     http: reqwest::Client,
+    /// the same for every event of this run, so worked out once at start
+    version: String,
+    os: String,
+    pkg: &'static str,
 }
 
 fn enabled(app: &AppHandle) -> bool {
-    sends(&app.config().identifier, cfg!(debug_assertions)) && config::load_settings(app).usage_stats
+    sends(&app.config().identifier, cfg!(debug_assertions), config::has_build_client()) && config::usage_stats_on(app)
 }
 
 fn save(app: &AppHandle, state: &State) {
@@ -212,10 +222,10 @@ pub fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
     let event = Event {
         name: name.to_owned(),
         at: now_ms(),
-        version: app.package_info().version.to_string(),
+        version: telemetry.version.clone(),
         lang: i18n::current(app).code().to_owned(),
-        os: os_version(),
-        pkg: if store::is_store_build() { "store" } else { "installer" }.to_owned(),
+        os: telemetry.os.clone(),
+        pkg: telemetry.pkg.to_owned(),
         props,
     };
     if let Ok(mut state) = telemetry.state.lock() {
@@ -269,8 +279,8 @@ async fn flush(app: &AppHandle) -> bool {
         if !enabled(app) {
             return true;
         }
-        let (body, count) = match telemetry.state.lock() {
-            Ok(state) if !state.queue.is_empty() => (state.body(), state.batch().len()),
+        let (body, batch) = match telemetry.state.lock() {
+            Ok(state) if !state.queue.is_empty() => (state.body(), state.batch().to_vec()),
             _ => return true,
         };
         let status = match telemetry.http.post(ENDPOINT).json(&body).send().await {
@@ -281,7 +291,7 @@ async fn flush(app: &AppHandle) -> bool {
             return false;
         }
         if let Ok(mut state) = telemetry.state.lock() {
-            state.sent(count);
+            state.sent(&batch);
             save(app, &state);
         }
     }
@@ -291,8 +301,20 @@ async fn flush(app: &AppHandle) -> bool {
 /// to the settings folder
 pub fn setup(app: &AppHandle, first_run: bool) {
     let (state, created) = config::config_dir(app).map(|dir| load(&dir)).unwrap_or_else(|_| (State::new(), false));
-    let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("HTTP client");
-    app.manage(Telemetry { state: Mutex::new(state), http });
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
+        // the events go to one address only: a redirect is not followed, the batch waits instead
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("HTTP client");
+    app.manage(Telemetry {
+        state: Mutex::new(state),
+        http,
+        version: app.package_info().version.to_string(),
+        os: os_version(),
+        pkg: if store::is_store_build() { "store" } else { "installer" },
+    });
     if created && first_run {
         track(app, "first_launch", &[]);
     }
@@ -350,11 +372,14 @@ mod tests {
 
     #[test]
     fn only_the_released_app_sends() {
-        assert!(sends(&identifier(include_str!("../tauri.conf.json")), false));
-        assert!(!sends(&identifier(include_str!("../tauri.conf.json")), true));
-        assert!(!sends(&identifier(include_str!("../tauri.dev.conf.json")), false));
-        assert!(!sends(&identifier(include_str!("../tauri.e2e.conf.json")), false));
-        assert!(!sends("", false));
+        let released = identifier(include_str!("../tauri.conf.json"));
+        assert!(sends(&released, false, true));
+        // a debug build, and a build without the built-in Google client that somebody compiled for themselves
+        assert!(!sends(&released, true, true));
+        assert!(!sends(&released, false, false));
+        assert!(!sends(&identifier(include_str!("../tauri.dev.conf.json")), false, true));
+        assert!(!sends(&identifier(include_str!("../tauri.e2e.conf.json")), false, true));
+        assert!(!sends("", false, true));
     }
 
     #[test]
@@ -381,13 +406,40 @@ mod tests {
         }
         assert_eq!(state.batch().len(), MAX_BATCH);
         assert_eq!((state.batch()[0].at, state.batch()[49].at), (0, 49));
-        state.sent(50);
+        let first = state.batch().to_vec();
+        state.sent(&first);
         assert_eq!((state.queue.len(), state.batch()[0].at), (70, 50));
-        state.sent(50);
+        let second = state.batch().to_vec();
+        state.sent(&second);
         assert_eq!(state.batch().len(), 20);
-        // the queue was cleared while the batch was on its way
-        state.sent(50);
+        let rest = state.batch().to_vec();
+        state.sent(&rest);
         assert!(state.queue.is_empty());
+    }
+
+    #[test]
+    fn only_events_that_were_sent_leave_the_queue() {
+        let sent: Vec<Event> = (0..3).map(|at| event("app_started", at)).collect();
+        // the switch was turned off and on while the batch was on its way: other events wait now
+        let mut cleared = State::new();
+        cleared.push(event("sign_in_ok", 10));
+        cleared.push(event("event_created", 11));
+        cleared.sent(&sent);
+        assert_eq!(cleared.queue.len(), 2);
+        // the full queue dropped its two oldest events meanwhile: only the third of the batch is still there
+        let mut shifted = State::new();
+        shifted.push(event("app_started", 2));
+        shifted.push(event("sign_in_ok", 10));
+        shifted.sent(&sent[2..]);
+        assert_eq!(shifted.queue, [event("sign_in_ok", 10)]);
+        let mut stale = State::new();
+        stale.push(event("app_started", 2));
+        stale.push(event("sign_in_ok", 10));
+        stale.sent(&sent);
+        assert_eq!(stale.queue.len(), 2);
+        // nothing was sent: nothing leaves
+        stale.sent(&[]);
+        assert_eq!(stale.queue.len(), 2);
     }
 
     #[test]
@@ -530,11 +582,12 @@ mod tests {
     }
 
     #[test]
-    fn a_stored_or_refused_batch_is_done_and_a_failed_one_is_retried() {
-        for status in [200, 204, 299, 400, 404, 413, 499] {
+    fn a_batch_is_done_when_our_server_stored_or_refused_it_and_kept_otherwise() {
+        for status in [200, 204, 299, 400, 413] {
             assert_eq!(outcome(status), Outcome::Done, "{status}");
         }
-        for status in [199, 301, 408, 429, 500, 502, 503] {
+        // 302 and 403 come from what stands in front of the server, never from the server itself
+        for status in [199, 300, 302, 399, 401, 403, 404, 408, 412, 414, 429, 499, 500, 502, 503] {
             assert_eq!(outcome(status), Outcome::Retry, "{status}");
         }
     }

@@ -46,9 +46,15 @@ fn save_client_config(app: AppHandle, client_id: String, client_secret: String) 
 
 #[tauri::command]
 async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) -> Result<String> {
-    telemetry::sign_in_started(&app);
+    // asking an account that is already signed in for one more permission is not a sign-in to count
+    let counted = hint.is_none();
+    if counted {
+        telemetry::sign_in_started(&app);
+    }
     let result = auth.sign_in(&app, hint.as_deref()).await;
-    telemetry::sign_in_finished(&app, &result);
+    if counted {
+        telemetry::sign_in_finished(&app, &result);
+    }
     match &result {
         Ok(email) => log::info!("signed in: {}", logging::mask(email)),
         Err(e) => logging::command_failed("sign-in", e),

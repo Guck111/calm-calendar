@@ -11,7 +11,7 @@ const { quickCreateFx } = await import("./quick");
 
 const draft: EventDraft = {
   calendarId: "primary",
-  title: "Стоматолог",
+  title: "Dentist",
   allDay: false,
   startDate: "2026-11-04",
   startTime: "09:00",

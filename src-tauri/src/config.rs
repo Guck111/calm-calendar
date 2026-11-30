@@ -81,6 +81,12 @@ pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &
     Ok(())
 }
 
+/// A build with the Google client built in is an official one: a build somebody compiled for themselves
+/// reads the client from a file
+pub fn has_build_client() -> bool {
+    build_client().is_some()
+}
+
 fn build_client() -> Option<ClientConfig> {
     client_from_build(option_env!("CALM_GOOGLE_CLIENT_ID"), option_env!("CALM_GOOGLE_CLIENT_SECRET"))
 }
@@ -274,6 +280,21 @@ pub fn load_settings(app: &AppHandle) -> Settings {
     config_dir(app).ok().and_then(|d| read_json(&d, SETTINGS_FILE)).unwrap_or_default()
 }
 
+/// The "Send anonymous usage statistics" switch. Unlike the other settings it does not fall back to its
+/// default when the settings file is damaged: a choice to send nothing must not turn into sending
+pub fn usage_stats_on(app: &AppHandle) -> bool {
+    config_dir(app).is_ok_and(|dir| stats_switch(&dir))
+}
+
+fn stats_switch(dir: &Path) -> bool {
+    match std::fs::read_to_string(dir.join(SETTINGS_FILE)) {
+        Ok(text) => serde_json::from_str::<Settings>(&text).is_ok_and(|s| s.usage_stats),
+        // no settings file yet: nothing was chosen, the default holds
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default().usage_stats,
+        Err(_) => false,
+    }
+}
+
 pub fn save_settings(app: &AppHandle, settings: Settings) -> Result<()> {
     write_json(&config_dir(app)?, SETTINGS_FILE, &settings)
 }
@@ -316,6 +337,27 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"usage_stats":false}"#).unwrap();
         assert!(!s.usage_stats);
         assert!(serde_json::to_string(&s).unwrap().contains(r#""usage_stats":false"#));
+    }
+
+    #[test]
+    fn a_damaged_settings_file_never_turns_statistics_on() {
+        let dir = temp_dir("stats-switch");
+        // nothing chosen yet
+        assert!(stats_switch(&dir));
+        write_json(&dir, SETTINGS_FILE, &Settings::default()).unwrap();
+        assert!(stats_switch(&dir));
+        write_json(&dir, SETTINGS_FILE, &Settings { usage_stats: false, ..Settings::default() }).unwrap();
+        assert!(!stats_switch(&dir));
+        std::fs::write(dir.join(SETTINGS_FILE), r#"{"glass":false}"#).unwrap();
+        assert!(stats_switch(&dir));
+        std::fs::write(dir.join(SETTINGS_FILE), r#"{"usage_stats":fal"#).unwrap();
+        assert!(!stats_switch(&dir));
+        std::fs::write(dir.join(SETTINGS_FILE), "").unwrap();
+        assert!(!stats_switch(&dir));
+        // the file cannot be read at all: a folder stands in its place
+        let blocked = temp_dir("stats-switch-blocked");
+        std::fs::create_dir_all(blocked.join(SETTINGS_FILE)).unwrap();
+        assert!(!stats_switch(&blocked));
     }
 
     #[test]

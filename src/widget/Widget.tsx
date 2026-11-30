@@ -26,6 +26,7 @@ import { isJoinable } from "../shared/lib/meeting";
 import { QuickAdd } from "../ui/QuickAdd";
 import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
+import { track } from "../shared/lib/track";
 import { countdown } from "./countdown";
 import { EVENT_COLORS } from "../shared/lib/colors";
 import { $offlineText } from "../model/connection";
@@ -266,6 +267,7 @@ export const Widget = () => {
             calendars={writable}
             onCreate={async (draft) => {
               await saveEvent(draft);
+              track("event_created", { via: "quick_add" });
               refresh();
               broadcast("events-changed", { from: "widget" });
             }}
