@@ -1,0 +1,223 @@
+import { createScheduledController } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import worker from "../src/index";
+
+const INSTALL = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b";
+const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type Row = Record<string, unknown>;
+
+function event(over: Row = {}): Row {
+  return { name: "app_started", at: NOW - 1000, version: "0.16.0", lang: "ru", os: "10.0.26100", pkg: "store", ...over };
+}
+
+async function send(body: unknown, init: { method?: string; path?: string; country?: string; headers?: Record<string, string> } = {}) {
+  const method = init.method ?? "POST";
+  const request = new Request<unknown, IncomingRequestCfProperties>(`https://stats.calmcalendar.co.uk${init.path ?? "/v1/events"}`, {
+    method,
+    headers: { "content-type": "application/json", ...init.headers },
+    body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
+    cf: { country: init.country ?? "PL" } as IncomingRequestCfProperties,
+  });
+  return worker.fetch(request, env);
+}
+
+async function rows(): Promise<Row[]> {
+  return (await env.DB.prepare("SELECT * FROM events ORDER BY at, name").all<Row>()).results;
+}
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
+
+beforeEach(async () => {
+  await env.DB.exec("DELETE FROM events");
+});
+
+describe("POST /v1/events", () => {
+  it("stores every event of a valid batch with the day and the country code", async () => {
+    const response = await send({
+      installId: INSTALL,
+      events: [event({ name: "first_launch", at: NOW - 2000 }), event({ name: "event_created", props: { via: "quick_add" } })],
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ accepted: 2 });
+    expect(await rows()).toEqual([
+      {
+        install_id: INSTALL,
+        name: "first_launch",
+        day: "2026-11-30",
+        at: NOW - 2000,
+        version: "0.16.0",
+        lang: "ru",
+        os: "10.0.26100",
+        pkg: "store",
+        country: "PL",
+        props_json: "{}",
+      },
+      {
+        install_id: INSTALL,
+        name: "event_created",
+        day: "2026-11-30",
+        at: NOW - 1000,
+        version: "0.16.0",
+        lang: "ru",
+        os: "10.0.26100",
+        pkg: "store",
+        country: "PL",
+        props_json: '{"via":"quick_add"}',
+      },
+    ]);
+  });
+
+  it("never stores the IP address or other request headers", async () => {
+    await send({ installId: INSTALL, events: [event()] }, { headers: { "cf-connecting-ip": "203.0.113.7", "user-agent": "secret-agent" } });
+    const stored = JSON.stringify(await rows());
+    expect(stored).not.toContain("203.0.113.7");
+    expect(stored).not.toContain("secret-agent");
+  });
+
+  it("keeps the country empty when Cloudflare gives no two-letter code", async () => {
+    await send({ installId: INSTALL, events: [event()] }, { country: "T1" });
+    expect((await rows())[0].country).toBeNull();
+  });
+
+  it("drops events with a name that is not on the list", async () => {
+    const response = await send({ installId: INSTALL, events: [event({ name: "calendar_opened" }), event({ name: "widget_on" })] });
+    expect(await response.json()).toEqual({ accepted: 1 });
+    expect((await rows()).map((r) => r.name)).toEqual(["widget_on"]);
+  });
+
+  it("drops props and fields that are not on the list", async () => {
+    await send({
+      installId: INSTALL,
+      email: "me@example.com",
+      events: [event({ name: "settings_changed", title: "Dentist", props: { key: "style", value: "paper", email: "me@example.com" } })],
+    });
+    const [row] = await rows();
+    expect(row.props_json).toBe('{"key":"style"}');
+    expect(JSON.stringify(row)).not.toContain("example.com");
+    expect(JSON.stringify(row)).not.toContain("Dentist");
+  });
+
+  it("drops an event whose required prop is missing or has an unknown value", async () => {
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "sign_in_failed", at: NOW - 3000 }),
+        event({ name: "sign_in_failed", at: NOW - 2000, props: { kind: "me@example.com" } }),
+        event({ name: "sign_in_failed", at: NOW - 1000, props: { kind: "missing_scope" } }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 1 });
+    expect((await rows()).map((r) => r.props_json)).toEqual(['{"kind":"missing_scope"}']);
+  });
+
+  it.each([
+    ["version", "0.16.0-beta<script>"],
+    ["version", 16],
+    ["lang", "russian"],
+    ["os", "Windows 11 Pro"],
+    ["pkg", "portable"],
+    ["at", "yesterday"],
+    ["at", NOW - 1000.5],
+  ])("drops an event with a wrong %s", async (field, value) => {
+    const response = await send({ installId: INSTALL, events: [event({ [field]: value })] });
+    expect(await response.json()).toEqual({ accepted: 0 });
+    expect(await rows()).toEqual([]);
+  });
+
+  it("drops events older than 30 days or more than a day ahead of the server clock", async () => {
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ at: NOW - 30 * DAY_MS - 1 }),
+        event({ at: NOW - 30 * DAY_MS }),
+        event({ at: NOW + DAY_MS }),
+        event({ at: NOW + DAY_MS + 1 }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 2 });
+    expect((await rows()).map((r) => r.at)).toEqual([NOW - 30 * DAY_MS, NOW + DAY_MS]);
+  });
+
+  it("stores an event once when the same batch arrives twice", async () => {
+    const batch = { installId: INSTALL, events: [event()] };
+    await send(batch);
+    const again = await send(batch);
+    expect(again.status).toBe(200);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("accepts a batch of 50 events and refuses 51", async () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => event({ at: NOW - i - 1 }));
+    expect((await send({ installId: INSTALL, events: many(50) })).status).toBe(200);
+    expect(await rows()).toHaveLength(50);
+    expect((await send({ installId: INSTALL, events: many(51) })).status).toBe(400);
+    expect(await rows()).toHaveLength(50);
+  });
+
+  it.each([
+    ["text that is not JSON", "{not json"],
+    ["a JSON value that is not an object", "[]"],
+    ["null", "null"],
+    ["no install id", { events: [event()] }],
+    ["an install id that is not a UUID", { installId: "me@example.com", events: [event()] }],
+    ["events that are not a list", { installId: INSTALL, events: "app_started" }],
+    ["an empty list of events", { installId: INSTALL, events: [] }],
+  ])("answers 400 to %s", async (_, body) => {
+    const response = await send(body);
+    expect(response.status).toBe(400);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("skips list items that are not objects", async () => {
+    const response = await send({ installId: INSTALL, events: [null, "app_started", 5, event()] });
+    expect(await response.json()).toEqual({ accepted: 1 });
+  });
+
+  it("answers 413 to a body over 16 KB", async () => {
+    const response = await send({ installId: INSTALL, events: [event({ props: { via: "x".repeat(16 * 1024) } })] });
+    expect(response.status).toBe(413);
+    expect(await rows()).toEqual([]);
+  });
+});
+
+describe("other requests", () => {
+  it("answers 405 to a GET of the events address", async () => {
+    const response = await send(null, { method: "GET" });
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("POST");
+  });
+
+  it("answers 404 to an unknown address", async () => {
+    expect((await send({ installId: INSTALL, events: [event()] }, { path: "/v2/events" })).status).toBe(404);
+    expect((await send(null, { method: "GET", path: "/" })).status).toBe(404);
+    expect(await rows()).toEqual([]);
+  });
+});
+
+describe("daily clean-up", () => {
+  async function seed(day: string, at: number) {
+    await env.DB.prepare(
+      "INSERT INTO events (install_id, name, day, at, version, lang, os, pkg) VALUES (?, 'app_started', ?, ?, '0.16.0', 'en', '10.0.26100', 'store')",
+    )
+      .bind(INSTALL, day, at)
+      .run();
+  }
+
+  it("deletes events older than 13 months and keeps the rest", async () => {
+    await seed("2025-10-29", 1);
+    await seed("2025-10-30", 2);
+    await seed("2026-11-30", 3);
+    await worker.scheduled(createScheduledController({ scheduledTime: NOW }), env);
+    expect((await rows()).map((r) => r.day)).toEqual(["2025-10-30", "2026-11-30"]);
+  });
+});

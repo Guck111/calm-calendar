@@ -1,0 +1,21 @@
+{
+  "name": "calm-calendar-stats",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Anonymous usage statistics of Calm Calendar: a Cloudflare Worker with a D1 database",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.1",
+    "@cloudflare/workers-types": "5.20261129.1",
+    "typescript": "~6.0.3",
+    "vitest": "5.1.0",
+    "wrangler": "4.169.1"
+  }
+}

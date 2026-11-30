@@ -1,0 +1,87 @@
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_AGE_MS = 30 * DAY_MS;
+const MAX_AHEAD_MS = DAY_MS;
+
+export const MAX_BATCH = 50;
+
+/** Every event the app may send, with the props it may carry and their allowed values */
+export const EVENTS: Record<string, Record<string, readonly string[]>> = {
+  app_started: {},
+  first_launch: {},
+  sign_in_started: {},
+  sign_in_ok: {},
+  sign_in_failed: { kind: ["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"] },
+  event_created: { via: ["form", "quick_add"] },
+  widget_on: {},
+  alert_shown: {},
+  settings_changed: { key: ["style", "language", "widget"] },
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+const LANG = /^[a-z]{2}$/;
+const OS = /^\d{1,2}\.\d{1,2}\.\d{1,6}$/;
+const PACKAGES = ["store", "installer"];
+
+export interface EventRow {
+  name: string;
+  day: string;
+  at: number;
+  version: string;
+  lang: string;
+  os: string;
+  pkg: string;
+  propsJson: string;
+}
+
+export interface Batch {
+  installId: string;
+  events: EventRow[];
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function matches(value: unknown, pattern: RegExp): value is string {
+  return typeof value === "string" && pattern.test(value);
+}
+
+function allowedProps(name: string, props: unknown): Record<string, string> | null {
+  const kept: Record<string, string> = {};
+  for (const [key, values] of Object.entries(EVENTS[name])) {
+    const value = isObject(props) ? props[key] : undefined;
+    if (typeof value !== "string" || !values.includes(value)) return null;
+    kept[key] = value;
+  }
+  return kept;
+}
+
+function parseEvent(raw: unknown, now: number): EventRow | null {
+  if (!isObject(raw)) return null;
+  const { name, at, version, lang, os, pkg } = raw;
+  if (typeof name !== "string" || !Object.hasOwn(EVENTS, name)) return null;
+  if (typeof at !== "number" || !Number.isInteger(at) || at < now - MAX_AGE_MS || at > now + MAX_AHEAD_MS) return null;
+  if (!matches(version, VERSION) || !matches(lang, LANG) || !matches(os, OS)) return null;
+  if (typeof pkg !== "string" || !PACKAGES.includes(pkg)) return null;
+  const props = allowedProps(name, raw.props);
+  if (!props) return null;
+  return { name, day: new Date(at).toISOString().slice(0, 10), at, version, lang, os, pkg, propsJson: JSON.stringify(props) };
+}
+
+/** null: the batch as a whole is malformed. Events that fail the checks are left out, the rest are kept */
+export function parseBatch(body: unknown, now: number): Batch | null {
+  if (!isObject(body) || !matches(body.installId, UUID)) return null;
+  const { events } = body;
+  if (!Array.isArray(events) || events.length === 0 || events.length > MAX_BATCH) return null;
+  return {
+    installId: body.installId,
+    events: events.map((e) => parseEvent(e, now)).filter((e) => e !== null),
+  };
+}
+
+/** The first day that is kept: events from before it are older than 13 months */
+export function retentionCutoff(now: number): string {
+  const date = new Date(now);
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 13, date.getUTCDate())).toISOString().slice(0, 10);
+}

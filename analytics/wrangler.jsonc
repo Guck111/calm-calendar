@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "calm-calendar-stats",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // the only address is the custom domain: the dashboard on it sits behind Cloudflare Access
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "stats.calmcalendar.co.uk", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "calm-calendar-stats",
+      // replaced with the id printed by `wrangler d1 create calm-calendar-stats`
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // once a day: events older than 13 months are deleted
+  "triggers": { "crons": ["17 3 * * *"] }
+}

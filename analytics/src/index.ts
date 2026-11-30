@@ -1,0 +1,56 @@
+import { type Batch, parseBatch, retentionCutoff } from "./events";
+
+const MAX_BODY_BYTES = 16 * 1024;
+const COUNTRY = /^[A-Z]{2}$/;
+
+function json(body: unknown, status = 200): Response {
+  return Response.json(body, { status });
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Only the country code is taken from the request: the IP address and the headers are never read */
+function countryOf(request: Request): string | null {
+  const country = request.cf?.country;
+  return typeof country === "string" && COUNTRY.test(country) ? country : null;
+}
+
+async function store(db: D1Database, batch: Batch, country: string | null): Promise<void> {
+  if (batch.events.length === 0) return;
+  const insert = db.prepare(
+    "INSERT OR IGNORE INTO events (install_id, name, day, at, version, lang, os, pkg, country, props_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  );
+  await db.batch(
+    batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson)),
+  );
+}
+
+async function ingest(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "POST") {
+    return new Response(null, { status: 405, headers: { allow: "POST" } });
+  }
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return json({ error: "too_large" }, 413);
+  const batch = parseBatch(parseJson(text), Date.now());
+  if (!batch) return json({ error: "bad_request" }, 400);
+  await store(env.DB, batch, countryOf(request));
+  return json({ accepted: batch.events.length });
+}
+
+export default {
+  async fetch(request, env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/v1/events") return ingest(request, env);
+    return new Response(null, { status: 404 });
+  },
+
+  async scheduled(controller, env): Promise<void> {
+    await env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)).run();
+  },
+} satisfies ExportedHandler<Env>;
