@@ -16,7 +16,7 @@
 1. Install it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW), or download `Calm.Calendar_…_x64-setup.exe` (or the `.msi`) from the [latest release](https://github.com/Guck111/calm-calendar/releases/latest) and run it.
 2. Click "Sign in with Google" — sign-in happens in your browser, no setup needed. The two calendar permissions are required; Tasks, files in Google Drive and guests' availability are optional, each with its own checkbox.
 
-The app is free, has no ads and no account of its own. Your events go straight between your computer and Google; nothing is sent to us. Details: [privacy policy](https://calmcalendar.co.uk/privacy.html).
+The app is free, has no ads and no account of its own. Your events go straight between your computer and Google and never reach us. The app sends anonymous usage statistics (a random install number, the version, the language, a few events such as "sign-in failed"; nothing from your calendar or account), which you can turn off in Settings → Help. Details: [privacy policy](https://calmcalendar.co.uk/privacy.html).
 
 ## Why Calm Calendar
 
@@ -127,6 +127,7 @@ npx tsc --noEmit       # types
 npx tsc -p e2e         # types of the end-to-end tests
 cd src-tauri; cargo test
 cargo clippy --all-targets -- -D warnings   # Rust lints; CI fails on any warning
+cd analytics; npm ci; npm test; npm run typecheck   # the statistics service, see analytics/README.md
 ```
 
 Property tests run inside `npm test` and `cargo test`: they feed hundreds of random inputs to the day layout, dates, dragging, recurrence rules, quick add, .ics reading (`src/shared/lib/properties.test.ts`, fast-check) and to the Google API path and feed link checks (proptest in `google.rs`, `feeds.rs`). On a failure fast-check prints the seed and the smallest failing input.
@@ -182,6 +183,8 @@ src-tauri/src/
   config.rs     OAuth client, account, widget and app settings
   desktop.rs    windows, tray, autostart, glass effect
   reminders.rs  reminder schedule and Windows notifications
+  telemetry.rs  anonymous usage statistics: install id, queue, sending
+analytics/      the statistics service: a Cloudflare Worker with a D1 database and the dashboard page
 assets/
   icon.png      source for the app icons (npx tauri icon assets/icon.png)
 ```
