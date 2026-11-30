@@ -3,7 +3,7 @@
 A Cloudflare Worker with a D1 database that counts how the app is used: how many installs reach a working Google sign-in and how many keep using the app. It is a separate npm package; nothing here is part of the app build.
 
 - `POST /v1/events` takes a batch `{ installId, events: [{ name, at, version, lang, os, pkg, props }] }` from the app. Names, props and their values are checked against the list in `src/events.ts`; anything else is dropped. The IP address is never read or stored, only the two-letter country code that Cloudflare adds to the request.
-- `GET /dashboard` is the page with the numbers. It sits behind Cloudflare Access and also checks the Access token itself, so it answers 403 until `TEAM_DOMAIN` and `POLICY_AUD` are set in `wrangler.jsonc`.
+- `GET /dashboard` is the page with the numbers, in Russian; `/dashboard?lang=en` is the same page in English. The codes kept in the database (`app_started`, `sign_in_failed: timeout`, `store`, `PL`) are shown as names in the page language; the texts are in `src/texts.ts`, and a test fails when an event of `src/events.ts` has no name there. It sits behind Cloudflare Access and also checks the Access token itself, so it answers 403 until `TEAM_DOMAIN` and `POLICY_AUD` are set in `wrangler.jsonc`.
 - A cron trigger deletes events older than 13 months once a day.
 
 ## What is stored

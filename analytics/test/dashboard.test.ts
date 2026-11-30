@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderDashboard } from "../src/dashboard";
+import { EVENTS } from "../src/events";
+import { TEXTS } from "../src/texts";
 import worker from "../src/index";
 import { loadStats, type Stats } from "../src/queries";
 import { seedFiveInstalls, TODAY } from "./seed";
@@ -25,10 +27,10 @@ async function token(keys: Keys, claims: { aud?: string; iss?: string; exp?: num
     .sign(keys.privateKey);
 }
 
-function open(init: { jwt?: string; method?: string; vars?: Partial<Env> } = {}): Promise<Response> {
+function open(init: { jwt?: string; method?: string; vars?: Partial<Env>; query?: string } = {}): Promise<Response> {
   const headers = new Headers();
   if (init.jwt) headers.set("cf-access-jwt-assertion", init.jwt);
-  const request = new Request<unknown, IncomingRequestCfProperties>("https://stats.calmcalendar.co.uk/dashboard", {
+  const request = new Request<unknown, IncomingRequestCfProperties>(`https://stats.calmcalendar.co.uk/dashboard${init.query ?? ""}`, {
     method: init.method ?? "GET",
     headers,
   });
@@ -67,8 +69,21 @@ describe("GET /dashboard", () => {
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(response.headers.get("cache-control")).toBe("no-store");
     const html = await response.text();
-    expect(html).toContain("<title>Calm Calendar statistics</title>");
+    expect(html).toContain("<title>Статистика Calm Calendar</title>");
     expect(html).toContain(TODAY);
+  });
+
+  it("is in Russian unless English is asked for", async () => {
+    const title = async (query?: string) => /<title>(.*)<\/title>/.exec(await (await open({ jwt: await token(access), query })).text())?.[1];
+    expect(await title()).toBe("Статистика Calm Calendar");
+    expect(await title("?lang=ru")).toBe("Статистика Calm Calendar");
+    expect(await title("?lang=en")).toBe("Calm Calendar statistics");
+    expect(await title("?lang=de")).toBe("Статистика Calm Calendar");
+    expect(await title("?lang=")).toBe("Статистика Calm Calendar");
+  });
+
+  it("asks for the token in either language", async () => {
+    expect((await open({ query: "?lang=en" })).status).toBe(403);
   });
 
   it.each([
@@ -104,7 +119,7 @@ describe("GET /dashboard", () => {
 describe("dashboard page", () => {
   async function page(): Promise<string> {
     await seedFiveInstalls();
-    return renderDashboard(await loadStats(env.DB, TODAY));
+    return renderDashboard(await loadStats(env.DB, TODAY), "en");
   }
 
   const cells = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -147,32 +162,162 @@ describe("dashboard page", () => {
       { value: "10.0.26100", installs: 3 },
       { value: "10.0.19045", installs: 1 },
     ];
-    const text = cells(renderDashboard(stats));
+    const text = cells(renderDashboard(stats, "en"));
     expect(text).toContain("Windows 11 (26100) 3");
     expect(text).toContain("Windows 10 (19045) 1");
   });
 
-  it("lists sign-in failures by reason", async () => {
-    expect(cells(await page())).toContain("timeout 1 1");
+  it("lists sign-in failures by reason in plain words", async () => {
+    expect(cells(await page())).toContain("timed out 1 1");
+  });
+
+  it("names every event in plain words instead of its code", async () => {
+    const text = cells(await page());
+    for (const row of [
+      "App was running (once a day) 4 3",
+      "Event created: in the form 1 1",
+      "First launch 3 3",
+      "Sign-in failed: timed out 1 1",
+      "Signed in 2 2",
+      "Sign-in started 3 3",
+    ]) {
+      expect(text).toContain(row);
+    }
+    expect(text).not.toMatch(/app_started|sign_in|event_created|first_launch/);
+  });
+
+  it("names countries, languages and packages instead of their codes", async () => {
+    const text = cells(await page());
+    for (const row of ["United States 2", "Germany 1", "Poland 1", "English 2", "German 1", "Russian 1", "Microsoft Store 3", "Installer (.exe, .msi) 1"]) {
+      expect(text).toContain(row);
+    }
+  });
+
+  it("lists the most frequent events first", async () => {
+    const text = cells(await page());
+    const at = (row: string) => text.indexOf(row);
+    expect(at("App was running (once a day) 4 3")).toBeGreaterThan(-1);
+    expect(at("App was running (once a day) 4 3")).toBeLessThan(at("First launch 3 3"));
+    expect(at("First launch 3 3")).toBeLessThan(at("Sign-in started 3 3"));
+    expect(at("Sign-in started 3 3")).toBeLessThan(at("Signed in 2 2"));
+    expect(at("Signed in 2 2")).toBeLessThan(at("Event created: in the form 1 1"));
+  });
+
+  it("shows a code it does not know as it is", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.events = [
+      { name: "future_event", detail: "new_value", count: 2, installs: 1 },
+      { name: "sign_in_failed", detail: "new_kind", count: 3, installs: 2 },
+    ];
+    stats.breakdowns.country = [{ value: "ZZ", installs: 1 }];
+    stats.breakdowns.pkg = [{ value: "portable", installs: 1 }];
+    const text = cells(renderDashboard(stats, "en"));
+    expect(text).toContain("future_event: new_value 2 1");
+    expect(text).toContain("Sign-in failed: new_kind 3 2");
+    expect(text).toContain("portable 1");
+  });
+
+  it("links to the other language", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    expect(renderDashboard(stats, "en")).toContain('<a href="?lang=ru" hreflang="ru" lang="ru">Русский</a>');
+    expect(renderDashboard(stats, "ru")).toContain('<a href="?lang=en" hreflang="en" lang="en">English</a>');
+    expect(renderDashboard(stats, "en")).toContain('<html lang="en">');
+    expect(renderDashboard(stats, "ru")).toContain('<html lang="ru">');
   });
 
   it("writes unknown for a missing country", async () => {
     const stats = await loadStats(env.DB, TODAY);
     stats.breakdowns.country = [{ value: "", installs: 2 }];
-    expect(cells(renderDashboard(stats))).toContain("unknown 2");
+    expect(cells(renderDashboard(stats, "en"))).toContain("unknown 2");
   });
 
   it("escapes values that come from the database", async () => {
     const stats: Stats = await loadStats(env.DB, TODAY);
     stats.breakdowns.version = [{ value: '<script>alert("x")</script>', installs: 1 }];
-    const html = renderDashboard(stats);
+    const html = renderDashboard(stats, "en");
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
   });
 
   it("says there is no data yet instead of empty tables", async () => {
-    const html = renderDashboard(await loadStats(env.DB, TODAY));
+    const html = renderDashboard(await loadStats(env.DB, TODAY), "en");
     expect(cells(html)).toContain("No data yet");
     expect(html).not.toContain("NaN");
+  });
+});
+
+describe("dashboard page in Russian", () => {
+  const cells = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  async function page(): Promise<string> {
+    await seedFiveInstalls();
+    return cells(renderDashboard(await loadStats(env.DB, TODAY), "ru"));
+  }
+
+  it("shows the numbers with Russian labels", async () => {
+    const text = await page();
+    for (const row of [
+      "Активны сегодня 2",
+      "Активны за 7 дней 3",
+      "Активны за 30 дней 4",
+      "Первый запуск 3 100%",
+      "Начали вход 3 100%",
+      "Вошли 2 67%",
+      "Создали событие 1 33%",
+      "2026-11-23 3 50% (1 из 2) — —",
+    ]) {
+      expect(text).toContain(row);
+    }
+  });
+
+  it("names every event and failure reason in Russian", async () => {
+    const text = await page();
+    for (const row of [
+      "Приложение работало (раз в день) 4 3",
+      "Создано событие: в форме 1 1",
+      "Первый запуск 3 3",
+      "Вход не удался: истекло время ожидания 1 1",
+      "Вход выполнен 2 2",
+      "Вход начат 3 3",
+      "истекло время ожидания 1 1",
+    ]) {
+      expect(text).toContain(row);
+    }
+    expect(text).not.toMatch(/app_started|sign_in|event_created|first_launch|timeout/);
+  });
+
+  it("names countries, languages, packages and Windows in Russian", async () => {
+    const text = await page();
+    for (const row of ["Соединенные Штаты 2", "Германия 1", "Польша 1", "английский 2", "немецкий 1", "русский 1", "Microsoft Store 3", "Установщик (.exe, .msi) 1", "Windows 11 (26100) 4"]) {
+      expect(text).toContain(row);
+    }
+  });
+
+  it("leaves no English label on the page", async () => {
+    const text = await page();
+    expect(text).not.toMatch(/Installs|Active |First launch|Sign-in|Signed in|Country|Version |Reason|Times|Last 30 days|unknown|No data yet/);
+  });
+
+  it("says in Russian that there is no data yet", async () => {
+    const text = cells(renderDashboard(await loadStats(env.DB, TODAY), "ru"));
+    expect(text).toContain("Пока нет данных");
+    expect(text).not.toContain("NaN");
+  });
+});
+
+describe("dashboard texts", () => {
+  it.each(["ru", "en"] as const)("%s has a name for every event the server accepts and for every value of its prop", (lang) => {
+    for (const [name, props] of Object.entries(EVENTS)) {
+      expect(TEXTS[lang].events[name], name).toBeTruthy();
+      for (const value of Object.values(props).flat()) {
+        expect(TEXTS[lang].details[name]?.[value], `${name}: ${value}`).toBeTruthy();
+      }
+    }
+  });
+
+  it("has the same texts in both languages", () => {
+    const keys = (o: object, prefix = ""): string[] =>
+      Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}:${typeof v}`]));
+    expect(keys(TEXTS.ru).sort()).toEqual(keys(TEXTS.en).sort());
   });
 });
