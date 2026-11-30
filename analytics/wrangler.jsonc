@@ -16,6 +16,13 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Cloudflare Access in front of /dashboard; while either value is empty the dashboard answers 403
+  "vars": {
+    // https://<team name>.cloudflareaccess.com
+    "TEAM_DOMAIN": "",
+    // Zero Trust > Access controls > Applications > the application > Additional settings > Application Audience (AUD) Tag
+    "POLICY_AUD": ""
+  },
   // once a day: events older than 13 months are deleted
   "triggers": { "crons": ["17 3 * * *"] }
 }

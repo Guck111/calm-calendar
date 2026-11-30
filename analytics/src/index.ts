@@ -1,4 +1,7 @@
+import { hasAccess } from "./access";
+import { renderDashboard } from "./dashboard";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
+import { loadStats } from "./queries";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const COUNTRY = /^[A-Z]{2}$/;
@@ -43,10 +46,22 @@ async function ingest(request: Request, env: Env): Promise<Response> {
   return json({ accepted: batch.events.length });
 }
 
+async function dashboard(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "GET") {
+    return new Response(null, { status: 405, headers: { allow: "GET" } });
+  }
+  if (!(await hasAccess(request, env))) return new Response(null, { status: 403 });
+  const today = new Date().toISOString().slice(0, 10);
+  return new Response(renderDashboard(await loadStats(env.DB, today)), {
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/v1/events") return ingest(request, env);
+    if (pathname === "/dashboard") return dashboard(request, env);
     return new Response(null, { status: 404 });
   },
 
