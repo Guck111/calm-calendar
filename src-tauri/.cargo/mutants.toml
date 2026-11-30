@@ -20,7 +20,7 @@ exclude_re = [
   '^src/oauth\.rs:.*(replace|in) (keyring_entry|stored_refresh_token|delete_refresh_token|migrate_legacy|Auth::(new|reopen_sign_in|http|accounts|has_feature|post_token|sign_in|exchange_code|access_token|sign_out))( |$)',
   '^src/reminders\.rs:.*(replace|in) (now_ms|Reminders::fire_due|show_with_link|demo_alert|start)( |$)',
   '^src/store\.rs:.*(replace|in) (is_store_build|request_rating|dialog::.*)( |$)',
-  '^src/telemetry\.rs:.*(replace|in) (now_ms|build_sends|enabled|notice_pending|notice_answered|save|track|set_enabled|sign_in_started|sign_in_finished|track_start_of_day|flush|setup)( |$)',
+  '^src/telemetry\.rs:.*(replace|in) (now_ms|os_version|build_sends|enabled|notice_pending|notice_answered|save|track|set_enabled|sign_in_started|sign_in_finished|track_start_of_day|flush|setup)( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show_with_link)( |$)',
 ]
 

@@ -10,7 +10,7 @@
 //! An install that updated from a version without statistics sends nothing until its owner has answered
 //! the notice in the main window: the first-start card that tells about statistics is long closed there.
 
-use crate::config::{self, Settings};
+use crate::config;
 use crate::error::{Error, Result};
 use crate::{i18n, store};
 use serde::{Deserialize, Serialize};
@@ -266,7 +266,7 @@ pub fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
 
 /// The switch in Settings. Turning it off deletes the events that were waiting to be sent
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
-    config::save_settings(app, Settings { usage_stats: enabled, ..config::load_settings(app) })?;
+    config::save_settings(app, config::load_settings(app).with_usage_stats(enabled))?;
     if !enabled
         && let Some(telemetry) = app.try_state::<Telemetry>()
         && let Ok(mut state) = telemetry.state.lock()
@@ -597,11 +597,13 @@ mod tests {
     #[test]
     fn app_start_is_counted_once_a_utc_day() {
         let mut state = State::new();
-        let midnight = 20_000 * DAY_MS;
+        // 20 000 days after 1970, to the millisecond; a day is 86 400 000 ms
+        let midnight = 1_728_000_000_000;
         assert!(state.starts_day(midnight));
+        assert_eq!(state.started_day, Some(20_000));
         assert!(!state.starts_day(midnight + 1));
-        assert!(!state.starts_day(midnight + DAY_MS - 1));
-        assert!(state.starts_day(midnight + DAY_MS));
+        assert!(!state.starts_day(midnight + 86_399_999));
+        assert!(state.starts_day(midnight + 86_400_000));
         assert_eq!(state.started_day, Some(20_001));
         // a clock set back to another day counts as a new day too
         assert!(state.starts_day(midnight));

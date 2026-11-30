@@ -262,6 +262,13 @@ pub fn pick_hotkey(chosen: &str, mut register: impl FnMut(&'static str) -> Resul
     })
 }
 
+impl Settings {
+    /// The same settings with the "Send anonymous usage statistics" switch set
+    pub fn with_usage_stats(self, usage_stats: bool) -> Self {
+        Self { usage_stats, ..self }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -337,6 +344,19 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"usage_stats":false}"#).unwrap();
         assert!(!s.usage_stats);
         assert!(serde_json::to_string(&s).unwrap().contains(r#""usage_stats":false"#));
+    }
+
+    #[test]
+    fn the_statistics_switch_changes_and_the_other_settings_stay() {
+        let mine = Settings { glass: false, alerts: AlertMode::Calls, ..Settings::default() };
+        let off = mine.with_usage_stats(false);
+        assert!(!off.usage_stats);
+        assert!(!off.glass);
+        assert_eq!(off.alerts, AlertMode::Calls);
+        let on = off.with_usage_stats(true);
+        assert!(on.usage_stats);
+        assert!(!on.glass);
+        assert_eq!(on.alerts, AlertMode::Calls);
     }
 
     #[test]
