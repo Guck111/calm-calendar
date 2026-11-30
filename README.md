@@ -114,7 +114,8 @@ npm run tauri build    # installers in src-tauri\target\release\bundle\
 
 1. On a branch, bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and move the "Unreleased" notes in `CHANGELOG.md` under the new version. The release workflow puts that section on the GitHub release page.
 2. Open a pull request, merge it once the checks are green, then tag the merge commit on `main`: `git switch main`, `git pull`, `git tag v0.9.0`, `git push origin v0.9.0`.
-3. In 10–15 minutes a release with `.exe` and `.msi` appears under Releases.
+3. In 10–15 minutes a release with `.exe`, `.msi` and the Store `.msix` appears under Releases.
+4. The Microsoft Store gets the new version by hand: [docs/msix.md](docs/msix.md) → Updating the Store.
 
 To build without a tag: Actions → release → Run workflow. The installers will be in that run's Artifacts.
 
@@ -168,14 +169,16 @@ With little free memory, keep `-j 2` and don't build the crate elsewhere while i
 ```
 src/
   app/          root component, timers, keyboard shortcuts
-  model/        Effector: auth, view, calendars, events, editor, quick add, reminders, search
-  shared/api/   bridge to Rust, Google Calendar API, mock data, events between windows
+  model/        Effector: auth, view, calendars, events, editor, quick add, reminders, search, tasks, find a time, uploads
+  shared/api/   bridge to Rust, Google Calendar, Tasks and Drive APIs, guests' availability, .ics feeds, mock data, events between windows
   shared/lib/   dates, overlapping event layout, quick add parser, drag math, theme, glass
   ui/           components and CSS Modules
   widget/       widget window with its own small model
 src-tauri/src/
   oauth.rs      browser sign-in, PKCE, tokens
-  google.rs     proxy to the Calendar API
+  google.rs     proxy to the Google APIs: Calendar, Tasks and single Drive files
+  drive.rs      upload of a file from the computer to Google Drive
+  feeds.rs      .ics calendar subscriptions
   config.rs     OAuth client, account, widget and app settings
   desktop.rs    windows, tray, autostart, glass effect
   reminders.rs  reminder schedule and Windows notifications

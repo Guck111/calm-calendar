@@ -69,6 +69,11 @@ $ack = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.e
 
 The kit installs the package, so it has to be signed with a certificate the machine trusts; the unsigned local build is for `-Register` testing only.
 
-## To do before submission
+## Updating the Store
 
-- Identity values from Partner Center → Product identity, as repository variables.
+The app is in the Store: https://apps.microsoft.com/detail/9N5HZ8P1QRMW. The identity values are set as repository variables, so every release has the Store `.msix` among its files. A new version reaches the Store by hand:
+
+1. Download `CalmCalendar_<version>.0_x64.msix` from the GitHub release.
+2. Partner Center → Calm Calendar → Start update → Packages: upload the file and save. The older package leaves the submission on Save.
+3. Store listings: put "What's new in this version" and any changed texts from `docs/store-listing.md` into each of the 13 languages.
+4. Submit for certification. It usually takes a few hours; after it the update is published by itself.
