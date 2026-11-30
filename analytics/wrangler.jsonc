@@ -18,9 +18,9 @@
   // Cloudflare Access in front of /dashboard; while either value is empty the dashboard answers 403
   "vars": {
     // https://<team name>.cloudflareaccess.com
-    "TEAM_DOMAIN": "",
+    "TEAM_DOMAIN": "https://shrill-sunset-42fa.cloudflareaccess.com",
     // Zero Trust > Access controls > Applications > the application > Additional settings > Application Audience (AUD) Tag
-    "POLICY_AUD": ""
+    "POLICY_AUD": "46107446b0f4e2527410a50491b49718a5b64bfb3a9c9531e4391f197e4bbed7"
   },
   // once a day: events older than 13 months are deleted
   "triggers": { "crons": ["17 3 * * *"] }
