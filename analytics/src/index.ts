@@ -38,8 +38,11 @@ async function ingest(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
     return new Response(null, { status: 405, headers: { allow: "POST" } });
   }
+  const tooLarge = () => json({ error: "too_large" }, 413);
+  // a body that declares its size is refused without being read
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return tooLarge();
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return json({ error: "too_large" }, 413);
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return tooLarge();
   const batch = parseBatch(parseJson(text), Date.now());
   if (!batch) return json({ error: "bad_request" }, 400);
   await store(env.DB, batch, countryOf(request));

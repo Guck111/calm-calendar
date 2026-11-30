@@ -183,6 +183,12 @@ describe("POST /v1/events", () => {
     expect(await response.json()).toEqual({ accepted: 1 });
   });
 
+  it("answers 413 by the declared length alone", async () => {
+    const response = await send({ installId: INSTALL, events: [event()] }, { headers: { "content-length": String(16 * 1024 + 1) } });
+    expect(response.status).toBe(413);
+    expect(await rows()).toEqual([]);
+  });
+
   it("answers 413 to a body over 16 KB", async () => {
     const response = await send({ installId: INSTALL, events: [event({ props: { via: "x".repeat(16 * 1024) } })] });
     expect(response.status).toBe(413);
