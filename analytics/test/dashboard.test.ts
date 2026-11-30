@@ -126,8 +126,12 @@ describe("dashboard page", () => {
 
   it("shows retention as a share of the installs that are old enough, and a dash when none are", async () => {
     const text = cells(await page());
-    expect(text).toContain("2026-11-23 3 67% (2 of 3) 50% (1 of 2) —");
+    expect(text).toContain("2026-11-23 3 50% (1 of 2) — —");
     expect(text).toContain("2026-09-28 1 100% (1 of 1) 0% (0 of 1) 0% (0 of 1)");
+  });
+
+  it("does not promise that a reinstall is a new install", async () => {
+    expect(cells(await page())).not.toMatch(/reinstall/i);
   });
 
   it("draws a column for each of the last 30 days with the day and the count in its hint", async () => {

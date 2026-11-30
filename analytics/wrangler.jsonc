@@ -22,6 +22,9 @@
     // Zero Trust > Access controls > Applications > the application > Additional settings > Application Audience (AUD) Tag
     "POLICY_AUD": "46107446b0f4e2527410a50491b49718a5b64bfb3a9c9531e4391f197e4bbed7"
   },
+  // Workers Logs and Logpush stay off: they keep request metadata, and the privacy policy says only
+  // the country code is kept. Turning them on needs a change of the policy first
+
   // once a day: events older than 13 months are deleted
   "triggers": { "crons": ["17 3 * * *"] }
 }

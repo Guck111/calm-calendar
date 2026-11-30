@@ -29,6 +29,14 @@ Done once by the owner of the Cloudflare account; the sign-in happens in the bro
 4. `npx wrangler deploy` creates the DNS record and the certificate for `stats.calmcalendar.co.uk`.
 5. In Zero Trust > Access controls > Applications add a self-hosted application for `stats.calmcalendar.co.uk` with the path `dashboard` and an Allow policy for the owner's email.
 6. Put the team domain (`https://<team>.cloudflareaccess.com`) and the application's AUD tag into `vars` in `wrangler.jsonc`, then `npx wrangler deploy` again.
-7. Check: `https://stats.calmcalendar.co.uk/dashboard` in a private window asks to sign in; `curl -i https://stats.calmcalendar.co.uk/dashboard` does not return the page.
+7. Check: `https://stats.calmcalendar.co.uk/dashboard` in a private window asks to sign in; `curl -i https://stats.calmcalendar.co.uk/dashboard` does not return the page; `curl -i -X POST https://stats.calmcalendar.co.uk/v1/events -H "content-type: application/json" -d "{}"` answers 400 from the Worker (`{"error":"bad_request"}`), not a block page or a redirect. The Access application must cover only the path `dashboard`: if it covers the whole host, the apps cannot post.
 
 A later change of the schema is a new file in `migrations/` and step 3 again.
+
+## Deleting one install's records
+
+The privacy policy promises to delete the records of an install when its owner sends us the identifier from their `telemetry.json`:
+
+```
+npx wrangler d1 execute calm-calendar-stats --remote --command "DELETE FROM events WHERE install_id = '<identifier>'"
+```

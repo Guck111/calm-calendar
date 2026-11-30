@@ -46,7 +46,7 @@ export interface Stats {
   daily: { day: string; installs: number }[];
   /** weeks start on Monday, newest first */
   weekly: { week: string; installs: number }[];
-  /** by the week of the first day an install was seen, newest first */
+  /** new installs by the week of their first launch, newest first; an install without one on record is in none */
   cohorts: Cohort[];
   breakdowns: Record<Breakdown, Count[]>;
   events: EventCount[];
@@ -70,7 +70,9 @@ const FUNNEL = `
       MAX(name = 'sign_in_started') AS started,
       MAX(name = 'sign_in_ok') AS signed_in,
       MAX(name = 'event_created') AS created
-    FROM events WHERE name IN ('sign_in_started', 'sign_in_ok', 'event_created') GROUP BY install_id
+    FROM events
+    WHERE install_id IN (SELECT install_id FROM launches) AND name IN ('sign_in_started', 'sign_in_ok', 'event_created')
+    GROUP BY install_id
   )
   SELECT l.day AS day, COUNT(*) AS launched,
     COALESCE(SUM(r.started), 0) AS started,
@@ -86,13 +88,17 @@ const WEEKLY = `
   SELECT ${MONDAY("day")} AS week, COUNT(DISTINCT install_id) AS installs
   FROM events WHERE day BETWEEN ?3 AND ?1 GROUP BY week ORDER BY week DESC`;
 
+// an install counts for day N once that day is over: today's part of the day would drag the share down
 const still = (days: number) => `
-    SUM(first_day <= date(?1, '-${days} days')) AS eligible${days},
-    SUM(first_day <= date(?1, '-${days} days') AND last_day >= date(first_day, '+${days} days')) AS retained${days}`;
+    SUM(first_day < date(?1, '-${days} days')) AS eligible${days},
+    SUM(first_day < date(?1, '-${days} days') AND last_day >= date(first_day, '+${days} days')) AS retained${days}`;
 
+// installs that updated from a version without statistics have no first launch: their first_day is NULL
+// and the comparison below leaves them out
 const COHORTS = `
   WITH seen AS (
-    SELECT install_id, MIN(day) AS first_day, MAX(day) AS last_day FROM events WHERE day <= ?1 GROUP BY install_id
+    SELECT install_id, MIN(CASE WHEN name = 'first_launch' THEN day END) AS first_day, MAX(day) AS last_day
+    FROM events WHERE day <= ?1 GROUP BY install_id
   )
   SELECT ${MONDAY("first_day")} AS week, COUNT(*) AS installs, ${still(1)}, ${still(7)}, ${still(30)}
   FROM seen WHERE first_day >= ?3 GROUP BY week ORDER BY week DESC`;

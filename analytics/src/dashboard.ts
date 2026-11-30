@@ -127,7 +127,7 @@ export function renderDashboard(stats: Stats): string {
 <main>
 <header>
 <h1>Calm Calendar statistics</h1>
-<p class="note">${esc(stats.today)} (UTC days). An install is a random id created on the first launch: a reinstall counts as a new one.</p>
+<p class="note">${esc(stats.today)} (UTC days). An install is a random id created on the first launch.</p>
 </header>
 <div class="tiles">
 ${tile("Active today", stats.active.today)}
@@ -139,7 +139,7 @@ ${tile("Signed in after a first launch", percent(signedIn, launched), `${signedI
 ${card("From first launch to first event", funnel(stats.funnel), "Installs first launched in the last 30 days; the later steps count whenever they happened.")}
 ${card("Active installs by day", columns(stats.daily), "Installs that sent any event on that day, last 30 days.")}
 <div class="grid">
-${card("Still active after the first day", table(["First week", "Installs", "1 day", "7 days", "30 days"], stats.cohorts.map(cohort)), "Share of the installs old enough that were seen that many days after their first day, or later.")}
+${card("Still active after the first launch", table(["First launch week", "Installs", "1 day", "7 days", "30 days"], stats.cohorts.map(cohort)), "New installs only. Share of those whose day N is over that were seen on that day or later.")}
 ${card("Active installs by week", table(["Week from", "Installs"], stats.weekly.map((w) => [w.week, w.installs])))}
 </div>
 ${card(

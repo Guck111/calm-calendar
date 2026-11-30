@@ -1,6 +1,7 @@
 import { createScheduledController } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { retentionCutoff } from "../src/events";
 import worker from "../src/index";
 
 const INSTALL = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b";
@@ -218,6 +219,18 @@ describe("daily clean-up", () => {
       .bind(INSTALL, day, at)
       .run();
   }
+
+  it.each([
+    ["2026-11-30", "2025-10-30"],
+    ["2027-01-15", "2025-12-15"],
+    // the day does not exist 13 months earlier: the last day of that month, never a day of the next one
+    ["2027-03-31", "2026-02-28"],
+    ["2027-03-29", "2026-02-28"],
+    ["2029-03-30", "2028-02-29"],
+    ["2026-12-31", "2025-11-30"],
+  ])("on %s the first day that is kept is %s", (today, kept) => {
+    expect(retentionCutoff(Date.parse(`${today}T03:17:00Z`))).toBe(kept);
+  });
 
   it("deletes events older than 13 months and keeps the rest", async () => {
     await seed("2025-10-29", 1);

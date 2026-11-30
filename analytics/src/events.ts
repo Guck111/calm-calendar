@@ -82,6 +82,10 @@ export function parseBatch(body: unknown, now: number): Batch | null {
 
 /** The first day that is kept: events from before it are older than 13 months */
 export function retentionCutoff(now: number): string {
-  const date = new Date(now);
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 13, date.getUTCDate())).toISOString().slice(0, 10);
+  const today = new Date(now);
+  const cutoff = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 13, 1));
+  // the 31st has no namesake in a shorter month: its last day is taken, not a day of the month after
+  const lastDay = new Date(Date.UTC(cutoff.getUTCFullYear(), cutoff.getUTCMonth() + 1, 0)).getUTCDate();
+  cutoff.setUTCDate(Math.min(today.getUTCDate(), lastDay));
+  return cutoff.toISOString().slice(0, 10);
 }
