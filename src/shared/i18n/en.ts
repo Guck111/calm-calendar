@@ -289,7 +289,7 @@ export const en: Dict = {
     logsText: "If something doesn't work, attach the files from this folder to an email to support. The log has no event titles, passwords or full email addresses.",
     openLogs: "Open log folder",
     usageStats: "Send anonymous usage statistics",
-    usageStatsText: "Shows us how many people get through sign-in and keep using the app. Sent: a random number for this install, the app version, language, Windows version and country. Nothing from your calendar or account.",
+    usageStatsText: "Shows us how many people get through sign-in and keep using the app. Sent: a random number for this install, the app version, language, Windows version, country and a few actions from a fixed list (the app was running, sign-in worked or failed, an event was created). Nothing from your calendar or account.",
     trayHint: "The widget, \"always on top\" and launch at sign-in are in the tray icon menu.",
     quickHotkey: "Quick add from anywhere",
     quickHotkeyText: "Opens quick add over any window, even when the calendar is in the tray.",

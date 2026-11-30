@@ -435,7 +435,7 @@ describe("Help: anonymous usage statistics", () => {
     await show();
     open("Help");
     expect(stats().checked).toBe(true);
-    expect(screen.getByText(/a random number for this install, the app version, language, Windows version and country. Nothing from your calendar or account./)).toBeTruthy();
+    expect(screen.getByText(/a random number for this install, the app version, language, Windows version, country and a few actions from a fixed list \(the app was running, sign-in worked or failed, an event was created\)\. Nothing from your calendar or account\./)).toBeTruthy();
     fireEvent.click(stats());
     expect(mocks.setUsageStats).toHaveBeenLastCalledWith(false);
     expect(stats().checked).toBe(false);

@@ -298,7 +298,7 @@ export const pt: Dict = {
     logsText: "Se algo não funcionar, anexe os arquivos desta pasta a um e-mail para o suporte. O log não contém títulos de eventos, senhas nem endereços completos.",
     openLogs: "Abrir pasta de log",
     usageStats: "Enviar estatísticas de uso anônimas",
-    usageStatsText: "Mostram quantas pessoas concluem o login e continuam usando o app. São enviados: um número aleatório desta instalação, a versão do app, o idioma, a versão do Windows e o país. Nada da sua agenda nem da sua conta.",
+    usageStatsText: "Mostram quantas pessoas concluem o login e continuam usando o app. São enviados: um número aleatório desta instalação, a versão do app, o idioma, a versão do Windows, o país e algumas ações de uma lista fixa (o app esteve em execução, o login deu certo ou falhou, um evento foi criado). Nada da sua agenda nem da sua conta.",
     trayHint: "O widget, “sempre visível” e a inicialização com o Windows ficam no menu do ícone da bandeja.",
     quickHotkey: "Criação rápida de qualquer lugar",
     quickHotkeyText: "Abre a criação rápida sobre qualquer janela, mesmo com a agenda na bandeja.",

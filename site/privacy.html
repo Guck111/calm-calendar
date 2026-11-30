@@ -157,14 +157,14 @@
         <p>To see whether the app works for the people who install it (how many get through the Google sign-in and how many keep using the app), Calm Calendar sends a small amount of anonymous usage statistics to our own service at <code>stats.calmcalendar.co.uk</code>. This is on by default and you can turn it off at any time.</p>
         <p>What is sent:</p>
         <ul>
-          <li><strong>A random install identifier</strong>, created on your computer at the first launch. It is not made from your email, your Google or Windows account or your device, and a reinstall creates a new one.</li>
-          <li><strong>The name of an event from a fixed list:</strong> the app was started (once a day), the first launch, a sign-in started, succeeded or failed (with the kind of failure, such as “cancelled” or “timed out”), a calendar event was created (from the form or from quick add), the desktop widget is on, a hard-to-miss alert was shown, a setting was changed (only which one of three: style, language or widget).</li>
+          <li><strong>A random install identifier</strong>, created on your computer at the first launch. It is not made from your email, your Google or Windows account or your device. It is kept with the app's settings and deleted together with them: removing the app installed from the Microsoft Store deletes it, so installing it again creates a new one.</li>
+          <li><strong>The name of an event from a fixed list:</strong> the app was running that day (sent once a day), the first launch, a sign-in started, succeeded or failed (with the kind of failure, such as “cancelled” or “timed out”), a calendar event was created (from the form or from quick add), the desktop widget is on, a hard-to-miss alert was shown, a setting was changed (only which one of three: style, language or widget).</li>
           <li><strong>With each event:</strong> its time, the app version, the interface language, the Windows version and whether the app came from the Microsoft Store or from an installer.</li>
         </ul>
         <p>What is never sent: anything from your calendars, tasks or files (titles, times, guests, descriptions), your email address or anything else about your account, sign-in tokens, or any text you type.</p>
         <p>Your IP address is not stored. As with any internet connection, the server sees the address a request comes from while it handles it; only the two-letter country code is kept. The service and its database run on Cloudflare, our hosting provider.</p>
         <p>The records are kept for 13 months and then deleted automatically. They are not sold, not shared and not used for advertising, and we cannot tell which install belongs to which person.</p>
-        <p>To turn the statistics off, open Settings → Help and switch off “Send anonymous usage statistics”. Sending stops at once and the events still waiting on your computer are deleted. Development builds made from the source code never send statistics.</p>
+        <p>To turn the statistics off, open Settings → Help and switch off “Send anonymous usage statistics”. Sending stops at once and the events still waiting on your computer are deleted. Development and test builds never send statistics.</p>
       </section>
 
       <section aria-labelledby="protection">
