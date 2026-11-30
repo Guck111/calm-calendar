@@ -58,7 +58,7 @@
     <article class="wrap prose">
       <header class="doc-head" id="top">
         <h1>Política de Privacidade do Calm Calendar</h1>
-        <p class="doc-meta">Data de vigência: <time datetime="2026-11-23">23 de novembro de 2026</time></p>
+        <p class="doc-meta">Data de vigência: <time datetime="2026-11-30">30 de novembro de 2026</time></p>
         <p class="doc-note">Esta é uma tradução. Em caso de divergência com a <a href="../privacy.html" hreflang="en">versão em inglês</a>, prevalece a versão em inglês.</p>
       </header>
 
@@ -68,6 +68,7 @@
           <li><a href="#data-accessed">Dados que o app acessa</a></li>
           <li><a href="#data-use">Como os dados são usados</a></li>
           <li><a href="#data-storage">Onde os dados são armazenados</a></li>
+          <li><a href="#usage-statistics">Estatísticas de uso anônimas</a></li>
           <li><a href="#protection">Como protegemos seus dados</a></li>
           <li><a href="#deleting">Como excluir seus dados</a></li>
           <li><a href="#sharing">Compartilhamento e divulgação</a></li>
@@ -81,7 +82,7 @@
       <p>O Calm Calendar é um app de calendário para desktop no Windows que funciona com o seu Google Agenda. Ele é desenvolvido por Arseni (“nós”). Esta política explica quais dados o app acessa, como eles são usados e armazenados e como você pode excluí-los.</p>
 
       <div class="card summary-box">
-        <p><strong>Resumindo:</strong> o Calm Calendar não tem servidores próprios. Os dados da sua agenda trafegam apenas entre o seu computador e o Google. Não coletamos, recebemos, vendemos nem compartilhamos seus dados, e o app não tem anúncios, ferramentas de análise nem rastreamento.</p>
+        <p><strong>Resumindo:</strong> os dados da sua agenda trafegam apenas entre o seu computador e o Google: nunca os recebemos. Não vendemos nem compartilhamos nenhum dado, e o app não tem anúncios. O app nos envia estatísticas de uso anônimas (por exemplo, qual versão está em uso e se o login funcionou), sem nada da sua agenda nem da sua conta; você pode desativá-las em Configurações.</p>
       </div>
 
       <section aria-labelledby="data-accessed">
@@ -135,7 +136,7 @@
 
       <section aria-labelledby="data-storage">
         <h2 id="data-storage">Onde os dados são armazenados</h2>
-        <p>Todo o processamento acontece no seu computador. O Calm Calendar se comunica diretamente com os servidores do Google (<code>accounts.google.com</code>, <code>oauth2.googleapis.com</code>, <code>www.googleapis.com</code>) por conexões HTTPS criptografadas. Nada é enviado para nós ou para terceiros.</p>
+        <p>Todo o processamento dos seus dados do Google acontece no seu computador. O Calm Calendar se comunica diretamente com os servidores do Google (<code>accounts.google.com</code>, <code>oauth2.googleapis.com</code>, <code>www.googleapis.com</code>) por conexões HTTPS criptografadas. Nenhum dos seus dados do Google é enviado para nós ou para terceiros. A única coisa que o app nos envia são as estatísticas de uso anônimas descritas na próxima seção.</p>
         <p>Se você adicionar uma assinatura de agenda por link (Configurações → Assinaturas de agendas), o app também baixa esse arquivo .ics diretamente do endereço informado; esse site vê uma solicitação comum de download vinda do seu computador. Um clique no local de um evento abre o Google Maps no navegador com esse local na busca.</p>
         <p>Um arquivo que você anexa a um evento vai do seu computador diretamente para o seu Google Drive. O aplicativo não guarda nenhuma cópia.</p>
         <p>O app mantém no seu computador:</p>
@@ -147,21 +148,37 @@
           <li><strong>Permissões concedidas.</strong> Quais permissões opcionais cada conta concedeu, para que o aplicativo saiba quais recursos mostrar.</li>
           <li><strong>Assinaturas de agendas.</strong> Os links que você adiciona e a última cópia baixada de cada agenda, para exibi-la offline. Remover uma assinatura exclui a cópia.</li>
           <li><strong>Configurações</strong>, como tema, idioma, posição do widget e quais agendas são exibidas.</li>
+          <li><strong>Arquivo de estatísticas de uso.</strong> O identificador aleatório da instalação e os eventos que aguardam envio (veja a próxima seção), no arquivo <code>telemetry.json</code> da pasta de configurações do app.</li>
           <li><strong>Arquivo de log.</strong> Um log técnico em <code>%LOCALAPPDATA%\com.arseni.calmcalendar\logs</code> registra inicializações do app, logins, saídas e erros, para que problemas possam ser investigados. Ele não contém títulos nem descrições de eventos nem tokens; os endereços de e-mail são abreviados para a primeira letra e o domínio (<code>a***@gmail.com</code>). São mantidos até cinco arquivos de 1&nbsp;MB; os mais antigos são excluídos automaticamente. O log nunca sai do seu computador sozinho: só o vemos se você anexá-lo a um e-mail para o suporte (Configurações → “Abrir pasta de log”).</li>
         </ul>
+      </section>
+
+      <section aria-labelledby="usage-statistics">
+        <h2 id="usage-statistics">Estatísticas de uso anônimas</h2>
+        <p>Para saber se o app funciona para quem o instala (quantas pessoas concluem o login com o Google e quantas continuam usando o app), o Calm Calendar envia uma pequena quantidade de estatísticas de uso anônimas para o nosso próprio serviço em <code>stats.calmcalendar.co.uk</code>. Isso vem ativado por padrão e você pode desativar a qualquer momento.</p>
+        <p>O que é enviado:</p>
+        <ul>
+          <li><strong>Um identificador aleatório da instalação</strong>, criado no seu computador na primeira inicialização. Ele não é gerado a partir do seu e-mail, da sua Conta do Google, da sua conta do Windows nem do seu dispositivo, e uma reinstalação cria um novo.</li>
+          <li><strong>O nome de um evento de uma lista fixa:</strong> o app foi iniciado (uma vez por dia), a primeira inicialização, um login começou, deu certo ou falhou (com o tipo de falha, como “cancelado” ou “tempo esgotado”), um evento de agenda foi criado (pelo formulário ou pela criação rápida), o widget da área de trabalho está ativado, um alerta bem visível foi exibido, uma configuração foi alterada (apenas qual de três: estilo, idioma ou widget).</li>
+          <li><strong>Com cada evento:</strong> o horário, a versão do app, o idioma da interface, a versão do Windows e se o app veio da Microsoft Store ou de um instalador.</li>
+        </ul>
+        <p>O que nunca é enviado: nada das suas agendas, tarefas ou arquivos (títulos, horários, convidados, descrições), seu endereço de e-mail ou qualquer outra informação da sua conta, tokens de login ou qualquer texto que você digita.</p>
+        <p>Seu endereço IP não é armazenado. Como em qualquer conexão com a internet, o servidor vê o endereço de onde vem uma solicitação enquanto a processa; apenas o código de país de duas letras é mantido. O serviço e o banco de dados dele rodam na Cloudflare, nosso provedor de hospedagem.</p>
+        <p>Os registros são mantidos por 13 meses e depois excluídos automaticamente. Eles não são vendidos, não são compartilhados e não são usados para publicidade, e não temos como saber qual instalação pertence a qual pessoa.</p>
+        <p>Para desativar as estatísticas, abra Configurações → Ajuda e desative “Enviar estatísticas de uso anônimas”. O envio para na hora e os eventos que ainda aguardavam no seu computador são excluídos. Versões de desenvolvimento compiladas a partir do código-fonte nunca enviam estatísticas.</p>
       </section>
 
       <section aria-labelledby="protection">
         <h2 id="protection">Como protegemos seus dados</h2>
         <p>Os dados da sua agenda são sensíveis, por isso o Calm Calendar foi feito para mantê-los no seu computador e limitar quem e o que pode alcançá-los. Estes são os mecanismos de proteção:</p>
         <ul>
-          <li><strong>Criptografia em trânsito.</strong> Toda a comunicação com o Google usa HTTPS (TLS). O app não tem nenhum outro destino na rede nem servidores nossos no meio do caminho.</li>
+          <li><strong>Criptografia em trânsito.</strong> Toda a comunicação com o Google usa HTTPS (TLS), sem servidores nossos no meio do caminho. As estatísticas de uso anônimas também vão para o nosso serviço por HTTPS.</li>
           <li><strong>Login seguro.</strong> Você faz login no seu navegador comum, na própria página do Google, então o app nunca vê sua senha do Google. O login usa o fluxo de código de autorização do OAuth 2.0 para apps de desktop com PKCE (RFC 7636) e uma verificação aleatória de <code>state</code>, e recebe a resposta apenas em um endereço local temporário (<code>127.0.0.1</code>) que é fechado ao final do login.</li>
           <li><strong>Token de login protegido.</strong> O token de atualização de longa duração é guardado apenas no Gerenciador de Credenciais do Windows, que o criptografa com chaves ligadas à sua conta do Windows (Windows Data Protection API). Ele nunca é gravado em arquivo comum, no log ou nas configurações. O token de acesso de curta duração fica apenas na memória.</li>
           <li><strong>Privilégio mínimo.</strong> O aplicativo solicita apenas as permissões do Google listadas acima, e três delas são opcionais. A permissão do Drive é a mais restrita que o Google oferece: abrange apenas os arquivos que o próprio aplicativo enviou. Nada é solicitado para o Gmail nem para os contatos.</li>
           <li><strong>Janela do app restrita.</strong> A interface do app roda sob uma Content Security Policy rígida: só pode carregar os próprios arquivos e não pode fazer solicitações de rede nem carregar código remoto. Apenas a parte nativa do app se comunica com o Google, e apenas com os três hosts do Google citados acima.</li>
           <li><strong>Cache local.</strong> Os dados da agenda carregados recentemente ficam no armazenamento privado do app dentro do seu perfil de usuário do Windows, então outros usuários do Windows no mesmo computador não conseguem lê-los por padrão. O app não adiciona criptografia própria a esse cache; para se proteger de alguém com acesso físico ao seu computador, recomendamos ativar a criptografia de dispositivo do Windows (BitLocker). O cache é excluído quando você sai da conta.</li>
-          <li><strong>Sem acesso da nossa parte.</strong> Não temos servidores e não recebemos dados, então não existe do nosso lado um banco de dados de usuários que possa ser acessado ou vazado, e ninguém no Calm Calendar pode ler sua agenda.</li>
+          <li><strong>Sem acesso da nossa parte.</strong> Os dados da sua agenda nunca chegam até nós, então não existe do nosso lado um banco de dados com dados de agenda que possa ser acessado ou vazado, e ninguém no Calm Calendar pode ler sua agenda. Os únicos dados que temos são as estatísticas de uso anônimas descritas acima.</li>
           <li><strong>Log limpo.</strong> O log não contém conteúdo de eventos nem tokens, e os endereços de e-mail aparecem mascarados.</li>
           <li><strong>Revogação.</strong> Sair da conta revoga o acesso do app no Google e remove o token do seu computador; você também pode revogar o acesso na sua Conta do Google a qualquer momento.</li>
           <li><strong>Atualizações.</strong> Correções de segurança são lançadas como atualizações do app (pela Microsoft Store ou pelas versões no GitHub). Para relatar uma vulnerabilidade, escreva para <a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a>.</li>
@@ -174,13 +191,14 @@
           <li><strong>Saia da conta</strong> no app (o botão ao lado da conta na barra lateral). Isso revoga o acesso do app no Google, exclui o token do Gerenciador de Credenciais do Windows e apaga do seu computador o e-mail e os dados da agenda salvos. Suas agendas continuam na sua Conta do Google.</li>
           <li><strong>Remova o acesso</strong> a qualquer momento na sua Conta do Google: <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
           <li><strong>Desinstale</strong> o app para remover as configurações. Se você o instalou pela Microsoft Store, o Windows remove os dados locais do app junto com ele. Em outras instalações, você também pode excluir as pastas <code>%APPDATA%\com.arseni.calmcalendar</code> e <code>%LOCALAPPDATA%\com.arseni.calmcalendar</code> (a segunda guarda o log).</li>
+          <li><strong>Estatísticas de uso.</strong> Desativá-las em Configurações → Ajuda exclui os eventos que ainda aguardavam no seu computador. Para que os registros já enviados pela sua instalação sejam excluídos, envie para nós por e-mail o identificador dela, que fica no arquivo <code>telemetry.json</code> da pasta de configurações do app.</li>
           <li><strong>Tarefas e arquivos enviados.</strong> Ao sair, as tarefas salvas também são excluídas do seu computador. Suas tarefas continuam no Google Tarefas e os arquivos que você enviou continuam no seu Google Drive: exclua-os lá se não precisar mais deles.</li>
         </ul>
       </section>
 
       <section aria-labelledby="sharing">
         <h2 id="sharing">Compartilhamento e divulgação</h2>
-        <p>Não compartilhamos, vendemos, alugamos nem transferimos seus dados para ninguém. Como nunca recebemos seus dados, não podemos divulgá-los.</p>
+        <p>Não compartilhamos, vendemos, alugamos nem transferimos seus dados para ninguém. Os dados da sua agenda nunca chegam até nós, então não podemos divulgá-los. As estatísticas de uso anônimas ficam armazenadas na Cloudflare, nosso provedor de hospedagem, e não são repassadas a mais ninguém.</p>
         <p>O uso e a transferência, pelo Calm Calendar, de informações recebidas das APIs do Google para qualquer outro app seguirão a <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, incluindo os requisitos de uso limitado (Limited Use).</p>
       </section>
 

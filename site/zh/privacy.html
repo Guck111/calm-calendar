@@ -58,7 +58,7 @@
     <article class="wrap prose">
       <header class="doc-head" id="top">
         <h1>Calm Calendar 隐私政策</h1>
-        <p class="doc-meta">生效日期：<time datetime="2026-11-23">2026 年 11 月 23 日</time></p>
+        <p class="doc-meta">生效日期：<time datetime="2026-11-30">2026 年 11 月 30 日</time></p>
         <p class="doc-note">本文为译文。如与<a href="../privacy.html" hreflang="en">英文版</a>有出入，以英文版为准。</p>
       </header>
 
@@ -68,6 +68,7 @@
           <li><a href="#data-accessed">应用访问的数据</a></li>
           <li><a href="#data-use">数据的使用方式</a></li>
           <li><a href="#data-storage">数据的存储位置</a></li>
+          <li><a href="#usage-statistics">匿名使用统计</a></li>
           <li><a href="#protection">我们如何保护你的数据</a></li>
           <li><a href="#deleting">删除你的数据</a></li>
           <li><a href="#sharing">共享与披露</a></li>
@@ -81,7 +82,7 @@
       <p>Calm Calendar 是一款 Windows 桌面日历应用，与你的 Google 日历配合使用，由 Arseni（“我们”）开发。本政策说明应用会访问哪些数据、如何使用和存储这些数据，以及你如何删除它们。</p>
 
       <div class="card summary-box">
-        <p><strong>简而言之：</strong>Calm Calendar 没有自己的服务器。你的日历数据只在你的电脑和 Google 之间传输。我们不收集、不接收、不出售也不分享你的数据，应用中没有广告、分析或跟踪。</p>
+        <p><strong>简而言之：</strong>你的日历数据只在你的电脑和 Google 之间传输，我们永远不会收到。我们不出售也不分享任何数据，应用中没有广告。应用会向我们发送匿名使用统计（例如正在使用的版本以及登录是否成功），其中不包含日历或账号中的任何内容；你可以在设置中关闭。</p>
       </div>
 
       <section aria-labelledby="data-accessed">
@@ -135,7 +136,7 @@
 
       <section aria-labelledby="data-storage">
         <h2 id="data-storage">数据的存储位置</h2>
-        <p>所有处理都在你的电脑上进行。Calm Calendar 通过加密的 HTTPS 连接直接与 Google 的服务器（<code>accounts.google.com</code>、<code>oauth2.googleapis.com</code>、<code>www.googleapis.com</code>）通信。不会向我们或任何其他第三方发送任何内容。</p>
+        <p>对你的 Google 数据的所有处理都在你的电脑上进行。Calm Calendar 通过加密的 HTTPS 连接直接与 Google 的服务器（<code>accounts.google.com</code>、<code>oauth2.googleapis.com</code>、<code>www.googleapis.com</code>）通信。你的 Google 数据不会发送给我们或任何其他第三方。应用发送给我们的只有下一节所述的匿名使用统计。</p>
         <p>如果你通过链接添加日历订阅（设置 → 日历订阅），应用还会直接从你输入的地址下载该 .ics 文件；该网站会看到一个来自你电脑的普通下载请求。点击活动的地点会在浏览器中打开 Google 地图并搜索该地点。</p>
         <p>你为活动添加的附件会从你的电脑直接传到你的 Google 云端硬盘。应用不保留任何副本。</p>
         <p>应用会在你的电脑上保存以下内容：</p>
@@ -147,21 +148,37 @@
           <li><strong>已授予的权限。</strong>每个账号授予了哪些可选权限，以便应用知道显示哪些功能。</li>
           <li><strong>日历订阅。</strong>你添加的链接以及每个日历最近一次下载的副本，用于离线显示。删除订阅时会同时删除其副本。</li>
           <li><strong>设置</strong>，例如主题、语言、小组件位置以及显示哪些日历。</li>
+          <li><strong>使用统计文件。</strong>随机生成的安装标识符和等待发送的事件（见下一节），保存在应用设置文件夹中的 <code>telemetry.json</code> 文件里。</li>
           <li><strong>日志文件。</strong>位于 <code>%LOCALAPPDATA%\com.arseni.calmcalendar\logs</code> 的技术日志会记录应用启动、登录、退出登录和错误，以便排查问题。其中不包含活动标题或说明，也不包含令牌；电子邮件地址会缩写为首字母加域名（<code>a***@gmail.com</code>）。最多保留五个 1&nbsp;MB 的文件，更早的会被自动删除。日志不会自行离开你的电脑：只有当你把它附在发给技术支持的电子邮件中时（设置 → “打开日志文件夹”），我们才会看到。</li>
         </ul>
+      </section>
+
+      <section aria-labelledby="usage-statistics">
+        <h2 id="usage-statistics">匿名使用统计</h2>
+        <p>为了了解应用在安装它的人那里是否正常工作（有多少人完成了 Google 登录，有多少人继续使用应用），Calm Calendar 会向我们自己的服务 <code>stats.calmcalendar.co.uk</code> 发送少量匿名使用统计。此功能默认开启，你可以随时关闭。</p>
+        <p>发送的内容：</p>
+        <ul>
+          <li><strong>随机生成的安装标识符</strong>，首次启动时在你的电脑上创建。它不是根据你的电子邮件地址、Google 账号、Windows 账户或设备生成的，重新安装后会生成新的标识符。</li>
+          <li><strong>固定列表中的事件名称：</strong>应用已启动（每天一次）、首次启动、登录开始、成功或失败（附带失败类型，例如“已取消”或“超时”）、创建了日历活动（通过表单或快速添加）、桌面小组件已开启、显示了醒目提醒、更改了设置（仅记录是三项中的哪一项：风格、语言或小组件）。</li>
+          <li><strong>每个事件附带：</strong>事件的时间、应用版本、界面语言、Windows 版本，以及应用来自 Microsoft Store 还是安装程序。</li>
+        </ul>
+        <p>绝不会发送的内容：你的日历、任务或文件中的任何内容（标题、时间、邀请对象、说明）、你的电子邮件地址或与账号有关的任何其他信息、登录令牌，以及你输入的任何文字。</p>
+        <p>我们不存储你的 IP 地址。与任何互联网连接一样，服务器在处理请求时会看到请求来自的地址；只保留两个字母的国家/地区代码。该服务及其数据库运行在我们的托管服务商 Cloudflare 上。</p>
+        <p>这些记录保存 13 个月，之后自动删除。它们不会被出售，不会被共享，也不会用于广告，我们无法得知哪次安装属于哪个人。</p>
+        <p>要关闭统计，请打开设置 → 帮助，关闭“发送匿名使用统计”。发送会立即停止，仍在你电脑上等待发送的事件会被删除。用源代码构建的开发版本从不发送统计。</p>
       </section>
 
       <section aria-labelledby="protection">
         <h2 id="protection">我们如何保护你的数据</h2>
         <p>你的日历数据是敏感信息，因此 Calm Calendar 的设计是让数据留在你的电脑上，并限制谁和什么能够接触到它们。目前采用的保护机制如下：</p>
         <ul>
-          <li><strong>传输加密。</strong>与 Google 的所有通信均使用 HTTPS（TLS）。应用没有其他网络目的地，中间也没有我们的服务器。</li>
+          <li><strong>传输加密。</strong>与 Google 的所有通信均使用 HTTPS（TLS），中间没有我们的服务器。匿名使用统计也通过 HTTPS 发送到我们的服务。</li>
           <li><strong>安全登录。</strong>你在常用浏览器中、在 Google 自己的页面上登录，因此应用永远看不到你的 Google 密码。登录使用面向桌面应用的 OAuth 2.0 授权码流程，配合 PKCE（RFC 7636）和随机 <code>state</code> 校验，并且只在一个临时本地地址（<code>127.0.0.1</code>）上接收响应，登录结束后该地址即关闭。</li>
           <li><strong>受保护的登录令牌。</strong>长期刷新令牌只存储在 Windows 凭据管理器中，它使用与你的 Windows 账户绑定的密钥（Windows Data Protection API）对其加密。该令牌从不写入明文文件、日志或设置。短期访问令牌只保存在内存中。</li>
           <li><strong>最小权限。</strong>应用只请求上面列出的 Google 权限，其中三项是可选的。云端硬盘权限是 Google 提供的范围最窄的一项：只涵盖应用自己上传的文件。不请求任何 Gmail 或联系人权限。</li>
           <li><strong>受限的应用窗口。</strong>应用界面在严格的内容安全策略（Content Security Policy）下运行：它只能加载自身的文件，不能发起网络请求，也不能加载远程代码。只有应用的原生部分与 Google 通信，而且只与上述三个 Google 主机通信。</li>
           <li><strong>本地缓存。</strong>最近加载的日历数据保存在你 Windows 用户配置文件内的应用私有存储中，因此同一台电脑上的其他 Windows 用户默认无法读取。应用不会为该缓存额外加密；为了防范能实际接触你电脑的人，我们建议开启 Windows 设备加密（BitLocker）。退出登录时缓存会被删除。</li>
-          <li><strong>我们无法访问。</strong>我们不运行服务器，也不接收数据，因此我们这边不存在可能被访问或泄露的用户数据库，Calm Calendar 的任何人都无法读取你的日历。</li>
+          <li><strong>我们无法访问。</strong>你的日历数据永远不会到达我们这里，因此我们这边不存在可能被访问或泄露的日历数据库，Calm Calendar 的任何人都无法读取你的日历。我们持有的唯一数据是上文所述的匿名使用统计。</li>
           <li><strong>干净的日志。</strong>日志中不含活动内容和令牌，电子邮件地址也经过遮蔽。</li>
           <li><strong>撤销访问。</strong>退出登录会撤销应用在 Google 的访问权限并从你的电脑中删除令牌；你也可以随时在 Google 账号中撤销访问权限。</li>
           <li><strong>更新。</strong>安全修复会以应用更新的形式发布（通过 Microsoft Store 或 GitHub 发布）。如需报告漏洞，请发送邮件至 <a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a>。</li>
@@ -174,13 +191,14 @@
           <li>在应用中<strong>退出登录</strong>（侧边栏中账号旁边的按钮）。这会撤销应用在 Google 的访问权限，从 Windows 凭据管理器中删除登录令牌，并从你的电脑中删除已保存的电子邮件地址和日历数据。你的日历本身仍保留在 Google 账号中。</li>
           <li>随时在 Google 账号中<strong>撤销访问权限</strong>：<a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>。</li>
           <li><strong>卸载</strong>应用以删除其设置。如果你是从 Microsoft Store 安装的，Windows 会一并删除应用的本地数据。对于其他安装方式，你还可以删除 <code>%APPDATA%\com.arseni.calmcalendar</code> 和 <code>%LOCALAPPDATA%\com.arseni.calmcalendar</code> 文件夹（后者存放日志）。</li>
+          <li><strong>使用统计。</strong>在设置 → 帮助中将其关闭，会删除仍在你电脑上等待发送的事件。如需删除你这次安装已经发送的记录，请把应用设置文件夹中 <code>telemetry.json</code> 文件里的标识符通过电子邮件发给我们。</li>
           <li><strong>任务和已上传的文件。</strong>退出登录时，保存在你电脑上的任务也会被删除。你的任务本身仍保留在 Google Tasks 中，你上传的文件仍保留在你的 Google 云端硬盘中：如果不再需要，请在那里删除。</li>
         </ul>
       </section>
 
       <section aria-labelledby="sharing">
         <h2 id="sharing">共享与披露</h2>
-        <p>我们不会向任何人共享、出售、出租或转让你的数据。由于我们从未接收你的数据，因此也无法披露这些数据。</p>
+        <p>我们不会向任何人共享、出售、出租或转让你的数据。你的日历数据永远不会到达我们这里，因此我们无法披露这些数据。匿名使用统计存储在我们的托管服务商 Cloudflare 处，不会提供给其他任何人。</p>
         <p>Calm Calendar 对从 Google API 获得的信息的使用及向任何其他应用的传输，将遵守 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>，包括其中的有限使用（Limited Use）要求。</p>
       </section>
 
