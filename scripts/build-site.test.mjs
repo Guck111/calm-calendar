@@ -57,3 +57,32 @@ describe("website: What's new", () => {
     expect(readFileSync(join(SITE, "sitemap.xml"), "utf8")).toContain("<loc>https://calmcalendar.co.uk/whats-new.html</loc>");
   });
 });
+
+describe("website: visit counter", () => {
+  const BEACON = `<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>`;
+  const pages = [
+    ...LANGS.flatMap((lang) => ["index.html", "privacy.html", "terms.html"].map((file) => join(lang === "en" ? "" : lang, file))),
+    "whats-new.html",
+  ];
+
+  it.each(pages)("%s loads the Cloudflare Web Analytics beacon once, as the last thing in the body", (page) => {
+    const html = readFileSync(join(SITE, page), "utf8");
+    expect(html.match(/<script[^>]*cloudflareinsights[^>]*><\/script>/g)).toEqual([BEACON]);
+    expect(html.slice(html.indexOf(BEACON) + BEACON.length).replace(/\s+/g, "")).toBe("</body></html>");
+  });
+
+  it.each(LANGS)("%s: the privacy policy says how the website counts visits", (lang) => {
+    const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
+    expect(policy).toContain('<h2 id="website">');
+    expect(policy).toContain('<a href="#website">');
+    expect(policy).toContain("Cloudflare Web Analytics");
+  });
+
+  it("no page loads any other script from another site", () => {
+    for (const page of pages) {
+      const html = readFileSync(join(SITE, page), "utf8");
+      const sources = [...html.matchAll(/<script[^>]*\ssrc=["']([^"']+)["']/g)].map((m) => m[1]);
+      expect(sources, page).toEqual(["https://static.cloudflareinsights.com/beacon.min.js"]);
+    }
+  });
+});
