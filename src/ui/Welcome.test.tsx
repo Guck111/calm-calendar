@@ -10,7 +10,9 @@ import { Welcome } from "./Welcome";
 const mocks = vi.hoisted(() => ({
   tauri: true,
   readDesktop: vi.fn(async () => ({ widget: false, on_top: false, autostart: false })),
-  readSettings: vi.fn(async () => ({ alerts: "off" as string, quick_hotkey: "ctrl+alt+space" as string | null })),
+  readSettings: vi.fn(
+    async (): Promise<{ alerts: string; quick_hotkey: string | null; usage_stats?: boolean }> => ({ alerts: "off", quick_hotkey: "ctrl+alt+space" }),
+  ),
   setWidget: vi.fn(async (_v: object) => {}),
   setAutostart: vi.fn(async (on: boolean) => on),
   setAlerts: vi.fn(async (_mode: string) => {}),
@@ -59,6 +61,20 @@ describe("what else Calm Calendar can do", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(3);
     expect(screen.getByText("Press Ctrl+Alt+Space and type “tomorrow 6pm call”.")).toBeTruthy();
     expect(screen.getByText("Today's agenda by the clock")).toBeTruthy();
+  });
+
+  it("says that anonymous usage statistics are sent and where to turn them off", async () => {
+    mocks.readSettings.mockResolvedValueOnce({ alerts: "off", quick_hotkey: null, usage_stats: true });
+    await show();
+    expect(
+      screen.getByText("The app sends anonymous usage statistics: nothing from your calendar or account. You can turn it off in Settings (Help)."),
+    ).toBeTruthy();
+  });
+
+  it("says nothing about statistics when they are off", async () => {
+    mocks.readSettings.mockResolvedValueOnce({ alerts: "off", quick_hotkey: null, usage_stats: false });
+    await show();
+    expect(screen.queryByText(/usage statistics/)).toBeNull();
   });
 
   it("closed: nothing, and the app is not asked", async () => {

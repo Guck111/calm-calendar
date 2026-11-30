@@ -30,6 +30,7 @@ export const Welcome = () => {
   const [autostart, setAutostartState] = useState(false);
   const [alerts, setAlertsState] = useState<AlertMode>("off");
   const [hotkey, setHotkey] = useState<string | null>(null);
+  const [usageStats, setUsageStats] = useState(false);
   const card = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export const Welcome = () => {
     void readSettings().then((st) => {
       setAlertsState(st.alerts);
       setHotkey(st.quick_hotkey);
+      setUsageStats(st.usage_stats);
     });
   }, [open]);
 
@@ -99,6 +101,8 @@ export const Welcome = () => {
         <b>{t.welcome.tray}</b>
         <small>{t.welcome.trayHint}</small>
       </p>
+
+      {usageStats && <p className={s.note}>{t.welcome.usageStats(t.settings.groupHelp)}</p>}
 
       <div className={s.actions}>
         <Button variant="primary" onClick={() => close()}>

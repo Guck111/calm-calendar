@@ -22,6 +22,7 @@ import {
   readDesktop,
   readSettings,
   setAutostart,
+  setUsageStats,
   setWidget,
   type DesktopState,
   setGlass,
@@ -140,7 +141,7 @@ type Props = {
 };
 
 /** settings written through Rust, one change counter each */
-type SettingKey = "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify";
+type SettingKey = "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats";
 
 /** second time zone, week numbers, holidays are stored in the calendar window: tell it about the change */
 const displayChanged = () => broadcast("display-changed");
@@ -232,6 +233,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [notify, setNotify] = useState(false);
   const [privateNotify, setPrivateNotify] = useState(false);
   const [alerts, setAlertsState] = useState<AlertMode>("off");
+  const [usageStats, setUsageStatsState] = useState(false);
   const [hotkey, setHotkeyState] = useState<string>(DEFAULT_QUICK_HOTKEY);
   const [hotkeyError, setHotkeyError] = useState<string | null>(null);
   // widget, always on top and autostart — the same as in the tray menu; the checkboxes there follow
@@ -331,6 +333,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       if (untouched("private")) setPrivateNotify(st.private_notifications);
       if (untouched("alerts")) setAlertsState(st.alerts);
       if (untouched("hotkey")) setHotkeyState(st.quick_hotkey ?? OFF);
+      if (untouched("stats")) setUsageStatsState(st.usage_stats);
     });
   }, []);
 
@@ -360,6 +363,19 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       if (!isLatest()) return;
       setError(t.errors.settingFailed);
       setAlertsState(previous);
+    }
+  };
+
+  const toggleUsageStats = async (enabled: boolean) => {
+    const isLatest = changeStarted("stats");
+    setUsageStatsState(enabled);
+    setError(null);
+    try {
+      await setUsageStats(enabled);
+    } catch {
+      if (!isLatest()) return;
+      setError(t.errors.settingFailed);
+      setUsageStatsState(!enabled);
     }
   };
 
@@ -769,6 +785,22 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 </div>
               </section>
             )}
+            <section className={s.section}>
+              <label className={s.toggle}>
+                <span>
+                  <b>{t.settings.usageStats}</b>
+                  <small>{t.settings.usageStatsText}</small>
+                </span>
+                {/* only the installed app sends anything: in the browser there is nothing to turn off */}
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={usageStats}
+                  disabled={!inTauri}
+                  onChange={(e) => void toggleUsageStats(e.target.checked)}
+                />
+              </label>
+            </section>
           </Pane>
 
           {error && <p className={s.error}>{error}</p>}

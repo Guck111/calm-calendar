@@ -21,6 +21,8 @@ export type AppSettings = {
   alerts: AlertMode;
   /** hotkey for quick add from anywhere; null — off */
   quick_hotkey: string | null;
+  /** anonymous usage statistics are sent (src-tauri/src/telemetry.rs) */
+  usage_stats: boolean;
 };
 
 const OFFLINE_SETTINGS: AppSettings = {
@@ -29,6 +31,7 @@ const OFFLINE_SETTINGS: AppSettings = {
   private_notifications: false,
   alerts: "off",
   quick_hotkey: DEFAULT_QUICK_HOTKEY,
+  usage_stats: false,
 };
 
 export const readSettings = async (): Promise<AppSettings> => {
@@ -47,6 +50,11 @@ export const setQuickHotkey = async (hotkey: string | null): Promise<void> => {
 
 export const setAlerts = async (mode: AlertMode): Promise<void> => {
   if (inTauri) await invoke("set_alerts", { mode });
+};
+
+/** Turning it off also deletes the events that were waiting to be sent */
+export const setUsageStats = async (enabled: boolean): Promise<void> => {
+  if (inTauri) await invoke("set_usage_stats", { enabled });
 };
 
 export const setPrivateNotifications = async (enabled: boolean): Promise<void> => {

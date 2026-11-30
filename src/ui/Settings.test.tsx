@@ -18,12 +18,15 @@ const mocks = vi.hoisted(() => ({
   downloadFeed: vi.fn(async (_url: string): Promise<{ name?: string }> => ({ name: "Matches" })),
   dropFeedCache: vi.fn(),
   readDesktop: vi.fn(async () => ({ widget: false, on_top: false, autostart: false })),
-  readSettings: vi.fn(async () => ({
-    notifications: false,
-    private_notifications: false,
-    alerts: "off" as string,
-    quick_hotkey: "ctrl+alt+space" as string | null,
-  })),
+  readSettings: vi.fn(
+    async (): Promise<{ notifications: boolean; private_notifications: boolean; alerts: string; quick_hotkey: string | null; usage_stats?: boolean }> => ({
+      notifications: false,
+      private_notifications: false,
+      alerts: "off",
+      quick_hotkey: "ctrl+alt+space",
+      usage_stats: true,
+    }),
+  ),
   initGlass: vi.fn((_on: (g: boolean) => void) => () => {}),
   setGlass: vi.fn(async (_on: boolean) => {}),
   setWidget: vi.fn(async (_v: object) => {}),
@@ -32,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   setPrivateNotifications: vi.fn(async (_on: boolean) => {}),
   setAlerts: vi.fn(async (_mode: string) => {}),
   setQuickHotkey: vi.fn(async (_h: string | null) => {}),
+  setUsageStats: vi.fn(async (_on: boolean) => {}),
   track: vi.fn((_name: string, _props: object) => {}),
 }));
 
@@ -61,6 +65,7 @@ vi.mock("../shared/lib/glass", () => ({
   setAlerts: mocks.setAlerts,
   setPrivateNotifications: mocks.setPrivateNotifications,
   setQuickHotkey: mocks.setQuickHotkey,
+  setUsageStats: mocks.setUsageStats,
 }));
 
 beforeEach(() => {
@@ -420,6 +425,48 @@ describe("Reminders", () => {
     expect(toggle("Event notifications").disabled).toBe(true);
     expect(toggle("Hide titles").disabled).toBe(true);
     expect(select("Hard-to-miss alert").disabled).toBe(true);
+  });
+});
+
+describe("Help: anonymous usage statistics", () => {
+  const stats = () => toggle("Send anonymous usage statistics");
+
+  it("the switch is on as saved, says what is sent, and saves a change", async () => {
+    await show();
+    open("Help");
+    expect(stats().checked).toBe(true);
+    expect(screen.getByText(/a random number for this install, the app version, language, Windows version and country. Nothing from your calendar or account./)).toBeTruthy();
+    fireEvent.click(stats());
+    expect(mocks.setUsageStats).toHaveBeenLastCalledWith(false);
+    expect(stats().checked).toBe(false);
+    fireEvent.click(stats());
+    expect(mocks.setUsageStats).toHaveBeenLastCalledWith(true);
+    expect(stats().checked).toBe(true);
+  });
+
+  it("turned off earlier: the switch is off", async () => {
+    mocks.readSettings.mockResolvedValueOnce({ notifications: false, private_notifications: false, alerts: "off", quick_hotkey: null, usage_stats: false });
+    await show();
+    open("Help");
+    expect(stats().checked).toBe(false);
+  });
+
+  it("a failure to save turns the switch back", async () => {
+    mocks.setUsageStats.mockImplementationOnce(failing);
+    await show();
+    open("Help");
+    fireEvent.click(stats());
+    await error("Couldn't save the setting");
+    expect(stats().checked).toBe(true);
+  });
+
+  it("in a browser nothing is sent: the switch is off and locked", async () => {
+    mocks.tauri = false;
+    mocks.readSettings.mockResolvedValueOnce({ notifications: false, private_notifications: false, alerts: "off", quick_hotkey: null, usage_stats: false });
+    await show();
+    open("Help");
+    expect(stats().checked).toBe(false);
+    expect(stats().disabled).toBe(true);
   });
 });
 
