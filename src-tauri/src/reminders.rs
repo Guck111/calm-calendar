@@ -173,6 +173,7 @@ impl Reminders {
         }
         if pass.alerted {
             crate::desktop::show_alert(app);
+            crate::telemetry::track(app, "alert_shown", &[]);
         }
         pass.next
     }

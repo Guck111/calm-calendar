@@ -1,5 +1,6 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
 import { logError } from "../shared/lib/log";
+import { track } from "../shared/lib/track";
 import { t } from "../shared/i18n";
 import {
   bodyBaseline,
@@ -508,6 +509,10 @@ for (const [name, fx] of [["save", saveFx], ["delete", deleteFx], ["move", moveF
 
 // the widget will reload events
 saveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
+// a draft without an id is a new event; a saved change of an existing one is not counted
+saveFx.done.watch(({ params }) => {
+  if (!params.draft.id) track("event_created", { via: "form" });
+});
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 
 sample({

@@ -46,7 +46,9 @@ fn save_client_config(app: AppHandle, client_id: String, client_secret: String) 
 
 #[tauri::command]
 async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) -> Result<String> {
+    telemetry::sign_in_started(&app);
     let result = auth.sign_in(&app, hint.as_deref()).await;
+    telemetry::sign_in_finished(&app, &result);
     match &result {
         Ok(email) => log::info!("signed in: {}", logging::mask(email)),
         Err(e) => logging::command_failed("sign-in", e),
@@ -222,6 +224,7 @@ fn get_desktop(app: AppHandle) -> desktop::DesktopState {
 /// visible, on_top: what to change; whatever isn't passed stays as it was
 #[tauri::command]
 fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) {
+    telemetry::track(&app, "settings_changed", &[("key", "widget")]);
     desktop::set_widget(&app, config::load_widget(&app).changed(visible, on_top));
 }
 

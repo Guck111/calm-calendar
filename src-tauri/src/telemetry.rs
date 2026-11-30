@@ -8,7 +8,7 @@
 //! sending off and deletes what was waiting.
 
 use crate::config::{self, Settings};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::{i18n, store};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -124,6 +124,19 @@ fn clean(name: &str, props: &[(&str, &str)]) -> Option<Props> {
     values.contains(&value).then(|| Props::from([((*key).to_owned(), value.to_owned())]))
 }
 
+/// Why a sign-in did not end with an account: the value of sign_in_failed.kind
+fn sign_in_failure(error: &Error) -> &'static str {
+    match error {
+        Error::Cancelled => "cancelled",
+        Error::Timeout => "timeout",
+        Error::Denied(_) => "denied",
+        Error::MissingScope => "missing_scope",
+        Error::Google { .. } => "google_error",
+        Error::Network(_) => "network",
+        _ => "other",
+    }
+}
+
 /// Only the released app sends: a development or test build has another identifier or is a debug build
 fn sends(identifier: &str, debug_build: bool) -> bool {
     identifier == RELEASE_IDENTIFIER && !debug_build
@@ -224,11 +237,28 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
     Ok(())
 }
 
+pub fn sign_in_started(app: &AppHandle) {
+    track(app, "sign_in_started", &[]);
+}
+
+/// How a sign-in ended. Neither the account nor the text of the error is recorded
+pub fn sign_in_finished<T>(app: &AppHandle, result: &Result<T>) {
+    match result {
+        Ok(_) => track(app, "sign_in_ok", &[]),
+        Err(e) => track(app, "sign_in_failed", &[("kind", sign_in_failure(e))]),
+    }
+}
+
+/// Once a UTC day: the app is in use, and whether the desktop widget is shown
 fn track_start_of_day(app: &AppHandle) {
     let fresh = enabled(app)
         && app.state::<Telemetry>().state.lock().is_ok_and(|mut state| state.starts_day(now_ms()));
-    if fresh {
-        track(app, "app_started", &[]);
+    if !fresh {
+        return;
+    }
+    track(app, "app_started", &[]);
+    if config::load_widget(app).visible {
+        track(app, "widget_on", &[]);
     }
 }
 
@@ -432,6 +462,24 @@ mod tests {
         }
         let list = server.split("export const EVENTS").nth(1).unwrap().split("};").next().unwrap();
         assert_eq!(list.lines().filter(|line| line.starts_with("  ")).count(), EVENTS.len(), "the server lists other events");
+    }
+
+    #[test]
+    fn a_failed_sign_in_is_recorded_by_kind_without_the_error_text() {
+        let failures = [
+            (Error::Cancelled, "cancelled"),
+            (Error::Timeout, "timeout"),
+            (Error::Denied("access_denied".into()), "denied"),
+            (Error::MissingScope, "missing_scope"),
+            (Error::Google { status: 400, message: "me@gmail.com is not allowed".into() }, "google_error"),
+            (Error::Network("dns".into()), "network"),
+            (Error::NotConfigured, "other"),
+            (Error::Other("Google did not return a refresh token".into()), "other"),
+        ];
+        for (error, kind) in failures {
+            assert_eq!(sign_in_failure(&error), kind);
+            assert_eq!(clean("sign_in_failed", &[("kind", sign_in_failure(&error))]), Some(Props::from([("kind".into(), kind.into())])));
+        }
     }
 
     #[test]

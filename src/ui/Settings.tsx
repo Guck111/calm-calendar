@@ -47,6 +47,7 @@ import {
   type FontChoice,
   type FontId,
 } from "../shared/lib/appearance";
+import { track } from "../shared/lib/track";
 import { Button, cx } from "./Button";
 import { openLogsFolder } from "../shared/lib/log";
 import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
@@ -403,6 +404,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
 
   const changeAppearance = (patch: Partial<Appearance>) => {
+    if (patch.style && patch.style !== appearance.style) track("settings_changed", { key: "style" });
     const next = { ...appearance, ...patch };
     saveAppearance(next);
     setAppearance(next);
@@ -561,7 +563,10 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               className={s.select}
               aria-label={t.settings.language}
               value={language}
-              onChange={(e) => saveLangSetting(e.target.value as LangSetting)}
+              onChange={(e) => {
+                track("settings_changed", { key: "language" });
+                saveLangSetting(e.target.value as LangSetting);
+              }}
             >
               <option value="system">{t.settings.systemLanguage}</option>
               {LANGS.map((id) => (

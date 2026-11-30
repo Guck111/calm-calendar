@@ -2,6 +2,7 @@ import { createEffect, createEvent, sample } from "effector";
 import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
 import type { AppError, EventDraft } from "../shared/api/types";
+import { track } from "../shared/lib/track";
 import { sessionLost } from "./auth";
 import { reloadRequested } from "./events";
 
@@ -12,6 +13,7 @@ export const quickCreateFx = createEffect<EventDraft, void, AppError>(saveEvent)
 
 sample({ clock: quickCreateFx.done, target: reloadRequested });
 quickCreateFx.done.watch(() => broadcast("events-changed", { from: "main" }));
+quickCreateFx.done.watch(() => track("event_created", { via: "quick_add" }));
 
 sample({
   clock: quickCreateFx.failData,

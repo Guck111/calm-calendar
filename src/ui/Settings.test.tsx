@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   setPrivateNotifications: vi.fn(async (_on: boolean) => {}),
   setAlerts: vi.fn(async (_mode: string) => {}),
   setQuickHotkey: vi.fn(async (_h: string | null) => {}),
+  track: vi.fn((_name: string, _props: object) => {}),
 }));
 
 vi.mock("../shared/api/bus", async (real) => ({
@@ -42,6 +43,7 @@ vi.mock("../shared/api/bus", async (real) => ({
   broadcast: mocks.broadcast,
 }));
 vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
+vi.mock("../shared/lib/track", () => ({ track: mocks.track }));
 vi.mock("../shared/api/store", () => ({ isStoreBuild: async () => false }));
 vi.mock("../shared/api/feeds", () => ({ downloadFeed: mocks.downloadFeed, dropFeedCache: mocks.dropFeedCache }));
 vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), openLogsFolder: mocks.openLogsFolder }));
@@ -202,6 +204,15 @@ describe("Appearance", () => {
     expect(display.style.fontFamily).toContain("Geist");
   });
 
+  it("usage statistics count a change of style once, not a font or the same style again", async () => {
+    await show();
+    const styles = screen.getByRole("radiogroup", { name: "Style" });
+    fireEvent.click(within(styles).getByRole("radio", { name: /Paper/ }));
+    fireEvent.click(within(styles).getByRole("radio", { name: /Paper/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Text font" }), { target: { value: "manrope" } });
+    expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "style" }]]);
+  });
+
   it("glass: turned on and off, a failure turns the switch back", async () => {
     await show();
     expect(screen.getByText(/energy saver/)).toBeTruthy();
@@ -267,6 +278,7 @@ describe("Calendar", () => {
     expect(language.options[0].text).toBe("System");
     fireEvent.change(language, { target: { value: "de" } });
     expect(readLangSetting()).toBe("de");
+    expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "language" }]]);
   });
 });
 
