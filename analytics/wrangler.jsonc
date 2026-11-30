@@ -11,8 +11,7 @@
     {
       "binding": "DB",
       "database_name": "calm-calendar-stats",
-      // replaced with the id printed by `wrangler d1 create calm-calendar-stats`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "69b47a35-5f45-45a0-a89f-068749ef34b2",
       "migrations_dir": "migrations"
     }
   ],
