@@ -1,5 +1,6 @@
 import { useUnit } from "effector-react";
 import { useEffect, useRef, useState } from "react";
+import { $statsNoticeOpen } from "../model/stats-notice";
 import { $welcomeOpen, welcomeClosed } from "../model/welcome";
 import { inTauri } from "../shared/api/bus";
 import { t } from "../shared/i18n";
@@ -25,7 +26,9 @@ const Row = ({ name, hint, on, set }: Toggle) => (
 /** "What else Calm Calendar can do": after the first sign-in, bottom side, without taking focus or covering the calendar.
  *  The most useful things that otherwise hide in the tray menu and settings — with toggles right here */
 export const Welcome = () => {
-  const [open, close] = useUnit([$welcomeOpen, welcomeClosed]);
+  const [welcomeOpen, noticeOpen, close] = useUnit([$welcomeOpen, $statsNoticeOpen, welcomeClosed]);
+  // the notice about statistics after an update sits in the same corner and has to be answered first
+  const open = welcomeOpen && !noticeOpen;
   const [widget, setWidgetState] = useState(false);
   const [autostart, setAutostartState] = useState(false);
   const [alerts, setAlertsState] = useState<AlertMode>("off");

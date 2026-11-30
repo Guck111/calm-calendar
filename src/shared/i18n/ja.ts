@@ -369,6 +369,13 @@ export const ja: Dict = {
     done: "完了",
     command: "Calm Calendar でできること",
   },
+  stats: {
+    title: "匿名の利用統計",
+    updateText: (section: string) => `このバージョンから、アプリは匿名の利用統計を送信します。送信されるのは、使用中のバージョン、ログインの成否、予定の作成などいくつかの操作です。カレンダーやアカウントの内容は含まれません。今すぐ、またはあとで設定（${section}）からオフにできます。`,
+    authText: "このアプリは匿名の利用統計を送信します。カレンダーやアカウントの内容は含まれません。",
+    off: "オフにする",
+    keep: "OK",
+  },
   rating: {
     title: "Calm Calendar はいかがですか？",
     text: "Microsoft Store での評価は、ほかの人がこのアプリを見つける助けになります。数秒で終わります。",

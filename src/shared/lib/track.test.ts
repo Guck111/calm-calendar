@@ -12,12 +12,74 @@ vi.mock(import("../api/bus"), async (importOriginal) => ({
   },
 }));
 
-const { track } = await import("./track");
+const { answerStatsNotice, readStatsNotice, setUsageStats, track } = await import("./track");
 
 beforeEach(() => {
   mocks.tauri = true;
   mocks.invoke.mockReset();
   mocks.invoke.mockResolvedValue(undefined);
+});
+
+describe("the switch", () => {
+  it("is saved by the app; a failure reaches the caller", async () => {
+    await setUsageStats(false);
+    await setUsageStats(true);
+    expect(mocks.invoke.mock.calls).toEqual([
+      ["set_usage_stats", { enabled: false }],
+      ["set_usage_stats", { enabled: true }],
+    ]);
+    mocks.invoke.mockRejectedValueOnce(new Error("disk"));
+    await expect(setUsageStats(false)).rejects.toThrow("disk");
+  });
+
+  it("does nothing in a browser", async () => {
+    mocks.tauri = false;
+    await setUsageStats(false);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe("the notice after an update", () => {
+  it("asks the app whether the notice is still to be answered, and tells it the answer came", async () => {
+    mocks.invoke.mockResolvedValueOnce(true);
+    expect(await readStatsNotice()).toBe(true);
+    mocks.invoke.mockResolvedValueOnce(false);
+    expect(await readStatsNotice()).toBe(false);
+    await answerStatsNotice();
+    expect(mocks.invoke.mock.calls).toEqual([["stats_notice"], ["stats_notice"], ["stats_notice_answered"]]);
+  });
+
+  it("in a browser there is no notice and nothing to tell", async () => {
+    mocks.tauri = false;
+    expect(await readStatsNotice()).toBe(false);
+    await answerStatsNotice();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it("in a browser the notice is played by a localStorage switch, for the interface tests", async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+      removeItem: (key: string) => void stored.delete(key),
+    });
+    try {
+      mocks.tauri = false;
+      localStorage.setItem("calm.mockStatsNotice", "true");
+      expect(await readStatsNotice()).toBe(true);
+      await answerStatsNotice();
+      expect(await readStatsNotice()).toBe(false);
+      localStorage.setItem("calm.mockStatsNotice", JSON.stringify("yes"));
+      expect(await readStatsNotice()).toBe(false);
+      // the app never looks at the switch
+      mocks.tauri = true;
+      localStorage.setItem("calm.mockStatsNotice", "true");
+      mocks.invoke.mockResolvedValueOnce(false);
+      expect(await readStatsNotice()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("anonymous usage statistics from the interface", () => {

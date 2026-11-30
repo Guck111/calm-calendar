@@ -367,6 +367,13 @@ export const zh: Dict = {
     done: "完成",
     command: "Calm Calendar 能做什么",
   },
+  stats: {
+    title: "匿名使用统计",
+    updateText: (section: string) => `从此版本起，应用会发送匿名使用统计：正在使用的版本、登录是否成功，以及创建活动等几项操作。不包含日历或账号中的任何内容。可以现在关闭，也可以稍后在设置（${section}）中关闭。`,
+    authText: "本应用会发送匿名使用统计，不包含日历或账号中的任何内容。",
+    off: "关闭",
+    keep: "好的",
+  },
   rating: {
     title: "喜欢 Calm Calendar 吗？",
     text: "在 Microsoft Store 中评分可以帮助更多人发现这款应用，只需几秒钟。",

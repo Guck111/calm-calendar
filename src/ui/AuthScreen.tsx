@@ -1,7 +1,7 @@
 import { formatDayNumber } from "../shared/lib/date";
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   $authError,
   $needsClient,
@@ -13,6 +13,9 @@ import {
   saveClientFx,
   signInClicked,
 } from "../model/auth";
+import { $statsNoticeOpen } from "../model/stats-notice";
+import { readSettings } from "../shared/lib/glass";
+import { setUsageStats } from "../shared/lib/track";
 import { Button } from "./Button";
 import { SignInActions } from "./SignInActions";
 import s from "./AuthScreen.module.css";
@@ -75,6 +78,29 @@ const ClientForm = () => {
   );
 };
 
+/** Statistics are sent from the first start, before sign-in, and Settings open only after it:
+ *  so the notice and the way to turn them off are right here */
+const StatsLine = () => {
+  const updateNotice = useUnit($statsNoticeOpen);
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    void readSettings().then((settings) => setSending(settings.usage_stats));
+  }, []);
+  if (!sending || updateNotice) return null;
+  const turnOff = () => {
+    setSending(false);
+    void setUsageStats(false).catch(() => setSending(true));
+  };
+  return (
+    <p className={s.hint}>
+      {t.stats.authText}{" "}
+      <button type="button" className={s.link} onClick={turnOff}>
+        {t.stats.off}
+      </button>
+    </p>
+  );
+};
+
 const SignIn = () => {
   const [status, signingIn, error, signIn, editClient] = useUnit([
     $status,
@@ -105,6 +131,7 @@ const SignIn = () => {
           {t.auth.changeClient}
         </button>
       )}
+      <StatsLine />
     </div>
   );
 };

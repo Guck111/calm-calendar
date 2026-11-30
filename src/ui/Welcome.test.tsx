@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { $statsNoticeOpen } from "../model/stats-notice";
 import { $welcomeOpen } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
@@ -75,6 +76,13 @@ describe("what else Calm Calendar can do", () => {
     mocks.readSettings.mockResolvedValueOnce({ alerts: "off", quick_hotkey: null, usage_stats: false });
     await show();
     expect(screen.queryByText(/usage statistics/)).toBeNull();
+  });
+
+  it("waits while the notice about statistics after an update is on screen: one corner card at a time", async () => {
+    const scope: Scope = fork({ values: [[$welcomeOpen, true], [$statsNoticeOpen, true]] as never });
+    renderIn(scope, <Welcome />);
+    await act(async () => {});
+    expect(screen.queryByRole("complementary")).toBeNull();
   });
 
   it("closed: nothing, and the app is not asked", async () => {

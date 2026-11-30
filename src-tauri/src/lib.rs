@@ -217,6 +217,19 @@ fn set_usage_stats(app: AppHandle, enabled: bool) -> Result<()> {
     telemetry::set_enabled(&app, enabled)
 }
 
+/// Whether the main window has to show the notice about statistics: the app was updated from a version
+/// without them, and nothing is sent until the notice is answered
+#[tauri::command]
+fn stats_notice(app: AppHandle) -> bool {
+    telemetry::notice_pending(&app)
+}
+
+/// The notice was answered: "OK" or "Turn off" (the latter after set_usage_stats)
+#[tauri::command]
+fn stats_notice_answered(app: AppHandle) {
+    telemetry::notice_answered(&app);
+}
+
 #[tauri::command]
 fn get_settings(app: AppHandle) -> config::Settings {
     config::load_settings(&app)
@@ -432,7 +445,9 @@ pub fn run() {
             store_rating_available,
             request_store_rating,
             track,
-            set_usage_stats
+            set_usage_stats,
+            stats_notice,
+            stats_notice_answered
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -52,11 +52,6 @@ export const setAlerts = async (mode: AlertMode): Promise<void> => {
   if (inTauri) await invoke("set_alerts", { mode });
 };
 
-/** Turning it off also deletes the events that were waiting to be sent */
-export const setUsageStats = async (enabled: boolean): Promise<void> => {
-  if (inTauri) await invoke("set_usage_stats", { enabled });
-};
-
 export const setPrivateNotifications = async (enabled: boolean): Promise<void> => {
   if (inTauri) await invoke("set_private_notifications", { enabled });
 };

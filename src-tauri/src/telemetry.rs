@@ -7,6 +7,8 @@
 //! Only the released app sends: development and test builds never do, and neither does a build without
 //! the built-in Google client (one that somebody compiled for themselves). The switch in Settings turns
 //! sending off and deletes what was waiting.
+//! An install that updated from a version without statistics sends nothing until its owner has answered
+//! the notice in the main window: the first-start card that tells about statistics is long closed there.
 
 use crate::config::{self, Settings};
 use crate::error::{Error, Result};
@@ -69,11 +71,14 @@ struct State {
     started_day: Option<i64>,
     #[serde(default)]
     queue: Vec<Event>,
+    /// the app was updated from a version without statistics and its owner has not answered the notice yet
+    #[serde(default)]
+    notice_pending: bool,
 }
 
 impl State {
     fn new() -> Self {
-        Self { install_id: uuid::Uuid::new_v4().to_string(), started_day: None, queue: Vec::new() }
+        Self { install_id: uuid::Uuid::new_v4().to_string(), started_day: None, queue: Vec::new(), notice_pending: false }
     }
 
     fn push(&mut self, event: Event) {
@@ -126,6 +131,12 @@ fn clean(name: &str, props: &[(&str, &str)]) -> Option<Props> {
     let Some((key, values)) = prop else { return Some(Props::new()) };
     let value = props.iter().find(|(k, _)| k == key).map(|(_, v)| *v)?;
     values.contains(&value).then(|| Props::from([((*key).to_owned(), value.to_owned())]))
+}
+
+/// The notice is for an install that already existed when statistics appeared (there is no statistics file,
+/// but the app has run before) and only in a build that sends at all. A new install is told on the sign-in screen
+fn needs_notice(created: bool, first_run: bool, sends: bool) -> bool {
+    created && !first_run && sends
 }
 
 /// Why a sign-in did not end with an account: the value of sign_in_failed.kind
@@ -198,8 +209,27 @@ pub struct Telemetry {
     pkg: &'static str,
 }
 
+fn build_sends(app: &AppHandle) -> bool {
+    sends(&app.config().identifier, cfg!(debug_assertions), config::has_build_client())
+}
+
 fn enabled(app: &AppHandle) -> bool {
-    sends(&app.config().identifier, cfg!(debug_assertions), config::has_build_client()) && config::usage_stats_on(app)
+    build_sends(app) && config::usage_stats_on(app) && !notice_pending(app)
+}
+
+/// The owner of an updated install has not answered the notice about statistics yet
+pub fn notice_pending(app: &AppHandle) -> bool {
+    app.try_state::<Telemetry>().is_some_and(|t| t.state.lock().is_ok_and(|state| state.notice_pending))
+}
+
+/// The notice was answered (kept on or turned off): from now on the switch in Settings decides
+pub fn notice_answered(app: &AppHandle) {
+    if let Some(telemetry) = app.try_state::<Telemetry>()
+        && let Ok(mut state) = telemetry.state.lock()
+    {
+        state.notice_pending = false;
+        save(app, &state);
+    }
 }
 
 fn save(app: &AppHandle, state: &State) {
@@ -300,7 +330,11 @@ async fn flush(app: &AppHandle) -> bool {
 /// first_run: the app has never been started on this computer; asked before anything is written
 /// to the settings folder
 pub fn setup(app: &AppHandle, first_run: bool) {
-    let (state, created) = config::config_dir(app).map(|dir| load(&dir)).unwrap_or_else(|_| (State::new(), false));
+    let (mut state, created) = config::config_dir(app).map(|dir| load(&dir)).unwrap_or_else(|_| (State::new(), false));
+    if needs_notice(created, first_run, build_sends(app)) {
+        state.notice_pending = true;
+        save(app, &state);
+    }
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
         .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
@@ -380,6 +414,32 @@ mod tests {
         assert!(!sends(&identifier(include_str!("../tauri.dev.conf.json")), false, true));
         assert!(!sends(&identifier(include_str!("../tauri.e2e.conf.json")), false, true));
         assert!(!sends("", false, true));
+    }
+
+    #[test]
+    fn only_an_install_that_existed_before_statistics_gets_the_notice() {
+        // updated from a version without statistics, in a build that sends
+        assert!(needs_notice(true, false, true));
+        // a new install is told on the sign-in screen
+        assert!(!needs_notice(true, true, true));
+        // the statistics file is already there: the notice was set up at an earlier start
+        assert!(!needs_notice(false, false, true));
+        // a development build sends nothing, so there is nothing to tell
+        assert!(!needs_notice(true, false, false));
+        assert!(!State::new().notice_pending);
+    }
+
+    #[test]
+    fn the_unanswered_notice_survives_a_restart_and_old_files_have_none() {
+        let dir = temp_dir("notice");
+        let mut state = State::new();
+        state.notice_pending = true;
+        config::write_json(&dir, FILE, &state).unwrap();
+        let (again, created) = load(&dir);
+        assert!(!created);
+        assert!(again.notice_pending);
+        std::fs::write(dir.join(FILE), r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b"}"#).unwrap();
+        assert!(!load(&dir).0.notice_pending);
     }
 
     #[test]

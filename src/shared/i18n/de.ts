@@ -377,6 +377,13 @@ export const de: Dict = {
     done: "Fertig",
     command: "Was Calm Calendar kann",
   },
+  stats: {
+    title: "Anonyme Nutzungsstatistik",
+    updateText: (section: string) => `Ab dieser Version sendet die App eine anonyme Nutzungsstatistik: welche Version genutzt wird, ob die Anmeldung geklappt hat und einige Aktionen, etwa das Erstellen eines Termins. Nichts aus deinem Kalender oder Konto. Du kannst sie jetzt oder später in den Einstellungen ausschalten (${section}).`,
+    authText: "Die App sendet eine anonyme Nutzungsstatistik: nichts aus deinem Kalender oder Konto.",
+    off: "Ausschalten",
+    keep: "OK",
+  },
   rating: {
     title: "Gefällt dir Calm Calendar?",
     text: "Eine Bewertung im Microsoft Store hilft anderen, die App zu finden. Das dauert nur ein paar Sekunden.",

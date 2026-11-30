@@ -1,0 +1,29 @@
+import { useUnit } from "effector-react";
+import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "../model/stats-notice";
+import { t } from "../shared/i18n";
+import { Button } from "./Button";
+// the same corner card as "What else Calm Calendar can do"
+import s from "./Welcome.module.css";
+
+/** Once, after an update from a version without usage statistics. It has no close button: nothing is sent
+ *  until one of the two answers is given */
+export const StatsNotice = () => {
+  const [open, keep, turnOff] = useUnit([$statsNoticeOpen, noticeKept, noticeTurnedOff]);
+  if (!open) return null;
+  return (
+    <aside className={s.card} aria-labelledby="stats-notice-title">
+      <h2 id="stats-notice-title" className={s.title}>
+        {t.stats.title}
+      </h2>
+      <p className={s.intro}>{t.stats.updateText(t.settings.groupHelp)}</p>
+      <div className={s.actions}>
+        <Button variant="ghost" onClick={() => turnOff()}>
+          {t.stats.off}
+        </Button>
+        <Button variant="primary" onClick={() => keep()}>
+          {t.stats.keep}
+        </Button>
+      </div>
+    </aside>
+  );
+};

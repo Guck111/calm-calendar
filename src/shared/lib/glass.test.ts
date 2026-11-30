@@ -111,7 +111,6 @@ describe("changing the settings", () => {
     await glass.setWidget({ visible: true });
     await glass.setWidget({ onTop: false });
     await glass.setNotifications(false);
-    await glass.setUsageStats(false);
     expect(await glass.setAutostart(true)).toBe(true);
     expect(mocks.invoke.mock.calls).toEqual([
       ["set_quick_hotkey", { hotkey: "Ctrl+Alt+K" }],
@@ -121,7 +120,6 @@ describe("changing the settings", () => {
       ["set_widget", { visible: true, onTop: undefined }],
       ["set_widget", { visible: undefined, onTop: false }],
       ["set_notifications", { enabled: false }],
-      ["set_usage_stats", { enabled: false }],
       ["set_autostart", { enabled: true }],
     ]);
   });
@@ -139,7 +137,6 @@ describe("changing the settings", () => {
     await glass.setPrivateNotifications(true);
     await glass.setWidget({ visible: true });
     await glass.setNotifications(true);
-    await glass.setUsageStats(false);
     await glass.setGlass(true);
     expect(await glass.setAutostart(true)).toBe(false);
     expect(mocks.invoke).not.toHaveBeenCalled();

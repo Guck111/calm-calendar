@@ -33,6 +33,7 @@
     "src/ui/Shortcuts.tsx",
     "src/ui/Sidebar.tsx",
     "src/ui/SignInActions.tsx",
+    "src/ui/StatsNotice.tsx",
     "src/ui/TaskChip.tsx",
     "src/ui/TaskDragLayer.tsx",
     "src/ui/TaskPanel.tsx",
