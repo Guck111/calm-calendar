@@ -588,7 +588,6 @@ const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
   attachments: ["attachments"],
   colorId: ["colorId"],
   addMeet: ["conferenceData"],
-  reminders: ["reminders"],
 };
 
 /** Quick change of an existing event without the form (drag, Ctrl+K): only the changed fields go to Google.

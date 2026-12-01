@@ -157,6 +157,46 @@ describe("reminder of a timed event", () => {
     expect(amount().value).toBe("4");
   });
 
+  it("a cleared number waits for the new one instead of jumping to zero", () => {
+    const changes = show({ value: [45] });
+    fireEvent.change(amount(), { target: { value: "" } });
+    expect(changes).not.toHaveBeenCalled();
+    expect(amount().value).toBe("");
+    fireEvent.change(amount(), { target: { value: "7" } });
+    expect(changes).toHaveBeenLastCalledWith([7]);
+    expect(amount().value).toBe("7");
+    // leaving the field shows what was saved
+    fireEvent.change(amount(), { target: { value: "" } });
+    fireEvent.blur(amount());
+    expect(amount().value).toBe("7");
+    expect(amount().min).toBe("0");
+  });
+
+  it("a removed row takes its custom fields and its unit with it", () => {
+    show({ value: [30, 10] });
+    pick(rows()[0], "Custom…");
+    expect(amount().value).toBe("30");
+    fireEvent.click(removes()[0]);
+    expect(rows().map(chosen)).toEqual(["10 minutes before"]);
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    cleanup();
+
+    show({ value: [45, 120] });
+    fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "50" } });
+    fireEvent.click(removes()[0]);
+    // the two hours left are not counted in the minutes of the removed row
+    expect(amount().value).toBe("2");
+    expect(chosen(unit())).toBe("hours");
+  });
+
+  it("with no room left for a reminder the list offers no times", () => {
+    const changes = show({ value: "default", calendarDefaults: [10], max: 0 });
+    expect(options(rows()[0])).toEqual(["As in the calendar (10 minutes before)", "No reminder"]);
+    pick(rows()[0], "No reminder");
+    expect(changes).toHaveBeenLastCalledWith([]);
+    expect(options(rows()[0])).toEqual(["As in the calendar (10 minutes before)", "No reminder"]);
+  });
+
   it("with the limit reached there is no Add", () => {
     show({ value: [0, 5, 10, 30, 60] });
     expect(add()).toBeNull();
@@ -196,6 +236,41 @@ describe("reminder of an all-day event", () => {
     expect(changes).toHaveBeenLastCalledWith([5 * 1440 - 450]);
     fireEvent.change(time(), { target: { value: "20:00" } });
     expect(changes).toHaveBeenLastCalledWith([5 * 1440 - 1200]);
+  });
+
+  it("the fields are a number of days from 1 to 28 and a clock time", () => {
+    show({ value: [3 * 1440 - 450], allDay: true });
+    expect([days().type, days().min, days().max]).toEqual(["number", "1", "28"]);
+    expect(time().type).toBe("time");
+    expect(days().checkValidity()).toBe(true);
+  });
+
+  it("cleared days wait for the new number: 3 typed after clearing is 3, not 13", () => {
+    const changes = show({ value: [900], allDay: true });
+    pick(rows()[0], "Custom…");
+    fireEvent.change(days(), { target: { value: "" } });
+    expect(changes).not.toHaveBeenCalled();
+    expect(days().value).toBe("");
+    fireEvent.change(days(), { target: { value: "3" } });
+    expect(changes).toHaveBeenLastCalledWith([3 * 1440 - 540]);
+    expect(days().value).toBe("3");
+  });
+
+  it("a reminder on the day itself does not hold the form back: zero days is allowed while it is shown", () => {
+    for (const minutes of [0, -540]) {
+      show({ value: [minutes], allDay: true });
+      expect(days().value).toBe("0");
+      expect(days().min).toBe("0");
+      expect(days().checkValidity()).toBe(true);
+      cleanup();
+    }
+  });
+
+  it("a fifth reminder is a new time, not a copy of the first", () => {
+    const changes = show({ value: [900, 360, 2340, 9540], allDay: true });
+    fireEvent.click(add() as HTMLElement);
+    expect(changes).toHaveBeenLastCalledWith([900, 360, 2340, 9540, 3780]);
+    expect(rows().map(chosen).at(-1)).toBe("3 days before, at 09:00");
   });
 
   it("a reminder on the day itself, set on the Google website, is shown; a change moves it to the day before", () => {

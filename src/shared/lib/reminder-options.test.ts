@@ -77,6 +77,10 @@ describe("reminder of an all-day event", () => {
     expect(splitAllDay(2340)).toEqual({ days: 2, time: "09:00" });
     expect(splitAllDay(1440)).toEqual({ days: 1, time: "00:00" });
     expect(splitAllDay(-540)).toEqual({ days: 0, time: "09:00" });
+    expect(splitAllDay(0)).toEqual({ days: 0, time: "00:00" });
+    // past the end of the day there is no clock time left: the last minute stands for it
+    expect(splitAllDay(-1439)).toEqual({ days: 0, time: "23:59" });
+    expect(splitAllDay(-1500)).toEqual({ days: 0, time: "23:59" });
     expect(joinAllDay(1, "09:00")).toBe(900);
     expect(joinAllDay(3, "07:30")).toBe(3 * 1440 - 450);
   });
@@ -102,9 +106,14 @@ describe("a reminder added to the list", () => {
     expect(nextReminder([900], true)).toBe(360);
   });
 
-  it("repeats the first one when every usual time is taken", () => {
+  it("an all-day event with every usual time taken gets three days before at 9:00, not a repeat", () => {
+    expect(nextReminder(ALL_DAY_PRESETS, true)).toBe(3 * 1440 - 540);
+    expect(nextReminder([360, 900, 2340, 3780], true)).toBe(9540);
+  });
+
+  it("repeats the first one only when nothing else is left", () => {
     expect(nextReminder([10, 30, 60, 1440, 5, 0], false)).toBe(10);
-    expect(nextReminder(ALL_DAY_PRESETS, true)).toBe(900);
+    expect(nextReminder([...ALL_DAY_PRESETS, 3780], true)).toBe(900);
   });
 });
 
@@ -116,5 +125,37 @@ describe("other languages", () => {
     expect(describeReminder(10080, false)).toBe("1 неделя до начала");
     expect(describeReminder(0, false)).toBe("В момент начала");
     expect(describeReminder(900, true)).toBe("1 день до начала, в 09:00");
+  });
+
+  it("Arabic writes one and two as a word without a number; after قبل the dual stands in the genitive", () => {
+    setLang("ar", "ar-EG");
+    expect(describeReminder(1, false)).toBe("قبل دقيقة");
+    expect(describeReminder(2, false)).toBe("قبل دقيقتين");
+    expect(describeReminder(120, false)).toBe("قبل ساعتين");
+    expect(describeReminder(2880, false)).toBe("قبل يومين");
+    expect(describeReminder(20160, false)).toBe("قبل أسبوعين");
+    expect(describeReminder(60, false)).toBe("قبل ساعة");
+    expect(describeReminder(5, false)).toMatch(/^قبل \S+ دقائق$/);
+    expect(describeReminder(2340, true)).toMatch(/^قبل يومين، الساعة /);
+    expect(describeReminder(900, true)).toMatch(/^قبل يوم، الساعة /);
+  });
+
+  it("Arabic: next to the number field the unit does not say two again", () => {
+    setLang("ar", "ar-EG");
+    expect(unitName("minute", 2)).toBe("دقائق");
+    expect(unitName("day", 2)).toBe("أيام");
+    expect(unitName("hour", 2)).toBe("ساعات");
+    expect(unitName("week", 2)).toBe("أسابيع");
+    // one is the plain singular, three and more already come with a number
+    expect(unitName("minute", 1)).toBe("دقيقة");
+    expect(unitName("minute", 5)).toBe("دقائق");
+    expect(unitName("minute", 11)).toBe("دقيقة");
+  });
+
+  it("other languages name the unit by the amount as before", () => {
+    setLang("en", "en-GB");
+    expect([unitName("day", 1), unitName("day", 2)]).toEqual(["day", "days"]);
+    setLang("ru");
+    expect([unitName("minute", 1), unitName("minute", 2), unitName("minute", 5)]).toEqual(["минута", "минуты", "минут"]);
   });
 });

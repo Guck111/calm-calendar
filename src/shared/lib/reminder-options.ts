@@ -23,9 +23,13 @@ const unitFormat = (unit: Unit) => new Intl.NumberFormat(locale, { style: "unit"
 /** "5 minutes", "1 hour": the number and the unit agree in every language */
 const span = (amount: number, unit: Unit): string => unitFormat(unit).format(amount);
 
-/** "minutes" for the unit list next to the number */
-export const unitName = (unit: Unit, amount: number): string =>
-  unitFormat(unit).formatToParts(amount).find((p) => p.type === "unit")?.value ?? unit;
+/** "minutes" for the unit list next to the number. Arabic writes two units as one word that already says "two"
+ *  ("دقيقتان"); next to the number field it would say the number twice, so the plural of three stands there */
+export const unitName = (unit: Unit, amount: number): string => {
+  const parts = unitFormat(unit).formatToParts(amount);
+  const saysTwo = !parts.some((p) => p.type === "integer") && new Intl.PluralRules(locale).select(amount) === "two";
+  return (saysTwo ? unitFormat(unit).formatToParts(3) : parts).find((p) => p.type === "unit")?.value ?? unit;
+};
 
 const whole = (n: number, max: number): number => Math.min(max, Math.max(0, Math.round(n) || 0));
 
@@ -69,8 +73,10 @@ export const describeReminder = (minutes: number, allDay: boolean): string => {
 
 /** in the order people add a second reminder: the common ones first */
 const ADD_ORDER = [10, 30, 60, MINUTES_IN_DAY, 5, 0];
+/** one more than the usual times, three days before at 9:00: a fifth reminder is then not a copy of the first */
+const ALL_DAY_ADD_ORDER = [...ALL_DAY_PRESETS, 3 * MINUTES_IN_DAY - 540];
 
 export const nextReminder = (list: number[], allDay: boolean): number => {
-  const order = allDay ? ALL_DAY_PRESETS : ADD_ORDER;
+  const order = allDay ? ALL_DAY_ADD_ORDER : ADD_ORDER;
   return order.find((m) => !list.includes(m)) ?? order[0];
 };

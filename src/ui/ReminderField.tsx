@@ -30,20 +30,41 @@ type Props = {
 
 type Edit = { minutes: number; onChange: (minutes: number) => void };
 
+type NumberProps = { value: number; min: number; max?: number; label: string; onChange: (value: number) => void };
+
+/** A number that can be cleared and typed again: the field keeps what was typed until it is left,
+ *  and only a number goes to the form */
+const NumberField = ({ value, min, max, label, onChange }: NumberProps) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      className={s.num}
+      min={min}
+      max={max}
+      value={typed ?? value}
+      aria-label={label}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        if (e.target.value.trim()) onChange(Number(e.target.value));
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  );
+};
+
 /** "45 [minutes]": the unit stays as chosen while the number is typed */
 const TimedCustom = ({ minutes, onChange, unit, onUnit }: Edit & { unit: Unit; onUnit: (unit: Unit) => void }) => {
   const { amount } = splitTimed(minutes, unit);
   return (
     <>
-      <input
-        type="number"
-        className={s.num}
-        min={0}
+      <NumberField
         value={amount}
-        aria-label={t.remind.amount}
-        onChange={(e) => {
+        min={0}
+        label={t.remind.amount}
+        onChange={(typed) => {
           onUnit(unit);
-          onChange(joinTimed(Number(e.target.value), unit));
+          onChange(joinTimed(typed, unit));
         }}
       />
       <select
@@ -65,19 +86,19 @@ const TimedCustom = ({ minutes, onChange, unit, onUnit }: Edit & { unit: Unit; o
   );
 };
 
-/** "3 days, 07:30": the day before the event at the earliest, Google takes nothing later */
+/** "3 days, 07:30": the day before the event at the earliest, Google takes nothing later.
+ *  A reminder on the day itself, set on the Google website, shows zero days: the browser must not
+ *  refuse to save the form because of a number the form did not ask for */
 const AllDayCustom = ({ minutes, onChange }: Edit) => {
   const { days, time } = splitAllDay(minutes);
   return (
     <>
-      <input
-        type="number"
-        className={s.num}
-        min={1}
-        max={28}
+      <NumberField
         value={days}
-        aria-label={t.remind.daysBefore}
-        onChange={(e) => onChange(joinAllDay(Number(e.target.value), time))}
+        min={Math.min(days, 1)}
+        max={28}
+        label={t.remind.daysBefore}
+        onChange={(typed) => onChange(joinAllDay(typed, time))}
       />
       <span>{unitName("day", days)}</span>
       <input type="time" value={time} aria-label={t.remind.time} onChange={(e) => onChange(joinAllDay(days, e.target.value))} />
@@ -90,6 +111,8 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, onChange }
   // the row opened with "Custom…" while its time is still a usual one
   const [customRow, setCustomRow] = useState<number | null>(null);
   const [units, setUnits] = useState<Record<number, Unit>>({});
+  // rows are told apart by their place: after a removal the rows below must not inherit what was typed above
+  const [removals, setRemovals] = useState(0);
   const presets = presetsFor(allDay);
   const list = value === "default" ? [] : value;
   const describe = (minutes: number) => describeReminder(minutes, allDay);
@@ -122,6 +145,8 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, onChange }
   };
 
   const rows: (number | null)[] = list.length ? list : [null];
+  // the event's email reminders may already fill Google's five
+  const room = max > 0 || list.length > 0;
 
   return (
     <div className={s.field} role="group" aria-label={t.remind.label}>
@@ -131,7 +156,7 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, onChange }
           const custom = minutes !== null && (customRow === row || !presets.includes(minutes));
           const choice = minutes === null ? (value === "default" ? "default" : "none") : custom ? "custom" : String(minutes);
           return (
-            <div key={row} className={s.reminder}>
+            <div key={`${removals}:${row}`} className={s.reminder}>
               <select value={choice} aria-label={t.remind.label} onChange={(e) => onSelect(row, e.target.value)}>
                 {rows.length === 1 && (
                   <>
@@ -139,12 +164,13 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, onChange }
                     <option value="none">{t.remind.none}</option>
                   </>
                 )}
-                {presets.map((m) => (
-                  <option key={m} value={m}>
-                    {describe(m)}
-                  </option>
-                ))}
-                <option value="custom">{custom && !presets.includes(minutes) ? describe(minutes) : t.repeat.custom}</option>
+                {room &&
+                  presets.map((m) => (
+                    <option key={m} value={m}>
+                      {describe(m)}
+                    </option>
+                  ))}
+                {room && <option value="custom">{custom && !presets.includes(minutes) ? describe(minutes) : t.repeat.custom}</option>}
               </select>
               {custom &&
                 (allDay ? (
@@ -165,6 +191,7 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, onChange }
                   title={t.remind.remove}
                   onClick={() => {
                     forget();
+                    setRemovals(removals + 1);
                     onChange(list.filter((_, i) => i !== row));
                   }}
                 >

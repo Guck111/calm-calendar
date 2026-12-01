@@ -131,11 +131,16 @@ fn store_custom_within(dir: &Path, picked: &Path, max_bytes: u64) -> Result<Stri
     if !format.matches(&bytes) {
         return Err(Error::UnsupportedFile);
     }
+    // written next to the file and renamed over it: a failed write leaves the sound chosen before whole
+    let unfinished = dir.join(format!("{}.tmp", format.stored()));
+    std::fs::write(&unfinished, bytes)?;
+    std::fs::rename(&unfinished, dir.join(format.stored()))?;
     // an earlier file of the other type must not stay behind
     for other in [Format::Wav, Format::Mp3] {
-        let _ = std::fs::remove_file(dir.join(other.stored()));
+        if other != format {
+            let _ = std::fs::remove_file(dir.join(other.stored()));
+        }
     }
-    std::fs::write(dir.join(format.stored()), bytes)?;
     Ok(name.to_owned())
 }
 
@@ -155,8 +160,9 @@ fn load(sound: Sound, custom: Option<&str>, dir: &Path) -> Option<(Cow<'static, 
 
 #[cfg(windows)]
 mod device {
+    use windows::Foundation::TypedEventHandler;
     use windows::Media::Core::MediaSource;
-    use windows::Media::Playback::MediaPlayer;
+    use windows::Media::Playback::{MediaPlayer, MediaPlayerFailedEventArgs};
     use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
     use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC, SND_NODEFAULT};
     use windows::core::{HSTRING, Result, w};
@@ -173,6 +179,13 @@ mod device {
         let player = MediaPlayer::new()?;
         // a short sound must not take over the media keys or show the "now playing" card of Windows
         player.CommandManager()?.SetIsEnabled(false)?;
+        // a file that turns out not to be a sound fails after Play has returned: the reminder still gets a sound
+        player.MediaFailed(&TypedEventHandler::<MediaPlayer, MediaPlayerFailedEventArgs>::new(|_, failure| {
+            let reason = failure.as_ref().and_then(|f| f.ErrorMessage().ok()).unwrap_or_default();
+            log::warn!("reminder sound could not be played: {reason}");
+            system();
+            Ok(())
+        }))?;
         player.SetSource(&MediaSource::CreateFromStream(&stream, &HSTRING::from(mime))?)?;
         player.Play()?;
         Ok(player)
@@ -202,31 +215,56 @@ mod device {
     pub fn system() {}
 }
 
-/// The sound playing now. turn tells the plays apart: the 30-second limit of an earlier one must not cut a later one
-#[derive(Default)]
-pub struct Player(Mutex<(u64, Option<device::Handle>)>);
+/// A sound that is playing and can be cut off
+pub trait Playing {
+    fn stop(self);
+}
 
-impl Player {
-    fn replace(&self, handle: Option<device::Handle>) -> u64 {
+impl Playing for device::Handle {
+    fn stop(self) {
+        device::stop(self);
+    }
+}
+
+/// The sound playing now. turn tells the plays apart: the 30-second limit of an earlier one must not cut a later one
+struct Turns<H: Playing>(Mutex<(u64, Option<H>)>);
+
+impl<H: Playing> Default for Turns<H> {
+    fn default() -> Self {
+        Turns(Mutex::new((0, None)))
+    }
+}
+
+impl<H: Playing> Turns<H> {
+    /// Stops what is playing and keeps the next sound, if there is one. Returns the turn of the next sound
+    fn replace(&self, next: Option<H>) -> u64 {
         let mut playing = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(old) = playing.1.take() {
-            device::stop(old);
+            old.stop();
         }
         playing.0 += 1;
-        playing.1 = handle;
+        playing.1 = next;
         playing.0
     }
 
-    /// The reminder was answered: its sound stops
-    pub fn stop(&self) {
-        self.replace(None);
-    }
-
+    /// The time of the sound of this turn is up. Checked and stopped under one lock: a sound started meanwhile plays on
     fn stop_turn(&self, turn: u64) {
-        let current = self.0.lock().unwrap_or_else(|e| e.into_inner()).0;
-        if current == turn {
-            self.stop();
+        let mut playing = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if playing.0 == turn
+            && let Some(old) = playing.1.take()
+        {
+            old.stop();
         }
+    }
+}
+
+#[derive(Default)]
+pub struct Player(Turns<device::Handle>);
+
+impl Player {
+    /// The reminder was answered, another sound was chosen or the settings were closed: the sound stops
+    pub fn stop(&self) {
+        self.0.replace(None);
     }
 }
 
@@ -236,11 +274,11 @@ fn play_own(app: &AppHandle, settings: &Settings) {
     let Some((bytes, mime)) = source else { return device::system() };
     match device::start(&bytes, mime) {
         Ok(handle) => {
-            let turn = app.state::<Player>().replace(Some(handle));
+            let turn = app.state::<Player>().0.replace(Some(handle));
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(MAX_PLAY).await;
-                app.state::<Player>().stop_turn(turn);
+                app.state::<Player>().0.stop_turn(turn);
             });
         }
         Err(e) => {
@@ -259,10 +297,11 @@ pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert:
     }
 }
 
-/// The sound was chosen in the settings: play it once, so the choice is heard
+/// The sound was chosen in the settings: play it once, so the choice is heard. The sound chosen before stops
 pub fn preview(app: &AppHandle, settings: &Settings) {
+    app.state::<Player>().stop();
     match settings.sound {
-        Sound::Off => app.state::<Player>().stop(),
+        Sound::Off => {}
         Sound::Windows => device::system(),
         _ => play_own(app, settings),
     }
@@ -413,6 +452,7 @@ mod tests {
         std::fs::create_dir_all(&settings).unwrap();
         assert_eq!(store_custom(&settings, &picked).unwrap(), "Bell tower.WAV");
         assert_eq!(std::fs::read(settings.join("reminder-sound.wav")).unwrap(), wav(64));
+        assert_eq!(names(&settings), ["reminder-sound.wav"]);
         // the original may go away
         std::fs::remove_file(&picked).unwrap();
         let (bytes, mime) = load(Sound::Custom, Some("Bell tower.WAV"), &settings).unwrap();
@@ -434,8 +474,84 @@ mod tests {
         let (bytes, mime) = load(Sound::Custom, Some("b.mp3"), &settings).unwrap();
         assert_eq!((bytes.as_ref(), mime), (&b"ID3\x04\0\0\0\0\0\0"[..], "audio/mpeg"));
         store_custom(&settings, &first).unwrap();
+        assert_eq!(names(&settings), ["reminder-sound.wav"]);
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_written_leaves_the_sound_chosen_before() {
+        let dir = temp_dir("keep");
+        let picked = dir.join("new.mp3");
+        std::fs::write(&picked, b"ID3\x04\0\0\0\0\0\0").unwrap();
+        let settings = dir.join("settings");
+        std::fs::create_dir_all(&settings).unwrap();
+        std::fs::write(settings.join("reminder-sound.wav"), wav(48)).unwrap();
+        // a folder stands where the unfinished copy would be written
+        std::fs::create_dir_all(settings.join("reminder-sound.mp3.tmp")).unwrap();
+        assert_eq!(store_custom(&settings, &picked).unwrap_err().kind(), "other");
+        assert_eq!(std::fs::read(settings.join("reminder-sound.wav")).unwrap(), wav(48));
         assert!(!settings.join("reminder-sound.mp3").exists());
-        assert!(settings.join("reminder-sound.wav").exists());
+    }
+
+    /// What was cut off, in order
+    #[derive(Clone, Default)]
+    struct Stopped(std::sync::Arc<Mutex<Vec<u32>>>);
+
+    struct Fake(u32, Stopped);
+
+    impl Playing for Fake {
+        fn stop(self) {
+            self.1.0.lock().unwrap().push(self.0);
+        }
+    }
+
+    impl Stopped {
+        fn sound(&self, id: u32) -> Option<Fake> {
+            Some(Fake(id, self.clone()))
+        }
+
+        fn list(&self) -> Vec<u32> {
+            self.0.lock().unwrap().clone()
+        }
+    }
+
+    #[test]
+    fn a_new_sound_cuts_off_the_one_playing_and_takes_the_next_turn() {
+        let stopped = Stopped::default();
+        let turns = Turns::default();
+        assert_eq!(turns.replace(stopped.sound(1)), 1);
+        assert!(stopped.list().is_empty());
+        assert_eq!(turns.replace(stopped.sound(2)), 2);
+        assert_eq!(stopped.list(), [1]);
+        // stopping is a turn too: the limit of the sound stopped must not find a later one under its number
+        assert_eq!(turns.replace(None), 3);
+        assert_eq!(stopped.list(), [1, 2]);
+        assert_eq!(turns.replace(None), 4);
+        assert_eq!(stopped.list(), [1, 2]);
+    }
+
+    #[test]
+    fn the_time_limit_stops_only_the_sound_it_was_set_for() {
+        let stopped = Stopped::default();
+        let turns = Turns::default();
+        let first = turns.replace(stopped.sound(1));
+        let second = turns.replace(stopped.sound(2));
+        turns.stop_turn(first);
+        assert_eq!(stopped.list(), [1], "the limit of the first sound must not cut the second");
+        turns.stop_turn(second);
+        assert_eq!(stopped.list(), [1, 2]);
+        turns.stop_turn(second);
+        assert_eq!(stopped.list(), [1, 2]);
+        // the number of the turn stays: a sound started after the limit is the next one
+        assert_eq!(turns.replace(stopped.sound(3)), 3);
+        turns.stop_turn(second);
+        assert!(!stopped.list().contains(&3));
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> =
+            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        names
     }
 
     #[test]

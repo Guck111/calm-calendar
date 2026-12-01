@@ -2,6 +2,10 @@
 import type { Dict } from "./ru";
 import type { Freq } from "../lib/rrule";
 
+/** «قبل» takes the genitive. Intl writes two units as one word in the nominative («يومان», «دقيقتان»):
+ *  after «قبل» it is «يومين», «دقيقتين». No other form of the units ends in «ان» */
+const genitive = (span: string): string => span.replace(/ان$/, "ين");
+
 /** «بعد يومين», «بعد 3 أيام», «بعد 11 يومًا» — Arabic numerals require different forms */
 const days = (d: number): string => {
   if (d === 1) return "يوم واحد";
@@ -463,8 +467,8 @@ export const ar: Dict = {
     calendarDefault: "كما في التقويم",
     none: "بدون تذكير",
     atStart: "عند البدء",
-    before: (span: string) => `قبل ${span}`,
-    beforeAt: (span: string, time: string) => `قبل ${span}، الساعة ${time}`,
+    before: (span: string) => `قبل ${genitive(span)}`,
+    beforeAt: (span: string, time: string) => `قبل ${genitive(span)}، الساعة ${time}`,
     sameDayAt: (time: string) => `في يوم الحدث، الساعة ${time}`,
     add: "إضافة تذكير",
     remove: "إزالة التذكير",

@@ -64,6 +64,13 @@ describe("all day and reminders", () => {
     expect(applyChange({ ...allDay, reminders: [900] }, { allDay: false }).reminders).toBe("default");
   });
 
+  it("no reminder stays no reminder: it means the same for both kinds of event", () => {
+    const none = { ...timed, reminders: [] };
+    expect(applyChange(none, { allDay: true }).reminders).toEqual([]);
+    expect(applyChange({ ...none, allDay: true }, { allDay: false }).reminders).toEqual([]);
+    expect(applyChange({ ...timed, reminders: "default" }, { allDay: true }).reminders).toBe("default");
+  });
+
   it("other changes and the same all-day value keep them", () => {
     expect(applyChange(timed, { startTime: "10:00" }).reminders).toEqual([30, 1440]);
     expect(applyChange(timed, { allDay: false }).reminders).toEqual([30, 1440]);

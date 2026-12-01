@@ -181,6 +181,8 @@ async fn open_settings(app: AppHandle) {
 /// Close the settings window (cross or Esc in it)
 #[tauri::command]
 fn close_settings(app: AppHandle) {
+    // a sound being tried out must not play on after the settings are gone
+    app.state::<sound::Player>().stop();
     settings::close(&app);
 }
 
@@ -285,7 +287,7 @@ fn set_alerts(app: AppHandle, mode: config::AlertMode) -> Result<()> {
 
 /// The reminder sound chosen in the settings: saved and played once, so the choice is heard
 #[tauri::command]
-fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
+async fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
     let settings = config::Settings { sound, ..config::load_settings(&app) };
     if sound == sound::Sound::Custom && settings.custom_sound.is_none() {
         return Err(error::Error::UnsupportedFile);

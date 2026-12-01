@@ -217,7 +217,9 @@ const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
  *  Changing the time zone keeps the clock in the form as is (as in Google), and the separate end time zone is dropped */
 export const applyChange = (draft: EventDraft, patch: Partial<EventDraft>): EventDraft => {
   // minutes before a timed start and before the midnight of an all-day event are different times of day
-  const otherKind = "allDay" in patch && patch.allDay !== draft.allDay && draft.reminders !== undefined && !("reminders" in patch);
+  // (no reminder and the calendar's reminders mean the same for both kinds and stay)
+  const ownTimes = Array.isArray(draft.reminders) && draft.reminders.length > 0;
+  const otherKind = "allDay" in patch && patch.allDay !== draft.allDay && ownTimes && !("reminders" in patch);
   const next: EventDraft = {
     ...draft,
     ...patch,

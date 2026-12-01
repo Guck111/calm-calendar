@@ -345,6 +345,21 @@ describe("event form", () => {
     expect(saves.mock.calls[0][0].draft).toMatchObject({ allDay: true, reminders: [900] });
   });
 
+  it("reminders: an all-day event reminded on the day itself is saved after another change", async () => {
+    const { saves } = await opened({ allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), reminders: [0] });
+    fireEvent.click(button("Edit"));
+    type(screen.getByPlaceholderText("Title"), "Birthday");
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(saves).toHaveBeenCalledTimes(1));
+    expect(saves.mock.calls[0][0].draft).toMatchObject({ title: "Birthday", reminders: [0] });
+  });
+
+  it("reminders: with five email ones there is no room for another", async () => {
+    await opened({ reminders: [], emailReminders: [10, 30, 60, 120, 1440] });
+    fireEvent.click(button("Edit"));
+    expect([...reminderRows()[0].options].map((o) => o.textContent)).toEqual(["As in the calendar", "No reminder"]);
+  });
+
   it("reminders: email ones count towards Google's five", async () => {
     await opened({ reminders: [0, 5, 10], emailReminders: [60, 1440] });
     fireEvent.click(button("Edit"));
