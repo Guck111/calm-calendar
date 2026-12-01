@@ -113,11 +113,12 @@ npm run tauri build    # installers in src-tauri\target\release\bundle\
 `main` takes changes only through pull requests, and only when the `test` (`ci` workflow) and `ts` (`mutation` workflow) checks are green: direct pushes, force pushes and deleting the branch are blocked by the "main: pull requests only" ruleset. Installers come from the `release` workflow:
 
 1. On a branch, bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and move the "Unreleased" notes in `CHANGELOG.md` under the new version. The release workflow puts that section on the GitHub release page.
-2. Open a pull request, merge it once the checks are green, then tag the merge commit on `main`: `git switch main`, `git pull`, `git tag v0.9.0`, `git push origin v0.9.0`.
-3. In 10–15 minutes a release with `.exe`, `.msi` and the Store `.msix` appears under Releases.
-4. The Microsoft Store gets the new version by hand: [docs/msix.md](docs/msix.md) → Updating the Store.
+2. Acceptance check on that branch, before the merge. Build the app locally as close to the release as it gets: `npm run build`, then in `src-tauri`, with `CALM_GOOGLE_CLIENT_ID` and `CALM_GOOGLE_CLIENT_SECRET` set and without `CALM_STATS_KEY`, `TAURI_CONFIG='{"identifier":"com.arseni.calmcalendar.check"}' cargo build --release --features tauri/custom-protocol`. Its own identifier keeps the settings and the sign-in apart from the installed app, and such a build sends no usage statistics. Go through the changes of this version and the main flows by hand and keep screenshots. Left for a check by ear and after the release: how the sounds sound, autostart after signing in to Windows, and what exists only in the Store package (the rating button, the update over the installed version).
+3. Open a pull request, merge it once the checks are green, then tag the merge commit on `main`: `git switch main`, `git pull`, `git tag v0.9.0`, `git push origin v0.9.0`.
+4. In 10–15 minutes a release with `.exe`, `.msi` and the Store `.msix` appears under Releases.
+5. The Microsoft Store gets the new version by hand: [docs/msix.md](docs/msix.md) → Updating the Store.
 
-To build without a tag: Actions → release → Run workflow. The installers will be in that run's Artifacts.
+To build without a tag: Actions → release → Run workflow. The installers will be in that run's Artifacts. They are official builds and send usage statistics, so they are not for the acceptance check.
 
 ### Checks
 
