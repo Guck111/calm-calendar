@@ -84,12 +84,6 @@ pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &
     Ok(())
 }
 
-/// A build with the Google client built in is an official one: a build somebody compiled for themselves
-/// reads the client from a file
-pub fn has_build_client() -> bool {
-    build_client().is_some()
-}
-
 fn build_client() -> Option<ClientConfig> {
     client_from_build(option_env!("CALM_GOOGLE_CLIENT_ID"), option_env!("CALM_GOOGLE_CLIENT_SECRET"))
 }

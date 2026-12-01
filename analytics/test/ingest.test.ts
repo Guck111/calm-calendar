@@ -299,6 +299,9 @@ describe("signature of the build", () => {
     expect(await verifySignature("kez", body, mac)).toBe(false);
     expect(await verifySignature("key", body, null)).toBe(false);
     expect(await verifySignature(undefined, body, mac)).toBe(false);
+    expect(await verifySignature(" \n", body, mac)).toBe(false);
+    // a secret pasted together with its line break is the same key
+    expect(await verifySignature("key\r\n", body, mac)).toBe(true);
   });
 });
 

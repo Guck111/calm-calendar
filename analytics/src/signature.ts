@@ -10,7 +10,9 @@ function fromHex(hex: string): Uint8Array {
 
 /** true when `signature` is the HMAC-SHA256 of `body` under `key`, in hex. Without a key nothing is accepted */
 export async function verifySignature(key: string | undefined, body: Uint8Array, signature: string | null): Promise<boolean> {
-  if (!key || !signature || !HEX_MAC.test(signature)) return false;
-  const secret = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  // a secret pasted with a line break around it is still the same key; the app trims its copy too
+  const trimmed = key?.trim();
+  if (!trimmed || !signature || !HEX_MAC.test(signature)) return false;
+  const secret = await crypto.subtle.importKey("raw", new TextEncoder().encode(trimmed), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   return crypto.subtle.verify("HMAC", secret, fromHex(signature), body);
 }

@@ -77,7 +77,7 @@ On first sign-in Google shows an "unverified app" warning: Advanced → Go to Ca
 
 If Publish app stays disabled even with Branding filled in, add your account under Audience → Test users. Others have reported the same issue on the Google developer forum.
 
-The client file is stored at `%APPDATA%\com.arseni.calmcalendar\google-client.json`. For a Store build the client can be baked in at compile time with the `CALM_GOOGLE_CLIENT_ID` and `CALM_GOOGLE_CLIENT_SECRET` environment variables (repository secrets in CI).
+The client file is stored at `%APPDATA%\com.arseni.calmcalendar\google-client.json`. For a Store build the client can be baked in at compile time with the `CALM_GOOGLE_CLIENT_ID` and `CALM_GOOGLE_CLIENT_SECRET` environment variables (repository secrets in CI). The release build also gets `CALM_STATS_KEY`, the key that signs the anonymous usage statistics; a build without it sends none.
 
 ### Building on Windows
 

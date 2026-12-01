@@ -5,7 +5,8 @@
 //! the package type. No event data, no account, no free text.
 //! Events wait in telemetry.json in the settings folder and go to our own server in batches.
 //! Only the released app sends: development and test builds never do, and neither does a build without
-//! the built-in Google client (one that somebody compiled for themselves). The switch in Settings turns
+//! the signing key (one that somebody compiled for themselves). Every batch is signed with that key,
+//! and the server takes nothing unsigned. The switch in Settings turns
 //! sending off and deletes what was waiting.
 //! An install that updated from a version without statistics sends nothing until its owner has answered
 //! the notice in the main window: the first-start card that tells about statistics is long closed there.
@@ -13,7 +14,9 @@
 use crate::config;
 use crate::error::{Error, Result};
 use crate::{i18n, store};
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
+use sha2::Sha256;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Mutex;
@@ -156,8 +159,27 @@ fn sign_in_failure(error: &Error) -> &'static str {
     }
 }
 
+/// The key the official build signs its batches with. It is built in at compile time (CALM_STATS_KEY, a
+/// repository secret) and kept out of the source: a build somebody compiled for themselves has none
+fn stats_key() -> Option<&'static str> {
+    usable_key(option_env!("CALM_STATS_KEY"))
+}
+
+/// A secret pasted with a line break around it is still the same key; an empty one is no key
+fn usable_key(key: Option<&'static str>) -> Option<&'static str> {
+    key.map(str::trim).filter(|key| !key.is_empty())
+}
+
+/// What goes into the x-calm-signature header: HMAC-SHA256 of the body under the key, in hex.
+/// The server makes the same check in analytics/src/signature.ts
+fn signature(key: &str, body: &[u8]) -> String {
+    let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).expect("HMAC takes a key of any length");
+    mac.update(body);
+    mac.finalize().into_bytes().iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// Only the released app sends: a development or test build has another identifier or is a debug build,
-/// and a build somebody compiled for themselves has no built-in Google client
+/// and a build somebody compiled for themselves has no signing key
 fn sends(identifier: &str, debug_build: bool, official_build: bool) -> bool {
     identifier == RELEASE_IDENTIFIER && !debug_build && official_build
 }
@@ -214,7 +236,7 @@ pub struct Telemetry {
 }
 
 fn build_sends(app: &AppHandle) -> bool {
-    sends(&app.config().identifier, cfg!(debug_assertions), config::has_build_client())
+    sends(&app.config().identifier, cfg!(debug_assertions), stats_key().is_some())
 }
 
 /// Whether an event may be queued and the queue sent: the build is one that sends, the switch is on,
@@ -314,15 +336,23 @@ fn track_start_of_day(app: &AppHandle) {
 /// Sends the queue batch by batch. false — the server could not be reached, try again sooner
 async fn flush(app: &AppHandle) -> bool {
     let telemetry = app.state::<Telemetry>();
+    let Some(key) = stats_key() else { return true };
     loop {
         if !enabled(app) {
             return true;
         }
         let (body, batch) = match telemetry.state.lock() {
-            Ok(state) if !state.queue.is_empty() => (state.body(), state.batch().to_vec()),
+            Ok(state) if !state.queue.is_empty() => (state.body().to_string().into_bytes(), state.batch().to_vec()),
             _ => return true,
         };
-        let status = match telemetry.http.post(ENDPOINT).json(&body).send().await {
+        // the exact bytes that are signed are the bytes that are sent
+        let request = telemetry
+            .http
+            .post(ENDPOINT)
+            .header("content-type", "application/json")
+            .header("x-calm-signature", signature(key, &body))
+            .body(body);
+        let status = match request.send().await {
             Ok(response) => response.status().as_u16(),
             Err(_) => return false,
         };
@@ -417,7 +447,7 @@ mod tests {
     fn only_the_released_app_sends() {
         let released = identifier(include_str!("../tauri.conf.json"));
         assert!(sends(&released, false, true));
-        // a debug build, and a build without the built-in Google client that somebody compiled for themselves
+        // a debug build, and a build without the signing key that somebody compiled for themselves
         assert!(!sends(&released, true, true));
         assert!(!sends(&released, false, false));
         assert!(!sends(&identifier(include_str!("../tauri.dev.conf.json")), false, true));
@@ -449,6 +479,28 @@ mod tests {
         assert!(again.notice_pending);
         std::fs::write(dir.join(FILE), r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b"}"#).unwrap();
         assert!(!load(&dir).0.notice_pending);
+    }
+
+    #[test]
+    fn a_batch_is_signed_with_hmac_sha256_in_hex_as_the_server_checks_it() {
+        // the well-known test vector; the server checks the same one (analytics/test/ingest.test.ts)
+        assert_eq!(
+            signature("key", b"The quick brown fox jumps over the lazy dog"),
+            "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
+        );
+        assert_ne!(signature("kez", b"The quick brown fox jumps over the lazy dog"), signature("key", b"The quick brown fox jumps over the lazy dog"));
+        assert_ne!(signature("key", b"the quick brown fox jumps over the lazy dog"), signature("key", b"The quick brown fox jumps over the lazy dog"));
+        assert_eq!(signature("key", b"").len(), 64);
+    }
+
+    #[test]
+    fn a_build_without_a_key_or_with_an_empty_one_has_no_key() {
+        assert_eq!(usable_key(None), None);
+        assert_eq!(usable_key(Some("")), None);
+        assert_eq!(usable_key(Some(" \r\n")), None);
+        assert_eq!(usable_key(Some("3f2b8c1e")), Some("3f2b8c1e"));
+        // a secret pasted together with its line break
+        assert_eq!(usable_key(Some("3f2b8c1e\r\n")), Some("3f2b8c1e"));
     }
 
     #[test]
