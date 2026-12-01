@@ -89,10 +89,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Tasks next to your calendar: in the side panel and on their day. Drag a task to a day, or onto a time to block an hour for it.
-> - Find a time: see whether guests are busy and pick the nearest time when everyone is free.
-> - Attach a file from your computer: it goes to your Google Drive, and you decide whether guests may view it.
-> - The new Google permissions are optional. Already signed in? Press “Give access” next to the feature.
+> - Anonymous usage statistics: the app now tells us which version is in use, whether sign-in worked and a few actions such as creating an event. Nothing from your calendar or account is sent.
+> - You can turn them off: in Settings → Help, on the sign-in screen, or in the notice the app shows after this update. Nothing is sent before you answer that notice.
 
 **Copyright and trademark info:** © 2026 Hushwhale
 
@@ -155,10 +153,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Задачи рядом с календарём: в боковой панели и на своих днях. Задачу можно перетащить на день или на время, чтобы занять под неё час.
-> - «Подобрать время»: видно, заняты ли гости, и ближайшие окна, когда свободны все.
-> - Файл с компьютера можно прикрепить к событию: он загрузится на ваш Google Диск, а открывать ли его гостям, решаете вы.
-> - Новые разрешения Google необязательны. Уже вошли? Нажмите «Дать доступ» рядом с функцией.
+> - Анонимная статистика использования: приложение сообщает нам, какая версия установлена, удался ли вход и несколько действий, например создание события. Ничего из календаря и аккаунта не отправляется.
+> - Её можно выключить: в Настройках → Помощь, на экране входа или в уведомлении, которое приложение покажет после этого обновления. Пока вы не ответите на уведомление, ничего не отправляется.
 
 ## Ukrainian (uk-ua)
 
@@ -217,10 +213,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Завдання поруч із календарем: у бічній панелі та на своїх днях. Завдання можна перетягнути на день або на час, щоб виділити під нього годину.
-> - «Підібрати час»: видно, чи зайняті гості, і найближчі проміжки, коли вільні всі.
-> - Файл із комп’ютера можна прикріпити до події: він завантажиться на ваш Google Диск, а чи відкривати його гостям, вирішуєте ви.
-> - Нові дозволи Google необов’язкові. Уже ввійшли? Натисніть «Надати доступ» біля функції.
+> - Анонімна статистика використання: застосунок повідомляє нам, яку версію встановлено, чи вдався вхід і кілька дій, наприклад створення події. Нічого з календаря чи облікового запису не надсилається.
+> - Її можна вимкнути: у Налаштуваннях → Допомога, на екрані входу або в сповіщенні, яке застосунок покаже після цього оновлення. Поки ви не відповісте на сповіщення, нічого не надсилається.
 
 ## Belarusian (be-by)
 
@@ -279,10 +273,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Задачы побач з календаром: у бакавой панэлі і на сваіх днях. Задачу можна перацягнуць на дзень або на час, каб заняць пад яе гадзіну.
-> - «Падабраць час»: відаць, ці занятыя госці, і бліжэйшыя прамежкі, калі вольныя ўсе.
-> - Файл з камп’ютара можна прымацаваць да падзеі: ён загрузіцца на ваш Google Дыск, а ці адкрываць яго гасцям, вырашаеце вы.
-> - Новыя дазволы Google неабавязковыя. Ужо ўвайшлі? Націсніце «Даць доступ» каля функцыі.
+> - Ананімная статыстыка выкарыстання: праграма паведамляе нам, якая версія ўстаноўлена, ці ўдаўся ўваход і некалькі дзеянняў, напрыклад стварэнне падзеі. Нічога з календара і ўліковага запісу не адпраўляецца.
+> - Яе можна выключыць: у Наладах → Дапамога, на экране ўваходу або ў апавяшчэнні, якое праграма пакажа пасля гэтага абнаўлення. Пакуль вы не адкажаце на апавяшчэнне, нічога не адпраўляецца.
 
 ## Spanish (es-es)
 
@@ -341,10 +333,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Tasks junto a tu calendario: en el panel lateral y en su día. Arrastra una tarea a un día, o a una hora para reservarle una hora entera.
-> - Buscar una hora: ve si los invitados están ocupados y elige el próximo momento en el que todos estén libres.
-> - Adjunta un archivo del equipo: se sube a tu Google Drive y tú decides si los invitados pueden verlo.
-> - Los nuevos permisos de Google son opcionales. ¿Ya habías iniciado sesión? Pulsa «Dar acceso» junto a la función.
+> - Estadísticas de uso anónimas: la app nos indica qué versión se usa, si el inicio de sesión funcionó y unas pocas acciones, como crear un evento. No se envía nada de tu calendario ni de tu cuenta.
+> - Puedes desactivarlas: en Ajustes → Ayuda, en la pantalla de inicio de sesión o en el aviso que la app muestra tras esta actualización. No se envía nada hasta que respondas a ese aviso.
 
 ## French (fr-fr)
 
@@ -403,10 +393,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Tasks à côté de votre agenda : dans le panneau latéral et à leur date. Faites glisser une tâche sur un jour, ou sur une heure pour lui réserver une heure.
-> - Trouver un créneau : voyez si les invités sont occupés et choisissez le prochain moment où tout le monde est libre.
-> - Joignez un fichier de votre ordinateur : il est importé dans votre Google Drive et vous décidez si les invités peuvent le consulter.
-> - Les nouvelles autorisations Google sont facultatives. Déjà connecté ? Appuyez sur « Autoriser l’accès » à côté de la fonction.
+> - Statistiques d’utilisation anonymes : l’application nous indique la version utilisée, la réussite ou non de la connexion et quelques actions, comme la création d’un événement. Rien de votre agenda ni de votre compte n’est envoyé.
+> - Vous pouvez les désactiver : dans Paramètres → Aide, sur l’écran de connexion ou dans l’avis que l’application affiche après cette mise à jour. Rien n’est envoyé tant que vous n’avez pas répondu à cet avis.
 
 ## Portuguese, Brazil (pt-br)
 
@@ -465,10 +453,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Tarefas ao lado da sua agenda: no painel lateral e no dia de cada uma. Arraste uma tarefa para um dia, ou para um horário para reservar uma hora para ela.
-> - Encontrar um horário: veja se os convidados estão ocupados e escolha o próximo momento em que todos estejam livres.
-> - Anexe um arquivo do computador: ele vai para o seu Google Drive e você decide se os convidados podem vê-lo.
-> - As novas permissões do Google são opcionais. Já fez login? Clique em "Dar acesso" ao lado do recurso.
+> - Estatísticas de uso anônimas: o app nos informa qual versão está em uso, se o login deu certo e algumas ações, como criar um evento. Nada da sua agenda nem da sua conta é enviado.
+> - Você pode desativá-las: em Configurações → Ajuda, na tela de login ou no aviso que o app mostra depois desta atualização. Nada é enviado até você responder a esse aviso.
 
 ## German (de-de)
 
@@ -527,10 +513,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Tasks neben deinem Kalender: in der Seitenleiste und am jeweiligen Tag. Zieh eine Aufgabe auf einen Tag oder auf eine Uhrzeit, um eine Stunde dafür zu blocken.
-> - Zeit finden: sieh, ob Gäste beschäftigt sind, und wähle die nächste Zeit, zu der alle frei sind.
-> - Datei vom Computer anhängen: Sie landet in deinem Google Drive, und du entscheidest, ob die Gäste sie ansehen dürfen.
-> - Die neuen Google-Berechtigungen sind freiwillig. Schon angemeldet? Klick bei der Funktion auf „Zugriff erlauben“.
+> - Anonyme Nutzungsstatistik: Die App teilt uns mit, welche Version genutzt wird, ob die Anmeldung geklappt hat und einige Aktionen, etwa das Erstellen eines Termins. Nichts aus deinem Kalender oder Konto wird gesendet.
+> - Du kannst sie ausschalten: in Einstellungen → Hilfe, auf dem Anmeldebildschirm oder im Hinweis, den die App nach diesem Update zeigt. Bis du den Hinweis beantwortest, wird nichts gesendet.
 
 ## Japanese (ja-jp)
 
@@ -589,10 +573,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google ToDo リストをカレンダーと一緒に表示。サイドパネルと各日に並び、日や時刻へドラッグできます。
-> - 時間を探す：ゲストの予定の有無を確認し、全員が空いている直近の時間を選べます。
-> - パソコンのファイルを添付：Google ドライブにアップロードされ、ゲストに閲覧を許可するかは選べます。
-> - 新しい Google の権限は任意です。ログイン済みの場合は、機能の横の「アクセスを許可」を押してください。
+> - 匿名の利用統計: 使用中のバージョン、ログインの成否、予定の作成などいくつかの操作がアプリから送信されます。カレンダーやアカウントの内容は送信されません。
+> - オフにできます: 設定 → ヘルプ、ログイン画面、またはこの更新後にアプリが表示するお知らせから。お知らせに答えるまでは何も送信されません。
 
 ## Chinese, Simplified (zh-cn)
 
@@ -651,10 +633,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Tasks 就在日历旁：显示在侧边栏和对应日期。可将任务拖到某一天，或拖到某个时间留出一小时。
-> - 查找时间：查看邀请对象是否忙碌，选择最近大家都有空的时段。
-> - 附加电脑上的文件：文件会上传到你的 Google 云端硬盘，是否允许邀请对象查看由你决定。
-> - 新增的 Google 权限都是可选的。已经登录？点击功能旁的“授予权限”。
+> - 匿名使用统计：应用会告诉我们正在使用的版本、登录是否成功，以及创建活动等几项操作。不会发送日历或账号中的任何内容。
+> - 可以关闭：在设置 → 帮助中、在登录界面，或在本次更新后应用显示的提示中。在你回应该提示之前，不会发送任何内容。
 
 ## Hindi (hi-in)
 
@@ -713,10 +693,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Google Tasks आपके कैलेंडर के साथ: साइड पैनल में और अपने दिन पर। टास्क को किसी दिन पर खींचें, या किसी समय पर खींचकर एक घंटा तय करें।
-> - समय खोजें: देखें कि मेहमान व्यस्त हैं या नहीं और वह नज़दीकी समय चुनें जब सब खाली हों।
-> - कंप्यूटर की फ़ाइल जोड़ें: वह आपके Google Drive में जाती है, और मेहमान उसे देख सकें या नहीं, यह आप तय करते हैं।
-> - नई Google अनुमतियाँ वैकल्पिक हैं। पहले से साइन इन हैं? सुविधा के पास "अनुमति दें" दबाएँ।
+> - अनाम उपयोग के आँकड़े: ऐप हमें बताता है कि कौन-सा संस्करण इस्तेमाल हो रहा है, साइन इन सफल हुआ या नहीं और कुछ कार्रवाइयाँ, जैसे इवेंट बनाना। आपके कैलेंडर या खाते से कुछ भी नहीं भेजा जाता।
+> - इन्हें बंद किया जा सकता है: सेटिंग → सहायता में, साइन इन स्क्रीन पर, या उस सूचना में जो ऐप इस अपडेट के बाद दिखाता है। जब तक आप उस सूचना का जवाब नहीं देते, कुछ भी नहीं भेजा जाता।
 
 ## Arabic (ar-sa)
 
@@ -775,10 +753,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - مهام Google بجانب تقويمك: في اللوحة الجانبية وفي أيامها. اسحب مهمة إلى يوم، أو إلى وقت لتحجز لها ساعة.
-> - البحث عن وقت: اعرف إن كان المدعوّون مشغولين واختر أقرب وقت يتاح فيه الجميع.
-> - أرفق ملفًا من حاسوبك: يُرفع إلى Google Drive الخاص بك، وأنت تقرر إن كان المدعوّون يستطيعون عرضه.
-> - أذونات Google الجديدة اختيارية. سبق أن سجّلت الدخول؟ اضغط «منح الوصول» بجانب الميزة.
+> - إحصاءات استخدام مجهولة الهوية: يخبرنا التطبيق بالإصدار المستخدم، ونجاح تسجيل الدخول أو فشله، وبعض الإجراءات مثل إنشاء حدث. لا يُرسَل شيء من تقويمك أو حسابك.
+> - يمكنك إيقافها: من الإعدادات ← المساعدة، أو من شاشة تسجيل الدخول، أو من الإشعار الذي يعرضه التطبيق بعد هذا التحديث. لا يُرسَل شيء قبل أن تجيب عن ذلك الإشعار.
 
 ## Bengali (bn-bd)
 
@@ -837,10 +813,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ক্যালেন্ডারের পাশে Google Tasks: পাশের প্যানেলে ও নিজের দিনে। টাস্ক কোনো দিনে টেনে নিন, বা কোনো সময়ে টেনে এক ঘণ্টা রাখুন।
-> - সময় খুঁজুন: অতিথিরা ব্যস্ত কি না দেখুন এবং সবচেয়ে কাছের সময় বেছে নিন যখন সবাই ফাঁকা।
-> - কম্পিউটারের ফাইল যুক্ত করুন: ফাইলটি আপনার Google Drive-এ যায়, আর অতিথিরা দেখতে পাবেন কি না তা আপনিই ঠিক করেন।
-> - নতুন Google অনুমতিগুলো ঐচ্ছিক। আগেই সাইন ইন করা আছে? ফিচারের পাশে "অনুমতি দিন" চাপুন।
+> - বেনামি ব্যবহার-পরিসংখ্যান: অ্যাপটি আমাদের জানায় কোন সংস্করণ ব্যবহার হচ্ছে, সাইন ইন সফল হয়েছে কি না এবং কয়েকটি কাজ, যেমন ইভেন্ট তৈরি। আপনার ক্যালেন্ডার বা অ্যাকাউন্টের কিছুই পাঠানো হয় না।
+> - এটি বন্ধ করা যায়: সেটিংস → সহায়তায়, সাইন ইন স্ক্রিনে, অথবা এই আপডেটের পর অ্যাপ যে বিজ্ঞপ্তি দেখায় সেখানে। আপনি সেই বিজ্ঞপ্তির উত্তর না দেওয়া পর্যন্ত কিছুই পাঠানো হয় না।
 
 ## Screenshots
 
