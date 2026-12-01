@@ -89,8 +89,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Anonymous usage statistics: the app now tells us which version is in use, whether sign-in worked and a few actions such as creating an event. Nothing from your calendar or account is sent.
-> - You can turn them off: in Settings → Help, on the sign-in screen, or in the notice the app shows after this update. Nothing is sent before you answer that notice.
+> - Reminder in the event form: choose when to be reminded while you create or edit an event, up to five reminders per event. An all-day event can remind you the day before, at the time you pick.
+> - Reminder sound: no sound, the Windows sound, one of three built-in sounds or your own WAV or MP3 file. Choose it in Settings → Reminders; the hard-to-miss alert now has a sound too.
 
 **Copyright and trademark info:** © 2026 Hushwhale
 
@@ -153,8 +153,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Анонимная статистика использования: приложение сообщает нам, какая версия установлена, удался ли вход и несколько действий, например создание события. Ничего из календаря и аккаунта не отправляется.
-> - Её можно выключить: в Настройках → Помощь, на экране входа или в уведомлении, которое приложение покажет после этого обновления. Пока вы не ответите на уведомление, ничего не отправляется.
+> - Напоминание в форме события: выбирайте, когда напомнить, прямо при создании или изменении события, до пяти напоминаний на событие. О событии на весь день можно напомнить накануне в выбранное время.
+> - Звук напоминания: без звука, звук Windows, один из трёх встроенных или свой файл WAV или MP3. Выбирается в Настройках → Напоминания; у заметного напоминания теперь тоже есть звук.
 
 ## Ukrainian (uk-ua)
 
@@ -213,8 +213,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Анонімна статистика використання: застосунок повідомляє нам, яку версію встановлено, чи вдався вхід і кілька дій, наприклад створення події. Нічого з календаря чи облікового запису не надсилається.
-> - Її можна вимкнути: у Налаштуваннях → Допомога, на екрані входу або в сповіщенні, яке застосунок покаже після цього оновлення. Поки ви не відповісте на сповіщення, нічого не надсилається.
+> - Нагадування у формі події: обирайте, коли нагадати, просто під час створення або зміни події, до п’яти нагадувань на подію. Про подію на весь день можна нагадати напередодні у вибраний час.
+> - Звук нагадування: без звуку, звук Windows, один із трьох вбудованих або свій файл WAV чи MP3. Обирається в Налаштуваннях → Нагадування; помітне нагадування тепер теж має звук.
 
 ## Belarusian (be-by)
 
@@ -273,8 +273,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Ананімная статыстыка выкарыстання: праграма паведамляе нам, якая версія ўстаноўлена, ці ўдаўся ўваход і некалькі дзеянняў, напрыклад стварэнне падзеі. Нічога з календара і ўліковага запісу не адпраўляецца.
-> - Яе можна выключыць: у Наладах → Дапамога, на экране ўваходу або ў апавяшчэнні, якое праграма пакажа пасля гэтага абнаўлення. Пакуль вы не адкажаце на апавяшчэнне, нічога не адпраўляецца.
+> - Напамін у форме падзеі: выбірайце, калі нагадаць, адразу пры стварэнні або змене падзеі, да пяці напамінаў на падзею. Пра падзею на ўвесь дзень можна нагадаць напярэдадні ў выбраны час.
+> - Гук напаміну: без гуку, гук Windows, адзін з трох убудаваных або свой файл WAV ці MP3. Выбіраецца ў Наладах → Напаміны; прыкметны напамін цяпер таксама мае гук.
 
 ## Spanish (es-es)
 
@@ -333,8 +333,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Estadísticas de uso anónimas: la app nos indica qué versión se usa, si el inicio de sesión funcionó y unas pocas acciones, como crear un evento. No se envía nada de tu calendario ni de tu cuenta.
-> - Puedes desactivarlas: en Ajustes → Ayuda, en la pantalla de inicio de sesión o en el aviso que la app muestra tras esta actualización. No se envía nada hasta que respondas a ese aviso.
+> - Recordatorio en el formulario del evento: elige cuándo quieres el aviso al crear o editar un evento, hasta cinco recordatorios por evento. Un evento de todo el día puede avisarte el día anterior, a la hora que elijas.
+> - Sonido del recordatorio: sin sonido, el sonido de Windows, uno de los tres incluidos o tu propio archivo WAV o MP3. Se elige en Ajustes → Recordatorios; el aviso destacado ahora también suena.
 
 ## French (fr-fr)
 
@@ -393,8 +393,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Statistiques d’utilisation anonymes : l’application nous indique la version utilisée, la réussite ou non de la connexion et quelques actions, comme la création d’un événement. Rien de votre agenda ni de votre compte n’est envoyé.
-> - Vous pouvez les désactiver : dans Paramètres → Aide, sur l’écran de connexion ou dans l’avis que l’application affiche après cette mise à jour. Rien n’est envoyé tant que vous n’avez pas répondu à cet avis.
+> - Rappel dans le formulaire de l’événement : choisissez quand être prévenu au moment de créer ou de modifier un événement, jusqu’à cinq rappels par événement. Un événement sur toute la journée peut vous prévenir la veille, à l’heure de votre choix.
+> - Son du rappel : aucun son, le son de Windows, l’un des trois sons intégrés ou votre propre fichier WAV ou MP3. À choisir dans Paramètres → Rappels ; l’alerte bien visible a désormais un son elle aussi.
 
 ## Portuguese, Brazil (pt-br)
 
@@ -453,8 +453,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Estatísticas de uso anônimas: o app nos informa qual versão está em uso, se o login deu certo e algumas ações, como criar um evento. Nada da sua agenda nem da sua conta é enviado.
-> - Você pode desativá-las: em Configurações → Ajuda, na tela de login ou no aviso que o app mostra depois desta atualização. Nada é enviado até você responder a esse aviso.
+> - Lembrete no formulário do evento: escolha quando ser avisado ao criar ou editar um evento, até cinco lembretes por evento. Um evento de dia inteiro pode avisar você na véspera, no horário que escolher.
+> - Som do lembrete: sem som, o som do Windows, um dos três sons incluídos ou seu próprio arquivo WAV ou MP3. Escolha em Configurações → Lembretes; o alerta bem visível agora também tem som.
 
 ## German (de-de)
 
@@ -513,8 +513,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Anonyme Nutzungsstatistik: Die App teilt uns mit, welche Version genutzt wird, ob die Anmeldung geklappt hat und einige Aktionen, etwa das Erstellen eines Termins. Nichts aus deinem Kalender oder Konto wird gesendet.
-> - Du kannst sie ausschalten: in Einstellungen → Hilfe, auf dem Anmeldebildschirm oder im Hinweis, den die App nach diesem Update zeigt. Bis du den Hinweis beantwortest, wird nichts gesendet.
+> - Erinnerung im Terminformular: Leg beim Erstellen oder Bearbeiten eines Termins fest, wann du erinnert wirst, bis zu fünf Erinnerungen pro Termin. Ein ganztägiger Termin kann dich am Vortag zur gewählten Uhrzeit erinnern.
+> - Erinnerungston: kein Ton, der Windows-Ton, einer von drei mitgelieferten Tönen oder deine eigene WAV- oder MP3-Datei. Einstellbar unter Einstellungen → Erinnerungen; auch die unübersehbare Erinnerung hat jetzt einen Ton.
 
 ## Japanese (ja-jp)
 
@@ -573,8 +573,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 匿名の利用統計: 使用中のバージョン、ログインの成否、予定の作成などいくつかの操作がアプリから送信されます。カレンダーやアカウントの内容は送信されません。
-> - オフにできます: 設定 → ヘルプ、ログイン画面、またはこの更新後にアプリが表示するお知らせから。お知らせに答えるまでは何も送信されません。
+> - 予定のフォームで通知を設定: 予定の作成や編集のときに、いつ通知するかを選べます。1 件の予定に最大 5 件まで。終日の予定は、前日の好きな時刻に通知できます。
+> - 通知音: 音なし、Windows の音、内蔵の 3 種類の音、または自分の WAV・MP3 ファイルから選べます。設定 → 通知で変更でき、目立つ通知にも音が付きました。
 
 ## Chinese, Simplified (zh-cn)
 
@@ -633,8 +633,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 匿名使用统计：应用会告诉我们正在使用的版本、登录是否成功，以及创建活动等几项操作。不会发送日历或账号中的任何内容。
-> - 可以关闭：在设置 → 帮助中、在登录界面，或在本次更新后应用显示的提示中。在你回应该提示之前，不会发送任何内容。
+> - 活动表单中的提醒：创建或编辑活动时即可选择何时提醒，每个活动最多五个提醒。全天活动可以在前一天你选定的时间提醒。
+> - 提醒声音：无声音、Windows 声音、三种内置声音之一，或你自己的 WAV 或 MP3 文件。在设置 → 提醒中选择；醒目提醒现在也有声音了。
 
 ## Hindi (hi-in)
 
@@ -693,8 +693,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - अनाम उपयोग के आँकड़े: ऐप हमें बताता है कि कौन-सा संस्करण इस्तेमाल हो रहा है, साइन इन सफल हुआ या नहीं और कुछ कार्रवाइयाँ, जैसे इवेंट बनाना। आपके कैलेंडर या खाते से कुछ भी नहीं भेजा जाता।
-> - इन्हें बंद किया जा सकता है: सेटिंग → सहायता में, साइन इन स्क्रीन पर, या उस सूचना में जो ऐप इस अपडेट के बाद दिखाता है। जब तक आप उस सूचना का जवाब नहीं देते, कुछ भी नहीं भेजा जाता।
+> - इवेंट फ़ॉर्म में रिमाइंडर: इवेंट बनाते या बदलते समय ही चुनें कि कब याद दिलाया जाए, एक इवेंट में पाँच रिमाइंडर तक। पूरे दिन के इवेंट की याद एक दिन पहले आपके चुने समय पर दिलाई जा सकती है।
+> - रिमाइंडर की ध्वनि: कोई ध्वनि नहीं, Windows की ध्वनि, तीन में से कोई एक बिल्ट-इन ध्वनि या आपकी अपनी WAV या MP3 फ़ाइल। इसे सेटिंग → रिमाइंडर में चुनें; न छूटने वाले रिमाइंडर में भी अब ध्वनि है।
 
 ## Arabic (ar-sa)
 
@@ -753,8 +753,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - إحصاءات استخدام مجهولة الهوية: يخبرنا التطبيق بالإصدار المستخدم، ونجاح تسجيل الدخول أو فشله، وبعض الإجراءات مثل إنشاء حدث. لا يُرسَل شيء من تقويمك أو حسابك.
-> - يمكنك إيقافها: من الإعدادات ← المساعدة، أو من شاشة تسجيل الدخول، أو من الإشعار الذي يعرضه التطبيق بعد هذا التحديث. لا يُرسَل شيء قبل أن تجيب عن ذلك الإشعار.
+> - التذكير في نموذج الحدث: اختر موعد التذكير عند إنشاء الحدث أو تعديله، حتى خمسة تذكيرات لكل حدث. يمكن التذكير بحدث يستمر طوال اليوم في اليوم السابق، في الوقت الذي تختاره.
+> - صوت التذكير: بدون صوت، صوت Windows، أحد ثلاثة أصوات مضمّنة أو ملفك بصيغة WAV أو MP3. اختره من الإعدادات ← التذكيرات؛ وأصبح للتنبيه الذي لا يفوتك صوت أيضًا.
 
 ## Bengali (bn-bd)
 
@@ -813,8 +813,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - বেনামি ব্যবহার-পরিসংখ্যান: অ্যাপটি আমাদের জানায় কোন সংস্করণ ব্যবহার হচ্ছে, সাইন ইন সফল হয়েছে কি না এবং কয়েকটি কাজ, যেমন ইভেন্ট তৈরি। আপনার ক্যালেন্ডার বা অ্যাকাউন্টের কিছুই পাঠানো হয় না।
-> - এটি বন্ধ করা যায়: সেটিংস → সহায়তায়, সাইন ইন স্ক্রিনে, অথবা এই আপডেটের পর অ্যাপ যে বিজ্ঞপ্তি দেখায় সেখানে। আপনি সেই বিজ্ঞপ্তির উত্তর না দেওয়া পর্যন্ত কিছুই পাঠানো হয় না।
+> - ইভেন্ট ফর্মে রিমাইন্ডার: ইভেন্ট তৈরি বা পরিবর্তনের সময়ই বেছে নিন কখন মনে করিয়ে দেওয়া হবে, প্রতিটি ইভেন্টে পাঁচটি পর্যন্ত রিমাইন্ডার। সারা দিনের ইভেন্টের কথা আগের দিন আপনার বেছে নেওয়া সময়ে মনে করিয়ে দেওয়া যায়।
+> - রিমাইন্ডারের শব্দ: কোনো শব্দ নয়, Windows-এর শব্দ, তিনটি বিল্ট-ইন শব্দের একটি বা আপনার নিজের WAV বা MP3 ফাইল। সেটিংস → রিমাইন্ডার থেকে বেছে নিন; চোখে পড়ার মতো রিমাইন্ডারেও এখন শব্দ আছে।
 
 ## Screenshots
 
