@@ -432,6 +432,16 @@ export const en: Dict = {
     in: (span: string) => `in ${span}`,
     ongoing: (span: string) => `now, ${span} left`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Reminder sound",
+    text: "Plays with an event notification and with the hard-to-miss alert. Your own file: WAV or MP3 up to 5 MB, the first 30 seconds are played.",
+    names: { off: "No sound", windows: "Windows sound", chime: "Chime", bell: "Bell", marimba: "Marimba" },
+    custom: (name: string) => `Your file: ${name}`,
+    choose: "Choose a file…",
+    tooLarge: "The file is larger than 5 MB",
+    badFile: "This is not a WAV or MP3 sound file",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "Reminder",

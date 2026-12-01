@@ -49,7 +49,8 @@ windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Grap
 # autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog
 # the Windows version for the anonymous usage statistics
 windows-version = "0.1"
-windows = { version = "0.62", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell"] }
+# Media_*, Storage_Streams, Win32_Media_Audio: the reminder sound (sound.rs)
+windows = { version = "0.62", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Win32_Media_Audio"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }

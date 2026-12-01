@@ -455,6 +455,16 @@ export const be: Dict = {
     in: (span: string) => `праз ${span}`,
     ongoing: (span: string) => `ідзе, яшчэ ${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Гук напаміну",
+    text: "Грае разам з апавяшчэннем пра падзею і з прыкметным напамінам. Свой файл: WAV або MP3 да 5 МБ, гучаць першыя 30 секунд.",
+    names: { off: "Без гуку", windows: "Гук Windows", chime: "Перазвон", bell: "Званочак", marimba: "Марымба" },
+    custom: (name: string) => `Свой файл: ${name}`,
+    choose: "Выбраць файл…",
+    tooLarge: "Файл большы за 5 МБ",
+    badFile: "Гэта не гукавы файл WAV або MP3",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "Напамін",

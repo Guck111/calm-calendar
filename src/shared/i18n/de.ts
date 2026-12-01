@@ -435,6 +435,16 @@ export const de: Dict = {
     in: (span: string) => `in ${span}`,
     ongoing: (span: string) => `läuft, noch ${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Erinnerungston",
+    text: "Erklingt mit der Terminbenachrichtigung und mit der unübersehbaren Erinnerung. Eigene Datei: WAV oder MP3 bis 5 MB, es werden die ersten 30 Sekunden gespielt.",
+    names: { off: "Kein Ton", windows: "Windows-Ton", chime: "Glockenspiel", bell: "Glocke", marimba: "Marimba" },
+    custom: (name: string) => `Eigene Datei: ${name}`,
+    choose: "Datei auswählen…",
+    tooLarge: "Die Datei ist größer als 5 MB",
+    badFile: "Das ist keine WAV- oder MP3-Audiodatei",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "Erinnerung",

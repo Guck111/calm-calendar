@@ -447,6 +447,16 @@ export const ar: Dict = {
     in: (span: string) => `بعد ${span}`,
     ongoing: (span: string) => `جارٍ الآن، متبقٍّ ${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "صوت التذكير",
+    text: "يُشغَّل مع إشعار الحدث ومع التنبيه الذي لا يفوتك. ملفك: WAV أو MP3 حتى 5 ميغابايت، وتُشغَّل أول 30 ثانية.",
+    names: { off: "بدون صوت", windows: "صوت Windows", chime: "رنين", bell: "جرس", marimba: "ماريمبا" },
+    custom: (name: string) => `ملفك: ${name}`,
+    choose: "اختيار ملف…",
+    tooLarge: "حجم الملف يتجاوز 5 ميغابايت",
+    badFile: "هذا ليس ملف صوت WAV أو MP3",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "التذكير",

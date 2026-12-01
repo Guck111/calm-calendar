@@ -431,6 +431,16 @@ export const bn: Dict = {
     in: (span: string) => `${span} পরে`,
     ongoing: (span: string) => `চলছে, আর ${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "রিমাইন্ডারের শব্দ",
+    text: "ইভেন্টের বিজ্ঞপ্তি ও চোখে পড়ার মতো রিমাইন্ডারের সঙ্গে বাজে। নিজের ফাইল: 5 MB পর্যন্ত WAV বা MP3, প্রথম 30 সেকেন্ড বাজে।",
+    names: { off: "কোনো শব্দ নয়", windows: "Windows-এর শব্দ", chime: "চাইম", bell: "ঘণ্টা", marimba: "মারিম্বা" },
+    custom: (name: string) => `নিজের ফাইল: ${name}`,
+    choose: "ফাইল বেছে নিন…",
+    tooLarge: "ফাইলটি 5 MB-এর চেয়ে বড়",
+    badFile: "এটি WAV বা MP3 শব্দের ফাইল নয়",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "রিমাইন্ডার",

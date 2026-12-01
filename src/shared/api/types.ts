@@ -173,6 +173,7 @@ export type AppErrorKind =
   | "missing_scope"
   | "no_access"
   | "file_too_large"
+  | "unsupported_file"
   | "google"
   | "network"
   | "other";

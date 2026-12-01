@@ -427,6 +427,16 @@ export const ja: Dict = {
     in: (span: string) => `${span}後`,
     ongoing: (span: string) => `進行中、残り${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "通知音",
+    text: "予定の通知と目立つ通知と一緒に鳴ります。自分のファイル: 5 MB までの WAV または MP3。最初の 30 秒が再生されます。",
+    names: { off: "音なし", windows: "Windows の音", chime: "チャイム", bell: "ベル", marimba: "マリンバ" },
+    custom: (name: string) => `自分のファイル: ${name}`,
+    choose: "ファイルを選択…",
+    tooLarge: "ファイルが 5 MB を超えています",
+    badFile: "WAV または MP3 の音声ファイルではありません",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "通知",

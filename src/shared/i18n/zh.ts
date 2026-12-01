@@ -425,6 +425,16 @@ export const zh: Dict = {
     in: (span: string) => `${span}后`,
     ongoing: (span: string) => `进行中，还剩 ${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "提醒声音",
+    text: "随活动通知和醒目提醒一起播放。自己的文件：不超过 5 MB 的 WAV 或 MP3，播放前 30 秒。",
+    names: { off: "无声音", windows: "Windows 声音", chime: "叮咚", bell: "铃声", marimba: "马林巴" },
+    custom: (name: string) => `自己的文件：${name}`,
+    choose: "选择文件…",
+    tooLarge: "文件超过 5 MB",
+    badFile: "这不是 WAV 或 MP3 声音文件",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "提醒",

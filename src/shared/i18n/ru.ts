@@ -462,6 +462,16 @@ export const ru = {
     in: (span: string) => `через ${span}`,
     ongoing: (span: string) => `идёт, ещё ${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Звук напоминания",
+    text: "Играет вместе с уведомлением о событии и с заметным напоминанием. Свой файл: WAV или MP3 до 5 МБ, звучат первые 30 секунд.",
+    names: { off: "Без звука", windows: "Звук Windows", chime: "Перезвон", bell: "Колокольчик", marimba: "Маримба" },
+    custom: (name: string) => `Свой файл: ${name}`,
+    choose: "Выбрать файл…",
+    tooLarge: "Файл больше 5 МБ",
+    badFile: "Это не звуковой файл WAV или MP3",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "Напоминание",

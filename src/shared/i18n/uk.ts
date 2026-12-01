@@ -455,6 +455,16 @@ export const uk: Dict = {
     in: (span: string) => `через ${span}`,
     ongoing: (span: string) => `триває, ще ${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Звук нагадування",
+    text: "Грає разом зі сповіщенням про подію та з помітним нагадуванням. Свій файл: WAV або MP3 до 5 МБ, звучать перші 30 секунд.",
+    names: { off: "Без звуку", windows: "Звук Windows", chime: "Передзвін", bell: "Дзвіночок", marimba: "Маримба" },
+    custom: (name: string) => `Свій файл: ${name}`,
+    choose: "Вибрати файл…",
+    tooLarge: "Файл більший за 5 МБ",
+    badFile: "Це не звуковий файл WAV або MP3",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "Нагадування",

@@ -29,8 +29,12 @@ import {
   setAlerts,
   setPrivateNotifications,
   setQuickHotkey,
+  setReminderSound,
+  chooseReminderSound,
   type AlertMode,
+  type ReminderSound,
 } from "../shared/lib/glass";
+import { isAppError } from "../shared/api/bridge";
 import { DEFAULT_QUICK_HOTKEY, QUICK_HOTKEYS, hotkeyLabel } from "../shared/lib/hotkeys";
 import { followTheme, readTheme, saveTheme, type Theme } from "../shared/lib/theme";
 import {
@@ -59,6 +63,15 @@ import s from "./Settings.module.css";
 
 const THEMES: Theme[] = ["system", "light", "dark"];
 const ALERT_MODES: AlertMode[] = ["off", "calls", "all"];
+const SOUNDS = ["off", "windows", "chime", "bell", "marimba"] as const;
+/** the last line of the sound list: opens the file dialog */
+const CHOOSE_SOUND = "choose";
+
+const soundError = (e: unknown): string => {
+  const kind = isAppError(e) ? e.kind : "other";
+  if (kind === "file_too_large") return t.sound.tooLarge;
+  return kind === "unsupported_file" ? t.sound.badFile : t.errors.settingFailed;
+};
 /** Sections of the settings: the list at the start edge, one of them open next to it */
 const SECTIONS = ["look", "calendar", "reminders", "quick", "help"] as const;
 type SectionId = (typeof SECTIONS)[number];
@@ -140,7 +153,7 @@ type Props = {
 };
 
 /** settings written through Rust, one change counter each */
-type SettingKey = "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats";
+type SettingKey = "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
 
 /** second time zone, week numbers, holidays are stored in the calendar window: tell it about the change */
 const displayChanged = () => broadcast("display-changed");
@@ -232,6 +245,8 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [notify, setNotify] = useState(false);
   const [privateNotify, setPrivateNotify] = useState(false);
   const [alerts, setAlertsState] = useState<AlertMode>("off");
+  const [sound, setSoundState] = useState<ReminderSound>("windows");
+  const [customSound, setCustomSound] = useState<string | null>(null);
   const [usageStats, setUsageStatsState] = useState(false);
   const [hotkey, setHotkeyState] = useState<string>(DEFAULT_QUICK_HOTKEY);
   const [hotkeyError, setHotkeyError] = useState<string | null>(null);
@@ -331,6 +346,10 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       if (untouched("notify")) setNotify(st.notifications);
       if (untouched("private")) setPrivateNotify(st.private_notifications);
       if (untouched("alerts")) setAlertsState(st.alerts);
+      if (untouched("sound")) {
+        setSoundState(st.sound);
+        setCustomSound(st.custom_sound);
+      }
       if (untouched("hotkey")) setHotkeyState(st.quick_hotkey ?? OFF);
       if (untouched("stats")) setUsageStatsState(st.usage_stats);
     });
@@ -362,6 +381,32 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       if (!isLatest()) return;
       setError(t.errors.settingFailed);
       setAlertsState(previous);
+    }
+  };
+
+  const pickSound = async (value: string) => {
+    const isLatest = changeStarted("sound");
+    setError(null);
+    if (value === CHOOSE_SOUND) {
+      // the list keeps showing the current sound until a file is chosen
+      try {
+        const name = await chooseReminderSound();
+        if (!name || !isLatest()) return;
+        setCustomSound(name);
+        setSoundState("custom");
+      } catch (e) {
+        if (isLatest()) setError(soundError(e));
+      }
+      return;
+    }
+    const previous = sound;
+    setSoundState(value as ReminderSound);
+    try {
+      await setReminderSound(value as ReminderSound);
+    } catch {
+      if (!isLatest()) return;
+      setError(t.errors.settingFailed);
+      setSoundState(previous);
     }
   };
 
@@ -698,6 +743,26 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               ))}
             </select>
             <small className={s.sectionText}>{t.alert.text}</small>
+          </section>
+
+          <section className={s.section}>
+            <h4>{t.sound.label}</h4>
+            <select
+              className={s.select}
+              aria-label={t.sound.label}
+              value={sound}
+              disabled={!inTauri}
+              onChange={(e) => void pickSound(e.target.value)}
+            >
+              {SOUNDS.map((id) => (
+                <option key={id} value={id}>
+                  {t.sound.names[id]}
+                </option>
+              ))}
+              {customSound && <option value="custom">{t.sound.custom(customSound)}</option>}
+              <option value={CHOOSE_SOUND}>{t.sound.choose}</option>
+            </select>
+            <small className={s.sectionText}>{t.sound.text}</small>
           </section>
           </Pane>
 

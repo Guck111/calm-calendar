@@ -1,0 +1,511 @@
+//! Reminder sound: what plays with an event notification and with the prominent reminder window.
+//! "Windows" leaves the sound to the notification itself. The built-in sounds and the user's own file are played
+//! here, and the notification is then shown silent.
+
+use crate::config::Settings;
+use crate::error::{Error, Result};
+use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sound {
+    Off,
+    #[default]
+    Windows,
+    Chime,
+    Bell,
+    Marimba,
+    /// the user's own file, copied into the settings folder
+    Custom,
+}
+
+impl Sound {
+    /// The notification itself stays silent: either nothing sounds or the app plays its own sound
+    pub fn silences_toast(self) -> bool {
+        self != Sound::Windows
+    }
+
+    /// Made by scripts/make-sounds.mjs
+    fn built_in(self) -> Option<&'static [u8]> {
+        match self {
+            Sound::Chime => Some(include_bytes!("../sounds/chime.wav")),
+            Sound::Bell => Some(include_bytes!("../sounds/bell.wav")),
+            Sound::Marimba => Some(include_bytes!("../sounds/marimba.wav")),
+            Sound::Off | Sound::Windows | Sound::Custom => None,
+        }
+    }
+}
+
+/// What a fired reminder plays
+#[derive(Debug, PartialEq)]
+enum Cue {
+    Nothing,
+    /// the Windows notification sound, played by the app: the reminder window has no sound of its own
+    System,
+    Own,
+}
+
+/// toasts — Windows notifications were shown, alert — the prominent reminder window was
+fn cue(sound: Sound, toasts: bool, alert: bool) -> Cue {
+    match sound {
+        Sound::Off => Cue::Nothing,
+        // a notification plays the Windows sound by itself
+        Sound::Windows if alert && !toasts => Cue::System,
+        Sound::Windows => Cue::Nothing,
+        _ if toasts || alert => Cue::Own,
+        _ => Cue::Nothing,
+    }
+}
+
+/// The user's own file is at most this large
+pub const MAX_BYTES: u64 = 5 * 1024 * 1024;
+/// A long file is cut off: a reminder is not a song
+const MAX_PLAY: Duration = Duration::from_secs(30);
+const CUSTOM_STEM: &str = "reminder-sound";
+/// what the "Open file" dialog offers
+const EXTENSIONS: [&str; 2] = ["wav", "mp3"];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Format {
+    Wav,
+    Mp3,
+}
+
+impl Format {
+    fn of(name: &str) -> Option<Format> {
+        let ext = Path::new(name).extension()?.to_str()?.to_ascii_lowercase();
+        match ext.as_str() {
+            "wav" => Some(Format::Wav),
+            "mp3" => Some(Format::Mp3),
+            _ => None,
+        }
+    }
+
+    fn ext(self) -> &'static str {
+        match self {
+            Format::Wav => "wav",
+            Format::Mp3 => "mp3",
+        }
+    }
+
+    fn mime(self) -> &'static str {
+        match self {
+            Format::Wav => "audio/wav",
+            Format::Mp3 => "audio/mpeg",
+        }
+    }
+
+    /// The first bytes of the file say the same as its name: a renamed picture or document is refused
+    fn matches(self, head: &[u8]) -> bool {
+        match self {
+            Format::Wav => head.len() >= 12 && &head[..4] == b"RIFF" && &head[8..12] == b"WAVE",
+            // an ID3 tag or the sync bits of the first MPEG frame
+            Format::Mp3 => head.starts_with(b"ID3") || (head.len() >= 2 && head[0] == 0xFF && head[1] & 0xE0 == 0xE0),
+        }
+    }
+
+    fn stored(self) -> String {
+        format!("{CUSTOM_STEM}.{}", self.ext())
+    }
+}
+
+/// Copies the chosen file into the settings folder, so the original can be moved or deleted.
+/// Returns the file's own name, shown in the settings
+pub fn store_custom(dir: &Path, picked: &Path) -> Result<String> {
+    store_custom_within(dir, picked, MAX_BYTES)
+}
+
+fn store_custom_within(dir: &Path, picked: &Path, max_bytes: u64) -> Result<String> {
+    let name = picked.file_name().and_then(|n| n.to_str()).ok_or(Error::UnsupportedFile)?;
+    let format = Format::of(name).ok_or(Error::UnsupportedFile)?;
+    if std::fs::metadata(picked)?.len() > max_bytes {
+        return Err(Error::FileTooLarge);
+    }
+    let bytes = std::fs::read(picked)?;
+    if !format.matches(&bytes) {
+        return Err(Error::UnsupportedFile);
+    }
+    // an earlier file of the other type must not stay behind
+    for other in [Format::Wav, Format::Mp3] {
+        let _ = std::fs::remove_file(dir.join(other.stored()));
+    }
+    std::fs::write(dir.join(format.stored()), bytes)?;
+    Ok(name.to_owned())
+}
+
+/// Bytes and type of the app's own sound. None — nothing of its own to play: the sound is Off or Windows,
+/// or the user's file is gone from the settings folder
+fn load(sound: Sound, custom: Option<&str>, dir: &Path) -> Option<(Cow<'static, [u8]>, &'static str)> {
+    if let Some(bytes) = sound.built_in() {
+        return Some((Cow::Borrowed(bytes), Format::Wav.mime()));
+    }
+    if sound != Sound::Custom {
+        return None;
+    }
+    let format = Format::of(custom?)?;
+    let bytes = std::fs::read(dir.join(format.stored())).ok()?;
+    Some((Cow::Owned(bytes), format.mime()))
+}
+
+#[cfg(windows)]
+mod device {
+    use windows::Media::Core::MediaSource;
+    use windows::Media::Playback::MediaPlayer;
+    use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC, SND_NODEFAULT};
+    use windows::core::{HSTRING, Result, w};
+
+    pub type Handle = MediaPlayer;
+
+    pub fn start(bytes: &[u8], mime: &str) -> Result<Handle> {
+        let stream = InMemoryRandomAccessStream::new()?;
+        let writer = DataWriter::CreateDataWriter(&stream)?;
+        writer.WriteBytes(bytes)?;
+        writer.StoreAsync()?.join()?;
+        writer.DetachStream()?;
+        stream.Seek(0)?;
+        let player = MediaPlayer::new()?;
+        // a short sound must not take over the media keys or show the "now playing" card of Windows
+        player.CommandManager()?.SetIsEnabled(false)?;
+        player.SetSource(&MediaSource::CreateFromStream(&stream, &HSTRING::from(mime))?)?;
+        player.Play()?;
+        Ok(player)
+    }
+
+    pub fn stop(handle: Handle) {
+        let _ = handle.Close();
+    }
+
+    /// The sound Windows plays with a notification, as chosen in the Windows sound settings
+    pub fn system() {
+        // SAFETY: the alias is a static string, and no module handle is needed for an alias
+        let _ = unsafe { PlaySoundW(w!("Notification.Default"), None, SND_ALIAS | SND_ASYNC | SND_NODEFAULT) };
+    }
+}
+
+#[cfg(not(windows))]
+mod device {
+    pub type Handle = ();
+
+    pub fn start(_: &[u8], _: &str) -> std::result::Result<Handle, String> {
+        Ok(())
+    }
+
+    pub fn stop(_: Handle) {}
+
+    pub fn system() {}
+}
+
+/// The sound playing now. turn tells the plays apart: the 30-second limit of an earlier one must not cut a later one
+#[derive(Default)]
+pub struct Player(Mutex<(u64, Option<device::Handle>)>);
+
+impl Player {
+    fn replace(&self, handle: Option<device::Handle>) -> u64 {
+        let mut playing = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(old) = playing.1.take() {
+            device::stop(old);
+        }
+        playing.0 += 1;
+        playing.1 = handle;
+        playing.0
+    }
+
+    /// The reminder was answered: its sound stops
+    pub fn stop(&self) {
+        self.replace(None);
+    }
+
+    fn stop_turn(&self, turn: u64) {
+        let current = self.0.lock().unwrap_or_else(|e| e.into_inner()).0;
+        if current == turn {
+            self.stop();
+        }
+    }
+}
+
+fn play_own(app: &AppHandle, settings: &Settings) {
+    let source = crate::config::config_dir(app).ok().and_then(|dir| load(settings.sound, settings.custom_sound.as_deref(), &dir));
+    // the user's file is gone: better the Windows sound than a silent reminder
+    let Some((bytes, mime)) = source else { return device::system() };
+    match device::start(&bytes, mime) {
+        Ok(handle) => {
+            let turn = app.state::<Player>().replace(Some(handle));
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(MAX_PLAY).await;
+                app.state::<Player>().stop_turn(turn);
+            });
+        }
+        Err(e) => {
+            log::warn!("reminder sound: {e}");
+            device::system();
+        }
+    }
+}
+
+/// Reminders were shown just now: toasts — as Windows notifications, alert — in the prominent reminder window
+pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert: bool) {
+    match cue(settings.sound, toasts, alert) {
+        Cue::Nothing => {}
+        Cue::System => device::system(),
+        Cue::Own => play_own(app, settings),
+    }
+}
+
+/// The sound was chosen in the settings: play it once, so the choice is heard
+pub fn preview(app: &AppHandle, settings: &Settings) {
+    match settings.sound {
+        Sound::Off => app.state::<Player>().stop(),
+        Sound::Windows => device::system(),
+        _ => play_own(app, settings),
+    }
+}
+
+/// The system "Open file" dialog for the user's own sound. None — closed without a choice
+pub async fn pick_file(app: &AppHandle, window: &WebviewWindow) -> Option<PathBuf> {
+    let dialog = app.dialog().file().add_filter("WAV, MP3", &EXTENSIONS).set_parent(window);
+    tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_file())
+        .await
+        .ok()
+        .flatten()
+        .and_then(|file| file.into_path().ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALL: [Sound; 6] = [Sound::Off, Sound::Windows, Sound::Chime, Sound::Bell, Sound::Marimba, Sound::Custom];
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("calm-calendar-sound-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn wav(len: usize) -> Vec<u8> {
+        let mut bytes = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
+        bytes.resize(len.max(16), 0);
+        bytes
+    }
+
+    #[test]
+    fn sounds_are_saved_by_their_lowercase_names_and_windows_is_the_default() {
+        let names: Vec<String> = ALL.iter().map(|s| serde_json::to_string(s).unwrap()).collect();
+        assert_eq!(names, [r#""off""#, r#""windows""#, r#""chime""#, r#""bell""#, r#""marimba""#, r#""custom""#]);
+        assert_eq!(serde_json::from_str::<Sound>(r#""bell""#).unwrap(), Sound::Bell);
+        assert_eq!(Sound::default(), Sound::Windows);
+    }
+
+    #[test]
+    fn only_the_windows_sound_is_left_to_the_notification() {
+        let silent: Vec<bool> = ALL.iter().map(|s| s.silences_toast()).collect();
+        assert_eq!(silent, [true, false, true, true, true, true]);
+    }
+
+    #[test]
+    fn off_plays_nothing() {
+        for (toasts, alert) in [(true, false), (false, true), (true, true)] {
+            assert_eq!(cue(Sound::Off, toasts, alert), Cue::Nothing);
+        }
+    }
+
+    #[test]
+    fn the_windows_sound_is_played_by_the_app_only_for_the_reminder_window_alone() {
+        assert_eq!(cue(Sound::Windows, true, false), Cue::Nothing);
+        assert_eq!(cue(Sound::Windows, false, true), Cue::System);
+        // the notification shown in the same moment already sounds
+        assert_eq!(cue(Sound::Windows, true, true), Cue::Nothing);
+        assert_eq!(cue(Sound::Windows, false, false), Cue::Nothing);
+    }
+
+    #[test]
+    fn a_built_in_sound_or_the_users_file_plays_once_for_whatever_was_shown() {
+        for sound in [Sound::Chime, Sound::Bell, Sound::Marimba, Sound::Custom] {
+            assert_eq!(cue(sound, true, false), Cue::Own);
+            assert_eq!(cue(sound, false, true), Cue::Own);
+            assert_eq!(cue(sound, true, true), Cue::Own);
+            assert_eq!(cue(sound, false, false), Cue::Nothing);
+        }
+    }
+
+    /// (sample rate, channels, bits, seconds, loudest sample, last sample) of a 16-bit PCM file with a 44-byte header
+    fn describe(bytes: &[u8]) -> (u32, u16, u16, f64, i16, i16) {
+        assert_eq!(&bytes[..4], b"RIFF");
+        assert_eq!(&bytes[8..16], b"WAVEfmt ");
+        assert_eq!(u16::from_le_bytes([bytes[20], bytes[21]]), 1, "PCM");
+        assert_eq!(&bytes[36..40], b"data");
+        let rate = u32::from_le_bytes(bytes[24..28].try_into().unwrap());
+        let channels = u16::from_le_bytes([bytes[22], bytes[23]]);
+        let bits = u16::from_le_bytes([bytes[34], bytes[35]]);
+        let data = &bytes[44..];
+        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()) as usize, data.len());
+        let samples: Vec<i16> = data.as_chunks::<2>().0.iter().map(|s| i16::from_le_bytes(*s)).collect();
+        let loudest = samples.iter().map(|s| s.saturating_abs()).max().unwrap();
+        (rate, channels, bits, samples.len() as f64 / f64::from(rate), loudest, *samples.last().unwrap())
+    }
+
+    #[test]
+    fn built_in_sounds_are_short_mono_wav_files_that_end_in_silence() {
+        for (sound, seconds) in [(Sound::Chime, 1.6), (Sound::Bell, 2.4), (Sound::Marimba, 1.0)] {
+            let (rate, channels, bits, length, loudest, last) = describe(sound.built_in().unwrap());
+            assert_eq!((rate, channels, bits), (44_100, 1, 16), "{sound:?}");
+            assert!((length - seconds).abs() < 0.001, "{sound:?} lasts {length}");
+            // loud enough to hear, with room left before clipping
+            assert!((22_000..=23_500).contains(&loudest), "{sound:?} peaks at {loudest}");
+            assert_eq!(last, 0, "{sound:?} must not end with a click");
+        }
+        for sound in [Sound::Off, Sound::Windows, Sound::Custom] {
+            assert!(sound.built_in().is_none());
+        }
+    }
+
+    #[test]
+    fn the_three_built_in_sounds_differ() {
+        let [chime, bell, marimba] = [Sound::Chime, Sound::Bell, Sound::Marimba].map(|s| s.built_in().unwrap());
+        assert!(chime != bell && bell != marimba && chime != marimba);
+    }
+
+    #[test]
+    fn the_format_follows_the_extension_whatever_its_case() {
+        assert_eq!(Format::of("Bell tower.WAV"), Some(Format::Wav));
+        assert_eq!(Format::of("song.Mp3"), Some(Format::Mp3));
+        assert_eq!(Format::of("song.ogg"), None);
+        assert_eq!(Format::of("wav"), None);
+        assert_eq!(Format::of("archive.wav.zip"), None);
+        assert_eq!((Format::Wav.ext(), Format::Wav.mime(), Format::Wav.stored()), ("wav", "audio/wav", "reminder-sound.wav".to_owned()));
+        assert_eq!((Format::Mp3.ext(), Format::Mp3.mime(), Format::Mp3.stored()), ("mp3", "audio/mpeg", "reminder-sound.mp3".to_owned()));
+    }
+
+    #[test]
+    fn the_first_bytes_must_be_those_of_a_sound() {
+        assert!(Format::Wav.matches(b"RIFF\x24\x08\0\0WAVEfmt "));
+        assert!(Format::Wav.matches(b"RIFF\0\0\0\0WAVE"));
+        assert!(!Format::Wav.matches(b"RIFF\0\0\0\0WAV"));
+        assert!(!Format::Wav.matches(b"RIFF\0\0\0\0AVI LIST"));
+        assert!(!Format::Wav.matches(b"RIFX\0\0\0\0WAVEfmt "));
+        assert!(!Format::Wav.matches(b""));
+        assert!(Format::Mp3.matches(b"ID3\x04\0"));
+        assert!(Format::Mp3.matches(&[0xFF, 0xFB, 0x90]));
+        assert!(Format::Mp3.matches(&[0xFF, 0xE0]));
+        assert!(!Format::Mp3.matches(&[0xFF, 0xDF, 0x90]));
+        assert!(!Format::Mp3.matches(&[0xFE, 0xFB, 0x90]));
+        assert!(!Format::Mp3.matches(&[0xFF]));
+        assert!(!Format::Mp3.matches(b"ID"));
+        assert!(!Format::Mp3.matches(b"RIFF\0\0\0\0WAVE"));
+        assert!(!Format::Mp3.matches(b""));
+    }
+
+    #[test]
+    fn the_chosen_file_is_copied_under_a_fixed_name_and_its_own_name_is_returned() {
+        let dir = temp_dir("store");
+        let picked = dir.join("Bell tower.WAV");
+        std::fs::write(&picked, wav(64)).unwrap();
+        let settings = dir.join("settings");
+        std::fs::create_dir_all(&settings).unwrap();
+        assert_eq!(store_custom(&settings, &picked).unwrap(), "Bell tower.WAV");
+        assert_eq!(std::fs::read(settings.join("reminder-sound.wav")).unwrap(), wav(64));
+        // the original may go away
+        std::fs::remove_file(&picked).unwrap();
+        let (bytes, mime) = load(Sound::Custom, Some("Bell tower.WAV"), &settings).unwrap();
+        assert_eq!((bytes.as_ref(), mime), (wav(64).as_slice(), "audio/wav"));
+    }
+
+    #[test]
+    fn a_new_file_of_the_other_type_replaces_the_old_one() {
+        let dir = temp_dir("replace");
+        let first = dir.join("a.wav");
+        let second = dir.join("b.mp3");
+        std::fs::write(&first, wav(32)).unwrap();
+        std::fs::write(&second, b"ID3\x04\0\0\0\0\0\0").unwrap();
+        let settings = dir.join("settings");
+        std::fs::create_dir_all(&settings).unwrap();
+        store_custom(&settings, &first).unwrap();
+        assert_eq!(store_custom(&settings, &second).unwrap(), "b.mp3");
+        assert!(!settings.join("reminder-sound.wav").exists());
+        let (bytes, mime) = load(Sound::Custom, Some("b.mp3"), &settings).unwrap();
+        assert_eq!((bytes.as_ref(), mime), (&b"ID3\x04\0\0\0\0\0\0"[..], "audio/mpeg"));
+        store_custom(&settings, &first).unwrap();
+        assert!(!settings.join("reminder-sound.mp3").exists());
+        assert!(settings.join("reminder-sound.wav").exists());
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_sound_or_is_too_large_is_refused_and_nothing_is_copied() {
+        let dir = temp_dir("refuse");
+        let settings = dir.join("settings");
+        std::fs::create_dir_all(&settings).unwrap();
+        let kind = |r: Result<String>| r.unwrap_err().kind();
+
+        let picture = dir.join("photo.png");
+        std::fs::write(&picture, wav(32)).unwrap();
+        assert_eq!(kind(store_custom(&settings, &picture)), "unsupported_file");
+
+        let renamed = dir.join("notes.wav");
+        std::fs::write(&renamed, b"just some text, long enough").unwrap();
+        assert_eq!(kind(store_custom(&settings, &renamed)), "unsupported_file");
+
+        let large = dir.join("large.wav");
+        std::fs::write(&large, wav(101)).unwrap();
+        assert_eq!(kind(store_custom_within(&settings, &large, 100)), "file_too_large");
+        let fits = dir.join("fits.wav");
+        std::fs::write(&fits, wav(100)).unwrap();
+        assert!(std::fs::read_dir(&settings).unwrap().next().is_none());
+        assert_eq!(store_custom_within(&settings, &fits, 100).unwrap(), "fits.wav");
+
+        assert_eq!(kind(store_custom(&settings, &dir.join("missing.wav"))), "other");
+        assert_eq!(kind(store_custom(&settings, Path::new(".."))), "unsupported_file");
+    }
+
+    #[test]
+    fn the_limit_for_the_users_file_is_five_megabytes() {
+        assert_eq!(MAX_BYTES, 5_242_880);
+        assert_eq!(MAX_PLAY, Duration::from_secs(30));
+    }
+
+    #[test]
+    fn a_built_in_sound_is_loaded_from_the_app_itself() {
+        let dir = temp_dir("built-in");
+        for sound in [Sound::Chime, Sound::Bell, Sound::Marimba] {
+            let (bytes, mime) = load(sound, Some("ignored.mp3"), &dir).unwrap();
+            assert_eq!(mime, "audio/wav");
+            assert_eq!(bytes.as_ref(), sound.built_in().unwrap());
+        }
+    }
+
+    #[test]
+    fn nothing_of_its_own_to_play_without_a_file_or_with_off_and_windows() {
+        let dir = temp_dir("nothing");
+        assert!(load(Sound::Custom, Some("gone.wav"), &dir).is_none());
+        assert!(load(Sound::Custom, None, &dir).is_none());
+        assert!(load(Sound::Custom, Some("song.ogg"), &dir).is_none());
+        std::fs::write(dir.join("reminder-sound.wav"), wav(32)).unwrap();
+        assert!(load(Sound::Custom, Some("mine.wav"), &dir).is_some());
+        // a file left in the folder is not played when another sound is chosen
+        assert!(load(Sound::Off, Some("mine.wav"), &dir).is_none());
+        assert!(load(Sound::Windows, Some("mine.wav"), &dir).is_none());
+        // the name says mp3, the folder has only a wav
+        assert!(load(Sound::Custom, Some("mine.mp3"), &dir).is_none());
+    }
+
+    /// Plays every sound through the speakers: `cargo test sound::tests::plays -- --ignored`
+    #[test]
+    #[ignore]
+    fn plays() {
+        for sound in [Sound::Chime, Sound::Bell, Sound::Marimba] {
+            let handle = device::start(sound.built_in().unwrap(), "audio/wav").unwrap();
+            std::thread::sleep(Duration::from_millis(2600));
+            device::stop(handle);
+        }
+        device::system();
+        std::thread::sleep(Duration::from_secs(2));
+    }
+}

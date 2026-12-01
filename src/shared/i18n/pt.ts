@@ -441,6 +441,16 @@ export const pt: Dict = {
     in: (span: string) => `em ${span}`,
     ongoing: (span: string) => `agora, termina em ${span}`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Som do lembrete",
+    text: "Toca com a notificação de um evento e com o alerta bem visível. Seu arquivo: WAV ou MP3 de até 5 MB; tocam os primeiros 30 segundos.",
+    names: { off: "Sem som", windows: "Som do Windows", chime: "Carrilhão", bell: "Sino", marimba: "Marimba" },
+    custom: (name: string) => `Seu arquivo: ${name}`,
+    choose: "Escolher um arquivo…",
+    tooLarge: "O arquivo tem mais de 5 MB",
+    badFile: "Não é um arquivo de som WAV ou MP3",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "Lembrete",

@@ -19,12 +19,22 @@ const mocks = vi.hoisted(() => ({
   dropFeedCache: vi.fn(),
   readDesktop: vi.fn(async () => ({ widget: false, on_top: false, autostart: false })),
   readSettings: vi.fn(
-    async (): Promise<{ notifications: boolean; private_notifications: boolean; alerts: string; quick_hotkey: string | null; usage_stats?: boolean }> => ({
+    async (): Promise<{
+      notifications: boolean;
+      private_notifications: boolean;
+      alerts: string;
+      quick_hotkey: string | null;
+      usage_stats?: boolean;
+      sound?: string;
+      custom_sound?: string | null;
+    }> => ({
       notifications: false,
       private_notifications: false,
       alerts: "off",
       quick_hotkey: "ctrl+alt+space",
       usage_stats: true,
+      sound: "windows",
+      custom_sound: null,
     }),
   ),
   initGlass: vi.fn((_on: (g: boolean) => void) => () => {}),
@@ -34,6 +44,8 @@ const mocks = vi.hoisted(() => ({
   setNotifications: vi.fn(async (_on: boolean) => {}),
   setPrivateNotifications: vi.fn(async (_on: boolean) => {}),
   setAlerts: vi.fn(async (_mode: string) => {}),
+  setReminderSound: vi.fn(async (_sound: string) => {}),
+  chooseReminderSound: vi.fn(async (): Promise<string | null> => null),
   setQuickHotkey: vi.fn(async (_h: string | null) => {}),
   setUsageStats: vi.fn(async (_on: boolean) => {}),
   track: vi.fn((_name: string, _props: object) => {}),
@@ -63,6 +75,8 @@ vi.mock("../shared/lib/glass", () => ({
   setGlass: mocks.setGlass,
   setNotifications: mocks.setNotifications,
   setAlerts: mocks.setAlerts,
+  setReminderSound: mocks.setReminderSound,
+  chooseReminderSound: mocks.chooseReminderSound,
   setPrivateNotifications: mocks.setPrivateNotifications,
   setQuickHotkey: mocks.setQuickHotkey,
 }));
@@ -424,6 +438,93 @@ describe("Reminders", () => {
     expect(toggle("Event notifications").disabled).toBe(true);
     expect(toggle("Hide titles").disabled).toBe(true);
     expect(select("Hard-to-miss alert").disabled).toBe(true);
+    expect(select("Reminder sound").disabled).toBe(true);
+  });
+
+  const SAVED = { notifications: true, private_notifications: false, alerts: "off", quick_hotkey: null };
+  const soundTexts = () => [...select("Reminder sound").options].map((o) => o.text);
+  const pickSound = (value: string) => fireEvent.change(select("Reminder sound"), { target: { value } });
+
+  it("the sound: the saved one is shown, a pick is saved, a failure brings the old one back", async () => {
+    mocks.readSettings.mockResolvedValueOnce({ ...SAVED, sound: "bell", custom_sound: null });
+    await show();
+    open("Reminders");
+    expect(select("Reminder sound").value).toBe("bell");
+    expect(soundTexts()).toEqual(["No sound", "Windows sound", "Chime", "Bell", "Marimba", "Choose a file…"]);
+    pickSound("chime");
+    expect(mocks.setReminderSound).toHaveBeenLastCalledWith("chime");
+    await act(async () => {});
+    expect(select("Reminder sound").value).toBe("chime");
+    mocks.setReminderSound.mockImplementationOnce(failing);
+    pickSound("off");
+    await error("Couldn't save the setting");
+    expect(select("Reminder sound").value).toBe("chime");
+    expect(mocks.chooseReminderSound).not.toHaveBeenCalled();
+  });
+
+  it("the sound: a new install has the Windows sound", async () => {
+    await show();
+    open("Reminders");
+    expect(select("Reminder sound").value).toBe("windows");
+  });
+
+  it("the sound: a chosen file becomes the sound and stays in the list", async () => {
+    await show();
+    open("Reminders");
+    mocks.chooseReminderSound.mockResolvedValueOnce("Bell tower.mp3");
+    pickSound("choose");
+    await waitFor(() => expect(select("Reminder sound").value).toBe("custom"));
+    expect(soundTexts()).toEqual(["No sound", "Windows sound", "Chime", "Bell", "Marimba", "Your file: Bell tower.mp3", "Choose a file…"]);
+    // the app saved and played the file itself
+    expect(mocks.setReminderSound).not.toHaveBeenCalled();
+    pickSound("marimba");
+    await act(async () => {});
+    expect(soundTexts()).toContain("Your file: Bell tower.mp3");
+    pickSound("custom");
+    expect(mocks.setReminderSound).toHaveBeenLastCalledWith("custom");
+    await act(async () => {});
+    expect(select("Reminder sound").value).toBe("custom");
+  });
+
+  it("the sound: a file chosen earlier is in the list after a restart", async () => {
+    mocks.readSettings.mockResolvedValueOnce({ ...SAVED, sound: "custom", custom_sound: "Gong.wav" });
+    await show();
+    open("Reminders");
+    expect(select("Reminder sound").value).toBe("custom");
+    expect(select("Reminder sound").selectedOptions[0].text).toBe("Your file: Gong.wav");
+  });
+
+  it("the sound: a closed file dialog changes nothing", async () => {
+    mocks.readSettings.mockResolvedValueOnce({ ...SAVED, sound: "bell", custom_sound: null });
+    await show();
+    open("Reminders");
+    mocks.chooseReminderSound.mockResolvedValueOnce(null);
+    pickSound("choose");
+    await act(async () => {});
+    expect(mocks.chooseReminderSound).toHaveBeenCalledTimes(1);
+    expect(select("Reminder sound").value).toBe("bell");
+    expect(soundTexts()).not.toContain("Your file: null");
+    expect(soundTexts()).toHaveLength(6);
+  });
+
+  it("the sound: a file too large or not a sound is refused with its reason", async () => {
+    mocks.readSettings.mockResolvedValueOnce({ ...SAVED, sound: "bell", custom_sound: null });
+    await show();
+    open("Reminders");
+    const refused = async (reason: unknown, text: string) => {
+      mocks.chooseReminderSound.mockImplementationOnce(() => Promise.reject(reason));
+      pickSound("choose");
+      await error(text);
+      expect(select("Reminder sound").value).toBe("bell");
+      expect(soundTexts()).toHaveLength(6);
+    };
+    await refused({ kind: "file_too_large", message: "x" }, "The file is larger than 5 MB");
+    await refused({ kind: "unsupported_file", message: "x" }, "This is not a WAV or MP3 sound file");
+    await refused({ kind: "other", message: "disk" }, "Couldn't save the setting");
+    await refused(new Error("no"), "Couldn't save the setting");
+    // the next pick clears the message
+    pickSound("chime");
+    await waitFor(() => expect(screen.queryByText("Couldn't save the setting")).toBeNull());
   });
 });
 

@@ -430,6 +430,16 @@ export const hi: Dict = {
     in: (span: string) => `${hiObliqueCase(span)} में`,
     ongoing: (span: string) => `चल रहा है, ${span} बाकी`,
   },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "रिमाइंडर की ध्वनि",
+    text: "इवेंट की सूचना और न छूटने वाले रिमाइंडर के साथ बजती है। अपनी फ़ाइल: 5 MB तक की WAV या MP3, पहले 30 सेकंड बजते हैं।",
+    names: { off: "कोई ध्वनि नहीं", windows: "Windows की ध्वनि", chime: "चाइम", bell: "घंटी", marimba: "मरिम्बा" },
+    custom: (name: string) => `अपनी फ़ाइल: ${name}`,
+    choose: "फ़ाइल चुनें…",
+    tooLarge: "फ़ाइल 5 MB से बड़ी है",
+    badFile: "यह WAV या MP3 ध्वनि फ़ाइल नहीं है",
+  },
   remind: {
     /** the "Reminder" field of the event form */
     label: "रिमाइंडर",

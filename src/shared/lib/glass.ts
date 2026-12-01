@@ -14,6 +14,10 @@ const setAttr = (enabled: boolean) => {
 /** Prominent reminder: off, video meetings only, all timed events */
 export type AlertMode = "off" | "calls" | "all";
 
+/** What plays with a notification and with the prominent reminder: nothing, the Windows notification sound,
+ *  a sound built into the app, or the user's own file (src-tauri/src/sound.rs) */
+export type ReminderSound = "off" | "windows" | "chime" | "bell" | "marimba" | "custom";
+
 export type AppSettings = {
   glass: boolean;
   notifications: boolean;
@@ -23,6 +27,9 @@ export type AppSettings = {
   quick_hotkey: string | null;
   /** anonymous usage statistics are sent (src-tauri/src/telemetry.rs) */
   usage_stats: boolean;
+  sound: ReminderSound;
+  /** name of the user's own sound file; null — none was chosen */
+  custom_sound: string | null;
 };
 
 const OFFLINE_SETTINGS: AppSettings = {
@@ -32,6 +39,8 @@ const OFFLINE_SETTINGS: AppSettings = {
   alerts: "off",
   quick_hotkey: DEFAULT_QUICK_HOTKEY,
   usage_stats: false,
+  sound: "windows",
+  custom_sound: null,
 };
 
 export const readSettings = async (): Promise<AppSettings> => {
@@ -51,6 +60,16 @@ export const setQuickHotkey = async (hotkey: string | null): Promise<void> => {
 export const setAlerts = async (mode: AlertMode): Promise<void> => {
   if (inTauri) await invoke("set_alerts", { mode });
 };
+
+/** The app saves the sound and plays it once, so the choice is heard */
+export const setReminderSound = async (sound: ReminderSound): Promise<void> => {
+  if (inTauri) await invoke("set_reminder_sound", { sound });
+};
+
+/** The app opens the file dialog, copies the chosen WAV or MP3 file and makes it the sound.
+ *  The file's name; null — the dialog was closed. A file too large or not a sound is an exception */
+export const chooseReminderSound = async (): Promise<string | null> =>
+  inTauri ? invoke<string | null>("choose_reminder_sound") : null;
 
 export const setPrivateNotifications = async (enabled: boolean): Promise<void> => {
   if (inTauri) await invoke("set_private_notifications", { enabled });
