@@ -98,9 +98,13 @@ impl State {
         self.queue.drain(..still_there);
     }
 
-    /// The switch was turned off: nothing waits to be sent any more; the install id stays for the day it is turned on again
-    fn forget_queue(&mut self) {
-        self.queue.clear();
+    /// The switch in Settings was used. That is an answer to the notice after an update too. Turned off:
+    /// nothing waits to be sent any more; the install id stays for the day it is turned on again
+    fn switch_set(&mut self, enabled: bool) {
+        self.notice_pending = false;
+        if !enabled {
+            self.queue.clear();
+        }
     }
 
     /// true once per UTC day
@@ -213,8 +217,14 @@ fn build_sends(app: &AppHandle) -> bool {
     sends(&app.config().identifier, cfg!(debug_assertions), config::has_build_client())
 }
 
+/// Whether an event may be queued and the queue sent: the build is one that sends, the switch is on,
+/// and the owner of an updated install has answered the notice
+fn may_send(build_sends: bool, switch_on: bool, notice_pending: bool) -> bool {
+    build_sends && switch_on && !notice_pending
+}
+
 fn enabled(app: &AppHandle) -> bool {
-    build_sends(app) && config::usage_stats_on(app) && !notice_pending(app)
+    may_send(build_sends(app), config::usage_stats_on(app), notice_pending(app))
 }
 
 /// The owner of an updated install has not answered the notice about statistics yet
@@ -267,11 +277,10 @@ pub fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
 /// The switch in Settings. Turning it off deletes the events that were waiting to be sent
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
     config::save_settings(app, config::load_settings(app).with_usage_stats(enabled))?;
-    if !enabled
-        && let Some(telemetry) = app.try_state::<Telemetry>()
+    if let Some(telemetry) = app.try_state::<Telemetry>()
         && let Ok(mut state) = telemetry.state.lock()
     {
-        state.forget_queue();
+        state.switch_set(enabled);
         save(app, &state);
     }
     Ok(())
@@ -508,10 +517,38 @@ mod tests {
         let id = state.install_id.clone();
         state.push(event("app_started", 1));
         state.push(event("sign_in_ok", 2));
-        state.forget_queue();
+        state.switch_set(false);
         assert!(state.queue.is_empty());
         assert!(state.batch().is_empty());
         assert_eq!(state.install_id, id);
+    }
+
+    #[test]
+    fn turning_the_switch_on_keeps_what_was_waiting() {
+        let mut state = State::new();
+        state.push(event("app_started", 1));
+        state.switch_set(true);
+        assert_eq!(state.queue.len(), 1);
+    }
+
+    #[test]
+    fn using_the_switch_in_settings_answers_the_notice_after_an_update() {
+        for enabled in [false, true] {
+            let mut state = State::new();
+            state.notice_pending = true;
+            state.switch_set(enabled);
+            assert!(!state.notice_pending, "switch set to {enabled}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_queued_or_sent_unless_the_build_sends_the_switch_is_on_and_the_notice_is_answered() {
+        assert!(may_send(true, true, false));
+        // a development build, the switch off, the notice still on screen
+        assert!(!may_send(false, true, false));
+        assert!(!may_send(true, false, false));
+        assert!(!may_send(true, true, true));
+        assert!(!may_send(false, false, true));
     }
 
     #[test]

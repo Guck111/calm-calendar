@@ -438,6 +438,8 @@ describe("Help: anonymous usage statistics", () => {
     fireEvent.click(stats());
     expect(mocks.setUsageStats).toHaveBeenLastCalledWith(false);
     expect(stats().checked).toBe(false);
+    // the main window takes its notice about statistics off the screen: the choice is made
+    await waitFor(() => expect(mocks.broadcast).toHaveBeenCalledWith("stats-notice-answered"));
     fireEvent.click(stats());
     expect(mocks.setUsageStats).toHaveBeenLastCalledWith(true);
     expect(stats().checked).toBe(true);
@@ -457,6 +459,7 @@ describe("Help: anonymous usage statistics", () => {
     fireEvent.click(stats());
     await error("Couldn't save the setting");
     expect(stats().checked).toBe(true);
+    expect(mocks.broadcast).not.toHaveBeenCalledWith("stats-notice-answered");
   });
 
   it("in a browser nothing is sent: the switch is off and locked", async () => {

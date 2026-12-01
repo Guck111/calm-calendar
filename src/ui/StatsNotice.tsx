@@ -1,5 +1,7 @@
 import { useUnit } from "effector-react";
-import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "../model/stats-notice";
+import { useEffect } from "react";
+import { $statsNoticeOpen, noticeAnsweredInSettings, noticeKept, noticeTurnedOff } from "../model/stats-notice";
+import { subscribe } from "../shared/api/bus";
 import { t } from "../shared/i18n";
 import { Button } from "./Button";
 // the same corner card as "What else Calm Calendar can do"
@@ -8,7 +10,11 @@ import s from "./Welcome.module.css";
 /** Once, after an update from a version without usage statistics. It has no close button: nothing is sent
  *  until one of the two answers is given */
 export const StatsNotice = () => {
-  const [open, keep, turnOff] = useUnit([$statsNoticeOpen, noticeKept, noticeTurnedOff]);
+  const [open, keep, turnOff, answeredInSettings] = useUnit([$statsNoticeOpen, noticeKept, noticeTurnedOff, noticeAnsweredInSettings]);
+  // only while the notice is on screen: the switch in the Settings window answers it too
+  useEffect(() => {
+    if (open) return subscribe("stats-notice-answered", () => answeredInSettings());
+  }, [open, answeredInSettings]);
   if (!open) return null;
   return (
     <aside className={s.card} aria-labelledby="stats-notice-title">

@@ -190,6 +190,38 @@ describe("POST /v1/events", () => {
     expect(await rows()).toEqual([]);
   });
 
+  it("stops reading a body of unknown length once it is over 16 KB", async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1;
+        if (sent > 1000) controller.close();
+        else controller.enqueue(new Uint8Array(1024).fill(120));
+      },
+    });
+    const request = new Request<unknown, IncomingRequestCfProperties>("https://stats.calmcalendar.co.uk/v1/events", {
+      method: "POST",
+      body: endless,
+    });
+    const response = await worker.fetch(request, env);
+    expect(response.status).toBe(413);
+    // 16 KB and a little more were taken, not the megabyte that was on offer
+    expect(sent).toBeLessThan(40);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("takes a body of exactly 16 KB", async () => {
+    const batch = JSON.stringify({ installId: INSTALL, events: [event()] });
+    const response = await send(batch + " ".repeat(16 * 1024 - batch.length));
+    expect(response.status).toBe(200);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("answers 400 to a request without a body", async () => {
+    const request = new Request<unknown, IncomingRequestCfProperties>("https://stats.calmcalendar.co.uk/v1/events", { method: "POST" });
+    expect((await worker.fetch(request, env)).status).toBe(400);
+  });
+
   it("answers 413 to a body over 16 KB", async () => {
     const response = await send({ installId: INSTALL, events: [event({ props: { via: "x".repeat(16 * 1024) } })] });
     expect(response.status).toBe(413);

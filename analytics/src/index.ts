@@ -35,15 +35,33 @@ async function store(db: D1Database, batch: Batch, country: string | null): Prom
   );
 }
 
+/** The body as text, or null when it is over the limit. A body that declares its size is refused without being
+ *  read; one that does not is read only up to the limit, and the rest is not taken */
+async function readBody(request: Request): Promise<string | null> {
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 async function ingest(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
     return new Response(null, { status: 405, headers: { allow: "POST" } });
   }
-  const tooLarge = () => json({ error: "too_large" }, 413);
-  // a body that declares its size is refused without being read
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return tooLarge();
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return tooLarge();
+  const text = await readBody(request);
+  if (text === null) return json({ error: "too_large" }, 413);
   const batch = parseBatch(parseJson(text), Date.now());
   if (!batch) return json({ error: "bad_request" }, 400);
   await store(env.DB, batch, countryOf(request));

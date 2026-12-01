@@ -371,8 +371,9 @@ pub fn run() {
                 std::env::consts::ARCH
             );
             app.manage(Auth::new(app.config().identifier.clone()));
-            // before the sign-in migration below writes the accounts file
-            let first_run = config::load_accounts(app.handle()).is_none();
+            // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
+            // but kept its one account elsewhere: an update from it is not a first run
+            let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
             telemetry::setup(app.handle(), first_run);
             autostart::setup(app.handle());
             // the old version's sign-in (single account) moves into the account list

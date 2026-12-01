@@ -8,6 +8,8 @@ import { appStarted } from "./auth";
 
 export const noticeKept = createEvent();
 export const noticeTurnedOff = createEvent();
+/** The switch in the Settings window was used while the notice was on screen: Rust already took that as the answer */
+export const noticeAnsweredInSettings = createEvent();
 
 export const checkNoticeFx = createEffect(readStatsNotice);
 export const turnOffFx = createEffect(() => setUsageStats(false));
@@ -15,7 +17,7 @@ export const answerFx = createEffect(answerStatsNotice);
 
 export const $statsNoticeOpen = createStore(false)
   .on(checkNoticeFx.doneData, (_, pending) => pending)
-  .reset([noticeKept, noticeTurnedOff]);
+  .reset([noticeKept, noticeTurnedOff, noticeAnsweredInSettings]);
 
 sample({ clock: appStarted, target: checkNoticeFx });
 sample({ clock: noticeKept, target: answerFx });

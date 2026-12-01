@@ -1,11 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $statsNoticeOpen, answerFx, turnOffFx } from "../model/stats-notice";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { StatsNotice } from "./StatsNotice";
+
+const bus = vi.hoisted(() => ({ listeners: new Map<string, () => void>() }));
+vi.mock("../shared/api/bus", async (real) => ({
+  ...(await real<object>()),
+  subscribe: (name: string, handler: () => void) => {
+    bus.listeners.set(name, handler);
+    return () => bus.listeners.delete(name);
+  },
+}));
 
 beforeEach(() => setLang("en"));
 afterEach(() => {
@@ -20,8 +29,8 @@ const show = (open = true) => {
     values: [[$statsNoticeOpen, open]] as never,
     handlers: [[turnOffFx, turnOff], [answerFx, answer]] as never,
   });
-  renderIn(scope, <StatsNotice />);
-  return { scope, turnOff, answer };
+  const view = renderIn(scope, <StatsNotice />);
+  return { scope, turnOff, answer, view };
 };
 
 const card = () => screen.queryByRole("complementary", { name: "Anonymous usage statistics" });
@@ -50,6 +59,21 @@ describe("notice about usage statistics", () => {
     await vi.waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
     expect(turnOff).not.toHaveBeenCalled();
     expect(card()).toBeNull();
+  });
+
+  it("goes away when the switch in the Settings window is used: the app already has the answer", async () => {
+    const { turnOff, answer } = show();
+    await act(async () => bus.listeners.get("stats-notice-answered")?.());
+    expect(card()).toBeNull();
+    expect(turnOff).not.toHaveBeenCalled();
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("stops listening to the Settings window when it leaves the screen", () => {
+    const { view } = show();
+    expect(bus.listeners.has("stats-notice-answered")).toBe(true);
+    view.unmount();
+    expect(bus.listeners.has("stats-notice-answered")).toBe(false);
   });
 
   it("Turn off closes it and turns statistics off", async () => {
