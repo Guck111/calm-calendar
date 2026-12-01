@@ -154,7 +154,7 @@ describe("new event drafts", () => {
     await allSettled(slotClicked, { scope, params: { start: new Date(2026, 10, 4, 14) } });
     expect(scope.getState($draft)).toEqual({
       calendarId: CAL, title: "", allDay: false, startDate: "2026-11-04", startTime: "14:00", endDate: "2026-11-04", endTime: "15:00",
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, location: "", description: "", recurrence: [], guests: [], addMeet: false, attachments: [],
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, location: "", description: "", recurrence: [], guests: [], addMeet: false, attachments: [], reminders: "default",
     });
     await allSettled(slotClicked, { scope, params: { start: new Date(2026, 10, 4), allDay: true } });
     expect(scope.getState($draft)).toMatchObject({ allDay: true, startDate: "2026-11-04", endDate: "2026-11-04" });

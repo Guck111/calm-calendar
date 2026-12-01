@@ -10,6 +10,7 @@
 
 use crate::error::{Error, Result};
 use crate::oauth::Feature;
+use crate::sound::Sound;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -232,6 +233,10 @@ pub struct Settings {
     pub quick_hotkey: Option<String>,
     /// anonymous usage statistics (telemetry.rs); on until the person turns it off
     pub usage_stats: bool,
+    /// what plays with a notification and with the prominent reminder window (sound.rs)
+    pub sound: Sound,
+    /// name of the user's own sound file, as it was when chosen; its copy lies in the settings folder
+    pub custom_sound: Option<String>,
 }
 
 /// Hotkeys to choose from in settings; the list is the same as in src/shared/lib/hotkeys.ts
@@ -276,6 +281,8 @@ impl Default for Settings {
             alerts: AlertMode::Off,
             quick_hotkey: Some(QUICK_HOTKEYS[0].to_owned()),
             usage_stats: true,
+            sound: Sound::Windows,
+            custom_sound: None,
         }
     }
 }
@@ -327,6 +334,20 @@ mod tests {
         assert_eq!(s.alerts, AlertMode::Off);
         let s: Settings = serde_json::from_str(r#"{"alerts":"calls"}"#).unwrap();
         assert_eq!(s.alerts, AlertMode::Calls);
+    }
+
+    #[test]
+    fn old_settings_files_keep_the_windows_sound_and_a_chosen_one_is_read_back() {
+        let s: Settings = serde_json::from_str(r#"{"glass":false,"notifications":true}"#).unwrap();
+        assert_eq!(s.sound, Sound::Windows);
+        assert_eq!(s.custom_sound, None);
+        let s: Settings = serde_json::from_str(r#"{"sound":"custom","custom_sound":"Bell tower.mp3"}"#).unwrap();
+        assert_eq!(s.sound, Sound::Custom);
+        assert_eq!(s.custom_sound.as_deref(), Some("Bell tower.mp3"));
+        let saved = serde_json::to_string(&Settings { sound: Sound::Chime, ..s }).unwrap();
+        assert!(saved.contains(r#""sound":"chime""#) && saved.contains(r#""custom_sound":"Bell tower.mp3""#));
+        let first_run = Settings::default();
+        assert_eq!((first_run.sound, first_run.custom_sound), (Sound::Windows, None));
     }
 
     #[test]

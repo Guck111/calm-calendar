@@ -316,6 +316,57 @@ describe("event form", () => {
     expect(screen.queryByText("Travel time")).toBeNull();
   });
 
+  const reminderRows = () => screen.getAllByRole("combobox", { name: "Reminder" }) as HTMLSelectElement[];
+  const reminderTexts = () => reminderRows().map((row) => row.selectedOptions[0].textContent);
+
+  it("reminders: the event's own are listed and a changed list is saved, email ones stay with it", async () => {
+    const { saves } = await opened({ reminders: [30, 1440], emailReminders: [60] });
+    fireEvent.click(button("Edit"));
+    expect(reminderTexts()).toEqual(["30 minutes before", "1 day before"]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove the reminder" })[0]);
+    fireEvent.click(button("Add a reminder"));
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(saves).toHaveBeenCalledTimes(1));
+    expect(saves.mock.calls[0][0].draft).toMatchObject({ reminders: [1440, 10], emailReminders: [60] });
+  });
+
+  it("reminders: a new event names the calendar's; all day offers a day and a time instead", async () => {
+    const personal = calendar(MINE, { name: "Personal", defaultReminders: [10] });
+    const { saves } = await created({ calendars: [personal, ...CALENDARS.slice(1)] });
+    expect(reminderTexts()).toEqual(["As in the calendar (10 minutes before)"]);
+    fireEvent.change(reminderRows()[0], { target: { value: "30" } });
+    expect(reminderTexts()).toEqual(["30 minutes before"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "All day" }));
+    expect(reminderTexts()).toEqual(["As in the calendar"]);
+    fireEvent.change(reminderRows()[0], { target: { value: "900" } });
+    expect(reminderTexts()[0]).toMatch(/^1 day before, at 0?9:00/);
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(saves).toHaveBeenCalledTimes(1));
+    expect(saves.mock.calls[0][0].draft).toMatchObject({ allDay: true, reminders: [900] });
+  });
+
+  it("reminders: an all-day event reminded on the day itself is saved after another change", async () => {
+    const { saves } = await opened({ allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), reminders: [0] });
+    fireEvent.click(button("Edit"));
+    type(screen.getByPlaceholderText("Title"), "Birthday");
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(saves).toHaveBeenCalledTimes(1));
+    expect(saves.mock.calls[0][0].draft).toMatchObject({ title: "Birthday", reminders: [0] });
+  });
+
+  it("reminders: with five email ones there is no room for another", async () => {
+    await opened({ reminders: [], emailReminders: [10, 30, 60, 120, 1440] });
+    fireEvent.click(button("Edit"));
+    expect([...reminderRows()[0].options].map((o) => o.textContent)).toEqual(["As in the calendar", "No reminder"]);
+  });
+
+  it("reminders: email ones count towards Google's five", async () => {
+    await opened({ reminders: [0, 5, 10], emailReminders: [60, 1440] });
+    fireEvent.click(button("Edit"));
+    expect(reminderRows()).toHaveLength(3);
+    noButton("Add a reminder");
+  });
+
   it("calendars of several accounts are grouped by account", async () => {
     const { saves } = await created({ accounts: [ME, WORK] });
     const select = screen.getAllByRole("combobox")[1] as HTMLSelectElement;

@@ -264,7 +264,7 @@ export const hi: Dict = {
     glassWindowsOnly: "सिर्फ़ Windows पर काम करता है।",
     notifications: "इवेंट की सूचनाएँ",
     notificationsText:
-      "Google Calendar के रिमाइंडर के अनुसार: समय Google में इवेंट पर या कैलेंडर की डिफ़ॉल्ट सेटिंग में तय करें।",
+      "इवेंट के रिमाइंडर के अनुसार: समय इवेंट के फ़ॉर्म में या Google में कैलेंडर की डिफ़ॉल्ट सेटिंग के रूप में तय करें।",
     privateNotifications: "सूचनाओं में शीर्षक छिपाएँ",
     privateText:
       "शीर्षक की जगह “इवेंट” और समय दिखाता है। तब काम का है जब Windows लॉक स्क्रीन पर सूचनाएँ दिखाता है।",
@@ -429,6 +429,32 @@ export const hi: Dict = {
     span: (h: number, m: number) => (!h ? `${m} मिनट` : m ? `${hiHours(h)} ${m} मिनट` : hiHours(h)),
     in: (span: string) => `${hiObliqueCase(span)} में`,
     ongoing: (span: string) => `चल रहा है, ${span} बाकी`,
+  },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "रिमाइंडर की ध्वनि",
+    text: "इवेंट की सूचना और न छूटने वाले रिमाइंडर के साथ बजती है। अपनी फ़ाइल: 5 MB तक की WAV या MP3, पहले 30 सेकंड बजते हैं।",
+    names: { off: "कोई ध्वनि नहीं", windows: "Windows की ध्वनि", chime: "चाइम", bell: "घंटी", marimba: "मरिम्बा" },
+    custom: (name: string) => `अपनी फ़ाइल: ${name}`,
+    choose: "फ़ाइल चुनें…",
+    tooLarge: "फ़ाइल 5 MB से बड़ी है",
+    badFile: "यह WAV या MP3 ध्वनि फ़ाइल नहीं है",
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "रिमाइंडर",
+    calendarDefault: "कैलेंडर के अनुसार",
+    none: "कोई रिमाइंडर नहीं",
+    atStart: "शुरू होते समय",
+    before: (span: string) => `${span} पहले`,
+    beforeAt: (span: string, time: string) => `${span} पहले, ${time} बजे`,
+    sameDayAt: (time: string) => `उसी दिन, ${time} बजे`,
+    add: "रिमाइंडर जोड़ें",
+    remove: "रिमाइंडर हटाएँ",
+    amount: "कितना पहले",
+    unit: "समय की इकाई",
+    daysBefore: "कितने दिन पहले",
+    time: "समय",
   },
   reminders: {
     startsNow: "अभी शुरू हो रहा है",

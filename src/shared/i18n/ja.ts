@@ -261,7 +261,7 @@ export const ja: Dict = {
     glassWindowsOnly: "Windows でのみ使えます。",
     notifications: "予定の通知",
     notificationsText:
-      "Google カレンダーのリマインダーに従います。時間は Google で、予定ごとまたはカレンダーの既定として設定してください。",
+      "予定の通知設定に従います。時間は予定のフォームで、またはカレンダーの既定として Google で設定してください。",
     privateNotifications: "通知でタイトルを隠す",
     privateText:
       "タイトルの代わりに「予定」と時刻を表示します。ロック画面に通知が出る場合に便利です。",
@@ -426,6 +426,32 @@ export const ja: Dict = {
     span: (h: number, m: number) => (!h ? `${m}分` : m ? `${h}時間${m}分` : `${h}時間`),
     in: (span: string) => `${span}後`,
     ongoing: (span: string) => `進行中、残り${span}`,
+  },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "通知音",
+    text: "予定の通知と目立つ通知と一緒に鳴ります。自分のファイル: 5 MB までの WAV または MP3。最初の 30 秒が再生されます。",
+    names: { off: "音なし", windows: "Windows の音", chime: "チャイム", bell: "ベル", marimba: "マリンバ" },
+    custom: (name: string) => `自分のファイル: ${name}`,
+    choose: "ファイルを選択…",
+    tooLarge: "ファイルが 5 MB を超えています",
+    badFile: "WAV または MP3 の音声ファイルではありません",
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "通知",
+    calendarDefault: "カレンダーの設定どおり",
+    none: "通知なし",
+    atStart: "開始時",
+    before: (span: string) => `${span}前`,
+    beforeAt: (span: string, time: string) => `${span}前の${time}`,
+    sameDayAt: (time: string) => `当日の${time}`,
+    add: "通知を追加",
+    remove: "通知を削除",
+    amount: "どれくらい前か",
+    unit: "時間の単位",
+    daysBefore: "何日前か",
+    time: "時刻",
   },
   reminders: {
     startsNow: "まもなく開始",

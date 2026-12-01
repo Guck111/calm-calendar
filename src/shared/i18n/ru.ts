@@ -295,7 +295,7 @@ export const ru = {
     glassWindowsOnly: "Работает только в Windows.",
     notifications: "Уведомления о событиях",
     notificationsText:
-      "По напоминаниям из Google Календаря: время задаётся в Google у события или у календаря по умолчанию.",
+      "По напоминаниям события: время задаётся в форме события или у календаря по умолчанию в Google.",
     privateNotifications: "Скрывать названия в уведомлениях",
     privateText:
       "Вместо названия — «Событие» и время. Пригодится, если Windows показывает уведомления на экране блокировки.",
@@ -461,6 +461,32 @@ export const ru = {
     span: (h: number, m: number) => (!h ? `${m} мин` : m ? `${h} ч ${m} мин` : `${h} ч`),
     in: (span: string) => `через ${span}`,
     ongoing: (span: string) => `идёт, ещё ${span}`,
+  },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Звук напоминания",
+    text: "Играет вместе с уведомлением о событии и с заметным напоминанием. Свой файл: WAV или MP3 до 5 МБ, звучат первые 30 секунд.",
+    names: { off: "Без звука", windows: "Звук Windows", chime: "Перезвон", bell: "Колокольчик", marimba: "Маримба" },
+    custom: (name: string) => `Свой файл: ${name}`,
+    choose: "Выбрать файл…",
+    tooLarge: "Файл больше 5 МБ",
+    badFile: "Это не звуковой файл WAV или MP3",
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "Напоминание",
+    calendarDefault: "Как в календаре",
+    none: "Без напоминания",
+    atStart: "В момент начала",
+    before: (span: string) => `${span} до начала`,
+    beforeAt: (span: string, time: string) => `${span} до начала, в ${time}`,
+    sameDayAt: (time: string) => `В день события, в ${time}`,
+    add: "Добавить напоминание",
+    remove: "Убрать напоминание",
+    amount: "За сколько до начала",
+    unit: "Единица времени",
+    daysBefore: "За сколько дней",
+    time: "Время",
   },
   reminders: {
     startsNow: "Начинается сейчас",

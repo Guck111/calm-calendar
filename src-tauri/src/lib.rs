@@ -11,6 +11,7 @@ mod oauth;
 mod quick;
 mod reminders;
 mod settings;
+mod sound;
 mod store;
 mod telemetry;
 #[cfg(windows)]
@@ -180,6 +181,8 @@ async fn open_settings(app: AppHandle) {
 /// Close the settings window (cross or Esc in it)
 #[tauri::command]
 fn close_settings(app: AppHandle) {
+    // a sound being tried out must not play on after the settings are gone
+    app.state::<sound::Player>().stop();
     settings::close(&app);
 }
 
@@ -282,6 +285,40 @@ fn set_alerts(app: AppHandle, mode: config::AlertMode) -> Result<()> {
     config::save_settings(&app, settings)
 }
 
+/// The reminder sound chosen in the settings: saved and played once, so the choice is heard
+#[tauri::command]
+async fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
+    let settings = config::Settings { sound, ..config::load_settings(&app) };
+    if sound == sound::Sound::Custom && settings.custom_sound.is_none() {
+        return Err(error::Error::UnsupportedFile);
+    }
+    config::save_settings(&app, settings.clone())?;
+    sound::preview(&app, &settings);
+    Ok(())
+}
+
+/// "Choose a file" for the reminder sound: the system dialog picks a WAV or MP3 file, its copy goes to the settings
+/// folder and becomes the sound. Returns the file's name; None — the dialog was closed without a choice
+#[tauri::command]
+async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> Result<Option<String>> {
+    let Some(path) = sound::pick_file(&app, &window).await else {
+        return Ok(None);
+    };
+    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let what = format!("reminder sound ({})", drive::describe(&path, size));
+    let stored = sound::store_custom(&config::config_dir(&app)?, &path);
+    match &stored {
+        Ok(_) => log::info!("{what}: chosen"),
+        Err(e) => logging::command_failed(&what, e),
+    }
+    let name = stored?;
+    let settings =
+        config::Settings { sound: sound::Sound::Custom, custom_sound: Some(name.clone()), ..config::load_settings(&app) };
+    config::save_settings(&app, settings.clone())?;
+    sound::preview(&app, &settings);
+    Ok(Some(name))
+}
+
 /// Reminders currently in the window on top of all windows
 #[tauri::command]
 async fn get_alerts(reminders: State<'_, reminders::Reminders>) -> Result<Vec<reminders::Reminder>> {
@@ -290,6 +327,7 @@ async fn get_alerts(reminders: State<'_, reminders::Reminders>) -> Result<Vec<re
 
 #[tauri::command]
 async fn dismiss_alert(app: AppHandle, reminders: State<'_, reminders::Reminders>, key: String) -> Result<()> {
+    app.state::<sound::Player>().stop();
     let empty = reminders.dismiss(&key).await;
     desktop::alerts_changed(&app, empty);
     Ok(())
@@ -303,6 +341,7 @@ async fn snooze_alert(
     key: String,
     minutes: i64,
 ) -> Result<()> {
+    app.state::<sound::Player>().stop();
     let empty = reminders.snooze(&key, minutes).await;
     desktop::alerts_changed(&app, empty);
     Ok(())
@@ -361,6 +400,7 @@ pub fn run() {
                 .build(),
         )
         .manage(reminders::Reminders::default())
+        .manage(sound::Player::default())
         .manage(desktop::TrayItems::default())
         .manage(desktop::AgendaHidden::default())
         .setup(|app| {
@@ -408,6 +448,7 @@ pub fn run() {
             {
                 let app = window.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
+                    app.state::<sound::Player>().stop();
                     app.state::<reminders::Reminders>().dismiss_all().await;
                 });
             }
@@ -432,6 +473,8 @@ pub fn run() {
             set_language,
             schedule_reminders,
             set_alerts,
+            set_reminder_sound,
+            choose_reminder_sound,
             get_alerts,
             dismiss_alert,
             snooze_alert,

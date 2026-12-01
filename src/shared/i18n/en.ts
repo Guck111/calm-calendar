@@ -266,7 +266,7 @@ export const en: Dict = {
     glassWindowsOnly: "Works on Windows only.",
     notifications: "Event notifications",
     notificationsText:
-      "Based on Google Calendar reminders: set the time in Google on the event or as the calendar default.",
+      "Based on the event's reminders: set the time in the event form, or as the calendar default in Google.",
     privateNotifications: "Hide titles in notifications",
     privateText:
       "Shows \"Event\" and the time instead of the title. Useful when Windows shows notifications on the lock screen.",
@@ -431,6 +431,32 @@ export const en: Dict = {
     span: (h: number, m: number) => (!h ? `${m} min` : m ? `${h} h ${m} min` : `${h} h`),
     in: (span: string) => `in ${span}`,
     ongoing: (span: string) => `now, ${span} left`,
+  },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Reminder sound",
+    text: "Plays with an event notification and with the hard-to-miss alert. Your own file: WAV or MP3 up to 5 MB, the first 30 seconds are played.",
+    names: { off: "No sound", windows: "Windows sound", chime: "Chime", bell: "Bell", marimba: "Marimba" },
+    custom: (name: string) => `Your file: ${name}`,
+    choose: "Choose a file…",
+    tooLarge: "The file is larger than 5 MB",
+    badFile: "This is not a WAV or MP3 sound file",
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "Reminder",
+    calendarDefault: "As in the calendar",
+    none: "No reminder",
+    atStart: "At the start",
+    before: (span: string) => `${span} before`,
+    beforeAt: (span: string, time: string) => `${span} before, at ${time}`,
+    sameDayAt: (time: string) => `On the day, at ${time}`,
+    add: "Add a reminder",
+    remove: "Remove the reminder",
+    amount: "How long before",
+    unit: "Unit of time",
+    daysBefore: "Days before",
+    time: "Time",
   },
   reminders: {
     startsNow: "Starting now",

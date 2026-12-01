@@ -49,6 +49,8 @@ const OFFLINE = {
   alerts: "off",
   quick_hotkey: DEFAULT_QUICK_HOTKEY,
   usage_stats: false,
+  sound: "windows",
+  custom_sound: null,
 };
 
 // mockClear, not mockReset: after a reset a throwing implementation fails the test (vitest 5)
@@ -122,6 +124,34 @@ describe("changing the settings", () => {
       ["set_notifications", { enabled: false }],
       ["set_autostart", { enabled: true }],
     ]);
+  });
+
+  it("the reminder sound: a choice is saved by the app, which also plays it", async () => {
+    await load();
+    await glass.setReminderSound("bell");
+    await glass.setReminderSound("custom");
+    expect(mocks.invoke.mock.calls).toEqual([
+      ["set_reminder_sound", { sound: "bell" }],
+      ["set_reminder_sound", { sound: "custom" }],
+    ]);
+  });
+
+  it("the user's own sound file: the app opens the dialog and tells the name of the file, or nothing", async () => {
+    await load();
+    mocks.invoke.mockResolvedValue("Bell tower.mp3");
+    expect(await glass.chooseReminderSound()).toBe("Bell tower.mp3");
+    expect(mocks.invoke.mock.calls).toEqual([["choose_reminder_sound"]]);
+    mocks.invoke.mockResolvedValue(null);
+    expect(await glass.chooseReminderSound()).toBeNull();
+    fail("too large");
+    await expect(glass.chooseReminderSound()).rejects.toThrow("too large");
+  });
+
+  it("in a browser there is no sound to choose", async () => {
+    const browser = await load({ tauri: false });
+    await browser.setReminderSound("bell");
+    expect(await browser.chooseReminderSound()).toBeNull();
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
   it("a taken hotkey fails and says so", async () => {

@@ -289,7 +289,7 @@ export const uk: Dict = {
     glassWindowsOnly: "Працює лише у Windows.",
     notifications: "Сповіщення про події",
     notificationsText:
-      "За нагадуваннями з Google Календаря: час задається в Google для події або для календаря за замовчуванням.",
+      "За нагадуваннями події: час задається у формі події або для календаря за замовчуванням у Google.",
     privateNotifications: "Приховувати назви в сповіщеннях",
     privateText:
       "Замість назви — «Подія» і час. Знадобиться, якщо Windows показує сповіщення на екрані блокування.",
@@ -454,6 +454,32 @@ export const uk: Dict = {
     span: (h: number, m: number) => (!h ? `${m} хв` : m ? `${h} год ${m} хв` : `${h} год`),
     in: (span: string) => `через ${span}`,
     ongoing: (span: string) => `триває, ще ${span}`,
+  },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Звук нагадування",
+    text: "Грає разом зі сповіщенням про подію та з помітним нагадуванням. Свій файл: WAV або MP3 до 5 МБ, звучать перші 30 секунд.",
+    names: { off: "Без звуку", windows: "Звук Windows", chime: "Передзвін", bell: "Дзвіночок", marimba: "Маримба" },
+    custom: (name: string) => `Свій файл: ${name}`,
+    choose: "Вибрати файл…",
+    tooLarge: "Файл більший за 5 МБ",
+    badFile: "Це не звуковий файл WAV або MP3",
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "Нагадування",
+    calendarDefault: "Як у календарі",
+    none: "Без нагадування",
+    atStart: "У момент початку",
+    before: (span: string) => `${span} до початку`,
+    beforeAt: (span: string, time: string) => `${span} до початку, о ${time}`,
+    sameDayAt: (time: string) => `У день події, о ${time}`,
+    add: "Додати нагадування",
+    remove: "Прибрати нагадування",
+    amount: "За скільки до початку",
+    unit: "Одиниця часу",
+    daysBefore: "За скільки днів",
+    time: "Час",
   },
   reminders: {
     startsNow: "Починається зараз",

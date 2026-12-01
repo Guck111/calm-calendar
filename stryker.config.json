@@ -25,6 +25,7 @@
     "src/ui/MonthView.tsx",
     "src/ui/QuickAdd.tsx",
     "src/ui/RateCard.tsx",
+    "src/ui/ReminderField.tsx",
     "src/ui/RepeatField.tsx",
     "src/ui/ScheduleView.tsx",
     "src/ui/Search.tsx",

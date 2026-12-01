@@ -16,8 +16,10 @@ pub enum Error {
     MissingScope,
     #[error("The account has not given the permission for this")]
     NoAccess,
-    #[error("The file is too large to attach")]
+    #[error("The file is too large")]
     FileTooLarge,
+    #[error("The file is not a WAV or MP3 sound")]
+    UnsupportedFile,
     // the UI parses "403: text" and writes its own message with the code
     #[error("{status}: {message}")]
     Google { status: u16, message: String },
@@ -38,6 +40,7 @@ impl Error {
             Error::MissingScope => "missing_scope",
             Error::NoAccess => "no_access",
             Error::FileTooLarge => "file_too_large",
+            Error::UnsupportedFile => "unsupported_file",
             Error::Google { .. } => "google",
             Error::Network(_) => "network",
             Error::Other(_) => "other",
@@ -102,6 +105,7 @@ mod tests {
             (Error::MissingScope, "missing_scope"),
             (Error::NoAccess, "no_access"),
             (Error::FileTooLarge, "file_too_large"),
+            (Error::UnsupportedFile, "unsupported_file"),
             (Error::Google { status: 403, message: "x".into() }, "google"),
             (Error::Network("x".into()), "network"),
             (Error::Other("x".into()), "other"),

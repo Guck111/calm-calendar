@@ -165,9 +165,10 @@ impl Reminders {
     async fn fire_due(&self, app: &AppHandle) -> Option<i64> {
         let settings = crate::config::load_settings(app);
         let pass = self.take_due(now_ms(), settings.alerts).await;
+        let silent = settings.sound.silences_toast();
         for r in &pass.notifications {
             let (title, body) = notification_text(r, settings.private_notifications);
-            if !show_with_link(app, r, title, body) {
+            if !show_toast(app, r, title, body, silent) {
                 let _ = app.notification().builder().title(title).body(body).show();
             }
         }
@@ -175,6 +176,7 @@ impl Reminders {
             crate::desktop::show_alert(app);
             crate::telemetry::track(app, "alert_shown", &[]);
         }
+        crate::sound::reminder_fired(app, &settings, !pass.notifications.is_empty(), pass.alerted);
         pass.next
     }
 }
@@ -200,16 +202,21 @@ fn sleep_time(next: Option<i64>, now: i64) -> Duration {
     next.map(|at| Duration::from_millis((at - now).max(0) as u64)).unwrap_or(MAX_SLEEP).min(MAX_SLEEP)
 }
 
-/// A notification with a "Join" button if the event has a video meeting. false — show a regular one
+/// The "Join" button of a notification: only for an event with a video meeting
+fn join_action(r: &Reminder) -> Option<(&str, &str)> {
+    Some((r.join_label.as_deref()?, r.url.as_deref()?))
+}
+
+/// Our own notification: with a "Join" button for a video meeting, silent when the sound is not left to Windows.
+/// false — it could not be shown, the notification plugin shows a plain one
 #[cfg(windows)]
-fn show_with_link(app: &AppHandle, r: &Reminder, title: &str, body: &str) -> bool {
-    let (Some(url), Some(label)) = (&r.url, &r.join_label) else { return false };
+fn show_toast(app: &AppHandle, r: &Reminder, title: &str, body: &str, silent: bool) -> bool {
     let identifier = &app.config().identifier;
-    crate::toast::show_with_link(identifier, title, body, label, url).is_ok()
+    crate::toast::show(identifier, title, body, join_action(r), silent).is_ok()
 }
 
 #[cfg(not(windows))]
-fn show_with_link(_: &AppHandle, _: &Reminder, _: &str, _: &str) -> bool {
+fn show_toast(_: &AppHandle, _: &Reminder, _: &str, _: &str, _: bool) -> bool {
     false
 }
 
@@ -238,6 +245,7 @@ async fn demo_alert(app: &AppHandle) {
     };
     app.state::<Reminders>().open.lock().await.push(demo);
     crate::desktop::show_alert(app);
+    crate::sound::reminder_fired(app, &crate::config::load_settings(app), false, true);
     log::info!("demo alert shown");
 }
 
@@ -291,6 +299,15 @@ mod tests {
         .unwrap();
         assert_eq!(with_link[0].join_label.as_deref(), Some("Join"));
         let _ = r("x", 0);
+    }
+
+    #[test]
+    fn the_join_button_needs_both_the_link_and_its_label() {
+        let call = Reminder { url: Some("https://meet.google.com/abc".into()), join_label: Some("Join".into()), ..r("a", 0) };
+        assert_eq!(join_action(&call), Some(("Join", "https://meet.google.com/abc")));
+        assert_eq!(join_action(&Reminder { join_label: None, ..call.clone() }), None);
+        assert_eq!(join_action(&Reminder { url: None, ..call }), None);
+        assert_eq!(join_action(&r("a", 0)), None);
     }
 
     #[test]

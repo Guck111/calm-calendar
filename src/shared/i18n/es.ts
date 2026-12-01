@@ -269,7 +269,7 @@ export const es: Dict = {
     glassWindowsOnly: "Solo funciona en Windows.",
     notifications: "Notificaciones de eventos",
     notificationsText:
-      "Según los recordatorios de Google Calendar: la hora se configura en Google, en el evento o como predeterminada del calendario.",
+      "Según los recordatorios del evento: la hora se configura en el formulario del evento o como predeterminada del calendario en Google.",
     privateNotifications: "Ocultar títulos en las notificaciones",
     privateText:
       "Muestra «Evento» y la hora en lugar del título. Útil si Windows muestra notificaciones en la pantalla de bloqueo.",
@@ -434,6 +434,32 @@ export const es: Dict = {
     span: (h: number, m: number) => (!h ? `${m} min` : m ? `${h} h ${m} min` : `${h} h`),
     in: (span: string) => `en ${span}`,
     ongoing: (span: string) => `ahora, quedan ${span}`,
+  },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "Sonido del recordatorio",
+    text: "Suena con la notificación de un evento y con el aviso destacado. Tu archivo: WAV o MP3 de hasta 5 MB; se reproducen los primeros 30 segundos.",
+    names: { off: "Sin sonido", windows: "Sonido de Windows", chime: "Carillón", bell: "Campana", marimba: "Marimba" },
+    custom: (name: string) => `Tu archivo: ${name}`,
+    choose: "Elegir un archivo…",
+    tooLarge: "El archivo supera los 5 MB",
+    badFile: "No es un archivo de sonido WAV o MP3",
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "Recordatorio",
+    calendarDefault: "Como en el calendario",
+    none: "Sin recordatorio",
+    atStart: "Al empezar",
+    before: (span: string) => `${span} antes`,
+    beforeAt: (span: string, time: string) => `${span} antes, a las ${time}`,
+    sameDayAt: (time: string) => `El mismo día, a las ${time}`,
+    add: "Añadir recordatorio",
+    remove: "Quitar el recordatorio",
+    amount: "Cuánto antes",
+    unit: "Unidad de tiempo",
+    daysBefore: "Días antes",
+    time: "Hora",
   },
   reminders: {
     startsNow: "Empieza ahora",

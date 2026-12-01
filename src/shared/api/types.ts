@@ -63,6 +63,8 @@ export type CalendarEvent = {
   originalStart?: EventTime;
   /** minutes before start; "default" — as set on the calendar */
   reminders?: number[] | "default";
+  /** email reminders of the event, minutes before start: not shown, sent back to Google on save */
+  emailReminders?: number[];
   /** travel time to the event, minutes; stored in the event's hidden fields in Google */
   travelMinutes?: number;
   /** meeting attendees; none — a meeting without guests */
@@ -138,6 +140,10 @@ export type EventDraft = {
   attachments?: Attachment[];
   /** the attachment list was changed: only then it goes to Google */
   attachmentsChanged?: boolean;
+  /** popup reminders, minutes before start; "default" — as set on the calendar; undefined — leave alone */
+  reminders?: number[] | "default";
+  /** the event's email reminders: the form doesn't show them, a save keeps them */
+  emailReminders?: number[];
   /** request body fields (JSON) when the existing event was opened; on save only changed fields are sent */
   baseline?: Record<string, string>;
 };
@@ -167,6 +173,7 @@ export type AppErrorKind =
   | "missing_scope"
   | "no_access"
   | "file_too_large"
+  | "unsupported_file"
   | "google"
   | "network"
   | "other";

@@ -2,6 +2,10 @@
 import type { Dict } from "./ru";
 import type { Freq } from "../lib/rrule";
 
+/** «قبل» takes the genitive. Intl writes two units as one word in the nominative («يومان», «دقيقتان»):
+ *  after «قبل» it is «يومين», «دقيقتين». No other form of the units ends in «ان» */
+const genitive = (span: string): string => span.replace(/ان$/, "ين");
+
 /** «بعد يومين», «بعد 3 أيام», «بعد 11 يومًا» — Arabic numerals require different forms */
 const days = (d: number): string => {
   if (d === 1) return "يوم واحد";
@@ -281,7 +285,7 @@ export const ar: Dict = {
     glassPower: "قد يوقف Windows الضبابية في وضع توفير الطاقة.",
     glassWindowsOnly: "يعمل على Windows فقط.",
     notifications: "إشعارات الأحداث",
-    notificationsText: "حسب تذكيرات تقويم Google: اضبط الوقت في Google على الحدث أو كإعداد افتراضي للتقويم.",
+    notificationsText: "حسب تذكيرات الحدث: اضبط الوقت في نموذج الحدث أو كإعداد افتراضي للتقويم في Google.",
     privateNotifications: "إخفاء العناوين في الإشعارات",
     privateText: "يعرض «حدث» والوقت بدل العنوان. مفيد إذا كان Windows يعرض الإشعارات على شاشة القفل.",
     secondZone: "منطقة زمنية ثانية",
@@ -446,6 +450,32 @@ export const ar: Dict = {
     span: (h: number, m: number) => (!h ? `${m} د` : m ? `${h} س ${m} د` : `${h} س`),
     in: (span: string) => `بعد ${span}`,
     ongoing: (span: string) => `جارٍ الآن، متبقٍّ ${span}`,
+  },
+  sound: {
+    /** the reminder sound in the settings */
+    label: "صوت التذكير",
+    text: "يُشغَّل مع إشعار الحدث ومع التنبيه الذي لا يفوتك. ملفك: WAV أو MP3 حتى 5 ميغابايت، وتُشغَّل أول 30 ثانية.",
+    names: { off: "بدون صوت", windows: "صوت Windows", chime: "رنين", bell: "جرس", marimba: "ماريمبا" },
+    custom: (name: string) => `ملفك: ${name}`,
+    choose: "اختيار ملف…",
+    tooLarge: "حجم الملف يتجاوز 5 ميغابايت",
+    badFile: "هذا ليس ملف صوت WAV أو MP3",
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "التذكير",
+    calendarDefault: "كما في التقويم",
+    none: "بدون تذكير",
+    atStart: "عند البدء",
+    before: (span: string) => `قبل ${genitive(span)}`,
+    beforeAt: (span: string, time: string) => `قبل ${genitive(span)}، الساعة ${time}`,
+    sameDayAt: (time: string) => `في يوم الحدث، الساعة ${time}`,
+    add: "إضافة تذكير",
+    remove: "إزالة التذكير",
+    amount: "المدة قبل البدء",
+    unit: "وحدة الوقت",
+    daysBefore: "عدد الأيام قبل الحدث",
+    time: "الوقت",
   },
   reminders: {
     startsNow: "يبدأ الآن",
