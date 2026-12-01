@@ -33,6 +33,8 @@ import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
 import { TimeZoneSelect } from "./TimeZoneSelect";
 import { describeRule, parseRecurrence } from "../shared/lib/rrule";
 import { RepeatField } from "./RepeatField";
+import { ReminderField } from "./ReminderField";
+import { MAX_REMINDERS } from "../shared/lib/reminder-options";
 import { Button, cx } from "./Button";
 import { ChevronRight, Close, External, MapPin, Paperclip, Video, Warning } from "./icons";
 import { MAX_ATTACHMENTS, parseDriveLink } from "../shared/lib/attachments";
@@ -782,6 +784,14 @@ const EventForm = () => {
           />
         )}
       </Field>
+
+      <ReminderField
+        value={draft.reminders ?? "default"}
+        allDay={draft.allDay}
+        calendarDefaults={byId.get(draft.calendarId)?.defaultReminders ?? []}
+        max={MAX_REMINDERS - (draft.emailReminders?.length ?? 0)}
+        onChange={(reminders) => change({ reminders })}
+      />
 
       <Field label={t.common.location}>
         <input value={draft.location} onChange={(e) => change({ location: e.target.value })} />

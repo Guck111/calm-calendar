@@ -269,7 +269,7 @@ export const fr: Dict = {
     glassWindowsOnly: "Fonctionne uniquement sous Windows.",
     notifications: "Notifications d’événements",
     notificationsText:
-      "D’après les rappels de Google Agenda : réglez l’heure dans Google, sur l’événement ou par défaut pour l’agenda.",
+      "D’après les rappels de l’événement : réglez l’heure dans le formulaire de l’événement, ou par défaut pour l’agenda dans Google.",
     privateNotifications: "Masquer les titres dans les notifications",
     privateText:
       "Affiche « Événement » et l’heure au lieu du titre. Pratique si Windows affiche les notifications sur l’écran de verrouillage.",
@@ -434,6 +434,22 @@ export const fr: Dict = {
     span: (h: number, m: number) => (!h ? `${m} min` : m ? `${h} h ${m} min` : `${h} h`),
     in: (span: string) => `dans ${span}`,
     ongoing: (span: string) => `en cours, encore ${span}`,
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "Rappel",
+    calendarDefault: "Comme dans l’agenda",
+    none: "Aucun rappel",
+    atStart: "Au début",
+    before: (span: string) => `${span} avant`,
+    beforeAt: (span: string, time: string) => `${span} avant, à ${time}`,
+    sameDayAt: (time: string) => `Le jour même, à ${time}`,
+    add: "Ajouter un rappel",
+    remove: "Supprimer le rappel",
+    amount: "Combien de temps avant",
+    unit: "Unité de temps",
+    daysBefore: "Jours avant",
+    time: "Heure",
   },
   reminders: {
     startsNow: "Commence maintenant",

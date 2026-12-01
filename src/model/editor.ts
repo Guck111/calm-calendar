@@ -137,6 +137,8 @@ const eventDraft = (e: CalendarEvent, series?: string[] | null): EventDraft => {
     colorId: e.colorId ?? "",
     // a video meeting can be added only if there isn't one yet
     ...(e.meeting ? {} : { addMeet: false }),
+    reminders: e.reminders ?? "default",
+    ...(e.emailReminders?.length ? { emailReminders: e.emailReminders } : {}),
   };
 };
 
@@ -183,6 +185,7 @@ const newDraft = (calendarId: string, start: Date, allDay: boolean): EventDraft 
     guests: [],
     addMeet: false,
     attachments: [],
+    reminders: "default",
   };
 };
 
@@ -213,7 +216,14 @@ const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
 /** If the start is moved past the end, the end follows, keeping the duration.
  *  Changing the time zone keeps the clock in the form as is (as in Google), and the separate end time zone is dropped */
 export const applyChange = (draft: EventDraft, patch: Partial<EventDraft>): EventDraft => {
-  const next = { ...draft, ...patch, ...("attachments" in patch ? { attachmentsChanged: true } : {}) };
+  // minutes before a timed start and before the midnight of an all-day event are different times of day
+  const otherKind = "allDay" in patch && patch.allDay !== draft.allDay && draft.reminders !== undefined && !("reminders" in patch);
+  const next: EventDraft = {
+    ...draft,
+    ...patch,
+    ...("attachments" in patch ? { attachmentsChanged: true } : {}),
+    ...(otherKind ? { reminders: "default" } : {}),
+  };
   if ("timeZone" in patch && patch.timeZone !== draft.timeZone) {
     delete next.endTimeZone;
     return followRule(draft, next);

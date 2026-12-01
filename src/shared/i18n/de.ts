@@ -269,7 +269,7 @@ export const de: Dict = {
     glassWindowsOnly: "Funktioniert nur unter Windows.",
     notifications: "Terminbenachrichtigungen",
     notificationsText:
-      "Richten sich nach den Erinnerungen in Google Kalender: Die Zeit legst du in Google fest, am Termin oder als Standard des Kalenders.",
+      "Richten sich nach den Erinnerungen des Termins: Die Zeit legst du im Terminformular fest oder in Google als Standard des Kalenders.",
     privateNotifications: "Titel in Benachrichtigungen ausblenden",
     privateText:
       "Zeigt „Termin“ und die Uhrzeit statt des Titels. Praktisch, wenn Windows Benachrichtigungen auf dem Sperrbildschirm zeigt.",
@@ -434,6 +434,22 @@ export const de: Dict = {
     span: (h: number, m: number) => (!h ? `${m} Min.` : m ? `${h} Std. ${m} Min.` : `${h} Std.`),
     in: (span: string) => `in ${span}`,
     ongoing: (span: string) => `läuft, noch ${span}`,
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "Erinnerung",
+    calendarDefault: "Wie im Kalender",
+    none: "Keine Erinnerung",
+    atStart: "Zum Beginn",
+    before: (span: string) => `${span} vorher`,
+    beforeAt: (span: string, time: string) => `${span} vorher, um ${time}`,
+    sameDayAt: (time: string) => `Am selben Tag, um ${time}`,
+    add: "Erinnerung hinzufügen",
+    remove: "Erinnerung entfernen",
+    amount: "Wie lange vorher",
+    unit: "Zeiteinheit",
+    daysBefore: "Tage vorher",
+    time: "Uhrzeit",
   },
   reminders: {
     startsNow: "Beginnt jetzt",

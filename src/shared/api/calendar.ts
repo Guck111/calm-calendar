@@ -49,9 +49,27 @@ type RawCalendar = {
 
 type RawReminder = { method?: string; minutes?: number };
 
+const minutesOf = (list: RawReminder[] | undefined, method: string): number[] =>
+  (list ?? []).filter((r) => r.method === method && typeof r.minutes === "number").map((r) => r.minutes as number);
+
 // popup reminders; email reminders are not shown as notifications
-const popupMinutes = (list: RawReminder[] | undefined): number[] =>
-  (list ?? []).filter((r) => r.method === "popup" && typeof r.minutes === "number").map((r) => r.minutes as number);
+const popupMinutes = (list: RawReminder[] | undefined): number[] => minutesOf(list, "popup");
+
+/** the event's own email reminders; with the calendar's reminders in use it has none */
+const emailMinutes = (raw: RawEvent): number[] =>
+  raw.reminders?.useDefault === false ? minutesOf(raw.reminders.overrides, "email") : [];
+
+/** "As in the calendar" also drops the event's own list: a patch would otherwise keep it next to useDefault.
+ *  A new event with the calendar's reminders sends nothing */
+const remindersBody = (draft: EventDraft): { reminders?: unknown } => {
+  if (draft.reminders === undefined) return {};
+  if (draft.reminders === "default") return draft.id ? { reminders: { useDefault: true, overrides: null } } : {};
+  const overrides = [
+    ...[...new Set(draft.reminders)].map((minutes) => ({ method: "popup", minutes })),
+    ...(draft.emailReminders ?? []).map((minutes) => ({ method: "email", minutes })),
+  ];
+  return { reminders: { useDefault: false, overrides } };
+};
 
 type RawTime = EventTime;
 
@@ -259,6 +277,7 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
     recurringEventId: raw.recurringEventId,
     originalStart: raw.originalStartTime,
     reminders: raw.reminders?.useDefault === false ? popupMinutes(raw.reminders.overrides) : "default",
+    ...(emailMinutes(raw).length ? { emailReminders: emailMinutes(raw) } : {}),
     ...(parseTravel(raw) ? { travelMinutes: parseTravel(raw) } : {}),
     ...(raw.attendees?.length ? { attendees: raw.attendees } : {}),
     // Google doesn't send self: false; an event without an organizer is our own
@@ -356,6 +375,7 @@ export const draftToBody = (draft: EventDraft) => {
     ...(draft.addMeet
       ? { conferenceData: { createRequest: { requestId: requestId(), conferenceSolutionKey: { type: "hangoutsMeet" } } } }
       : {}),
+    ...remindersBody(draft),
   };
 };
 
@@ -568,6 +588,7 @@ const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
   attachments: ["attachments"],
   colorId: ["colorId"],
   addMeet: ["conferenceData"],
+  reminders: ["reminders"],
 };
 
 /** Quick change of an existing event without the form (drag, Ctrl+K): only the changed fields go to Google.

@@ -645,3 +645,26 @@
 .file:hover {
   text-decoration: underline;
 }
+
+/* reminders: one row per reminder, the custom fields next to its list */
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reminder > select:first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.reminder .num {
+  inline-size: 72px;
+}

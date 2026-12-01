@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- **Reminder in the event form**: choose when to be reminded right where you create or edit an event: at the start, 5, 10 or 30 minutes, an hour or a day before, or your own time. An event can have up to five reminders. An all-day event is reminded the day before or earlier, at the time you pick. The reminders are saved in Google Calendar, so your phone and the website follow them too. Before, the time could only be set in Google.
+
 ## 0.16.0 — 2026-12-01
 
 ### New

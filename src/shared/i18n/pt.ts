@@ -275,7 +275,7 @@ export const pt: Dict = {
     glassWindowsOnly: "Funciona só no Windows.",
     notifications: "Notificações de eventos",
     notificationsText:
-      "Com base nos lembretes do Google Agenda: defina o horário no Google, no evento ou como padrão da agenda.",
+      "Com base nos lembretes do evento: defina o horário no formulário do evento ou como padrão da agenda no Google.",
     privateNotifications: "Ocultar títulos nas notificações",
     privateText:
       "Mostra “Evento” e a hora em vez do título. Útil se o Windows mostra notificações na tela de bloqueio.",
@@ -440,6 +440,22 @@ export const pt: Dict = {
     span: (h: number, m: number) => (!h ? `${m} min` : m ? `${h} h ${m} min` : `${h} h`),
     in: (span: string) => `em ${span}`,
     ongoing: (span: string) => `agora, termina em ${span}`,
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "Lembrete",
+    calendarDefault: "Como na agenda",
+    none: "Sem lembrete",
+    atStart: "No início",
+    before: (span: string) => `${span} antes`,
+    beforeAt: (span: string, time: string) => `${span} antes, às ${time}`,
+    sameDayAt: (time: string) => `No dia, às ${time}`,
+    add: "Adicionar lembrete",
+    remove: "Remover o lembrete",
+    amount: "Quanto tempo antes",
+    unit: "Unidade de tempo",
+    daysBefore: "Dias antes",
+    time: "Hora",
   },
   reminders: {
     startsNow: "Começa agora",

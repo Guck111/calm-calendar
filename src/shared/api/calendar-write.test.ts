@@ -100,6 +100,66 @@ describe("request body", () => {
   });
 });
 
+describe("reminders in the request body", () => {
+  const sent = (over: Partial<EventDraft>) => draftToBody(draft(over)).reminders;
+
+  it("the times chosen in the form go as popup reminders of the event", () => {
+    expect(sent({ reminders: [10, 1440] })).toEqual({
+      useDefault: false,
+      overrides: [{ method: "popup", minutes: 10 }, { method: "popup", minutes: 1440 }],
+    });
+  });
+
+  it("no reminder is an empty list, not the calendar's default", () => {
+    expect(sent({ reminders: [] })).toEqual({ useDefault: false, overrides: [] });
+  });
+
+  it("the same time twice is sent once", () => {
+    expect(sent({ reminders: [10, 30, 10] })).toEqual({
+      useDefault: false,
+      overrides: [{ method: "popup", minutes: 10 }, { method: "popup", minutes: 30 }],
+    });
+  });
+
+  it("email reminders set in Google go back with the popup ones", () => {
+    expect(sent({ reminders: [10], emailReminders: [60] })).toEqual({
+      useDefault: false,
+      overrides: [{ method: "popup", minutes: 10 }, { method: "email", minutes: 60 }],
+    });
+    expect(sent({ reminders: [], emailReminders: [60] })).toEqual({ useDefault: false, overrides: [{ method: "email", minutes: 60 }] });
+  });
+
+  it("as in the calendar: an existing event drops its own reminders, a new one sends nothing", () => {
+    expect(sent({ id: "e", reminders: "default", emailReminders: [60] })).toEqual({ useDefault: true, overrides: null });
+    expect(draftToBody(draft({ reminders: "default" }))).not.toHaveProperty("reminders");
+  });
+
+  it("a draft without the field leaves the reminders alone", () => {
+    expect(draftToBody(draft({ id: "e" }))).not.toHaveProperty("reminders");
+  });
+
+  it("an untouched field is not sent; a changed one goes alone", async () => {
+    const opened = draft({ id: "e", reminders: [10] });
+    const baseline = bodyBaseline(opened);
+    await saveEvent({ ...opened, baseline });
+    expect(googleRequest).not.toHaveBeenCalled();
+    await saveEvent({ ...opened, baseline, reminders: [30] });
+    expect(requests()).toEqual([
+      ["PATCH", `${EVENTS}/e`, undefined, { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 30 }] } }],
+    ]);
+  });
+
+  it("a drag does not send them", async () => {
+    await moveEvent({ ...draft({ reminders: [10] }), id: "e" });
+    expect(Object.keys(requests()[0][3] as object).sort()).toEqual(["end", "start"]);
+  });
+
+  it("a new event with its own reminders is created with them", async () => {
+    await saveEvent(draft({ reminders: [0] }));
+    expect(requests()[0][3]).toMatchObject({ reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 0 }] } });
+  });
+});
+
 describe("saving an event", () => {
   it("a new event with a rule becomes a series; guests, attachments and Meet change the query", async () => {
     const attachments = [{ fileUrl: "https://drive/1", title: "План" }];

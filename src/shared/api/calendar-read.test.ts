@@ -162,6 +162,13 @@ describe("event fields", () => {
     expect(read({})?.reminders).toBe("default");
   });
 
+  it("email reminders of the event are kept apart, so a save from the form can send them back", () => {
+    const overrides = [{ method: "popup", minutes: 15 }, { method: "email", minutes: 60 }, { method: "email" }];
+    expect(read({ reminders: { useDefault: false, overrides } })?.emailReminders).toEqual([60]);
+    expect(read({ reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 15 }] } })).not.toHaveProperty("emailReminders");
+    expect(read({ reminders: { useDefault: true, overrides } })).not.toHaveProperty("emailReminders");
+  });
+
   it("travel time is whole minutes from 1 to 24 hours", () => {
     const travel = (value?: string) =>
       read(value === undefined ? { extendedProperties: { shared: {} } } : { extendedProperties: { private: { calmTravelMinutes: value } } })?.travelMinutes;

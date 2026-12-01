@@ -265,7 +265,7 @@ export const bn: Dict = {
     glassWindowsOnly: "শুধু Windows-এ কাজ করে।",
     notifications: "ইভেন্টের বিজ্ঞপ্তি",
     notificationsText:
-      "Google Calendar-এর রিমাইন্ডার অনুযায়ী: সময়টি Google-এ ইভেন্টে বা ক্যালেন্ডারের ডিফল্ট হিসেবে ঠিক করুন।",
+      "ইভেন্টের রিমাইন্ডার অনুযায়ী: সময়টি ইভেন্টের ফর্মে বা Google-এ ক্যালেন্ডারের ডিফল্ট হিসেবে ঠিক করুন।",
     privateNotifications: "বিজ্ঞপ্তিতে শিরোনাম লুকান",
     privateText:
       "শিরোনামের বদলে “ইভেন্ট” আর সময় দেখায়। Windows লক স্ক্রিনে বিজ্ঞপ্তি দেখালে কাজে আসে।",
@@ -430,6 +430,22 @@ export const bn: Dict = {
     span: (h: number, m: number) => (!h ? `${m} মিনিট` : m ? `${h} ঘণ্টা ${m} মিনিট` : `${h} ঘণ্টা`),
     in: (span: string) => `${span} পরে`,
     ongoing: (span: string) => `চলছে, আর ${span}`,
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "রিমাইন্ডার",
+    calendarDefault: "ক্যালেন্ডারের মতো",
+    none: "রিমাইন্ডার নেই",
+    atStart: "শুরুর সময়",
+    before: (span: string) => `${span} আগে`,
+    beforeAt: (span: string, time: string) => `${span} আগে, ${time}-এ`,
+    sameDayAt: (time: string) => `ইভেন্টের দিনে, ${time}-এ`,
+    add: "রিমাইন্ডার যোগ করুন",
+    remove: "রিমাইন্ডার সরান",
+    amount: "কত আগে",
+    unit: "সময়ের একক",
+    daysBefore: "কত দিন আগে",
+    time: "সময়",
   },
   reminders: {
     startsNow: "এখন শুরু হচ্ছে",

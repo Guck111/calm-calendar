@@ -289,7 +289,7 @@ export const be: Dict = {
     glassWindowsOnly: "Працуе толькі ў Windows.",
     notifications: "Апавяшчэнні пра падзеі",
     notificationsText:
-      "Па напамінах з Google Календара: час задаецца ў Google у падзеі або ў календара па змаўчанні.",
+      "Па напамінах падзеі: час задаецца ў форме падзеі або ў календара па змаўчанні ў Google.",
     privateNotifications: "Хаваць назвы ў апавяшчэннях",
     privateText:
       "Замест назвы — «Падзея» і час. Спатрэбіцца, калі Windows паказвае апавяшчэнні на экране блакіроўкі.",
@@ -454,6 +454,22 @@ export const be: Dict = {
     span: (h: number, m: number) => (!h ? `${m} хв` : m ? `${h} г ${m} хв` : `${h} г`),
     in: (span: string) => `праз ${span}`,
     ongoing: (span: string) => `ідзе, яшчэ ${span}`,
+  },
+  remind: {
+    /** the "Reminder" field of the event form */
+    label: "Напамін",
+    calendarDefault: "Як у календары",
+    none: "Без напаміну",
+    atStart: "У момант пачатку",
+    before: (span: string) => `${span} да пачатку`,
+    beforeAt: (span: string, time: string) => `${span} да пачатку, а ${time}`,
+    sameDayAt: (time: string) => `У дзень падзеі, а ${time}`,
+    add: "Дадаць напамін",
+    remove: "Прыбраць напамін",
+    amount: "За колькі да пачатку",
+    unit: "Адзінка часу",
+    daysBefore: "За колькі дзён",
+    time: "Час",
   },
   reminders: {
     startsNow: "Пачынаецца зараз",

@@ -53,6 +53,10 @@ const needs = (path: string): Feature | null =>
 const ownerOf = (calendarId: string) => (calendarId === "work" ? WORK : ME);
 let seq = 100;
 
+// reminders set on the event itself: an hour and a day before; an all-day event the day before at 9:00
+const OWN_REMINDERS = { useDefault: false, overrides: [{ method: "popup", minutes: 60 }, { method: "popup", minutes: 1440 }] };
+const DAY_BEFORE_AT_9 = { useDefault: false, overrides: [{ method: "popup", minutes: 900 }] };
+
 // Russian data is for development, English is also for website and Store screenshots
 const ruCalendars = [
   { id: "me@example.com", summary: "Личное", backgroundColor: "#4f8ef7", accessRole: "owner", primary: true, selected: true, defaultReminders: [{ method: "popup", minutes: 10 }] },
@@ -64,10 +68,10 @@ const ruCalendars = [
 const ruEvents = (): Record<string, Json[]> => ({
   "me@example.com": [
     { id: "e1", summary: "Урок английского", start: { dateTime: at(2, 19) }, end: { dateTime: at(2, 19, 50) } },
-    { id: "e2", summary: "День рождения", start: { date: toDateKey(addDays(week, 5)) }, end: { date: toDateKey(addDays(week, 6)) } },
+    { id: "e2", summary: "День рождения", start: { date: toDateKey(addDays(week, 5)) }, end: { date: toDateKey(addDays(week, 6)) }, reminders: DAY_BEFORE_AT_9 },
     { id: "e3", summary: "Польский", start: { dateTime: at(5, 14, 30) }, end: { dateTime: at(5, 16, 30) }, location: "Гдыня", extendedProperties: { private: { calmTravelMinutes: "45" } } },
     // during working hours from the work account: an overlap
-    { id: "e4", summary: "Стоматолог", start: { dateTime: at(3, 16) }, end: { dateTime: at(3, 17) } },
+    { id: "e4", summary: "Стоматолог", start: { dateTime: at(3, 16) }, end: { dateTime: at(3, 17) }, reminders: OWN_REMINDERS },
     // both accounts were invited: one meeting on screen
     { id: "e5", iCalUID: "demo-both@example.com", summary: "Встреча выпускников", start: { dateTime: at(4, 18) }, end: { dateTime: at(4, 19) } },
   ],
@@ -149,7 +153,7 @@ const timed = (prefix: string, plan: Plan[]): Json[] =>
 const enEvents = (): Record<string, Json[]> => ({
   "me@example.com": timed("p", [
     [0, "Brunch with Anna", [11, 0], [12, 30], { location: "Blue Door Cafe" }],
-    [2, "Dentist", [16, 0], [16, 45], { location: "Main St Clinic" }],
+    [2, "Dentist", [16, 0], [16, 45], { location: "Main St Clinic", reminders: OWN_REMINDERS }],
     [3, "Spanish class", [19, 0], [19, 50]],
     [6, "Farmers market", [10, 0], [11, 0]],
   ]),
@@ -222,7 +226,7 @@ const enEvents = (): Record<string, Json[]> => ({
   ]),
   family: [
     ...timed("fa", [[4, "Dinner with parents", [19, 0], [21, 0]]]),
-    { id: "fb", summary: "Mom's birthday", start: { date: toDateKey(addDays(week, 4)) }, end: { date: toDateKey(addDays(week, 5)) } },
+    { id: "fb", summary: "Mom's birthday", start: { date: toDateKey(addDays(week, 4)) }, end: { date: toDateKey(addDays(week, 5)) }, reminders: DAY_BEFORE_AT_9 },
   ],
 });
 
