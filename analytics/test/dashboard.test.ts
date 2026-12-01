@@ -1,0 +1,348 @@
+import { env } from "cloudflare:workers";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderDashboard } from "../src/dashboard";
+import { EVENTS } from "../src/events";
+import { LIMITS } from "../src/limits";
+import { TEXTS } from "../src/texts";
+import worker from "../src/index";
+import { loadStats, type Stats } from "../src/queries";
+import { seedFiveInstalls, TODAY } from "./seed";
+
+const TEAM_DOMAIN = "https://calm-test.cloudflareaccess.com";
+const POLICY_AUD = "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2";
+const NOW = Date.parse(`${TODAY}T12:00:00Z`);
+
+type Keys = Awaited<ReturnType<typeof generateKeyPair>>;
+
+let access: Keys;
+let stranger: Keys;
+
+async function token(keys: Keys, claims: { aud?: string; iss?: string; exp?: number } = {}): Promise<string> {
+  return new SignJWT({ email: "owner@example.com" })
+    .setProtectedHeader({ alg: "RS256", kid: "key-1" })
+    .setIssuer(claims.iss ?? TEAM_DOMAIN)
+    .setAudience(claims.aud ?? POLICY_AUD)
+    .setIssuedAt(NOW / 1000 - 60)
+    .setExpirationTime(claims.exp ?? NOW / 1000 + 3600)
+    .sign(keys.privateKey);
+}
+
+function open(init: { jwt?: string; method?: string; vars?: Partial<Env>; query?: string } = {}): Promise<Response> {
+  const headers = new Headers();
+  if (init.jwt) headers.set("cf-access-jwt-assertion", init.jwt);
+  const request = new Request<unknown, IncomingRequestCfProperties>(`https://stats.calmcalendar.co.uk/dashboard${init.query ?? ""}`, {
+    method: init.method ?? "GET",
+    headers,
+  });
+  return worker.fetch(request, { ...env, TEAM_DOMAIN, POLICY_AUD, ...init.vars });
+}
+
+beforeAll(async () => {
+  access = await generateKeyPair("RS256");
+  stranger = await generateKeyPair("RS256");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
+
+beforeEach(async () => {
+  await env.DB.exec("DELETE FROM events");
+  const jwk = { ...(await exportJWK(access.publicKey)), kid: "key-1", alg: "RS256", use: "sig" };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = input instanceof Request ? input.url : String(input);
+    return url === `${TEAM_DOMAIN}/cdn-cgi/access/certs` ? Response.json({ keys: [jwk] }) : new Response(null, { status: 404 });
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("GET /dashboard", () => {
+  it("shows the page to a visitor that Cloudflare Access let in", async () => {
+    await seedFiveInstalls();
+    const response = await open({ jwt: await token(access) });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const html = await response.text();
+    expect(html).toContain("<title>Статистика Calm Calendar</title>");
+    expect(html).toContain(TODAY);
+  });
+
+  it("is in Russian unless English is asked for", async () => {
+    const title = async (query?: string) => /<title>(.*)<\/title>/.exec(await (await open({ jwt: await token(access), query })).text())?.[1];
+    expect(await title()).toBe("Статистика Calm Calendar");
+    expect(await title("?lang=ru")).toBe("Статистика Calm Calendar");
+    expect(await title("?lang=en")).toBe("Calm Calendar statistics");
+    expect(await title("?lang=de")).toBe("Статистика Calm Calendar");
+    expect(await title("?lang=")).toBe("Статистика Calm Calendar");
+  });
+
+  it("asks for the token in either language", async () => {
+    expect((await open({ query: "?lang=en" })).status).toBe(403);
+  });
+
+  it.each([
+    ["without a token", async () => undefined],
+    ["with text that is not a token", async () => "not.a.token"],
+    ["with a token signed by another key", () => token(stranger)],
+    ["with a token for another application", () => token(access, { aud: "another-app" })],
+    ["with a token of another team", () => token(access, { iss: "https://other.cloudflareaccess.com" })],
+    ["with an expired token", () => token(access, { exp: NOW / 1000 - 1 })],
+  ])("answers 403 %s", async (_, jwt) => {
+    const response = await open({ jwt: await jwt() });
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe("");
+  });
+
+  it.each([
+    ["the team domain", { TEAM_DOMAIN: undefined }],
+    ["the application audience", { POLICY_AUD: undefined }],
+    ["an empty team domain", { TEAM_DOMAIN: "" }],
+    ["an empty application audience", { POLICY_AUD: "" }],
+  ])("stays closed while the Worker has no setting for %s", async (_, vars) => {
+    const response = await open({ jwt: await token(access), vars });
+    expect(response.status).toBe(403);
+  });
+
+  it("answers 405 to anything but GET, before looking at the token", async () => {
+    const response = await open({ method: "POST" });
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET");
+  });
+});
+
+describe("dashboard page", () => {
+  async function page(): Promise<string> {
+    await seedFiveInstalls();
+    return renderDashboard(await loadStats(env.DB, TODAY), "en");
+  }
+
+  const cells = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  it("shows active installs today, in 7 and in 30 days", async () => {
+    const text = cells(await page());
+    expect(text).toContain("Active today 2");
+    expect(text).toContain("Active in 7 days 3");
+    expect(text).toContain("Active in 30 days 4");
+  });
+
+  it("shows the funnel of the last 30 days with the share of first launches", async () => {
+    const text = cells(await page());
+    expect(text).toContain("First launch 3 100%");
+    expect(text).toContain("Sign-in started 3 100%");
+    expect(text).toContain("Signed in 2 67%");
+    expect(text).toContain("Created an event 1 33%");
+  });
+
+  it("shows retention as a share of the installs that are old enough, and a dash when none are", async () => {
+    const text = cells(await page());
+    expect(text).toContain("2026-11-23 3 50% (1 of 2) — —");
+    expect(text).toContain("2026-09-28 1 100% (1 of 1) 0% (0 of 1) 0% (0 of 1)");
+  });
+
+  it("does not promise that a reinstall is a new install", async () => {
+    expect(cells(await page())).not.toMatch(/reinstall/i);
+  });
+
+  it("draws a column for each of the last 30 days with the day and the count in its hint", async () => {
+    const html = await page();
+    expect(html.match(/class="column"/g)).toHaveLength(30);
+    expect(html).toContain('title="2026-11-23: 2"');
+    expect(html).toContain('title="2026-11-01: 0"');
+  });
+
+  it("names the Windows release next to its build", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.breakdowns.os = [
+      { value: "10.0.26100", installs: 3 },
+      { value: "10.0.19045", installs: 1 },
+    ];
+    const text = cells(renderDashboard(stats, "en"));
+    expect(text).toContain("Windows 11 (26100) 3");
+    expect(text).toContain("Windows 10 (19045) 1");
+  });
+
+  it("lists sign-in failures by reason in plain words", async () => {
+    expect(cells(await page())).toContain("timed out 1 1");
+  });
+
+  it("names every event in plain words instead of its code", async () => {
+    const text = cells(await page());
+    for (const row of [
+      "App was running (once a day) 4 3",
+      "Event created: in the form 1 1",
+      "First launch 3 3",
+      "Sign-in failed: timed out 1 1",
+      "Signed in 2 2",
+      "Sign-in started 3 3",
+    ]) {
+      expect(text).toContain(row);
+    }
+    expect(text).not.toMatch(/app_started|sign_in|event_created|first_launch/);
+  });
+
+  it("names countries, languages and packages instead of their codes", async () => {
+    const text = cells(await page());
+    for (const row of ["United States 2", "Germany 1", "Poland 1", "English 2", "German 1", "Russian 1", "Microsoft Store 3", "Installer (.exe, .msi) 1"]) {
+      expect(text).toContain(row);
+    }
+  });
+
+  it("lists the most frequent events first", async () => {
+    const text = cells(await page());
+    const at = (row: string) => text.indexOf(row);
+    expect(at("App was running (once a day) 4 3")).toBeGreaterThan(-1);
+    expect(at("App was running (once a day) 4 3")).toBeLessThan(at("First launch 3 3"));
+    expect(at("First launch 3 3")).toBeLessThan(at("Sign-in started 3 3"));
+    expect(at("Sign-in started 3 3")).toBeLessThan(at("Signed in 2 2"));
+    expect(at("Signed in 2 2")).toBeLessThan(at("Event created: in the form 1 1"));
+  });
+
+  it("shows a code it does not know as it is", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.events = [
+      { name: "future_event", detail: "new_value", count: 2, installs: 1 },
+      { name: "sign_in_failed", detail: "new_kind", count: 3, installs: 2 },
+    ];
+    stats.breakdowns.country = [{ value: "ZZ", installs: 1 }];
+    stats.breakdowns.pkg = [{ value: "portable", installs: 1 }];
+    const text = cells(renderDashboard(stats, "en"));
+    expect(text).toContain("future_event: new_value 2 1");
+    expect(text).toContain("Sign-in failed: new_kind 3 2");
+    expect(text).toContain("portable 1");
+  });
+
+  it("shows how much of today's limits is used, and says so only when one is reached", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.limits = { events: 12, installs: 3 };
+    const calm = cells(renderDashboard(stats, "en"));
+    expect(calm).toContain("Events accepted 12 of 15,000");
+    expect(calm).toContain("Installs seen 3 of 2,000");
+    expect(calm).not.toContain("A limit is reached");
+    stats.limits = { events: LIMITS.dayEvents, installs: 3 };
+    expect(cells(renderDashboard(stats, "en"))).toContain("A limit is reached");
+    stats.limits = { events: 12, installs: LIMITS.dayInstalls };
+    expect(cells(renderDashboard(stats, "en"))).toContain("A limit is reached");
+    stats.limits = { events: LIMITS.dayEvents - 1, installs: LIMITS.dayInstalls - 1 };
+    expect(cells(renderDashboard(stats, "en"))).not.toContain("A limit is reached");
+  });
+
+  it("shows today's limits in Russian", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.limits = { events: LIMITS.dayEvents, installs: 3 };
+    const text = cells(renderDashboard(stats, "ru"));
+    expect(text).toContain("Принято событий 15 000 из 15 000");
+    expect(text).toContain("Установок за день 3 из 2 000");
+    expect(text).toContain("Потолок достигнут");
+  });
+
+  it("links to the other language", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    expect(renderDashboard(stats, "en")).toContain('<a href="?lang=ru" hreflang="ru" lang="ru">Русский</a>');
+    expect(renderDashboard(stats, "ru")).toContain('<a href="?lang=en" hreflang="en" lang="en">English</a>');
+    expect(renderDashboard(stats, "en")).toContain('<html lang="en">');
+    expect(renderDashboard(stats, "ru")).toContain('<html lang="ru">');
+  });
+
+  it("writes unknown for a missing country", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.breakdowns.country = [{ value: "", installs: 2 }];
+    expect(cells(renderDashboard(stats, "en"))).toContain("unknown 2");
+  });
+
+  it("escapes values that come from the database", async () => {
+    const stats: Stats = await loadStats(env.DB, TODAY);
+    stats.breakdowns.version = [{ value: '<script>alert("x")</script>', installs: 1 }];
+    const html = renderDashboard(stats, "en");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+  });
+
+  it("says there is no data yet instead of empty tables", async () => {
+    const html = renderDashboard(await loadStats(env.DB, TODAY), "en");
+    expect(cells(html)).toContain("No data yet");
+    expect(html).not.toContain("NaN");
+  });
+});
+
+describe("dashboard page in Russian", () => {
+  const cells = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  async function page(): Promise<string> {
+    await seedFiveInstalls();
+    return cells(renderDashboard(await loadStats(env.DB, TODAY), "ru"));
+  }
+
+  it("shows the numbers with Russian labels", async () => {
+    const text = await page();
+    for (const row of [
+      "Активны сегодня 2",
+      "Активны за 7 дней 3",
+      "Активны за 30 дней 4",
+      "Первый запуск 3 100%",
+      "Начали вход 3 100%",
+      "Вошли 2 67%",
+      "Создали событие 1 33%",
+      "2026-11-23 3 50% (1 из 2) — —",
+    ]) {
+      expect(text).toContain(row);
+    }
+  });
+
+  it("names every event and failure reason in Russian", async () => {
+    const text = await page();
+    for (const row of [
+      "Приложение работало (раз в день) 4 3",
+      "Создано событие: в форме 1 1",
+      "Первый запуск 3 3",
+      "Вход не удался: истекло время ожидания 1 1",
+      "Вход выполнен 2 2",
+      "Вход начат 3 3",
+      "истекло время ожидания 1 1",
+    ]) {
+      expect(text).toContain(row);
+    }
+    expect(text).not.toMatch(/app_started|sign_in|event_created|first_launch|timeout/);
+  });
+
+  it("names countries, languages, packages and Windows in Russian", async () => {
+    const text = await page();
+    for (const row of ["Соединенные Штаты 2", "Германия 1", "Польша 1", "английский 2", "немецкий 1", "русский 1", "Microsoft Store 3", "Установщик (.exe, .msi) 1", "Windows 11 (26100) 4"]) {
+      expect(text).toContain(row);
+    }
+  });
+
+  it("leaves no English label on the page", async () => {
+    const text = await page();
+    expect(text).not.toMatch(/Installs|Active |First launch|Sign-in|Signed in|Country|Version |Reason|Times|Last 30 days|unknown|No data yet/);
+  });
+
+  it("says in Russian that there is no data yet", async () => {
+    const text = cells(renderDashboard(await loadStats(env.DB, TODAY), "ru"));
+    expect(text).toContain("Пока нет данных");
+    expect(text).not.toContain("NaN");
+  });
+});
+
+describe("dashboard texts", () => {
+  it.each(["ru", "en"] as const)("%s has a name for every event the server accepts and for every value of its prop", (lang) => {
+    for (const [name, props] of Object.entries(EVENTS)) {
+      expect(TEXTS[lang].events[name], name).toBeTruthy();
+      for (const value of Object.values(props).flat()) {
+        expect(TEXTS[lang].details[name]?.[value], `${name}: ${value}`).toBeTruthy();
+      }
+    }
+  });
+
+  it("has the same texts in both languages", () => {
+    const keys = (o: object, prefix = ""): string[] =>
+      Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}:${typeof v}`]));
+    expect(keys(TEXTS.ru).sort()).toEqual(keys(TEXTS.en).sort());
+  });
+});

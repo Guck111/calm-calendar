@@ -51,7 +51,7 @@ test.describe("settings", () => {
   test("language: German changes the interface after a reload", async ({ page, t }) => {
     await openApp(page);
     const settings = await openSettings(page, t, "groupCalendar");
-    await settings.getByLabel(t.settings.language).selectOption("de");
+    await settings.getByLabel(t.settings.language, { exact: true }).selectOption("de");
     await expect(page.getByRole("button", { name: DICTS.de.common.today })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", /^de/);
   });

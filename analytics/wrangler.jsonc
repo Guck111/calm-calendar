@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "calm-calendar-stats",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // the only address is the custom domain: the dashboard on it sits behind Cloudflare Access
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "stats.calmcalendar.co.uk", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "calm-calendar-stats",
+      "database_id": "69b47a35-5f45-45a0-a89f-068749ef34b2",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Cloudflare Access in front of /dashboard; while either value is empty the dashboard answers 403
+  "vars": {
+    // https://<team name>.cloudflareaccess.com
+    "TEAM_DOMAIN": "https://shrill-sunset-42fa.cloudflareaccess.com",
+    // Zero Trust > Access controls > Applications > the application > Additional settings > Application Audience (AUD) Tag
+    "POLICY_AUD": "46107446b0f4e2527410a50491b49718a5b64bfb3a9c9531e4391f197e4bbed7"
+  },
+  // Workers Logs and Logpush stay off: they keep request metadata, and the privacy policy says only
+  // the country code is kept. Turning them on needs a change of the policy first
+
+  // once a day: events older than 13 months are deleted
+  "triggers": { "crons": ["17 3 * * *"] }
+}

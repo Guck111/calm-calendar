@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { broadcast, inTauri, openMain, subscribe } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
+import { track } from "../shared/lib/track";
 import { t } from "../shared/i18n";
 import { QuickAdd, type QuickAddHandle } from "../ui/QuickAdd";
 import { $calendars, $signedIn, $status, $calendarsTried, refreshRequested, widgetStarted } from "../widget/model";
@@ -56,6 +57,7 @@ export const QuickWindow = () => {
           calendars={writable}
           onCreate={async (draft) => {
             await saveEvent(draft);
+            track("event_created", { via: "quick_add" });
             broadcast("events-changed", { from: "quick" });
             hide();
           }}

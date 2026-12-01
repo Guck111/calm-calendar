@@ -63,7 +63,7 @@ pub fn without_account(list: Vec<Account>, email: &str) -> Vec<Account> {
     list.into_iter().filter(|a| !a.email.eq_ignore_ascii_case(email)).collect()
 }
 
-fn config_dir(app: &AppHandle) -> Result<PathBuf> {
+pub(crate) fn config_dir(app: &AppHandle) -> Result<PathBuf> {
     let dir = app
         .path()
         .app_config_dir()
@@ -72,12 +72,15 @@ fn config_dir(app: &AppHandle) -> Result<PathBuf> {
     Ok(dir)
 }
 
-fn read_json<T: DeserializeOwned>(dir: &Path, file: &str) -> Option<T> {
+pub(crate) fn read_json<T: DeserializeOwned>(dir: &Path, file: &str) -> Option<T> {
     serde_json::from_str(&std::fs::read_to_string(dir.join(file)).ok()?).ok()
 }
 
-fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &T) -> Result<()> {
-    std::fs::write(dir.join(file), serde_json::to_string_pretty(value)?)?;
+/// Written next to the file and renamed over it: a crash or a power cut in the middle leaves the old file whole
+pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &T) -> Result<()> {
+    let unfinished = dir.join(format!("{file}.tmp"));
+    std::fs::write(&unfinished, serde_json::to_string_pretty(value)?)?;
+    std::fs::rename(&unfinished, dir.join(file))?;
     Ok(())
 }
 
@@ -227,6 +230,8 @@ pub struct Settings {
     pub alerts: AlertMode,
     /// system-wide Windows hotkey for quick add ("ctrl+alt+space"); None — off
     pub quick_hotkey: Option<String>,
+    /// anonymous usage statistics (telemetry.rs); on until the person turns it off
+    pub usage_stats: bool,
 }
 
 /// Hotkeys to choose from in settings; the list is the same as in src/shared/lib/hotkeys.ts
@@ -254,6 +259,13 @@ pub fn pick_hotkey(chosen: &str, mut register: impl FnMut(&'static str) -> Resul
     })
 }
 
+impl Settings {
+    /// The same settings with the "Send anonymous usage statistics" switch set
+    pub fn with_usage_stats(self, usage_stats: bool) -> Self {
+        Self { usage_stats, ..self }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -263,12 +275,33 @@ impl Default for Settings {
             language: None,
             alerts: AlertMode::Off,
             quick_hotkey: Some(QUICK_HOTKEYS[0].to_owned()),
+            usage_stats: true,
         }
     }
 }
 
 pub fn load_settings(app: &AppHandle) -> Settings {
-    config_dir(app).ok().and_then(|d| read_json(&d, SETTINGS_FILE)).unwrap_or_default()
+    config_dir(app).map(|dir| read_settings(&dir)).unwrap_or_else(|_| unreadable_settings())
+}
+
+/// The "Send anonymous usage statistics" switch
+pub fn usage_stats_on(app: &AppHandle) -> bool {
+    load_settings(app).usage_stats
+}
+
+/// A settings file that exists but cannot be read gives the defaults with statistics off: a choice to send
+/// nothing must not turn into sending, also when another setting is saved over the damaged file
+fn unreadable_settings() -> Settings {
+    Settings::default().with_usage_stats(false)
+}
+
+fn read_settings(dir: &Path) -> Settings {
+    match std::fs::read_to_string(dir.join(SETTINGS_FILE)) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|_| unreadable_settings()),
+        // no settings file yet: nothing was chosen, the defaults hold
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
+        Err(_) => unreadable_settings(),
+    }
 }
 
 pub fn save_settings(app: &AppHandle, settings: Settings) -> Result<()> {
@@ -304,6 +337,78 @@ mod tests {
         assert_eq!(s.quick_hotkey, None);
         assert!(valid_hotkey("ctrl+shift+space"));
         assert!(!valid_hotkey("ctrl+alt+delete"));
+    }
+
+    #[test]
+    fn usage_statistics_are_on_until_turned_off() {
+        let s: Settings = serde_json::from_str(r#"{"glass":true}"#).unwrap();
+        assert!(s.usage_stats);
+        let s: Settings = serde_json::from_str(r#"{"usage_stats":false}"#).unwrap();
+        assert!(!s.usage_stats);
+        assert!(serde_json::to_string(&s).unwrap().contains(r#""usage_stats":false"#));
+    }
+
+    #[test]
+    fn the_statistics_switch_changes_and_the_other_settings_stay() {
+        let mine = Settings { glass: false, alerts: AlertMode::Calls, ..Settings::default() };
+        let off = mine.with_usage_stats(false);
+        assert!(!off.usage_stats);
+        assert!(!off.glass);
+        assert_eq!(off.alerts, AlertMode::Calls);
+        let on = off.with_usage_stats(true);
+        assert!(on.usage_stats);
+        assert!(!on.glass);
+        assert_eq!(on.alerts, AlertMode::Calls);
+    }
+
+    #[test]
+    fn a_damaged_settings_file_never_turns_statistics_on() {
+        let dir = temp_dir("stats-switch");
+        let stats = |dir: &Path| read_settings(dir).usage_stats;
+        // nothing chosen yet
+        assert!(stats(&dir));
+        write_json(&dir, SETTINGS_FILE, &Settings::default()).unwrap();
+        assert!(stats(&dir));
+        write_json(&dir, SETTINGS_FILE, &Settings::default().with_usage_stats(false)).unwrap();
+        assert!(!stats(&dir));
+        std::fs::write(dir.join(SETTINGS_FILE), r#"{"glass":false}"#).unwrap();
+        assert!(stats(&dir));
+        std::fs::write(dir.join(SETTINGS_FILE), r#"{"usage_stats":fal"#).unwrap();
+        assert!(!stats(&dir));
+        std::fs::write(dir.join(SETTINGS_FILE), "").unwrap();
+        assert!(!stats(&dir));
+        // the file cannot be read at all: a folder stands in its place
+        let blocked = temp_dir("stats-switch-blocked");
+        std::fs::create_dir_all(blocked.join(SETTINGS_FILE)).unwrap();
+        assert!(!stats(&blocked));
+    }
+
+    #[test]
+    fn saving_another_setting_over_a_damaged_file_keeps_statistics_off() {
+        let dir = temp_dir("stats-damaged-save");
+        std::fs::write(dir.join(SETTINGS_FILE), r#"{"usage_stats":fal"#).unwrap();
+        // what set_glass and the other commands do: read everything, change one field, save
+        let read = read_settings(&dir);
+        assert!(read.glass && read.notifications, "the other settings fall back to their defaults");
+        write_json(&dir, SETTINGS_FILE, &Settings { glass: false, ..read }).unwrap();
+        let saved = read_settings(&dir);
+        assert!(!saved.glass);
+        assert!(!saved.usage_stats);
+    }
+
+    #[test]
+    fn a_file_is_replaced_whole_and_no_unfinished_copy_stays() {
+        let dir = temp_dir("atomic");
+        write_json(&dir, SETTINGS_FILE, &Settings::default()).unwrap();
+        write_json(&dir, SETTINGS_FILE, &Settings { alerts: AlertMode::All, ..Settings::default() }).unwrap();
+        assert_eq!(read_settings(&dir).alerts, AlertMode::All);
+        let names: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(names, [SETTINGS_FILE]);
+        // a leftover of an interrupted write does not get in the way of the next one
+        std::fs::write(dir.join(format!("{SETTINGS_FILE}.tmp")), "{half").unwrap();
+        write_json(&dir, SETTINGS_FILE, &Settings { alerts: AlertMode::Calls, ..Settings::default() }).unwrap();
+        assert_eq!(read_settings(&dir).alerts, AlertMode::Calls);
+        assert!(!dir.join(format!("{SETTINGS_FILE}.tmp")).exists());
     }
 
     #[test]

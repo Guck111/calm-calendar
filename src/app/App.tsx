@@ -30,6 +30,7 @@ import { UndoToast } from "../ui/UndoToast";
 import { TaskDragLayer } from "../ui/TaskDragLayer";
 import { Welcome } from "../ui/Welcome";
 import { RateCard } from "../ui/RateCard";
+import { StatsNotice } from "../ui/StatsNotice";
 import { Shortcuts } from "../ui/Shortcuts";
 import { MonthView } from "../ui/MonthView";
 import { ScheduleView } from "../ui/ScheduleView";
@@ -192,7 +193,13 @@ export const App = () => {
   useEventKeys(signedIn);
 
   if (!status) return statusError ? <StatusFailed message={statusError} /> : <div className={s.splash} />;
-  if (!signedIn) return <AuthScreen />;
+  if (!signedIn)
+    return (
+      <>
+        <AuthScreen />
+        <StatsNotice />
+      </>
+    );
 
   return (
     <div className={s.app}>
@@ -207,6 +214,7 @@ export const App = () => {
       <TaskDragLayer />
       <Welcome />
       <RateCard />
+      <StatsNotice />
       <CommandMenu />
       <Shortcuts />
     </div>

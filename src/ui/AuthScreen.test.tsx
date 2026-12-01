@@ -3,10 +3,22 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $authError, $status, saveClientFx, signInFx } from "../model/auth";
+import { $statsNoticeOpen } from "../model/stats-notice";
 import type { AuthStatus } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { AuthScreen } from "./AuthScreen";
+
+const mocks = vi.hoisted(() => ({
+  readSettings: vi.fn(async () => ({ usage_stats: false })),
+  setUsageStats: vi.fn(async (_on: boolean) => {}),
+}));
+vi.mock("../shared/lib/glass", () => ({ readSettings: mocks.readSettings }));
+vi.mock("../shared/lib/track", () => ({
+  setUsageStats: mocks.setUsageStats,
+  readStatsNotice: async () => false,
+  answerStatsNotice: async () => {},
+}));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -15,6 +27,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   vi.useRealTimers();
   setLang("ru");
 });
@@ -26,9 +39,10 @@ const show = async ({
   error = null as string | null,
   save = vi.fn(async (_c: { clientId: string; clientSecret: string }) => {}),
   signIn = vi.fn(async () => "me@example.com"),
+  updateNotice = false,
 } = {}) => {
   const scope: Scope = fork({
-    values: [[$status, source ? status(source) : null], [$authError, error]] as never,
+    values: [[$status, source ? status(source) : null], [$authError, error], [$statsNoticeOpen, updateNotice]] as never,
     handlers: [[saveClientFx, save], [signInFx, signIn]] as never,
   });
   // $needsClient follows $status updates: set it as an update, not as a starting value
@@ -45,6 +59,54 @@ describe("before the status is known", () => {
   it("shows nothing", async () => {
     const { view } = await show({ source: null });
     expect(view.container.innerHTML).toBe("");
+  });
+});
+
+describe("usage statistics on the sign-in screen", () => {
+  const line = () => screen.queryByText(/The app sends anonymous usage statistics: nothing from your calendar or account./);
+  const sending = () => mocks.readSettings.mockResolvedValueOnce({ usage_stats: true });
+
+  it("says that statistics are sent and turns them off right there: Settings are not reachable before sign-in", async () => {
+    sending();
+    await show();
+    await act(async () => {});
+    expect(line()).toBeTruthy();
+    fireEvent.click(button("Turn off"));
+    expect(mocks.setUsageStats).toHaveBeenCalledWith(false);
+    expect(line()).toBeNull();
+    await act(async () => {});
+    expect(line()).toBeNull();
+  });
+
+  it("a failure to turn them off brings the line back", async () => {
+    sending();
+    mocks.setUsageStats.mockRejectedValueOnce(new Error("disk"));
+    await show();
+    await act(async () => {});
+    fireEvent.click(button("Turn off"));
+    await act(async () => {});
+    expect(line()).toBeTruthy();
+  });
+
+  it("says nothing when statistics are off or there is no app behind the page", async () => {
+    await show();
+    await act(async () => {});
+    expect(line()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
+  });
+
+  it("says nothing while the notice about the update is on screen: it tells the same and asks for an answer", async () => {
+    sending();
+    await show({ updateNotice: true });
+    await act(async () => {});
+    expect(line()).toBeNull();
+  });
+
+  it("is not on the form for the OAuth client", async () => {
+    sending();
+    await show({ source: "none" });
+    await act(async () => {});
+    expect(line()).toBeNull();
   });
 });
 

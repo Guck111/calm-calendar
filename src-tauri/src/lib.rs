@@ -12,6 +12,7 @@ mod quick;
 mod reminders;
 mod settings;
 mod store;
+mod telemetry;
 #[cfg(windows)]
 mod toast;
 mod windowing;
@@ -45,7 +46,15 @@ fn save_client_config(app: AppHandle, client_id: String, client_secret: String) 
 
 #[tauri::command]
 async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) -> Result<String> {
+    // asking an account that is already signed in for one more permission is not a sign-in to count
+    let counted = hint.is_none();
+    if counted {
+        telemetry::sign_in_started(&app);
+    }
     let result = auth.sign_in(&app, hint.as_deref()).await;
+    if counted {
+        telemetry::sign_in_finished(&app, &result);
+    }
     match &result {
         Ok(email) => log::info!("signed in: {}", logging::mask(email)),
         Err(e) => logging::command_failed("sign-in", e),
@@ -194,6 +203,33 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
     config::save_settings(&app, settings)
 }
 
+/// An event of the anonymous usage statistics from the interface; names and props outside the list are ignored
+#[tauri::command]
+fn track(app: AppHandle, name: String, props: Option<std::collections::BTreeMap<String, String>>) {
+    let props = props.unwrap_or_default();
+    let pairs: Vec<(&str, &str)> = props.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    telemetry::track(&app, &name, &pairs);
+}
+
+/// The "Send anonymous usage statistics" switch; turning it off deletes the events waiting to be sent
+#[tauri::command]
+fn set_usage_stats(app: AppHandle, enabled: bool) -> Result<()> {
+    telemetry::set_enabled(&app, enabled)
+}
+
+/// Whether the main window has to show the notice about statistics: the app was updated from a version
+/// without them, and nothing is sent until the notice is answered
+#[tauri::command]
+fn stats_notice(app: AppHandle) -> bool {
+    telemetry::notice_pending(&app)
+}
+
+/// The notice was answered: "OK" or "Turn off" (the latter after set_usage_stats)
+#[tauri::command]
+fn stats_notice_answered(app: AppHandle) {
+    telemetry::notice_answered(&app);
+}
+
 #[tauri::command]
 fn get_settings(app: AppHandle) -> config::Settings {
     config::load_settings(&app)
@@ -207,6 +243,7 @@ fn get_desktop(app: AppHandle) -> desktop::DesktopState {
 /// visible, on_top: what to change; whatever isn't passed stays as it was
 #[tauri::command]
 fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) {
+    telemetry::track(&app, "settings_changed", &[("key", "widget")]);
     desktop::set_widget(&app, config::load_widget(&app).changed(visible, on_top));
 }
 
@@ -334,6 +371,10 @@ pub fn run() {
                 std::env::consts::ARCH
             );
             app.manage(Auth::new(app.config().identifier.clone()));
+            // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
+            // but kept its one account elsewhere: an update from it is not a first run
+            let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
+            telemetry::setup(app.handle(), first_run);
             autostart::setup(app.handle());
             // the old version's sign-in (single account) moves into the account list
             oauth::migrate_legacy(app.handle());
@@ -403,7 +444,11 @@ pub fn run() {
             log_message,
             open_logs,
             store_rating_available,
-            request_store_rating
+            request_store_rating,
+            track,
+            set_usage_stats,
+            stats_notice,
+            stats_notice_answered
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

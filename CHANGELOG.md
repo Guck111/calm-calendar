@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- **Anonymous usage statistics**: the app now tells us how it is used, so we can see how many people get through the Google sign-in and keep using the app. It sends a random number for the install, the app version, the language, the Windows version, the country and a few events such as "started", "sign-in failed" or "event created". Nothing from your calendar or account is sent, and the IP address is not stored. It is on by default; turn it off in Settings → Help → "Send anonymous usage statistics", or right on the sign-in screen. If you update from an earlier version, nothing is sent until you answer a short notice in the app. The privacy policy describes it in full.
+
 ## 0.15.0 — 2026-11-29
 
 ### New

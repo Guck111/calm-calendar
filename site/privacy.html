@@ -58,7 +58,7 @@
     <article class="wrap prose">
       <header class="doc-head" id="top">
         <h1>Calm Calendar Privacy Policy</h1>
-        <p class="doc-meta">Effective date: <time datetime="2026-11-23">November 23, 2026</time></p>
+        <p class="doc-meta">Effective date: <time datetime="2026-12-01">December 1, 2026</time></p>
       </header>
 
       <nav class="card toc" aria-labelledby="toc-title">
@@ -67,10 +67,12 @@
           <li><a href="#data-accessed">Data the app accesses</a></li>
           <li><a href="#data-use">How the data is used</a></li>
           <li><a href="#data-storage">Where the data is stored</a></li>
+          <li><a href="#usage-statistics">Anonymous usage statistics</a></li>
           <li><a href="#protection">How we protect your data</a></li>
           <li><a href="#deleting">Deleting your data</a></li>
           <li><a href="#sharing">Sharing and disclosure</a></li>
           <li><a href="#store-google">Microsoft Store and Google</a></li>
+          <li><a href="#website">This website</a></li>
           <li><a href="#children">Children</a></li>
           <li><a href="#changes">Changes to this policy</a></li>
           <li><a href="#contact">Contact</a></li>
@@ -80,7 +82,7 @@
       <p>Calm Calendar is a desktop calendar app for Windows that works with your Google Calendar. It is developed by Arseni (“we”, “us”). This policy explains what data the app accesses, how it is used and stored, and how you can delete it.</p>
 
       <div class="card summary-box">
-        <p><strong>The short version:</strong> Calm Calendar has no servers of its own. Your calendar data goes only between your computer and Google. We do not collect, receive, sell or share your data, and the app contains no ads, analytics or tracking.</p>
+        <p><strong>The short version:</strong> Your calendar data goes only between your computer and Google: we never receive it. We do not sell or share any data, and the app has no ads. The app sends us anonymous usage statistics (for example, which version is in use and whether sign-in worked) with nothing from your calendar or account; you can turn this off in Settings.</p>
       </div>
 
       <section aria-labelledby="data-accessed">
@@ -134,7 +136,7 @@
 
       <section aria-labelledby="data-storage">
         <h2 id="data-storage">Where the data is stored</h2>
-        <p>All processing happens on your computer. Calm Calendar talks directly to Google's servers (<code>accounts.google.com</code>, <code>oauth2.googleapis.com</code>, <code>www.googleapis.com</code>) over encrypted HTTPS connections. Nothing is sent to us or to any other third party.</p>
+        <p>All processing of your Google data happens on your computer. Calm Calendar talks directly to Google's servers (<code>accounts.google.com</code>, <code>oauth2.googleapis.com</code>, <code>www.googleapis.com</code>) over encrypted HTTPS connections. None of your Google data is sent to us or to any other third party. The only thing the app sends to us is the anonymous usage statistics described in the next section.</p>
         <p>If you add a calendar subscription by link (Settings → Calendar subscriptions), the app also downloads that .ics file directly from the address you entered; that site sees an ordinary download request from your computer. A click on an event’s location opens Google Maps in your browser with that location as the search.</p>
         <p>A file you attach to an event goes from your computer straight to your Google Drive. The app keeps no copy of it.</p>
         <p>The app keeps the following on your computer:</p>
@@ -146,21 +148,37 @@
           <li><strong>Permissions you gave.</strong> Which optional permissions each account granted, so that the app knows which features to show.</li>
           <li><strong>Calendar subscriptions.</strong> The links you add and the last downloaded copy of each calendar, so that it is shown offline. Removing a subscription deletes its copy.</li>
           <li><strong>Settings</strong>, such as theme, language, the widget position and which calendars are shown.</li>
+          <li><strong>Usage statistics file.</strong> The random install identifier and the events waiting to be sent (see the next section), in the file <code>telemetry.json</code> in the app's settings folder.</li>
           <li><strong>Log file.</strong> A technical log in <code>%LOCALAPPDATA%\com.arseni.calmcalendar\logs</code> records app starts, sign-ins and sign-outs, and errors, so that problems can be investigated. It contains no event titles or descriptions and no tokens; email addresses are shortened to the first letter and the domain (<code>a***@gmail.com</code>). Up to five files of 1&nbsp;MB are kept, older ones are deleted automatically. The log never leaves your computer by itself: we see it only if you attach it to an email to support (Settings → “Open log folder”).</li>
         </ul>
+      </section>
+
+      <section aria-labelledby="usage-statistics">
+        <h2 id="usage-statistics">Anonymous usage statistics</h2>
+        <p>To see whether the app works for the people who install it (how many get through the Google sign-in and how many keep using the app), Calm Calendar sends a small amount of anonymous usage statistics to our own service at <code>stats.calmcalendar.co.uk</code>. This is on by default and you can turn it off at any time.</p>
+        <p>What is sent:</p>
+        <ul>
+          <li><strong>A random install identifier</strong>, created on your computer at the first launch. It is not made from your email, your Google or Windows account or your device. It is kept with the app's settings and deleted together with them: removing the app installed from the Microsoft Store deletes it, so installing it again creates a new one.</li>
+          <li><strong>The name of an event from a fixed list:</strong> the app was running that day (sent once a day), the first launch, a sign-in started, succeeded or failed (with the kind of failure, such as “cancelled” or “timed out”), a calendar event was created (from the form or from quick add), the desktop widget is on, a hard-to-miss alert was shown, a setting was changed (only which one of three: style, language or widget).</li>
+          <li><strong>With each event:</strong> its time, the app version, the interface language, the Windows version and whether the app came from the Microsoft Store or from an installer.</li>
+        </ul>
+        <p>What is never sent: anything from your calendars, tasks or files (titles, times, guests, descriptions), your email address or anything else about your account, sign-in tokens, or any text you type.</p>
+        <p>Your IP address is not stored. As with any internet connection, the server sees the address a request comes from while it handles it; only the two-letter country code is kept. The service and its database run on Cloudflare, our hosting provider.</p>
+        <p>The records are kept for 13 months and then deleted automatically. They are not sold, not shared and not used for advertising, and we cannot tell which install belongs to which person.</p>
+        <p>To turn the statistics off, open Settings → Help and switch off “Send anonymous usage statistics”. Sending stops at once and the events still waiting on your computer are deleted. Development and test builds never send statistics.</p>
       </section>
 
       <section aria-labelledby="protection">
         <h2 id="protection">How we protect your data</h2>
         <p>Your calendar data is sensitive, so Calm Calendar is built to keep it on your computer and to limit who and what can reach it. These are the protection mechanisms in place:</p>
         <ul>
-          <li><strong>Encryption in transit.</strong> All communication with Google uses HTTPS (TLS). The app has no other network destination and no servers of ours in between.</li>
+          <li><strong>Encryption in transit.</strong> All communication with Google uses HTTPS (TLS), with no servers of ours in between. The anonymous usage statistics also go to our service over HTTPS.</li>
           <li><strong>Safe sign-in.</strong> You sign in in your normal web browser on Google's own page, so the app never sees your Google password. The sign-in uses the OAuth 2.0 authorization-code flow for desktop apps with PKCE (RFC 7636) and a random <code>state</code> check, and receives the response only on a temporary local address (<code>127.0.0.1</code>) that closes when sign-in ends.</li>
           <li><strong>Protected sign-in token.</strong> The long-lived refresh token is stored only in Windows Credential Manager, which encrypts it with keys tied to your Windows account (Windows Data Protection API). It is never written to a plain file, to the log, or to settings. The short-lived access token is kept only in memory.</li>
           <li><strong>Least privilege.</strong> The app requests only the Google permissions listed above, and three of them are optional. The Drive permission is the narrowest one Google offers: it covers only the files the app itself uploaded. Nothing is requested for Gmail or contacts.</li>
           <li><strong>Restricted app window.</strong> The app's interface runs under a strict Content Security Policy: it can load only its own files and cannot make network requests or load remote code. Only the app's native part talks to Google, and only to the three Google hosts named above.</li>
           <li><strong>Local cache.</strong> Recently loaded calendar data is kept in the app's private storage inside your Windows user profile, so other Windows users on the same computer cannot read it by default. The app does not add its own encryption to this cache; for protection against someone with physical access to your computer we recommend turning on Windows device encryption (BitLocker). The cache is deleted when you sign out.</li>
-          <li><strong>No access by us.</strong> We run no servers and receive no data, so there is no database of user data that could be accessed or leaked on our side, and nobody at Calm Calendar can read your calendar.</li>
+          <li><strong>No access by us.</strong> Your calendar data never reaches us, so there is no database of calendar data that could be accessed or leaked on our side, and nobody at Calm Calendar can read your calendar. The only data we hold is the anonymous usage statistics described above.</li>
           <li><strong>Log hygiene.</strong> The log contains no event content and no tokens, and email addresses in it are masked.</li>
           <li><strong>Revocation.</strong> Signing out revokes the app's access at Google and removes the token from your computer; you can also revoke access from your Google Account at any time.</li>
           <li><strong>Updates.</strong> Security fixes are released as app updates (through the Microsoft Store or GitHub releases). To report a vulnerability, write to <a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a>.</li>
@@ -173,19 +191,25 @@
           <li><strong>Sign out</strong> in the app (the button next to the account in the sidebar). This revokes the app's access at Google, deletes the sign-in token from Windows Credential Manager, and deletes the saved email and the saved calendar data from your computer. Your calendars themselves stay in your Google account.</li>
           <li><strong>Remove access</strong> at any time from your Google Account: <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
           <li><strong>Uninstall</strong> the app to remove its settings. If you installed it from the Microsoft Store, Windows removes the app's local data with it. For other installations you can also delete the folders <code>%APPDATA%\com.arseni.calmcalendar</code> and <code>%LOCALAPPDATA%\com.arseni.calmcalendar</code> (the latter holds the log).</li>
+          <li><strong>Usage statistics.</strong> Switching them off in Settings → Help deletes the events still waiting on your computer. To have the records already sent by your install deleted, email us its identifier from the file <code>telemetry.json</code> in the app's settings folder.</li>
           <li><strong>Tasks and uploaded files.</strong> Signing out also deletes the saved tasks from your computer. Your tasks themselves stay in Google Tasks, and the files you uploaded stay in your Google Drive: delete them there if you no longer need them.</li>
         </ul>
       </section>
 
       <section aria-labelledby="sharing">
         <h2 id="sharing">Sharing and disclosure</h2>
-        <p>We do not share, sell, rent or transfer your data to anyone. Because we never receive your data, we cannot disclose it.</p>
+        <p>We do not share, sell, rent or transfer your data to anyone. Your calendar data never reaches us, so we cannot disclose it. The anonymous usage statistics are stored with Cloudflare, our hosting provider, and are not given to anyone else.</p>
         <p>Calm Calendar's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
       </section>
 
       <section aria-labelledby="store-google">
         <h2 id="store-google">Microsoft Store and Google</h2>
         <p>If you install the app from the Microsoft Store, Microsoft handles the download, updates and any purchase under the <a href="https://privacy.microsoft.com/privacystatement">Microsoft Privacy Statement</a>. Your Google account and calendars are governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+      </section>
+
+      <section aria-labelledby="website">
+        <h2 id="website">This website</h2>
+        <p>The website calmcalendar.co.uk counts visits with Cloudflare Web Analytics: which pages are opened, where visitors come from (the referring site and the country) and how fast the pages load. This tool sets no cookies, stores nothing in your browser and does not identify individual visitors.</p>
       </section>
 
       <section aria-labelledby="children">
@@ -238,5 +262,6 @@
       </nav>
     </div>
   </footer>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>
 </body>
 </html>

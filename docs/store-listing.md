@@ -56,7 +56,7 @@ Expected rating: 3+ / Everyone.
 >
 > Five styles, each in light and dark, and fonts you choose. Most things work from the keyboard; press ? for the full list.
 >
-> Calm Calendar has no servers of its own and sends no analytics: your calendar data goes only between your PC and Google. Offline, it shows the schedule it loaded last.
+> Your calendar data goes only between your PC and Google and never reaches us. The app sends anonymous usage statistics with nothing from your calendar or account; you can turn them off in Settings. Offline, it shows the schedule it loaded last.
 >
 > Requires a Google account. The interface and quick add work in 13 languages: English, Spanish, French, Portuguese, German, Russian, Ukrainian, Belarusian, Japanese, Chinese, Hindi, Arabic and Bengali.
 
@@ -80,7 +80,7 @@ Expected rating: 3+ / Everyone.
 - Copy your free slots as text to paste into a chat
 - Five styles in light and dark, your own fonts, glass effect
 - Keyboard shortcuts and a command menu (Ctrl+K)
-- No ads and no analytics, works offline with the last loaded schedule
+- No ads, works offline with the last loaded schedule
 - Interface and quick add in 13 languages, including Arabic written right to left
 
 **Search terms** (up to 7):
@@ -124,7 +124,7 @@ Expected rating: 3+ / Everyone.
 >
 > Пять стилей, у каждого светлый и тёмный вариант, и шрифты на ваш выбор. Большинство действий доступно с клавиатуры, полный список откроется по клавише ?.
 >
-> У Calm Calendar нет своих серверов, и он не отправляет никакой аналитики: данные календаря идут только между вашим компьютером и Google. Без сети приложение показывает последнее загруженное расписание.
+> Данные календаря идут только между вашим компьютером и Google и к нам не попадают. Приложение отправляет анонимную статистику использования без данных календаря и аккаунта; её можно выключить в настройках. Без сети приложение показывает последнее загруженное расписание.
 >
 > Нужен аккаунт Google. Интерфейс и быстрое создание работают на 13 языках: русском, украинском, белорусском, английском, испанском, французском, португальском, немецком, японском, китайском, хинди, арабском и бенгальском.
 
@@ -148,7 +148,7 @@ Expected rating: 3+ / Everyone.
 - Свободные окна текстом, чтобы вставить в чат
 - Пять стилей в светлом и тёмном вариантах, свои шрифты, эффект стекла
 - Сочетания клавиш и меню команд (Ctrl+K)
-- Без рекламы и аналитики, без сети видно последнее загруженное расписание
+- Без рекламы, без сети видно последнее загруженное расписание
 - Интерфейс и быстрое создание на 13 языках, включая арабский справа налево
 
 **Search terms:** `календарь`, `google календарь`, `виджет`, `планировщик`, `расписание`, `напоминания`, `ежедневник`
@@ -186,7 +186,7 @@ Expected rating: 3+ / Everyone.
 >
 > П'ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір. Більшість дій доступна з клавіатури, повний список відкриється клавішею ?.
 >
-> У Calm Calendar немає власних серверів, і він не надсилає жодної аналітики: дані календаря йдуть лише між вашим комп'ютером і Google. Без мережі застосунок показує останній завантажений розклад.
+> Дані календаря йдуть лише між вашим комп'ютером і Google і до нас не потрапляють. Застосунок надсилає анонімну статистику використання без даних календаря й облікового запису; її можна вимкнути в налаштуваннях. Без мережі застосунок показує останній завантажений розклад.
 >
 > Потрібен обліковий запис Google. Інтерфейс і швидке створення працюють 13 мовами, серед них українська, англійська, російська та білоруська.
 
@@ -210,7 +210,7 @@ Expected rating: 3+ / Everyone.
 - Вільні вікна текстом, щоб вставити в чат
 - П'ять стилів у світлому й темному варіантах, свої шрифти, ефект скла
 - Сполучення клавіш і меню команд (Ctrl+K)
-- Без реклами й аналітики, без мережі видно останній завантажений розклад
+- Без реклами, без мережі видно останній завантажений розклад
 - Інтерфейс і швидке створення 13 мовами, серед них арабська справа наліво
 
 **Search terms:** `календар`, `google календар`, `віджет`, `планувальник`, `розклад`, `нагадування`, `щоденник`
@@ -248,7 +248,7 @@ Expected rating: 3+ / Everyone.
 >
 > Пяць стыляў, у кожнага светлы і цёмны варыянт, і шрыфты на ваш выбар. Большасць дзеянняў даступная з клавіятуры, поўны спіс адкрыецца клавішай ?.
 >
-> У Calm Calendar няма сваіх сервераў, і ён не адпраўляе ніякай аналітыкі: даныя календара ідуць толькі паміж вашым камп'ютарам і Google. Без сеткі праграма паказвае апошні загружаны расклад.
+> Даныя календара ідуць толькі паміж вашым камп'ютарам і Google і да нас не трапляюць. Праграма адпраўляе ананімную статыстыку выкарыстання без даных календара і ўліковага запісу; яе можна выключыць у наладах. Без сеткі праграма паказвае апошні загружаны расклад.
 >
 > Патрэбны ўліковы запіс Google. Інтэрфейс і хуткае стварэнне працуюць на 13 мовах, сярод іх беларуская, англійская, руская і ўкраінская.
 
@@ -272,7 +272,7 @@ Expected rating: 3+ / Everyone.
 - Вольныя вокны тэкстам, каб уставіць у чат
 - Пяць стыляў у светлым і цёмным варыянтах, свае шрыфты, эфект шкла
 - Спалучэнні клавіш і меню каманд (Ctrl+K)
-- Без рэкламы і аналітыкі, без сеткі відаць апошні загружаны расклад
+- Без рэкламы, без сеткі відаць апошні загружаны расклад
 - Інтэрфейс і хуткае стварэнне на 13 мовах, сярод іх арабская справа налева
 
 **Search terms:** `каляндар`, `google каляндар`, `віджэт`, `планавальнік`, `расклад`, `напаміны`, `штодзённік`
@@ -310,7 +310,7 @@ Expected rating: 3+ / Everyone.
 >
 > Cinco estilos, cada uno en claro y oscuro, y las fuentes que prefieras. Casi todo se puede hacer con el teclado; pulsa ? para ver la lista completa.
 >
-> Calm Calendar no tiene servidores propios ni envía datos de analítica: los datos de tu calendario solo viajan entre tu PC y Google. Sin conexión, muestra la última agenda que cargó.
+> Los datos de tu calendario solo viajan entre tu PC y Google y nunca nos llegan. La app envía estadísticas de uso anónimas, sin nada de tu calendario ni de tu cuenta; puedes desactivarlas en Ajustes. Sin conexión, muestra la última agenda que cargó.
 >
 > Necesitas una cuenta de Google. La interfaz y la creación rápida funcionan en 13 idiomas, entre ellos español, inglés, portugués y francés.
 
@@ -334,7 +334,7 @@ Expected rating: 3+ / Everyone.
 - Copia tus huecos libres como texto para pegarlos en un chat
 - Cinco estilos en claro y oscuro, tus propias fuentes, efecto cristal
 - Atajos de teclado y menú de comandos (Ctrl+K)
-- Sin anuncios ni analítica; sin conexión muestra la última agenda cargada
+- Sin anuncios; sin conexión muestra la última agenda cargada
 - Interfaz y creación rápida en 13 idiomas, incluido el árabe de derecha a izquierda
 
 **Search terms:** `calendario`, `google calendar`, `widget de escritorio`, `agenda`, `planificador`, `recordatorios`, `horario`
@@ -372,7 +372,7 @@ Expected rating: 3+ / Everyone.
 >
 > Cinq styles, chacun en clair et en sombre, et les polices de votre choix. La plupart des actions passent par le clavier ; appuyez sur ? pour voir la liste complète.
 >
-> Calm Calendar n’a pas de serveurs à lui et n’envoie aucune statistique : les données de votre agenda ne circulent qu’entre votre PC et Google. Hors ligne, il affiche le dernier emploi du temps chargé.
+> Les données de votre agenda ne circulent qu’entre votre PC et Google et ne nous parviennent jamais. L’application envoie des statistiques d’utilisation anonymes, sans rien de votre agenda ni de votre compte ; vous pouvez les désactiver dans les paramètres. Hors ligne, elle affiche le dernier emploi du temps chargé.
 >
 > Un compte Google est nécessaire. L’interface et l’ajout rapide fonctionnent en 13 langues, dont le français, l’anglais, l’arabe et l’allemand.
 
@@ -396,7 +396,7 @@ Expected rating: 3+ / Everyone.
 - Créneaux libres en texte, à coller dans une discussion
 - Cinq styles en clair et en sombre, vos polices, effet verre
 - Raccourcis clavier et menu de commandes (Ctrl+K)
-- Sans publicité ni statistiques, avec le dernier emploi du temps chargé hors ligne
+- Sans publicité, avec le dernier emploi du temps chargé hors ligne
 - Interface et ajout rapide en 13 langues, dont l’arabe, écrit de droite à gauche
 
 **Search terms:** `agenda`, `calendrier`, `google agenda`, `widget de bureau`, `planning`, `rappels`, `emploi du temps`
@@ -434,7 +434,7 @@ Expected rating: 3+ / Everyone.
 >
 > Cinco estilos, cada um em claro e escuro, e as fontes que você escolher. Quase tudo funciona pelo teclado; pressione ? para ver a lista completa.
 >
-> O Calm Calendar não tem servidores próprios e não envia dados de uso: os dados da sua agenda trafegam apenas entre o seu PC e o Google. Sem internet, ele mostra a última programação carregada.
+> Os dados da sua agenda trafegam apenas entre o seu PC e o Google e nunca chegam até nós. O app envia estatísticas de uso anônimas, sem nada da sua agenda nem da sua conta; você pode desativá-las nas Configurações. Sem internet, ele mostra a última programação carregada.
 >
 > É necessária uma conta do Google. A interface e a criação rápida funcionam em 13 idiomas, entre eles português, inglês e espanhol.
 
@@ -458,7 +458,7 @@ Expected rating: 3+ / Everyone.
 - Horários livres em texto para colar no chat
 - Cinco estilos em claro e escuro, suas fontes, efeito de vidro
 - Atalhos de teclado e menu de comandos (Ctrl+K)
-- Sem anúncios e sem coleta de dados de uso; sem internet mostra a última programação carregada
+- Sem anúncios; sem internet mostra a última programação carregada
 - Interface e criação rápida em 13 idiomas, incluindo árabe da direita para a esquerda
 
 **Search terms:** `agenda`, `calendário`, `google agenda`, `widget`, `planejador`, `lembretes`, `compromissos`
@@ -496,7 +496,7 @@ Expected rating: 3+ / Everyone.
 >
 > Fünf Stile, jeder hell und dunkel, und Schriften nach deiner Wahl. Fast alles geht über die Tastatur; ? zeigt die vollständige Liste.
 >
-> Calm Calendar hat keine eigenen Server und sendet keine Analysedaten: Deine Kalenderdaten gehen nur zwischen deinem PC und Google hin und her. Offline zeigt die App die zuletzt geladenen Termine.
+> Deine Kalenderdaten gehen nur zwischen deinem PC und Google hin und her und erreichen uns nie. Die App sendet eine anonyme Nutzungsstatistik ohne Inhalte aus deinem Kalender oder Konto; du kannst sie in den Einstellungen ausschalten. Offline zeigt die App die zuletzt geladenen Termine.
 >
 > Ein Google-Konto ist erforderlich. Oberfläche und Schnelleingabe gibt es in 13 Sprachen, darunter Deutsch, Englisch und Französisch.
 
@@ -520,7 +520,7 @@ Expected rating: 3+ / Everyone.
 - Freie Zeiten als Text zum Einfügen in den Chat
 - Fünf Stile in Hell und Dunkel, eigene Schriften, Glaseffekt
 - Tastenkürzel und Befehlsmenü (Strg+K)
-- Keine Werbung, keine Analysedaten, offline mit den zuletzt geladenen Terminen
+- Keine Werbung, offline mit den zuletzt geladenen Terminen
 - Oberfläche und Schnelleingabe in 13 Sprachen, auch Arabisch von rechts nach links
 
 **Search terms:** `kalender`, `google kalender`, `desktop widget`, `terminplaner`, `planer`, `erinnerungen`, `termine`
@@ -558,7 +558,7 @@ Expected rating: 3+ / Everyone.
 >
 > スタイルは 5 種類で、それぞれライトとダークがあり、フォントも選べます。ほとんどの操作はキーボードででき、? を押すと一覧が表示されます。
 >
-> Calm Calendar は独自のサーバーを持たず、分析データも送信しません。カレンダーのデータはお使いの PC と Google の間でのみやり取りされます。オフラインのときは最後に読み込んだ予定を表示します。
+> カレンダーのデータはお使いの PC と Google の間でのみやり取りされ、開発者には届きません。アプリは匿名の利用統計を送信しますが、カレンダーやアカウントの内容は含まれず、設定でオフにできます。オフラインのときは最後に読み込んだ予定を表示します。
 >
 > Google アカウントが必要です。画面とクイック追加は、日本語、英語、中国語を含む 13 言語に対応しています。
 
@@ -582,7 +582,7 @@ Expected rating: 3+ / Everyone.
 - 空き時間をテキストでコピーしてチャットに貼り付け
 - ライトとダークの 5 つのスタイル、フォント選択、ガラス効果
 - キーボード ショートカットとコマンド メニュー（Ctrl+K）
-- 広告なし、分析データの送信なし。オフラインでは最後に読み込んだ予定を表示
+- 広告なし。オフラインでは最後に読み込んだ予定を表示
 - 画面とクイック追加は 13 言語に対応（右から左に書くアラビア語も）
 
 **Search terms:** `カレンダー`, `Google カレンダー`, `ウィジェット`, `スケジュール`, `予定表`, `リマインダー`, `手帳`
@@ -620,7 +620,7 @@ Expected rating: 3+ / Everyone.
 >
 > 五种风格，每种都有浅色和深色版本，字体也可以自选。大部分操作都能用键盘完成，按 ? 查看完整列表。
 >
-> Calm Calendar 没有自己的服务器，也不发送任何分析数据：你的日历数据只在你的电脑和 Google 之间传输。离线时，它会显示最近一次加载的日程。
+> 你的日历数据只在你的电脑和 Google 之间传输，不会发送给我们。应用会发送匿名使用统计，其中不包含日历或账号中的任何内容，可以在设置中关闭。离线时，它会显示最近一次加载的日程。
 >
 > 需要 Google 账号。界面和快速添加支持包括中文、英语和日语在内的 13 种语言。
 
@@ -644,7 +644,7 @@ Expected rating: 3+ / Everyone.
 - 把空闲时段复制成文字，粘贴到聊天里
 - 五种浅色和深色风格、自选字体、玻璃效果
 - 键盘快捷键和命令菜单（Ctrl+K）
-- 无广告，不发送分析数据；离线时显示最近加载的日程
+- 无广告；离线时显示最近加载的日程
 - 界面和快速添加支持 13 种语言，包括从右到左书写的阿拉伯语
 
 **Search terms:** `日历`, `Google 日历`, `桌面小组件`, `日程`, `日程安排`, `提醒`, `计划`
@@ -682,7 +682,7 @@ Expected rating: 3+ / Everyone.
 >
 > पांच शैलियां, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट। ज़्यादातर काम कीबोर्ड से हो जाते हैं; पूरी सूची के लिए ? दबाएं।
 >
-> Calm Calendar के अपने कोई सर्वर नहीं हैं और यह कोई एनालिटिक्स नहीं भेजता: आपके कैलेंडर का डेटा सिर्फ़ आपके PC और Google के बीच जाता है। इंटरनेट न होने पर यह आखिरी बार लोड किया गया शेड्यूल दिखाता है।
+> आपके कैलेंडर का डेटा सिर्फ़ आपके PC और Google के बीच जाता है और हम तक कभी नहीं पहुँचता। ऐप अनाम उपयोग के आँकड़े भेजता है, जिनमें आपके कैलेंडर या खाते से कुछ भी नहीं होता; इन्हें सेटिंग में बंद किया जा सकता है। इंटरनेट न होने पर यह आखिरी बार लोड किया गया शेड्यूल दिखाता है।
 >
 > Google खाता ज़रूरी है। इंटरफ़ेस और झटपट जोड़ना हिन्दी, अंग्रेज़ी और बांग्ला सहित 13 भाषाओं में काम करते हैं।
 
@@ -706,7 +706,7 @@ Expected rating: 3+ / Everyone.
 - खाली समय टेक्स्ट में कॉपी करके चैट में चिपकाएं
 - हल्के और गहरे रूप में पांच शैलियां, अपने फ़ॉन्ट, ग्लास इफ़ेक्ट
 - कीबोर्ड शॉर्टकट और कमांड मेन्यू (Ctrl+K)
-- कोई विज्ञापन या एनालिटिक्स नहीं, ऑफ़लाइन में आखिरी लोड किया शेड्यूल
+- कोई विज्ञापन नहीं, ऑफ़लाइन में आखिरी लोड किया शेड्यूल
 - 13 भाषाओं में इंटरफ़ेस और झटपट जोड़ना, दाएं से बाएं लिखी जाने वाली अरबी भी
 
 **Search terms:** `कैलेंडर`, `google calendar`, `विजेट`, `शेड्यूल`, `रिमाइंडर`, `प्लानर`, `डायरी`
@@ -744,7 +744,7 @@ Expected rating: 3+ / Everyone.
 >
 > خمسة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وخطوط من اختيارك. معظم الإجراءات متاحة من لوحة المفاتيح؛ اضغط ? لترى القائمة كاملة.
 >
-> لا يملك Calm Calendar خوادم خاصة به ولا يرسل أي تحليلات: تنتقل بيانات تقويمك بين جهازك وGoogle فقط. وعند انقطاع الاتصال يعرض آخر جدول حمّله.
+> تنتقل بيانات تقويمك بين جهازك وGoogle فقط ولا تصل إلينا أبدًا. يرسل التطبيق إحصاءات استخدام مجهولة الهوية لا تتضمن شيئًا من تقويمك أو حسابك، ويمكنك إيقافها من الإعدادات. وعند انقطاع الاتصال يعرض آخر جدول حمّله.
 >
 > يلزم حساب Google. الواجهة والإضافة السريعة متاحتان بـ 13 لغة، منها العربية بالكامل من اليمين إلى اليسار، والإضافة السريعة تفهم الأرقام ٠١٢٣ أيضًا.
 
@@ -768,7 +768,7 @@ Expected rating: 3+ / Everyone.
 - انسخ أوقات فراغك نصًّا والصقها في المحادثة
 - خمسة أنماط فاتحة وداكنة وخطوط من اختيارك وتأثير الزجاج
 - اختصارات لوحة المفاتيح وقائمة الأوامر (Ctrl+K)
-- بلا إعلانات ولا تحليلات، ويعرض دون اتصال آخر جدول محمّل
+- بلا إعلانات، ويعرض دون اتصال آخر جدول محمّل
 - الواجهة والإضافة السريعة بـ 13 لغة، منها العربية من اليمين إلى اليسار
 
 **Search terms:** `تقويم`, `تقويم google`, `أداة سطح المكتب`, `جدول المواعيد`, `مواعيد`, `تذكيرات`, `منظم`
@@ -806,7 +806,7 @@ Expected rating: 3+ / Everyone.
 >
 > পাঁচটি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট। বেশিরভাগ কাজ কিবোর্ড দিয়েই করা যায়; পুরো তালিকা দেখতে ? চাপুন।
 >
-> Calm Calendar-এর নিজস্ব কোনো সার্ভার নেই, আর এটি কোনো অ্যানালিটিক্স পাঠায় না: আপনার ক্যালেন্ডারের ডেটা শুধু আপনার PC আর Google-এর মধ্যে যায়। ইন্টারনেট না থাকলে এটি শেষবার লোড করা সময়সূচি দেখায়।
+> আপনার ক্যালেন্ডারের ডেটা শুধু আপনার PC আর Google-এর মধ্যে যায়, আমাদের কাছে কখনো পৌঁছায় না। অ্যাপটি বেনামি ব্যবহার-পরিসংখ্যান পাঠায়, যাতে আপনার ক্যালেন্ডার বা অ্যাকাউন্টের কিছুই থাকে না; সেটিংসে এটি বন্ধ করা যায়। ইন্টারনেট না থাকলে এটি শেষবার লোড করা সময়সূচি দেখায়।
 >
 > একটি Google অ্যাকাউন্ট লাগবে। ইন্টারফেস আর দ্রুত ইভেন্ট যোগ বাংলা, ইংরেজি ও হিন্দিসহ 13টি ভাষায় কাজ করে, বাংলা অঙ্কও বোঝে।
 
@@ -830,7 +830,7 @@ Expected rating: 3+ / Everyone.
 - ফাঁকা সময় টেক্সটে কপি করে চ্যাটে পেস্ট করুন
 - হালকা ও গাঢ় রূপে পাঁচটি স্টাইল, নিজের ফন্ট, গ্লাস ইফেক্ট
 - কিবোর্ড শর্টকাট ও কমান্ড মেনু (Ctrl+K)
-- বিজ্ঞাপন বা অ্যানালিটিক্স নেই, অফলাইনে শেষবার লোড করা সময়সূচি
+- বিজ্ঞাপন নেই, অফলাইনে শেষবার লোড করা সময়সূচি
 - 13টি ভাষায় ইন্টারফেস ও দ্রুত যোগ, ডান থেকে বাঁয়ে লেখা আরবিসহ
 
 **Search terms:** `ক্যালেন্ডার`, `google calendar`, `উইজেট`, `সময়সূচি`, `রিমাইন্ডার`, `প্ল্যানার`, `ডায়েরি`

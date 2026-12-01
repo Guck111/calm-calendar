@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   setSize: vi.fn(async (_size: unknown) => {}),
   startDragging: vi.fn(async () => {}),
 }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock("../shared/lib/track", () => ({ track }));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
@@ -367,6 +369,18 @@ describe("quick add in the widget", () => {
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: MINE, title: "Gym" }));
     expect(loads.upcoming.mock.calls.length).toBe(n + 1);
     expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "widget" });
+    expect(track.mock.calls).toEqual([["event_created", { via: "quick_add" }]]);
+  });
+
+  it("an event that was not saved is not counted", async () => {
+    mocks.saveEvent.mockRejectedValueOnce({ kind: "network", message: "offline" });
+    await show();
+    const line = screen.getByRole("textbox", { name: "Quick add an event" });
+    fireEvent.change(line, { target: { value: "tomorrow 7pm gym" } });
+    fireEvent.keyDown(line, { key: "Enter" });
+    await flush();
+    expect(mocks.saveEvent).toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("Ctrl+Enter opens the calendar on that day with the form", async () => {

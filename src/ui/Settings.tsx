@@ -47,6 +47,7 @@ import {
   type FontChoice,
   type FontId,
 } from "../shared/lib/appearance";
+import { setUsageStats, track } from "../shared/lib/track";
 import { Button, cx } from "./Button";
 import { openLogsFolder } from "../shared/lib/log";
 import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
@@ -139,7 +140,7 @@ type Props = {
 };
 
 /** settings written through Rust, one change counter each */
-type SettingKey = "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify";
+type SettingKey = "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats";
 
 /** second time zone, week numbers, holidays are stored in the calendar window: tell it about the change */
 const displayChanged = () => broadcast("display-changed");
@@ -231,6 +232,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [notify, setNotify] = useState(false);
   const [privateNotify, setPrivateNotify] = useState(false);
   const [alerts, setAlertsState] = useState<AlertMode>("off");
+  const [usageStats, setUsageStatsState] = useState(false);
   const [hotkey, setHotkeyState] = useState<string>(DEFAULT_QUICK_HOTKEY);
   const [hotkeyError, setHotkeyError] = useState<string | null>(null);
   // widget, always on top and autostart — the same as in the tray menu; the checkboxes there follow
@@ -330,6 +332,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       if (untouched("private")) setPrivateNotify(st.private_notifications);
       if (untouched("alerts")) setAlertsState(st.alerts);
       if (untouched("hotkey")) setHotkeyState(st.quick_hotkey ?? OFF);
+      if (untouched("stats")) setUsageStatsState(st.usage_stats);
     });
   }, []);
 
@@ -359,6 +362,21 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       if (!isLatest()) return;
       setError(t.errors.settingFailed);
       setAlertsState(previous);
+    }
+  };
+
+  const toggleUsageStats = async (enabled: boolean) => {
+    const isLatest = changeStarted("stats");
+    setUsageStatsState(enabled);
+    setError(null);
+    try {
+      await setUsageStats(enabled);
+      // an answer to the notice about statistics too: the main window takes it off the screen
+      broadcast("stats-notice-answered");
+    } catch {
+      if (!isLatest()) return;
+      setError(t.errors.settingFailed);
+      setUsageStatsState(!enabled);
     }
   };
 
@@ -403,6 +421,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
 
   const changeAppearance = (patch: Partial<Appearance>) => {
+    if (patch.style && patch.style !== appearance.style) track("settings_changed", { key: "style" });
     const next = { ...appearance, ...patch };
     saveAppearance(next);
     setAppearance(next);
@@ -561,7 +580,10 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               className={s.select}
               aria-label={t.settings.language}
               value={language}
-              onChange={(e) => saveLangSetting(e.target.value as LangSetting)}
+              onChange={(e) => {
+                track("settings_changed", { key: "language" });
+                saveLangSetting(e.target.value as LangSetting);
+              }}
             >
               <option value="system">{t.settings.systemLanguage}</option>
               {LANGS.map((id) => (
@@ -764,6 +786,22 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 </div>
               </section>
             )}
+            <section className={s.section}>
+              <label className={s.toggle}>
+                <span>
+                  <b>{t.settings.usageStats}</b>
+                  <small>{t.settings.usageStatsText}</small>
+                </span>
+                {/* only the installed app sends anything: in the browser there is nothing to turn off */}
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={usageStats}
+                  disabled={!inTauri}
+                  onChange={(e) => void toggleUsageStats(e.target.checked)}
+                />
+              </label>
+            </section>
           </Pane>
 
           {error && <p className={s.error}>{error}</p>}

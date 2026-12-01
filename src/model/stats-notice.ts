@@ -1,0 +1,28 @@
+// A notice for people who updated from a version without usage statistics. The first-start card that tells
+// about statistics is long closed for them, so the app sends nothing until they answer here: "OK" keeps
+// statistics on, "Turn off" turns them off. Rust decides whether the notice is due (src-tauri/src/telemetry.rs).
+import { createEffect, createEvent, createStore, sample } from "effector";
+import { logError } from "../shared/lib/log";
+import { answerStatsNotice, readStatsNotice, setUsageStats } from "../shared/lib/track";
+import { appStarted } from "./auth";
+
+export const noticeKept = createEvent();
+export const noticeTurnedOff = createEvent();
+/** The switch in the Settings window was used while the notice was on screen: Rust already took that as the answer */
+export const noticeAnsweredInSettings = createEvent();
+
+export const checkNoticeFx = createEffect(readStatsNotice);
+export const turnOffFx = createEffect(() => setUsageStats(false));
+export const answerFx = createEffect(answerStatsNotice);
+
+export const $statsNoticeOpen = createStore(false)
+  .on(checkNoticeFx.doneData, (_, pending) => pending)
+  .reset([noticeKept, noticeTurnedOff, noticeAnsweredInSettings]);
+
+sample({ clock: appStarted, target: checkNoticeFx });
+sample({ clock: noticeKept, target: answerFx });
+sample({ clock: noticeTurnedOff, target: turnOffFx });
+// answered only once statistics are really off: until then nothing is sent, and the notice returns at the next start
+sample({ clock: turnOffFx.done, fn: () => undefined, target: answerFx });
+
+turnOffFx.failData.watch((e) => logError("usage statistics were not turned off", e));

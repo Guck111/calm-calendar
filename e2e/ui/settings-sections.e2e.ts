@@ -16,7 +16,7 @@ test("sections are listed on the left; the first one, Appearance, is open", asyn
   const look = settings.getByRole("tabpanel", { name: t.settings.groupLook });
   await expect(look.getByRole("radio", { name: t.settings.themes.dark })).toBeVisible();
   await expect(settings.getByRole("tabpanel")).toHaveCount(1);
-  await expect(settings.getByLabel(t.settings.language)).toBeHidden();
+  await expect(settings.getByLabel(t.settings.language, { exact: true })).toBeHidden();
 
   const list = (await settings.getByRole("tablist").boundingBox())!;
   const panel = (await look.boundingBox())!;
@@ -29,7 +29,7 @@ test("a click on a section shows its options instead of the previous ones", asyn
   await settings.getByRole("tab", { name: t.settings.groupCalendar }).click();
   await expect(settings.getByRole("tab", { name: t.settings.groupCalendar })).toHaveAttribute("aria-selected", "true");
   const calendar = settings.getByRole("tabpanel", { name: t.settings.groupCalendar });
-  await expect(calendar.getByLabel(t.settings.language)).toBeVisible();
+  await expect(calendar.getByLabel(t.settings.language, { exact: true })).toBeVisible();
   await expect(calendar.getByRole("switch", { name: t.settings.weekNumbers })).toBeVisible();
   await expect(settings.getByRole("radio", { name: t.settings.themes.dark })).toBeHidden();
 
@@ -96,7 +96,7 @@ test("arrow keys move between sections", async ({ page, t }) => {
   await page.keyboard.press("ArrowDown");
   await expect(tab(t.settings.groupCalendar)).toBeFocused();
   await expect(tab(t.settings.groupCalendar)).toHaveAttribute("aria-selected", "true");
-  await expect(settings.getByLabel(t.settings.language)).toBeVisible();
+  await expect(settings.getByLabel(t.settings.language, { exact: true })).toBeVisible();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   // from the first section up is the last one

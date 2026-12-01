@@ -48,6 +48,7 @@ const OFFLINE = {
   private_notifications: false,
   alerts: "off",
   quick_hotkey: DEFAULT_QUICK_HOTKEY,
+  usage_stats: false,
 };
 
 // mockClear, not mockReset: after a reset a throwing implementation fails the test (vitest 5)

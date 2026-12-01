@@ -1,0 +1,173 @@
+import { ALL_EVENTS, INSTALLS } from "./limits";
+
+const DAYS = 30;
+const WEEKS = 12;
+const BREAKDOWNS = ["version", "lang", "country", "pkg", "os"] as const;
+
+export type Breakdown = (typeof BREAKDOWNS)[number];
+
+export interface FunnelDay {
+  day: string;
+  launched: number;
+  started: number;
+  signedIn: number;
+  created: number;
+}
+
+export interface Share {
+  retained: number;
+  eligible: number;
+}
+
+export interface Cohort {
+  week: string;
+  installs: number;
+  day1: Share;
+  day7: Share;
+  day30: Share;
+}
+
+export interface Count {
+  value: string;
+  installs: number;
+}
+
+export interface EventCount {
+  name: string;
+  detail: string;
+  count: number;
+  installs: number;
+}
+
+export interface Stats {
+  today: string;
+  active: { today: number; week: number; month: number };
+  /** by the day of the first launch, newest first; the later steps count whenever they happened */
+  funnel: FunnelDay[];
+  /** every one of the last 30 days, oldest first */
+  daily: { day: string; installs: number }[];
+  /** weeks start on Monday, newest first */
+  weekly: { week: string; installs: number }[];
+  /** new installs by the week of their first launch, newest first; an install without one on record is in none */
+  cohorts: Cohort[];
+  breakdowns: Record<Breakdown, Count[]>;
+  events: EventCount[];
+  /** how much of today's limits (limits.ts) is used */
+  limits: { events: number; installs: number };
+}
+
+// ?1 is today, ?2 the first of the last 30 days, ?3 the Monday 11 weeks before this week's Monday
+const MONDAY = (day: string) => `date(${day}, 'weekday 0', '-6 days')`;
+
+const ACTIVE = `
+  SELECT
+    COUNT(DISTINCT CASE WHEN day = ?1 THEN install_id END) AS today,
+    COUNT(DISTINCT CASE WHEN day >= date(?1, '-6 days') THEN install_id END) AS week,
+    COUNT(DISTINCT install_id) AS month
+  FROM events WHERE day BETWEEN ?2 AND ?1`;
+
+const FUNNEL = `
+  WITH launches AS (
+    SELECT install_id, MIN(day) AS day FROM events WHERE name = 'first_launch' AND day BETWEEN ?2 AND ?1 GROUP BY install_id
+  ), reached AS (
+    SELECT install_id,
+      MAX(name = 'sign_in_started') AS started,
+      MAX(name = 'sign_in_ok') AS signed_in,
+      MAX(name = 'event_created') AS created
+    FROM events
+    WHERE install_id IN (SELECT install_id FROM launches) AND name IN ('sign_in_started', 'sign_in_ok', 'event_created')
+    GROUP BY install_id
+  )
+  SELECT l.day AS day, COUNT(*) AS launched,
+    COALESCE(SUM(r.started), 0) AS started,
+    COALESCE(SUM(r.signed_in), 0) AS signedIn,
+    COALESCE(SUM(r.created), 0) AS created
+  FROM launches l LEFT JOIN reached r ON r.install_id = l.install_id
+  GROUP BY l.day ORDER BY l.day DESC`;
+
+const DAILY = `
+  SELECT day, COUNT(DISTINCT install_id) AS installs FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY day`;
+
+const WEEKLY = `
+  SELECT ${MONDAY("day")} AS week, COUNT(DISTINCT install_id) AS installs
+  FROM events WHERE day BETWEEN ?3 AND ?1 GROUP BY week ORDER BY week DESC`;
+
+// an install counts for day N once that day is over: today's part of the day would drag the share down
+const still = (days: number) => `
+    SUM(first_day < date(?1, '-${days} days')) AS eligible${days},
+    SUM(first_day < date(?1, '-${days} days') AND last_day >= date(first_day, '+${days} days')) AS retained${days}`;
+
+// installs that updated from a version without statistics have no first launch: their first_day is NULL
+// and the comparison below leaves them out
+const COHORTS = `
+  WITH seen AS (
+    SELECT install_id, MIN(CASE WHEN name = 'first_launch' THEN day END) AS first_day, MAX(day) AS last_day
+    FROM events WHERE day <= ?1 GROUP BY install_id
+  )
+  SELECT ${MONDAY("first_day")} AS week, COUNT(*) AS installs, ${still(1)}, ${still(7)}, ${still(30)}
+  FROM seen WHERE first_day >= ?3 GROUP BY week ORDER BY week DESC`;
+
+const breakdown = (column: Breakdown) => `
+  SELECT COALESCE(${column}, '') AS value, COUNT(DISTINCT install_id) AS installs
+  FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY value ORDER BY installs DESC, value LIMIT 20`;
+
+const EVENTS = `
+  SELECT name, props_json AS props, COUNT(*) AS count, COUNT(DISTINCT install_id) AS installs
+  FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY name, props_json ORDER BY name, props_json`;
+
+const USED = `
+  SELECT install_id AS key, events FROM usage WHERE day = ?1 AND install_id IN ('${ALL_EVENTS}', '${INSTALLS}')`;
+
+type Row = Record<string, string | number>;
+
+function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function monday(day: string): string {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return addDays(day, -((weekday + 6) % 7));
+}
+
+function everyDay(since: string, counted: Row[]): Stats["daily"] {
+  const installs = new Map(counted.map((r) => [r.day, Number(r.installs)]));
+  return Array.from({ length: DAYS }, (_, i) => addDays(since, i)).map((day) => ({ day, installs: installs.get(day) ?? 0 }));
+}
+
+function cohort(row: Row): Cohort {
+  const share = (days: number): Share => ({ retained: Number(row[`retained${days}`]), eligible: Number(row[`eligible${days}`]) });
+  return { week: String(row.week), installs: Number(row.installs), day1: share(1), day7: share(7), day30: share(30) };
+}
+
+function eventCount(row: Row): EventCount {
+  const detail = Object.values(JSON.parse(String(row.props)) as Record<string, string>).join(", ");
+  return { name: String(row.name), detail, count: Number(row.count), installs: Number(row.installs) };
+}
+
+/** D1 refuses a statement that is given more values than its highest ?N */
+function bound(db: D1Database, sql: string, values: string[]): D1PreparedStatement {
+  const highest = Math.max(...Array.from(sql.matchAll(/\?(\d)/g), (m) => Number(m[1])));
+  return db.prepare(sql).bind(...values.slice(0, highest));
+}
+
+export async function loadStats(db: D1Database, today: string): Promise<Stats> {
+  const since = addDays(today, 1 - DAYS);
+  const firstWeek = addDays(monday(today), -7 * (WEEKS - 1));
+  const queries = [ACTIVE, FUNNEL, DAILY, WEEKLY, COHORTS, EVENTS, USED, ...BREAKDOWNS.map(breakdown)];
+  const results = await db.batch<Row>(queries.map((sql) => bound(db, sql, [today, since, firstWeek])));
+  const [active, funnel, daily, weekly, cohorts, events, used, ...breakdowns] = results.map((r) => r.results);
+  const usedBy = (key: string) => Number(used.find((row) => row.key === key)?.events ?? 0);
+  return {
+    today,
+    active: active[0] as Stats["active"],
+    funnel: funnel as unknown as FunnelDay[],
+    daily: everyDay(since, daily),
+    weekly: weekly as Stats["weekly"],
+    cohorts: cohorts.map(cohort),
+    breakdowns: Object.fromEntries(BREAKDOWNS.map((column, i) => [column, breakdowns[i]])) as unknown as Record<Breakdown, Count[]>,
+    events: events.map(eventCount),
+    limits: { events: usedBy(ALL_EVENTS), installs: usedBy(INSTALLS) },
+  };
+}

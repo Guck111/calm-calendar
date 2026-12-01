@@ -1,0 +1,218 @@
+import { env } from "cloudflare:workers";
+import { beforeEach, describe, expect, it } from "vitest";
+import { loadStats } from "../src/queries";
+import { seed, seedFiveInstalls, TODAY } from "./seed";
+
+beforeEach(async () => {
+  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM usage")]);
+});
+
+describe("statistics for the dashboard", () => {
+  beforeEach(seedFiveInstalls);
+
+  it("counts installs active today, in the last 7 and the last 30 days", async () => {
+    const { active } = await loadStats(env.DB, TODAY);
+    expect(active).toEqual({ today: 2, week: 3, month: 4 });
+  });
+
+  it("follows each day's first launches through sign-in to the first event", async () => {
+    const { funnel } = await loadStats(env.DB, TODAY);
+    expect(funnel).toEqual([
+      { day: "2026-11-29", launched: 1, started: 1, signedIn: 1, created: 0 },
+      { day: "2026-11-23", launched: 2, started: 2, signedIn: 1, created: 1 },
+    ]);
+  });
+
+  it("lists active installs for each of the last 30 days, empty days included", async () => {
+    const { daily } = await loadStats(env.DB, TODAY);
+    expect(daily).toHaveLength(30);
+    expect(daily[0]).toEqual({ day: "2026-11-01", installs: 0 });
+    expect(daily[29]).toEqual({ day: "2026-11-30", installs: 2 });
+    expect(daily.filter((d) => d.installs > 0)).toEqual([
+      { day: "2026-11-23", installs: 2 },
+      { day: "2026-11-24", installs: 1 },
+      { day: "2026-11-25", installs: 1 },
+      { day: "2026-11-29", installs: 1 },
+      { day: "2026-11-30", installs: 2 },
+    ]);
+  });
+
+  it("counts active installs by week, Monday first, newest on top", async () => {
+    const { weekly } = await loadStats(env.DB, TODAY);
+    expect(weekly).toEqual([
+      { week: "2026-11-30", installs: 2 },
+      { week: "2026-11-23", installs: 4 },
+      { week: "2026-10-19", installs: 1 },
+      { week: "2026-09-28", installs: 1 },
+    ]);
+  });
+
+  it("measures which new installs are still active 1, 7 and 30 days after the first launch, by its week", async () => {
+    const { cohorts } = await loadStats(env.DB, TODAY);
+    // D has no first launch on record (it updated from a version without statistics): it is in no cohort
+    expect(cohorts).toEqual([
+      { week: "2026-11-23", installs: 3, day1: { retained: 1, eligible: 2 }, day7: { retained: 0, eligible: 0 }, day30: { retained: 0, eligible: 0 } },
+      { week: "2026-09-28", installs: 1, day1: { retained: 1, eligible: 1 }, day7: { retained: 0, eligible: 1 }, day30: { retained: 0, eligible: 1 } },
+    ]);
+  });
+
+  it("splits the installs of the last 30 days by version, language, country, package and Windows", async () => {
+    const { breakdowns } = await loadStats(env.DB, TODAY);
+    expect(breakdowns).toEqual({
+      version: [
+        { value: "0.16.0", installs: 3 },
+        { value: "0.15.0", installs: 1 },
+      ],
+      lang: [
+        { value: "en", installs: 2 },
+        { value: "de", installs: 1 },
+        { value: "ru", installs: 1 },
+      ],
+      country: [
+        { value: "US", installs: 2 },
+        { value: "DE", installs: 1 },
+        { value: "PL", installs: 1 },
+      ],
+      pkg: [
+        { value: "store", installs: 3 },
+        { value: "installer", installs: 1 },
+      ],
+      os: [{ value: "10.0.26100", installs: 4 }],
+    });
+  });
+
+  it("counts the events of the last 30 days by name and detail", async () => {
+    const { events } = await loadStats(env.DB, TODAY);
+    expect(events).toEqual([
+      { name: "app_started", detail: "", count: 4, installs: 3 },
+      { name: "event_created", detail: "form", count: 1, installs: 1 },
+      { name: "first_launch", detail: "", count: 3, installs: 3 },
+      { name: "sign_in_failed", detail: "timeout", count: 1, installs: 1 },
+      { name: "sign_in_ok", detail: "", count: 2, installs: 2 },
+      { name: "sign_in_started", detail: "", count: 3, installs: 3 },
+    ]);
+  });
+});
+
+describe("today's limits", () => {
+  const count = (day: string, key: string, events: number) =>
+    env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, ?, ?)").bind(day, key, events).run();
+
+  it("reports how many events and installs were counted today", async () => {
+    await count(TODAY, "*", 12);
+    await count(TODAY, "+", 3);
+    await count(TODAY, "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b", 9);
+    await count("2026-11-29", "*", 700);
+    await count("2026-11-29", "+", 40);
+    expect((await loadStats(env.DB, TODAY)).limits).toEqual({ events: 12, installs: 3 });
+  });
+
+  it("reports zeros before the first event of the day", async () => {
+    expect((await loadStats(env.DB, TODAY)).limits).toEqual({ events: 0, installs: 0 });
+  });
+});
+
+describe("edge cases", () => {
+  it("returns zeros and empty lists for an empty database", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    expect(stats.active).toEqual({ today: 0, week: 0, month: 0 });
+    expect(stats.funnel).toEqual([]);
+    expect(stats.daily).toHaveLength(30);
+    expect(stats.daily.every((d) => d.installs === 0)).toBe(true);
+    expect(stats.weekly).toEqual([]);
+    expect(stats.cohorts).toEqual([]);
+    expect(stats.breakdowns.country).toEqual([]);
+    expect(stats.events).toEqual([]);
+  });
+
+  it("puts the first and the last day of the 7 and 30 day windows on the right side", async () => {
+    await seed([
+      { install: "in-30", name: "app_started", day: "2026-11-01" },
+      { install: "out-30", name: "app_started", day: "2026-10-31" },
+      { install: "in-7", name: "app_started", day: "2026-11-24" },
+      { install: "out-7", name: "app_started", day: "2026-11-23" },
+    ]);
+    const { active } = await loadStats(env.DB, TODAY);
+    expect(active).toEqual({ today: 0, week: 1, month: 3 });
+  });
+
+  it("counts an install without a country as unknown", async () => {
+    await seed([{ install: "A", name: "app_started", day: TODAY, country: null }]);
+    const { breakdowns } = await loadStats(env.DB, TODAY);
+    expect(breakdowns.country).toEqual([{ value: "", installs: 1 }]);
+  });
+
+  it("counts a sign-in that succeeded later for the day of the first launch", async () => {
+    await seed([
+      { install: "A", name: "first_launch", day: "2026-11-20" },
+      { install: "A", name: "sign_in_started", day: "2026-11-27" },
+      { install: "A", name: "sign_in_ok", day: "2026-11-27" },
+    ]);
+    const { funnel } = await loadStats(env.DB, TODAY);
+    expect(funnel).toEqual([{ day: "2026-11-20", launched: 1, started: 1, signedIn: 1, created: 0 }]);
+  });
+
+  it("keeps a cohort week on Monday when the first day is a Sunday or a Monday", async () => {
+    await seed([
+      { install: "sunday", name: "first_launch", day: "2026-11-22" },
+      { install: "monday", name: "first_launch", day: "2026-11-23" },
+    ]);
+    const { cohorts } = await loadStats(env.DB, TODAY);
+    expect(cohorts.map((c) => [c.week, c.installs])).toEqual([
+      ["2026-11-23", 1],
+      ["2026-11-16", 1],
+    ]);
+  });
+
+  it("counts an install for day N only when that day is over", async () => {
+    await seed([
+      { install: "yesterday", name: "first_launch", day: "2026-11-29" },
+      { install: "yesterday", name: "app_started", day: "2026-11-30" },
+      { install: "two-days", name: "first_launch", day: "2026-11-28" },
+      { install: "two-days", name: "app_started", day: "2026-11-29" },
+      { install: "eight-days", name: "first_launch", day: "2026-11-22" },
+      { install: "eight-days", name: "app_started", day: "2026-11-29" },
+      { install: "seven-days", name: "first_launch", day: "2026-11-23" },
+    ]);
+    const { cohorts } = await loadStats(env.DB, TODAY);
+    expect(cohorts).toEqual([
+      // today is day 1 of "yesterday" and day 7 of "seven-days": neither is over yet
+      { week: "2026-11-23", installs: 3, day1: { retained: 1, eligible: 2 }, day7: { retained: 0, eligible: 0 }, day30: { retained: 0, eligible: 0 } },
+      { week: "2026-11-16", installs: 1, day1: { retained: 1, eligible: 1 }, day7: { retained: 1, eligible: 1 }, day30: { retained: 0, eligible: 0 } },
+    ]);
+  });
+
+  it("starts a cohort at the first launch, not at an event that arrived with an earlier date", async () => {
+    await seed([
+      { install: "A", name: "app_started", day: "2026-11-10" },
+      { install: "A", name: "first_launch", day: "2026-11-17" },
+      { install: "A", name: "app_started", day: "2026-11-18" },
+    ]);
+    const { cohorts } = await loadStats(env.DB, TODAY);
+    expect(cohorts).toEqual([
+      { week: "2026-11-16", installs: 1, day1: { retained: 1, eligible: 1 }, day7: { retained: 0, eligible: 1 }, day30: { retained: 0, eligible: 0 } },
+    ]);
+  });
+
+  it("does not count the steps of installs that were not first launched in the funnel's 30 days", async () => {
+    await seed([
+      { install: "old", name: "first_launch", day: "2026-10-01" },
+      { install: "old", name: "sign_in_ok", day: "2026-11-29" },
+      { install: "updated", name: "sign_in_started", day: "2026-11-29" },
+      { install: "updated", name: "event_created", day: "2026-11-29", props: { via: "form" } },
+      { install: "new", name: "first_launch", day: "2026-11-29" },
+    ]);
+    const { funnel } = await loadStats(env.DB, TODAY);
+    expect(funnel).toEqual([{ day: "2026-11-29", launched: 1, started: 0, signedIn: 0, created: 0 }]);
+  });
+
+  it("shows only the last 12 weeks", async () => {
+    await seed([
+      { install: "old", name: "first_launch", day: "2026-09-13" },
+      { install: "edge", name: "first_launch", day: "2026-09-14" },
+    ]);
+    const { weekly, cohorts } = await loadStats(env.DB, TODAY);
+    expect(weekly).toEqual([{ week: "2026-09-14", installs: 1 }]);
+    expect(cohorts.map((c) => c.week)).toEqual(["2026-09-14"]);
+  });
+});

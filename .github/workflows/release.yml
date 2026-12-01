@@ -40,6 +40,8 @@ jobs:
         env:
           CALM_GOOGLE_CLIENT_ID: ${{ secrets.CALM_GOOGLE_CLIENT_ID }}
           CALM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALM_GOOGLE_CLIENT_SECRET }}
+          # signs the batches of anonymous usage statistics; without it the build sends none
+          CALM_STATS_KEY: ${{ secrets.CALM_STATS_KEY }}
 
       # package for the Microsoft Store. Identity comes from Partner Center → Product identity and
       # is set by repository variables (Settings → Variables): MSIX_IDENTITY_NAME,

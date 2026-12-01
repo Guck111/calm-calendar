@@ -123,6 +123,7 @@ describe("quick add window", () => {
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: MINE, title: "Gym" }));
     expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "quick" });
+    expect(mocks.invoke).toHaveBeenCalledWith("track", { name: "event_created", props: { via: "quick_add" } });
     expect(mocks.invoke).toHaveBeenCalledWith("hide_quick");
   });
 

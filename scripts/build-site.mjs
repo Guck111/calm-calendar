@@ -13,6 +13,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site");
 const BASE_URL = "https://calmcalendar.co.uk";
 const STORE_URL = "https://apps.microsoft.com/detail/9N5HZ8P1QRMW";
+// Visits are counted by Cloudflare Web Analytics: no cookies, nothing stored in the browser (described in the
+// privacy policy, section "This website"). The token names the site in Cloudflare > Web Analytics > Manage site;
+// it is not a secret, every page carries it. The tag is the one Cloudflare gives for manual installation
+const ANALYTICS_TOKEN = "61fef65b4cf44034bb3ba2fd8c5cfca5";
+const ANALYTICS = `  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${ANALYTICS_TOKEN}"}'></script>`;
 const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -135,6 +140,7 @@ const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), lan
     .replaceAll("{{ROOT}}", lang === "en" ? "" : "../")
     .replaceAll("{{SELF_HOME}}", "./")
     .replaceAll("{{STORE_URL}}", STORE_URL)
+    .replaceAll("{{ANALYTICS}}", ANALYTICS)
     .replaceAll("{{HREFLANG_LINKS}}", alternates)
     .replaceAll("{{LANG_SWITCH_LINKS}}", languages);
   for (const [key, value] of Object.entries(s)) html = html.replaceAll(`{{${key}}}`, value);
