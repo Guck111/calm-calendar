@@ -1,14 +1,21 @@
 import { hasAccess } from "./access";
 import { renderDashboard } from "./dashboard";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
+import { reserve } from "./limits";
 import { loadStats } from "./queries";
+import { verifySignature } from "./signature";
 import { parseLang } from "./texts";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const COUNTRY = /^[A-Z]{2}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
+}
+
+function utcDay(time: number): string {
+  return new Date(time).toISOString().slice(0, 10);
 }
 
 function parseJson(text: string): unknown {
@@ -26,7 +33,6 @@ function countryOf(request: Request): string | null {
 }
 
 async function store(db: D1Database, batch: Batch, country: string | null): Promise<void> {
-  if (batch.events.length === 0) return;
   const insert = db.prepare(
     "INSERT OR IGNORE INTO events (install_id, name, day, at, version, lang, os, pkg, country, props_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   );
@@ -35,24 +41,23 @@ async function store(db: D1Database, batch: Batch, country: string | null): Prom
   );
 }
 
-/** The body as text, or null when it is over the limit. A body that declares its size is refused without being
+/** The bytes of the body, or null when it is over the limit. A body that declares its size is refused without being
  *  read; one that does not is read only up to the limit, and the rest is not taken */
-async function readBody(request: Request): Promise<string | null> {
+async function readBody(request: Request): Promise<Uint8Array | null> {
   if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return null;
-  if (!request.body) return "";
+  const body = new Uint8Array(MAX_BODY_BYTES);
+  if (!request.body) return body.subarray(0, 0);
   const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) return text + decoder.decode();
-    size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
+    if (done) return body.subarray(0, size);
+    if (size + value.byteLength > MAX_BODY_BYTES) {
       await reader.cancel();
       return null;
     }
-    text += decoder.decode(value, { stream: true });
+    body.set(value, size);
+    size += value.byteLength;
   }
 }
 
@@ -60,10 +65,18 @@ async function ingest(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
     return new Response(null, { status: 405, headers: { allow: "POST" } });
   }
-  const text = await readBody(request);
-  if (text === null) return json({ error: "too_large" }, 413);
-  const batch = parseBatch(parseJson(text), Date.now());
+  const body = await readBody(request);
+  if (body === null) return json({ error: "too_large" }, 413);
+  // before anything is parsed or the database is touched: an unsigned request costs nothing
+  if (!(await verifySignature(env.STATS_KEY, body, request.headers.get("x-calm-signature")))) return json({ error: "unsigned" }, 401);
+  const batch = parseBatch(parseJson(new TextDecoder().decode(body)), Date.now());
   if (!batch) return json({ error: "bad_request" }, 400);
+  if (batch.events.length === 0) return json({ accepted: 0 });
+  const verdict = await reserve(env.DB, batch.installId, batch.events.length, utcDay(Date.now()));
+  // the app keeps the batch and tries again later: tomorrow there is room
+  if (verdict === "day_full") return json({ error: "daily_limit" }, 429);
+  // more than an app ever sends in a day: the batch is not wanted back
+  if (verdict === "install_full") return json({ accepted: 0 });
   await store(env.DB, batch, countryOf(request));
   return json({ accepted: batch.events.length });
 }
@@ -73,7 +86,7 @@ async function dashboard(request: Request, env: Env): Promise<Response> {
     return new Response(null, { status: 405, headers: { allow: "GET" } });
   }
   if (!(await hasAccess(request, env))) return new Response(null, { status: 403 });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = utcDay(Date.now());
   const lang = parseLang(new URL(request.url).searchParams.get("lang"));
   return new Response(renderDashboard(await loadStats(env.DB, today), lang), {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
@@ -89,6 +102,11 @@ export default {
   },
 
   async scheduled(controller, env): Promise<void> {
-    await env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)).run();
+    const yesterday = utcDay(controller.scheduledTime - DAY_MS);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
+      // the counters of the daily limits are of no use after their day
+      env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(yesterday),
+    ]);
   },
 } satisfies ExportedHandler<Env>;

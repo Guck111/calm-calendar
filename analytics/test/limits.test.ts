@@ -1,0 +1,131 @@
+import { createScheduledController } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import worker from "../src/index";
+import { LIMITS } from "../src/limits";
+import { sign, TEST_KEY } from "./sign";
+
+const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
+const TODAY = "2026-11-30";
+const INSTALL = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b";
+const OTHER = "7a1d2c3b-4e5f-4a6b-9c8d-0e1f2a3b4c5d";
+
+const events = (count: number, from = 1) =>
+  Array.from({ length: count }, (_, i) => ({ name: "app_started", at: NOW - from - i, version: "0.16.0", lang: "en", os: "10.0.26100", pkg: "store" }));
+
+async function send(installId: string, batch: unknown[]): Promise<Response> {
+  const body = JSON.stringify({ installId, events: batch });
+  const request = new Request<unknown, IncomingRequestCfProperties>("https://stats.calmcalendar.co.uk/v1/events", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-calm-signature": await sign(TEST_KEY, body) },
+    body,
+  });
+  return worker.fetch(request, env);
+}
+
+async function used(day = TODAY): Promise<Record<string, number>> {
+  const { results } = await env.DB.prepare("SELECT install_id, events FROM usage WHERE day = ? ORDER BY install_id").bind(day).all<{ install_id: string; events: number }>();
+  return Object.fromEntries(results.map((r) => [r.install_id, r.events]));
+}
+
+async function already(counts: Record<string, number>, day = TODAY): Promise<void> {
+  const insert = env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, ?, ?)");
+  await env.DB.batch(Object.entries(counts).map(([key, n]) => insert.bind(day, key, n)));
+}
+
+const stored = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM events").first<{ n: number }>())?.n;
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
+
+beforeEach(async () => {
+  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM usage")]);
+});
+
+describe("daily limits", () => {
+  it("fit the free plan of the database even when every batch carries one event", () => {
+    // an event is three written rows (the table and its two indexes), a batch up to three counter rows
+    expect(LIMITS.dayEvents * 6).toBeLessThanOrEqual(100_000);
+    expect(LIMITS.installEvents).toBeGreaterThanOrEqual(200);
+  });
+
+  it("count every accepted batch against the install and the day", async () => {
+    await send(INSTALL, events(2));
+    await send(INSTALL, events(3, 100));
+    await send(OTHER, events(1));
+    expect(await used()).toEqual({ "*": 6, "+": 2, [INSTALL]: 5, [OTHER]: 1 });
+    expect(await stored()).toBe(6);
+  });
+
+  it("drop what an install sends above its share of the day, and leave the others alone", async () => {
+    await already({ [INSTALL]: LIMITS.installEvents - 2, "*": LIMITS.installEvents - 2, "+": 1 });
+    const fits = await send(INSTALL, events(2));
+    expect(await fits.json()).toEqual({ accepted: 2 });
+    const over = await send(INSTALL, events(1, 50));
+    expect(over.status).toBe(200);
+    expect(await over.json()).toEqual({ accepted: 0 });
+    expect(await stored()).toBe(2);
+    expect((await used())[INSTALL]).toBe(LIMITS.installEvents);
+    expect(await (await send(OTHER, events(1))).json()).toEqual({ accepted: 1 });
+  });
+
+  it("refuse a batch that does not fit into what is left for the install, whole", async () => {
+    await already({ [INSTALL]: LIMITS.installEvents - 1, "*": LIMITS.installEvents - 1, "+": 1 });
+    expect(await (await send(INSTALL, events(2))).json()).toEqual({ accepted: 0 });
+    expect(await stored()).toBe(0);
+    expect((await used())[INSTALL]).toBe(LIMITS.installEvents - 1);
+  });
+
+  it("answer 429 and write nothing once the day is full, so the apps keep their events for tomorrow", async () => {
+    await already({ "*": LIMITS.dayEvents - 1, "+": 10 });
+    const response = await send(INSTALL, events(2));
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "daily_limit" });
+    expect(await stored()).toBe(0);
+    expect(await used()).toEqual({ "*": LIMITS.dayEvents - 1, "+": 10 });
+    // the last event that still fits is taken
+    expect((await send(INSTALL, events(1))).status).toBe(200);
+    expect((await used())["*"]).toBe(LIMITS.dayEvents);
+  });
+
+  it("answer 429 to installs not seen today once enough installs were, and still take those already seen", async () => {
+    await already({ "*": 500, "+": LIMITS.dayInstalls, [INSTALL]: 1 });
+    expect((await send(OTHER, events(1))).status).toBe(429);
+    expect(await stored()).toBe(0);
+    expect((await send(INSTALL, events(1))).status).toBe(200);
+    expect(await used()).toEqual({ "*": 501, "+": LIMITS.dayInstalls, [INSTALL]: 2 });
+  });
+
+  it("take the last install that fits into the day", async () => {
+    await already({ "*": 500, "+": LIMITS.dayInstalls - 1 });
+    expect((await send(OTHER, events(1))).status).toBe(200);
+    expect((await used())["+"]).toBe(LIMITS.dayInstalls);
+  });
+
+  it("start every UTC day from zero", async () => {
+    await already({ "*": LIMITS.dayEvents, "+": LIMITS.dayInstalls, [INSTALL]: LIMITS.installEvents }, "2026-11-29");
+    expect(await (await send(INSTALL, events(1))).json()).toEqual({ accepted: 1 });
+    expect(await used()).toEqual({ "*": 1, "+": 1, [INSTALL]: 1 });
+  });
+
+  it("cost no database work for a batch with nothing valid in it", async () => {
+    const response = await send(INSTALL, [{ name: "not_on_the_list" }]);
+    expect(await response.json()).toEqual({ accepted: 0 });
+    expect(await used()).toEqual({});
+  });
+
+  it("the daily clean-up keeps the counters of today and yesterday only", async () => {
+    await already({ "*": 5 }, "2026-11-28");
+    await already({ "*": 6 }, "2026-11-29");
+    await already({ "*": 7 });
+    await worker.scheduled(createScheduledController({ scheduledTime: NOW }), env);
+    const { results } = await env.DB.prepare("SELECT day FROM usage ORDER BY day").all<{ day: string }>();
+    expect(results.map((r) => r.day)).toEqual(["2026-11-29", "2026-11-30"]);
+  });
+});

@@ -8,7 +8,8 @@ export default defineConfig({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
         // a test-only binding: the setup file applies these migrations to the local D1
-        bindings: { TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")) },
+        // STATS_KEY is a secret in production; the tests sign with this one (test/sign.ts)
+        bindings: { TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")), STATS_KEY: "test-key" },
       },
     })),
   ],

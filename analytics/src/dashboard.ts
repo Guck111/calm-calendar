@@ -1,4 +1,5 @@
 import type { Cohort, Count, EventCount, FunnelDay, Share, Stats } from "./queries";
+import { LIMITS } from "./limits";
 import { type Lang, TEXTS, type Texts } from "./texts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -63,6 +64,7 @@ h2{font-size:15px;margin:0 0 4px}
 .note{color:var(--ink-2);margin:0 0 12px;font-size:13px}
 .muted,.empty{color:var(--muted)}
 .empty{margin:8px 0 0}
+.alarm{margin:12px 0 0;font-weight:600}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-inline-size:0;overflow-x:auto}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
@@ -130,6 +132,21 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
     return e.detail ? `${name}: ${detailName(e)}` : name;
   };
 
+  const number = new Intl.NumberFormat(lang);
+  const used = (count: number, limit: number) => t.of(number.format(count), number.format(limit));
+  const limitReached = stats.limits.events >= LIMITS.dayEvents || stats.limits.installs >= LIMITS.dayInstalls;
+  const limits = card(
+    t.limits.title,
+    table(
+      [t.limits.column, t.limits.used],
+      [
+        [t.limits.events, used(stats.limits.events, LIMITS.dayEvents)],
+        [t.limits.installs, used(stats.limits.installs, LIMITS.dayInstalls)],
+      ],
+    ) + (limitReached ? `<p class="alarm">${esc(t.limits.reached)}</p>` : ""),
+    t.limits.note,
+  );
+
   const launched = sum(stats.funnel, (d) => d.launched);
   const signedIn = sum(stats.funnel, (d) => d.signedIn);
   // the most frequent first: the order of the codes means nothing to a reader
@@ -183,6 +200,7 @@ ${counts(t.windows, stats.breakdowns.os, windows)}
 ${card(t.failures.title, table([t.failures.column, t.times, t.installs], failures.map((e) => [detailName(e), e.count, e.installs])), t.last30)}
 ${card(t.allEvents.title, table([t.allEvents.column, t.times, t.installs], events.map((e) => [eventName(e), e.count, e.installs])), t.last30)}
 </div>
+${limits}
 </main>
 </body>
 </html>`;

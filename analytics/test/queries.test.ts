@@ -4,7 +4,7 @@ import { loadStats } from "../src/queries";
 import { seed, seedFiveInstalls, TODAY } from "./seed";
 
 beforeEach(async () => {
-  await env.DB.exec("DELETE FROM events");
+  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM usage")]);
 });
 
 describe("statistics for the dashboard", () => {
@@ -91,6 +91,24 @@ describe("statistics for the dashboard", () => {
       { name: "sign_in_ok", detail: "", count: 2, installs: 2 },
       { name: "sign_in_started", detail: "", count: 3, installs: 3 },
     ]);
+  });
+});
+
+describe("today's limits", () => {
+  const count = (day: string, key: string, events: number) =>
+    env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, ?, ?)").bind(day, key, events).run();
+
+  it("reports how many events and installs were counted today", async () => {
+    await count(TODAY, "*", 12);
+    await count(TODAY, "+", 3);
+    await count(TODAY, "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b", 9);
+    await count("2026-11-29", "*", 700);
+    await count("2026-11-29", "+", 40);
+    expect((await loadStats(env.DB, TODAY)).limits).toEqual({ events: 12, installs: 3 });
+  });
+
+  it("reports zeros before the first event of the day", async () => {
+    expect((await loadStats(env.DB, TODAY)).limits).toEqual({ events: 0, installs: 0 });
   });
 });
 

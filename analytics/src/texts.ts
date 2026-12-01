@@ -13,7 +13,7 @@ export interface Texts {
   installs: string;
   times: string;
   last30: string;
-  of: (part: number, whole: number) => string;
+  of: (part: number | string, whole: number | string) => string;
   tiles: { today: string; week: string; month: string; launches: string; signedIn: string };
   funnel: { title: string; note: string; launched: string; started: string; signedIn: string; created: string };
   daily: { title: string; note: string };
@@ -27,6 +27,7 @@ export interface Texts {
   windows: { title: string; column: string };
   failures: { title: string; column: string };
   allEvents: { title: string; column: string };
+  limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
   /** event code → name */
   events: Record<string, string>;
   /** event code → value of its prop → name */
@@ -83,6 +84,15 @@ const ru: Texts = {
   windows: { title: "Windows", column: "Выпуск" },
   failures: { title: "Неудачные входы", column: "Причина" },
   allEvents: { title: "Все события", column: "Событие" },
+  limits: {
+    title: "Суточные потолки",
+    note: "Сутки по UTC. Сверх потолка сервис ничего не записывает: так базу не переполнить и поддельных установок за день не больше потолка.",
+    column: "Что считается",
+    used: "Сегодня",
+    events: "Принято событий",
+    installs: "Установок за день",
+    reached: "Потолок достигнут: остальные события приложения придержат и пришлют завтра. Если это не наплыв настоящих пользователей, кто-то шлёт поддельные события.",
+  },
   events: {
     app_started: "Приложение работало (раз в день)",
     first_launch: "Первый запуск",
@@ -159,6 +169,15 @@ const en: Texts = {
   windows: { title: "Windows", column: "Release" },
   failures: { title: "Sign-in failures", column: "Reason" },
   allEvents: { title: "All events", column: "Event" },
+  limits: {
+    title: "Daily limits",
+    note: "UTC day. Above a limit the service writes nothing: the database cannot be filled up, and a day never gets more made-up installs than the limit.",
+    column: "What is counted",
+    used: "Today",
+    events: "Events accepted",
+    installs: "Installs seen",
+    reached: "A limit is reached: the apps keep the rest and send it tomorrow. Unless real users came in a crowd, someone is sending made-up events.",
+  },
   events: {
     app_started: "App was running (once a day)",
     first_launch: "First launch",

@@ -3,6 +3,8 @@ import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { retentionCutoff } from "../src/events";
 import worker from "../src/index";
+import { verifySignature } from "../src/signature";
+import { sign, TEST_KEY } from "./sign";
 
 const INSTALL = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b";
 const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
@@ -14,15 +16,29 @@ function event(over: Row = {}): Row {
   return { name: "app_started", at: NOW - 1000, version: "0.16.0", lang: "ru", os: "10.0.26100", pkg: "store", ...over };
 }
 
-async function send(body: unknown, init: { method?: string; path?: string; country?: string; headers?: Record<string, string> } = {}) {
+type Init = {
+  method?: string;
+  path?: string;
+  country?: string;
+  headers?: Record<string, string>;
+  /** the key the body is signed with; null: no signature at all */
+  key?: string | null;
+  vars?: Partial<Env>;
+};
+
+/** Sends a batch the way the app does: the body signed with the key of the build */
+async function send(body: unknown, init: Init = {}) {
   const method = init.method ?? "POST";
+  const text = typeof body === "string" ? body : JSON.stringify(body);
+  const key = init.key === undefined ? TEST_KEY : init.key;
+  const signature: Record<string, string> = method === "POST" && key !== null ? { "x-calm-signature": await sign(key, text) } : {};
   const request = new Request<unknown, IncomingRequestCfProperties>(`https://stats.calmcalendar.co.uk${init.path ?? "/v1/events"}`, {
     method,
-    headers: { "content-type": "application/json", ...init.headers },
-    body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
+    headers: { "content-type": "application/json", ...signature, ...init.headers },
+    body: method === "POST" ? text : undefined,
     cf: { country: init.country ?? "PL" } as IncomingRequestCfProperties,
   });
-  return worker.fetch(request, env);
+  return worker.fetch(request, { ...env, ...init.vars });
 }
 
 async function rows(): Promise<Row[]> {
@@ -39,7 +55,7 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
-  await env.DB.exec("DELETE FROM events");
+  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM usage")]);
 });
 
 describe("POST /v1/events", () => {
@@ -202,6 +218,7 @@ describe("POST /v1/events", () => {
     const request = new Request<unknown, IncomingRequestCfProperties>("https://stats.calmcalendar.co.uk/v1/events", {
       method: "POST",
       body: endless,
+      headers: { "x-calm-signature": "0".repeat(64) },
     });
     const response = await worker.fetch(request, env);
     expect(response.status).toBe(413);
@@ -217,15 +234,71 @@ describe("POST /v1/events", () => {
     expect(await rows()).toHaveLength(1);
   });
 
-  it("answers 400 to a request without a body", async () => {
-    const request = new Request<unknown, IncomingRequestCfProperties>("https://stats.calmcalendar.co.uk/v1/events", { method: "POST" });
-    expect((await worker.fetch(request, env)).status).toBe(400);
+  it("answers 400 to a signed request with an empty body", async () => {
+    expect((await send("")).status).toBe(400);
   });
 
   it("answers 413 to a body over 16 KB", async () => {
     const response = await send({ installId: INSTALL, events: [event({ props: { via: "x".repeat(16 * 1024) } })] });
     expect(response.status).toBe(413);
     expect(await rows()).toEqual([]);
+  });
+});
+
+describe("signature of the build", () => {
+  const batch = () => ({ installId: INSTALL, events: [event()] });
+
+  it("takes a batch signed with the key of the official build", async () => {
+    expect((await send(batch())).status).toBe(200);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it.each([
+    ["without a signature", { key: null }],
+    ["signed with another key", { key: "somebody-else" }],
+    ["with a signature that is not hex", { headers: { "x-calm-signature": "z".repeat(64) } }],
+    ["with a signature cut short", { headers: { "x-calm-signature": "ab12" } }],
+    ["with an empty signature", { headers: { "x-calm-signature": "" } }],
+  ] as [string, Init][])("answers 401 to a batch %s and stores nothing", async (_, init) => {
+    const response = await send(batch(), init);
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "unsigned" });
+    expect(await rows()).toEqual([]);
+  });
+
+  it("answers 401 when the body was changed after it was signed", async () => {
+    const signed = JSON.stringify(batch());
+    const response = await send(signed.replace("app_started", "first_launch"), { headers: { "x-calm-signature": await sign(TEST_KEY, signed) } });
+    expect(response.status).toBe(401);
+    expect(await rows()).toEqual([]);
+  });
+
+  it.each([
+    ["no key", { STATS_KEY: undefined }],
+    ["an empty key", { STATS_KEY: "" }],
+  ])("takes nothing while the server has %s, signed or not", async (_, vars) => {
+    expect((await send(batch(), { vars })).status).toBe(401);
+    expect((await send(batch(), { vars, key: "undefined" })).status).toBe(401);
+    expect((await send(batch(), { vars, key: null })).status).toBe(401);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("checks the size before the signature and the signature before the content", async () => {
+    expect((await send("x".repeat(17 * 1024), { key: null })).status).toBe(413);
+    expect((await send("{not json", { key: null })).status).toBe(401);
+    expect((await send("{not json")).status).toBe(400);
+  });
+
+  it("agrees with the app on the algorithm: HMAC-SHA256 of the body in hex", async () => {
+    // the well-known test vector; the app checks the same one (src-tauri/src/telemetry.rs)
+    const body = new TextEncoder().encode("The quick brown fox jumps over the lazy dog");
+    const mac = "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8";
+    expect(await verifySignature("key", body, mac)).toBe(true);
+    expect(await verifySignature("key", body, mac.toUpperCase())).toBe(true);
+    expect(await verifySignature("key", body, mac.replace("f7", "f8"))).toBe(false);
+    expect(await verifySignature("kez", body, mac)).toBe(false);
+    expect(await verifySignature("key", body, null)).toBe(false);
+    expect(await verifySignature(undefined, body, mac)).toBe(false);
   });
 });
 

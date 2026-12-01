@@ -5,6 +5,8 @@ declare namespace Cloudflare {
     TEAM_DOMAIN?: string;
     /** Application Audience (AUD) tag of the Access application that guards /dashboard */
     POLICY_AUD?: string;
+    /** The key the official build of the app signs its batches with. A secret: npx wrangler secret put STATS_KEY */
+    STATS_KEY?: string;
   }
 }
 

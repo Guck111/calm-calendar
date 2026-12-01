@@ -1,3 +1,5 @@
+import { ALL_EVENTS, INSTALLS } from "./limits";
+
 const DAYS = 30;
 const WEEKS = 12;
 const BREAKDOWNS = ["version", "lang", "country", "pkg", "os"] as const;
@@ -50,6 +52,8 @@ export interface Stats {
   cohorts: Cohort[];
   breakdowns: Record<Breakdown, Count[]>;
   events: EventCount[];
+  /** how much of today's limits (limits.ts) is used */
+  limits: { events: number; installs: number };
 }
 
 // ?1 is today, ?2 the first of the last 30 days, ?3 the Monday 11 weeks before this week's Monday
@@ -111,6 +115,9 @@ const EVENTS = `
   SELECT name, props_json AS props, COUNT(*) AS count, COUNT(DISTINCT install_id) AS installs
   FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY name, props_json ORDER BY name, props_json`;
 
+const USED = `
+  SELECT install_id AS key, events FROM usage WHERE day = ?1 AND install_id IN ('${ALL_EVENTS}', '${INSTALLS}')`;
+
 type Row = Record<string, string | number>;
 
 function addDays(day: string, days: number): string {
@@ -148,9 +155,10 @@ function bound(db: D1Database, sql: string, values: string[]): D1PreparedStateme
 export async function loadStats(db: D1Database, today: string): Promise<Stats> {
   const since = addDays(today, 1 - DAYS);
   const firstWeek = addDays(monday(today), -7 * (WEEKS - 1));
-  const queries = [ACTIVE, FUNNEL, DAILY, WEEKLY, COHORTS, EVENTS, ...BREAKDOWNS.map(breakdown)];
+  const queries = [ACTIVE, FUNNEL, DAILY, WEEKLY, COHORTS, EVENTS, USED, ...BREAKDOWNS.map(breakdown)];
   const results = await db.batch<Row>(queries.map((sql) => bound(db, sql, [today, since, firstWeek])));
-  const [active, funnel, daily, weekly, cohorts, events, ...breakdowns] = results.map((r) => r.results);
+  const [active, funnel, daily, weekly, cohorts, events, used, ...breakdowns] = results.map((r) => r.results);
+  const usedBy = (key: string) => Number(used.find((row) => row.key === key)?.events ?? 0);
   return {
     today,
     active: active[0] as Stats["active"],
@@ -160,5 +168,6 @@ export async function loadStats(db: D1Database, today: string): Promise<Stats> {
     cohorts: cohorts.map(cohort),
     breakdowns: Object.fromEntries(BREAKDOWNS.map((column, i) => [column, breakdowns[i]])) as unknown as Record<Breakdown, Count[]>,
     events: events.map(eventCount),
+    limits: { events: usedBy(ALL_EVENTS), installs: usedBy(INSTALLS) },
   };
 }

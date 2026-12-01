@@ -3,6 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderDashboard } from "../src/dashboard";
 import { EVENTS } from "../src/events";
+import { LIMITS } from "../src/limits";
 import { TEXTS } from "../src/texts";
 import worker from "../src/index";
 import { loadStats, type Stats } from "../src/queries";
@@ -215,6 +216,30 @@ describe("dashboard page", () => {
     expect(text).toContain("future_event: new_value 2 1");
     expect(text).toContain("Sign-in failed: new_kind 3 2");
     expect(text).toContain("portable 1");
+  });
+
+  it("shows how much of today's limits is used, and says so only when one is reached", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.limits = { events: 12, installs: 3 };
+    const calm = cells(renderDashboard(stats, "en"));
+    expect(calm).toContain("Events accepted 12 of 15,000");
+    expect(calm).toContain("Installs seen 3 of 2,000");
+    expect(calm).not.toContain("A limit is reached");
+    stats.limits = { events: LIMITS.dayEvents, installs: 3 };
+    expect(cells(renderDashboard(stats, "en"))).toContain("A limit is reached");
+    stats.limits = { events: 12, installs: LIMITS.dayInstalls };
+    expect(cells(renderDashboard(stats, "en"))).toContain("A limit is reached");
+    stats.limits = { events: LIMITS.dayEvents - 1, installs: LIMITS.dayInstalls - 1 };
+    expect(cells(renderDashboard(stats, "en"))).not.toContain("A limit is reached");
+  });
+
+  it("shows today's limits in Russian", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.limits = { events: LIMITS.dayEvents, installs: 3 };
+    const text = cells(renderDashboard(stats, "ru"));
+    expect(text).toContain("Принято событий 15 000 из 15 000");
+    expect(text).toContain("Установок за день 3 из 2 000");
+    expect(text).toContain("Потолок достигнут");
   });
 
   it("links to the other language", async () => {
