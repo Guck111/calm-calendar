@@ -21,7 +21,7 @@ Screenshots are taken at 2× from the real interface with English sample data (n
 
 ## Texts
 
-The pages are built from HTML fragments in `i18n/docs/` (see Languages below); the Markdown files are older drafts kept for reference and are not used by the site.
+The pages are built from HTML fragments in `i18n/docs/` (see Languages below); they are the only source of the policy and the terms.
 
 | Source | Page |
 |---|---|
