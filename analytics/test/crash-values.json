@@ -1,0 +1,45 @@
+{
+  "place": {
+    "valid": [
+      "other",
+      "src/sync.rs:214",
+      "src/google/client.rs:9",
+      "tokio-1.48.0/src/runtime/park.rs:12",
+      "tauri-runtime-wry-2.9.1/src/lib.rs:4410",
+      "library/core/src/option.rs:2011"
+    ],
+    "invalid": [
+      "",
+      "src/sync.rs",
+      "src/sync.rs:0",
+      "src/sync.rs:1234567",
+      "src/sync.py:1",
+      "C:\\Users\\Arseni\\src\\sync.rs:1",
+      "/home/arseni/src/sync.rs:1",
+      "src/../secret.rs:1",
+      "src/sync.rs:214 me@gmail.com",
+      "src/sync.rs:214\n",
+      "Dentist at 5"
+    ]
+  },
+  "frames": {
+    "valid": [
+      "none",
+      "index-B1a2_c3D.js:1:2345",
+      "index-B1a2_c3D.js:1:2345,Settings-Xy9.js:12:7,index-B1a2_c3D.js:1:99"
+    ],
+    "invalid": [
+      "",
+      "index.js",
+      "http://tauri.localhost/assets/index-B1a.js:1:2",
+      "index-B1a.js:1:2?token=abc",
+      "index-B1a.js:1:2 index-B1a.js:1:3",
+      "a.js:1:1,a.js:1:2,a.js:1:3,a.js:1:4",
+      "TypeError: me@gmail.com"
+    ]
+  },
+  "count": {
+    "valid": ["1", "42", "999999"],
+    "invalid": ["", "0", "01", "1000000", "-1", "1.5", "many"]
+  }
+}

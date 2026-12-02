@@ -149,6 +149,13 @@ fn log_message(window: tauri::Window, level: String, message: String) {
     logging::from_ui(&level, window.label(), &message);
 }
 
+/// An error the window did not handle, for the statistics: its type and positions in the built script file only.
+/// The window is the one that called, not what it says it is
+#[tauri::command]
+fn window_failed(app: AppHandle, window: tauri::Window, kind: String, frames: String) {
+    telemetry::window_failed(&app, window.label(), &kind, &frames);
+}
+
 /// Log folder — for an email to support
 #[tauri::command]
 fn open_logs(app: AppHandle) -> Result<()> {
@@ -526,6 +533,7 @@ pub fn run() {
             close_settings,
             set_quick_hotkey,
             log_message,
+            window_failed,
             open_logs,
             store_rating_available,
             request_store_rating,

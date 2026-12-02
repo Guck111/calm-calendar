@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { t } from "../shared/i18n";
+import { reportCrash } from "../shared/lib/crash";
 import { logError, openLogsFolder } from "../shared/lib/log";
 import { inTauri } from "../shared/api/bus";
 import s from "./ErrorBoundary.module.css";
@@ -18,6 +19,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     logError(`render failed${info.componentStack ? ` in${info.componentStack.split("\n").slice(0, 6).join("\n")}` : ""}`, error);
+    reportCrash(error);
   }
 
   render() {

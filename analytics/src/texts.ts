@@ -28,6 +28,7 @@ export interface Texts {
   signInSteps: { title: string; note: string; column: string };
   failures: { title: string; column: string };
   errors: { title: string; note: string; column: string; versions: string; otherStatus: string; otherReason: string };
+  crashes: { title: string; note: string; column: string; last: string; panic: string; otherPlace: string; otherType: string; noFrames: string };
   allEvents: { title: string; column: string };
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
   /** event code → name */
@@ -98,6 +99,16 @@ const ru: Texts = {
     otherStatus: "другой код ответа",
     otherReason: "другая причина",
   },
+  crashes: {
+    title: "Падения",
+    note: "Последние 30 дней. Одинаковые падения на одной установке за сутки по UTC приходят одним событием со счётчиком, а «Раз» складывает счётчики. Текст ошибки не приходит: у падения Rust есть только файл и строка в наших исходниках, у ошибки окна только её тип и позиции в собранном файле. Строки в src по этим позициям показывает scripts/crash-source.mjs с картами исходников той же версии.",
+    column: "Где",
+    last: "Последний раз",
+    panic: "Падение Rust",
+    otherPlace: "место неизвестно",
+    otherType: "другой тип",
+    noFrames: "без стека",
+  },
   allEvents: { title: "Все события", column: "Событие" },
   limits: {
     title: "Суточные потолки",
@@ -120,6 +131,8 @@ const ru: Texts = {
     alert_shown: "Показано заметное напоминание",
     settings_changed: "Изменена настройка",
     error: "Ошибка",
+    panic: "Падение Rust",
+    window_error: "Ошибка окна",
   },
   details: {
     sign_in_failed: {
@@ -138,6 +151,15 @@ const ru: Texts = {
     },
     event_created: { form: "в форме", quick_add: "быстрым созданием" },
     settings_changed: { style: "стиль", language: "язык", widget: "виджет" },
+    window_error: {
+      main: "Главное окно",
+      widget: "Виджет на рабочем столе",
+      alert: "Заметное напоминание",
+      agenda: "Повестка из трея",
+      quick: "Быстрое создание",
+      settings: "Настройки",
+      other: "Другое окно",
+    },
     error: {
       calendar_list: "Список календарей",
       events_list: "Загрузка событий",
@@ -234,6 +256,16 @@ const en: Texts = {
     otherStatus: "another status",
     otherReason: "another reason",
   },
+  crashes: {
+    title: "Crashes",
+    note: "Last 30 days. The same crash on one install in one UTC day comes as one event with a counter, and Times adds the counters up. No error text comes in: a Rust panic has only the file and the line in our sources, a window error only its type and positions in the built file. scripts/crash-source.mjs turns those positions into lines in src with the source maps of that version.",
+    column: "Where",
+    last: "Last seen",
+    panic: "Rust panic",
+    otherPlace: "place unknown",
+    otherType: "another type",
+    noFrames: "no stack",
+  },
   allEvents: { title: "All events", column: "Event" },
   limits: {
     title: "Daily limits",
@@ -256,6 +288,8 @@ const en: Texts = {
     alert_shown: "Hard-to-miss alert shown",
     settings_changed: "Setting changed",
     error: "Error",
+    panic: "Rust panic",
+    window_error: "Window error",
   },
   details: {
     sign_in_failed: {
@@ -274,6 +308,15 @@ const en: Texts = {
     },
     event_created: { form: "in the form", quick_add: "by quick add" },
     settings_changed: { style: "style", language: "language", widget: "widget" },
+    window_error: {
+      main: "Main window",
+      widget: "Desktop widget",
+      alert: "Hard-to-miss alert",
+      agenda: "Tray agenda",
+      quick: "Quick add",
+      settings: "Settings",
+      other: "Another window",
+    },
     error: {
       calendar_list: "Calendar list",
       events_list: "Loading events",

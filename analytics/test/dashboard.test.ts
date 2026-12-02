@@ -209,6 +209,36 @@ describe("dashboard page", () => {
     expect(text.slice(text.indexOf("All events"))).not.toMatch(/events_list|no connection/);
   });
 
+  it("lists crashes by where they happened, with the versions and the last day seen", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.crashes = [
+      { name: "panic", props: { place: "src/sync.rs:214" }, count: 6, installs: 2, versions: ["0.16.0", "0.17.0"], last: "2026-11-30" },
+      { name: "panic", props: { place: "other" }, count: 1, installs: 1, versions: ["0.17.0"], last: "2026-11-29" },
+      {
+        name: "window_error",
+        props: { type: "TypeError", window: "widget", frames: "index-B1a2.js:1:2345,index-B1a2.js:1:99" },
+        count: 3,
+        installs: 1,
+        versions: ["0.17.0"],
+        last: "2026-11-28",
+      },
+      { name: "window_error", props: { type: "other", window: "main", frames: "none" }, count: 1, installs: 1, versions: ["0.17.0"], last: "2026-11-27" },
+    ];
+    stats.events.push({ name: "panic", detail: "src/sync.rs:214, 6", count: 2, installs: 2 });
+    const text = cells(renderDashboard(stats, "en"));
+    expect(text).toContain(
+      "Crashes Last 30 days. The same crash on one install in one UTC day comes as one event with a counter, and Times adds the counters up. " +
+        "No error text comes in: a Rust panic has only the file and the line in our sources, a window error only its type and positions in the built file. " +
+        "scripts/crash-source.mjs turns those positions into lines in src with the source maps of that version. " +
+        "Where Times Installs Versions Last seen " +
+        "Rust panic: src/sync.rs:214 6 2 0.16.0, 0.17.0 2026-11-30 " +
+        "Rust panic: place unknown 1 1 0.17.0 2026-11-29 " +
+        "Desktop widget: TypeError, index-B1a2.js:1:2345 ← index-B1a2.js:1:99 3 1 0.17.0 2026-11-28 " +
+        "Main window: another type, no stack 1 1 0.17.0 2026-11-27",
+    );
+    expect(text.slice(text.indexOf("All events"))).not.toContain("src/sync.rs");
+  });
+
   it("names every event in plain words instead of its code", async () => {
     const text = cells(await page());
     for (const row of [
@@ -362,6 +392,19 @@ describe("dashboard page in Russian", () => {
     expect(text).toContain("Загрузка файла в Drive: ошибка Google, другой код ответа, другая причина 1 1 0.17.0");
   });
 
+  it("names crashes in Russian", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.crashes = [
+      { name: "panic", props: { place: "other" }, count: 1, installs: 1, versions: ["0.17.0"], last: "2026-11-29" },
+      { name: "window_error", props: { type: "other", window: "quick", frames: "none" }, count: 2, installs: 1, versions: ["0.17.0"], last: "2026-11-28" },
+    ];
+    const text = cells(renderDashboard(stats, "ru"));
+    expect(text).toContain("Падения Последние 30 дней.");
+    expect(text).toContain("Где Раз Установок Версии Последний раз");
+    expect(text).toContain("Падение Rust: место неизвестно 1 1 0.17.0 2026-11-29");
+    expect(text).toContain("Быстрое создание: другой тип, без стека 2 1 0.17.0 2026-11-28");
+  });
+
   it("names countries, languages, packages and Windows in Russian", async () => {
     const text = await page();
     for (const row of ["Соединенные Штаты 2", "Германия 1", "Польша 1", "английский 2", "немецкий 1", "русский 1", "Microsoft Store 3", "Установщик (.exe, .msi) 1", "Windows 11 (26100) 4"]) {
@@ -384,10 +427,10 @@ describe("dashboard page in Russian", () => {
 describe("dashboard texts", () => {
   it.each(["ru", "en"] as const)("%s has a name for every event the server accepts and for every value of its prop", (lang) => {
     // Google's status and reason codes are shown as they are
-    const codes = ["status", "reason"];
+    const codes = ["status", "reason", "type"];
     for (const [name, props] of Object.entries(EVENTS)) {
       expect(TEXTS[lang].events[name], name).toBeTruthy();
-      for (const value of Object.entries(props).flatMap(([key, values]) => (codes.includes(key) ? [] : values))) {
+      for (const value of Object.entries(props).flatMap(([key, values]) => (codes.includes(key) || values instanceof RegExp ? [] : values))) {
         expect(TEXTS[lang].details[name]?.[value], `${name}: ${value}`).toBeTruthy();
       }
     }

@@ -117,6 +117,29 @@ describe("errors", () => {
   });
 });
 
+describe("crashes", () => {
+  const panic = (install: string, day: string, place: string, count: string, version = "0.17.0") =>
+    ({ install, name: "panic", day, props: { place, count }, version });
+  const typeError = { type: "TypeError", window: "main", frames: "index-B1a2.js:1:2345" };
+
+  it("adds up the counts of the same crash in the last 30 days, the most widespread first, with the last day seen", async () => {
+    await seed([
+      panic("a", "2026-11-30", "src/sync.rs:214", "3"),
+      panic("a", "2026-11-29", "src/sync.rs:214", "1", "0.16.0"),
+      panic("b", "2026-11-02", "src/sync.rs:214", "2", "0.16.0"),
+      panic("c", "2026-10-31", "src/sync.rs:214", "9"),
+      panic("c", "2026-11-30", "src/tray.rs:5", "7"),
+      { install: "c", name: "window_error", day: "2026-11-28", props: { ...typeError, count: "1" }, version: "0.17.0" },
+      { install: "a", name: "error", day: "2026-11-30", props: { op: "events_list", kind: "network", status: "none", reason: "none" } },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).crashes).toEqual([
+      { name: "panic", props: { place: "src/sync.rs:214" }, count: 6, installs: 2, versions: ["0.16.0", "0.17.0"], last: "2026-11-30" },
+      { name: "panic", props: { place: "src/tray.rs:5" }, count: 7, installs: 1, versions: ["0.17.0"], last: "2026-11-30" },
+      { name: "window_error", props: typeError, count: 1, installs: 1, versions: ["0.17.0"], last: "2026-11-28" },
+    ]);
+  });
+});
+
 describe("today's limits", () => {
   const count = (day: string, key: string, events: number) =>
     env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, ?, ?)").bind(day, key, events).run();
