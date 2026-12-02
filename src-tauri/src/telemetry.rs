@@ -39,12 +39,31 @@ const SEND_EVERY: Duration = Duration::from_secs(30 * 60);
 const FIRST_RETRY: Duration = Duration::from_secs(60);
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
+/// A whole value that matches the pattern: digits and names of our own files, never free text.
+/// Compiled once, on its first use
+#[derive(Debug)]
+struct Pattern {
+    text: &'static str,
+    compiled: OnceLock<regex::Regex>,
+}
+
+impl Pattern {
+    const fn new(text: &'static str) -> Self {
+        Self { text, compiled: OnceLock::new() }
+    }
+
+    fn is_match(&self, value: &str) -> bool {
+        self.compiled
+            .get_or_init(|| regex::Regex::new(&format!("^(?:{})$", self.text)).expect("the patterns are tested"))
+            .is_match(value)
+    }
+}
+
 /// The values a prop may have
 #[derive(Clone, Copy, Debug)]
 enum Allowed {
     Listed(&'static [&'static str]),
-    /// a whole value that matches the pattern: digits and names of our own files, never free text
-    Matching(&'static str),
+    Matching(&'static Pattern),
 }
 use Allowed::{Listed, Matching};
 
@@ -52,7 +71,7 @@ impl Allowed {
     fn allows(self, value: &str) -> bool {
         match self {
             Listed(values) => values.contains(&value),
-            Matching(pattern) => regex::Regex::new(&format!("^(?:{pattern})$")).is_ok_and(|re| re.is_match(value)),
+            Matching(pattern) => pattern.is_match(value),
         }
     }
 }
@@ -82,11 +101,11 @@ const ERROR_REASONS: &[&str] = &[
 ];
 
 /// Where a panic happened: a file of this crate, of a crate from crates.io or of the standard library, and its line
-const PLACE: &str = r"other|(?:src|[a-z0-9_-]{1,64}-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}/src|library/[a-z_]{1,16}/src)(?:/[A-Za-z0-9_]{1,64}){1,8}\.rs:[1-9][0-9]{0,5}";
+static PLACE: Pattern = Pattern::new(r"other|(?:src|[a-z0-9_-]{1,64}-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}/src|library/[a-z_]{1,16}/src)(?:/[A-Za-z0-9_]{1,64}){1,8}\.rs:[1-9][0-9]{0,5}");
 /// Up to three frames of a window error's stack: a script file of the app and the line and column in it
-const FRAMES: &str = r"none|[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}(?:,[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}){0,2}";
+static FRAMES: Pattern = Pattern::new(r"none|[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}(?:,[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}){0,2}");
 /// How many times a crash happened that day
-const COUNT: &str = r"[1-9][0-9]{0,5}";
+static COUNT: Pattern = Pattern::new(r"[1-9][0-9]{0,5}");
 const MAX_COUNT: u32 = 999_999;
 /// The built-in error types of JavaScript; any other goes as "other"
 const WINDOW_ERROR_TYPES: &[&str] =
@@ -95,7 +114,7 @@ const WINDOWS: &[&str] = &[desktop::MAIN, desktop::WIDGET, desktop::ALERT, deskt
 
 /// Every event the app sends, with the props it must carry and their values.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-const EVENTS: [(&str, &[Prop]); 13] = [
+static EVENTS: [(&str, &[Prop]); 13] = [
     ("app_started", &[]),
     ("first_launch", &[]),
     ("sign_in_started", &[]),
@@ -110,10 +129,10 @@ const EVENTS: [(&str, &[Prop]); 13] = [
         "error",
         &[("op", Listed(ERROR_OPS)), ("kind", Listed(ERROR_KINDS)), ("status", Listed(ERROR_STATUSES)), ("reason", Listed(ERROR_REASONS))],
     ),
-    ("panic", &[("place", Matching(PLACE)), ("count", Matching(COUNT))]),
+    ("panic", &[("place", Matching(&PLACE)), ("count", Matching(&COUNT))]),
     (
         "window_error",
-        &[("type", Listed(WINDOW_ERROR_TYPES)), ("window", Listed(WINDOWS)), ("frames", Matching(FRAMES)), ("count", Matching(COUNT))],
+        &[("type", Listed(WINDOW_ERROR_TYPES)), ("window", Listed(WINDOWS)), ("frames", Matching(&FRAMES)), ("count", Matching(&COUNT))],
     ),
 ];
 /// Events that go once a UTC day with the number of times they happened
@@ -220,8 +239,8 @@ impl State {
 
     /// A crash goes once a UTC day with the number of times it happened. The first of the day is queued; a repeat
     /// raises the count of the day's event. Once that event has left, it is queued again with the time of the first,
-    /// and the server puts the new count in place of the old one
-    fn crashed(&mut self, event: Event) {
+    /// and the server puts the new count in place of the old one. true: an event joined the queue
+    fn crashed(&mut self, event: Event) -> bool {
         self.start_day(event.at);
         let signature = format!("{} {:?}", event.name, event.props.iter().filter(|(key, _)| *key != "count").collect::<Vec<_>>());
         let of_the_day = match self.crashes_today.entry(signature) {
@@ -234,8 +253,14 @@ impl State {
             }
         };
         match self.queue.iter_mut().find(|waiting| waiting.name == of_the_day.name && waiting.at == of_the_day.at) {
-            Some(waiting) => *waiting = of_the_day,
-            None => self.push(of_the_day),
+            Some(waiting) => {
+                *waiting = of_the_day;
+                false
+            }
+            None => {
+                self.push(of_the_day);
+                true
+            }
         }
     }
 
@@ -323,13 +348,13 @@ fn panic_place(file: &str, line: u32) -> String {
     } else {
         None
     };
-    relative.map(|path| format!("{path}:{line}")).filter(|place| Matching(PLACE).allows(place)).unwrap_or_else(|| "other".into())
+    relative.map(|path| format!("{path}:{line}")).filter(|place| PLACE.is_match(place)).unwrap_or_else(|| "other".into())
 }
 
 /// The props of a window error without its count: the type and the window from their lists, the frames only when
 /// they are positions in the app's script files
 fn window_error_props<'a>(window: &str, kind: &str, frames: &'a str) -> [(&'static str, &'a str); 3] {
-    let frames = if Matching(FRAMES).allows(frames) { frames } else { "none" };
+    let frames = if FRAMES.is_match(frames) { frames } else { "none" };
     [("type", listed(WINDOW_ERROR_TYPES, kind)), ("window", listed(WINDOWS, window)), ("frames", frames)]
 }
 
@@ -496,18 +521,18 @@ fn new_event(app: &AppHandle, telemetry: &Telemetry, name: &str, props: Props) -
     }
 }
 
-/// Queues a crash and writes the queue at once: after a panic the app ends right away
-fn record_crash(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: &[(&str, &str)]) {
+/// Queues a crash. None: nothing was recorded; Some(true): an event joined the queue, Some(false): only the count
+/// of a waiting one went up
+fn record_crash(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: &[(&str, &str)]) -> Option<bool> {
     if !may_send(build_sends(app), config::usage_stats_on(app), state.notice_pending) {
-        return;
+        return None;
     }
     let props: Vec<(&str, &str)> = props.iter().copied().chain([("count", "1")]).collect();
     let Some(props) = clean(name, &props) else {
         log::warn!("statistics: no such event: {name}");
-        return;
+        return None;
     };
-    state.crashed(new_event(app, telemetry, name, props));
-    save(app, state);
+    Some(state.crashed(new_event(app, telemetry, name, props)))
 }
 
 /// A panic, from the panic hook. The event is in telemetry.json before the app ends and goes at the next start
@@ -516,14 +541,20 @@ pub fn panicked(file: &str, line: u32) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     // the panic may have come while this very thread held the queue: waiting for it would never end
     let Ok(mut state) = telemetry.state.try_lock() else { return };
-    record_crash(app, &telemetry, &mut state, "panic", &[("place", &panic_place(file, line))]);
+    // the app ends right after the hook: the queue is written at once, a raised count too
+    if record_crash(app, &telemetry, &mut state, "panic", &[("place", &panic_place(file, line))]).is_some() {
+        save(app, &state);
+    }
 }
 
 /// An error a window did not handle
 pub fn window_failed(app: &AppHandle, window: &str, kind: &str, frames: &str) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     let Ok(mut state) = telemetry.state.lock() else { return };
-    record_crash(app, &telemetry, &mut state, "window_error", &window_error_props(window, kind, frames));
+    // an error in a loop only raises the count in memory: the next write of the queue keeps it
+    if record_crash(app, &telemetry, &mut state, "window_error", &window_error_props(window, kind, frames)) == Some(true) {
+        save(app, &state);
+    }
 }
 
 /// The switch in Settings. Turning it off deletes the events that were waiting to be sent
@@ -925,7 +956,7 @@ mod tests {
                 .iter()
                 .map(|(key, allowed)| match allowed {
                     Listed(values) => format!("{key}:[{}]", values.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(",")),
-                    Matching(pattern) => format!("{key}:matching(String.raw`{pattern}`)"),
+                    Matching(pattern) => format!("{key}:matching(String.raw`{}`)", pattern.text),
                 })
                 .collect::<Vec<_>>()
                 .join(",");
@@ -1071,12 +1102,12 @@ mod tests {
     #[test]
     fn free_form_values_pass_only_when_they_match_the_same_patterns_as_on_the_server() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!("../../analytics/test/crash-values.json")).unwrap();
-        for (prop, allowed) in [("place", Matching(PLACE)), ("frames", Matching(FRAMES)), ("count", Matching(COUNT))] {
+        for (prop, allowed) in [("place", &PLACE), ("frames", &FRAMES), ("count", &COUNT)] {
             for value in fixture[prop]["valid"].as_array().unwrap() {
-                assert!(allowed.allows(value.as_str().unwrap()), "{prop}: {value}");
+                assert!(allowed.is_match(value.as_str().unwrap()), "{prop}: {value}");
             }
             for value in fixture[prop]["invalid"].as_array().unwrap() {
-                assert!(!allowed.allows(value.as_str().unwrap()), "{prop}: {value}");
+                assert!(!allowed.is_match(value.as_str().unwrap()), "{prop}: {value}");
             }
         }
     }
@@ -1128,9 +1159,10 @@ mod tests {
     fn the_first_crash_of_a_day_is_queued_and_a_repeat_raises_its_count_while_it_waits() {
         let mut state = State::new();
         let midnight = 1_728_000_000_000;
-        state.crashed(crash("src/sync.rs:214", midnight + 5));
-        state.crashed(crash("src/sync.rs:214", midnight + 9));
-        state.crashed(crash("src/tray.rs:5", midnight + 10));
+        assert!(state.crashed(crash("src/sync.rs:214", midnight + 5)));
+        // only the count of a waiting event changed: no new event to keep at once
+        assert!(!state.crashed(crash("src/sync.rs:214", midnight + 9)));
+        assert!(state.crashed(crash("src/tray.rs:5", midnight + 10)));
         assert_eq!(state.queue.len(), 2);
         assert_eq!((state.queue[0].at, count(&state.queue[0])), (midnight + 5, "2"));
         assert_eq!(count(&state.queue[1]), "1");
@@ -1143,8 +1175,8 @@ mod tests {
         state.crashed(crash("src/sync.rs:214", midnight + 5));
         let batch = state.batch().to_vec();
         state.sent(&batch);
-        state.crashed(crash("src/sync.rs:214", midnight + 60_000));
-        state.crashed(crash("src/sync.rs:214", midnight + 70_000));
+        assert!(state.crashed(crash("src/sync.rs:214", midnight + 60_000)));
+        assert!(!state.crashed(crash("src/sync.rs:214", midnight + 70_000)));
         assert_eq!(state.queue.len(), 1);
         assert_eq!((state.queue[0].at, count(&state.queue[0])), (midnight + 5, "3"));
         // a new UTC day starts a new count
