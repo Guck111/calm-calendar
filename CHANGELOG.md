@@ -15,6 +15,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - Changing the language in Settings no longer jumps back to the Appearance section.
 - If the app's own notification of a reminder could not be shown, the plain one that replaced it was silent even with the Windows sound chosen. It now plays the Windows sound.
 - Two settings changed at almost the same moment are now both kept; before, one of them could be lost.
+- Starting a new sign-in while another one waits for the browser now stops the waiting one, and "Open the sign-in page again" and "Cancel" work for the new one. Before, when the first sign-in ended, these buttons stopped working for the second.
 
 ## 0.16.0 — 2026-12-01
 
