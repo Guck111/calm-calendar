@@ -13,6 +13,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Usage statistics show where a sign-in stops**: besides "sign-in started", "succeeded" and "failed", the app now reports how far a sign-in got: the Google page opened in the browser, the page was opened again, the sign-in came back from Google to the app. Nothing else is added: no account, no error text. The privacy policy lists these steps.
 
+### Fixed
+
+- Starting a new sign-in while another one waits for the browser now stops the waiting one, and "Open the sign-in page again" and "Cancel" work for the new one. Before, when the first sign-in ended, these buttons stopped working for the second.
+
 ## 0.16.0 — 2026-12-01
 
 ### New
