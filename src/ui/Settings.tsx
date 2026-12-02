@@ -93,6 +93,15 @@ const sectionName = (id: SectionId): string =>
     help: t.settings.groupHelp,
   })[id];
 
+/** A new language reloads the window: the open section comes back once after the reload */
+const SECTION_AFTER_RELOAD = "settings-section-after-reload";
+
+const takeSectionAfterReload = (): SectionId => {
+  const saved = sessionStorage.getItem(SECTION_AFTER_RELOAD);
+  sessionStorage.removeItem(SECTION_AFTER_RELOAD);
+  return SECTIONS.find((id) => id === saved) ?? "look";
+};
+
 /** Options of one section. A closed one stays mounted, so what was typed in it is kept */
 const Pane = ({ id, current, children }: { id: SectionId; current: SectionId; children: ReactNode }) => (
   <div
@@ -253,7 +262,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   // widget, always on top and autostart — the same as in the tray menu; the checkboxes there follow
   const [desktop, setDesktop] = useState<DesktopState>({ widget: false, on_top: false, autostart: false });
   const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState<SectionId>("look");
+  const [section, setSection] = useState<SectionId>(takeSectionAfterReload);
   const openSection = (id: SectionId) => {
     setSection(id);
     setError(null);
@@ -627,6 +636,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               value={language}
               onChange={(e) => {
                 track("settings_changed", { key: "language" });
+                sessionStorage.setItem(SECTION_AFTER_RELOAD, section);
                 saveLangSetting(e.target.value as LangSetting);
               }}
             >

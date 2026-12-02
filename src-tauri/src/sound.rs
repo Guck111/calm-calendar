@@ -166,16 +166,21 @@ mod device {
     use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
     use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC, SND_NODEFAULT};
     use windows::core::{HSTRING, Result, w};
+    use std::sync::Mutex;
 
-    pub type Handle = MediaPlayer;
+    /// Windows leaves a hidden window behind every media player, even a closed one: the app keeps a single player
+    struct Shared {
+        player: MediaPlayer,
+        /// the number of the sound given to the player last
+        current: u64,
+    }
 
-    pub fn start(bytes: &[u8], mime: &str) -> Result<Handle> {
-        let stream = InMemoryRandomAccessStream::new()?;
-        let writer = DataWriter::CreateDataWriter(&stream)?;
-        writer.WriteBytes(bytes)?;
-        writer.StoreAsync()?.join()?;
-        writer.DetachStream()?;
-        stream.Seek(0)?;
+    static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
+
+    /// One sound given to the shared player: stopping it leaves alone a sound given after it
+    pub struct Handle(u64);
+
+    fn new_player() -> Result<MediaPlayer> {
         let player = MediaPlayer::new()?;
         // a short sound must not take over the media keys or show the "now playing" card of Windows
         player.CommandManager()?.SetIsEnabled(false)?;
@@ -186,13 +191,36 @@ mod device {
             system();
             Ok(())
         }))?;
-        player.SetSource(&MediaSource::CreateFromStream(&stream, &HSTRING::from(mime))?)?;
-        player.Play()?;
         Ok(player)
     }
 
+    pub fn start(bytes: &[u8], mime: &str) -> Result<Handle> {
+        let stream = InMemoryRandomAccessStream::new()?;
+        let writer = DataWriter::CreateDataWriter(&stream)?;
+        writer.WriteBytes(bytes)?;
+        writer.StoreAsync()?.join()?;
+        writer.DetachStream()?;
+        stream.Seek(0)?;
+        let source = MediaSource::CreateFromStream(&stream, &HSTRING::from(mime))?;
+        let mut guard = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+        let shared = match &mut *guard {
+            Some(shared) => shared,
+            empty => empty.insert(Shared { player: new_player()?, current: 0 }),
+        };
+        shared.current += 1;
+        shared.player.SetSource(&source)?;
+        shared.player.Play()?;
+        Ok(Handle(shared.current))
+    }
+
     pub fn stop(handle: Handle) {
-        let _ = handle.Close();
+        let shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(shared) = shared.as_ref()
+            && shared.current == handle.0
+        {
+            let _ = shared.player.Pause();
+            let _ = shared.player.SetSource(None);
+        }
     }
 
     /// The sound Windows plays with a notification, as chosen in the Windows sound settings
@@ -623,5 +651,45 @@ mod tests {
         }
         device::system();
         std::thread::sleep(Duration::from_secs(2));
+    }
+
+    /// The hidden windows Windows makes for each media player ("MediaPlayer SMTC window - {guid}") in this process
+    #[cfg(windows)]
+    fn media_player_windows() -> usize {
+        use windows_sys::Win32::Foundation::HWND;
+        use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowTextW, GetWindowThreadProcessId};
+        let mut count = 0;
+        let mut after: HWND = std::ptr::null_mut();
+        loop {
+            // SAFETY: null parent, class and title list every top-level window after the given one
+            after = unsafe { FindWindowExW(std::ptr::null_mut(), after, std::ptr::null(), std::ptr::null()) };
+            if after.is_null() {
+                return count;
+            }
+            let mut pid = 0;
+            // SAFETY: after is a window handle just returned by FindWindowExW, pid is a valid out pointer
+            unsafe { GetWindowThreadProcessId(after, &mut pid) };
+            // SAFETY: no arguments
+            if pid != unsafe { GetCurrentProcessId() } {
+                continue;
+            }
+            let mut title = [0u16; 128];
+            // SAFETY: the buffer holds 128 characters, as passed
+            let len = unsafe { GetWindowTextW(after, title.as_mut_ptr(), 128) };
+            if String::from_utf16_lossy(&title[..len as usize]).starts_with("MediaPlayer SMTC window") {
+                count += 1;
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn playing_again_and_again_leaves_at_most_one_hidden_player_window() {
+        let bytes = Sound::Chime.built_in().unwrap();
+        for _ in 0..5 {
+            Playing::stop(device::start(bytes, "audio/wav").unwrap());
+        }
+        assert!(media_player_windows() <= 1, "{} hidden player windows", media_player_windows());
     }
 }

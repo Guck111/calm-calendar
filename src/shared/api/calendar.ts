@@ -52,8 +52,8 @@ type RawReminder = { method?: string; minutes?: number };
 const minutesOf = (list: RawReminder[] | undefined, method: string): number[] =>
   (list ?? []).filter((r) => r.method === method && typeof r.minutes === "number").map((r) => r.minutes as number);
 
-// popup reminders; email reminders are not shown as notifications
-const popupMinutes = (list: RawReminder[] | undefined): number[] => minutesOf(list, "popup");
+// popup reminders, nearest to the start first: Google returns them in a different order after each save
+const popupMinutes = (list: RawReminder[] | undefined): number[] => minutesOf(list, "popup").sort((a, b) => a - b);
 
 /** the event's own email reminders; with the calendar's reminders in use it has none */
 const emailMinutes = (raw: RawEvent): number[] =>
