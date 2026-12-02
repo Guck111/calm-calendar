@@ -35,7 +35,8 @@ test("an event shows its own reminders; a third one with a custom time is saved"
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     form = await edit(page, t, "Dentist");
-    expect(await chosen(form, t)).toEqual(["1 day before", "45 minutes before"]);
+    // reopened, the reminders come nearest to the start first
+    expect(await chosen(form, t)).toEqual(["45 minutes before", "1 day before"]);
   }).toPass();
   await expect(form.getByRole("spinbutton", { name: t.remind.amount })).toHaveValue("45");
 });

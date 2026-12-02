@@ -311,8 +311,19 @@ fn read_settings(dir: &Path) -> Settings {
     }
 }
 
-pub fn save_settings(app: &AppHandle, settings: Settings) -> Result<()> {
-    write_json(&config_dir(app)?, SETTINGS_FILE, &settings)
+/// Reads the settings, changes them and writes them back under one lock: two settings changed at once are both kept.
+/// A change that returns an error saves nothing. Returns the settings as saved
+pub fn update_settings(app: &AppHandle, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
+    update_settings_in(&config_dir(app)?, change)
+}
+
+fn update_settings_in(dir: &Path, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut settings = read_settings(dir);
+    change(&mut settings)?;
+    write_json(dir, SETTINGS_FILE, &settings)?;
+    Ok(settings)
 }
 
 #[cfg(test)]
@@ -415,6 +426,40 @@ mod tests {
         let saved = read_settings(&dir);
         assert!(!saved.glass);
         assert!(!saved.usage_stats);
+    }
+
+    #[test]
+    fn two_settings_changed_at_once_are_both_kept() {
+        let dir = temp_dir("concurrent");
+        let change = |field: &'static str| {
+            let dir = dir.clone();
+            std::thread::spawn(move || {
+                for i in 0..200 {
+                    update_settings_in(&dir, |s| {
+                        let value = Some(format!("{field}{i}"));
+                        if field == "lang" { s.language = value } else { s.quick_hotkey = value }
+                        Ok(())
+                    })
+                    .unwrap();
+                }
+            })
+        };
+        let (a, b) = (change("lang"), change("key"));
+        a.join().unwrap();
+        b.join().unwrap();
+        let saved = read_settings(&dir);
+        assert_eq!((saved.language.as_deref(), saved.quick_hotkey.as_deref()), (Some("lang199"), Some("key199")));
+    }
+
+    #[test]
+    fn a_refused_change_saves_nothing() {
+        let dir = temp_dir("refused-change");
+        let refused = update_settings_in(&dir, |s| {
+            s.glass = false;
+            Err(Error::UnsupportedFile)
+        });
+        assert!(matches!(refused, Err(Error::UnsupportedFile)));
+        assert!(!dir.join(SETTINGS_FILE).exists());
     }
 
     #[test]

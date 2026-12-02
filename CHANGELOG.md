@@ -13,6 +13,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - The log no longer keeps the full address of a Google request that failed for lack of a network. The address held the calendar's id, which is often your email address.
 - Changing the language in Settings no longer jumps back to the Appearance section.
+- If the app's own notification of a reminder could not be shown, the plain one that replaced it was silent even with the Windows sound chosen. It now plays the Windows sound.
+- Two settings changed at almost the same moment are now both kept; before, one of them could be lost.
 
 ## 0.16.0 — 2026-12-01
 
