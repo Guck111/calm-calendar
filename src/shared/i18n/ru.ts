@@ -477,6 +477,8 @@ export const ru = {
     label: "Напоминание",
     calendarDefault: "Как в календаре",
     none: "Без напоминания",
+    /** under the field when the calendar's reminders replace the email ones set in Google */
+    emailsRemoved: "Напоминания по электронной почте, заданные в Google, будут удалены",
     atStart: "В момент начала",
     before: (span: string) => `${span} до начала`,
     beforeAt: (span: string, time: string) => `${span} до начала, в ${time}`,

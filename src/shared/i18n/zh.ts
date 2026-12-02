@@ -440,6 +440,7 @@ export const zh: Dict = {
     label: "提醒",
     calendarDefault: "按日历设置",
     none: "不提醒",
+    emailsRemoved: "在 Google 中设置的邮件提醒将被删除",
     atStart: "开始时",
     before: (span: string) => `提前${span}`,
     beforeAt: (span: string, time: string) => `提前${span}，${time}`,

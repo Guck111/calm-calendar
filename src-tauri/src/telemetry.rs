@@ -298,7 +298,10 @@ pub fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
 
 /// The switch in Settings. Turning it off deletes the events that were waiting to be sent
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
-    config::save_settings(app, config::load_settings(app).with_usage_stats(enabled))?;
+    config::update_settings(app, |s| {
+        s.usage_stats = enabled;
+        Ok(())
+    })?;
     if let Some(telemetry) = app.try_state::<Telemetry>()
         && let Ok(mut state) = telemetry.state.lock()
     {

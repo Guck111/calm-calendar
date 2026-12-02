@@ -60,7 +60,14 @@ impl Serialize for Error {
 
 impl From<reqwest::Error> for Error {
     fn from(e: reqwest::Error) -> Self {
-        Error::Network(e.to_string())
+        let e = e.without_url();
+        let mut text = e.to_string();
+        let mut cause = std::error::Error::source(&e);
+        while let Some(c) = cause {
+            text = format!("{text}: {c}");
+            cause = c.source();
+        }
+        Error::Network(text)
     }
 }
 
@@ -113,6 +120,18 @@ mod tests {
         for (error, kind) in cases {
             assert_eq!(error.kind(), kind);
         }
+    }
+
+    #[tokio::test]
+    async fn network_error_leaves_the_request_address_out() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/calendars/someone%40gmail.com/events", listener.local_addr().unwrap());
+        drop(listener);
+        let error: Error = reqwest::get(&url).await.unwrap_err().into();
+        let message = error.to_string();
+        assert!(message.starts_with("Network: "), "{message}");
+        assert!(!message.contains("gmail"), "{message}");
+        assert!(!message.contains("127.0.0.1"), "{message}");
     }
 
     #[test]

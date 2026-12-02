@@ -202,8 +202,11 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
         log::warn!("quick add shortcut: {e}");
         return Err(e);
     }
-    let settings = config::Settings { quick_hotkey: hotkey, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)
+    config::update_settings(&app, |s| {
+        s.quick_hotkey = hotkey;
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// An event of the anonymous usage statistics from the interface; names and props outside the list are ignored
@@ -258,8 +261,10 @@ fn set_autostart(app: AppHandle, enabled: bool) -> bool {
 
 #[tauri::command]
 fn set_glass(app: AppHandle, enabled: bool) -> Result<()> {
-    let settings = config::Settings { glass: enabled, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)?;
+    config::update_settings(&app, |s| {
+        s.glass = enabled;
+        Ok(())
+    })?;
     desktop::apply_glass(&app, enabled);
     Ok(())
 }
@@ -270,8 +275,10 @@ async fn set_notifications(
     reminders: State<'_, reminders::Reminders>,
     enabled: bool,
 ) -> Result<()> {
-    let settings = config::Settings { notifications: enabled, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)?;
+    config::update_settings(&app, |s| {
+        s.notifications = enabled;
+        Ok(())
+    })?;
     if !enabled {
         reminders.keep_alerts_only().await;
     }
@@ -281,18 +288,23 @@ async fn set_notifications(
 /// Prominent reminder: off, video meetings only or all timed events
 #[tauri::command]
 fn set_alerts(app: AppHandle, mode: config::AlertMode) -> Result<()> {
-    let settings = config::Settings { alerts: mode, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)
+    config::update_settings(&app, |s| {
+        s.alerts = mode;
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// The reminder sound chosen in the settings: saved and played once, so the choice is heard
 #[tauri::command]
 async fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
-    let settings = config::Settings { sound, ..config::load_settings(&app) };
-    if sound == sound::Sound::Custom && settings.custom_sound.is_none() {
-        return Err(error::Error::UnsupportedFile);
-    }
-    config::save_settings(&app, settings.clone())?;
+    let settings = config::update_settings(&app, |s| {
+        if sound == sound::Sound::Custom && s.custom_sound.is_none() {
+            return Err(error::Error::UnsupportedFile);
+        }
+        s.sound = sound;
+        Ok(())
+    })?;
     sound::preview(&app, &settings);
     Ok(())
 }
@@ -312,9 +324,12 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
         Err(e) => logging::command_failed(&what, e),
     }
     let name = stored?;
-    let settings =
-        config::Settings { sound: sound::Sound::Custom, custom_sound: Some(name.clone()), ..config::load_settings(&app) };
-    config::save_settings(&app, settings.clone())?;
+    let settings = config::update_settings(&app, |s| {
+        s.sound = sound::Sound::Custom;
+        s.custom_sound = Some(name.clone());
+        Ok(())
+    })?;
+    sound::keep_only_custom(&config::config_dir(&app)?, &name);
     sound::preview(&app, &settings);
     Ok(Some(name))
 }
@@ -353,16 +368,21 @@ fn set_language(app: AppHandle, language: String) -> Result<()> {
     let Some(lang) = i18n::Lang::parse(&language) else {
         return Ok(());
     };
-    let settings = config::Settings { language: Some(lang.code().to_owned()), ..config::load_settings(&app) };
-    config::save_settings(&app, settings)?;
+    config::update_settings(&app, |s| {
+        s.language = Some(lang.code().to_owned());
+        Ok(())
+    })?;
     desktop::rebuild_tray_menu(&app);
     Ok(())
 }
 
 #[tauri::command]
 fn set_private_notifications(app: AppHandle, enabled: bool) -> Result<()> {
-    let settings = config::Settings { private_notifications: enabled, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)
+    config::update_settings(&app, |s| {
+        s.private_notifications = enabled;
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// The whole new reminder schedule. With notifications off only

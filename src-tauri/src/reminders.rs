@@ -169,7 +169,11 @@ impl Reminders {
         for r in &pass.notifications {
             let (title, body) = notification_text(r, settings.private_notifications);
             if !show_toast(app, r, title, body, silent) {
-                let _ = app.notification().builder().title(title).body(body).show();
+                let mut fallback = app.notification().builder().title(title).body(body);
+                if let Some(sound) = settings.sound.fallback_toast_sound() {
+                    fallback = fallback.sound(sound);
+                }
+                let _ = fallback.show();
             }
         }
         if pass.alerted {

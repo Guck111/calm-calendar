@@ -13,7 +13,7 @@ exclude_globs = [
 # "replace <fn> -> ..." or "... in <fn>"
 exclude_re = [
   '^src/drive\.rs:.*(replace|in) (pick_file|upload)( |$)',
-  '^src/config\.rs:.*(replace|in) (config_dir|build_client|usage_stats_on|file_client|client_source|client|save_client|load_accounts|save_accounts|legacy_email|load_widget|save_widget|load_settings|save_settings)( |$)',
+  '^src/config\.rs:.*(replace|in) (config_dir|build_client|usage_stats_on|file_client|client_source|client|save_client|load_accounts|save_accounts|legacy_email|load_widget|save_widget|load_settings|update_settings)( |$)',
   '^src/google\.rs:.*(replace|in) (google_error|request)( |$)',
   '^src/i18n\.rs:.*(replace|in) (system_lang|current)( |$)',
   '^src/logging\.rs:.*(replace|in) (plugin|install_panic_hook|open_folder)( |$)',

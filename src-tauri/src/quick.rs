@@ -43,7 +43,10 @@ pub fn setup(app: &AppHandle) {
         match config::pick_hotkey(&chosen, |hotkey| register(app, Some(hotkey))) {
             Some(hotkey) if hotkey != chosen => {
                 log::info!("quick add shortcut: {chosen} is taken, using {hotkey}");
-                let _ = config::save_settings(app, config::Settings { quick_hotkey: Some(hotkey.to_owned()), ..settings });
+                let _ = config::update_settings(app, |s| {
+                    s.quick_hotkey = Some(hotkey.to_owned());
+                    Ok(())
+                });
             }
             Some(_) => {}
             None => log::warn!("quick add shortcut: every shortcut is taken"),

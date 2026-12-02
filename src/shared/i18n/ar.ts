@@ -466,6 +466,7 @@ export const ar: Dict = {
     label: "التذكير",
     calendarDefault: "كما في التقويم",
     none: "بدون تذكير",
+    emailsRemoved: "ستُحذف التذكيرات عبر البريد الإلكتروني المضبوطة في Google",
     atStart: "عند البدء",
     before: (span: string) => `قبل ${genitive(span)}`,
     beforeAt: (span: string, time: string) => `قبل ${genitive(span)}، الساعة ${time}`,

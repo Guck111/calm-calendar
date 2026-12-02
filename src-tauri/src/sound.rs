@@ -31,6 +31,11 @@ impl Sound {
         self != Sound::Windows
     }
 
+    /// The sound named for the notification plugin's fallback, which is silent on Windows unless a sound is named
+    pub fn fallback_toast_sound(self) -> Option<&'static str> {
+        (!self.silences_toast()).then_some("Default")
+    }
+
     /// Made by scripts/make-sounds.mjs
     fn built_in(self) -> Option<&'static [u8]> {
         match self {
@@ -51,9 +56,11 @@ enum Cue {
     Own,
 }
 
-/// toasts — Windows notifications were shown, alert — the prominent reminder window was
-fn cue(sound: Sound, toasts: bool, alert: bool) -> Cue {
+/// toasts — Windows notifications were shown, alert — the prominent reminder window was,
+/// quiet — Windows keeps notifications silent now (Do not disturb, a presentation, a full-screen game)
+fn cue(sound: Sound, toasts: bool, alert: bool, quiet: bool) -> Cue {
     match sound {
+        _ if quiet => Cue::Nothing,
         Sound::Off => Cue::Nothing,
         // a notification plays the Windows sound by itself
         Sound::Windows if alert && !toasts => Cue::System,
@@ -135,13 +142,17 @@ fn store_custom_within(dir: &Path, picked: &Path, max_bytes: u64) -> Result<Stri
     let unfinished = dir.join(format!("{}.tmp", format.stored()));
     std::fs::write(&unfinished, bytes)?;
     std::fs::rename(&unfinished, dir.join(format.stored()))?;
-    // an earlier file of the other type must not stay behind
+    Ok(name.to_owned())
+}
+
+/// Once the settings name the user's file: an earlier file of the other type must not stay behind
+pub fn keep_only_custom(dir: &Path, name: &str) {
+    let Some(kept) = Format::of(name) else { return };
     for other in [Format::Wav, Format::Mp3] {
-        if other != format {
+        if other != kept {
             let _ = std::fs::remove_file(dir.join(other.stored()));
         }
     }
-    Ok(name.to_owned())
 }
 
 /// Bytes and type of the app's own sound. None — nothing of its own to play: the sound is Off or Windows,
@@ -166,16 +177,21 @@ mod device {
     use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
     use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC, SND_NODEFAULT};
     use windows::core::{HSTRING, Result, w};
+    use std::sync::Mutex;
 
-    pub type Handle = MediaPlayer;
+    /// Windows leaves a hidden window behind every media player, even a closed one: the app keeps a single player
+    struct Shared {
+        player: MediaPlayer,
+        /// the number of the sound given to the player last
+        current: u64,
+    }
 
-    pub fn start(bytes: &[u8], mime: &str) -> Result<Handle> {
-        let stream = InMemoryRandomAccessStream::new()?;
-        let writer = DataWriter::CreateDataWriter(&stream)?;
-        writer.WriteBytes(bytes)?;
-        writer.StoreAsync()?.join()?;
-        writer.DetachStream()?;
-        stream.Seek(0)?;
+    static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
+
+    /// One sound given to the shared player: stopping it leaves alone a sound given after it
+    pub struct Handle(u64);
+
+    fn new_player() -> Result<MediaPlayer> {
         let player = MediaPlayer::new()?;
         // a short sound must not take over the media keys or show the "now playing" card of Windows
         player.CommandManager()?.SetIsEnabled(false)?;
@@ -186,13 +202,79 @@ mod device {
             system();
             Ok(())
         }))?;
-        player.SetSource(&MediaSource::CreateFromStream(&stream, &HSTRING::from(mime))?)?;
-        player.Play()?;
         Ok(player)
     }
 
+    pub fn start(bytes: &[u8], mime: &str) -> Result<Handle> {
+        let stream = InMemoryRandomAccessStream::new()?;
+        let writer = DataWriter::CreateDataWriter(&stream)?;
+        writer.WriteBytes(bytes)?;
+        writer.StoreAsync()?.join()?;
+        writer.DetachStream()?;
+        stream.Seek(0)?;
+        let source = MediaSource::CreateFromStream(&stream, &HSTRING::from(mime))?;
+        let mut guard = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+        let shared = match &mut *guard {
+            Some(shared) => shared,
+            empty => empty.insert(Shared { player: new_player()?, current: 0 }),
+        };
+        shared.current += 1;
+        shared.player.SetSource(&source)?;
+        shared.player.Play()?;
+        Ok(Handle(shared.current))
+    }
+
     pub fn stop(handle: Handle) {
-        let _ = handle.Close();
+        let shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(shared) = shared.as_ref()
+            && shared.current == handle.0
+        {
+            let _ = shared.player.Pause();
+            let _ = shared.player.SetSource(None);
+        }
+    }
+
+    /// Windows keeps notifications silent now: Do not disturb (focus assist) is on, or Windows says notifications
+    /// are not shown (a presentation, a full-screen Direct3D app, quiet hours)
+    pub fn quiet() -> bool {
+        focus_assist_on() || notifications_held_back()
+    }
+
+    /// The focus assist profile Windows publishes (0 — off). Not in the Windows SDK, but stable since Windows 10 1803:
+    /// SHQueryUserNotificationState does not see Do not disturb on Windows 11
+    fn focus_assist_on() -> bool {
+        #[link(name = "ntdll")]
+        unsafe extern "system" {
+            fn NtQueryWnfStateData(
+                name: *const u64,
+                type_id: *const std::ffi::c_void,
+                scope: *const std::ffi::c_void,
+                stamp: *mut u32,
+                buffer: *mut std::ffi::c_void,
+                size: *mut u32,
+            ) -> i32;
+        }
+        const QUIET_HOURS_PROFILE: u64 = 0x0D83_063E_A3BF_1C75;
+        let (mut profile, mut size, mut stamp) = (0u32, 4u32, 0u32);
+        // SAFETY: every pointer is to a local that outlives the call, the buffer holds size bytes
+        let status = unsafe {
+            NtQueryWnfStateData(
+                &QUIET_HOURS_PROFILE,
+                std::ptr::null(),
+                std::ptr::null(),
+                &mut stamp,
+                (&mut profile as *mut u32).cast(),
+                &mut size,
+            )
+        };
+        status == 0 && size == 4 && profile != 0
+    }
+
+    fn notifications_held_back() -> bool {
+        use windows::Win32::UI::Shell::{QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
+        // SAFETY: no arguments, the state is returned
+        unsafe { SHQueryUserNotificationState() }
+            .is_ok_and(|state| [QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN].contains(&state))
     }
 
     /// The sound Windows plays with a notification, as chosen in the Windows sound settings
@@ -211,6 +293,10 @@ mod device {
     }
 
     pub fn stop(_: Handle) {}
+
+    pub fn quiet() -> bool {
+        false
+    }
 
     pub fn system() {}
 }
@@ -238,12 +324,18 @@ impl<H: Playing> Default for Turns<H> {
 impl<H: Playing> Turns<H> {
     /// Stops what is playing and keeps the next sound, if there is one. Returns the turn of the next sound
     fn replace(&self, next: Option<H>) -> u64 {
+        self.replace_with(|| next)
+    }
+
+    /// Stops what is playing, then starts the next sound under the same lock: two sounds started at once
+    /// can't stop each other's player
+    fn replace_with(&self, start: impl FnOnce() -> Option<H>) -> u64 {
         let mut playing = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(old) = playing.1.take() {
             old.stop();
         }
         playing.0 += 1;
-        playing.1 = next;
+        playing.1 = start();
         playing.0
     }
 
@@ -272,25 +364,24 @@ fn play_own(app: &AppHandle, settings: &Settings) {
     let source = crate::config::config_dir(app).ok().and_then(|dir| load(settings.sound, settings.custom_sound.as_deref(), &dir));
     // the user's file is gone: better the Windows sound than a silent reminder
     let Some((bytes, mime)) = source else { return device::system() };
-    match device::start(&bytes, mime) {
-        Ok(handle) => {
-            let turn = app.state::<Player>().0.replace(Some(handle));
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(MAX_PLAY).await;
-                app.state::<Player>().0.stop_turn(turn);
-            });
-        }
-        Err(e) => {
-            log::warn!("reminder sound: {e}");
-            device::system();
-        }
-    }
+    let turn = app.state::<Player>().0.replace_with(|| {
+        device::start(&bytes, mime)
+            .inspect_err(|e| {
+                log::warn!("reminder sound: {e}");
+                device::system();
+            })
+            .ok()
+    });
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(MAX_PLAY).await;
+        app.state::<Player>().0.stop_turn(turn);
+    });
 }
 
 /// Reminders were shown just now: toasts — as Windows notifications, alert — in the prominent reminder window
 pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert: bool) {
-    match cue(settings.sound, toasts, alert) {
+    match cue(settings.sound, toasts, alert, device::quiet()) {
         Cue::Nothing => {}
         Cue::System => device::system(),
         Cue::Own => play_own(app, settings),
@@ -351,28 +442,50 @@ mod tests {
     }
 
     #[test]
+    fn the_fallback_notification_names_the_windows_sound_only_when_it_is_chosen() {
+        let named: Vec<Option<&str>> = ALL.iter().map(|s| s.fallback_toast_sound()).collect();
+        assert_eq!(named, [None, Some("Default"), None, None, None, None]);
+    }
+
+    /// Whether Windows keeps notifications quiet now: `cargo test sound::tests::quiet_now -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn quiet_now() {
+        println!("quiet: {}", device::quiet());
+    }
+
+    #[test]
+    fn nothing_plays_while_windows_keeps_notifications_quiet() {
+        for sound in ALL {
+            for (toasts, alert) in [(true, false), (false, true), (true, true)] {
+                assert_eq!(cue(sound, toasts, alert, true), Cue::Nothing, "{sound:?}");
+            }
+        }
+    }
+
+    #[test]
     fn off_plays_nothing() {
         for (toasts, alert) in [(true, false), (false, true), (true, true)] {
-            assert_eq!(cue(Sound::Off, toasts, alert), Cue::Nothing);
+            assert_eq!(cue(Sound::Off, toasts, alert, false), Cue::Nothing);
         }
     }
 
     #[test]
     fn the_windows_sound_is_played_by_the_app_only_for_the_reminder_window_alone() {
-        assert_eq!(cue(Sound::Windows, true, false), Cue::Nothing);
-        assert_eq!(cue(Sound::Windows, false, true), Cue::System);
+        assert_eq!(cue(Sound::Windows, true, false, false), Cue::Nothing);
+        assert_eq!(cue(Sound::Windows, false, true, false), Cue::System);
         // the notification shown in the same moment already sounds
-        assert_eq!(cue(Sound::Windows, true, true), Cue::Nothing);
-        assert_eq!(cue(Sound::Windows, false, false), Cue::Nothing);
+        assert_eq!(cue(Sound::Windows, true, true, false), Cue::Nothing);
+        assert_eq!(cue(Sound::Windows, false, false, false), Cue::Nothing);
     }
 
     #[test]
     fn a_built_in_sound_or_the_users_file_plays_once_for_whatever_was_shown() {
         for sound in [Sound::Chime, Sound::Bell, Sound::Marimba, Sound::Custom] {
-            assert_eq!(cue(sound, true, false), Cue::Own);
-            assert_eq!(cue(sound, false, true), Cue::Own);
-            assert_eq!(cue(sound, true, true), Cue::Own);
-            assert_eq!(cue(sound, false, false), Cue::Nothing);
+            assert_eq!(cue(sound, true, false, false), Cue::Own);
+            assert_eq!(cue(sound, false, true, false), Cue::Own);
+            assert_eq!(cue(sound, true, true, false), Cue::Own);
+            assert_eq!(cue(sound, false, false, false), Cue::Nothing);
         }
     }
 
@@ -469,11 +582,16 @@ mod tests {
         let settings = dir.join("settings");
         std::fs::create_dir_all(&settings).unwrap();
         store_custom(&settings, &first).unwrap();
+        keep_only_custom(&settings, "a.wav");
         assert_eq!(store_custom(&settings, &second).unwrap(), "b.mp3");
-        assert!(!settings.join("reminder-sound.wav").exists());
+        // until the settings name the new file, the old one is what they point to
+        assert_eq!(names(&settings), ["reminder-sound.mp3", "reminder-sound.wav"]);
+        keep_only_custom(&settings, "b.mp3");
+        assert_eq!(names(&settings), ["reminder-sound.mp3"]);
         let (bytes, mime) = load(Sound::Custom, Some("b.mp3"), &settings).unwrap();
         assert_eq!((bytes.as_ref(), mime), (&b"ID3\x04\0\0\0\0\0\0"[..], "audio/mpeg"));
         store_custom(&settings, &first).unwrap();
+        keep_only_custom(&settings, "a.wav");
         assert_eq!(names(&settings), ["reminder-sound.wav"]);
     }
 
@@ -526,6 +644,21 @@ mod tests {
         assert_eq!(turns.replace(None), 3);
         assert_eq!(stopped.list(), [1, 2]);
         assert_eq!(turns.replace(None), 4);
+        assert_eq!(stopped.list(), [1, 2]);
+    }
+
+    #[test]
+    fn the_next_sound_starts_only_after_the_one_playing_is_stopped() {
+        let stopped = Stopped::default();
+        let turns = Turns::default();
+        turns.replace(stopped.sound(1));
+        let seen = stopped.clone();
+        let turn = turns.replace_with(|| {
+            assert_eq!(seen.list(), [1], "the old sound must be stopped before the new one starts");
+            seen.sound(2)
+        });
+        assert_eq!(turn, 2);
+        turns.replace(None);
         assert_eq!(stopped.list(), [1, 2]);
     }
 
@@ -623,5 +756,45 @@ mod tests {
         }
         device::system();
         std::thread::sleep(Duration::from_secs(2));
+    }
+
+    /// The hidden windows Windows makes for each media player ("MediaPlayer SMTC window - {guid}") in this process
+    #[cfg(windows)]
+    fn media_player_windows() -> usize {
+        use windows_sys::Win32::Foundation::HWND;
+        use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowTextW, GetWindowThreadProcessId};
+        let mut count = 0;
+        let mut after: HWND = std::ptr::null_mut();
+        loop {
+            // SAFETY: null parent, class and title list every top-level window after the given one
+            after = unsafe { FindWindowExW(std::ptr::null_mut(), after, std::ptr::null(), std::ptr::null()) };
+            if after.is_null() {
+                return count;
+            }
+            let mut pid = 0;
+            // SAFETY: after is a window handle just returned by FindWindowExW, pid is a valid out pointer
+            unsafe { GetWindowThreadProcessId(after, &mut pid) };
+            // SAFETY: no arguments
+            if pid != unsafe { GetCurrentProcessId() } {
+                continue;
+            }
+            let mut title = [0u16; 128];
+            // SAFETY: the buffer holds 128 characters, as passed
+            let len = unsafe { GetWindowTextW(after, title.as_mut_ptr(), 128) };
+            if String::from_utf16_lossy(&title[..len as usize]).starts_with("MediaPlayer SMTC window") {
+                count += 1;
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn playing_again_and_again_leaves_at_most_one_hidden_player_window() {
+        let bytes = Sound::Chime.built_in().unwrap();
+        for _ in 0..5 {
+            Playing::stop(device::start(bytes, "audio/wav").unwrap());
+        }
+        assert!(media_player_windows() <= 1, "{} hidden player windows", media_player_windows());
     }
 }

@@ -360,6 +360,16 @@ describe("event form", () => {
     expect([...reminderRows()[0].options].map((o) => o.textContent)).toEqual(["As in the calendar", "No reminder"]);
   });
 
+  it("reminders: switching all day on warns that the email ones set in Google will go", async () => {
+    const warning = "Email reminders set in Google will be removed";
+    await opened({ reminders: [30], emailReminders: [60] });
+    fireEvent.click(button("Edit"));
+    expect(screen.queryByText(warning)).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "All day" }));
+    expect(reminderTexts()).toEqual(["As in the calendar"]);
+    expect(screen.getByText(warning)).toBeTruthy();
+  });
+
   it("reminders: email ones count towards Google's five", async () => {
     await opened({ reminders: [0, 5, 10], emailReminders: [60, 1440] });
     fireEvent.click(button("Edit"));

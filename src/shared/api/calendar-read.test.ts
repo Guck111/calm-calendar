@@ -71,7 +71,7 @@ describe("calendar list", () => {
       accessRole: "owner",
       primary: false,
       selected: true,
-      defaultReminders: [10, 0],
+      defaultReminders: [0, 10],
       timeZone: "Asia/Tokyo",
     });
   });
@@ -160,6 +160,11 @@ describe("event fields", () => {
     expect(read({ reminders: { useDefault: false } })?.reminders).toEqual([]);
     expect(read({ reminders: { useDefault: true, overrides } })?.reminders).toBe("default");
     expect(read({})?.reminders).toBe("default");
+  });
+
+  it("own reminders come nearest to the start first, whatever order Google returns", () => {
+    const overrides = [45, 5, 1440, 0, 10].map((minutes) => ({ method: "popup", minutes }));
+    expect(read({ reminders: { useDefault: false, overrides } })?.reminders).toEqual([0, 5, 10, 45, 1440]);
   });
 
   it("email reminders of the event are kept apart, so a save from the form can send them back", () => {
