@@ -91,6 +91,7 @@ Expected rating: 3+ / Everyone.
 
 > - Reminder in the event form: choose when to be reminded while you create or edit an event, up to five reminders per event. An all-day event can remind you the day before, at the time you pick.
 > - Reminder sound: no sound, the Windows sound, one of three built-in sounds or your own WAV or MP3 file. Choose it in Settings → Reminders; the hard-to-miss alert now has a sound too.
+> - Event notifications now play the Windows sound by default; before, most of them were silent. To keep them quiet, choose “No sound” in Settings → Reminders.
 > - Anonymous usage statistics now also show where a sign-in stops and report errors and crashes: only codes and the place in the code, never the text of the error. You can turn them off in Settings → Help.
 
 **Copyright and trademark info:** © 2026 Hushwhale
@@ -156,6 +157,7 @@ Expected rating: 3+ / Everyone.
 
 > - Напоминание в форме события: выбирайте, когда напомнить, прямо при создании или изменении события, до пяти напоминаний на событие. О событии на весь день можно напомнить накануне в выбранное время.
 > - Звук напоминания: без звука, звук Windows, один из трёх встроенных или свой файл WAV или MP3. Выбирается в Настройках → Напоминания; у заметного напоминания теперь тоже есть звук.
+> - Уведомления о событиях теперь по умолчанию звучат звуком Windows; раньше большинство из них приходило беззвучно. Чтобы вернуть тишину, выберите «Без звука» в Настройках → Напоминания.
 > - Анонимная статистика теперь показывает, на каком шаге останавливается вход, и сообщает об ошибках и сбоях: только коды и место в коде, без текста ошибки. Её можно выключить в Настройках → Помощь.
 
 ## Ukrainian (uk-ua)
@@ -217,6 +219,7 @@ Expected rating: 3+ / Everyone.
 
 > - Нагадування у формі події: обирайте, коли нагадати, просто під час створення або зміни події, до п’яти нагадувань на подію. Про подію на весь день можна нагадати напередодні у вибраний час.
 > - Звук нагадування: без звуку, звук Windows, один із трьох вбудованих або свій файл WAV чи MP3. Обирається в Налаштуваннях → Нагадування; помітне нагадування тепер теж має звук.
+> - Сповіщення про події тепер за замовчуванням звучать звуком Windows; раніше більшість із них надходила беззвучно. Щоб повернути тишу, оберіть «Без звуку» в Налаштуваннях → Нагадування.
 > - Анонімна статистика тепер показує, на якому кроці зупиняється вхід, і повідомляє про помилки та збої: лише коди й місце в коді, без тексту помилки. Її можна вимкнути в Налаштуваннях → Допомога.
 
 ## Belarusian (be-by)
@@ -278,6 +281,7 @@ Expected rating: 3+ / Everyone.
 
 > - Напамін у форме падзеі: выбірайце, калі нагадаць, адразу пры стварэнні або змене падзеі, да пяці напамінаў на падзею. Пра падзею на ўвесь дзень можна нагадаць напярэдадні ў выбраны час.
 > - Гук напаміну: без гуку, гук Windows, адзін з трох убудаваных або свой файл WAV ці MP3. Выбіраецца ў Наладах → Напаміны; прыкметны напамін цяпер таксама мае гук.
+> - Апавяшчэнні пра падзеі цяпер па змаўчанні гучаць гукам Windows; раней большасць з іх прыходзіла бязгучна. Каб вярнуць цішыню, выберыце «Без гуку» ў Наладах → Напаміны.
 > - Ананімная статыстыка цяпер паказвае, на якім кроку спыняецца ўваход, і паведамляе пра памылкі і збоі: толькі коды і месца ў кодзе, без тэксту памылкі. Яе можна выключыць у Наладах → Дапамога.
 
 ## Spanish (es-es)
@@ -337,8 +341,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Recordatorio en el formulario del evento: elige cuándo quieres el aviso al crear o editar un evento, hasta cinco recordatorios por evento. Un evento de todo el día puede avisarte el día anterior, a la hora que elijas.
+> - Recordatorio en el formulario del evento: elige cuándo quieres el recordatorio al crear o editar un evento, hasta cinco recordatorios por evento. Un evento de todo el día puede avisarte el día anterior, a la hora que elijas.
 > - Sonido del recordatorio: sin sonido, el sonido de Windows, uno de los tres incluidos o tu propio archivo WAV o MP3. Se elige en Ajustes → Recordatorios; el aviso destacado ahora también suena.
+> - Las notificaciones de eventos ahora suenan con el sonido de Windows de forma predeterminada; antes, la mayoría eran silenciosas. Para que no suenen, elige «Sin sonido» en Ajustes → Recordatorios.
 > - Las estadísticas de uso anónimas ahora muestran en qué paso se detiene el inicio de sesión e informan de errores y cierres inesperados: solo códigos y el lugar en el código, nunca el texto del error. Puedes desactivarlas en Ajustes → Ayuda.
 
 ## French (fr-fr)
@@ -400,6 +405,7 @@ Expected rating: 3+ / Everyone.
 
 > - Rappel dans le formulaire de l’événement : choisissez quand être prévenu au moment de créer ou de modifier un événement, jusqu’à cinq rappels par événement. Un événement sur toute la journée peut vous prévenir la veille, à l’heure de votre choix.
 > - Son du rappel : aucun son, le son de Windows, l’un des trois sons intégrés ou votre propre fichier WAV ou MP3. À choisir dans Paramètres → Rappels ; l’alerte bien visible a désormais un son elle aussi.
+> - Les notifications d’événements jouent désormais le son de Windows par défaut ; auparavant, la plupart étaient silencieuses. Pour qu’elles restent silencieuses, choisissez « Aucun son » dans Paramètres → Rappels.
 > - Les statistiques d’utilisation anonymes indiquent désormais à quelle étape une connexion s’arrête et signalent les erreurs et les plantages : seulement des codes et l’endroit dans le code, jamais le texte de l’erreur. Vous pouvez les désactiver dans Paramètres → Aide.
 
 ## Portuguese, Brazil (pt-br)
@@ -461,6 +467,7 @@ Expected rating: 3+ / Everyone.
 
 > - Lembrete no formulário do evento: escolha quando ser avisado ao criar ou editar um evento, até cinco lembretes por evento. Um evento de dia inteiro pode avisar você na véspera, no horário que escolher.
 > - Som do lembrete: sem som, o som do Windows, um dos três sons incluídos ou seu próprio arquivo WAV ou MP3. Escolha em Configurações → Lembretes; o alerta bem visível agora também tem som.
+> - As notificações de eventos agora tocam o som do Windows por padrão; antes, a maioria era silenciosa. Para mantê-las em silêncio, escolha “Sem som” em Configurações → Lembretes.
 > - As estatísticas de uso anônimas agora mostram em que etapa o login para e informam erros e travamentos: apenas códigos e o ponto no código, nunca o texto do erro. Você pode desativá-las em Configurações → Ajuda.
 
 ## German (de-de)
@@ -522,6 +529,7 @@ Expected rating: 3+ / Everyone.
 
 > - Erinnerung im Terminformular: Leg beim Erstellen oder Bearbeiten eines Termins fest, wann du erinnert wirst, bis zu fünf Erinnerungen pro Termin. Ein ganztägiger Termin kann dich am Vortag zur gewählten Uhrzeit erinnern.
 > - Erinnerungston: kein Ton, der Windows-Ton, einer von drei mitgelieferten Tönen oder deine eigene WAV- oder MP3-Datei. Einstellbar unter Einstellungen → Erinnerungen; auch die unübersehbare Erinnerung hat jetzt einen Ton.
+> - Terminbenachrichtigungen spielen jetzt standardmäßig den Windows-Ton; bisher waren die meisten stumm. Wenn sie still bleiben sollen, wähle „Kein Ton“ unter Einstellungen → Erinnerungen.
 > - Die anonyme Nutzungsstatistik zeigt jetzt, an welchem Schritt eine Anmeldung hängen bleibt, und meldet Fehler und Abstürze: nur Codes und die Stelle im Code, nie den Text des Fehlers. Du kannst sie unter Einstellungen → Hilfe ausschalten.
 
 ## Japanese (ja-jp)
@@ -583,6 +591,7 @@ Expected rating: 3+ / Everyone.
 
 > - 予定のフォームで通知を設定: 予定の作成や編集のときに、いつ通知するかを選べます。1 件の予定に最大 5 件まで。終日の予定は、前日の好きな時刻に通知できます。
 > - 通知音: 音なし、Windows の音、内蔵の 3 種類の音、または自分の WAV・MP3 ファイルから選べます。設定 → 通知で変更でき、目立つ通知にも音が付きました。
+> - 予定の通知で、既定で Windows の音が鳴るようになりました。これまでは多くの通知が無音でした。音を鳴らしたくない場合は、設定 → 通知で「音なし」を選んでください。
 > - 匿名の利用統計で、ログインがどの段階で止まったかに加えて、エラーとクラッシュも送信されるようになりました。送られるのはコードとコード内の場所だけで、エラーの文章は送信されません。設定 → ヘルプでオフにできます。
 
 ## Chinese, Simplified (zh-cn)
@@ -644,6 +653,7 @@ Expected rating: 3+ / Everyone.
 
 > - 活动表单中的提醒：创建或编辑活动时即可选择何时提醒，每个活动最多五个提醒。全天活动可以在前一天你选定的时间提醒。
 > - 提醒声音：无声音、Windows 声音、三种内置声音之一，或你自己的 WAV 或 MP3 文件。在设置 → 提醒中选择；醒目提醒现在也有声音了。
+> - 活动通知现在默认播放 Windows 声音，以前大多数通知是无声的。如需保持安静，请在设置 → 提醒中选择“无声音”。
 > - 匿名使用统计现在还会显示登录停在哪一步，并报告错误和崩溃：只发送代码和代码中的位置，绝不发送错误文字。可在设置 → 帮助中关闭。
 
 ## Hindi (hi-in)
@@ -705,6 +715,7 @@ Expected rating: 3+ / Everyone.
 
 > - इवेंट फ़ॉर्म में रिमाइंडर: इवेंट बनाते या बदलते समय ही चुनें कि कब याद दिलाया जाए, एक इवेंट में पाँच रिमाइंडर तक। पूरे दिन के इवेंट की याद एक दिन पहले आपके चुने समय पर दिलाई जा सकती है।
 > - रिमाइंडर की ध्वनि: कोई ध्वनि नहीं, Windows की ध्वनि, तीन में से कोई एक बिल्ट-इन ध्वनि या आपकी अपनी WAV या MP3 फ़ाइल। इसे सेटिंग → रिमाइंडर में चुनें; न छूटने वाले रिमाइंडर में भी अब ध्वनि है।
+> - इवेंट की सूचनाएँ अब डिफ़ॉल्ट रूप से Windows की ध्वनि के साथ आती हैं; पहले उनमें से ज़्यादातर बिना आवाज़ के आती थीं। उन्हें शांत रखने के लिए सेटिंग → रिमाइंडर में “कोई ध्वनि नहीं” चुनें।
 > - अनाम उपयोग के आँकड़े अब यह भी दिखाते हैं कि साइन इन किस चरण पर रुकता है, और त्रुटियों व क्रैश की जानकारी देते हैं: सिर्फ़ कोड और कोड में जगह, त्रुटि का टेक्स्ट कभी नहीं। इन्हें सेटिंग → सहायता में बंद किया जा सकता है।
 
 ## Arabic (ar-sa)
@@ -766,6 +777,7 @@ Expected rating: 3+ / Everyone.
 
 > - التذكير في نموذج الحدث: اختر موعد التذكير عند إنشاء الحدث أو تعديله، حتى خمسة تذكيرات لكل حدث. يمكن التذكير بحدث يستمر طوال اليوم في اليوم السابق، في الوقت الذي تختاره.
 > - صوت التذكير: بدون صوت، صوت Windows، أحد ثلاثة أصوات مضمّنة أو ملفك بصيغة WAV أو MP3. اختره من الإعدادات ← التذكيرات؛ وأصبح للتنبيه الذي لا يفوتك صوت أيضًا.
+> - أصبحت إشعارات الأحداث تُشغّل صوت Windows افتراضيًا، بعد أن كان معظمها صامتًا. لإبقائها صامتة، اختر «بدون صوت» من الإعدادات ← التذكيرات.
 > - أصبحت إحصاءات الاستخدام مجهولة الهوية تُظهر أيضًا الخطوة التي يتوقف عندها تسجيل الدخول، وتُبلغ عن الأخطاء والأعطال: رموز وموضع في الشيفرة فقط، ولا يُرسَل نص الخطأ أبدًا. يمكنك إيقافها من الإعدادات ← المساعدة.
 
 ## Bengali (bn-bd)
@@ -827,6 +839,7 @@ Expected rating: 3+ / Everyone.
 
 > - ইভেন্ট ফর্মে রিমাইন্ডার: ইভেন্ট তৈরি বা পরিবর্তনের সময়ই বেছে নিন কখন মনে করিয়ে দেওয়া হবে, প্রতিটি ইভেন্টে পাঁচটি পর্যন্ত রিমাইন্ডার। সারা দিনের ইভেন্টের কথা আগের দিন আপনার বেছে নেওয়া সময়ে মনে করিয়ে দেওয়া যায়।
 > - রিমাইন্ডারের শব্দ: কোনো শব্দ নয়, Windows-এর শব্দ, তিনটি বিল্ট-ইন শব্দের একটি বা আপনার নিজের WAV বা MP3 ফাইল। সেটিংস → রিমাইন্ডার থেকে বেছে নিন; চোখে পড়ার মতো রিমাইন্ডারেও এখন শব্দ আছে।
+> - ইভেন্টের বিজ্ঞপ্তিতে এখন ডিফল্টভাবে Windows-এর শব্দ বাজে; আগে বেশিরভাগই নিঃশব্দ ছিল। নিঃশব্দ রাখতে সেটিংস → রিমাইন্ডার থেকে “কোনো শব্দ নয়” বেছে নিন।
 > - বেনামি ব্যবহার-পরিসংখ্যান এখন দেখায় সাইন ইন কোন ধাপে থেমে যায়, এবং ত্রুটি ও ক্র্যাশের খবর দেয়: শুধু কোড আর কোডের অবস্থান, ত্রুটির টেক্সট কখনো নয়। এটি সেটিংস → সহায়তায় বন্ধ করা যায়।
 
 ## Screenshots
