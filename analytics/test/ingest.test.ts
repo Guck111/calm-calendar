@@ -124,6 +124,20 @@ describe("POST /v1/events", () => {
     expect(JSON.stringify(row)).not.toContain("Dentist");
   });
 
+  it("takes an error only with all four codes from their lists", async () => {
+    const codes = { op: "events_list", kind: "google", status: "403", reason: "rateLimitExceeded" };
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "error", at: NOW - 3000, props: codes }),
+        event({ name: "error", at: NOW - 2000, props: { ...codes, reason: "Rate Limit Exceeded for me@example.com" } }),
+        event({ name: "error", at: NOW - 1000, props: { op: "events_list", kind: "network", status: "none" } }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 1 });
+    expect((await rows()).map((r) => r.props_json)).toEqual([JSON.stringify(codes)]);
+  });
+
   it("drops an event whose required prop is missing or has an unknown value", async () => {
     const response = await send({
       installId: INSTALL,

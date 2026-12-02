@@ -101,6 +101,7 @@ async fn google_request(
     if let Err(e) = &result {
         let what = format!("Google {method} {} ({})", logging::path_shape(&path), logging::mask(&account));
         logging::command_failed(&what, e);
+        telemetry::google_request_failed(&app, &method, &path, e);
     }
     result
 }
@@ -130,7 +131,10 @@ async fn upload_attachment(
     }
     match &result {
         Ok(_) => log::info!("{what}: done"),
-        Err(e) => logging::command_failed(&what, e),
+        Err(e) => {
+            logging::command_failed(&what, e);
+            telemetry::operation_failed(&app, "drive_upload", e);
+        }
     }
     result.map(Some)
 }
@@ -327,7 +331,10 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
     let stored = sound::store_custom(&config::config_dir(&app)?, &path);
     match &stored {
         Ok(_) => log::info!("{what}: chosen"),
-        Err(e) => logging::command_failed(&what, e),
+        Err(e) => {
+            logging::command_failed(&what, e);
+            telemetry::operation_failed(&app, "reminder_sound", e);
+        }
     }
     let name = stored?;
     let settings = config::update_settings(&app, |s| {

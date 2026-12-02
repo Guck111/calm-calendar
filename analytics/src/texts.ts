@@ -27,6 +27,7 @@ export interface Texts {
   windows: { title: string; column: string };
   signInSteps: { title: string; note: string; column: string };
   failures: { title: string; column: string };
+  errors: { title: string; note: string; column: string; versions: string; otherStatus: string; otherReason: string };
   allEvents: { title: string; column: string };
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
   /** event code → name */
@@ -89,6 +90,14 @@ const ru: Texts = {
     column: "Шаг",
   },
   failures: { title: "Неудачные входы", column: "Причина" },
+  errors: {
+    title: "Ошибки",
+    note: "Последние 30 дней. Одна и та же ошибка считается не чаще раза в сутки на установку. Приходят только коды: что сломалось, тип ошибки, код ответа Google и код причины. Текста ошибки нет.",
+    column: "Ошибка",
+    versions: "Версии",
+    otherStatus: "другой код ответа",
+    otherReason: "другая причина",
+  },
   allEvents: { title: "Все события", column: "Событие" },
   limits: {
     title: "Суточные потолки",
@@ -110,6 +119,7 @@ const ru: Texts = {
     widget_on: "Виджет на рабочем столе включён (раз в день)",
     alert_shown: "Показано заметное напоминание",
     settings_changed: "Изменена настройка",
+    error: "Ошибка",
   },
   details: {
     sign_in_failed: {
@@ -128,6 +138,37 @@ const ru: Texts = {
     },
     event_created: { form: "в форме", quick_add: "быстрым созданием" },
     settings_changed: { style: "стиль", language: "язык", widget: "виджет" },
+    error: {
+      calendar_list: "Список календарей",
+      events_list: "Загрузка событий",
+      event_get: "Открытие события",
+      event_create: "Создание события",
+      event_update: "Изменение события",
+      event_delete: "Удаление события",
+      event_instances: "Повторы серии",
+      event_move: "Перенос в другой календарь",
+      free_busy: "Занятость гостей",
+      task_lists: "Списки задач",
+      tasks_list: "Загрузка задач",
+      task_create: "Создание задачи",
+      task_update: "Изменение задачи",
+      task_delete: "Удаление задачи",
+      file_share: "Доступ гостей к файлу",
+      file_update: "Изменение файла в Drive",
+      google_other: "Другой запрос к Google",
+      drive_upload: "Загрузка файла в Drive",
+      reminder_sound: "Выбор звука напоминания",
+      not_configured: "приложение не настроено для Google",
+      denied: "отказ Google",
+      timeout: "истекло время ожидания",
+      missing_scope: "нет доступа к календарю",
+      no_access: "аккаунт не дал разрешения",
+      file_too_large: "файл слишком большой",
+      unsupported_file: "файл не WAV и не MP3",
+      google: "ошибка Google",
+      network: "нет связи",
+      other: "другая причина",
+    },
   },
 };
 
@@ -185,6 +226,14 @@ const en: Texts = {
     column: "Step",
   },
   failures: { title: "Sign-in failures", column: "Reason" },
+  errors: {
+    title: "Errors",
+    note: "Last 30 days. The same error counts once a day per install. Only codes come in: what failed, the kind of error, the status and reason codes from Google, never the text of the error.",
+    column: "Error",
+    versions: "Versions",
+    otherStatus: "another status",
+    otherReason: "another reason",
+  },
   allEvents: { title: "All events", column: "Event" },
   limits: {
     title: "Daily limits",
@@ -206,6 +255,7 @@ const en: Texts = {
     widget_on: "Desktop widget is on (once a day)",
     alert_shown: "Hard-to-miss alert shown",
     settings_changed: "Setting changed",
+    error: "Error",
   },
   details: {
     sign_in_failed: {
@@ -224,6 +274,37 @@ const en: Texts = {
     },
     event_created: { form: "in the form", quick_add: "by quick add" },
     settings_changed: { style: "style", language: "language", widget: "widget" },
+    error: {
+      calendar_list: "Calendar list",
+      events_list: "Loading events",
+      event_get: "Opening an event",
+      event_create: "Creating an event",
+      event_update: "Changing an event",
+      event_delete: "Deleting an event",
+      event_instances: "Occurrences of a series",
+      event_move: "Moving to another calendar",
+      free_busy: "Guests' free and busy times",
+      task_lists: "Task lists",
+      tasks_list: "Loading tasks",
+      task_create: "Creating a task",
+      task_update: "Changing a task",
+      task_delete: "Deleting a task",
+      file_share: "Sharing a file with guests",
+      file_update: "Changing a Drive file",
+      google_other: "Another Google request",
+      drive_upload: "Uploading a file to Drive",
+      reminder_sound: "Choosing a reminder sound",
+      not_configured: "the app is not set up for Google",
+      denied: "refused by Google",
+      timeout: "timed out",
+      missing_scope: "no calendar access",
+      no_access: "the account has not given the permission",
+      file_too_large: "file too large",
+      unsupported_file: "not a WAV or MP3 file",
+      google: "Google error",
+      network: "no connection",
+      other: "another reason",
+    },
   },
 };
 

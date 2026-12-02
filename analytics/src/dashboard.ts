@@ -1,4 +1,4 @@
-import type { Cohort, Count, EventCount, FunnelDay, Share, Stats } from "./queries";
+import type { Cohort, Count, ErrorCount, EventCount, FunnelDay, Share, Stats } from "./queries";
 import { LIMITS } from "./limits";
 import { type Lang, TEXTS, type Texts } from "./texts";
 
@@ -140,6 +140,21 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
     return e.detail ? `${name}: ${detailName(e)}` : name;
   };
 
+  const errorName = (e: ErrorCount): string => {
+    const name = (code: string) => t.details.error?.[code] ?? code;
+    const status = { none: "", other: t.errors.otherStatus }[e.status] ?? e.status;
+    const reason = { none: "", other: t.errors.otherReason }[e.reason] ?? e.reason;
+    return `${name(e.op)}: ${[name(e.kind), status, reason].filter(Boolean).join(", ")}`;
+  };
+  const errors = card(
+    t.errors.title,
+    table(
+      [t.errors.column, t.times, t.installs, t.errors.versions],
+      stats.errors.map((e) => [errorName(e), e.count, e.installs, e.versions.join(", ")]),
+    ),
+    t.errors.note,
+  );
+
   const number = new Intl.NumberFormat(lang);
   const used = (count: number, limit: number) => t.of(number.format(count), number.format(limit));
   const limitReached = stats.limits.events >= LIMITS.dayEvents || stats.limits.installs >= LIMITS.dayInstalls;
@@ -208,10 +223,11 @@ ${counts(t.countries, stats.breakdowns.country, namer(lang, "region"))}
 ${counts(t.packages, stats.breakdowns.pkg, (code) => t.packages.names[code] ?? code)}
 ${counts(t.windows, stats.breakdowns.os, windows)}
 </div>
+${errors}
 <div class="grid">
 ${card(t.signInSteps.title, table([t.signInSteps.column, t.times, t.installs], signInSteps), t.signInSteps.note)}
 ${card(t.failures.title, table([t.failures.column, t.times, t.installs], failures.map((e) => [detailName(e), e.count, e.installs])), t.last30)}
-${card(t.allEvents.title, table([t.allEvents.column, t.times, t.installs], events.map((e) => [eventName(e), e.count, e.installs])), t.last30)}
+${card(t.allEvents.title, table([t.allEvents.column, t.times, t.installs], events.filter((e) => e.name !== "error").map((e) => [eventName(e), e.count, e.installs])), t.last30)}
 </div>
 ${limits}
 </main>

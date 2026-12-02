@@ -270,7 +270,10 @@ mod tests {
         );
         let result = upload_to(&reqwest::Client::new(), &base, "tok", &path, MAX_BYTES).await;
         match result {
-            Err(Error::Google { status: 403, message }) => assert!(message.contains("quota"), "{message}"),
+            Err(Error::Google { status: 403, message, reason }) => {
+                assert!(message.contains("quota"), "{message}");
+                assert_eq!(reason.as_deref(), Some("storageQuotaExceeded"));
+            }
             other => panic!("{other:?}"),
         }
         server.await.unwrap();
