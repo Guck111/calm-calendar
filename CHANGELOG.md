@@ -9,6 +9,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Reminder in the event form**: choose when to be reminded right where you create or edit an event: at the start, 5, 10 or 30 minutes, an hour or a day before, or your own time. An event can have up to five reminders. An all-day event is reminded the day before or earlier, at the time you pick. The reminders are saved in Google Calendar, so your phone and the website follow them too. Before, the time could only be set in Google.
 - **Reminder sound**: choose what you hear with a reminder in Settings → Reminders: no sound, the Windows sound, one of three sounds that come with the app (Chime, Bell, Marimba) or your own WAV or MP3 file. The sound plays with event notifications and with the hard-to-miss alert, which was silent before. Picking a sound plays it, so you can compare them.
 
+### Fixed
+
+- Starting a new sign-in while another one waits for the browser now stops the waiting one, and "Open the sign-in page again" and "Cancel" work for the new one. Before, when the first sign-in ended, these buttons stopped working for the second.
+
 ## 0.16.0 — 2026-12-01
 
 ### New
