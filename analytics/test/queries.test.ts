@@ -94,6 +94,29 @@ describe("statistics for the dashboard", () => {
   });
 });
 
+describe("errors", () => {
+  const rateLimit = { op: "events_list", kind: "google", status: "403", reason: "rateLimitExceeded" };
+  const offline = { op: "events_list", kind: "network", status: "none", reason: "none" };
+  const error = (install: string, day: string, props: Record<string, string>, version: string) => ({ install, name: "error", day, props, version });
+
+  it("groups the errors of the last 30 days by what failed and how, the most widespread first", async () => {
+    await seed([
+      error("c", "2026-11-30", rateLimit, "0.17.0"),
+      error("c", "2026-11-29", rateLimit, "0.17.0"),
+      error("c", "2026-11-28", rateLimit, "0.17.0"),
+      error("a", "2026-11-30", offline, "0.17.0"),
+      error("a", "2026-11-29", offline, "0.17.0"),
+      error("b", "2026-11-01", offline, "0.9.0"),
+      error("d", "2026-10-31", rateLimit, "0.10.0"),
+      { install: "a", name: "app_started", day: "2026-11-30" },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).errors).toEqual([
+      { ...offline, count: 3, installs: 2, versions: ["0.9.0", "0.17.0"] },
+      { ...rateLimit, count: 3, installs: 1, versions: ["0.17.0"] },
+    ]);
+  });
+});
+
 describe("today's limits", () => {
   const count = (day: string, key: string, events: number) =>
     env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, ?, ?)").bind(day, key, events).run();
@@ -123,6 +146,7 @@ describe("edge cases", () => {
     expect(stats.cohorts).toEqual([]);
     expect(stats.breakdowns.country).toEqual([]);
     expect(stats.events).toEqual([]);
+    expect(stats.errors).toEqual([]);
   });
 
   it("puts the first and the last day of the 7 and 30 day windows on the right side", async () => {

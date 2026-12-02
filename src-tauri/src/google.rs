@@ -90,7 +90,15 @@ pub(crate) async fn google_error(resp: reqwest::Response) -> Error {
     if lacks_permission(status, &body) {
         return Error::NoAccess;
     }
-    Error::Google { status, message: error_message(&body) }
+    Error::Google { status, message: error_message(&body), reason: error_reason(&body) }
+}
+
+/// Google's code for why it refused ("rateLimitExceeded"): the older APIs give it in errors, the newer in details
+fn error_reason(body: &Value) -> Option<String> {
+    ["/error/errors/0/reason", "/error/details/0/reason"]
+        .iter()
+        .find_map(|pointer| body.pointer(pointer).and_then(Value::as_str))
+        .map(str::to_owned)
 }
 
 fn error_message(body: &Value) -> String {
@@ -279,6 +287,18 @@ mod tests {
     fn no_query_leaves_no_question_mark() {
         let url = build_url("/calendar/v3/users/me/calendarList", &[]).unwrap();
         assert_eq!(url.as_str(), "https://www.googleapis.com/calendar/v3/users/me/calendarList");
+    }
+
+    #[test]
+    fn the_code_google_gives_for_a_refusal_is_kept_apart_from_the_text() {
+        let old: Value = serde_json::from_str(r#"{"error":{"message":"Rate Limit Exceeded","errors":[{"reason":"rateLimitExceeded"}]}}"#).unwrap();
+        let new: Value = serde_json::from_str(r#"{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"reason":"RATE_LIMIT_EXCEEDED"}]}}"#).unwrap();
+        let both: Value = serde_json::from_str(r#"{"error":{"errors":[{"reason":"notFound"}],"details":[{"reason":"RATE_LIMIT_EXCEEDED"}]}}"#).unwrap();
+        assert_eq!(error_reason(&old).as_deref(), Some("rateLimitExceeded"));
+        assert_eq!(error_reason(&new).as_deref(), Some("RATE_LIMIT_EXCEEDED"));
+        assert_eq!(error_reason(&both).as_deref(), Some("notFound"));
+        assert_eq!(error_reason(&serde_json::json!({ "error": { "message": "x" } })), None);
+        assert_eq!(error_reason(&Value::Null), None);
     }
 
     #[test]

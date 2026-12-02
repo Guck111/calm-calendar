@@ -190,6 +190,25 @@ describe("dashboard page", () => {
     );
   });
 
+  it("lists errors by what failed and how in plain words, with the versions they came from", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.errors = [
+      { op: "events_list", kind: "network", status: "none", reason: "none", count: 5, installs: 2, versions: ["0.9.0", "0.17.0"] },
+      { op: "file_share", kind: "google", status: "403", reason: "rateLimitExceeded", count: 1, installs: 1, versions: ["0.17.0"] },
+      { op: "event_create", kind: "google", status: "other", reason: "other", count: 1, installs: 1, versions: ["0.17.0"] },
+    ];
+    stats.events.push({ name: "error", detail: "events_list, network, none, none", count: 5, installs: 2 });
+    const text = cells(renderDashboard(stats, "en"));
+    expect(text).toContain(
+      "Errors Last 30 days. The same error counts once a day per install. Only codes come in: what failed, the kind of error, the status and reason codes from Google, never the text of the error. " +
+        "Error Times Installs Versions " +
+        "Loading events: no connection 5 2 0.9.0, 0.17.0 " +
+        "Sharing a file with guests: Google error, 403, rateLimitExceeded 1 1 0.17.0 " +
+        "Creating an event: Google error, another status, another reason 1 1 0.17.0",
+    );
+    expect(text.slice(text.indexOf("All events"))).not.toMatch(/events_list|no connection/);
+  });
+
   it("names every event in plain words instead of its code", async () => {
     const text = cells(await page());
     for (const row of [
@@ -330,6 +349,19 @@ describe("dashboard page in Russian", () => {
     expect(text).not.toMatch(/app_started|sign_in|event_created|first_launch|timeout/);
   });
 
+  it("names errors in Russian", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.errors = [
+      { op: "events_list", kind: "network", status: "none", reason: "none", count: 5, installs: 2, versions: ["0.17.0"] },
+      { op: "drive_upload", kind: "google", status: "other", reason: "other", count: 1, installs: 1, versions: ["0.17.0"] },
+    ];
+    const text = cells(renderDashboard(stats, "ru"));
+    expect(text).toContain("Ошибки Последние 30 дней.");
+    expect(text).toContain("Ошибка Раз Установок Версии");
+    expect(text).toContain("Загрузка событий: нет связи 5 2 0.17.0");
+    expect(text).toContain("Загрузка файла в Drive: ошибка Google, другой код ответа, другая причина 1 1 0.17.0");
+  });
+
   it("names countries, languages, packages and Windows in Russian", async () => {
     const text = await page();
     for (const row of ["Соединенные Штаты 2", "Германия 1", "Польша 1", "английский 2", "немецкий 1", "русский 1", "Microsoft Store 3", "Установщик (.exe, .msi) 1", "Windows 11 (26100) 4"]) {
@@ -351,9 +383,11 @@ describe("dashboard page in Russian", () => {
 
 describe("dashboard texts", () => {
   it.each(["ru", "en"] as const)("%s has a name for every event the server accepts and for every value of its prop", (lang) => {
+    // Google's status and reason codes are shown as they are
+    const codes = ["status", "reason"];
     for (const [name, props] of Object.entries(EVENTS)) {
       expect(TEXTS[lang].events[name], name).toBeTruthy();
-      for (const value of Object.values(props).flat()) {
+      for (const value of Object.entries(props).flatMap(([key, values]) => (codes.includes(key) ? [] : values))) {
         expect(TEXTS[lang].details[name]?.[value], `${name}: ${value}`).toBeTruthy();
       }
     }

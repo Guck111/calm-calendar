@@ -14,11 +14,11 @@
 use crate::config;
 use crate::error::{Error, Result};
 use crate::oauth::SignInStep;
-use crate::{i18n, store};
+use crate::{i18n, logging, store};
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -36,22 +36,44 @@ const SEND_EVERY: Duration = Duration::from_secs(30 * 60);
 const FIRST_RETRY: Duration = Duration::from_secs(60);
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
-/// The one prop of an event and the values it may have
+/// A prop of an event and the values it may have
 type Prop = (&'static str, &'static [&'static str]);
 
-/// Every event the app sends, with the one prop it may carry and the values of that prop.
+/// What failed: a Google request by what it did (google_op), or an operation of the app itself
+const ERROR_OPS: &[&str] = &[
+    "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",
+    "event_move", "free_busy", "task_lists", "tasks_list", "task_create", "task_update", "task_delete", "file_share",
+    "file_update", "google_other", "drive_upload", "reminder_sound",
+];
+/// Error::kind without not_signed_in and cancelled: those are part of normal use and are not sent
+const ERROR_KINDS: &[&str] = &[
+    "not_configured", "denied", "timeout", "missing_scope", "no_access", "file_too_large", "unsupported_file", "google",
+    "network", "other",
+];
+const ERROR_STATUSES: &[&str] = &["none", "400", "401", "403", "404", "409", "410", "412", "413", "429", "500", "502", "503", "other"];
+/// Google's codes for a refusal: of its APIs, then of its sign-in server. Another code goes as "other"
+const ERROR_REASONS: &[&str] = &[
+    "badRequest", "invalid", "required", "invalidParameter", "timeRangeEmpty", "authError", "forbidden",
+    "forbiddenForNonOrganizer", "requiredAccessLevel", "dailyLimitExceeded",
+    "userRateLimitExceeded", "rateLimitExceeded", "quotaExceeded", "storageQuotaExceeded", "notFound", "deleted",
+    "duplicate", "conflict", "conditionNotMet", "backendError", "internalError", "RATE_LIMIT_EXCEEDED", "invalid_client",
+    "unauthorized_client", "invalid_request", "server_error", "temporarily_unavailable", "none", "other",
+];
+
+/// Every event the app sends, with the props it must carry and their values.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-const EVENTS: [(&str, Option<Prop>); 10] = [
-    ("app_started", None),
-    ("first_launch", None),
-    ("sign_in_started", None),
-    ("sign_in_step", Some(("step", &["browser_opened", "page_reopened", "code_received"]))),
-    ("sign_in_ok", None),
-    ("sign_in_failed", Some(("kind", &["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"]))),
-    ("event_created", Some(("via", &["form", "quick_add"]))),
-    ("widget_on", None),
-    ("alert_shown", None),
-    ("settings_changed", Some(("key", &["style", "language", "widget"]))),
+const EVENTS: [(&str, &[Prop]); 11] = [
+    ("app_started", &[]),
+    ("first_launch", &[]),
+    ("sign_in_started", &[]),
+    ("sign_in_step", &[("step", &["browser_opened", "page_reopened", "code_received"])]),
+    ("sign_in_ok", &[]),
+    ("sign_in_failed", &[("kind", &["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"])]),
+    ("event_created", &[("via", &["form", "quick_add"])]),
+    ("widget_on", &[]),
+    ("alert_shown", &[]),
+    ("settings_changed", &[("key", &["style", "language", "widget"])]),
+    ("error", &[("op", ERROR_OPS), ("kind", ERROR_KINDS), ("status", ERROR_STATUSES), ("reason", ERROR_REASONS)]),
 ];
 
 type Props = BTreeMap<String, String>;
@@ -79,11 +101,24 @@ struct State {
     /// the app was updated from a version without statistics and its owner has not answered the notice yet
     #[serde(default)]
     notice_pending: bool,
+    /// the UTC day of errors_today
+    #[serde(default)]
+    errors_day: Option<i64>,
+    /// the errors sent on that day: each goes once a day, so a failure that repeats does not flood the queue
+    #[serde(default)]
+    errors_today: BTreeSet<String>,
 }
 
 impl State {
     fn new() -> Self {
-        Self { install_id: uuid::Uuid::new_v4().to_string(), started_day: None, queue: Vec::new(), notice_pending: false }
+        Self {
+            install_id: uuid::Uuid::new_v4().to_string(),
+            started_day: None,
+            queue: Vec::new(),
+            notice_pending: false,
+            errors_day: None,
+            errors_today: BTreeSet::new(),
+        }
     }
 
     fn push(&mut self, event: Event) {
@@ -120,6 +155,16 @@ impl State {
         fresh
     }
 
+    /// true the first time an error is seen on a UTC day
+    fn first_today(&mut self, error: &str, now_ms: i64) -> bool {
+        let day = now_ms.div_euclid(DAY_MS);
+        if self.errors_day != Some(day) {
+            self.errors_day = Some(day);
+            self.errors_today.clear();
+        }
+        self.errors_today.insert(error.to_owned())
+    }
+
     /// What is posted to the server
     fn body(&self) -> serde_json::Value {
         serde_json::json!({ "installId": self.install_id, "events": self.batch() })
@@ -134,12 +179,61 @@ fn load(dir: &Path) -> (State, bool) {
     }
 }
 
-/// The props an event may carry. None — the event is not on the list or its prop has a value that is not
+/// The props an event carries. None — the event is not on the list, or one of its props is missing or has a value
+/// that is not on the list
 fn clean(name: &str, props: &[(&str, &str)]) -> Option<Props> {
-    let (_, prop) = EVENTS.iter().find(|(known, _)| *known == name)?;
-    let Some((key, values)) = prop else { return Some(Props::new()) };
-    let value = props.iter().find(|(k, _)| k == key).map(|(_, v)| *v)?;
-    values.contains(&value).then(|| Props::from([((*key).to_owned(), value.to_owned())]))
+    let (_, allowed) = EVENTS.iter().find(|(known, _)| *known == name)?;
+    allowed
+        .iter()
+        .map(|(key, values)| {
+            let value = props.iter().find(|(k, _)| k == key).map(|(_, v)| *v)?;
+            values.contains(&value).then(|| ((*key).to_owned(), value.to_owned()))
+        })
+        .collect()
+}
+
+/// What a failed Google request did, by its method and the shape of its path without ids
+fn google_op(method: &str, path: &str) -> &'static str {
+    let method = method.to_ascii_uppercase();
+    match (method.as_str(), logging::path_shape(path).as_str()) {
+        ("GET", "calendar/v3/users/me/calendarList") => "calendar_list",
+        ("GET", "calendar/v3/calendars/…/events") => "events_list",
+        ("POST", "calendar/v3/calendars/…/events") => "event_create",
+        ("GET", "calendar/v3/calendars/…/events/…") => "event_get",
+        ("PATCH", "calendar/v3/calendars/…/events/…") => "event_update",
+        ("DELETE", "calendar/v3/calendars/…/events/…") => "event_delete",
+        ("GET", "calendar/v3/calendars/…/events/…/instances") => "event_instances",
+        ("POST", "calendar/v3/calendars/…/events/…/move") => "event_move",
+        ("POST", "calendar/v3/freeBusy") => "free_busy",
+        ("GET", "tasks/v1/users/@me/lists") => "task_lists",
+        ("GET", "tasks/v1/lists/…/tasks") => "tasks_list",
+        ("POST", "tasks/v1/lists/…/tasks") => "task_create",
+        ("PATCH", "tasks/v1/lists/…/tasks/…") => "task_update",
+        ("DELETE", "tasks/v1/lists/…/tasks/…") => "task_delete",
+        ("POST", "drive/v3/files/…/permissions") => "file_share",
+        ("PATCH", "drive/v3/files/…") => "file_update",
+        _ => "google_other",
+    }
+}
+
+/// The value as it is on the list, or "other"
+fn listed(values: &[&'static str], value: &str) -> &'static str {
+    values.iter().find(|listed| **listed == value).copied().unwrap_or("other")
+}
+
+/// The props of the error event: codes from fixed lists, never the text of the error.
+/// None — a failure that is part of normal use: the sign-in expired or the person cancelled
+fn error_props(op: &'static str, error: &Error) -> Option<[(&'static str, &'static str); 4]> {
+    if matches!(error, Error::NotSignedIn | Error::Cancelled) {
+        return None;
+    }
+    let (status, reason) = match error {
+        Error::Google { status, reason, .. } => {
+            (listed(ERROR_STATUSES, &status.to_string()), reason.as_deref().map_or("none", |r| listed(ERROR_REASONS, r)))
+        }
+        _ => ("none", "none"),
+    };
+    Some([("op", op), ("kind", error.kind()), ("status", status), ("reason", reason)])
 }
 
 /// The notice is for an install that already existed when statistics appeared (there is no statistics file,
@@ -313,6 +407,17 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
     Ok(())
 }
 
+/// Errors come only from operation_failed: it sends each once a day and names the operation itself
+fn sent_by_interface(name: &str) -> bool {
+    name != "error"
+}
+
+pub fn track_from_interface(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
+    if sent_by_interface(name) {
+        track(app, name, props);
+    }
+}
+
 pub fn sign_in_started(app: &AppHandle) {
     track(app, "sign_in_started", &[]);
 }
@@ -327,6 +432,21 @@ pub fn sign_in_finished<T>(app: &AppHandle, result: &Result<T>) {
         Ok(_) => track(app, "sign_in_ok", &[]),
         Err(e) => track(app, "sign_in_failed", &[("kind", sign_in_failure(e))]),
     }
+}
+
+/// An operation failed. The same failure goes once a UTC day
+pub fn operation_failed(app: &AppHandle, op: &'static str, error: &Error) {
+    let Some(props) = error_props(op, error) else { return };
+    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+    let key = props.map(|(_, value)| value).join(" ");
+    let fresh = enabled(app) && telemetry.state.lock().is_ok_and(|mut state| state.first_today(&key, now_ms()));
+    if fresh {
+        track(app, "error", &props);
+    }
+}
+
+pub fn google_request_failed(app: &AppHandle, method: &str, path: &str, error: &Error) {
+    operation_failed(app, google_op(method, path), error);
 }
 
 /// Once a UTC day: the app is in use, and whether the desktop widget is shown
@@ -663,15 +783,143 @@ mod tests {
     #[test]
     fn the_server_knows_every_event_and_value_the_app_sends() {
         let server = include_str!("../../analytics/src/events.ts");
-        for (name, prop) in EVENTS {
-            assert!(server.contains(&format!("  {name}: {{")), "{name}");
-            if let Some((key, values)) = prop {
-                let listed = values.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(", ");
-                assert!(server.contains(&format!("  {name}: {{ {key}: [{listed}] }},")), "{name}.{key}");
-            }
+        let list = server.split("export const EVENTS").nth(1).unwrap().split("\n};").next().unwrap();
+        let compact: String = list.chars().filter(|c| !c.is_whitespace()).collect::<String>().replace(",]", "]").replace(",}", "}");
+        for (name, props) in EVENTS {
+            let listed = props
+                .iter()
+                .map(|(key, values)| format!("{key}:[{}]", values.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(",")))
+                .collect::<Vec<_>>()
+                .join(",");
+            assert!(compact.contains(&format!("{name}:{{{listed}}}")), "{name}");
         }
-        let list = server.split("export const EVENTS").nth(1).unwrap().split("};").next().unwrap();
-        assert_eq!(list.lines().filter(|line| line.starts_with("  ")).count(), EVENTS.len(), "the server lists other events");
+        let names = list.lines().filter(|line| line.starts_with("  ") && !line.starts_with("   ") && line.contains(": {")).count();
+        assert_eq!(names, EVENTS.len(), "the server lists other events");
+    }
+
+    #[test]
+    fn a_failed_google_request_is_named_by_what_it_did_without_any_id() {
+        let cases = [
+            ("GET", "/calendar/v3/users/me/calendarList", "calendar_list"),
+            ("GET", "/calendar/v3/calendars/me%40gmail.com/events", "events_list"),
+            ("POST", "/calendar/v3/calendars/primary/events", "event_create"),
+            ("GET", "/calendar/v3/calendars/primary/events/abc", "event_get"),
+            ("PATCH", "/calendar/v3/calendars/primary/events/abc", "event_update"),
+            ("DELETE", "/calendar/v3/calendars/primary/events/abc", "event_delete"),
+            ("GET", "/calendar/v3/calendars/primary/events/abc/instances", "event_instances"),
+            ("POST", "/calendar/v3/calendars/primary/events/abc/move", "event_move"),
+            ("POST", "/calendar/v3/freeBusy", "free_busy"),
+            ("GET", "/tasks/v1/users/@me/lists", "task_lists"),
+            ("GET", "/tasks/v1/lists/MTIz/tasks", "tasks_list"),
+            ("POST", "/tasks/v1/lists/MTIz/tasks", "task_create"),
+            ("PATCH", "/tasks/v1/lists/MTIz/tasks/abc", "task_update"),
+            ("DELETE", "/tasks/v1/lists/MTIz/tasks/abc", "task_delete"),
+            ("POST", "/drive/v3/files/1AbC/permissions", "file_share"),
+            ("PATCH", "/drive/v3/files/1AbC", "file_update"),
+            ("get", "/calendar/v3/calendars/primary/events", "events_list"),
+            ("DELETE", "/calendar/v3/users/me/calendarList", "google_other"),
+            ("POST", "/tasks/v1/lists/MTIz/clear", "google_other"),
+            ("GET", "/calendar/v3/calendars/me@gmail.com/acl", "google_other"),
+        ];
+        for (method, path, op) in cases {
+            assert_eq!(google_op(method, path), op, "{method} {path}");
+            assert!(ERROR_OPS.contains(&op), "{op}");
+        }
+    }
+
+    #[test]
+    fn a_failed_operation_is_recorded_by_codes_from_fixed_lists_and_never_by_its_text() {
+        let google = |status, reason: Option<&str>| Error::Google {
+            status,
+            message: "me@gmail.com: Dentist at 5".into(),
+            reason: reason.map(str::to_owned),
+        };
+        let cases = [
+            (google(403, Some("rateLimitExceeded")), ["events_list", "google", "403", "rateLimitExceeded"]),
+            (google(429, Some("RATE_LIMIT_EXCEEDED")), ["events_list", "google", "429", "RATE_LIMIT_EXCEEDED"]),
+            (google(404, None), ["events_list", "google", "404", "none"]),
+            (google(418, Some("me@gmail.com")), ["events_list", "google", "other", "other"]),
+            (Error::Network("dns error: me@gmail.com".into()), ["events_list", "network", "none", "none"]),
+            (Error::NoAccess, ["events_list", "no_access", "none", "none"]),
+            (Error::Other(r"C:\Users\Arseni\a.wav".into()), ["events_list", "other", "none", "none"]),
+        ];
+        for (error, [op, kind, status, reason]) in cases {
+            let props = error_props("events_list", &error).unwrap();
+            assert_eq!(props, [("op", op), ("kind", kind), ("status", status), ("reason", reason)], "{error:?}");
+            assert_eq!(clean("error", &props).map(|p| p.len()), Some(4), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn every_kind_status_and_reason_the_app_gives_is_on_the_list() {
+        for error in [
+            Error::NotConfigured,
+            Error::Denied("x".into()),
+            Error::Timeout,
+            Error::MissingScope,
+            Error::NoAccess,
+            Error::FileTooLarge,
+            Error::UnsupportedFile,
+            Error::Network("x".into()),
+            Error::Other("x".into()),
+        ] {
+            assert!(clean("error", &error_props("drive_upload", &error).unwrap()).is_some(), "{error:?}");
+        }
+        for status in [400, 401, 403, 404, 409, 410, 412, 413, 429, 500, 502, 503] {
+            let error = Error::Google { status, message: String::new(), reason: None };
+            assert_eq!(error_props("reminder_sound", &error).unwrap()[2], ("status", status.to_string().as_str()));
+        }
+        for reason in ERROR_REASONS {
+            let error = Error::Google { status: 400, message: String::new(), reason: Some((*reason).into()) };
+            assert_eq!(error_props("file_share", &error).unwrap()[3], ("reason", *reason));
+        }
+    }
+
+    #[test]
+    fn the_interface_sends_its_own_events_but_not_errors() {
+        for name in ["event_created", "alert_shown", "settings_changed", "calendar_opened"] {
+            assert!(sent_by_interface(name), "{name}");
+        }
+        assert!(!sent_by_interface("error"));
+    }
+
+    #[test]
+    fn a_sign_in_that_expired_or_was_cancelled_is_not_an_error() {
+        assert_eq!(error_props("events_list", &Error::NotSignedIn), None);
+        assert_eq!(error_props("drive_upload", &Error::Cancelled), None);
+    }
+
+    #[test]
+    fn an_error_event_with_a_free_text_value_is_not_sent() {
+        let props = [("op", "events_list"), ("kind", "google"), ("status", "403"), ("reason", "rateLimitExceeded")];
+        assert!(clean("error", &props).is_some());
+        for at in 0..4 {
+            let mut broken = props;
+            broken[at].1 = "me@gmail.com";
+            assert_eq!(clean("error", &broken), None, "{}", broken[at].0);
+        }
+        assert_eq!(clean("error", &props[..3]), None);
+    }
+
+    #[test]
+    fn the_same_error_is_sent_once_a_utc_day() {
+        let mut state = State::new();
+        let midnight = 1_728_000_000_000;
+        assert!(state.first_today("events_list network none none", midnight));
+        assert!(!state.first_today("events_list network none none", midnight + 86_399_999));
+        assert!(state.first_today("events_list google 403 rateLimitExceeded", midnight + 1));
+        assert!(state.first_today("events_list network none none", midnight + 86_400_000));
+        assert_eq!(state.errors_today.len(), 1);
+    }
+
+    #[test]
+    fn the_errors_sent_today_survive_a_restart() {
+        let dir = temp_dir("errors");
+        let mut state = State::new();
+        state.first_today("drive_upload network none none", 5 * DAY_MS);
+        config::write_json(&dir, FILE, &state).unwrap();
+        let (mut again, _) = load(&dir);
+        assert!(!again.first_today("drive_upload network none none", 5 * DAY_MS + 1));
     }
 
     #[test]
@@ -681,7 +929,7 @@ mod tests {
             (Error::Timeout, "timeout"),
             (Error::Denied("access_denied".into()), "denied"),
             (Error::MissingScope, "missing_scope"),
-            (Error::Google { status: 400, message: "me@gmail.com is not allowed".into() }, "google_error"),
+            (Error::Google { status: 400, message: "me@gmail.com is not allowed".into(), reason: None }, "google_error"),
             (Error::Network("dns".into()), "network"),
             (Error::NotConfigured, "other"),
             (Error::Other("Google did not return a refresh token".into()), "other"),

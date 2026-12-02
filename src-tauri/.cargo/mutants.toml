@@ -22,7 +22,7 @@ exclude_re = [
   # the Windows media player and the "Open file" dialog
   '^src/sound\.rs:.*(replace|in) (device::.*|<impl Playing for .*>::stop|Player::stop|play_own|reminder_fired|preview|pick_file)( |$)',
   '^src/store\.rs:.*(replace|in) (is_store_build|request_rating|dialog::.*)( |$)',
-  '^src/telemetry\.rs:.*(replace|in) (now_ms|os_version|stats_key|build_sends|enabled|notice_pending|notice_answered|save|track|set_enabled|sign_in_started|sign_in_step|sign_in_finished|track_start_of_day|flush|setup)( |$)',
+  '^src/telemetry\.rs:.*(replace|in) (now_ms|os_version|stats_key|build_sends|enabled|notice_pending|notice_answered|save|track|set_enabled|sign_in_started|sign_in_step|sign_in_finished|track_from_interface|operation_failed|google_request_failed|track_start_of_day|flush|setup)( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
 ]
 

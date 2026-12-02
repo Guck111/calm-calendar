@@ -21,8 +21,9 @@ pub enum Error {
     #[error("The file is not a WAV or MP3 sound")]
     UnsupportedFile,
     // the UI parses "403: text" and writes its own message with the code
+    // reason: Google's own code for the refusal ("rateLimitExceeded"), never shown
     #[error("{status}: {message}")]
-    Google { status: u16, message: String },
+    Google { status: u16, message: String, reason: Option<String> },
     #[error("Network: {0}")]
     Network(String),
     #[error("{0}")]
@@ -113,7 +114,7 @@ mod tests {
             (Error::NoAccess, "no_access"),
             (Error::FileTooLarge, "file_too_large"),
             (Error::UnsupportedFile, "unsupported_file"),
-            (Error::Google { status: 403, message: "x".into() }, "google"),
+            (Error::Google { status: 403, message: "x".into(), reason: None }, "google"),
             (Error::Network("x".into()), "network"),
             (Error::Other("x".into()), "other"),
         ];
@@ -136,7 +137,7 @@ mod tests {
 
     #[test]
     fn reaches_the_interface_as_kind_and_message() {
-        let error = Error::Google { status: 403, message: "Rate limit".into() };
+        let error = Error::Google { status: 403, message: "Rate limit".into(), reason: Some("rateLimitExceeded".into()) };
         assert_eq!(
             serde_json::to_value(&error).unwrap(),
             serde_json::json!({ "kind": "google", "message": "403: Rate limit" })

@@ -215,7 +215,8 @@ fn token_failure(status: u16, err: TokenError) -> Error {
     }
     Error::Google {
         status,
-        message: err.error_description.unwrap_or(err.error),
+        message: err.error_description.unwrap_or_else(|| err.error.clone()),
+        reason: Some(err.error),
     }
 }
 
@@ -834,11 +835,11 @@ mod tests {
         assert!(matches!(token_failure(400, err("invalid_grant", None)), Error::NotSignedIn));
         assert!(matches!(
             token_failure(401, err("invalid_client", Some("The OAuth client was not found."))),
-            Error::Google { status: 401, message } if message == "The OAuth client was not found."
+            Error::Google { status: 401, message, reason } if message == "The OAuth client was not found." && reason.as_deref() == Some("invalid_client")
         ));
         assert!(matches!(
             token_failure(500, err("server_error", None)),
-            Error::Google { status: 500, message } if message == "server_error"
+            Error::Google { status: 500, message, reason } if message == "server_error" && reason.as_deref() == Some("server_error")
         ));
     }
 

@@ -16,6 +16,25 @@ export const EVENTS: Record<string, Record<string, readonly string[]>> = {
   widget_on: {},
   alert_shown: {},
   settings_changed: { key: ["style", "language", "widget"] },
+  error: {
+    op: [
+      "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",
+      "event_move", "free_busy", "task_lists", "tasks_list", "task_create", "task_update", "task_delete", "file_share",
+      "file_update", "google_other", "drive_upload", "reminder_sound",
+    ],
+    kind: [
+      "not_configured", "denied", "timeout", "missing_scope", "no_access", "file_too_large", "unsupported_file", "google",
+      "network", "other",
+    ],
+    status: ["none", "400", "401", "403", "404", "409", "410", "412", "413", "429", "500", "502", "503", "other"],
+    reason: [
+      "badRequest", "invalid", "required", "invalidParameter", "timeRangeEmpty", "authError", "forbidden",
+      "forbiddenForNonOrganizer", "requiredAccessLevel", "dailyLimitExceeded",
+      "userRateLimitExceeded", "rateLimitExceeded", "quotaExceeded", "storageQuotaExceeded", "notFound", "deleted",
+      "duplicate", "conflict", "conditionNotMet", "backendError", "internalError", "RATE_LIMIT_EXCEEDED", "invalid_client",
+      "unauthorized_client", "invalid_request", "server_error", "temporarily_unavailable", "none", "other",
+    ],
+  },
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
