@@ -13,6 +13,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Usage statistics show where a sign-in stops**: besides "sign-in started", "succeeded" and "failed", the app now reports how far a sign-in got: the Google page opened in the browser, the page was opened again, the sign-in came back from Google to the app. Nothing else is added: no account, no error text. The privacy policy lists these steps.
 - **Usage statistics report failures**: when loading or saving events and tasks, uploading a file to Drive or choosing a reminder sound fails, the app sends only codes: which operation failed, the kind of error (such as no connection) and the status and reason codes from Google's answer. The text of the error is never sent, and the same failure is reported at most once a day. The privacy policy describes it.
+- **Usage statistics report crashes**: when the app crashes or one of its windows hits an error it did not handle, it sends only where that happened in the app's own code: the file and line in our source code, or the error type, the window and positions in the app's script files. The text of the error is never sent, and the same crash goes once a day with the number of times it happened. The privacy policy describes it.
 
 ### Fixed
 

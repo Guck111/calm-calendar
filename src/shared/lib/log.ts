@@ -2,6 +2,7 @@
 // The log doesn't get event titles and descriptions, tokens or addresses: only what broke and where.
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../api/bus";
+import { reportCrash } from "./crash";
 
 export type LogLevel = "error" | "warn" | "info";
 
@@ -41,10 +42,17 @@ export const logError = (message: string, error?: unknown) => log("error", messa
 export const logWarn = (message: string, error?: unknown) => log("warn", message, error);
 export const logInfo = (message: string) => log("info", message);
 
-/** Unhandled errors and rejected promises of the window go to the log */
+/** Unhandled errors and rejected promises of the window go to the log and count as window crashes. A rejection
+ *  that is not a script error is a command that failed in Rust, which counts it by its codes */
 export const catchUnhandled = (): void => {
-  window.addEventListener("error", (e) => logError("unhandled error", e.error ?? e.message));
-  window.addEventListener("unhandledrejection", (e) => logError("unhandled promise rejection", e.reason));
+  window.addEventListener("error", (e) => {
+    logError("unhandled error", e.error ?? e.message);
+    reportCrash(e.error);
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    logError("unhandled promise rejection", e.reason);
+    if (e.reason instanceof Error) reportCrash(e.reason);
+  });
 };
 
 /** Log folder in Explorer */

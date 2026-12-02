@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# source maps of the last build (vite.config.ts)
+sourcemaps
 *.local
 
 # Editor directories and files

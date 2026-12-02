@@ -4,8 +4,15 @@ const MAX_AHEAD_MS = DAY_MS;
 
 export const MAX_BATCH = 50;
 
+/** A prop takes a value from its list, or a whole value that matches its pattern */
+type Allowed = readonly string[] | RegExp;
+
+/** A free-form prop: digits and names of our own files only, never free text. The app checks its values against the
+ *  same pattern (src-tauri/src/telemetry.rs) */
+const matching = (pattern: string): RegExp => new RegExp(`^(?:${pattern})$`);
+
 /** Every event the app may send, with the props it may carry and their allowed values */
-export const EVENTS: Record<string, Record<string, readonly string[]>> = {
+export const EVENTS: Record<string, Record<string, Allowed>> = {
   app_started: {},
   first_launch: {},
   sign_in_started: {},
@@ -34,6 +41,16 @@ export const EVENTS: Record<string, Record<string, readonly string[]>> = {
       "duplicate", "conflict", "conditionNotMet", "backendError", "internalError", "RATE_LIMIT_EXCEEDED", "invalid_client",
       "unauthorized_client", "invalid_request", "server_error", "temporarily_unavailable", "none", "other",
     ],
+  },
+  panic: {
+    place: matching(String.raw`other|(?:src|[a-z0-9_-]{1,64}-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}/src|library/[a-z_]{1,16}/src)(?:/[A-Za-z0-9_]{1,64}){1,8}\.rs:[1-9][0-9]{0,5}`),
+    count: matching(String.raw`[1-9][0-9]{0,5}`),
+  },
+  window_error: {
+    type: ["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError", "other"],
+    window: ["main", "widget", "alert", "agenda", "quick", "settings", "other"],
+    frames: matching(String.raw`none|[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}(?:,[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}){0,2}`),
+    count: matching(String.raw`[1-9][0-9]{0,5}`),
   },
 };
 
@@ -71,7 +88,7 @@ function allowedProps(name: string, props: unknown): Record<string, string> | nu
   const kept: Record<string, string> = {};
   for (const [key, values] of Object.entries(EVENTS[name])) {
     const value = isObject(props) ? props[key] : undefined;
-    if (typeof value !== "string" || !values.includes(value)) return null;
+    if (typeof value !== "string" || !(values instanceof RegExp ? values.test(value) : values.includes(value))) return null;
     kept[key] = value;
   }
   return kept;

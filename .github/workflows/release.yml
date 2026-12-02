@@ -43,6 +43,14 @@ jobs:
           # signs the batches of anonymous usage statistics; without it the build sends none
           CALM_STATS_KEY: ${{ secrets.CALM_STATS_KEY }}
 
+      # the source maps of the windows' scripts stay out of the app (vite.config.ts) and are kept with each version:
+      # scripts/crash-source.mjs turns the positions of a window crash from the statistics into lines of src
+      - name: Pack source maps
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Compress-Archive -Path sourcemaps/* -DestinationPath "calm-calendar-sourcemaps-$version.zip"
+
       # package for the Microsoft Store. Identity comes from Partner Center → Product identity and
       # is set by repository variables (Settings → Variables): MSIX_IDENTITY_NAME,
       # MSIX_PUBLISHER, MSIX_PUBLISHER_DISPLAY_NAME. Until they exist, the step is skipped.
@@ -63,12 +71,18 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/msix/*.msix
 
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: calm-calendar-sourcemaps
+          path: calm-calendar-sourcemaps-*.zip
+          if-no-files-found: error
+
       # release notes are this version's section of CHANGELOG.md; without it we don't publish the release
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: node scripts/release-notes.mjs "${{ github.ref_name }}" > release-notes.md
 
-      # for a tag, create a GitHub release with the installers
+      # for a tag, create a GitHub release with the installers and the source maps of that version
       - if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
@@ -77,3 +91,4 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/msix/*.msix
+            calm-calendar-sourcemaps-*.zip
