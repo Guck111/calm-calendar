@@ -172,6 +172,24 @@ describe("dashboard page", () => {
     expect(cells(await page())).toContain("timed out 1 1");
   });
 
+  it("shows the sign-in steps in the order they happen", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.events = [
+      { name: "sign_in_ok", detail: "", count: 2, installs: 2 },
+      { name: "sign_in_step", detail: "code_received", count: 3, installs: 2 },
+      { name: "sign_in_failed", detail: "timeout", count: 2, installs: 1 },
+      { name: "sign_in_step", detail: "page_reopened", count: 1, installs: 1 },
+      { name: "sign_in_step", detail: "browser_opened", count: 5, installs: 3 },
+      { name: "sign_in_started", detail: "", count: 5, installs: 3 },
+    ];
+    const text = cells(renderDashboard(stats, "en"));
+    expect(text).toContain(
+      "Sign-in steps Last 30 days. Opening the page again counts every press, so compare installs. Asking a signed-in account for one more permission is not counted. Step Times Installs " +
+        "Sign-in started 5 3 Sign-in step: browser opened 5 3 Sign-in step: Google page opened again 1 1 " +
+        "Sign-in step: code received from Google 3 2 Signed in 2 2",
+    );
+  });
+
   it("names every event in plain words instead of its code", async () => {
     const text = cells(await page());
     for (const row of [
@@ -195,7 +213,8 @@ describe("dashboard page", () => {
   });
 
   it("lists the most frequent events first", async () => {
-    const text = cells(await page());
+    const whole = cells(await page());
+    const text = whole.slice(whole.indexOf("All events"));
     const at = (row: string) => text.indexOf(row);
     expect(at("App was running (once a day) 4 3")).toBeGreaterThan(-1);
     expect(at("App was running (once a day) 4 3")).toBeLessThan(at("First launch 3 3"));

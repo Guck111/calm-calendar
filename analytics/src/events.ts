@@ -9,6 +9,7 @@ export const EVENTS: Record<string, Record<string, readonly string[]>> = {
   app_started: {},
   first_launch: {},
   sign_in_started: {},
+  sign_in_step: { step: ["browser_opened", "page_reopened", "code_received"] },
   sign_in_ok: {},
   sign_in_failed: { kind: ["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"] },
   event_created: { via: ["form", "quick_add"] },

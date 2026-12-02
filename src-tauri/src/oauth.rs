@@ -138,7 +138,28 @@ pub struct Auth {
 struct PendingSignIn {
     url: String,
     cancel: Arc<Notify>,
+    report: StepReporter,
 }
+
+/// How far a sign-in got. Reported as it happens, so a sign-in that never ends still shows where it stopped
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SignInStep {
+    BrowserOpened,
+    PageReopened,
+    CodeReceived,
+}
+
+impl SignInStep {
+    pub fn code(self) -> &'static str {
+        match self {
+            SignInStep::BrowserOpened => "browser_opened",
+            SignInStep::PageReopened => "page_reopened",
+            SignInStep::CodeReceived => "code_received",
+        }
+    }
+}
+
+pub type StepReporter = Arc<dyn Fn(SignInStep) + Send + Sync>;
 
 /// Removes the pending sign-in, however it ended
 struct PendingGuard<'a>(&'a std::sync::Mutex<Option<PendingSignIn>>);
@@ -360,11 +381,13 @@ impl Auth {
 
     /// The sign-in tab got lost: open the same Google page again (same state and PKCE)
     pub fn reopen_sign_in(&self, app: &AppHandle) -> Result<()> {
-        let url = self.pending.lock().ok().and_then(|p| p.as_ref().map(|p| p.url.clone()));
-        let Some(url) = url else { return Ok(()) };
+        let pending = self.pending.lock().ok().and_then(|p| p.as_ref().map(|p| (p.url.clone(), p.report.clone())));
+        let Some((url, report)) = pending else { return Ok(()) };
         app.opener()
             .open_url(url, None::<&str>)
-            .map_err(|e| Error::Other(format!("Could not open the browser: {e}")))
+            .map_err(|e| Error::Other(format!("Could not open the browser: {e}")))?;
+        report(SignInStep::PageReopened);
+        Ok(())
     }
 
     /// The person changed their mind: sign_in stops waiting for the browser and returns Error::Cancelled
@@ -420,8 +443,8 @@ impl Auth {
     }
 
     /// Sign in to one more account (or again to an already added one). Returns the email.
-    /// hint — the account that is asked for one more permission
-    pub async fn sign_in(&self, app: &AppHandle, hint: Option<&str>) -> Result<String> {
+    /// hint — the account that is asked for one more permission; report — told of each step reached
+    pub async fn sign_in(&self, app: &AppHandle, hint: Option<&str>, report: StepReporter) -> Result<String> {
         let client = config::client(app)?;
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let redirect_uri = format!("http://127.0.0.1:{}", listener.local_addr()?.port());
@@ -436,6 +459,7 @@ impl Auth {
             *p = Some(PendingSignIn {
                 url: auth_url.to_string(),
                 cancel: cancel.clone(),
+                report: report.clone(),
             });
         }
         let guard = PendingGuard(&self.pending);
@@ -443,6 +467,7 @@ impl Auth {
         app.opener()
             .open_url(auth_url.as_str(), None::<&str>)
             .map_err(|e| Error::Other(format!("Could not open the browser: {e}")))?;
+        report(SignInStep::BrowserOpened);
 
         let code = wait_or_cancel(
             wait_for_code(&listener, &state, i18n::current(app)),
@@ -452,6 +477,7 @@ impl Auth {
         .await?;
         // code received: from here there's nothing to cancel or reopen
         drop(guard);
+        report(SignInStep::CodeReceived);
 
         let tokens = self
             .exchange_code(&client, &code, &verifier, &redirect_uri)
@@ -840,7 +866,7 @@ mod tests {
     async fn cancel_reaches_the_pending_sign_in_and_the_guard_clears_it() {
         let auth = Auth::new("test");
         let cancel = Arc::new(Notify::new());
-        *auth.pending.lock().unwrap() = Some(PendingSignIn { url: "u".into(), cancel: cancel.clone() });
+        *auth.pending.lock().unwrap() = Some(PendingSignIn { url: "u".into(), cancel: cancel.clone(), report: Arc::new(|_| {}) });
         auth.cancel_sign_in();
         tokio::time::timeout(Duration::from_secs(1), cancel.notified()).await.unwrap();
         drop(PendingGuard(&auth.pending));
