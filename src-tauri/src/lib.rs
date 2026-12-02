@@ -52,7 +52,13 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
     if counted {
         telemetry::sign_in_started(&app);
     }
-    let result = auth.sign_in(&app, hint.as_deref()).await;
+    let steps = app.clone();
+    let report: oauth::StepReporter = std::sync::Arc::new(move |step| {
+        if counted {
+            telemetry::sign_in_step(&steps, step);
+        }
+    });
+    let result = auth.sign_in(&app, hint.as_deref(), report).await;
     if counted {
         telemetry::sign_in_finished(&app, &result);
     }

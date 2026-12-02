@@ -4,6 +4,14 @@ import { type Lang, TEXTS, type Texts } from "./texts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const WINDOWS_11_BUILD = 22000;
+/** A sign-in from start to end, in the order its events happen */
+const SIGN_IN_STEPS = [
+  ["sign_in_started", ""],
+  ["sign_in_step", "browser_opened"],
+  ["sign_in_step", "page_reopened"],
+  ["sign_in_step", "code_received"],
+  ["sign_in_ok", ""],
+] as const;
 
 function esc(value: string | number): string {
   return String(value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -152,6 +160,10 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
   // the most frequent first: the order of the codes means nothing to a reader
   const events = [...stats.events].sort((a, b) => b.count - a.count || eventName(a).localeCompare(eventName(b), lang));
   const failures = events.filter((e) => e.name === "sign_in_failed");
+  const signInSteps = SIGN_IN_STEPS.map(([name, detail]) => {
+    const step = events.find((e) => e.name === name && e.detail === detail) ?? { name, detail, count: 0, installs: 0 };
+    return [eventName(step), step.count, step.installs];
+  });
 
   return `<!doctype html>
 <html lang="${lang}">
@@ -197,6 +209,7 @@ ${counts(t.packages, stats.breakdowns.pkg, (code) => t.packages.names[code] ?? c
 ${counts(t.windows, stats.breakdowns.os, windows)}
 </div>
 <div class="grid">
+${card(t.signInSteps.title, table([t.signInSteps.column, t.times, t.installs], signInSteps), t.signInSteps.note)}
 ${card(t.failures.title, table([t.failures.column, t.times, t.installs], failures.map((e) => [detailName(e), e.count, e.installs])), t.last30)}
 ${card(t.allEvents.title, table([t.allEvents.column, t.times, t.installs], events.map((e) => [eventName(e), e.count, e.installs])), t.last30)}
 </div>

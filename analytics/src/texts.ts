@@ -25,6 +25,7 @@ export interface Texts {
   countries: { title: string; column: string };
   packages: { title: string; column: string; names: Record<string, string> };
   windows: { title: string; column: string };
+  signInSteps: { title: string; note: string; column: string };
   failures: { title: string; column: string };
   allEvents: { title: string; column: string };
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
@@ -82,6 +83,11 @@ const ru: Texts = {
     names: { store: "Microsoft Store", installer: "Установщик (.exe, .msi)" },
   },
   windows: { title: "Windows", column: "Выпуск" },
+  signInSteps: {
+    title: "Шаги входа",
+    note: "Последние 30 дней. Повторное открытие страницы считается при каждом нажатии, поэтому сравнивайте установки. Запрос ещё одного разрешения у уже вошедшего аккаунта не считается.",
+    column: "Шаг",
+  },
   failures: { title: "Неудачные входы", column: "Причина" },
   allEvents: { title: "Все события", column: "Событие" },
   limits: {
@@ -97,6 +103,7 @@ const ru: Texts = {
     app_started: "Приложение работало (раз в день)",
     first_launch: "Первый запуск",
     sign_in_started: "Вход начат",
+    sign_in_step: "Шаг входа",
     sign_in_ok: "Вход выполнен",
     sign_in_failed: "Вход не удался",
     event_created: "Создано событие",
@@ -113,6 +120,11 @@ const ru: Texts = {
       google_error: "ошибка Google",
       network: "нет связи",
       other: "другая причина",
+    },
+    sign_in_step: {
+      browser_opened: "открыт браузер",
+      page_reopened: "страница Google открыта заново",
+      code_received: "Google вернул код",
     },
     event_created: { form: "в форме", quick_add: "быстрым созданием" },
     settings_changed: { style: "стиль", language: "язык", widget: "виджет" },
@@ -167,6 +179,11 @@ const en: Texts = {
     names: { store: "Microsoft Store", installer: "Installer (.exe, .msi)" },
   },
   windows: { title: "Windows", column: "Release" },
+  signInSteps: {
+    title: "Sign-in steps",
+    note: "Last 30 days. Opening the page again counts every press, so compare installs. Asking a signed-in account for one more permission is not counted.",
+    column: "Step",
+  },
   failures: { title: "Sign-in failures", column: "Reason" },
   allEvents: { title: "All events", column: "Event" },
   limits: {
@@ -182,6 +199,7 @@ const en: Texts = {
     app_started: "App was running (once a day)",
     first_launch: "First launch",
     sign_in_started: "Sign-in started",
+    sign_in_step: "Sign-in step",
     sign_in_ok: "Signed in",
     sign_in_failed: "Sign-in failed",
     event_created: "Event created",
@@ -198,6 +216,11 @@ const en: Texts = {
       google_error: "Google error",
       network: "no connection",
       other: "another reason",
+    },
+    sign_in_step: {
+      browser_opened: "browser opened",
+      page_reopened: "Google page opened again",
+      code_received: "code received from Google",
     },
     event_created: { form: "in the form", quick_add: "by quick add" },
     settings_changed: { style: "style", language: "language", widget: "widget" },

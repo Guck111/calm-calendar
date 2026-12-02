@@ -13,6 +13,7 @@
 
 use crate::config;
 use crate::error::{Error, Result};
+use crate::oauth::SignInStep;
 use crate::{i18n, store};
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
@@ -40,10 +41,11 @@ type Prop = (&'static str, &'static [&'static str]);
 
 /// Every event the app sends, with the one prop it may carry and the values of that prop.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-const EVENTS: [(&str, Option<Prop>); 9] = [
+const EVENTS: [(&str, Option<Prop>); 10] = [
     ("app_started", None),
     ("first_launch", None),
     ("sign_in_started", None),
+    ("sign_in_step", Some(("step", &["browser_opened", "page_reopened", "code_received"]))),
     ("sign_in_ok", None),
     ("sign_in_failed", Some(("kind", &["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"]))),
     ("event_created", Some(("via", &["form", "quick_add"]))),
@@ -313,6 +315,10 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
 
 pub fn sign_in_started(app: &AppHandle) {
     track(app, "sign_in_started", &[]);
+}
+
+pub fn sign_in_step(app: &AppHandle, step: SignInStep) {
+    track(app, "sign_in_step", &[("step", step.code())]);
 }
 
 /// How a sign-in ended. Neither the account nor the text of the error is recorded
@@ -684,6 +690,19 @@ mod tests {
             assert_eq!(sign_in_failure(&error), kind);
             assert_eq!(clean("sign_in_failed", &[("kind", sign_in_failure(&error))]), Some(Props::from([("kind".into(), kind.into())])));
         }
+    }
+
+    #[test]
+    fn every_sign_in_step_is_recorded_by_its_name() {
+        let steps = [
+            (SignInStep::BrowserOpened, "browser_opened"),
+            (SignInStep::PageReopened, "page_reopened"),
+            (SignInStep::CodeReceived, "code_received"),
+        ];
+        for (step, name) in steps {
+            assert_eq!(clean("sign_in_step", &[("step", step.code())]), Some(Props::from([("step".into(), name.into())])));
+        }
+        assert_eq!(clean("sign_in_step", &[("step", "me@gmail.com")]), None);
     }
 
     #[test]
