@@ -33,8 +33,13 @@ function countryOf(request: Request): string | null {
 }
 
 async function store(db: D1Database, batch: Batch, country: string | null): Promise<void> {
+  // a crash is sent again with the time of its first occurrence that day and a higher count: only the count changes.
+  // Any other event that arrives twice is stored once
   const insert = db.prepare(
-    "INSERT OR IGNORE INTO events (install_id, name, day, at, version, lang, os, pkg, country, props_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    `INSERT INTO events (install_id, name, day, at, version, lang, os, pkg, country, props_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (install_id, name, at) DO UPDATE SET props_json = excluded.props_json
+     WHERE json_remove(excluded.props_json, '$.count') = json_remove(events.props_json, '$.count')
+       AND CAST(json_extract(excluded.props_json, '$.count') AS INTEGER) > CAST(json_extract(events.props_json, '$.count') AS INTEGER)`,
   );
   await db.batch(
     batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson)),

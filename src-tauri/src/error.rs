@@ -21,8 +21,9 @@ pub enum Error {
     #[error("The file is not a WAV or MP3 sound")]
     UnsupportedFile,
     // the UI parses "403: text" and writes its own message with the code
+    // reason: Google's own code for the refusal ("rateLimitExceeded"), never shown
     #[error("{status}: {message}")]
-    Google { status: u16, message: String },
+    Google { status: u16, message: String, reason: Option<String> },
     #[error("Network: {0}")]
     Network(String),
     #[error("{0}")]
@@ -60,7 +61,14 @@ impl Serialize for Error {
 
 impl From<reqwest::Error> for Error {
     fn from(e: reqwest::Error) -> Self {
-        Error::Network(e.to_string())
+        let e = e.without_url();
+        let mut text = e.to_string();
+        let mut cause = std::error::Error::source(&e);
+        while let Some(c) = cause {
+            text = format!("{text}: {c}");
+            cause = c.source();
+        }
+        Error::Network(text)
     }
 }
 
@@ -106,7 +114,7 @@ mod tests {
             (Error::NoAccess, "no_access"),
             (Error::FileTooLarge, "file_too_large"),
             (Error::UnsupportedFile, "unsupported_file"),
-            (Error::Google { status: 403, message: "x".into() }, "google"),
+            (Error::Google { status: 403, message: "x".into(), reason: None }, "google"),
             (Error::Network("x".into()), "network"),
             (Error::Other("x".into()), "other"),
         ];
@@ -115,9 +123,21 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn network_error_leaves_the_request_address_out() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/calendars/someone%40gmail.com/events", listener.local_addr().unwrap());
+        drop(listener);
+        let error: Error = reqwest::get(&url).await.unwrap_err().into();
+        let message = error.to_string();
+        assert!(message.starts_with("Network: "), "{message}");
+        assert!(!message.contains("gmail"), "{message}");
+        assert!(!message.contains("127.0.0.1"), "{message}");
+    }
+
     #[test]
     fn reaches_the_interface_as_kind_and_message() {
-        let error = Error::Google { status: 403, message: "Rate limit".into() };
+        let error = Error::Google { status: 403, message: "Rate limit".into(), reason: Some("rateLimitExceeded".into()) };
         assert_eq!(
             serde_json::to_value(&error).unwrap(),
             serde_json::json!({ "kind": "google", "message": "403: Rate limit" })

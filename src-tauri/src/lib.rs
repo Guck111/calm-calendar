@@ -52,7 +52,13 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
     if counted {
         telemetry::sign_in_started(&app);
     }
-    let result = auth.sign_in(&app, hint.as_deref()).await;
+    let steps = app.clone();
+    let report: oauth::StepReporter = std::sync::Arc::new(move |step| {
+        if counted {
+            telemetry::sign_in_step(&steps, step);
+        }
+    });
+    let result = auth.sign_in(&app, hint.as_deref(), report).await;
     if counted {
         telemetry::sign_in_finished(&app, &result);
     }
@@ -95,6 +101,7 @@ async fn google_request(
     if let Err(e) = &result {
         let what = format!("Google {method} {} ({})", logging::path_shape(&path), logging::mask(&account));
         logging::command_failed(&what, e);
+        telemetry::google_request_failed(&app, &method, &path, e);
     }
     result
 }
@@ -116,15 +123,22 @@ async fn upload_attachment(
     };
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     let what = format!("Drive upload ({}, {})", drive::describe(&path, size), logging::mask(&account));
-    // one retry if the token suddenly became invalid
-    let mut result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
-    if matches!(result, Err(error::Error::Google { status: 401, .. })) {
+    let result = async {
+        // one retry if the token suddenly became invalid
+        let result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
+        if !matches!(result, Err(error::Error::Google { status: 401, .. })) {
+            return result;
+        }
         auth.forget_access_token(&account).await;
-        result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
+        drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await
     }
+    .await;
     match &result {
         Ok(_) => log::info!("{what}: done"),
-        Err(e) => logging::command_failed(&what, e),
+        Err(e) => {
+            logging::command_failed(&what, e);
+            telemetry::operation_failed(&app, "drive_upload", e);
+        }
     }
     result.map(Some)
 }
@@ -133,6 +147,13 @@ async fn upload_attachment(
 #[tauri::command]
 fn log_message(window: tauri::Window, level: String, message: String) {
     logging::from_ui(&level, window.label(), &message);
+}
+
+/// An error the window did not handle, for the statistics: its type and positions in the built script file only.
+/// The window is the one that called, not what it says it is
+#[tauri::command]
+fn window_failed(app: AppHandle, window: tauri::Window, kind: String, frames: String) {
+    telemetry::window_failed(&app, window.label(), &kind, &frames);
 }
 
 /// Log folder — for an email to support
@@ -202,8 +223,11 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
         log::warn!("quick add shortcut: {e}");
         return Err(e);
     }
-    let settings = config::Settings { quick_hotkey: hotkey, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)
+    config::update_settings(&app, |s| {
+        s.quick_hotkey = hotkey;
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// An event of the anonymous usage statistics from the interface; names and props outside the list are ignored
@@ -211,7 +235,7 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
 fn track(app: AppHandle, name: String, props: Option<std::collections::BTreeMap<String, String>>) {
     let props = props.unwrap_or_default();
     let pairs: Vec<(&str, &str)> = props.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    telemetry::track(&app, &name, &pairs);
+    telemetry::track_from_interface(&app, &name, &pairs);
 }
 
 /// The "Send anonymous usage statistics" switch; turning it off deletes the events waiting to be sent
@@ -258,8 +282,10 @@ fn set_autostart(app: AppHandle, enabled: bool) -> bool {
 
 #[tauri::command]
 fn set_glass(app: AppHandle, enabled: bool) -> Result<()> {
-    let settings = config::Settings { glass: enabled, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)?;
+    config::update_settings(&app, |s| {
+        s.glass = enabled;
+        Ok(())
+    })?;
     desktop::apply_glass(&app, enabled);
     Ok(())
 }
@@ -270,8 +296,10 @@ async fn set_notifications(
     reminders: State<'_, reminders::Reminders>,
     enabled: bool,
 ) -> Result<()> {
-    let settings = config::Settings { notifications: enabled, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)?;
+    config::update_settings(&app, |s| {
+        s.notifications = enabled;
+        Ok(())
+    })?;
     if !enabled {
         reminders.keep_alerts_only().await;
     }
@@ -281,18 +309,23 @@ async fn set_notifications(
 /// Prominent reminder: off, video meetings only or all timed events
 #[tauri::command]
 fn set_alerts(app: AppHandle, mode: config::AlertMode) -> Result<()> {
-    let settings = config::Settings { alerts: mode, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)
+    config::update_settings(&app, |s| {
+        s.alerts = mode;
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// The reminder sound chosen in the settings: saved and played once, so the choice is heard
 #[tauri::command]
 async fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
-    let settings = config::Settings { sound, ..config::load_settings(&app) };
-    if sound == sound::Sound::Custom && settings.custom_sound.is_none() {
-        return Err(error::Error::UnsupportedFile);
-    }
-    config::save_settings(&app, settings.clone())?;
+    let settings = config::update_settings(&app, |s| {
+        if sound == sound::Sound::Custom && s.custom_sound.is_none() {
+            return Err(error::Error::UnsupportedFile);
+        }
+        s.sound = sound;
+        Ok(())
+    })?;
     sound::preview(&app, &settings);
     Ok(())
 }
@@ -306,15 +339,25 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
     };
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     let what = format!("reminder sound ({})", drive::describe(&path, size));
-    let stored = sound::store_custom(&config::config_dir(&app)?, &path);
-    match &stored {
+    let chosen = (|| {
+        let dir = config::config_dir(&app)?;
+        let name = sound::store_custom(&dir, &path)?;
+        let settings = config::update_settings(&app, |s| {
+            s.sound = sound::Sound::Custom;
+            s.custom_sound = Some(name.clone());
+            Ok(())
+        })?;
+        sound::keep_only_custom(&dir, &name);
+        Ok((name, settings))
+    })();
+    match &chosen {
         Ok(_) => log::info!("{what}: chosen"),
-        Err(e) => logging::command_failed(&what, e),
+        Err(e) => {
+            logging::command_failed(&what, e);
+            telemetry::operation_failed(&app, "reminder_sound", e);
+        }
     }
-    let name = stored?;
-    let settings =
-        config::Settings { sound: sound::Sound::Custom, custom_sound: Some(name.clone()), ..config::load_settings(&app) };
-    config::save_settings(&app, settings.clone())?;
+    let (name, settings) = chosen?;
     sound::preview(&app, &settings);
     Ok(Some(name))
 }
@@ -353,16 +396,21 @@ fn set_language(app: AppHandle, language: String) -> Result<()> {
     let Some(lang) = i18n::Lang::parse(&language) else {
         return Ok(());
     };
-    let settings = config::Settings { language: Some(lang.code().to_owned()), ..config::load_settings(&app) };
-    config::save_settings(&app, settings)?;
+    config::update_settings(&app, |s| {
+        s.language = Some(lang.code().to_owned());
+        Ok(())
+    })?;
     desktop::rebuild_tray_menu(&app);
     Ok(())
 }
 
 #[tauri::command]
 fn set_private_notifications(app: AppHandle, enabled: bool) -> Result<()> {
-    let settings = config::Settings { private_notifications: enabled, ..config::load_settings(&app) };
-    config::save_settings(&app, settings)
+    config::update_settings(&app, |s| {
+        s.private_notifications = enabled;
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// The whole new reminder schedule. With notifications off only
@@ -485,6 +533,7 @@ pub fn run() {
             close_settings,
             set_quick_hotkey,
             log_message,
+            window_failed,
             open_logs,
             store_rating_available,
             request_store_rating,

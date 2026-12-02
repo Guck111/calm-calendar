@@ -4,17 +4,54 @@ const MAX_AHEAD_MS = DAY_MS;
 
 export const MAX_BATCH = 50;
 
+/** A prop takes a value from its list, or a whole value that matches its pattern */
+type Allowed = readonly string[] | RegExp;
+
+/** A free-form prop: digits and names of our own files only, never free text. The app checks its values against the
+ *  same pattern (src-tauri/src/telemetry.rs) */
+const matching = (pattern: string): RegExp => new RegExp(`^(?:${pattern})$`);
+
 /** Every event the app may send, with the props it may carry and their allowed values */
-export const EVENTS: Record<string, Record<string, readonly string[]>> = {
+export const EVENTS: Record<string, Record<string, Allowed>> = {
   app_started: {},
   first_launch: {},
   sign_in_started: {},
+  sign_in_step: { step: ["browser_opened", "page_reopened", "code_received"] },
   sign_in_ok: {},
   sign_in_failed: { kind: ["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"] },
   event_created: { via: ["form", "quick_add"] },
   widget_on: {},
   alert_shown: {},
   settings_changed: { key: ["style", "language", "widget"] },
+  error: {
+    op: [
+      "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",
+      "event_move", "free_busy", "task_lists", "tasks_list", "task_create", "task_update", "task_delete", "file_share",
+      "file_update", "google_other", "drive_upload", "reminder_sound",
+    ],
+    kind: [
+      "not_configured", "denied", "timeout", "missing_scope", "no_access", "file_too_large", "unsupported_file", "google",
+      "network", "other",
+    ],
+    status: ["none", "400", "401", "403", "404", "409", "410", "412", "413", "429", "500", "502", "503", "other"],
+    reason: [
+      "badRequest", "invalid", "required", "invalidParameter", "timeRangeEmpty", "authError", "forbidden",
+      "forbiddenForNonOrganizer", "requiredAccessLevel", "dailyLimitExceeded",
+      "userRateLimitExceeded", "rateLimitExceeded", "quotaExceeded", "storageQuotaExceeded", "notFound", "deleted",
+      "duplicate", "conflict", "conditionNotMet", "backendError", "internalError", "RATE_LIMIT_EXCEEDED", "invalid_client",
+      "unauthorized_client", "invalid_request", "server_error", "temporarily_unavailable", "none", "other",
+    ],
+  },
+  panic: {
+    place: matching(String.raw`other|(?:src|[a-z0-9_-]{1,64}-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}/src|library/[a-z_]{1,16}/src)(?:/[A-Za-z0-9_]{1,64}){1,8}\.rs:[1-9][0-9]{0,5}`),
+    count: matching(String.raw`[1-9][0-9]{0,5}`),
+  },
+  window_error: {
+    type: ["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError", "other"],
+    window: ["main", "widget", "alert", "agenda", "quick", "settings", "other"],
+    frames: matching(String.raw`none|[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}(?:,[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}){0,2}`),
+    count: matching(String.raw`[1-9][0-9]{0,5}`),
+  },
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -51,7 +88,7 @@ function allowedProps(name: string, props: unknown): Record<string, string> | nu
   const kept: Record<string, string> = {};
   for (const [key, values] of Object.entries(EVENTS[name])) {
     const value = isObject(props) ? props[key] : undefined;
-    if (typeof value !== "string" || !values.includes(value)) return null;
+    if (typeof value !== "string" || !(values instanceof RegExp ? values.test(value) : values.includes(value))) return null;
     kept[key] = value;
   }
   return kept;

@@ -1,12 +1,37 @@
 import { configDefaults, defineConfig } from "vitest/config";
+import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
+import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 const host = process.env.TAURI_DEV_HOST;
+
+/** The source maps of the windows' scripts stay out of the app: they go to sourcemaps/, which the release keeps
+ *  for each version to read the place of a window crash from the statistics (scripts/crash-source.mjs) */
+const sourceMapsAside = (): Plugin => {
+  let maps = "";
+  return {
+    name: "source-maps-aside",
+    apply: "build",
+    configResolved({ root }) {
+      maps = `${root}/sourcemaps`;
+    },
+    writeBundle({ dir }) {
+      const assets = `${dir}/assets`;
+      rmSync(maps, { recursive: true, force: true });
+      mkdirSync(maps);
+      for (const file of readdirSync(assets).filter((name: string) => name.endsWith(".map"))) {
+        renameSync(`${assets}/${file}`, `${maps}/${file}`);
+      }
+    },
+  };
+};
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [react()],
+  plugins: [react(), sourceMapsAside()],
+  // "hidden": the scripts do not point to their maps
+  build: { sourcemap: "hidden" as const },
 
   // the statistics Worker has its own tests that run inside the Workers runtime: cd analytics && npm test
   test: { exclude: [...configDefaults.exclude, "analytics/**"] },

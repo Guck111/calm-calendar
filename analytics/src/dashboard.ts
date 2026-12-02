@@ -1,9 +1,19 @@
-import type { Cohort, Count, EventCount, FunnelDay, Share, Stats } from "./queries";
+import type { Cohort, Count, CrashCount, ErrorCount, EventCount, FunnelDay, Share, Stats } from "./queries";
 import { LIMITS } from "./limits";
 import { type Lang, TEXTS, type Texts } from "./texts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const WINDOWS_11_BUILD = 22000;
+/** events with a card of their own, left out of the list of all events */
+const OWN_CARDS = ["error", "panic", "window_error"];
+/** A sign-in from start to end, in the order its events happen */
+const SIGN_IN_STEPS = [
+  ["sign_in_started", ""],
+  ["sign_in_step", "browser_opened"],
+  ["sign_in_step", "page_reopened"],
+  ["sign_in_step", "code_received"],
+  ["sign_in_ok", ""],
+] as const;
 
 function esc(value: string | number): string {
   return String(value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -132,6 +142,36 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
     return e.detail ? `${name}: ${detailName(e)}` : name;
   };
 
+  const errorName = (e: ErrorCount): string => {
+    const name = (code: string) => t.details.error?.[code] ?? code;
+    const status = { none: "", other: t.errors.otherStatus }[e.status] ?? e.status;
+    const reason = { none: "", other: t.errors.otherReason }[e.reason] ?? e.reason;
+    return `${name(e.op)}: ${[name(e.kind), status, reason].filter(Boolean).join(", ")}`;
+  };
+  const errors = card(
+    t.errors.title,
+    table(
+      [t.errors.column, t.times, t.installs, t.errors.versions],
+      stats.errors.map((e) => [errorName(e), e.count, e.installs, e.versions.join(", ")]),
+    ),
+    t.errors.note,
+  );
+
+  const crashName = ({ name, props }: CrashCount): string => {
+    if (name === "panic") return `${t.crashes.panic}: ${props.place === "other" ? t.crashes.otherPlace : props.place}`;
+    const type = props.type === "other" ? t.crashes.otherType : props.type;
+    const frames = props.frames === "none" ? t.crashes.noFrames : props.frames.split(",").join(" ← ");
+    return `${t.details.window_error?.[props.window] ?? props.window}: ${type}, ${frames}`;
+  };
+  const crashes = card(
+    t.crashes.title,
+    table(
+      [t.crashes.column, t.times, t.installs, t.errors.versions, t.crashes.last],
+      stats.crashes.map((c) => [crashName(c), c.count, c.installs, c.versions.join(", "), c.last]),
+    ),
+    t.crashes.note,
+  );
+
   const number = new Intl.NumberFormat(lang);
   const used = (count: number, limit: number) => t.of(number.format(count), number.format(limit));
   const limitReached = stats.limits.events >= LIMITS.dayEvents || stats.limits.installs >= LIMITS.dayInstalls;
@@ -152,6 +192,10 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
   // the most frequent first: the order of the codes means nothing to a reader
   const events = [...stats.events].sort((a, b) => b.count - a.count || eventName(a).localeCompare(eventName(b), lang));
   const failures = events.filter((e) => e.name === "sign_in_failed");
+  const signInSteps = SIGN_IN_STEPS.map(([name, detail]) => {
+    const step = events.find((e) => e.name === name && e.detail === detail) ?? { name, detail, count: 0, installs: 0 };
+    return [eventName(step), step.count, step.installs];
+  });
 
   return `<!doctype html>
 <html lang="${lang}">
@@ -196,9 +240,12 @@ ${counts(t.countries, stats.breakdowns.country, namer(lang, "region"))}
 ${counts(t.packages, stats.breakdowns.pkg, (code) => t.packages.names[code] ?? code)}
 ${counts(t.windows, stats.breakdowns.os, windows)}
 </div>
+${crashes}
+${errors}
 <div class="grid">
+${card(t.signInSteps.title, table([t.signInSteps.column, t.times, t.installs], signInSteps), t.signInSteps.note)}
 ${card(t.failures.title, table([t.failures.column, t.times, t.installs], failures.map((e) => [detailName(e), e.count, e.installs])), t.last30)}
-${card(t.allEvents.title, table([t.allEvents.column, t.times, t.installs], events.map((e) => [eventName(e), e.count, e.installs])), t.last30)}
+${card(t.allEvents.title, table([t.allEvents.column, t.times, t.installs], events.filter((e) => !OWN_CARDS.includes(e.name)).map((e) => [eventName(e), e.count, e.installs])), t.last30)}
 </div>
 ${limits}
 </main>

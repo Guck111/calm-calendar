@@ -446,6 +446,7 @@ export const bn: Dict = {
     label: "রিমাইন্ডার",
     calendarDefault: "ক্যালেন্ডারের মতো",
     none: "রিমাইন্ডার নেই",
+    emailsRemoved: "Google-এ সেট করা ইমেল রিমাইন্ডার মুছে ফেলা হবে",
     atStart: "শুরুর সময়",
     before: (span: string) => `${span} আগে`,
     beforeAt: (span: string, time: string) => `${span} আগে, ${time}-এ`,

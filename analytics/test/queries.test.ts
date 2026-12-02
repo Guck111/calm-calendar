@@ -94,6 +94,52 @@ describe("statistics for the dashboard", () => {
   });
 });
 
+describe("errors", () => {
+  const rateLimit = { op: "events_list", kind: "google", status: "403", reason: "rateLimitExceeded" };
+  const offline = { op: "events_list", kind: "network", status: "none", reason: "none" };
+  const error = (install: string, day: string, props: Record<string, string>, version: string) => ({ install, name: "error", day, props, version });
+
+  it("groups the errors of the last 30 days by what failed and how, the most widespread first", async () => {
+    await seed([
+      error("c", "2026-11-30", rateLimit, "0.17.0"),
+      error("c", "2026-11-29", rateLimit, "0.17.0"),
+      error("c", "2026-11-28", rateLimit, "0.17.0"),
+      error("a", "2026-11-30", offline, "0.17.0"),
+      error("a", "2026-11-29", offline, "0.17.0"),
+      error("b", "2026-11-01", offline, "0.9.0"),
+      error("d", "2026-10-31", rateLimit, "0.10.0"),
+      { install: "a", name: "app_started", day: "2026-11-30" },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).errors).toEqual([
+      { ...offline, count: 3, installs: 2, versions: ["0.9.0", "0.17.0"] },
+      { ...rateLimit, count: 3, installs: 1, versions: ["0.17.0"] },
+    ]);
+  });
+});
+
+describe("crashes", () => {
+  const panic = (install: string, day: string, place: string, count: string, version = "0.17.0") =>
+    ({ install, name: "panic", day, props: { place, count }, version });
+  const typeError = { type: "TypeError", window: "main", frames: "index-B1a2.js:1:2345" };
+
+  it("adds up the counts of the same crash in the last 30 days, the most widespread first, with the last day seen", async () => {
+    await seed([
+      panic("a", "2026-11-30", "src/sync.rs:214", "3"),
+      panic("a", "2026-11-29", "src/sync.rs:214", "1", "0.16.0"),
+      panic("b", "2026-11-02", "src/sync.rs:214", "2", "0.16.0"),
+      panic("c", "2026-10-31", "src/sync.rs:214", "9"),
+      panic("c", "2026-11-30", "src/tray.rs:5", "7"),
+      { install: "c", name: "window_error", day: "2026-11-28", props: { ...typeError, count: "1" }, version: "0.17.0" },
+      { install: "a", name: "error", day: "2026-11-30", props: { op: "events_list", kind: "network", status: "none", reason: "none" } },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).crashes).toEqual([
+      { name: "panic", props: { place: "src/sync.rs:214" }, count: 6, installs: 2, versions: ["0.16.0", "0.17.0"], last: "2026-11-30" },
+      { name: "panic", props: { place: "src/tray.rs:5" }, count: 7, installs: 1, versions: ["0.17.0"], last: "2026-11-30" },
+      { name: "window_error", props: typeError, count: 1, installs: 1, versions: ["0.17.0"], last: "2026-11-28" },
+    ]);
+  });
+});
+
 describe("today's limits", () => {
   const count = (day: string, key: string, events: number) =>
     env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, ?, ?)").bind(day, key, events).run();
@@ -123,6 +169,7 @@ describe("edge cases", () => {
     expect(stats.cohorts).toEqual([]);
     expect(stats.breakdowns.country).toEqual([]);
     expect(stats.events).toEqual([]);
+    expect(stats.errors).toEqual([]);
   });
 
   it("puts the first and the last day of the 7 and 30 day windows on the right side", async () => {

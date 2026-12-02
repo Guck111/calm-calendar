@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { retentionCutoff } from "../src/events";
 import worker from "../src/index";
 import { verifySignature } from "../src/signature";
+import crashValues from "./crash-values.json";
 import { sign, TEST_KEY } from "./sign";
 
 const INSTALL = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b";
@@ -122,6 +123,79 @@ describe("POST /v1/events", () => {
     expect(row.props_json).toBe('{"key":"style"}');
     expect(JSON.stringify(row)).not.toContain("example.com");
     expect(JSON.stringify(row)).not.toContain("Dentist");
+  });
+
+  it("takes an error only with all four codes from their lists", async () => {
+    const codes = { op: "events_list", kind: "google", status: "403", reason: "rateLimitExceeded" };
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "error", at: NOW - 3000, props: codes }),
+        event({ name: "error", at: NOW - 2000, props: { ...codes, reason: "Rate Limit Exceeded for me@example.com" } }),
+        event({ name: "error", at: NOW - 1000, props: { op: "events_list", kind: "network", status: "none" } }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 1 });
+    expect((await rows()).map((r) => r.props_json)).toEqual([JSON.stringify(codes)]);
+  });
+
+  it("takes a panic with the place in our sources and a count", async () => {
+    const props = { place: "src/sync.rs:214", count: "3" };
+    const response = await send({ installId: INSTALL, events: [event({ name: "panic", props })] });
+    expect(await response.json()).toEqual({ accepted: 1 });
+    expect((await rows()).map((r) => r.props_json)).toEqual([JSON.stringify(props)]);
+  });
+
+  it("takes a window error with its type, window, bundle frames and a count", async () => {
+    const props = { type: "TypeError", window: "main", frames: "index-B1a2_c3D.js:1:2345,index-B1a2_c3D.js:1:99", count: "1" };
+    const response = await send({ installId: INSTALL, events: [event({ name: "window_error", props })] });
+    expect(await response.json()).toEqual({ accepted: 1 });
+    expect((await rows()).map((r) => r.props_json)).toEqual([JSON.stringify(props)]);
+  });
+
+  const crashProps = (prop: string, value: string): Row =>
+    prop === "place"
+      ? { name: "panic", props: { place: value, count: "1" } }
+      : { name: "window_error", props: { type: "Error", window: "main", frames: "none", count: "1", [prop]: value } };
+
+  describe.each(Object.entries(crashValues))("free-form %s", (prop, { valid, invalid }) => {
+    it.each(valid)("takes %j", async (value) => {
+      const response = await send({ installId: INSTALL, events: [event(crashProps(prop, value))] });
+      expect(await response.json()).toEqual({ accepted: 1 });
+    });
+
+    it.each(invalid)("drops %j", async (value) => {
+      const response = await send({ installId: INSTALL, events: [event(crashProps(prop, value))] });
+      expect(await response.json()).toEqual({ accepted: 0 });
+      expect(await rows()).toEqual([]);
+    });
+  });
+
+  it("takes a window error only from a known window and of a known type", async () => {
+    const props = { type: "TypeError", window: "main", frames: "none", count: "1" };
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "window_error", at: NOW - 3000, props: { ...props, window: "me@example.com" } }),
+        event({ name: "window_error", at: NOW - 2000, props: { ...props, type: "Cannot read properties of undefined" } }),
+        event({ name: "window_error", at: NOW - 1000, props }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 1 });
+  });
+
+  it("raises the count of a crash sent again with the same time, and never lowers it", async () => {
+    const crash = (count: string) => event({ name: "panic", props: { place: "src/sync.rs:214", count } });
+    await send({ installId: INSTALL, events: [crash("1")] });
+    await send({ installId: INSTALL, events: [crash("4")] });
+    await send({ installId: INSTALL, events: [crash("2")] });
+    expect((await rows()).map((r) => r.props_json)).toEqual(['{"place":"src/sync.rs:214","count":"4"}']);
+  });
+
+  it("does not let another crash at the same time take the place of the stored one", async () => {
+    await send({ installId: INSTALL, events: [event({ name: "panic", props: { place: "src/sync.rs:214", count: "1" } })] });
+    await send({ installId: INSTALL, events: [event({ name: "panic", props: { place: "src/tray.rs:5", count: "2" } })] });
+    expect((await rows()).map((r) => r.props_json)).toEqual(['{"place":"src/sync.rs:214","count":"1"}']);
   });
 
   it("drops an event whose required prop is missing or has an unknown value", async () => {

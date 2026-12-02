@@ -470,6 +470,7 @@ export const uk: Dict = {
     label: "Нагадування",
     calendarDefault: "Як у календарі",
     none: "Без нагадування",
+    emailsRemoved: "Нагадування електронною поштою, задані в Google, буде видалено",
     atStart: "У момент початку",
     before: (span: string) => `${span} до початку`,
     beforeAt: (span: string, time: string) => `${span} до початку, о ${time}`,

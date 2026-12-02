@@ -25,6 +25,8 @@ type Props = {
   calendarDefaults: number[];
   /** how many reminders the event may have */
   max: number;
+  /** the event's email reminders set in Google: the calendar's reminders replace them */
+  emailCount: number;
   onChange: (value: ReminderValue) => void;
 };
 
@@ -107,7 +109,7 @@ const AllDayCustom = ({ minutes, onChange }: Edit) => {
 };
 
 /** "Reminder" field: up to five times, each a usual one or a custom one */
-export const ReminderField = ({ value, allDay, calendarDefaults, max, onChange }: Props) => {
+export const ReminderField = ({ value, allDay, calendarDefaults, max, emailCount, onChange }: Props) => {
   // the row opened with "Custom…" while its time is still a usual one
   const [customRow, setCustomRow] = useState<number | null>(null);
   const [units, setUnits] = useState<Record<number, Unit>>({});
@@ -206,6 +208,7 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, onChange }
             {t.remind.add}
           </button>
         )}
+        {value === "default" && emailCount > 0 && <small className={s.hintText}>{t.remind.emailsRemoved}</small>}
       </div>
     </div>
   );

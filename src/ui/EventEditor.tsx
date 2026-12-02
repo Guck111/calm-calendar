@@ -790,6 +790,7 @@ const EventForm = () => {
         allDay={draft.allDay}
         calendarDefaults={byId.get(draft.calendarId)?.defaultReminders ?? []}
         max={MAX_REMINDERS - (draft.emailReminders?.length ?? 0)}
+        emailCount={draft.emailReminders?.length ?? 0}
         onChange={(reminders) => change({ reminders })}
       />
 

@@ -447,6 +447,7 @@ export const en: Dict = {
     label: "Reminder",
     calendarDefault: "As in the calendar",
     none: "No reminder",
+    emailsRemoved: "Email reminders set in Google will be removed",
     atStart: "At the start",
     before: (span: string) => `${span} before`,
     beforeAt: (span: string, time: string) => `${span} before, at ${time}`,

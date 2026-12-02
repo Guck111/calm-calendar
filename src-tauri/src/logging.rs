@@ -38,6 +38,9 @@ pub fn install_panic_hook() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         log::error!("panic: {info}");
+        if let Some(location) = info.location() {
+            crate::telemetry::panicked(location.file(), location.line());
+        }
         default(info);
     }));
 }

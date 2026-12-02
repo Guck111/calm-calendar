@@ -6,8 +6,10 @@ import { setLang } from "../shared/i18n";
 import { ErrorBoundary } from "./ErrorBoundary";
 
 const openLogsFolder = vi.hoisted(() => vi.fn(async () => {}));
+const reportCrash = vi.hoisted(() => vi.fn());
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), inTauri: true }));
 vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn(), openLogsFolder }));
+vi.mock("../shared/lib/crash", () => ({ reportCrash }));
 
 const Broken = (): never => {
   throw new Error("boom");
@@ -31,6 +33,15 @@ describe("error screen in the app", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Open log folder" }));
     expect(openLogsFolder).toHaveBeenCalledOnce();
+  });
+
+  it("counts the failure as a window crash", () => {
+    render(
+      <ErrorBoundary>
+        <Broken />
+      </ErrorBoundary>,
+    );
+    expect(reportCrash).toHaveBeenCalledWith(expect.objectContaining({ message: "boom" }));
   });
 
   it("a small window keeps only the restart button", () => {

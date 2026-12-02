@@ -13,7 +13,7 @@ exclude_globs = [
 # "replace <fn> -> ..." or "... in <fn>"
 exclude_re = [
   '^src/drive\.rs:.*(replace|in) (pick_file|upload)( |$)',
-  '^src/config\.rs:.*(replace|in) (config_dir|build_client|usage_stats_on|file_client|client_source|client|save_client|load_accounts|save_accounts|legacy_email|load_widget|save_widget|load_settings|save_settings)( |$)',
+  '^src/config\.rs:.*(replace|in) (config_dir|build_client|usage_stats_on|file_client|client_source|client|save_client|load_accounts|save_accounts|legacy_email|load_widget|save_widget|load_settings|update_settings)( |$)',
   '^src/google\.rs:.*(replace|in) (google_error|request)( |$)',
   '^src/i18n\.rs:.*(replace|in) (system_lang|current)( |$)',
   '^src/logging\.rs:.*(replace|in) (plugin|install_panic_hook|open_folder)( |$)',
@@ -22,7 +22,7 @@ exclude_re = [
   # the Windows media player and the "Open file" dialog
   '^src/sound\.rs:.*(replace|in) (device::.*|<impl Playing for .*>::stop|Player::stop|play_own|reminder_fired|preview|pick_file)( |$)',
   '^src/store\.rs:.*(replace|in) (is_store_build|request_rating|dialog::.*)( |$)',
-  '^src/telemetry\.rs:.*(replace|in) (now_ms|os_version|stats_key|build_sends|enabled|notice_pending|notice_answered|save|track|set_enabled|sign_in_started|sign_in_finished|track_start_of_day|flush|setup)( |$)',
+  '^src/telemetry\.rs:.*(replace|in) (now_ms|os_version|stats_key|build_sends|enabled|notice_pending|notice_answered|save|track|set_enabled|sign_in_started|sign_in_step|sign_in_finished|track_from_interface|operation_failed|google_request_failed|new_event|record_crash|panicked|window_failed|track_start_of_day|flush|setup)( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
 ]
 

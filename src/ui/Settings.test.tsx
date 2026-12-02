@@ -298,6 +298,21 @@ describe("Calendar", () => {
     expect(readLangSetting()).toBe("de");
     expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "language" }]]);
   });
+
+  it("after the reload for a new language the same section is open, the next opening starts on Appearance", async () => {
+    mocks.tauri = false;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await show();
+    open("Calendar");
+    fireEvent.change(select("Language"), { target: { value: "de" } });
+    cleanup();
+    setLang("en");
+    await show();
+    expect(tab("Calendar").getAttribute("aria-selected")).toBe("true");
+    cleanup();
+    await show();
+    expect(tab("Appearance").getAttribute("aria-selected")).toBe("true");
+  });
 });
 
 describe("calendar subscriptions", () => {

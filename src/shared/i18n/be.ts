@@ -470,6 +470,7 @@ export const be: Dict = {
     label: "Напамін",
     calendarDefault: "Як у календары",
     none: "Без напаміну",
+    emailsRemoved: "Напаміны па электроннай пошце, зададзеныя ў Google, будуць выдалены",
     atStart: "У момант пачатку",
     before: (span: string) => `${span} да пачатку`,
     beforeAt: (span: string, time: string) => `${span} да пачатку, а ${time}`,

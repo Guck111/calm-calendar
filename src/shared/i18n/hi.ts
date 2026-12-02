@@ -445,6 +445,7 @@ export const hi: Dict = {
     label: "रिमाइंडर",
     calendarDefault: "कैलेंडर के अनुसार",
     none: "कोई रिमाइंडर नहीं",
+    emailsRemoved: "Google में सेट किए गए ईमेल रिमाइंडर हटा दिए जाएँगे",
     atStart: "शुरू होते समय",
     before: (span: string) => `${span} पहले`,
     beforeAt: (span: string, time: string) => `${span} पहले, ${time} बजे`,
