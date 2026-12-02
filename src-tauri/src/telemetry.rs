@@ -240,9 +240,15 @@ impl State {
     /// A crash goes once a UTC day with the number of times it happened. The first of the day is queued; a repeat
     /// raises the count of the day's event. Once that event has left, it is queued again with the time of the first,
     /// and the server puts the new count in place of the old one. true: an event joined the queue
-    fn crashed(&mut self, event: Event) -> bool {
+    fn crashed(&mut self, mut event: Event) -> bool {
         self.start_day(event.at);
         let signature = format!("{} {:?}", event.name, event.props.iter().filter(|(key, _)| *key != "count").collect::<Vec<_>>());
+        // the queue and the server tell crashes apart by name and time: another crash keeps its own millisecond
+        if !self.crashes_today.contains_key(&signature) {
+            while self.crashes_today.values().any(|seen| seen.name == event.name && seen.at == event.at) {
+                event.at += 1;
+            }
+        }
         let of_the_day = match self.crashes_today.entry(signature) {
             Entry::Vacant(entry) => entry.insert(event).clone(),
             Entry::Occupied(mut entry) => {
@@ -1182,6 +1188,18 @@ mod tests {
         // a new UTC day starts a new count
         state.crashed(crash("src/sync.rs:214", midnight + DAY_MS));
         assert_eq!((state.queue[1].at, count(&state.queue[1])), (midnight + DAY_MS, "1"));
+    }
+
+    #[test]
+    fn two_different_crashes_in_the_same_millisecond_are_both_kept() {
+        let mut state = State::new();
+        let midnight = 1_728_000_000_000;
+        assert!(state.crashed(crash("src/sync.rs:214", midnight + 5)));
+        assert!(state.crashed(crash("src/tray.rs:5", midnight + 5)));
+        assert!(!state.crashed(crash("src/sync.rs:214", midnight + 6)));
+        assert!(!state.crashed(crash("src/tray.rs:5", midnight + 6)));
+        let queued: Vec<_> = state.queue.iter().map(|e| (e.props["place"].as_str(), e.at, count(e))).collect();
+        assert_eq!(queued, [("src/sync.rs:214", midnight + 5, "2"), ("src/tray.rs:5", midnight + 6, "2")]);
     }
 
     #[test]
