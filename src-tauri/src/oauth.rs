@@ -141,11 +141,16 @@ struct PendingSignIn {
 }
 
 /// Removes the pending sign-in, however it ended
-struct PendingGuard<'a>(&'a std::sync::Mutex<Option<PendingSignIn>>);
+struct PendingGuard<'a> {
+    pending: &'a std::sync::Mutex<Option<PendingSignIn>>,
+    cancel: Arc<Notify>,
+}
 
 impl Drop for PendingGuard<'_> {
     fn drop(&mut self) {
-        if let Ok(mut p) = self.0.lock() {
+        if let Ok(mut p) = self.pending.lock()
+            && p.as_ref().is_some_and(|p| Arc::ptr_eq(&p.cancel, &self.cancel))
+        {
             *p = None;
         }
     }
@@ -358,6 +363,16 @@ impl Auth {
         }
     }
 
+    fn begin_pending(&self, url: String) -> PendingGuard<'_> {
+        let cancel = Arc::new(Notify::new());
+        if let Ok(mut p) = self.pending.lock()
+            && let Some(waiting) = p.replace(PendingSignIn { url, cancel: cancel.clone() })
+        {
+            waiting.cancel.notify_one();
+        }
+        PendingGuard { pending: &self.pending, cancel }
+    }
+
     /// The sign-in tab got lost: open the same Google page again (same state and PKCE)
     pub fn reopen_sign_in(&self, app: &AppHandle) -> Result<()> {
         let url = self.pending.lock().ok().and_then(|p| p.as_ref().map(|p| p.url.clone()));
@@ -431,14 +446,7 @@ impl Auth {
         let state = random_string(32);
         let auth_url = auth_url(&client.client_id, &redirect_uri, &challenge, &state, i18n::current(app).hl(), hint)?;
 
-        let cancel = Arc::new(Notify::new());
-        if let Ok(mut p) = self.pending.lock() {
-            *p = Some(PendingSignIn {
-                url: auth_url.to_string(),
-                cancel: cancel.clone(),
-            });
-        }
-        let guard = PendingGuard(&self.pending);
+        let guard = self.begin_pending(auth_url.to_string());
 
         app.opener()
             .open_url(auth_url.as_str(), None::<&str>)
@@ -446,7 +454,7 @@ impl Auth {
 
         let code = wait_or_cancel(
             wait_for_code(&listener, &state, i18n::current(app)),
-            &cancel,
+            &guard.cancel,
             SIGN_IN_TIMEOUT,
         )
         .await?;
@@ -836,15 +844,34 @@ mod tests {
         assert_ne!(a, random_string(64));
     }
 
+    fn pending_url(auth: &Auth) -> Option<String> {
+        auth.pending.lock().unwrap().as_ref().map(|p| p.url.clone())
+    }
+
     #[tokio::test]
     async fn cancel_reaches_the_pending_sign_in_and_the_guard_clears_it() {
         let auth = Auth::new("test");
-        let cancel = Arc::new(Notify::new());
-        *auth.pending.lock().unwrap() = Some(PendingSignIn { url: "u".into(), cancel: cancel.clone() });
+        let guard = auth.begin_pending("u".into());
         auth.cancel_sign_in();
-        tokio::time::timeout(Duration::from_secs(1), cancel.notified()).await.unwrap();
-        drop(PendingGuard(&auth.pending));
-        assert!(auth.pending.lock().unwrap().is_none());
+        tokio::time::timeout(Duration::from_secs(1), guard.cancel.notified()).await.unwrap();
+        drop(guard);
+        assert_eq!(pending_url(&auth), None);
+    }
+
+    #[tokio::test]
+    async fn a_new_sign_in_cancels_the_waiting_one_and_keeps_its_own_state() {
+        let auth = Auth::new("test");
+        let first = auth.begin_pending("first".into());
+        let second = auth.begin_pending("second".into());
+        tokio::time::timeout(Duration::from_secs(1), first.cancel.notified()).await.unwrap();
+
+        drop(first);
+        assert_eq!(pending_url(&auth).as_deref(), Some("second"));
+        auth.cancel_sign_in();
+        tokio::time::timeout(Duration::from_secs(1), second.cancel.notified()).await.unwrap();
+
+        drop(second);
+        assert_eq!(pending_url(&auth), None);
     }
 
     #[tokio::test]
