@@ -123,12 +123,16 @@ async fn upload_attachment(
     };
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     let what = format!("Drive upload ({}, {})", drive::describe(&path, size), logging::mask(&account));
-    // one retry if the token suddenly became invalid
-    let mut result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
-    if matches!(result, Err(error::Error::Google { status: 401, .. })) {
+    let result = async {
+        // one retry if the token suddenly became invalid
+        let result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
+        if !matches!(result, Err(error::Error::Google { status: 401, .. })) {
+            return result;
+        }
         auth.forget_access_token(&account).await;
-        result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
+        drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await
     }
+    .await;
     match &result {
         Ok(_) => log::info!("{what}: done"),
         Err(e) => {
@@ -224,7 +228,7 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
 fn track(app: AppHandle, name: String, props: Option<std::collections::BTreeMap<String, String>>) {
     let props = props.unwrap_or_default();
     let pairs: Vec<(&str, &str)> = props.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    telemetry::track(&app, &name, &pairs);
+    telemetry::track_from_interface(&app, &name, &pairs);
 }
 
 /// The "Send anonymous usage statistics" switch; turning it off deletes the events waiting to be sent
@@ -328,21 +332,25 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
     };
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     let what = format!("reminder sound ({})", drive::describe(&path, size));
-    let stored = sound::store_custom(&config::config_dir(&app)?, &path);
-    match &stored {
+    let chosen = (|| {
+        let dir = config::config_dir(&app)?;
+        let name = sound::store_custom(&dir, &path)?;
+        let settings = config::update_settings(&app, |s| {
+            s.sound = sound::Sound::Custom;
+            s.custom_sound = Some(name.clone());
+            Ok(())
+        })?;
+        sound::keep_only_custom(&dir, &name);
+        Ok((name, settings))
+    })();
+    match &chosen {
         Ok(_) => log::info!("{what}: chosen"),
         Err(e) => {
             logging::command_failed(&what, e);
             telemetry::operation_failed(&app, "reminder_sound", e);
         }
     }
-    let name = stored?;
-    let settings = config::update_settings(&app, |s| {
-        s.sound = sound::Sound::Custom;
-        s.custom_sound = Some(name.clone());
-        Ok(())
-    })?;
-    sound::keep_only_custom(&config::config_dir(&app)?, &name);
+    let (name, settings) = chosen?;
     sound::preview(&app, &settings);
     Ok(Some(name))
 }

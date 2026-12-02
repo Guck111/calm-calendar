@@ -54,7 +54,7 @@ const ERROR_STATUSES: &[&str] = &["none", "400", "401", "403", "404", "409", "41
 /// Google's codes for a refusal: of its APIs, then of its sign-in server. Another code goes as "other"
 const ERROR_REASONS: &[&str] = &[
     "badRequest", "invalid", "required", "invalidParameter", "timeRangeEmpty", "authError", "forbidden",
-    "forbiddenForNonOrganizer", "requiredAccessLevel", "insufficientPermissions", "dailyLimitExceeded",
+    "forbiddenForNonOrganizer", "requiredAccessLevel", "dailyLimitExceeded",
     "userRateLimitExceeded", "rateLimitExceeded", "quotaExceeded", "storageQuotaExceeded", "notFound", "deleted",
     "duplicate", "conflict", "conditionNotMet", "backendError", "internalError", "RATE_LIMIT_EXCEEDED", "invalid_client",
     "unauthorized_client", "invalid_request", "server_error", "temporarily_unavailable", "none", "other",
@@ -405,6 +405,17 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
         save(app, &state);
     }
     Ok(())
+}
+
+/// Errors come only from operation_failed: it sends each once a day and names the operation itself
+fn sent_by_interface(name: &str) -> bool {
+    name != "error"
+}
+
+pub fn track_from_interface(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
+    if sent_by_interface(name) {
+        track(app, name, props);
+    }
 }
 
 pub fn sign_in_started(app: &AppHandle) {
@@ -862,6 +873,14 @@ mod tests {
             let error = Error::Google { status: 400, message: String::new(), reason: Some((*reason).into()) };
             assert_eq!(error_props("file_share", &error).unwrap()[3], ("reason", *reason));
         }
+    }
+
+    #[test]
+    fn the_interface_sends_its_own_events_but_not_errors() {
+        for name in ["event_created", "alert_shown", "settings_changed", "calendar_opened"] {
+            assert!(sent_by_interface(name), "{name}");
+        }
+        assert!(!sent_by_interface("error"));
     }
 
     #[test]

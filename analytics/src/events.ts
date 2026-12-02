@@ -29,7 +29,7 @@ export const EVENTS: Record<string, Record<string, readonly string[]>> = {
     status: ["none", "400", "401", "403", "404", "409", "410", "412", "413", "429", "500", "502", "503", "other"],
     reason: [
       "badRequest", "invalid", "required", "invalidParameter", "timeRangeEmpty", "authError", "forbidden",
-      "forbiddenForNonOrganizer", "requiredAccessLevel", "insufficientPermissions", "dailyLimitExceeded",
+      "forbiddenForNonOrganizer", "requiredAccessLevel", "dailyLimitExceeded",
       "userRateLimitExceeded", "rateLimitExceeded", "quotaExceeded", "storageQuotaExceeded", "notFound", "deleted",
       "duplicate", "conflict", "conditionNotMet", "backendError", "internalError", "RATE_LIMIT_EXCEEDED", "invalid_client",
       "unauthorized_client", "invalid_request", "server_error", "temporarily_unavailable", "none", "other",
