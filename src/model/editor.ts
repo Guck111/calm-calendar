@@ -11,6 +11,7 @@ import {
   moveEvent,
   patchEvent,
   recurrenceEdited,
+  REMIND_IN_QUIET_KEY,
   respondToEvent,
   saveEvent,
   withResponse,
@@ -216,6 +217,11 @@ const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
 
 /** If the start is moved past the end, the end follows, keeping the duration.
  *  Changing the time zone keeps the clock in the form as is (as in Google), and the separate end time zone is dropped */
+/** Unmarking writes "off" only for an event saved with the mark: otherwise Google has nothing to change */
+export const remindInQuietChange = (draft: EventDraft, on: boolean): Pick<EventDraft, "remindInQuiet"> => ({
+  remindInQuiet: on ? true : draft.baseline?.extendedProperties?.includes(`"${REMIND_IN_QUIET_KEY}":"1"`) ? false : undefined,
+});
+
 export const applyChange = (draft: EventDraft, patch: Partial<EventDraft>): EventDraft => {
   // minutes before a timed start and before the midnight of an all-day event are different times of day
   // (no reminder and the calendar's reminders mean the same for both kinds and stay)

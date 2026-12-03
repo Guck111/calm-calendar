@@ -9,7 +9,7 @@ vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
 }));
 
 const { TRAVEL_KEY, deleteOccurrence, planFollowing, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
-const { applyChange, fromEvent } = await import("./editor");
+const { applyChange, fromEvent, remindInQuietChange } = await import("./editor");
 const { findConflicts } = await import("../shared/lib/conflicts");
 const { freeSlots } = await import("../shared/lib/free");
 
@@ -114,8 +114,16 @@ describe("remind while Windows is quiet", () => {
     expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { [TRAVEL_KEY]: "45", calmRemindInQuiet: "1" } });
 
     googleRequest.mockClear();
-    await saveEvent(applyChange(fromEvent(marked()), { remindInQuiet: false }));
+    const unmarked = fromEvent(marked());
+    await saveEvent(applyChange(unmarked, remindInQuietChange(unmarked, false)));
     expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { [TRAVEL_KEY]: "30", calmRemindInQuiet: "0" } });
+  });
+
+  it("marking and unmarking an unmarked event before saving leaves its hidden fields alone", async () => {
+    const draft = fromEvent(meeting());
+    const toggled = applyChange(applyChange(draft, remindInQuietChange(draft, true)), remindInQuietChange(draft, false));
+    await saveEvent({ ...toggled, title: "Новое" });
+    expect(call("PATCH")?.[4]).not.toHaveProperty("extendedProperties");
   });
 });
 

@@ -21,6 +21,7 @@ import {
   editClicked,
   editorClosed,
   scopeCancelled,
+  remindInQuietChange,
   sameSeries,
   scopeChosen,
 } from "../model/editor";
@@ -805,7 +806,7 @@ const EventForm = () => {
           <input
             type="checkbox"
             checked={draft.remindInQuiet ?? false}
-            onChange={(e) => change({ remindInQuiet: e.target.checked })}
+            onChange={(e) => change(remindInQuietChange(draft, e.target.checked))}
           />
           {t.remind.inQuiet}
         </label>
