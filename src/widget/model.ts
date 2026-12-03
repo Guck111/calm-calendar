@@ -230,10 +230,23 @@ $tasks
 sample({ clock: completing, target: completeTaskFx });
 completeTaskFx.done.watch(() => broadcast("tasks-changed", { from: "widget" }));
 
-/** why the last tick did not reach Google: Google's message */
+/** reads already on their way when a tick failed: their answers say nothing about that tick */
+const $readsBeforeTickFailure = createStore(0, { serialize: "ignore" }).on(
+  sample({ clock: completeTaskFx.fail, source: fetchTasksFx.inFlight }),
+  (_, inFlight) => inFlight,
+);
+const readFinished = sample({
+  clock: fetchTasksFx.finally,
+  source: $readsBeforeTickFailure,
+  fn: (before, { status }) => ({ before, done: status === "done" }),
+});
+$readsBeforeTickFailure.on(readFinished, (n) => Math.max(0, n - 1));
+const readAfterTickFailure = readFinished.filter({ fn: ({ before, done }) => done && before === 0 });
+
+/** why the last tick did not reach Google: Google's message, until the next tick or a read made after it */
 export const $taskError = createStore<string | null>(null)
   .on(completeTaskFx.failData, (_, e) => e.message)
-  .reset([taskCompleted, tasksLoaded, noTaskAccounts]);
+  .reset([taskCompleted, readAfterTickFailure, noTaskAccounts]);
 sample({ clock: completeTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: authChanged });
 
 sample({

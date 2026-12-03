@@ -163,6 +163,19 @@ describe("ticking a task off in the widget", () => {
     expect(scope.getState($taskError)).toBeNull();
   });
 
+  it("the error stays through a read that started before the tick failed", async () => {
+    const scope = await started();
+    const lists = later<TaskList[]>();
+    vi.mocked(listTaskLists).mockReturnValue(lists.promise);
+    const reading = allSettled(refreshRequested, { scope });
+    vi.mocked(patchTask).mockRejectedValue({ kind: "network", message: "offline" });
+    const ticking = allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
+    await vi.waitFor(() => expect(scope.getState($taskError)).toContain("offline"));
+    lists.resolve([list("home"), list("work")]);
+    await Promise.all([reading, ticking]);
+    expect(scope.getState($taskError)).toContain("offline");
+  });
+
   it("asks who is signed in again when the sign-in has expired", async () => {
     const scope = await started();
     vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });

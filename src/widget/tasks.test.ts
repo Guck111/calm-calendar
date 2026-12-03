@@ -36,7 +36,18 @@ describe("tasks due by a day", () => {
       task("Work A", { ...day, listId: "w", position: "1" }),
       task("Home A", { ...day, position: "2" }),
     ];
-    expect(dueTasks(tasks, {}, "2026-11-11").map((x) => x.title)).toEqual(["Home A", "Home sub", "Home B", "Work A", "Work B"]);
+    expect(dueTasks(tasks, {}, "2026-11-11").map((x) => x.title)).toEqual(["Work A", "Work B", "Home A", "Home sub", "Home B"]);
+  });
+
+  it("lists go in the order Google gives them, a subtask whose parent is not due after the list's tasks", () => {
+    const day = { due: "2026-11-11" };
+    const tasks = [
+      task("Work", { ...day, listId: "w", position: "5" }),
+      task("Orphan", { ...day, listId: "w", parent: "Not due", position: "1" }),
+      task("Work 2", { ...day, listId: "w", position: "6" }),
+      task("Home", { ...day, listId: "a", position: "1" }),
+    ];
+    expect(dueTasks(tasks, {}, "2026-11-11").map((x) => x.title)).toEqual(["Work", "Work 2", "Orphan", "Home"]);
   });
 
   it("a list switched off in the calendar is left out", () => {
