@@ -8,7 +8,7 @@ vi.mock("./bridge", () => ({
 
 const { clearCache } = await import("./cache");
 const { calendarRef } = await import("./calendar");
-const { clearCompleted, createTask, deleteTask, dueFromApi, dueToApi, listTaskLists, listTasks, moveTask, patchTask } = await import(
+const { clearCompleted, createTask, deleteTask, dueFromApi, dueToApi, listDueTasks, listTaskLists, listTasks, moveTask, patchTask } = await import(
   "./tasks"
 );
 type Task = import("./tasks").Task;
@@ -102,6 +102,21 @@ describe("reading", () => {
     await listTasks(list, NOW);
     googleRequest.mockRejectedValue({ kind: "network", message: "offline" });
     expect((await listTasks(list, NOW)).map((t) => t.title)).toEqual(["Call the bank"]);
+  });
+
+  it("for the widget only open tasks with a day up to the last one asked, in one request per page", async () => {
+    googleRequest.mockResolvedValue({
+      items: [
+        { id: "t1", title: "Call the bank", status: "needsAction", due: "2026-11-12T00:00:00.000Z", position: "1" },
+        { id: "gone", title: "Deleted", status: "needsAction", deleted: true, due: "2026-11-12T00:00:00.000Z", position: "0" },
+      ],
+    });
+    const tasks = await listDueTasks(list, "2026-11-12");
+    expect(tasks).toEqual([task({ due: "2026-11-12", position: "1" })]);
+    // Google does not say whether the bound counts, so it is the next midnight
+    expect(googleRequest.mock.calls.map((c) => c[3])).toEqual([
+      { showCompleted: "false", maxResults: "100", dueMax: "2026-11-13T00:00:00.000Z" },
+    ]);
   });
 });
 

@@ -5,7 +5,7 @@ import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import { calendarVisible, listAllCalendars, listEvents } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import { TASK_VISIBILITY_KEY, listTaskLists, listTasks, patchTask, type Task } from "../shared/api/tasks";
+import { TASK_VISIBILITY_KEY, listDueTasks, listTaskLists, patchTask, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey, type DateRange } from "../shared/lib/date";
 import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
@@ -178,16 +178,17 @@ sample({
 
 // --- tasks: open ones due by tomorrow, for the widget (today and overdue) and the tray agenda (today, tomorrow) ---
 
-const readTasks = async (account: string): Promise<Task[]> => {
+const readTasks = async (account: string, lastDay: string): Promise<Task[]> => {
   const lists = await listTaskLists(account);
-  return (await Promise.all(lists.map((l) => listTasks(l)))).flat();
+  return (await Promise.all(lists.map((l) => listDueTasks(l, lastDay)))).flat();
 };
 
 export const fetchTasksFx = createEffect<{ accounts: string[]; today: Date }, Task[], AppError>(async ({ accounts, today }) => {
-  const results = await Promise.allSettled(accounts.map(readTasks));
+  const lastDay = toDateKey(addDays(today, 1));
+  const results = await Promise.allSettled(accounts.map((a) => readTasks(a, lastDay)));
   if (results.every((r) => r.status === "rejected")) throw (results[0] as PromiseRejectedResult).reason as AppError;
   const tasks = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-  return dueTasks(tasks, readJson<Record<string, boolean>>(TASK_VISIBILITY_KEY, {}), toDateKey(addDays(today, 1)));
+  return dueTasks(tasks, readJson<Record<string, boolean>>(TASK_VISIBILITY_KEY, {}), lastDay);
 });
 
 export const completeTaskFx = createEffect<Task, Task, AppError>((task) => patchTask(task, { completed: true }));

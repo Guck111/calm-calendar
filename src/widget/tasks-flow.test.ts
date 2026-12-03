@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import { listAllCalendars, listEvents } from "../shared/api/calendar";
-import { TASK_VISIBILITY_KEY, listTaskLists, listTasks, patchTask, type Task, type TaskList } from "../shared/api/tasks";
+import { TASK_VISIBILITY_KEY, listDueTasks, listTaskLists, patchTask, type Task, type TaskList } from "../shared/api/tasks";
 import type { AuthStatus } from "../shared/api/types";
 import { $tasks, $today, authChanged, refreshRequested, taskCompleted, widgetStarted } from "./model";
 
@@ -15,7 +15,7 @@ vi.mock("../shared/api/calendar", async (original) => ({ ...(await original()), 
 vi.mock("../shared/api/tasks", async (original) => ({
   ...(await original()),
   listTaskLists: vi.fn(),
-  listTasks: vi.fn(),
+  listDueTasks: vi.fn(),
   patchTask: vi.fn(),
 }));
 
@@ -47,7 +47,7 @@ beforeEach(() => {
   vi.mocked(listAllCalendars).mockResolvedValue({ calendars: [], failed: [], lost: [] });
   vi.mocked(listEvents).mockResolvedValue([]);
   vi.mocked(listTaskLists).mockResolvedValue([list("home"), list("work")]);
-  vi.mocked(listTasks).mockImplementation(async (l) =>
+  vi.mocked(listDueTasks).mockImplementation(async (l) =>
     l.googleId === "home"
       ? [task("Overdue", "2026-11-02"), task("Today", "2026-11-11"), task("Tomorrow", "2026-11-12"), task("Later", "2026-11-20"), task("No date", undefined)]
       : [task("Work today", "2026-11-11", l.id)],
@@ -70,6 +70,10 @@ describe("tasks of the widget", () => {
     const scope = await started();
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Tomorrow"]);
     expect(vi.mocked(listTaskLists).mock.calls.map(([account]) => account)).toEqual([ME]);
+    expect(vi.mocked(listDueTasks).mock.calls.map(([l, lastDay]) => [l.googleId, lastDay])).toEqual([
+      ["home", "2026-11-12"],
+      ["work", "2026-11-12"],
+    ]);
   });
 
   it("are not asked for when no account allowed tasks", async () => {

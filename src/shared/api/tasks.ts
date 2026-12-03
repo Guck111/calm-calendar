@@ -2,7 +2,7 @@
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
 import { calendarRef, fetchAllPages } from "./calendar";
-import { addCalendarDays, startOfDay } from "../lib/date";
+import { addCalendarDays, fromDateKey, startOfDay, toDateKey } from "../lib/date";
 
 export type TaskList = {
   /** id inside the app: account and Google list id together, like a calendar's */
@@ -100,6 +100,14 @@ export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[
     ...open.filter((t) => !t.deleted && t.status !== "completed"),
     ...done.filter((t) => !t.deleted && t.status === "completed"),
   ].map((t) => toTask(list, t));
+};
+
+/** Open tasks with a day up to lastDay ("YYYY-MM-DD"), for the widget and the tray agenda: one request per page.
+ *  Google does not say whether dueMax counts, so the bound is the next midnight and the caller drops that day */
+export const listDueTasks = async (list: TaskList, lastDay: string): Promise<Task[]> => {
+  const dueMax = dueToApi(toDateKey(addCalendarDays(fromDateKey(lastDay), 1)));
+  const open = await fetchAllPages<RawTask>(list.account, tasksPath(list), { showCompleted: "false", maxResults: "100", dueMax });
+  return open.filter((t) => !t.deleted && t.status !== "completed").map((t) => toTask(list, t));
 };
 
 /** with a parent the task is a subtask: Google puts it first under that task, as it puts a new task first in its list */
