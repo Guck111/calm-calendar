@@ -454,7 +454,7 @@ export const bn: Dict = {
     none: "রিমাইন্ডার নেই",
     emailsRemoved: "Google-এ সেট করা ইমেল রিমাইন্ডার মুছে ফেলা হবে",
     sameDayHidden: "Google ওয়েবসাইটে সেট করা ইভেন্টের দিনের রিমাইন্ডার এখানে দেখা যায় না",
-    inQuiet: "“বিরক্ত করবে না” মোডেও মনে করিয়ে দিন",
+    inQuiet: "“বিরক্ত করবেন না” মোডেও মনে করিয়ে দিন",
     atStart: "শুরুর সময়",
     before: (span: string) => `${span} আগে`,
     beforeAt: (span: string, time: string) => `${span} আগে, ${time}-এ`,
