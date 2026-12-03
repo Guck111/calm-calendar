@@ -58,7 +58,7 @@ enum Cue {
 
 /// toasts — Windows notifications were shown, alert — the prominent reminder window was,
 /// quiet — Windows keeps notifications silent now (Do not disturb, a presentation, a full-screen game).
-/// The alert sounds like an alarm whatever Windows does with notifications
+/// An alert shown while Windows is quiet is one the user marked to remind anyway, so it keeps its sound
 fn cue(sound: Sound, toasts: bool, alert: bool, quiet: bool) -> Cue {
     let toasts = toasts && !quiet;
     match sound {
