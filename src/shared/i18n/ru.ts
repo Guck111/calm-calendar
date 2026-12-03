@@ -216,7 +216,7 @@ export const ru = {
     addSubtask: "Добавить подзадачу",
     newSubtask: "Новая подзадача",
     /** a task goes under the open task above it */
-    moveUnder: (title: string) => `Сделать подзадачей «${title}»`,
+    moveUnder: (title: string) => `Сделать подзадачей задачи «${title}»`,
     /** a subtask goes to the list, right after its task */
     moveOut: (title: string) => `Вынести из «${title}»`,
     completed: (n: number) => `Выполненные (${n})`,

@@ -213,7 +213,7 @@ export const uk: Dict = {
     addSubtask: "Додати підзавдання",
     newSubtask: "Нове підзавдання",
     /** a task goes under the open task above it */
-    moveUnder: (title: string) => `Зробити підзавданням «${title}»`,
+    moveUnder: (title: string) => `Зробити підзавданням завдання «${title}»`,
     /** a subtask goes to the list, right after its task */
     moveOut: (title: string) => `Винести з «${title}»`,
     completed: (n: number) => `Виконані (${n})`,
