@@ -218,7 +218,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Schedule view** (key A): four weeks as a list by day.
 - **Week numbers** in the mini calendar, the Month view and the week title (Settings).
-- **Holidays** of 76 countries in the calendar, the widget and the tray agenda (Settings). No new Google permissions are needed.
+- **Holidays** of 75 countries in the calendar, the widget and the tray agenda (Settings). No new Google permissions are needed.
 - **Free time**: the gaps between your events in working hours as text for a messenger, with Copy (clock button in the toolbar).
 - **Guests**: invite people by email from the event form, see who is going; Google emails them the invitation, changes and cancellation.
 - **Travel time** before an event: a field in the form, a hatched strip in the calendar, counted as busy.
