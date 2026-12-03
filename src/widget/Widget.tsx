@@ -41,6 +41,7 @@ import {
   $now,
   $signedIn,
   $status,
+  $tasks,
   $today,
   $upcoming,
   authChanged,
@@ -48,12 +49,16 @@ import {
   monthReset,
   monthShifted,
   refreshRequested,
+  tasksRefreshRequested,
   VISIBILITY_KEY,
   widgetStarted,
 } from "./model";
+import { DueTasks, TaskError } from "./DueTasks";
+import { TASK_VISIBILITY_KEY } from "../shared/api/tasks";
 import s from "./Widget.module.css";
 
 const MAX_EVENTS = 5;
+const MAX_TASKS = 3;
 const REFRESH_MS = 5 * 60_000;
 const WIDTH = 300;
 
@@ -69,22 +74,27 @@ const whenLabel = (e: CalendarEvent, today: Date): string => {
 
 /** timers, refresh on events from other windows and fitting the window height to the content */
 const useWidgetEffects = (cardRef: RefObject<HTMLDivElement | null>) => {
-  const [start, tick, refresh, onAuth] = useUnit([widgetStarted, minuteTicked, refreshRequested, authChanged]);
+  const [start, tick, refresh, onAuth, refreshTasks] = useUnit([widgetStarted, minuteTicked, refreshRequested, authChanged, tasksRefreshRequested]);
 
   useEffect(() => {
     start();
     const offEvents = subscribe("events-changed", () => refresh());
     const offAuth = subscribe("auth-changed", () => onAuth());
-    const onStorage = (e: StorageEvent) => e.key === VISIBILITY_KEY && refresh();
+    const offTasks = subscribe("tasks-changed", () => refreshTasks());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === VISIBILITY_KEY) refresh();
+      if (e.key === TASK_VISIBILITY_KEY) refreshTasks();
+    };
     window.addEventListener("storage", onStorage);
     const interval = window.setInterval(() => refresh(), REFRESH_MS);
     return () => {
       offEvents();
       offAuth();
+      offTasks();
       window.removeEventListener("storage", onStorage);
       window.clearInterval(interval);
     };
-  }, [start, refresh, onAuth]);
+  }, [start, refresh, onAuth, refreshTasks]);
 
   useEffect(() => {
     let interval: number | undefined;
@@ -127,7 +137,7 @@ export const Widget = () => {
   useWidgetEffects(cardRef);
   const [refresh, shift, reset] = useUnit([refreshRequested, monthShifted, monthReset]);
   const offline = useUnit($offlineText);
-  const [status, signedIn, now, today, month, isCurrent, monthEvents, allUpcoming, colors, error, loading, calendars] = useUnit([
+  const [status, signedIn, now, today, month, isCurrent, monthEvents, allUpcoming, colors, error, loading, calendars, tasks] = useUnit([
     $status,
     $signedIn,
     $now,
@@ -140,6 +150,7 @@ export const Widget = () => {
     $error,
     $loading,
     $calendars,
+    $tasks,
   ]);
   const writable = calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer");
   const soon = countdown(allUpcoming, now);
@@ -256,6 +267,13 @@ export const Widget = () => {
             );
           })}
         </ul>
+      )}
+
+      {signedIn && (
+        <div className={s.tasks}>
+          <DueTasks tasks={tasks.filter((x) => x.due! <= toDateKey(today))} today={today} max={MAX_TASKS} />
+          <TaskError />
+        </div>
       )}
 
       {offline && <div className={s.offline}>{offline}</div>}

@@ -278,7 +278,7 @@ const tasks: Record<string, Json[]> = english
 
 const googleTasks = (account: string, method: string, path: string, q: Record<string, string>, body?: Json): unknown => {
   if (path === "/tasks/v1/users/@me/lists") return { items: taskLists[account] ?? [] };
-  const m = path.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?$/);
+  const m = path.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?(\/move)?$/);
   const listId = m ? decodeURIComponent(m[1]) : "";
   if (!m || !(taskLists[account] ?? []).some((l) => l.id === listId)) throw { kind: "google", message: "404: Not Found" };
   const list = (tasks[listId] ??= []);
@@ -294,13 +294,21 @@ const googleTasks = (account: string, method: string, path: string, q: Record<st
     };
   }
   if (!id && method === "POST") {
-    // a new task goes first in its list, as in Google
-    const created = { ...openTask(`t${++seq}`, "", 0), ...body, position: String(1_000_000 - seq).padStart(20, "-") };
+    // a new task goes first in its list, a new subtask first under its task, as in Google
+    const created = { ...openTask(`t${++seq}`, "", 0), ...body, ...(q.parent ? { parent: q.parent } : {}), position: String(1_000_000 - seq).padStart(20, "-") };
     list.unshift(created);
     return created;
   }
   const index = list.findIndex((t) => t.id === id);
   if (index < 0) throw { kind: "google", message: "404: Not Found" };
+  if (m[3] && method === "POST") {
+    // under a parent: first among its subtasks; out of it: right after the task named "previous"
+    const { parent: _old, ...rest } = list[index];
+    const after = list.find((t) => t.id === q.previous);
+    const next: Json = q.parent ? { ...rest, parent: q.parent, position: "".padStart(20, "-") } : { ...rest, position: `${after?.position ?? ""}0` };
+    list[index] = next;
+    return next;
+  }
   if (method === "PATCH") {
     const next: Json = { ...list[index], ...body };
     for (const key of Object.keys(next)) if (next[key] === null) delete next[key];

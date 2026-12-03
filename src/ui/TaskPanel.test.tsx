@@ -12,6 +12,7 @@ import {
   createTaskFx,
   deleteTaskFx,
   fetchTasksFx,
+  moveTaskFx,
   patchTaskFx,
 } from "../model/tasks";
 import { signInFx } from "../model/auth";
@@ -54,12 +55,13 @@ const tap = task("tap", { title: "Fix the tap", position: "3", due: "2026-11-12"
 const gift = task("gift", { title: "Buy a gift", position: "4", due: "2026-11-20" });
 const rent = task("rent", { title: "Pay the rent", position: "5", completed: true, due: "2026-11-01" });
 
-type Options = { tasks?: Task[]; error?: string; accounts?: string[] };
+type Options = { tasks?: Task[]; error?: string; accounts?: string[]; handlers?: [unknown, unknown][] };
 
-const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts = [ME] }: Options = {}) => {
+const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts = [ME], handlers = [] }: Options = {}) => {
   const sent = {
     patches: [] as unknown[],
     created: [] as unknown[],
+    moved: [] as unknown[],
     deleted: [] as string[],
     cleared: [] as string[][],
     signIns: [] as unknown[],
@@ -77,10 +79,17 @@ const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts =
       // a list read again after a deletion stays on its way
       [fetchTasksFx, () => new Promise(() => {})],
       [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => (sent.patches.push(changes), { ...t, ...changes })],
-      [createTaskFx, async ({ list, title }: { list: TaskList; title: string }) => (sent.created.push([list.id, title]), task("new", { title }))],
+      [
+        createTaskFx,
+        async ({ list, title, parent }: { list: TaskList; title: string; parent?: string }) => (
+          sent.created.push(parent ? [list.id, title, parent] : [list.id, title]), task("new", { title, parent })
+        ),
+      ],
+      [moveTaskFx, async ({ task: t, place }: { task: Task; place: { parent?: string } }) => (sent.moved.push([t.id, place]), { ...t, parent: place.parent })],
       [deleteTaskFx, async (t: Task) => void sent.deleted.push(t.id)],
       [clearCompletedFx, async (list: Task[]) => void sent.cleared.push(list.map((t) => t.id))],
       [signInFx, async (hint: unknown) => (sent.signIns.push(hint), ME)],
+      ...handlers,
     ],
   });
   const view = renderIn(scope, <TaskPanel />);
@@ -278,6 +287,62 @@ describe("editing a task", () => {
     expect(sent.deleted).toEqual(["tap"]);
     expect(screen.queryByText("Fix the tap")).toBeNull();
     expect(editor()).toBeNull();
+  });
+});
+
+describe("subtasks", () => {
+  const edit = async (name: string) => {
+    const shown = await show();
+    await click(button(name));
+    return shown;
+  };
+  const titles = () => openRows("My Tasks").map((r) => r.querySelector("[data-task-title]")?.textContent ?? r.querySelector("input")?.getAttribute("aria-label"));
+
+  it("Add a subtask opens a line right under the task; Enter adds it there and the line stays for the next one", async () => {
+    const { sent } = await edit("Fix the tap");
+    await click(button("Add a subtask"));
+    expect(titles()).toEqual(["Call the bank", "Find the papers", "Fix the tap", "New subtask", "Buy a gift"]);
+    const line = screen.getByRole("textbox", { name: "New subtask" });
+    expect(document.activeElement).toBe(line);
+    fireEvent.change(line, { target: { value: "Buy a washer" } });
+    fireEvent.keyDown(line, { key: "Enter" });
+    await settle();
+    expect(sent.created).toEqual([["mine", "Buy a washer", "tap"]]);
+    expect((screen.getByRole("textbox", { name: "New subtask" }) as HTMLInputElement).value).toBe("");
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "New subtask" }), { key: "Escape" });
+    await settle();
+    expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+  });
+
+  it("a task goes under the task above it, after its subtasks, so the order stays", async () => {
+    const { sent } = await edit("Fix the tap");
+    await click(button("Make a subtask of “Call the bank”"));
+    expect(sent.moved).toEqual([["tap", { parent: "bank", previous: "papers" }]]);
+    expect(titles()).toEqual(["Call the bank", "Find the papers", "Fix the tap", "Buy a gift"]);
+    expect(openRows("My Tasks").map((r) => r.getAttribute("data-depth"))).toEqual(["0", "1", "1", "0"]);
+  });
+
+  it("until Google answers a move, the task can be neither ticked nor opened; the others can", async () => {
+    let answer!: (t: Task) => void;
+    await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
+    await click(button("Fix the tap"));
+    await click(button("Make a subtask of “Call the bank”"));
+    expect(check("Mark “Fix the tap” as done")).toHaveProperty("disabled", true);
+    expect(button("Fix the tap")).toHaveProperty("disabled", true);
+    expect(check("Mark “Buy a gift” as done")).toHaveProperty("disabled", false);
+    await act(async () => answer({ ...tap, parent: "bank" }));
+    expect(check("Mark “Fix the tap” as done")).toHaveProperty("disabled", false);
+    expect(button("Fix the tap")).toHaveProperty("disabled", false);
+  });
+
+  it("a subtask goes out after its task and gets no subtasks; a task with subtasks stays on top", async () => {
+    const { sent } = await edit("Find the papers");
+    expect(screen.queryByRole("button", { name: "Add a subtask" })).toBeNull();
+    await click(button("Take out of “Call the bank”"));
+    expect(sent.moved).toEqual([["papers", { previous: "bank" }]]);
+    await click(button("Call the bank"));
+    expect(screen.queryByRole("button", { name: /^Make a subtask of/ })).toBeNull();
+    expect(button("Add a subtask")).toBeTruthy();
   });
 });
 

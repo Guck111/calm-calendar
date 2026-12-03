@@ -207,6 +207,12 @@ export const ar: Dict = {
     title: "المهام",
     calendarsTab: "التقاويم",
     add: "مهمة جديدة",
+    addSubtask: "إضافة مهمة فرعية",
+    newSubtask: "مهمة فرعية جديدة",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `جعلها مهمة فرعية من «${title}»`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `إخراجها من «${title}»`,
     completed: (n: number) => `المكتملة (${n})`,
     clearCompleted: "مسح المكتملة",
     confirmClear: "مسح؟",
@@ -467,6 +473,7 @@ export const ar: Dict = {
     calendarDefault: "كما في التقويم",
     none: "بدون تذكير",
     emailsRemoved: "ستُحذف التذكيرات عبر البريد الإلكتروني المضبوطة في Google",
+    sameDayHidden: "لا تظهر هنا التذكيرات في يوم الحدث نفسه المضبوطة على موقع Google",
     atStart: "عند البدء",
     before: (span: string) => `قبل ${genitive(span)}`,
     beforeAt: (span: string, time: string) => `قبل ${genitive(span)}، الساعة ${time}`,

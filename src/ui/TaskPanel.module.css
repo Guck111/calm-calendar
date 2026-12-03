@@ -62,30 +62,6 @@
   padding-inline-start: 28px;
 }
 
-.check {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-block-start: 2px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid var(--text-3);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--accent-text);
-  cursor: pointer;
-}
-
-.check:hover {
-  border-color: var(--accent);
-}
-
-.check.checked {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
 .title {
   flex: 1;
   min-width: 0;
@@ -101,6 +77,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.title:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .struck {
@@ -271,4 +252,20 @@
 .save {
   color: var(--accent);
   font-weight: 600;
+}
+
+/* adding a subtask and moving under another task or out: one under the other, as long as the task names */
+.nesting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.nesting .textButton {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
 }

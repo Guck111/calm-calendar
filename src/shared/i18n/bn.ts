@@ -186,6 +186,12 @@ export const bn: Dict = {
     title: "টাস্ক",
     calendarsTab: "ক্যালেন্ডার",
     add: "নতুন টাস্ক",
+    addSubtask: "সাবটাস্ক যোগ করুন",
+    newSubtask: "নতুন সাবটাস্ক",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `“${title}”-এর সাবটাস্ক করুন`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `“${title}” থেকে বের করুন`,
     completed: (n: number) => `সম্পন্ন (${n})`,
     clearCompleted: "সম্পন্নগুলো মুছুন",
     confirmClear: "মুছবেন?",
@@ -447,6 +453,7 @@ export const bn: Dict = {
     calendarDefault: "ক্যালেন্ডারের মতো",
     none: "রিমাইন্ডার নেই",
     emailsRemoved: "Google-এ সেট করা ইমেল রিমাইন্ডার মুছে ফেলা হবে",
+    sameDayHidden: "Google ওয়েবসাইটে সেট করা ইভেন্টের দিনের রিমাইন্ডার এখানে দেখা যায় না",
     atStart: "শুরুর সময়",
     before: (span: string) => `${span} আগে`,
     beforeAt: (span: string, time: string) => `${span} আগে, ${time}-এ`,

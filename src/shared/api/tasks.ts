@@ -2,7 +2,7 @@
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
 import { calendarRef, fetchAllPages } from "./calendar";
-import { addCalendarDays, startOfDay } from "../lib/date";
+import { addCalendarDays, fromDateKey, startOfDay, toDateKey } from "../lib/date";
 
 export type TaskList = {
   /** id inside the app: account and Google list id together, like a calendar's */
@@ -45,6 +45,9 @@ type RawTask = {
   parent?: string;
   position?: string;
 };
+
+/** lists switched off in the calendar, written by the main window; a list not mentioned is on */
+export const TASK_VISIBILITY_KEY = "calm.taskListVisibility";
 
 const enc = encodeURIComponent;
 const SEP = "\u0000";
@@ -99,16 +102,26 @@ export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[
   ].map((t) => toTask(list, t));
 };
 
+/** Open tasks with a day up to lastDay ("YYYY-MM-DD"), for the widget and the tray agenda: one request per page.
+ *  Google does not say whether dueMax counts, so the bound is the next midnight and the caller drops that day */
+export const listDueTasks = async (list: TaskList, lastDay: string): Promise<Task[]> => {
+  const dueMax = dueToApi(toDateKey(addCalendarDays(fromDateKey(lastDay), 1)));
+  const open = await fetchAllPages<RawTask>(list.account, tasksPath(list), { showCompleted: "false", maxResults: "100", dueMax });
+  return open.filter((t) => !t.deleted && t.status !== "completed").map((t) => toTask(list, t));
+};
+
+/** with a parent the task is a subtask: Google puts it first under that task, as it puts a new task first in its list */
 export const createTask = async (
   list: TaskList,
-  task: { title: string; notes?: string; due?: string },
+  task: { title: string; notes?: string; due?: string; parent?: string },
 ): Promise<Task> => {
   const body = {
     title: task.title,
     ...(task.notes ? { notes: task.notes } : {}),
     ...(task.due ? { due: dueToApi(task.due) } : {}),
   };
-  return toTask(list, await googleRequest<RawTask>(list.account, "POST", tasksPath(list), undefined, body));
+  const query = task.parent ? { parent: task.parent } : undefined;
+  return toTask(list, await googleRequest<RawTask>(list.account, "POST", tasksPath(list), query, body));
 };
 
 const taskPath = (task: Pick<Task, "listId" | "id">): string => {
@@ -129,6 +142,15 @@ export const patchTask = async (task: Task, changes: TaskChanges): Promise<Task>
   toTask(
     { id: task.listId, account: task.account },
     await googleRequest<RawTask>(task.account, "PATCH", taskPath(task), undefined, changesToBody(changes)),
+  );
+
+/** parent: under that task, first or right after its subtask previous; previous without a parent: in the list right after that task */
+export type TaskPlace = { parent?: string; previous?: string };
+
+export const moveTask = async (task: Task, place: TaskPlace): Promise<Task> =>
+  toTask(
+    { id: task.listId, account: task.account },
+    await googleRequest<RawTask>(task.account, "POST", `${taskPath(task)}/move`, { ...place }),
   );
 
 export const deleteTask = async (task: Task): Promise<void> => {

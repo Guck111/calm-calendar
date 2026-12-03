@@ -1,0 +1,28 @@
+.check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-block-start: 2px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--text-3);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.check:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.check:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.check.checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}

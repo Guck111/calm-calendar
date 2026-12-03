@@ -2,6 +2,22 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- **Tasks in the desktop widget and the tray agenda**: the widget shows the tasks due today and the overdue ones under your events, the tray agenda shows the tasks of today and tomorrow. Tick a task to complete it, or click it to open it in the calendar.
+- **Subtasks**: open a task in the task panel to add a subtask to it, to put it under the task above, or to take a subtask out to the list. Before, subtasks made in Google could only be ticked, edited and deleted.
+
+### Changed
+
+- **The alert sounds during Do not disturb**: the hard-to-miss alert now plays the reminder sound while Windows "Do not disturb" is on, like an alarm. Before, it was silent then. Event notifications stay silent while Do not disturb is on, and now also during a focus session of Windows 11.
+- **A note about reminders on the day of an all-day event**: when an all-day event has no reminder in the app, the form now says that reminders on the day itself set on the Google website are not shown. Google does not give them to other apps, so Calm Calendar does not notify them, and choosing a reminder in the form replaces them.
+
+### Fixed
+
+- A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
+
 ## 0.17.0 — 2026-12-02
 
 ### New

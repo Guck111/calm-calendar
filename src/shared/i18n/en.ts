@@ -187,6 +187,12 @@ export const en: Dict = {
     title: "Tasks",
     calendarsTab: "Calendars",
     add: "New task",
+    addSubtask: "Add a subtask",
+    newSubtask: "New subtask",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `Make a subtask of “${title}”`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `Take out of “${title}”`,
     completed: (n: number) => `Completed (${n})`,
     clearCompleted: "Clear completed",
     confirmClear: "Clear?",
@@ -448,6 +454,7 @@ export const en: Dict = {
     calendarDefault: "As in the calendar",
     none: "No reminder",
     emailsRemoved: "Email reminders set in Google will be removed",
+    sameDayHidden: "Reminders on the day itself, set on the Google website, are not shown here",
     atStart: "At the start",
     before: (span: string) => `${span} before`,
     beforeAt: (span: string, time: string) => `${span} before, at ${time}`,

@@ -121,6 +121,10 @@
   margin-top: 12px;
 }
 
+.tasks:not(:empty) {
+  margin-top: 4px;
+}
+
 .month {
   flex: 1;
   text-align: start;

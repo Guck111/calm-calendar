@@ -57,10 +57,11 @@ enum Cue {
 }
 
 /// toasts — Windows notifications were shown, alert — the prominent reminder window was,
-/// quiet — Windows keeps notifications silent now (Do not disturb, a presentation, a full-screen game)
+/// quiet — Windows keeps notifications silent now (Do not disturb, a presentation, a full-screen game).
+/// The alert sounds like an alarm whatever Windows does with notifications
 fn cue(sound: Sound, toasts: bool, alert: bool, quiet: bool) -> Cue {
+    let toasts = toasts && !quiet;
     match sound {
-        _ if quiet => Cue::Nothing,
         Sound::Off => Cue::Nothing,
         // a notification plays the Windows sound by itself
         Sound::Windows if alert && !toasts => Cue::System,
@@ -68,6 +69,12 @@ fn cue(sound: Sound, toasts: bool, alert: bool, quiet: bool) -> Cue {
         _ if toasts || alert => Cue::Own,
         _ => Cue::Nothing,
     }
+}
+
+/// profile — the focus assist profile Windows publishes: 0 off, 1 priority only, 2 alarms only;
+/// focus — a focus session is on. None, or a profile Windows never used, is taken as off: the sound plays as before
+fn do_not_disturb(profile: Option<u32>, focus: Option<bool>) -> bool {
+    matches!(profile, Some(1 | 2)) || focus == Some(true)
 }
 
 /// The user's own file is at most this large
@@ -237,37 +244,49 @@ mod device {
     /// Windows keeps notifications silent now: Do not disturb (focus assist) is on, or Windows says notifications
     /// are not shown (a presentation, a full-screen Direct3D app, quiet hours)
     pub fn quiet() -> bool {
-        focus_assist_on() || notifications_held_back()
+        super::do_not_disturb(focus_assist_profile(), focus_session_active()) || notifications_held_back()
     }
 
-    /// The focus assist profile Windows publishes (0 — off). Not in the Windows SDK, but stable since Windows 10 1803:
+    /// The focus assist profile Windows publishes (WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED). Not in the Windows SDK,
+    /// so ntdll is asked for the function at run time: None — Windows could not tell.
     /// SHQueryUserNotificationState does not see Do not disturb on Windows 11
-    fn focus_assist_on() -> bool {
-        #[link(name = "ntdll")]
-        unsafe extern "system" {
-            fn NtQueryWnfStateData(
-                name: *const u64,
-                type_id: *const std::ffi::c_void,
-                scope: *const std::ffi::c_void,
-                stamp: *mut u32,
-                buffer: *mut std::ffi::c_void,
-                size: *mut u32,
-            ) -> i32;
-        }
+    pub fn focus_assist_profile() -> Option<u32> {
+        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+        type QueryWnfStateData = unsafe extern "system" fn(
+            name: *const u64,
+            type_id: *const std::ffi::c_void,
+            scope: *const std::ffi::c_void,
+            stamp: *mut u32,
+            buffer: *mut std::ffi::c_void,
+            size: *mut u32,
+        ) -> i32;
         const QUIET_HOURS_PROFILE: u64 = 0x0D83_063E_A3BF_1C75;
+        let ntdll: Vec<u16> = "ntdll.dll\0".encode_utf16().collect();
+        // SAFETY: ntdll is loaded in every process; the name is a null-terminated string that outlives the calls
+        let proc = unsafe {
+            let module = GetModuleHandleW(ntdll.as_ptr());
+            if module.is_null() {
+                return None;
+            }
+            GetProcAddress(module, c"NtQueryWnfStateData".as_ptr().cast())?
+        };
+        // SAFETY: the signature of NtQueryWnfStateData, as ntdll exports it since Windows 8
+        let query: QueryWnfStateData = unsafe { std::mem::transmute(proc) };
         let (mut profile, mut size, mut stamp) = (0u32, 4u32, 0u32);
         // SAFETY: every pointer is to a local that outlives the call, the buffer holds size bytes
         let status = unsafe {
-            NtQueryWnfStateData(
-                &QUIET_HOURS_PROFILE,
-                std::ptr::null(),
-                std::ptr::null(),
-                &mut stamp,
-                (&mut profile as *mut u32).cast(),
-                &mut size,
-            )
+            query(&QUIET_HOURS_PROFILE, std::ptr::null(), std::ptr::null(), &mut stamp, (&mut profile as *mut u32).cast(), &mut size)
         };
-        status == 0 && size == 4 && profile != 0
+        (status == 0 && size == 4).then_some(profile)
+    }
+
+    /// A focus session of Windows 11 (Clock app) is on. None — not supported here or Windows could not tell
+    pub fn focus_session_active() -> Option<bool> {
+        use windows::UI::Shell::FocusSessionManager;
+        if !FocusSessionManager::IsSupported().ok()? {
+            return None;
+        }
+        FocusSessionManager::GetDefault().and_then(|manager| manager.IsFocusActive()).ok()
     }
 
     fn notifications_held_back() -> bool {
@@ -454,11 +473,38 @@ mod tests {
         println!("quiet: {}", device::quiet());
     }
 
+    #[cfg(windows)]
     #[test]
-    fn nothing_plays_while_windows_keeps_notifications_quiet() {
+    fn the_do_not_disturb_state_is_read_without_failing() {
+        println!("profile: {:?}, focus session: {:?}", device::focus_assist_profile(), device::focus_session_active());
+    }
+
+    #[test]
+    fn do_not_disturb_is_on_only_for_a_known_quiet_profile_or_a_focus_session() {
+        assert!(!do_not_disturb(Some(0), None));
+        assert!(do_not_disturb(Some(1), None));
+        assert!(do_not_disturb(Some(2), None));
+        assert!(!do_not_disturb(Some(3), None));
+        assert!(!do_not_disturb(None, None));
+        assert!(!do_not_disturb(None, Some(false)));
+        assert!(do_not_disturb(None, Some(true)));
+        assert!(do_not_disturb(Some(0), Some(true)));
+    }
+
+    #[test]
+    fn notifications_play_nothing_while_windows_keeps_them_quiet() {
         for sound in ALL {
-            for (toasts, alert) in [(true, false), (false, true), (true, true)] {
-                assert_eq!(cue(sound, toasts, alert, true), Cue::Nothing, "{sound:?}");
+            assert_eq!(cue(sound, true, false, true), Cue::Nothing, "{sound:?}");
+        }
+    }
+
+    #[test]
+    fn the_alert_keeps_its_sound_while_windows_keeps_notifications_quiet() {
+        for toasts in [false, true] {
+            assert_eq!(cue(Sound::Windows, toasts, true, true), Cue::System);
+            assert_eq!(cue(Sound::Off, toasts, true, true), Cue::Nothing);
+            for sound in [Sound::Chime, Sound::Bell, Sound::Marimba, Sound::Custom] {
+                assert_eq!(cue(sound, toasts, true, true), Cue::Own, "{sound:?}");
             }
         }
     }

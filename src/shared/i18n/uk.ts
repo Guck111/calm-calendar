@@ -210,6 +210,12 @@ export const uk: Dict = {
     title: "Завдання",
     calendarsTab: "Календарі",
     add: "Нове завдання",
+    addSubtask: "Додати підзавдання",
+    newSubtask: "Нове підзавдання",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `Зробити підзавданням завдання «${title}»`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `Винести з «${title}»`,
     completed: (n: number) => `Виконані (${n})`,
     clearCompleted: "Очистити виконані",
     confirmClear: "Очистити?",
@@ -471,6 +477,7 @@ export const uk: Dict = {
     calendarDefault: "Як у календарі",
     none: "Без нагадування",
     emailsRemoved: "Нагадування електронною поштою, задані в Google, буде видалено",
+    sameDayHidden: "Нагадування в день події, задані на сайті Google, тут не видно",
     atStart: "У момент початку",
     before: (span: string) => `${span} до початку`,
     beforeAt: (span: string, time: string) => `${span} до початку, о ${time}`,

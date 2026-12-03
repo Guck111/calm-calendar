@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { t } from "../shared/i18n";
 import {
   UNITS,
@@ -27,6 +27,8 @@ type Props = {
   max: number;
   /** the event's email reminders set in Google: the calendar's reminders replace them */
   emailCount: number;
+  /** the event is already in Google: its reminders on the day itself, set on the Google website, never reach the app */
+  saved: boolean;
   onChange: (value: ReminderValue) => void;
 };
 
@@ -109,7 +111,7 @@ const AllDayCustom = ({ minutes, onChange }: Edit) => {
 };
 
 /** "Reminder" field: up to five times, each a usual one or a custom one */
-export const ReminderField = ({ value, allDay, calendarDefaults, max, emailCount, onChange }: Props) => {
+export const ReminderField = ({ value, allDay, calendarDefaults, max, emailCount, saved, onChange }: Props) => {
   // the row opened with "Custom…" while its time is still a usual one
   const [customRow, setCustomRow] = useState<number | null>(null);
   const [units, setUnits] = useState<Record<number, Unit>>({});
@@ -149,9 +151,16 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, emailCount
   const rows: (number | null)[] = list.length ? list : [null];
   // the event's email reminders may already fill Google's five
   const room = max > 0 || list.length > 0;
+  const hintId = useId();
+  const hint =
+    value === "default" && emailCount > 0
+      ? t.remind.emailsRemoved
+      : allDay && saved && value !== "default" && !value.length
+        ? t.remind.sameDayHidden
+        : null;
 
   return (
-    <div className={s.field} role="group" aria-label={t.remind.label}>
+    <div className={s.field} role="group" aria-label={t.remind.label} aria-describedby={hint ? hintId : undefined}>
       <span>{t.remind.label}</span>
       <div className={s.reminders}>
         {rows.map((minutes, row) => {
@@ -208,7 +217,11 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, emailCount
             {t.remind.add}
           </button>
         )}
-        {value === "default" && emailCount > 0 && <small className={s.hintText}>{t.remind.emailsRemoved}</small>}
+        {hint && (
+          <small id={hintId} className={s.hintText}>
+            {hint}
+          </small>
+        )}
       </div>
     </div>
   );

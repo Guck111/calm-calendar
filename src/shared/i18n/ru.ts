@@ -213,6 +213,12 @@ export const ru = {
     title: "Задачи",
     calendarsTab: "Календари",
     add: "Новая задача",
+    addSubtask: "Добавить подзадачу",
+    newSubtask: "Новая подзадача",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `Сделать подзадачей задачи «${title}»`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `Вынести из «${title}»`,
     completed: (n: number) => `Выполненные (${n})`,
     clearCompleted: "Очистить выполненные",
     confirmClear: "Очистить?",
@@ -479,6 +485,7 @@ export const ru = {
     none: "Без напоминания",
     /** under the field when the calendar's reminders replace the email ones set in Google */
     emailsRemoved: "Напоминания по электронной почте, заданные в Google, будут удалены",
+    sameDayHidden: "Напоминания в день события, заданные на сайте Google, здесь не видны",
     atStart: "В момент начала",
     before: (span: string) => `${span} до начала`,
     beforeAt: (span: string, time: string) => `${span} до начала, в ${time}`,

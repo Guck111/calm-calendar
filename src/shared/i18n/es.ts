@@ -190,6 +190,12 @@ export const es: Dict = {
     title: "Tareas",
     calendarsTab: "Calendarios",
     add: "Nueva tarea",
+    addSubtask: "Añadir subtarea",
+    newSubtask: "Nueva subtarea",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `Convertir en subtarea de «${title}»`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `Sacar de «${title}»`,
     completed: (n: number) => `Completadas (${n})`,
     clearCompleted: "Borrar completadas",
     confirmClear: "¿Borrar?",
@@ -451,6 +457,7 @@ export const es: Dict = {
     calendarDefault: "Como en el calendario",
     none: "Sin recordatorio",
     emailsRemoved: "Se eliminarán los recordatorios por correo electrónico configurados en Google",
+    sameDayHidden: "Los recordatorios del mismo día configurados en el sitio web de Google no se muestran aquí",
     atStart: "Al empezar",
     before: (span: string) => `${span} antes`,
     beforeAt: (span: string, time: string) => `${span} antes, a las ${time}`,

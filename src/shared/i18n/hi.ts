@@ -185,6 +185,12 @@ export const hi: Dict = {
     title: "टास्क",
     calendarsTab: "कैलेंडर",
     add: "नया टास्क",
+    addSubtask: "सबटास्क जोड़ें",
+    newSubtask: "नया सबटास्क",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `“${title}” का सबटास्क बनाएँ`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `“${title}” से बाहर निकालें`,
     completed: (n: number) => `पूरे हुए (${n})`,
     clearCompleted: "पूरे हुए हटाएँ",
     confirmClear: "हटाएँ?",
@@ -446,6 +452,7 @@ export const hi: Dict = {
     calendarDefault: "कैलेंडर के अनुसार",
     none: "कोई रिमाइंडर नहीं",
     emailsRemoved: "Google में सेट किए गए ईमेल रिमाइंडर हटा दिए जाएँगे",
+    sameDayHidden: "Google वेबसाइट पर सेट किए गए उसी दिन के रिमाइंडर यहाँ नहीं दिखते",
     atStart: "शुरू होते समय",
     before: (span: string) => `${span} पहले`,
     beforeAt: (span: string, time: string) => `${span} पहले, ${time} बजे`,

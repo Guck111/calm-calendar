@@ -6,6 +6,8 @@ import { fromDateKey } from "../shared/lib/date";
 import { $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "../model/auth";
 import { $editorOpen, draftOpened } from "../model/editor";
 import { quickFocusRequested } from "../model/quick";
+import { tasksPanelRequested } from "../model/sidebar";
+import { taskOpened, tasksRequested } from "../model/tasks";
 import "../model/reminders";
 import type { EventDraft } from "../shared/api/types";
 import { $loadError, $loading, refreshRequested, reloadRequested } from "../model/events";
@@ -56,6 +58,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
   ]);
 
   const [openDay, openDraft, reload] = useUnit([dayOpened, draftOpened, reloadRequested]);
+  const [rereadTasks, openTask, openTasks] = useUnit([tasksRequested, taskOpened, tasksPanelRequested]);
 
   useEffect(() => start(), [start]);
 
@@ -71,6 +74,9 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
     });
     // event was created from the widget
     const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
+    // a task was ticked off in the widget or the tray agenda, or one of them asks to show a task
+    const offTasks = subscribe<{ from?: string }>("tasks-changed", (p) => p?.from !== "main" && rereadTasks());
+    const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (key ? openTask(key) : openTasks()));
     // second time zone, week numbers, holidays changed in the settings window
     const offDisplay = subscribe("display-changed", () => {
       secondZoneReloaded();
@@ -81,8 +87,10 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
       offDate();
       offDraft();
       offChanged();
+      offTasks();
+      offOpenTasks();
     };
-  }, [openDay, openDraft, reload]);
+  }, [openDay, openDraft, reload, rereadTasks, openTask, openTasks]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag

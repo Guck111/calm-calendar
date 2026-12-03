@@ -190,6 +190,12 @@ export const fr: Dict = {
     title: "Tâches",
     calendarsTab: "Agendas",
     add: "Nouvelle tâche",
+    addSubtask: "Ajouter une sous-tâche",
+    newSubtask: "Nouvelle sous-tâche",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `Mettre sous « ${title} »`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `Sortir de « ${title} »`,
     completed: (n: number) => `Terminées (${n})`,
     clearCompleted: "Effacer les tâches terminées",
     confirmClear: "Effacer ?",
@@ -451,6 +457,7 @@ export const fr: Dict = {
     calendarDefault: "Comme dans l’agenda",
     none: "Aucun rappel",
     emailsRemoved: "Les rappels par e-mail définis dans Google seront supprimés",
+    sameDayHidden: "Les rappels du jour même définis sur le site de Google ne s'affichent pas ici",
     atStart: "Au début",
     before: (span: string) => `${span} avant`,
     beforeAt: (span: string, time: string) => `${span} avant, à ${time}`,

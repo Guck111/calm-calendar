@@ -1,0 +1,71 @@
+.list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-block: 2px;
+  font-size: 13px;
+}
+
+/* the tick sits on the line, not a little lower as in the side panel's multi-line rows */
+.row > [role="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  /* the widget resets the border of its buttons */
+  border: 1.5px solid var(--muted, var(--text-3));
+}
+
+.row > [role="checkbox"]:hover {
+  border-color: var(--accent);
+}
+
+.title,
+.more {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.title {
+  flex: 1;
+}
+
+.title:hover,
+.more:hover {
+  text-decoration: underline;
+}
+
+.more {
+  color: var(--muted, var(--text-2));
+  padding-inline-start: 22px;
+}
+
+.late {
+  flex: none;
+  color: var(--danger);
+  font-family: var(--font-time);
+  white-space: nowrap;
+}
+
+.error {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+}

@@ -4,6 +4,7 @@ import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $offlineSince } from "../model/connection";
+import type { Task } from "../shared/api/tasks";
 import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
@@ -15,8 +16,10 @@ import {
   fetchCalendarsFx,
   fetchMonthFx,
   fetchStatusFx,
+  fetchTasksFx,
   fetchUpcomingFx,
   monthShifted,
+  completeTaskFx,
   widgetStarted,
 } from "./model";
 import { Widget } from "./Widget";
@@ -83,14 +86,17 @@ type Setup = {
   upcoming?: CalendarEvent[] | Error;
   month?: CalendarEvent[];
   offlineSince?: number;
+  tasks?: Task[];
+  /** Google refuses a tick with this message */
+  tickRefused?: string;
 };
 
 const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince }: Setup = {}) => {
-  const loads = { upcoming: vi.fn(), month: vi.fn() };
+const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused }: Setup = {}) => {
+  const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn() };
   const scope: Scope = fork({
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
     handlers: [
@@ -105,6 +111,15 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
+      [fetchTasksFx, async () => tasks],
+      [
+        completeTaskFx,
+        async (x: Task) => {
+          loads.completed(x.title);
+          if (tickRefused) throw { kind: "network", message: tickRefused };
+          return { ...x, completed: true };
+        },
+      ],
     ] as never,
   });
   await allSettled(widgetStarted, { scope });
@@ -499,5 +514,44 @@ describe("upcoming edges", () => {
     fireEvent.keyDown(line, { key: "Enter" });
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: "writer-calendar" }));
+  });
+});
+
+const task = (title: string, due: string): Task => ({ key: `l ${title}`, id: title, listId: "l", account: ME, title, due, completed: false, position: title });
+const withTasks: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: ["tasks"] }] };
+
+describe("tasks in the widget", () => {
+  const tasks = [task("Overdue", "2026-11-02"), task("Call the bank", "2026-11-11"), task("Pay rent", "2026-11-11"), task("Water plants", "2026-11-11"), task("Tomorrow's", "2026-11-12")];
+  const rows = () => within(screen.getByRole("list", { name: "Tasks" })).getAllByRole("listitem").map((li) => li.textContent);
+
+  it("show today's and overdue ones, three at most, the overdue with its day; the rest open the task panel", async () => {
+    await show({ status: withTasks, tasks });
+    expect(rows()).toEqual(["Mon, Nov 2Overdue", "Call the bank", "Pay rent", "1 more"]);
+    fireEvent.click(screen.getByRole("button", { name: "1 more" }));
+    expect(mocks.openMain).toHaveBeenCalledWith();
+    expect(mocks.broadcast).toHaveBeenCalledWith("open-tasks", {});
+  });
+
+  it("the tick completes a task, the title opens it in the calendar", async () => {
+    const { loads } = await show({ status: withTasks, tasks: tasks.slice(1, 3) });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mark “Pay rent” as done" }));
+    await flush();
+    expect(loads.completed).toHaveBeenCalledWith("Pay rent");
+    expect(rows()).toEqual(["Call the bank"]);
+    fireEvent.click(screen.getByRole("button", { name: "Call the bank" }));
+    expect(mocks.broadcast).toHaveBeenCalledWith("open-tasks", { key: tasks[1].key });
+  });
+
+  it("a tick Google refuses brings the task back and says why", async () => {
+    await show({ status: withTasks, tasks: tasks.slice(1, 3), tickRefused: "offline" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mark “Pay rent” as done" }));
+    await flush();
+    expect(rows()).toEqual(["Call the bank", "Pay rent"]);
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't save the task: offline");
+  });
+
+  it("no tasks due, no task list", async () => {
+    await show({ status: withTasks, tasks: [task("Tomorrow's", "2026-11-12")] });
+    expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
   });
 });
