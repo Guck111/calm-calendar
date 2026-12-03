@@ -398,6 +398,11 @@ fn play_own(app: &AppHandle, settings: &Settings) {
     });
 }
 
+/// Windows keeps notifications quiet now: Do not disturb, a presentation, a full-screen game
+pub fn windows_quiet() -> bool {
+    device::quiet()
+}
+
 /// Reminders were shown just now: toasts — as Windows notifications, alert — in the prominent reminder window
 pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert: bool) {
     match cue(settings.sound, toasts, alert, device::quiet()) {

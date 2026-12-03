@@ -101,6 +101,24 @@ describe("travel time", () => {
   });
 });
 
+describe("remind while Windows is quiet", () => {
+  const marked = () => meeting({ extendedProperties: { private: { [TRAVEL_KEY]: "30", calmRemindInQuiet: "1" } } });
+
+  it("the form keeps the mark of a marked event and leaves the field alone for others", () => {
+    expect(fromEvent(marked()).remindInQuiet).toBe(true);
+    expect(fromEvent(meeting())).not.toHaveProperty("remindInQuiet");
+  });
+
+  it("a changed travel time keeps the mark, taking the mark off writes it off", async () => {
+    await saveEvent(applyChange(fromEvent(marked()), { travelMinutes: 45 }));
+    expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { [TRAVEL_KEY]: "45", calmRemindInQuiet: "1" } });
+
+    googleRequest.mockClear();
+    await saveEvent(applyChange(fromEvent(marked()), { remindInQuiet: false }));
+    expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { [TRAVEL_KEY]: "30", calmRemindInQuiet: "0" } });
+  });
+});
+
 describe("guests", () => {
   it("read from Google together with the organizer", () => {
     const m = meeting();

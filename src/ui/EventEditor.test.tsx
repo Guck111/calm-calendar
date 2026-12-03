@@ -144,6 +144,16 @@ describe("event card", () => {
     expect(mocks.openExternal).toHaveBeenCalledWith("https://drive.google.com/file/d/1/view");
   });
 
+  it("an event marked to remind in Do not disturb says so", async () => {
+    await opened({ remindInQuiet: true });
+    expect(within(dialog() as HTMLElement).getByText("Remind even in Do not disturb")).toBeTruthy();
+  });
+
+  it("an unmarked event says nothing about Do not disturb", async () => {
+    await opened({});
+    expect(screen.queryByText("Remind even in Do not disturb")).toBeNull();
+  });
+
   it("an all-day event shows no travel time", async () => {
     await opened({ allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), travelMinutes: 30 });
     expect(screen.queryByText("Travel time")).toBeNull();
@@ -462,6 +472,15 @@ describe("event form", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Add Google Meet video call" }));
     fireEvent.click(button("Save"));
     await waitFor(() => expect(saves.mock.calls[0][0].draft.addMeet).toBe(true));
+  });
+
+  it("the mark to remind in Do not disturb is set in the form and saved", async () => {
+    const { saves } = await created();
+    const mark = screen.getByRole("checkbox", { name: "Remind even in Do not disturb" }) as HTMLInputElement;
+    expect(mark.checked).toBe(false);
+    fireEvent.click(mark);
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(saves.mock.calls[0][0].draft.remindInQuiet).toBe(true));
   });
 
   it("an event with a video call offers no second one", async () => {

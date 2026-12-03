@@ -287,6 +287,12 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
             <dd>{travelSpan(event.travelMinutes)}</dd>
           </>
         ) : null}
+        {event.remindInQuiet && (
+          <>
+            <dt>{t.remind.label}</dt>
+            <dd>{t.remind.inQuiet}</dd>
+          </>
+        )}
         {event.location && (
           <>
             <dt>{t.common.location}</dt>
@@ -794,6 +800,14 @@ const EventForm = () => {
         saved={!isNew}
         onChange={(reminders) => change({ reminders })}
       />
+      <label className={s.check}>
+        <input
+          type="checkbox"
+          checked={draft.remindInQuiet ?? false}
+          onChange={(e) => change({ remindInQuiet: e.target.checked })}
+        />
+        {t.remind.inQuiet}
+      </label>
 
       <Field label={t.common.location}>
         <input value={draft.location} onChange={(e) => change({ location: e.target.value })} />

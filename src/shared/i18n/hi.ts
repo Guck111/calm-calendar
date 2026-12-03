@@ -453,6 +453,7 @@ export const hi: Dict = {
     none: "कोई रिमाइंडर नहीं",
     emailsRemoved: "Google में सेट किए गए ईमेल रिमाइंडर हटा दिए जाएँगे",
     sameDayHidden: "Google वेबसाइट पर सेट किए गए उसी दिन के रिमाइंडर यहाँ नहीं दिखते",
+    inQuiet: "“परेशान न करें” मोड में भी याद दिलाएँ",
     atStart: "शुरू होते समय",
     before: (span: string) => `${span} पहले`,
     beforeAt: (span: string, time: string) => `${span} पहले, ${time} बजे`,

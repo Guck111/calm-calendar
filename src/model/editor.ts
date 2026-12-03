@@ -130,6 +130,7 @@ const eventDraft = (e: CalendarEvent, series?: string[] | null): EventDraft => {
     htmlLink: e.htmlLink,
     // write the field to Google only if travel time exists or was changed
     ...(e.travelMinutes ? { travelMinutes: e.travelMinutes } : {}),
+    ...(e.remindInQuiet ? { remindInQuiet: true } : {}),
     // only the organizer changes the guest list; for someone else's meeting leave it alone
     ...(e.organizerSelf !== false ? { guests: e.attendees ?? [] } : {}),
     // attachments of someone else's meeting are changed by its organizer

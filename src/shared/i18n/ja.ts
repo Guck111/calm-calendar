@@ -450,6 +450,7 @@ export const ja: Dict = {
     none: "通知なし",
     emailsRemoved: "Google で設定したメール通知は削除されます",
     sameDayHidden: "Google のウェブサイトで設定した当日の通知はここには表示されません",
+    inQuiet: "「応答不可」のときも通知する",
     atStart: "開始時",
     before: (span: string) => `${span}前`,
     beforeAt: (span: string, time: string) => `${span}前の${time}`,

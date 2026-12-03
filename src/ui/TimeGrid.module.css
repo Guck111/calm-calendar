@@ -373,6 +373,11 @@
   color: var(--danger);
 }
 
+.mark {
+  display: inline-flex;
+  flex: none;
+}
+
 /* travel time: a hatched stripe of the calendar color above the event */
 .travel {
   position: absolute;

@@ -80,6 +80,12 @@ describe("schedule", () => {
     expect(scope.getState($opened)?.key).toBe("d");
   });
 
+  it("an event marked to remind in Do not disturb carries a named bell", async () => {
+    await show([event({ key: "a", id: "a", remindInQuiet: true, start: at(11, 16), end: at(11, 17) })], [ME]);
+    const bell = within(document.querySelector('[data-event-key="a"]') as HTMLElement).getByRole("img", { name: "Remind even in Do not disturb" });
+    expect(bell.title).toBe("Remind even in Do not disturb");
+  });
+
   it("an overlap with another account is marked and named", async () => {
     await show(
       [

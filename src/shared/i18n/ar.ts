@@ -474,6 +474,7 @@ export const ar: Dict = {
     none: "بدون تذكير",
     emailsRemoved: "ستُحذف التذكيرات عبر البريد الإلكتروني المضبوطة في Google",
     sameDayHidden: "لا تظهر هنا التذكيرات في يوم الحدث نفسه المضبوطة على موقع Google",
+    inQuiet: "التذكير حتى في وضع «ممنوع الإزعاج»",
     atStart: "عند البدء",
     before: (span: string) => `قبل ${genitive(span)}`,
     beforeAt: (span: string, time: string) => `قبل ${genitive(span)}، الساعة ${time}`,
