@@ -403,9 +403,10 @@ pub fn windows_quiet() -> bool {
     device::quiet()
 }
 
-/// Reminders were shown just now: toasts — as Windows notifications, alert — in the prominent reminder window
-pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert: bool) {
-    match cue(settings.sound, toasts, alert, device::quiet()) {
+/// Reminders were shown just now: toasts — as Windows notifications, alert — in the prominent reminder window;
+/// quiet — what windows_quiet said when they were routed, so the sound follows the same answer
+pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert: bool, quiet: bool) {
+    match cue(settings.sound, toasts, alert, quiet) {
         Cue::Nothing => {}
         Cue::System => device::system(),
         Cue::Own => play_own(app, settings),

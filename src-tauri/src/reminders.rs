@@ -213,7 +213,7 @@ impl Reminders {
             crate::desktop::show_alert(app);
             crate::telemetry::track(app, "alert_shown", &[]);
         }
-        crate::sound::reminder_fired(app, &settings, !pass.notifications.is_empty(), pass.alerted);
+        crate::sound::reminder_fired(app, &settings, !pass.notifications.is_empty(), pass.alerted, quiet);
         pass.next
     }
 }
@@ -283,7 +283,7 @@ async fn demo_alert(app: &AppHandle) {
     };
     app.state::<Reminders>().open.lock().await.push(demo);
     crate::desktop::show_alert(app);
-    crate::sound::reminder_fired(app, &crate::config::load_settings(app), false, true);
+    crate::sound::reminder_fired(app, &crate::config::load_settings(app), false, true, crate::sound::windows_quiet());
     log::info!("demo alert shown");
 }
 
