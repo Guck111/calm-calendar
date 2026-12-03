@@ -11,10 +11,10 @@ afterEach(() => {
   setLang("ru");
 });
 
-type Setup = { value: ReminderValue; allDay?: boolean; calendarDefaults?: number[]; max?: number; emailCount?: number };
+type Setup = { value: ReminderValue; allDay?: boolean; calendarDefaults?: number[]; max?: number; emailCount?: number; saved?: boolean };
 
 /** the field keeps no value of its own: the form does */
-const show = ({ value, allDay = false, calendarDefaults = [], max = 5, emailCount = 0 }: Setup) => {
+const show = ({ value, allDay = false, calendarDefaults = [], max = 5, emailCount = 0, saved = false }: Setup) => {
   const changes = vi.fn();
   const Form = () => {
     const [current, setCurrent] = useState(value);
@@ -25,6 +25,7 @@ const show = ({ value, allDay = false, calendarDefaults = [], max = 5, emailCoun
         calendarDefaults={calendarDefaults}
         max={max}
         emailCount={emailCount}
+        saved={saved}
         onChange={(next) => {
           changes(next);
           setCurrent(next);
@@ -297,5 +298,27 @@ describe("email reminders set in Google", () => {
   it("without them nothing is said", () => {
     show({ value: "default" });
     expect(warning()).toBeNull();
+  });
+});
+
+describe("reminders on the day of an all-day event, set on the Google website", () => {
+  const note = () => screen.queryByText("Reminders on the day itself, set on the Google website, are not shown here");
+
+  it("are named as unseen when Google says a saved all-day event has no reminder", () => {
+    show({ value: [], allDay: true, saved: true });
+    expect(note()).toBeTruthy();
+  });
+
+  it("are not mentioned for a new event, a timed one, or one with reminders", () => {
+    for (const setup of [
+      { value: [], allDay: true },
+      { value: [], saved: true },
+      { value: [900], allDay: true, saved: true },
+      { value: "default", allDay: true, saved: true },
+    ] as Setup[]) {
+      show(setup);
+      expect(note()).toBeNull();
+      cleanup();
+    }
   });
 });

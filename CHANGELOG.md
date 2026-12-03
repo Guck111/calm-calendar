@@ -12,6 +12,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Changed
 
 - **The alert sounds during Do not disturb**: the hard-to-miss alert now plays the reminder sound while Windows "Do not disturb" is on, like an alarm. Before, it was silent then. Event notifications stay silent while Do not disturb is on, and now also during a focus session of Windows 11.
+- **A note about reminders on the day of an all-day event**: when an all-day event has no reminder in the app, the form now says that reminders on the day itself set on the Google website are not shown. Google does not give them to other apps, so Calm Calendar does not notify them, and choosing a reminder in the form replaces them.
 
 ### Fixed
 

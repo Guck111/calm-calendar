@@ -457,6 +457,7 @@ export const fr: Dict = {
     calendarDefault: "Comme dans l’agenda",
     none: "Aucun rappel",
     emailsRemoved: "Les rappels par e-mail définis dans Google seront supprimés",
+    sameDayHidden: "Les rappels du jour même définis sur le site de Google ne s'affichent pas ici",
     atStart: "Au début",
     before: (span: string) => `${span} avant`,
     beforeAt: (span: string, time: string) => `${span} avant, à ${time}`,

@@ -477,6 +477,7 @@ export const be: Dict = {
     calendarDefault: "Як у календары",
     none: "Без напаміну",
     emailsRemoved: "Напаміны па электроннай пошце, зададзеныя ў Google, будуць выдалены",
+    sameDayHidden: "Напаміны ў дзень падзеі, зададзеныя на сайце Google, тут не відаць",
     atStart: "У момант пачатку",
     before: (span: string) => `${span} да пачатку`,
     beforeAt: (span: string, time: string) => `${span} да пачатку, а ${time}`,
