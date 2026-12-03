@@ -119,6 +119,12 @@ describe("remind while Windows is quiet", () => {
     expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { [TRAVEL_KEY]: "30", calmRemindInQuiet: "0" } });
   });
 
+  it("an all-day event has no mark: switching a marked event to all day takes it off", async () => {
+    await saveEvent(applyChange(fromEvent(marked()), { allDay: true }));
+    expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { [TRAVEL_KEY]: "30", calmRemindInQuiet: "0" } });
+    expect(applyChange(fromEvent(meeting()), { allDay: true })).not.toHaveProperty("remindInQuiet");
+  });
+
   it("marking and unmarking an unmarked event before saving leaves its hidden fields alone", async () => {
     const draft = fromEvent(meeting());
     const toggled = applyChange(applyChange(draft, remindInQuietChange(draft, true)), remindInQuietChange(draft, false));
