@@ -306,7 +306,7 @@ export const de: Dict = {
     logsText: "Wenn etwas nicht funktioniert, häng die Dateien aus diesem Ordner an eine E-Mail an den Support. Das Protokoll enthält keine Termintitel, Passwörter oder vollständigen E-Mail-Adressen.",
     openLogs: "Protokollordner öffnen",
     usageStats: "Anonyme Nutzungsstatistik senden",
-    usageStatsText: "Zeigt uns, wie viele Menschen die Anmeldung schaffen und die App weiter nutzen. Gesendet werden: eine zufällige Nummer dieser Installation, die App-Version, die Sprache, die Windows-Version, das Land und einige Aktionen aus einer festen Liste (die App lief, die Anmeldung hat geklappt oder ist fehlgeschlagen, ein Termin wurde erstellt). Nichts aus deinem Kalender oder Konto.",
+    usageStatsText: "Zeigt uns, wie viele Menschen die Anmeldung schaffen und die App weiter nutzen und wo Fehler auftreten. Gesendet werden: eine zufällige Nummer dieser Installation, die App-Version, die Sprache, die Windows-Version, das Land, einige Aktionen aus einer festen Liste (die App lief, die Anmeldung hat geklappt oder ist fehlgeschlagen, ein Termin wurde erstellt), die Codes fehlgeschlagener Vorgänge und bei einem Absturz die Stelle im Code. Nie der Fehlertext und nichts aus deinem Kalender oder Konto.",
     trayHint: "Widget, „immer im Vordergrund“ und Autostart findest du im Menü des Infobereich-Symbols.",
     quickHotkey: "Schnell hinzufügen von überall",
     quickHotkeyText: "Öffnet das schnelle Hinzufügen über jedem Fenster, auch wenn der Kalender im Infobereich ist.",

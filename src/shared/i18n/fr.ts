@@ -306,7 +306,7 @@ export const fr: Dict = {
     logsText: "Si quelque chose ne fonctionne pas, joignez les fichiers de ce dossier à un e-mail au support. Le journal ne contient ni titres d’événements, ni mots de passe, ni adresses complètes.",
     openLogs: "Ouvrir le dossier du journal",
     usageStats: "Envoyer des statistiques d’utilisation anonymes",
-    usageStatsText: "Elles nous montrent combien de personnes réussissent à se connecter et continuent d’utiliser l’application. Sont envoyés : un numéro aléatoire propre à cette installation, la version de l’application, la langue, la version de Windows, le pays et quelques actions d’une liste fixe (l’application a fonctionné, la connexion a réussi ou échoué, un événement a été créé). Rien de votre agenda ni de votre compte.",
+    usageStatsText: "Elles nous montrent combien de personnes réussissent à se connecter et continuent d’utiliser l’application, et où elle rencontre des erreurs. Sont envoyés : un numéro aléatoire propre à cette installation, la version de l’application, la langue, la version de Windows, le pays, quelques actions d’une liste fixe (l’application a fonctionné, la connexion a réussi ou échoué, un événement a été créé), les codes des opérations qui ont échoué et l’endroit du code où s’est produit un plantage. Jamais le texte des erreurs, ni rien de votre agenda ou de votre compte.",
     trayHint: "Le widget, « toujours au premier plan » et le lancement au démarrage sont dans le menu de l’icône de la zone de notification.",
     quickHotkey: "Ajout rapide depuis n’importe où",
     quickHotkeyText: "Ouvre l’ajout rapide par-dessus toute fenêtre, même quand l’agenda est dans la zone de notification.",

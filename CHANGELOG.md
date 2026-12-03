@@ -7,6 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Changed
 
 - The log file now records which part of the app started a failed action, which makes problems reported to support quicker to trace.
+- **The statistics hint in Settings is complete**: the text under "Send anonymous usage statistics" (Settings → Help) now also says that the app sends the codes of failed operations and the place in the code where it crashed, and never the text of an error.
 
 ## 0.18.0 — 2026-12-05
 
