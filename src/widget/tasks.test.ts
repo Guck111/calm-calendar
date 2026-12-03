@@ -27,6 +27,18 @@ describe("tasks due by a day", () => {
     expect(dueTasks(tasks, {}, "2026-11-12").map((x) => x.title)).toContain("Tomorrow");
   });
 
+  it("tasks of one day keep together by list, a subtask right under its parent", () => {
+    const day = { due: "2026-11-11" };
+    const tasks = [
+      task("Work B", { ...day, listId: "w", position: "2" }),
+      task("Home sub", { ...day, parent: "Home A", position: "1" }),
+      task("Home B", { ...day, position: "3" }),
+      task("Work A", { ...day, listId: "w", position: "1" }),
+      task("Home A", { ...day, position: "2" }),
+    ];
+    expect(dueTasks(tasks, {}, "2026-11-11").map((x) => x.title)).toEqual(["Home A", "Home sub", "Home B", "Work A", "Work B"]);
+  });
+
   it("a list switched off in the calendar is left out", () => {
     const tasks = [task("Home", { due: "2026-11-11" }), task("Work", { due: "2026-11-11", listId: "w" })];
     expect(dueTasks(tasks, { w: false, l: true }, "2026-11-11").map((x) => x.title)).toEqual(["Home"]);
