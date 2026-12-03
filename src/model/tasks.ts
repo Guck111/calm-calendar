@@ -184,6 +184,26 @@ $versions.on(versionBumped, (v, key) => ({ ...v, [key]: (v[key] ?? 0) + 1 }));
 
 const isTemp = (task: Task) => task.id.startsWith("tmp-");
 
+const withOne = (all: Record<string, number>, key: string) => ({ ...all, [key]: (all[key] ?? 0) + 1 });
+const withoutOne = (all: Record<string, number>, key: string) => {
+  const { [key]: count = 0, ...rest } = all;
+  return count > 1 ? { ...rest, [key]: count - 1 } : rest;
+};
+
+/** Changes and moves of a task waiting for Google's answer. An answer to a move carries the whole task and
+ *  a failed move puts the whole task back, so the task is not changed meanwhile; a move asked while a change
+ *  is on its way waits for the change's answer, which also carries the whole task */
+const $saving = createStore<Record<string, number>>({})
+  .on(patchTaskFx, (all, { task }) => withOne(all, task.key))
+  .on(patchTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key))
+  .reset(signOutFx.finally);
+const $moving = createStore<Record<string, number>>({})
+  .on(moveTaskFx, (all, { task }) => withOne(all, task.key))
+  .on(moveTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key))
+  .reset(signOutFx.finally);
+/** tasks that cannot be ticked or edited until Google answers their move */
+export const $movingTasks = $moving.map((all) => Object.keys(all));
+
 /** only what really differs from the task, with the title trimmed; an empty title is not a change */
 const realChanges = (task: Task, changes: TaskChanges): TaskChanges => {
   const out: TaskChanges = {};
@@ -222,10 +242,10 @@ sample({ clock: taskChanged, target: changeRequested });
 
 const changeAccepted = sample({
   clock: changeRequested,
-  source: { tasks: $tasks, versions: $versions },
-  fn: ({ tasks, versions }, { key, changes }) => {
+  source: { tasks: $tasks, versions: $versions, moving: $moving },
+  fn: ({ tasks, versions, moving }, { key, changes }) => {
     const task = tasks.find((x) => x.key === key);
-    if (!task || isTemp(task)) return null;
+    if (!task || isTemp(task) || moving[key]) return null;
     const real = realChanges(task, changes);
     return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1 } : null;
   },
@@ -291,8 +311,22 @@ sample({ clock: createTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message),
 
 // --- moving under another task and out ---
 
+type MoveAsked = { key: string; to: "in" | "out" };
+const moveAsked = sample({ clock: taskMoved, source: $moving, filter: (moving, { key }) => !moving[key], fn: (_, m) => m });
+const moveStarted = createEvent<MoveAsked>();
+sample({ clock: moveAsked, source: $saving, filter: (saving, { key }) => !saving[key], fn: (_, m) => m, target: moveStarted });
+const moveWaits = sample({ clock: moveAsked, source: $saving, filter: (saving, { key }) => Boolean(saving[key]), fn: (_, m) => m });
+/** moves asked while a change of the task was on its way: the latest one per task */
+const $movesAfterSave = createStore<Record<string, MoveAsked>>({})
+  .on(moveWaits, (all, m) => ({ ...all, [m.key]: m }))
+  .on(moveStarted, (all, { key }) => {
+    const { [key]: _, ...rest } = all;
+    return rest;
+  })
+  .reset(signOutFx.finally);
+
 const moving = sample({
-  clock: taskMoved,
+  clock: moveStarted,
   source: $tasks,
   fn: (tasks, { key, to }): (Move & { shown: Task }) | null => {
     const task = tasks.find((x) => x.key === key);
@@ -305,6 +339,14 @@ const moving = sample({
     return null;
   },
 }).filterMap((m) => m ?? undefined);
+
+sample({
+  clock: patchTaskFx.finally,
+  source: { saving: $saving, waiting: $movesAfterSave },
+  filter: ({ saving, waiting }, { params }) => !saving[params.task.key] && params.task.key in waiting,
+  fn: ({ waiting }, { params }) => waiting[params.task.key],
+  target: moveStarted,
+});
 
 sample({ clock: moving, fn: (m) => m.shown, target: taskSet });
 sample({ clock: moving, fn: ({ task, place }) => ({ task, place }), target: moveTaskFx });

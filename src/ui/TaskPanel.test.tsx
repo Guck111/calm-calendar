@@ -55,9 +55,9 @@ const tap = task("tap", { title: "Fix the tap", position: "3", due: "2026-11-12"
 const gift = task("gift", { title: "Buy a gift", position: "4", due: "2026-11-20" });
 const rent = task("rent", { title: "Pay the rent", position: "5", completed: true, due: "2026-11-01" });
 
-type Options = { tasks?: Task[]; error?: string; accounts?: string[] };
+type Options = { tasks?: Task[]; error?: string; accounts?: string[]; handlers?: [unknown, unknown][] };
 
-const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts = [ME] }: Options = {}) => {
+const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts = [ME], handlers = [] }: Options = {}) => {
   const sent = {
     patches: [] as unknown[],
     created: [] as unknown[],
@@ -89,6 +89,7 @@ const show = async ({ tasks = [gift, tap, papers, bank, rent], error, accounts =
       [deleteTaskFx, async (t: Task) => void sent.deleted.push(t.id)],
       [clearCompletedFx, async (list: Task[]) => void sent.cleared.push(list.map((t) => t.id))],
       [signInFx, async (hint: unknown) => (sent.signIns.push(hint), ME)],
+      ...handlers,
     ],
   });
   const view = renderIn(scope, <TaskPanel />);
@@ -318,6 +319,19 @@ describe("subtasks", () => {
     await click(button("Make a subtask of “Call the bank”"));
     expect(sent.moved).toEqual([["tap", { parent: "bank" }]]);
     expect(openRows("My Tasks").map((r) => r.getAttribute("data-depth"))).toEqual(["0", "1", "1", "0"]);
+  });
+
+  it("until Google answers a move, the task can be neither ticked nor opened; the others can", async () => {
+    let answer!: (t: Task) => void;
+    await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
+    await click(button("Fix the tap"));
+    await click(button("Make a subtask of “Call the bank”"));
+    expect(check("Mark “Fix the tap” as done")).toHaveProperty("disabled", true);
+    expect(button("Fix the tap")).toHaveProperty("disabled", true);
+    expect(check("Mark “Buy a gift” as done")).toHaveProperty("disabled", false);
+    await act(async () => answer({ ...tap, parent: "bank" }));
+    expect(check("Mark “Fix the tap” as done")).toHaveProperty("disabled", false);
+    expect(button("Fix the tap")).toHaveProperty("disabled", false);
   });
 
   it("a subtask goes out after its task and gets no subtasks; a task with subtasks stays on top", async () => {

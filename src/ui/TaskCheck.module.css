@@ -13,8 +13,13 @@
   cursor: pointer;
 }
 
-.check:hover {
+.check:hover:not(:disabled) {
   border-color: var(--accent);
+}
+
+.check:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .check.checked {

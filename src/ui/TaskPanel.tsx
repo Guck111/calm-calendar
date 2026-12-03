@@ -3,6 +3,7 @@ import { useUnit } from "effector-react";
 import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
 import { $accounts } from "../model/auth";
 import {
+  $movingTasks,
   $newSubtaskOf,
   $openTask,
   $taskListVisibility,
@@ -140,12 +141,13 @@ const TaskEditor = ({ task }: { task: Task }) => {
 };
 
 const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
-  const [toggle, open, openKey, today] = useUnit([taskToggled, taskOpened, $openTask, $today]);
+  const [toggle, open, openKey, today, movingTasks] = useUnit([taskToggled, taskOpened, $openTask, $today, $movingTasks]);
   const editing = openKey === task.key;
+  const moving = movingTasks.includes(task.key);
   const startDrag = useTaskDrag();
   return (
     <li className={cx(s.row, depth === 1 && s.sub, editing && s.editing)} data-depth={depth}>
-      <TaskCheck task={task} onToggle={() => toggle(task.key)} />
+      <TaskCheck task={task} onToggle={() => toggle(task.key)} disabled={moving} />
       {editing ? (
         <TaskEditor task={task} />
       ) : (
@@ -154,6 +156,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             type="button"
             className={s.title}
             data-task-title=""
+            disabled={moving}
             onClick={() => open(task.key)}
             onPointerDown={startDrag(task)}
             title={titleOf(task)}
