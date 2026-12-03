@@ -72,9 +72,9 @@ Expected rating: 3+ / Everyone.
 > • Most things work from the keyboard: Ctrl+K opens the command menu, ? lists every shortcut.
 >
 > MORE FEATURES
-> • Travel time before an event: a strip in the week and day that counts as busy when you look for free time.
+> • Travel time before an event: a strip in the week and day that counts as busy in the Free time panel.
 > • A second time zone: an extra column of hours in the week and day, handy for calls with another city.
-> • Public holidays of 76 countries and calendars by .ics link, such as a class schedule or sports fixtures.
+> • Public holidays of 75 countries and calendars by .ics link, such as a class schedule or sports fixtures.
 > • Attach a file from your computer to an event: it is uploaded to the Google Drive of that event's account.
 > • Reply to invitations right in the event card.
 >
@@ -100,12 +100,12 @@ Expected rating: 3+ / Everyone.
 - Several Google accounts in one window, with clashes between them marked
 - Find a time: see whether guests are busy and pick a time when everyone is free
 - Copy your free slots as text to paste into a chat
-- Five styles in light and dark, your own fonts, glass effect
+- Five styles in light and dark, fonts to choose from, glass effect
 - Keyboard shortcuts and a command menu (Ctrl+K)
 - Repeating events, guests and replies to invitations
 - Attach a file from your computer through Google Drive
 - Second time zone and a time zone for each event
-- Public holidays of 76 countries and week numbers
+- Public holidays of 75 countries and week numbers
 - Subscriptions to .ics calendars
 - No ads, open source (MIT), works offline with the last loaded schedule
 - Interface and quick add in 13 languages, including Arabic written right to left
@@ -122,7 +122,7 @@ Expected rating: 3+ / Everyone.
 4. Work and personal in one window: every Google account you have, and clashes between them are marked.
 5. Make it yours: five styles, each in light and dark, and your own pick of fonts.
 6. Everything from the keyboard: Ctrl+K opens the command menu, ? lists every shortcut.
-7. Find a time that works: see who is busy and pick the nearest hour when everyone is free. Share your own free time as text.
+7. Find a time that works: see who is busy and pick the nearest time when everyone is free. Share your own free time as text.
 8. Your calendar stays yours: events go only between your PC and Google. No ads, open source, statistics you can turn off.
 9. Desktop widget with a clock, a countdown to your next event, the month and what comes next.
 10. One card for each event: join the call, open attachments, edit, duplicate or delete.
@@ -131,7 +131,7 @@ Expected rating: 3+ / Everyone.
 
 > - Reminder in the event form: choose when to be reminded while you create or edit an event, up to five reminders per event. An all-day event can remind you the day before, at the time you pick.
 > - Reminder sound: no sound, the Windows sound, one of three built-in sounds or your own WAV or MP3 file. Choose it in Settings → Reminders; the hard-to-miss alert now has a sound too.
-> - Event notifications now play the Windows sound by default; before, most of them were silent. To keep them quiet, choose “No sound” in Settings → Reminders.
+> - Event notifications now play the Windows sound by default; before, notifications for events without a video call were silent. To keep them quiet, choose “No sound” in Settings → Reminders.
 > - Anonymous usage statistics now also show where a sign-in stops and report errors and crashes: only codes and the place in the code, never the text of the error. You can turn them off in Settings → Help.
 
 **Copyright and trademark info:** © 2026 Hushwhale
@@ -151,20 +151,20 @@ Expected rating: 3+ / Everyone.
 > Calm Calendar переносит ваш Google Календарь и Google Задачи на рабочий стол Windows: без рекламы и без вкладки браузера, которую надо держать открытой. Планы видны по дням, неделям, месяцам или списком на четыре недели вперёд.
 >
 > ЗАДАЧИ ПРЯМО В КАЛЕНДАРЕ
-> • Google Задачи стоят в боковой панели и на своих днях.
-> • Задачу можно перетащить на другой день или на время, чтобы занять под неё час.
-> • Событие можно перетащить на другое время или растянуть. Ctrl+Z вернёт его обратно.
+> • Google Задачи видны в боковой панели и в календаре в свой день.
+> • Задачу можно перетащить на другой день или на время, чтобы выделить на неё час.
+> • Событие можно перетащить на другое время или изменить его длительность. Ctrl+Z вернёт его на место.
 >
 > ПИШИТЕ, КАК ГОВОРИТЕ
 > • «завтра 19:00 английский 50 мин #личное» станет событием на 50 минут завтра в 19:00 в календаре «Личное».
-> • Ctrl+Alt+Space открывает ту же строку поверх любой программы, переключаться на календарь не нужно.
+> • Ctrl+Alt+Space открывает ту же строку поверх любой программы, так что переключаться на календарь не нужно.
 >
 > НЕ ПРОПУСТИТЕ НИ ОДНОГО ЗВОНКА
 > • У звонков Google Meet, Zoom, Teams и других сервисов есть кнопка «Подключиться» в событии, виджете, трее и напоминании.
 > • Напоминания Google Календаря приходят уведомлениями Windows. До пяти напоминаний на событие можно добавить прямо в форме события.
 > • Звук на выбор: звук Windows, один из трёх встроенных или свой файл WAV или MP3.
 > • Если уведомления легко пропустить, включите небольшое окно, которое появится поверх всех окон за минуту до начала.
-> • Виджет на рабочем столе показывает часы, отсчёт до следующего события, месяц и ближайшие дела. Щелчок по значку в трее покажет сегодня и завтра.
+> • Виджет на рабочем столе показывает часы, отсчёт до следующего события, месяц и ближайшие дела. Щелчок по значку в трее покажет дела на сегодня и завтра.
 >
 > РАБОТА И ЛИЧНОЕ В ОДНОМ ОКНЕ
 > • Несколько аккаунтов Google помещаются в одно окно.
@@ -172,22 +172,22 @@ Expected rating: 3+ / Everyone.
 >
 > ВРЕМЯ, КОТОРОЕ ПОДОЙДЁТ ВСЕМ
 > • Когда вы приглашаете гостей, видно, заняты ли они.
-> • «Подобрать время» покажет ближайшие окна, когда свободны все.
-> • Если вас спросят, когда вы свободны, скопируйте свободные окна текстом и вставьте в чат.
+> • «Подобрать время» покажет ближайшие промежутки, когда свободны все.
+> • Если вас спросят, когда вы свободны, скопируйте своё свободное время текстом и вставьте в чат.
 >
 > НАСТРОЙТЕ ПОД СЕБЯ
 > • Пять стилей, у каждого светлый и тёмный вариант, и шрифты на ваш выбор.
 > • Большинство действий доступно с клавиатуры: Ctrl+K открывает меню команд, клавиша ? показывает все сочетания.
 >
 > ДРУГИЕ ВОЗМОЖНОСТИ
-> • Время в пути перед событием: полоса в видах «Неделя» и «День». При поиске свободного времени она считается занятой.
+> • Время в пути перед событием: полоса в видах «Неделя» и «День». В панели «Свободное время» она считается занятой.
 > • Второй часовой пояс: ещё одна колонка часов в видах «Неделя» и «День», удобно для звонков с другим городом.
-> • Праздники 76 стран и календари по ссылке .ics, например расписание занятий или матчей.
-> • Файл с компьютера можно прикрепить к событию: он загрузится в Google Диск аккаунта этого события.
+> • Праздники 75 стран и календари по ссылке .ics, например расписание занятий или матчей.
+> • Файл с компьютера можно прикрепить к событию: он загрузится на Google Диск аккаунта этого события.
 > • На приглашения можно отвечать прямо в карточке события.
 >
 > ВАШ КАЛЕНДАРЬ ОСТАЁТСЯ ВАШИМ
-> • Данные календаря идут только между вашим компьютером и Google и к нам не попадают.
+> • Данные календаря передаются только между вашим компьютером и Google и к нам не попадают.
 > • Доступ к задачам, файлам Диска и занятости гостей необязателен: при входе у каждого своя галочка.
 > • Анонимная статистика использования не содержит ничего из календаря и аккаунта. Её можно выключить в настройках.
 > • Без сети приложение показывает последнее загруженное расписание.
@@ -197,26 +197,26 @@ Expected rating: 3+ / Everyone.
 
 **Product features:**
 
-- Google Задачи в боковой панели и на своих днях; задачу можно перетащить на день или время
+- Google Задачи в боковой панели и в календаре в свой день; задачу можно перетащить на день или время
 - Перетаскивание событий: перенос и изменение длительности, отмена по Ctrl+Z
-- Виды на день, неделю, месяц и список для Google Календаря
+- Виды «День», «Неделя», «Месяц» и «Расписание» для Google Календаря
 - Быстрое создание: «завтра 19:00 спортзал 50 мин», из любого приложения по Ctrl+Alt+Space
 - Кнопка «Подключиться» для звонков Google Meet, Zoom, Teams и других сервисов
 - Напоминания Google Календаря уведомлениями Windows со звуком на ваш выбор и, по желанию, окно поверх всех окон перед звонком
 - Виджет на рабочем столе: часы, отсчёт, месяц и ближайшие события
 - Дела на сегодня и завтра одним щелчком по значку в трее
 - Несколько аккаунтов Google в одном окне с отметкой пересечений
-- Подбор времени: видно, заняты ли гости, и когда свободны все
-- Свободные окна текстом, чтобы вставить в чат
-- Пять стилей в светлом и тёмном вариантах, свои шрифты, эффект стекла
+- Подбор времени: видно, заняты ли гости, и можно выбрать время, когда свободны все
+- Свободное время текстом, чтобы вставить в чат
+- Пять стилей в светлом и тёмном вариантах, шрифты на выбор, эффект стекла
 - Сочетания клавиш и меню команд (Ctrl+K)
 - Повторяющиеся события, гости и ответы на приглашения
-- Файл с компьютера во вложении события через Google Диск
+- Вложение файлов с компьютера через Google Диск
 - Второй часовой пояс и свой пояс у каждого события
-- Праздники 76 стран и номера недель
+- Праздники 75 стран и номера недель
 - Подписки на календари .ics
 - Без рекламы, открытый исходный код (MIT), без сети видно последнее загруженное расписание
-- Интерфейс и быстрое создание на 13 языках, включая арабский справа налево
+- Интерфейс и быстрое создание на 13 языках, включая арабский, где пишут справа налево
 
 **Search terms:** `календарь`, `виджет`, `планировщик`, `расписание`, `напоминания`, `ежедневник`, `тайм-блокинг`
 
@@ -228,8 +228,8 @@ Expected rating: 3+ / Everyone.
 4. Работа и личное в одном окне: все ваши аккаунты Google, а пересечения между ними помечены.
 5. Настройте под себя: пять стилей, у каждого светлый и тёмный вариант, и шрифты на ваш выбор.
 6. Всё с клавиатуры: Ctrl+K открывает меню команд, клавиша ? показывает все сочетания.
-7. Время, которое подойдёт всем: видно, кто занят, и можно выбрать ближайший час, когда свободны все. Своё свободное время можно отправить текстом.
-8. Ваш календарь остаётся вашим: события идут только между вашим компьютером и Google. Без рекламы, открытый исходный код, статистику можно выключить.
+7. Время, которое подойдёт всем: видно, кто занят, и можно выбрать ближайшее время, когда свободны все. Своё свободное время можно отправить текстом.
+8. Ваш календарь остаётся вашим: события передаются только между вашим компьютером и Google. Без рекламы, открытый исходный код, статистику можно выключить.
 9. Виджет на рабочем столе: часы, отсчёт до следующего события, месяц и ближайшие дела.
 10. У каждого события своя карточка: подключиться к звонку, открыть вложения, редактировать, создать копию или удалить.
 
@@ -237,8 +237,8 @@ Expected rating: 3+ / Everyone.
 
 > - Напоминание в форме события: выбирайте, когда напомнить, прямо при создании или изменении события, до пяти напоминаний на событие. О событии на весь день можно напомнить накануне в выбранное время.
 > - Звук напоминания: без звука, звук Windows, один из трёх встроенных или свой файл WAV или MP3. Выбирается в Настройках → Напоминания; у заметного напоминания теперь тоже есть звук.
-> - Уведомления о событиях теперь по умолчанию звучат звуком Windows; раньше большинство из них приходило беззвучно. Чтобы вернуть тишину, выберите «Без звука» в Настройках → Напоминания.
-> - Анонимная статистика теперь показывает, на каком шаге останавливается вход, и сообщает об ошибках и сбоях: только коды и место в коде, без текста ошибки. Её можно выключить в Настройках → Помощь.
+> - Уведомления о событиях теперь по умолчанию приходят со звуком Windows; раньше для событий без видеозвонка они приходили беззвучно. Чтобы вернуть тишину, выберите «Без звука» в Настройках → Напоминания.
+> - Анонимная статистика теперь также показывает, на каком шаге останавливается вход, и сообщает об ошибках и сбоях: только коды и место в коде, без текста ошибки. Её можно выключить в Настройках → Помощь.
 
 ## Ukrainian (uk-ua)
 
@@ -253,20 +253,20 @@ Expected rating: 3+ / Everyone.
 > Calm Calendar переносить ваш Google Календар і Google Завдання на робочий стіл Windows: без реклами й без вкладки браузера, яку треба тримати відкритою. Плани видно за днями, тижнями, місяцями або списком на чотири тижні вперед.
 >
 > ЗАВДАННЯ ПРОСТО В КАЛЕНДАРІ
-> • Google Завдання стоять у бічній панелі та на своїх днях.
-> • Завдання можна перетягнути на інший день або на час, щоб виділити під нього годину.
-> • Подію можна перетягнути на інший час або розтягнути. Ctrl+Z поверне її назад.
+> • Google Завдання видно в бічній панелі та в календарі у свій день.
+> • Завдання можна перетягнути на інший день або на час, щоб виділити на нього годину.
+> • Подію можна перетягнути на інший час або змінити її тривалість. Ctrl+Z поверне її на місце.
 >
 > ПИШІТЬ, ЯК КАЖЕТЕ
 > • «завтра 19:00 англійська 50 хв #особисте» стане подією на 50 хвилин завтра о 19:00 в календарі «Особисте».
-> • Ctrl+Alt+Space відкриває той самий рядок поверх будь-якої програми, перемикатися на календар не треба.
+> • Ctrl+Alt+Space відкриває той самий рядок поверх будь-якої програми, тож перемикатися на календар не треба.
 >
 > НЕ ПРОПУСТІТЬ ЖОДНОГО ДЗВІНКА
 > • У дзвінків Google Meet, Zoom, Teams та інших сервісів є кнопка «Приєднатися» в події, віджеті, треї та нагадуванні.
 > • Нагадування Google Календаря приходять сповіщеннями Windows. До п’яти нагадувань на подію можна додати просто у формі події.
 > • Звук на вибір: звук Windows, один із трьох вбудованих або свій файл WAV чи MP3.
-> • Якщо сповіщення легко пропустити, увімкніть невелике вікно, яке з'явиться поверх усіх вікон за хвилину до початку.
-> • Віджет на робочому столі показує годинник, відлік до наступної події, місяць і найближчі справи. Клацніть значок у треї, щоб побачити сьогодні й завтра.
+> • Якщо сповіщення легко пропустити, увімкніть невелике вікно, яке з’явиться поверх усіх вікон за хвилину до початку.
+> • Віджет на робочому столі показує годинник, відлік до наступної події, місяць і найближчі справи. Клацніть значок у треї, щоб побачити справи на сьогодні й завтра.
 >
 > РОБОТА Й ОСОБИСТЕ В ОДНОМУ ВІКНІ
 > • Кілька облікових записів Google вміщуються в одне вікно.
@@ -275,50 +275,50 @@ Expected rating: 3+ / Everyone.
 > ЧАС, ЯКИЙ ПІДІЙДЕ ВСІМ
 > • Коли ви запрошуєте гостей, видно, чи вони зайняті.
 > • «Підібрати час» покаже найближчі проміжки, коли вільні всі.
-> • Коли питають, коли ви вільні, скопіюйте вільні вікна текстом і вставте в чат.
+> • Якщо вас питають, коли ви вільні, скопіюйте свій вільний час текстом і вставте в чат.
 >
 > НА СВІЙ СМАК
-> • П'ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір.
+> • П’ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір.
 > • Більшість дій доступна з клавіатури: Ctrl+K відкриває меню команд, клавіша ? показує всі сполучення.
 >
 > ІНШІ МОЖЛИВОСТІ
-> • Час у дорозі перед подією: смуга в режимах «Тиждень» і «День». Під час пошуку вільного часу вона вважається зайнятою.
+> • Час у дорозі перед подією: смуга в режимах «Тиждень» і «День». У панелі «Вільний час» вона вважається зайнятою.
 > • Другий часовий пояс: ще одна колонка годин у режимах «Тиждень» і «День», зручно для дзвінків з іншим містом.
-> • Свята 76 країн і календарі за посиланням .ics, наприклад розклад занять чи матчів.
+> • Свята 75 країн і календарі за посиланням .ics, наприклад розклад занять чи матчів.
 > • Файл із комп’ютера можна прикріпити до події: він завантажиться на Google Диск облікового запису цієї події.
 > • На запрошення можна відповідати просто в картці події.
 >
 > ВАШ КАЛЕНДАР ЗАЛИШАЄТЬСЯ ВАШИМ
-> • Дані календаря йдуть лише між вашим комп'ютером і Google і до нас не потрапляють.
+> • Дані календаря передаються лише між вашим комп’ютером і Google і до нас не потрапляють.
 > • Доступ до завдань, файлів Диска та зайнятості гостей необов’язковий: під час входу кожен має свій прапорець.
 > • Анонімна статистика використання не містить нічого з календаря чи облікового запису. Її можна вимкнути в налаштуваннях.
 > • Без мережі застосунок показує останній завантажений розклад.
 > • Відкритий вихідний код за ліцензією MIT.
 >
-> Потрібен обліковий запис Google. Інтерфейс і швидке створення працюють 13 мовами, серед них українська, англійська, російська та білоруська.
+> Потрібен обліковий запис Google. Інтерфейс і швидке створення працюють 13 мовами: українською, російською, білоруською, англійською, іспанською, французькою, португальською, німецькою, японською, китайською, гінді, арабською та бенгальською.
 
 **Product features:**
 
-- Google Завдання в бічній панелі та на своїх днях; завдання можна перетягнути на день або час
+- Google Завдання в бічній панелі та в календарі у свій день; завдання можна перетягнути на день або час
 - Перетягування подій: перенесення й зміна тривалості, скасування через Ctrl+Z
-- Перегляд Google Календаря на день, тиждень, місяць і списком
+- Режими «День», «Тиждень», «Місяць» і «Розклад» для Google Календаря
 - Швидке створення: «завтра 19:00 спортзал 50 хв», з будь-якої програми через Ctrl+Alt+Space
 - Кнопка «Приєднатися» для дзвінків Google Meet, Zoom, Teams та інших сервісів
 - Нагадування Google Календаря сповіщеннями Windows зі звуком на ваш вибір і, за бажанням, вікно поверх усіх вікон перед дзвінком
 - Віджет на робочому столі: годинник, відлік, місяць і найближчі події
 - Справи на сьогодні й завтра одним клацанням значка в треї
 - Кілька облікових записів Google в одному вікні з позначкою перетинів
-- Підбір часу: видно, чи зайняті гості, і коли вільні всі
-- Вільні вікна текстом, щоб вставити в чат
-- П'ять стилів у світлому й темному варіантах, свої шрифти, ефект скла
+- Підбір часу: видно, чи зайняті гості, і можна вибрати час, коли вільні всі
+- Вільний час текстом, щоб вставити в чат
+- П’ять стилів у світлому й темному варіантах, шрифти на вибір, ефект скла
 - Сполучення клавіш і меню команд (Ctrl+K)
 - Повторювані події, гості й відповіді на запрошення
-- Файл із комп’ютера у вкладенні події через Google Диск
+- Вкладення файлів із комп’ютера через Google Диск
 - Другий часовий пояс і свій пояс у кожної події
-- Свята 76 країн і номери тижнів
+- Свята 75 країн і номери тижнів
 - Підписки на календарі .ics
 - Без реклами, відкритий вихідний код (MIT), без мережі видно останній завантажений розклад
-- Інтерфейс і швидке створення 13 мовами, серед них арабська справа наліво
+- Інтерфейс і швидке створення 13 мовами, зокрема арабською, де пишуть справа наліво
 
 **Search terms:** `календар`, `віджет`, `планувальник`, `розклад`, `нагадування`, `щоденник`, `тайм-блокінг`
 
@@ -326,12 +326,12 @@ Expected rating: 3+ / Everyone.
 
 1. Google Календар і Завдання на робочому столі Windows. Перетягніть завдання у свій день, а найближчу подію тримайте у віджеті на робочому столі.
 2. Пишіть, як кажете: натисніть сполучення клавіш поверх будь-якого вікна, введіть один рядок і натисніть Enter. Працює 13 мовами.
-3. Не пропустіть жодного дзвінка: за хвилину до початку поверх усіх вікон з'явиться невелике вікно з кнопкою «Приєднатися». Нагадування приходять, навіть коли календар згорнуто в трей.
+3. Не пропустіть жодного дзвінка: за хвилину до початку поверх усіх вікон з’явиться невелике вікно з кнопкою «Приєднатися». Нагадування приходять, навіть коли календар згорнуто в трей.
 4. Робота й особисте в одному вікні: усі ваші облікові записи Google, а перетини між ними позначено.
-5. На свій смак: п'ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір.
+5. На свій смак: п’ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір.
 6. Усе з клавіатури: Ctrl+K відкриває меню команд, клавіша ? показує всі сполучення.
-7. Час, який підійде всім: видно, хто зайнятий, і можна вибрати найближчу годину, коли вільні всі. Свій вільний час можна надіслати текстом.
-8. Ваш календар залишається вашим: події йдуть лише між вашим комп'ютером і Google. Без реклами, відкритий вихідний код, статистику можна вимкнути.
+7. Час, який підійде всім: видно, хто зайнятий, і можна вибрати найближчий час, коли вільні всі. Свій вільний час можна надіслати текстом.
+8. Ваш календар залишається вашим: події передаються лише між вашим комп’ютером і Google. Без реклами, відкритий вихідний код, статистику можна вимкнути.
 9. Віджет на робочому столі: годинник, відлік до наступної події, місяць і найближчі справи.
 10. Кожна подія має свою картку: приєднатися до дзвінка, відкрити вкладення, редагувати, створити копію або видалити.
 
@@ -339,8 +339,8 @@ Expected rating: 3+ / Everyone.
 
 > - Нагадування у формі події: обирайте, коли нагадати, просто під час створення або зміни події, до п’яти нагадувань на подію. Про подію на весь день можна нагадати напередодні у вибраний час.
 > - Звук нагадування: без звуку, звук Windows, один із трьох вбудованих або свій файл WAV чи MP3. Обирається в Налаштуваннях → Нагадування; помітне нагадування тепер теж має звук.
-> - Сповіщення про події тепер за замовчуванням звучать звуком Windows; раніше більшість із них надходила беззвучно. Щоб повернути тишу, оберіть «Без звуку» в Налаштуваннях → Нагадування.
-> - Анонімна статистика тепер показує, на якому кроці зупиняється вхід, і повідомляє про помилки та збої: лише коди й місце в коді, без тексту помилки. Її можна вимкнути в Налаштуваннях → Допомога.
+> - Сповіщення про події тепер за замовчуванням надходять зі звуком Windows; раніше для подій без відеодзвінка вони надходили беззвучно. Щоб повернути тишу, оберіть «Без звуку» в Налаштуваннях → Нагадування.
+> - Анонімна статистика тепер також показує, на якому кроці зупиняється вхід, і повідомляє про помилки та збої: лише коди й місце в коді, без тексту помилки. Її можна вимкнути в Налаштуваннях → Допомога.
 
 ## Belarusian (be-by)
 
@@ -355,20 +355,20 @@ Expected rating: 3+ / Everyone.
 > Calm Calendar пераносіць ваш Google Каляндар і Google Задачы на працоўны стол Windows: без рэкламы і без укладкі браўзера, якую трэба трымаць адкрытай. Планы відаць па днях, тыднях, месяцах або спісам на чатыры тыдні наперад.
 >
 > ЗАДАЧЫ ПРОСТА Ў КАЛЕНДАРЫ
-> • Google Задачы стаяць у бакавой панэлі і на сваіх днях.
-> • Задачу можна перацягнуць на іншы дзень або на час, каб заняць пад яе гадзіну.
-> • Падзею можна перацягнуць на іншы час або расцягнуць. Ctrl+Z верне яе назад.
+> • Google Задачы відаць у бакавой панэлі і ў календары ў свой дзень.
+> • Задачу можна перацягнуць на іншы дзень або на час, каб адвесці на яе гадзіну.
+> • Падзею можна перацягнуць на іншы час або змяніць яе працягласць. Ctrl+Z верне яе на месца.
 >
 > ПІШЫЦЕ, ЯК КАЖАЦЕ
 > • «заўтра 19:00 англійская 50 хв #асабістае» стане падзеяй на 50 хвілін заўтра а 19:00 у календары «Асабістае».
-> • Ctrl+Alt+Space адкрывае той самы радок паверх любой праграмы, пераключацца на каляндар не трэба.
+> • Ctrl+Alt+Space адкрывае той самы радок паверх любой праграмы, таму пераключацца на каляндар не трэба.
 >
 > НЕ ПРАПУСЦІЦЕ НІВОДНАГА ЗВАНКА
 > • У званкоў Google Meet, Zoom, Teams і іншых сэрвісаў ёсць кнопка «Падключыцца» ў падзеі, віджэце, трэі і напаміне.
-> • Напаміны Google Календара прыходзяць апавяшчэннямі Windows. Да пяці напамінаў на падзею можна дадаць адразу ў форме падзеі.
+> • Напаміны Google Календара прыходзяць апавяшчэннямі Windows. Да пяці напамінаў на падзею можна дадаць проста ў форме падзеі.
 > • Гук на выбар: гук Windows, адзін з трох убудаваных або свой файл WAV ці MP3.
-> • Калі апавяшчэнні лёгка прапусціць, уключыце невялікае акно, якое з'явіцца паверх усіх вокнаў за хвіліну да пачатку.
-> • Віджэт на працоўным стале паказвае гадзіннік, адлік да наступнай падзеі, месяц і бліжэйшыя справы. Пстрычка па значку ў трэі пакажа сёння і заўтра.
+> • Калі апавяшчэнні лёгка прапусціць, уключыце невялікае акно, якое з’явіцца паверх усіх вокнаў за хвіліну да пачатку.
+> • Віджэт на працоўным стале паказвае гадзіннік, адлік да наступнай падзеі, месяц і бліжэйшыя справы. Пстрычка па значку ў трэі пакажа справы на сёння і заўтра.
 >
 > ПРАЦА І АСАБІСТАЕ Ў АДНЫМ АКНЕ
 > • Некалькі ўліковых запісаў Google змяшчаюцца ў адно акно.
@@ -377,50 +377,50 @@ Expected rating: 3+ / Everyone.
 > ЧАС, ЯКІ ПАДЫДЗЕ ЎСІМ
 > • Калі вы запрашаеце гасцей, відаць, ці занятыя яны.
 > • «Падабраць час» пакажа бліжэйшыя прамежкі, калі вольныя ўсе.
-> • Калі пытаюцца, калі вы вольныя, скапіюйце вольныя вокны тэкстам і ўстаўце ў чат.
+> • Калі вас пытаюцца, калі вы вольныя, скапіюйце свой вольны час тэкстам і ўстаўце ў чат.
 >
 > НА СВОЙ ГУСТ
 > • Пяць стыляў, у кожнага светлы і цёмны варыянт, і шрыфты на ваш выбар.
 > • Большасць дзеянняў даступная з клавіятуры: Ctrl+K адкрывае меню каманд, клавіша ? паказвае ўсе спалучэнні.
 >
 > ІНШЫЯ МАГЧЫМАСЦІ
-> • Час у дарозе перад падзеяй: паласа ў выглядах «Тыдзень» і «Дзень». Пры пошуку вольнага часу яна лічыцца занятай.
+> • Час у дарозе перад падзеяй: паласа ў выглядах «Тыдзень» і «Дзень». У панэлі «Вольны час» яна лічыцца занятай.
 > • Другі часавы пояс: яшчэ адна калонка гадзін у выглядах «Тыдзень» і «Дзень», зручна для званкоў з іншым горадам.
-> • Святы 76 краін і календары па спасылцы .ics, напрыклад расклад заняткаў або матчаў.
-> • Файл з камп’ютара можна прымацаваць да падзеі: ён загрузіцца ў Google Дыск уліковага запісу гэтай падзеі.
+> • Святы 75 краін і календары па спасылцы .ics, напрыклад расклад заняткаў або матчаў.
+> • Файл з камп’ютара можна прымацаваць да падзеі: ён загрузіцца на Google Дыск уліковага запісу гэтай падзеі.
 > • На запрашэнні можна адказваць проста ў картцы падзеі.
 >
 > ВАШ КАЛЯНДАР ЗАСТАЕЦЦА ВАШЫМ
-> • Даныя календара ідуць толькі паміж вашым камп'ютарам і Google і да нас не трапляюць.
+> • Даныя календара перадаюцца толькі паміж вашым камп’ютарам і Google і да нас не трапляюць.
 > • Доступ да задач, файлаў Дыска і занятасці гасцей неабавязковы: пры ўваходзе ў кожнага свая птушка.
 > • Ананімная статыстыка выкарыстання не змяшчае нічога з календара і ўліковага запісу. Яе можна выключыць у наладах.
 > • Без сеткі праграма паказвае апошні загружаны расклад.
 > • Адкрыты зыходны код на ўмовах ліцэнзіі MIT.
 >
-> Патрэбны ўліковы запіс Google. Інтэрфейс і хуткае стварэнне працуюць на 13 мовах, сярод іх беларуская, англійская, руская і ўкраінская.
+> Патрэбны ўліковы запіс Google. Інтэрфейс і хуткае стварэнне працуюць на 13 мовах: беларускай, рускай, украінскай, англійскай, іспанскай, французскай, партугальскай, нямецкай, японскай, кітайскай, хіндзі, арабскай і бенгальскай.
 
 **Product features:**
 
-- Google Задачы ў бакавой панэлі і на сваіх днях; задачу можна перацягнуць на дзень або час
+- Google Задачы ў бакавой панэлі і ў календары ў свой дзень; задачу можна перацягнуць на дзень або час
 - Перацягванне падзей: перанос і змена працягласці, адмена праз Ctrl+Z
-- Прагляд Google Календара на дзень, тыдзень, месяц і спісам
+- Выгляды «Дзень», «Тыдзень», «Месяц» і «Расклад» для Google Календара
 - Хуткае стварэнне: «заўтра 19:00 спартзала 50 хв», з любой праграмы праз Ctrl+Alt+Space
 - Кнопка «Падключыцца» для званкоў Google Meet, Zoom, Teams і іншых сэрвісаў
 - Напаміны Google Календара апавяшчэннямі Windows з гукам на ваш выбар і, па жаданні, акно паверх усіх вокнаў перад званком
 - Віджэт на працоўным стале: гадзіннік, адлік, месяц і бліжэйшыя падзеі
 - Справы на сёння і заўтра адной пстрычкай па значку ў трэі
 - Некалькі ўліковых запісаў Google у адным акне з адзнакай перасячэнняў
-- Падбор часу: відаць, ці занятыя госці, і калі вольныя ўсе
-- Вольныя вокны тэкстам, каб уставіць у чат
-- Пяць стыляў у светлым і цёмным варыянтах, свае шрыфты, эфект шкла
+- Падбор часу: відаць, ці занятыя госці, і можна выбраць час, калі вольныя ўсе
+- Вольны час тэкстам, каб уставіць у чат
+- Пяць стыляў у светлым і цёмным варыянтах, шрыфты на выбар, эфект шкла
 - Спалучэнні клавіш і меню каманд (Ctrl+K)
 - Паўтаральныя падзеі, госці і адказы на запрашэнні
-- Файл з камп’ютара ва ўкладанні падзеі праз Google Дыск
+- Далучэнне файлаў з камп’ютара праз Google Дыск
 - Другі часавы пояс і свой пояс у кожнай падзеі
-- Святы 76 краін і нумары тыдняў
+- Святы 75 краін і нумары тыдняў
 - Падпіскі на календары .ics
 - Без рэкламы, адкрыты зыходны код (MIT), без сеткі відаць апошні загружаны расклад
-- Інтэрфейс і хуткае стварэнне на 13 мовах, сярод іх арабская справа налева
+- Інтэрфейс і хуткае стварэнне на 13 мовах, у тым ліку арабскай, дзе пішуць справа налева
 
 **Search terms:** `каляндар`, `віджэт`, `планавальнік`, `расклад`, `напаміны`, `задачы`, `планаванне часу`
 
@@ -428,21 +428,21 @@ Expected rating: 3+ / Everyone.
 
 1. Google Каляндар і Задачы на працоўным стале Windows. Перацягніце задачу ў свой дзень, а бліжэйшую падзею трымайце ў віджэце на працоўным стале.
 2. Пішыце, як кажаце: націсніце спалучэнне клавіш паверх любога акна, увядзіце адзін радок і націсніце Enter. Працуе на 13 мовах.
-3. Не прапусціце ніводнага званка: за хвіліну да пачатку паверх усіх вокнаў з'явіцца невялікае акно з кнопкай «Падключыцца». Напаміны прыходзяць, нават калі каляндар згорнуты ў трэй.
+3. Не прапусціце ніводнага званка: за хвіліну да пачатку паверх усіх вокнаў з’явіцца невялікае акно з кнопкай «Падключыцца». Напаміны прыходзяць, нават калі каляндар згорнуты ў трэй.
 4. Праца і асабістае ў адным акне: усе вашы ўліковыя запісы Google, а перасячэнні паміж імі пазначаны.
 5. На свой густ: пяць стыляў, у кожнага светлы і цёмны варыянт, і шрыфты на ваш выбар.
 6. Усё з клавіятуры: Ctrl+K адкрывае меню каманд, клавіша ? паказвае ўсе спалучэнні.
-7. Час, які падыдзе ўсім: відаць, хто заняты, і можна выбраць бліжэйшую гадзіну, калі вольныя ўсе. Свой вольны час можна адправіць тэкстам.
-8. Ваш каляндар застаецца вашым: падзеі ідуць толькі паміж вашым камп'ютарам і Google. Без рэкламы, адкрыты зыходны код, статыстыку можна выключыць.
+7. Час, які падыдзе ўсім: відаць, хто заняты, і можна выбраць бліжэйшы час, калі вольныя ўсе. Свой вольны час можна адправіць тэкстам.
+8. Ваш каляндар застаецца вашым: падзеі перадаюцца толькі паміж вашым камп’ютарам і Google. Без рэкламы, адкрыты зыходны код, статыстыку можна выключыць.
 9. Віджэт на працоўным стале: гадзіннік, адлік да наступнай падзеі, месяц і бліжэйшыя справы.
 10. У кожнай падзеі свая картка: падключыцца да званка, адкрыць далучэнні, рэдагаваць, стварыць копію або выдаліць.
 
 **What's new in this version:**
 
-> - Напамін у форме падзеі: выбірайце, калі нагадаць, адразу пры стварэнні або змене падзеі, да пяці напамінаў на падзею. Пра падзею на ўвесь дзень можна нагадаць напярэдадні ў выбраны час.
+> - Напамін у форме падзеі: выбірайце, калі нагадаць, проста пры стварэнні або змене падзеі, да пяці напамінаў на падзею. Пра падзею на ўвесь дзень можна нагадаць напярэдадні ў выбраны час.
 > - Гук напаміну: без гуку, гук Windows, адзін з трох убудаваных або свой файл WAV ці MP3. Выбіраецца ў Наладах → Напаміны; прыкметны напамін цяпер таксама мае гук.
-> - Апавяшчэнні пра падзеі цяпер па змаўчанні гучаць гукам Windows; раней большасць з іх прыходзіла бязгучна. Каб вярнуць цішыню, выберыце «Без гуку» ў Наладах → Напаміны.
-> - Ананімная статыстыка цяпер паказвае, на якім кроку спыняецца ўваход, і паведамляе пра памылкі і збоі: толькі коды і месца ў кодзе, без тэксту памылкі. Яе можна выключыць у Наладах → Дапамога.
+> - Апавяшчэнні пра падзеі цяпер па змаўчанні прыходзяць з гукам Windows; раней для падзей без відэазванка яны прыходзілі бязгучна. Каб вярнуць цішыню, выберыце «Без гуку» ў Наладах → Напаміны.
+> - Ананімная статыстыка цяпер таксама паказвае, на якім кроку спыняецца ўваход, і паведамляе пра памылкі і збоі: толькі коды і месца ў кодзе, без тэксту памылкі. Яе можна выключыць у Наладах → Дапамога.
 
 ## Spanish (es-es)
 
@@ -450,7 +450,7 @@ Expected rating: 3+ / Everyone.
 
 **Short description:**
 
-> Tu Google Calendar y Google Tasks en una app de Windows sin anuncios. Añade eventos escribiendo como hablas desde cualquier aplicación y recibe recordatorios difíciles de pasar por alto.
+> Tu Google Calendar y Google Tasks en una app de Windows sin anuncios. Añade eventos desde cualquier aplicación escribiendo como hablas y recibe recordatorios difíciles de pasar por alto.
 
 **Description:**
 
@@ -458,7 +458,7 @@ Expected rating: 3+ / Everyone.
 >
 > TUS TAREAS EN TU SEMANA
 > • Tus tareas de Google Tasks están en el panel lateral y en su día.
-> • Arrastra una tarea a otro día, o a una hora para reservarle una hora entera.
+> • Arrastra una tarea a otro día, o suéltala sobre una hora para reservarle 60 minutos.
 > • Arrastra un evento para moverlo o cambiar su duración. Ctrl+Z lo devuelve a su sitio.
 >
 > ESCRÍBELO COMO LO DIRÍAS
@@ -478,7 +478,7 @@ Expected rating: 3+ / Everyone.
 >
 > ENCUENTRA UNA HORA PARA TODOS
 > • Al invitar a alguien ves si está ocupado.
-> • «Buscar una hora» muestra los próximos momentos en los que todos están libres.
+> • «Buscar una hora» muestra las horas más cercanas en las que todos están libres.
 > • Cuando alguien te pregunte cuándo estás libre, copia tus huecos libres como texto y pégalos en el chat.
 >
 > A TU GUSTO
@@ -486,9 +486,9 @@ Expected rating: 3+ / Everyone.
 > • Casi todo se puede hacer con el teclado: Ctrl+K abre el menú de comandos y ? muestra todos los atajos.
 >
 > MÁS FUNCIONES
-> • Tiempo de viaje antes de un evento: una franja en las vistas de semana y día que cuenta como ocupada cuando buscas un hueco libre.
+> • Tiempo de viaje antes de un evento: una franja en las vistas de semana y día que cuenta como ocupada en el panel «Tiempo libre».
 > • Segunda zona horaria: una columna de horas más en las vistas de semana y día, útil para llamadas con otra ciudad.
-> • Festivos de 76 países y calendarios por enlace .ics, como un horario de clases o un calendario de partidos.
+> • Festivos de 75 países y calendarios por enlace .ics, como un horario de clases o un calendario de partidos.
 > • Adjunta a un evento un archivo de tu equipo: se sube al Google Drive de la cuenta de ese evento.
 > • Responde a las invitaciones directamente en la ficha del evento.
 >
@@ -512,14 +512,14 @@ Expected rating: 3+ / Everyone.
 - Widget de escritorio con reloj, cuenta atrás, mes y próximos eventos
 - Hoy y mañana con un clic en el icono de la bandeja
 - Varias cuentas de Google en una ventana, con los solapamientos marcados
-- Buscar una hora: ve si los invitados están ocupados y elige una hora en la que todos estén libres
+- Buscar una hora: comprueba si los invitados están ocupados y elige una hora en la que todos estén libres
 - Copia tus huecos libres como texto para pegarlos en un chat
-- Cinco estilos en claro y oscuro, tus propias fuentes, efecto cristal
+- Cinco estilos en claro y oscuro, fuentes a elegir, efecto cristal
 - Atajos de teclado y menú de comandos (Ctrl+K)
 - Eventos periódicos, invitados y respuestas a invitaciones
 - Adjunta un archivo del equipo a través de Google Drive
 - Segunda zona horaria y zona horaria propia para cada evento
-- Festivos de 76 países y números de semana
+- Festivos de 75 países y números de semana
 - Suscripciones a calendarios .ics
 - Sin anuncios, código abierto (MIT); sin conexión muestra la última agenda cargada
 - Interfaz y creación rápida en 13 idiomas, incluido el árabe de derecha a izquierda
@@ -534,7 +534,7 @@ Expected rating: 3+ / Everyone.
 4. Trabajo y vida personal en una ventana: todas tus cuentas de Google, con los solapamientos entre ellas marcados.
 5. A tu gusto: cinco estilos, cada uno en claro y oscuro, y las fuentes que prefieras.
 6. Todo desde el teclado: Ctrl+K abre el menú de comandos y ? muestra todos los atajos.
-7. Encuentra una hora para todos: mira quién está ocupado y elige la hora más próxima en la que todos estén libres. Comparte tus huecos libres como texto.
+7. Encuentra una hora para todos: mira quién está ocupado y elige el momento más cercano en el que todos estén libres. Comparte tus huecos libres como texto.
 8. Tu calendario sigue siendo tuyo: los eventos solo viajan entre tu PC y Google. Sin anuncios, código abierto y estadísticas que puedes desactivar.
 9. Widget de escritorio con un reloj, la cuenta atrás hasta tu próximo evento, el mes y lo que viene después.
 10. Una ficha para cada evento: únete a la llamada, abre los adjuntos, edita, duplica o elimina.
@@ -543,7 +543,7 @@ Expected rating: 3+ / Everyone.
 
 > - Recordatorio en el formulario del evento: elige cuándo quieres el recordatorio al crear o editar un evento, hasta cinco recordatorios por evento. Un evento de todo el día puede avisarte el día anterior, a la hora que elijas.
 > - Sonido del recordatorio: sin sonido, el sonido de Windows, uno de los tres incluidos o tu propio archivo WAV o MP3. Se elige en Ajustes → Recordatorios; el aviso destacado ahora también suena.
-> - Las notificaciones de eventos ahora suenan con el sonido de Windows de forma predeterminada; antes, la mayoría eran silenciosas. Para que no suenen, elige «Sin sonido» en Ajustes → Recordatorios.
+> - Las notificaciones de eventos ahora suenan con el sonido de Windows de forma predeterminada; antes, las de eventos sin videollamada eran silenciosas. Para que no suenen, elige «Sin sonido» en Ajustes → Recordatorios.
 > - Las estadísticas de uso anónimas ahora muestran en qué paso se detiene el inicio de sesión e informan de errores y cierres inesperados: solo códigos y el lugar en el código, nunca el texto del error. Puedes desactivarlas en Ajustes → Ayuda.
 
 ## French (fr-fr)
@@ -556,21 +556,21 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
-> Calm Calendar installe votre Google Agenda et Google Tasks sur le bureau Windows, sans publicité et sans onglet de navigateur à garder ouvert. Consultez votre emploi du temps par jour, semaine ou mois, ou sous forme de liste des quatre prochaines semaines.
+> Calm Calendar affiche votre Google Agenda et Google Tasks sur le bureau Windows, sans publicité et sans onglet de navigateur à garder ouvert. Consultez votre emploi du temps par jour, semaine ou mois, ou sous forme de liste des quatre prochaines semaines.
 >
 > VOS TÂCHES DANS VOTRE SEMAINE
 > • Vos tâches Google Tasks sont dans le panneau latéral et à leur date.
-> • Faites glisser une tâche sur un autre jour, ou sur une heure pour lui réserver une heure.
+> • Faites glisser une tâche sur un autre jour, ou sur un créneau horaire pour lui réserver une heure.
 > • Faites glisser un événement pour le déplacer ou changer sa durée. Ctrl+Z le remet en place.
 >
 > ÉCRIVEZ COMME VOUS PARLEZ
-> • « demain 19h cours d’anglais 50 min #perso » devient un événement de 50 minutes demain à 19h dans votre agenda Perso.
+> • « demain 19h cours d’anglais 50 min #perso » devient un événement de 50 minutes demain à 19h dans votre agenda Perso.
 > • Ctrl+Alt+Space ouvre la même ligne par-dessus n’importe quelle application, sans passer par l’agenda.
 >
 > NE RATEZ PLUS AUCUN APPEL
 > • Les appels Google Meet, Zoom, Teams et autres ont un bouton Rejoindre dans l’événement, le widget, la zone de notification et le rappel.
 > • Les rappels de Google Agenda arrivent sous forme de notifications Windows. Réglez jusqu’à cinq rappels par événement directement dans le formulaire de l’événement.
-> • Choisissez le son : celui de Windows, l’un des trois sons intégrés ou votre propre fichier WAV ou MP3.
+> • Choisissez le son : celui de Windows, l’un des trois sons intégrés ou votre propre fichier WAV ou MP3.
 > • Si vous ratez souvent les notifications, activez une petite fenêtre qui s’affiche au-dessus de tout une minute avant le début.
 > • Le widget de bureau affiche une horloge, un compte à rebours jusqu’au prochain événement, le mois et les événements à venir. Un clic sur l’icône de la zone de notification montre aujourd’hui et demain.
 >
@@ -580,50 +580,50 @@ Expected rating: 3+ / Everyone.
 >
 > TROUVEZ LE BON CRÉNEAU
 > • Quand vous invitez quelqu’un, vous voyez s’il est occupé.
-> • « Trouver un créneau » propose les prochains moments où tout le monde est libre.
+> • « Trouver un créneau » propose les prochains moments où tout le monde est libre.
 > • Quand on vous demande vos disponibilités, copiez vos créneaux libres en texte et collez-les dans la discussion.
 >
 > À VOTRE IMAGE
 > • Cinq styles, chacun en clair et en sombre, et les polices de votre choix.
-> • La plupart des actions passent par le clavier : Ctrl+K ouvre le menu des commandes, ? affiche tous les raccourcis.
+> • La plupart des actions passent par le clavier : Ctrl+K ouvre le menu des commandes, ? affiche tous les raccourcis.
 >
-> PLUS DE FONCTIONS
-> • Temps de trajet avant un événement : une bande dans les vues semaine et jour, comptée comme occupée quand vous cherchez un créneau libre.
-> • Deuxième fuseau horaire : une colonne d’heures en plus dans les vues semaine et jour, pratique pour les appels avec une autre ville.
-> • Jours fériés de 76 pays et agendas par lien .ics, comme un emploi du temps de cours ou un calendrier de matchs.
-> • Joignez à un événement un fichier de votre ordinateur : il est importé dans le Google Drive du compte de cet événement.
+> AUTRES FONCTIONS
+> • Temps de trajet avant un événement : une bande dans les vues semaine et jour, comptée comme occupée dans le panneau « Temps libre ».
+> • Deuxième fuseau horaire : une colonne d’heures en plus dans les vues semaine et jour, pratique pour les appels avec une autre ville.
+> • Jours fériés de 75 pays et agendas par lien .ics, comme un emploi du temps de cours ou un calendrier de matchs.
+> • Joignez à un événement un fichier de votre ordinateur : il est importé dans le Google Drive du compte de cet événement.
 > • Répondez aux invitations directement dans la fiche de l’événement.
 >
-> VOTRE AGENDA RESTE À VOUS
+> VOTRE AGENDA RESTE LE VÔTRE
 > • Les données de votre agenda ne circulent qu’entre votre PC et Google et ne nous parviennent jamais.
-> • L’accès aux tâches, aux fichiers Drive et aux disponibilités des invités est facultatif : chacun a sa case à la connexion.
-> • Les statistiques d’utilisation anonymes ne contiennent rien de votre agenda ni de votre compte. Vous pouvez les désactiver dans les paramètres.
+> • L’accès aux tâches, aux fichiers Drive et aux disponibilités des invités est facultatif : chacun a sa case à la connexion.
+> • Les statistiques d’utilisation anonymes ne contiennent rien de votre agenda ni de votre compte. Vous pouvez les désactiver dans Paramètres.
 > • Hors ligne, l’application affiche le dernier emploi du temps chargé.
 > • Open source, sous licence MIT.
 >
-> Un compte Google est nécessaire. L’interface et l’ajout rapide fonctionnent en 13 langues : français, anglais, espagnol, portugais, allemand, russe, ukrainien, biélorusse, japonais, chinois, hindi, arabe et bengali.
+> Un compte Google est nécessaire. L’interface et l’ajout rapide fonctionnent en 13 langues : français, anglais, espagnol, portugais, allemand, russe, ukrainien, biélorusse, japonais, chinois, hindi, arabe et bengali.
 
 **Product features:**
 
-- Google Tasks dans le panneau latéral et à leur date ; glissez une tâche sur un jour ou une heure
-- Glisser un événement pour le déplacer ou changer sa durée, annuler avec Ctrl+Z
+- Google Tasks dans le panneau latéral et à leur date ; faites glisser une tâche sur un jour ou une heure
+- Faites glisser un événement pour le déplacer ou changer sa durée, annulez avec Ctrl+Z
 - Vues jour, semaine, mois et planning de votre Google Agenda
-- Ajout rapide : « demain 19h sport 50 min », aussi par-dessus n’importe quelle application avec Ctrl+Alt+Space
+- Ajout rapide : « demain 19h sport 50 min », aussi par-dessus n’importe quelle application avec Ctrl+Alt+Space
 - Bouton Rejoindre pour les appels Google Meet, Zoom, Teams et autres
 - Rappels de Google Agenda en notifications Windows avec le son de votre choix, et alerte facultative au-dessus de toutes les fenêtres avant un appel
 - Widget de bureau avec horloge, compte à rebours, mois et événements à venir
 - Aujourd’hui et demain d’un clic sur l’icône de la zone de notification
 - Plusieurs comptes Google dans une fenêtre, chevauchements signalés
-- Trouver un créneau : voyez si les invités sont occupés et choisissez un moment où tout le monde est libre
-- Créneaux libres en texte, à coller dans une discussion
-- Cinq styles en clair et en sombre, vos polices, effet verre
+- Trouver un créneau : voyez si les invités sont occupés et choisissez un moment où tout le monde est libre
+- Copiez vos créneaux libres en texte pour les coller dans une discussion
+- Cinq styles en clair et en sombre, polices au choix, effet verre
 - Raccourcis clavier et menu des commandes (Ctrl+K)
 - Événements récurrents, invités et réponses aux invitations
 - Joignez un fichier de votre ordinateur via Google Drive
 - Deuxième fuseau horaire et fuseau propre à chaque événement
-- Jours fériés de 76 pays et numéros de semaine
+- Jours fériés de 75 pays et numéros de semaine
 - Abonnements à des agendas .ics
-- Sans publicité, open source (MIT), avec le dernier emploi du temps chargé hors ligne
+- Sans publicité, open source (MIT), fonctionne hors ligne avec le dernier emploi du temps chargé
 - Interface et ajout rapide en 13 langues, dont l’arabe, écrit de droite à gauche
 
 **Search terms:** `agenda`, `calendrier`, `widget de bureau`, `planning`, `rappels`, `emploi du temps`, `time blocking`
@@ -631,22 +631,22 @@ Expected rating: 3+ / Everyone.
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Agenda et Google Tasks sur votre bureau Windows. Glissez une tâche dans votre journée et gardez le prochain événement sous les yeux dans un widget de bureau.
-2. Écrivez comme vous parlez : appuyez sur le raccourci par-dessus n’importe quelle fenêtre, tapez une ligne et appuyez sur Entrée. Fonctionne en 13 langues.
-3. Ne ratez plus aucun appel : une minute avant, une petite fenêtre avec Rejoindre s’affiche au-dessus de tout. Les rappels arrivent même quand l’agenda est dans la zone de notification.
-4. Pro et perso dans une seule fenêtre : tous vos comptes Google, et les chevauchements entre eux sont signalés.
-5. À votre image : cinq styles, chacun en clair et en sombre, et les polices de votre choix.
-6. Tout au clavier : Ctrl+K ouvre le menu des commandes, ? affiche tous les raccourcis.
-7. Trouvez le bon créneau : voyez qui est occupé et choisissez l’heure la plus proche où tout le monde est libre. Partagez vos créneaux libres en texte.
-8. Votre agenda reste à vous : les événements ne circulent qu’entre votre PC et Google. Sans publicité, open source, statistiques désactivables.
+2. Écrivez comme vous parlez : appuyez sur le raccourci par-dessus n’importe quelle fenêtre, tapez une ligne et appuyez sur Entrée. Fonctionne en 13 langues.
+3. Ne ratez plus aucun appel : une minute avant, une petite fenêtre avec Rejoindre s’affiche au-dessus de tout. Les rappels arrivent même quand l’agenda est dans la zone de notification.
+4. Pro et perso dans une seule fenêtre : tous vos comptes Google, et les chevauchements entre eux sont signalés.
+5. À votre image : cinq styles, chacun en clair et en sombre, et les polices de votre choix.
+6. Tout au clavier : Ctrl+K ouvre le menu des commandes, ? affiche tous les raccourcis.
+7. Trouvez le bon créneau : voyez qui est occupé et choisissez le moment le plus proche où tout le monde est libre. Partagez vos créneaux libres en texte.
+8. Votre agenda reste le vôtre : les événements ne circulent qu’entre votre PC et Google. Sans publicité, open source, statistiques désactivables.
 9. Widget de bureau avec une horloge, un compte à rebours jusqu’au prochain événement, le mois et les événements à venir.
-10. Une fiche pour chaque événement : rejoindre l’appel, ouvrir les pièces jointes, modifier, dupliquer ou supprimer.
+10. Une fiche pour chaque événement : rejoindre l’appel, ouvrir les pièces jointes, modifier, dupliquer ou supprimer.
 
 **What's new in this version:**
 
-> - Rappel dans le formulaire de l’événement : choisissez quand être prévenu au moment de créer ou de modifier un événement, jusqu’à cinq rappels par événement. Un événement sur toute la journée peut vous prévenir la veille, à l’heure de votre choix.
-> - Son du rappel : aucun son, le son de Windows, l’un des trois sons intégrés ou votre propre fichier WAV ou MP3. À choisir dans Paramètres → Rappels ; l’alerte bien visible a désormais un son elle aussi.
-> - Les notifications d’événements jouent désormais le son de Windows par défaut ; auparavant, la plupart étaient silencieuses. Pour qu’elles restent silencieuses, choisissez « Aucun son » dans Paramètres → Rappels.
-> - Les statistiques d’utilisation anonymes indiquent désormais à quelle étape une connexion s’arrête et signalent les erreurs et les plantages : seulement des codes et l’endroit dans le code, jamais le texte de l’erreur. Vous pouvez les désactiver dans Paramètres → Aide.
+> - Rappel dans le formulaire de l’événement : choisissez quand être prévenu au moment de créer ou de modifier un événement, jusqu’à cinq rappels par événement. Un événement d’une journée entière peut vous prévenir la veille, à l’heure de votre choix.
+> - Son du rappel : aucun son, le son de Windows, l’un des trois sons intégrés ou votre propre fichier WAV ou MP3. À choisir dans Paramètres → Rappels ; l’alerte bien visible a désormais un son elle aussi.
+> - Les notifications d’événements jouent désormais le son de Windows par défaut ; auparavant, celles des événements sans visioconférence étaient silencieuses. Pour qu’elles restent silencieuses, choisissez « Aucun son » dans Paramètres → Rappels.
+> - Les statistiques d’utilisation anonymes indiquent désormais à quelle étape une connexion s’arrête et signalent les erreurs et les plantages : seulement des codes et l’endroit dans le code, jamais le texte de l’erreur. Vous pouvez les désactiver dans Paramètres → Aide.
 
 ## Portuguese, Brazil (pt-br)
 
@@ -662,11 +662,11 @@ Expected rating: 3+ / Everyone.
 >
 > SUAS TAREFAS NA SUA SEMANA
 > • Suas tarefas do Google Tarefas ficam no painel lateral e no dia de cada uma.
-> • Arraste uma tarefa para outro dia, ou para um horário para reservar uma hora para ela.
+> • Arraste uma tarefa para outro dia, ou solte-a em um horário para reservar uma hora para ela.
 > • Arraste um evento para movê-lo ou mudar a duração. Ctrl+Z o coloca de volta.
 >
 > ESCREVA DO JEITO QUE VOCÊ FALA
-> • "amanhã 19h aula de inglês 50 min #pessoal" vira um evento de 50 minutos amanhã às 19h na sua agenda Pessoal.
+> • “amanhã 19h aula de inglês 50 min #pessoal” vira um evento de 50 minutos amanhã às 19h na sua agenda Pessoal.
 > • Ctrl+Alt+Space abre a mesma linha por cima de qualquer aplicativo, sem trocar para a agenda.
 >
 > NUNCA PERCA UMA CHAMADA
@@ -682,7 +682,7 @@ Expected rating: 3+ / Everyone.
 >
 > ENCONTRE UM HORÁRIO PARA TODOS
 > • Ao convidar alguém, você vê se a pessoa está ocupada.
-> • "Encontrar um horário" mostra os próximos momentos em que todos estão livres.
+> • “Encontrar um horário” mostra os próximos momentos em que todos estão livres.
 > • Quando alguém perguntar quando você está livre, copie seus horários livres como texto e cole no chat.
 >
 > DO SEU JEITO
@@ -690,15 +690,15 @@ Expected rating: 3+ / Everyone.
 > • Quase tudo funciona pelo teclado: Ctrl+K abre o menu de comandos e ? mostra todos os atalhos.
 >
 > MAIS RECURSOS
-> • Tempo de deslocamento antes de um evento: uma faixa nas visualizações de semana e dia que conta como ocupada quando você procura um horário livre.
+> • Tempo de deslocamento antes de um evento: uma faixa nas visualizações de semana e dia que conta como ocupada no painel “Tempo livre”.
 > • Segundo fuso horário: uma coluna extra de horas nas visualizações de semana e dia, prática para chamadas com outra cidade.
-> • Feriados de 76 países e agendas por link .ics, como um horário de aulas ou uma tabela de jogos.
+> • Feriados de 75 países e agendas por link .ics, como um horário de aulas ou uma tabela de jogos.
 > • Anexe a um evento um arquivo do computador: ele é enviado para o Google Drive da conta desse evento.
 > • Responda a convites direto no card do evento.
 >
 > SUA AGENDA CONTINUA SENDO SUA
 > • Os dados da sua agenda trafegam apenas entre o seu PC e o Google e nunca chegam até nós.
-> • O acesso às tarefas, aos arquivos do Drive e à disponibilidade dos convidados é opcional: cada um tem sua caixa no login.
+> • O acesso às tarefas, aos arquivos do Drive e à disponibilidade dos convidados é opcional: cada um tem sua própria caixa de seleção no login.
 > • As estatísticas de uso anônimas não levam nada da sua agenda nem da sua conta. Você pode desativá-las nas Configurações.
 > • Sem internet, o app mostra a última programação carregada.
 > • Código aberto, com licença MIT.
@@ -710,7 +710,7 @@ Expected rating: 3+ / Everyone.
 - Google Tarefas no painel lateral e no dia de cada uma; arraste uma tarefa para um dia ou horário
 - Arraste eventos para mover ou mudar a duração, desfaça com Ctrl+Z
 - Visualizações de dia, semana, mês e programação do seu Google Agenda
-- Criação rápida: "amanhã 19h academia 50 min", também por cima de qualquer aplicativo com Ctrl+Alt+Space
+- Criação rápida: “amanhã 19h academia 50 min”, também por cima de qualquer aplicativo com Ctrl+Alt+Space
 - Botão Participar para chamadas do Google Meet, Zoom, Teams e outras
 - Lembretes do Google Agenda como notificações do Windows com o som que você escolher, e alerta opcional por cima de todas as janelas antes de uma chamada
 - Widget na área de trabalho com relógio, contagem regressiva, mês e próximos eventos
@@ -718,12 +718,12 @@ Expected rating: 3+ / Everyone.
 - Várias contas do Google em uma janela, com sobreposições marcadas
 - Encontrar um horário: veja se os convidados estão ocupados e escolha um horário em que todos estejam livres
 - Horários livres em texto para colar no chat
-- Cinco estilos em claro e escuro, suas fontes, efeito de vidro
+- Cinco estilos em claro e escuro, fontes à escolha, efeito de vidro
 - Atalhos de teclado e menu de comandos (Ctrl+K)
 - Eventos recorrentes, convidados e respostas a convites
 - Anexe um arquivo do computador pelo Google Drive
 - Segundo fuso horário e fuso próprio para cada evento
-- Feriados de 76 países e números da semana
+- Feriados de 75 países e números da semana
 - Assinaturas de agendas .ics
 - Sem anúncios, código aberto (MIT); sem internet mostra a última programação carregada
 - Interface e criação rápida em 13 idiomas, incluindo árabe da direita para a esquerda
@@ -747,8 +747,8 @@ Expected rating: 3+ / Everyone.
 
 > - Lembrete no formulário do evento: escolha quando ser avisado ao criar ou editar um evento, até cinco lembretes por evento. Um evento de dia inteiro pode avisar você na véspera, no horário que escolher.
 > - Som do lembrete: sem som, o som do Windows, um dos três sons incluídos ou seu próprio arquivo WAV ou MP3. Escolha em Configurações → Lembretes; o alerta bem visível agora também tem som.
-> - As notificações de eventos agora tocam o som do Windows por padrão; antes, a maioria era silenciosa. Para mantê-las em silêncio, escolha “Sem som” em Configurações → Lembretes.
-> - As estatísticas de uso anônimas agora mostram em que etapa o login para e informam erros e travamentos: apenas códigos e o ponto no código, nunca o texto do erro. Você pode desativá-las em Configurações → Ajuda.
+> - As notificações de eventos agora tocam o som do Windows por padrão; antes, as de eventos sem videochamada eram silenciosas. Para mantê-las em silêncio, escolha “Sem som” em Configurações → Lembretes.
+> - As estatísticas de uso anônimas agora mostram em que etapa o login é interrompido e relatam erros e travamentos: apenas códigos e o ponto no código, nunca o texto do erro. Você pode desativá-las em Configurações → Ajuda.
 
 ## German (de-de)
 
@@ -760,11 +760,11 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
-> Calm Calendar holt deinen Google Kalender und Google Tasks auf den Windows-Desktop, ohne Werbung und ohne Browser-Tab, den du offen halten musst. Sieh deine Pläne nach Tag, Woche, Monat oder als Liste der nächsten vier Wochen.
+> Calm Calendar holt deinen Google Kalender und Google Tasks auf den Windows-Desktop, ohne Werbung und ohne Browser-Tab, den du offen halten musst. Sieh dir deine Pläne nach Tag, Woche oder Monat an oder als Liste der nächsten vier Wochen.
 >
 > DEINE AUFGABEN IN DEINER WOCHE
 > • Google Tasks stehen in der Seitenleiste und an ihrem Tag.
-> • Zieh eine Aufgabe auf einen anderen Tag oder auf eine Uhrzeit, um eine Stunde dafür zu blocken.
+> • Zieh eine Aufgabe auf einen anderen Tag oder auf eine Uhrzeit, um eine Stunde dafür zu reservieren.
 > • Zieh einen Termin, um ihn zu verschieben oder seine Dauer zu ändern. Strg+Z holt ihn zurück.
 >
 > SCHREIB ES, WIE DU ES SAGST
@@ -772,7 +772,7 @@ Expected rating: 3+ / Everyone.
 > • Strg+Alt+Leertaste öffnet dieselbe Zeile über jeder App, ohne zum Kalender zu wechseln.
 >
 > KEIN ANRUF MEHR VERPASST
-> • Anrufe über Google Meet, Zoom, Teams und andere haben einen Beitreten-Knopf im Termin, im Widget, im Infobereich und in der Erinnerung.
+> • Anrufe über Google Meet, Zoom, Teams und andere haben eine Schaltfläche „Beitreten“ im Termin, im Widget, im Infobereich und in der Erinnerung.
 > • Erinnerungen aus Google Kalender kommen als Windows-Benachrichtigungen. Bis zu fünf pro Termin legst du direkt im Terminformular fest.
 > • Wähle den Ton: den Windows-Ton, einen von drei mitgelieferten Tönen oder deine eigene WAV- oder MP3-Datei.
 > • Wenn du Benachrichtigungen leicht übersiehst, schalte ein kleines Fenster ein, das eine Minute vor Beginn über allem erscheint.
@@ -784,23 +784,23 @@ Expected rating: 3+ / Everyone.
 >
 > EINEN TERMIN FINDEN, DER ALLEN PASST
 > • Wenn du Gäste einlädst, siehst du, ob sie beschäftigt sind.
-> • „Zeit finden“ zeigt die nächsten Zeiten, an denen alle frei sind.
+> • „Zeit finden“ zeigt die nächsten Zeiten, zu denen alle frei sind.
 > • Wenn jemand fragt, wann du Zeit hast, kopiere deine freien Zeiten als Text und füge sie in den Chat ein.
 >
 > GANZ NACH DEINEM GESCHMACK
-> • Fünf Stile, jeder hell und dunkel, und Schriften nach deiner Wahl.
+> • Fünf Stile, jeweils hell und dunkel, und Schriften nach deiner Wahl.
 > • Fast alles geht über die Tastatur: Strg+K öffnet das Befehlsmenü, ? zeigt alle Tastenkürzel.
 >
 > WEITERE FUNKTIONEN
-> • Fahrzeit vor einem Termin: ein Streifen in der Wochen- und Tagesansicht, der als belegt zählt, wenn du nach freier Zeit suchst.
+> • Fahrzeit vor einem Termin: ein Streifen in der Wochen- und Tagesansicht, der im Bereich „Freie Zeit“ als belegt zählt.
 > • Zweite Zeitzone: eine zusätzliche Stundenspalte in der Wochen- und Tagesansicht, praktisch für Anrufe mit einer anderen Stadt.
-> • Feiertage aus 76 Ländern und Kalender-Abos per .ics-Link, etwa ein Stundenplan oder ein Spielplan.
+> • Feiertage aus 75 Ländern und Kalender-Abos per .ics-Link, etwa ein Stundenplan oder ein Spielplan.
 > • Häng eine Datei von deinem Computer an einen Termin an: Sie wird in das Google Drive des Kontos hochgeladen, zu dem der Termin gehört.
 > • Auf Einladungen antwortest du direkt in der Terminkarte.
 >
 > DEIN KALENDER BLEIBT DEINER
 > • Deine Kalenderdaten gehen nur zwischen deinem PC und Google hin und her und erreichen uns nie.
-> • Der Zugriff auf Aufgaben, Drive-Dateien und die Verfügbarkeit von Gästen ist freiwillig: Beim Anmelden hat jeder sein eigenes Kästchen.
+> • Der Zugriff auf Aufgaben, Drive-Dateien und die Verfügbarkeit von Gästen ist freiwillig: Für jeden Zugriff gibt es beim Anmelden ein eigenes Kontrollkästchen.
 > • Die anonyme Nutzungsstatistik enthält nichts aus deinem Kalender oder Konto. Du kannst sie in den Einstellungen ausschalten.
 > • Offline zeigt die App die zuletzt geladenen Termine.
 > • Open Source unter der MIT-Lizenz.
@@ -810,22 +810,22 @@ Expected rating: 3+ / Everyone.
 **Product features:**
 
 - Google Tasks in der Seitenleiste und an ihrem Tag; Aufgaben auf einen Tag oder eine Uhrzeit ziehen
-- Termine ziehen, um sie zu verschieben oder die Dauer zu ändern, Strg+Z macht es rückgängig
+- Termine ziehen, um sie zu verschieben oder die Dauer zu ändern; Strg+Z macht es rückgängig
 - Tages-, Wochen- und Monatsansicht sowie Terminübersicht deines Google Kalenders
 - Schnelleingabe: „morgen 19 Uhr Fitness 50 min“, aus jeder App mit Strg+Alt+Leertaste
-- Beitreten-Knopf für Google Meet, Zoom, Teams und andere Anrufe
+- Schaltfläche „Beitreten“ für Anrufe über Google Meet, Zoom, Teams und andere Dienste
 - Erinnerungen aus Google Kalender als Windows-Benachrichtigungen mit dem Ton deiner Wahl, auf Wunsch ein Hinweis über allen Fenstern vor Anrufen
 - Desktop-Widget mit Uhr, Countdown, Monat und nächsten Terminen
 - Heute und morgen mit einem Klick auf das Symbol im Infobereich
 - Mehrere Google-Konten in einem Fenster, Überschneidungen markiert
 - Zeit finden: sehen, ob Gäste beschäftigt sind und wann alle frei sind
 - Freie Zeiten als Text zum Einfügen in den Chat
-- Fünf Stile in Hell und Dunkel, eigene Schriften, Glaseffekt
+- Fünf Stile in Hell und Dunkel, Schriften zur Auswahl, Glaseffekt
 - Tastenkürzel und Befehlsmenü (Strg+K)
 - Serientermine, Gäste und Antworten auf Einladungen
 - Dateien vom Computer über Google Drive anhängen
 - Zweite Zeitzone und eigene Zeitzone für jeden Termin
-- Feiertage aus 76 Ländern und Kalenderwochen
+- Feiertage aus 75 Ländern und Kalenderwochen
 - Abos von .ics-Kalendern
 - Keine Werbung, Open Source (MIT), offline mit den zuletzt geladenen Terminen
 - Oberfläche und Schnelleingabe in 13 Sprachen, auch Arabisch von rechts nach links
@@ -835,12 +835,12 @@ Expected rating: 3+ / Everyone.
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. Google Kalender und Google Tasks auf deinem Windows-Desktop. Zieh eine Aufgabe in deinen Tag und behalte den nächsten Termin im Desktop-Widget im Blick.
-2. Schreib es, wie du es sagst: Drück das Tastenkürzel über einem beliebigen Fenster, tippe eine Zeile und drück die Eingabetaste. Funktioniert in 13 Sprachen.
+2. Schreib es, wie du es sagst: Drück in einem beliebigen Fenster das Tastenkürzel, tippe eine Zeile und drück die Eingabetaste. Funktioniert in 13 Sprachen.
 3. Kein Anruf mehr verpasst: Eine Minute vorher erscheint über allem ein kleines Fenster mit „Beitreten“. Erinnerungen kommen auch, wenn der Kalender im Infobereich liegt.
 4. Arbeit und Privates in einem Fenster: alle deine Google-Konten, und Überschneidungen zwischen ihnen werden markiert.
-5. Ganz nach deinem Geschmack: fünf Stile, jeder hell und dunkel, und Schriften nach deiner Wahl.
+5. Ganz nach deinem Geschmack: fünf Stile, jeweils hell und dunkel, und Schriften nach deiner Wahl.
 6. Alles über die Tastatur: Strg+K öffnet das Befehlsmenü, ? zeigt alle Tastenkürzel.
-7. Einen Termin finden, der allen passt: Sieh, wer beschäftigt ist, und wähle die nächste Stunde, in der alle frei sind. Teile deine eigenen freien Zeiten als Text.
+7. Einen Termin finden, der allen passt: Sieh, wer beschäftigt ist, und wähle den nächsten Zeitpunkt, zu dem alle frei sind. Teile deine eigenen freien Zeiten als Text.
 8. Dein Kalender bleibt deiner: Termine gehen nur zwischen deinem PC und Google hin und her. Keine Werbung, Open Source, Statistik zum Ausschalten.
 9. Desktop-Widget mit Uhr, Countdown bis zum nächsten Termin, Monat und dem, was als Nächstes kommt.
 10. Eine Karte für jeden Termin: dem Anruf beitreten, Anhänge öffnen, bearbeiten, duplizieren oder löschen.
@@ -849,8 +849,8 @@ Expected rating: 3+ / Everyone.
 
 > - Erinnerung im Terminformular: Leg beim Erstellen oder Bearbeiten eines Termins fest, wann du erinnert wirst, bis zu fünf Erinnerungen pro Termin. Ein ganztägiger Termin kann dich am Vortag zur gewählten Uhrzeit erinnern.
 > - Erinnerungston: kein Ton, der Windows-Ton, einer von drei mitgelieferten Tönen oder deine eigene WAV- oder MP3-Datei. Einstellbar unter Einstellungen → Erinnerungen; auch die unübersehbare Erinnerung hat jetzt einen Ton.
-> - Terminbenachrichtigungen spielen jetzt standardmäßig den Windows-Ton; bisher waren die meisten stumm. Wenn sie still bleiben sollen, wähle „Kein Ton“ unter Einstellungen → Erinnerungen.
-> - Die anonyme Nutzungsstatistik zeigt jetzt, an welchem Schritt eine Anmeldung hängen bleibt, und meldet Fehler und Abstürze: nur Codes und die Stelle im Code, nie den Text des Fehlers. Du kannst sie unter Einstellungen → Hilfe ausschalten.
+> - Terminbenachrichtigungen spielen jetzt standardmäßig den Windows-Ton; bisher waren Benachrichtigungen für Termine ohne Videoanruf stumm. Wenn sie still bleiben sollen, wähle „Kein Ton“ unter Einstellungen → Erinnerungen.
+> - Die anonyme Nutzungsstatistik zeigt jetzt, bei welchem Schritt eine Anmeldung abbricht, und meldet Fehler und Abstürze: nur Codes und die Stelle im Code, nie den Text des Fehlers. Du kannst sie unter Einstellungen → Hilfe ausschalten.
 
 ## Japanese (ja-jp)
 
@@ -894,9 +894,9 @@ Expected rating: 3+ / Everyone.
 > • ほとんどの操作はキーボードでできます。Ctrl+K でコマンドメニューが開き、? ですべてのショートカットが表示されます。
 >
 > 【その他の機能】
-> • 予定の前の移動時間：週と日の表示に帯で示され、空き時間を探すときは予定ありとして扱われます。
+> • 予定の前の移動時間：週と日の表示に帯で示され、「空き時間」パネルでは予定ありとして扱われます。
 > • 2 つ目のタイムゾーン：週と日の表示に時刻の列がもう 1 つ加わり、別の都市の相手との通話に便利です。
-> • 76 か国の祝日と、.ics リンクによるカレンダーの購読（授業の時間割や試合の日程など）。
+> • 75 か国の祝日と、.ics リンクによるカレンダーの購読（授業の時間割や試合の日程など）。
 > • パソコンのファイルを予定に添付できます。ファイルは、その予定のアカウントの Google ドライブにアップロードされます。
 > • 招待には、予定のカードから直接返信できます。
 >
@@ -916,18 +916,18 @@ Expected rating: 3+ / Everyone.
 - Google カレンダーを日・週・月・スケジュールで表示
 - クイック追加：「明日19時 ジム 50分」と入力。どのアプリからでも Ctrl+Alt+Space
 - Google Meet、Zoom、Teams などの通話に参加するボタン
-- Google カレンダーの予定の通知を Windows の通知で。通知音は選択可能。通話の前に最前面のお知らせも（任意）
+- Google カレンダーの予定の通知を Windows の通知で。通知音は選択可能。通話の前に最前面に目立つ通知も（任意）
 - 時計、カウントダウン、月表示、これからの予定を表示するデスクトップ ウィジェット
 - タスクトレイのアイコンをクリックすると今日と明日の予定を表示
 - 複数の Google アカウントを 1 つのウィンドウで、重なる予定には印
 - 時間を探す：ゲストの予定の有無と、全員が空いている時間がわかる
 - 空き時間をテキストでコピーしてチャットに貼り付け
 - ライトとダークの 5 つのスタイル、フォント選択、ガラス効果
-- キーボード ショートカットとコマンドメニュー（Ctrl+K）
+- キーボードショートカットとコマンドメニュー（Ctrl+K）
 - 繰り返しの予定、ゲスト、招待への返信
 - パソコンのファイルを Google ドライブ経由で添付
 - 2 つ目のタイムゾーンと予定ごとのタイムゾーン
-- 76 か国の祝日と週番号
+- 75 か国の祝日と週番号
 - .ics カレンダーの購読
 - 広告なし。オープンソース（MIT）。オフラインでは最後に読み込んだ予定を表示
 - 画面とクイック追加は 13 言語に対応（右から左に書くアラビア語も）
@@ -949,9 +949,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 予定のフォームで通知を設定: 予定の作成や編集のときに、いつ通知するかを選べます。1 件の予定に最大 5 件まで。終日の予定は、前日の好きな時刻に通知できます。
-> - 通知音: 音なし、Windows の音、内蔵の 3 種類の音、または自分の WAV・MP3 ファイルから選べます。設定 → 通知で変更でき、目立つ通知にも音が付きました。
-> - 予定の通知で、既定で Windows の音が鳴るようになりました。これまでは多くの通知が無音でした。音を鳴らしたくない場合は、設定 → 通知で「音なし」を選んでください。
+> - 予定のフォームで通知を設定：予定の作成や編集のときに、いつ通知するかを選べます。1 件の予定に最大 5 件まで。終日の予定は、前日の好きな時刻に通知できます。
+> - 通知音：音なし、Windows の音、内蔵の 3 種類の音、または自分の WAV・MP3 ファイルから選べます。設定 → 通知で変更でき、目立つ通知にも音が付きました。
+> - 予定の通知で、既定で Windows の音が鳴るようになりました。これまでは、ビデオ通話のない予定の通知は無音でした。音を鳴らしたくない場合は、設定 → 通知で「音なし」を選んでください。
 > - 匿名の利用統計で、ログインがどの段階で止まったかに加えて、エラーとクラッシュも送信されるようになりました。送られるのはコードとコード内の場所だけで、エラーの文章は送信されません。設定 → ヘルプでオフにできます。
 
 ## Chinese, Simplified (zh-cn)
@@ -996,9 +996,9 @@ Expected rating: 3+ / Everyone.
 > • 大部分操作都能用键盘完成：Ctrl+K 打开命令菜单，按 ? 查看所有快捷键。
 >
 > 【更多功能】
-> • 活动前的路程时间：在周视图和日视图中显示为一条色带，查找空闲时间时算作忙碌。
+> • 活动前的路程时间：在周视图和日视图中显示为一条色带，在“空闲时间”面板中算作忙碌。
 > • 第二时区：在周视图和日视图中多出一列时间，方便和其他城市的人通话。
-> • 76 个国家的法定节假日，以及通过 .ics 链接订阅的日历，比如课程表或赛程。
+> • 75 个国家的法定节假日，以及通过 .ics 链接订阅的日历，比如课程表或赛程。
 > • 把电脑上的文件附加到活动中：文件会上传到该活动所属账号的 Google 云端硬盘。
 > • 直接在活动卡片中回复邀请。
 >
@@ -1029,7 +1029,7 @@ Expected rating: 3+ / Everyone.
 - 周期性活动、邀请对象和邀请回复
 - 通过 Google 云端硬盘附加电脑上的文件
 - 第二时区，每个活动可设单独时区
-- 76 个国家的法定节假日和周数
+- 75 个国家的法定节假日和周数
 - 订阅 .ics 日历
 - 无广告；开源（MIT）；离线时显示最近加载的日程
 - 界面和快速添加支持 13 种语言，包括从右到左书写的阿拉伯语
@@ -1053,7 +1053,7 @@ Expected rating: 3+ / Everyone.
 
 > - 活动表单中的提醒：创建或编辑活动时即可选择何时提醒，每个活动最多五个提醒。全天活动可以在前一天你选定的时间提醒。
 > - 提醒声音：无声音、Windows 声音、三种内置声音之一，或你自己的 WAV 或 MP3 文件。在设置 → 提醒中选择；醒目提醒现在也有声音了。
-> - 活动通知现在默认播放 Windows 声音，以前大多数通知是无声的。如需保持安静，请在设置 → 提醒中选择“无声音”。
+> - 活动通知现在默认播放 Windows 声音，以前没有视频通话的活动通知是无声的。如需保持安静，请在设置 → 提醒中选择“无声音”。
 > - 匿名使用统计现在还会显示登录停在哪一步，并报告错误和崩溃：只发送代码和代码中的位置，绝不发送错误文字。可在设置 → 帮助中关闭。
 
 ## Hindi (hi-in)
@@ -1062,26 +1062,26 @@ Expected rating: 3+ / Everyone.
 
 **Short description:**
 
-> बिना विज्ञापन वाले Windows ऐप में आपका Google Calendar और Google Tasks। किसी भी ऐप से आम बोलचाल के शब्दों में इवेंट जोड़ें और ऐसे रिमाइंडर पाएं जिन्हें चूकना मुश्किल है।
+> बिना विज्ञापन वाले Windows ऐप में आपका Google Calendar और Google Tasks। किसी भी ऐप से आम बोलचाल के शब्दों में इवेंट जोड़ें और ऐसे रिमाइंडर पाएँ जिन्हें चूकना मुश्किल है।
 
 **Description:**
 
-> Calm Calendar आपके Google Calendar और Google Tasks को Windows डेस्कटॉप पर ले आता है, बिना विज्ञापन के और बिना ब्राउज़र टैब खुला रखे। अपनी योजनाएं दिन, हफ़्ते या महीने के हिसाब से देखें, या अगले चार हफ़्तों की सूची में।
+> Calm Calendar आपके Google Calendar और Google Tasks को Windows डेस्कटॉप पर ले आता है, बिना विज्ञापन के और बिना ब्राउज़र टैब खुला रखे। अपनी योजनाएँ दिन, हफ़्ते या महीने के हिसाब से देखें, या अगले चार हफ़्तों की सूची में।
 >
 > आपके टास्क, आपके हफ़्ते में
 > • Google Tasks साइड पैनल में और अपने दिन पर दिखते हैं।
 > • किसी टास्क को दूसरे दिन पर खींचें, या किसी समय पर खींचकर उसके लिए एक घंटा तय करें।
-> • इवेंट को खींचकर खिसकाएं या उसकी अवधि बदलें। Ctrl+Z उसे वापस ले आता है।
+> • इवेंट को खींचकर खिसकाएँ या उसकी अवधि बदलें। Ctrl+Z उसे वापस ले आता है।
 >
 > जैसे बोलते हैं, वैसे लिखें
-> • "कल शाम 7 बजे इंग्लिश क्लास 50 मिनट #निजी" लिखने पर "निजी" कैलेंडर में कल शाम 7 बजे 50 मिनट का इवेंट बन जाता है।
+> • “कल शाम 7 बजे इंग्लिश क्लास 50 मिनट #निजी” लिखने पर “निजी” कैलेंडर में कल शाम 7 बजे 50 मिनट का इवेंट बन जाता है।
 > • किसी भी ऐप में Ctrl+Alt+Space दबाने पर वही लाइन खुल जाती है, कैलेंडर पर जाने की ज़रूरत नहीं।
 >
 > कोई कॉल न छूटे
-> • Google Meet, Zoom, Teams और दूसरी सेवाओं की कॉल के लिए इवेंट, विजेट, ट्रे और रिमाइंडर में "जुड़ें" बटन होता है।
-> • Google Calendar के रिमाइंडर Windows सूचनाओं के रूप में आते हैं। इवेंट फ़ॉर्म में ही हर इवेंट के लिए पाँच तक रिमाइंडर लगाएं।
+> • Google Meet, Zoom, Teams और दूसरी सेवाओं की कॉल के लिए इवेंट, विजेट, ट्रे और रिमाइंडर में “जुड़ें” बटन होता है।
+> • Google Calendar के रिमाइंडर Windows सूचनाओं के रूप में आते हैं। इवेंट फ़ॉर्म में ही हर इवेंट के लिए पाँच तक रिमाइंडर लगाएँ।
 > • ध्वनि चुनें: Windows की ध्वनि, तीन बिल्ट-इन ध्वनियों में से कोई एक या आपकी अपनी WAV या MP3 फ़ाइल।
-> • अगर सूचनाएं आसानी से छूट जाती हैं, तो एक छोटी विंडो चालू करें जो शुरू होने से एक मिनट पहले सभी विंडो के ऊपर दिखती है।
+> • अगर सूचनाएँ आसानी से छूट जाती हैं, तो एक छोटी विंडो चालू करें जो शुरू होने से एक मिनट पहले सभी विंडो के ऊपर दिखती है।
 > • डेस्कटॉप विजेट में घड़ी, अगले इवेंट तक की उलटी गिनती, महीना और आगे के इवेंट दिखते हैं। ट्रे आइकन पर क्लिक करने से आज और कल दिखते हैं।
 >
 > काम और निजी, एक ही विंडो में
@@ -1090,23 +1090,23 @@ Expected rating: 3+ / Everyone.
 >
 > सबके लिए सही समय खोजें
 > • मेहमानों को बुलाते समय दिखता है कि वे व्यस्त हैं या नहीं।
-> • "समय खोजें" वे नज़दीकी समय दिखाता है जब सब खाली हों।
+> • “समय खोजें” वे नज़दीकी समय दिखाता है जब सब खाली हों।
 > • जब कोई पूछे कि आप कब खाली हैं, तो अपना खाली समय टेक्स्ट के रूप में कॉपी करके चैट में चिपका दें।
 >
-> अपने ढंग से सजाएं
+> अपने ढंग से सजाएँ
 > • पाँच शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट।
 > • ज़्यादातर काम कीबोर्ड से हो जाते हैं: Ctrl+K कमांड मेन्यू खोलता है, ? दबाने पर सभी शॉर्टकट की सूची दिखती है।
 >
-> और सुविधाएं
-> • इवेंट से पहले यात्रा का समय: हफ़्ते और दिन के व्यू में एक पट्टी, जिसे खाली समय खोजते वक़्त व्यस्त माना जाता है।
+> और सुविधाएँ
+> • इवेंट से पहले यात्रा का समय: हफ़्ते और दिन के व्यू में एक पट्टी, जिसे “खाली समय” पैनल में व्यस्त माना जाता है।
 > • दूसरा टाइम ज़ोन: हफ़्ते और दिन के व्यू में घंटों का एक और कॉलम, दूसरे शहर के लोगों से कॉल के लिए काम का।
-> • 76 देशों की छुट्टियां और .ics लिंक से कैलेंडर, जैसे क्लास का टाइमटेबल या मैचों का कार्यक्रम।
+> • 75 देशों की छुट्टियाँ और .ics लिंक से कैलेंडर, जैसे क्लास का टाइमटेबल या मैचों का कार्यक्रम।
 > • कंप्यूटर की फ़ाइल इवेंट में जोड़ें: वह उस इवेंट के खाते की Google Drive में अपलोड हो जाती है।
 > • निमंत्रण का जवाब सीधे इवेंट कार्ड में दें।
 >
 > आपका कैलेंडर, सिर्फ़ आपका
 > • आपके कैलेंडर का डेटा सिर्फ़ आपके PC और Google के बीच जाता है और हम तक कभी नहीं पहुँचता।
-> • टास्क, Drive फ़ाइलों और मेहमानों की उपलब्धता की पहुँच वैकल्पिक है: साइन-इन पर हर एक का अलग चेकबॉक्स है।
+> • टास्क, Drive फ़ाइलों और मेहमानों की उपलब्धता तक पहुँच वैकल्पिक है: साइन-इन पर हर एक का अलग चेकबॉक्स है।
 > • अनाम उपयोग के आँकड़ों में आपके कैलेंडर या खाते से कुछ भी नहीं होता। इन्हें सेटिंग में बंद किया जा सकता है।
 > • इंटरनेट न होने पर ऐप आखिरी बार लोड किया गया शेड्यूल दिखाता है।
 > • MIT लाइसेंस के तहत ओपन सोर्स।
@@ -1116,37 +1116,37 @@ Expected rating: 3+ / Everyone.
 **Product features:**
 
 - Google Tasks साइड पैनल में और उनके दिन पर; टास्क को किसी दिन या समय पर खींचें
-- इवेंट को खींचकर खिसकाएं या अवधि बदलें, Ctrl+Z से वापस लें
-- Google Calendar को दिन, हफ़्ते, महीने और सूची में देखें
-- झटपट जोड़ें: "कल शाम 7 बजे जिम 50 मिनट", किसी भी ऐप से Ctrl+Alt+Space
-- Google Meet, Zoom, Teams और दूसरी कॉल के लिए "जुड़ें" बटन
+- इवेंट को खींचकर खिसकाएँ या अवधि बदलें, Ctrl+Z से वापस लें
+- Google Calendar को दिन, हफ़्ते, महीने और शेड्यूल व्यू में देखें
+- झटपट जोड़ें: “कल शाम 7 बजे जिम 50 मिनट”, किसी भी ऐप से Ctrl+Alt+Space
+- Google Meet, Zoom, Teams और दूसरी कॉल के लिए “जुड़ें” बटन
 - Google Calendar के रिमाइंडर Windows सूचनाओं में आपकी चुनी ध्वनि के साथ, और कॉल से पहले सभी विंडो के ऊपर रिमाइंडर (वैकल्पिक)
 - घड़ी, उलटी गिनती, महीना और आने वाले इवेंट वाला डेस्कटॉप विजेट
 - ट्रे आइकन पर एक क्लिक में आज और कल
 - एक विंडो में कई Google खाते, आपस में टकराने वाले इवेंट पर निशान
 - समय खोजें: देखें कि मेहमान व्यस्त हैं या नहीं और सब कब खाली हैं
-- खाली समय टेक्स्ट में कॉपी करके चैट में चिपकाएं
-- हल्के और गहरे रूप में पाँच शैलियाँ, अपने फ़ॉन्ट, ग्लास इफ़ेक्ट
+- खाली समय टेक्स्ट में कॉपी करके चैट में चिपकाएँ
+- हल्के और गहरे रूप में पाँच शैलियाँ, पसंद के फ़ॉन्ट, ग्लास इफ़ेक्ट
 - कीबोर्ड शॉर्टकट और कमांड मेन्यू (Ctrl+K)
 - दोहराए जाने वाले इवेंट, मेहमान और निमंत्रण के जवाब
 - कंप्यूटर की फ़ाइल Google Drive के ज़रिए जोड़ें
 - दूसरा टाइम ज़ोन और हर इवेंट का अपना टाइम ज़ोन
-- 76 देशों की छुट्टियां और हफ़्ते के नंबर
+- 75 देशों की छुट्टियाँ और हफ़्ते के नंबर
 - .ics कैलेंडर की सदस्यता
-- कोई विज्ञापन नहीं, ओपन सोर्स (MIT), ऑफ़लाइन में आखिरी लोड किया शेड्यूल
-- 13 भाषाओं में इंटरफ़ेस और झटपट जोड़ना, दाएं से बाएं लिखी जाने वाली अरबी भी
+- कोई विज्ञापन नहीं, ओपन सोर्स (MIT), ऑफ़लाइन होने पर आखिरी बार लोड किया गया शेड्यूल
+- 13 भाषाओं में इंटरफ़ेस और झटपट जोड़ना, दाएँ से बाएँ लिखी जाने वाली अरबी भी
 
 **Search terms:** `कैलेंडर`, `विजेट`, `शेड्यूल`, `रिमाइंडर`, `प्लानर`, `डायरी`, `टाइम ब्लॉकिंग`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. आपके Windows डेस्कटॉप पर Google Calendar और Tasks। टास्क को खींचकर अपने दिन में रखें और अगला इवेंट डेस्कटॉप विजेट में देखें।
-2. जैसे बोलते हैं, वैसे लिखें: किसी भी विंडो के ऊपर शॉर्टकट दबाएं, एक लाइन लिखें और Enter दबाएं। 13 भाषाओं में काम करता है।
-3. कोई कॉल न छूटे: कॉल से एक मिनट पहले "जुड़ें" बटन वाली छोटी विंडो सबसे ऊपर आ जाती है। कैलेंडर ट्रे में हो, तब भी रिमाइंडर आते हैं।
+2. जैसे बोलते हैं, वैसे लिखें: किसी भी विंडो के ऊपर शॉर्टकट दबाएँ, एक लाइन लिखें और Enter दबाएँ। 13 भाषाओं में काम करता है।
+3. कोई कॉल न छूटे: कॉल से एक मिनट पहले “जुड़ें” बटन वाली छोटी विंडो सबसे ऊपर आ जाती है। कैलेंडर ट्रे में हो, तब भी रिमाइंडर आते हैं।
 4. काम और निजी, एक ही विंडो में: आपके सभी Google खाते, और उनके बीच टकराने वाले इवेंट पर निशान।
-5. अपने ढंग से सजाएं: पाँच शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट।
+5. अपने ढंग से सजाएँ: पाँच शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट।
 6. सब कुछ कीबोर्ड से: Ctrl+K कमांड मेन्यू खोलता है, ? सभी शॉर्टकट की सूची दिखाता है।
-7. सबके लिए सही समय खोजें: देखें कि कौन व्यस्त है और वह नज़दीकी घंटा चुनें जब सब खाली हों। अपना खाली समय टेक्स्ट के रूप में भेजें।
+7. सबके लिए सही समय खोजें: देखें कि कौन व्यस्त है और वह नज़दीकी समय चुनें जब सब खाली हों। अपना खाली समय टेक्स्ट के रूप में भेजें।
 8. आपका कैलेंडर, सिर्फ़ आपका: इवेंट सिर्फ़ आपके PC और Google के बीच जाते हैं। कोई विज्ञापन नहीं, ओपन सोर्स, और आँकड़े जिन्हें बंद किया जा सकता है।
 9. घड़ी, अगले इवेंट तक की उलटी गिनती, महीना और आगे के इवेंट वाला डेस्कटॉप विजेट।
 10. हर इवेंट का एक कार्ड: कॉल से जुड़ें, अटैचमेंट खोलें, बदलें, कॉपी बनाएँ या हटाएँ।
@@ -1155,7 +1155,7 @@ Expected rating: 3+ / Everyone.
 
 > - इवेंट फ़ॉर्म में रिमाइंडर: इवेंट बनाते या बदलते समय ही चुनें कि कब याद दिलाया जाए, एक इवेंट में पाँच रिमाइंडर तक। पूरे दिन के इवेंट की याद एक दिन पहले आपके चुने समय पर दिलाई जा सकती है।
 > - रिमाइंडर की ध्वनि: कोई ध्वनि नहीं, Windows की ध्वनि, तीन में से कोई एक बिल्ट-इन ध्वनि या आपकी अपनी WAV या MP3 फ़ाइल। इसे सेटिंग → रिमाइंडर में चुनें; न छूटने वाले रिमाइंडर में भी अब ध्वनि है।
-> - इवेंट की सूचनाएँ अब डिफ़ॉल्ट रूप से Windows की ध्वनि के साथ आती हैं; पहले उनमें से ज़्यादातर बिना आवाज़ के आती थीं। उन्हें शांत रखने के लिए सेटिंग → रिमाइंडर में “कोई ध्वनि नहीं” चुनें।
+> - इवेंट की सूचनाएँ अब डिफ़ॉल्ट रूप से Windows की ध्वनि के साथ आती हैं; पहले जिन इवेंट में वीडियो कॉल नहीं होती थी, उनकी सूचनाएँ बिना आवाज़ के आती थीं। उन्हें शांत रखने के लिए सेटिंग → रिमाइंडर में “कोई ध्वनि नहीं” चुनें।
 > - अनाम उपयोग के आँकड़े अब यह भी दिखाते हैं कि साइन इन किस चरण पर रुकता है, और त्रुटियों व क्रैश की जानकारी देते हैं: सिर्फ़ कोड और कोड में जगह, त्रुटि का टेक्स्ट कभी नहीं। इन्हें सेटिंग → सहायता में बंद किया जा सकता है।
 
 ## Arabic (ar-sa)
@@ -1200,9 +1200,9 @@ Expected rating: 3+ / Everyone.
 > • معظم الإجراءات متاحة من لوحة المفاتيح: يفتح Ctrl+K قائمة الأوامر، ويعرض ? كل الاختصارات.
 >
 > ميزات أخرى
-> • وقت التنقل قبل الحدث: شريط في عرضَي الأسبوع واليوم يُحسب وقتًا مشغولًا عند البحث عن وقت متاح.
+> • وقت التنقل قبل الحدث: شريط في عرضَي الأسبوع واليوم يُحسب وقتًا مشغولًا في لوحة «وقت الفراغ».
 > • منطقة زمنية ثانية: عمود ساعات إضافي في عرضَي الأسبوع واليوم، مفيد للمكالمات مع مدينة أخرى.
-> • العطلات الرسمية في 76 دولة، وتقويمات عبر رابط ‎.ics مثل جدول الحصص أو مواعيد المباريات.
+> • العطلات الرسمية في 75 دولة، وتقويمات عبر رابط ‎.ics مثل جدول الحصص أو مواعيد المباريات.
 > • أرفق ملفًا من حاسوبك بالحدث: يُرفع إلى Google Drive الخاص بحساب هذا الحدث.
 > • رُدّ على الدعوات مباشرة من بطاقة الحدث.
 >
@@ -1223,7 +1223,7 @@ Expected rating: 3+ / Everyone.
 - إضافة سريعة: اكتب «غدًا الساعة 7 مساءً نادي رياضي 50 دقيقة»، ومن أي تطبيق بـ Ctrl+Alt+Space
 - زر الانضمام إلى مكالمات Google Meet وZoom وTeams وغيرها
 - تذكيرات تقويم Google كإشعارات Windows بالصوت الذي تختاره، مع تنبيه اختياري فوق كل النوافذ قبل المكالمة
-- أداة سطح المكتب: ساعة وعد تنازلي وشهر وأحداث قادمة
+- أداة سطح المكتب: ساعة وعدّ تنازلي وشهر وأحداث قادمة
 - اليوم والغد بنقرة على أيقونة علبة النظام
 - عدة حسابات Google في نافذة واحدة مع علامة على التعارضات
 - البحث عن وقت: اعرف إن كان المدعوّون مشغولين ومتى يتاح الجميع
@@ -1233,7 +1233,7 @@ Expected rating: 3+ / Everyone.
 - أحداث متكررة ومدعوّون وردود على الدعوات
 - أرفق ملفًا من حاسوبك عبر Google Drive
 - منطقة زمنية ثانية ومنطقة زمنية لكل حدث
-- العطلات الرسمية في 76 دولة وأرقام الأسابيع
+- العطلات الرسمية في 75 دولة وأرقام الأسابيع
 - الاشتراك في تقويمات ‎.ics
 - بلا إعلانات، ومفتوح المصدر (MIT)، ويعرض دون اتصال آخر جدول محمّل
 - الواجهة والإضافة السريعة بـ 13 لغة، منها العربية من اليمين إلى اليسار
@@ -1248,7 +1248,7 @@ Expected rating: 3+ / Everyone.
 4. العمل والحياة الشخصية في نافذة واحدة: كل حسابات Google لديك، مع علامة على التعارضات بينها.
 5. اجعله على ذوقك: خمسة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وخطوط من اختيارك.
 6. كل شيء من لوحة المفاتيح: يفتح Ctrl+K قائمة الأوامر، ويعرض ? كل الاختصارات.
-7. وقت يناسب الجميع: اعرف من المشغول واختر أقرب ساعة يتاح فيها الجميع. وشارك أوقات فراغك نصًّا.
+7. وقت يناسب الجميع: اعرف من المشغول واختر أقرب وقت يتاح فيه الجميع. وشارك أوقات فراغك نصًّا.
 8. تقويمك يبقى لك: تنتقل الأحداث بين جهازك وGoogle فقط. بلا إعلانات، ومفتوح المصدر، وإحصاءات يمكنك إيقافها.
 9. أداة سطح المكتب: ساعة وعدّ تنازلي حتى حدثك التالي والشهر والأحداث القادمة.
 10. بطاقة لكل حدث: انضم إلى المكالمة، وافتح المرفقات، وعدّل الحدث أو أنشئ نسخة منه أو احذفه.
@@ -1256,8 +1256,8 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - التذكير في نموذج الحدث: اختر موعد التذكير عند إنشاء الحدث أو تعديله، حتى خمسة تذكيرات لكل حدث. يمكن التذكير بحدث يستمر طوال اليوم في اليوم السابق، في الوقت الذي تختاره.
-> - صوت التذكير: بدون صوت، صوت Windows، أحد ثلاثة أصوات مضمّنة أو ملفك بصيغة WAV أو MP3. اختره من الإعدادات ← التذكيرات؛ وأصبح للتنبيه الذي لا يفوتك صوت أيضًا.
-> - أصبحت إشعارات الأحداث تُشغّل صوت Windows افتراضيًا، بعد أن كان معظمها صامتًا. لإبقائها صامتة، اختر «بدون صوت» من الإعدادات ← التذكيرات.
+> - صوت التذكير: بدون صوت، أو صوت Windows، أو أحد ثلاثة أصوات مضمّنة، أو ملفك بصيغة WAV أو MP3. اختره من الإعدادات ← التذكيرات؛ وأصبح للتنبيه الذي لا يفوتك صوت أيضًا.
+> - أصبحت إشعارات الأحداث تُشغّل صوت Windows افتراضيًا، بعد أن كانت إشعارات الأحداث التي لا تتضمن مكالمة فيديو صامتة. لإبقائها صامتة، اختر «بدون صوت» من الإعدادات ← التذكيرات.
 > - أصبحت إحصاءات الاستخدام مجهولة الهوية تُظهر أيضًا الخطوة التي يتوقف عندها تسجيل الدخول، وتُبلغ عن الأخطاء والأعطال: رموز وموضع في الشيفرة فقط، ولا يُرسَل نص الخطأ أبدًا. يمكنك إيقافها من الإعدادات ← المساعدة.
 
 ## Bengali (bn-bd)
@@ -1278,11 +1278,11 @@ Expected rating: 3+ / Everyone.
 > • ইভেন্ট টেনে সরান বা সময়কাল বদলান। Ctrl+Z সেটি আগের জায়গায় ফিরিয়ে আনে।
 >
 > যেভাবে বলেন, সেভাবে লিখুন
-> • "কাল সন্ধ্যা 7টায় ইংরেজি ক্লাস 50 মিনিট #ব্যক্তিগত" লিখলে "ব্যক্তিগত" ক্যালেন্ডারে কাল সন্ধ্যা 7টায় 50 মিনিটের একটি ইভেন্ট তৈরি হয়।
+> • “কাল সন্ধ্যা 7টায় ইংরেজি ক্লাস 50 মিনিট #ব্যক্তিগত” লিখলে “ব্যক্তিগত” ক্যালেন্ডারে কাল সন্ধ্যা ৭টায় ৫০ মিনিটের একটি ইভেন্ট তৈরি হয়।
 > • যেকোনো অ্যাপে Ctrl+Alt+Space চাপলে একই লাইন খুলে যায়, ক্যালেন্ডারে যেতে হয় না।
 >
 > কোনো কল আর মিস হবে না
-> • Google Meet, Zoom, Teams ও অন্যান্য সেবার কলের জন্য ইভেন্ট, উইজেট, ট্রে আর রিমাইন্ডারে "যোগ দিন" বোতাম থাকে।
+> • Google Meet, Zoom, Teams ও অন্যান্য সেবার কলের জন্য ইভেন্ট, উইজেট, ট্রে আর রিমাইন্ডারে “যোগ দিন” বোতাম থাকে।
 > • Google Calendar-এর রিমাইন্ডার আসে Windows বিজ্ঞপ্তি হয়ে। ইভেন্টের ফর্মেই প্রতিটি ইভেন্টে পাঁচটি পর্যন্ত রিমাইন্ডার রাখুন।
 > • শব্দ বেছে নিন: Windows-এর শব্দ, তিনটি বিল্ট-ইন শব্দের একটি বা আপনার নিজের WAV বা MP3 ফাইল।
 > • বিজ্ঞপ্তি সহজে চোখ এড়িয়ে গেলে একটি ছোট উইন্ডো চালু করুন, যা শুরুর এক মিনিট আগে সব উইন্ডোর ওপরে দেখা যায়।
@@ -1293,18 +1293,18 @@ Expected rating: 3+ / Everyone.
 > • দুই অ্যাকাউন্টের ইভেন্ট একই সময়ে পড়লে দুটোই লাল চিহ্নে দেখা যায়।
 >
 > সবার সুবিধামতো সময় খুঁজুন
-> • অতিথি আমন্ত্রণ করলে দেখা যায় তাঁরা ব্যস্ত কি না।
-> • "সময় খুঁজুন" দেখায় সবচেয়ে কাছের সময় যখন সবাই ফাঁকা।
-> • কেউ জানতে চাইলে আপনি কখন ফাঁকা আছেন, ফাঁকা সময় টেক্সট হিসেবে কপি করে চ্যাটে পেস্ট করে দিন।
+> • অতিথিদের আমন্ত্রণ জানালে দেখা যায় তাঁরা ব্যস্ত কি না।
+> • সবাই যখন ফাঁকা, “সময় খুঁজুন” তার সবচেয়ে কাছের সময়গুলো দেখায়।
+> • আপনি কখন ফাঁকা, কেউ জানতে চাইলে ফাঁকা সময় টেক্সট হিসেবে কপি করে চ্যাটে পেস্ট করে দিন।
 >
 > নিজের মতো করে সাজান
 > • পাঁচটি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট।
 > • বেশিরভাগ কাজ কিবোর্ড দিয়েই করা যায়: Ctrl+K কমান্ড মেনু খোলে, ? চাপলে সব শর্টকাটের তালিকা দেখা যায়।
 >
 > আরও সুবিধা
-> • ইভেন্টের আগে যাতায়াতের সময়: সপ্তাহ ও দিন ভিউতে আলাদা একটি অংশ, ফাঁকা সময় খোঁজার সময় যেটিকে ব্যস্ত ধরা হয়।
+> • ইভেন্টের আগে যাতায়াতের সময়: সপ্তাহ ও দিন ভিউতে আলাদা একটি অংশ, “ফাঁকা সময়” প্যানেলে যেটিকে ব্যস্ত ধরা হয়।
 > • দ্বিতীয় টাইম জোন: সপ্তাহ ও দিন ভিউতে ঘণ্টার আরও একটি কলাম, অন্য শহরের সঙ্গে কলের জন্য সুবিধাজনক।
-> • 76টি দেশের সরকারি ছুটি আর .ics লিংক দিয়ে ক্যালেন্ডার, যেমন ক্লাসের রুটিন বা খেলার সূচি।
+> • ৭৫টি দেশের সরকারি ছুটি আর .ics লিংক দিয়ে ক্যালেন্ডার, যেমন ক্লাসের রুটিন বা খেলার সূচি।
 > • কম্পিউটারের ফাইল ইভেন্টে যুক্ত করুন: সেটি ওই ইভেন্টের অ্যাকাউন্টের Google Drive-এ আপলোড হয়।
 > • আমন্ত্রণের উত্তর দিন সরাসরি ইভেন্টের কার্ডে।
 >
@@ -1315,14 +1315,14 @@ Expected rating: 3+ / Everyone.
 > • ইন্টারনেট না থাকলে অ্যাপটি শেষবার লোড করা সময়সূচি দেখায়।
 > • MIT লাইসেন্সের অধীনে ওপেন সোর্স।
 >
-> একটি Google অ্যাকাউন্ট লাগবে। ইন্টারফেস আর দ্রুত ইভেন্ট যোগ 13টি ভাষায় কাজ করে: বাংলা, ইংরেজি, স্প্যানিশ, ফরাসি, পর্তুগিজ, জার্মান, রুশ, ইউক্রেনীয়, বেলারুশীয়, জাপানি, চীনা, হিন্দি ও আরবি। দ্রুত যোগ বাংলা অঙ্কও বোঝে।
+> একটি Google অ্যাকাউন্ট লাগবে। ইন্টারফেস আর দ্রুত যোগ ১৩টি ভাষায় কাজ করে: বাংলা, ইংরেজি, স্প্যানিশ, ফরাসি, পর্তুগিজ, জার্মান, রুশ, ইউক্রেনীয়, বেলারুশীয়, জাপানি, চীনা, হিন্দি ও আরবি। দ্রুত যোগ বাংলা অঙ্কও বোঝে।
 
 **Product features:**
 
 - Google Tasks পাশের প্যানেলে ও নিজের দিনে; টাস্ক কোনো দিন বা সময়ে টেনে আনুন
 - ইভেন্ট টেনে সরান বা সময়কাল বদলান, Ctrl+Z দিয়ে ফেরান
 - Google Calendar দিন, সপ্তাহ, মাস ও সময়সূচি ভিউতে
-- দ্রুত যোগ: "কাল সন্ধ্যা 7টায় জিম 50 মিনিট", যেকোনো অ্যাপ থেকে Ctrl+Alt+Space
+- দ্রুত যোগ: “কাল সন্ধ্যা 7টায় জিম 50 মিনিট”, যেকোনো অ্যাপ থেকে Ctrl+Alt+Space
 - Google Meet, Zoom, Teams ও অন্যান্য কলে যোগ দেওয়ার বোতাম
 - Google Calendar-এর রিমাইন্ডার Windows বিজ্ঞপ্তিতে পছন্দের শব্দসহ, আর কলের আগে সব উইন্ডোর ওপরে সতর্কতা (ঐচ্ছিক)
 - ঘড়ি, কাউন্টডাউন, মাস ও আসন্ন ইভেন্টসহ ডেস্কটপ উইজেট
@@ -1330,27 +1330,27 @@ Expected rating: 3+ / Everyone.
 - এক উইন্ডোতে একাধিক Google অ্যাকাউন্ট, সময়ের সংঘাত চিহ্নিত
 - সময় খুঁজুন: অতিথিরা ব্যস্ত কি না এবং সবাই কখন ফাঁকা তা দেখুন
 - ফাঁকা সময় টেক্সটে কপি করে চ্যাটে পেস্ট করুন
-- হালকা ও গাঢ় রূপে পাঁচটি স্টাইল, নিজের ফন্ট, গ্লাস ইফেক্ট
+- হালকা ও গাঢ় রূপে পাঁচটি স্টাইল, পছন্দমতো ফন্ট, গ্লাস ইফেক্ট
 - কিবোর্ড শর্টকাট ও কমান্ড মেনু (Ctrl+K)
 - পুনরাবৃত্ত ইভেন্ট, অতিথি ও আমন্ত্রণের উত্তর
 - Google Drive-এর মাধ্যমে কম্পিউটারের ফাইল যুক্ত করুন
 - দ্বিতীয় টাইম জোন ও প্রতিটি ইভেন্টের নিজস্ব টাইম জোন
-- 76টি দেশের সরকারি ছুটি ও সপ্তাহের নম্বর
+- ৭৫টি দেশের সরকারি ছুটি ও সপ্তাহের নম্বর
 - .ics ক্যালেন্ডারের সাবস্ক্রিপশন
 - বিজ্ঞাপন নেই, ওপেন সোর্স (MIT), অফলাইনে শেষবার লোড করা সময়সূচি
-- 13টি ভাষায় ইন্টারফেস ও দ্রুত যোগ, ডান থেকে বাঁয়ে লেখা আরবিসহ
+- ১৩টি ভাষায় ইন্টারফেস ও দ্রুত যোগ, ডান থেকে বাঁয়ে লেখা আরবিসহ
 
 **Search terms:** `ক্যালেন্ডার`, `উইজেট`, `সময়সূচি`, `রিমাইন্ডার`, `প্ল্যানার`, `ডায়েরি`, `টাইম ব্লকিং`
 
 **Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
 
 1. আপনার Windows ডেস্কটপে Google Calendar আর Tasks। টাস্ক টেনে দিনের মধ্যে রাখুন, আর পরের ইভেন্ট দেখুন ডেস্কটপ উইজেটে।
-2. যেভাবে বলেন, সেভাবে লিখুন: যেকোনো উইন্ডোর ওপরে শর্টকাট চাপুন, এক লাইন লিখে Enter চাপুন। 13টি ভাষায় কাজ করে।
-3. কোনো কল আর মিস হবে না: কলের এক মিনিট আগে "যোগ দিন" বোতামসহ একটি ছোট উইন্ডো সবকিছুর ওপরে আসে। ক্যালেন্ডার ট্রেতে থাকলেও রিমাইন্ডার আসে।
+2. যেভাবে বলেন, সেভাবে লিখুন: যেকোনো উইন্ডোর ওপরে শর্টকাট চাপুন, এক লাইন লিখে Enter চাপুন। ১৩টি ভাষায় কাজ করে।
+3. কোনো কল আর মিস হবে না: কলের এক মিনিট আগে “যোগ দিন” বোতামসহ একটি ছোট উইন্ডো সবকিছুর ওপরে আসে। ক্যালেন্ডার ট্রেতে থাকলেও রিমাইন্ডার আসে।
 4. কাজ আর ব্যক্তিগত, এক উইন্ডোতে: আপনার সব Google অ্যাকাউন্ট, আর তাদের মধ্যে সময়ের সংঘাত চিহ্নিত।
 5. নিজের মতো করে সাজান: পাঁচটি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট।
 6. সবকিছু কিবোর্ড দিয়ে: Ctrl+K কমান্ড মেনু খোলে, ? চাপলে সব শর্টকাটের তালিকা দেখা যায়।
-7. সবার সুবিধামতো সময় খুঁজুন: কে ব্যস্ত দেখুন, আর সবচেয়ে কাছের সেই ঘণ্টা বেছে নিন যখন সবাই ফাঁকা। নিজের ফাঁকা সময় টেক্সট হিসেবে পাঠান।
+7. সবার সুবিধামতো সময় খুঁজুন: কে ব্যস্ত দেখুন, আর সবচেয়ে কাছের সেই সময় বেছে নিন যখন সবাই ফাঁকা। নিজের ফাঁকা সময় টেক্সট হিসেবে পাঠান।
 8. আপনার ক্যালেন্ডার আপনারই থাকে: ইভেন্ট শুধু আপনার PC আর Google-এর মধ্যে যায়। বিজ্ঞাপন নেই, ওপেন সোর্স, পরিসংখ্যান বন্ধ করা যায়।
 9. ডেস্কটপ উইজেটে ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, মাস আর এরপর কী আছে।
 10. প্রতিটি ইভেন্টের একটি কার্ড: কলে যোগ দিন, সংযুক্তি খুলুন, সম্পাদনা করুন, কপি তৈরি করুন বা মুছুন।
@@ -1359,7 +1359,7 @@ Expected rating: 3+ / Everyone.
 
 > - ইভেন্ট ফর্মে রিমাইন্ডার: ইভেন্ট তৈরি বা পরিবর্তনের সময়ই বেছে নিন কখন মনে করিয়ে দেওয়া হবে, প্রতিটি ইভেন্টে পাঁচটি পর্যন্ত রিমাইন্ডার। সারা দিনের ইভেন্টের কথা আগের দিন আপনার বেছে নেওয়া সময়ে মনে করিয়ে দেওয়া যায়।
 > - রিমাইন্ডারের শব্দ: কোনো শব্দ নয়, Windows-এর শব্দ, তিনটি বিল্ট-ইন শব্দের একটি বা আপনার নিজের WAV বা MP3 ফাইল। সেটিংস → রিমাইন্ডার থেকে বেছে নিন; চোখে পড়ার মতো রিমাইন্ডারেও এখন শব্দ আছে।
-> - ইভেন্টের বিজ্ঞপ্তিতে এখন ডিফল্টভাবে Windows-এর শব্দ বাজে; আগে বেশিরভাগই নিঃশব্দ ছিল। নিঃশব্দ রাখতে সেটিংস → রিমাইন্ডার থেকে “কোনো শব্দ নয়” বেছে নিন।
+> - ইভেন্টের বিজ্ঞপ্তিতে এখন ডিফল্টভাবে Windows-এর শব্দ বাজে; আগে ভিডিও কল ছাড়া ইভেন্টের বিজ্ঞপ্তি নিঃশব্দ ছিল। নিঃশব্দ রাখতে সেটিংস → রিমাইন্ডার থেকে “কোনো শব্দ নয়” বেছে নিন।
 > - বেনামি ব্যবহার-পরিসংখ্যান এখন দেখায় সাইন ইন কোন ধাপে থেমে যায়, এবং ত্রুটি ও ক্র্যাশের খবর দেয়: শুধু কোড আর কোডের অবস্থান, ত্রুটির টেক্সট কখনো নয়। এটি সেটিংস → সহায়তায় বন্ধ করা যায়।
 
 ## Screenshots

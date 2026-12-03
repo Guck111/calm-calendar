@@ -24,7 +24,7 @@ Google has no Calendar app for Windows, and the Windows Calendar and Mail apps a
 
 ## Features
 
-- **Views:** day, week, month and schedule; week numbers; holidays of 76 countries.
+- **Views:** day, week, month and schedule; week numbers; holidays of 75 countries.
 - **Events:** create, edit, drag and resize; recurring events ("this event" / "this and following"); guests, time zones, travel time.
 - **Google Tasks:** your task lists in the side panel and tasks on their day; drag a task to another day, or onto a time to block an hour for it.
 - **Find a time:** see whether guests are busy and pick the nearest time when everyone is free.
