@@ -150,8 +150,9 @@ const TaskEditor = ({ task }: { task: Task }) => {
 
 const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
   const [toggle, open, openKey, today, movingTasks] = useUnit([taskToggled, taskOpened, $openTask, $today, $movingTasks]);
-  const editing = openKey === task.key;
   const moving = movingTasks.includes(task.key);
+  // opened from the widget or its day while it moves: the editor waits for Google's answer
+  const editing = openKey === task.key && !moving;
   const startDrag = useTaskDrag();
   return (
     <li className={cx(s.row, depth === 1 && s.sub, editing && s.editing)} data-depth={depth}>

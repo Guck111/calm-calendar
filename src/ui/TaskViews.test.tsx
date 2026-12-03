@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // Tasks on their days in Week, Month and Schedule, and where a dragged task may land
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { taskDragCancelled, taskDragMoved, taskDragStarted } from "../model/task-drag";
-import { $taskListVisibility, $tasks } from "../model/tasks";
+import { $taskDrag, taskDragCancelled, taskDragMoved, taskDragStarted } from "../model/task-drag";
+import { $taskListVisibility, $tasks, moveTaskFx, taskMoved } from "../model/tasks";
 import { $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Task } from "../shared/api/tasks";
 import type { CalendarEvent } from "../shared/api/types";
@@ -38,11 +38,12 @@ const task = (id: string, day: number, over: Partial<Task> = {}): Task => ({
   ...over,
 });
 
-type Options = { tasks?: Task[]; events?: CalendarEvent[]; view?: ViewMode; hidden?: boolean };
+type Options = { tasks?: Task[]; events?: CalendarEvent[]; view?: ViewMode; hidden?: boolean; handlers?: unknown[] };
 
-const show = async (ui: ReactNode, { tasks = [], events = [], view = "week", hidden = false }: Options = {}) => {
+const show = async (ui: ReactNode, { tasks = [], events = [], view = "week", hidden = false, handlers = [] }: Options = {}) => {
   const scope: Scope = await appScope({
     events,
+    handlers: handlers as never,
     values: [
       [$now, NOW],
       [$today, new Date(2026, 10, 11)],
@@ -72,6 +73,25 @@ describe("week grid", () => {
     expect(cells.map((c) => c.getAttribute("data-drop-day"))).toEqual([8, 9, 10, 11, 12, 13, 14].map((d) => `2026-11-${String(d).padStart(2, "0")}`));
     expect(chips(cells[4])).toEqual(["tap", "paid"]);
     expect(chips(cells[3])).toEqual([]);
+  });
+
+  it("until Google answers its move, a task on its day can be neither ticked, dragged nor opened", async () => {
+    let answer!: (t: Task) => void;
+    const bank = task("bank", 12, { position: "1" });
+    const tap = task("tap", 12, { position: "2" });
+    const { scope, container } = await show(<TimeGrid />, {
+      tasks: [bank, tap],
+      handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]],
+    });
+    act(() => void allSettled(taskMoved, { scope, params: { key: tap.key, to: "in" } }));
+    const chip = [...container.querySelectorAll<HTMLElement>("[data-task-key]")].find((x) => x.dataset.taskKey === tap.key)!;
+    expect(within(chip).getByRole("checkbox")).toHaveProperty("disabled", true);
+    expect(within(chip).getByRole("button", { name: "tap" })).toHaveProperty("disabled", true);
+    fireEvent.pointerDown(within(chip).getByRole("button", { name: "tap" }), { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(document.body, { clientX: 140, clientY: 100 });
+    expect(scope.getState($taskDrag)).toBeNull();
+    await act(async () => answer({ ...tap, parent: "bank" }));
+    expect(within(chip).getByRole("checkbox")).toHaveProperty("disabled", false);
   });
 
   it("the tasks of a hidden list leave no row", async () => {

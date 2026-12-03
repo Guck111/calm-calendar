@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
-import type { Scope } from "effector";
+import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   $openTask,
@@ -14,6 +14,7 @@ import {
   fetchTasksFx,
   moveTaskFx,
   patchTaskFx,
+  taskOpened,
 } from "../model/tasks";
 import { signInFx } from "../model/auth";
 import { $today } from "../model/view";
@@ -333,6 +334,17 @@ describe("subtasks", () => {
     await act(async () => answer({ ...tap, parent: "bank" }));
     expect(check("Mark “Fix the tap” as done")).toHaveProperty("disabled", false);
     expect(button("Fix the tap")).toHaveProperty("disabled", false);
+  });
+
+  it("a task being moved, opened from the widget or its day, shows its editor only once Google has answered", async () => {
+    let answer!: (t: Task) => void;
+    const { scope } = await show({ handlers: [[moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))]] });
+    await click(button("Fix the tap"));
+    await click(button("Make a subtask of “Call the bank”"));
+    await act(() => void allSettled(taskOpened, { scope, params: tap.key }));
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    await act(async () => answer({ ...tap, parent: "bank" }));
+    expect(screen.getByRole("textbox", { name: "Title" })).toBeTruthy();
   });
 
   it("a subtask goes out after its task and gets no subtasks; a task with subtasks stays on top", async () => {

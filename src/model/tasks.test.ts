@@ -376,6 +376,20 @@ describe("subtasks", () => {
     expect(scope.getState($movingTasks)).toEqual([]);
   });
 
+  it("a task being moved is not deleted: the delete would break the move", async () => {
+    const answer = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await withList([[moveTaskFx, () => answer.promise], [deleteTaskFx, async (t: Task) => void deleted.push(t.id)]]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000third" }),
+    ];
+    expect(byId(scope, "third")).toBeDefined();
+    answer.resolve(task("third", { parent: "second", position: "7" }));
+    await Promise.all(all);
+    expect(deleted).toEqual([]);
+  });
+
   it("a move asked while a change of the task is on its way goes to Google after the change's answer", async () => {
     const saved = deferred<Task>();
     const moved: Task[] = [];

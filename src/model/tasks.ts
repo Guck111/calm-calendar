@@ -360,13 +360,13 @@ sample({ clock: moveTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), t
 
 type Removal = { task: Task; removed: { task: Task; index: number }[] };
 
-/** a task goes with its subtasks: Google deletes them too */
+/** a task goes with its subtasks: Google deletes them too. A task being moved stays until Google answers the move */
 const removal = sample({
   clock: taskDeleted,
-  source: $tasks,
-  fn: (tasks, key): Removal | null => {
+  source: { tasks: $tasks, moving: $moving },
+  fn: ({ tasks, moving }, key): Removal | null => {
     const task = tasks.find((x) => x.key === key);
-    if (!task || isTemp(task)) return null;
+    if (!task || isTemp(task) || moving[key]) return null;
     const removed = tasks
       .map((x, index) => ({ task: x, index }))
       .filter(({ task: x }) => x.key === key || (x.listId === task.listId && x.parent === task.id));
