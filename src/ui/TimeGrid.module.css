@@ -135,6 +135,12 @@
   white-space: nowrap;
 }
 
+.allDayMark {
+  display: inline-flex;
+  margin-inline-end: 4px;
+  vertical-align: -1px;
+}
+
 .allDayEvent:hover {
   background: color-mix(in srgb, var(--tone) min(100%, var(--event-fill-hover) + 2%), var(--event-fill-base));
 }

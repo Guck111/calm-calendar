@@ -218,6 +218,11 @@ export const TimeGrid = () => {
                   title={e.title}
                   data-event-key={e.key}
                 >
+                  {e.remindInQuiet && !e.allDay && (
+                    <span className={s.allDayMark} role="img" aria-label={t.remind.inQuiet} title={t.remind.inQuiet}>
+                      <Bell size={11} />
+                    </span>
+                  )}
                   {e.title}
                 </button>
               ))}
