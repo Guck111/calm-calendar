@@ -8,6 +8,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Tasks in the desktop widget and the tray agenda**: the widget shows the tasks due today and the overdue ones under your events, the tray agenda shows the tasks of today and tomorrow. Tick a task to complete it, or click it to open it in the calendar.
 
+### Changed
+
+- **The alert sounds during Do not disturb**: the hard-to-miss alert now plays the reminder sound while Windows "Do not disturb" is on, like an alarm. Before, it was silent then. Event notifications stay silent while Do not disturb is on, and now also during a focus session of Windows 11.
+
 ### Fixed
 
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
