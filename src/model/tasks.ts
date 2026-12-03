@@ -2,6 +2,7 @@
 // to Google after; a refusal puts the screen back and says why.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { toAppError } from "../shared/api/bridge";
+import { broadcast } from "../shared/api/bus";
 import {
   clearCompleted,
   createTask,
@@ -13,14 +14,13 @@ import {
   type Task,
   type TaskChanges,
   type TaskList,
+  TASK_VISIBILITY_KEY,
 } from "../shared/api/tasks";
 import type { AppError } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $accounts, sessionLost, signOutFx } from "./auth";
 import { actionFailed, refreshRequested } from "./events";
-
-const VISIBILITY_KEY = "calm.taskListVisibility";
 
 /** read the lists and tasks again */
 export const tasksRequested = createEvent();
@@ -129,11 +129,11 @@ export const $tasksError = createStore<string | null>(null)
 export const $tasksLoading = fetchTasksFx.pending;
 
 /** lists switched off in the calendar; a list not mentioned is on */
-export const $taskListVisibility = createStore<Record<string, boolean>>(readJson(VISIBILITY_KEY, {})).on(
+export const $taskListVisibility = createStore<Record<string, boolean>>(readJson(TASK_VISIBILITY_KEY, {})).on(
   taskListToggled,
   (v, id) => ({ ...v, [id]: v[id] === false }),
 );
-$taskListVisibility.updates.watch((v) => writeJson(VISIBILITY_KEY, v));
+$taskListVisibility.updates.watch((v) => writeJson(TASK_VISIBILITY_KEY, v));
 
 /** tasks shown in Week, Day, Month and Schedule */
 export const $gridTasks = combine($tasks, $taskListVisibility, (tasks, visibility) =>
@@ -317,3 +317,8 @@ sample({ clock: clearCompletedFx.failData, fn: (e) => t.tasks.saveFailed(e.messa
 // after a deletion the list is read again: Google decides what happened to subtasks, and a clearing that
 // stopped halfway shows what is left
 sample({ clock: [deleteTaskFx.done, clearCompletedFx.finally], target: tasksRequested });
+
+// the widget and the tray agenda show today's tasks: they read them again
+for (const fx of [patchTaskFx.done, createTaskFx.done, deleteTaskFx.done, clearCompletedFx.finally]) {
+  fx.watch(() => broadcast("tasks-changed", { from: "main" }));
+}

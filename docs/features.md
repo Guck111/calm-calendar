@@ -119,7 +119,7 @@ Google Tasks of every account that gave the optional `tasks` permission (`src/mo
 - Without a network the last saved lists are shown, as for events.
 - An account that has not given the permission shows what it is for and "Give access" instead of its lists.
 - The checkbox next to a list's name switches its tasks on and off in the calendar (`calm.taskListVisibility`).
-- Tasks with a day in the calendar (`src/ui/TaskChip.tsx`): in the all-day row of Week and Day (the row shows for a task alone), in the day's cell in Month after the events (they share the four lines of a cell, events first), and as the first lines of the day in Schedule with "task" where an event has its time. A task has a round tick and no fill; a completed one stays on its day struck through. The tick completes it, a click on the title opens it for editing in the side panel (the panel comes on screen if it was hidden). Tasks are not in the desktop widget, the tray agenda or reminders.
+- Tasks with a day in the calendar (`src/ui/TaskChip.tsx`): in the all-day row of Week and Day (the row shows for a task alone), in the day's cell in Month after the events (they share the four lines of a cell, events first), and as the first lines of the day in Schedule with "task" where an event has its time. A task has a round tick and no fill; a completed one stays on its day struck through. The tick completes it, a click on the title opens it for editing in the side panel (the panel comes on screen if it was hidden). Open tasks that are due are also in the desktop widget and the tray agenda (see there); tasks have no reminders.
 - Drag a task by its title, from the side panel or from its day (`src/ui/useTaskDrag.ts`, `src/model/task-drag.ts`, `src/shared/lib/task-drop.ts`). The title follows the pointer and the place under it is marked. Dropped on a day (the all-day row of Week and Day, a cell in Month) the task gets that day; while a task is dragged the all-day row is shown even in an empty week. Dropped on a time in Week or Day, an event of one hour is created with the task's title and notes in the main calendar of the task's account (the first calendar it can write to if the main one is read-only), and the task stays and gets the day of the event: Google keeps no time for a task. If the event cannot be created the task is left alone. Esc cancels. Completed tasks are not dragged. The drag uses pointer events, as events do: HTML drag-and-drop does not work in the app's window on Windows.
 
 ## Travel time
@@ -198,13 +198,14 @@ A field under the "Create" button and in the widget; `N` focuses it. One line, a
 ## Desktop widget
 
 - Clock, countdown to the next or current event (a long title is shortened, the time left never), a month with dots on busy days, the next five events (holidays included), Join for calls, and a quick add field.
+- Tasks under the events: the open tasks due today and the overdue ones (with their day in red), three at most, from the accounts that allowed tasks and the lists shown in the calendar; "N more" opens the task panel of the calendar. The round tick completes a task (it leaves the list at once and comes back if Google refuses), a click on the title opens it for editing in the calendar's side panel. A change of a task in the calendar shows here and the other way round (`src/widget/DueTasks.tsx`, `dueTasks` in `src/widget/tasks.ts`).
 - Arrows switch months, a click on the month name goes back to today; a click on a day or an event opens the calendar there.
 - Drag it by any spot; its place is remembered. Glass effect and theme follow the calendar.
 - Shown, hidden and kept on top from the tray menu. When Windows starts the app, only the widget appears.
 
 ## Tray
 
-- Left click: the agenda for today and tomorrow above the taskbar, with Join for calls about to start and "Open calendar"; it hides on Esc or when focus leaves.
+- Left click: the agenda for today and tomorrow above the taskbar, with Join for calls about to start and "Open calendar"; it hides on Esc or when focus leaves. Under each day's events, its open tasks (today also the overdue ones), with the tick and the title as in the widget.
 - Right click: open calendar, show or hide the widget, keep the widget on top, start with Windows, quit.
 - Closing the main window hides it to the tray.
 
@@ -290,7 +291,7 @@ Why: the Store numbers do not say how many people who start the app reach a work
 
 ## Not there yet
 
-Planned next: tasks in the desktop widget and the tray agenda, creating subtasks, picking an existing Google Drive file from a list, Outlook accounts (not only .ics links), location suggestions and a map in the card, native-speaker review of the translations.
+Planned next: creating subtasks, picking an existing Google Drive file from a list, Outlook accounts (not only .ics links), location suggestions and a map in the card, native-speaker review of the translations.
 
 ## Tests
 

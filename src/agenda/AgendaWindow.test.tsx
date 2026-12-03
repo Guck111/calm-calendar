@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Task } from "../shared/api/tasks";
 import type { AuthStatus, CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, event } from "../ui/app-scope.test-utils";
-import { $now, $today, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
+import { $now, $today, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchTasksFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
 import { AgendaWindow } from "./AgendaWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ vi.mock("../shared/api/bus", async (real) => ({
     return mocks.tauri;
   },
   openMain: mocks.openMain,
+  broadcast: vi.fn(),
   subscribe: (name: string, handler: () => void) => {
     mocks.listeners.set(name, handler);
     return () => mocks.listeners.delete(name);
@@ -54,7 +56,7 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn, upcoming = [] as CalendarEvent[], pending = false, now = NOW } = {}) => {
+const show = async ({ status = signedIn, upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[] } = {}) => {
   const loads = vi.fn();
   const scope: Scope = fork({
     values: [[$now, now], [$today, at(11, 0)]] as never,
@@ -63,6 +65,7 @@ const show = async ({ status = signedIn, upcoming = [] as CalendarEvent[], pendi
       [fetchCalendarsFx, async () => CALENDARS],
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
       [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
+      [fetchTasksFx, async () => tasks],
     ] as never,
   });
   if (!pending) await allSettled(widgetStarted, { scope });
@@ -226,5 +229,25 @@ describe("what counts as all day", () => {
     vi.setSystemTime(at(11, 12, 40));
     await act(async () => mocks.listeners.get("agenda-shown")?.());
     expect(row().className).toContain("now");
+  });
+});
+
+const task = (title: string, due: string): Task => ({ key: `l ${title}`, id: title, listId: "l", account: ME, title, due, completed: false, position: title });
+const withTasks: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: ["tasks"] }] };
+
+describe("tasks in the tray agenda", () => {
+  it("today has its tasks and the overdue ones, tomorrow its own; a day with only tasks is not empty", async () => {
+    await show({ status: withTasks, tasks: [task("Overdue", "2026-11-02"), task("Pay rent", "2026-11-11"), task("Call mum", "2026-11-12")] });
+    const [today, tomorrow] = screen.getAllByRole("list", { name: "Tasks" });
+    expect(within(today).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Mon, Nov 2Overdue", "Pay rent"]);
+    expect(within(tomorrow).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Call mum"]);
+    expect(screen.queryByText("Nothing planned")).toBeNull();
+  });
+
+  it("a click on a task opens it in the calendar and hides the agenda", async () => {
+    await show({ status: withTasks, tasks: [task("Pay rent", "2026-11-11")] });
+    fireEvent.click(screen.getByRole("button", { name: "Pay rent" }));
+    expect(mocks.openMain).toHaveBeenCalledWith();
+    expect(mocks.invoke).toHaveBeenCalledWith("hide_agenda");
   });
 });

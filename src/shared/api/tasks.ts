@@ -46,6 +46,9 @@ type RawTask = {
   position?: string;
 };
 
+/** lists switched off in the calendar, written by the main window; a list not mentioned is on */
+export const TASK_VISIBILITY_KEY = "calm.taskListVisibility";
+
 const enc = encodeURIComponent;
 const SEP = "\u0000";
 

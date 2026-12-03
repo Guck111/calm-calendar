@@ -2,13 +2,16 @@
 // so it has its own lightweight model on top of the same Google requests.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { getAuthStatus } from "../shared/api/bridge";
+import { broadcast } from "../shared/api/bus";
 import { calendarVisible, listAllCalendars, listEvents } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
+import { TASK_VISIBILITY_KEY, listTaskLists, listTasks, patchTask, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, type DateRange } from "../shared/lib/date";
+import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey, type DateRange } from "../shared/lib/date";
 import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
 import { readJson } from "../shared/lib/storage";
 import { FEEDS_KEY, feedCalendar, parseFeeds } from "../shared/lib/feeds";
+import { dueTasks } from "./tasks";
 
 export const VISIBILITY_KEY = "calm.calendarVisibility";
 const LOOK_AHEAD_DAYS = 45;
@@ -19,6 +22,10 @@ export const refreshRequested = createEvent();
 export const minuteTicked = createEvent<Date>();
 export const monthShifted = createEvent<1 | -1>();
 export const monthReset = createEvent();
+/** the round tick of a task: the task's key */
+export const taskCompleted = createEvent<string>();
+/** a task changed in another window: read only the tasks again */
+export const tasksRefreshRequested = createEvent();
 
 // widget refresh re-downloads .ics subscriptions too
 refreshRequested.watch(forgetFeeds);
@@ -167,4 +174,56 @@ sample({
   clock: [fetchCalendarsFx.failData, upcomingFailed],
   filter: (e) => e.kind === "not_signed_in",
   target: authChanged,
+});
+
+// --- tasks: open ones due by tomorrow, for the widget (today and overdue) and the tray agenda (today, tomorrow) ---
+
+const readTasks = async (account: string): Promise<Task[]> => {
+  const lists = await listTaskLists(account);
+  return (await Promise.all(lists.map((l) => listTasks(l)))).flat();
+};
+
+export const fetchTasksFx = createEffect<{ accounts: string[]; today: Date }, Task[], AppError>(async ({ accounts, today }) => {
+  const results = await Promise.allSettled(accounts.map(readTasks));
+  if (results.every((r) => r.status === "rejected")) throw (results[0] as PromiseRejectedResult).reason as AppError;
+  const tasks = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  return dueTasks(tasks, readJson<Record<string, boolean>>(TASK_VISIBILITY_KEY, {}), toDateKey(addDays(today, 1)));
+});
+
+export const completeTaskFx = createEffect<Task, Task, AppError>((task) => patchTask(task, { completed: true }));
+
+const $taskAccounts = $status.map((s) =>
+  s && s.clientSource !== "none" ? s.accounts.filter((a) => a.signedIn && a.features.includes("tasks")).map((a) => a.email) : [],
+);
+
+type TasksRequest = Parameters<typeof fetchTasksFx>[0];
+const $tasksRequest = createStore<TasksRequest | null>(null, { serialize: "ignore" }).on(fetchTasksFx, (_, p) => p);
+const tasksLoaded = sample({
+  clock: fetchTasksFx.done,
+  source: $tasksRequest,
+  filter: (latest, { params }) => latest === params,
+  fn: (_, { result }) => result,
+});
+
+export const $tasks = createStore<Task[]>([])
+  .on(tasksLoaded, (_, list) => list)
+  .reset(signedOut);
+
+const completing = sample({
+  clock: taskCompleted,
+  source: $tasks,
+  fn: (tasks, key) => tasks.find((x) => x.key === key) ?? null,
+}).filterMap((task) => task ?? undefined);
+
+$tasks
+  .on(completing, (list, task) => list.filter((x) => x.key !== task.key))
+  .on(completeTaskFx.fail, (list, { params }) => dueTasks([...list, params], {}, "9999-12-31"));
+sample({ clock: completing, target: completeTaskFx });
+completeTaskFx.done.watch(() => broadcast("tasks-changed", { from: "widget" }));
+
+sample({
+  clock: [fetchStatusFx.doneData, refreshRequested, tasksRefreshRequested],
+  source: { accounts: $taskAccounts, today: $today },
+  filter: ({ accounts }) => accounts.length > 0,
+  target: fetchTasksFx,
 });

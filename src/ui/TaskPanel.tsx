@@ -24,7 +24,8 @@ import { isOverdue, orderTasks } from "../shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
 import { GiveAccess } from "./GiveAccess";
-import { Check, Close, Plus } from "./icons";
+import { Close, Plus } from "./icons";
+import { TaskCheck } from "./TaskCheck";
 import { useTaskDrag } from "./useTaskDrag";
 import side from "./Sidebar.module.css";
 import s from "./TaskPanel.module.css";
@@ -38,20 +39,6 @@ export const dueText = (due: string, today: Date): string => {
 };
 
 const titleOf = (task: Task) => task.title || t.common.untitled;
-
-/** the round tick of a task */
-export const TaskCheck = ({ task, onToggle }: { task: Task; onToggle: () => void }) => (
-  <button
-    type="button"
-    role="checkbox"
-    aria-checked={task.completed}
-    aria-label={(task.completed ? t.tasks.undone : t.tasks.done)(titleOf(task))}
-    className={cx(s.check, task.completed && s.checked)}
-    onClick={onToggle}
-  >
-    {task.completed && <Check size={10} />}
-  </button>
-);
 
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
  *  Esc leaves the task as it was */

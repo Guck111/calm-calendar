@@ -3,7 +3,7 @@ import { taskOpened, taskToggled } from "../model/tasks";
 import type { Task } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
 import { cx } from "./Button";
-import { TaskCheck } from "./TaskPanel";
+import { TaskCheck } from "./TaskCheck";
 import { useTaskDrag } from "./useTaskDrag";
 import s from "./TaskChip.module.css";
 

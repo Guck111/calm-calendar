@@ -9,6 +9,8 @@ import { connectionChanged, offlineText } from "../model/connection";
 import { draftOpened } from "../model/editor";
 import { actionFailed, refreshRequested, reloadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
+import { tasksPanelRequested } from "../model/sidebar";
+import { taskOpened, tasksRequested } from "../model/tasks";
 import { retryClicked } from "../model/sync";
 import { dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
 import type { EventDraft } from "../shared/api/types";
@@ -247,6 +249,23 @@ describe("messages from other windows", () => {
     ]);
   });
 
+  it("rereads tasks changed in the widget or the tray agenda, and opens a task or the task panel they ask for", async () => {
+    const scope = await signedInApp();
+    const calls = watch(scope, { tasksRequested, taskOpened, tasksPanelRequested });
+    show(scope);
+    send("tasks-changed", { from: "main" });
+    send("tasks-changed", { from: "widget" });
+    send("open-tasks", { key: "list task" });
+    send("open-tasks", {});
+    expect(calls).toEqual([
+      ["tasksRequested", undefined],
+      ["taskOpened", "list task"],
+      // opening a task brings the task panel on screen
+      ["tasksPanelRequested", undefined],
+      ["tasksPanelRequested", undefined],
+    ]);
+  });
+
   it("rereads the display settings changed in the settings window", async () => {
     show(await signedInApp());
     send("display-changed");
@@ -256,7 +275,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["display-changed", "events-changed", "open-date", "open-draft"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["display-changed", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-changed"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });

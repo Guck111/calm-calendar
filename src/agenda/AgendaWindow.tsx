@@ -12,7 +12,8 @@ import { isJoinable } from "../shared/lib/meeting";
 import { cx } from "../ui/Button";
 import { Video } from "../ui/icons";
 import { EVENT_COLORS } from "../shared/lib/colors";
-import { $colors, $loading, $now, $signedIn, $status, $upcoming, minuteTicked, refreshRequested, widgetStarted } from "../widget/model";
+import { $colors, $loading, $now, $signedIn, $status, $tasks, $upcoming, minuteTicked, refreshRequested, tasksRefreshRequested, widgetStarted } from "../widget/model";
+import { DueTasks } from "../widget/DueTasks";
 import { agendaDays, isNow, isPast } from "./agenda";
 import s from "./Agenda.module.css";
 
@@ -31,8 +32,8 @@ const when = (e: CalendarEvent, day: Date): string => {
 };
 
 export const AgendaWindow = () => {
-  const [start, tick, refresh] = useUnit([widgetStarted, minuteTicked, refreshRequested]);
-  const [status, signedIn, now, events, colors, loading] = useUnit([$status, $signedIn, $now, $upcoming, $colors, $loading]);
+  const [start, tick, refresh, refreshTasks] = useUnit([widgetStarted, minuteTicked, refreshRequested, tasksRefreshRequested]);
+  const [status, signedIn, now, events, colors, loading, tasks] = useUnit([$status, $signedIn, $now, $upcoming, $colors, $loading, $tasks]);
 
   useEffect(() => {
     start();
@@ -42,20 +43,22 @@ export const AgendaWindow = () => {
       refresh();
     });
     const offEvents = subscribe("events-changed", () => refresh());
+    const offTasks = subscribe("tasks-changed", () => refreshTasks());
     const timer = window.setInterval(() => tick(new Date()), 30_000);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
     window.addEventListener("keydown", onKey);
     return () => {
       offShown();
       offEvents();
+      offTasks();
       window.clearInterval(timer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [start, tick, refresh]);
+  }, [start, tick, refresh, refreshTasks]);
 
   const color = (e: CalendarEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
-  const days = agendaDays(events, now);
+  const days = agendaDays(events, now, tasks);
 
   return (
     <div className={s.panel}>
@@ -63,15 +66,15 @@ export const AgendaWindow = () => {
         {!status ? null : !signedIn ? (
           <p className={s.note}>{t.widget.signInHint}</p>
         ) : (
-          days.map(({ day, events: list }, i) => (
+          days.map(({ day, events: list, tasks: dayTasks }, i) => (
             <section key={day.getTime()} className={s.day}>
               <h2 className={s.dayTitle}>
                 {i === 0 ? t.common.today : t.common.tomorrow}
                 <span className={s.date}>{formatWeekdayDayMonth(day)}</span>
               </h2>
-              {!list.length ? (
+              {!list.length && !dayTasks.length ? (
                 <p className={s.note}>{loading ? t.common.loading : t.agenda.empty}</p>
-              ) : (
+              ) : !list.length ? null : (
                 <ul className={s.events}>
                   {list.map((e) => {
                     const join = e.meeting && isJoinable(e.start, e.end, now) ? e.meeting : undefined;
@@ -91,6 +94,7 @@ export const AgendaWindow = () => {
                   })}
                 </ul>
               )}
+              <DueTasks tasks={dayTasks} today={day} onOpen={hide} />
             </section>
           ))
         )}

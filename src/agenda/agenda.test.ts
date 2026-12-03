@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Task } from "../shared/api/tasks";
 import type { CalendarEvent } from "../shared/api/types";
 import { agendaDays, isNow, isPast } from "./agenda";
 
@@ -36,6 +37,18 @@ describe("agendaDays", () => {
     const [today, tomorrow] = agendaDays([late], now);
     expect(today.events).toHaveLength(1);
     expect(tomorrow.events).toHaveLength(1);
+  });
+});
+
+describe("tasks in the agenda", () => {
+  const task = (title: string, due: string): Task => ({ key: title, id: title, listId: "l", account: "", title, due, completed: false, position: "" });
+
+  it("today has the tasks due today and the overdue ones, tomorrow only its own", () => {
+    const tasks = [task("Overdue", "2026-11-01"), task("Today", "2026-11-04"), task("Tomorrow", "2026-11-05"), task("Later", "2026-11-06")];
+    const [today, tomorrow] = agendaDays([], now, tasks);
+    expect(today.tasks.map((x) => x.title)).toEqual(["Overdue", "Today"]);
+    expect(tomorrow.tasks.map((x) => x.title)).toEqual(["Tomorrow"]);
+    expect(agendaDays([], now)[0].tasks).toEqual([]);
   });
 });
 
