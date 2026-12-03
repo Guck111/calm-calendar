@@ -21,7 +21,7 @@ import {
 import type { AppError } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { readJson, writeJson } from "../shared/lib/storage";
-import { nesting } from "../shared/lib/tasks";
+import { lastOpenSubtask, nesting } from "../shared/lib/tasks";
 import { $accounts, sessionLost, signOutFx } from "./auth";
 import { actionFailed, refreshRequested } from "./events";
 
@@ -333,8 +333,12 @@ const moving = sample({
     if (!task || isTemp(task)) return null;
     const { into, outOf } = nesting(tasks, task);
     const { parent: _, ...top } = task;
-    // until Google answers: first under the new task, or right after the old one
-    if (to === "in" && into) return { task, place: { parent: into.id }, shown: { ...task, parent: into.id, position: "" } };
+    // until Google answers: last under the new task, or right after the old one
+    if (to === "in" && into) {
+      const after = lastOpenSubtask(tasks, into);
+      const place = after ? { parent: into.id, previous: after.id } : { parent: into.id };
+      return { task, place, shown: { ...task, parent: into.id, position: after ? `${after.position}0` : "" } };
+    }
     if (to === "out" && outOf) return { task, place: { previous: outOf.id }, shown: { ...top, position: `${outOf.position}0` } };
     return null;
   },

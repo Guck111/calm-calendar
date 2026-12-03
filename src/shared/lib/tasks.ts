@@ -32,6 +32,13 @@ export const tasksForDay = (tasks: Task[], day: Date): Task[] => {
 export const isOverdue = (task: Task, now: Date): boolean =>
   !task.completed && task.due !== undefined && task.due < toDateKey(now);
 
+/** the open subtask shown last under the task: a task moved under it goes after this one */
+export const lastOpenSubtask = (tasks: Task[], parent: Task): Task | undefined =>
+  tasks
+    .filter((x) => x.listId === parent.listId && x.parent === parent.id && !x.completed)
+    .sort(byPosition)
+    .at(-1);
+
 /** into: the task this one can go under; outOf: the task it is a subtask of. Google keeps one level:
  *  a subtask has no subtasks, and a task that has them stays on the top level */
 export type Nesting = { into?: Task; outOf?: Task; canHaveSubtasks: boolean };

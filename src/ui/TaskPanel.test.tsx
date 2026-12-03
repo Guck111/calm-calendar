@@ -314,10 +314,11 @@ describe("subtasks", () => {
     expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
   });
 
-  it("a task goes under the task above it", async () => {
+  it("a task goes under the task above it, after its subtasks, so the order stays", async () => {
     const { sent } = await edit("Fix the tap");
     await click(button("Make a subtask of “Call the bank”"));
-    expect(sent.moved).toEqual([["tap", { parent: "bank" }]]);
+    expect(sent.moved).toEqual([["tap", { parent: "bank", previous: "papers" }]]);
+    expect(titles()).toEqual(["Call the bank", "Find the papers", "Fix the tap", "Buy a gift"]);
     expect(openRows("My Tasks").map((r) => r.getAttribute("data-depth"))).toEqual(["0", "1", "1", "0"]);
   });
 

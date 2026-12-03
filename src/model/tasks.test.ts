@@ -323,17 +323,28 @@ describe("subtasks", () => {
     expect(byId(scope, "t9")).toMatchObject({ parent: "second" });
   });
 
-  it("a task goes under the task above it at once, then takes Google's answer", async () => {
+  it("a task goes under the task above it at once, last among its subtasks, then takes Google's answer", async () => {
     const answer = deferred<Task>();
     const asked: unknown[] = [];
     const scope = await withList([[moveTaskFx, (m: { task: Task; place: unknown }) => (asked.push([m.task.id, m.place]), answer.promise)]]);
     const move = allSettled(taskMoved, { scope, params: { key: "mine third", to: "in" } });
     await Promise.resolve();
-    expect(byId(scope, "third")).toMatchObject({ parent: "second" });
-    expect(asked).toEqual([["third", { parent: "second" }]]);
+    expect(byId(scope, "third")).toMatchObject({ parent: "second", position: "10" });
+    expect(asked).toEqual([["third", { parent: "second", previous: "child" }]]);
     answer.resolve(task("third", { parent: "second", position: "7" }));
     await move;
     expect(byId(scope, "third")).toMatchObject({ parent: "second", position: "7" });
+  });
+
+  it("a task goes first under a task without subtasks; a completed subtask does not count", async () => {
+    const asked: unknown[] = [];
+    const tasks = [task("a", { position: "1" }), task("done", { position: "1", parent: "a", completed: true }), task("b", { position: "2" })];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [moveTaskFx, async (m: { task: Task; place: unknown }) => (asked.push(m.place), m.task)],
+    ]);
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000b", to: "in" } });
+    expect(asked).toEqual([{ parent: "a" }]);
   });
 
   it("a subtask goes out right after its task", async () => {

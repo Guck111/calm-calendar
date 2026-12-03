@@ -144,7 +144,7 @@ export const patchTask = async (task: Task, changes: TaskChanges): Promise<Task>
     await googleRequest<RawTask>(task.account, "PATCH", taskPath(task), undefined, changesToBody(changes)),
   );
 
-/** parent: first under that task; previous without a parent: in the list right after that task */
+/** parent: under that task, first or right after its subtask previous; previous without a parent: in the list right after that task */
 export type TaskPlace = { parent?: string; previous?: string };
 
 export const moveTask = async (task: Task, place: TaskPlace): Promise<Task> =>
