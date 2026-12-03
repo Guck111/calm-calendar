@@ -86,6 +86,11 @@ describe("schedule", () => {
     expect(bell.title).toBe("Remind even in Do not disturb");
   });
 
+  it("an all-day event shows no bell: the mark does nothing for it", async () => {
+    await show([event({ key: "a", id: "a", remindInQuiet: true, allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12) })], [ME]);
+    expect(within(document.querySelector('[data-event-key="a"]') as HTMLElement).queryByRole("img")).toBeNull();
+  });
+
   it("an overlap with another account is marked and named", async () => {
     await show(
       [

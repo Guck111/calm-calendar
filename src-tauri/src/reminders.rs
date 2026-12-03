@@ -516,6 +516,18 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn while_windows_is_quiet_a_snoozed_reminder_of_a_marked_event_opens_the_window_again() {
+        let state = Reminders::default();
+        state.open.lock().await.push(Reminder { remind_in_quiet: true, ..alert("call", 0) });
+        state.snooze("call", 5).await;
+        let at = state.snoozed.lock().await[0].at;
+        let pass = state.take_due(at, AlertMode::Off, true, false).await;
+        assert!(pass.notifications.is_empty());
+        assert!(pass.alerted);
+        assert_eq!(open_keys(&state).await.len(), 1);
+    }
+
+    #[tokio::test]
     async fn while_windows_is_quiet_a_prominent_reminder_the_setting_turns_off_stays_hidden() {
         let state = Reminders::default();
         state.replace(vec![alert("call", 0)]).await;
