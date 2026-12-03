@@ -21,7 +21,7 @@ import {
 import type { AppError } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { readJson, writeJson } from "../shared/lib/storage";
-import { lastOpenSubtask, nesting } from "../shared/lib/tasks";
+import { isTemp, lastOpenSubtask, nesting } from "../shared/lib/tasks";
 import { $accounts, sessionLost, signOutFx } from "./auth";
 import { actionFailed, refreshRequested } from "./events";
 
@@ -181,8 +181,6 @@ sample({ clock: tasksFailed, filter: (e) => e.kind === "not_signed_in", target: 
 const $versions = createStore<Record<string, number>>({}).reset(signOutFx.finally);
 const versionBumped = createEvent<string>();
 $versions.on(versionBumped, (v, key) => ({ ...v, [key]: (v[key] ?? 0) + 1 }));
-
-const isTemp = (task: Task) => task.id.startsWith("tmp-");
 
 const withOne = (all: Record<string, number>, key: string) => ({ ...all, [key]: (all[key] ?? 0) + 1 });
 const withoutOne = (all: Record<string, number>, key: string) => {

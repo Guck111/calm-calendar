@@ -32,6 +32,9 @@ export const tasksForDay = (tasks: Task[], day: Date): Task[] => {
 export const isOverdue = (task: Task, now: Date): boolean =>
   !task.completed && task.due !== undefined && task.due < toDateKey(now);
 
+/** shown at once, but Google has not saved it yet: it has no id of its own */
+export const isTemp = (task: Task) => task.id.startsWith("tmp-");
+
 /** the open subtask shown last under the task: a task moved under it goes after this one */
 export const lastOpenSubtask = (tasks: Task[], parent: Task): Task | undefined =>
   tasks
@@ -44,7 +47,8 @@ export const lastOpenSubtask = (tasks: Task[], parent: Task): Task | undefined =
 export type Nesting = { into?: Task; outOf?: Task; canHaveSubtasks: boolean };
 
 export const nesting = (tasks: Task[], task: Task): Nesting => {
-  const inList = tasks.filter((x) => x.listId === task.listId);
+  if (isTemp(task)) return { canHaveSubtasks: false };
+  const inList = tasks.filter((x) => x.listId === task.listId && !isTemp(x));
   if (task.parent !== undefined) return { outOf: inList.find((x) => x.id === task.parent), canHaveSubtasks: false };
   const above = inList
     .filter((x) => !x.completed && x.parent === undefined && byPosition(x, task) < 0)

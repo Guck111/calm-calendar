@@ -82,4 +82,11 @@ describe("where a task can move", () => {
     const withDone = [first, second, task("old", { parent: "second", completed: true })];
     expect(nesting(withDone, second).into).toBeUndefined();
   });
+
+  it("a task Google has not saved yet takes no part: it is no parent and gets no subtasks", () => {
+    const fresh = task("tmp-1", { position: "" });
+    expect(nesting([fresh, first, second], first).into).toBeUndefined();
+    expect(nesting([fresh, first, second], second).into).toBe(first);
+    expect(nesting([fresh, first, second], fresh)).toEqual({ canHaveSubtasks: false });
+  });
 });
