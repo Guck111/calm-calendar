@@ -67,6 +67,8 @@ export type CalendarEvent = {
   emailReminders?: number[];
   /** travel time to the event, minutes; stored in the event's hidden fields in Google */
   travelMinutes?: number;
+  /** remind even while Windows keeps notifications quiet; stored in the event's hidden fields in Google */
+  remindInQuiet?: boolean;
   /** meeting attendees; none — a meeting without guests */
   attendees?: Attendee[];
   /** the organizer is this account: only it can change the guest list */
@@ -130,6 +132,8 @@ export type EventDraft = {
   htmlLink?: string;
   /** travel time, minutes; 0 — none; undefined — leave the field alone */
   travelMinutes?: number;
+  /** remind even while Windows keeps notifications quiet; undefined — leave the field alone */
+  remindInQuiet?: boolean;
   /** guests; undefined — leave the list alone (someone else's event, only the organizer can change it) */
   guests?: Attendee[];
   /** create a Google Meet video meeting on save; undefined — the event already has one */

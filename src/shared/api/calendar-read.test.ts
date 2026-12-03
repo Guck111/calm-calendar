@@ -181,6 +181,12 @@ describe("event fields", () => {
     expect([travel("0"), travel("-5"), travel("1441"), travel("soon"), travel()]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
+  it("the mark to remind while Windows is quiet is read from the app's hidden field", () => {
+    const marked = (value?: string) =>
+      read(value === undefined ? {} : { extendedProperties: { private: { calmRemindInQuiet: value } } })?.remindInQuiet;
+    expect([marked("1"), marked("0"), marked("yes"), marked()]).toEqual([true, undefined, undefined, undefined]);
+  });
+
   it("an organizer who isn't us makes the meeting someone else's", () => {
     expect(read({ organizer: { email: "boss@x" } })?.organizerSelf).toBe(false);
     expect(read({ organizer: { email: "me@x", self: true } })?.organizerSelf).toBe(true);

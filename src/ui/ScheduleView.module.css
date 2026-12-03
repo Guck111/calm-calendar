@@ -105,6 +105,11 @@
   color: var(--danger);
 }
 
+.mark {
+  display: inline-flex;
+  flex: none;
+}
+
 .location {
   max-width: 260px;
   overflow: hidden;

@@ -9,7 +9,7 @@ vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
 }));
 
 const { TRAVEL_KEY, deleteOccurrence, planFollowing, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
-const { applyChange, fromEvent } = await import("./editor");
+const { applyChange, fromEvent, remindInQuietChange } = await import("./editor");
 const { findConflicts } = await import("../shared/lib/conflicts");
 const { freeSlots } = await import("../shared/lib/free");
 
@@ -98,6 +98,45 @@ describe("travel time", () => {
       end: at(9, 40),
     };
     expect(findConflicts([m, other]).get(m.key)?.map((e) => e.key)).toEqual(["w"]);
+  });
+});
+
+describe("remind while Windows is quiet", () => {
+  const marked = () => meeting({ extendedProperties: { private: { [TRAVEL_KEY]: "30", calmRemindInQuiet: "1" } } });
+
+  it("the form keeps the mark of a marked event and leaves the field alone for others", () => {
+    expect(fromEvent(marked()).remindInQuiet).toBe(true);
+    expect(fromEvent(meeting())).not.toHaveProperty("remindInQuiet");
+  });
+
+  it("a changed travel time keeps the mark, taking the mark off writes it off", async () => {
+    await saveEvent(applyChange(fromEvent(marked()), { travelMinutes: 45 }));
+    expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { [TRAVEL_KEY]: "45", calmRemindInQuiet: "1" } });
+
+    googleRequest.mockClear();
+    const unmarked = fromEvent(marked());
+    await saveEvent(applyChange(unmarked, remindInQuietChange(unmarked, false)));
+    expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { [TRAVEL_KEY]: "30", calmRemindInQuiet: "0" } });
+  });
+
+  it("the mark stays through all day and back; an all-day event marked before can be unmarked once it gets times", async () => {
+    const roundTrip = applyChange(applyChange(fromEvent(marked()), { allDay: true }), { allDay: false });
+    expect(roundTrip.remindInQuiet).toBe(true);
+    await saveEvent({ ...applyChange(fromEvent(marked()), { allDay: true }), title: "Новое" });
+    expect(call("PATCH")?.[4]).not.toHaveProperty("extendedProperties");
+
+    googleRequest.mockClear();
+    const allDay = fromEvent(meeting({ start: { date: "2026-01-14" }, end: { date: "2026-01-15" }, extendedProperties: { private: { calmRemindInQuiet: "1" } } }));
+    const timed = applyChange(allDay, { allDay: false });
+    await saveEvent(applyChange(timed, remindInQuietChange(timed, false)));
+    expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { calmRemindInQuiet: "0" } });
+  });
+
+  it("marking and unmarking an unmarked event before saving leaves its hidden fields alone", async () => {
+    const draft = fromEvent(meeting());
+    const toggled = applyChange(applyChange(draft, remindInQuietChange(draft, true)), remindInQuietChange(draft, false));
+    await saveEvent({ ...toggled, title: "Новое" });
+    expect(call("PATCH")?.[4]).not.toHaveProperty("extendedProperties");
   });
 });
 

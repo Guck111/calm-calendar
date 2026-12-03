@@ -74,10 +74,36 @@ describe("schedule sent to the app", () => {
     const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: Record<string, unknown>[] };
     expect(vi.mocked(invoke).mock.calls[0][0]).toBe("schedule_reminders");
     expect(items).toEqual([
-      expect.objectContaining({ title: "Call", private_title: t.reminders.privateTitle, join_label: t.meeting.join, url: meeting.meeting?.url }),
-      expect.objectContaining({ title: "Call", body: "", alert: true, join_label: t.meeting.join, provider: "Google Meet" }),
+      expect.objectContaining({ title: "Call", private_title: t.reminders.privateTitle, join_label: t.meeting.join, url: meeting.meeting?.url, provider: "Google Meet" }),
+      expect.objectContaining({ title: "Call", alert: true, join_label: t.meeting.join, provider: "Google Meet" }),
     ]);
     expect(items[0]).not.toHaveProperty("privateTitle");
+  });
+
+  it("an alert carries a notification text: while Windows is quiet it goes to the notification center instead", () => {
+    const [alert] = buildAlerts([ev(30, { location: "Room 4" })], now);
+    const [reminder] = buildReminders([ev(30, { location: "Room 4", reminders: [1] })], [cal], now);
+    expect(alert).toMatchObject({ body: reminder.body, privateTitle: reminder.privateTitle, privateBody: reminder.privateBody });
+  });
+
+  it("the mark to remind while Windows is quiet goes to Rust with the event times, for the window", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const marked = ev(30, { remindInQuiet: true });
+    await allSettled(sendRemindersFx, { scope: fork(), params: { events: [marked, ev(40)], calendars: [cal] } });
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: Record<string, unknown>[] };
+    const times = [marked.start.getTime(), marked.end.getTime()];
+    expect(items.filter((i) => i.remind_in_quiet).map((i) => [Boolean(i.alert), i.start, i.end])).toEqual([
+      [false, ...times],
+      [true, ...times],
+    ]);
+    expect(items.filter((i) => !i.remind_in_quiet)).toHaveLength(2);
+    expect(items[0]).not.toHaveProperty("remindInQuiet");
+  });
+
+  it("an all-day event is not reminded while Windows is quiet: the window has no hours to show for it", () => {
+    const allDay = ev(24 * 60, { allDay: true, reminders: [15 * 60], remindInQuiet: true });
+    expect(buildReminders([allDay], [cal], now)[0]).not.toHaveProperty("remindInQuiet");
   });
 
   it("signing in, a calendar change and a reload load the schedule again with a new number; nothing while signed out", async () => {

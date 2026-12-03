@@ -134,6 +134,11 @@ describe("week grid", () => {
     ]);
   });
 
+  it("an event marked to remind in Do not disturb carries a named bell", async () => {
+    await show({ events: [event({ remindInQuiet: true })] });
+    expect(within(byKey("k1")).getByRole("img", { name: "Remind even in Do not disturb" })).toBeTruthy();
+  });
+
   it("an overlap with another account is marked and named", async () => {
     await show({
       accounts: [ME, WORK],

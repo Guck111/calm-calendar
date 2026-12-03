@@ -458,6 +458,7 @@ export const es: Dict = {
     none: "Sin recordatorio",
     emailsRemoved: "Se eliminarán los recordatorios por correo electrónico configurados en Google",
     sameDayHidden: "Los recordatorios del mismo día configurados en el sitio web de Google no se muestran aquí",
+    inQuiet: "Recordar incluso en modo «No molestar»",
     atStart: "Al empezar",
     before: (span: string) => `${span} antes`,
     beforeAt: (span: string, time: string) => `${span} antes, a las ${time}`,

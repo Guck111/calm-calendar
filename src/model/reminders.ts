@@ -22,6 +22,13 @@ export type Reminder = {
   /** video meeting link: the notification gets a "Join" button */
   url?: string;
   joinLabel?: string;
+  /** video meeting service, for the reminder window: Google Meet, Zoom… */
+  provider?: string;
+  /** event start and end: the reminder window, when it opens instead of the notification, counts down to the start */
+  start: number;
+  end: number;
+  /** remind even while Windows keeps notifications quiet: then the reminder window opens */
+  remindInQuiet?: boolean;
 };
 
 const before = (minutes: number): string => {
@@ -51,44 +58,52 @@ export const buildReminders = (
     return [...new Set(minutes)].flatMap((m) => {
       const at = e.start.getTime() - m * 60_000;
       if (at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
-      const when = e.allDay ? t.common.allDay : `${formatTime(e.start)}–${formatTime(e.end)}`;
-      const lead = e.allDay ? dayOfEvent(daysBetween(new Date(at), e.start)) : before(m);
-      return [
-        {
-          key: `${e.key}\u0000${e.start.getTime()}\u0000${m}`,
-          title: e.title,
-          body: `${lead} · ${when}${e.location ? ` · ${e.location}` : ""}`,
-          privateTitle: t.reminders.privateTitle,
-          privateBody: `${lead} · ${when}`,
-          at,
-          ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join } : {}),
-        },
-      ];
+      return [reminder(e, m, `${e.key}\u0000${e.start.getTime()}\u0000${m}`)];
     });
   });
+};
+
+const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
+  const at = e.start.getTime() - minutes * 60_000;
+  const when = e.allDay ? t.common.allDay : `${formatTime(e.start)}–${formatTime(e.end)}`;
+  const lead = e.allDay ? dayOfEvent(daysBetween(new Date(at), e.start)) : before(minutes);
+  return {
+    key,
+    title: e.title,
+    body: `${lead} · ${when}${e.location ? ` · ${e.location}` : ""}`,
+    privateTitle: t.reminders.privateTitle,
+    privateBody: `${lead} · ${when}`,
+    at,
+    start: e.start.getTime(),
+    end: e.end.getTime(),
+    ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join, provider: e.meeting.provider } : {}),
+    ...(e.remindInQuiet && !e.allDay ? { remindInQuiet: true } : {}),
+  };
 };
 
 /** Prominent reminders: a window on top of all windows a minute before the start. Whether to show it is decided
  *  by Rust from a setting (off, video meetings only, all events), so build them for all */
 export const ALERT_BEFORE_MS = 60_000;
 
-export type Alert = Pick<Reminder, "key" | "title" | "at" | "url"> & { start: number; end: number; provider?: string };
+/** The text is for the notification it becomes while Windows keeps notifications quiet */
+export type Alert = Omit<Reminder, "joinLabel">;
 
 export const buildAlerts = (events: CalendarEvent[], now: Date): Alert[] =>
   events.flatMap((e) => {
     const at = e.start.getTime() - ALERT_BEFORE_MS;
     if (e.allDay || at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
-    return [
-      {
-        key: `${e.key}\u0000${e.start.getTime()}\u0000alert`,
-        title: e.title,
-        at,
-        start: e.start.getTime(),
-        end: e.end.getTime(),
-        ...(e.meeting ? { url: e.meeting.url, provider: e.meeting.provider } : {}),
-      },
-    ];
+    const { joinLabel: _, ...alert } = reminder(e, ALERT_BEFORE_MS / 60_000, `${e.key}\u0000${e.start.getTime()}\u0000alert`);
+    return [alert];
   });
+
+/** in Rust the fields are named differently (snake_case) */
+const forRust = ({ privateTitle, privateBody, joinLabel, remindInQuiet, ...r }: Reminder) => ({
+  ...r,
+  private_title: privateTitle,
+  private_body: privateBody,
+  join_label: joinLabel,
+  remind_in_quiet: remindInQuiet,
+});
 
 type ReminderRequest = { calendars: Calendar[]; id: number };
 /** events of each calendar that answered; failed — calendars that didn't */
@@ -108,14 +123,8 @@ export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(
 export const sendRemindersFx = createEffect(async ({ events, calendars }: { events: CalendarEvent[]; calendars: Calendar[] }) => {
   const now = new Date();
   const items = buildReminders(events, calendars, now);
-  // in Rust the fields are named differently (snake_case)
-  const payload = items.map(({ privateTitle, privateBody, joinLabel, ...r }) => ({
-    ...r,
-    private_title: privateTitle,
-    private_body: privateBody,
-    join_label: joinLabel,
-  }));
-  const alerts = buildAlerts(events, now).map((a) => ({ ...a, body: "", alert: true, join_label: t.meeting.join }));
+  const payload = items.map(forRust);
+  const alerts = buildAlerts(events, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
   if (inTauri) await invoke("schedule_reminders", { items: [...payload, ...alerts] });
   return items.length;
 });

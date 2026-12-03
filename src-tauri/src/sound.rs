@@ -58,7 +58,7 @@ enum Cue {
 
 /// toasts — Windows notifications were shown, alert — the prominent reminder window was,
 /// quiet — Windows keeps notifications silent now (Do not disturb, a presentation, a full-screen game).
-/// The alert sounds like an alarm whatever Windows does with notifications
+/// An alert shown while Windows is quiet is one the user marked to remind anyway, so it keeps its sound
 fn cue(sound: Sound, toasts: bool, alert: bool, quiet: bool) -> Cue {
     let toasts = toasts && !quiet;
     match sound {
@@ -398,9 +398,15 @@ fn play_own(app: &AppHandle, settings: &Settings) {
     });
 }
 
-/// Reminders were shown just now: toasts — as Windows notifications, alert — in the prominent reminder window
-pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert: bool) {
-    match cue(settings.sound, toasts, alert, device::quiet()) {
+/// Windows keeps notifications quiet now: Do not disturb, a presentation, a full-screen game
+pub fn windows_quiet() -> bool {
+    device::quiet()
+}
+
+/// Reminders were shown just now: toasts — as Windows notifications, alert — in the prominent reminder window;
+/// quiet — what windows_quiet said when they were routed, so the sound follows the same answer
+pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert: bool, quiet: bool) {
+    match cue(settings.sound, toasts, alert, quiet) {
         Cue::Nothing => {}
         Cue::System => device::system(),
         Cue::Own => play_own(app, settings),

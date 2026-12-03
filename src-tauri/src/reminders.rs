@@ -3,6 +3,7 @@
 //! window.
 
 use crate::config::AlertMode;
+use crate::sound::Sound;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -39,6 +40,9 @@ pub struct Reminder {
     /// video meeting service: Google Meet, Zoom…
     #[serde(default)]
     pub provider: Option<String>,
+    /// the event is marked to remind even while Windows keeps notifications quiet: the window opens instead
+    #[serde(default)]
+    pub remind_in_quiet: bool,
     /// snoozed copy: the person asked to be reminded again, the setting is not checked
     #[serde(skip)]
     pub snoozed: bool,
@@ -74,6 +78,50 @@ pub fn alert_allowed(mode: AlertMode, r: &Reminder) -> bool {
         AlertMode::Calls => r.url.is_some(),
         AlertMode::All => true,
     }
+}
+
+/// Where a due reminder is shown
+#[derive(Debug, PartialEq)]
+enum Route {
+    Notification,
+    Window,
+}
+
+/// quiet — Windows keeps notifications quiet now (Do not disturb, a presentation, a full-screen game): then a reminder
+/// goes silently to the notification center, unless its event is marked to remind anyway; with notifications turned
+/// off an alert that would go there is dropped. None — not shown
+fn route(r: &Reminder, mode: AlertMode, quiet: bool, notifications: bool) -> Option<Route> {
+    let window = r.snoozed || (r.alert && alert_allowed(mode, r));
+    if r.alert && !window {
+        return None;
+    }
+    Some(if quiet && !r.remind_in_quiet {
+        if r.alert && !notifications {
+            return None;
+        }
+        Route::Notification
+    } else if window || quiet {
+        Route::Window
+    } else {
+        Route::Notification
+    })
+}
+
+/// The event a reminder belongs to: its key without the last part (minutes before the start, or "alert")
+fn event_of(r: &Reminder) -> &str {
+    r.key.rsplit_once('\0').map_or(r.key.as_str(), |(event, _)| event)
+}
+
+/// An alert shown the same way as a reminder of its event due at the same moment says the same: one is enough
+fn without_repeated_alerts(list: Vec<Reminder>) -> Vec<Reminder> {
+    let reminded: HashSet<(String, i64)> =
+        list.iter().filter(|r| !r.alert).map(|r| (event_of(r).to_owned(), r.at)).collect();
+    list.into_iter().filter(|r| !r.alert || !reminded.contains(&(event_of(r).to_owned(), r.at))).collect()
+}
+
+/// A notification plays no sound of its own while Windows keeps notifications quiet
+fn toast_silent(sound: Sound, quiet: bool) -> bool {
+    sound.silences_toast() || quiet
 }
 
 /// Snoozed copy: a new key so it is shown again
@@ -129,7 +177,7 @@ impl Reminders {
     }
 
     /// Marks due reminders as shown and puts new prominent ones into the open list
-    async fn take_due(&self, now: i64, mode: AlertMode) -> Pass {
+    async fn take_due(&self, now: i64, mode: AlertMode, quiet: bool, notifications_on: bool) -> Pass {
         let mut items = self.items.lock().await.clone();
         items.extend(self.snoozed.lock().await.iter().cloned());
         let mut notifications = Vec::new();
@@ -140,10 +188,10 @@ impl Reminders {
                 if !shown.insert(r.key.clone()) || now - r.at > LATE_LIMIT_MS {
                     continue;
                 }
-                if !r.alert {
-                    notifications.push(r.clone());
-                } else if r.snoozed || alert_allowed(mode, r) {
-                    new_alerts.push(r.clone());
+                match route(r, mode, quiet, notifications_on) {
+                    Some(Route::Notification) => notifications.push(r.clone()),
+                    Some(Route::Window) => new_alerts.push(r.clone()),
+                    None => {}
                 }
             }
             // snoozed ones are shown once; so the set doesn't grow forever,
@@ -152,9 +200,10 @@ impl Reminders {
             let keys: HashSet<&String> = items.iter().map(|r| &r.key).collect();
             shown.retain(|k| keys.contains(k));
         }
+        let notifications = without_repeated_alerts(notifications);
         let alerted = !new_alerts.is_empty();
         let mut open = self.open.lock().await;
-        for r in new_alerts {
+        for r in without_repeated_alerts(new_alerts) {
             if !open.iter().any(|o| o.key == r.key) {
                 open.push(r);
             }
@@ -164,13 +213,14 @@ impl Reminders {
 
     async fn fire_due(&self, app: &AppHandle) -> Option<i64> {
         let settings = crate::config::load_settings(app);
-        let pass = self.take_due(now_ms(), settings.alerts).await;
-        let silent = settings.sound.silences_toast();
+        let quiet = crate::sound::windows_quiet();
+        let pass = self.take_due(now_ms(), settings.alerts, quiet, settings.notifications).await;
+        let silent = toast_silent(settings.sound, quiet);
         for r in &pass.notifications {
             let (title, body) = notification_text(r, settings.private_notifications);
             if !show_toast(app, r, title, body, silent) {
                 let mut fallback = app.notification().builder().title(title).body(body);
-                if let Some(sound) = settings.sound.fallback_toast_sound() {
+                if let Some(sound) = settings.sound.fallback_toast_sound().filter(|_| !quiet) {
                     fallback = fallback.sound(sound);
                 }
                 let _ = fallback.show();
@@ -180,7 +230,7 @@ impl Reminders {
             crate::desktop::show_alert(app);
             crate::telemetry::track(app, "alert_shown", &[]);
         }
-        crate::sound::reminder_fired(app, &settings, !pass.notifications.is_empty(), pass.alerted);
+        crate::sound::reminder_fired(app, &settings, !pass.notifications.is_empty(), pass.alerted, quiet);
         pass.next
     }
 }
@@ -245,11 +295,12 @@ async fn demo_alert(app: &AppHandle) {
         start,
         end: start + 30 * 60_000,
         provider: Some("Google Meet".into()),
+        remind_in_quiet: false,
         snoozed: false,
     };
     app.state::<Reminders>().open.lock().await.push(demo);
     crate::desktop::show_alert(app);
-    crate::sound::reminder_fired(app, &crate::config::load_settings(app), false, true);
+    crate::sound::reminder_fired(app, &crate::config::load_settings(app), false, true, crate::sound::windows_quiet());
     log::info!("demo alert shown");
 }
 
@@ -287,6 +338,7 @@ mod tests {
             start: 0,
             end: 0,
             provider: None,
+            remind_in_quiet: false,
             snoozed: false,
         }
     }
@@ -362,11 +414,11 @@ mod tests {
     async fn due_reminder_is_shown_once_and_the_next_one_sets_the_wake_up() {
         let state = Reminders::default();
         state.replace(vec![r("now", 10 * MIN), r("later", 20 * MIN), r("soon", 15 * MIN)]).await;
-        let pass = state.take_due(10 * MIN, AlertMode::Off).await;
+        let pass = state.take_due(10 * MIN, AlertMode::Off, false, true).await;
         assert_eq!(keys(&pass.notifications), ["now"]);
         assert!(!pass.alerted);
         assert_eq!(pass.next, Some(15 * MIN));
-        let again = state.take_due(11 * MIN, AlertMode::Off).await;
+        let again = state.take_due(11 * MIN, AlertMode::Off, false, true).await;
         assert!(again.notifications.is_empty());
     }
 
@@ -374,14 +426,14 @@ mod tests {
     async fn nothing_ahead_leaves_no_wake_up_time() {
         let state = Reminders::default();
         state.replace(vec![r("past", MIN)]).await;
-        assert_eq!(state.take_due(2 * MIN, AlertMode::Off).await.next, None);
+        assert_eq!(state.take_due(2 * MIN, AlertMode::Off, false, true).await.next, None);
     }
 
     #[tokio::test]
     async fn reminder_late_after_sleep_is_skipped_for_good() {
         let state = Reminders::default();
         state.replace(vec![r("on_limit", 0), r("too_late", -1)]).await;
-        let pass = state.take_due(LATE_LIMIT_MS, AlertMode::Off).await;
+        let pass = state.take_due(LATE_LIMIT_MS, AlertMode::Off, false, true).await;
         assert_eq!(keys(&pass.notifications), ["on_limit"]);
         assert!(state.shown.lock().await.contains("too_late"));
     }
@@ -390,7 +442,7 @@ mod tests {
     async fn reminder_up_to_five_minutes_late_is_still_shown() {
         let state = Reminders::default();
         state.replace(vec![r("four", 0), r("six", -2 * MIN)]).await;
-        let pass = state.take_due(4 * MIN, AlertMode::Off).await;
+        let pass = state.take_due(4 * MIN, AlertMode::Off, false, true).await;
         assert_eq!(keys(&pass.notifications), ["four"]);
     }
 
@@ -398,25 +450,25 @@ mod tests {
     async fn reminder_returning_to_the_schedule_is_shown_again() {
         let state = Reminders::default();
         state.replace(vec![r("a", 0)]).await;
-        state.take_due(0, AlertMode::Off).await;
+        state.take_due(0, AlertMode::Off, false, true).await;
         state.replace(vec![]).await;
-        state.take_due(MIN, AlertMode::Off).await;
+        state.take_due(MIN, AlertMode::Off, false, true).await;
         state.replace(vec![r("a", MIN)]).await;
-        assert_eq!(keys(&state.take_due(MIN, AlertMode::Off).await.notifications), ["a"]);
+        assert_eq!(keys(&state.take_due(MIN, AlertMode::Off, false, true).await.notifications), ["a"]);
     }
 
     #[tokio::test]
     async fn prominent_reminder_opens_the_window_only_when_the_setting_allows() {
         let state = Reminders::default();
         state.replace(vec![alert("call", 0), Reminder { url: None, ..alert("plain", 0) }]).await;
-        let pass = state.take_due(0, AlertMode::Calls).await;
+        let pass = state.take_due(0, AlertMode::Calls, false, true).await;
         assert!(pass.notifications.is_empty());
         assert!(pass.alerted);
         assert_eq!(open_keys(&state).await, ["call"]);
 
         let off = Reminders::default();
         off.replace(vec![alert("call", 0)]).await;
-        assert!(!off.take_due(0, AlertMode::Off).await.alerted);
+        assert!(!off.take_due(0, AlertMode::Off, false, true).await.alerted);
         assert!(off.open_alerts().await.is_empty());
     }
 
@@ -427,8 +479,8 @@ mod tests {
         state.snooze("call", 5).await;
         let at = state.snoozed.lock().await[0].at;
         state.replace(vec![]).await;
-        assert_eq!(state.take_due(at - 1, AlertMode::Off).await.next, Some(at));
-        assert!(state.take_due(at, AlertMode::Off).await.alerted);
+        assert_eq!(state.take_due(at - 1, AlertMode::Off, false, true).await.next, Some(at));
+        assert!(state.take_due(at, AlertMode::Off, false, true).await.alerted);
         assert_eq!(state.open_alerts().await.len(), 1);
         assert!(state.snoozed.lock().await.is_empty());
     }
@@ -438,8 +490,93 @@ mod tests {
         let state = Reminders::default();
         state.open.lock().await.push(alert("call", 0));
         state.replace(vec![alert("call", 0)]).await;
-        state.take_due(0, AlertMode::All).await;
+        state.take_due(0, AlertMode::All, false, true).await;
         assert_eq!(open_keys(&state).await, ["call"]);
+    }
+
+    #[tokio::test]
+    async fn while_windows_is_quiet_a_prominent_reminder_goes_silently_to_the_notification_center() {
+        let state = Reminders::default();
+        state.replace(vec![alert("call", 0), r("plain", 0)]).await;
+        let pass = state.take_due(0, AlertMode::All, true, true).await;
+        assert_eq!(keys(&pass.notifications), ["call", "plain"]);
+        assert!(!pass.alerted);
+        assert!(state.open_alerts().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn while_windows_is_quiet_a_snoozed_reminder_goes_to_the_notification_center_too() {
+        let state = Reminders::default();
+        state.open.lock().await.push(alert("call", 0));
+        state.snooze("call", 5).await;
+        let at = state.snoozed.lock().await[0].at;
+        let pass = state.take_due(at, AlertMode::All, true, true).await;
+        assert_eq!(pass.notifications.len(), 1);
+        assert!(!pass.alerted);
+    }
+
+    #[tokio::test]
+    async fn while_windows_is_quiet_a_prominent_reminder_the_setting_turns_off_stays_hidden() {
+        let state = Reminders::default();
+        state.replace(vec![alert("call", 0)]).await;
+        let pass = state.take_due(0, AlertMode::Off, true, true).await;
+        assert!(pass.notifications.is_empty());
+        assert!(!pass.alerted);
+    }
+
+    #[tokio::test]
+    async fn an_event_marked_to_remind_while_windows_is_quiet_opens_the_window_instead_of_a_notification() {
+        let state = Reminders::default();
+        let loud = |r: Reminder| Reminder { remind_in_quiet: true, ..r };
+        state.replace(vec![loud(alert("call", 0)), loud(r("plain", 0)), loud(alert("hidden", 0))]).await;
+        state.items.lock().await[2].url = None;
+        let pass = state.take_due(0, AlertMode::Calls, true, true).await;
+        assert!(pass.notifications.is_empty());
+        assert!(pass.alerted);
+        assert_eq!(open_keys(&state).await, ["call", "plain"]);
+    }
+
+    #[tokio::test]
+    async fn the_mark_changes_nothing_while_windows_is_not_quiet() {
+        let state = Reminders::default();
+        state.replace(vec![Reminder { remind_in_quiet: true, ..r("plain", 0) }]).await;
+        let pass = state.take_due(0, AlertMode::All, false, true).await;
+        assert_eq!(keys(&pass.notifications), ["plain"]);
+        assert!(!pass.alerted);
+    }
+
+    #[tokio::test]
+    async fn while_windows_is_quiet_an_alert_at_the_time_of_a_reminder_of_its_event_is_not_a_second_notification() {
+        let state = Reminders::default();
+        state.replace(vec![r("ev\u{0}1\u{0}1", 0), alert("ev\u{0}1\u{0}alert", 0), alert("other\u{0}1\u{0}alert", 0)]).await;
+        let pass = state.take_due(0, AlertMode::All, true, true).await;
+        assert_eq!(keys(&pass.notifications), ["ev\u{0}1\u{0}1", "other\u{0}1\u{0}alert"]);
+    }
+
+    #[tokio::test]
+    async fn while_windows_is_quiet_a_marked_alert_at_the_time_of_a_reminder_of_its_event_is_not_a_second_card() {
+        let state = Reminders::default();
+        let loud = |r: Reminder| Reminder { remind_in_quiet: true, ..r };
+        state.replace(vec![loud(r("ev\u{0}1\u{0}1", 0)), loud(alert("ev\u{0}1\u{0}alert", 0))]).await;
+        state.take_due(0, AlertMode::All, true, true).await;
+        assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}1"]);
+    }
+
+    #[tokio::test]
+    async fn with_notifications_off_a_quiet_windows_drops_the_alert_instead_of_notifying() {
+        let state = Reminders::default();
+        let marked = Reminder { remind_in_quiet: true, ..alert("marked", 0) };
+        state.schedule(vec![alert("call", 0), marked], false).await;
+        let pass = state.take_due(0, AlertMode::All, true, false).await;
+        assert!(pass.notifications.is_empty());
+        assert_eq!(open_keys(&state).await, ["marked"]);
+    }
+
+    #[test]
+    fn a_notification_is_silent_while_windows_is_quiet_even_with_the_windows_sound() {
+        assert!(!toast_silent(Sound::Windows, false));
+        assert!(toast_silent(Sound::Windows, true));
+        assert!(toast_silent(Sound::Chime, false));
     }
 
     #[tokio::test]
