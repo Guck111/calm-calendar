@@ -114,6 +114,19 @@ Expected rating: 3+ / Everyone.
 
 `calendar`, `desktop widget`, `planner`, `schedule`, `agenda`, `reminders`, `time blocking`
 
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google Calendar and Tasks on your Windows desktop. Drag a task into your day and keep the next event in a desktop widget.
+2. Type it the way you say it: press the shortcut over any window, type one line and press Enter. Works in 13 languages.
+3. Never miss a call: a minute before it, a small window with Join comes up over everything. Reminders arrive even with the calendar in the tray.
+4. Work and personal in one window: every Google account you have, and clashes between them are marked.
+5. Make it yours: five styles, each in light and dark, and your own pick of fonts.
+6. Everything from the keyboard: Ctrl+K opens the command menu, ? lists every shortcut.
+7. Find a time that works: see who is busy and pick the nearest hour when everyone is free. Share your own free time as text.
+8. Your calendar stays yours: events go only between your PC and Google. No ads, open source, statistics you can turn off.
+9. Desktop widget with a clock, a countdown to your next event, the month and what comes next.
+10. One card for each event: join the call, open attachments, edit, duplicate or delete.
+
 **What's new in this version:**
 
 > - Reminder in the event form: choose when to be reminded while you create or edit an event, up to five reminders per event. An all-day event can remind you the day before, at the time you pick.
@@ -207,6 +220,19 @@ Expected rating: 3+ / Everyone.
 
 **Search terms:** `календарь`, `виджет`, `планировщик`, `расписание`, `напоминания`, `ежедневник`, `тайм-блокинг`
 
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google Календарь и Задачи на рабочем столе Windows. Перетащите задачу в свой день, а ближайшее событие держите в виджете на рабочем столе.
+2. Пишите, как говорите: нажмите сочетание клавиш поверх любого окна, введите одну строку и нажмите Enter. Работает на 13 языках.
+3. Не пропустите ни одного звонка: за минуту до начала поверх всех окон появится небольшое окно с кнопкой «Подключиться». Напоминания приходят, даже когда календарь свёрнут в трей.
+4. Работа и личное в одном окне: все ваши аккаунты Google, а пересечения между ними помечены.
+5. Настройте под себя: пять стилей, у каждого светлый и тёмный вариант, и шрифты на ваш выбор.
+6. Всё с клавиатуры: Ctrl+K открывает меню команд, клавиша ? показывает все сочетания.
+7. Время, которое подойдёт всем: видно, кто занят, и можно выбрать ближайший час, когда свободны все. Своё свободное время можно отправить текстом.
+8. Ваш календарь остаётся вашим: события идут только между вашим компьютером и Google. Без рекламы, открытый исходный код, статистику можно выключить.
+9. Виджет на рабочем столе: часы, отсчёт до следующего события, месяц и ближайшие дела.
+10. У каждого события своя карточка: подключиться к звонку, открыть вложения, редактировать, создать копию или удалить.
+
 **What's new in this version:**
 
 > - Напоминание в форме события: выбирайте, когда напомнить, прямо при создании или изменении события, до пяти напоминаний на событие. О событии на весь день можно напомнить накануне в выбранное время.
@@ -295,6 +321,19 @@ Expected rating: 3+ / Everyone.
 - Інтерфейс і швидке створення 13 мовами, серед них арабська справа наліво
 
 **Search terms:** `календар`, `віджет`, `планувальник`, `розклад`, `нагадування`, `щоденник`, `тайм-блокінг`
+
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google Календар і Завдання на робочому столі Windows. Перетягніть завдання у свій день, а найближчу подію тримайте у віджеті на робочому столі.
+2. Пишіть, як кажете: натисніть сполучення клавіш поверх будь-якого вікна, введіть один рядок і натисніть Enter. Працює 13 мовами.
+3. Не пропустіть жодного дзвінка: за хвилину до початку поверх усіх вікон з'явиться невелике вікно з кнопкою «Приєднатися». Нагадування приходять, навіть коли календар згорнуто в трей.
+4. Робота й особисте в одному вікні: усі ваші облікові записи Google, а перетини між ними позначено.
+5. На свій смак: п'ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір.
+6. Усе з клавіатури: Ctrl+K відкриває меню команд, клавіша ? показує всі сполучення.
+7. Час, який підійде всім: видно, хто зайнятий, і можна вибрати найближчу годину, коли вільні всі. Свій вільний час можна надіслати текстом.
+8. Ваш календар залишається вашим: події йдуть лише між вашим комп'ютером і Google. Без реклами, відкритий вихідний код, статистику можна вимкнути.
+9. Віджет на робочому столі: годинник, відлік до наступної події, місяць і найближчі справи.
+10. Кожна подія має свою картку: приєднатися до дзвінка, відкрити вкладення, редагувати, створити копію або видалити.
 
 **What's new in this version:**
 
@@ -385,6 +424,19 @@ Expected rating: 3+ / Everyone.
 
 **Search terms:** `каляндар`, `віджэт`, `планавальнік`, `расклад`, `напаміны`, `задачы`, `планаванне часу`
 
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google Каляндар і Задачы на працоўным стале Windows. Перацягніце задачу ў свой дзень, а бліжэйшую падзею трымайце ў віджэце на працоўным стале.
+2. Пішыце, як кажаце: націсніце спалучэнне клавіш паверх любога акна, увядзіце адзін радок і націсніце Enter. Працуе на 13 мовах.
+3. Не прапусціце ніводнага званка: за хвіліну да пачатку паверх усіх вокнаў з'явіцца невялікае акно з кнопкай «Падключыцца». Напаміны прыходзяць, нават калі каляндар згорнуты ў трэй.
+4. Праца і асабістае ў адным акне: усе вашы ўліковыя запісы Google, а перасячэнні паміж імі пазначаны.
+5. На свой густ: пяць стыляў, у кожнага светлы і цёмны варыянт, і шрыфты на ваш выбар.
+6. Усё з клавіятуры: Ctrl+K адкрывае меню каманд, клавіша ? паказвае ўсе спалучэнні.
+7. Час, які падыдзе ўсім: відаць, хто заняты, і можна выбраць бліжэйшую гадзіну, калі вольныя ўсе. Свой вольны час можна адправіць тэкстам.
+8. Ваш каляндар застаецца вашым: падзеі ідуць толькі паміж вашым камп'ютарам і Google. Без рэкламы, адкрыты зыходны код, статыстыку можна выключыць.
+9. Віджэт на працоўным стале: гадзіннік, адлік да наступнай падзеі, месяц і бліжэйшыя справы.
+10. У кожнай падзеі свая картка: падключыцца да званка, адкрыць далучэнні, рэдагаваць, стварыць копію або выдаліць.
+
 **What's new in this version:**
 
 > - Напамін у форме падзеі: выбірайце, калі нагадаць, адразу пры стварэнні або змене падзеі, да пяці напамінаў на падзею. Пра падзею на ўвесь дзень можна нагадаць напярэдадні ў выбраны час.
@@ -473,6 +525,19 @@ Expected rating: 3+ / Everyone.
 - Interfaz y creación rápida en 13 idiomas, incluido el árabe de derecha a izquierda
 
 **Search terms:** `calendario`, `widget de escritorio`, `agenda`, `planificador`, `recordatorios`, `horario`, `bloques de tiempo`
+
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google Calendar y Google Tasks en el escritorio de Windows. Arrastra una tarea a tu día y ten el próximo evento a la vista en un widget de escritorio.
+2. Escríbelo como lo dirías: pulsa el atajo encima de cualquier ventana, escribe una línea y pulsa Intro. Funciona en 13 idiomas.
+3. No te pierdas ninguna llamada: un minuto antes aparece encima de todo una pequeña ventana con Unirse. Los recordatorios llegan aunque el calendario esté en la bandeja.
+4. Trabajo y vida personal en una ventana: todas tus cuentas de Google, con los solapamientos entre ellas marcados.
+5. A tu gusto: cinco estilos, cada uno en claro y oscuro, y las fuentes que prefieras.
+6. Todo desde el teclado: Ctrl+K abre el menú de comandos y ? muestra todos los atajos.
+7. Encuentra una hora para todos: mira quién está ocupado y elige la hora más próxima en la que todos estén libres. Comparte tus huecos libres como texto.
+8. Tu calendario sigue siendo tuyo: los eventos solo viajan entre tu PC y Google. Sin anuncios, código abierto y estadísticas que puedes desactivar.
+9. Widget de escritorio con un reloj, la cuenta atrás hasta tu próximo evento, el mes y lo que viene después.
+10. Una ficha para cada evento: únete a la llamada, abre los adjuntos, edita, duplica o elimina.
 
 **What's new in this version:**
 
@@ -563,6 +628,19 @@ Expected rating: 3+ / Everyone.
 
 **Search terms:** `agenda`, `calendrier`, `widget de bureau`, `planning`, `rappels`, `emploi du temps`, `time blocking`
 
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google Agenda et Google Tasks sur votre bureau Windows. Glissez une tâche dans votre journée et gardez le prochain événement sous les yeux dans un widget de bureau.
+2. Écrivez comme vous parlez : appuyez sur le raccourci par-dessus n’importe quelle fenêtre, tapez une ligne et appuyez sur Entrée. Fonctionne en 13 langues.
+3. Ne ratez plus aucun appel : une minute avant, une petite fenêtre avec Rejoindre s’affiche au-dessus de tout. Les rappels arrivent même quand l’agenda est dans la zone de notification.
+4. Pro et perso dans une seule fenêtre : tous vos comptes Google, et les chevauchements entre eux sont signalés.
+5. À votre image : cinq styles, chacun en clair et en sombre, et les polices de votre choix.
+6. Tout au clavier : Ctrl+K ouvre le menu des commandes, ? affiche tous les raccourcis.
+7. Trouvez le bon créneau : voyez qui est occupé et choisissez l’heure la plus proche où tout le monde est libre. Partagez vos créneaux libres en texte.
+8. Votre agenda reste à vous : les événements ne circulent qu’entre votre PC et Google. Sans publicité, open source, statistiques désactivables.
+9. Widget de bureau avec une horloge, un compte à rebours jusqu’au prochain événement, le mois et les événements à venir.
+10. Une fiche pour chaque événement : rejoindre l’appel, ouvrir les pièces jointes, modifier, dupliquer ou supprimer.
+
 **What's new in this version:**
 
 > - Rappel dans le formulaire de l’événement : choisissez quand être prévenu au moment de créer ou de modifier un événement, jusqu’à cinq rappels par événement. Un événement sur toute la journée peut vous prévenir la veille, à l’heure de votre choix.
@@ -651,6 +729,19 @@ Expected rating: 3+ / Everyone.
 - Interface e criação rápida em 13 idiomas, incluindo árabe da direita para a esquerda
 
 **Search terms:** `agenda`, `calendário`, `widget`, `planejador`, `lembretes`, `compromissos`, `time blocking`
+
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google Agenda e Google Tarefas na área de trabalho do Windows. Arraste uma tarefa para o seu dia e veja o próximo evento em um widget na área de trabalho.
+2. Escreva do jeito que você fala: pressione o atalho sobre qualquer janela, digite uma linha e pressione Enter. Funciona em 13 idiomas.
+3. Nunca perca uma chamada: um minuto antes, uma pequena janela com Participar aparece por cima de tudo. Os lembretes chegam mesmo com a agenda na bandeja.
+4. Trabalho e vida pessoal na mesma janela: todas as suas contas do Google, com as sobreposições entre elas marcadas.
+5. Do seu jeito: cinco estilos, cada um em claro e escuro, e as fontes que você escolher.
+6. Tudo pelo teclado: Ctrl+K abre o menu de comandos e ? mostra todos os atalhos.
+7. Encontre um horário para todos: veja quem está ocupado e escolha o horário mais próximo em que todos estão livres. Compartilhe seus horários livres como texto.
+8. Sua agenda continua sendo sua: os eventos trafegam apenas entre o seu PC e o Google. Sem anúncios, código aberto e estatísticas que você pode desativar.
+9. Widget na área de trabalho com relógio, contagem regressiva até o próximo evento, o mês e o que vem a seguir.
+10. Um card para cada evento: participe da chamada, abra os anexos, edite, duplique ou exclua.
 
 **What's new in this version:**
 
@@ -741,6 +832,19 @@ Expected rating: 3+ / Everyone.
 
 **Search terms:** `kalender`, `desktop widget`, `terminplaner`, `planer`, `erinnerungen`, `termine`, `time blocking`
 
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google Kalender und Google Tasks auf deinem Windows-Desktop. Zieh eine Aufgabe in deinen Tag und behalte den nächsten Termin im Desktop-Widget im Blick.
+2. Schreib es, wie du es sagst: Drück das Tastenkürzel über einem beliebigen Fenster, tippe eine Zeile und drück die Eingabetaste. Funktioniert in 13 Sprachen.
+3. Kein Anruf mehr verpasst: Eine Minute vorher erscheint über allem ein kleines Fenster mit „Beitreten“. Erinnerungen kommen auch, wenn der Kalender im Infobereich liegt.
+4. Arbeit und Privates in einem Fenster: alle deine Google-Konten, und Überschneidungen zwischen ihnen werden markiert.
+5. Ganz nach deinem Geschmack: fünf Stile, jeder hell und dunkel, und Schriften nach deiner Wahl.
+6. Alles über die Tastatur: Strg+K öffnet das Befehlsmenü, ? zeigt alle Tastenkürzel.
+7. Einen Termin finden, der allen passt: Sieh, wer beschäftigt ist, und wähle die nächste Stunde, in der alle frei sind. Teile deine eigenen freien Zeiten als Text.
+8. Dein Kalender bleibt deiner: Termine gehen nur zwischen deinem PC und Google hin und her. Keine Werbung, Open Source, Statistik zum Ausschalten.
+9. Desktop-Widget mit Uhr, Countdown bis zum nächsten Termin, Monat und dem, was als Nächstes kommt.
+10. Eine Karte für jeden Termin: dem Anruf beitreten, Anhänge öffnen, bearbeiten, duplizieren oder löschen.
+
 **What's new in this version:**
 
 > - Erinnerung im Terminformular: Leg beim Erstellen oder Bearbeiten eines Termins fest, wann du erinnert wirst, bis zu fünf Erinnerungen pro Termin. Ein ganztägiger Termin kann dich am Vortag zur gewählten Uhrzeit erinnern.
@@ -829,6 +933,19 @@ Expected rating: 3+ / Everyone.
 - 画面とクイック追加は 13 言語に対応（右から左に書くアラビア語も）
 
 **Search terms:** `カレンダー`, `ウィジェット`, `スケジュール`, `予定表`, `リマインダー`, `手帳`, `タイムブロッキング`
+
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Google カレンダーと Google ToDo リストを Windows のデスクトップに。タスクをその日の予定へドラッグし、次の予定はデスクトップ ウィジェットで確認できます。
+2. 話すように入力：どのウィンドウの上でもショートカットキーを押し、1 行入力して Enter を押すだけ。13 言語に対応しています。
+3. 通話を見逃さない：開始 1 分前に、「参加」ボタンのある小さなウィンドウがすべてのウィンドウの上に表示されます。カレンダーがタスクトレイにあっても通知は届きます。
+4. 仕事もプライベートも 1 つのウィンドウで：お持ちの Google アカウントをすべて表示でき、アカウント間で重なる予定には印が付きます。
+5. 自分好みに：スタイルは 5 種類で、それぞれライトとダークがあり、フォントも選べます。
+6. キーボードですべて操作：Ctrl+K でコマンドメニューが開き、? ですべてのショートカットが表示されます。
+7. 全員の都合が合う時間を：だれに予定があるかを確認し、全員が空いている直近の時間を選べます。自分の空き時間はテキストで共有できます。
+8. カレンダーのデータはあなたのもの：予定はお使いの PC と Google の間でのみやり取りされます。広告なし、オープンソース、利用統計はオフにできます。
+9. 時計、次の予定までのカウントダウン、月表示、このあとの予定を表示するデスクトップ ウィジェット。
+10. 予定ごとに 1 枚のカード：通話への参加、添付ファイルの表示、編集、複製、削除ができます。
 
 **What's new in this version:**
 
@@ -919,6 +1036,19 @@ Expected rating: 3+ / Everyone.
 
 **Search terms:** `日历`, `桌面小组件`, `日程`, `日程安排`, `提醒`, `计划`, `时间块`
 
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. Windows 桌面上的 Google 日历和 Google Tasks。把任务拖进当天的安排，用桌面小组件随时查看下一个活动。
+2. 像说话一样输入：在任何窗口上按下快捷键，输入一行文字，再按 Enter。支持 13 种语言。
+3. 不再错过通话：开始前一分钟，带“加入”按钮的小窗口会显示在所有窗口之上。即使日历在托盘中，也能收到提醒。
+4. 工作与生活同在一个窗口：你的所有 Google 账号都在这里，账号之间冲突的活动会被标出。
+5. 按你的喜好来：五种风格，每种都有浅色和深色版本，字体也可以自选。
+6. 一切都能用键盘完成：Ctrl+K 打开命令菜单，按 ? 查看所有快捷键。
+7. 找到大家都方便的时间：看看谁在忙，选出最近大家都有空的时段。还能把自己的空闲时间复制成文字分享出去。
+8. 你的日历只属于你：活动只在你的电脑和 Google 之间传输。无广告、开源，使用统计可以关闭。
+9. 桌面小组件：时钟、距下一个活动的倒计时、月历和接下来的安排。
+10. 每个活动一张卡片：加入通话、打开附件、编辑、创建副本或删除。
+
 **What's new in this version:**
 
 > - 活动表单中的提醒：创建或编辑活动时即可选择何时提醒，每个活动最多五个提醒。全天活动可以在前一天你选定的时间提醒。
@@ -1007,6 +1137,19 @@ Expected rating: 3+ / Everyone.
 - 13 भाषाओं में इंटरफ़ेस और झटपट जोड़ना, दाएं से बाएं लिखी जाने वाली अरबी भी
 
 **Search terms:** `कैलेंडर`, `विजेट`, `शेड्यूल`, `रिमाइंडर`, `प्लानर`, `डायरी`, `टाइम ब्लॉकिंग`
+
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. आपके Windows डेस्कटॉप पर Google Calendar और Tasks। टास्क को खींचकर अपने दिन में रखें और अगला इवेंट डेस्कटॉप विजेट में देखें।
+2. जैसे बोलते हैं, वैसे लिखें: किसी भी विंडो के ऊपर शॉर्टकट दबाएं, एक लाइन लिखें और Enter दबाएं। 13 भाषाओं में काम करता है।
+3. कोई कॉल न छूटे: कॉल से एक मिनट पहले "जुड़ें" बटन वाली छोटी विंडो सबसे ऊपर आ जाती है। कैलेंडर ट्रे में हो, तब भी रिमाइंडर आते हैं।
+4. काम और निजी, एक ही विंडो में: आपके सभी Google खाते, और उनके बीच टकराने वाले इवेंट पर निशान।
+5. अपने ढंग से सजाएं: पाँच शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट।
+6. सब कुछ कीबोर्ड से: Ctrl+K कमांड मेन्यू खोलता है, ? सभी शॉर्टकट की सूची दिखाता है।
+7. सबके लिए सही समय खोजें: देखें कि कौन व्यस्त है और वह नज़दीकी घंटा चुनें जब सब खाली हों। अपना खाली समय टेक्स्ट के रूप में भेजें।
+8. आपका कैलेंडर, सिर्फ़ आपका: इवेंट सिर्फ़ आपके PC और Google के बीच जाते हैं। कोई विज्ञापन नहीं, ओपन सोर्स, और आँकड़े जिन्हें बंद किया जा सकता है।
+9. घड़ी, अगले इवेंट तक की उलटी गिनती, महीना और आगे के इवेंट वाला डेस्कटॉप विजेट।
+10. हर इवेंट का एक कार्ड: कॉल से जुड़ें, अटैचमेंट खोलें, बदलें, कॉपी बनाएँ या हटाएँ।
 
 **What's new in this version:**
 
@@ -1097,6 +1240,19 @@ Expected rating: 3+ / Everyone.
 
 **Search terms:** `تقويم`, `أداة سطح المكتب`, `جدول المواعيد`, `مواعيد`, `تذكيرات`, `منظم`, `تنظيم الوقت`
 
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. تقويم Google ومهام Google على سطح مكتب Windows. اسحب مهمة إلى يومك، وأبقِ حدثك التالي أمامك في أداة سطح المكتب.
+2. اكتبها كما تقولها: اضغط الاختصار فوق أي نافذة، واكتب سطرًا واحدًا، ثم اضغط Enter. تعمل بـ 13 لغة.
+3. لن تفوتك أي مكالمة: قبلها بدقيقة تظهر فوق كل النوافذ نافذة صغيرة فيها زر «انضمام». وتصلك التذكيرات حتى والتقويم في علبة النظام.
+4. العمل والحياة الشخصية في نافذة واحدة: كل حسابات Google لديك، مع علامة على التعارضات بينها.
+5. اجعله على ذوقك: خمسة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وخطوط من اختيارك.
+6. كل شيء من لوحة المفاتيح: يفتح Ctrl+K قائمة الأوامر، ويعرض ? كل الاختصارات.
+7. وقت يناسب الجميع: اعرف من المشغول واختر أقرب ساعة يتاح فيها الجميع. وشارك أوقات فراغك نصًّا.
+8. تقويمك يبقى لك: تنتقل الأحداث بين جهازك وGoogle فقط. بلا إعلانات، ومفتوح المصدر، وإحصاءات يمكنك إيقافها.
+9. أداة سطح المكتب: ساعة وعدّ تنازلي حتى حدثك التالي والشهر والأحداث القادمة.
+10. بطاقة لكل حدث: انضم إلى المكالمة، وافتح المرفقات، وعدّل الحدث أو أنشئ نسخة منه أو احذفه.
+
 **What's new in this version:**
 
 > - التذكير في نموذج الحدث: اختر موعد التذكير عند إنشاء الحدث أو تعديله، حتى خمسة تذكيرات لكل حدث. يمكن التذكير بحدث يستمر طوال اليوم في اليوم السابق، في الوقت الذي تختاره.
@@ -1186,6 +1342,19 @@ Expected rating: 3+ / Everyone.
 
 **Search terms:** `ক্যালেন্ডার`, `উইজেট`, `সময়সূচি`, `রিমাইন্ডার`, `প্ল্যানার`, `ডায়েরি`, `টাইম ব্লকিং`
 
+**Screenshot captions** (in the order of the Screenshots table, up to 200 characters each):
+
+1. আপনার Windows ডেস্কটপে Google Calendar আর Tasks। টাস্ক টেনে দিনের মধ্যে রাখুন, আর পরের ইভেন্ট দেখুন ডেস্কটপ উইজেটে।
+2. যেভাবে বলেন, সেভাবে লিখুন: যেকোনো উইন্ডোর ওপরে শর্টকাট চাপুন, এক লাইন লিখে Enter চাপুন। 13টি ভাষায় কাজ করে।
+3. কোনো কল আর মিস হবে না: কলের এক মিনিট আগে "যোগ দিন" বোতামসহ একটি ছোট উইন্ডো সবকিছুর ওপরে আসে। ক্যালেন্ডার ট্রেতে থাকলেও রিমাইন্ডার আসে।
+4. কাজ আর ব্যক্তিগত, এক উইন্ডোতে: আপনার সব Google অ্যাকাউন্ট, আর তাদের মধ্যে সময়ের সংঘাত চিহ্নিত।
+5. নিজের মতো করে সাজান: পাঁচটি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট।
+6. সবকিছু কিবোর্ড দিয়ে: Ctrl+K কমান্ড মেনু খোলে, ? চাপলে সব শর্টকাটের তালিকা দেখা যায়।
+7. সবার সুবিধামতো সময় খুঁজুন: কে ব্যস্ত দেখুন, আর সবচেয়ে কাছের সেই ঘণ্টা বেছে নিন যখন সবাই ফাঁকা। নিজের ফাঁকা সময় টেক্সট হিসেবে পাঠান।
+8. আপনার ক্যালেন্ডার আপনারই থাকে: ইভেন্ট শুধু আপনার PC আর Google-এর মধ্যে যায়। বিজ্ঞাপন নেই, ওপেন সোর্স, পরিসংখ্যান বন্ধ করা যায়।
+9. ডেস্কটপ উইজেটে ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, মাস আর এরপর কী আছে।
+10. প্রতিটি ইভেন্টের একটি কার্ড: কলে যোগ দিন, সংযুক্তি খুলুন, সম্পাদনা করুন, কপি তৈরি করুন বা মুছুন।
+
 **What's new in this version:**
 
 > - ইভেন্ট ফর্মে রিমাইন্ডার: ইভেন্ট তৈরি বা পরিবর্তনের সময়ই বেছে নিন কখন মনে করিয়ে দেওয়া হবে, প্রতিটি ইভেন্টে পাঁচটি পর্যন্ত রিমাইন্ডার। সারা দিনের ইভেন্টের কথা আগের দিন আপনার বেছে নেওয়া সময়ে মনে করিয়ে দেওয়া যায়।
@@ -1195,21 +1364,21 @@ Expected rating: 3+ / Everyone.
 
 ## Screenshots
 
-Images of 2880×1800 (the Store accepts 1366×768 and larger, up to ten). They show the English interface; Partner Center lets the other languages reuse them. Retake them with the dev server running (`npm run dev`): `node scripts/screenshots.mjs site` for the ones from `site/`, `node scripts/screenshot-store.mjs docs/store` for the rest; `node scripts/screenshot-store.mjs docs/store <frame>` retakes one feature image (`hero`, `quickAdd`, `reminders`, `accounts`, `styles`, `keyboard`, `findTime`, `privacy`). Captions are optional, up to 200 characters.
+Images of 2880×1800 (the Store accepts 1366×768 and larger, up to ten). They show the English interface. Each language listing has its own copy of the images and its own captions: the captions (in each language section) carry the headline of each image in the listing's language. Retake them with the dev server running (`npm run dev`): `node scripts/screenshots.mjs site` for the ones from `site/`, `node scripts/screenshot-store.mjs docs/store` for the rest; `node scripts/screenshot-store.mjs docs/store <frame>` retakes one feature image (`hero`, `quickAdd`, `reminders`, `accounts`, `styles`, `keyboard`, `findTime`, `privacy`). Captions are up to 200 characters.
 
 The first images are feature images in one style: a headline and a line of text on the left, the app on the right. The first one also stands in the Store search results as a card about 290 px wide, so its headline must read at that size. Being remade one at a time (2026-12-03); the rows after 8 are the old full-window shots until their feature images are ready.
 
-| # | File | Caption |
-|---|---|---|
-| 1 | `docs/store/screenshot-hero.png` | Drag a task from Google Tasks into your week |
-| 2 | `docs/store/screenshot-quick-add-store.png` | Type an event in plain words over any window and press Enter |
-| 3 | `docs/store/screenshot-reminders-store.png` | A hard-to-miss alert before a call and today's agenda from the tray |
-| 4 | `docs/store/screenshot-accounts-store.png` | Several Google accounts in one window, with clashes between them marked |
-| 5 | `docs/store/screenshot-styles-store.png` | Five styles, each in light and dark, with your own pick of fonts |
-| 6 | `docs/store/screenshot-keyboard-store.png` | The command menu on Ctrl+K and every shortcut on ? |
-| 7 | `docs/store/screenshot-find-time-store.png` | Find a time when every guest is free, and share your own free time as text |
-| 8 | `docs/store/screenshot-privacy-store.png` | Your events go straight to Google: no ads, open source, statistics you can turn off |
-| 9 | `docs/store/screenshot-widget-store.png` | Desktop widget with a clock, countdown and upcoming events |
-| 10 | `docs/store/screenshot-event.png` | Join calls, open attachments and edit in one card |
+| # | File |
+|---|---|
+| 1 | `docs/store/screenshot-hero.png` |
+| 2 | `docs/store/screenshot-quick-add-store.png` |
+| 3 | `docs/store/screenshot-reminders-store.png` |
+| 4 | `docs/store/screenshot-accounts-store.png` |
+| 5 | `docs/store/screenshot-styles-store.png` |
+| 6 | `docs/store/screenshot-keyboard-store.png` |
+| 7 | `docs/store/screenshot-find-time-store.png` |
+| 8 | `docs/store/screenshot-privacy-store.png` |
+| 9 | `docs/store/screenshot-widget-store.png` |
+| 10 | `docs/store/screenshot-event.png` |
 
 Store logos are generated from the app icon by the package; a 1:1 "Store logo" of 300×300 or larger can be `site/icon-512.png`.
