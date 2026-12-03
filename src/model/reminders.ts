@@ -5,7 +5,7 @@ import { createEffect, createStore, sample } from "effector";
 import { inTauri } from "../shared/api/bus";
 import { listEvents } from "../shared/api/calendar";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
-import { formatTime } from "../shared/lib/date";
+import { daysBetween, formatTime } from "../shared/lib/date";
 import { $signedIn, signOutFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
 import { reloadRequested } from "./events";
@@ -30,6 +30,9 @@ const before = (minutes: number): string => {
   return t.reminders.inDays(Math.round(minutes / 1440));
 };
 
+const dayOfEvent = (days: number): string =>
+  days <= 0 ? t.common.today : days === 1 ? t.common.tomorrow : t.reminders.inDays(days);
+
 /** Pure function: from events and calendar settings to a list of reminders */
 export const buildReminders = (
   events: CalendarEvent[],
@@ -49,13 +52,14 @@ export const buildReminders = (
       const at = e.start.getTime() - m * 60_000;
       if (at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
       const when = e.allDay ? t.common.allDay : `${formatTime(e.start)}–${formatTime(e.end)}`;
+      const lead = e.allDay ? dayOfEvent(daysBetween(new Date(at), e.start)) : before(m);
       return [
         {
           key: `${e.key}\u0000${e.start.getTime()}\u0000${m}`,
           title: e.title,
-          body: `${before(m)} · ${when}${e.location ? ` · ${e.location}` : ""}`,
+          body: `${lead} · ${when}${e.location ? ` · ${e.location}` : ""}`,
           privateTitle: t.reminders.privateTitle,
-          privateBody: `${before(m)} · ${when}`,
+          privateBody: `${lead} · ${when}`,
           at,
           ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join } : {}),
         },
