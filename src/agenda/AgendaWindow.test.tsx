@@ -58,6 +58,7 @@ const flush = () => act(async () => {
 
 const show = async ({ status = signedIn, upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[] } = {}) => {
   const loads = vi.fn();
+  const taskLoads = vi.fn();
   const scope: Scope = fork({
     values: [[$now, now], [$today, at(11, 0)]] as never,
     handlers: [
@@ -65,7 +66,7 @@ const show = async ({ status = signedIn, upcoming = [] as CalendarEvent[], pendi
       [fetchCalendarsFx, async () => CALENDARS],
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
       [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
-      [fetchTasksFx, async () => tasks],
+      [fetchTasksFx, async () => (taskLoads(), tasks)],
     ] as never,
   });
   if (!pending) await allSettled(widgetStarted, { scope });
@@ -75,7 +76,7 @@ const show = async ({ status = signedIn, upcoming = [] as CalendarEvent[], pendi
     </Provider>,
   );
   await flush();
-  return { scope, loads };
+  return { scope, loads, taskLoads };
 };
 
 const headings = () => screen.queryAllByRole("heading").map((h) => h.textContent);
@@ -249,5 +250,14 @@ describe("tasks in the tray agenda", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pay rent" }));
     expect(mocks.openMain).toHaveBeenCalledWith();
     expect(mocks.invoke).toHaveBeenCalledWith("hide_agenda");
+  });
+
+  it("a change of tasks in another window reads the tasks again, not the events", async () => {
+    const { loads, taskLoads } = await show({ status: withTasks });
+    const [events, tasks] = [loads.mock.calls.length, taskLoads.mock.calls.length];
+    await act(async () => mocks.listeners.get("tasks-changed")?.());
+    await flush();
+    expect(taskLoads.mock.calls.length).toBe(tasks + 1);
+    expect(loads.mock.calls.length).toBe(events);
   });
 });

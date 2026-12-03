@@ -4,7 +4,7 @@ import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $offlineSince } from "../model/connection";
-import type { Task } from "../shared/api/tasks";
+import { TASK_VISIBILITY_KEY, type Task } from "../shared/api/tasks";
 import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
@@ -96,7 +96,7 @@ const flush = () => act(async () => {
 });
 
 const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused }: Setup = {}) => {
-  const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn() };
+  const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn(), tasks: vi.fn() };
   const scope: Scope = fork({
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
     handlers: [
@@ -111,7 +111,7 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
-      [fetchTasksFx, async () => tasks],
+      [fetchTasksFx, async () => (loads.tasks(), tasks)],
       [
         completeTaskFx,
         async (x: Task) => {
@@ -553,5 +553,17 @@ describe("tasks in the widget", () => {
   it("no tasks due, no task list", async () => {
     await show({ status: withTasks, tasks: [task("Tomorrow's", "2026-11-12")] });
     expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
+  });
+
+  it("a change of tasks in another window, or a task list shown or hidden, reads the tasks again, not the events", async () => {
+    const { loads } = await show({ status: withTasks });
+    const [events, read] = [loads.upcoming.mock.calls.length, loads.tasks.mock.calls.length];
+    act(() => mocks.listeners.get("tasks-changed")?.());
+    await flush();
+    expect(loads.tasks.mock.calls.length).toBe(read + 1);
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: TASK_VISIBILITY_KEY })));
+    await flush();
+    expect(loads.tasks.mock.calls.length).toBe(read + 2);
+    expect(loads.upcoming.mock.calls.length).toBe(events);
   });
 });

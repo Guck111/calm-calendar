@@ -1,5 +1,6 @@
 import { allSettled, fork, type Scope } from "effector";
 import { describe, expect, it, vi } from "vitest";
+import { broadcast } from "../shared/api/bus";
 import type { Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
@@ -27,6 +28,8 @@ import {
   taskToggled,
   tasksRequested,
 } from "./tasks";
+
+vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
 
 const ME = "me@gmail.com";
 const WORK = "work@company.com";
@@ -450,6 +453,23 @@ describe("subtasks", () => {
     expect(byId(scope, "third")).toMatchObject({ title: "Third!", parent: "second" });
   });
 
+  it("of two moves asked while a change of the task is on its way, only the latest goes to Google", async () => {
+    const saved = deferred<Task>();
+    const asked: unknown[] = [];
+    const scope = await withList([
+      [patchTaskFx, () => saved.promise],
+      [moveTaskFx, async (m: { task: Task; place: unknown }) => (asked.push(m.place), { ...m.task, parent: "second", position: "7" })],
+    ]);
+    const all = [
+      allSettled(taskChanged, { scope, params: { key: "mine third", changes: { title: "Third!" } } }),
+      allSettled(taskMoved, { scope, params: { key: "mine third", to: "out" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine third", to: "in" } }),
+    ];
+    saved.resolve(task("third", { title: "Third!", position: "3" }));
+    await Promise.all(all);
+    expect(asked).toEqual([{ parent: "second", previous: "child" }]);
+  });
+
   it("a move Google refuses goes back and says why; one that is not possible is not sent", async () => {
     let sent = 0;
     const scope = await withList([[moveTaskFx, async () => (sent++, Promise.reject({ kind: "network", message: "Can't reach Google" }))]]);
@@ -458,5 +478,38 @@ describe("subtasks", () => {
     await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
     expect(byId(scope, "child")).toMatchObject({ parent: "second" });
     expect(scope.getState($loadError)).toContain("Can't reach Google");
+  });
+});
+
+describe("telling the widget and the tray agenda", () => {
+  const told = () => vi.mocked(broadcast).mock.calls.filter(([name, payload]) => name === "tasks-changed" && (payload as { from: string }).from === "main").length;
+
+  it("each change Google took and each clearing, even a failed one, is told to the other windows; a refused change is not", async () => {
+    const list = [task("a", { position: "1" }), task("b", { position: "2" }), task("done", { position: "3", completed: true })];
+    let refuse = false;
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: list, failed: [], id })],
+      [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => (refuse ? Promise.reject({ kind: "network", message: "refused" }) : { ...t, ...changes })],
+      [createTaskFx, async (c: { title: string }) => task("t9", { title: c.title })],
+      [moveTaskFx, async (m: { task: Task }) => ({ ...m.task, parent: "a" })],
+      [deleteTaskFx, async () => undefined],
+      [clearCompletedFx, async () => Promise.reject({ kind: "network", message: "offline" })],
+    ]);
+    vi.mocked(broadcast).mockClear();
+    const steps = [
+      () => allSettled(taskChanged, { scope, params: { key: "mine a", changes: { title: "A!" } } }),
+      () => allSettled(taskCreated, { scope, params: { listId: "mine", title: "New" } }),
+      () => allSettled(taskMoved, { scope, params: { key: "mine b", to: "in" } }),
+      () => allSettled(completedCleared, { scope, params: "mine" }),
+      () => allSettled(taskDeleted, { scope, params: "mine a" }),
+    ];
+    for (const [i, step] of steps.entries()) {
+      await step();
+      expect(told()).toBe(i + 1);
+    }
+    refuse = true;
+    await allSettled(taskToggled, { scope, params: "mine b" });
+    expect(scope.getState($loadError)).toContain("refused");
+    expect(told()).toBe(steps.length);
   });
 });
