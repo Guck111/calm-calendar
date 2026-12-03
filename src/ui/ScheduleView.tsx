@@ -12,7 +12,7 @@ import { $gridTasks } from "../model/tasks";
 import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
-import { Repeat, Video, Warning } from "./icons";
+import { Bell, Repeat, Video, Warning } from "./icons";
 import { isJoinable, shortPlace } from "../shared/lib/meeting";
 import { openExternal } from "../shared/api/open";
 import s from "./ScheduleView.module.css";
@@ -76,6 +76,11 @@ export const ScheduleView = () => {
                         </span>
                       )}
                       {e.recurring && <Repeat />}
+                      {e.remindInQuiet && !e.allDay && (
+                        <span className={s.mark} role="img" aria-label={t.remind.inQuiet} title={t.remind.inQuiet}>
+                          <Bell size={11} />
+                        </span>
+                      )}
                       {e.title}
                     </span>
                     {e.location && (

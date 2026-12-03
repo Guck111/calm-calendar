@@ -458,6 +458,7 @@ export const de: Dict = {
     none: "Keine Erinnerung",
     emailsRemoved: "In Google eingerichtete E-Mail-Erinnerungen werden entfernt",
     sameDayHidden: "Erinnerungen am selben Tag, die auf der Google-Website eingerichtet wurden, werden hier nicht angezeigt",
+    inQuiet: "Auch bei „Nicht stören“ erinnern",
     atStart: "Zum Beginn",
     before: (span: string) => `${span} vorher`,
     beforeAt: (span: string, time: string) => `${span} vorher, um ${time}`,

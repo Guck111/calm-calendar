@@ -108,6 +108,9 @@ const cleanAttachment = (a: Attachment): Attachment => ({
 /** travel time key in the event's hidden fields: only our app sees them */
 export const TRAVEL_KEY = "calmTravelMinutes";
 
+/** key of the mark "remind even while Windows keeps notifications quiet" in the event's hidden fields */
+export const REMIND_IN_QUIET_KEY = "calmRemindInQuiet";
+
 const parseTravel = (raw: RawEvent): number | undefined => {
   const n = Number(raw.extendedProperties?.private?.[TRAVEL_KEY]);
   return Number.isFinite(n) && n > 0 && n <= 24 * 60 ? Math.round(n) : undefined;
@@ -279,6 +282,7 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
     reminders: raw.reminders?.useDefault === false ? popupMinutes(raw.reminders.overrides) : "default",
     ...(emailMinutes(raw).length ? { emailReminders: emailMinutes(raw) } : {}),
     ...(parseTravel(raw) ? { travelMinutes: parseTravel(raw) } : {}),
+    ...(raw.extendedProperties?.private?.[REMIND_IN_QUIET_KEY] === "1" ? { remindInQuiet: true } : {}),
     ...(raw.attendees?.length ? { attendees: raw.attendees } : {}),
     // Google doesn't send self: false; an event without an organizer is our own
     organizerSelf: raw.organizer ? raw.organizer.self === true : true,
@@ -345,6 +349,15 @@ export const sortByRelevance = (events: CalendarEvent[], now: Date): CalendarEve
   return [...future, ...past];
 };
 
+/** The app's own hidden fields of the event: only the ones the form holds */
+const hiddenFields = (draft: EventDraft) => {
+  const own = {
+    ...(draft.travelMinutes !== undefined ? { [TRAVEL_KEY]: String(draft.travelMinutes) } : {}),
+    ...(draft.remindInQuiet !== undefined ? { [REMIND_IN_QUIET_KEY]: draft.remindInQuiet ? "1" : "0" } : {}),
+  };
+  return Object.keys(own).length ? { extendedProperties: { private: own } } : {};
+};
+
 /** Request body for events.insert / events.patch. The unused field is cleared explicitly,
  *  so the event switches correctly between "all day" and timed. */
 export const draftToBody = (draft: EventDraft) => {
@@ -364,9 +377,7 @@ export const draftToBody = (draft: EventDraft) => {
     start: time("start", zone),
     end: time("end", draft.endTimeZone ?? zone),
     // patch merges objects: the event's other hidden fields stay
-    ...(draft.travelMinutes !== undefined
-      ? { extendedProperties: { private: { [TRAVEL_KEY]: String(draft.travelMinutes) } } }
-      : {}),
+    ...hiddenFields(draft),
     ...(draft.guests !== undefined ? { attendees: draft.guests.map(cleanAttendee) } : {}),
     ...(sendsAttachments(draft) ? { attachments: (draft.attachments ?? []).map(cleanAttachment) } : {}),
     // own color; for an existing event "calendar color" means resetting colorId
@@ -584,6 +595,7 @@ const BODY_FIELDS: Partial<Record<keyof EventDraft, string[]>> = {
   timeZone: ["start", "end"],
   endTimeZone: ["start", "end"],
   travelMinutes: ["extendedProperties"],
+  remindInQuiet: ["extendedProperties"],
   guests: ["attendees"],
   attachments: ["attachments"],
   colorId: ["colorId"],

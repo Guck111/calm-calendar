@@ -32,7 +32,7 @@ import { zoneHours, zoneLabel, zoneShort } from "../shared/lib/tz";
 import { $secondZone } from "../model/zones";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
-import { Repeat, Warning } from "./icons";
+import { Bell, Repeat, Warning } from "./icons";
 import s from "./TimeGrid.module.css";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -218,6 +218,11 @@ export const TimeGrid = () => {
                   title={e.title}
                   data-event-key={e.key}
                 >
+                  {e.remindInQuiet && !e.allDay && (
+                    <span className={s.allDayMark} role="img" aria-label={t.remind.inQuiet} title={t.remind.inQuiet}>
+                      <Bell size={11} />
+                    </span>
+                  )}
                   {e.title}
                 </button>
               ))}
@@ -328,6 +333,11 @@ export const TimeGrid = () => {
                           </span>
                         )}
                         {event.recurring && <Repeat />}
+                        {event.remindInQuiet && (
+                          <span className={s.mark} role="img" aria-label={t.remind.inQuiet} title={t.remind.inQuiet}>
+                            <Bell size={11} />
+                          </span>
+                        )}
                         {event.title}
                       </span>
                       <span className={s.eventTime}>

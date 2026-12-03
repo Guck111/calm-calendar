@@ -134,6 +134,22 @@ describe("week grid", () => {
     ]);
   });
 
+  it("an event marked to remind in Do not disturb carries a named bell", async () => {
+    await show({ events: [event({ remindInQuiet: true })] });
+    expect(within(byKey("k1")).getByRole("img", { name: "Remind even in Do not disturb" })).toBeTruthy();
+  });
+
+  it("a marked timed event a day long or longer shows its bell in the all-day row; an all-day event shows none", async () => {
+    await show({
+      events: [
+        event({ key: "long", id: "long", remindInQuiet: true, start: new Date(2026, 10, 11, 10), end: new Date(2026, 10, 12, 12) }),
+        event({ key: "day", id: "day", remindInQuiet: true, allDay: true, start: new Date(2026, 10, 12), end: new Date(2026, 10, 13) }),
+      ],
+    });
+    expect(within(byKey("long")).getByRole("img", { name: "Remind even in Do not disturb" })).toBeTruthy();
+    expect(within(byKey("day")).queryByRole("img")).toBeNull();
+  });
+
   it("an overlap with another account is marked and named", async () => {
     await show({
       accounts: [ME, WORK],

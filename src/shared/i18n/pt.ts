@@ -464,6 +464,7 @@ export const pt: Dict = {
     none: "Sem lembrete",
     emailsRemoved: "Os lembretes por e-mail definidos no Google serão removidos",
     sameDayHidden: "Os lembretes no próprio dia definidos no site do Google não aparecem aqui",
+    inQuiet: "Lembrar mesmo no modo “Não incomodar”",
     atStart: "No início",
     before: (span: string) => `${span} antes`,
     beforeAt: (span: string, time: string) => `${span} antes, às ${time}`,

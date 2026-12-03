@@ -135,6 +135,12 @@
   white-space: nowrap;
 }
 
+.allDayMark {
+  display: inline-flex;
+  margin-inline-end: 4px;
+  vertical-align: -1px;
+}
+
 .allDayEvent:hover {
   background: color-mix(in srgb, var(--tone) min(100%, var(--event-fill-hover) + 2%), var(--event-fill-base));
 }
@@ -371,6 +377,11 @@
   display: inline-flex;
   flex: none;
   color: var(--danger);
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
 }
 
 /* travel time: a hatched stripe of the calendar color above the event */

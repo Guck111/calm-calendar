@@ -66,6 +66,14 @@ describe("request body", () => {
     expect(draftToBody(draft({ travelMinutes: 0 })).extendedProperties).toEqual({ private: { calmTravelMinutes: "0" } });
   });
 
+  it("the mark to remind while Windows is quiet goes to the app's hidden field next to travel time", () => {
+    expect(draftToBody(draft({ remindInQuiet: true })).extendedProperties).toEqual({ private: { calmRemindInQuiet: "1" } });
+    expect(draftToBody(draft({ remindInQuiet: false, travelMinutes: 15 })).extendedProperties).toEqual({
+      private: { calmTravelMinutes: "15", calmRemindInQuiet: "0" },
+    });
+    expect(draftToBody(draft())).not.toHaveProperty("extendedProperties");
+  });
+
   it("guests go without extra fields", () => {
     const guests = [
       { email: "a@x", displayName: "Аня", responseStatus: "accepted" as const, optional: true, self: true },
@@ -217,6 +225,7 @@ describe("quick changes without the form", () => {
     id: "e",
     originalCalendarId: calendarRef(ME, "old"),
     travelMinutes: 15,
+    remindInQuiet: true,
     guests: [GUEST],
     attachments: [{ fileUrl: "https://drive/1", title: "План" }],
     attachmentsChanged: true,
@@ -242,6 +251,7 @@ describe("quick changes without the form", () => {
       ["timeZone", ["end", "start"]],
       ["endTimeZone", ["end", "start"]],
       ["travelMinutes", ["extendedProperties"]],
+      ["remindInQuiet", ["extendedProperties"]],
       ["guests", ["attendees"]],
       ["attachments", ["attachments"]],
       ["colorId", ["colorId"]],
