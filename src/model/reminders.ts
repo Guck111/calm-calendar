@@ -22,6 +22,8 @@ export type Reminder = {
   /** video meeting link: the notification gets a "Join" button */
   url?: string;
   joinLabel?: string;
+  /** video meeting service, for the reminder window: Google Meet, Zoom… */
+  provider?: string;
   /** event start and end: the reminder window, when it opens instead of the notification, counts down to the start */
   start: number;
   end: number;
@@ -74,7 +76,7 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
     at,
     start: e.start.getTime(),
     end: e.end.getTime(),
-    ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join } : {}),
+    ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join, provider: e.meeting.provider } : {}),
     ...(e.remindInQuiet && !e.allDay ? { remindInQuiet: true } : {}),
   };
 };
@@ -84,14 +86,14 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
 export const ALERT_BEFORE_MS = 60_000;
 
 /** The text is for the notification it becomes while Windows keeps notifications quiet */
-export type Alert = Omit<Reminder, "joinLabel"> & { provider?: string };
+export type Alert = Omit<Reminder, "joinLabel">;
 
 export const buildAlerts = (events: CalendarEvent[], now: Date): Alert[] =>
   events.flatMap((e) => {
     const at = e.start.getTime() - ALERT_BEFORE_MS;
     if (e.allDay || at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
     const { joinLabel: _, ...alert } = reminder(e, ALERT_BEFORE_MS / 60_000, `${e.key}\u0000${e.start.getTime()}\u0000alert`);
-    return [{ ...alert, ...(e.meeting ? { provider: e.meeting.provider } : {}) }];
+    return [alert];
   });
 
 /** in Rust the fields are named differently (snake_case) */
