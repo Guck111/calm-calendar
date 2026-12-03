@@ -1,18 +1,21 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
-import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
 import { $accounts } from "../model/auth";
 import {
+  $newSubtaskOf,
   $openTask,
   $taskListVisibility,
   $taskLists,
   $tasks,
   $tasksError,
   completedCleared,
+  subtaskStarted,
   taskChanged,
   taskCreated,
   taskDeleted,
   taskListToggled,
+  taskMoved,
   taskOpened,
   taskToggled,
 } from "../model/tasks";
@@ -20,7 +23,7 @@ import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
 import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/date";
-import { isOverdue, orderTasks } from "../shared/lib/tasks";
+import { isOverdue, nesting, orderTasks } from "../shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
 import { GiveAccess } from "./GiveAccess";
@@ -43,7 +46,8 @@ const titleOf = (task: Task) => task.title || t.common.untitled;
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
  *  Esc leaves the task as it was */
 const TaskEditor = ({ task }: { task: Task }) => {
-  const [change, remove, open] = useUnit([taskChanged, taskDeleted, taskOpened]);
+  const [change, remove, open, move, startSubtask, tasks] = useUnit([taskChanged, taskDeleted, taskOpened, taskMoved, subtaskStarted, $tasks]);
+  const { into, outOf, canHaveSubtasks } = nesting(tasks, task);
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? "");
   const [due, setDue] = useState(task.due ?? "");
@@ -102,6 +106,23 @@ const TaskEditor = ({ task }: { task: Task }) => {
           </button>
         )}
       </div>
+      <div className={s.nesting}>
+        {canHaveSubtasks && (
+          <button type="button" className={s.textButton} onClick={() => (save(), startSubtask(task.key))}>
+            {t.tasks.addSubtask}
+          </button>
+        )}
+        {into && (
+          <button type="button" className={s.textButton} onClick={() => (save(), move({ key: task.key, to: "in" }))} title={t.tasks.moveUnder(titleOf(into))}>
+            {t.tasks.moveUnder(titleOf(into))}
+          </button>
+        )}
+        {outOf && (
+          <button type="button" className={s.textButton} onClick={() => (save(), move({ key: task.key, to: "out" }))} title={t.tasks.moveOut(titleOf(outOf))}>
+            {t.tasks.moveOut(titleOf(outOf))}
+          </button>
+        )}
+      </div>
       <div className={cx(s.editorRow, s.actions)}>
         <ConfirmButton
           label={t.tasks.delete}
@@ -146,6 +167,42 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
           )}
         </>
       )}
+    </li>
+  );
+};
+
+/** the line for a new subtask, right under its task: Google puts a new subtask first. Enter adds and keeps the line
+ *  for the next one; Esc, or leaving an empty line, closes it */
+const NewSubtask = ({ task }: { task: Task }) => {
+  const [create, close] = useUnit([taskCreated, subtaskStarted]);
+  const [title, setTitle] = useState("");
+  const add = () => {
+    if (title.trim()) create({ listId: task.listId, title, parent: task.id });
+    setTitle("");
+  };
+  return (
+    <li className={cx(s.row, s.sub)} data-depth={1}>
+      <label className={s.add}>
+        <Plus size={12} />
+        <input
+          autoFocus
+          className={s.addInput}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") add();
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            close(null);
+          }}
+          onBlur={() => {
+            add();
+            close(null);
+          }}
+          placeholder={t.tasks.newSubtask}
+          aria-label={t.tasks.newSubtask}
+        />
+      </label>
     </li>
   );
 };
@@ -208,7 +265,7 @@ const Completed = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
 };
 
 const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
-  const [visibility, toggle] = useUnit([$taskListVisibility, taskListToggled]);
+  const [visibility, toggle, subtaskOf] = useUnit([$taskListVisibility, taskListToggled, $newSubtaskOf]);
   const visible = visibility[list.id] !== false;
   const open = orderTasks(tasks.filter((x) => !x.completed));
   const done = tasks.filter((x) => x.completed);
@@ -226,7 +283,10 @@ const ListBlock = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
       </label>
       <ul className={s.list} data-open-tasks="">
         {open.map(({ task, depth }) => (
-          <OpenTask key={task.key} task={task} depth={depth} />
+          <Fragment key={task.key}>
+            <OpenTask task={task} depth={depth} />
+            {subtaskOf === task.key && <NewSubtask task={task} />}
+          </Fragment>
         ))}
       </ul>
       <NewTask list={list} />

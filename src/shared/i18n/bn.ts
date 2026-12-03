@@ -186,6 +186,12 @@ export const bn: Dict = {
     title: "টাস্ক",
     calendarsTab: "ক্যালেন্ডার",
     add: "নতুন টাস্ক",
+    addSubtask: "সাবটাস্ক যোগ করুন",
+    newSubtask: "নতুন সাবটাস্ক",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `“${title}”-এর সাবটাস্ক করুন`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `“${title}” থেকে বের করুন`,
     completed: (n: number) => `সম্পন্ন (${n})`,
     clearCompleted: "সম্পন্নগুলো মুছুন",
     confirmClear: "মুছবেন?",

@@ -9,16 +9,19 @@ import {
   deleteTask,
   listTaskLists,
   listTasks,
+  moveTask,
   patchTask,
   taskKey,
   type Task,
   type TaskChanges,
   type TaskList,
+  type TaskPlace,
   TASK_VISIBILITY_KEY,
 } from "../shared/api/tasks";
 import type { AppError } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { readJson, writeJson } from "../shared/lib/storage";
+import { nesting } from "../shared/lib/tasks";
 import { $accounts, sessionLost, signOutFx } from "./auth";
 import { actionFailed, refreshRequested } from "./events";
 
@@ -27,12 +30,17 @@ export const tasksRequested = createEvent();
 /** tick or un-tick: the task's key */
 export const taskToggled = createEvent<string>();
 export const taskChanged = createEvent<{ key: string; changes: TaskChanges }>();
-export const taskCreated = createEvent<{ listId: string; title: string; due?: string }>();
+/** with a parent (its Google id) the new task is a subtask */
+export const taskCreated = createEvent<{ listId: string; title: string; due?: string; parent?: string }>();
+/** in: under the open task above it; out: a subtask goes to the list right after its task */
+export const taskMoved = createEvent<{ key: string; to: "in" | "out" }>();
 export const taskDeleted = createEvent<string>();
 /** delete the completed tasks of a list: the list's id */
 export const completedCleared = createEvent<string>();
 /** show or hide the tasks of a list in the calendar */
 export const taskListToggled = createEvent<string>();
+/** the line for a new subtask under a task: the task's key; null closes it */
+export const subtaskStarted = createEvent<string | null>();
 /** the task open for editing in the side panel; null closes it */
 export const taskOpened = createEvent<string | null>();
 
@@ -58,10 +66,12 @@ export const fetchTasksFx = createEffect<Request, Loaded, AppError>(async ({ acc
 
 type Patch = { task: Task; changes: TaskChanges; version: number };
 export const patchTaskFx = createEffect<Patch, Task, AppError>(({ task, changes }) => patchTask(task, changes));
-type Creation = { list: TaskList; title: string; due?: string; tempKey: string };
-export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, due }) =>
-  createTask(list, { title, due }),
+type Creation = { list: TaskList; title: string; due?: string; parent?: string; tempKey: string };
+export const createTaskFx = createEffect<Creation, Task, AppError>(({ list, title, due, parent }) =>
+  createTask(list, { title, due, parent }),
 );
+type Move = { task: Task; place: TaskPlace };
+export const moveTaskFx = createEffect<Move, Task, AppError>(({ task, place }) => moveTask(task, place));
 export const deleteTaskFx = createEffect<Task, void, AppError>(deleteTask);
 export const clearCompletedFx = createEffect<Task[], void, AppError>(clearCompleted);
 
@@ -139,6 +149,11 @@ $taskListVisibility.updates.watch((v) => writeJson(TASK_VISIBILITY_KEY, v));
 export const $gridTasks = combine($tasks, $taskListVisibility, (tasks, visibility) =>
   tasks.filter((x) => x.due !== undefined && visibility[x.listId] !== false),
 );
+
+export const $newSubtaskOf = createStore<string | null>(null)
+  .on(subtaskStarted, (_, key) => key)
+  .on(taskOpened, () => null)
+  .reset(signOutFx.finally);
 
 export const $openTask = createStore<string | null>(null)
   .on(taskOpened, (_, key) => key)
@@ -246,24 +261,25 @@ let tempSeq = 0;
 const creation = sample({
   clock: taskCreated,
   source: $taskLists,
-  fn: (lists, { listId, title, due }): Creation | null => {
+  fn: (lists, { listId, title, due, parent }): Creation | null => {
     const list = lists.find((l) => l.id === listId);
     const clean = title.trim();
-    return list && clean ? { list, title: clean, due, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
+    return list && clean ? { list, title: clean, due, parent, tempKey: taskKey(listId, `tmp-${++tempSeq}`) } : null;
   },
 }).filterMap((c) => c ?? undefined);
 
 sample({
   clock: creation,
-  fn: ({ list, title, due, tempKey }): Task => ({
+  fn: ({ list, title, due, parent, tempKey }): Task => ({
     key: tempKey,
     id: tempKey.slice(tempKey.lastIndexOf("tmp-")),
     listId: list.id,
     account: list.account,
     title,
     ...(due ? { due } : {}),
+    ...(parent ? { parent } : {}),
     completed: false,
-    // Google puts a new task first in its list
+    // Google puts a new task first in its list, a new subtask first under its task
     position: "",
   }),
   target: taskAdded,
@@ -272,6 +288,29 @@ sample({ clock: creation, target: createTaskFx });
 sample({ clock: createTaskFx.done, fn: ({ params, result }) => ({ key: params.tempKey, task: result }), target: taskReplaced });
 sample({ clock: createTaskFx.fail, fn: ({ params }) => [params.tempKey], target: tasksRemoved });
 sample({ clock: createTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
+
+// --- moving under another task and out ---
+
+const moving = sample({
+  clock: taskMoved,
+  source: $tasks,
+  fn: (tasks, { key, to }): (Move & { shown: Task }) | null => {
+    const task = tasks.find((x) => x.key === key);
+    if (!task || isTemp(task)) return null;
+    const { into, outOf } = nesting(tasks, task);
+    const { parent: _, ...top } = task;
+    // until Google answers: first under the new task, or right after the old one
+    if (to === "in" && into) return { task, place: { parent: into.id }, shown: { ...task, parent: into.id, position: "" } };
+    if (to === "out" && outOf) return { task, place: { previous: outOf.id }, shown: { ...top, position: `${outOf.position}0` } };
+    return null;
+  },
+}).filterMap((m) => m ?? undefined);
+
+sample({ clock: moving, fn: (m) => m.shown, target: taskSet });
+sample({ clock: moving, fn: ({ task, place }) => ({ task, place }), target: moveTaskFx });
+sample({ clock: moveTaskFx.doneData, target: taskSet });
+sample({ clock: moveTaskFx.fail, fn: ({ params }) => params.task, target: taskSet });
+sample({ clock: moveTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
 
 // --- deleting ---
 
@@ -319,6 +358,6 @@ sample({ clock: clearCompletedFx.failData, fn: (e) => t.tasks.saveFailed(e.messa
 sample({ clock: [deleteTaskFx.done, clearCompletedFx.finally], target: tasksRequested });
 
 // the widget and the tray agenda show today's tasks: they read them again
-for (const fx of [patchTaskFx.done, createTaskFx.done, deleteTaskFx.done, clearCompletedFx.finally]) {
+for (const fx of [patchTaskFx.done, createTaskFx.done, moveTaskFx.done, deleteTaskFx.done, clearCompletedFx.finally]) {
   fx.watch(() => broadcast("tasks-changed", { from: "main" }));
 }

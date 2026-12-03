@@ -182,6 +182,12 @@ export const ja: Dict = {
     title: "タスク",
     calendarsTab: "カレンダー",
     add: "新しいタスク",
+    addSubtask: "サブタスクを追加",
+    newSubtask: "新しいサブタスク",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `「${title}」のサブタスクにする`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `「${title}」から外す`,
     completed: (n: number) => `完了済み（${n}）`,
     clearCompleted: "完了済みを消去",
     confirmClear: "消去しますか？",

@@ -248,3 +248,19 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+/* adding a subtask and moving under another task or out: one under the other, as long as the task names */
+.nesting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.nesting .textButton {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}

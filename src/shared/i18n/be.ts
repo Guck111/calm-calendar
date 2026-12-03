@@ -210,6 +210,12 @@ export const be: Dict = {
     title: "Задачы",
     calendarsTab: "Календары",
     add: "Новая задача",
+    addSubtask: "Дадаць падзадачу",
+    newSubtask: "Новая падзадача",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `Зрабіць падзадачай «${title}»`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `Вынесці з «${title}»`,
     completed: (n: number) => `Выкананыя (${n})`,
     clearCompleted: "Ачысціць выкананыя",
     confirmClear: "Ачысціць?",

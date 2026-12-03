@@ -207,6 +207,12 @@ export const ar: Dict = {
     title: "المهام",
     calendarsTab: "التقاويم",
     add: "مهمة جديدة",
+    addSubtask: "إضافة مهمة فرعية",
+    newSubtask: "مهمة فرعية جديدة",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `جعلها مهمة فرعية من «${title}»`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `إخراجها من «${title}»`,
     completed: (n: number) => `المكتملة (${n})`,
     clearCompleted: "مسح المكتملة",
     confirmClear: "مسح؟",

@@ -182,6 +182,12 @@ export const zh: Dict = {
     title: "任务",
     calendarsTab: "日历",
     add: "新任务",
+    addSubtask: "添加子任务",
+    newSubtask: "新子任务",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `设为“${title}”的子任务`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `移出“${title}”`,
     completed: (n: number) => `已完成（${n}）`,
     clearCompleted: "清除已完成",
     confirmClear: "清除？",

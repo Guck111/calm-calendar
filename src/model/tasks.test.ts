@@ -15,11 +15,13 @@ import {
   createTaskFx,
   deleteTaskFx,
   fetchTasksFx,
+  moveTaskFx,
   patchTaskFx,
   taskChanged,
   taskCreated,
   taskDeleted,
   taskListToggled,
+  taskMoved,
   taskOpened,
   taskToggled,
   tasksRequested,
@@ -304,5 +306,50 @@ describe("tasks in the calendar", () => {
     expect(scope.getState($gridTasks).map((t) => t.id)).toEqual(["bank", "rent"]);
     await allSettled(taskListToggled, { scope, params: "home" });
     expect(scope.getState($gridTasks).map((t) => t.id)).toEqual(["bank", "rent", "tap"]);
+  });
+});
+
+describe("subtasks", () => {
+  const list = [task("first", { position: "1" }), task("second", { position: "2" }), task("child", { position: "1", parent: "second" }), task("third", { position: "3" })];
+  const withList = (handlers: unknown[] = []) =>
+    started([[fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: list, failed: [], id })], ...handlers]);
+
+  it("a new subtask shows first under its task at once and goes to Google with its parent", async () => {
+    const sent: unknown[] = [];
+    const scope = await withList([[createTaskFx, async (c: { parent?: string; title: string }) => (sent.push(c.parent), task("t9", { title: c.title, parent: c.parent }))]]);
+    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos", parent: "second" } });
+    expect(sent).toEqual(["second"]);
+    expect(byId(scope, "t9")).toMatchObject({ parent: "second" });
+  });
+
+  it("a task goes under the task above it at once, then takes Google's answer", async () => {
+    const answer = deferred<Task>();
+    const asked: unknown[] = [];
+    const scope = await withList([[moveTaskFx, (m: { task: Task; place: unknown }) => (asked.push([m.task.id, m.place]), answer.promise)]]);
+    const move = allSettled(taskMoved, { scope, params: { key: "mine third", to: "in" } });
+    await Promise.resolve();
+    expect(byId(scope, "third")).toMatchObject({ parent: "second" });
+    expect(asked).toEqual([["third", { parent: "second" }]]);
+    answer.resolve(task("third", { parent: "second", position: "7" }));
+    await move;
+    expect(byId(scope, "third")).toMatchObject({ parent: "second", position: "7" });
+  });
+
+  it("a subtask goes out right after its task", async () => {
+    const asked: unknown[] = [];
+    const scope = await withList([[moveTaskFx, async (m: { task: Task; place: unknown }) => (asked.push(m.place), { ...m.task, parent: undefined })]]);
+    await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
+    expect(asked).toEqual([{ previous: "second" }]);
+    expect(byId(scope, "child")?.parent).toBeUndefined();
+  });
+
+  it("a move Google refuses goes back and says why; one that is not possible is not sent", async () => {
+    let sent = 0;
+    const scope = await withList([[moveTaskFx, async () => (sent++, Promise.reject({ kind: "network", message: "Can't reach Google" }))]]);
+    await allSettled(taskMoved, { scope, params: { key: "mine first", to: "in" } });
+    expect(sent).toBe(0);
+    await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
+    expect(byId(scope, "child")).toMatchObject({ parent: "second" });
+    expect(scope.getState($loadError)).toContain("Can't reach Google");
   });
 });

@@ -185,6 +185,12 @@ export const hi: Dict = {
     title: "टास्क",
     calendarsTab: "कैलेंडर",
     add: "नया टास्क",
+    addSubtask: "सबटास्क जोड़ें",
+    newSubtask: "नया सबटास्क",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `“${title}” का सबटास्क बनाएँ`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `“${title}” से बाहर निकालें`,
     completed: (n: number) => `पूरे हुए (${n})`,
     clearCompleted: "पूरे हुए हटाएँ",
     confirmClear: "हटाएँ?",

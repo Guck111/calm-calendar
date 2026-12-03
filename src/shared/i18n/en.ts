@@ -187,6 +187,12 @@ export const en: Dict = {
     title: "Tasks",
     calendarsTab: "Calendars",
     add: "New task",
+    addSubtask: "Add a subtask",
+    newSubtask: "New subtask",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `Make a subtask of “${title}”`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `Take out of “${title}”`,
     completed: (n: number) => `Completed (${n})`,
     clearCompleted: "Clear completed",
     confirmClear: "Clear?",

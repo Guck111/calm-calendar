@@ -110,7 +110,8 @@ Last updated: 2026-12-02 (0.17.0: the reminder field and sound, sign-in steps, f
 Google Tasks of every account that gave the optional `tasks` permission (`src/model/tasks.ts`, `src/shared/api/tasks.ts`, `src/ui/TaskPanel.tsx`).
 
 - Two icons under the mini month switch the side panel between calendars and tasks, as in the macOS calendar; the choice is remembered (`calm.sidebarMode`). "Create", quick add, the mini month and "Add account" stay in both. Ctrl+K → "Tasks" opens the tasks, also when the panel is hidden.
-- Tasks are grouped by account, then by task list, in Google's order. A subtask stands indented under its task; subtasks can be ticked, edited and deleted, but not created or moved under another task.
+- Tasks are grouped by account, then by task list, in Google's order. A subtask stands indented under its task.
+- Subtasks (`nesting` in `src/shared/lib/tasks.ts`): an open task has "Add a subtask", which opens a "New subtask" line right under it; Enter adds one there (Google puts a new subtask first under its task) and keeps the line for the next, Esc or leaving an empty line closes it. "Make a subtask of “…”" puts a task under the open task above it, first among its subtasks; "Take out of “…”" puts a subtask back in the list right after its task. Google keeps one level, so a subtask cannot get subtasks and a task that has some (open or completed) stays on the top level. The move shows at once and goes back with the reason if Google refuses (Tasks API `insert` with `parent`, `move`).
 - A task shows its day at the end of the line ("Today", "Tomorrow" or a short date); a day that has passed is red. Google keeps only the date of a task, never a time: the date is shown as Google stores it, without a time zone.
 - "New task" under each list: Enter adds the task first in the list, as Google does.
 - The round tick completes a task. It moves to "Completed (N)" under its list, folded by default; a tick there brings it back, the cross deletes that one task, "Clear completed" deletes them all (asks a second time). Completed tasks are read for the last 30 days.
@@ -291,7 +292,7 @@ Why: the Store numbers do not say how many people who start the app reach a work
 
 ## Not there yet
 
-Planned next: creating subtasks, picking an existing Google Drive file from a list, Outlook accounts (not only .ics links), location suggestions and a map in the card, native-speaker review of the translations.
+Planned next: picking an existing Google Drive file from a list, Outlook accounts (not only .ics links), location suggestions and a map in the card, native-speaker review of the translations.
 
 ## Tests
 

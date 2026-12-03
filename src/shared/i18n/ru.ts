@@ -213,6 +213,12 @@ export const ru = {
     title: "Задачи",
     calendarsTab: "Календари",
     add: "Новая задача",
+    addSubtask: "Добавить подзадачу",
+    newSubtask: "Новая подзадача",
+    /** a task goes under the open task above it */
+    moveUnder: (title: string) => `Сделать подзадачей «${title}»`,
+    /** a subtask goes to the list, right after its task */
+    moveOut: (title: string) => `Вынести из «${title}»`,
     completed: (n: number) => `Выполненные (${n})`,
     clearCompleted: "Очистить выполненные",
     confirmClear: "Очистить?",

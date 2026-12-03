@@ -102,16 +102,18 @@ export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[
   ].map((t) => toTask(list, t));
 };
 
+/** with a parent the task is a subtask: Google puts it first under that task, as it puts a new task first in its list */
 export const createTask = async (
   list: TaskList,
-  task: { title: string; notes?: string; due?: string },
+  task: { title: string; notes?: string; due?: string; parent?: string },
 ): Promise<Task> => {
   const body = {
     title: task.title,
     ...(task.notes ? { notes: task.notes } : {}),
     ...(task.due ? { due: dueToApi(task.due) } : {}),
   };
-  return toTask(list, await googleRequest<RawTask>(list.account, "POST", tasksPath(list), undefined, body));
+  const query = task.parent ? { parent: task.parent } : undefined;
+  return toTask(list, await googleRequest<RawTask>(list.account, "POST", tasksPath(list), query, body));
 };
 
 const taskPath = (task: Pick<Task, "listId" | "id">): string => {
@@ -132,6 +134,15 @@ export const patchTask = async (task: Task, changes: TaskChanges): Promise<Task>
   toTask(
     { id: task.listId, account: task.account },
     await googleRequest<RawTask>(task.account, "PATCH", taskPath(task), undefined, changesToBody(changes)),
+  );
+
+/** parent: first under that task; previous without a parent: in the list right after that task */
+export type TaskPlace = { parent?: string; previous?: string };
+
+export const moveTask = async (task: Task, place: TaskPlace): Promise<Task> =>
+  toTask(
+    { id: task.listId, account: task.account },
+    await googleRequest<RawTask>(task.account, "POST", `${taskPath(task)}/move`, { ...place }),
   );
 
 export const deleteTask = async (task: Task): Promise<void> => {

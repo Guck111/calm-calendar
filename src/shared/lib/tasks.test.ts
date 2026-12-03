@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../api/tasks";
-import { isOverdue, orderTasks, tasksForDay } from "./tasks";
+import { isOverdue, nesting, orderTasks, tasksForDay } from "./tasks";
 
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   key: `l\u0000${id}`,
@@ -55,5 +55,31 @@ describe("a task on its day", () => {
     expect(isOverdue(task("c"), now)).toBe(false);
     // a month boundary compares as dates, not as text of a different length
     expect(isOverdue(task("d", { due: "2026-10-31" }), new Date(2026, 10, 1))).toBe(true);
+  });
+});
+
+describe("where a task can move", () => {
+  const first = task("first", { position: "1" });
+  const second = task("second", { position: "2" });
+  const child = task("child", { position: "1", parent: "second" });
+  const done = task("done", { position: "3", completed: true });
+  const third = task("third", { position: "4" });
+  const tasks = [first, second, child, done, third];
+
+  it("a task goes under the open task above it, unless it has subtasks or is the first", () => {
+    expect(nesting(tasks, third).into).toBe(second);
+    expect(nesting(tasks, second).into).toBeUndefined();
+    expect(nesting(tasks, first).into).toBeUndefined();
+  });
+
+  it("a subtask goes out after its task and gets no subtasks of its own; a task can get them", () => {
+    expect(nesting(tasks, child)).toEqual({ outOf: second, canHaveSubtasks: false });
+    expect(nesting(tasks, first).canHaveSubtasks).toBe(true);
+    expect(nesting(tasks, first).outOf).toBeUndefined();
+  });
+
+  it("a task with completed subtasks only does not go under another one either", () => {
+    const withDone = [first, second, task("old", { parent: "second", completed: true })];
+    expect(nesting(withDone, second).into).toBeUndefined();
   });
 });

@@ -8,7 +8,7 @@ vi.mock("./bridge", () => ({
 
 const { clearCache } = await import("./cache");
 const { calendarRef } = await import("./calendar");
-const { clearCompleted, createTask, deleteTask, dueFromApi, dueToApi, listTaskLists, listTasks, patchTask } = await import(
+const { clearCompleted, createTask, deleteTask, dueFromApi, dueToApi, listTaskLists, listTasks, moveTask, patchTask } = await import(
   "./tasks"
 );
 type Task = import("./tasks").Task;
@@ -114,6 +114,22 @@ describe("changing", () => {
       due: "2026-11-12T00:00:00.000Z",
     });
     expect(created).toMatchObject({ id: "t9", listId: list.id, account: ME, due: "2026-11-12", completed: false });
+  });
+
+  it("a new subtask goes under its task", async () => {
+    googleRequest.mockResolvedValue({ id: "t9", title: "Passport photos", status: "needsAction", parent: "t1", position: "0" });
+    const created = await createTask(list, { title: "Passport photos", parent: "t1" });
+    expect(googleRequest).toHaveBeenCalledWith(ME, "POST", "/tasks/v1/lists/MTIz/tasks", { parent: "t1" }, { title: "Passport photos" });
+    expect(created).toMatchObject({ id: "t9", parent: "t1" });
+  });
+
+  it("a task moves under another one, or out to the list right after a given task", async () => {
+    googleRequest.mockResolvedValue({ id: "t1", title: "Call the bank", status: "needsAction", parent: "t0", position: "0" });
+    const path = "/tasks/v1/lists/MTIz/tasks/t1/move";
+    expect(await moveTask(task(), { parent: "t0" })).toMatchObject({ parent: "t0", listId: list.id });
+    expect(googleRequest).toHaveBeenLastCalledWith(ME, "POST", path, { parent: "t0" });
+    await moveTask(task({ parent: "t0" }), { previous: "t0" });
+    expect(googleRequest).toHaveBeenLastCalledWith(ME, "POST", path, { previous: "t0" });
   });
 
   it("only what changed is sent", async () => {
