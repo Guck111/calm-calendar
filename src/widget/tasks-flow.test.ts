@@ -155,6 +155,14 @@ describe("ticking a task off in the widget", () => {
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
   });
 
+  it("the error of a failed tick goes once the tasks are read again", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockRejectedValue({ kind: "network", message: "offline" });
+    await allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
+    await allSettled(refreshRequested, { scope });
+    expect(scope.getState($taskError)).toBeNull();
+  });
+
   it("asks who is signed in again when the sign-in has expired", async () => {
     const scope = await started();
     vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });
