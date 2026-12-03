@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../api/tasks";
-import { isOverdue, nesting, orderTasks, tasksForDay } from "./tasks";
+import { isOverdue, lastOpenSubtask, nesting, orderTasks, tasksForDay } from "./tasks";
 
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   key: `l\u0000${id}`,
@@ -88,5 +88,17 @@ describe("where a task can move", () => {
     expect(nesting([fresh, first, second], first).into).toBeUndefined();
     expect(nesting([fresh, first, second], second).into).toBe(first);
     expect(nesting([fresh, first, second], fresh)).toEqual({ canHaveSubtasks: false });
+  });
+
+  it("a subtask Google has not saved yet still keeps its task on the top level, and is no place to go after", () => {
+    const fresh = task("tmp-2", { position: "", parent: "first" });
+    expect(nesting([first, fresh, second], first).into).toBeUndefined();
+    expect(lastOpenSubtask([first, fresh, child, second], second)).toBe(child);
+    expect(lastOpenSubtask([first, fresh, second], first)).toBeUndefined();
+  });
+
+  it("a task on its way to another place is no parent and cannot move or get subtasks itself", () => {
+    expect(nesting(tasks, third, [second.key]).into).toBeUndefined();
+    expect(nesting(tasks, third, [third.key])).toEqual({ canHaveSubtasks: false });
   });
 });

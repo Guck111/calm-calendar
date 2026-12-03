@@ -325,11 +325,11 @@ const $movesAfterSave = createStore<Record<string, MoveAsked>>({})
 
 const moving = sample({
   clock: moveStarted,
-  source: $tasks,
-  fn: (tasks, { key, to }): (Move & { shown: Task }) | null => {
+  source: { tasks: $tasks, busy: $movingTasks },
+  fn: ({ tasks, busy }, { key, to }): (Move & { shown: Task }) | null => {
     const task = tasks.find((x) => x.key === key);
     if (!task || isTemp(task)) return null;
-    const { into, outOf } = nesting(tasks, task);
+    const { into, outOf } = nesting(tasks, task, busy);
     const { parent: _, ...top } = task;
     // until Google answers: last under the new task, or right after the old one
     if (to === "in" && into) {
