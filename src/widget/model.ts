@@ -192,9 +192,10 @@ export const fetchTasksFx = createEffect<{ accounts: string[]; today: Date }, Ta
 
 export const completeTaskFx = createEffect<Task, Task, AppError>((task) => patchTask(task, { completed: true }));
 
-const $taskAccounts = $status.map((s) =>
-  s && s.clientSource !== "none" ? s.accounts.filter((a) => a.signedIn && a.features.includes("tasks")).map((a) => a.email) : [],
-);
+const taskAccounts = (s: AuthStatus | null): string[] =>
+  s && s.clientSource !== "none" ? s.accounts.filter((a) => a.signedIn && a.features.includes("tasks")).map((a) => a.email) : [];
+const $taskAccounts = $status.map(taskAccounts);
+const noTaskAccounts = fetchStatusFx.doneData.filter({ fn: (s) => taskAccounts(s).length === 0 });
 
 type TasksRequest = Parameters<typeof fetchTasksFx>[0];
 const $tasksRequest = createStore<TasksRequest | null>(null, { serialize: "ignore" }).on(fetchTasksFx, (_, p) => p);
@@ -207,7 +208,7 @@ const tasksLoaded = sample({
 
 export const $tasks = createStore<Task[]>([])
   .on(tasksLoaded, (_, list) => list)
-  .reset(signedOut);
+  .reset(noTaskAccounts);
 
 const completing = sample({
   clock: taskCompleted,

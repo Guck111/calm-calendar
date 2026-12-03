@@ -7,7 +7,7 @@ import { broadcast } from "../shared/api/bus";
 import { listAllCalendars, listEvents } from "../shared/api/calendar";
 import { TASK_VISIBILITY_KEY, listTaskLists, listTasks, patchTask, type Task, type TaskList } from "../shared/api/tasks";
 import type { AuthStatus } from "../shared/api/types";
-import { $tasks, $today, refreshRequested, taskCompleted, widgetStarted } from "./model";
+import { $tasks, $today, authChanged, refreshRequested, taskCompleted, widgetStarted } from "./model";
 
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn() }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original()), broadcast: vi.fn() }));
@@ -84,6 +84,13 @@ describe("tasks of the widget", () => {
     vi.mocked(listTaskLists).mockRejectedValue({ kind: "network", message: "offline" });
     await allSettled(refreshRequested, { scope });
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
+  });
+
+  it("are cleared when the last account with tasks signs out and another account stays", async () => {
+    const scope = await started();
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
+    await allSettled(authChanged, { scope });
+    expect(scope.getState($tasks)).toEqual([]);
   });
 });
 
