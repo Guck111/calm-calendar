@@ -5,7 +5,7 @@ import { t } from "../shared/i18n";
 import { formatShortDate, fromDateKey } from "../shared/lib/date";
 import { isOverdue } from "../shared/lib/tasks";
 import { TaskCheck } from "../ui/TaskCheck";
-import { taskCompleted } from "./model";
+import { $taskError, taskCompleted } from "./model";
 import s from "./DueTasks.module.css";
 
 /** the calendar with its task panel; with a key, that task open for editing */
@@ -21,6 +21,16 @@ type Props = {
   max?: number;
   /** after a task or the panel was opened: the tray agenda hides */
   onOpen?: () => void;
+};
+
+/** why the last tick did not reach Google, once under all the tasks */
+export const TaskError = () => {
+  const error = useUnit($taskError);
+  return error ? (
+    <p role="alert" className={s.error}>
+      {t.tasks.saveFailed(error)}
+    </p>
+  ) : null;
 };
 
 /** Tasks in the widget and the tray agenda: the tick completes one, the title opens it in the calendar */

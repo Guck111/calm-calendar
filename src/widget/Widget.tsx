@@ -53,7 +53,7 @@ import {
   VISIBILITY_KEY,
   widgetStarted,
 } from "./model";
-import { DueTasks } from "./DueTasks";
+import { DueTasks, TaskError } from "./DueTasks";
 import { TASK_VISIBILITY_KEY } from "../shared/api/tasks";
 import s from "./Widget.module.css";
 
@@ -272,6 +272,7 @@ export const Widget = () => {
       {signedIn && (
         <div className={s.tasks}>
           <DueTasks tasks={tasks.filter((x) => x.due! <= toDateKey(today))} today={today} max={MAX_TASKS} />
+          <TaskError />
         </div>
       )}
 

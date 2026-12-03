@@ -63,3 +63,9 @@
   font-family: var(--font-time);
   white-space: nowrap;
 }
+
+.error {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+}

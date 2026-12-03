@@ -13,7 +13,7 @@ import { cx } from "../ui/Button";
 import { Video } from "../ui/icons";
 import { EVENT_COLORS } from "../shared/lib/colors";
 import { $colors, $loading, $now, $signedIn, $status, $tasks, $upcoming, minuteTicked, refreshRequested, tasksRefreshRequested, widgetStarted } from "../widget/model";
-import { DueTasks } from "../widget/DueTasks";
+import { DueTasks, TaskError } from "../widget/DueTasks";
 import { agendaDays, isNow, isPast } from "./agenda";
 import s from "./Agenda.module.css";
 
@@ -98,6 +98,7 @@ export const AgendaWindow = () => {
             </section>
           ))
         )}
+        <TaskError />
       </div>
       <button className={s.footer} onClick={() => open()}>
         {t.common.openCalendar}

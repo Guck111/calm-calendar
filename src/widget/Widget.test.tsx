@@ -87,13 +87,15 @@ type Setup = {
   month?: CalendarEvent[];
   offlineSince?: number;
   tasks?: Task[];
+  /** Google refuses a tick with this message */
+  tickRefused?: string;
 };
 
 const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [] }: Setup = {}) => {
+const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused }: Setup = {}) => {
   const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn() };
   const scope: Scope = fork({
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
@@ -110,7 +112,14 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
       [fetchTasksFx, async () => tasks],
-      [completeTaskFx, async (x: Task) => (loads.completed(x.title), { ...x, completed: true })],
+      [
+        completeTaskFx,
+        async (x: Task) => {
+          loads.completed(x.title);
+          if (tickRefused) throw { kind: "network", message: tickRefused };
+          return { ...x, completed: true };
+        },
+      ],
     ] as never,
   });
   await allSettled(widgetStarted, { scope });
@@ -531,6 +540,14 @@ describe("tasks in the widget", () => {
     expect(rows()).toEqual(["Call the bank"]);
     fireEvent.click(screen.getByRole("button", { name: "Call the bank" }));
     expect(mocks.broadcast).toHaveBeenCalledWith("open-tasks", { key: tasks[1].key });
+  });
+
+  it("a tick Google refuses brings the task back and says why", async () => {
+    await show({ status: withTasks, tasks: tasks.slice(1, 3), tickRefused: "offline" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mark “Pay rent” as done" }));
+    await flush();
+    expect(rows()).toEqual(["Call the bank", "Pay rent"]);
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't save the task: offline");
   });
 
   it("no tasks due, no task list", async () => {

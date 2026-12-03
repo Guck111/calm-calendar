@@ -223,6 +223,12 @@ $tasks
 sample({ clock: completing, target: completeTaskFx });
 completeTaskFx.done.watch(() => broadcast("tasks-changed", { from: "widget" }));
 
+/** why the last tick did not reach Google: Google's message */
+export const $taskError = createStore<string | null>(null)
+  .on(completeTaskFx.failData, (_, e) => e.message)
+  .reset([taskCompleted, noTaskAccounts]);
+sample({ clock: completeTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: authChanged });
+
 sample({
   clock: [fetchStatusFx.doneData, refreshRequested, tasksRefreshRequested],
   source: { accounts: $taskAccounts, today: $today },

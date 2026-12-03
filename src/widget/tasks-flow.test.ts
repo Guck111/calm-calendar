@@ -7,7 +7,7 @@ import { broadcast } from "../shared/api/bus";
 import { listAllCalendars, listEvents } from "../shared/api/calendar";
 import { TASK_VISIBILITY_KEY, listDueTasks, listTaskLists, patchTask, type Task, type TaskList } from "../shared/api/tasks";
 import type { AuthStatus } from "../shared/api/types";
-import { $tasks, $today, authChanged, refreshRequested, taskCompleted, widgetStarted } from "./model";
+import { $taskError, $tasks, $today, authChanged, refreshRequested, taskCompleted, widgetStarted } from "./model";
 
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn() }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original()), broadcast: vi.fn() }));
@@ -108,11 +108,23 @@ describe("ticking a task off in the widget", () => {
     expect(broadcast).toHaveBeenCalledWith("tasks-changed", { from: "widget" });
   });
 
-  it("puts it back in its place when Google refuses", async () => {
+  it("puts it back in its place when Google refuses and says why until the next tick", async () => {
     const scope = await started();
     vi.mocked(patchTask).mockRejectedValue({ kind: "network", message: "offline" });
     await allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
     expect(broadcast).not.toHaveBeenCalledWith("tasks-changed", expect.anything());
+    expect(scope.getState($taskError)).toContain("offline");
+    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
+    await allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
+    expect(scope.getState($taskError)).toBeNull();
+  });
+
+  it("asks who is signed in again when the sign-in has expired", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });
+    vi.mocked(getAuthStatus).mockClear();
+    await allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
+    expect(getAuthStatus).toHaveBeenCalled();
   });
 });
