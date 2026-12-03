@@ -22,7 +22,7 @@ import type { AppError } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { isTemp, lastOpenSubtask, nesting } from "../shared/lib/tasks";
-import { $accounts, sessionLost, signOutFx } from "./auth";
+import { $accounts, fetchStatusFx, sessionLost, signOutFx } from "./auth";
 import { actionFailed, refreshRequested } from "./events";
 
 /** read the lists and tasks again */
@@ -352,21 +352,28 @@ sample({ clock: moveTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), t
 
 // A read while a change waits for Google could bring the list as it was before the change, so it is not
 // started then, and one already on its way is dropped. The tasks are read once after the last answer.
-// A move waiting for a change's answer is a change too. Nothing is read while signing out: the new
-// accounts are read when they are known
+// A move waiting for a change's answer is a change too. Nor is anything read while signing out or while the
+// accounts are being learned: the read waits until it knows whose tasks to read
 const changeFxs = [patchTaskFx, createTaskFx, moveTaskFx, deleteTaskFx, clearCompletedFx];
 /** changes sent to Google and not answered yet, or waiting to be sent */
 const $changing = combine(
   [...changeFxs.map((fx) => fx.inFlight), $movesAfterSave.map((all) => Object.keys(all).length)],
   (counts) => counts.reduce((sum, n) => sum + n, 0),
 );
+/** a read now could bring the list before a change, or ask for an account that has just signed out */
+const $readHeld = combine(
+  $changing,
+  signOutFx.pending,
+  fetchStatusFx.pending,
+  (changing, signingOut, learningAccounts) => changing > 0 || signingOut || learningAccounts,
+);
 const readResumed = createEvent();
 const readAsked = merge([$taskAccountsKey.updates, refreshRequested, tasksRequested, readResumed]);
 
 sample({
   clock: readAsked,
-  source: { accounts: $taskAccounts, id: $requestId, changing: $changing, signingOut: signOutFx.pending },
-  filter: ({ accounts, changing, signingOut }) => accounts.length > 0 && changing === 0 && !signingOut,
+  source: { accounts: $taskAccounts, id: $requestId, held: $readHeld },
+  filter: ({ accounts, held }) => accounts.length > 0 && !held,
   fn: ({ accounts, id }) => ({ accounts, id: id + 1 }),
   target: fetchTasksFx,
 });
@@ -374,15 +381,15 @@ sample({
 const readDropped = sample({ clock: merge(changeFxs), source: fetchTasksFx.pending, filter: Boolean });
 $requestId.on(readDropped, (id) => id + 1);
 
-/** A read asked or dropped while a change waited: it goes after the last answer. After a deletion the list
+/** A read asked while held, or dropped by a change: it goes once nothing holds it. After a deletion the list
  *  is read again too: Google decides what happened to subtasks, and a clearing that stopped halfway shows
  *  what is left */
 const $readWaiting = createStore(false)
-  .on(sample({ clock: readAsked, source: $changing, filter: (changing) => changing > 0 }), () => true)
+  .on(sample({ clock: readAsked, source: $readHeld, filter: Boolean }), () => true)
   .on([readDropped, deleteTaskFx, clearCompletedFx], () => true)
-  .reset([fetchTasksFx, signOutFx]);
+  .reset(fetchTasksFx);
 
-sample({ clock: $changing.updates, source: $readWaiting, filter: (waiting, changing) => waiting && changing === 0, target: readResumed });
+sample({ clock: $readHeld.updates, source: $readWaiting, filter: (waiting, held) => waiting && !held, target: readResumed });
 
 // --- deleting ---
 

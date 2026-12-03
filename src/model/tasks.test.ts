@@ -671,20 +671,55 @@ describe("reading while changes wait for Google: more cases", () => {
     expect(reads).toHaveLength(1);
   });
 
-  it("a read waiting for a change's answer does not go while signing out", async () => {
+  it("a read waiting for a change's answer does not go while signing out: it goes once the accounts are known", async () => {
     const { reads, handler } = heldReads();
     const saved = deferred<Task>();
     const signedOut = deferred<void>();
-    const scope = await started([handler, [patchTaskFx, () => saved.promise], [signOutFx, () => signedOut.promise]]);
+    const scope = await started([handler, [patchTaskFx, () => saved.promise], [signOutFx, () => signedOut.promise]], [me, work]);
     const all = [allSettled(taskToggled, { scope, params: bank.key }), allSettled(tasksRequested, { scope })];
     await nextTurn();
-    const signOut = allSettled(signOutFx, { scope, params: undefined });
+    const signOut = allSettled(signOutFx, { scope, params: WORK });
     saved.resolve({ ...bank, completed: true });
     await nextTurn();
     expect(reads).toHaveLength(0);
     signedOut.resolve();
+    await nextTurn();
+    expect(reads).toHaveLength(1);
+    reads[0]([{ ...bank, completed: true }, rent, tap]);
     await Promise.all([...all, signOut]);
+  });
+
+  it("a read asked while signing out goes once the accounts are known", async () => {
+    const { reads, handler } = heldReads();
+    const signedOut = deferred<void>();
+    const scope = await started([handler, [signOutFx, () => signedOut.promise]], [me, work]);
+    const signOut = allSettled(signOutFx, { scope, params: WORK });
+    const read = allSettled(tasksRequested, { scope });
+    await nextTurn();
     expect(reads).toHaveLength(0);
+    signedOut.resolve();
+    await nextTurn();
+    expect(reads).toHaveLength(1);
+    reads[0]([bank, rent, tap]);
+    await Promise.all([read, signOut]);
+  });
+
+  it("the read after a deletion is not lost when another account signs out meanwhile", async () => {
+    const { reads, handler } = heldReads();
+    const deleted = deferred<void>();
+    const signedOut = deferred<void>();
+    const scope = await started([handler, [deleteTaskFx, () => deleted.promise], [signOutFx, () => signedOut.promise]], [me, work]);
+    const remove = allSettled(taskDeleted, { scope, params: bank.key });
+    const signOut = allSettled(signOutFx, { scope, params: WORK });
+    deleted.resolve();
+    await nextTurn();
+    expect(reads).toHaveLength(0);
+    signedOut.resolve();
+    await nextTurn();
+    expect(reads).toHaveLength(1);
+    reads[0]([rent, tap]);
+    await Promise.all([remove, signOut]);
+    expect(titles(scope)).toEqual(["rent", "tap"]);
   });
 });
 
