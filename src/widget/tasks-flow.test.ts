@@ -41,6 +41,12 @@ const status: AuthStatus = {
   ],
 };
 const titles = (list: Task[]) => list.map((x) => x.title);
+const later = <T,>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => ((resolve = yes), (reject = no)));
+  return { promise, resolve, reject };
+};
 
 beforeEach(() => {
   vi.mocked(getAuthStatus).mockResolvedValue(status);
@@ -94,6 +100,19 @@ describe("tasks of the widget", () => {
     const scope = await started();
     vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
     await allSettled(authChanged, { scope });
+    expect(scope.getState($tasks)).toEqual([]);
+  });
+
+  it("stay cleared when a read started before the last account with tasks signed out answers after it", async () => {
+    const scope = await started();
+    const lists = later<TaskList[]>();
+    vi.mocked(listTaskLists).mockReturnValue(lists.promise);
+    const reading = allSettled(refreshRequested, { scope });
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
+    const signingOut = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(scope.getState($tasks)).toEqual([]));
+    lists.resolve([list("home")]);
+    await Promise.all([reading, signingOut]);
     expect(scope.getState($tasks)).toEqual([]);
   });
 });

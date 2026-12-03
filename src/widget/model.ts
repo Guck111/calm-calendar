@@ -199,7 +199,10 @@ const $taskAccounts = $status.map(taskAccounts);
 const noTaskAccounts = fetchStatusFx.doneData.filter({ fn: (s) => taskAccounts(s).length === 0 });
 
 type TasksRequest = Parameters<typeof fetchTasksFx>[0];
-const $tasksRequest = createStore<TasksRequest | null>(null, { serialize: "ignore" }).on(fetchTasksFx, (_, p) => p);
+// a read that started before the last account with tasks left is no longer the latest one
+const $tasksRequest = createStore<TasksRequest | null>(null, { serialize: "ignore" })
+  .on(fetchTasksFx, (_, p) => p)
+  .reset(noTaskAccounts);
 const tasksLoaded = sample({
   clock: fetchTasksFx.done,
   source: $tasksRequest,
