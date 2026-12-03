@@ -203,11 +203,15 @@ type TasksRequest = Parameters<typeof fetchTasksFx>[0];
 const $tasksRequest = createStore<TasksRequest | null>(null, { serialize: "ignore" })
   .on(fetchTasksFx, (_, p) => p)
   .reset(noTaskAccounts);
+/** tasks whose tick is on its way to Google: a read meanwhile still has them open */
+const $ticking = createStore<string[]>([], { serialize: "ignore" })
+  .on(completeTaskFx, (keys, task) => [...keys, task.key])
+  .on(completeTaskFx.finally, (keys, { params }) => keys.filter((k) => k !== params.key));
 const tasksLoaded = sample({
   clock: fetchTasksFx.done,
-  source: $tasksRequest,
-  filter: (latest, { params }) => latest === params,
-  fn: (_, { result }) => result,
+  source: { latest: $tasksRequest, ticking: $ticking },
+  filter: ({ latest }, { params }) => latest === params,
+  fn: ({ ticking }, { result }) => result.filter((x) => !ticking.includes(x.key)),
 });
 
 export const $tasks = createStore<Task[]>([])
@@ -222,7 +226,7 @@ const completing = sample({
 
 $tasks
   .on(completing, (list, task) => list.filter((x) => x.key !== task.key))
-  .on(completeTaskFx.fail, (list, { params }) => dueTasks([...list, params], {}, "9999-12-31"));
+  .on(completeTaskFx.fail, (list, { params }) => dueTasks([...list.filter((x) => x.key !== params.key), params], {}, "9999-12-31"));
 sample({ clock: completing, target: completeTaskFx });
 completeTaskFx.done.watch(() => broadcast("tasks-changed", { from: "widget" }));
 

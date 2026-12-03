@@ -47,6 +47,7 @@ const later = <T,>() => {
   const promise = new Promise<T>((yes, no) => ((resolve = yes), (reject = no)));
   return { promise, resolve, reject };
 };
+const settle = () => new Promise((done) => setTimeout(done, 0));
 
 beforeEach(() => {
   vi.mocked(getAuthStatus).mockResolvedValue(status);
@@ -137,6 +138,21 @@ describe("ticking a task off in the widget", () => {
     vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
     await allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
     expect(scope.getState($taskError)).toBeNull();
+  });
+
+  it("a read while the tick is on its way does not bring the task back, and a refusal puts it back once", async () => {
+    const scope = await started();
+    const tick = later<Task>();
+    vi.mocked(patchTask).mockReturnValue(tick.promise);
+    const ticking = allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
+    vi.mocked(listDueTasks).mockClear();
+    const reading = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(listDueTasks).toHaveBeenCalledTimes(2));
+    await settle();
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today", "Tomorrow"]);
+    tick.reject({ kind: "network", message: "offline" });
+    await Promise.all([ticking, reading]);
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
   });
 
   it("asks who is signed in again when the sign-in has expired", async () => {
