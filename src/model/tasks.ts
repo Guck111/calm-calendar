@@ -121,6 +121,9 @@ const taskReplaced = createEvent<{ key: string; task: Task }>();
 /** the tasks Google sent, with what is on screen but not in Google yet: new tasks and changes on their way */
 const tasksRead = createEvent<Task[]>();
 
+/** a new task Google saved before answering its creation: the read brings it with its id, the screen has it as tmp- */
+const sameTask = (x: Task) => [x.listId, x.parent ?? "", x.title].join("\n");
+
 export const $tasks = createStore<Task[]>([])
   .on(tasksRead, (_, tasks) => tasks)
   .on(taskSet, (list, task) => list.map((x) => (x.key === task.key ? task : x)))
@@ -132,7 +135,9 @@ export const $tasks = createStore<Task[]>([])
   .on(tasksRemoved, (list, keys) => list.filter((x) => !keys.includes(x.key)))
   .on(tasksRestored, (list, removed) => {
     const next = [...list];
-    for (const { task, index } of removed) next.splice(Math.min(index, next.length), 0, task);
+    for (const { task, index } of removed) {
+      if (!next.some((x) => x.key === task.key)) next.splice(Math.min(index, next.length), 0, task);
+    }
     return next;
   })
   .reset([signOutFx.finally, tasksEmptied]);
@@ -214,9 +219,24 @@ sample({
   fn: ({ shown, saving, moving }, { tasks }) => {
     const busy = (key: string) => Boolean(saving[key] || moving[key]);
     const local = new Map(shown.filter((x) => busy(x.key)).map((x) => [x.key, x]));
-    return [...shown.filter(isTemp), ...tasks.map((x) => local.get(x.key) ?? x)];
+    const known = new Set(shown.map((x) => x.key));
+    const arrived = tasks.filter((x) => !known.has(x.key)).map(sameTask);
+    const waiting = shown.filter(isTemp).filter((x) => {
+      const at = arrived.indexOf(sameTask(x));
+      if (at >= 0) arrived.splice(at, 1);
+      return at < 0;
+    });
+    return [...waiting, ...tasks.map((x) => local.get(x.key) ?? x)];
   },
   target: tasksRead,
+});
+
+/** a read that starts before Google answers a change may bring the task as it was: read again after the answer */
+sample({
+  clock: [createTaskFx.finally, patchTaskFx.finally, moveTaskFx.finally],
+  source: fetchTasksFx.pending,
+  filter: Boolean,
+  target: tasksRequested,
 });
 
 /** only what really differs from the task, with the title trimmed; an empty title is not a change */

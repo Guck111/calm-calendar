@@ -296,6 +296,80 @@ describe("a read while changes are on their way", () => {
     saved.resolve(task("first", { title: "First!", position: "1" }));
     await Promise.all([changing, reading]);
   });
+
+  /** reads: the start, one held until the test lets it go, then Google as it is after the change */
+  const heldRead = (after: Task[]) => {
+    const held = deferred<Task[]>();
+    let reads = 0;
+    const handler = async ({ id }: { id: number }) => {
+      const n = reads++;
+      const tasks = n === 0 ? list : n === 1 ? await held.promise : after;
+      return { lists: [mine], tasks, failed: [], id };
+    };
+    return { held, handler, reads: () => reads };
+  };
+
+  it("a read started before Google saved a new task does not hide it when it comes after the answer", async () => {
+    const photos = task("t9", { title: "Photos" });
+    const read = heldRead([photos, ...list]);
+    const scope = await started([
+      [fetchTasksFx, read.handler],
+      [createTaskFx, async () => photos],
+    ]);
+    const reading = allSettled(tasksRequested, { scope });
+    await vi.waitFor(() => expect(read.reads()).toBe(2));
+    const creating = allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos" } });
+    await vi.waitFor(() => expect(byId(scope, "t9")).toBeDefined());
+    read.held.resolve(list);
+    await Promise.all([reading, creating]);
+    await vi.waitFor(() => expect(read.reads()).toBe(3));
+    await allSettled(scope);
+    expect(titles(scope)).toEqual(["Photos", "first", "second"]);
+  });
+
+  it("a read started before Google answered a change does not undo it when it comes after the answer", async () => {
+    const read = heldRead([task("first", { title: "First!", position: "1" }), list[1]]);
+    const scope = await started([
+      [fetchTasksFx, read.handler],
+      [patchTaskFx, async () => task("first", { title: "First!", position: "1" })],
+    ]);
+    const reading = allSettled(tasksRequested, { scope });
+    await vi.waitFor(() => expect(read.reads()).toBe(2));
+    const changing = allSettled(taskChanged, { scope, params: { key: "mine\u0000first", changes: { title: "First!" } } });
+    await vi.waitFor(() => expect(scope.getState(patchTaskFx.inFlight)).toBe(0));
+    read.held.resolve(list);
+    await Promise.all([reading, changing]);
+    await allSettled(scope);
+    expect(byId(scope, "first")?.title).toBe("First!");
+  });
+
+  it("a read that brings a new task before Google answers its creation shows it once", async () => {
+    const created = deferred<Task>();
+    const photos = task("t9", { title: "Photos" });
+    let reads = 0;
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: reads++ ? [...list, photos] : list, failed: [], id })],
+      [createTaskFx, () => created.promise],
+    ]);
+    const creating = allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos" } });
+    const reading = allSettled(tasksRequested, { scope });
+    await vi.waitFor(() => expect(byId(scope, "t9")).toBeDefined());
+    expect(titles(scope).filter((x) => x === "Photos")).toHaveLength(1);
+    created.resolve(photos);
+    await Promise.all([creating, reading]);
+    expect(titles(scope).filter((x) => x === "Photos")).toHaveLength(1);
+  });
+
+  it("a refused deletion puts the task back once when a read already brought it back", async () => {
+    const refused = deferred<void>();
+    const scope = await started([[deleteTaskFx, () => refused.promise]]);
+    const deleting = allSettled(taskDeleted, { scope, params: bank.key });
+    const reading = allSettled(tasksRequested, { scope });
+    await vi.waitFor(() => expect(titles(scope)).toContain("bank"));
+    refused.reject({ kind: "google", message: "Google returned error 500" });
+    await Promise.all([deleting, reading]);
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
+  });
 });
 
 describe("deleting", () => {
