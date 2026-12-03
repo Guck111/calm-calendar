@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### New
 
-- **Tasks in the desktop widget and the tray agenda**: the widget shows the tasks due today and the overdue ones under your events, the tray agenda shows the tasks of today and tomorrow. Tick a task to complete it, or click it to open it in the calendar.
+- **Tasks in the desktop widget and the tray agenda**: the widget shows the tasks due today and the overdue ones under your events, the tray agenda shows the tasks of today, with the overdue ones, and of tomorrow. Tick a task to complete it, or click it to open it in the calendar.
 - **Subtasks**: open a task in the task panel to add a subtask to it, to put it under the task above, or to take a subtask out to the list. Before, subtasks made in Google could only be ticked, edited and deleted.
 - **Remind even in Do not disturb**: a checkbox under the reminder in the form of a timed event. While Windows keeps notifications quiet, the reminders of a marked event open the hard-to-miss alert with its sound. A bell next to the event title in the week, day and schedule views and a line in its card show that the event is marked. The mark is saved with the event in Google, so it works on every computer with Calm Calendar.
 
