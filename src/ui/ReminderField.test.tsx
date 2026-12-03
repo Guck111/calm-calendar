@@ -291,6 +291,7 @@ describe("email reminders set in Google", () => {
     expect(warning()).toBeNull();
     pick(rows()[0], "As in the calendar");
     expect(warning()).toBeTruthy();
+    expect(screen.getByRole("group", { description: "Email reminders set in Google will be removed" })).toBeTruthy();
     pick(rows()[0], "No reminder");
     expect(warning()).toBeNull();
   });
@@ -307,6 +308,7 @@ describe("reminders on the day of an all-day event, set on the Google website", 
   it("are named as unseen when Google says a saved all-day event has no reminder", () => {
     show({ value: [], allDay: true, saved: true });
     expect(note()).toBeTruthy();
+    expect(screen.getByRole("group", { description: "Reminders on the day itself, set on the Google website, are not shown here" })).toBeTruthy();
   });
 
   it("are not mentioned for a new event, a timed one, or one with reminders", () => {

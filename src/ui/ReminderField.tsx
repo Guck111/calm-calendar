@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { t } from "../shared/i18n";
 import {
   UNITS,
@@ -151,9 +151,16 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, emailCount
   const rows: (number | null)[] = list.length ? list : [null];
   // the event's email reminders may already fill Google's five
   const room = max > 0 || list.length > 0;
+  const hintId = useId();
+  const hint =
+    value === "default" && emailCount > 0
+      ? t.remind.emailsRemoved
+      : allDay && saved && value !== "default" && !value.length
+        ? t.remind.sameDayHidden
+        : null;
 
   return (
-    <div className={s.field} role="group" aria-label={t.remind.label}>
+    <div className={s.field} role="group" aria-label={t.remind.label} aria-describedby={hint ? hintId : undefined}>
       <span>{t.remind.label}</span>
       <div className={s.reminders}>
         {rows.map((minutes, row) => {
@@ -210,8 +217,11 @@ export const ReminderField = ({ value, allDay, calendarDefaults, max, emailCount
             {t.remind.add}
           </button>
         )}
-        {value === "default" && emailCount > 0 && <small className={s.hintText}>{t.remind.emailsRemoved}</small>}
-        {allDay && saved && value !== "default" && !value.length && <small className={s.hintText}>{t.remind.sameDayHidden}</small>}
+        {hint && (
+          <small id={hintId} className={s.hintText}>
+            {hint}
+          </small>
+        )}
       </div>
     </div>
   );
