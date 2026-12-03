@@ -105,4 +105,10 @@ describe("where a task can move", () => {
     expect(nesting(tasks, third, [third.key])).toEqual({ canHaveSubtasks: false });
     expect(nesting(tasks, child, [child.key])).toEqual({ canHaveSubtasks: false });
   });
+
+  it("a subtask being moved is not the last one: no task goes after it until Google answers", () => {
+    const later = task("later", { position: "2", parent: "second" });
+    expect(lastOpenSubtask([second, child, later], second, [later.key])).toBe(child);
+    expect(lastOpenSubtask([second, later], second, [later.key])).toBeUndefined();
+  });
 });

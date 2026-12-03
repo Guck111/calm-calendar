@@ -36,10 +36,10 @@ export const isOverdue = (task: Task, now: Date): boolean =>
 export const isTemp = (task: Task) => task.id.startsWith("tmp-");
 
 /** the open subtask shown last under the task: a task moved under it goes after this one. One Google has not
- *  saved yet has no id to go after */
-export const lastOpenSubtask = (tasks: Task[], parent: Task): Task | undefined =>
+ *  saved yet has no id to go after, and one still being moved (its key) may not be there at Google yet */
+export const lastOpenSubtask = (tasks: Task[], parent: Task, moving: string[] = []): Task | undefined =>
   tasks
-    .filter((x) => x.listId === parent.listId && x.parent === parent.id && !x.completed && !isTemp(x))
+    .filter((x) => x.listId === parent.listId && x.parent === parent.id && !x.completed && !isTemp(x) && !moving.includes(x.key))
     .sort(byPosition)
     .at(-1);
 

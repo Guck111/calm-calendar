@@ -77,13 +77,13 @@ const started = async (handlers: unknown[] = [], accounts: Account[] = [me]): Pr
 };
 
 /** the first read answers at once; later ones wait until the test answers them with the tasks Google has */
-const heldReads = () => {
+const heldReads = (shown: Task[] = [bank, rent, tap]) => {
   const reads: ((tasks: Task[]) => void)[] = [];
   let first = true;
   const read = ({ id }: { id: number }) => {
     if (first) {
       first = false;
-      return Promise.resolve({ lists: [mine, home], tasks: [bank, rent, tap], failed: [], id });
+      return Promise.resolve({ lists: [mine, home], tasks: shown, failed: [], id });
     }
     return new Promise((ok) => reads.push((tasks) => ok({ lists: [mine, home], tasks, failed: [], id })));
   };
@@ -431,6 +431,44 @@ describe("subtasks", () => {
     expect(byId(scope, "third")).toBeDefined();
   });
 
+  it("a task moved under the parent of a subtask still being moved goes first: Google may not have that one there yet", async () => {
+    const first = deferred<Task>();
+    const asked: unknown[] = [];
+    const tasks = [task("a", { position: "1" }), task("b", { position: "2" }), task("c", { position: "3" })];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [moveTaskFx, (m: { task: Task; place: unknown }) => (asked.push([m.task.id, m.place]), asked.length === 1 ? first.promise : Promise.resolve(m.task))],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000b", to: "in" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000c", to: "in" } }),
+    ];
+    await nextTurn();
+    expect(asked).toEqual([
+      ["b", { parent: "a" }],
+      ["c", { parent: "a" }],
+    ]);
+    first.resolve(task("b", { parent: "a", position: "1" }));
+    await Promise.all(all);
+  });
+
+  it("a task is not deleted while one of its subtasks is being moved under it", async () => {
+    const answer = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await withList([
+      [moveTaskFx, () => answer.promise],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000second" }),
+    ];
+    expect(titles(scope)).toEqual(["first", "second", "child", "third"]);
+    answer.resolve(task("third", { parent: "second", position: "7" }));
+    await Promise.all(all);
+    expect(deleted).toEqual([]);
+  });
+
   it("a subtask Google has not saved yet: its task stays on top, and a task moved beside it goes first", async () => {
     const created = deferred<Task>();
     const asked: unknown[] = [];
@@ -567,6 +605,86 @@ describe("reading while changes wait for Google", () => {
     reads[0]([rent, tap]);
     await Promise.all(all);
     expect(titles(scope)).toEqual(["rent", "tap"]);
+  });
+});
+
+describe("reading while changes wait for Google: more cases", () => {
+  const zoo = task("zoo");
+  const changes: [string, unknown[], (scope: Scope) => Promise<unknown>, () => unknown][] = [
+    ["new task", [createTaskFx], (scope) => allSettled(taskCreated, { scope, params: { listId: "mine", title: "x" } }), () => task("t9", { title: "x" })],
+    ["move", [moveTaskFx], (scope) => allSettled(taskMoved, { scope, params: { key: zoo.key, to: "in" } }), () => ({ ...zoo, parent: "bank" })],
+    ["deletion", [deleteTaskFx], (scope) => allSettled(taskDeleted, { scope, params: bank.key }), () => undefined],
+    ["clearing", [clearCompletedFx], (scope) => allSettled(completedCleared, { scope, params: "mine" }), () => undefined],
+  ];
+
+  it.each(changes)("a read on its way when a %s goes to Google is dropped and done again after the answer", async (_, [fx], change, result) => {
+    const { reads, handler } = heldReads([bank, rent, tap, zoo]);
+    const answer = deferred<unknown>();
+    const scope = await started([handler, [fx, () => answer.promise]]);
+    const all = [allSettled(tasksRequested, { scope }), change(scope)];
+    await nextTurn();
+    reads[0]([bank, rent, tap, zoo, task("stale")]);
+    await nextTurn();
+    expect(byId(scope, "stale")).toBeUndefined();
+    answer.resolve(result());
+    await nextTurn();
+    expect(reads).toHaveLength(2);
+    reads[1]([bank, rent, tap, zoo]);
+    await Promise.all(all);
+  });
+
+  it("a deletion or a clearing Google refused reads the list again too", async () => {
+    for (const [fx, change] of [
+      [deleteTaskFx, (scope: Scope) => allSettled(taskDeleted, { scope, params: bank.key })],
+      [clearCompletedFx, (scope: Scope) => allSettled(completedCleared, { scope, params: "mine" })],
+    ] as const) {
+      const { reads, handler } = heldReads();
+      const scope = await started([handler, [fx, async () => Promise.reject({ kind: "google", message: "Google returned error 500" })]]);
+      const done = change(scope);
+      await nextTurn();
+      expect(reads).toHaveLength(1);
+      reads[0]([bank, rent, tap]);
+      await done;
+    }
+  });
+
+  it("a move waiting for a change's answer counts as a change: the list is read once, after the move's answer", async () => {
+    const zooFirst = task("zoo", { position: "a" });
+    const { reads, handler } = heldReads([zooFirst, bank, rent, tap]);
+    const saved = deferred<Task>();
+    const moved = deferred<Task>();
+    const scope = await started([handler, [patchTaskFx, () => saved.promise], [moveTaskFx, () => moved.promise]]);
+    const all = [
+      allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "Bank!" } } }),
+      allSettled(taskMoved, { scope, params: { key: bank.key, to: "in" } }),
+      allSettled(tasksRequested, { scope }),
+    ];
+    await nextTurn();
+    saved.resolve({ ...bank, title: "Bank!" });
+    await nextTurn();
+    expect(reads).toHaveLength(0);
+    moved.resolve({ ...bank, title: "Bank!", parent: "zoo" });
+    await nextTurn();
+    expect(reads).toHaveLength(1);
+    reads[0]([zooFirst, { ...bank, title: "Bank!", parent: "zoo" }, rent, tap]);
+    await Promise.all(all);
+    expect(reads).toHaveLength(1);
+  });
+
+  it("a read waiting for a change's answer does not go while signing out", async () => {
+    const { reads, handler } = heldReads();
+    const saved = deferred<Task>();
+    const signedOut = deferred<void>();
+    const scope = await started([handler, [patchTaskFx, () => saved.promise], [signOutFx, () => signedOut.promise]]);
+    const all = [allSettled(taskToggled, { scope, params: bank.key }), allSettled(tasksRequested, { scope })];
+    await nextTurn();
+    const signOut = allSettled(signOutFx, { scope, params: undefined });
+    saved.resolve({ ...bank, completed: true });
+    await nextTurn();
+    expect(reads).toHaveLength(0);
+    signedOut.resolve();
+    await Promise.all([...all, signOut]);
+    expect(reads).toHaveLength(0);
   });
 });
 
