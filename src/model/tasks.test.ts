@@ -1,5 +1,5 @@
 import { allSettled, fork, type Scope } from "effector";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
@@ -250,6 +250,48 @@ describe("creating", () => {
     await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Book flights" } });
     expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
     expect(scope.getState($loadError)).toContain("Can't reach Google");
+  });
+});
+
+describe("a read while changes are on their way", () => {
+  const list = [task("first", { position: "1" }), task("second", { position: "2" })];
+
+  for (const [when, second] of [
+    ["before Google saved it", list],
+    ["that already has it", [...list, task("t9", { title: "Photos" })]],
+  ] as const) {
+    it(`keeps a task Google has not saved yet through a read ${when}, and shows it once when Google answers`, async () => {
+      const created = deferred<Task>();
+      let reads = 0;
+      const scope = await started([
+        [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: reads++ ? second : list, failed: [], id })],
+        [createTaskFx, () => created.promise],
+      ]);
+      const creating = allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos" } });
+      const reading = allSettled(tasksRequested, { scope });
+      await vi.waitFor(() => expect(reads).toBe(2));
+      await new Promise((done) => setTimeout(done, 0));
+      expect(scope.getState($tasks).map((x) => x.title)).toContain("Photos");
+      created.resolve(task("t9", { title: "Photos" }));
+      await Promise.all([creating, reading]);
+      expect(scope.getState($tasks).filter((x) => x.title === "Photos")).toHaveLength(1);
+    });
+  }
+
+  it("keeps a change Google has not answered yet", async () => {
+    const saved = deferred<Task>();
+    let reads = 0;
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => (reads++, { lists: [mine], tasks: list, failed: [], id })],
+      [patchTaskFx, () => saved.promise],
+    ]);
+    const changing = allSettled(taskChanged, { scope, params: { key: "mine\u0000first", changes: { title: "First!" } } });
+    const reading = allSettled(tasksRequested, { scope });
+    await vi.waitFor(() => expect(reads).toBe(2));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(byId(scope, "first")?.title).toBe("First!");
+    saved.resolve(task("first", { title: "First!", position: "1" }));
+    await Promise.all([changing, reading]);
   });
 });
 

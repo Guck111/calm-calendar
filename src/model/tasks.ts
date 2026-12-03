@@ -118,11 +118,17 @@ const tasksRestored = createEvent<{ task: Task; index: number }[]>();
 const taskAdded = createEvent<Task>();
 const taskReplaced = createEvent<{ key: string; task: Task }>();
 
+/** the tasks Google sent, with what is on screen but not in Google yet: new tasks and changes on their way */
+const tasksRead = createEvent<Task[]>();
+
 export const $tasks = createStore<Task[]>([])
-  .on(tasksLoaded, (_, r) => r.tasks)
+  .on(tasksRead, (_, tasks) => tasks)
   .on(taskSet, (list, task) => list.map((x) => (x.key === task.key ? task : x)))
   .on(taskAdded, (list, task) => [task, ...list])
-  .on(taskReplaced, (list, { key, task }) => list.map((x) => (x.key === key ? task : x)))
+  // a read may have brought the new task already: then the temporary one just goes
+  .on(taskReplaced, (list, { key, task }) =>
+    list.some((x) => x.key === task.key) ? list.filter((x) => x.key !== key) : list.map((x) => (x.key === key ? task : x)),
+  )
   .on(tasksRemoved, (list, keys) => list.filter((x) => !keys.includes(x.key)))
   .on(tasksRestored, (list, removed) => {
     const next = [...list];
@@ -201,6 +207,17 @@ const $moving = createStore<Record<string, number>>({})
   .reset(signOutFx.finally);
 /** tasks that cannot be ticked or edited until Google answers their move */
 export const $movingTasks = $moving.map((all) => Object.keys(all));
+
+sample({
+  clock: tasksLoaded,
+  source: { shown: $tasks, saving: $saving, moving: $moving },
+  fn: ({ shown, saving, moving }, { tasks }) => {
+    const busy = (key: string) => Boolean(saving[key] || moving[key]);
+    const local = new Map(shown.filter((x) => busy(x.key)).map((x) => [x.key, x]));
+    return [...shown.filter(isTemp), ...tasks.map((x) => local.get(x.key) ?? x)];
+  },
+  target: tasksRead,
+});
 
 /** only what really differs from the task, with the title trimmed; an empty title is not a change */
 const realChanges = (task: Task, changes: TaskChanges): TaskChanges => {
