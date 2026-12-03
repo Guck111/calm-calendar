@@ -8,11 +8,11 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Tasks in the desktop widget and the tray agenda**: the widget shows the tasks due today and the overdue ones under your events, the tray agenda shows the tasks of today and tomorrow. Tick a task to complete it, or click it to open it in the calendar.
 - **Subtasks**: open a task in the task panel to add a subtask to it, to put it under the task above, or to take a subtask out to the list. Before, subtasks made in Google could only be ticked, edited and deleted.
+- **Remind even in Do not disturb**: a checkbox under the reminder in the form of a timed event. While Windows keeps notifications quiet, the reminders of a marked event open the hard-to-miss alert with its sound. A bell next to the event title in the week, day and schedule views and a line in its card show that the event is marked. The mark is saved with the event in Google, so it works on every computer with Calm Calendar.
 
 ### Changed
 
 - **Do not disturb means quiet**: while Windows "Do not disturb" is on, or a presentation or a full-screen game is running, reminders make no sound and the hard-to-miss alert does not open: it goes silently to the notification center with the other reminders. This now also holds during a focus session of Windows 11 and with "Windows sound" chosen.
-- **Remind even in Do not disturb**: a new checkbox under the reminder in the event form. While Windows keeps notifications quiet, the reminders of a marked event open the hard-to-miss alert with its sound. A bell next to the event title in the calendar and a line in its card show that the event is marked. The mark is saved with the event in Google, so it works on every computer with Calm Calendar.
 - **A note about reminders on the day of an all-day event**: when an all-day event has no reminder in the app, the form now says that reminders on the day itself set on the Google website are not shown. Google does not give them to other apps, so Calm Calendar does not notify them, and choosing a reminder in the form replaces them.
 
 ### Fixed
