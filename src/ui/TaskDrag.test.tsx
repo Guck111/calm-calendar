@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // A task as a chip in the calendar, and dragging it by its title
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
-import type { Scope } from "effector";
+import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $taskDrag, scheduleTaskFx } from "../model/task-drag";
-import { $openTask, $tasks, fetchTasksFx, patchTaskFx } from "../model/tasks";
+import { $openTask, $tasks, fetchTasksFx, moveTaskFx, patchTaskFx, taskMoved } from "../model/tasks";
 import type { Task } from "../shared/api/tasks";
 import type { EventDraft } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -98,6 +98,30 @@ describe("task chip", () => {
   it("without a title says so", async () => {
     await show({ ...tap, title: "" });
     expect(screen.getByRole("button", { name: "(no title)" })).toBeTruthy();
+  });
+
+  it("a task being moved can be neither ticked, opened nor dragged until Google answers the move", async () => {
+    let answer!: (t: Task) => void;
+    const bank: Task = { ...tap, key: "mine\u0000bank", id: "bank", title: "Call the bank", position: "0" };
+    const scope = await appScope({
+      values: [[$tasks, [bank, tap]]],
+      handlers: [
+        [fetchTasksFx, () => new Promise(() => {})],
+        [moveTaskFx, () => new Promise<Task>((ok) => (answer = ok))],
+      ],
+    });
+    renderIn(scope, <TaskChip task={tap} />);
+    await act(() => void allSettled(taskMoved, { scope, params: { key: tap.key, to: "in" } }));
+    const tick = screen.getByRole("checkbox", { name: "Mark “Fix the tap” as done" });
+    expect(tick).toHaveProperty("disabled", true);
+    expect(title()).toHaveProperty("disabled", true);
+    press();
+    await moveTo(200, 200);
+    expect(scope.getState($taskDrag)).toBeNull();
+    await release();
+    await act(async () => answer({ ...tap, parent: "bank" }));
+    expect(tick).toHaveProperty("disabled", false);
+    expect(title()).toHaveProperty("disabled", false);
   });
 
   it("open tasks go before completed ones", () => {

@@ -1,5 +1,6 @@
 import { allSettled, fork, type Scope } from "effector";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { broadcast } from "../shared/api/bus";
 import type { Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
@@ -27,6 +28,8 @@ import {
   taskToggled,
   tasksRequested,
 } from "./tasks";
+
+vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
 
 const ME = "me@gmail.com";
 const WORK = "work@company.com";
@@ -72,6 +75,22 @@ const started = async (handlers: unknown[] = [], accounts: Account[] = [me]): Pr
   await allSettled(fetchStatusFx, { scope });
   return scope;
 };
+
+/** the first read answers at once; later ones wait until the test answers them with the tasks Google has */
+const heldReads = () => {
+  const reads: ((tasks: Task[]) => void)[] = [];
+  let first = true;
+  const read = ({ id }: { id: number }) => {
+    if (first) {
+      first = false;
+      return Promise.resolve({ lists: [mine, home], tasks: [bank, rent, tap], failed: [], id });
+    }
+    return new Promise((ok) => reads.push((tasks) => ok({ lists: [mine, home], tasks, failed: [], id })));
+  };
+  return { reads, handler: [fetchTasksFx, read] };
+};
+
+const nextTurn = () => new Promise((done) => setTimeout(done, 0));
 
 const titles = (scope: Scope) => scope.getState($tasks).map((t) => t.title);
 const byId = (scope: Scope, id: string) => scope.getState($tasks).find((t) => t.id === id);
@@ -394,6 +413,67 @@ describe("subtasks", () => {
     expect(byId(scope, "third")).toMatchObject({ title: "Third!", parent: "second" });
   });
 
+  it("a task being moved is not deleted until Google answers the move", async () => {
+    const answer = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await withList([
+      [moveTaskFx, () => answer.promise],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000third" }),
+    ];
+    expect(byId(scope, "third")).toBeDefined();
+    answer.resolve(task("third", { parent: "second", position: "7" }));
+    await Promise.all(all);
+    expect(deleted).toEqual([]);
+    expect(byId(scope, "third")).toBeDefined();
+  });
+
+  it("a subtask Google has not saved yet: its task stays on top, and a task moved beside it goes first", async () => {
+    const created = deferred<Task>();
+    const asked: unknown[] = [];
+    const tasks = [task("a", { position: "1" }), task("b", { position: "2" }), task("c", { position: "3" })];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [createTaskFx, () => created.promise],
+      [moveTaskFx, async (m: { task: Task; place: unknown }) => (asked.push([m.task.id, m.place]), m.task)],
+    ]);
+    const all = [
+      allSettled(taskCreated, { scope, params: { listId: "mine", title: "x", parent: "a" } }),
+      allSettled(taskCreated, { scope, params: { listId: "mine", title: "y", parent: "c" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000b", to: "in" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000c", to: "in" } }),
+    ];
+    await nextTurn();
+    expect(asked).toEqual([["b", { parent: "a" }]]);
+    created.resolve(task("t9"));
+    await Promise.all(all);
+  });
+
+  it("of the moves asked while a change of the task is on its way, only the latest goes", async () => {
+    const run = async (moves: ("in" | "out")[]) => {
+      const saved = deferred<Task>();
+      const moved: unknown[] = [];
+      const scope = await withList([
+        [patchTaskFx, () => saved.promise],
+        [moveTaskFx, async (m: { task: Task; place: unknown }) => (moved.push(m.place), { ...m.task, parent: "second" })],
+      ]);
+      const all = [
+        allSettled(taskChanged, { scope, params: { key: "mine\u0000third", changes: { title: "Third!" } } }),
+        ...moves.map((to) => allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to } })),
+      ];
+      saved.resolve(task("third", { title: "Third!", position: "3" }));
+      await Promise.all(all);
+      return moved;
+    };
+    expect(await run(["in", "in"])).toEqual([{ parent: "second", previous: "child" }]);
+    // "out" is not possible for a task on the top level: only "in" counts
+    expect(await run(["out", "in"])).toEqual([{ parent: "second", previous: "child" }]);
+    expect(await run(["in", "out"])).toEqual([]);
+  });
+
   it("a move Google refuses goes back and says why; one that is not possible is not sent", async () => {
     let sent = 0;
     const scope = await withList([[moveTaskFx, async () => (sent++, Promise.reject({ kind: "network", message: "Can't reach Google" }))]]);
@@ -402,5 +482,121 @@ describe("subtasks", () => {
     await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
     expect(byId(scope, "child")).toMatchObject({ parent: "second" });
     expect(scope.getState($loadError)).toContain("Can't reach Google");
+  });
+});
+
+describe("reading while changes wait for Google", () => {
+  it("a read on its way when a change goes to Google is dropped and done again after the answer", async () => {
+    const { reads, handler } = heldReads();
+    const saved = deferred<Task>();
+    const scope = await started([handler, [patchTaskFx, () => saved.promise]]);
+    const all = [allSettled(tasksRequested, { scope }), allSettled(taskToggled, { scope, params: bank.key })];
+    await nextTurn();
+    // read before the tick reached Google
+    reads[0]([bank, rent, tap]);
+    await nextTurn();
+    expect(byId(scope, "bank")?.completed).toBe(true);
+    expect(reads).toHaveLength(1);
+    saved.resolve({ ...bank, completed: true, position: "9" });
+    await nextTurn();
+    expect(reads).toHaveLength(2);
+    reads[1]([{ ...bank, completed: true, position: "9" }, rent, tap]);
+    await Promise.all(all);
+    expect(byId(scope, "bank")).toMatchObject({ completed: true, position: "9" });
+  });
+
+  it("reads asked while changes wait go as one, after the last answer", async () => {
+    const { reads, handler } = heldReads();
+    const answers = [deferred<Task>(), deferred<Task>()];
+    let n = 0;
+    const scope = await started([handler, [patchTaskFx, () => answers[n++].promise]]);
+    const all = [
+      allSettled(taskToggled, { scope, params: bank.key }),
+      allSettled(taskToggled, { scope, params: tap.key }),
+      allSettled(tasksRequested, { scope }),
+      allSettled(tasksRequested, { scope }),
+    ];
+    await nextTurn();
+    expect(reads).toHaveLength(0);
+    answers[0].resolve({ ...bank, completed: true });
+    await nextTurn();
+    expect(reads).toHaveLength(0);
+    // the second tick is still on screen while Google has not answered it
+    expect(byId(scope, "tap")?.completed).toBe(true);
+    answers[1].resolve({ ...tap, completed: true });
+    await nextTurn();
+    expect(reads).toHaveLength(1);
+    reads[0]([{ ...bank, completed: true }, rent, { ...tap, completed: true }]);
+    await Promise.all(all);
+    expect(reads).toHaveLength(1);
+  });
+
+  it("a change with no read asked or dropped reads nothing after its answer", async () => {
+    const { reads, handler } = heldReads();
+    const scope = await started([handler, [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })]]);
+    await allSettled(taskToggled, { scope, params: bank.key });
+    expect(reads).toHaveLength(0);
+  });
+
+  it("a new task stays through a read asked before Google saved it, and shows once", async () => {
+    const { reads, handler } = heldReads();
+    const created = deferred<Task>();
+    const scope = await started([handler, [createTaskFx, () => created.promise]]);
+    const all = [allSettled(taskCreated, { scope, params: { listId: "mine", title: "Book flights" } }), allSettled(tasksRequested, { scope })];
+    await nextTurn();
+    expect(reads).toHaveLength(0);
+    expect(titles(scope)).toEqual(["Book flights", "bank", "rent", "tap"]);
+    const flights = task("t9", { title: "Book flights", position: "0" });
+    created.resolve(flights);
+    await nextTurn();
+    reads[0]([flights, bank, rent, tap]);
+    await Promise.all(all);
+    expect(titles(scope)).toEqual(["Book flights", "bank", "rent", "tap"]);
+  });
+
+  it("a deletion reads the list once after Google's answer, also when a read was asked meanwhile", async () => {
+    const { reads, handler } = heldReads();
+    const deleted = deferred<void>();
+    const scope = await started([handler, [deleteTaskFx, () => deleted.promise]]);
+    const all = [allSettled(taskDeleted, { scope, params: bank.key }), allSettled(tasksRequested, { scope })];
+    await nextTurn();
+    expect(reads).toHaveLength(0);
+    deleted.resolve();
+    await nextTurn();
+    expect(reads).toHaveLength(1);
+    reads[0]([rent, tap]);
+    await Promise.all(all);
+    expect(titles(scope)).toEqual(["rent", "tap"]);
+  });
+});
+
+describe("telling the widget and the tray agenda", () => {
+  it("every change Google took makes them read the tasks again; a refused one does not", async () => {
+    const cake = task("cake", { parent: "bank" });
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: [bank, cake, rent], failed: [], id })],
+      [patchTaskFx, async ({ task: t }: { task: Task }) => t],
+      [createTaskFx, async () => task("t9")],
+      [moveTaskFx, async ({ task: t }: { task: Task }) => t],
+      [deleteTaskFx, async () => undefined],
+      [clearCompletedFx, async () => undefined],
+    ]);
+    const told = () => vi.mocked(broadcast).mock.calls.filter(([name]) => name === "tasks-changed");
+    vi.mocked(broadcast).mockClear();
+    await allSettled(taskToggled, { scope, params: bank.key });
+    expect(told()).toHaveLength(1);
+    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Book flights" } });
+    expect(told()).toHaveLength(2);
+    await allSettled(taskMoved, { scope, params: { key: cake.key, to: "out" } });
+    expect(told()).toHaveLength(3);
+    await allSettled(completedCleared, { scope, params: "mine" });
+    expect(told()).toHaveLength(4);
+    await allSettled(taskDeleted, { scope, params: bank.key });
+    expect(told()).toEqual(Array(5).fill(["tasks-changed", { from: "main" }]));
+
+    const refused = await started([[patchTaskFx, async () => Promise.reject({ kind: "network", message: "Can't reach Google" })]]);
+    vi.mocked(broadcast).mockClear();
+    await allSettled(taskToggled, { scope: refused, params: bank.key });
+    expect(told()).toEqual([]);
   });
 });

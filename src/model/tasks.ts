@@ -1,6 +1,6 @@
 // Google Tasks of every account that gave the "tasks" permission. A change shows on screen at once and goes
 // to Google after; a refusal puts the screen back and says why.
-import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { toAppError } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import {
@@ -162,13 +162,37 @@ export const $openTask = createStore<string | null>(null)
 
 // --- reading ---
 
+// A read while a change waits for Google could bring the list as it was before the change, so it is not
+// started then, and one already on its way is dropped. The tasks are read once after the last answer
+const changeFxs = [patchTaskFx, createTaskFx, moveTaskFx, deleteTaskFx, clearCompletedFx];
+/** changes sent to Google and not answered yet */
+const $changing = combine(
+  changeFxs.map((fx) => fx.inFlight),
+  (counts) => counts.reduce((sum, n) => sum + n, 0),
+);
+const readResumed = createEvent();
+const readAsked = merge([$taskAccountsKey.updates, refreshRequested, tasksRequested, readResumed]);
+
 sample({
-  clock: [$taskAccountsKey.updates, refreshRequested, tasksRequested],
-  source: { accounts: $taskAccounts, id: $requestId },
-  filter: ({ accounts }) => accounts.length > 0,
+  clock: readAsked,
+  source: { accounts: $taskAccounts, id: $requestId, changing: $changing },
+  filter: ({ accounts, changing }) => accounts.length > 0 && changing === 0,
   fn: ({ accounts, id }) => ({ accounts, id: id + 1 }),
   target: fetchTasksFx,
 });
+
+const readDropped = sample({ clock: merge(changeFxs), source: fetchTasksFx.pending, filter: Boolean });
+$requestId.on(readDropped, (id) => id + 1);
+
+/** A read asked or dropped while a change waited: it goes after the last answer. After a deletion the list
+ *  is read again too: Google decides what happened to subtasks, and a clearing that stopped halfway shows
+ *  what is left */
+const $readWaiting = createStore(false)
+  .on(sample({ clock: readAsked, source: $changing, filter: (changing) => changing > 0 }), () => true)
+  .on([readDropped, deleteTaskFx, clearCompletedFx], () => true)
+  .reset(fetchTasksFx);
+
+sample({ clock: $changing.updates, source: $readWaiting, filter: (waiting, changing) => waiting && changing === 0, target: readResumed });
 
 sample({ clock: $taskAccountsKey.updates, filter: (key) => key === "", target: tasksEmptied });
 
@@ -325,11 +349,11 @@ const $movesAfterSave = createStore<Record<string, MoveAsked>>({})
 
 const moving = sample({
   clock: moveStarted,
-  source: $tasks,
-  fn: (tasks, { key, to }): (Move & { shown: Task }) | null => {
+  source: { tasks: $tasks, movingTasks: $movingTasks },
+  fn: ({ tasks, movingTasks }, { key, to }): (Move & { shown: Task }) | null => {
     const task = tasks.find((x) => x.key === key);
     if (!task || isTemp(task)) return null;
-    const { into, outOf } = nesting(tasks, task);
+    const { into, outOf } = nesting(tasks, task, movingTasks);
     const { parent: _, ...top } = task;
     // until Google answers: last under the new task, or right after the old one
     if (to === "in" && into) {
@@ -360,13 +384,13 @@ sample({ clock: moveTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), t
 
 type Removal = { task: Task; removed: { task: Task; index: number }[] };
 
-/** a task goes with its subtasks: Google deletes them too */
+/** a task goes with its subtasks: Google deletes them too. A task being moved stays until Google answers the move */
 const removal = sample({
   clock: taskDeleted,
-  source: $tasks,
-  fn: (tasks, key): Removal | null => {
+  source: { tasks: $tasks, moving: $moving },
+  fn: ({ tasks, moving }, key): Removal | null => {
     const task = tasks.find((x) => x.key === key);
-    if (!task || isTemp(task)) return null;
+    if (!task || isTemp(task) || moving[key]) return null;
     const removed = tasks
       .map((x, index) => ({ task: x, index }))
       .filter(({ task: x }) => x.key === key || (x.listId === task.listId && x.parent === task.id));
@@ -396,10 +420,6 @@ sample({
 });
 sample({ clock: clearCompletedFx, fn: (tasks) => tasks.map((x) => x.key), target: tasksRemoved });
 sample({ clock: clearCompletedFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
-
-// after a deletion the list is read again: Google decides what happened to subtasks, and a clearing that
-// stopped halfway shows what is left
-sample({ clock: [deleteTaskFx.done, clearCompletedFx.finally], target: tasksRequested });
 
 // the widget and the tray agenda show today's tasks: they read them again
 for (const fx of [patchTaskFx.done, createTaskFx.done, moveTaskFx.done, deleteTaskFx.done, clearCompletedFx.finally]) {

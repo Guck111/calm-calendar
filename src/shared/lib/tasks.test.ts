@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../api/tasks";
-import { isOverdue, nesting, orderTasks, tasksForDay } from "./tasks";
+import { isOverdue, lastOpenSubtask, nesting, orderTasks, tasksForDay } from "./tasks";
 
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   key: `l\u0000${id}`,
@@ -88,5 +88,21 @@ describe("where a task can move", () => {
     expect(nesting([fresh, first, second], first).into).toBeUndefined();
     expect(nesting([fresh, first, second], second).into).toBe(first);
     expect(nesting([fresh, first, second], fresh)).toEqual({ canHaveSubtasks: false });
+  });
+
+  it("a subtask Google has not saved yet counts: its task stays on top, and no task goes after it", () => {
+    const making = task("tmp-2", { position: "", parent: "first" });
+    expect(nesting([first, making, second], second).into).toBe(first);
+    expect(nesting([first, second, task("tmp-4", { position: "", parent: "second" })], second).into).toBeUndefined();
+    expect(nesting([first, second, making, task("b", { position: "3" })], task("b", { position: "3" })).into).toBe(second);
+    expect(lastOpenSubtask([first, making], first)).toBeUndefined();
+    expect(lastOpenSubtask([second, child, task("tmp-3", { position: "", parent: "second" })], second)).toBe(child);
+  });
+
+  it("a task being moved is no parent and gets nothing until Google answers", () => {
+    expect(nesting(tasks, third, [second.key]).into).toBeUndefined();
+    expect(nesting(tasks, third, [first.key]).into).toBe(second);
+    expect(nesting(tasks, third, [third.key])).toEqual({ canHaveSubtasks: false });
+    expect(nesting(tasks, child, [child.key])).toEqual({ canHaveSubtasks: false });
   });
 });
