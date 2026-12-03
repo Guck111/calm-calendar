@@ -101,6 +101,11 @@ describe("schedule sent to the app", () => {
     expect(items[0]).not.toHaveProperty("remindInQuiet");
   });
 
+  it("an all-day event is not reminded while Windows is quiet: the window has no hours to show for it", () => {
+    const allDay = ev(24 * 60, { allDay: true, reminders: [15 * 60], remindInQuiet: true });
+    expect(buildReminders([allDay], [cal], now)[0]).not.toHaveProperty("remindInQuiet");
+  });
+
   it("signing in, a calendar change and a reload load the schedule again with a new number; nothing while signed out", async () => {
     const load = vi.fn(async ({ id }: { id: number }) => ({ byCalendar: {}, failed: [] as string[], id }));
     const scope = fork({ handlers: [

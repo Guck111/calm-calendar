@@ -75,7 +75,7 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
     start: e.start.getTime(),
     end: e.end.getTime(),
     ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join } : {}),
-    ...(e.remindInQuiet ? { remindInQuiet: true } : {}),
+    ...(e.remindInQuiet && !e.allDay ? { remindInQuiet: true } : {}),
   };
 };
 

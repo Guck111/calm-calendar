@@ -76,7 +76,7 @@ export const ScheduleView = () => {
                         </span>
                       )}
                       {e.recurring && <Repeat />}
-                      {e.remindInQuiet && (
+                      {e.remindInQuiet && !e.allDay && (
                         <span className={s.mark} role="img" aria-label={t.remind.inQuiet} title={t.remind.inQuiet}>
                           <Bell size={11} />
                         </span>

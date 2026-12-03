@@ -149,8 +149,8 @@ describe("event card", () => {
     expect(within(dialog() as HTMLElement).getByText("Remind even in Do not disturb")).toBeTruthy();
   });
 
-  it("an unmarked event says nothing about Do not disturb", async () => {
-    await opened({});
+  it("an unmarked or all-day event says nothing about Do not disturb", async () => {
+    await opened({ allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), remindInQuiet: true });
     expect(screen.queryByText("Remind even in Do not disturb")).toBeNull();
   });
 
@@ -322,6 +322,7 @@ describe("event form", () => {
     expect(screen.queryByLabelText("Start time")).toBeNull();
     expect(screen.queryByLabelText("End time")).toBeNull();
     expect(button(/More/).textContent).not.toMatch(/Time zone/);
+    expect(screen.queryByRole("checkbox", { name: "Remind even in Do not disturb" })).toBeNull();
     fireEvent.click(button(/More/));
     expect(screen.queryByText("Travel time")).toBeNull();
   });
