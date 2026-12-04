@@ -489,6 +489,26 @@ describe("subtasks", () => {
     }
   });
 
+  it("clearing the completed tasks keeps one a move on its way goes out after, until Google answers", async () => {
+    const answer = deferred<Task>();
+    const cleared: string[][] = [];
+    const tasks = [task("a", { position: "1", completed: true }), task("b", { position: "2", completed: true }), task("kid", { position: "1", parent: "b" })];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [moveTaskFx, () => answer.promise],
+      [clearCompletedFx, async (list: Task[]) => void cleared.push(list.map((t) => t.id))],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine kid", to: "out" } }),
+      allSettled(completedCleared, { scope, params: "mine" }),
+    ];
+    await nextTurn();
+    expect(cleared).toEqual([["a"]]);
+    expect(byId(scope, "b")).toBeDefined();
+    answer.resolve(task("kid", { position: "3" }));
+    await Promise.all(all);
+  });
+
   it("a subtask Google has not saved yet: its task stays on top, and a task moved beside it goes first", async () => {
     const created = deferred<Task>();
     const asked: unknown[] = [];

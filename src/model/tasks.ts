@@ -430,10 +430,11 @@ sample({
 });
 sample({ clock: deleteTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
 
+// a completed task a move on its way goes out after stays until Google answers the move
 sample({
   clock: completedCleared,
-  source: $tasks,
-  fn: (tasks, listId) => tasks.filter((x) => x.listId === listId && x.completed && !isTemp(x)),
+  source: { tasks: $tasks, anchors: $moveAnchors },
+  fn: ({ tasks, anchors }, listId) => tasks.filter((x) => x.listId === listId && x.completed && !isTemp(x) && !anchors[x.key]),
   target: clearCompletedFx,
 });
 sample({ clock: clearCompletedFx, fn: (tasks) => tasks.map((x) => x.key), target: tasksRemoved });
