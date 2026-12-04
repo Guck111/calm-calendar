@@ -208,11 +208,13 @@ impl Reminders {
         let notifications = without_repeated_alerts(notifications);
         let alerted = !new_alerts.is_empty();
         let mut open = self.open.lock().await;
-        // an event has one card: a later reminder of it, a snoozed one too, brings the window back with its sound and
-        // the card up to date; the card keeps its key, which the window answers with
+        // an event has one card: a later reminder of it, a snoozed one too, brings the window back with its sound.
+        // A scheduled one also brings the card up to date, keeping the key the window answers with; a snoozed copy
+        // is older than the card
         for r in new_alerts {
             match open.iter_mut().find(|o| event_of(o) == event_of(&r)) {
-                Some(card) => *card = Reminder { key: std::mem::take(&mut card.key), ..r },
+                Some(card) if !r.snoozed => *card = Reminder { key: std::mem::take(&mut card.key), ..r },
+                Some(_) => {}
                 None => open.push(r),
             }
         }
@@ -608,13 +610,16 @@ mod tests {
     #[tokio::test]
     async fn a_snoozed_reminder_back_while_its_event_has_a_card_brings_the_window_back_without_a_second_card() {
         let state = Reminders::default();
-        state.open.lock().await.push(alert("ev\u{0}1\u{0}10", 0));
+        state.open.lock().await.push(Reminder { title: "Old".into(), alert: true, ..r("ev\u{0}1\u{0}10", 0) });
         state.snooze("ev\u{0}1\u{0}10", 5).await;
         let at = state.snoozed.lock().await[0].at;
-        state.open.lock().await.push(alert("ev\u{0}1\u{0}5", 0));
+        state.open.lock().await.push(Reminder { title: "Renamed".into(), ..alert("ev\u{0}1\u{0}5", 0) });
         let pass = state.take_due(at, AlertMode::All, false, true).await;
         assert!(pass.alerted);
-        assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}5"]);
+        let open = state.open_alerts().await;
+        assert_eq!(keys(&open), ["ev\u{0}1\u{0}5"]);
+        assert_eq!(open[0].title, "Renamed", "a snoozed copy is older than the open card");
+        assert!(open[0].url.is_some());
         assert!(state.snoozed.lock().await.is_empty());
     }
 
