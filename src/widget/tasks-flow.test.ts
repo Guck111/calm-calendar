@@ -7,7 +7,7 @@ import { broadcast } from "../shared/api/bus";
 import { listAllCalendars, listEvents } from "../shared/api/calendar";
 import { TASK_VISIBILITY_KEY, listDueTasks, listTaskLists, patchTask, type Task, type TaskList } from "../shared/api/tasks";
 import type { AuthStatus } from "../shared/api/types";
-import { $taskError, $tasks, $today, authChanged, refreshRequested, taskCompleted, tasksRefreshRequested, widgetStarted } from "./model";
+import { $taskError, $tasks, $today, authChanged, minuteTicked, refreshRequested, taskCompleted, tasksRefreshRequested, widgetStarted } from "./model";
 
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn() }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original()), broadcast: vi.fn() }));
@@ -120,6 +120,28 @@ describe("tasks of the widget", () => {
     reads[0]([overdue, today]);
     await Promise.all([read, auth]);
     expect(scope.getState($tasks)).toEqual([]);
+  });
+
+  it("are read again with each refresh of the window (every five minutes, each show of the agenda): what changed in Google shows", async () => {
+    const scope = await started();
+    vi.mocked(listDueTasks).mockImplementation(async (l) => (l.googleId === "home" ? [task("New today", "2026-11-11")] : []));
+    await allSettled(refreshRequested, { scope });
+    expect(titles(scope.getState($tasks))).toEqual(["New today"]);
+  });
+
+  it("are read again when a new day starts, up to its tomorrow", async () => {
+    vi.mocked(listDueTasks).mockImplementation(async (l) =>
+      l.googleId === "home" ? [task("Due 11th", "2026-11-11"), task("Due 12th", "2026-11-12"), task("Due 13th", "2026-11-13")] : [],
+    );
+    const scope = await started();
+    expect(titles(scope.getState($tasks))).toEqual(["Due 11th", "Due 12th"]);
+    vi.mocked(listDueTasks).mockClear();
+    await allSettled(minuteTicked, { scope, params: new Date(2026, 10, 12, 0, 1) });
+    expect(vi.mocked(listDueTasks).mock.calls.map(([l, lastDay]) => [l.googleId, lastDay])).toEqual([
+      ["home", "2026-11-13"],
+      ["work", "2026-11-13"],
+    ]);
+    expect(titles(scope.getState($tasks))).toEqual(["Due 11th", "Due 12th", "Due 13th"]);
   });
 
   it("are cleared when the last account with tasks signs out and another account stays", async () => {
