@@ -103,6 +103,7 @@ const click = async (element: HTMLElement) => {
   fireEvent.click(element);
   await settle();
 };
+const type = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
 const button = (name: string) => screen.getByRole("button", { name });
 const check = (name: string) => screen.getByRole("checkbox", { name });
 const list = (title: string) => screen.getByText(title).closest("[data-task-list]") as HTMLElement;
@@ -198,8 +199,6 @@ describe("ticking and adding", () => {
     expect(field.value).toBe("   ");
   });
 });
-
-const type = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
 
 describe("editing a task", () => {
   const open = async (name = "Call the bank") => {
@@ -424,6 +423,7 @@ describe("subtasks", () => {
     await click(button("Take out of “Call the bank”"));
     expect(sent.patches).toEqual([{ notes: "Passport too" }]);
     expect(sent.moved).toEqual([["papers", { previous: "bank" }]]);
+    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
   });
 });
 
