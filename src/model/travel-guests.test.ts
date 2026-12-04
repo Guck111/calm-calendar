@@ -9,7 +9,7 @@ vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
 }));
 
 const { TRAVEL_KEY, deleteOccurrence, planFollowing, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
-const { applyChange, fromEvent, remindInQuietChange } = await import("./editor");
+const { applyChange, duplicateDraft, fromEvent, remindInQuietChange } = await import("./editor");
 const { findConflicts } = await import("../shared/lib/conflicts");
 const { freeSlots } = await import("../shared/lib/free");
 
@@ -130,6 +130,13 @@ describe("remind while Windows is quiet", () => {
     const timed = applyChange(allDay, { allDay: false });
     await saveEvent(applyChange(timed, remindInQuietChange(timed, false)));
     expect(call("PATCH")?.[4].extendedProperties).toEqual({ private: { calmRemindInQuiet: "0" } });
+  });
+
+  it("a copy of a marked event is marked too", async () => {
+    const copy = duplicateDraft(marked(), [CAL]);
+    expect(copy.remindInQuiet).toBe(true);
+    await saveEvent(copy);
+    expect(call("POST")?.[4].extendedProperties.private).toMatchObject({ calmRemindInQuiet: "1" });
   });
 
   it("marking and unmarking an unmarked event before saving leaves its hidden fields alone", async () => {
