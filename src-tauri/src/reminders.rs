@@ -599,9 +599,11 @@ mod tests {
     #[test]
     fn the_fallback_notification_sounds_only_when_the_notification_would() {
         assert_eq!(fallback_sound(Sound::Windows, false), Some("Default"));
-        assert_eq!(fallback_sound(Sound::Windows, true), None);
-        assert_eq!(fallback_sound(Sound::Chime, false), None);
-        assert_eq!(fallback_sound(Sound::Off, false), None);
+        for sound in crate::sound::tests::ALL {
+            for quiet in [false, true] {
+                assert_eq!(fallback_sound(sound, quiet).is_some(), !toast_silent(sound, quiet), "{sound:?}, quiet {quiet}");
+            }
+        }
     }
 
     #[tokio::test]
