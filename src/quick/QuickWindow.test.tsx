@@ -176,8 +176,9 @@ describe("quick add window", () => {
   });
 
   it("an event or a task changed, a calendar or a task list hidden elsewhere do not make it read: it reads on every show", async () => {
-    const { loads, taskReads } = await show({ status: withTasks });
-    const reads = () => [loads.mock.calls.length, taskReads.mock.calls.length];
+    const { loads } = await show();
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "quick-shown"]);
+    const reads = () => loads.mock.calls.length;
     const before = reads();
     await act(async () => {
       mocks.listeners.get("events-changed")?.();
@@ -187,6 +188,16 @@ describe("quick add window", () => {
     });
     await flush();
     expect(reads()).toEqual(before);
+  });
+
+  it("reads no tasks, which it does not show: neither when it opens, nor on a show, nor after a sign-in", async () => {
+    const { taskReads } = await show({ status: withTasks });
+    await act(async () => {
+      mocks.listeners.get("quick-shown")?.();
+      mocks.listeners.get("auth-changed")?.();
+    });
+    await flush();
+    expect(taskReads).not.toHaveBeenCalled();
   });
 
   it("Esc hides the window; in a browser there is nothing to hide", async () => {

@@ -26,6 +26,8 @@ export const monthReset = createEvent();
 export const taskCompleted = createEvent<string>();
 /** a task changed in another window: read only the tasks again */
 export const tasksRefreshRequested = createEvent();
+/** the window shows tasks (the widget, the tray agenda): only then they are read; quick add does not */
+export const tasksShown = createEvent();
 
 // widget refresh re-downloads .ics subscriptions too
 refreshRequested.watch(forgetFeeds);
@@ -223,11 +225,12 @@ const completing = sample({
 sample({ clock: completing, target: completeTaskFx });
 completeTaskFx.done.watch(() => broadcast("tasks-changed", { from: "widget" }));
 
+const $showsTasks = createStore(false, { serialize: "ignore" }).on(tasksShown, () => true);
 const readAsked = createEvent();
 sample({
   clock: [fetchStatusFx.doneData, refreshRequested, tasksRefreshRequested, readAsked],
-  source: { accounts: $taskAccounts, today: $today, id: $readId },
-  filter: ({ accounts }) => accounts.length > 0,
+  source: { accounts: $taskAccounts, today: $today, id: $readId, shows: $showsTasks },
+  filter: ({ accounts, shows }) => shows && accounts.length > 0,
   fn: ({ accounts, today, id }) => ({ accounts, today, id: id + 1 }),
   target: fetchTasksFx,
 });
