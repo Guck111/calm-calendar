@@ -251,7 +251,7 @@ describe("tasks in the tray agenda", () => {
     expect(mocks.invoke).toHaveBeenCalledWith("hide_agenda");
   });
 
-  it("a sign-out or new access in the calendar window shows here: tasks of an account signed out go, tasks given access come", async () => {
+  it("a sign-out in the calendar window takes the tasks of that account away", async () => {
     const work = { email: "work@example.com", signedIn: true, features: [] };
     let status: AuthStatus = { clientSource: "build", accounts: [...withTasks.accounts, work] };
     await show({ status: () => status, tasks: [task("Pay rent", "2026-11-11")] });
@@ -260,6 +260,12 @@ describe("tasks in the tray agenda", () => {
     status = { clientSource: "build", accounts: [work] };
     await act(async () => mocks.listeners.get("auth-changed")?.());
     await flush();
+    expect(screen.queryByRole("button", { name: "Pay rent" })).toBeNull();
+  });
+
+  it("tasks allowed in the calendar window come here", async () => {
+    let status = signedIn;
+    await show({ status: () => status, tasks: [task("Pay rent", "2026-11-11")] });
     expect(screen.queryByRole("button", { name: "Pay rent" })).toBeNull();
 
     status = withTasks;
