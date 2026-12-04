@@ -208,8 +208,9 @@ impl Reminders {
         let notifications = without_repeated_alerts(notifications);
         let alerted = !new_alerts.is_empty();
         let mut open = self.open.lock().await;
+        // an event has one card: a later reminder of it brings the window back with its sound, the card stays
         for r in without_repeated_alerts(new_alerts) {
-            if !open.iter().any(|o| o.key == r.key) {
+            if !open.iter().any(|o| event_of(o) == event_of(&r)) {
                 open.push(r);
             }
         }
@@ -577,6 +578,41 @@ mod tests {
         state.replace(vec![loud(r("ev\u{0}1\u{0}1", 0)), loud(alert("ev\u{0}1\u{0}alert", 0))]).await;
         state.take_due(0, AlertMode::All, true, true).await;
         assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}1"]);
+    }
+
+    #[tokio::test]
+    async fn a_later_reminder_of_an_event_with_an_open_card_brings_the_window_back_without_a_second_card() {
+        let state = Reminders::default();
+        let loud = |r: Reminder| Reminder { remind_in_quiet: true, ..r };
+        state
+            .replace(vec![
+                loud(r("ev\u{0}1\u{0}10", 0)),
+                loud(alert("ev\u{0}1\u{0}alert", 9 * MIN)),
+                loud(r("other\u{0}1\u{0}10", 9 * MIN)),
+            ])
+            .await;
+        state.take_due(0, AlertMode::All, true, true).await;
+        let pass = state.take_due(9 * MIN, AlertMode::All, true, true).await;
+        assert!(pass.alerted);
+        assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}10", "other\u{0}1\u{0}10"]);
+    }
+
+    #[tokio::test]
+    async fn two_reminders_of_one_event_due_in_one_pass_make_one_card() {
+        let state = Reminders::default();
+        state.replace(vec![alert("ev\u{0}1\u{0}10", 0), alert("ev\u{0}1\u{0}5", 4 * MIN)]).await;
+        state.take_due(4 * MIN, AlertMode::All, false, true).await;
+        assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}10"]);
+    }
+
+    #[tokio::test]
+    async fn a_reminder_of_an_event_whose_card_was_closed_opens_a_new_card() {
+        let state = Reminders::default();
+        state.replace(vec![alert("ev\u{0}1\u{0}10", 0), alert("ev\u{0}1\u{0}alert", 9 * MIN)]).await;
+        state.take_due(0, AlertMode::All, false, true).await;
+        state.dismiss("ev\u{0}1\u{0}10").await;
+        state.take_due(9 * MIN, AlertMode::All, false, true).await;
+        assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}alert"]);
     }
 
     #[tokio::test]
