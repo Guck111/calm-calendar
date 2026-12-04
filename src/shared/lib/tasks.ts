@@ -35,25 +35,28 @@ export const isOverdue = (task: Task, now: Date): boolean =>
 /** shown at once, but Google has not saved it yet: it has no id of its own */
 export const isTemp = (task: Task) => task.id.startsWith("tmp-");
 
-/** the open subtask shown last under the task: a task moved under it goes after this one */
-export const lastOpenSubtask = (tasks: Task[], parent: Task): Task | undefined =>
+/** the open subtask shown last under the task: a task moved under it goes after this one. One Google has not
+ *  saved yet has no id to go after, and one still being moved (its key) may not be there at Google yet */
+export const lastOpenSubtask = (tasks: Task[], parent: Task, moving: string[] = []): Task | undefined =>
   tasks
-    .filter((x) => x.listId === parent.listId && x.parent === parent.id && !x.completed)
+    .filter((x) => x.listId === parent.listId && x.parent === parent.id && !x.completed && !isTemp(x) && !moving.includes(x.key))
     .sort(byPosition)
     .at(-1);
 
 /** into: the task this one can go under; outOf: the task it is a subtask of. Google keeps one level:
- *  a subtask has no subtasks, and a task that has them stays on the top level */
+ *  a subtask has no subtasks, and a task that has them, saved or not yet, stays on the top level.
+ *  Tasks being moved (their keys) take no part until Google answers: their level may still change */
 export type Nesting = { into?: Task; outOf?: Task; canHaveSubtasks: boolean };
 
-export const nesting = (tasks: Task[], task: Task): Nesting => {
-  if (isTemp(task)) return { canHaveSubtasks: false };
-  const inList = tasks.filter((x) => x.listId === task.listId && !isTemp(x));
-  if (task.parent !== undefined) return { outOf: inList.find((x) => x.id === task.parent), canHaveSubtasks: false };
-  const above = inList
+export const nesting = (tasks: Task[], task: Task, moving: string[] = []): Nesting => {
+  if (isTemp(task) || moving.includes(task.key)) return { canHaveSubtasks: false };
+  const inList = tasks.filter((x) => x.listId === task.listId);
+  const saved = inList.filter((x) => !isTemp(x));
+  if (task.parent !== undefined) return { outOf: saved.find((x) => x.id === task.parent), canHaveSubtasks: false };
+  const above = saved
     .filter((x) => !x.completed && x.parent === undefined && byPosition(x, task) < 0)
     .sort(byPosition)
     .at(-1);
   const hasSubtasks = inList.some((x) => x.parent === task.id);
-  return { ...(above && !hasSubtasks ? { into: above } : {}), canHaveSubtasks: true };
+  return { ...(above && !hasSubtasks && !moving.includes(above.key) ? { into: above } : {}), canHaveSubtasks: true };
 };

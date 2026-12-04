@@ -47,8 +47,16 @@ const titleOf = (task: Task) => task.title || t.common.untitled;
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
  *  Esc leaves the task as it was */
 const TaskEditor = ({ task }: { task: Task }) => {
-  const [change, remove, open, move, startSubtask, tasks] = useUnit([taskChanged, taskDeleted, taskOpened, taskMoved, subtaskStarted, $tasks]);
-  const { into, outOf, canHaveSubtasks } = nesting(tasks, task);
+  const [change, remove, open, move, startSubtask, tasks, movingTasks] = useUnit([
+    taskChanged,
+    taskDeleted,
+    taskOpened,
+    taskMoved,
+    subtaskStarted,
+    $tasks,
+    $movingTasks,
+  ]);
+  const { into, outOf, canHaveSubtasks } = nesting(tasks, task, movingTasks);
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? "");
   const [due, setDue] = useState(task.due ?? "");
@@ -142,8 +150,9 @@ const TaskEditor = ({ task }: { task: Task }) => {
 
 const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
   const [toggle, open, openKey, today, movingTasks] = useUnit([taskToggled, taskOpened, $openTask, $today, $movingTasks]);
-  const editing = openKey === task.key;
   const moving = movingTasks.includes(task.key);
+  // opened from the widget or its day while it moves: the editor waits for Google's answer
+  const editing = openKey === task.key && !moving;
   const startDrag = useTaskDrag();
   return (
     <li className={cx(s.row, depth === 1 && s.sub, editing && s.editing)} data-depth={depth}>
@@ -158,7 +167,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             data-task-title=""
             disabled={moving}
             onClick={() => open(task.key)}
-            onPointerDown={startDrag(task)}
+            onPointerDown={moving ? undefined : startDrag(task)}
             title={titleOf(task)}
           >
             {titleOf(task)}

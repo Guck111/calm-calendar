@@ -37,6 +37,11 @@
   cursor: pointer;
 }
 
+.title:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .done .title {
   color: var(--text-3);
   text-decoration: line-through;

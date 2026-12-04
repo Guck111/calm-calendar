@@ -17,6 +17,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
+- A task you have just ticked or changed no longer jumps back for a moment, and a task you have just added no longer disappears until the next update, when the tasks are read again before Google has answered.
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
 
 ## 0.17.0 — 2026-12-02
