@@ -53,4 +53,10 @@ describe("moving a demo Google task", () => {
     await move("t5", []);
     expect(await orderUnder()).toEqual(["t5", "t1", "t2", "t3", "t4"]);
   });
+
+  it("with no previous puts it first even before a task just added", async () => {
+    const { id } = (await request("POST", "/tasks/v1/lists/mine/tasks")) as { id: string };
+    await move("t5", []);
+    expect(await orderUnder()).toEqual(["t5", id, "t1", "t2", "t3", "t4"]);
+  });
 });
