@@ -183,7 +183,9 @@ const readTasks = async (account: string, lastDay: string): Promise<Task[]> => {
   return (await Promise.all(lists.map((l) => listDueTasks(l, lastDay)))).flat();
 };
 
-export const fetchTasksFx = createEffect<{ accounts: string[]; today: Date }, Task[], AppError>(async ({ accounts, today }) => {
+type TasksRead = { accounts: string[]; today: Date; id: number };
+
+export const fetchTasksFx = createEffect<TasksRead, Task[], AppError>(async ({ accounts, today }) => {
   const lastDay = toDateKey(addDays(today, 1));
   const results = await Promise.allSettled(accounts.map((a) => readTasks(a, lastDay)));
   if (results.every((r) => r.status === "rejected")) throw (results[0] as PromiseRejectedResult).reason as AppError;
@@ -198,40 +200,56 @@ const taskAccounts = (s: AuthStatus | null): string[] =>
 const $taskAccounts = $status.map(taskAccounts);
 const noTaskAccounts = fetchStatusFx.doneData.filter({ fn: (s) => taskAccounts(s).length === 0 });
 
-type TasksRequest = Parameters<typeof fetchTasksFx>[0];
-const $tasksRequest = createStore<TasksRequest | null>(null, { serialize: "ignore" }).on(fetchTasksFx, (_, p) => p);
+/** Number of the latest read: only its answer is used. A read on its way when the last account with tasks left,
+ *  or when Google completed a ticked task, could bring back what is gone, so it is dropped */
+const $readId = createStore(0, { serialize: "ignore" }).on(fetchTasksFx, (_, r) => r.id);
 const tasksLoaded = sample({
   clock: fetchTasksFx.done,
-  source: $tasksRequest,
-  filter: (latest, { params }) => latest === params,
+  source: $readId,
+  filter: (id, { params }) => params.id === id,
   fn: (_, { result }) => result,
 });
 
-export const $tasks = createStore<Task[]>([])
-  .on(tasksLoaded, (_, list) => list)
-  .reset(noTaskAccounts);
+/** the tasks as Google gave them, those being ticked included */
+const $read = createStore<Task[]>([], { serialize: "ignore" }).on(tasksLoaded, (_, list) => list).reset(noTaskAccounts);
+/** tasks whose tick waits for Google: hidden, and back in their place if Google refuses */
+const $ticking = createStore<string[]>([], { serialize: "ignore" })
+  .on(completeTaskFx, (keys, task) => [...keys, task.key])
+  .on(completeTaskFx.finally, (keys, { params }) => keys.filter((k) => k !== params.key));
+$read.on(completeTaskFx.done, (list, { params }) => list.filter((x) => x.key !== params.key));
+
+export const $tasks = combine($read, $ticking, (list, ticking) => list.filter((x) => !ticking.includes(x.key)));
 
 const completing = sample({
   clock: taskCompleted,
   source: $tasks,
   fn: (tasks, key) => tasks.find((x) => x.key === key) ?? null,
 }).filterMap((task) => task ?? undefined);
-
-$tasks
-  .on(completing, (list, task) => list.filter((x) => x.key !== task.key))
-  .on(completeTaskFx.fail, (list, { params }) => dueTasks([...list, params], {}, "9999-12-31"));
 sample({ clock: completing, target: completeTaskFx });
 completeTaskFx.done.watch(() => broadcast("tasks-changed", { from: "widget" }));
 
-/** why the last tick did not reach Google: Google's message */
-export const $taskError = createStore<string | null>(null)
-  .on(completeTaskFx.failData, (_, e) => e.message)
-  .reset([taskCompleted, noTaskAccounts]);
-sample({ clock: completeTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: authChanged });
-
+const readAsked = createEvent();
 sample({
-  clock: [fetchStatusFx.doneData, refreshRequested, tasksRefreshRequested],
-  source: { accounts: $taskAccounts, today: $today },
+  clock: [fetchStatusFx.doneData, refreshRequested, tasksRefreshRequested, readAsked],
+  source: { accounts: $taskAccounts, today: $today, id: $readId },
   filter: ({ accounts }) => accounts.length > 0,
+  fn: ({ accounts, today, id }) => ({ accounts, today, id: id + 1 }),
   target: fetchTasksFx,
 });
+$readId.on(noTaskAccounts, (id) => id + 1);
+const readDropped = sample({ clock: completeTaskFx.done, source: fetchTasksFx.pending, filter: Boolean });
+$readId.on(readDropped, (id) => id + 1);
+sample({ clock: readDropped, target: readAsked });
+
+/** the latest read started when a tick failed: only a read started after it tells what is true now */
+const $readAtTickFailure = createStore(0, { serialize: "ignore" }).on(
+  sample({ clock: completeTaskFx.fail, source: $readId }),
+  (_, id) => id,
+);
+const readAfterTickFailure = sample({ clock: tasksLoaded, source: { failedAt: $readAtTickFailure, id: $readId }, filter: ({ failedAt, id }) => id > failedAt });
+
+/** why the last tick did not reach Google: Google's message, until the next tick or a read started after it */
+export const $taskError = createStore<string | null>(null)
+  .on(completeTaskFx.failData, (_, e) => e.message)
+  .reset([taskCompleted, noTaskAccounts, readAfterTickFailure]);
+sample({ clock: completeTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: authChanged });
