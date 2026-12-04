@@ -123,7 +123,7 @@ describe("series occurrence", () => {
     const calls: { save: unknown[]; del: unknown[] } = { save: [], del: [] };
     const scope = fork({
       handlers: [
-        [loadSeriesFx, async () => ({ recurrence: WEEKDAYS, first: null })],
+        [loadSeriesFx, async () => ({ recurrence: WEEKDAYS, start: null })],
         [saveFx, async (p: unknown) => void calls.save.push(p)],
       ],
     });
@@ -218,10 +218,10 @@ describe("closing the form while it saves", () => {
 
 describe("same series in two accounts", () => {
   it("the rule of the copy in another calendar does not fill the open one", async () => {
-    const rules: Record<string, { promise: Promise<{ recurrence: string[]; first: null }>; resolve: (v: { recurrence: string[]; first: null }) => void }> = {};
+    const rules: Record<string, { promise: Promise<{ recurrence: string[]; start: null }>; resolve: (v: { recurrence: string[]; start: null }) => void }> = {};
     for (const calendarId of ["home", "work"]) {
-      let resolve!: (v: { recurrence: string[]; first: null }) => void;
-      rules[calendarId] = { promise: new Promise<{ recurrence: string[]; first: null }>((ok) => (resolve = ok)), resolve };
+      let resolve!: (v: { recurrence: string[]; start: null }) => void;
+      rules[calendarId] = { promise: new Promise<{ recurrence: string[]; start: null }>((ok) => (resolve = ok)), resolve };
     }
     const scope = fork({
       handlers: [[loadSeriesFx, ({ calendarId }: { calendarId: string }) => rules[calendarId].promise]],
@@ -230,9 +230,9 @@ describe("same series in two accounts", () => {
       allSettled(eventOpened, { scope, params: { ...occurrence, calendarId: "home", key: "home w_20261111" } }),
       allSettled(eventOpened, { scope, params: { ...occurrence, calendarId: "work", key: "work w_20261111" } }),
     ];
-    rules.home.resolve({ recurrence: ["RRULE:FREQ=DAILY"], first: null });
+    rules.home.resolve({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
     await Promise.resolve();
-    rules.work.resolve({ recurrence: WEEKDAYS, first: null });
+    rules.work.resolve({ recurrence: WEEKDAYS, start: null });
     await Promise.all(steps);
     expect(scope.getState($draft)).toMatchObject({ calendarId: "work", recurrence: WEEKDAYS, originalRecurrence: WEEKDAYS });
   });

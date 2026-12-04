@@ -28,7 +28,9 @@ import s from "./EventEditor.module.css";
 const clamp = (value: string, max: number) => Math.min(max, Math.max(1, Math.round(Number(value)) || 1));
 
 /** Custom rule: interval, weekdays, monthly variant and end */
-const CustomRule = ({ rule, start, onChange }: { rule: Rule; start: Date; onChange: (r: Rule) => void }) => {
+type CustomProps = { rule: Rule; start: Date; locked: boolean; onChange: (r: Rule) => void };
+
+const CustomRule = ({ rule, start, locked, onChange }: CustomProps) => {
   const r = t.repeat;
   const patch = (p: Partial<Rule>) => onChange({ ...rule, ...p });
   const toggle = (d: Weekday) => {
@@ -41,7 +43,7 @@ const CustomRule = ({ rule, start, onChange }: { rule: Rule; start: Date; onChan
   const count = rule.end.kind === "count" ? rule.end.count : 10;
 
   return (
-    <div className={s.custom}>
+    <fieldset className={s.custom} disabled={locked}>
       <div className={s.row}>
         <span className={s.rowLabel}>{r.interval}</span>
         <input
@@ -130,7 +132,7 @@ const CustomRule = ({ rule, start, onChange }: { rule: Rule; start: Date; onChan
           {r.countUnit(count)}
         </label>
       </fieldset>
-    </div>
+    </fieldset>
   );
 };
 
@@ -186,7 +188,7 @@ export const RepeatField = ({ draft, loading, locked = false, onChange }: Props)
           <option value="custom">{value === "custom" && rule ? describeRule(rule, start) : r.custom}</option>
         </select>
       </label>
-      {value === "custom" && rule && <CustomRule rule={rule} start={start} onChange={set} />}
+      {value === "custom" && rule && <CustomRule rule={rule} start={start} locked={locked} onChange={set} />}
     </>
   );
 };

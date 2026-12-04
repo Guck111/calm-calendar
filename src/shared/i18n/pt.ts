@@ -172,7 +172,7 @@ export const pt: Dict = {
     this: "Somente este evento",
     following: "Este e os seguintes",
     ruleChanged: "A repetição mudou, então a alteração vale para este evento e os seguintes.",
-    sharedSeries: "Esta reunião também está em outra das suas contas, então a série inteira só pode ser alterada a partir do primeiro evento.",
+    sharedSeries: "Esta reunião também está em outra das suas contas, então todos os eventos dela só podem ser alterados de uma vez a partir do primeiro.",
   },
   accounts: {
     /** multiple Google accounts in one window */

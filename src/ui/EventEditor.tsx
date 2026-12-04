@@ -14,6 +14,7 @@ import {
   $opened,
   $recurrenceEdited,
   $series,
+  $sharedOccurrence,
   deleteClicked,
   draftChanged,
   duplicateClicked,
@@ -96,14 +97,15 @@ const GoogleLink = ({ href }: { href?: string }) =>
 
 /** Question before saving or deleting a series occurrence */
 const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
-  const [busy, edited, sharedLater, choose, cancel] = useUnit([
+  const [busy, edited, onlyThisShared, shared, choose, cancel] = useUnit([
     $busy,
     $recurrenceEdited,
     $onlyThisOccurrence,
+    $sharedOccurrence,
     scopeChosen,
     scopeCancelled,
   ]);
-  const onlyThis = kind === "save" && sharedLater;
+  const onlyThis = kind === "save" && onlyThisShared;
   // a new rule can only start from this occurrence
   const onlyFollowing = kind === "save" && edited && !onlyThis;
   const title = kind === "save" ? t.scope.saveTitle : t.scope.deleteTitle;
@@ -111,7 +113,7 @@ const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
     <div className={s.scope} role="group" aria-label={title}>
       <p className={s.scopeTitle}>{title}</p>
       {onlyFollowing && <p className={s.note}>{t.scope.ruleChanged}</p>}
-      {onlyThis && <p className={s.note}>{t.scope.sharedSeries}</p>}
+      {onlyThis && shared === "later" && <p className={s.note}>{t.scope.sharedSeries}</p>}
       <div className={s.actions}>
         <div className={s.spacer} />
         <Button variant="ghost" onClick={() => cancel()} disabled={busy}>
@@ -684,7 +686,7 @@ export const usesMore = (d: EventDraft): boolean =>
 const EventForm = () => {
   // "More" was expanded or collapsed manually: remember it for this event while the form is open
   const [toggled, setToggled] = useState<{ key: string; open: boolean } | null>(null);
-  const [draft, error, busy, writable, byId, ask, series, askShare, uploading, sharedLater] = useUnit([
+  const [draft, error, busy, writable, byId, ask, series, askShare, uploading, onlyThis, shared] = useUnit([
     $draft,
     $editorError,
     $busy,
@@ -695,6 +697,7 @@ const EventForm = () => {
     $askShare,
     $uploading,
     $onlyThisOccurrence,
+    $sharedOccurrence,
   ]);
   const [change, close, save, cancel, remove] = useUnit([
     draftChanged,
@@ -790,10 +793,10 @@ const EventForm = () => {
           <RepeatField
             draft={draft}
             loading={seriesLoading}
-            locked={sharedLater}
+            locked={onlyThis}
             onChange={(recurrence) => change({ recurrence })}
           />
-          {sharedLater && !seriesLoading && <p className={s.note}>{t.scope.sharedSeries}</p>}
+          {shared === "later" && <p className={s.note}>{t.scope.sharedSeries}</p>}
         </>
       )}
 

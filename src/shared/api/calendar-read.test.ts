@@ -16,7 +16,7 @@ import {
   type RawEvent,
 } from "./calendar";
 import { clearCache } from "./cache";
-import type { CalendarEvent, EventDraft } from "./types";
+import type { CalendarEvent, EventDraft, EventTime } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
@@ -276,24 +276,40 @@ describe("search", () => {
 
 describe("series rule", () => {
   it("comes with the series start; a master event without a rule has an empty one", async () => {
-    googleRequest
-      .mockResolvedValueOnce({ id: "m" })
-      .mockResolvedValueOnce({ id: "m", recurrence: ["RRULE:FREQ=DAILY"], start: { dateTime: "2026-11-04T09:00:00+01:00" } });
-    expect(await loadSeries(CAL, "m")).toEqual({ recurrence: [], first: null });
-    expect(await loadSeries(CAL, "m")).toEqual({ recurrence: ["RRULE:FREQ=DAILY"], first: new Date("2026-11-04T08:00:00Z") });
+    const start = { dateTime: "2026-11-04T09:00:00+01:00" };
+    googleRequest.mockResolvedValueOnce({ id: "m" }).mockResolvedValueOnce({ id: "m", recurrence: ["RRULE:FREQ=DAILY"], start });
+    expect(await loadSeries(CAL, "m")).toEqual({ recurrence: [], start: null });
+    expect(await loadSeries(CAL, "m")).toEqual({ recurrence: ["RRULE:FREQ=DAILY"], start });
     expect(googleRequest).toHaveBeenCalledWith(ME, "GET", "/calendar/v3/calendars/primary/events/m", undefined, undefined);
   });
 
-  it("an occurrence is a later one by its place in the series, wherever it was moved", () => {
-    const first = new Date("2026-11-04T08:00:00Z");
-    const draft = (originalStart?: { dateTime: string }, startDate = "2026-11-11"): EventDraft => ({
-      calendarId: CAL, title: "", allDay: false, startDate, startTime: "09:00", endDate: startDate, endTime: "10:00",
-      location: "", description: "", recurrence: [], recurringEventId: "m", originalStart,
+  describe("an occurrence after the series' first one", () => {
+    const first = { dateTime: "2026-11-04T09:00:00+01:00" };
+    const draft = (originalStart?: EventTime, over: Partial<EventDraft> = {}): EventDraft => ({
+      calendarId: CAL, title: "", allDay: false, startDate: "2026-11-11", startTime: "09:00", endDate: "2026-11-11", endTime: "10:00",
+      location: "", description: "", recurrence: [], recurringEventId: "m", originalStart, ...over,
     });
-    expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }), first)).toBe(true);
-    expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }, "2026-11-01"), first)).toBe(true);
-    expect(laterOccurrence(draft({ dateTime: "2026-11-04T09:00:00+01:00" }, "2026-11-20"), first)).toBe(false);
-    expect(laterOccurrence(draft(), first)).toBe(false);
-    expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }), null)).toBe(false);
+
+    it("is told by its place in the series, wherever it was moved", () => {
+      expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }), first)).toBe(true);
+      expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }, { startDate: "2026-11-01" }), first)).toBe(true);
+      expect(laterOccurrence(draft({ dateTime: "2026-11-04T09:00:00+01:00" }, { startDate: "2026-11-20" }), first)).toBe(false);
+      expect(laterOccurrence(draft(), first)).toBe(false);
+      expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }), null)).toBe(false);
+    });
+
+    it("of an all-day series is told by its date", () => {
+      const allDay = (date: string) => draft({ date }, { allDay: true });
+      expect(laterOccurrence(allDay("2026-11-05"), { date: "2026-11-04" })).toBe(true);
+      expect(laterOccurrence(allDay("2026-11-04"), { date: "2026-11-04" })).toBe(false);
+    });
+
+    it("reads a time without an offset in the series' zone on both sides, whatever zone the form shows", () => {
+      const floating = { dateTime: "2026-11-04T09:00:00" };
+      expect(laterOccurrence(draft(floating, { timeZone: "Pacific/Kiritimati" }), floating)).toBe(false);
+      expect(laterOccurrence(draft(floating, { timeZone: "Pacific/Pago_Pago" }), floating)).toBe(false);
+      const eventZone = { zone: "Pacific/Kiritimati", start: new Date(), end: new Date() };
+      expect(laterOccurrence(draft(floating, { timeZone: "Pacific/Pago_Pago", originalTimes: eventZone }), floating)).toBe(false);
+    });
   });
 });
