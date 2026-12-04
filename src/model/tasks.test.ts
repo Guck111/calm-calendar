@@ -8,6 +8,7 @@ import { $loadError } from "./events";
 import {
   $gridTasks,
   $movingTasks,
+  $newSubtaskOf,
   $openTask,
   $taskLists,
   $tasks,
@@ -19,6 +20,7 @@ import {
   fetchTasksFx,
   moveTaskFx,
   patchTaskFx,
+  subtaskStarted,
   taskChanged,
   taskCreated,
   taskDeleted,
@@ -404,6 +406,17 @@ describe("subtasks", () => {
     await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos", parent: "second" } });
     expect(sent).toEqual(["second"]);
     expect(byId(scope, "t9")).toMatchObject({ parent: "second" });
+  });
+
+  it("the new subtask line closes when another task opens and at a sign-out", async () => {
+    const scope = await withList([[signOutFx, async () => undefined]]);
+    await allSettled(subtaskStarted, { scope, params: "mine\u0000second" });
+    expect(scope.getState($newSubtaskOf)).toBe("mine\u0000second");
+    await allSettled(taskOpened, { scope, params: "mine\u0000first" });
+    expect(scope.getState($newSubtaskOf)).toBeNull();
+    await allSettled(subtaskStarted, { scope, params: "mine\u0000second" });
+    await allSettled(signOutFx, { scope, params: undefined });
+    expect(scope.getState($newSubtaskOf)).toBeNull();
   });
 
   it("a task goes under the task above it at once, last among its subtasks, then takes Google's answer", async () => {
