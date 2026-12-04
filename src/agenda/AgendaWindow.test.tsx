@@ -8,7 +8,7 @@ import type { AuthStatus, CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, event } from "../ui/app-scope.test-utils";
-import { $now, $today, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchTasksFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
+import { $now, $today, completeTaskFx, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchTasksFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
 import { AgendaWindow } from "./AgendaWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -56,7 +56,7 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[] } = {}) => {
+const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "" } = {}) => {
   const loads = vi.fn();
   const taskReads = vi.fn();
   const scope: Scope = fork({
@@ -67,6 +67,13 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
       [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
       [fetchTasksFx, async () => (taskReads(), [...tasks])],
+      [
+        completeTaskFx,
+        async (t: Task) => {
+          if (tickRefused) throw { kind: "network", message: tickRefused };
+          return { ...t, completed: true };
+        },
+      ],
     ] as never,
   });
   if (!pending) await allSettled(widgetStarted, { scope });
@@ -268,6 +275,14 @@ describe("tasks in the tray agenda", () => {
     expect(within(today).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Pay rent"]);
     expect(within(tomorrow).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Call mum"]);
     expect(loads.mock.calls.length).toBe(eventReads);
+  });
+
+  it("a tick Google refuses brings the task back and says why", async () => {
+    await show({ status: withTasks, tasks: [task("Pay rent", "2026-11-11")], tickRefused: "offline" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mark “Pay rent” as done" }));
+    await flush();
+    expect(screen.getByRole("button", { name: "Pay rent" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't save the task: offline");
   });
 
   it("a click on a task opens it in the calendar and hides the agenda", async () => {
