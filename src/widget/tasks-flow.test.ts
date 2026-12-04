@@ -122,7 +122,7 @@ describe("tasks of the widget", () => {
     expect(scope.getState($tasks)).toEqual([]);
   });
 
-  it("are read again on an update: what changed in Google shows", async () => {
+  it("are read again with each refresh of the window (every five minutes, each show of the agenda): what changed in Google shows", async () => {
     const scope = await started();
     vi.mocked(listDueTasks).mockImplementation(async (l) => (l.googleId === "home" ? [task("New today", "2026-11-11")] : []));
     await allSettled(refreshRequested, { scope });
@@ -131,17 +131,17 @@ describe("tasks of the widget", () => {
 
   it("are read again when a new day starts, up to its tomorrow", async () => {
     vi.mocked(listDueTasks).mockImplementation(async (l) =>
-      l.googleId === "home" ? [task("Today", "2026-11-11"), task("Tomorrow", "2026-11-12"), task("Day after", "2026-11-13")] : [],
+      l.googleId === "home" ? [task("Due 11th", "2026-11-11"), task("Due 12th", "2026-11-12"), task("Due 13th", "2026-11-13")] : [],
     );
     const scope = await started();
-    expect(titles(scope.getState($tasks))).toEqual(["Today", "Tomorrow"]);
+    expect(titles(scope.getState($tasks))).toEqual(["Due 11th", "Due 12th"]);
     vi.mocked(listDueTasks).mockClear();
     await allSettled(minuteTicked, { scope, params: new Date(2026, 10, 12, 0, 1) });
     expect(vi.mocked(listDueTasks).mock.calls.map(([l, lastDay]) => [l.googleId, lastDay])).toEqual([
       ["home", "2026-11-13"],
       ["work", "2026-11-13"],
     ]);
-    expect(titles(scope.getState($tasks))).toEqual(["Today", "Tomorrow", "Day after"]);
+    expect(titles(scope.getState($tasks))).toEqual(["Due 11th", "Due 12th", "Due 13th"]);
   });
 
   it("are cleared when the last account with tasks signs out and another account stays", async () => {
