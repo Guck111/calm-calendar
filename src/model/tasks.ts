@@ -389,10 +389,10 @@ $requestId.on(readDropped, (id) => id + 1);
 
 /** A read asked while held, or dropped by a change: it goes once nothing holds it. After a deletion the list
  *  is read again too: Google decides what happened to subtasks, and a clearing that stopped halfway shows
- *  what is left */
+ *  what is left. So is it after a sign-out, which empties the list: the accounts with tasks may be the same */
 const $readWaiting = createStore(false)
   .on(sample({ clock: readAsked, source: $readHeld, filter: Boolean }), () => true)
-  .on([readDropped, deleteTaskFx, clearCompletedFx], () => true)
+  .on([readDropped, deleteTaskFx, clearCompletedFx, signOutFx], () => true)
   .reset(fetchTasksFx);
 
 sample({ clock: $readHeld.updates, source: $readWaiting, filter: (waiting, held) => waiting && !held, target: readResumed });

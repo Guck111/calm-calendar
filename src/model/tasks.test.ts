@@ -152,6 +152,13 @@ describe("loading", () => {
     expect(scope.getState($taskLists)).toEqual([]);
   });
 
+  it("signing out of an account without tasks shows the tasks of the others again", async () => {
+    const accounts = [me, work];
+    const scope = await started([[signOutFx, async () => void accounts.pop()]], accounts);
+    await allSettled(signOutFx, { scope, params: WORK });
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
+  });
+
   it("a failure says why and keeps what was on screen", async () => {
     let calls = 0;
     const scope = await started([
