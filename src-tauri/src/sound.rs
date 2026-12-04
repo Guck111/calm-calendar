@@ -434,10 +434,10 @@ pub async fn pick_file(app: &AppHandle, window: &WebviewWindow) -> Option<PathBu
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    const ALL: [Sound; 6] = [Sound::Off, Sound::Windows, Sound::Chime, Sound::Bell, Sound::Marimba, Sound::Custom];
+    pub(crate) const ALL: [Sound; 6] = [Sound::Off, Sound::Windows, Sound::Chime, Sound::Bell, Sound::Marimba, Sound::Custom];
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("calm-calendar-sound-{name}-{}", std::process::id()));
