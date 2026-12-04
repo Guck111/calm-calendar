@@ -12,7 +12,7 @@ import { isJoinable } from "../shared/lib/meeting";
 import { cx } from "../ui/Button";
 import { Video } from "../ui/icons";
 import { EVENT_COLORS } from "../shared/lib/colors";
-import { $colors, $loading, $now, $signedIn, $status, $tasks, $upcoming, minuteTicked, refreshRequested, tasksRefreshRequested, widgetStarted } from "../widget/model";
+import { $colors, $loading, $now, $signedIn, $status, $tasks, $upcoming, authChanged, minuteTicked, refreshRequested, tasksRefreshRequested, widgetStarted } from "../widget/model";
 import { DueTasks, TaskError } from "../widget/DueTasks";
 import { agendaDays, isNow, isPast } from "./agenda";
 import s from "./Agenda.module.css";
@@ -32,7 +32,7 @@ const when = (e: CalendarEvent, day: Date): string => {
 };
 
 export const AgendaWindow = () => {
-  const [start, tick, refresh, refreshTasks] = useUnit([widgetStarted, minuteTicked, refreshRequested, tasksRefreshRequested]);
+  const [start, tick, refresh, onAuth, refreshTasks] = useUnit([widgetStarted, minuteTicked, refreshRequested, authChanged, tasksRefreshRequested]);
   const [status, signedIn, now, events, colors, loading, tasks] = useUnit([$status, $signedIn, $now, $upcoming, $colors, $loading, $tasks]);
 
   useEffect(() => {
@@ -43,6 +43,7 @@ export const AgendaWindow = () => {
       refresh();
     });
     const offEvents = subscribe("events-changed", () => refresh());
+    const offAuth = subscribe("auth-changed", () => onAuth());
     const offTasks = subscribe("tasks-changed", () => refreshTasks());
     const timer = window.setInterval(() => tick(new Date()), 30_000);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
@@ -50,11 +51,12 @@ export const AgendaWindow = () => {
     return () => {
       offShown();
       offEvents();
+      offAuth();
       offTasks();
       window.clearInterval(timer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [start, tick, refresh, refreshTasks]);
+  }, [start, tick, refresh, onAuth, refreshTasks]);
 
   const color = (e: CalendarEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
