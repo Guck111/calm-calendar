@@ -175,7 +175,6 @@ export const bn: Dict = {
     conflict: (list: string) => `একই সময়ে: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "এখানে আপনার টাস্ক দেখতে Google Tasks-এর অনুমতি দিন।",
     drive: "এই কম্পিউটার থেকে ফাইল যুক্ত করতে সেটি আপনার Google Drive-এ সংরক্ষণের অনুমতি দিন।",
     freebusy: "অতিথিরা কখন ব্যস্ত তা দেখতে Google Calendar-এ ব্যস্ততা যাচাইয়ের অনুমতি দিন।",

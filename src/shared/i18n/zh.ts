@@ -171,7 +171,6 @@ export const zh: Dict = {
     conflict: (list: string) => `时间冲突：${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "要在这里查看任务，请授予 Google Tasks 的访问权限。",
     drive: "要附加这台电脑上的文件，请允许将它保存到你的 Google 云端硬盘。",
     freebusy: "要查看邀请对象何时有安排，请允许在 Google 日历中查询忙闲状态。",

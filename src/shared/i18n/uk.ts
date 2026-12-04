@@ -199,7 +199,6 @@ export const uk: Dict = {
     conflict: (list: string) => `Перетинається з: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "Щоб бачити тут завдання, надайте доступ до Google Завдань.",
     drive: "Щоб прикріпити файл з комп’ютера, дозвольте зберігати його на вашому Google Диску.",
     freebusy: "Щоб бачити, коли гості зайняті, дозвольте перевіряти зайнятість у Google Календарі.",

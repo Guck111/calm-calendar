@@ -202,7 +202,6 @@ export const ru = {
     conflict: (list: string) => `Пересекается с: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "Чтобы видеть здесь задачи, дайте доступ к Google Задачам.",
     drive: "Чтобы прикрепить файл с компьютера, разрешите сохранять его на ваш Google Диск.",
     freebusy: "Чтобы видеть, когда гости заняты, разрешите проверять занятость в Google Календаре.",
