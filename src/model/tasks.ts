@@ -107,9 +107,15 @@ const tasksFailed = sample({
   fn: (_, { error }) => error,
 });
 
+/** the account signed out, or null when every account did; a failed sign-out leaves the account */
+const accountGone = signOutFx.done.map(({ params }) => params || null);
+/** a sign-out takes off what belongs to that account; the rest stays until the read after it */
+const isGone = (x: { account: string }, gone: string | null) => gone === null || x.account === gone;
+
 export const $taskLists = createStore<TaskList[]>([])
   .on(tasksLoaded, (_, r) => r.lists)
-  .reset([signOutFx.finally, tasksEmptied]);
+  .on(accountGone, (lists, gone) => lists.filter((x) => !isGone(x, gone)))
+  .reset(tasksEmptied);
 
 /** the task is replaced or put back: the screen was changed before Google answered */
 const taskSet = createEvent<Task>();
@@ -129,7 +135,14 @@ export const $tasks = createStore<Task[]>([])
     for (const { task, index } of removed) next.splice(Math.min(index, next.length), 0, task);
     return next;
   })
-  .reset([signOutFx.finally, tasksEmptied]);
+  .reset(tasksEmptied);
+
+sample({
+  clock: accountGone,
+  source: $tasks,
+  fn: (tasks, gone) => tasks.filter((x) => isGone(x, gone)).map((x) => x.key),
+  target: tasksRemoved,
+});
 
 /** why the tasks could not be read; a failed change goes to the error bar instead */
 export const $tasksError = createStore<string | null>(null)
@@ -150,15 +163,16 @@ export const $gridTasks = combine($tasks, $taskListVisibility, (tasks, visibilit
   tasks.filter((x) => x.due !== undefined && visibility[x.listId] !== false),
 );
 
+const closedIfRemoved = (key: string | null, removed: string[]) => (key !== null && removed.includes(key) ? null : key);
+
 export const $newSubtaskOf = createStore<string | null>(null)
   .on(subtaskStarted, (_, key) => key)
   .on(taskOpened, () => null)
-  .reset(signOutFx.finally);
+  .on(tasksRemoved, closedIfRemoved);
 
 export const $openTask = createStore<string | null>(null)
   .on(taskOpened, (_, key) => key)
-  .on(tasksRemoved, (open, keys) => (open !== null && keys.includes(open) ? null : open))
-  .reset(signOutFx.finally);
+  .on(tasksRemoved, closedIfRemoved);
 
 // --- reading ---
 
@@ -169,8 +183,9 @@ sample({ clock: tasksFailed, filter: (e) => e.kind === "not_signed_in", target: 
 // --- changing ---
 
 /** Each change of a task gets a number. Google's answer to a change is used only while no newer change
- *  of the same task was made: otherwise the answer to the first tick would undo the second */
-const $versions = createStore<Record<string, number>>({}).reset(signOutFx.finally);
+ *  of the same task was made: otherwise the answer to the first tick would undo the second.
+ *  This and what waits for Google's answers below outlive a sign-out: the tasks of the other accounts stay */
+const $versions = createStore<Record<string, number>>({});
 const versionBumped = createEvent<string>();
 $versions.on(versionBumped, (v, key) => ({ ...v, [key]: (v[key] ?? 0) + 1 }));
 
@@ -185,20 +200,17 @@ const withoutOne = (all: Record<string, number>, key: string) => {
  *  is on its way waits for the change's answer, which also carries the whole task */
 const $saving = createStore<Record<string, number>>({})
   .on(patchTaskFx, (all, { task }) => withOne(all, task.key))
-  .on(patchTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key))
-  .reset(signOutFx.finally);
+  .on(patchTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key));
 const $moving = createStore<Record<string, number>>({})
   .on(moveTaskFx, (all, { task }) => withOne(all, task.key))
-  .on(moveTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key))
-  .reset(signOutFx.finally);
+  .on(moveTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key));
 /** tasks that cannot be ticked or edited until Google answers their move */
 export const $movingTasks = $moving.map((all) => Object.keys(all));
 /** the tasks a move on its way goes under or after: Google needs them until it answers */
 const anchorsOf = ({ task, place }: Move) => [place.parent, place.previous].flatMap((id) => (id ? [taskKey(task.listId, id)] : []));
 const $moveAnchors = createStore<Record<string, number>>({})
   .on(moveTaskFx, (all, move) => anchorsOf(move).reduce(withOne, all))
-  .on(moveTaskFx.finally, (all, { params }) => anchorsOf(params).reduce(withoutOne, all))
-  .reset(signOutFx.finally);
+  .on(moveTaskFx.finally, (all, { params }) => anchorsOf(params).reduce(withoutOne, all));
 
 /** only what really differs from the task, with the title trimmed; an empty title is not a change */
 const realChanges = (task: Task, changes: TaskChanges): TaskChanges => {
@@ -318,8 +330,7 @@ const $movesAfterSave = createStore<Record<string, MoveAsked>>({})
   .on(moveStarted, (all, { key }) => {
     const { [key]: _, ...rest } = all;
     return rest;
-  })
-  .reset(signOutFx.finally);
+  });
 
 const moving = sample({
   clock: moveStarted,
@@ -442,7 +453,9 @@ sample({ clock: [moveTaskFx.finally, createTaskFx.finally], source: $waitingDele
 
 const $removals = createStore<Record<string, Removal["removed"]>>({})
   .on(removal, (all, r) => ({ ...all, [r.task.key]: r.removed }))
-  .reset(signOutFx.finally);
+  .on(accountGone, (all, gone) =>
+    Object.fromEntries(Object.entries(all).filter(([, removed]) => !isGone(removed[0].task, gone))),
+  );
 
 sample({ clock: removal, fn: (r) => r.removed.map((x) => x.task.key), target: tasksRemoved });
 sample({ clock: removal, fn: (r) => r.task, target: deleteTaskFx });
