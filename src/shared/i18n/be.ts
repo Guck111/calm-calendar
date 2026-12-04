@@ -199,7 +199,6 @@ export const be: Dict = {
     conflict: (list: string) => `Перасякаецца з: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "Каб бачыць тут задачы, дайце доступ да Google Задач.",
     drive: "Каб прымацаваць файл з камп’ютара, дазвольце захоўваць яго на вашым Google Дыску.",
     freebusy: "Каб бачыць, калі госці занятыя, дазвольце правяраць занятасць у Google Календары.",

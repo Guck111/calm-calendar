@@ -179,7 +179,6 @@ export const de: Dict = {
     conflict: (list: string) => `Überschneidet sich mit: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "Um deine Aufgaben hier zu sehen, erlaube den Zugriff auf Google Tasks.",
     drive: "Um eine Datei von diesem Computer anzuhängen, erlaube das Speichern in deinem Google Drive.",
     freebusy: "Um zu sehen, wann Gäste beschäftigt sind, erlaube die Abfrage der Verfügbarkeit im Google Kalender.",

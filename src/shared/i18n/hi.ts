@@ -174,7 +174,6 @@ export const hi: Dict = {
     conflict: (list: string) => `इससे टकराता है: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "यहाँ अपने टास्क देखने के लिए Google Tasks की अनुमति दें।",
     drive: "इस कंप्यूटर से फ़ाइल जोड़ने के लिए उसे अपने Google Drive में सहेजने की अनुमति दें।",
     freebusy: "मेहमान कब व्यस्त हैं यह देखने के लिए Google Calendar में उपलब्धता जाँचने की अनुमति दें।",

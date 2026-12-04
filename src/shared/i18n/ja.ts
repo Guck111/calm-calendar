@@ -171,7 +171,6 @@ export const ja: Dict = {
     conflict: (list: string) => `時間が重複: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "ここにタスクを表示するには、Google ToDo リストへのアクセスを許可してください。",
     drive: "このパソコンのファイルを添付するには、Google ドライブへの保存を許可してください。",
     freebusy: "ゲストの予定の有無を表示するには、Google カレンダーでの空き時間の確認を許可してください。",

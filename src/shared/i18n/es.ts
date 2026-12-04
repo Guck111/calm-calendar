@@ -179,7 +179,6 @@ export const es: Dict = {
     conflict: (list: string) => `Coincide con: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "Para ver tus tareas aquí, da acceso a Google Tasks.",
     drive: "Para adjuntar un archivo de este equipo, permite guardarlo en tu Google Drive.",
     freebusy: "Para ver cuándo están ocupados los invitados, permite consultar la disponibilidad en Google Calendar.",

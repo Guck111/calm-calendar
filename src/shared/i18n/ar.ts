@@ -196,7 +196,6 @@ export const ar: Dict = {
     conflict: (list: string) => `يتعارض مع: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "لعرض مهامك هنا، امنح الوصول إلى مهام Google.",
     drive: "لإرفاق ملف من هذا الحاسوب، اسمح بحفظه في Google Drive الخاص بك.",
     freebusy: "لمعرفة متى يكون المدعوّون مشغولين، اسمح بالتحقق من التوفر في تقويم Google.",

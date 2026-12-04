@@ -179,7 +179,6 @@ export const fr: Dict = {
     conflict: (list: string) => `Chevauche : ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "Pour voir vos tâches ici, autorisez l’accès à Google Tasks.",
     drive: "Pour joindre un fichier de cet ordinateur, autorisez son enregistrement dans votre Google Drive.",
     freebusy: "Pour voir quand les invités sont occupés, autorisez la consultation des disponibilités dans Google Agenda.",
