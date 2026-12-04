@@ -18,6 +18,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - A meeting that two of your accounts are invited to is shown once in the desktop widget and the tray agenda, as in the calendar. Before, it was there twice.
+- A meeting that two of your accounts are invited to reminds you once, and the hard-to-miss alert shows it once. Before, each account reminded of it. When the two invitations ask for different reminder times, you are reminded at each of them.
 - Join opens a Google Meet call in the Google account of the event. Before, the browser opened it in its first signed-in Google account, which could be another one.
 - A task you have just ticked or changed no longer jumps back for a moment, and a task you have just added no longer disappears until the next update, when the tasks are read again before Google has answered.
 - Signing out of an account that has no access to tasks no longer empties the task panel and the tasks in the calendar until the next update.

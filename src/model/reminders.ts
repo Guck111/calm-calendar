@@ -6,6 +6,7 @@ import { inTauri } from "../shared/api/bus";
 import { listEvents } from "../shared/api/calendar";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { daysBetween, formatTime } from "../shared/lib/date";
+import { meetingKey } from "../shared/lib/shared-meetings";
 import { $signedIn, signOutFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
 import { reloadRequested } from "./events";
@@ -47,20 +48,39 @@ export const buildReminders = (
   now: Date,
 ): Reminder[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
-  return events.flatMap((e) => {
-    // all-day events have their own defaults that the API doesn't return — take only explicit ones
-    const minutes =
-      e.reminders === "default" || e.reminders === undefined
-        ? e.allDay
-          ? []
-          : (defaults.get(e.calendarId) ?? [])
-        : e.reminders;
+  // all-day events have their own defaults that the API doesn't return — take only explicit ones
+  const minutesOf = (e: CalendarEvent) =>
+    e.reminders === "default" || e.reminders === undefined ? (e.allDay ? [] : (defaults.get(e.calendarId) ?? [])) : e.reminders;
+  return oneCopyPerMeeting(events, minutesOf).flatMap(({ event: e, minutes }) => {
     return [...new Set(minutes)].flatMap((m) => {
       const at = e.start.getTime() - m * 60_000;
       if (at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
       return [reminder(e, m, `${e.key}\u0000${e.start.getTime()}\u0000${m}`)];
     });
   });
+};
+
+type Timed = { event: CalendarEvent; minutes: number[] };
+
+/** One meeting two accounts were invited to comes as a copy per account: remind of it once, as the event of its
+ *  first copy, at every time any copy asks for, and while Windows is quiet if any copy is marked so. Copies in two
+ *  calendars of one account stay apart, as in the calendar */
+const oneCopyPerMeeting = (events: CalendarEvent[], minutesOf: (e: CalendarEvent) => number[]): Timed[] => {
+  const firsts = new Map<string, CalendarEvent>();
+  const copies = new Map<CalendarEvent, CalendarEvent[]>();
+  for (const e of events) {
+    const key = meetingKey(e);
+    const first = e.iCalUID ? firsts.get(key) : undefined;
+    if (first && first.account !== e.account) copies.get(first)!.push(e);
+    else {
+      if (!first) firsts.set(key, e);
+      copies.set(e, [e]);
+    }
+  }
+  return [...copies].map(([e, all]) => ({
+    event: { ...e, remindInQuiet: all.some((c) => c.remindInQuiet) },
+    minutes: all.flatMap(minutesOf),
+  }));
 };
 
 const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
@@ -89,7 +109,7 @@ export const ALERT_BEFORE_MS = 60_000;
 export type Alert = Omit<Reminder, "joinLabel">;
 
 export const buildAlerts = (events: CalendarEvent[], now: Date): Alert[] =>
-  events.flatMap((e) => {
+  oneCopyPerMeeting(events, () => []).flatMap(({ event: e }) => {
     const at = e.start.getTime() - ALERT_BEFORE_MS;
     if (e.allDay || at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
     const { joinLabel: _, ...alert } = reminder(e, ALERT_BEFORE_MS / 60_000, `${e.key}\u0000${e.start.getTime()}\u0000alert`);

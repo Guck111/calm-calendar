@@ -3,7 +3,7 @@
 import type { CalendarEvent } from "../api/types";
 
 /** series occurrences share an iCalUID, so they are also told apart by start */
-const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
+export const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
 
 /**
  * @param events events of all calendars in account order
