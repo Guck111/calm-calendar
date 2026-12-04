@@ -50,10 +50,10 @@ import {
   monthShifted,
   refreshRequested,
   tasksRefreshRequested,
-  VISIBILITY_KEY,
   widgetStarted,
 } from "./model";
 import { DueTasks, TaskError } from "./DueTasks";
+import { VISIBILITY_KEY } from "../shared/api/load";
 import { TASK_VISIBILITY_KEY } from "../shared/api/tasks";
 import s from "./Widget.module.css";
 

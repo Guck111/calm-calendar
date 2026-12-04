@@ -1,0 +1,92 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { listEvents } from "./calendar";
+import { composeCalendars, loadEvents } from "./load";
+import type { AppError, Calendar, CalendarEvent } from "./types";
+
+vi.mock("./calendar", async (original) => ({
+  ...(await original<typeof import("./calendar")>()),
+  listEvents: vi.fn(),
+}));
+
+const events = vi.mocked(listEvents);
+afterEach(() => vi.clearAllMocks());
+
+const range = { start: new Date(2026, 10, 9), end: new Date(2026, 10, 16) };
+const cal = (id: string, account: string, over: Partial<Calendar> = {}): Calendar => ({
+  id, googleId: id, account, name: id, color: "#000", textColor: "#fff", accessRole: "owner", primary: false,
+  selected: true, defaultReminders: [], ...over,
+});
+const ev = (key: string, calendarId: string, account: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
+  key, id: key, calendarId, account, title: key, start: new Date(2026, 10, 10, 9), end: new Date(2026, 10, 10, 10),
+  allDay: false, recurring: false, ...over,
+});
+const error = (kind: AppError["kind"], message: string = kind): AppError => ({ kind, message });
+
+describe("events of several calendars", () => {
+  it("come from every calendar for the same range, in calendar order", async () => {
+    events.mockImplementation(async (id) => [ev(`from ${id}`, id, "me@x")]);
+    const loaded = await loadEvents([cal("work", "me@x"), cal("home", "me@x")], range);
+    expect(events.mock.calls).toEqual([["work", range], ["home", range]]);
+    expect(loaded).toEqual({ events: [ev("from work", "work", "me@x"), ev("from home", "home", "me@x")], failed: [], lost: false });
+  });
+
+  it("show a meeting both accounts were invited to once, the copy that can be edited", async () => {
+    events.mockImplementation(async (id) =>
+      id === "guest"
+        ? [ev("guest copy", "guest", "a@x", { iCalUID: "meeting" })]
+        : [ev("own copy", "own", "b@x", { iCalUID: "meeting" }), ev("alone", "own", "b@x")],
+    );
+    const loaded = await loadEvents([cal("guest", "a@x", { accessRole: "reader" }), cal("own", "b@x")], range);
+    expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: ["guest"] }), ev("alone", "own", "b@x")]);
+  });
+
+  it("keep the calendars that answered and name the ones that did not", async () => {
+    events.mockImplementation(async (id) => {
+      if (id === "team") throw error("network");
+      return [ev("kept", id, "me@x")];
+    });
+    const loaded = await loadEvents([cal("work", "me@x"), cal("team", "me@x", { name: "Team" })], range);
+    expect(loaded).toEqual({ events: [ev("kept", "work", "me@x")], failed: ["Team"], lost: false });
+  });
+
+  it("tell when a calendar failed because its account is no longer signed in", async () => {
+    events.mockImplementation(async (id) => {
+      if (id === "old") throw error("not_signed_in");
+      return [];
+    });
+    expect((await loadEvents([cal("work", "me@x"), cal("old", "old@x")], range)).lost).toBe(true);
+  });
+
+  it("fail with the first error when no calendar answered", async () => {
+    events.mockImplementation(async (id) => {
+      throw error(id === "work" ? "network" : "google", `${id} failed`);
+    });
+    await expect(loadEvents([cal("work", "me@x"), cal("team", "me@x")], range)).rejects.toEqual(error("network", "work failed"));
+  });
+
+  it("turn a failure that is not an app error into one", async () => {
+    events.mockRejectedValue(new Error("boom"));
+    await expect(loadEvents([cal("work", "me@x")], range)).rejects.toMatchObject({ kind: "other", message: "boom" });
+  });
+
+  it("are an empty list without calendars", async () => {
+    expect(await loadEvents([], range)).toEqual({ events: [], failed: [], lost: false });
+    expect(events).not.toHaveBeenCalled();
+  });
+});
+
+describe("calendars of a window", () => {
+  const feed = { id: "feed", url: "https://a.test/a.ics", name: "Sport", color: "#123456" };
+
+  it("are Google's, then the holiday calendar, then the subscriptions", () => {
+    const google = [cal("work", "me@x")];
+    const holiday = cal("holidays", "me@x", { holiday: true });
+    const list = composeCalendars(google, holiday, [feed]);
+    expect(list.map((c) => c.googleId)).toEqual(["work", "holidays", "feed"]);
+    expect(list[2]).toMatchObject({ feed: true, name: "Sport", color: "#123456", account: "ics" });
+  });
+
+  it("have no holiday calendar when there is none", () => {
+    expect(composeCalendars([cal("work", "me@x")], null, []).map((c) => c.googleId)).toEqual(["work"]);
+  });
+});
