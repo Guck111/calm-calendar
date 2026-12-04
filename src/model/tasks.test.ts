@@ -90,6 +90,24 @@ const heldReads = (shown: Task[] = [bank, rent, tap]) => {
   return { reads, handler: [fetchTasksFx, read] };
 };
 
+/** every read answers at once; asked keeps whose tasks each read was for */
+const countedReads = () => {
+  const asked: string[][] = [];
+  const read = async ({ accounts, id }: { accounts: string[]; id: number }) => {
+    asked.push(accounts);
+    return { lists: [mine, home], tasks: [bank, rent, tap], failed: [], id };
+  };
+  return { asked, handler: [fetchTasksFx, read] };
+};
+
+/** the accounts are `before` until signedOut(), `after` from then on. The same answers every time: a new list
+ *  of accounts would start the reading of calendars again */
+const statusAround = (before: Account[], after: Account[]) => {
+  const answers = { before: { clientSource: "file" as const, accounts: before }, after: { clientSource: "file" as const, accounts: after } };
+  let out = false;
+  return { signedOut: () => void (out = true), handler: [fetchStatusFx, async () => (out ? answers.after : answers.before)] };
+};
+
 const nextTurn = () => new Promise((done) => setTimeout(done, 0));
 
 const titles = (scope: Scope) => scope.getState($tasks).map((t) => t.title);
@@ -137,19 +155,65 @@ describe("loading", () => {
     expect(titles(scope)).toEqual(["fresh"]);
   });
 
-  it("signing out empties the panel, and an answer still on the way stays out", async () => {
-    const pending = deferred<unknown>();
-    let calls = 0;
-    const scope = await started([
-      [fetchTasksFx, ({ id }: { id: number }) => (++calls === 1 ? Promise.resolve({ lists: [mine], tasks: [bank], failed: [], id }) : pending.promise)],
-      [signOutFx, async () => undefined],
-    ]);
-    const request = allSettled(tasksRequested, { scope });
-    const signOut = allSettled(signOutFx, { scope, params: undefined });
-    pending.resolve({ lists: [mine], tasks: [bank], failed: [], id: 2 });
-    await Promise.all([request, signOut]);
+  it("signing out of every account empties the panel, and nothing is read after", async () => {
+    const status = statusAround([me], []);
+    const { asked, handler } = countedReads();
+    const scope = await started([handler, status.handler, [signOutFx, async () => status.signedOut()]]);
+    await allSettled(signOutFx, { scope, params: undefined });
     expect(scope.getState($tasks)).toEqual([]);
     expect(scope.getState($taskLists)).toEqual([]);
+    expect(asked).toEqual([[ME]]);
+  });
+
+  it("an answer on its way at a sign-out stays out, also before the accounts are known; the read after shows", async () => {
+    const other: Account = { email: "other@gmail.com", signedIn: true, features: ["tasks"] };
+    const before = { clientSource: "file" as const, accounts: [me, other] };
+    const after = { clientSource: "file" as const, accounts: [me] };
+    const learned = deferred<typeof after>();
+    let out = false;
+    const { reads, handler } = heldReads();
+    const scope = await started([
+      handler,
+      [fetchStatusFx, () => (out ? learned.promise : Promise.resolve(before))],
+      [signOutFx, async () => void (out = true)],
+    ]);
+    const request = allSettled(tasksRequested, { scope });
+    await nextTurn();
+    const signOut = allSettled(signOutFx, { scope, params: other.email });
+    await nextTurn();
+    reads[0]([task("stale")]);
+    await nextTurn();
+    expect(titles(scope)).toEqual([]);
+    learned.resolve(after);
+    await nextTurn();
+    expect(reads).toHaveLength(2);
+    reads[1]([rent]);
+    await Promise.all([request, signOut]);
+    expect(titles(scope)).toEqual(["rent"]);
+  });
+
+  it("signing out of an account without tasks reads the tasks of the others again", async () => {
+    const status = statusAround([me, work], [me]);
+    const { asked, handler } = countedReads();
+    const scope = await started([handler, status.handler, [signOutFx, async () => status.signedOut()]]);
+    await allSettled(signOutFx, { scope, params: WORK });
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
+    expect(asked).toEqual([[ME], [ME]]);
+  });
+
+  it("signing out of one of two accounts with tasks reads once, for the one left", async () => {
+    const other: Account = { email: "other@gmail.com", signedIn: true, features: ["tasks"] };
+    const status = statusAround([me, other], [me]);
+    const { asked, handler } = countedReads();
+    const scope = await started([handler, status.handler, [signOutFx, async () => status.signedOut()]]);
+    await allSettled(signOutFx, { scope, params: other.email });
+    expect(asked).toEqual([[ME, other.email], [ME]]);
+  });
+
+  it("a sign-out that failed shows the tasks again", async () => {
+    const scope = await started([[signOutFx, () => Promise.reject({ kind: "io", message: "Couldn't sign out" })]], [me, work]);
+    await allSettled(signOutFx, { scope, params: WORK });
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
   });
 
   it("a failure says why and keeps what was on screen", async () => {
