@@ -4,8 +4,10 @@ import { t } from "../shared/i18n";
 import { createEffect, createStore, sample } from "effector";
 import { inTauri } from "../shared/api/bus";
 import { listEvents } from "../shared/api/calendar";
+import { canWrite } from "../shared/api/load";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { daysBetween, formatTime } from "../shared/lib/date";
+import { sharedCopies } from "../shared/lib/shared-meetings";
 import { $signedIn, signOutFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
 import { reloadRequested } from "./events";
@@ -48,18 +50,31 @@ export const buildReminders = (
 ): Reminder[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
   return events.flatMap((e) => {
-    // all-day events have their own defaults that the API doesn't return — take only explicit ones
-    const minutes =
-      e.reminders === "default" || e.reminders === undefined
-        ? e.allDay
-          ? []
-          : (defaults.get(e.calendarId) ?? [])
-        : e.reminders;
-    return [...new Set(minutes)].flatMap((m) => {
+    return [...new Set(minutesOf(e, defaults))].flatMap((m) => {
       const at = e.start.getTime() - m * 60_000;
       if (at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
       return [reminder(e, m, `${e.key}\u0000${e.start.getTime()}\u0000${m}`)];
     });
+  });
+};
+
+// all-day events have their own defaults that the API doesn't return — take only explicit ones
+const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] =>
+  e.reminders === "default" || e.reminders === undefined ? (e.allDay ? [] : (defaults.get(e.calendarId) ?? [])) : e.reminders;
+
+/** One meeting two accounts were invited to comes as a copy per account: remind of it once, as the copy the calendar
+ *  shows, at every time any copy asks for, and while Windows is quiet if any copy is marked so */
+export const remindedOnce = (
+  events: CalendarEvent[],
+  calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole">[],
+): CalendarEvent[] => {
+  const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
+  const kept = sharedCopies(events, new Set(calendars.filter(canWrite).map((c) => c.id)));
+  const hidden = new Set([...kept.values()].flat());
+  return events.flatMap((e) => {
+    if (hidden.has(e)) return [];
+    const all = [e, ...(kept.get(e) ?? [])];
+    return [{ ...e, reminders: all.flatMap((c) => minutesOf(c, defaults)), remindInQuiet: all.some((c) => c.remindInQuiet) }];
   });
 };
 
@@ -122,9 +137,10 @@ export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(
 /** the schedule goes to Rust as a whole and replaces the previous one */
 export const sendRemindersFx = createEffect(async ({ events, calendars }: { events: CalendarEvent[]; calendars: Calendar[] }) => {
   const now = new Date();
-  const items = buildReminders(events, calendars, now);
+  const once = remindedOnce(events, calendars);
+  const items = buildReminders(once, calendars, now);
   const payload = items.map(forRust);
-  const alerts = buildAlerts(events, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
+  const alerts = buildAlerts(once, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
   if (inTauri) await invoke("schedule_reminders", { items: [...payload, ...alerts] });
   return items.length;
 });
