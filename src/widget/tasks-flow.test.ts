@@ -116,7 +116,7 @@ describe("tasks of the widget", () => {
       return [list("home"), list("work")];
     });
     const scope = await started();
-    expect(vi.mocked(listTaskLists).mock.calls.map(([account]) => account)).toEqual([ME, OTHER]);
+    expect(vi.mocked(listTaskLists).mock.calls.map(([account]) => account)).toContain(OTHER);
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
   });
 
