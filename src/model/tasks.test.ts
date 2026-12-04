@@ -469,6 +469,26 @@ describe("subtasks", () => {
     expect(deleted).toEqual([]);
   });
 
+  it("a task a move on its way goes out after, or goes after under its task, is not deleted until Google answers", async () => {
+    for (const [key, to, removed] of [
+      ["mine child", "out", "mine second"],
+      ["mine third", "in", "mine child"],
+    ] as const) {
+      const answer = deferred<Task>();
+      const deleted: string[] = [];
+      const scope = await withList([
+        [moveTaskFx, () => answer.promise],
+        [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+      ]);
+      const all = [allSettled(taskMoved, { scope, params: { key, to } }), allSettled(taskDeleted, { scope, params: removed })];
+      await nextTurn();
+      expect(deleted).toEqual([]);
+      expect(scope.getState($tasks).some((x) => x.key === removed)).toBe(true);
+      answer.resolve(byId(scope, key.slice(5))!);
+      await Promise.all(all);
+    }
+  });
+
   it("a subtask Google has not saved yet: its task stays on top, and a task moved beside it goes first", async () => {
     const created = deferred<Task>();
     const asked: unknown[] = [];
@@ -648,7 +668,7 @@ describe("reading while changes wait for Google: more cases", () => {
     }
   });
 
-  it("a move waiting for a change's answer counts as a change: the list is read once, after the move's answer", async () => {
+  it("a move asked while a change of the task is on its way: the list is read once, after the move's answer", async () => {
     const zooFirst = task("zoo", { position: "a" });
     const { reads, handler } = heldReads([zooFirst, bank, rent, tap]);
     const saved = deferred<Task>();
@@ -702,6 +722,31 @@ describe("reading while changes wait for Google: more cases", () => {
     expect(reads).toHaveLength(1);
     reads[0]([bank, rent, tap]);
     await Promise.all([read, signOut]);
+  });
+
+  it("a read asked while the only account signs out does not go for that account", async () => {
+    const { reads, handler } = heldReads();
+    const signedOut = deferred<void>();
+    // the same answers every time: a new list of accounts would start the reading of calendars again
+    const before = { clientSource: "file" as const, accounts: [me] };
+    const after = { clientSource: "file" as const, accounts: [] as Account[] };
+    const learned = deferred<typeof after>();
+    let out = false;
+    const scope = await started([
+      handler,
+      [signOutFx, () => signedOut.promise],
+      [fetchStatusFx, () => (out ? learned.promise : Promise.resolve(before))],
+    ]);
+    const signOut = allSettled(signOutFx, { scope, params: ME });
+    const read = allSettled(tasksRequested, { scope });
+    await nextTurn();
+    out = true;
+    signedOut.resolve();
+    await nextTurn();
+    expect(reads).toHaveLength(0);
+    learned.resolve(after);
+    await Promise.all([read, signOut]);
+    expect(reads).toHaveLength(0);
   });
 
   it("the read after a deletion is not lost when another account signs out meanwhile", async () => {

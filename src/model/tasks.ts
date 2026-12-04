@@ -193,6 +193,12 @@ const $moving = createStore<Record<string, number>>({})
   .reset(signOutFx.finally);
 /** tasks that cannot be ticked or edited until Google answers their move */
 export const $movingTasks = $moving.map((all) => Object.keys(all));
+/** the tasks a move on its way goes under or after: Google needs them until it answers */
+const anchorsOf = ({ task, place }: Move) => [place.parent, place.previous].flatMap((id) => (id ? [taskKey(task.listId, id)] : []));
+const $moveAnchors = createStore<Record<string, number>>({})
+  .on(moveTaskFx, (all, move) => anchorsOf(move).reduce(withOne, all))
+  .on(moveTaskFx.finally, (all, { params }) => anchorsOf(params).reduce(withoutOne, all))
+  .reset(signOutFx.finally);
 
 /** only what really differs from the task, with the title trimmed; an empty title is not a change */
 const realChanges = (task: Task, changes: TaskChanges): TaskChanges => {
@@ -352,12 +358,12 @@ sample({ clock: moveTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), t
 
 // A read while a change waits for Google could bring the list as it was before the change, so it is not
 // started then, and one already on its way is dropped. The tasks are read once after the last answer.
-// A move waiting for a change's answer is a change too. Nor is anything read while signing out or while the
-// accounts are being learned: the read waits until it knows whose tasks to read
+// Nor is anything read while signing out or while the accounts are being learned: the read waits until it
+// knows whose tasks to read
 const changeFxs = [patchTaskFx, createTaskFx, moveTaskFx, deleteTaskFx, clearCompletedFx];
-/** changes sent to Google and not answered yet, or waiting to be sent */
+/** changes sent to Google and not answered yet */
 const $changing = combine(
-  [...changeFxs.map((fx) => fx.inFlight), $movesAfterSave.map((all) => Object.keys(all).length)],
+  changeFxs.map((fx) => fx.inFlight),
   (counts) => counts.reduce((sum, n) => sum + n, 0),
 );
 /** a read now could bring the list before a change, or ask for an account that has just signed out */
@@ -395,18 +401,18 @@ sample({ clock: $readHeld.updates, source: $readWaiting, filter: (waiting, held)
 
 type Removal = { task: Task; removed: { task: Task; index: number }[] };
 
-/** a task goes with its subtasks: Google deletes them too. A task being moved, or one a task is being moved
- *  under, stays until Google answers the move */
+/** a task goes with its subtasks: Google deletes them too. A task being moved, or one a move goes under or
+ *  after, stays until Google answers the move */
 const removal = sample({
   clock: taskDeleted,
-  source: { tasks: $tasks, moving: $moving },
-  fn: ({ tasks, moving }, key): Removal | null => {
+  source: { tasks: $tasks, moving: $moving, anchors: $moveAnchors },
+  fn: ({ tasks, moving, anchors }, key): Removal | null => {
     const task = tasks.find((x) => x.key === key);
     if (!task || isTemp(task)) return null;
     const removed = tasks
       .map((x, index) => ({ task: x, index }))
       .filter(({ task: x }) => x.key === key || (x.listId === task.listId && x.parent === task.id));
-    return removed.some(({ task: x }) => moving[x.key]) ? null : { task, removed };
+    return removed.some(({ task: x }) => moving[x.key] || anchors[x.key]) ? null : { task, removed };
   },
 }).filterMap((r) => r ?? undefined);
 
