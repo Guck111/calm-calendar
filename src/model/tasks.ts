@@ -107,15 +107,14 @@ const tasksFailed = sample({
   fn: (_, { error }) => error,
 });
 
-/** the account signed out, or null when every account did */
-const accountGone = signOutFx.finally.map(({ params }) => params || null);
+/** the account signed out, or null when every account did; a failed sign-out leaves the account */
+const accountGone = signOutFx.done.map(({ params }) => params || null);
 /** a sign-out takes off what belongs to that account; the rest stays until the read after it */
-const leftAfter = <T extends { account: string }>(items: T[], gone: string | null) =>
-  gone ? items.filter((x) => x.account !== gone) : [];
+const isGone = (x: { account: string }, gone: string | null) => gone === null || x.account === gone;
 
 export const $taskLists = createStore<TaskList[]>([])
   .on(tasksLoaded, (_, r) => r.lists)
-  .on(accountGone, leftAfter)
+  .on(accountGone, (lists, gone) => lists.filter((x) => !isGone(x, gone)))
   .reset(tasksEmptied);
 
 /** the task is replaced or put back: the screen was changed before Google answered */
@@ -136,8 +135,14 @@ export const $tasks = createStore<Task[]>([])
     for (const { task, index } of removed) next.splice(Math.min(index, next.length), 0, task);
     return next;
   })
-  .on(accountGone, leftAfter)
   .reset(tasksEmptied);
+
+sample({
+  clock: accountGone,
+  source: $tasks,
+  fn: (tasks, gone) => tasks.filter((x) => isGone(x, gone)).map((x) => x.key),
+  target: tasksRemoved,
+});
 
 /** why the tasks could not be read; a failed change goes to the error bar instead */
 export const $tasksError = createStore<string | null>(null)
@@ -158,15 +163,16 @@ export const $gridTasks = combine($tasks, $taskListVisibility, (tasks, visibilit
   tasks.filter((x) => x.due !== undefined && visibility[x.listId] !== false),
 );
 
+const closedIfRemoved = (key: string | null, removed: string[]) => (key !== null && removed.includes(key) ? null : key);
+
 export const $newSubtaskOf = createStore<string | null>(null)
   .on(subtaskStarted, (_, key) => key)
   .on(taskOpened, () => null)
-  .reset(signOutFx.finally);
+  .on(tasksRemoved, closedIfRemoved);
 
 export const $openTask = createStore<string | null>(null)
   .on(taskOpened, (_, key) => key)
-  .on(tasksRemoved, (open, keys) => (open !== null && keys.includes(open) ? null : open))
-  .reset(signOutFx.finally);
+  .on(tasksRemoved, closedIfRemoved);
 
 // --- reading ---
 
@@ -447,7 +453,9 @@ sample({ clock: [moveTaskFx.finally, createTaskFx.finally], source: $waitingDele
 
 const $removals = createStore<Record<string, Removal["removed"]>>({})
   .on(removal, (all, r) => ({ ...all, [r.task.key]: r.removed }))
-  .reset(signOutFx.finally);
+  .on(accountGone, (all, gone) =>
+    Object.fromEntries(Object.entries(all).filter(([, removed]) => !isGone(removed[0].task, gone))),
+  );
 
 sample({ clock: removal, fn: (r) => r.removed.map((x) => x.task.key), target: tasksRemoved });
 sample({ clock: removal, fn: (r) => r.task, target: deleteTaskFx });
