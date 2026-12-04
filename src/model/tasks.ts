@@ -444,12 +444,17 @@ sample({
 });
 sample({ clock: deleteTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
 
-// a completed task a move on its way goes out after stays until Google answers the move
-const clearing = sample({
+// a completed task a move on its way goes out after is deleted once Google answers the move
+const clearingAsked = sample({
   clock: completedCleared,
   source: { tasks: $tasks, anchors: $moveAnchors },
-  fn: ({ tasks, anchors }, listId) => tasks.filter((x) => x.listId === listId && x.completed && !isTemp(x) && !anchors[x.key]),
-}).filter({ fn: (cleared) => cleared.length > 0 });
+  fn: ({ tasks, anchors }, listId) => {
+    const done = tasks.filter((x) => x.listId === listId && x.completed && !isTemp(x));
+    return { cleared: done.filter((x) => !anchors[x.key]), waiting: done.filter((x) => anchors[x.key]).map((x) => x.key) };
+  },
+});
+$deletionsAfterMove.on(clearingAsked, (keys, { waiting }) => [...keys.filter((k) => !waiting.includes(k)), ...waiting]);
+const clearing = clearingAsked.map(({ cleared }) => cleared).filter({ fn: (cleared) => cleared.length > 0 });
 sample({ clock: clearing, target: clearCompletedFx });
 sample({ clock: clearCompletedFx, fn: (tasks) => tasks.map((x) => x.key), target: tasksRemoved });
 sample({ clock: clearCompletedFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
