@@ -88,6 +88,12 @@ describe(".ics calendar: parsing", () => {
     expect(e.title).toBe("(untitled)");
   });
 
+  it("a Google Meet link of a subscription opens as it is: a subscription has no Google account", () => {
+    const text = ics(vevent("UID:10", "DTSTART:20261111T090000Z", "DESCRIPTION:Join https://meet.google.com/abc-defg-hij"));
+    const [e] = expand(text, "2026-11-11T00:00:00Z", "2026-11-12T00:00:00Z");
+    expect(e.meeting?.url).toBe("https://meet.google.com/abc-defg-hij");
+  });
+
   it("garbage instead of a calendar is an empty list, not an error", () => {
     expect(parseIcs("<html>Not found</html>").events).toEqual([]);
   });

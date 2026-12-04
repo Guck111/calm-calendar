@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMeeting, isJoinable, shortPlace } from "./meeting";
+import { findMeeting, inAccount, isJoinable, shortPlace } from "./meeting";
 
 describe("findMeeting", () => {
   it("takes the video entry point of conferenceData first", () => {
@@ -66,6 +66,11 @@ describe("isJoinable", () => {
 describe("shortPlace", () => {
   const zoom = { url: "https://us02web.zoom.us/j/81234567890?pwd=calm", provider: "Zoom" };
 
+  it("a place with the call's address reads as the service, also when the call opens in an account", () => {
+    const lookup = { url: "https://meet.google.com/lookup/abcdef?authuser=me%40gmail.com", provider: "Google Meet" };
+    expect(shortPlace("https://meet.google.com/lookup/abcdef", lookup)).toBe("Google Meet");
+  });
+
   it("a call link in the place reads as the service, not the long address", () => {
     expect(shortPlace(zoom.url, zoom)).toBe("Zoom");
   });
@@ -76,5 +81,28 @@ describe("shortPlace", () => {
 
   it("an address stays as it is", () => {
     expect(shortPlace("Main St Clinic", zoom)).toBe("Main St Clinic");
+  });
+});
+
+describe("a Google Meet link in the event's account", () => {
+  const meet = (url: string) => ({ url, provider: "Google Meet" });
+
+  it("names the account by its email: the number of an account depends on the order of sign-ins", () => {
+    expect(inAccount(meet("https://meet.google.com/abc-defg-hij"), "work@company.com")?.url).toBe(
+      "https://meet.google.com/abc-defg-hij?authuser=work%40company.com",
+    );
+  });
+
+  it("keeps the link's own parameters and replaces the account it named", () => {
+    expect(inAccount(meet("https://meet.google.com/abc-defg-hij?authuser=0&hs=122"), "me@gmail.com")?.url).toBe(
+      "https://meet.google.com/abc-defg-hij?authuser=me%40gmail.com&hs=122",
+    );
+  });
+
+  it("leaves other services, and a call address that is not a link, as they are", () => {
+    const zoom = { url: "https://us02web.zoom.us/j/123", provider: "Zoom" };
+    expect(inAccount(zoom, "me@gmail.com")).toEqual(zoom);
+    expect(inAccount(meet("https://"), "me@gmail.com")).toEqual(meet("https://"));
+    expect(inAccount(undefined, "me@gmail.com")).toBeUndefined();
   });
 });
