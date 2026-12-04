@@ -14,6 +14,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Do not disturb means quiet**: while Windows "Do not disturb" is on, or a presentation or a full-screen game is running, reminders make no sound and the hard-to-miss alert does not open: it goes silently to the notification center with the other reminders (with notifications turned off, it does not come at all). This now also holds during a focus session of Windows 11 and with "Windows sound" chosen.
 - **A note about reminders on the day of an all-day event**: when an all-day event has no reminder in the app, the form now says that reminders on the day itself set on the Google website are not shown. Google does not give them to other apps, so Calm Calendar does not notify them, and choosing a reminder in the form replaces them.
+- **Privacy policy: optional permissions**: the policy now says that Google's sign-in page shows the three optional permissions again each time you sign in. Before, it said only that the app asks for them again when you use the feature that needs them.
 
 ### Fixed
 
