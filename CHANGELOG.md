@@ -18,6 +18,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - The quick add window notices a sign-in and an added account at once. Before, once it had been opened, it did not notice them until the app was restarted: opened before the sign-in, it went on asking to sign in.
+- The tray agenda notices a sign-in and an added account at once. Before, once it had been opened, it did not notice them until the app was restarted: opened before the sign-in, it went on asking to sign in, and an account added later did not show.
 - A meeting that two of your accounts are invited to is shown once in the desktop widget and the tray agenda, as in the calendar. Before, it was there twice.
 - A meeting that two of your accounts are invited to reminds you once, and the hard-to-miss alert shows it once. Before, each account reminded of it. When the two invitations ask for different reminder times, you are reminded at each of them.
 - Join opens a Google Meet call in the Google account of the event. Before, the browser opened it in its first signed-in Google account, which could be another one.
