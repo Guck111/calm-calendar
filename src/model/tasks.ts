@@ -402,31 +402,34 @@ sample({ clock: $readHeld.updates, source: $readWaiting, filter: (waiting, held)
 
 type Removal = { task: Task; removed: { task: Task; index: number }[] };
 
+/** a deletion clearing asked for goes only if the task is still completed */
+type AskedDeletion = { key: string; cleared: boolean };
+
 /** a deletion asked again once Google answers a move it waited for */
-const deletionRetried = createEvent<string>();
-const retryDeletionsFx = createEffect((keys: string[]) => keys.forEach((key) => deletionRetried(key)));
+const deletionRetried = createEvent<AskedDeletion>();
+const retryDeletionsFx = createEffect((asked: AskedDeletion[]) => asked.forEach((d) => deletionRetried(d)));
 
 /** a task goes with its subtasks: Google deletes them too. A task being moved, or one a move goes under or
  *  after, waits until Google answers the move */
 const deletion = sample({
-  clock: [taskDeleted, deletionRetried],
+  clock: [taskDeleted.map((key): AskedDeletion => ({ key, cleared: false })), deletionRetried],
   source: { tasks: $tasks, moving: $moving, anchors: $moveAnchors },
-  fn: ({ tasks, moving, anchors }, key) => {
+  fn: ({ tasks, moving, anchors }, { key, cleared }) => {
     const task = tasks.find((x) => x.key === key);
-    if (!task || isTemp(task)) return { key, waits: false };
+    if (!task || isTemp(task) || (cleared && !task.completed)) return { key, cleared, waits: false };
     const removed = tasks
       .map((x, index) => ({ task: x, index }))
       .filter(({ task: x }) => x.key === key || (x.listId === task.listId && x.parent === task.id));
     const waits = removed.some(({ task: x }) => moving[x.key] || anchors[x.key]);
-    return { key, waits, removal: waits ? undefined : { task, removed } };
+    return { key, cleared, waits, removal: waits ? undefined : { task, removed } };
   },
 });
 const removal = deletion.filterMap((d): Removal | undefined => d.removal);
 
 /** deletions waiting for Google to answer a move */
-const $deletionsAfterMove = createStore<string[]>([]).on(deletion, (keys, { key, waits }) => [
-  ...keys.filter((k) => k !== key),
-  ...(waits ? [key] : []),
+const $deletionsAfterMove = createStore<AskedDeletion[]>([]).on(deletion, (asked, { key, cleared, waits }) => [
+  ...asked.filter((d) => d.key !== key),
+  ...(waits ? [{ key, cleared }] : []),
 ]);
 sample({ clock: moveTaskFx.finally, source: $deletionsAfterMove, target: retryDeletionsFx });
 
@@ -453,7 +456,10 @@ const clearingAsked = sample({
     return { cleared: done.filter((x) => !anchors[x.key]), waiting: done.filter((x) => anchors[x.key]).map((x) => x.key) };
   },
 });
-$deletionsAfterMove.on(clearingAsked, (keys, { waiting }) => [...keys.filter((k) => !waiting.includes(k)), ...waiting]);
+$deletionsAfterMove.on(clearingAsked, (asked, { waiting }) => [
+  ...asked,
+  ...waiting.filter((key) => !asked.some((d) => d.key === key)).map((key) => ({ key, cleared: true })),
+]);
 const clearing = clearingAsked.map(({ cleared }) => cleared).filter({ fn: (cleared) => cleared.length > 0 });
 sample({ clock: clearing, target: clearCompletedFx });
 sample({ clock: clearCompletedFx, fn: (tasks) => tasks.map((x) => x.key), target: tasksRemoved });

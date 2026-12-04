@@ -703,6 +703,86 @@ describe("subtasks", () => {
     expect(deleted).toEqual(["b"]);
   });
 
+  it("clearing leaves a task unticked while it waited for a move", async () => {
+    const answer = deferred<Task>();
+    const deleted: string[] = [];
+    const tasks = [task("b", { position: "2", completed: true }), task("kid", { position: "1", parent: "b" })];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [moveTaskFx, () => answer.promise],
+      [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })],
+      [clearCompletedFx, async () => undefined],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
+      allSettled(completedCleared, { scope, params: "mine" }),
+    ];
+    await nextTurn();
+    all.push(allSettled(taskToggled, { scope, params: "mine\u0000b" }));
+    await nextTurn();
+    answer.resolve(task("kid", { position: "3" }));
+    await Promise.all(all);
+    expect(deleted).toEqual([]);
+    expect(byId(scope, "b")?.completed).toBe(false);
+  });
+
+  it("clearing leaves a task unticked while it waited for a second move", async () => {
+    const answers = [deferred<Task>(), deferred<Task>()];
+    const deleted: string[] = [];
+    const tasks = [
+      task("b", { position: "2", completed: true }),
+      task("kid", { position: "1", parent: "b" }),
+      task("kid2", { position: "2", parent: "b" }),
+    ];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [moveTaskFx, (m: { task: Task }) => answers[m.task.id === "kid" ? 0 : 1].promise],
+      [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })],
+      [clearCompletedFx, async () => undefined],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid2", to: "out" } }),
+      allSettled(completedCleared, { scope, params: "mine" }),
+    ];
+    await nextTurn();
+    answers[0].resolve(task("kid", { position: "3" }));
+    await nextTurn();
+    expect(deleted).toEqual([]);
+    all.push(allSettled(taskToggled, { scope, params: "mine\u0000b" }));
+    await nextTurn();
+    answers[1].resolve(task("kid2", { position: "4" }));
+    await Promise.all(all);
+    expect(deleted).toEqual([]);
+    expect(byId(scope, "b")?.completed).toBe(false);
+  });
+
+  it("a task deleted while it waited for a move still goes after clearing asked for it too and it was unticked", async () => {
+    const answer = deferred<Task>();
+    const deleted: string[] = [];
+    const tasks = [task("b", { position: "2", completed: true }), task("kid", { position: "1", parent: "b" })];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [moveTaskFx, () => answer.promise],
+      [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })],
+      [clearCompletedFx, async () => undefined],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000b" }),
+      allSettled(completedCleared, { scope, params: "mine" }),
+    ];
+    await nextTurn();
+    all.push(allSettled(taskToggled, { scope, params: "mine\u0000b" }));
+    await nextTurn();
+    answer.resolve(task("kid", { position: "3" }));
+    await Promise.all(all);
+    expect(deleted).toEqual(["b"]);
+  });
+
   it("a subtask Google has not saved yet: its task stays on top, and a task moved beside it goes first", async () => {
     const created = deferred<Task>();
     const asked: unknown[] = [];
