@@ -1,5 +1,5 @@
-// What a small window (widget, tray agenda, quick add) does while it is open: reads the accounts when it opens
-// and follows the other windows. A sign-in or sign-out is followed by every small window.
+// What a window on the widget model (widget, tray agenda, quick add) does while it is open: reads the accounts
+// when it opens and follows the other windows. A sign-in or sign-out is followed by each of them.
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
 import { subscribe } from "../shared/api/bus";
@@ -9,12 +9,12 @@ import { authChanged, refreshRequested, tasksRefreshRequested, widgetStarted } f
 
 type Follows = {
   /** events and tasks changed in another window: for a window that shows them */
-  schedule: boolean;
+  schedule?: boolean;
   /** calendars and task lists shown or hidden in the main window: for a window that does not read on every show */
-  visibility: boolean;
+  visibility?: boolean;
 };
 
-export const useSmallWindow = ({ schedule, visibility }: Follows): void => {
+export const useSmallWindow = ({ schedule = false, visibility = false }: Follows = {}): void => {
   const [start, onAuth, refresh, refreshTasks] = useUnit([widgetStarted, authChanged, refreshRequested, tasksRefreshRequested]);
 
   useEffect(() => {

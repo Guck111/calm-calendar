@@ -85,6 +85,6 @@ sample({
   target: fetchStatusFx,
 });
 
-// the widget and the tray agenda live in separate windows and learn about sign-in and sign-out from here
+// the widget, the tray agenda and quick add live in separate windows and learn about sign-in and sign-out from here
 signInFx.done.watch(() => broadcast("auth-changed"));
 signOutFx.finally.watch(() => broadcast("auth-changed"));

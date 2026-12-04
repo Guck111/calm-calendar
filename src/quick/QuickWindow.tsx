@@ -22,8 +22,7 @@ export const QuickWindow = () => {
   const quick = useRef<QuickAddHandle>(null);
   const writable = calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer");
 
-  // it shows only the calendars and reads them on every show
-  useSmallWindow({ schedule: false, visibility: false });
+  useSmallWindow();
 
   useEffect(() => {
     // on every show — a fresh calendar list and the cursor in the input

@@ -36,8 +36,7 @@ export const AgendaWindow = () => {
   const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
   const [status, signedIn, now, events, colors, loading, tasks] = useUnit([$status, $signedIn, $now, $upcoming, $colors, $loading, $tasks]);
 
-  // it reads on every show, so a calendar shown or hidden in the main window needs no read of its own
-  useSmallWindow({ schedule: true, visibility: false });
+  useSmallWindow({ schedule: true });
 
   useEffect(() => {
     // fresh data and current time on every show

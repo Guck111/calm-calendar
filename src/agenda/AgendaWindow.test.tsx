@@ -58,6 +58,7 @@ const flush = () => act(async () => {
 
 const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[] } = {}) => {
   const loads = vi.fn();
+  const taskReads = vi.fn();
   const scope: Scope = fork({
     values: [[$now, now], [$today, at(11, 0)]] as never,
     handlers: [
@@ -65,7 +66,7 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
       [fetchCalendarsFx, async () => CALENDARS],
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
       [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
-      [fetchTasksFx, async () => [...tasks]],
+      [fetchTasksFx, async () => (taskReads(), [...tasks])],
     ] as never,
   });
   if (!pending) await allSettled(widgetStarted, { scope });
@@ -75,7 +76,7 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
     </Provider>,
   );
   await flush();
-  return { scope, loads };
+  return { scope, loads, taskReads };
 };
 
 const headings = () => screen.queryAllByRole("heading").map((h) => h.textContent);
@@ -186,14 +187,15 @@ describe("tray agenda", () => {
   });
 
   it("a calendar or a task list hidden in the calendar window does not make it read: it reads on every show", async () => {
-    const { loads } = await show();
-    const n = loads.mock.calls.length;
+    const { loads, taskReads } = await show({ status: withTasks });
+    const reads = () => [loads.mock.calls.length, taskReads.mock.calls.length];
+    const before = reads();
     await act(async () => {
       window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" }));
       window.dispatchEvent(new StorageEvent("storage", { key: "calm.taskListVisibility" }));
     });
     await flush();
-    expect(loads.mock.calls.length).toBe(n);
+    expect(reads()).toEqual(before);
   });
 
   it("the clock moves every half minute, so a meeting turns current", async () => {
