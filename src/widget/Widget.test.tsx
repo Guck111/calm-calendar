@@ -96,7 +96,7 @@ const flush = () => act(async () => {
 });
 
 const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused }: Setup = {}) => {
-  const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn() };
+  const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn(), tasks: vi.fn() };
   const scope: Scope = fork({
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
     handlers: [
@@ -111,7 +111,7 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
-      [fetchTasksFx, async () => [...tasks]],
+      [fetchTasksFx, async () => (loads.tasks(), [...tasks])],
       [
         completeTaskFx,
         async (x: Task) => {
@@ -559,6 +559,25 @@ describe("tasks in the widget", () => {
     await flush();
     expect(rows()).toEqual(["Pay rent", "Call the bank"]);
     expect(loads.upcoming.mock.calls.length).toBe(eventReads);
+  });
+
+  it("a task list shown or hidden in the calendar window reads the tasks again, not the events", async () => {
+    const due = [task("Pay rent", "2026-11-11")];
+    const { loads } = await show({ status: withTasks, tasks: due });
+    const eventReads = loads.upcoming.mock.calls.length;
+    due.pop();
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.taskListVisibility" })));
+    await flush();
+    expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
+    expect(loads.upcoming.mock.calls.length).toBe(eventReads);
+  });
+
+  it("another setting changed in the calendar window does not make it read the tasks", async () => {
+    const { loads } = await show({ status: withTasks });
+    const taskReads = loads.tasks.mock.calls.length;
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.theme" })));
+    await flush();
+    expect(loads.tasks.mock.calls.length).toBe(taskReads);
   });
 
   it("no tasks due, no task list", async () => {

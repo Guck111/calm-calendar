@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthStatus, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { CALENDARS, ME, MINE, SHARED } from "../ui/app-scope.test-utils";
-import { fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchUpcomingFx } from "../widget/model";
+import { fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchTasksFx, fetchUpcomingFx } from "../widget/model";
 import { QuickWindow } from "./QuickWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -33,6 +33,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
 
 const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
+const withTasks: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: ["tasks"] }] };
 
 // Wednesday, November 11, 2026, 12:00
 beforeEach(() => {
@@ -54,13 +55,17 @@ const flush = () => act(async () => {
 });
 
 const show = async ({
-  status = signedIn as AuthStatus | "pending",
+  status = signedIn as AuthStatus | "pending" | (() => AuthStatus),
   calendars = CALENDARS as Calendar[] | "pending" | "failed",
 } = {}) => {
   const loads = vi.fn();
+  const taskReads = vi.fn();
   const scope: Scope = fork({
     handlers: [
-      [fetchStatusFx, () => (status === "pending" ? new Promise(() => {}) : Promise.resolve(status))],
+      [
+        fetchStatusFx,
+        () => (status === "pending" ? new Promise(() => {}) : Promise.resolve(typeof status === "function" ? status() : status)),
+      ],
       [
         fetchCalendarsFx,
         () => {
@@ -72,6 +77,7 @@ const show = async ({
       ],
       [fetchUpcomingFx, async () => []],
       [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
+      [fetchTasksFx, async () => (taskReads(), [])],
     ] as never,
   });
   render(
@@ -80,7 +86,7 @@ const show = async ({
     </Provider>,
   );
   await flush();
-  return { scope, loads };
+  return { scope, loads, taskReads };
 };
 
 const line = () => screen.getByRole("textbox", { name: "Quick add an event" }) as HTMLInputElement;
@@ -144,6 +150,43 @@ describe("quick add window", () => {
     await flush();
     expect(loads.mock.calls.length).toBe(n + 1);
     expect(document.activeElement).toBe(line());
+  });
+
+  it("a sign-in in the calendar window opens the line", async () => {
+    let status: AuthStatus = { clientSource: "build", accounts: [] };
+    await show({ status: () => status });
+    expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
+
+    status = signedIn;
+    await act(async () => mocks.listeners.get("auth-changed")?.());
+    await flush();
+    expect(line()).toBeTruthy();
+  });
+
+  it("a sign-out in the calendar window closes the line", async () => {
+    let status = signedIn;
+    await show({ status: () => status });
+    expect(line()).toBeTruthy();
+
+    status = { clientSource: "build", accounts: [] };
+    await act(async () => mocks.listeners.get("auth-changed")?.());
+    await flush();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
+  });
+
+  it("an event or a task changed, a calendar or a task list hidden elsewhere do not make it read: it reads on every show", async () => {
+    const { loads, taskReads } = await show({ status: withTasks });
+    const reads = () => [loads.mock.calls.length, taskReads.mock.calls.length];
+    const before = reads();
+    await act(async () => {
+      mocks.listeners.get("events-changed")?.();
+      mocks.listeners.get("tasks-changed")?.();
+      window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: "calm.taskListVisibility" }));
+    });
+    await flush();
+    expect(reads()).toEqual(before);
   });
 
   it("Esc hides the window; in a browser there is nothing to hide", async () => {

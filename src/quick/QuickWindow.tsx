@@ -8,7 +8,8 @@ import { saveEvent } from "../shared/api/calendar";
 import { track } from "../shared/lib/track";
 import { t } from "../shared/i18n";
 import { QuickAdd, type QuickAddHandle } from "../ui/QuickAdd";
-import { $calendars, $signedIn, $status, $calendarsTried, refreshRequested, widgetStarted } from "../widget/model";
+import { $calendars, $signedIn, $status, $calendarsTried, refreshRequested } from "../widget/model";
+import { useSmallWindow } from "../widget/useSmallWindow";
 import s from "./Quick.module.css";
 
 const hide = () => {
@@ -16,13 +17,14 @@ const hide = () => {
 };
 
 export const QuickWindow = () => {
-  const [start, refresh] = useUnit([widgetStarted, refreshRequested]);
+  const refresh = useUnit(refreshRequested);
   const [status, signedIn, calendars, calendarsTried] = useUnit([$status, $signedIn, $calendars, $calendarsTried]);
   const quick = useRef<QuickAddHandle>(null);
   const writable = calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer");
 
+  useSmallWindow();
+
   useEffect(() => {
-    start();
     // on every show — a fresh calendar list and the cursor in the input
     const off = subscribe("quick-shown", () => {
       refresh();
@@ -34,7 +36,7 @@ export const QuickWindow = () => {
       off();
       window.removeEventListener("keydown", onKey);
     };
-  }, [start, refresh]);
+  }, [refresh]);
 
   // on first open calendars are still loading: without them the input would answer "no calendar"
   const ready = signedIn && (calendars.length > 0 || calendarsTried);
