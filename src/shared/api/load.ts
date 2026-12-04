@@ -22,7 +22,7 @@ export type LoadedEvents = {
   lost: boolean;
 };
 
-const canWrite = (c: Calendar): boolean => c.accessRole === "owner" || c.accessRole === "writer";
+export const canWrite = (c: Pick<Calendar, "accessRole">): boolean => c.accessRole === "owner" || c.accessRole === "writer";
 
 /** Events of the calendars in the range; a meeting several accounts were invited to comes once.
  *  An error only if no calendar answered (offline, sign-in expired) */

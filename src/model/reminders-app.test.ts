@@ -80,6 +80,19 @@ describe("schedule sent to the app", () => {
     expect(items[0]).not.toHaveProperty("privateTitle");
   });
 
+  it("a meeting two accounts were invited to goes to Rust once, as the copy the calendar shows", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const copies = [ev(30, { key: "a", iCalUID: "m" }), ev(30, { key: "b", calendarId: "d", account: "you@x", iCalUID: "m" })];
+    const calendars = [{ ...cal, accessRole: "reader" }, { ...cal, id: "d", accessRole: "owner" }] as Calendar[];
+    await allSettled(sendRemindersFx, { scope: fork(), params: { events: copies, calendars } });
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { key: string; alert?: boolean }[] };
+    expect(items.map((i) => [i.key.split("\u0000")[0], Boolean(i.alert)])).toEqual([
+      ["b", false],
+      ["b", true],
+    ]);
+  });
+
   it("an alert carries a notification text: while Windows is quiet it goes to the notification center instead", () => {
     const [alert] = buildAlerts([ev(30, { location: "Room 4" })], now);
     const [reminder] = buildReminders([ev(30, { location: "Room 4", reminders: [1] })], [cal], now);

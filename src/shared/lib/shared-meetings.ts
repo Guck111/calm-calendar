@@ -3,33 +3,38 @@
 import type { CalendarEvent } from "../api/types";
 
 /** series occurrences share an iCalUID, so they are also told apart by start */
-export const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
+const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
 
 /**
+ * Meetings in calendars of two or more accounts: the copy that stays and the copies of other accounts it stands for.
+ * Copies in the account of the one that stays (two of its calendars) stay too: Google shows them the same way
  * @param events events of all calendars in account order
  * @param writable calendars where the event can be edited: keep such a copy if there is one
  */
-export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>): CalendarEvent[] => {
+export const sharedCopies = (events: CalendarEvent[], writable: Set<string>): Map<CalendarEvent, CalendarEvent[]> => {
   const groups = new Map<string, CalendarEvent[]>();
   for (const e of events) {
     if (!e.iCalUID) continue;
     const key = meetingKey(e);
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
-  const keep = new Map<string, CalendarEvent>();
-  for (const [key, copies] of groups) {
-    // copies in one account (two of its calendars) are not merged: Google shows them the same way
+  const kept = new Map<CalendarEvent, CalendarEvent[]>();
+  for (const copies of groups.values()) {
     if (new Set(copies.map((c) => c.account)).size < 2) continue;
     const main = copies.find((c) => writable.has(c.calendarId)) ?? copies[0];
-    const others = copies.filter((c) => c !== main && c.account !== main.account);
-    keep.set(key, { ...main, alsoIn: others.map((c) => c.calendarId) });
+    kept.set(main, copies.filter((c) => c.account !== main.account));
   }
-  if (!keep.size) return events;
+  return kept;
+};
+
+/** The copies of other accounts are left out, the one that stays names their calendars in alsoIn */
+export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>): CalendarEvent[] => {
+  const kept = sharedCopies(events, writable);
+  if (!kept.size) return events;
+  const hidden = new Set([...kept.values()].flat());
   return events.flatMap((e) => {
-    const merged = e.iCalUID ? keep.get(meetingKey(e)) : undefined;
-    if (!merged) return [e];
-    if (merged.key === e.key) return [merged];
-    // a copy from the same account as the remaining one stays as is
-    return e.account === merged.account ? [e] : [];
+    if (hidden.has(e)) return [];
+    const others = kept.get(e);
+    return [others ? { ...e, alsoIn: others.map((c) => c.calendarId) } : e];
   });
 };
