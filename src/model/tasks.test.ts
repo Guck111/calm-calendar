@@ -760,27 +760,32 @@ describe("subtasks", () => {
   });
 
   it("a task deleted while it waited for a move still goes after clearing asked for it too and it was unticked", async () => {
-    const answer = deferred<Task>();
-    const deleted: string[] = [];
-    const tasks = [task("b", { position: "2", completed: true }), task("kid", { position: "1", parent: "b" })];
-    const scope = await started([
-      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
-      [moveTaskFx, () => answer.promise],
-      [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })],
-      [clearCompletedFx, async () => undefined],
-      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
-    ]);
-    const all = [
-      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
-      allSettled(taskDeleted, { scope, params: "mine\u0000b" }),
-      allSettled(completedCleared, { scope, params: "mine" }),
-    ];
-    await nextTurn();
-    all.push(allSettled(taskToggled, { scope, params: "mine\u0000b" }));
-    await nextTurn();
-    answer.resolve(task("kid", { position: "3" }));
-    await Promise.all(all);
-    expect(deleted).toEqual(["b"]);
+    for (const deleteFirst of [true, false]) {
+      const answer = deferred<Task>();
+      const deleted: string[] = [];
+      const tasks = [task("b", { position: "2", completed: true }), task("kid", { position: "1", parent: "b" })];
+      const scope = await started([
+        [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+        [moveTaskFx, () => answer.promise],
+        [patchTaskFx, async ({ task: t, changes }: { task: Task; changes: object }) => ({ ...t, ...changes })],
+        [clearCompletedFx, async () => undefined],
+        [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+      ]);
+      const asks = [
+        () => allSettled(taskDeleted, { scope, params: "mine\u0000b" }),
+        () => allSettled(completedCleared, { scope, params: "mine" }),
+      ];
+      const all = [
+        allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
+        ...(deleteFirst ? asks : asks.reverse()).map((ask) => ask()),
+      ];
+      await nextTurn();
+      all.push(allSettled(taskToggled, { scope, params: "mine\u0000b" }));
+      await nextTurn();
+      answer.resolve(task("kid", { position: "3" }));
+      await Promise.all(all);
+      expect(deleted).toEqual(["b"]);
+    }
   });
 
   it("a subtask Google has not saved yet: its task stays on top, and a task moved beside it goes first", async () => {
