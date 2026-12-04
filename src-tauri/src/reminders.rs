@@ -22,6 +22,11 @@ pub struct Reminder {
     pub private_title: Option<String>,
     #[serde(default)]
     pub private_body: Option<String>,
+    /// the text and its private form without how soon the event starts: a snoozed copy is shown at another time
+    #[serde(default)]
+    pub detail: Option<String>,
+    #[serde(default)]
+    pub private_detail: Option<String>,
     /// show time, Unix milliseconds
     pub at: i64,
     /// video meeting link and the "Join" button label in the UI language
@@ -129,10 +134,17 @@ fn fallback_sound(sound: Sound, quiet: bool) -> Option<&'static str> {
     sound.fallback_toast_sound().filter(|_| !quiet)
 }
 
-/// Snoozed copy: a new key so it is shown again
+/// Snoozed copy: a new key so it is shown again, and the text without the countdown, which would be out of date by then
 fn snoozed_copy(r: &Reminder, now: i64, minutes: i64) -> Reminder {
     let at = now + minutes * 60_000;
-    Reminder { key: format!("{}|snooze|{at}", r.key), at, snoozed: true, ..r.clone() }
+    Reminder {
+        key: format!("{}|snooze|{at}", r.key),
+        at,
+        snoozed: true,
+        body: r.detail.clone().unwrap_or_else(|| r.body.clone()),
+        private_body: r.private_detail.clone().or_else(|| r.private_body.clone()),
+        ..r.clone()
+    }
 }
 
 impl Reminders {
@@ -298,6 +310,8 @@ async fn demo_alert(app: &AppHandle) {
         body: String::new(),
         private_title: None,
         private_body: None,
+        detail: None,
+        private_detail: None,
         at: now_ms(),
         url: Some("https://calmcalendar.co.uk/".into()),
         join_label: None,
@@ -341,6 +355,8 @@ mod tests {
             body: String::new(),
             private_title: None,
             private_body: None,
+            detail: None,
+            private_detail: None,
             at,
             url: None,
             join_label: None,
@@ -393,6 +409,48 @@ mod tests {
         assert_ne!(copy.key, "a");
         assert!(copy.alert);
         assert!(copy.snoozed);
+    }
+
+    fn counting_down(key: &str) -> Reminder {
+        Reminder {
+            body: "In 1 min · 10:00–11:00 · Room 4".into(),
+            private_body: Some("In 1 min · 10:00–11:00".into()),
+            detail: Some("10:00–11:00 · Room 4".into()),
+            private_detail: Some("10:00–11:00".into()),
+            alert: true,
+            ..r(key, 0)
+        }
+    }
+
+    #[test]
+    fn a_snoozed_copy_drops_the_countdown_it_was_shown_with() {
+        let copy = snoozed_copy(&counting_down("a"), 1_000, 5);
+        assert_eq!(copy.body, "10:00–11:00 · Room 4");
+        assert_eq!(copy.private_body.as_deref(), Some("10:00–11:00"));
+        let without = Reminder { detail: None, private_detail: None, ..counting_down("a") };
+        let kept = snoozed_copy(&without, 1_000, 5);
+        assert_eq!((kept.body, kept.private_body), (without.body, without.private_body));
+    }
+
+    #[test]
+    fn the_text_without_the_countdown_comes_from_the_frontend() {
+        let v: Vec<Reminder> = serde_json::from_str(
+            r#"[{"key":"a","title":"t","body":"In 1 min · 10:00","at":1,"detail":"10:00","private_detail":"10:00 private"}]"#,
+        )
+        .unwrap();
+        assert_eq!(v[0].detail.as_deref(), Some("10:00"));
+        assert_eq!(v[0].private_detail.as_deref(), Some("10:00 private"));
+    }
+
+    #[tokio::test]
+    async fn while_windows_is_quiet_a_snoozed_reminder_notifies_without_the_old_countdown() {
+        let state = Reminders::default();
+        state.open.lock().await.push(counting_down("call"));
+        state.snooze("call", 5).await;
+        let at = state.snoozed.lock().await[0].at;
+        let pass = state.take_due(at, AlertMode::All, true, true).await;
+        assert_eq!(notification_text(&pass.notifications[0], false).1, "10:00–11:00 · Room 4");
+        assert_eq!(notification_text(&pass.notifications[0], true).1, "10:00–11:00");
     }
 
     #[test]

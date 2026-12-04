@@ -20,6 +20,9 @@ export type Reminder = {
   body: string;
   privateTitle: string;
   privateBody: string;
+  /** body and privateBody without how soon the event starts: a snoozed copy is shown when that is out of date */
+  detail: string;
+  privateDetail: string;
   at: number;
   /** video meeting link: the notification gets a "Join" button */
   url?: string;
@@ -82,12 +85,15 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
   const at = e.start.getTime() - minutes * 60_000;
   const when = e.allDay ? t.common.allDay : `${formatTime(e.start)}–${formatTime(e.end)}`;
   const lead = e.allDay ? dayOfEvent(daysBetween(new Date(at), e.start)) : before(minutes);
+  const detail = `${when}${e.location ? ` · ${e.location}` : ""}`;
   return {
     key,
     title: e.title,
-    body: `${lead} · ${when}${e.location ? ` · ${e.location}` : ""}`,
+    body: `${lead} · ${detail}`,
     privateTitle: t.reminders.privateTitle,
     privateBody: `${lead} · ${when}`,
+    detail,
+    privateDetail: when,
     at,
     start: e.start.getTime(),
     end: e.end.getTime(),
@@ -112,10 +118,11 @@ export const buildAlerts = (events: CalendarEvent[], now: Date): Alert[] =>
   });
 
 /** in Rust the fields are named differently (snake_case) */
-const forRust = ({ privateTitle, privateBody, joinLabel, remindInQuiet, ...r }: Reminder) => ({
+const forRust = ({ privateTitle, privateBody, privateDetail, joinLabel, remindInQuiet, ...r }: Reminder) => ({
   ...r,
   private_title: privateTitle,
   private_body: privateBody,
+  private_detail: privateDetail,
   join_label: joinLabel,
   remind_in_quiet: remindInQuiet,
 });
