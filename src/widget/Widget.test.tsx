@@ -561,6 +561,17 @@ describe("tasks in the widget", () => {
     expect(loads.upcoming.mock.calls.length).toBe(eventReads);
   });
 
+  it("a task list shown or hidden in the calendar window reads the tasks again, not the events", async () => {
+    const due = [task("Pay rent", "2026-11-11")];
+    const { loads } = await show({ status: withTasks, tasks: due });
+    const eventReads = loads.upcoming.mock.calls.length;
+    due.pop();
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.taskListVisibility" })));
+    await flush();
+    expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
+    expect(loads.upcoming.mock.calls.length).toBe(eventReads);
+  });
+
   it("no tasks due, no task list", async () => {
     await show({ status: withTasks, tasks: [task("Tomorrow's", "2026-11-12")] });
     expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();

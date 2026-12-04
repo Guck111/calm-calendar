@@ -54,13 +54,16 @@ const flush = () => act(async () => {
 });
 
 const show = async ({
-  status = signedIn as AuthStatus | "pending",
+  status = signedIn as AuthStatus | "pending" | (() => AuthStatus),
   calendars = CALENDARS as Calendar[] | "pending" | "failed",
 } = {}) => {
   const loads = vi.fn();
   const scope: Scope = fork({
     handlers: [
-      [fetchStatusFx, () => (status === "pending" ? new Promise(() => {}) : Promise.resolve(status))],
+      [
+        fetchStatusFx,
+        () => (status === "pending" ? new Promise(() => {}) : Promise.resolve(typeof status === "function" ? status() : status)),
+      ],
       [
         fetchCalendarsFx,
         () => {
@@ -144,6 +147,41 @@ describe("quick add window", () => {
     await flush();
     expect(loads.mock.calls.length).toBe(n + 1);
     expect(document.activeElement).toBe(line());
+  });
+
+  it("a sign-in in the calendar window opens the line", async () => {
+    let status: AuthStatus = { clientSource: "build", accounts: [] };
+    await show({ status: () => status });
+    expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
+
+    status = signedIn;
+    await act(async () => mocks.listeners.get("auth-changed")?.());
+    await flush();
+    expect(line()).toBeTruthy();
+  });
+
+  it("a sign-out in the calendar window closes the line", async () => {
+    let status = signedIn;
+    await show({ status: () => status });
+    expect(line()).toBeTruthy();
+
+    status = { clientSource: "build", accounts: [] };
+    await act(async () => mocks.listeners.get("auth-changed")?.());
+    await flush();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
+  });
+
+  it("an event changed or a calendar hidden elsewhere does not make it read: it reads on every show", async () => {
+    const { loads } = await show();
+    const n = loads.mock.calls.length;
+    await act(async () => {
+      mocks.listeners.get("events-changed")?.();
+      mocks.listeners.get("tasks-changed")?.();
+      window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" }));
+    });
+    await flush();
+    expect(loads.mock.calls.length).toBe(n);
   });
 
   it("Esc hides the window; in a browser there is nothing to hide", async () => {

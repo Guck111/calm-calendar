@@ -12,8 +12,9 @@ import { isJoinable } from "../shared/lib/meeting";
 import { cx } from "../ui/Button";
 import { Video } from "../ui/icons";
 import { EVENT_COLORS } from "../shared/lib/colors";
-import { $colors, $loading, $now, $signedIn, $status, $tasks, $upcoming, authChanged, minuteTicked, refreshRequested, tasksRefreshRequested, widgetStarted } from "../widget/model";
+import { $colors, $loading, $now, $signedIn, $status, $tasks, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
 import { DueTasks, TaskError } from "../widget/DueTasks";
+import { useSmallWindow } from "../widget/useSmallWindow";
 import { agendaDays, isNow, isPast } from "./agenda";
 import s from "./Agenda.module.css";
 
@@ -32,31 +33,27 @@ const when = (e: CalendarEvent, day: Date): string => {
 };
 
 export const AgendaWindow = () => {
-  const [start, tick, refresh, onAuth, refreshTasks] = useUnit([widgetStarted, minuteTicked, refreshRequested, authChanged, tasksRefreshRequested]);
+  const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
   const [status, signedIn, now, events, colors, loading, tasks] = useUnit([$status, $signedIn, $now, $upcoming, $colors, $loading, $tasks]);
 
+  // it reads on every show, so a calendar shown or hidden in the main window needs no read of its own
+  useSmallWindow({ schedule: true, visibility: false });
+
   useEffect(() => {
-    start();
     // fresh data and current time on every show
     const offShown = subscribe("agenda-shown", () => {
       tick(new Date());
       refresh();
     });
-    const offEvents = subscribe("events-changed", () => refresh());
-    const offAuth = subscribe("auth-changed", () => onAuth());
-    const offTasks = subscribe("tasks-changed", () => refreshTasks());
     const timer = window.setInterval(() => tick(new Date()), 30_000);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
     window.addEventListener("keydown", onKey);
     return () => {
       offShown();
-      offEvents();
-      offAuth();
-      offTasks();
       window.clearInterval(timer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [start, tick, refresh, onAuth, refreshTasks]);
+  }, [tick, refresh]);
 
   const color = (e: CalendarEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;

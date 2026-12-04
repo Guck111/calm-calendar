@@ -1,0 +1,36 @@
+// What a small window (widget, tray agenda, quick add) does while it is open: reads the accounts when it opens
+// and follows the other windows. A sign-in or sign-out is followed by every small window.
+import { useUnit } from "effector-react";
+import { useEffect } from "react";
+import { subscribe } from "../shared/api/bus";
+import { VISIBILITY_KEY } from "../shared/api/calendar";
+import { TASK_VISIBILITY_KEY } from "../shared/api/tasks";
+import { authChanged, refreshRequested, tasksRefreshRequested, widgetStarted } from "./model";
+
+type Follows = {
+  /** events and tasks changed in another window: for a window that shows them */
+  schedule: boolean;
+  /** calendars and task lists shown or hidden in the main window: for a window that does not read on every show */
+  visibility: boolean;
+};
+
+export const useSmallWindow = ({ schedule, visibility }: Follows): void => {
+  const [start, onAuth, refresh, refreshTasks] = useUnit([widgetStarted, authChanged, refreshRequested, tasksRefreshRequested]);
+
+  useEffect(() => {
+    start();
+    const offs = [subscribe("auth-changed", () => onAuth())];
+    if (schedule) {
+      offs.push(subscribe("events-changed", () => refresh()), subscribe("tasks-changed", () => refreshTasks()));
+    }
+    if (visibility) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === VISIBILITY_KEY) refresh();
+        if (e.key === TASK_VISIBILITY_KEY) refreshTasks();
+      };
+      window.addEventListener("storage", onStorage);
+      offs.push(() => window.removeEventListener("storage", onStorage));
+    }
+    return () => offs.forEach((off) => off());
+  }, [start, onAuth, refresh, refreshTasks, schedule, visibility]);
+};

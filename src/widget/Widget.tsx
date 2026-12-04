@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type RefObject } from "react";
-import { openMain, subscribe, inTauri } from "../shared/api/bus";
+import { openMain, inTauri } from "../shared/api/bus";
 import type { CalendarEvent } from "../shared/api/types";
 import {
   formatDayNumber,
@@ -25,7 +25,7 @@ import { openExternal } from "../shared/api/open";
 import { isJoinable } from "../shared/lib/meeting";
 import { QuickAdd } from "../ui/QuickAdd";
 import { broadcast } from "../shared/api/bus";
-import { VISIBILITY_KEY, saveEvent } from "../shared/api/calendar";
+import { saveEvent } from "../shared/api/calendar";
 import { track } from "../shared/lib/track";
 import { countdown } from "./countdown";
 import { EVENT_COLORS } from "../shared/lib/colors";
@@ -44,16 +44,13 @@ import {
   $tasks,
   $today,
   $upcoming,
-  authChanged,
   minuteTicked,
   monthReset,
   monthShifted,
   refreshRequested,
-  tasksRefreshRequested,
-  widgetStarted,
 } from "./model";
 import { DueTasks, TaskError } from "./DueTasks";
-import { TASK_VISIBILITY_KEY } from "../shared/api/tasks";
+import { useSmallWindow } from "./useSmallWindow";
 import s from "./Widget.module.css";
 
 const MAX_EVENTS = 5;
@@ -73,27 +70,13 @@ const whenLabel = (e: CalendarEvent, today: Date): string => {
 
 /** timers, refresh on events from other windows and fitting the window height to the content */
 const useWidgetEffects = (cardRef: RefObject<HTMLDivElement | null>) => {
-  const [start, tick, refresh, onAuth, refreshTasks] = useUnit([widgetStarted, minuteTicked, refreshRequested, authChanged, tasksRefreshRequested]);
+  const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
+  useSmallWindow({ schedule: true, visibility: true });
 
   useEffect(() => {
-    start();
-    const offEvents = subscribe("events-changed", () => refresh());
-    const offAuth = subscribe("auth-changed", () => onAuth());
-    const offTasks = subscribe("tasks-changed", () => refreshTasks());
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === VISIBILITY_KEY) refresh();
-      if (e.key === TASK_VISIBILITY_KEY) refreshTasks();
-    };
-    window.addEventListener("storage", onStorage);
     const interval = window.setInterval(() => refresh(), REFRESH_MS);
-    return () => {
-      offEvents();
-      offAuth();
-      offTasks();
-      window.removeEventListener("storage", onStorage);
-      window.clearInterval(interval);
-    };
-  }, [start, refresh, onAuth, refreshTasks]);
+    return () => window.clearInterval(interval);
+  }, [refresh]);
 
   useEffect(() => {
     let interval: number | undefined;

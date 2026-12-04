@@ -185,6 +185,17 @@ describe("tray agenda", () => {
     expect(loads.mock.calls.length).toBe(n + 2);
   });
 
+  it("a calendar or a task list hidden in the calendar window does not make it read: it reads on every show", async () => {
+    const { loads } = await show();
+    const n = loads.mock.calls.length;
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: "calm.taskListVisibility" }));
+    });
+    await flush();
+    expect(loads.mock.calls.length).toBe(n);
+  });
+
   it("the clock moves every half minute, so a meeting turns current", async () => {
     vi.setSystemTime(at(11, 11, 59));
     await show({ now: at(11, 11, 59), upcoming: [event({ key: "b", id: "b", title: "Next", start: at(11, 12, 0), end: at(11, 13) })] });
