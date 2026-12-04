@@ -176,7 +176,6 @@ export const en: Dict = {
     conflict: (list: string) => `Overlaps with: ${list}`,
   },
   access: {
-    /** optional Google permissions: each feature asks for its own when it is first needed */
     tasks: "To see your tasks here, allow access to Google Tasks.",
     drive: "To attach a file from this computer, allow the app to save it to your Google Drive.",
     freebusy: "To see when guests are busy, allow the app to check availability in Google Calendar.",
