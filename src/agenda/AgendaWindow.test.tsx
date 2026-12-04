@@ -56,12 +56,12 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn, upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[] } = {}) => {
+const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[] } = {}) => {
   const loads = vi.fn();
   const scope: Scope = fork({
     values: [[$now, now], [$today, at(11, 0)]] as never,
     handlers: [
-      [fetchStatusFx, async () => status],
+      [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
       [fetchCalendarsFx, async () => CALENDARS],
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
       [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
@@ -249,5 +249,22 @@ describe("tasks in the tray agenda", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pay rent" }));
     expect(mocks.openMain).toHaveBeenCalledWith();
     expect(mocks.invoke).toHaveBeenCalledWith("hide_agenda");
+  });
+
+  it("a sign-out or new access in the calendar window shows here: tasks of an account signed out go, tasks given access come", async () => {
+    const work = { email: "work@example.com", signedIn: true, features: [] };
+    let status: AuthStatus = { clientSource: "build", accounts: [...withTasks.accounts, work] };
+    await show({ status: () => status, tasks: [task("Pay rent", "2026-11-11")] });
+    expect(screen.getByRole("button", { name: "Pay rent" })).toBeTruthy();
+
+    status = { clientSource: "build", accounts: [work] };
+    await act(async () => mocks.listeners.get("auth-changed")?.());
+    await flush();
+    expect(screen.queryByRole("button", { name: "Pay rent" })).toBeNull();
+
+    status = withTasks;
+    await act(async () => mocks.listeners.get("auth-changed")?.());
+    await flush();
+    expect(screen.getByRole("button", { name: "Pay rent" })).toBeTruthy();
   });
 });
