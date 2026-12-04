@@ -375,11 +375,6 @@ mod tests {
             serde_json::from_str(r#"[{"key":"a","title":"t","body":"b","at":1700000000000}]"#).unwrap();
         assert_eq!(v[0].at, 1_700_000_000_000);
         assert_eq!(v[0].url, None);
-        let with_link: Vec<Reminder> = serde_json::from_str(
-            r#"[{"key":"a","title":"t","body":"b","at":1,"url":"https://meet.google.com/abc-defg-hij","join_label":"Join"}]"#,
-        )
-        .unwrap();
-        assert_eq!(with_link[0].join_label.as_deref(), Some("Join"));
         let _ = r("x", 0);
     }
 
@@ -433,13 +428,22 @@ mod tests {
     }
 
     #[test]
-    fn the_text_without_the_countdown_comes_from_the_frontend() {
+    fn every_field_the_frontend_sends_is_read() {
         let v: Vec<Reminder> = serde_json::from_str(
-            r#"[{"key":"a","title":"t","body":"In 1 min · 10:00","at":1,"detail":"10:00","private_detail":"10:00 private"}]"#,
+            r#"[{"key":"ev","title":"Call","body":"In 1 min · 10:00","private_title":"Event","private_body":"In 1 min",
+                "detail":"10:00","private_detail":"10:00 private","at":1,"start":2,"end":3,
+                "url":"https://meet.google.com/abc","join_label":"Join","provider":"Google Meet",
+                "remind_in_quiet":true,"alert":true}]"#,
         )
         .unwrap();
-        assert_eq!(v[0].detail.as_deref(), Some("10:00"));
-        assert_eq!(v[0].private_detail.as_deref(), Some("10:00 private"));
+        let r = &v[0];
+        assert_eq!((r.key.as_str(), r.title.as_str(), r.body.as_str()), ("ev", "Call", "In 1 min · 10:00"));
+        assert_eq!((r.private_title.as_deref(), r.private_body.as_deref()), (Some("Event"), Some("In 1 min")));
+        assert_eq!((r.detail.as_deref(), r.private_detail.as_deref()), (Some("10:00"), Some("10:00 private")));
+        assert_eq!((r.at, r.start, r.end), (1, 2, 3));
+        assert_eq!(r.url.as_deref(), Some("https://meet.google.com/abc"));
+        assert_eq!((r.join_label.as_deref(), r.provider.as_deref()), (Some("Join"), Some("Google Meet")));
+        assert!(r.remind_in_quiet && r.alert && !r.snoozed);
     }
 
     #[tokio::test]
@@ -631,6 +635,14 @@ mod tests {
         state.replace(vec![r("ev\u{0}1\u{0}1", 0), alert("ev\u{0}1\u{0}alert", 0), alert("other\u{0}1\u{0}alert", 0)]).await;
         let pass = state.take_due(0, AlertMode::All, true, true).await;
         assert_eq!(keys(&pass.notifications), ["ev\u{0}1\u{0}1", "other\u{0}1\u{0}alert"]);
+    }
+
+    #[tokio::test]
+    async fn while_windows_is_quiet_an_alert_and_a_reminder_of_its_event_at_other_times_both_notify() {
+        let state = Reminders::default();
+        state.replace(vec![r("ev\u{0}1\u{0}2", -MIN), alert("ev\u{0}1\u{0}alert", 0)]).await;
+        let pass = state.take_due(0, AlertMode::All, true, true).await;
+        assert_eq!(keys(&pass.notifications), ["ev\u{0}1\u{0}2", "ev\u{0}1\u{0}alert"]);
     }
 
     #[tokio::test]

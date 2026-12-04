@@ -74,11 +74,20 @@ describe("schedule sent to the app", () => {
     expect(value).toBe(1);
     const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: Record<string, unknown>[] };
     expect(vi.mocked(invoke).mock.calls[0][0]).toBe("schedule_reminders");
+    const [reminder] = buildReminders([meeting], [cal], now);
     expect(items).toEqual([
-      expect.objectContaining({ title: "Call", private_title: t.reminders.privateTitle, join_label: t.meeting.join, url: meeting.meeting?.url, provider: "Google Meet" }),
+      expect.objectContaining({
+        title: "Call",
+        private_title: t.reminders.privateTitle,
+        private_body: reminder.privateBody,
+        join_label: t.meeting.join,
+        url: meeting.meeting?.url,
+        provider: "Google Meet",
+      }),
       expect.objectContaining({ title: "Call", alert: true, join_label: t.meeting.join, provider: "Google Meet" }),
     ]);
     expect(items[0]).not.toHaveProperty("privateTitle");
+    expect(items[0]).not.toHaveProperty("privateBody");
   });
 
   it("a meeting two accounts were invited to goes to Rust once, as the copy the calendar shows", async () => {
