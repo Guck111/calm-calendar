@@ -509,6 +509,25 @@ describe("subtasks", () => {
     await Promise.all(all);
   });
 
+  it("clearing when every completed task is kept for a move on its way sends nothing", async () => {
+    const answer = deferred<Task>();
+    let clears = 0;
+    const tasks = [task("b", { position: "2", completed: true }), task("kid", { position: "1", parent: "b" })];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [moveTaskFx, () => answer.promise],
+      [clearCompletedFx, async () => void clears++],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine kid", to: "out" } }),
+      allSettled(completedCleared, { scope, params: "mine" }),
+    ];
+    await nextTurn();
+    expect(clears).toBe(0);
+    answer.resolve(task("kid", { position: "3" }));
+    await Promise.all(all);
+  });
+
   it("a subtask Google has not saved yet: its task stays on top, and a task moved beside it goes first", async () => {
     const created = deferred<Task>();
     const asked: unknown[] = [];
