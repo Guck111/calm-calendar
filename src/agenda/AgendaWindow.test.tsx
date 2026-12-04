@@ -65,7 +65,7 @@ const show = async ({ status = signedIn, upcoming = [] as CalendarEvent[], pendi
       [fetchCalendarsFx, async () => CALENDARS],
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
       [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
-      [fetchTasksFx, async () => tasks],
+      [fetchTasksFx, async () => [...tasks]],
     ] as never,
   });
   if (!pending) await allSettled(widgetStarted, { scope });
@@ -242,6 +242,18 @@ describe("tasks in the tray agenda", () => {
     expect(within(today).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Mon, Nov 2Overdue", "Pay rent"]);
     expect(within(tomorrow).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Call mum"]);
     expect(screen.queryByText("Nothing planned")).toBeNull();
+  });
+
+  it("a change of a task in the calendar window shows here, without reading the events again", async () => {
+    const due = [task("Pay rent", "2026-11-11")];
+    const { loads } = await show({ status: withTasks, tasks: due });
+    const eventReads = loads.mock.calls.length;
+    due.push(task("Call mum", "2026-11-12"));
+    await act(async () => mocks.listeners.get("tasks-changed")?.());
+    await flush();
+    const [, tomorrow] = screen.getAllByRole("list", { name: "Tasks" });
+    expect(within(tomorrow).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Call mum"]);
+    expect(loads.mock.calls.length).toBe(eventReads);
   });
 
   it("a click on a task opens it in the calendar and hides the agenda", async () => {

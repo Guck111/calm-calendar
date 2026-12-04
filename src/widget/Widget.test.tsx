@@ -111,7 +111,7 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
-      [fetchTasksFx, async () => tasks],
+      [fetchTasksFx, async () => [...tasks]],
       [
         completeTaskFx,
         async (x: Task) => {
@@ -548,6 +548,17 @@ describe("tasks in the widget", () => {
     await flush();
     expect(rows()).toEqual(["Call the bank", "Pay rent"]);
     expect(screen.getByRole("alert").textContent).toBe("Couldn't save the task: offline");
+  });
+
+  it("a change of a task in the calendar window shows here, without reading the events again", async () => {
+    const due = [task("Pay rent", "2026-11-11")];
+    const { loads } = await show({ status: withTasks, tasks: due });
+    const eventReads = loads.upcoming.mock.calls.length;
+    due.push(task("Call the bank", "2026-11-11"));
+    act(() => mocks.listeners.get("tasks-changed")?.());
+    await flush();
+    expect(rows()).toEqual(["Pay rent", "Call the bank"]);
+    expect(loads.upcoming.mock.calls.length).toBe(eventReads);
   });
 
   it("no tasks due, no task list", async () => {
