@@ -30,15 +30,18 @@ describe("events of several calendars", () => {
     expect(loaded).toEqual({ events: [ev("from work", "work", "me@x"), ev("from home", "home", "me@x")], failed: [], lost: false });
   });
 
-  it("show a meeting both accounts were invited to once, the copy that can be edited", async () => {
-    events.mockImplementation(async (id) =>
-      id === "guest"
-        ? [ev("guest copy", "guest", "a@x", { iCalUID: "meeting" })]
-        : [ev("own copy", "own", "b@x", { iCalUID: "meeting" }), ev("alone", "own", "b@x")],
-    );
-    const loaded = await loadEvents([cal("guest", "a@x", { accessRole: "reader" }), cal("own", "b@x")], range);
-    expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: ["guest"] }), ev("alone", "own", "b@x")]);
-  });
+  it.each(["owner", "writer"] as const)(
+    "show a meeting both accounts were invited to once, the copy that can be edited (%s)",
+    async (accessRole) => {
+      events.mockImplementation(async (id) =>
+        id === "guest"
+          ? [ev("guest copy", "guest", "a@x", { iCalUID: "meeting" })]
+          : [ev("own copy", "own", "b@x", { iCalUID: "meeting" }), ev("alone", "own", "b@x")],
+      );
+      const loaded = await loadEvents([cal("guest", "a@x", { accessRole: "reader" }), cal("own", "b@x", { accessRole })], range);
+      expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: ["guest"] }), ev("alone", "own", "b@x")]);
+    },
+  );
 
   it("keep the calendars that answered and name the ones that did not", async () => {
     events.mockImplementation(async (id) => {

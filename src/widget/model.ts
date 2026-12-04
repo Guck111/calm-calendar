@@ -3,9 +3,9 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
-import { calendarVisible, listAllCalendars } from "../shared/api/calendar";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import { VISIBILITY_KEY, composeCalendars, loadEvents } from "../shared/api/load";
+import { composeCalendars, loadEvents } from "../shared/api/load";
 import { TASK_VISIBILITY_KEY, listDueTasks, listTaskLists, patchTask, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey, type DateRange } from "../shared/lib/date";

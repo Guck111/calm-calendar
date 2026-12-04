@@ -7,9 +7,6 @@ import type { DateRange } from "../lib/date";
 import { feedCalendar, type Feed } from "../lib/feeds";
 import { mergeSharedMeetings } from "../lib/shared-meetings";
 
-/** manual on/off toggles of calendars: written by the main window, read by the small ones */
-export const VISIBILITY_KEY = "calm.calendarVisibility";
-
 /** Google's calendars in account order, then the holiday calendar of the country from settings, then .ics subscriptions */
 export const composeCalendars = (google: Calendar[], holiday: Calendar | null, feeds: Feed[]): Calendar[] => [
   ...google,

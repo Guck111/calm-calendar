@@ -3,9 +3,8 @@
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAuthStatus } from "../shared/api/bridge";
-import { listAllCalendars, listEvents } from "../shared/api/calendar";
+import { VISIBILITY_KEY, listAllCalendars, listEvents } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import { VISIBILITY_KEY } from "../shared/api/load";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, monthGrid, startOfDay, startOfMonth } from "../shared/lib/date";
 import { FEEDS_KEY } from "../shared/lib/feeds";

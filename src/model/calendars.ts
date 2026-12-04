@@ -1,6 +1,6 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { calendarVisible, listAllCalendars, type AllCalendars } from "../shared/api/calendar";
-import { VISIBILITY_KEY, composeCalendars } from "../shared/api/load";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars, type AllCalendars } from "../shared/api/calendar";
+import { composeCalendars } from "../shared/api/load";
 import type { AppError, Calendar } from "../shared/api/types";
 import { holidayCalendar } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
