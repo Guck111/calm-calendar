@@ -66,6 +66,11 @@ describe("isJoinable", () => {
 describe("shortPlace", () => {
   const zoom = { url: "https://us02web.zoom.us/j/81234567890?pwd=calm", provider: "Zoom" };
 
+  it("a place with the call's address reads as the service, also when the call opens in an account", () => {
+    const lookup = { url: "https://meet.google.com/lookup/abcdef?authuser=me%40gmail.com", provider: "Google Meet" };
+    expect(shortPlace("https://meet.google.com/lookup/abcdef", lookup)).toBe("Google Meet");
+  });
+
   it("a call link in the place reads as the service, not the long address", () => {
     expect(shortPlace(zoom.url, zoom)).toBe("Zoom");
   });
@@ -94,10 +99,10 @@ describe("a Google Meet link in the event's account", () => {
     );
   });
 
-  it("leaves other services, and an event with no account, as they are", () => {
+  it("leaves other services, and a call address that is not a link, as they are", () => {
     const zoom = { url: "https://us02web.zoom.us/j/123", provider: "Zoom" };
     expect(inAccount(zoom, "me@gmail.com")).toEqual(zoom);
-    expect(inAccount(meet("https://meet.google.com/abc-defg-hij"), "")?.url).toBe("https://meet.google.com/abc-defg-hij");
+    expect(inAccount(meet("https://"), "me@gmail.com")).toEqual(meet("https://"));
     expect(inAccount(undefined, "me@gmail.com")).toBeUndefined();
   });
 });

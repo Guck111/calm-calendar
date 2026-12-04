@@ -39,6 +39,15 @@ describe("Google events", () => {
     expect(e?.meeting).toEqual({ url: "https://meet.google.com/abc-defg-hij?authuser=work%40company.com", provider: "Google Meet" });
   });
 
+  it("a call address Google gives that is not a link leaves the event as it is", () => {
+    const e = toCalendarEvent(calendarRef("work@company.com", "primary"), {
+      id: "1",
+      start: { dateTime: "2026-11-04T09:00:00Z" },
+      conferenceData: { entryPoints: [{ entryPointType: "video", uri: "https://" }], conferenceSolution: { name: "Google Meet" } },
+    });
+    expect(e?.meeting).toEqual({ url: "https://", provider: "Google Meet" });
+  });
+
   it("cancelled and empty events are dropped, an untitled one gets a placeholder", () => {
     expect(toCalendarEvent("c", { id: "1", status: "cancelled", start: { date: "2026-11-07" } })).toBeNull();
     expect(toCalendarEvent("c", { id: "2" })).toBeNull();
