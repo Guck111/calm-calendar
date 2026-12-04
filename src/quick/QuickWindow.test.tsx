@@ -176,8 +176,9 @@ describe("quick add window", () => {
   });
 
   it("an event or a task changed, a calendar or a task list hidden elsewhere do not make it read: it reads on every show", async () => {
-    const { loads, taskReads } = await show({ status: withTasks });
-    const reads = () => [loads.mock.calls.length, taskReads.mock.calls.length];
+    const { loads } = await show();
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "quick-shown"]);
+    const reads = () => loads.mock.calls.length;
     const before = reads();
     await act(async () => {
       mocks.listeners.get("events-changed")?.();
