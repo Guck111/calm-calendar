@@ -108,6 +108,18 @@ describe("tasks of the widget", () => {
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
   });
 
+  it("of an account Google does not answer leave the tasks of the other accounts shown", async () => {
+    const OTHER = "other@example.com";
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [...status.accounts, { email: OTHER, signedIn: true, features: ["tasks"] }] });
+    vi.mocked(listTaskLists).mockImplementation(async (account) => {
+      if (account === OTHER) throw { kind: "network", message: "offline" };
+      return [list("home"), list("work")];
+    });
+    const scope = await started();
+    expect(vi.mocked(listTaskLists).mock.calls.map(([account]) => account)).toEqual([ME, OTHER]);
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
+  });
+
   it("a read on its way when the last account with tasks signs out does not bring its tasks back", async () => {
     const scope = await started();
     const reads = heldHomeReads();
@@ -242,6 +254,16 @@ describe("ticking a task off in the widget", () => {
     await nextTurn();
     reads[1]([overdue, today]);
     await after;
+    expect(scope.getState($taskError)).toBeNull();
+  });
+
+  it("why a tick failed goes when the last account with tasks signs out", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockRejectedValue({ kind: "network", message: "offline" });
+    await allSettled(taskCompleted, { scope, params: today.key });
+    expect(scope.getState($taskError)).toContain("offline");
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
+    await allSettled(authChanged, { scope });
     expect(scope.getState($taskError)).toBeNull();
   });
 
