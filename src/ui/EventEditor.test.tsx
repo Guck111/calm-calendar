@@ -367,7 +367,7 @@ describe("event form", () => {
 
   const unseenNote = () => screen.queryByText("Reminders on the day itself, set on the Google website, are not shown here");
 
-  it("reminders: a saved all-day event Google gives no reminder warns that the day's own ones are not shown", async () => {
+  it("reminders: a saved all-day event with no reminder from Google warns that those on the day itself are not shown", async () => {
     await opened({ allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), reminders: [] });
     fireEvent.click(button("Edit"));
     expect(unseenNote()).toBeTruthy();
@@ -378,6 +378,7 @@ describe("event form", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "All day" }));
     fireEvent.change(reminderRows()[0], { target: { value: "none" } });
     expect(reminderTexts()).toEqual(["No reminder"]);
+    expect(screen.queryByLabelText("Start time")).toBeNull();
     expect(unseenNote()).toBeNull();
   });
 
