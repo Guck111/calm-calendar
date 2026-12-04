@@ -118,4 +118,20 @@ describe("mock Google Calendar PATCH", () => {
 
     expect((await event("GET", `${CALENDAR}/${series.id}`)).extendedProperties).toEqual(PROPERTIES);
   });
+
+  it("leaves the series' hidden properties as they were when one occurrence gets a private property", async () => {
+    const series = await google("POST", CALENDAR, {
+      summary: "Swim",
+      start: { dateTime: "2030-01-08T18:00:00Z" },
+      end: { dateTime: "2030-01-08T19:00:00Z" },
+      recurrence: ["RRULE:FREQ=WEEKLY;COUNT=3"],
+      extendedProperties: structuredClone(PROPERTIES),
+    });
+    const [first] = (await google("GET", `${CALENDAR}/${series.id}/instances`, undefined, [["timeMax", "2030-02-01T00:00:00Z"]]))
+      .items as { id: string }[];
+
+    await google("PATCH", `${CALENDAR}/${first.id}`, QUIET);
+
+    expect((await google("GET", `${CALENDAR}/${series.id}`)).extendedProperties).toEqual(PROPERTIES);
+  });
 });

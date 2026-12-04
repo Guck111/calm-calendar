@@ -367,7 +367,7 @@ const FAR = new Date(2100, 0, 1);
 
 type Properties = Record<string, Record<string, string>>;
 
-/** Google's PATCH merges nested objects: a patched private property keeps the others, private and shared */
+/** Like Google's PATCH, hidden properties merge by scope and key: a patched private property keeps the others */
 const mergedProperties = (current: Json, body?: Json): Json => {
   const patch = body?.extendedProperties as Properties | undefined;
   if (!patch) return {};
