@@ -183,6 +183,15 @@ describe("ticking a task off in the widget", () => {
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today"]);
   });
 
+  it("a task completed from the widget and opened again elsewhere shows again with the next read", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
+    await allSettled(taskCompleted, { scope, params: today.key });
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today", "Tomorrow"]);
+    await allSettled(tasksRefreshRequested, { scope });
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
+  });
+
   it("two ticks Google refuses come back each in its own place", async () => {
     const scope = await started();
     const answers = [deferred<Task>(), deferred<Task>()];

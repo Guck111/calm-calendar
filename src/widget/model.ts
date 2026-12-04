@@ -238,7 +238,6 @@ sample({
 });
 $readId.on(noTaskAccounts, (id) => id + 1);
 const readDropped = sample({ clock: completeTaskFx.done, source: fetchTasksFx.pending, filter: Boolean });
-$readId.on(readDropped, (id) => id + 1);
 sample({ clock: readDropped, target: readAsked });
 
 /** the latest read started when a tick failed: only a read started after it tells what is true now */
