@@ -165,17 +165,29 @@ describe("loading", () => {
     expect(asked).toEqual([[ME]]);
   });
 
-  it("an answer still on the way at a sign-out stays out; the read after the sign-out shows", async () => {
-    const status = statusAround([me, work], [me]);
+  it("an answer on its way at a sign-out stays out, also before the accounts are known; the read after shows", async () => {
+    const other: Account = { email: "other@gmail.com", signedIn: true, features: ["tasks"] };
+    const before = { clientSource: "file" as const, accounts: [me, other] };
+    const after = { clientSource: "file" as const, accounts: [me] };
+    const learned = deferred<typeof after>();
+    let out = false;
     const { reads, handler } = heldReads();
-    const scope = await started([handler, status.handler, [signOutFx, async () => status.signedOut()]]);
+    const scope = await started([
+      handler,
+      [fetchStatusFx, () => (out ? learned.promise : Promise.resolve(before))],
+      [signOutFx, async () => void (out = true)],
+    ]);
     const request = allSettled(tasksRequested, { scope });
     await nextTurn();
-    const signOut = allSettled(signOutFx, { scope, params: WORK });
+    const signOut = allSettled(signOutFx, { scope, params: other.email });
+    await nextTurn();
+    reads[0]([task("stale")]);
+    await nextTurn();
+    expect(titles(scope)).toEqual([]);
+    learned.resolve(after);
     await nextTurn();
     expect(reads).toHaveLength(2);
     reads[1]([rent]);
-    reads[0]([task("stale")]);
     await Promise.all([request, signOut]);
     expect(titles(scope)).toEqual(["rent"]);
   });
