@@ -669,6 +669,88 @@ describe("subtasks", () => {
     }
   });
 
+  it("a task a subtask is being added to is deleted once Google has added it, with it", async () => {
+    const created = deferred<Task>();
+    const removed = deferred<void>();
+    const deleted: string[] = [];
+    const scope = await withList([
+      [createTaskFx, () => created.promise],
+      [deleteTaskFx, (t: Task) => (deleted.push(t.id), removed.promise)],
+    ]);
+    const all = [
+      allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos", parent: "first" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000first" }),
+    ];
+    await nextTurn();
+    expect(deleted).toEqual([]);
+    expect(byId(scope, "first")).toBeDefined();
+    created.resolve(task("photos", { parent: "first" }));
+    await nextTurn();
+    expect(deleted).toEqual(["first"]);
+    expect(byId(scope, "first")).toBeUndefined();
+    expect(byId(scope, "photos")).toBeUndefined();
+    removed.resolve();
+    await Promise.all(all);
+  });
+
+  it("a task a subtask is being added to is deleted also when Google refuses the subtask", async () => {
+    const created = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await withList([
+      [createTaskFx, () => created.promise],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos", parent: "first" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000first" }),
+    ];
+    await nextTurn();
+    created.reject({ kind: "google", message: "Google returned error 500" });
+    await Promise.all(all);
+    expect(deleted).toEqual(["first"]);
+  });
+
+  it("a subtask being added elsewhere does not hold up deleting another task", async () => {
+    const created = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await withList([
+      [createTaskFx, () => created.promise],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos", parent: "first" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000third" }),
+    ];
+    await nextTurn();
+    expect(deleted).toEqual(["third"]);
+    created.resolve(task("photos", { parent: "first" }));
+    await Promise.all(all);
+    expect(deleted).toEqual(["third"]);
+  });
+
+  it("clearing the completed tasks deletes one a subtask is being added to once Google has added it", async () => {
+    const created = deferred<Task>();
+    const cleared: string[][] = [];
+    const deleted: string[] = [];
+    const tasks = [task("a", { position: "1", completed: true }), task("b", { position: "2", completed: true })];
+    const scope = await started([
+      [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks, failed: [], id })],
+      [createTaskFx, () => created.promise],
+      [clearCompletedFx, async (list: Task[]) => void cleared.push(list.map((t) => t.id))],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos", parent: "b" } }),
+      allSettled(completedCleared, { scope, params: "mine" }),
+    ];
+    await nextTurn();
+    expect(cleared).toEqual([["a"]]);
+    expect(deleted).toEqual([]);
+    created.resolve(task("photos", { parent: "b" }));
+    await Promise.all(all);
+    expect(deleted).toEqual(["b"]);
+  });
+
   it("clearing the completed tasks deletes one a move on its way goes out after once Google answers, not before", async () => {
     const answer = deferred<Task>();
     const cleared: string[][] = [];
