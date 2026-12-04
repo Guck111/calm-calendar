@@ -268,7 +268,7 @@ Command menu (`Ctrl+K`, also from a text field): one line for a date in words in
 ## Privacy and permissions
 
 - Two required Google permissions: calendar events (`calendar.events`) and the calendar list (`calendarlist.readonly`). Holidays, travel time, shared meetings and guests work within them.
-- Three optional ones, asked for at every sign-in, each with its own checkbox that can stay unticked: `tasks`, `drive.file` (only files the app itself uploaded) and `calendar.events.freebusy`. A feature without its permission offers "Give access".
+- Three optional ones, asked for at every sign-in; each one not granted yet has its own checkbox that can stay unticked: `tasks`, `drive.file` (only files the app itself uploaded) and `calendar.events.freebusy`. A feature without its permission offers "Give access".
 - The Rust proxy lets the interface reach only the Calendar API, the Tasks API and single Drive files (`/calendar/v3/`, `/tasks/v1/`, `/drive/v3/files/…`).
 - Calendar data never reaches us: the app talks to Google directly, and to the sites of .ics subscriptions you add. The only thing it sends to a service of ours is anonymous usage statistics (next section). Privacy policy: https://calmcalendar.co.uk/privacy.html.
 
