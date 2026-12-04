@@ -39,7 +39,7 @@ describe("events of several calendars", () => {
           : [ev("own copy", "own", "b@x", { iCalUID: "meeting" }), ev("alone", "own", "b@x")],
       );
       const loaded = await loadEvents([cal("guest", "a@x", { accessRole: "reader" }), cal("own", "b@x", { accessRole })], range);
-      expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: ["guest"] }), ev("alone", "own", "b@x")]);
+      expect(loaded.events).toEqual([ev("own copy", "own", "b@x", { iCalUID: "meeting", alsoIn: [{ calendarId: "guest", id: "guest copy", readOnly: true }] }), ev("alone", "own", "b@x")]);
     },
   );
 

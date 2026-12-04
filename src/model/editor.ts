@@ -11,9 +11,9 @@ import {
   moveEvent,
   patchEvent,
   recurrenceEdited,
-  REMIND_IN_QUIET_KEY,
   respondToEvent,
-  saveEvent,
+  saveEditedEvent,
+  savedInQuiet,
   withResponse,
   type ResponseStatus,
 } from "../shared/api/calendar";
@@ -61,7 +61,9 @@ export const deleteArmed = createEvent();
 
 type Change = { draft: EventDraft; scope: Scope };
 
-export const saveFx = createEffect<Change, void, AppError>(({ draft, scope }) => saveEvent(draft, scope));
+/** done with the error of another copy of the meeting its mark did not reach: the event itself is saved */
+export const saveFx = createEffect<Change, AppError | undefined, AppError>(({ draft, scope }) => saveEditedEvent(draft, scope));
+const copyNotMarked = saveFx.doneData.filterMap((e) => e);
 
 /** dragging in the grid: save the new time right away, without the form; for a series — only this occurrence */
 export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: Date }>();
@@ -132,6 +134,7 @@ const eventDraft = (e: CalendarEvent, series?: string[] | null): EventDraft => {
     // write the field to Google only if travel time exists or was changed
     ...(e.travelMinutes ? { travelMinutes: e.travelMinutes } : {}),
     ...(e.remindInQuiet ? { remindInQuiet: true } : {}),
+    ...(e.alsoIn ? { alsoIn: e.alsoIn } : {}),
     // only the organizer changes the guest list; for someone else's meeting leave it alone
     ...(e.organizerSelf !== false ? { guests: e.attendees ?? [] } : {}),
     // attachments of someone else's meeting are changed by its organizer
@@ -156,6 +159,7 @@ export const duplicateDraft = (e: CalendarEvent, writable: string[]): EventDraft
   delete draft.originalRecurrence;
   delete draft.htmlLink;
   delete draft.baseline;
+  delete draft.alsoIn;
   return {
     ...draft,
     calendarId: writable.includes(e.calendarId) ? e.calendarId : (writable[0] ?? e.calendarId),
@@ -217,7 +221,7 @@ const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
 
 /** Unmarking writes "off" only for an event saved with the mark: otherwise Google has nothing to change */
 export const remindInQuietChange = (draft: EventDraft, on: boolean): Pick<EventDraft, "remindInQuiet"> => ({
-  remindInQuiet: on ? true : draft.baseline?.extendedProperties?.includes(`"${REMIND_IN_QUIET_KEY}":"1"`) ? false : undefined,
+  remindInQuiet: on ? true : savedInQuiet(draft) ? false : undefined,
 });
 
 /** If the start is moved past the end, the end follows, keeping the duration.
@@ -514,7 +518,7 @@ sample({
   fn: ({ event, patch }) => ({ draft: { ...fromEvent(event), ...patch, id: event.id }, patch }),
   target: patchFx,
 });
-sample({ clock: patchFx.failData, fn: (e) => t.errors.changeFailed(e.message), target: actionFailed });
+sample({ clock: [patchFx.failData, copyNotMarked], fn: (e) => t.errors.changeFailed(e.message), target: actionFailed });
 // on delete error the event returns to the screen after reloading
 sample({ clock: deleteFx.failData, fn: (e) => t.errors.deleteFailed(e.message), target: actionFailed });
 sample({ clock: [saveFx.done, deleteFx.finally, moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
@@ -535,7 +539,7 @@ saveFx.done.watch(({ params }) => {
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 
 sample({
-  clock: [saveFx.failData, deleteFx.failData, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],
+  clock: [saveFx.failData, copyNotMarked, deleteFx.failData, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],
   filter: (e) => e.kind === "not_signed_in",
   target: sessionLost,
 });

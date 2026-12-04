@@ -279,7 +279,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
         </dd>
         {event.alsoIn?.length ? (
           <dd className={s.alsoIn}>
-            {t.accounts.alsoIn(event.alsoIn.map((id) => byId.get(id)?.account ?? id).join(", "))}
+            {t.accounts.alsoIn(event.alsoIn.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId).join(", "))}
           </dd>
         ) : null}
         {event.travelMinutes && !event.allDay ? (

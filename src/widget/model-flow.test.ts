@@ -214,7 +214,7 @@ describe("events of the widget", () => {
     });
     const scope = await started();
     expect(titles(scope.getState($upcoming))).toEqual(["copy in primary"]);
-    expect(scope.getState($upcoming)[0].alsoIn).toEqual([`${second}\u0000theirs`]);
+    expect(scope.getState($upcoming)[0].alsoIn?.map((c) => c.calendarId)).toEqual([`${second}\u0000theirs`]);
     expect(titles(scope.getState($monthEvents))).toEqual(["copy in primary"]);
   });
 

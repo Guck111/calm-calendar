@@ -1,6 +1,6 @@
 // One meeting both accounts were invited to: copies in different accounts share an iCalUID.
 // Show it once; the remaining copy has the other calendars in alsoIn.
-import type { CalendarEvent } from "../api/types";
+import type { CalendarEvent, MeetingCopy } from "../api/types";
 
 /** series occurrences share an iCalUID, so they are also told apart by start */
 const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
@@ -27,7 +27,21 @@ export const sharedCopies = (events: CalendarEvent[], writable: Set<string>): Ma
   return kept;
 };
 
-/** The copies of other accounts are left out, the one that stays names their calendars in alsoIn */
+/** The Do not disturb mark of a meeting: its own, or one of a copy that can be changed from here, so the form can
+ *  take it off. A copy in a calendar that can only be read keeps its mark to itself */
+export const markedInQuiet = (e: CalendarEvent, others: CalendarEvent[], writable: Set<string>): boolean =>
+  Boolean(e.remindInQuiet) || others.some((c) => c.remindInQuiet && writable.has(c.calendarId));
+
+const copyOf =
+  (writable: Set<string>) =>
+  ({ calendarId, id, recurringEventId }: CalendarEvent): MeetingCopy => ({
+    calendarId,
+    id,
+    ...(recurringEventId ? { recurringEventId } : {}),
+    ...(writable.has(calendarId) ? {} : { readOnly: true }),
+  });
+
+/** The copies of other accounts are left out, the one that stays names them in alsoIn and shows their mark */
 export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>): CalendarEvent[] => {
   const kept = sharedCopies(events, writable);
   if (!kept.size) return events;
@@ -35,6 +49,8 @@ export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<strin
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];
     const others = kept.get(e);
-    return [others ? { ...e, alsoIn: others.map((c) => c.calendarId) } : e];
+    if (!others) return [e];
+    const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};
+    return [{ ...e, ...marked, alsoIn: others.map(copyOf(writable)) }];
   });
 };

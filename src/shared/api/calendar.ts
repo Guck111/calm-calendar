@@ -542,7 +542,8 @@ const countBefore = async (calendarId: string, master: FullEvent, split: Date, z
   return count;
 };
 
-const saveFollowing = async (draft: EventDraft): Promise<void> => {
+/** true when a new series was started: from the first occurrence the whole series is changed instead */
+const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   const master = await getEvent(calendarId, draft.recurringEventId ?? "");
   const zone = seriesZone(draft, master);
@@ -551,7 +552,7 @@ const saveFollowing = async (draft: EventDraft): Promise<void> => {
   const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0);
   if (plan.kind === "series") {
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
-    return;
+    return false;
   }
   // the master event's attachments carry over to the new series
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) };
@@ -563,6 +564,7 @@ const saveFollowing = async (draft: EventDraft): Promise<void> => {
     await api(calendarId, "DELETE", one(created.id)).catch(() => {});
     throw e;
   }
+  return true;
 };
 
 /** Body of a single event save */
@@ -618,12 +620,47 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
 /** a move without the form: only start and end */
 export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> => patchEvent(draft, ["startDate", "endDate"]);
 
+/** the event was opened with the Do not disturb mark */
+export const savedInQuiet = (draft: EventDraft): boolean =>
+  draft.baseline?.extendedProperties?.includes(`"${REMIND_IN_QUIET_KEY}":"1"`) ?? false;
+
+/** A changed Do not disturb mark goes to the copies of the meeting in other accounts too, the ones that can be
+ *  changed: any marked copy reminds. "This and following" from the first occurrence marks the whole series of a
+ *  copy. The mark is private: guests get no email */
+const markCopies = async (draft: EventDraft, scope: Scope): Promise<void> => {
+  if (draft.remindInQuiet === undefined || draft.remindInQuiet === savedInQuiet(draft)) return;
+  const body = { extendedProperties: { private: { [REMIND_IN_QUIET_KEY]: draft.remindInQuiet ? "1" : "0" } } };
+  await Promise.all(
+    (draft.alsoIn ?? []).filter((c) => !c.readOnly).map((c) =>
+      api(c.calendarId, "PATCH", one(scope === "following" ? (c.recurringEventId ?? c.id) : c.id), { sendUpdates: "none" }, body),
+    ),
+  );
+};
+
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
+  await saveShown(draft, scope);
+};
+
+/** The form's save: the event, then its changed mark goes to the other copies of the meeting. A copy that could not be
+ *  marked does not undo the save: its error is returned, not thrown. A new series started by "This and following" is
+ *  no longer the meeting of the other copies, so they are left alone */
+export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<AppError | undefined> => {
+  const newSeries = await saveShown(draft, scope);
+  if (newSeries) return undefined;
+  try {
+    await markCopies(draft, scope);
+  } catch (e) {
+    return e as AppError;
+  }
+  return undefined;
+};
+
+const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   if (draft.recurringEventId && scope === "following") return saveFollowing(draft);
   const body = eventBody(draft);
   if (!draft.id) {
     await api(draft.calendarId, "POST", "", saveQuery(draft), body);
-    return;
+    return false;
   }
   let calendarId = draft.originalCalendarId ?? draft.calendarId;
   if (calendarId !== draft.calendarId) {
@@ -636,8 +673,9 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
   }
   const patch = changedFields(body, draft.baseline);
   // nothing changed: no request, so guests don't get an empty update
-  if (!Object.keys(patch).length) return;
+  if (!Object.keys(patch).length) return false;
   await api(calendarId, "PATCH", one(draft.id), saveQuery(draft), patch);
+  return false;
 };
 
 export type ResponseStatus = NonNullable<Attendee["responseStatus"]>;

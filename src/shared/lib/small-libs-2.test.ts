@@ -28,7 +28,18 @@ describe("one meeting in several accounts", () => {
   it("the writable copy stays, other accounts go to alsoIn, a copy in another calendar of the same account stays as is", () => {
     const events = [ev("mine", "me", "primary", at(4, 9), "x"), ev("team", "me", "team", at(4, 9), "x"), ev("work", "work", "primary", at(4, 9), "x")];
     const merged = mergeSharedMeetings(events, new Set(["me\u0000primary"]));
-    expect(merged.map((e) => [e.key, e.alsoIn])).toEqual([["mine", ["work\u0000primary"]], ["team", undefined]]);
+    expect(merged.map((e) => [e.key, e.alsoIn])).toEqual([["mine", [{ calendarId: "work\u0000primary", id: "work", readOnly: true }]], ["team", undefined]]);
+  });
+
+  it("the copy that stays is marked to remind in Do not disturb when a copy that can be edited is, and knows the series of the others", () => {
+    const work = { ...ev("work", "work", "primary", at(4, 9), "x"), remindInQuiet: true, recurringEventId: "ws" };
+    const [kept] = mergeSharedMeetings([ev("mine", "me", "primary", at(4, 9), "x"), work], new Set(["me\u0000primary", "work\u0000primary"]));
+    expect(kept).toMatchObject({ remindInQuiet: true, alsoIn: [{ calendarId: "work\u0000primary", id: "work", recurringEventId: "ws" }] });
+    expect(kept.alsoIn?.[0]).not.toHaveProperty("readOnly");
+    const [readOnly] = mergeSharedMeetings([ev("mine", "me", "primary", at(4, 9), "x"), work], new Set(["me\u0000primary"]));
+    expect(readOnly).not.toHaveProperty("remindInQuiet");
+    const [plain] = mergeSharedMeetings([ev("mine", "me", "primary", at(4, 9), "x"), ev("work", "work", "primary", at(4, 9), "x")], new Set());
+    expect(plain).not.toHaveProperty("remindInQuiet");
   });
 });
 
