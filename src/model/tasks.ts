@@ -107,9 +107,16 @@ const tasksFailed = sample({
   fn: (_, { error }) => error,
 });
 
+/** the account signed out, or null when every account did */
+const accountGone = signOutFx.finally.map(({ params }) => params || null);
+/** a sign-out takes off what belongs to that account; the rest stays until the read after it */
+const leftAfter = <T extends { account: string }>(items: T[], gone: string | null) =>
+  gone ? items.filter((x) => x.account !== gone) : [];
+
 export const $taskLists = createStore<TaskList[]>([])
   .on(tasksLoaded, (_, r) => r.lists)
-  .reset([signOutFx.finally, tasksEmptied]);
+  .on(accountGone, leftAfter)
+  .reset(tasksEmptied);
 
 /** the task is replaced or put back: the screen was changed before Google answered */
 const taskSet = createEvent<Task>();
@@ -129,7 +136,8 @@ export const $tasks = createStore<Task[]>([])
     for (const { task, index } of removed) next.splice(Math.min(index, next.length), 0, task);
     return next;
   })
-  .reset([signOutFx.finally, tasksEmptied]);
+  .on(accountGone, leftAfter)
+  .reset(tasksEmptied);
 
 /** why the tasks could not be read; a failed change goes to the error bar instead */
 export const $tasksError = createStore<string | null>(null)
@@ -169,8 +177,9 @@ sample({ clock: tasksFailed, filter: (e) => e.kind === "not_signed_in", target: 
 // --- changing ---
 
 /** Each change of a task gets a number. Google's answer to a change is used only while no newer change
- *  of the same task was made: otherwise the answer to the first tick would undo the second */
-const $versions = createStore<Record<string, number>>({}).reset(signOutFx.finally);
+ *  of the same task was made: otherwise the answer to the first tick would undo the second.
+ *  This and what waits for Google's answers below outlive a sign-out: the tasks of the other accounts stay */
+const $versions = createStore<Record<string, number>>({});
 const versionBumped = createEvent<string>();
 $versions.on(versionBumped, (v, key) => ({ ...v, [key]: (v[key] ?? 0) + 1 }));
 
@@ -185,20 +194,17 @@ const withoutOne = (all: Record<string, number>, key: string) => {
  *  is on its way waits for the change's answer, which also carries the whole task */
 const $saving = createStore<Record<string, number>>({})
   .on(patchTaskFx, (all, { task }) => withOne(all, task.key))
-  .on(patchTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key))
-  .reset(signOutFx.finally);
+  .on(patchTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key));
 const $moving = createStore<Record<string, number>>({})
   .on(moveTaskFx, (all, { task }) => withOne(all, task.key))
-  .on(moveTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key))
-  .reset(signOutFx.finally);
+  .on(moveTaskFx.finally, (all, { params }) => withoutOne(all, params.task.key));
 /** tasks that cannot be ticked or edited until Google answers their move */
 export const $movingTasks = $moving.map((all) => Object.keys(all));
 /** the tasks a move on its way goes under or after: Google needs them until it answers */
 const anchorsOf = ({ task, place }: Move) => [place.parent, place.previous].flatMap((id) => (id ? [taskKey(task.listId, id)] : []));
 const $moveAnchors = createStore<Record<string, number>>({})
   .on(moveTaskFx, (all, move) => anchorsOf(move).reduce(withOne, all))
-  .on(moveTaskFx.finally, (all, { params }) => anchorsOf(params).reduce(withoutOne, all))
-  .reset(signOutFx.finally);
+  .on(moveTaskFx.finally, (all, { params }) => anchorsOf(params).reduce(withoutOne, all));
 
 /** only what really differs from the task, with the title trimmed; an empty title is not a change */
 const realChanges = (task: Task, changes: TaskChanges): TaskChanges => {
@@ -318,8 +324,7 @@ const $movesAfterSave = createStore<Record<string, MoveAsked>>({})
   .on(moveStarted, (all, { key }) => {
     const { [key]: _, ...rest } = all;
     return rest;
-  })
-  .reset(signOutFx.finally);
+  });
 
 const moving = sample({
   clock: moveStarted,

@@ -185,7 +185,7 @@ describe("loading", () => {
     await nextTurn();
     reads[0]([task("stale")]);
     await nextTurn();
-    expect(titles(scope)).toEqual([]);
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
     learned.resolve(after);
     await nextTurn();
     expect(reads).toHaveLength(2);
@@ -210,6 +210,25 @@ describe("loading", () => {
     const scope = await started([handler, status.handler, [signOutFx, async () => status.signedOut()]]);
     await allSettled(signOutFx, { scope, params: other.email });
     expect(asked).toEqual([[ME, other.email], [ME]]);
+  });
+
+  it("signing out of one account takes its tasks and lists off at once and keeps the others' until the read", async () => {
+    const other: Account = { email: "other@gmail.com", signedIn: true, features: ["tasks"] };
+    const job: TaskList = { id: "job", googleId: "job", account: other.email, title: "Job" };
+    const deal = task("deal", { key: "job\u0000deal", listId: "job", account: other.email });
+    let reads = 0;
+    const scope = await started(
+      [
+        [fetchTasksFx, ({ id }: { id: number }) => (++reads === 1 ? Promise.resolve({ lists: [mine, job], tasks: [bank, deal], failed: [], id }) : new Promise(() => {}))],
+        [signOutFx, async () => undefined],
+      ],
+      [me, other],
+    );
+    void allSettled(signOutFx, { scope, params: other.email });
+    await nextTurn();
+    await nextTurn();
+    expect(titles(scope)).toEqual(["bank"]);
+    expect(scope.getState($taskLists)).toEqual([mine]);
   });
 
   it("a sign-out that failed shows the tasks again", async () => {
@@ -270,6 +289,23 @@ describe("ticking a task", () => {
     answers[1].resolve({ ...bank, completed: false });
     await Promise.all([first, second]);
     expect(byId(scope, "bank")?.completed).toBe(false);
+  });
+
+  it("twice with another account signing out in between: the answer to the first tick does not undo the second", async () => {
+    const answers = [deferred<Task>(), deferred<Task>()];
+    let n = 0;
+    const scope = await started([[patchTaskFx, () => answers[n++].promise], [signOutFx, async () => undefined]], [me, work]);
+    const all: Promise<unknown>[] = [allSettled(taskToggled, { scope, params: bank.key })];
+    await nextTurn();
+    all.push(allSettled(signOutFx, { scope, params: WORK }));
+    await nextTurn();
+    all.push(allSettled(taskToggled, { scope, params: bank.key }));
+    await nextTurn();
+    answers[0].resolve({ ...bank, completed: true });
+    await nextTurn();
+    expect(byId(scope, "bank")?.completed).toBe(false);
+    answers[1].resolve({ ...bank, completed: false });
+    await Promise.all(all);
   });
 
   it("un-ticking a completed task brings it back", async () => {
@@ -414,8 +450,8 @@ describe("tasks in the calendar", () => {
 
 describe("subtasks", () => {
   const list = [task("first", { position: "1" }), task("second", { position: "2" }), task("child", { position: "1", parent: "second" }), task("third", { position: "3" })];
-  const withList = (handlers: unknown[] = []) =>
-    started([[fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: list, failed: [], id })], ...handlers]);
+  const withList = (handlers: unknown[] = [], accounts?: Account[]) =>
+    started([[fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: list, failed: [], id })], ...handlers], accounts);
 
   it("a new subtask shows first under its task at once and goes to Google with its parent", async () => {
     const sent: unknown[] = [];
@@ -646,6 +682,100 @@ describe("subtasks", () => {
     answer.resolve(task("third", { parent: "second", position: "7" }));
     await Promise.all(all);
     expect(deleted).toEqual([]);
+  });
+
+  it("a deletion that waits for a move still goes when another account signs out meanwhile", async () => {
+    const answer = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await withList(
+      [
+        [moveTaskFx, () => answer.promise],
+        [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+        [signOutFx, async () => undefined],
+      ],
+      [me, work],
+    );
+    const all: Promise<unknown>[] = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000second" }),
+    ];
+    await nextTurn();
+    all.push(allSettled(signOutFx, { scope, params: WORK }));
+    await nextTurn();
+    expect(deleted).toEqual([]);
+    answer.resolve(task("third", { parent: "second", position: "7" }));
+    await Promise.all(all);
+    expect(deleted).toEqual(["second"]);
+  });
+
+  it("after another account signs out, a move on its way still holds its task and the task it goes after", async () => {
+    const answer = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await withList(
+      [
+        [moveTaskFx, () => answer.promise],
+        [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+        [signOutFx, async () => undefined],
+      ],
+      [me, work],
+    );
+    const all: Promise<unknown>[] = [allSettled(taskMoved, { scope, params: { key: "mine\u0000child", to: "out" } })];
+    await nextTurn();
+    all.push(allSettled(signOutFx, { scope, params: WORK }));
+    await nextTurn();
+    all.push(allSettled(taskDeleted, { scope, params: "mine\u0000second" }));
+    await nextTurn();
+    expect(deleted).toEqual([]);
+    expect(scope.getState($movingTasks)).toEqual(["mine\u0000child"]);
+    answer.resolve(task("child", { position: "20" }));
+    await Promise.all(all);
+    expect(deleted).toEqual(["second"]);
+  });
+
+  it("a move that waits for a change of the task still goes when another account signs out meanwhile", async () => {
+    const saved = deferred<Task>();
+    const moved: string[] = [];
+    const scope = await withList(
+      [
+        [patchTaskFx, () => saved.promise],
+        [moveTaskFx, async (m: { task: Task }) => (moved.push(m.task.title), { ...m.task, parent: "second", position: "7" })],
+        [signOutFx, async () => undefined],
+      ],
+      [me, work],
+    );
+    const all: Promise<unknown>[] = [
+      allSettled(taskChanged, { scope, params: { key: "mine\u0000third", changes: { title: "Third!" } } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
+    ];
+    await nextTurn();
+    all.push(allSettled(signOutFx, { scope, params: WORK }));
+    await nextTurn();
+    saved.resolve(task("third", { title: "Third!", position: "3" }));
+    await Promise.all(all);
+    expect(moved).toEqual(["Third!"]);
+  });
+
+  it("a move asked after another account signed out still waits for a change of the task on its way", async () => {
+    const saved = deferred<Task>();
+    const moved: string[] = [];
+    const scope = await withList(
+      [
+        [patchTaskFx, () => saved.promise],
+        [moveTaskFx, async (m: { task: Task }) => (moved.push(m.task.title), { ...m.task, parent: "second", position: "7" })],
+        [signOutFx, async () => undefined],
+      ],
+      [me, work],
+    );
+    const all: Promise<unknown>[] = [allSettled(taskChanged, { scope, params: { key: "mine\u0000third", changes: { title: "Third!" } } })];
+    await nextTurn();
+    all.push(allSettled(signOutFx, { scope, params: WORK }));
+    await nextTurn();
+    all.push(allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }));
+    await nextTurn();
+    expect(moved).toEqual([]);
+    saved.resolve(task("third", { title: "Third!", position: "3" }));
+    await Promise.all(all);
+    expect(moved).toEqual(["Third!"]);
   });
 
   it("a task a move on its way goes out after, or goes after under its task, is deleted once Google answers, not before", async () => {
