@@ -208,10 +208,12 @@ impl Reminders {
         let notifications = without_repeated_alerts(notifications);
         let alerted = !new_alerts.is_empty();
         let mut open = self.open.lock().await;
-        // an event has one card: a later reminder of it brings the window back with its sound, the card stays
-        for r in without_repeated_alerts(new_alerts) {
-            if !open.iter().any(|o| event_of(o) == event_of(&r)) {
-                open.push(r);
+        // an event has one card: a later reminder of it, a snoozed one too, brings the window back with its sound and
+        // the card up to date; the card keeps its key, which the window answers with
+        for r in new_alerts {
+            match open.iter_mut().find(|o| event_of(o) == event_of(&r)) {
+                Some(card) => *card = Reminder { key: std::mem::take(&mut card.key), ..r },
+                None => open.push(r),
             }
         }
         Pass { notifications, alerted, next: items.iter().filter(|r| r.at > now).map(|r| r.at).min() }
@@ -584,17 +586,36 @@ mod tests {
     async fn a_later_reminder_of_an_event_with_an_open_card_brings_the_window_back_without_a_second_card() {
         let state = Reminders::default();
         let loud = |r: Reminder| Reminder { remind_in_quiet: true, ..r };
-        state
-            .replace(vec![
-                loud(r("ev\u{0}1\u{0}10", 0)),
-                loud(alert("ev\u{0}1\u{0}alert", 9 * MIN)),
-                loud(r("other\u{0}1\u{0}10", 9 * MIN)),
-            ])
-            .await;
+        state.replace(vec![loud(r("ev\u{0}1\u{0}10", 0)), loud(alert("ev\u{0}1\u{0}alert", 9 * MIN))]).await;
         state.take_due(0, AlertMode::All, true, true).await;
         let pass = state.take_due(9 * MIN, AlertMode::All, true, true).await;
         assert!(pass.alerted);
-        assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}10", "other\u{0}1\u{0}10"]);
+        assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}10"]);
+    }
+
+    #[tokio::test]
+    async fn the_open_card_takes_the_newer_title_and_call_link_and_keeps_its_key() {
+        let state = Reminders::default();
+        state.open.lock().await.push(Reminder { title: "Call".into(), ..r("ev\u{0}1\u{0}10", 0) });
+        state.replace(vec![Reminder { title: "Renamed".into(), ..alert("ev\u{0}1\u{0}alert", 9 * MIN) }]).await;
+        state.take_due(9 * MIN, AlertMode::All, false, true).await;
+        let open = state.open_alerts().await;
+        assert_eq!(keys(&open), ["ev\u{0}1\u{0}10"]);
+        assert_eq!(open[0].title, "Renamed");
+        assert!(open[0].url.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_snoozed_reminder_back_while_its_event_has_a_card_brings_the_window_back_without_a_second_card() {
+        let state = Reminders::default();
+        state.open.lock().await.push(alert("ev\u{0}1\u{0}10", 0));
+        state.snooze("ev\u{0}1\u{0}10", 5).await;
+        let at = state.snoozed.lock().await[0].at;
+        state.open.lock().await.push(alert("ev\u{0}1\u{0}5", 0));
+        let pass = state.take_due(at, AlertMode::All, false, true).await;
+        assert!(pass.alerted);
+        assert_eq!(open_keys(&state).await, ["ev\u{0}1\u{0}5"]);
+        assert!(state.snoozed.lock().await.is_empty());
     }
 
     #[tokio::test]
