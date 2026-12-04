@@ -316,6 +316,43 @@ describe("subtasks", () => {
     expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
   });
 
+  const subtaskLine = () => screen.queryByRole("textbox", { name: "New subtask" }) as HTMLInputElement | null;
+
+  it("leaving the line adds what is typed and closes it; going to another window keeps the line as it is", async () => {
+    const { sent } = await edit("Fix the tap");
+    await click(button("Add a subtask"));
+    fireEvent.change(subtaskLine()!, { target: { value: "Buy wa" } });
+    const windowLeft = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    fireEvent.blur(subtaskLine()!, { relatedTarget: null });
+    windowLeft.mockRestore();
+    await settle();
+    expect(sent.created).toEqual([]);
+    expect(subtaskLine()!.value).toBe("Buy wa");
+    fireEvent.blur(subtaskLine()!, { relatedTarget: button("Buy a gift") });
+    await settle();
+    expect(sent.created).toEqual([["mine", "Buy wa", "tap"]]);
+    expect(subtaskLine()).toBeNull();
+  });
+
+  it("a click on an empty spot of the window adds what is typed and closes the line", async () => {
+    const { sent } = await edit("Fix the tap");
+    await click(button("Add a subtask"));
+    fireEvent.change(subtaskLine()!, { target: { value: "Buy a washer" } });
+    fireEvent.blur(subtaskLine()!, { relatedTarget: null });
+    await settle();
+    expect(sent.created).toEqual([["mine", "Buy a washer", "tap"]]);
+    expect(subtaskLine()).toBeNull();
+  });
+
+  it("leaving an empty line closes it and adds nothing", async () => {
+    const { sent } = await edit("Fix the tap");
+    await click(button("Add a subtask"));
+    fireEvent.blur(subtaskLine()!, { relatedTarget: button("Buy a gift") });
+    await settle();
+    expect(sent.created).toEqual([]);
+    expect(subtaskLine()).toBeNull();
+  });
+
   it("a task goes under the task above it, after its subtasks, so the order stays", async () => {
     const { sent } = await edit("Fix the tap");
     await click(button("Make a subtask of “Call the bank”"));
