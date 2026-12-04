@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { t } from "../shared/i18n";
+import { formatTime } from "../shared/lib/date";
 import { fetchStatusFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import { reloadRequested } from "./events";
@@ -91,6 +92,20 @@ describe("schedule sent to the app", () => {
       ["b", false],
       ["b", true],
     ]);
+  });
+
+  it("the text without the countdown goes to Rust too: a snoozed copy is shown when the countdown is out of date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const event = ev(30, { location: "Room 4" });
+    await allSettled(sendRemindersFx, { scope: fork(), params: { events: [event], calendars: [cal] } });
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: Record<string, unknown>[] };
+    const when = `${formatTime(event.start)}–${formatTime(event.end)}`;
+    expect(items.map((i) => [i.alert ?? false, i.detail, i.private_detail])).toEqual([
+      [false, `${when} · Room 4`, when],
+      [true, `${when} · Room 4`, when],
+    ]);
+    expect(items[0]).not.toHaveProperty("privateDetail");
   });
 
   it("an alert carries a notification text: while Windows is quiet it goes to the notification center instead", () => {
