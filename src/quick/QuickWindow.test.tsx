@@ -189,6 +189,16 @@ describe("quick add window", () => {
     expect(reads()).toEqual(before);
   });
 
+  it("reads no tasks, which it does not show: neither when it opens, nor on a show, nor after a sign-in", async () => {
+    const { taskReads } = await show({ status: withTasks });
+    await act(async () => {
+      mocks.listeners.get("quick-shown")?.();
+      mocks.listeners.get("auth-changed")?.();
+    });
+    await flush();
+    expect(taskReads).not.toHaveBeenCalled();
+  });
+
   it("Esc hides the window; in a browser there is nothing to hide", async () => {
     await show();
     fireEvent.keyDown(window, { key: "Enter" });
