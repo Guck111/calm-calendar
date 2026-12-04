@@ -123,7 +123,7 @@ describe("series occurrence", () => {
     const calls: { save: unknown[]; del: unknown[] } = { save: [], del: [] };
     const scope = fork({
       handlers: [
-        [loadSeriesFx, async () => WEEKDAYS],
+        [loadSeriesFx, async () => ({ recurrence: WEEKDAYS, first: null })],
         [saveFx, async (p: unknown) => void calls.save.push(p)],
       ],
     });
@@ -218,10 +218,10 @@ describe("closing the form while it saves", () => {
 
 describe("same series in two accounts", () => {
   it("the rule of the copy in another calendar does not fill the open one", async () => {
-    const rules: Record<string, { promise: Promise<string[]>; resolve: (v: string[]) => void }> = {};
+    const rules: Record<string, { promise: Promise<{ recurrence: string[]; first: null }>; resolve: (v: { recurrence: string[]; first: null }) => void }> = {};
     for (const calendarId of ["home", "work"]) {
-      let resolve!: (v: string[]) => void;
-      rules[calendarId] = { promise: new Promise<string[]>((ok) => (resolve = ok)), resolve };
+      let resolve!: (v: { recurrence: string[]; first: null }) => void;
+      rules[calendarId] = { promise: new Promise<{ recurrence: string[]; first: null }>((ok) => (resolve = ok)), resolve };
     }
     const scope = fork({
       handlers: [[loadSeriesFx, ({ calendarId }: { calendarId: string }) => rules[calendarId].promise]],
@@ -230,9 +230,9 @@ describe("same series in two accounts", () => {
       allSettled(eventOpened, { scope, params: { ...occurrence, calendarId: "home", key: "home w_20261111" } }),
       allSettled(eventOpened, { scope, params: { ...occurrence, calendarId: "work", key: "work w_20261111" } }),
     ];
-    rules.home.resolve(["RRULE:FREQ=DAILY"]);
+    rules.home.resolve({ recurrence: ["RRULE:FREQ=DAILY"], first: null });
     await Promise.resolve();
-    rules.work.resolve(WEEKDAYS);
+    rules.work.resolve({ recurrence: WEEKDAYS, first: null });
     await Promise.all(steps);
     expect(scope.getState($draft)).toMatchObject({ calendarId: "work", recurrence: WEEKDAYS, originalRecurrence: WEEKDAYS });
   });

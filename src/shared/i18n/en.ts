@@ -163,6 +163,7 @@ export const en: Dict = {
     this: "This event",
     following: "This and following events",
     ruleChanged: "The repeat has changed, so the edit applies to this and following events.",
+    sharedSeries: "This meeting is also in another of your accounts, so the whole series can be changed only from its first event.",
   },
   accounts: {
     /** multiple Google accounts in one window */

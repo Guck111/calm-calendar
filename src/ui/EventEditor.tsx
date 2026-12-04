@@ -10,6 +10,7 @@ import {
   $draft,
   $editorError,
   $mode,
+  $onlyThisOccurrence,
   $opened,
   $recurrenceEdited,
   $series,
@@ -95,14 +96,22 @@ const GoogleLink = ({ href }: { href?: string }) =>
 
 /** Question before saving or deleting a series occurrence */
 const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
-  const [busy, edited, choose, cancel] = useUnit([$busy, $recurrenceEdited, scopeChosen, scopeCancelled]);
+  const [busy, edited, sharedLater, choose, cancel] = useUnit([
+    $busy,
+    $recurrenceEdited,
+    $onlyThisOccurrence,
+    scopeChosen,
+    scopeCancelled,
+  ]);
+  const onlyThis = kind === "save" && sharedLater;
   // a new rule can only start from this occurrence
-  const onlyFollowing = kind === "save" && edited;
+  const onlyFollowing = kind === "save" && edited && !onlyThis;
   const title = kind === "save" ? t.scope.saveTitle : t.scope.deleteTitle;
   return (
     <div className={s.scope} role="group" aria-label={title}>
       <p className={s.scopeTitle}>{title}</p>
       {onlyFollowing && <p className={s.note}>{t.scope.ruleChanged}</p>}
+      {onlyThis && <p className={s.note}>{t.scope.sharedSeries}</p>}
       <div className={s.actions}>
         <div className={s.spacer} />
         <Button variant="ghost" onClick={() => cancel()} disabled={busy}>
@@ -120,15 +129,17 @@ const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
             {t.scope.this}
           </Button>
         )}
-        <Button
-          variant={onlyFollowing ? "primary" : "default"}
-          danger={kind === "delete"}
-          onClick={() => choose("following")}
-          disabled={busy}
-          autoFocus={onlyFollowing}
-        >
-          {t.scope.following}
-        </Button>
+        {!onlyThis && (
+          <Button
+            variant={onlyFollowing ? "primary" : "default"}
+            danger={kind === "delete"}
+            onClick={() => choose("following")}
+            disabled={busy}
+            autoFocus={onlyFollowing}
+          >
+            {t.scope.following}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -673,7 +684,7 @@ export const usesMore = (d: EventDraft): boolean =>
 const EventForm = () => {
   // "More" was expanded or collapsed manually: remember it for this event while the form is open
   const [toggled, setToggled] = useState<{ key: string; open: boolean } | null>(null);
-  const [draft, error, busy, writable, byId, ask, series, askShare, uploading] = useUnit([
+  const [draft, error, busy, writable, byId, ask, series, askShare, uploading, sharedLater] = useUnit([
     $draft,
     $editorError,
     $busy,
@@ -683,6 +694,7 @@ const EventForm = () => {
     $series,
     $askShare,
     $uploading,
+    $onlyThisOccurrence,
   ]);
   const [change, close, save, cancel, remove] = useUnit([
     draftChanged,
@@ -774,7 +786,15 @@ const EventForm = () => {
       </div>
 
       {!seriesFailed && (
-        <RepeatField draft={draft} loading={seriesLoading} onChange={(recurrence) => change({ recurrence })} />
+        <>
+          <RepeatField
+            draft={draft}
+            loading={seriesLoading}
+            locked={sharedLater}
+            onChange={(recurrence) => change({ recurrence })}
+          />
+          {sharedLater && !seriesLoading && <p className={s.note}>{t.scope.sharedSeries}</p>}
+        </>
       )}
 
       <Field label={t.common.calendar}>

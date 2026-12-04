@@ -158,6 +158,7 @@ export const zh: Dict = {
     this: "仅此活动",
     following: "此活动和后续活动",
     ruleChanged: "重复规则已更改，修改将应用于此活动和后续活动。",
+    sharedSeries: "此会议也在你的另一个账号中，因此只能从第一个活动开始修改整个系列。",
   },
   accounts: {
     /** multiple Google accounts in one window */

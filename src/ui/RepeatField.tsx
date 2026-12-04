@@ -138,11 +138,13 @@ type Props = {
   draft: EventDraft;
   /** the series rule is still loading */
   loading: boolean;
+  /** the rule of this occurrence's series can't be changed from here */
+  locked?: boolean;
   onChange: (recurrence: string[]) => void;
 };
 
 /** "Repeat" field: presets from the start date and a custom rule */
-export const RepeatField = ({ draft, loading, onChange }: Props) => {
+export const RepeatField = ({ draft, loading, locked = false, onChange }: Props) => {
   const [customOpen, setCustomOpen] = useState(false);
   const r = t.repeat;
   const start = draftStart(draft);
@@ -172,7 +174,7 @@ export const RepeatField = ({ draft, loading, onChange }: Props) => {
     <>
       <label className={s.field}>
         <span>{r.label}</span>
-        <select value={value} onChange={(e) => onSelect(e.target.value)} disabled={loading}>
+        <select value={value} onChange={(e) => onSelect(e.target.value)} disabled={loading || locked}>
           {loading && <option value="loading">{r.loading}</option>}
           <option value="none">{r.none}</option>
           {PRESETS.map((id) => (

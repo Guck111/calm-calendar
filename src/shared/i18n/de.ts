@@ -166,6 +166,7 @@ export const de: Dict = {
     this: "Nur dieser Termin",
     following: "Dieser und alle folgenden",
     ruleChanged: "Die Wiederholung wurde geändert, daher gilt die Änderung für diesen und alle folgenden Termine.",
+    sharedSeries: "Dieser Termin ist auch in einem deiner anderen Konten, daher lässt sich die ganze Serie nur ab ihrem ersten Termin ändern.",
   },
   accounts: {
     /** multiple Google accounts in one window */

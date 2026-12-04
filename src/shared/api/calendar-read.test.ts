@@ -7,7 +7,8 @@ import {
   listAllCalendars,
   listCalendars,
   listEvents,
-  loadRecurrence,
+  laterOccurrence,
+  loadSeries,
   searchEvents,
   sortByRelevance,
   splitRef,
@@ -15,7 +16,7 @@ import {
   type RawEvent,
 } from "./calendar";
 import { clearCache } from "./cache";
-import type { CalendarEvent } from "./types";
+import type { CalendarEvent, EventDraft } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
@@ -274,10 +275,25 @@ describe("search", () => {
 });
 
 describe("series rule", () => {
-  it("a master event without a rule has an empty one", async () => {
-    googleRequest.mockResolvedValueOnce({ id: "m" }).mockResolvedValueOnce({ id: "m", recurrence: ["RRULE:FREQ=DAILY"] });
-    expect(await loadRecurrence(CAL, "m")).toEqual([]);
-    expect(await loadRecurrence(CAL, "m")).toEqual(["RRULE:FREQ=DAILY"]);
+  it("comes with the series start; a master event without a rule has an empty one", async () => {
+    googleRequest
+      .mockResolvedValueOnce({ id: "m" })
+      .mockResolvedValueOnce({ id: "m", recurrence: ["RRULE:FREQ=DAILY"], start: { dateTime: "2026-11-04T09:00:00+01:00" } });
+    expect(await loadSeries(CAL, "m")).toEqual({ recurrence: [], first: null });
+    expect(await loadSeries(CAL, "m")).toEqual({ recurrence: ["RRULE:FREQ=DAILY"], first: new Date("2026-11-04T08:00:00Z") });
     expect(googleRequest).toHaveBeenCalledWith(ME, "GET", "/calendar/v3/calendars/primary/events/m", undefined, undefined);
+  });
+
+  it("an occurrence is a later one by its place in the series, wherever it was moved", () => {
+    const first = new Date("2026-11-04T08:00:00Z");
+    const draft = (originalStart?: { dateTime: string }, startDate = "2026-11-11"): EventDraft => ({
+      calendarId: CAL, title: "", allDay: false, startDate, startTime: "09:00", endDate: startDate, endTime: "10:00",
+      location: "", description: "", recurrence: [], recurringEventId: "m", originalStart,
+    });
+    expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }), first)).toBe(true);
+    expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }, "2026-11-01"), first)).toBe(true);
+    expect(laterOccurrence(draft({ dateTime: "2026-11-04T09:00:00+01:00" }, "2026-11-20"), first)).toBe(false);
+    expect(laterOccurrence(draft(), first)).toBe(false);
+    expect(laterOccurrence(draft({ dateTime: "2026-11-11T09:00:00+01:00" }), null)).toBe(false);
   });
 });

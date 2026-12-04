@@ -166,6 +166,7 @@ export const fr: Dict = {
     this: "Cet événement uniquement",
     following: "Cet événement et les suivants",
     ruleChanged: "La répétition a changé : la modification s’appliquera à cet événement et aux suivants.",
+    sharedSeries: "Cette réunion figure aussi dans un autre de vos comptes : toute la série ne peut être modifiée qu’à partir de son premier événement.",
   },
   accounts: {
     /** multiple Google accounts in one window */
