@@ -402,20 +402,33 @@ sample({ clock: $readHeld.updates, source: $readWaiting, filter: (waiting, held)
 
 type Removal = { task: Task; removed: { task: Task; index: number }[] };
 
+/** a deletion asked again once Google answers a move it waited for */
+const deletionRetried = createEvent<string>();
+const retryDeletionsFx = createEffect((keys: string[]) => keys.forEach((key) => deletionRetried(key)));
+
 /** a task goes with its subtasks: Google deletes them too. A task being moved, or one a move goes under or
- *  after, stays until Google answers the move */
-const removal = sample({
-  clock: taskDeleted,
+ *  after, waits until Google answers the move */
+const deletion = sample({
+  clock: [taskDeleted, deletionRetried],
   source: { tasks: $tasks, moving: $moving, anchors: $moveAnchors },
-  fn: ({ tasks, moving, anchors }, key): Removal | null => {
+  fn: ({ tasks, moving, anchors }, key) => {
     const task = tasks.find((x) => x.key === key);
-    if (!task || isTemp(task)) return null;
+    if (!task || isTemp(task)) return { key, waits: false };
     const removed = tasks
       .map((x, index) => ({ task: x, index }))
       .filter(({ task: x }) => x.key === key || (x.listId === task.listId && x.parent === task.id));
-    return removed.some(({ task: x }) => moving[x.key] || anchors[x.key]) ? null : { task, removed };
+    const waits = removed.some(({ task: x }) => moving[x.key] || anchors[x.key]);
+    return { key, waits, removal: waits ? undefined : { task, removed } };
   },
-}).filterMap((r) => r ?? undefined);
+});
+const removal = deletion.filterMap((d): Removal | undefined => d.removal);
+
+/** deletions waiting for Google to answer a move */
+const $deletionsAfterMove = createStore<string[]>([]).on(deletion, (keys, { key, waits }) => [
+  ...keys.filter((k) => k !== key),
+  ...(waits ? [key] : []),
+]);
+sample({ clock: moveTaskFx.finally, source: $deletionsAfterMove, target: retryDeletionsFx });
 
 const $removals = createStore<Record<string, Removal["removed"]>>({})
   .on(removal, (all, r) => ({ ...all, [r.task.key]: r.removed }))

@@ -357,6 +357,23 @@ describe("deleting", () => {
     expect(scope.getState($loadError)).toContain("Google returned error 500");
   });
 
+  it("a task Google has not saved yet is not deleted", async () => {
+    const saved = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await started([
+      [createTaskFx, () => saved.promise],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos" } })];
+    await nextTurn();
+    const photos = scope.getState($tasks).find((x) => x.title === "Photos")!;
+    all.push(allSettled(taskDeleted, { scope, params: photos.key }));
+    await nextTurn();
+    expect(deleted).toEqual([]);
+    saved.resolve(task("photos", { title: "Photos" }));
+    await Promise.all(all);
+  });
+
   it("the task open for editing closes when it is deleted", async () => {
     const scope = await started([[deleteTaskFx, async () => undefined]]);
     await allSettled(taskOpened, { scope, params: bank.key });
@@ -477,7 +494,7 @@ describe("subtasks", () => {
     expect(byId(scope, "third")).toMatchObject({ title: "Third!", parent: "second" });
   });
 
-  it("a task being moved is not deleted until Google answers the move", async () => {
+  it("a task being moved is deleted once Google answers the move, not before", async () => {
     const answer = deferred<Task>();
     const deleted: string[] = [];
     const scope = await withList([
@@ -488,11 +505,14 @@ describe("subtasks", () => {
       allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
       allSettled(taskDeleted, { scope, params: "mine\u0000third" }),
     ];
+    await nextTurn();
+    expect(deleted).toEqual([]);
     expect(byId(scope, "third")).toBeDefined();
     answer.resolve(task("third", { parent: "second", position: "7" }));
     await Promise.all(all);
-    expect(deleted).toEqual([]);
-    expect(byId(scope, "third")).toBeDefined();
+    expect(deleted).toEqual(["third"]);
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000child", to: "out" } });
+    expect(deleted).toEqual(["third"]);
   });
 
   it("a task moved under the parent of a subtask still being moved goes first: Google may not have that one there yet", async () => {
@@ -516,7 +536,7 @@ describe("subtasks", () => {
     await Promise.all(all);
   });
 
-  it("a task is not deleted while one of its subtasks is being moved under it", async () => {
+  it("a task is deleted with its subtasks once Google answers a move of one of them under it, not before", async () => {
     const answer = deferred<Task>();
     const deleted: string[] = [];
     const scope = await withList([
@@ -527,13 +547,56 @@ describe("subtasks", () => {
       allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
       allSettled(taskDeleted, { scope, params: "mine\u0000second" }),
     ];
+    await nextTurn();
+    expect(deleted).toEqual([]);
     expect(titles(scope)).toEqual(["first", "second", "child", "third"]);
+    answer.resolve(task("third", { parent: "second", position: "7" }));
+    await Promise.all(all);
+    expect(deleted).toEqual(["second"]);
+  });
+
+  it("a deletion waits for every move on its way that needs the task", async () => {
+    const answers = [deferred<Task>(), deferred<Task>()];
+    const deleted: string[] = [];
+    const scope = await withList([
+      [moveTaskFx, (m: { task: Task }) => answers[m.task.id === "third" ? 0 : 1].promise],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000child", to: "out" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000second" }),
+    ];
+    await nextTurn();
+    answers[0].resolve(task("third", { parent: "second", position: "7" }));
+    await nextTurn();
+    expect(deleted).toEqual([]);
+    answers[1].resolve(task("child", { position: "20" }));
+    await Promise.all(all);
+    expect(deleted).toEqual(["second"]);
+  });
+
+  it("a deletion that waits for a move is dropped at a sign-out", async () => {
+    const answer = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await withList([
+      [moveTaskFx, () => answer.promise],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+      [signOutFx, async () => undefined],
+    ]);
+    const all: Promise<unknown>[] = [
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000third" }),
+    ];
+    await nextTurn();
+    all.push(allSettled(signOutFx, { scope, params: undefined }));
+    await nextTurn();
     answer.resolve(task("third", { parent: "second", position: "7" }));
     await Promise.all(all);
     expect(deleted).toEqual([]);
   });
 
-  it("a task a move on its way goes out after, or goes after under its task, is not deleted until Google answers", async () => {
+  it("a task a move on its way goes out after, or goes after under its task, is deleted once Google answers, not before", async () => {
     for (const [key, to, removed] of [
       ["mine child", "out", "mine second"],
       ["mine third", "in", "mine child"],
@@ -550,6 +613,7 @@ describe("subtasks", () => {
       expect(scope.getState($tasks).some((x) => x.key === removed)).toBe(true);
       answer.resolve(byId(scope, key.slice(5))!);
       await Promise.all(all);
+      expect(deleted).toEqual([removed.slice(5)]);
     }
   });
 
