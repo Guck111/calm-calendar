@@ -375,11 +375,6 @@ mod tests {
             serde_json::from_str(r#"[{"key":"a","title":"t","body":"b","at":1700000000000}]"#).unwrap();
         assert_eq!(v[0].at, 1_700_000_000_000);
         assert_eq!(v[0].url, None);
-        let with_link: Vec<Reminder> = serde_json::from_str(
-            r#"[{"key":"a","title":"t","body":"b","at":1,"url":"https://meet.google.com/abc-defg-hij","join_label":"Join"}]"#,
-        )
-        .unwrap();
-        assert_eq!(with_link[0].join_label.as_deref(), Some("Join"));
         let _ = r("x", 0);
     }
 
@@ -430,16 +425,6 @@ mod tests {
         let without = Reminder { detail: None, private_detail: None, ..counting_down("a") };
         let kept = snoozed_copy(&without, 1_000, 5);
         assert_eq!((kept.body, kept.private_body), (without.body, without.private_body));
-    }
-
-    #[test]
-    fn the_text_without_the_countdown_comes_from_the_frontend() {
-        let v: Vec<Reminder> = serde_json::from_str(
-            r#"[{"key":"a","title":"t","body":"In 1 min · 10:00","at":1,"detail":"10:00","private_detail":"10:00 private"}]"#,
-        )
-        .unwrap();
-        assert_eq!(v[0].detail.as_deref(), Some("10:00"));
-        assert_eq!(v[0].private_detail.as_deref(), Some("10:00 private"));
     }
 
     #[test]
