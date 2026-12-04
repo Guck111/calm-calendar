@@ -7,7 +7,7 @@ import { listEvents } from "../shared/api/calendar";
 import { canWrite } from "../shared/api/load";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { daysBetween, formatTime } from "../shared/lib/date";
-import { sharedCopies } from "../shared/lib/shared-meetings";
+import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
 import { $signedIn, signOutFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
 import { reloadRequested } from "./events";
@@ -66,18 +66,20 @@ const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] 
   e.reminders === "default" || e.reminders === undefined ? (e.allDay ? [] : (defaults.get(e.calendarId) ?? [])) : e.reminders;
 
 /** One meeting two accounts were invited to comes as a copy per account: remind of it once, as the copy the calendar
- *  shows, at every time any copy asks for, and while Windows is quiet if any copy is marked so */
+ *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet) */
 export const remindedOnce = (
   events: CalendarEvent[],
   calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole">[],
 ): CalendarEvent[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
-  const kept = sharedCopies(events, new Set(calendars.filter(canWrite).map((c) => c.id)));
+  const writable = new Set(calendars.filter(canWrite).map((c) => c.id));
+  const kept = sharedCopies(events, writable);
   const hidden = new Set([...kept.values()].flat());
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];
-    const all = [e, ...(kept.get(e) ?? [])];
-    return [{ ...e, reminders: all.flatMap((c) => minutesOf(c, defaults)), remindInQuiet: all.some((c) => c.remindInQuiet) }];
+    const others = kept.get(e) ?? [];
+    const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
+    return [{ ...e, reminders, remindInQuiet: markedInQuiet(e, others, writable) }];
   });
 };
 

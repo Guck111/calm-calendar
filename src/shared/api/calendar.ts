@@ -618,7 +618,29 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
 /** a move without the form: only start and end */
 export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> => patchEvent(draft, ["startDate", "endDate"]);
 
+/** the event was opened with the Do not disturb mark */
+export const savedInQuiet = (draft: EventDraft): boolean =>
+  draft.baseline?.extendedProperties?.includes(`"${REMIND_IN_QUIET_KEY}":"1"`) ?? false;
+
+/** A changed Do not disturb mark goes to the copies of the meeting in other accounts too, the ones that can be
+ *  changed: any marked copy reminds.
+ *  "This and following" marks the whole series of a copy: only its future occurrences remind anyway */
+const markCopies = async (draft: EventDraft, scope: Scope): Promise<void> => {
+  if (draft.remindInQuiet === undefined || draft.remindInQuiet === savedInQuiet(draft)) return;
+  const body = { extendedProperties: { private: { [REMIND_IN_QUIET_KEY]: draft.remindInQuiet ? "1" : "0" } } };
+  await Promise.all(
+    (draft.alsoIn ?? []).filter((c) => !c.readOnly).map((c) =>
+      api(c.calendarId, "PATCH", one(scope === "following" ? (c.recurringEventId ?? c.id) : c.id), undefined, body),
+    ),
+  );
+};
+
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
+  await saveShown(draft, scope);
+  await markCopies(draft, scope);
+};
+
+const saveShown = async (draft: EventDraft, scope: Scope): Promise<void> => {
   if (draft.recurringEventId && scope === "following") return saveFollowing(draft);
   const body = eventBody(draft);
   if (!draft.id) {

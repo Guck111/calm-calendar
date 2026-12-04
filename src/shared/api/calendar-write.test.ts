@@ -492,3 +492,44 @@ describe("invitations", () => {
     expect(withResponse(invite(), "accepted").attendees).toBeUndefined();
   });
 });
+
+describe("the Do not disturb mark of a meeting two accounts are invited to", () => {
+  const alsoIn = [{ calendarId: calendarRef("work@x", "primary"), id: "w1", recurringEventId: "ws" }];
+  const mark = (value: string) => ({ extendedProperties: { private: { calmRemindInQuiet: value } } });
+  const saved = (over: Partial<EventDraft> = {}): EventDraft => {
+    const d = draft({ id: "e", alsoIn, ...over });
+    return { ...d, baseline: bodyBaseline(d) };
+  };
+  /** [method, path, query, body] of the requests to the other account */
+  const toCopies = () =>
+    googleRequest.mock.calls.filter(([account]) => account === "work@x").map(([, method, path, query, body]) => [method, path, query, body]);
+
+  it("marking writes the mark to every copy", async () => {
+    await saveEvent({ ...saved(), remindInQuiet: true });
+    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, undefined, mark("1")]]);
+  });
+
+  it("unmarking takes it off every copy", async () => {
+    await saveEvent({ ...saved({ remindInQuiet: true }), remindInQuiet: false });
+    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, undefined, mark("0")]]);
+  });
+
+  it("a copy in a calendar the account can only read is left alone", async () => {
+    await saveEvent({ ...saved({ alsoIn: [...alsoIn, { calendarId: calendarRef("work@x", "team"), id: "t1", readOnly: true }] }), remindInQuiet: true });
+    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, undefined, mark("1")]]);
+  });
+
+  it("a save that leaves the mark as it was does not touch the copies", async () => {
+    await saveEvent({ ...saved({ remindInQuiet: true }), title: "Другая" });
+    await saveEvent({ ...saved(), title: "Другая" });
+    expect(toCopies()).toEqual([]);
+  });
+
+  it("'this and following' marks the whole series of every copy", async () => {
+    const series = master();
+    google(series);
+    const d = occurrence(series, "2026-11-11", { alsoIn });
+    await saveEvent({ ...d, baseline: bodyBaseline(d), remindInQuiet: true }, "following");
+    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/ws`, undefined, mark("1")]]);
+  });
+});

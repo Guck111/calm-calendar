@@ -161,7 +161,8 @@ describe("event card", () => {
 
   it("the same meeting in another account is named, an overlap with another account is warned about", async () => {
     const call = event({ key: "k2", id: "e2", calendarId: WORK_CAL, account: WORK, title: "Call" });
-    await opened({ alsoIn: [WORK_CAL] }, { accounts: [ME, WORK], events: [event({ alsoIn: [WORK_CAL] }), call] });
+    const alsoIn = [{ calendarId: WORK_CAL, id: "w1" }];
+    await opened({ alsoIn }, { accounts: [ME, WORK], events: [event({ alsoIn }), call] });
     expect(screen.getByText(`Also in: ${WORK}`)).toBeTruthy();
     cleanup();
     await opened({}, { accounts: [ME, WORK], events: [event(), call] });
@@ -776,7 +777,7 @@ describe("details of the card and the form", () => {
   });
 
   it("the same meeting in calendars the app doesn't list names their ids", async () => {
-    await opened({ alsoIn: [WORK_CAL, "x\u0000y"] }, { accounts: [ME, WORK] });
+    await opened({ alsoIn: [{ calendarId: WORK_CAL, id: "w1" }, { calendarId: "x\u0000y", id: "y1" }] }, { accounts: [ME, WORK] });
     expect(screen.getByText(`Also in: ${WORK}, x\u0000y`)).toBeTruthy();
   });
 

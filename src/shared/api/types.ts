@@ -29,6 +29,10 @@ export type Calendar = {
 /** event time in Google: date for all-day events, dateTime for the rest */
 export type EventTime = { date?: string; dateTime?: string; timeZone?: string };
 
+/** the same meeting in a calendar of another account: its own event there, its series for a series occurrence,
+ *  and whether that calendar can only be read */
+export type MeetingCopy = { calendarId: string; id: string; recurringEventId?: string; readOnly?: true };
+
 export type CalendarEvent = {
   /** unique across all calendars */
   key: string;
@@ -39,8 +43,8 @@ export type CalendarEvent = {
   account: string;
   /** shared meeting id across all calendars: one meeting in two accounts is not an overlap */
   iCalUID?: string;
-  /** the same meeting (shared iCalUID) in calendars of other accounts: it's one on screen, here are the other ids */
-  alsoIn?: string[];
+  /** the same meeting (shared iCalUID) in calendars of other accounts: it's one on screen, here are the other copies */
+  alsoIn?: MeetingCopy[];
   /** marked "free" in Google: such an event overlaps nothing */
   free?: boolean;
   title: string;
@@ -150,6 +154,8 @@ export type EventDraft = {
   emailReminders?: number[];
   /** request body fields (JSON) when the existing event was opened; on save only changed fields are sent */
   baseline?: Record<string, string>;
+  /** the same meeting in calendars of other accounts: a changed Do not disturb mark goes to them too */
+  alsoIn?: MeetingCopy[];
 };
 
 /** which series occurrences to affect */

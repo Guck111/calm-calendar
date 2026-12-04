@@ -11,9 +11,9 @@ import {
   moveEvent,
   patchEvent,
   recurrenceEdited,
-  REMIND_IN_QUIET_KEY,
   respondToEvent,
   saveEvent,
+  savedInQuiet,
   withResponse,
   type ResponseStatus,
 } from "../shared/api/calendar";
@@ -132,6 +132,7 @@ const eventDraft = (e: CalendarEvent, series?: string[] | null): EventDraft => {
     // write the field to Google only if travel time exists or was changed
     ...(e.travelMinutes ? { travelMinutes: e.travelMinutes } : {}),
     ...(e.remindInQuiet ? { remindInQuiet: true } : {}),
+    ...(e.alsoIn ? { alsoIn: e.alsoIn } : {}),
     // only the organizer changes the guest list; for someone else's meeting leave it alone
     ...(e.organizerSelf !== false ? { guests: e.attendees ?? [] } : {}),
     // attachments of someone else's meeting are changed by its organizer
@@ -156,6 +157,7 @@ export const duplicateDraft = (e: CalendarEvent, writable: string[]): EventDraft
   delete draft.originalRecurrence;
   delete draft.htmlLink;
   delete draft.baseline;
+  delete draft.alsoIn;
   return {
     ...draft,
     calendarId: writable.includes(e.calendarId) ? e.calendarId : (writable[0] ?? e.calendarId),
@@ -217,7 +219,7 @@ const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
 
 /** Unmarking writes "off" only for an event saved with the mark: otherwise Google has nothing to change */
 export const remindInQuietChange = (draft: EventDraft, on: boolean): Pick<EventDraft, "remindInQuiet"> => ({
-  remindInQuiet: on ? true : draft.baseline?.extendedProperties?.includes(`"${REMIND_IN_QUIET_KEY}":"1"`) ? false : undefined,
+  remindInQuiet: on ? true : savedInQuiet(draft) ? false : undefined,
 });
 
 /** If the start is moved past the end, the end follows, keeping the duration.

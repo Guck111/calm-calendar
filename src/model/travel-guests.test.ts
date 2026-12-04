@@ -139,6 +139,13 @@ describe("remind while Windows is quiet", () => {
     expect(call("POST")?.[4].extendedProperties.private).toMatchObject({ calmRemindInQuiet: "1" });
   });
 
+  it("the form of a meeting two accounts are invited to knows the other copies; a copy of it is a new event only", async () => {
+    const alsoIn = [{ calendarId: "work@example.com\u0000primary", id: "w1" }];
+    expect(fromEvent({ ...marked(), alsoIn }).alsoIn).toEqual(alsoIn);
+    await saveEvent(duplicateDraft({ ...marked(), alsoIn }, [CAL]));
+    expect(googleRequest.mock.calls.map((c) => c[1])).toEqual(["POST"]);
+  });
+
   it("marking and unmarking an unmarked event before saving leaves its hidden fields alone", async () => {
     const draft = fromEvent(meeting());
     const toggled = applyChange(applyChange(draft, remindInQuietChange(draft, true)), remindInQuietChange(draft, false));
