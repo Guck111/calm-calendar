@@ -199,6 +199,8 @@ describe("ticking and adding", () => {
   });
 });
 
+const type = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
+
 describe("editing a task", () => {
   const open = async (name = "Call the bank") => {
     const shown = await show();
@@ -210,7 +212,6 @@ describe("editing a task", () => {
     return { ...shown, title, notes, date, form };
   };
   const editor = () => screen.queryByRole("textbox", { name: "Title" });
-  const type = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } });
 
   it("opens in place of its line with what the task has, the cursor in the title", async () => {
     const { scope, title, notes, date } = await open();
@@ -397,6 +398,32 @@ describe("subtasks", () => {
     await click(button("Call the bank"));
     expect(screen.queryByRole("button", { name: /^Make a subtask of/ })).toBeNull();
     expect(button("Add a subtask")).toBeTruthy();
+  });
+
+  const titleField = () => screen.getByRole("textbox", { name: "Title" });
+
+  it("Add a subtask keeps what was changed in the task", async () => {
+    const { sent } = await edit("Fix the tap");
+    type(titleField(), "Fix the kitchen tap");
+    await click(button("Add a subtask"));
+    expect(sent.patches).toEqual([{ title: "Fix the kitchen tap" }]);
+    expect(subtaskLine()).toBeTruthy();
+  });
+
+  it("Make a subtask of keeps what was changed in the task and then moves it", async () => {
+    const { sent } = await edit("Fix the tap");
+    type(titleField(), "Fix the kitchen tap");
+    await click(button("Make a subtask of “Call the bank”"));
+    expect(sent.patches).toEqual([{ title: "Fix the kitchen tap" }]);
+    expect(sent.moved).toEqual([["tap", { parent: "bank", previous: "papers" }]]);
+  });
+
+  it("Take out keeps what was changed in the subtask and then moves it", async () => {
+    const { sent } = await edit("Find the papers");
+    type(screen.getByRole("textbox", { name: "Notes" }), "Passport too");
+    await click(button("Take out of “Call the bank”"));
+    expect(sent.patches).toEqual([{ notes: "Passport too" }]);
+    expect(sent.moved).toEqual([["papers", { previous: "bank" }]]);
   });
 });
 
