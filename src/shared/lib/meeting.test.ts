@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMeeting, isJoinable, shortPlace } from "./meeting";
+import { findMeeting, inAccount, isJoinable, shortPlace } from "./meeting";
 
 describe("findMeeting", () => {
   it("takes the video entry point of conferenceData first", () => {
@@ -76,5 +76,28 @@ describe("shortPlace", () => {
 
   it("an address stays as it is", () => {
     expect(shortPlace("Main St Clinic", zoom)).toBe("Main St Clinic");
+  });
+});
+
+describe("a Google Meet link in the event's account", () => {
+  const meet = (url: string) => ({ url, provider: "Google Meet" });
+
+  it("names the account by its email: the number of an account depends on the order of sign-ins", () => {
+    expect(inAccount(meet("https://meet.google.com/abc-defg-hij"), "work@company.com")?.url).toBe(
+      "https://meet.google.com/abc-defg-hij?authuser=work%40company.com",
+    );
+  });
+
+  it("keeps the link's own parameters and replaces the account it named", () => {
+    expect(inAccount(meet("https://meet.google.com/abc-defg-hij?authuser=0&hs=122"), "me@gmail.com")?.url).toBe(
+      "https://meet.google.com/abc-defg-hij?authuser=me%40gmail.com&hs=122",
+    );
+  });
+
+  it("leaves other services, and an event with no account, as they are", () => {
+    const zoom = { url: "https://us02web.zoom.us/j/123", provider: "Zoom" };
+    expect(inAccount(zoom, "me@gmail.com")).toEqual(zoom);
+    expect(inAccount(meet("https://meet.google.com/abc-defg-hij"), "")?.url).toBe("https://meet.google.com/abc-defg-hij");
+    expect(inAccount(undefined, "me@gmail.com")).toBeUndefined();
   });
 });

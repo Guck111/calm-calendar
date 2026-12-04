@@ -181,7 +181,7 @@ A field under the "Create" button and in the widget; `N` focuses it. One line, a
 
 ## Video calls
 
-- Events with a call get "Join": in the card, in the widget from 15 minutes before the start until the end, in the tray agenda, in the reminder notification and in the hard-to-miss alert.
+- Events with a call get "Join": in the card, in the widget from 15 minutes before the start until the end, in the tray agenda, in the reminder notification and in the hard-to-miss alert. A Google Meet call opens in the Google account the event comes from: the link gets `authuser` with that account's email (its number would depend on the order of sign-ins in the browser), so the browser does not pick its first signed-in account (`inAccount` in `src/shared/lib/meeting.ts`). Calls of subscribed calendars have no account and open as they are.
 - "Add Google Meet video call" in the form of a new event or of an event without a call: Google creates the call when the event is saved, and the card gets Join (`conferenceData.createRequest`, within the `calendar.events` permission).
 - The link comes from the event's conference (Google Meet, Zoom or Teams add-ons) or from a Meet, Zoom, Teams, Webex, Telemost, Jitsi, Whereby, GoTo, Chime or Skype link in the location or description (`src/shared/lib/meeting.ts`).
 

@@ -1,4 +1,4 @@
-import { findMeeting, type MeetingSource } from "../lib/meeting";
+import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
 import { googleRequest, isAppError, type HttpMethod } from "./bridge";
 import { cacheKey, markOffline, markOnline, recall, remember } from "./cache";
@@ -275,7 +275,7 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
     location: raw.location,
     description: raw.description,
     htmlLink: raw.htmlLink,
-    meeting: findMeeting(raw),
+    meeting: inAccount(findMeeting(raw), splitRef(calendarId).account),
     recurring: Boolean(raw.recurringEventId),
     recurringEventId: raw.recurringEventId,
     originalStart: raw.originalStartTime,

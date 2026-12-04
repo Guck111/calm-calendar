@@ -54,6 +54,15 @@ export const findMeeting = (e: MeetingSource): Meeting | undefined => {
   return findMeetingInText(e.location) ?? findMeetingInText(e.description);
 };
 
+/** A Google Meet call opens in the account the event comes from, not in the browser's first signed-in Google account.
+ *  The account is named by its email: its number depends on the order of sign-ins */
+export const inAccount = (meeting: Meeting | undefined, account: string): Meeting | undefined => {
+  if (!meeting || meeting.provider !== "Google Meet" || !account) return meeting;
+  const url = new URL(meeting.url);
+  url.searchParams.set("authuser", account);
+  return { ...meeting, url: url.toString() };
+};
+
 /** The "Join" button is shown in advance: 15 minutes before the start and until the meeting ends */
 export const JOIN_EARLY_MS = 15 * 60_000;
 export const isJoinable = (start: Date, end: Date, now: Date): boolean =>

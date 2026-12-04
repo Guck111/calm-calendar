@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftToBody, followingRecurrence, planFollowing, toCalendarEvent } from "./calendar";
+import { calendarRef, draftToBody, followingRecurrence, planFollowing, toCalendarEvent } from "./calendar";
 import { utcStamp } from "../lib/rrule";
 import type { EventDraft } from "./types";
 
@@ -28,6 +28,15 @@ describe("Google events", () => {
     expect(e?.allDay).toBe(true);
     expect(e?.start).toEqual(new Date(2026, 10, 7));
     expect(e?.end).toEqual(new Date(2026, 10, 9));
+  });
+
+  it("a Google Meet call opens in the account the event comes from", () => {
+    const e = toCalendarEvent(calendarRef("work@company.com", "primary"), {
+      id: "1",
+      start: { dateTime: "2026-11-04T09:00:00Z" },
+      hangoutLink: "https://meet.google.com/abc-defg-hij",
+    });
+    expect(e?.meeting).toEqual({ url: "https://meet.google.com/abc-defg-hij?authuser=work%40company.com", provider: "Google Meet" });
   });
 
   it("cancelled and empty events are dropped, an untitled one gets a placeholder", () => {
