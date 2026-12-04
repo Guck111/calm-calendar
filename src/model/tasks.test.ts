@@ -705,7 +705,30 @@ describe("subtasks", () => {
       allSettled(taskDeleted, { scope, params: "mine\u0000first" }),
     ];
     await nextTurn();
+    expect(deleted).toEqual([]);
     created.reject({ kind: "google", message: "Google returned error 500" });
+    await Promise.all(all);
+    expect(deleted).toEqual(["first"]);
+  });
+
+  it("a task waits for its own subtask on its way also while another task gets one", async () => {
+    const answers: Record<string, ReturnType<typeof deferred<Task>>> = { first: deferred<Task>(), third: deferred<Task>() };
+    const deleted: string[] = [];
+    const scope = await withList([
+      [createTaskFx, (c: { parent: string }) => answers[c.parent].promise],
+      [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+    ]);
+    const all = [
+      allSettled(taskCreated, { scope, params: { listId: "mine", title: "Photos", parent: "first" } }),
+      allSettled(taskCreated, { scope, params: { listId: "mine", title: "Music", parent: "third" } }),
+      allSettled(taskDeleted, { scope, params: "mine\u0000first" }),
+    ];
+    await nextTurn();
+    expect(deleted).toEqual([]);
+    answers.third.resolve(task("music", { parent: "third" }));
+    await nextTurn();
+    expect(deleted).toEqual([]);
+    answers.first.resolve(task("photos", { parent: "first" }));
     await Promise.all(all);
     expect(deleted).toEqual(["first"]);
   });
