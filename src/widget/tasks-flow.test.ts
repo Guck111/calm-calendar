@@ -7,7 +7,7 @@ import { broadcast } from "../shared/api/bus";
 import { listAllCalendars, listEvents } from "../shared/api/calendar";
 import { TASK_VISIBILITY_KEY, listDueTasks, listTaskLists, patchTask, type Task, type TaskList } from "../shared/api/tasks";
 import type { AuthStatus } from "../shared/api/types";
-import { $taskError, $tasks, $today, authChanged, refreshRequested, taskCompleted, widgetStarted } from "./model";
+import { $taskError, $tasks, $today, authChanged, refreshRequested, taskCompleted, tasksRefreshRequested, widgetStarted } from "./model";
 
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn() }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original()), broadcast: vi.fn() }));
@@ -41,6 +41,24 @@ const status: AuthStatus = {
   ],
 };
 const titles = (list: Task[]) => list.map((x) => x.title);
+
+const deferred = <T>() => {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((ok, fail) => ((resolve = ok), (reject = fail)));
+  return { promise, resolve, reject };
+};
+const nextTurn = () => new Promise((done) => setTimeout(done, 0));
+const today = task("Today", "2026-11-11");
+const overdue = task("Overdue", "2026-11-02");
+/** reads of the "home" list wait for the test from now on; the "work" list answers at once */
+const heldHomeReads = () => {
+  const reads: ((tasks: Task[]) => void)[] = [];
+  vi.mocked(listDueTasks).mockImplementation((l) =>
+    l.googleId === "home" ? new Promise((ok) => reads.push(ok)) : Promise.resolve([task("Work today", "2026-11-11", l.id)]),
+  );
+  return reads;
+};
 
 beforeEach(() => {
   vi.mocked(getAuthStatus).mockResolvedValue(status);
@@ -90,6 +108,20 @@ describe("tasks of the widget", () => {
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
   });
 
+  it("a read on its way when the last account with tasks signs out does not bring its tasks back", async () => {
+    const scope = await started();
+    const reads = heldHomeReads();
+    const read = allSettled(tasksRefreshRequested, { scope });
+    await nextTurn();
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
+    const auth = allSettled(authChanged, { scope });
+    await nextTurn();
+    expect(scope.getState($tasks)).toEqual([]);
+    reads[0]([overdue, today]);
+    await Promise.all([read, auth]);
+    expect(scope.getState($tasks)).toEqual([]);
+  });
+
   it("are cleared when the last account with tasks signs out and another account stays", async () => {
     const scope = await started();
     vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
@@ -117,6 +149,77 @@ describe("ticking a task off in the widget", () => {
     expect(scope.getState($taskError)).toContain("offline");
     vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
     await allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
+    expect(scope.getState($taskError)).toBeNull();
+  });
+
+  it("a read while the tick waits for Google does not bring the task back, nor twice when Google refuses", async () => {
+    const scope = await started();
+    const answer = deferred<Task>();
+    vi.mocked(patchTask).mockReturnValue(answer.promise);
+    const tick = allSettled(taskCompleted, { scope, params: today.key });
+    const read = allSettled(tasksRefreshRequested, { scope });
+    await nextTurn();
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today", "Tomorrow"]);
+    answer.reject({ kind: "network", message: "offline" });
+    await Promise.all([tick, read]);
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
+  });
+
+  it("a read on its way when Google completes the task is dropped and done again", async () => {
+    const scope = await started();
+    const reads = heldHomeReads();
+    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
+    const read = allSettled(tasksRefreshRequested, { scope });
+    await nextTurn();
+    const tick = allSettled(taskCompleted, { scope, params: today.key });
+    await nextTurn();
+    // the read started before Google completed the task still has it open
+    reads[0]([overdue, today]);
+    await nextTurn();
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today", "Tomorrow"]);
+    expect(reads).toHaveLength(2);
+    reads[1]([overdue]);
+    await Promise.all([read, tick]);
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today"]);
+  });
+
+  it("a task completed from the widget and opened again elsewhere shows again with the next read", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
+    await allSettled(taskCompleted, { scope, params: today.key });
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Work today", "Tomorrow"]);
+    await allSettled(tasksRefreshRequested, { scope });
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
+  });
+
+  it("two ticks Google refuses come back each in its own place", async () => {
+    const scope = await started();
+    const answers = [deferred<Task>(), deferred<Task>()];
+    let n = 0;
+    vi.mocked(patchTask).mockImplementation(() => answers[n++].promise);
+    const ticks = [allSettled(taskCompleted, { scope, params: overdue.key }), allSettled(taskCompleted, { scope, params: today.key })];
+    answers[1].reject({ kind: "network", message: "offline" });
+    await nextTurn();
+    answers[0].reject({ kind: "network", message: "offline" });
+    await Promise.all(ticks);
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
+  });
+
+  it("why a tick failed stays through a read already on its way and goes with a read started after", async () => {
+    const scope = await started();
+    const reads = heldHomeReads();
+    vi.mocked(patchTask).mockRejectedValue({ kind: "network", message: "offline" });
+    const before = allSettled(tasksRefreshRequested, { scope });
+    await nextTurn();
+    const tick = allSettled(taskCompleted, { scope, params: today.key });
+    await nextTurn();
+    reads[0]([overdue, today]);
+    await Promise.all([before, tick]);
+    expect(scope.getState($taskError)).toContain("offline");
+    const after = allSettled(tasksRefreshRequested, { scope });
+    await nextTurn();
+    reads[1]([overdue, today]);
+    await after;
     expect(scope.getState($taskError)).toBeNull();
   });
 
