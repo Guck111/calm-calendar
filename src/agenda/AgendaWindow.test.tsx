@@ -251,7 +251,8 @@ describe("tasks in the tray agenda", () => {
     due.push(task("Call mum", "2026-11-12"));
     await act(async () => mocks.listeners.get("tasks-changed")?.());
     await flush();
-    const [, tomorrow] = screen.getAllByRole("list", { name: "Tasks" });
+    const [today, tomorrow] = screen.getAllByRole("list", { name: "Tasks" });
+    expect(within(today).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Pay rent"]);
     expect(within(tomorrow).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Call mum"]);
     expect(loads.mock.calls.length).toBe(eventReads);
   });
