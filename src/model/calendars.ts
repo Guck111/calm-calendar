@@ -1,14 +1,12 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { calendarVisible, listAllCalendars, type AllCalendars } from "../shared/api/calendar";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars, type AllCalendars } from "../shared/api/calendar";
+import { composeCalendars } from "../shared/api/load";
 import type { AppError, Calendar } from "../shared/api/types";
 import { holidayCalendar } from "../shared/lib/holidays";
-import { feedCalendar } from "../shared/lib/feeds";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $activeAccounts, sessionLost, signOutFx } from "./auth";
 import { $feeds, $holidayRegion } from "./display";
 
-
-const VISIBILITY_KEY = "calm.calendarVisibility";
 
 export const calendarToggled = createEvent<string>();
 export const calendarsRequested = createEvent();
@@ -48,11 +46,7 @@ const $googleCalendars = createStore<Calendar[]>([])
 
 const $holidayCalendar = combine($holidayRegion, $activeAccounts, $googleCalendars, holidayCalendar);
 
-export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, (list, holiday, feeds) => [
-  ...list,
-  ...(holiday ? [holiday] : []),
-  ...feeds.map(feedCalendar),
-]);
+export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, composeCalendars);
 
 /** accounts whose calendars failed to load right now */
 export const $failedAccounts = createStore<string[]>([])

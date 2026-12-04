@@ -17,6 +17,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
+- A meeting that two of your accounts are invited to is shown once in the desktop widget and the tray agenda, as in the calendar. Before, it was there twice.
 - Join opens a Google Meet call in the Google account of the event. Before, the browser opened it in its first signed-in Google account, which could be another one.
 - A task you have just ticked or changed no longer jumps back for a moment, and a task you have just added no longer disappears until the next update, when the tasks are read again before Google has answered.
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".

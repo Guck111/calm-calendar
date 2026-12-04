@@ -3,7 +3,7 @@
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAuthStatus } from "../shared/api/bridge";
-import { listAllCalendars, listEvents } from "../shared/api/calendar";
+import { VISIBILITY_KEY, listAllCalendars, listEvents } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, monthGrid, startOfDay, startOfMonth } from "../shared/lib/date";
@@ -22,7 +22,6 @@ import {
   $status,
   $today,
   $upcoming,
-  VISIBILITY_KEY,
   authChanged,
   fetchCalendarsFx,
   fetchMonthFx,
@@ -194,6 +193,29 @@ describe("events of the widget", () => {
     const scope = await started();
     expect(titles(scope.getState($upcoming))).toEqual(["kept"]);
     expect(scope.getState($error)).toBeNull();
+  });
+
+  it("show a meeting both accounts were invited to once, as the main window does", async () => {
+    const second = "second@example.com";
+    authStatus.mockResolvedValue(
+      status([
+        { email: ME, signedIn: true, features: [] },
+        { email: second, signedIn: true, features: [] },
+      ]),
+    );
+    allCalendars.mockResolvedValue({
+      calendars: [calendar("primary"), calendar("theirs", { id: `${second}\u0000theirs`, account: second })],
+      failed: [],
+      lost: [],
+    });
+    events.mockImplementation(async (id) => {
+      const [account, googleId] = id.split("\u0000");
+      return [{ ...event(`copy in ${googleId}`, id), account, iCalUID: "meeting" }];
+    });
+    const scope = await started();
+    expect(titles(scope.getState($upcoming))).toEqual(["copy in primary"]);
+    expect(scope.getState($upcoming)[0].alsoIn).toEqual([`${second}\u0000theirs`]);
+    expect(titles(scope.getState($monthEvents))).toEqual(["copy in primary"]);
   });
 
   it("report the first error when every calendar failed", async () => {

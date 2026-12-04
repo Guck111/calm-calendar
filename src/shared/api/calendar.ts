@@ -201,6 +201,9 @@ export const listCalendars = async (account: string): Promise<Calendar[]> => {
     .sort((a, b) => roleOrder(a) - roleOrder(b) || a.name.localeCompare(b.name, locale));
 };
 
+/** manual on/off toggles of calendars: written by the main window, read by the small ones */
+export const VISIBILITY_KEY = "calm.calendarVisibility";
+
 /** Whether a calendar is enabled: manual setting, then the setting from the pre-multi-account version (by Google id),
  *  then the choice in Google itself */
 export const calendarVisible = (c: Calendar, visibility: Record<string, boolean>): boolean =>

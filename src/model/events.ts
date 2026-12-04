@@ -1,12 +1,11 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { t } from "../shared/i18n";
-import { listEvents, occurrenceStart } from "../shared/api/calendar";
+import { occurrenceStart } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import { toAppError } from "../shared/api/bridge";
+import { loadEvents, type LoadedEvents } from "../shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
 import type { DateRange } from "../shared/lib/date";
 import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
-import { mergeSharedMeetings } from "../shared/lib/shared-meetings";
 import { logError } from "../shared/lib/log";
 import { $signedIn, sessionLost, signOutFx } from "./auth";
 import { $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
@@ -18,23 +17,12 @@ export const refreshRequested = createEvent();
 export const reloadRequested = createEvent();
 
 type Request = { calendars: Calendar[]; range: DateRange; id: number };
-/** lost — sign-in expired in some account, the others loaded */
-type Result = { events: CalendarEvent[]; failed: string[]; lost: boolean; id: number };
+type Result = LoadedEvents & { id: number };
 
-export const fetchEventsFx = createEffect<Request, Result, AppError>(async ({ calendars, range, id }) => {
-  const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range)));
-  const failed = calendars.filter((_, i) => results[i].status === "rejected").map((c) => c.name);
-  const firstError = results.find((r) => r.status === "rejected");
-  // if nothing loaded, it's a full error (offline, sign-in expired)
-  if (calendars.length && failed.length === calendars.length && firstError?.status === "rejected") {
-    throw toAppError(firstError.reason);
-  }
-  const lost = results.some((r) => r.status === "rejected" && toAppError(r.reason).kind === "not_signed_in");
-  const all = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-  const writable = new Set(calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer").map((c) => c.id));
-  const events = mergeSharedMeetings(all, writable);
-  return { events, failed, lost, id };
-});
+export const fetchEventsFx = createEffect<Request, Result, AppError>(async ({ calendars, range, id }) => ({
+  ...(await loadEvents(calendars, range)),
+  id,
+}));
 
 /** an action on an event failed — show it in the error bar */
 export const actionFailed = createEvent<string>();

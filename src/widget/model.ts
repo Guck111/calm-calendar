@@ -3,17 +3,17 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
-import { calendarVisible, listAllCalendars, listEvents } from "../shared/api/calendar";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
+import { composeCalendars, loadEvents } from "../shared/api/load";
 import { TASK_VISIBILITY_KEY, listDueTasks, listTaskLists, patchTask, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey, type DateRange } from "../shared/lib/date";
 import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
 import { readJson } from "../shared/lib/storage";
-import { FEEDS_KEY, feedCalendar, parseFeeds } from "../shared/lib/feeds";
+import { FEEDS_KEY, parseFeeds } from "../shared/lib/feeds";
 import { dueTasks } from "./tasks";
 
-export const VISIBILITY_KEY = "calm.calendarVisibility";
 const LOOK_AHEAD_DAYS = 45;
 
 export const widgetStarted = createEvent();
@@ -37,17 +37,12 @@ export const fetchCalendarsFx = createEffect<string[], Calendar[], AppError>(asy
   const { calendars } = await listAllCalendars(accounts);
   const holidays = holidayCalendar(readJson<string | null>(HOLIDAYS_KEY, null), accounts, calendars);
   const visibility = readJson<Record<string, boolean>>(VISIBILITY_KEY, {});
-  const feeds = parseFeeds(readJson<unknown>(FEEDS_KEY, [])).map(feedCalendar);
-  return [...calendars, ...(holidays ? [holidays] : []), ...feeds].filter((c) => calendarVisible(c, visibility));
+  const feeds = parseFeeds(readJson<unknown>(FEEDS_KEY, []));
+  return composeCalendars(calendars, holidays, feeds).filter((c) => calendarVisible(c, visibility));
 });
 
-const loadRange = async (calendars: Calendar[], range: DateRange): Promise<CalendarEvent[]> => {
-  const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range)));
-  if (calendars.length && results.every((r) => r.status === "rejected")) {
-    throw (results[0] as PromiseRejectedResult).reason as AppError;
-  }
-  return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-};
+const loadRange = async (calendars: Calendar[], range: DateRange): Promise<CalendarEvent[]> =>
+  (await loadEvents(calendars, range)).events;
 
 /** nearest events for the list at the bottom */
 export const fetchUpcomingFx = createEffect<{ calendars: Calendar[]; today: Date }, CalendarEvent[], AppError>(
