@@ -8,9 +8,10 @@ vi.mock(import("../shared/api/bridge"), async (importOriginal) => ({
   googleRequest: (...args: unknown[]) => googleRequest(...args),
 }));
 
-const { TRAVEL_KEY, deleteOccurrence, planFollowing, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
+const { TRAVEL_KEY, deleteOccurrence, planFollowing, saveEditedEvent, saveEvent, toCalendarEvent } = await import("../shared/api/calendar");
 const { applyChange, duplicateDraft, fromEvent, remindInQuietChange } = await import("./editor");
 const { findConflicts } = await import("../shared/lib/conflicts");
+const { mergeSharedMeetings } = await import("../shared/lib/shared-meetings");
 const { freeSlots } = await import("../shared/lib/free");
 
 beforeEach(() => {
@@ -139,10 +140,22 @@ describe("remind while Windows is quiet", () => {
     expect(call("POST")?.[4].extendedProperties.private).toMatchObject({ calmRemindInQuiet: "1" });
   });
 
+  it("a meeting marked only on the copy of the other account shows the mark, and unmarking it in the form takes it off there", async () => {
+    const WORK_CAL = "work@example.com\u0000primary";
+    const shown = meeting({ iCalUID: "shared" });
+    const hidden = { ...marked(), key: "w", id: "w1", calendarId: WORK_CAL, account: "work@example.com", iCalUID: "shared" };
+    const [merged] = mergeSharedMeetings([shown, hidden], new Set([CAL, WORK_CAL]));
+    const draft = fromEvent(merged);
+    expect(draft.remindInQuiet).toBe(true);
+    await saveEditedEvent(applyChange(draft, remindInQuietChange(draft, false)));
+    const toWork = googleRequest.mock.calls.find((c) => c[0] === "work@example.com");
+    expect(toWork?.[4]).toEqual({ extendedProperties: { private: { calmRemindInQuiet: "0" } } });
+  });
+
   it("the form of a meeting two accounts are invited to knows the other copies; a copy of it is a new event only", async () => {
     const alsoIn = [{ calendarId: "work@example.com\u0000primary", id: "w1" }];
     expect(fromEvent({ ...marked(), alsoIn }).alsoIn).toEqual(alsoIn);
-    await saveEvent(duplicateDraft({ ...marked(), alsoIn }, [CAL]));
+    await saveEditedEvent(duplicateDraft({ ...marked(), alsoIn }, [CAL]));
     expect(googleRequest.mock.calls.map((c) => c[1])).toEqual(["POST"]);
   });
 

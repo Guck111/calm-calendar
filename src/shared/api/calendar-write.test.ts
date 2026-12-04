@@ -12,6 +12,7 @@ import {
   patchEvent,
   planFollowing,
   respondToEvent,
+  saveEditedEvent,
   saveEvent,
   withResponse,
   type RawEvent,
@@ -496,6 +497,7 @@ describe("invitations", () => {
 describe("the Do not disturb mark of a meeting two accounts are invited to", () => {
   const alsoIn = [{ calendarId: calendarRef("work@x", "primary"), id: "w1", recurringEventId: "ws" }];
   const mark = (value: string) => ({ extendedProperties: { private: { calmRemindInQuiet: value } } });
+  const quietly = { sendUpdates: "none" };
   const saved = (over: Partial<EventDraft> = {}): EventDraft => {
     const d = draft({ id: "e", alsoIn, ...over });
     return { ...d, baseline: bodyBaseline(d) };
@@ -504,32 +506,52 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
   const toCopies = () =>
     googleRequest.mock.calls.filter(([account]) => account === "work@x").map(([, method, path, query, body]) => [method, path, query, body]);
 
-  it("marking writes the mark to every copy", async () => {
-    await saveEvent({ ...saved(), remindInQuiet: true });
-    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, undefined, mark("1")]]);
+  it("marking writes the mark to every copy, without emails to guests", async () => {
+    await saveEditedEvent({ ...saved(), remindInQuiet: true });
+    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, quietly, mark("1")]]);
   });
 
   it("unmarking takes it off every copy", async () => {
-    await saveEvent({ ...saved({ remindInQuiet: true }), remindInQuiet: false });
-    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, undefined, mark("0")]]);
+    await saveEditedEvent({ ...saved({ remindInQuiet: true }), remindInQuiet: false });
+    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, quietly, mark("0")]]);
   });
 
   it("a copy in a calendar the account can only read is left alone", async () => {
-    await saveEvent({ ...saved({ alsoIn: [...alsoIn, { calendarId: calendarRef("work@x", "team"), id: "t1", readOnly: true }] }), remindInQuiet: true });
-    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, undefined, mark("1")]]);
+    await saveEditedEvent({ ...saved({ alsoIn: [...alsoIn, { calendarId: calendarRef("work@x", "team"), id: "t1", readOnly: true }] }), remindInQuiet: true });
+    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, quietly, mark("1")]]);
   });
 
   it("a save that leaves the mark as it was does not touch the copies", async () => {
-    await saveEvent({ ...saved({ remindInQuiet: true }), title: "Другая" });
-    await saveEvent({ ...saved(), title: "Другая" });
+    await saveEditedEvent({ ...saved({ remindInQuiet: true }), title: "Другая" });
+    await saveEditedEvent({ ...saved(), title: "Другая" });
     expect(toCopies()).toEqual([]);
   });
 
-  it("'this and following' marks the whole series of every copy", async () => {
+  it("a copy that could not be marked does not undo the save: its error comes back, the event was saved once", async () => {
+    googleRequest.mockImplementation(async (account: string) => {
+      if (account === "work@x") throw { kind: "network", message: "Can't reach Google" };
+      return {};
+    });
+    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual({ kind: "network", message: "Can't reach Google" });
+    expect(googleRequest.mock.calls.filter(([account]) => account === ME).map(([, method]) => method)).toEqual(["PATCH"]);
+  });
+
+  it("'this and following' from the first occurrence marks the whole series of every copy", async () => {
+    const series = master();
+    google(series);
+    const d = occurrence(series, "2026-11-04", { alsoIn: [...alsoIn, { calendarId: calendarRef("work@x", "primary"), id: "single" }] });
+    await saveEditedEvent({ ...d, baseline: bodyBaseline(d), remindInQuiet: true }, "following");
+    expect(toCopies()).toEqual([
+      ["PATCH", `${EVENTS}/ws`, quietly, mark("1")],
+      ["PATCH", `${EVENTS}/single`, quietly, mark("1")],
+    ]);
+  });
+
+  it("'this and following' from a later occurrence starts a new series of this copy only: the other copies are left alone", async () => {
     const series = master();
     google(series);
     const d = occurrence(series, "2026-11-11", { alsoIn });
-    await saveEvent({ ...d, baseline: bodyBaseline(d), remindInQuiet: true }, "following");
-    expect(toCopies()).toEqual([["PATCH", `${EVENTS}/ws`, undefined, mark("1")]]);
+    await saveEditedEvent({ ...d, baseline: bodyBaseline(d), remindInQuiet: true }, "following");
+    expect(toCopies()).toEqual([]);
   });
 });

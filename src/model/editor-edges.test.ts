@@ -44,7 +44,7 @@ import { $loadError, reloadRequested } from "./events";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
-  saveEvent: vi.fn(async () => undefined),
+  saveEditedEvent: vi.fn(async () => undefined),
   deleteOccurrence: vi.fn(async () => undefined),
   respondToEvent: vi.fn(async () => undefined),
   loadRecurrence: vi.fn(async () => ["RRULE:FREQ=DAILY"]),
@@ -79,10 +79,17 @@ describe("real request handlers", () => {
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "following" } });
     await allSettled(rsvpFx, { scope, params: { event: ev(), status: "accepted" } });
     await allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s" } });
-    expect(vi.mocked(api.saveEvent)).toHaveBeenCalledWith(base, "this");
+    expect(vi.mocked(api.saveEditedEvent)).toHaveBeenCalledWith(base, "this");
     expect(vi.mocked(api.deleteOccurrence)).toHaveBeenCalledWith(base, "following");
     expect(vi.mocked(api.respondToEvent)).toHaveBeenCalledWith(ev(), "accepted");
     expect(vi.mocked(api.loadRecurrence)).toHaveBeenCalledWith(CAL, "s");
+  });
+
+  it("a copy of the meeting the save could not mark comes from the calendar API to the bar", async () => {
+    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ kind: "network", message: "Can't reach Google" });
+    const scope = fork();
+    await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
+    expect(scope.getState($loadError)).toBe(t.errors.changeFailed("Can't reach Google"));
   });
 });
 
@@ -234,6 +241,24 @@ describe("the card and the form", () => {
     await allSettled(eventOpened, { scope, params: ev() });
     await allSettled(saveClicked, { scope });
     expect(scope.getState($editorError)).toBe("Nope");
+  });
+
+  it("a save whose mark did not reach another copy of the meeting closes the form, says why in the bar and reads the calendar again", async () => {
+    const copyFailed = { kind: "network", message: "Can't reach Google" };
+    const scope = fork({ handlers: handlers([[saveFx, async () => copyFailed]]) });
+    const reloads = watch(scope, reloadRequested);
+    await allSettled(eventOpened, { scope, params: ev() });
+    await allSettled(editClicked, { scope });
+    await allSettled(saveClicked, { scope });
+    expect(scope.getState($editorError)).toBeNull();
+    expect(scope.getState($opened)).toBeNull();
+    expect(scope.getState($loadError)).toBe(t.errors.changeFailed("Can't reach Google"));
+    expect(reloads).toHaveBeenCalledTimes(1);
+
+    const lost = fork({ handlers: handlers([[saveFx, async () => ({ kind: "not_signed_in", message: "expired" })]]) });
+    const session = watch(lost, sessionLost);
+    await allSettled(saveFx, { scope: lost, params: { draft: base, scope: "this" } });
+    expect(session).toHaveBeenCalledTimes(1);
   });
 
   it("opening an event switches to viewing, a new slot or draft forgets the opened event", async () => {
