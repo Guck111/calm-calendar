@@ -302,10 +302,11 @@ const googleTasks = (account: string, method: string, path: string, q: Record<st
   const index = list.findIndex((t) => t.id === id);
   if (index < 0) throw { kind: "google", message: "404: Not Found" };
   if (m[3] && method === "POST") {
-    // under a parent: first among its subtasks; out of it: right after the task named "previous"
+    // right after the task named "previous"; with none, first under its parent or in the list, before new tasks too
     const { parent: _old, ...rest } = list[index];
     const after = list.find((t) => t.id === q.previous);
-    const next: Json = q.parent ? { ...rest, parent: q.parent, position: "".padStart(20, "-") } : { ...rest, position: `${after?.position ?? ""}0` };
+    const position = after ? `${after.position}0` : "".padStart(20, "-");
+    const next: Json = { ...rest, ...(q.parent ? { parent: q.parent } : {}), position };
     list[index] = next;
     return next;
   }
