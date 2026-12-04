@@ -299,7 +299,7 @@ Planned next: picking an existing Google Drive file from a list, Outlook account
 ## Tests
 
 - Unit tests (`npm test`, `cargo test`), including property tests on random inputs (fast-check, proptest) and tests of single interface components (Testing Library).
-- Interface tests in Chrome on mock data with a fixed clock, on every push (`e2e/ui`, README → Checks). The mock data has Google Tasks too: two lists in the personal account, one in the work one; `calm.mockFeatures` in localStorage starts the accounts without optional permissions.
+- Interface tests in Chrome on mock data with a fixed clock, on every push (`e2e/ui`, README → Checks). The mock data has Google Tasks too: two lists in the personal account, one in the work one; a moved task goes right after the task named `previous`, or first under its task or in the list without one, as in Google (`src/shared/api/mock.test.ts`); `calm.mockFeatures` in localStorage starts the accounts without optional permissions.
 - Tests of the real app on Windows under Edge WebDriver, without Google: main window, widget, hard-to-miss alert, tray agenda, tasks in the side panel and a task dragged onto a day with the pointer of WebView2, the log without personal data (`e2e/app`, on pull requests that change the app and weekly). The system file dialog of "Upload from computer" and the Google consent screen are not covered by any automatic test.
 - The statistics service has its own tests inside the Workers runtime with a local D1 (`analytics/test`, `npm test` in `analytics/`; a separate CI job).
 - Mutation tests of the unit tests: StrykerJS for TypeScript, cargo-mutants for Rust; on pull requests and weekly; a surviving Rust mutant in a pull request's changed lines fails the check (README → Mutation tests).
