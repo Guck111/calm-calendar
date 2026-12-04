@@ -184,7 +184,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
 };
 
 /** the line for a new subtask, right under its task: Google puts a new subtask first. Enter adds and keeps the line
- *  for the next one; Esc, or leaving an empty line, closes it */
+ *  for the next one; Esc, or leaving an empty line, closes it. Going to another window leaves it as it is */
 const NewSubtask = ({ task }: { task: Task }) => {
   const [create, close] = useUnit([taskCreated, subtaskStarted]);
   const [title, setTitle] = useState("");
@@ -207,7 +207,8 @@ const NewSubtask = ({ task }: { task: Task }) => {
             e.stopPropagation();
             close(null);
           }}
-          onBlur={() => {
+          onBlur={(e) => {
+            if (!e.relatedTarget) return;
             add();
             close(null);
           }}

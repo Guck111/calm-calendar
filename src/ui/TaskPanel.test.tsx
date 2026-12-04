@@ -316,6 +316,21 @@ describe("subtasks", () => {
     expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
   });
 
+  it("leaving the line adds what is typed and closes it; going to another window keeps the line as it is", async () => {
+    const { sent } = await edit("Fix the tap");
+    await click(button("Add a subtask"));
+    const line = () => screen.getByRole("textbox", { name: "New subtask" }) as HTMLInputElement;
+    fireEvent.change(line(), { target: { value: "Buy wa" } });
+    fireEvent.blur(line(), { relatedTarget: null });
+    await settle();
+    expect(sent.created).toEqual([]);
+    expect(line().value).toBe("Buy wa");
+    fireEvent.blur(line(), { relatedTarget: document.body });
+    await settle();
+    expect(sent.created).toEqual([["mine", "Buy wa", "tap"]]);
+    expect(screen.queryByRole("textbox", { name: "New subtask" })).toBeNull();
+  });
+
   it("a task goes under the task above it, after its subtasks, so the order stays", async () => {
     const { sent } = await edit("Fix the tap");
     await click(button("Make a subtask of “Call the bank”"));
