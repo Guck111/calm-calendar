@@ -124,6 +124,11 @@ fn toast_silent(sound: Sound, quiet: bool) -> bool {
     sound.silences_toast() || quiet
 }
 
+/// The sound named for the plugin's notification shown when the app's own failed: none while Windows is quiet
+fn fallback_sound(sound: Sound, quiet: bool) -> Option<&'static str> {
+    sound.fallback_toast_sound().filter(|_| !quiet)
+}
+
 /// Snoozed copy: a new key so it is shown again
 fn snoozed_copy(r: &Reminder, now: i64, minutes: i64) -> Reminder {
     let at = now + minutes * 60_000;
@@ -220,7 +225,7 @@ impl Reminders {
             let (title, body) = notification_text(r, settings.private_notifications);
             if !show_toast(app, r, title, body, silent) {
                 let mut fallback = app.notification().builder().title(title).body(body);
-                if let Some(sound) = settings.sound.fallback_toast_sound().filter(|_| !quiet) {
+                if let Some(sound) = fallback_sound(settings.sound, quiet) {
                     fallback = fallback.sound(sound);
                 }
                 let _ = fallback.show();
@@ -589,6 +594,14 @@ mod tests {
         assert!(!toast_silent(Sound::Windows, false));
         assert!(toast_silent(Sound::Windows, true));
         assert!(toast_silent(Sound::Chime, false));
+    }
+
+    #[test]
+    fn the_fallback_notification_sounds_only_when_the_notification_would() {
+        assert_eq!(fallback_sound(Sound::Windows, false), Some("Default"));
+        assert_eq!(fallback_sound(Sound::Windows, true), None);
+        assert_eq!(fallback_sound(Sound::Chime, false), None);
+        assert_eq!(fallback_sound(Sound::Off, false), None);
     }
 
     #[tokio::test]
