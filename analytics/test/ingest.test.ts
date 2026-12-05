@@ -262,7 +262,7 @@ describe("POST /v1/events", () => {
       event({ name: "error", props: { op: "drive_upload", kind: "network", status: "none", reason: "none", count } });
     await send({ installId: INSTALL, events: [failure("1")] });
     await send({ installId: INSTALL, events: [failure("3")] });
-    expect((await rows()).map((r) => JSON.parse(r.props_json).count)).toEqual(["3"]);
+    expect((await rows()).map((r) => JSON.parse(String(r.props_json)).count)).toEqual(["3"]);
   });
 
   it("does not let another crash at the same time take the place of the stored one", async () => {
