@@ -158,11 +158,12 @@ They check the unit tests themselves: small bugs (mutants) are planted in the co
 ```powershell
 npm run test:mutation -- --incremental   # StrykerJS on src/**/*.ts; report in reports/mutation/index.html
 npm run test:mutation -- --incremental --concurrency 2   # with little free memory: 2 test processes, about 1.5 GB
+$env:STRYKER_SHARD = 1; npm run test:mutation -- stryker.shard.config.mjs --incremental --incrementalFile reports/stryker-incremental-1.json   # one CI runner's part (0 to 3) with its own saved results
 cargo install cargo-mutants --locked     # once
 cd src-tauri; cargo mutants -j 2          # Rust; report in src-tauri/mutants.out
 ```
 
-What is mutated: `stryker.config.json` and `src-tauri/.cargo/mutants.toml` (window, tray and OS code in Rust is left out, and so are the thin functions that only hand data to the running app, Google, the password store or notifications: keep logic out of them). In CI (`mutation` workflow): on every pull request, TypeScript in incremental mode with a minimum score (a required check for `main`) and Rust on the changed lines only, split across four runners (the `rust` check fails if a mutant there survives); on a push to `main`, TypeScript in incremental mode to refresh the saved results; on Mondays, a full run of both.
+What is mutated: `stryker.config.json` and `src-tauri/.cargo/mutants.toml` (window, tray and OS code in Rust is left out, and so are the thin functions that only hand data to the running app, Google, the password store or notifications: keep logic out of them). In CI (`mutation` workflow): on every pull request, TypeScript in incremental mode with a minimum score (a required check for `main`) and Rust on the changed lines only, split across four runners (the `rust` check fails if a mutant there survives); on a push to `main`, TypeScript in incremental mode to refresh the saved results; on Mondays, a full run of both. TypeScript is split across four runners too, each with its own saved results, by the globs in `scripts/stryker-shard.mjs` (balanced by mutant count when written: rebalance them when one runner takes much longer); the `ts` check fails if a runner fails or the score of all four together is under `thresholds.break`.
 
 With little free memory, keep `-j 2` and don't build the crate elsewhere while it runs: each job builds its own copy of the crate.
 
