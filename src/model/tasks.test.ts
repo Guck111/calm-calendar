@@ -115,11 +115,11 @@ const statusAround = (before: Account[], after: Account[]) => {
   return { signedOut: () => void (out = true), handler: [fetchStatusFx, async () => (out ? answers.after : answers.before)] };
 };
 
-/** the first read brings bank of me and deal of the other account; the reads after it never answer */
-const onlyFirstRead = () => {
+/** the first read brings bank of me and deal of the other account, or the tasks given; the reads after it never answer */
+const onlyFirstRead = (tasks: Task[] = [bank, deal]) => {
   let reads = 0;
   const read = ({ id }: { id: number }) =>
-    ++reads === 1 ? Promise.resolve({ lists: [mine, job], tasks: [bank, deal], failed: [], id }) : new Promise(() => {});
+    ++reads === 1 ? Promise.resolve({ lists: [mine, job], tasks, failed: [], id }) : new Promise(() => {});
   return [fetchTasksFx, read];
 };
 
@@ -1411,5 +1411,142 @@ describe("telling the widget and the tray agenda", () => {
     vi.mocked(broadcast).mockClear();
     await allSettled(taskToggled, { scope: refused, params: bank.key });
     expect(told()).toEqual([]);
+  });
+});
+
+describe("a change of a task whose account signed out", () => {
+  const paid = task("paid", { key: "job\u0000paid", listId: "job", account: OTHER, completed: true, position: "2" });
+  const call = task("call", { key: "job\u0000call", listId: "job", account: OTHER, position: "z" });
+  const refusal = { kind: "network", message: "Can't reach Google" } as const;
+  const changes = [
+    ["ticked", patchTaskFx, (scope: Scope) => allSettled(taskToggled, { scope, params: deal.key })],
+    ["added", createTaskFx, (scope: Scope) => allSettled(taskCreated, { scope, params: { listId: "job", title: "Photos" } })],
+    ["moved", moveTaskFx, (scope: Scope) => allSettled(taskMoved, { scope, params: { key: call.key, to: "in" } })],
+    ["deleted", deleteTaskFx, (scope: Scope) => allSettled(taskDeleted, { scope, params: deal.key })],
+    ["cleared", clearCompletedFx, (scope: Scope) => allSettled(completedCleared, { scope, params: "job" })],
+  ] as const;
+
+  it.each(changes)("a task %s and refused by Google after its account signed out says nothing", async (_, fx, change) => {
+    const refused = deferred<never>();
+    const scope = await started(
+      [onlyFirstRead([bank, deal, paid, call]), [fx, () => refused.promise], [signOutFx, async () => undefined]],
+      [me, otherWithTasks],
+    );
+    void change(scope);
+    await nextTurn();
+    void allSettled(signOutFx, { scope, params: OTHER });
+    await nextTurn();
+    refused.reject(refusal);
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it.each(changes)("a task %s and refused by Google says why while its account is signed in", async (_, fx, change) => {
+    const scope = await started(
+      [onlyFirstRead([bank, deal, paid, call]), [fx, () => Promise.reject(refusal)], [signOutFx, async () => undefined]],
+      [me, otherWithTasks, work],
+    );
+    void allSettled(signOutFx, { scope, params: WORK });
+    await nextTurn();
+    void change(scope);
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($actionError)).toContain("Can't reach Google");
+  });
+
+  it("a deletion waiting for a subtask of that account is dropped when Google adds the subtask", async () => {
+    const created = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await started(
+      [
+        onlyFirstRead(),
+        [createTaskFx, () => created.promise],
+        [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+        [signOutFx, async () => undefined],
+      ],
+      [me, otherWithTasks],
+    );
+    void allSettled(taskCreated, { scope, params: { listId: "job", title: "Photos", parent: "deal" } });
+    void allSettled(taskDeleted, { scope, params: deal.key });
+    await nextTurn();
+    void allSettled(signOutFx, { scope, params: OTHER });
+    await nextTurn();
+    created.resolve(task("photos", { key: "job\u0000photos", listId: "job", account: OTHER, parent: "deal" }));
+    await nextTurn();
+    await nextTurn();
+    expect(deleted).toEqual([]);
+  });
+
+  it("a sign-out of an account without tasks leaves the tasks as they are", async () => {
+    const scope = await started([onlyFirstRead(), [signOutFx, async () => undefined]], [me, otherWithTasks, work]);
+    const shown = scope.getState($tasks);
+    void allSettled(signOutFx, { scope, params: WORK });
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($tasks)).toBe(shown);
+  });
+
+  it("the task open for editing and the new subtask line close when the tasks are emptied", async () => {
+    const status = statusAround([me], [{ ...me, signedIn: false }]);
+    const scope = await started([status.handler]);
+    await allSettled(taskOpened, { scope, params: bank.key });
+    await allSettled(subtaskStarted, { scope, params: bank.key });
+    status.signedOut();
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($openTask)).toBeNull();
+    expect(scope.getState($newSubtaskOf)).toBeNull();
+  });
+
+  it("the task open for editing and the new subtask line close when a read no longer brings their task", async () => {
+    const status = statusAround([me, otherWithTasks], [me, { ...otherWithTasks, signedIn: false }]);
+    const read = async ({ accounts, id }: { accounts: string[]; id: number }) =>
+      accounts.includes(OTHER) ? { lists: [mine, job], tasks: [bank, deal], failed: [], id } : { lists: [mine], tasks: [bank], failed: [], id };
+    const scope = await started([status.handler, [fetchTasksFx, read]]);
+    await allSettled(taskOpened, { scope, params: deal.key });
+    await allSettled(subtaskStarted, { scope, params: deal.key });
+    status.signedOut();
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($openTask)).toBeNull();
+    expect(scope.getState($newSubtaskOf)).toBeNull();
+  });
+
+  it("a read that brings the open task keeps it open, with its new subtask line", async () => {
+    const scope = await started();
+    await allSettled(taskOpened, { scope, params: bank.key });
+    await allSettled(subtaskStarted, { scope, params: bank.key });
+    await allSettled(tasksRequested, { scope });
+    expect(scope.getState($openTask)).toBe(bank.key);
+    expect(scope.getState($newSubtaskOf)).toBe(bank.key);
+  });
+});
+
+describe("a deletion Google answered keeps no copy of the task", () => {
+  const refusal = { kind: "network", message: "Can't reach Google" } as const;
+
+  it("after Google deleted it", async () => {
+    let calls = 0;
+    const scope = await started([
+      heldReads().handler,
+      [deleteTaskFx, async () => {
+        if (++calls > 1) throw refusal;
+      }],
+    ]);
+    void allSettled(taskDeleted, { scope, params: bank.key });
+    await nextTurn();
+    void allSettled(deleteTaskFx, { scope, params: bank });
+    await nextTurn();
+    await nextTurn();
+    expect(titles(scope)).toEqual(["rent", "tap"]);
+  });
+
+  it("after Google refused it", async () => {
+    const scope = await started([heldReads().handler, [deleteTaskFx, () => Promise.reject(refusal)]]);
+    void allSettled(taskDeleted, { scope, params: bank.key });
+    await nextTurn();
+    void allSettled(deleteTaskFx, { scope, params: bank });
+    await nextTurn();
+    await nextTurn();
+    expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
   });
 });
