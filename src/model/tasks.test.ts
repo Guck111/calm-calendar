@@ -4,7 +4,7 @@ import { broadcast } from "../shared/api/bus";
 import type { Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
 import { fetchStatusFx, signOutFx } from "./auth";
-import { $loadError } from "./events";
+import { $actionError } from "./events";
 import {
   $gridTasks,
   $movingTasks,
@@ -309,7 +309,7 @@ describe("ticking a task", () => {
     const scope = await started([[patchTaskFx, async () => Promise.reject({ kind: "network", message: "Can't reach Google" })]]);
     await allSettled(taskToggled, { scope, params: bank.key });
     expect(byId(scope, "bank")?.completed).toBe(false);
-    expect(scope.getState($loadError)).toContain("Can't reach Google");
+    expect(scope.getState($actionError)).toContain("Can't reach Google");
   });
 
   it("twice in a row: the answer to the first tick does not undo the second", async () => {
@@ -406,7 +406,7 @@ describe("creating", () => {
     const scope = await started([[createTaskFx, async () => Promise.reject({ kind: "network", message: "Can't reach Google" })]]);
     await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Book flights" } });
     expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
-    expect(scope.getState($loadError)).toContain("Can't reach Google");
+    expect(scope.getState($actionError)).toContain("Can't reach Google");
   });
 });
 
@@ -428,7 +428,7 @@ describe("deleting", () => {
     const scope = await started([[deleteTaskFx, async () => Promise.reject({ kind: "google", message: "Google returned error 500" })]]);
     await allSettled(taskDeleted, { scope, params: bank.key });
     expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
-    expect(scope.getState($loadError)).toContain("Google returned error 500");
+    expect(scope.getState($actionError)).toContain("Google returned error 500");
   });
 
   it("comes back when Google refuses, also after another account signed out meanwhile", async () => {
@@ -1154,7 +1154,7 @@ describe("subtasks", () => {
     expect(sent).toBe(0);
     await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
     expect(byId(scope, "child")).toMatchObject({ parent: "second" });
-    expect(scope.getState($loadError)).toContain("Can't reach Google");
+    expect(scope.getState($actionError)).toContain("Can't reach Google");
   });
 });
 
@@ -1439,7 +1439,7 @@ describe("a change of a task whose account signed out", () => {
     refused.reject(refusal);
     await nextTurn();
     await nextTurn();
-    expect(scope.getState($loadError)).toBeNull();
+    expect(scope.getState($actionError)).toBeNull();
   });
 
   it.each(changes)("a task %s and refused by Google says why while its account is signed in", async (_, fx, change) => {
@@ -1452,7 +1452,7 @@ describe("a change of a task whose account signed out", () => {
     void change(scope);
     await nextTurn();
     await nextTurn();
-    expect(scope.getState($loadError)).toContain("Can't reach Google");
+    expect(scope.getState($actionError)).toContain("Can't reach Google");
   });
 
   it("a deletion waiting for a subtask of that account is dropped when Google adds the subtask", async () => {

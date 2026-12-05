@@ -23,7 +23,7 @@ import { t } from "../shared/i18n";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { isTemp, lastOpenSubtask, nesting } from "../shared/lib/tasks";
 import { $accounts, fetchStatusFx, sessionLost, signOutFx } from "./auth";
-import { actionFailed, refreshRequested } from "./events";
+import { actionFailed, actionStarted, refreshRequested } from "./events";
 
 /** read the lists and tasks again */
 export const tasksRequested = createEvent();
@@ -296,6 +296,11 @@ sample({
   filter: (versions, { params }) => isCurrent(versions, params),
   fn: (_, { params }) => params.task,
   target: taskSet,
+});
+sample({
+  clock: [patchTaskFx, createTaskFx, moveTaskFx, deleteTaskFx, clearCompletedFx],
+  fn: () => undefined,
+  target: actionStarted,
 });
 refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account);
 

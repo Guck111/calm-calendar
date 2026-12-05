@@ -26,6 +26,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - A task you have just ticked or changed no longer jumps back for a moment, and a task you have just added no longer disappears until the next update, when the tasks are read again before Google has answered.
 - Signing out of one account no longer empties the task panel and the tasks in the calendar until the next update: the tasks of your other accounts stay.
 - A repeating meeting that two of your accounts are invited to no longer shows and reminds twice after "This and following" is saved from a later event. From such an event the form now saves only that event and says why; the whole series still changes from its first event.
+- When saving, moving or deleting an event fails, the bar above the calendar keeps saying why until your next action or until you close it. Before, the calendar read again right after the failure and the message disappeared at once.
 - Search finds a meeting that two of your accounts are invited to once, as the calendar shows it, and its form shows and changes the Do not disturb mark of both copies. Before, search found it twice, and the form of each copy saw and changed only its own mark.
 - Signing out of an account no longer shows "Couldn't save the task" when Google then refuses a change of a task of that account.
 - When the sign-in of an account expires, or a task is deleted on another device, the task open for editing and its "New subtask" line close. Before, they stayed, and after you signed in again they opened by themselves.
