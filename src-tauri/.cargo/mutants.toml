@@ -5,6 +5,7 @@ exclude_globs = [
   "src/desktop.rs",
   "src/quick.rs",
   "src/settings.rs",
+  "src/test_server.rs",
 ]
 
 # Functions that only pass data between the tested logic and the running app (AppHandle), the Google API,

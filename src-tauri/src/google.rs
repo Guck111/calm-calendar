@@ -108,6 +108,14 @@ fn error_message(body: &Value) -> String {
         .to_owned()
 }
 
+fn prepared(http: &reqwest::Client, method: &Method, url: &Url, token: &str, body: Option<&Value>) -> reqwest::RequestBuilder {
+    let req = http.request(method.clone(), url.clone()).bearer_auth(token);
+    match body {
+        Some(b) => req.json(b),
+        None => req.header(reqwest::header::CONTENT_LENGTH, 0),
+    }
+}
+
 pub async fn request(
     app: &AppHandle,
     auth: &Auth,
@@ -127,14 +135,7 @@ pub async fn request(
     // one retry if the token suddenly became invalid
     for attempt in 0..2 {
         let token = auth.access_token(app, account).await?;
-        let mut req = auth
-            .http()
-            .request(method.clone(), url.clone())
-            .bearer_auth(&token);
-        if let Some(b) = &body {
-            req = req.json(b);
-        }
-        let resp = req.send().await?;
+        let resp = prepared(auth.http(), &method, &url, &token, body.as_ref()).send().await?;
         let status = resp.status();
         if status == reqwest::StatusCode::UNAUTHORIZED && attempt == 0 {
             auth.forget_access_token(account).await;
@@ -341,5 +342,37 @@ mod tests {
         assert_eq!(url.path(), "/calendar/v3/calendars/primary/events/abc123/instances");
         assert!(url.as_str().contains("timeMax=2026-11-11T11%3A00%3A00.000Z"));
         assert!(build_url("/calendar/v3/calendars/primary/events/abc_20261111T110000Z", &[]).is_ok());
+    }
+
+    /// Sends the request to a stand-in for Google and returns the headers and the body it got
+    async fn what_google_gets(method: Method, body: Option<Value>) -> (std::collections::HashMap<String, String>, String) {
+        use tokio::io::AsyncWriteExt;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/tasks/v1/lists/l/tasks/t/move")).unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let seen = crate::test_server::read_request(&mut stream).await;
+            stream.write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n").await.unwrap();
+            (seen.headers, String::from_utf8(seen.body).unwrap())
+        });
+        prepared(&reqwest::Client::new(), &method, &url, "token", body.as_ref()).send().await.unwrap();
+        server.await.unwrap()
+    }
+
+    /// Google refuses a POST that does not say how long its body is (411 Length Required), and moving a task or an
+    /// event to another calendar sends no body
+    #[tokio::test]
+    async fn a_post_without_a_body_tells_google_its_length_is_zero() {
+        let (headers, body) = what_google_gets(Method::POST, None).await;
+        assert_eq!(headers.get("content-length").map(String::as_str), Some("0"));
+        assert_eq!(body, "");
+    }
+
+    #[tokio::test]
+    async fn a_body_goes_to_google_as_json() {
+        let (headers, body) = what_google_gets(Method::POST, Some(serde_json::json!({ "title": "Call" }))).await;
+        assert_eq!(headers.get("content-type").map(String::as_str), Some("application/json"));
+        assert_eq!(body, r#"{"title":"Call"}"#);
     }
 }
