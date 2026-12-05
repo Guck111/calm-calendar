@@ -3,7 +3,7 @@ import { renderDashboard } from "./dashboard";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
 import { reserve } from "./limits";
 import { loadStats } from "./queries";
-import { countRejected, markRefusal } from "./rejections";
+import { countRejected, markRefusal, type Refusal } from "./rejections";
 import { verifySignature } from "./signature";
 import { parseLang } from "./texts";
 
@@ -46,7 +46,16 @@ async function store(db: D1Database, batch: Batch, country: string | null, today
     ...batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson)),
     ...countRejected(db, today, batch.rejected),
   ];
-  if (writes.length > 0) await db.batch(writes);
+  await db.batch(writes);
+}
+
+/** A refusal is only a statistic: failing to note it does not change the answer */
+async function noteRefusal(db: D1Database, day: string, refusal: Refusal): Promise<void> {
+  try {
+    await markRefusal(db, day, refusal);
+  } catch (error) {
+    console.error("statistics: a refused batch was not noted", error);
+  }
 }
 
 /** The bytes of the body, or null when it is over the limit. A body that declares its size is refused without being
@@ -80,7 +89,7 @@ async function ingest(request: Request, env: Env): Promise<Response> {
   const today = utcDay(Date.now());
   const batch = parseBatch(parseJson(new TextDecoder().decode(body)), Date.now());
   if (!batch) {
-    await markRefusal(env.DB, today, "bad_request");
+    await noteRefusal(env.DB, today, "bad_request");
     return json({ error: "bad_request" }, 400);
   }
   // the events left out count too: otherwise a batch of them would make the server write without a limit
@@ -88,12 +97,12 @@ async function ingest(request: Request, env: Env): Promise<Response> {
   const verdict = await reserve(env.DB, batch.installId, sent, today);
   // the app keeps the batch and tries again later: tomorrow there is room
   if (verdict === "day_full") {
-    await markRefusal(env.DB, today, "day_full");
+    await noteRefusal(env.DB, today, "day_full");
     return json({ error: "daily_limit" }, 429);
   }
   // more than an app ever sends in a day: the batch is not wanted back
   if (verdict === "install_full") {
-    await markRefusal(env.DB, today, "install_full");
+    await noteRefusal(env.DB, today, "install_full");
     return json({ accepted: 0 });
   }
   await store(env.DB, batch, countryOf(request), today);

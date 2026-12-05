@@ -88,16 +88,27 @@ describe("a batch the server refuses whole", () => {
     await env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, ?, ?), (?, '*', ?), (?, '+', 1)")
       .bind(TODAY, INSTALL, LIMITS.installEvents, TODAY, LIMITS.installEvents, TODAY)
       .run();
-    expect(await (await send({ installId: INSTALL, events: [event()] })).json()).toEqual({ accepted: 0 });
+    expect(await (await send({ installId: INSTALL, events: [event(), event({ name: "x" })] })).json()).toEqual({ accepted: 0 });
     expect(await (await send({ installId: INSTALL, events: [event()] })).json()).toEqual({ accepted: 0 });
     expect(await rejections()).toEqual({ [`${TODAY} install_full`]: 1 });
   });
 
   it("leaves a mark for the day when the day is full", async () => {
     await env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, '*', ?)").bind(TODAY, LIMITS.dayEvents).run();
-    expect((await send({ installId: INSTALL, events: [event()] })).status).toBe(429);
+    expect((await send({ installId: INSTALL, events: [event(), event({ name: "x" })] })).status).toBe(429);
     expect((await send({ installId: INSTALL, events: [event()] })).status).toBe(429);
     expect(await rejections()).toEqual({ [`${TODAY} day_full`]: 1 });
+  });
+
+  it("gets the same answer when the mark cannot be written", async () => {
+    const broken = { ...env, DB: { prepare: () => { throw new Error("no such table: rejections"); } } as unknown as D1Database };
+    const request = new Request<unknown, IncomingRequestCfProperties>("https://stats.calmcalendar.co.uk/v1/events", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-calm-signature": await sign(TEST_KEY, "{not json") },
+      body: "{not json",
+    });
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    expect((await worker.fetch(request, broken)).status).toBe(400);
   });
 
   it("writes nothing to the database once the day has its mark", async () => {

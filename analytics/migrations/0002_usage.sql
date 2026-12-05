@@ -1,4 +1,4 @@
--- Counters behind the daily limits (src/limits.ts): how many events were accepted on a UTC day.
+-- Counters behind the daily limits (src/limits.ts): how many events came in on a UTC day, the left out ones included.
 -- Only today's rows matter; the daily clean-up removes the older ones.
 CREATE TABLE usage (
   day TEXT NOT NULL,
