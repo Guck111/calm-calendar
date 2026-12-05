@@ -49,7 +49,7 @@ describe("search request", () => {
   it("names calendars that didn't answer and returns at most 40 results", async () => {
     searchEvents.mockImplementation(async (id) => {
       if (id === "work") throw { kind: "network", message: "offline" };
-      return Array.from({ length: 45 }, (_, i) => found(`e${i}`));
+      return { events: Array.from({ length: 45 }, (_, i) => found(`e${i}`)) };
     });
     const { value } = await allSettled(searchFx, { scope: fork(), params: { query: "e", calendars: [cal("me"), cal("work")], id: 3 } });
     expect(value).toMatchObject({ id: 3, failed: ["work"] });

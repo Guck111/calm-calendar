@@ -326,23 +326,25 @@ export const listEvents = async (calendarId: string, range: DateRange): Promise<
 };
 
 const SEARCH_SPAN_DAYS = 730;
-const SEARCH_LIMIT = 50;
+const SEARCH_LIMIT = 2500;
+
+/** completeBefore: Google gave only the earliest matches, the ones from this start on may be missing */
+export type Found = { events: CalendarEvent[]; completeBefore?: Date };
 
 /** Search by title, description and location — done by Google, two years in both directions */
-export const searchEvents = async (calendarId: string, query: string, now: Date): Promise<CalendarEvent[]> => {
-  if (splitRef(calendarId).account === FEED_ACCOUNT) {
-    const range = { start: addDays(now, -SEARCH_SPAN_DAYS), end: addDays(now, SEARCH_SPAN_DAYS) };
-    return searchFeedEvents(calendarId, query, range, SEARCH_LIMIT);
-  }
+export const searchEvents = async (calendarId: string, query: string, now: Date): Promise<Found> => {
+  const range = { start: addDays(now, -SEARCH_SPAN_DAYS), end: addDays(now, SEARCH_SPAN_DAYS) };
+  if (splitRef(calendarId).account === FEED_ACCOUNT) return { events: await searchFeedEvents(calendarId, query, range, SEARCH_LIMIT) };
   const page = await api<Page<RawEvent>>(calendarId, "GET", "", {
     q: query,
     singleEvents: "true",
     orderBy: "startTime",
-    timeMin: addDays(now, -SEARCH_SPAN_DAYS).toISOString(),
-    timeMax: addDays(now, SEARCH_SPAN_DAYS).toISOString(),
+    timeMin: range.start.toISOString(),
+    timeMax: range.end.toISOString(),
     maxResults: String(SEARCH_LIMIT),
   });
-  return (page.items ?? []).flatMap((e) => toCalendarEvent(calendarId, e, page.timeZone) ?? []);
+  const events = (page.items ?? []).flatMap((e) => toCalendarEvent(calendarId, e, page.timeZone) ?? []);
+  return page.nextPageToken ? { events, completeBefore: events.at(-1)?.start ?? range.start } : { events };
 };
 
 /** Nearest upcoming first, then past ones from newest to oldest */

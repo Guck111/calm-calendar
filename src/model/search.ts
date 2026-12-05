@@ -30,8 +30,11 @@ export const searchFx = createEffect<
   const rejected = settled.find((r) => r.status === "rejected");
   // nothing answered (offline, sign-in expired): that's an error, not "nothing found"
   if (rejected?.status === "rejected" && settled.every((r) => r.status === "rejected")) throw toAppError(rejected.reason);
+  const answers = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  // past the first cut a copy of a shared meeting may be missing, and the meeting would come twice
+  const horizon = Math.min(...answers.map((a) => a.completeBefore?.getTime() ?? Infinity));
   const found = oneCopyPerMeeting(
-    settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+    answers.flatMap((a) => a.events.filter((e) => e.start.getTime() < horizon)),
     calendars,
   );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);

@@ -87,7 +87,7 @@ describe("a meeting several accounts were invited to", () => {
 
   it("is found once, with the Do not disturb mark of the other copy and the copy to change it in", async () => {
     vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
-      calendarId.startsWith("me@x") ? [copy("me@x")] : [copy("work@x", { remindInQuiet: true })],
+      ({ events: calendarId.startsWith("me@x") ? [copy("me@x")] : [copy("work@x", { remindInQuiet: true })] }),
     );
     const [meeting, ...rest] = await search();
     expect(rest).toEqual([]);
@@ -99,10 +99,22 @@ describe("a meeting several accounts were invited to", () => {
       copy("me@x", { key: `e${i}`, id: `e${i}`, iCalUID: `e${i}`, start: new Date(2030, 0, 6, 0, i), end: new Date(2030, 0, 6, 1, i) }),
     );
     vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
-      calendarId.startsWith("me@x") ? [...earlier, copy("me@x")] : [copy("work@x", { remindInQuiet: true })],
+      ({ events: calendarId.startsWith("me@x") ? [...earlier, copy("me@x")] : [copy("work@x", { remindInQuiet: true })] }),
     );
     const results = await search();
     expect(results).toHaveLength(40);
     expect(results[39]).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary" }] });
+  });
+
+  it("shows nothing after the last match of a calendar whose matches Google cut short, so no meeting comes without its copy", async () => {
+    const on = (account: string, day: number) =>
+      copy(account, { key: `${account}|${day}`, id: `m${day}-${account}`, start: new Date(2030, 0, day, 10), end: new Date(2030, 0, day, 11) });
+    vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
+      calendarId.startsWith("me@x")
+        ? { events: [on("me@x", 7), on("me@x", 8)], completeBefore: new Date(2030, 0, 8, 10) }
+        : { events: [on("work@x", 7), on("work@x", 8), on("work@x", 9)] },
+    );
+    const results = await search();
+    expect(results.map((e) => [e.key, e.alsoIn?.map((c) => c.id)])).toEqual([["me@x|7", ["m7-work@x"]]]);
   });
 });
