@@ -462,6 +462,24 @@ describe("deleting", () => {
     ]);
   });
 
+  it("a series that cannot be read is left alone: the error comes back", async () => {
+    const offline = { kind: "network", message: "Can't reach Google" };
+    googleRequest.mockRejectedValue(offline);
+    await expect(deleteOccurrence(occurrence(master(), "2026-11-11"), "following")).rejects.toEqual(offline);
+    expect(requests().map(([method]) => method)).toEqual(["GET"]);
+  });
+
+  it("without the start of the occurrence or of the series, the whole series is deleted", async () => {
+    google(master());
+    await deleteOccurrence(occurrence(master(), "2026-11-11", { originalStart: undefined }), "following");
+    google(master({ start: undefined }));
+    await deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
+    expect(requests().filter(([method]) => method !== "GET").map(([method, path]) => [method, path])).toEqual([
+      ["DELETE", `${EVENTS}/s`],
+      ["DELETE", `${EVENTS}/s`],
+    ]);
+  });
+
   it("from a later occurrence on, the series is trimmed, guests are told", async () => {
     const series = master();
     google(series);

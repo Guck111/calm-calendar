@@ -21,6 +21,7 @@ describe("retry on failure", () => {
     expect(isTransient(network)).toBe(true);
     for (const status of [429, 500, 502, 503, 504]) expect(isTransient({ kind: "google", message: "", status })).toBe(true);
     expect(isTransient({ kind: "google", message: "", status: 403 })).toBe(false);
+    expect(isTransient({ kind: "other", message: "", status: 503 })).toBe(false);
     expect(isTransient({ kind: "not_signed_in", message: "" })).toBe(false);
   });
 

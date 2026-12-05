@@ -740,7 +740,7 @@ export const deleteEvent = (calendarId: string, eventId: string, query?: Record<
 const alreadyGone = (e: AppError): boolean => e.status === 404 || e.status === 410;
 
 /** copies of a meeting deleted together with it: those in the other accounts' own calendars */
-export const deletedCopies = (draft: EventDraft): MeetingCopy[] => (draft.alsoIn ?? []).filter((c) => c.own);
+export const deletedCopies = (draft: EventDraft): MeetingCopy[] => draft.alsoIn?.filter((c) => c.own) ?? [];
 
 const copyDraft = (draft: EventDraft, { calendarId, id, recurringEventId }: MeetingCopy): EventDraft => ({
   ...draft,
@@ -783,6 +783,7 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
 
 const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
+  // Stryker disable next-line StringLiteral: only a saved event, which always has an id, can be deleted; the fallback only satisfies the type
   const occurrence = () => deleteEvent(calendarId, draft.id ?? "", query);
   if (!draft.recurringEventId || scope === "this") return occurrence();
   const master = await getEvent(calendarId, draft.recurringEventId).catch((e: unknown) => {

@@ -229,8 +229,6 @@ const settled = sample({
     deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => params),
   ],
 });
-// didn't go through (offline, sign-in expired): the deletion stays in the log and tries again on the next sign-in
-const retryLater = deleteFx.fail.filter({ fn: ({ error }) => triedAgainLater(error) });
 
 $deleteJournal
   .on(deleteStarted, (list, { next }) => [...list.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)), (next as Deleted).change])
@@ -270,15 +268,16 @@ const leftoverDue = sample({
       .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)))
       .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
       .filter((c) => accountsOf(c).every((a) => active.includes(a))),
-}).filter({ fn: (due) => due.length > 0 });
+});
 $leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.some((d) => keyOf(d) === keyOf(c))));
 const replayFx = createEffect<Change[], void>(async (due) => {
   await Promise.allSettled(due.map((c) => deleteFx(c)));
 });
 sample({ clock: leftoverDue, target: replayFx });
-// didn't go through — waits for the next sign-in to its account
+// didn't go through (offline, sign-in expired): waits for the next sign-in to its account. A final answer has
+// already taken the deletion out of the log
 sample({
-  clock: retryLater,
+  clock: deleteFx.fail,
   source: { left: $leftoverDeletes, journal: $deleteJournal },
   filter: ({ left, journal }, { params }) =>
     journal.some((c) => keyOf(c) === keyOf(params)) && !left.some((c) => keyOf(c) === keyOf(params)),
@@ -288,12 +287,10 @@ sample({
 
 /** the bar's messages of each deletion whose attempts failed, while the bar can still show them */
 const $deleteFailures = createStore<Record<string, string[]>>({})
-  .on(deleteFx.fail, (failures, { params, error }) => {
-    const key = keyOf(params);
-    const message = deleteFailure(error);
-    const known = failures[key] ?? [];
-    return { ...failures, [key]: known.includes(message) ? known : [...known, message] };
-  })
+  .on(deleteFx.fail, (failures, { params, error }) => ({
+    ...failures,
+    [keyOf(params)]: [...new Set(failures[keyOf(params)]).add(deleteFailure(error))],
+  }))
   .reset([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
 const failedDeleteWentThrough = sample({
   clock: deleteFx.done,

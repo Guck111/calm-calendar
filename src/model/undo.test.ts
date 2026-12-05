@@ -490,6 +490,39 @@ describe("deletion is not lost", () => {
     }
   });
 
+  it("a deletion Google refused for good does not wait for a retry", async () => {
+    const change: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" };
+    const scope = fork({
+      values: [[$deleteJournal, [change]]],
+      handlers: [[deleteFx, () => Promise.reject({ kind: "google", message: "403", status: 403 })], [persistDeleteFx, () => undefined]],
+    });
+    await allSettled(deleteFx, { scope, params: change });
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+  });
+
+  it("every deletion resent together leaves the queue while it is on its way", async () => {
+    const deleted: Deleted[] = [];
+    const leftover = (id: string): Change => ({ draft: { id, originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" });
+    const both = [leftover("e1"), leftover("e2")];
+    const answers: (() => void)[] = [];
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, both],
+        [$deleteJournal, both],
+      ],
+      handlers: [
+        [deleteFx, (c: Deleted) => new Promise<void>((done) => (answers.push(done), deleted.push(c)))],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+      ],
+    });
+    const checked = allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(deleted).toHaveLength(2));
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+    for (const answer of answers) answer();
+    await checked;
+  });
+
   it("a copy in an account removed from the app does not hold the deletion back: the rest is sent", async () => {
     const deleted: Deleted[] = [];
     const copies = [
