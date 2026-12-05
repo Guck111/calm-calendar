@@ -346,38 +346,15 @@ mod tests {
 
     /// Sends the request to a stand-in for Google and returns the headers and the body it got
     async fn what_google_gets(method: Method, body: Option<Value>) -> (std::collections::HashMap<String, String>, String) {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::io::AsyncWriteExt;
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let url = Url::parse(&format!("http://127.0.0.1:{port}/tasks/v1/lists/l/tasks/t/move")).unwrap();
         let server = tokio::spawn(async move {
             let (mut stream, _) = listener.accept().await.unwrap();
-            let mut seen = Vec::new();
-            let mut chunk = [0u8; 4096];
-            let head_end = loop {
-                if let Some(at) = seen.windows(4).position(|w| w == b"\r\n\r\n") {
-                    break at + 4;
-                }
-                let n = stream.read(&mut chunk).await.unwrap();
-                assert!(n > 0, "the request ended before its headers");
-                seen.extend_from_slice(&chunk[..n]);
-            };
-            let head = String::from_utf8_lossy(&seen[..head_end]).into_owned();
-            let headers: std::collections::HashMap<String, String> = head
-                .lines()
-                .skip(1)
-                .filter_map(|l| l.split_once(':'))
-                .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_owned()))
-                .collect();
-            let length: usize = headers.get("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
-            while seen.len() < head_end + length {
-                let n = stream.read(&mut chunk).await.unwrap();
-                assert!(n > 0, "the request ended before its body");
-                seen.extend_from_slice(&chunk[..n]);
-            }
-            let body = String::from_utf8_lossy(&seen[head_end..head_end + length]).into_owned();
+            let seen = crate::test_server::read_request(&mut stream).await;
             stream.write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n").await.unwrap();
-            (headers, body)
+            (seen.headers, String::from_utf8(seen.body).unwrap())
         });
         prepared(&reqwest::Client::new(), &method, &url, "token", body.as_ref()).send().await.unwrap();
         server.await.unwrap()
