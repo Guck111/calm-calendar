@@ -26,8 +26,9 @@ export const monthReset = createEvent();
 export const taskCompleted = createEvent<string>();
 /** a task changed in another window: read only the tasks again */
 export const tasksRefreshRequested = createEvent();
-/** the window shows tasks (the widget, the tray agenda): only then they are read; quick add does not */
-export const tasksShown = createEvent();
+/** the window shows events and tasks (the widget, the tray agenda): only then they are read; quick add, which needs only the calendars, does not */
+export const scheduleShown = createEvent();
+const $showsSchedule = createStore(false, { serialize: "ignore" }).on(scheduleShown, () => true);
 
 // widget refresh re-downloads .ics subscriptions too
 refreshRequested.watch(forgetFeeds);
@@ -136,15 +137,16 @@ sample({
 
 sample({
   clock: fetchCalendarsFx.doneData,
-  source: $today,
-  fn: (today, calendars) => ({ calendars, today }),
+  source: { today: $today, shows: $showsSchedule },
+  filter: ({ shows }) => shows,
+  fn: ({ today }, calendars) => ({ calendars, today }),
   target: fetchUpcomingFx,
 });
 
 sample({
   clock: [fetchCalendarsFx.doneData, $month.updates],
-  source: { calendars: $calendars, month: $month, signedIn: $signedIn },
-  filter: ({ signedIn }) => signedIn,
+  source: { calendars: $calendars, month: $month, signedIn: $signedIn, shows: $showsSchedule },
+  filter: ({ signedIn, shows }) => signedIn && shows,
   fn: ({ calendars, month }) => ({ calendars, month }),
   target: fetchMonthFx,
 });
@@ -225,11 +227,10 @@ const completing = sample({
 sample({ clock: completing, target: completeTaskFx });
 completeTaskFx.done.watch(() => broadcast("tasks-changed", { from: "widget" }));
 
-const $showsTasks = createStore(false, { serialize: "ignore" }).on(tasksShown, () => true);
 const readAsked = createEvent();
 sample({
   clock: [fetchStatusFx.doneData, refreshRequested, tasksRefreshRequested, readAsked],
-  source: { accounts: $taskAccounts, today: $today, id: $readId, shows: $showsTasks },
+  source: { accounts: $taskAccounts, today: $today, id: $readId, shows: $showsSchedule },
   filter: ({ accounts, shows }) => shows && accounts.length > 0,
   fn: ({ accounts, today, id }) => ({ accounts, today, id: id + 1 }),
   target: fetchTasksFx,
