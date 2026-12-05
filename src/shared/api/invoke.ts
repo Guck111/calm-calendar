@@ -21,8 +21,9 @@ export const invoke = async <T>(...call: Parameters<typeof tauriInvoke>): Promis
 
 export const callSite = (reason: unknown): string | undefined => callSites.get(reason as object);
 
-/** A copy of a failure, such as its text in the language of the interface, keeps the place of the call */
-export const withCallSite = <T extends object>(copy: T, failure: unknown): T => {
-  mark(copy, callSite(failure));
+/** A copy of a failure, such as its text in the language of the interface, keeps the place of the call.
+ *  wrappers: how many frames of the code between the caller and invoke to leave out */
+export const withCallSite = <T extends object>(copy: T, failure: unknown, wrappers = 0): T => {
+  mark(copy, callSite(failure)?.split("\n").slice(wrappers).join("\n"));
   return copy;
 };

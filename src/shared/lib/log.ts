@@ -48,8 +48,8 @@ export const logError = (message: string, error?: unknown) => log("error", messa
 export const logWarn = (message: string, error?: unknown) => log("warn", message, error);
 export const logInfo = (message: string) => log("info", message);
 
-/** Unhandled errors and rejected promises of the window go to the log and count as window crashes. A rejection
- *  that is not a script error is a command that failed in Rust, which counts it by its codes */
+/** Unhandled errors and rejected promises of the window go to the log and count as window crashes. A command that
+ *  failed in Rust counts there by its codes and here as a CommandError: where the window did not handle it */
 export const catchUnhandled = (): void => {
   window.addEventListener("error", (e) => {
     logError("unhandled error", e.error ?? e.message);
@@ -57,7 +57,7 @@ export const catchUnhandled = (): void => {
   });
   window.addEventListener("unhandledrejection", (e) => {
     logError("unhandled promise rejection", e.reason);
-    if (e.reason instanceof Error) reportCrash(e.reason);
+    reportCrash(e.reason);
   });
 };
 

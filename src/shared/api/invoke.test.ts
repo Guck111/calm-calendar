@@ -103,6 +103,14 @@ describe("invoke", () => {
     expect(callSite(withCallSite({}, "no such command"))).toBeUndefined();
   });
 
+  it("leaves the frames of the wrappers it is asked to out of the copy", async () => {
+    tauriInvoke.mockRejectedValue({ kind: "network", message: "offline" });
+    const reason = await rejection(invoke("events_list"));
+    const frames = callSite(reason)?.split("\n") ?? [];
+    expect(frames.length).toBeGreaterThan(1);
+    expect(callSite(withCallSite({}, reason, 1))).toBe(frames.slice(1).join("\n"));
+  });
+
   it("knows no place for what did not come through it", () => {
     expect(callSite(new Error("x"))).toBeUndefined();
     expect(callSite(null)).toBeUndefined();

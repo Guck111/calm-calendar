@@ -68,6 +68,9 @@ const run = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =
 /** Rust logs Google requests and sign-in itself */
 const LOGGED_IN_RUST = new Set(["google_request", "sign_in"]);
 
+/** run, call and the bridge function the window called: the place of a failure starts at the window code */
+const BRIDGE_FRAMES = 3;
+
 /** not failures: the UI offers to sign in again, to give the missing permission, or to pick a smaller file */
 const EXPECTED = new Set<AppError["kind"]>(["not_signed_in", "cancelled", "no_access", "file_too_large"]);
 
@@ -78,7 +81,7 @@ const call = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     const error = toAppError(e);
     // an expired sign-in is not a failure: the UI will offer to sign in again
     if (!LOGGED_IN_RUST.has(cmd) && !EXPECTED.has(error.kind)) logWarn(`command ${cmd} failed`, error);
-    throw withCallSite(localize(error), e);
+    throw withCallSite(localize(error), e, BRIDGE_FRAMES);
   }
 };
 
