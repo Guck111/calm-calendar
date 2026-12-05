@@ -745,9 +745,9 @@ type DeletedCopy = { draft: EventDraft; query?: Record<string, string>; account?
 
 /** Delete an occurrence: only it or it and all following (from the first: the whole series).
  *  A meeting of several accounts is deleted in every copy in their own calendars, so no copy shows it again: the
- *  organizer's copy cancels it for everyone and emails its guests, an invited copy leaves that calendar. A copy Google
- *  has already removed counts as deleted, so a retry still reaches the rest (also a retry whose copies all went with
- *  their accounts); a copy that fails does not stop the others. Of several failures the one worth trying again comes
+ *  organizer's copy cancels it for everyone and emails its guests, an invited copy leaves that calendar. An event or
+ *  copy Google has already removed counts as deleted, so a retry whose first answer was lost ends well and still
+ *  reaches the rest; a copy that fails does not stop the others. Of several failures the one worth trying again comes
  *  back, so the deletion stays in the log */
 export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<void> => {
   const copies = deletedCopies(draft);

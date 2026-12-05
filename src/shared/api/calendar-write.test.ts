@@ -432,6 +432,16 @@ describe("'this and following'", () => {
 });
 
 describe("deleting", () => {
+  it("an event Google has already removed counts as deleted; another refusal is still an error", async () => {
+    for (const already of [{ kind: "google", message: "410: Gone", status: 410 }, { kind: "google", message: "404: Not Found", status: 404 }]) {
+      googleRequest.mockRejectedValue(already);
+      await expect(deleteOccurrence(draft({ id: "e" }), "this")).resolves.toBeUndefined();
+    }
+    const refused = { kind: "google", message: "403: Forbidden", status: 403 };
+    googleRequest.mockRejectedValue(refused);
+    await expect(deleteOccurrence(draft({ id: "e" }), "this")).rejects.toEqual(refused);
+  });
+
   it("a regular event or one occurrence is deleted by itself, guests get a cancellation", async () => {
     await deleteOccurrence(draft({ id: "e", guests: [GUEST], originalCalendarId: calendarRef(ME, "old") }), "following");
     await deleteOccurrence(draft({ id: "s_1", recurringEventId: "s" }), "this");
@@ -591,20 +601,6 @@ describe("deleting a meeting two accounts are invited to", () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
-  it("a retry whose copies all went with their accounts still counts the meeting Google has already removed as deleted", async () => {
-    googleRequest.mockRejectedValue(gone);
-    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [] }), "this")).resolves.toBeUndefined();
-  });
-
-  it("an event without other copies that Google has already removed counts as deleted; another refusal is still an error", async () => {
-    for (const already of [gone, { kind: "google", message: "404: Not Found", status: 404 }]) {
-      googleRequest.mockRejectedValue(already);
-      await expect(deleteOccurrence(draft({ id: "e" }), "this")).resolves.toBeUndefined();
-    }
-    const refused = { kind: "google", message: "403: Forbidden", status: 403 };
-    googleRequest.mockRejectedValue(refused);
-    await expect(deleteOccurrence(draft({ id: "e" }), "this")).rejects.toEqual(refused);
-  });
 });
 
 describe("occurrence start", () => {
