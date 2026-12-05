@@ -250,7 +250,7 @@ impl Reminders {
         }
         if pass.alerted {
             crate::desktop::show_alert(app);
-            crate::telemetry::track(app, "alert_shown", &[]);
+            crate::telemetry::record(app, crate::telemetry::Fact::AlertShown);
         }
         crate::sound::reminder_fired(app, &settings, !pass.notifications.is_empty(), pass.alerted, quiet);
         pass.next

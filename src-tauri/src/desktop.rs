@@ -410,7 +410,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             };
             config::save_widget(app, settings);
             apply_widget(app, settings);
-            crate::telemetry::track(app, "settings_changed", &[("key", "widget")]);
+            crate::telemetry::record(app, crate::telemetry::Fact::WidgetChanged);
         }
         ("autostart", Some(items)) => {
             // failed (e.g. autostart is disabled in Task Manager) — the checkbox reflects the actual state
