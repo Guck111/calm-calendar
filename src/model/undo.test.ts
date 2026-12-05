@@ -492,8 +492,9 @@ describe("deletion is not lost", () => {
 
   it("a deletion Google refused for good does not wait for a retry", async () => {
     const change: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" };
+    const other: Change = { ...change, draft: { ...change.draft, id: "e2" } };
     const scope = fork({
-      values: [[$deleteJournal, [change]]],
+      values: [[$deleteJournal, [change, other]]],
       handlers: [[deleteFx, () => Promise.reject({ kind: "google", message: "403", status: 403 })], [persistDeleteFx, () => undefined]],
     });
     await allSettled(deleteFx, { scope, params: change });
