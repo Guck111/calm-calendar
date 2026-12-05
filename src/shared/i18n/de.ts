@@ -55,6 +55,7 @@ export const de: Dict = {
         : `Der Termin ist gespeichert, aber seine Kopie in ${list} hat die alte Einstellung „Auch bei ‚Nicht stören‘ erinnern“ behalten: ${message}`;
     },
     deleteFailed: (message: string) => `Termin konnte nicht gelöscht werden: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `Die Kopie des Termins in ${account} konnte nicht gelöscht werden: ${message}`,
     noWritableCalendar: "Kein Kalender, in den Termine eingetragen werden können",
     checkDateTime: "Prüfe Datum und Uhrzeit",
     endBeforeStart: "Der Termin endet, bevor er beginnt",

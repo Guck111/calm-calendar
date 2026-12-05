@@ -45,6 +45,7 @@ export const ja: Dict = {
     changeFailed: (message: string) => `予定を変更できませんでした: ${message}`,
     markNotCopied: (accounts: string[], message: string) => `予定は保存されましたが、${accounts.join(", ")} のコピーは「『応答不可』のときも通知する」の設定が以前のままです: ${message}`,
     deleteFailed: (message: string) => `予定を削除できませんでした: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `${account} の予定のコピーを削除できませんでした: ${message}`,
     noWritableCalendar: "予定を追加できるカレンダーがありません",
     checkDateTime: "日付と時刻を確認してください",
     endBeforeStart: "終了が開始より前になっています",

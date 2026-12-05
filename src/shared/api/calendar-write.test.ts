@@ -21,8 +21,11 @@ import type { CalendarEvent, EventDraft } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
+const logError = vi.hoisted(() => vi.fn());
+vi.mock("../lib/log", async (original) => ({ ...(await original<typeof import("../lib/log")>()), logError }));
 
 beforeEach(() => {
+  logError.mockReset();
   googleRequest.mockReset();
   googleRequest.mockResolvedValue({ id: "created" });
 });
@@ -429,6 +432,16 @@ describe("'this and following'", () => {
 });
 
 describe("deleting", () => {
+  it("an event Google has already removed counts as deleted; another refusal is still an error", async () => {
+    for (const already of [{ kind: "google", message: "410: Gone", status: 410 }, { kind: "google", message: "404: Not Found", status: 404 }]) {
+      googleRequest.mockRejectedValue(already);
+      await expect(deleteOccurrence(draft({ id: "e" }), "this")).resolves.toBeUndefined();
+    }
+    const refused = { kind: "google", message: "403: Forbidden", status: 403 };
+    googleRequest.mockRejectedValue(refused);
+    await expect(deleteOccurrence(draft({ id: "e" }), "this")).rejects.toEqual(refused);
+  });
+
   it("a regular event or one occurrence is deleted by itself, guests get a cancellation", async () => {
     await deleteOccurrence(draft({ id: "e", guests: [GUEST], originalCalendarId: calendarRef(ME, "old") }), "following");
     await deleteOccurrence(draft({ id: "s_1", recurringEventId: "s" }), "this");
@@ -438,19 +451,174 @@ describe("deleting", () => {
     ]);
   });
 
-  it("from the first occurrence on, the whole series is deleted", async () => {
+  it("from the first occurrence on, the whole series is deleted, guests get a cancellation", async () => {
     const series = master();
     google(series);
     await deleteOccurrence(occurrence(series, "2026-11-04"), "following");
-    expect(requests().at(-1)?.slice(0, 2)).toEqual(["DELETE", `${EVENTS}/s`]);
+    await deleteOccurrence(occurrence(series, "2026-11-04", { guests: [GUEST] }), "following");
+    expect(requests().filter(([method]) => method === "DELETE")).toEqual([
+      ["DELETE", `${EVENTS}/s`, undefined, undefined],
+      ["DELETE", `${EVENTS}/s`, { sendUpdates: "all" }, undefined],
+    ]);
   });
 
-  it("from a later occurrence on, the series is trimmed", async () => {
+  it("a series that cannot be read is left alone: the error comes back", async () => {
+    const offline = { kind: "network", message: "Can't reach Google" };
+    googleRequest.mockRejectedValue(offline);
+    await expect(deleteOccurrence(occurrence(master(), "2026-11-11"), "following")).rejects.toEqual(offline);
+    expect(requests().map(([method]) => method)).toEqual(["GET"]);
+  });
+
+  it("without the start of the occurrence or of the series, the whole series is deleted", async () => {
+    google(master());
+    await deleteOccurrence(occurrence(master(), "2026-11-11", { originalStart: undefined }), "following");
+    google(master({ start: undefined }));
+    await deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
+    expect(requests().filter(([method]) => method !== "GET").map(([method, path]) => [method, path])).toEqual([
+      ["DELETE", `${EVENTS}/s`],
+      ["DELETE", `${EVENTS}/s`],
+    ]);
+  });
+
+  it("from a later occurrence on, the series is trimmed, guests are told", async () => {
     const series = master();
     google(series);
     await deleteOccurrence(occurrence(series, "2026-11-11"), "following");
-    expect(requests().at(-1)).toEqual(["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] }]);
+    await deleteOccurrence(occurrence(series, "2026-11-11", { guests: [GUEST] }), "following");
+    const trimmed = { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] };
+    expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+      ["PATCH", `${EVENTS}/s`, undefined, trimmed],
+      ["PATCH", `${EVENTS}/s`, { sendUpdates: "all" }, trimmed],
+    ]);
   });
+});
+
+describe("deleting a meeting two accounts are invited to", () => {
+  const WORK = "work@x";
+  const copy = { calendarId: calendarRef(WORK, "primary"), id: "ws_1", recurringEventId: "ws", own: true as const };
+  const gone = { kind: "google", message: "410: Gone", status: 410 };
+  const offline = { kind: "network", message: "Can't reach Google" };
+  /** [account, method, path, query] of every request */
+  const sent = () => googleRequest.mock.calls.map(([account, method, path, query]) => [account, method, path, query]);
+  /** Google where each account has its own copy of the weekly series */
+  const twoSeries = () =>
+    googleRequest.mockImplementation(async (account: string, method: string) =>
+      method === "GET" ? master({ id: account === WORK ? "ws" : "s" }) : {},
+    );
+  const failing = (byAccount: Record<string, unknown>) =>
+    googleRequest.mockImplementation(async (account: string) => {
+      if (byAccount[account]) throw byAccount[account];
+      return {};
+    });
+
+  it("every copy in a calendar its account owns is deleted; one it can only read or in someone else's calendar is left alone", async () => {
+    const readOnly = { calendarId: calendarRef(WORK, "team"), id: "t1", readOnly: true as const };
+    const someoneElses = { calendarId: calendarRef(WORK, "kate@x"), id: "k1" };
+    await deleteOccurrence(draft({ id: "e", recurringEventId: "s", alsoIn: [copy, readOnly, someoneElses] }), "this");
+    expect(sent()).toEqual([
+      [ME, "DELETE", `${EVENTS}/e`, undefined],
+      [WORK, "DELETE", `${EVENTS}/ws_1`, undefined],
+    ]);
+  });
+
+  it("the copy of the account that organizes the meeting tells its guests, an invited copy does not, whichever is shown", async () => {
+    const organized = { ...copy, notifiesGuests: true as const };
+    await deleteOccurrence(draft({ id: "e", alsoIn: [organized] }), "this");
+    await deleteOccurrence(draft({ id: "e", guests: [GUEST], alsoIn: [copy] }), "this");
+    expect(sent()).toEqual([
+      [ME, "DELETE", `${EVENTS}/e`, undefined],
+      [WORK, "DELETE", `${EVENTS}/ws_1`, { sendUpdates: "all" }],
+      [ME, "DELETE", `${EVENTS}/e`, { sendUpdates: "all" }],
+      [WORK, "DELETE", `${EVENTS}/ws_1`, undefined],
+    ]);
+  });
+
+  it("from the first occurrence on, the whole series of every copy is deleted; the organizer's copy tells its guests", async () => {
+    twoSeries();
+    await deleteOccurrence(occurrence(master(), "2026-11-04", { alsoIn: [{ ...copy, notifiesGuests: true }] }), "following");
+    expect(sent().filter(([, method]) => method === "DELETE")).toEqual([
+      [ME, "DELETE", `${EVENTS}/s`, undefined],
+      [WORK, "DELETE", `${EVENTS}/ws`, { sendUpdates: "all" }],
+    ]);
+  });
+
+  it("from a later occurrence on, the organizer's copy tells its guests about the trim", async () => {
+    twoSeries();
+    await deleteOccurrence(occurrence(master(), "2026-11-11", { alsoIn: [{ ...copy, notifiesGuests: true }] }), "following");
+    expect(sent().filter(([, method]) => method === "PATCH")).toEqual([
+      [ME, "PATCH", `${EVENTS}/s`, undefined],
+      [WORK, "PATCH", `${EVENTS}/ws`, { sendUpdates: "all" }],
+    ]);
+  });
+
+  it("from a later occurrence on, the series of every copy is trimmed; a copy of that occurrence alone is deleted", async () => {
+    twoSeries();
+    const single = { calendarId: calendarRef("home@x", "primary"), id: "single", own: true as const };
+    await deleteOccurrence(occurrence(master(), "2026-11-11", { alsoIn: [copy, single] }), "following");
+    const trimmed = { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] };
+    expect(googleRequest.mock.calls.filter(([, method]) => method !== "GET").map(([account, method, path, , body]) => [account, method, path, body])).toEqual([
+      ["home@x", "DELETE", `${EVENTS}/single`, undefined],
+      [ME, "PATCH", `${EVENTS}/s`, trimmed],
+      [WORK, "PATCH", `${EVENTS}/ws`, trimmed],
+    ]);
+    expect(sent().filter(([account]) => account === "home@x").map(([, method]) => method)).toEqual(["DELETE"]);
+  });
+
+  it("a copy whose series Google does not give is deleted as that occurrence", async () => {
+    googleRequest.mockImplementation(async (account: string, method: string) => {
+      if (account === WORK && method === "GET") throw { kind: "google", message: "404: Not Found", status: 404 };
+      return method === "GET" ? master() : {};
+    });
+    await deleteOccurrence(occurrence(master(), "2026-11-11", { alsoIn: [copy] }), "following");
+    expect(sent().filter(([account]) => account === WORK).map((r) => r.slice(1, 3))).toEqual([
+      ["GET", `${EVENTS}/ws`],
+      ["DELETE", `${EVENTS}/ws_1`],
+    ]);
+  });
+
+  it("a copy Google has already removed (the organizer's cancellation reached it) counts as deleted", async () => {
+    failing({ [WORK]: gone });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).resolves.toBeUndefined();
+  });
+
+  it("a retry after the shown copy is gone still deletes the other copies", async () => {
+    failing({ [ME]: { kind: "google", message: "404: Not Found", status: 404 } });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).resolves.toBeUndefined();
+    expect(sent()).toContainEqual([WORK, "DELETE", `${EVENTS}/ws_1`, undefined]);
+  });
+
+  it("a copy that fails does not stop the others; its error names its account", async () => {
+    const home = { calendarId: calendarRef("home@x", "primary"), id: "h1", own: true as const };
+    failing({ [WORK]: offline });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy, home] }), "this")).rejects.toEqual({ ...offline, account: WORK });
+    expect(sent()).toContainEqual(["home@x", "DELETE", `${EVENTS}/h1`, undefined]);
+    expect(sent()).toContainEqual([ME, "DELETE", `${EVENTS}/e`, undefined]);
+  });
+
+  it("of several failures, one that will be tried again comes back, so the deletion stays in the log", async () => {
+    const refused = { kind: "google", message: "403: Forbidden", status: 403 };
+    const expired = { kind: "not_signed_in", message: "expired" };
+    failing({ [ME]: refused, [WORK]: offline });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...offline, account: WORK });
+    failing({ [ME]: offline, [WORK]: refused });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual(offline);
+    failing({ [ME]: refused, [WORK]: expired });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...expired, account: WORK });
+    failing({ [ME]: refused, [WORK]: { kind: "google", message: "500", status: 500 } });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toMatchObject({ status: 500 });
+  });
+
+  it("a failure of the app itself that does not come back is logged", async () => {
+    const bug = { kind: "other", message: "bug" };
+    failing({ [ME]: offline, [WORK]: bug });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual(offline);
+    expect(logError).toHaveBeenCalledWith("delete of a meeting copy failed", { ...bug, account: WORK });
+    logError.mockReset();
+    failing({ [ME]: bug, [WORK]: { kind: "google", message: "403", status: 403 } });
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual(bug);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
 });
 
 describe("occurrence start", () => {

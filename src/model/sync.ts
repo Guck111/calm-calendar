@@ -1,7 +1,7 @@
 // Connection to Google: time of the last successful load and retry when Google didn't respond.
 // Retries — after 5 seconds, 15 seconds and a minute; after that the event is reloaded by the regular refresh every 5 minutes.
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
-import type { AppError } from "../shared/api/types";
+import { isTransient } from "../shared/api/bridge";
 import { t } from "../shared/i18n";
 import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
 import { calendarsFailed } from "./calendars";
@@ -12,10 +12,6 @@ const DELAYS = [5_000, 15_000, 60_000];
 
 /** delay before retry number attempt (zero-based); null — no more retries */
 export const retryDelay = (attempt: number): number | null => DELAYS[attempt] ?? null;
-
-/** a failure that passes by itself: offline, Google overloaded or temporarily unavailable */
-export const isTransient = (e: AppError): boolean =>
-  e.kind === "network" || (e.kind === "google" && [429, 500, 502, 503, 504].includes(e.status ?? 0));
 
 /** "Retry" in the error bar */
 export const retryClicked = createEvent();

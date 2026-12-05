@@ -53,6 +53,7 @@ export const en: Dict = {
         : `The event is saved, but its copy in ${list} kept the old “Remind even in Do not disturb” setting: ${message}`;
     },
     deleteFailed: (message: string) => `Couldn't delete the event: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `Couldn't delete the event's copy in ${account}: ${message}`,
     noWritableCalendar: "No calendar you can add events to",
     checkDateTime: "Check the date and time",
     endBeforeStart: "The event ends before it starts",

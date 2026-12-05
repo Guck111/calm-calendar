@@ -1,6 +1,6 @@
 import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
-import { googleRequest, isAppError, type HttpMethod } from "./bridge";
+import { googleRequest, isAppError, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { cacheKey, markOffline, markOnline, recall, remember } from "./cache";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { FEED_ACCOUNT } from "../lib/feeds";
@@ -14,11 +14,13 @@ import type {
   CalendarEvent,
   EventDraft,
   EventTime,
+  MeetingCopy,
   Scope,
 } from "./types";
 import { addDays, combineDateTime, fromDateKey, localTimeZone, toDateKey, type DateRange } from "../lib/date";
 import { fromZoned, fromZonedParts, isTimeZone, wallClock } from "../lib/tz";
 import { isColorId } from "../lib/colors";
+import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
@@ -41,6 +43,7 @@ type RawCalendar = {
   foregroundColor?: string;
   accessRole: AccessRole;
   primary?: boolean;
+  dataOwner?: string;
   selected?: boolean;
   hidden?: boolean;
   defaultReminders?: RawReminder[];
@@ -184,6 +187,7 @@ const toCalendar = (account: string, raw: RawCalendar): Calendar => ({
   textColor: raw.foregroundColor ?? "#000000",
   accessRole: raw.accessRole,
   primary: Boolean(raw.primary),
+  ...(raw.primary || raw.dataOwner === account ? { owned: true } : {}),
   selected: Boolean(raw.selected),
   defaultReminders: popupMinutes(raw.defaultReminders),
   timeZone: raw.timeZone,
@@ -733,17 +737,65 @@ export const withResponse = (e: CalendarEvent, status: ResponseStatus): Calendar
 export const deleteEvent = (calendarId: string, eventId: string, query?: Record<string, string>): Promise<void> =>
   api(calendarId, "DELETE", one(eventId), query);
 
-/** Delete an occurrence: only it or it and all following (from the first — the whole series) */
+const alreadyGone = (e: AppError): boolean => e.status === 404 || e.status === 410;
+
+/** copies of a meeting deleted together with it: those in the other accounts' own calendars */
+export const deletedCopies = (draft: EventDraft): MeetingCopy[] => draft.alsoIn?.filter((c) => c.own) ?? [];
+
+const copyDraft = (draft: EventDraft, { calendarId, id, recurringEventId }: MeetingCopy): EventDraft => ({
+  ...draft,
+  calendarId,
+  originalCalendarId: calendarId,
+  id,
+  recurringEventId,
+});
+
+type DeletedCopy = { draft: EventDraft; query?: Record<string, string>; account?: string };
+
+/** Delete an occurrence: only it or it and all following (from the first: the whole series).
+ *  A meeting of several accounts is deleted in every copy in their own calendars, so no copy shows it again: the
+ *  organizer's copy cancels it for everyone and emails its guests, an invited copy leaves that calendar. An event or
+ *  copy Google has already removed counts as deleted, so a retry whose first answer was lost ends well and still
+ *  reaches the rest; a copy that fails does not stop the others. Of several failures the one worth trying again comes
+ *  back, so the deletion stays in the log */
 export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<void> => {
+  const copies = deletedCopies(draft);
+  const targets: DeletedCopy[] = [
+    { draft, query: notify(draft) },
+    ...copies.map((c) => ({
+      draft: copyDraft(draft, c),
+      query: c.notifiesGuests ? { sendUpdates: "all" } : undefined,
+      account: splitRef(c.calendarId).account,
+    })),
+  ];
+  const settled = await Promise.allSettled(targets.map((c) => deleteCopy(c.draft, scope, c.query)));
+  const failed = targets.flatMap(({ account }, i) => {
+    const result = settled[i];
+    if (result.status === "fulfilled") return [];
+    const error = toAppError(result.reason);
+    if (alreadyGone(error)) return [];
+    return [account ? { ...error, account } : error];
+  });
+  const thrown = failed.find(triedAgainLater) ?? failed[0];
+  for (const e of failed) if (e !== thrown && e.kind === "other") logError("delete of a meeting copy failed", e);
+  if (thrown) throw thrown;
+};
+
+const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
-  // guests get a cancellation email
-  if (!draft.recurringEventId || scope === "this") return deleteEvent(calendarId, draft.id ?? "", notify(draft));
-  const master = await getEvent(calendarId, draft.recurringEventId);
+  const occurrence = () => deleteEvent(calendarId, draft.id as string, query);
+  if (!draft.recurringEventId || scope === "this") return occurrence();
+  const master = await getEvent(calendarId, draft.recurringEventId).catch((e: unknown) => {
+    if (alreadyGone(toAppError(e))) return null;
+    throw e;
+  });
+  // the account was invited to this occurrence alone and does not see the series
+  if (!master) return occurrence();
   const zone = seriesZone(draft, master);
   const split = instant(draft.originalStart, zone);
   const first = instant(master.start, zone);
-  if (!split || !first || split <= first) return deleteEvent(calendarId, master.id, notify(draft));
-  await api(calendarId, "PATCH", one(master.id), undefined, {
+  if (!split || !first || split <= first) return deleteEvent(calendarId, master.id, query);
+  await api(calendarId, "PATCH", one(master.id), query, {
     recurrence: truncateBefore(master.recurrence ?? [], split, Boolean(master.start?.date), zone),
   });
 };

@@ -55,6 +55,7 @@ export const pt: Dict = {
         : `O evento foi salvo, mas a cópia em ${list} manteve a configuração anterior de “Lembrar mesmo no modo ‘Não incomodar’”: ${message}`;
     },
     deleteFailed: (message: string) => `Não foi possível excluir o evento: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `Não foi possível excluir a cópia do evento em ${account}: ${message}`,
     noWritableCalendar: "Nenhuma agenda permite adicionar eventos",
     checkDateTime: "Verifique a data e a hora",
     endBeforeStart: "O evento termina antes de começar",

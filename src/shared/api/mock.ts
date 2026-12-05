@@ -60,7 +60,7 @@ const DAY_BEFORE_AT_9 = { useDefault: false, overrides: [{ method: "popup", minu
 // Russian data is for development, English is also for website and Store screenshots
 const ruCalendars = [
   { id: "me@example.com", summary: "Личное", backgroundColor: "#4f8ef7", accessRole: "owner", primary: true, selected: true, defaultReminders: [{ method: "popup", minutes: 10 }] },
-  { id: "work", summary: "Работа", backgroundColor: "#e8a33d", accessRole: "owner", selected: true },
+  { id: "work", summary: "Работа", backgroundColor: "#e8a33d", accessRole: "owner", dataOwner: WORK, selected: true },
   { id: "sport", summary: "Спорт", backgroundColor: "#3fb27f", accessRole: "writer", selected: true },
   { id: "pl#holiday", summary: "Праздники в Польше", backgroundColor: "#b07be8", accessRole: "reader", selected: true },
 ];
@@ -134,8 +134,8 @@ const ruEvents = (): Record<string, Json[]> => ({
 
 const enCalendars = [
   { id: "me@example.com", summary: "Personal", backgroundColor: "#4f8ef7", accessRole: "owner", primary: true, selected: true, defaultReminders: [{ method: "popup", minutes: 10 }] },
-  { id: "work", summary: "Work", backgroundColor: "#e8a33d", accessRole: "owner", selected: true },
-  { id: "fitness", summary: "Fitness", backgroundColor: "#3fb27f", accessRole: "owner", selected: true },
+  { id: "work", summary: "Work", backgroundColor: "#e8a33d", accessRole: "owner", dataOwner: WORK, selected: true },
+  { id: "fitness", summary: "Fitness", backgroundColor: "#3fb27f", accessRole: "owner", dataOwner: ME, selected: true },
   { id: "family", summary: "Family", backgroundColor: "#b07be8", accessRole: "writer", selected: true },
 ];
 

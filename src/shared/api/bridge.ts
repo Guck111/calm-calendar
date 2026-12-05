@@ -8,6 +8,14 @@ import { logWarn } from "../lib/log";
 export const isAppError = (e: unknown): e is AppError =>
   typeof e === "object" && e !== null && "kind" in e && "message" in e;
 
+/** a failure that passes by itself: offline, Google overloaded or temporarily unavailable */
+export const isTransient = (e: AppError): boolean =>
+  e.kind === "network" || (e.kind === "google" && [429, 500, 502, 503, 504].includes(e.status ?? 0));
+
+/** a failure worth trying again later: it passes by itself, or a new sign-in or the client settings fix it */
+export const triedAgainLater = (e: AppError): boolean =>
+  isTransient(e) || e.kind === "not_signed_in" || e.kind === "not_configured";
+
 export const toAppError = (e: unknown): AppError =>
   isAppError(e) ? e : { kind: "other", message: e instanceof Error ? e.message : String(e) };
 

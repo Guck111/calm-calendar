@@ -6,9 +6,10 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 type Change = { draft: EventDraft; scope: Scope };
 import { toCalendarEvent } from "../shared/api/calendar";
 import { deleteClicked, deleteFx, eventMoved, eventOpened, moveFx, scopeChosen } from "./editor";
-import { $events, $actionError, actionFailed, fetchEventsFx, reloadRequested } from "./events";
+import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
 import { $visibility } from "./calendars";
+import { nextClicked } from "./view";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoExpired, undoPaused, undoResumed, undoTimerFx } from "./undo";
 
@@ -316,7 +317,7 @@ describe("deletion is not lost", () => {
     expect(journal(saved)).toEqual(["e2"]);
   });
 
-  it("a network failure keeps the deletion in the log, a Google refusal (event already deleted) removes it", async () => {
+  it("a network failure keeps the deletion in the log, a Google refusal for good removes it", async () => {
     const saved: unknown[] = [];
     let error: AppError = { kind: "network", message: "нет сети" };
     const scope = fork({
@@ -330,7 +331,7 @@ describe("deletion is not lost", () => {
     await remove(scope, dentist);
     await allSettled(undoDismissed, { scope });
     expect(journal(saved)).toEqual(["e1"]);
-    error = { kind: "google", message: "410: Resource has been deleted", status: 410 };
+    error = { kind: "google", message: "403: Forbidden", status: 403 };
     await remove(scope, lunch);
     await allSettled(undoDismissed, { scope });
     expect(journal(saved)).toEqual(["e1"]);
@@ -371,6 +372,185 @@ describe("deletion is not lost", () => {
     await allSettled(fetchStatusFx, { scope });
     expect(deleted).toHaveLength(2);
     expect(scope.getState($deleteJournal)).toEqual([]);
+  });
+
+  it("a meeting with a copy in another account is resent only while both accounts are signed in", async () => {
+    const deleted: Deleted[] = [];
+    const work = "work@example.com";
+    const leftover: Change = {
+      draft: {
+        id: "e1",
+        originalCalendarId: "me@example.com\u0000primary",
+        alsoIn: [{ calendarId: `${work}\u0000primary`, id: "w1", own: true }],
+      } as EventDraft,
+      scope: "this",
+    };
+    let workSignedIn = false;
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [leftover]],
+        [$deleteJournal, [leftover]],
+      ],
+      handlers: [
+        // after a few refusals Google takes it, so resending in a loop fails the check below instead of hanging
+        [deleteFx, (c: Deleted) => (deleted.push(c), workSignedIn || deleted.length > 3 ? undefined : Promise.reject({ kind: "not_signed_in", message: "" }))],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({
+          clientSource: "file",
+          accounts: [{ email: "me@example.com", signedIn: true, features: [] }, { email: work, signedIn: workSignedIn, features: [] }],
+        })],
+      ],
+    });
+    // the copy's account is signed out: each status check would resend the deletion again and again
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(fetchStatusFx, { scope });
+    expect(deleted).toHaveLength(0);
+    workSignedIn = true;
+    await allSettled(fetchStatusFx, { scope });
+    expect(deleted).toHaveLength(1);
+    expect(scope.getState($deleteJournal)).toEqual([]);
+  });
+
+  it("a resent deletion that goes through takes its failure out of the bar, once no other deletion failed the same way", async () => {
+    const work = "work@example.com";
+    const offline: AppError = { kind: "network", message: "Can't reach Google" };
+    const sharedLunch = { ...lunch, alsoIn: [{ calendarId: `${work}\u0000primary`, id: "w2", own: true as const }] };
+    let online = false;
+    let workSignedIn = false;
+    const accounts = () => [
+      { email: "me@example.com", signedIn: true, features: [] },
+      { email: work, signedIn: workSignedIn, features: [] },
+    ];
+    const scope = fork({
+      values: [[$events, [dentist, sharedLunch]]],
+      handlers: [
+        [deleteFx, () => (online ? undefined : Promise.reject(offline))],
+        [persistDeleteFx, () => undefined],
+        [undoTimerFx, () => -1],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: accounts() })],
+      ],
+    });
+    await remove(scope, dentist);
+    await remove(scope, sharedLunch);
+    await allSettled(undoDismissed, { scope });
+    const moveFailed = t.errors.moveFailed("409");
+    await allSettled(actionFailed, { scope, params: moveFailed });
+    const deleteFailed = t.errors.deleteFailed(offline.message);
+    expect(scope.getState($actionError)).toBe(`${deleteFailed} · ${moveFailed}`);
+    online = true;
+    // the lunch waits for its copy's account: its deletion still failed the same way
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($actionError)).toBe(`${deleteFailed} · ${moveFailed}`);
+    workSignedIn = true;
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($deleteJournal)).toEqual([]);
+    expect(scope.getState($actionError)).toBe(moveFailed);
+  });
+
+  it("a deletion that failed twice with different words and then went through takes both out of the bar", async () => {
+    const answers: (AppError | null)[] = [
+      { kind: "network", message: "offline" },
+      { kind: "google", message: "503", status: 503 },
+      { kind: "network", message: "offline", account: "work@example.com" },
+      null,
+    ];
+    const scope = fork({ handlers: [[deleteFx, () => { const a = answers.shift(); return a ? Promise.reject(a) : undefined; }], [persistDeleteFx, () => undefined]] });
+    const change: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" };
+    for (let i = 0; i < 4; i++) await allSettled(deleteFx, { scope, params: change });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it("a failure the bar no longer shows does not keep the same words of a later one there", async () => {
+    const offline: AppError = { kind: "network", message: "offline" };
+    let fail = true;
+    const scope = fork({
+      handlers: [
+        [deleteFx, () => (fail ? Promise.reject(offline) : undefined)],
+        [persistDeleteFx, () => undefined],
+        [signOutFx, async () => undefined],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+      ],
+    });
+    const change = (id: string): Change => ({ draft: { id, originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" });
+    const barGoes = [
+      () => allSettled(actionStarted, { scope }),
+      () => allSettled(actionErrorClosed, { scope }),
+      () => allSettled(nextClicked, { scope }),
+      () => allSettled(signOutFx, { scope, params: undefined }),
+    ];
+    for (const goes of barGoes) {
+      fail = true;
+      await allSettled(deleteFx, { scope, params: change("a") });
+      await goes();
+      await allSettled(deleteFx, { scope, params: change("b") });
+      fail = false;
+      await allSettled(deleteFx, { scope, params: change("b") });
+      expect(scope.getState($actionError)).toBeNull();
+    }
+  });
+
+  it("a deletion Google refused for good does not wait for a retry", async () => {
+    const change: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" };
+    const other: Change = { ...change, draft: { ...change.draft, id: "e2" } };
+    const scope = fork({
+      values: [[$deleteJournal, [change, other]]],
+      handlers: [[deleteFx, () => Promise.reject({ kind: "google", message: "403", status: 403 })], [persistDeleteFx, () => undefined]],
+    });
+    await allSettled(deleteFx, { scope, params: change });
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+  });
+
+  it("every deletion resent together leaves the queue while it is on its way", async () => {
+    const deleted: Deleted[] = [];
+    const leftover = (id: string): Change => ({ draft: { id, originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" });
+    const both = [leftover("e1"), leftover("e2")];
+    const answers: (() => void)[] = [];
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, both],
+        [$deleteJournal, both],
+      ],
+      handlers: [
+        [deleteFx, (c: Deleted) => new Promise<void>((done) => (answers.push(done), deleted.push(c)))],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+      ],
+    });
+    const checked = allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(deleted).toHaveLength(2));
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+    for (const answer of answers) answer();
+    await checked;
+  });
+
+  it("a copy in an account removed from the app does not hold the deletion back: the rest is sent", async () => {
+    const deleted: Deleted[] = [];
+    const copies = [
+      { calendarId: "work@example.com\u0000primary", id: "w1", own: true as const },
+      { calendarId: "home@example.com\u0000primary", id: "h1", own: true as const },
+    ];
+    const leftover: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary", alsoIn: copies } as EventDraft, scope: "this" };
+    const signedIn = (email: string) => ({ email, signedIn: true, features: [] });
+    let answer = () => {};
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [leftover]],
+        [$deleteJournal, [leftover]],
+      ],
+      handlers: [
+        [deleteFx, (c: Deleted) => new Promise<void>((done) => ((answer = done), deleted.push(c)))],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [signedIn("me@example.com"), signedIn("work@example.com")] })],
+      ],
+    });
+    const checked = allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(deleted).toHaveLength(1));
+    expect(deleted[0].draft.alsoIn).toEqual([copies[0]]);
+    // on its way to Google it no longer waits in the queue, so the next status check does not send it again
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+    answer();
+    await checked;
   });
 });
 

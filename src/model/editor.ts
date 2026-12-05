@@ -562,7 +562,9 @@ sample({
   target: actionFailed,
 });
 // on delete error the event returns to the screen after reloading
-sample({ clock: deleteFx.failData, fn: (e) => t.errors.deleteFailed(e.message), target: actionFailed });
+export const deleteFailure = (e: AppError): string =>
+  e.account ? t.errors.deleteCopyFailed(e.account, e.message) : t.errors.deleteFailed(e.message);
+sample({ clock: deleteFx.failData, fn: deleteFailure, target: actionFailed });
 sample({ clock: [saveFx.done, deleteFx.finally, moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
 patchFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 rsvpFx.done.watch(() => broadcast("events-changed", { from: "main" }));
@@ -582,6 +584,8 @@ saveFx.done.watch(({ params }) => {
   if (!params.draft.id) track("event_created", { via: "form" });
 });
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
+// only a copy in another account failed: the shown one and the rest may be gone
+deleteFx.failData.watch((e) => e.account && broadcast("events-changed", { from: "main" }));
 
 sample({
   clock: [saveFx.failData, markCopyError, deleteFx.failData, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],

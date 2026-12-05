@@ -42,6 +42,22 @@ describe("one meeting in several accounts", () => {
     expect(plain).not.toHaveProperty("remindInQuiet");
   });
 
+  it("a copy in a calendar its account owns is marked own; a copy of its own meeting with guests tells them when deleted", () => {
+    const anna = { email: "anna@x" };
+    const organized = { ...ev("work", "work", "primary", at(4, 9), "x"), attendees: [{ email: "work", self: true }, anna] };
+    const invited = { ...ev("home", "home", "primary", at(4, 9), "x"), organizerSelf: false, attendees: [{ email: "home", self: true }, anna] };
+    const alone = { ...ev("solo", "solo", "primary", at(4, 9), "x"), attendees: [{ email: "solo", self: true }] };
+    const foreign = ev("kate", "kate", "kate@x", at(4, 9), "x");
+    const own = new Set(["work\u0000primary", "home\u0000primary", "solo\u0000primary"]);
+    const [kept] = mergeSharedMeetings([ev("mine", "me", "primary", at(4, 9), "x"), organized, invited, alone, foreign], new Set(), own);
+    expect(kept.alsoIn?.map(({ id, own, notifiesGuests }) => ({ id, own, notifiesGuests }))).toEqual([
+      { id: "work", own: true, notifiesGuests: true },
+      { id: "home", own: true, notifiesGuests: undefined },
+      { id: "solo", own: true, notifiesGuests: undefined },
+      { id: "kate", own: undefined, notifiesGuests: undefined },
+    ]);
+  });
+
   it("one marked copy among several marks the copy that stays", () => {
     const team = { ...ev("team", "team", "primary", at(4, 9), "x"), remindInQuiet: true };
     const all = ["me", "work", "team"].map((account) => `${account}\u0000primary`);

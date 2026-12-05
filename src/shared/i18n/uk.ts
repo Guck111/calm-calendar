@@ -78,6 +78,7 @@ export const uk: Dict = {
         : `Подію збережено, але копія в ${list} лишилася з попередньою позначкою «Нагадувати навіть у режимі „Не турбувати“»: ${message}`;
     },
     deleteFailed: (message: string) => `Не вдалося видалити подію: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `Не вдалося видалити копію події в ${account}: ${message}`,
     noWritableCalendar: "Немає календаря, в який можна записати подію",
     checkDateTime: "Перевірте дату й час",
     endBeforeStart: "Кінець події раніше за початок",

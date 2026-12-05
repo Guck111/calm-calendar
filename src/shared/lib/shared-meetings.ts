@@ -33,16 +33,19 @@ export const markedInQuiet = (e: CalendarEvent, others: CalendarEvent[], writabl
   Boolean(e.remindInQuiet) || others.some((c) => c.remindInQuiet && writable.has(c.calendarId));
 
 const copyOf =
-  (writable: Set<string>) =>
-  ({ calendarId, id, recurringEventId }: CalendarEvent): MeetingCopy => ({
+  (writable: Set<string>, own: Set<string>) =>
+  ({ calendarId, id, recurringEventId, organizerSelf, attendees }: CalendarEvent): MeetingCopy => ({
     calendarId,
     id,
     ...(recurringEventId ? { recurringEventId } : {}),
     ...(writable.has(calendarId) ? {} : { readOnly: true }),
+    ...(own.has(calendarId) ? { own: true } : {}),
+    ...(organizerSelf !== false && attendees?.some((a) => !a.self) ? { notifiesGuests: true } : {}),
   });
 
-/** The copies of other accounts are left out, the one that stays names them in alsoIn and shows their mark */
-export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>): CalendarEvent[] => {
+/** The copies of other accounts are left out, the one that stays names them in alsoIn and shows their mark
+ *  @param own the accounts' own calendars: a copy there is deleted together with the meeting */
+export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>, own = new Set<string>()): CalendarEvent[] => {
   const kept = sharedCopies(events, writable);
   if (!kept.size) return events;
   const hidden = new Set([...kept.values()].flat());
@@ -51,6 +54,6 @@ export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<strin
     const others = kept.get(e);
     if (!others) return [e];
     const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};
-    return [{ ...e, ...marked, alsoIn: others.map(copyOf(writable)) }];
+    return [{ ...e, ...marked, alsoIn: others.map(copyOf(writable, own)) }];
   });
 };
