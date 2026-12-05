@@ -109,6 +109,13 @@ describe("tasks of the widget", () => {
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
   });
 
+  it("keep what was shown when a sign-in in another window reads them again and Google does not answer", async () => {
+    const scope = await started();
+    vi.mocked(listTaskLists).mockRejectedValue({ kind: "network", message: "offline" });
+    await allSettled(authChanged, { scope });
+    expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
+  });
+
   it("of an account Google does not answer leave the tasks of the other accounts shown", async () => {
     const OTHER = "other@example.com";
     vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [...status.accounts, { email: OTHER, signedIn: true, features: ["tasks"] }] });
