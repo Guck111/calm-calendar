@@ -198,25 +198,25 @@ describe("guests and an uploaded file", () => {
 
   it("sharing the file after the save keeps the error the save reported", async () => {
     const { scope, sent } = await form(draft({ guests }), [
-      [saveFx, async () => ({ kind: "google", message: "the mark did not reach work@x" })],
+      [saveFx, async () => ({ accounts: ["work@x"], errors: [{ kind: "google", message: "Can't reach Google" }] })],
     ]);
     await allSettled(uploadClicked, { scope });
     await allSettled(saveRequested, { scope });
     await allSettled(shareAnswered, { scope, params: true });
     expect(sent.shared).toHaveLength(1);
-    expect(scope.getState($actionError)).toContain("the mark did not reach work@x");
+    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google"));
   });
 
   it("a save whose mark did not reach a copy and whose file could not be shared says both", async () => {
     const { scope } = await form(draft({ guests }), [
-      [saveFx, async () => ({ kind: "google", message: "the mark did not reach work@x" })],
+      [saveFx, async () => ({ accounts: ["work@x"], errors: [{ kind: "google", message: "Can't reach Google" }] })],
       [shareFx, async () => Promise.reject({ kind: "google", message: "Google returned error 403" })],
     ]);
     await allSettled(uploadClicked, { scope });
     await allSettled(saveRequested, { scope });
     await allSettled(shareAnswered, { scope, params: true });
     expect(scope.getState($actionError)?.split(" · ")).toEqual([
-      t.errors.changeFailed("the mark did not reach work@x"),
+      t.errors.markNotCopied(["work@x"], "Can't reach Google"),
       t.editor.shareFailed("Google returned error 403"),
     ]);
   });
