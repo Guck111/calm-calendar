@@ -2,7 +2,7 @@
 // The log doesn't get event titles and descriptions, tokens or addresses: only what broke and where.
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../api/bus";
-import { reportCrash } from "./crash";
+import { reportCrash } from "../telemetry";
 
 export type LogLevel = "error" | "warn" | "info";
 

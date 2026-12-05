@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { t } from "../shared/i18n";
-import { reportCrash } from "../shared/lib/crash";
+import { reportCrash } from "../shared/telemetry";
 import { logError, openLogsFolder } from "../shared/lib/log";
 import { inTauri } from "../shared/api/bus";
 import s from "./ErrorBoundary.module.css";

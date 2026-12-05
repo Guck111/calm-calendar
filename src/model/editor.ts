@@ -1,6 +1,6 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { logError } from "../shared/lib/log";
-import { track } from "../shared/lib/track";
+import { track } from "../shared/telemetry";
 import { t } from "../shared/i18n";
 import {
   bodyBaseline,

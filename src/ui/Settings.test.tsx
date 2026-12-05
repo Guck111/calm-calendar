@@ -59,7 +59,7 @@ vi.mock("../shared/api/bus", async (real) => ({
   broadcast: mocks.broadcast,
 }));
 vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
-vi.mock("../shared/lib/track", () => ({ track: mocks.track, setUsageStats: mocks.setUsageStats }));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track, setUsageStats: mocks.setUsageStats }));
 vi.mock("../shared/api/store", () => ({ isStoreBuild: async () => false }));
 vi.mock("../shared/api/feeds", () => ({ downloadFeed: mocks.downloadFeed, dropFeedCache: mocks.dropFeedCache }));
 vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), openLogsFolder: mocks.openLogsFolder }));

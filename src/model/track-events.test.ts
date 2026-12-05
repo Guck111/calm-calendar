@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventDraft } from "../shared/api/types";
 
 const track = vi.hoisted(() => vi.fn());
-vi.mock("../shared/lib/track", () => ({ track }));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
 const { saveFx } = await import("./editor");

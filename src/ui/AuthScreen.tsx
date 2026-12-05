@@ -15,7 +15,7 @@ import {
 } from "../model/auth";
 import { $statsNoticeOpen } from "../model/stats-notice";
 import { readSettings } from "../shared/lib/glass";
-import { setUsageStats } from "../shared/lib/track";
+import { setUsageStats } from "../shared/telemetry";
 import { Button } from "./Button";
 import { SignInActions } from "./SignInActions";
 import s from "./AuthScreen.module.css";
