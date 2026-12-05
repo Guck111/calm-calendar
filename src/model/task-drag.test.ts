@@ -101,6 +101,19 @@ describe("dragging a task", () => {
     expect(scope.getState($actionError)).toBe(`${t.errors.createFailed}: Can't reach Google`);
   });
 
+  it("the day the app gives the task once its event is made keeps an error that came meanwhile", async () => {
+    let made!: () => void;
+    const { scope, sent } = await started([personal], () => new Promise<void>((ok) => (made = ok)));
+    await drag(scope, tap, { kind: "time", day: "2026-11-11", minutes: 600 });
+    const dropping = allSettled(taskDropped, { scope });
+    await new Promise((done) => setTimeout(done, 0));
+    void allSettled(actionFailed, { scope, params: "Couldn't save the task: Google returned error 400" });
+    made();
+    await dropping;
+    expect(sent.patches).toEqual([{ due: "2026-11-11" }]);
+    expect(scope.getState($actionError)).toBe("Couldn't save the task: Google returned error 400");
+  });
+
   it("an account with no calendar to write to gets an explanation instead of an event", async () => {
     const { scope, sent } = await started([{ ...personal, accessRole: "reader" }]);
     await allSettled(actionFailed, { scope, params: "Couldn't move the event: Offline" });
