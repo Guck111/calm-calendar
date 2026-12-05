@@ -1,6 +1,6 @@
 // Google Tasks of every account that gave the "tasks" permission. A change shows on screen at once and goes
 // to Google after; a refusal puts the screen back and says why.
-import { combine, createEffect, createEvent, createStore, merge, sample, type Effect } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample, type Effect, type Event } from "effector";
 import { toAppError } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import {
@@ -30,6 +30,8 @@ export const tasksRequested = createEvent();
 /** tick or un-tick: the task's key */
 export const taskToggled = createEvent<string>();
 export const taskChanged = createEvent<{ key: string; changes: TaskChanges }>();
+/** the app gives a task the day of the event made from it */
+export const taskScheduled = createEvent<{ key: string; changes: TaskChanges }>();
 /** with a parent (its Google id) the new task is a subtask */
 export const taskCreated = createEvent<{ listId: string; title: string; due?: string; parent?: string }>();
 /** in: under the open task above it; out: a subtask goes to the list right after its task */
@@ -265,16 +267,19 @@ sample({
 });
 sample({ clock: taskChanged, target: changeRequested });
 
-const changeAccepted = sample({
-  clock: changeRequested,
-  source: { tasks: $tasks, versions: $versions, moving: $moving },
-  fn: ({ tasks, versions, moving }, { key, changes }) => {
-    const task = tasks.find((x) => x.key === key);
-    if (!task || isTemp(task) || moving[key]) return null;
-    const real = realChanges(task, changes);
-    return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1 } : null;
-  },
-}).filterMap((p) => p ?? undefined);
+const acceptedOf = (asked: Event<{ key: string; changes: TaskChanges }>) =>
+  sample({
+    clock: asked,
+    source: { tasks: $tasks, versions: $versions, moving: $moving },
+    fn: ({ tasks, versions, moving }, { key, changes }) => {
+      const task = tasks.find((x) => x.key === key);
+      if (!task || isTemp(task) || moving[key]) return null;
+      const real = realChanges(task, changes);
+      return Object.keys(real).length ? { task, changes: real, version: (versions[key] ?? 0) + 1 } : null;
+    },
+  }).filterMap((p) => p ?? undefined);
+const askedChangeAccepted = acceptedOf(changeRequested);
+const changeAccepted = merge([askedChangeAccepted, acceptedOf(taskScheduled)]);
 
 sample({ clock: changeAccepted, fn: ({ task }) => task.key, target: versionBumped });
 sample({ clock: changeAccepted, fn: ({ task, changes }) => applyChanges(task, changes), target: taskSet });
@@ -297,11 +302,8 @@ sample({
   fn: (_, { params }) => params.task,
   target: taskSet,
 });
-sample({
-  clock: [patchTaskFx, createTaskFx, moveTaskFx, deleteTaskFx, clearCompletedFx],
-  fn: () => undefined,
-  target: actionStarted,
-});
+const askedByPerson = [askedChangeAccepted, taskCreated, taskMoved, taskDeleted, completedCleared];
+sample({ clock: askedByPerson, fn: () => undefined, target: actionStarted });
 refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account);
 
 // --- creating ---

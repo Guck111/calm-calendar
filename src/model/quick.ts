@@ -4,13 +4,14 @@ import { saveEvent } from "../shared/api/calendar";
 import type { AppError, EventDraft } from "../shared/api/types";
 import { track } from "../shared/lib/track";
 import { sessionLost } from "./auth";
-import { reloadRequested } from "./events";
+import { actionStarted, reloadRequested } from "./events";
 
 /** N key: move the cursor to the quick add input */
 export const quickFocusRequested = createEvent();
 
 export const quickCreateFx = createEffect<EventDraft, void, AppError>(saveEvent);
 
+sample({ clock: quickCreateFx, fn: () => undefined, target: actionStarted });
 sample({ clock: quickCreateFx.done, target: reloadRequested });
 quickCreateFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 quickCreateFx.done.watch(() => track("event_created", { via: "quick_add" }));
