@@ -195,6 +195,17 @@ describe("guests and an uploaded file", () => {
     expect(sent.shared).toEqual([{ account: ME, fileIds: ["f1"], emails: ["anna@example.com", "ivan@example.com"] }]);
   });
 
+  it("sharing the file after the save keeps the error the save reported", async () => {
+    const { scope, sent } = await form(draft({ guests }), [
+      [saveFx, async () => ({ kind: "google", message: "the mark did not reach work@x" })],
+    ]);
+    await allSettled(uploadClicked, { scope });
+    await allSettled(saveRequested, { scope });
+    await allSettled(shareAnswered, { scope, params: true });
+    expect(sent.shared).toHaveLength(1);
+    expect(scope.getState($actionError)).toContain("the mark did not reach work@x");
+  });
+
   it("\"no\" saves and shares nothing", async () => {
     const { scope, sent } = await form(draft({ guests }));
     await allSettled(uploadClicked, { scope });

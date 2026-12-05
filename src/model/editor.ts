@@ -523,7 +523,7 @@ sample({
 });
 
 sample({ clock: eventMoved, target: moveFx });
-sample({ clock: [saveFx, deleteFx, moveFx, patchFx, rsvpFx], fn: () => undefined, target: actionStarted });
+sample({ clock: [saveFx, deleteRequested, moveFx, patchFx, rsvpFx], fn: () => undefined, target: actionStarted });
 sample({
   clock: eventMoved,
   fn: ({ event, start, end }) => ({ key: event.key, start, end }),

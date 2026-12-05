@@ -206,10 +206,13 @@ describe("the bar above the calendar", () => {
     expect(screen.getByRole("status").textContent).toBe(`${offlineText(since)}Retry`);
 
     await act(() => allSettled(actionFailed, { scope, params: "Could not save" }));
-    expect(screen.getByRole("status").textContent).toBe("Could not saveClose");
+    expect(screen.getAllByRole("status").map((bar) => bar.textContent)).toEqual([
+      "Could not saveClose",
+      `${offlineText(since)}Retry`,
+    ]);
   });
 
-  it("shows a failed action ahead of a load error, with Close instead of Retry", async () => {
+  it("shows a failed action above a load error, with Close instead of Retry", async () => {
     let failing = false;
     const loadCalendars = async () => {
       if (failing) throw { kind: "network", message: "Could not load" };
@@ -224,8 +227,10 @@ describe("the bar above the calendar", () => {
     failing = true;
     await act(() => allSettled(refreshRequested, { scope }));
     await act(() => allSettled(actionFailed, { scope, params: "Could not delete" }));
-    expect(screen.getByRole("status").textContent).toBe("Could not deleteClose");
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getAllByRole("status").map((bar) => bar.textContent)).toEqual([
+      "Could not deleteClose",
+      "Could not loadRetry",
+    ]);
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Close" }));

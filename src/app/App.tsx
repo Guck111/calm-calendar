@@ -228,13 +228,8 @@ export const App = () => {
       <Sidebar />
       <main className={s.main}>
         <Toolbar />
-        {actionError ? (
-          <ActionErrorBar text={actionError} />
-        ) : loadError ? (
-          <Banner text={loadError} />
-        ) : (
-          offline && <Banner text={offline} />
-        )}
+        {actionError && <ActionErrorBar text={actionError} />}
+        {loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
         <div className={s.view}>{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
       </main>
       <EventEditor />
