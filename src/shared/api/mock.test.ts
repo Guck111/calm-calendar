@@ -75,6 +75,31 @@ const firstOccurrence = async (seriesId: unknown) => {
   return (items as { id: string }[])[0];
 };
 
+const failure = async (method: string, path: string) => {
+  vi.useFakeTimers();
+  const answer = mockInvoke("google_request", { account: "me@example.com", method, path, query: [], body: undefined }).then(
+    () => null,
+    (e: unknown) => e,
+  );
+  await vi.runAllTimersAsync();
+  vi.useRealTimers();
+  return answer;
+};
+
+describe("mock Google Calendar DELETE", () => {
+  it("an event deleted before answers 410 Gone, as Google does, and is no longer found", async () => {
+    const created = await event("POST", CALENDAR, {
+      summary: "Dentist",
+      start: { dateTime: "2030-01-08T10:00:00Z" },
+      end: { dateTime: "2030-01-08T11:00:00Z" },
+    });
+    await event("DELETE", `${CALENDAR}/${created.id}`);
+
+    expect(await failure("DELETE", `${CALENDAR}/${created.id}`)).toEqual({ kind: "google", message: "410: Gone" });
+    expect(await failure("GET", `${CALENDAR}/${created.id}`)).toEqual({ kind: "google", message: "404: Not Found" });
+  });
+});
+
 describe("mock Google Calendar PATCH", () => {
   it("keeps the other hidden properties when one private property is patched", async () => {
     const created = await event("POST", CALENDAR, {

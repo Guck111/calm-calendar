@@ -497,7 +497,7 @@ describe("what follows each action", () => {
     expect(scope.getState($actionError)).toBe(t.errors.deleteCopyFailed("work@x", "offline"));
   });
 
-  it("a deletion where only a copy in another account failed tells the other windows: the rest is gone", async () => {
+  it("a deletion where a copy in another account failed tells the other windows: other copies may be gone", async () => {
     let error: AppError = { kind: "network", message: "offline", account: "work@x" };
     const scope = fork({ handlers: [[deleteFx, () => Promise.reject(error)]] });
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });

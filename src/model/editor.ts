@@ -584,8 +584,8 @@ saveFx.done.watch(({ params }) => {
   if (!params.draft.id) track("event_created", { via: "form" });
 });
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
-// only a copy in another account failed: the shown one and the rest may be gone
-deleteFx.failData.watch((e) => e.account && broadcast("events-changed", { from: "main" }));
+const someCopyMayBeGone = (e: AppError): boolean => Boolean(e.account);
+deleteFx.failData.filter({ fn: someCopyMayBeGone }).watch(() => broadcast("events-changed", { from: "main" }));
 
 sample({
   clock: [saveFx.failData, markCopyError, deleteFx.failData, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],
