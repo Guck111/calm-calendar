@@ -87,11 +87,11 @@ pub fn from_ui(level: &str, window: &str, message: &str) {
 
 /// Open the log folder in Explorer
 pub fn open_folder(app: &AppHandle) -> Result<()> {
-    let dir = app.path().app_log_dir().map_err(|e| Error::Other(e.to_string()))?;
+    let dir = app.path().app_log_dir().map_err(|e| Error::other(e.to_string()))?;
     std::fs::create_dir_all(&dir)?;
     app.opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(|e| Error::Other(format!("Could not open the logs folder: {e}")))
+        .map_err(|e| Error::other(format!("Could not open the logs folder: {e}")))
 }
 
 /// Command error record: the error kind and text without personal data
@@ -99,7 +99,10 @@ pub fn command_failed(what: &str, e: &Error) {
     match e {
         // sign-in expired is normal, the UI will offer to sign in again; cancelling sign-in was the person's choice
         Error::NotSignedIn | Error::Cancelled => log::info!("{what}: {e}"),
-        _ => log::warn!("{what}: {} — {e}", e.kind()),
+        _ => match e.place() {
+            Some(at) => log::warn!("{what}: {} — {e} (at {}:{})", e.kind(), at.file().replace('\\', "/"), at.line()),
+            None => log::warn!("{what}: {} — {e}", e.kind()),
+        },
     }
 }
 
@@ -159,11 +162,14 @@ mod tests {
         capture();
         command_failed("cmd-signed-out", &Error::NotSignedIn);
         command_failed("cmd-cancelled", &Error::Cancelled);
-        command_failed("cmd-broken", &Error::Other("disk full".into()));
+        let line = line!() + 1;
+        command_failed("cmd-broken", &Error::other("disk full".into()));
+        command_failed("cmd-late", &Error::Timeout);
         assert_eq!(logged("cmd-signed-out")[0].0, Level::Info);
         assert_eq!(logged("cmd-cancelled")[0].0, Level::Info);
         let broken = &logged("cmd-broken")[0];
-        assert_eq!((broken.0, broken.2.as_str()), (Level::Warn, "cmd-broken: other — disk full"));
+        assert_eq!((broken.0, broken.2.clone()), (Level::Warn, format!("cmd-broken: other — disk full (at src/logging.rs:{line})")));
+        assert_eq!(logged("cmd-late")[0].2, "cmd-late: timeout — Sign-in timed out");
     }
 
     #[test]

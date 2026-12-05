@@ -1,4 +1,8 @@
 use serde::{Serialize, Serializer, ser::SerializeStruct};
+use std::panic::Location;
+
+/// The line of our code where a failure was made, or where `?` passed it on
+pub type Place = &'static Location<'static>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -24,13 +28,31 @@ pub enum Error {
     // reason: Google's own code for the refusal ("rateLimitExceeded"), never shown
     #[error("{status}: {message}")]
     Google { status: u16, message: String, reason: Option<String> },
-    #[error("Network: {0}")]
-    Network(String),
-    #[error("{0}")]
-    Other(String),
+    #[error("Network: {text}")]
+    Network { text: String, at: Place },
+    #[error("{text}")]
+    Other { text: String, at: Place },
 }
 
 impl Error {
+    #[track_caller]
+    pub fn network(text: String) -> Self {
+        Error::Network { text, at: Location::caller() }
+    }
+
+    #[track_caller]
+    pub fn other(text: String) -> Self {
+        Error::Other { text, at: Location::caller() }
+    }
+
+    /// Where a network or other failure came from. The other kinds are told by the operation itself
+    pub fn place(&self) -> Option<Place> {
+        match self {
+            Error::Network { at, .. } | Error::Other { at, .. } => Some(at),
+            _ => None,
+        }
+    }
+
     pub fn kind(&self) -> &'static str {
         match self {
             Error::NotConfigured => "not_configured",
@@ -43,8 +65,8 @@ impl Error {
             Error::FileTooLarge => "file_too_large",
             Error::UnsupportedFile => "unsupported_file",
             Error::Google { .. } => "google",
-            Error::Network(_) => "network",
-            Error::Other(_) => "other",
+            Error::Network { .. } => "network",
+            Error::Other { .. } => "other",
         }
     }
 }
@@ -60,6 +82,7 @@ impl Serialize for Error {
 }
 
 impl From<reqwest::Error> for Error {
+    #[track_caller]
     fn from(e: reqwest::Error) -> Self {
         let e = e.without_url();
         let mut text = e.to_string();
@@ -68,31 +91,35 @@ impl From<reqwest::Error> for Error {
             text = format!("{text}: {c}");
             cause = c.source();
         }
-        Error::Network(text)
+        Error::network(text)
     }
 }
 
 impl From<std::io::Error> for Error {
+    #[track_caller]
     fn from(e: std::io::Error) -> Self {
-        Error::Other(e.to_string())
+        Error::other(e.to_string())
     }
 }
 
 impl From<keyring::Error> for Error {
+    #[track_caller]
     fn from(e: keyring::Error) -> Self {
-        Error::Other(format!("Credential store: {e}"))
+        Error::other(format!("Credential store: {e}"))
     }
 }
 
 impl From<serde_json::Error> for Error {
+    #[track_caller]
     fn from(e: serde_json::Error) -> Self {
-        Error::Other(e.to_string())
+        Error::other(e.to_string())
     }
 }
 
 impl From<url::ParseError> for Error {
+    #[track_caller]
     fn from(e: url::ParseError) -> Self {
-        Error::Other(e.to_string())
+        Error::other(e.to_string())
     }
 }
 
@@ -115,12 +142,38 @@ mod tests {
             (Error::FileTooLarge, "file_too_large"),
             (Error::UnsupportedFile, "unsupported_file"),
             (Error::Google { status: 403, message: "x".into(), reason: None }, "google"),
-            (Error::Network("x".into()), "network"),
-            (Error::Other("x".into()), "other"),
+            (Error::network("x".into()), "network"),
+            (Error::other("x".into()), "other"),
         ];
         for (error, kind) in cases {
             assert_eq!(error.kind(), kind);
         }
+    }
+
+    #[test]
+    fn a_network_or_other_failure_knows_the_line_that_made_it() {
+        let line = line!() + 1;
+        let made = [Error::other("disk full".into()), Error::network("dns error".into())];
+        for error in made {
+            let at = error.place().unwrap();
+            assert_eq!((at.file().replace('\\', "/"), at.line()), ("src/error.rs".to_owned(), line));
+        }
+        assert!(Error::Timeout.place().is_none());
+        assert!(Error::Google { status: 403, message: "x".into(), reason: None }.place().is_none());
+    }
+
+    #[test]
+    fn a_failure_passed_on_by_the_question_mark_knows_that_line() {
+        let line = line!() + 1;
+        fn read() -> Result<Vec<u8>> { Ok(std::fs::read("no such file here")?) }
+        let at = read().unwrap_err().place().unwrap();
+        assert_eq!((at.file().replace('\\', "/"), at.line()), ("src/error.rs".to_owned(), line));
+    }
+
+    #[test]
+    fn the_place_stays_out_of_what_the_interface_gets() {
+        let error = Error::other("disk full".into());
+        assert_eq!(serde_json::to_value(&error).unwrap(), serde_json::json!({ "kind": "other", "message": "disk full" }));
     }
 
     #[tokio::test]

@@ -68,7 +68,7 @@ pub(crate) fn config_dir(app: &AppHandle) -> Result<PathBuf> {
     let dir = app
         .path()
         .app_config_dir()
-        .map_err(|e| Error::Other(e.to_string()))?;
+        .map_err(|e| Error::other(e.to_string()))?;
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
@@ -145,7 +145,7 @@ pub fn save_client(app: &AppHandle, client_id: &str, client_secret: &str) -> Res
 fn client_from_input(client_id: &str, client_secret: &str) -> Result<ClientConfig> {
     let id = client_id.trim();
     let parsed = if id.starts_with('{') {
-        parse_client(id).ok_or_else(|| Error::Other("Could not read the client JSON".into()))?
+        parse_client(id).ok_or_else(|| Error::other("Could not read the client JSON".into()))?
     } else {
         ClientConfig {
             client_id: id.to_owned(),
@@ -153,7 +153,7 @@ fn client_from_input(client_id: &str, client_secret: &str) -> Result<ClientConfi
         }
     };
     if !parsed.client_id.ends_with(".apps.googleusercontent.com") {
-        return Err(Error::Other(
+        return Err(Error::other(
             "The client ID must end with .apps.googleusercontent.com".into(),
         ));
     }
@@ -599,12 +599,12 @@ mod tests {
         let mut tried = Vec::new();
         let picked = pick_hotkey("ctrl+shift+space", |h| {
             tried.push(h);
-            if h == "ctrl+shift+space" { Err(Error::Other("taken".into())) } else { Ok(()) }
+            if h == "ctrl+shift+space" { Err(Error::other("taken".into())) } else { Ok(()) }
         });
         assert_eq!(picked, Some("ctrl+alt+space"));
         assert_eq!(tried, ["ctrl+shift+space", "ctrl+alt+space"]);
         assert_eq!(pick_hotkey("ctrl+alt+space", |_| Ok(())), Some("ctrl+alt+space"));
-        assert_eq!(pick_hotkey("ctrl+alt+space", |_| Err(Error::Other("taken".into()))), None);
+        assert_eq!(pick_hotkey("ctrl+alt+space", |_| Err(Error::other("taken".into()))), None);
     }
 
     #[test]

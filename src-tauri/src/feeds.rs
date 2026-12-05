@@ -30,7 +30,7 @@ pub fn normalize(url: &str) -> Result<url::Url> {
     let parsed = url::Url::parse(&fixed)?;
     match parsed.scheme() {
         "http" | "https" => Ok(parsed),
-        other => Err(Error::Other(format!("unsupported link scheme {other}"))),
+        other => Err(Error::other(format!("unsupported link scheme {other}"))),
     }
 }
 
@@ -42,25 +42,25 @@ pub async fn fetch(url: &str) -> Result<String> {
     let mut resp = http().get(url).send().await.map_err(|e| {
         let e = e.without_url();
         log::warn!("calendar feed {host}: {e}");
-        Error::Network(e.to_string())
+        Error::network(e.to_string())
     })?;
     let status = resp.status();
     if !status.is_success() {
         log::warn!("calendar feed {host}: HTTP {}", status.as_u16());
-        return Err(Error::Other(format!("HTTP {}", status.as_u16())));
+        return Err(Error::other(format!("HTTP {}", status.as_u16())));
     }
     if resp.content_length().is_some_and(|n| n as usize > MAX_BYTES) {
-        return Err(Error::Other("the calendar file is too large".into()));
+        return Err(Error::other("the calendar file is too large".into()));
     }
     let mut body = Vec::new();
     while let Some(chunk) = resp.chunk().await.map_err(|e| {
         let e = e.without_url();
         log::warn!("calendar feed {host}: {e}");
-        Error::Network(e.to_string())
+        Error::network(e.to_string())
     })? {
         body.extend_from_slice(&chunk);
         if body.len() > MAX_BYTES {
-            return Err(Error::Other("the calendar file is too large".into()));
+            return Err(Error::other("the calendar file is too large".into()));
         }
     }
     Ok(String::from_utf8_lossy(&body).into_owned())
@@ -92,7 +92,7 @@ mod tests {
     const TEN_MIB: usize = 10 * 1024 * 1024;
 
     fn too_large(r: Result<String, Error>) -> bool {
-        matches!(r, Err(Error::Other(m)) if m == "the calendar file is too large")
+        matches!(r, Err(Error::Other { text: m, .. }) if m == "the calendar file is too large")
     }
 
     #[tokio::test]
@@ -104,7 +104,7 @@ mod tests {
     #[tokio::test]
     async fn http_error_is_reported_with_its_code() {
         let url = serve("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", vec![]).await;
-        assert!(matches!(fetch(&url).await, Err(Error::Other(m)) if m == "HTTP 404"));
+        assert!(matches!(fetch(&url).await, Err(Error::Other { text: m, .. }) if m == "HTTP 404"));
     }
 
     #[tokio::test]
@@ -146,7 +146,7 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/a.ics", listener.local_addr().unwrap());
         drop(listener);
-        assert!(matches!(fetch(&url).await, Err(Error::Network(_))));
+        assert!(matches!(fetch(&url).await, Err(Error::Network { .. })));
     }
 
     #[test]

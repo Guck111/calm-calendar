@@ -38,7 +38,7 @@ use crate::error::{Error, Result};
 use crate::oauth::SignInStep;
 use crate::{i18n, store};
 use catalog::{CRASHES, Props, clean};
-use failures::{error_props, google_op, panic_place, sign_in_failure, window_error_props};
+use failures::{error_props, google_op, source_place, sign_in_failure, window_error_props};
 use sender::{FIRST_SEND, Outcome, build_sends, deliver, next_send};
 use state::{Event, State, load, save};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -148,7 +148,7 @@ pub(crate) enum Fact<'a> {
 #[derive(Debug, PartialEq)]
 enum Counted {
     Event { name: String, props: Vec<(String, String)> },
-    Failure([(&'static str, &'static str); 4]),
+    Failure([(&'static str, String); 5]),
     WindowError([(&'static str, String); 3]),
     /// the sending loop woke up: once a UTC day this is a start of the app
     StartOfDay,
@@ -325,7 +325,7 @@ fn first_count(name: &str, props: &[(&str, &str)]) -> Option<Props> {
 /// The counted event a failure or a window error becomes. None for any other message, or props off the list
 fn counted_event(counted: &Counted) -> Option<(&'static str, Props)> {
     let (name, props) = match counted {
-        Counted::Failure(props) => ("error", props.to_vec()),
+        Counted::Failure(props) => ("error", borrowed(props)),
         Counted::WindowError(props) => ("window_error", borrowed(props)),
         Counted::Event { .. } | Counted::StartOfDay => return None,
     };
@@ -339,7 +339,7 @@ pub(crate) fn panicked(file: &str, line: u32) {
     // the panic may have come while this very thread held the queue: waiting for it would never end
     let Ok(mut state) = telemetry.state.try_lock() else { return };
     // the app ends right after the hook: the queue is written at once, a raised count too
-    let Some(props) = first_count("panic", &[("place", &panic_place(file, line))]) else {
+    let Some(props) = first_count("panic", &[("place", &source_place(file, line))]) else {
         log::warn!("statistics: a panic place off the list: {file}:{line}");
         return;
     };
@@ -521,17 +521,22 @@ mod tests {
 
     #[test]
     fn the_caller_hands_over_codes_and_owned_values_only() {
-        let text = Error::Network("dns error: me@gmail.com".into());
+        let text = Error::network("dns error: me@gmail.com".into());
+        let place = text.place().map(|at| source_place(at.file(), at.line())).unwrap();
+        let failure = |values: [&str; 5]| {
+            let keys = ["op", "kind", "status", "reason", "place"];
+            Counted::Failure(std::array::from_fn(|i| (keys[i], values[i].to_owned())))
+        };
         let cases = [
             (Fact::AlertShown, Some(Counted::Event { name: "alert_shown".into(), props: vec![] })),
             (
                 Fact::WidgetChanged,
                 Some(Counted::Event { name: "settings_changed".into(), props: vec![("key".into(), "widget".into())] }),
             ),
-            (Fact::Failed(Op::DriveUpload, &text), Some(Counted::Failure([("op", "drive_upload"), ("kind", "network"), ("status", "none"), ("reason", "none")]))),
+            (Fact::Failed(Op::DriveUpload, &text), Some(failure(["drive_upload", "network", "none", "none", &place]))),
             (
                 Fact::GoogleFailed { method: "GET", path: "/tasks/v1/users/@me/lists", error: &text },
-                Some(Counted::Failure([("op", "task_lists"), ("kind", "network"), ("status", "none"), ("reason", "none")])),
+                Some(failure(["task_lists", "network", "none", "none", &place])),
             ),
             // part of normal use: nothing to hand over
             (Fact::Failed(Op::ReminderSound, &Error::Cancelled), None),
@@ -556,7 +561,7 @@ mod tests {
 
     #[test]
     fn a_failure_and_a_window_error_become_their_counted_event_with_a_count_of_one() {
-        let error = Error::Network("dns error".into());
+        let error = Error::network("dns error".into());
         let failure = counted_of(Fact::Failed(Op::DriveUpload, &error)).unwrap();
         let (name, props) = counted_event(&failure).unwrap();
         assert_eq!(name, "error");

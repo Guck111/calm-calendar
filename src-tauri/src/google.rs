@@ -40,12 +40,12 @@ fn parse_method(method: &str) -> Result<Method> {
         "PATCH" => Ok(Method::PATCH),
         "PUT" => Ok(Method::PUT),
         "DELETE" => Ok(Method::DELETE),
-        other => Err(Error::Other(format!("Method {other} is not supported"))),
+        other => Err(Error::other(format!("Method {other} is not supported"))),
     }
 }
 
 fn build_url(path: &str, query: &[(String, String)]) -> Result<Url> {
-    let rejected = || Error::Other("API path is not allowed".into());
+    let rejected = || Error::other("API path is not allowed".into());
     // calendar and event ids are encoded whole, so dot segments,
     // backslashes, "?" and "#" can't be in the path — neither raw nor encoded
     let lower = path.to_ascii_lowercase();
@@ -258,7 +258,7 @@ mod tests {
         ] {
             assert_eq!(parse_method(name).unwrap(), method);
         }
-        assert!(matches!(parse_method("head"), Err(Error::Other(m)) if m == "Method HEAD is not supported"));
+        assert!(matches!(parse_method("head"), Err(Error::Other { text: m, .. }) if m == "Method HEAD is not supported"));
     }
 
     #[test]
