@@ -129,10 +129,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Reminder in the event form: choose when to be reminded while you create or edit an event, up to five reminders per event. An all-day event can remind you the day before, at the time you pick.
-> - Reminder sound: no sound, the Windows sound, one of three built-in sounds or your own WAV or MP3 file. Choose it in Settings → Reminders; the hard-to-miss alert now has a sound too.
-> - Event notifications now play the Windows sound by default; before, notifications for events without a video call were silent. To keep them quiet, choose “No sound” in Settings → Reminders.
-> - Anonymous usage statistics now also show where a sign-in stops and report errors and crashes: only codes and the place in the code, never the text of the error. You can turn them off in Settings → Help.
+> - Tasks in the desktop widget and the tray: the widget shows the tasks due today and the overdue ones under your events, and the list from the tray icon adds tomorrow’s. Tick a task right there.
+> - Subtasks: open a task in the task panel to add a subtask, to make it a subtask of the task above, or to take a subtask out to the list.
+> - While Windows “Do not disturb” is on, reminders make no sound and the hard-to-miss alert goes quietly to the notification center. To be alerted anyway, tick “Remind even in Do not disturb” under the event’s reminder.
+> - A meeting two of your accounts are invited to shows and reminds you once, and Join opens Google Meet in the event’s account.
 
 **Copyright and trademark info:** © 2026 Hushwhale
 
@@ -235,10 +235,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Напоминание в форме события: выбирайте, когда напомнить, прямо при создании или изменении события, до пяти напоминаний на событие. О событии на весь день можно напомнить накануне в выбранное время.
-> - Звук напоминания: без звука, звук Windows, один из трёх встроенных или свой файл WAV или MP3. Выбирается в Настройках → Напоминания; у заметного напоминания теперь тоже есть звук.
-> - Уведомления о событиях теперь по умолчанию приходят со звуком Windows; раньше для событий без видеозвонка они приходили беззвучно. Чтобы вернуть тишину, выберите «Без звука» в Настройках → Напоминания.
-> - Анонимная статистика теперь также показывает, на каком шаге останавливается вход, и сообщает об ошибках и сбоях: только коды и место в коде, без текста ошибки. Её можно выключить в Настройках → Помощь.
+> - Задачи в виджете и в трее: виджет показывает под событиями задачи на сегодня и просроченные, а список по значку в трее ещё и задачи на завтра. Отметить задачу выполненной можно прямо там.
+> - Подзадачи: откройте задачу в панели задач, чтобы добавить подзадачу, сделать задачу подзадачей задачи выше или вынести подзадачу обратно в список.
+> - Пока в Windows включён режим «Не беспокоить», напоминания приходят без звука, а заметное напоминание тихо уходит в центр уведомлений. Чтобы оно всё равно открылось, отметьте «Напоминать даже в режиме „Не беспокоить“» под напоминанием события.
+> - Встреча, на которую приглашены два ваших аккаунта, показывается и напоминает о себе один раз, а «Подключиться» открывает Google Meet в аккаунте события.
 
 ## Ukrainian (uk-ua)
 
@@ -337,10 +337,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Нагадування у формі події: обирайте, коли нагадати, просто під час створення або зміни події, до п’яти нагадувань на подію. Про подію на весь день можна нагадати напередодні у вибраний час.
-> - Звук нагадування: без звуку, звук Windows, один із трьох вбудованих або свій файл WAV чи MP3. Обирається в Налаштуваннях → Нагадування; помітне нагадування тепер теж має звук.
-> - Сповіщення про події тепер за замовчуванням надходять зі звуком Windows; раніше для подій без відеодзвінка вони надходили беззвучно. Щоб повернути тишу, оберіть «Без звуку» в Налаштуваннях → Нагадування.
-> - Анонімна статистика тепер також показує, на якому кроці зупиняється вхід, і повідомляє про помилки та збої: лише коди й місце в коді, без тексту помилки. Її можна вимкнути в Налаштуваннях → Допомога.
+> - Завдання у віджеті та в треї: віджет показує під подіями завдання на сьогодні та прострочені, а список за значком у треї показує ще й завдання на завтра. Позначити завдання виконаним можна просто там.
+> - Підзавдання: відкрийте завдання на панелі завдань, щоб додати підзавдання, зробити завдання підзавданням завдання вище або винести підзавдання назад до списку.
+> - Поки в Windows увімкнено режим «Не турбувати», нагадування надходять без звуку, а помітне нагадування тихо потрапляє до центру сповіщень. Щоб воно однаково відкрилося, позначте «Нагадувати навіть у режимі „Не турбувати“» під нагадуванням події.
+> - Зустріч, на яку запрошено два ваші облікові записи, показується й нагадує про себе один раз, а «Приєднатися» відкриває Google Meet в обліковому записі події.
 
 ## Belarusian (be-by)
 
@@ -439,10 +439,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Напамін у форме падзеі: выбірайце, калі нагадаць, проста пры стварэнні або змене падзеі, да пяці напамінаў на падзею. Пра падзею на ўвесь дзень можна нагадаць напярэдадні ў выбраны час.
-> - Гук напаміну: без гуку, гук Windows, адзін з трох убудаваных або свой файл WAV ці MP3. Выбіраецца ў Наладах → Напаміны; прыкметны напамін цяпер таксама мае гук.
-> - Апавяшчэнні пра падзеі цяпер па змаўчанні прыходзяць з гукам Windows; раней для падзей без відэазванка яны прыходзілі бязгучна. Каб вярнуць цішыню, выберыце «Без гуку» ў Наладах → Напаміны.
-> - Ананімная статыстыка цяпер таксама паказвае, на якім кроку спыняецца ўваход, і паведамляе пра памылкі і збоі: толькі коды і месца ў кодзе, без тэксту памылкі. Яе можна выключыць у Наладах → Дапамога.
+> - Задачы ў віджэце і ў трэі: віджэт паказвае пад падзеямі задачы на сёння і пратэрмінаваныя, а спіс па значку ў трэі паказвае яшчэ і задачы на заўтра. Адзначыць задачу выкананай можна адразу там.
+> - Падзадачы: адкрыйце задачу на панэлі задач, каб дадаць падзадачу, зрабіць задачу падзадачай задачы вышэй або вынесці падзадачу назад у спіс.
+> - Пакуль у Windows уключаны рэжым «Не турбаваць», напаміны прыходзяць без гуку, а прыкметны напамін ціха трапляе ў цэнтр апавяшчэнняў. Каб ён усё роўна адкрыўся, адзначце «Нагадваць нават у рэжыме „Не турбаваць“» пад напамінам падзеі.
+> - Сустрэча, на якую запрошаны два вашы ўліковыя запісы, паказваецца і нагадвае пра сябе адзін раз, а «Падключыцца» адкрывае Google Meet ва ўліковым запісе падзеі.
 
 ## Spanish (es-es)
 
@@ -541,10 +541,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Recordatorio en el formulario del evento: elige cuándo quieres el recordatorio al crear o editar un evento, hasta cinco recordatorios por evento. Un evento de todo el día puede avisarte el día anterior, a la hora que elijas.
-> - Sonido del recordatorio: sin sonido, el sonido de Windows, uno de los tres incluidos o tu propio archivo WAV o MP3. Se elige en Ajustes → Recordatorios; el aviso destacado ahora también suena.
-> - Las notificaciones de eventos ahora suenan con el sonido de Windows de forma predeterminada; antes, las de eventos sin videollamada eran silenciosas. Para que no suenen, elige «Sin sonido» en Ajustes → Recordatorios.
-> - Las estadísticas de uso anónimas ahora muestran en qué paso se detiene el inicio de sesión e informan de errores y cierres inesperados: solo códigos y el lugar en el código, nunca el texto del error. Puedes desactivarlas en Ajustes → Ayuda.
+> - Tareas en el widget y en la bandeja del sistema: el widget muestra bajo tus eventos las tareas de hoy y las atrasadas, y la lista del icono de la bandeja añade las de mañana. Puedes marcarlas como hechas ahí mismo.
+> - Subtareas: abre una tarea en el panel de tareas para añadirle una subtarea, convertirla en subtarea de la tarea de arriba o sacar una subtarea a la lista.
+> - Mientras el modo «No molestar» de Windows está activado, los recordatorios no suenan y el aviso destacado va en silencio al centro de notificaciones. Para que se abra de todos modos, marca «Recordar incluso en modo “No molestar”» bajo el recordatorio del evento.
+> - Una reunión a la que están invitadas dos de tus cuentas aparece y avisa una sola vez, y Unirse abre Google Meet en la cuenta del evento.
 
 ## French (fr-fr)
 
@@ -643,10 +643,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Rappel dans le formulaire de l’événement : choisissez quand être prévenu au moment de créer ou de modifier un événement, jusqu’à cinq rappels par événement. Un événement d’une journée entière peut vous prévenir la veille, à l’heure de votre choix.
-> - Son du rappel : aucun son, le son de Windows, l’un des trois sons intégrés ou votre propre fichier WAV ou MP3. À choisir dans Paramètres → Rappels ; l’alerte bien visible a désormais un son elle aussi.
-> - Les notifications d’événements jouent désormais le son de Windows par défaut ; auparavant, celles des événements sans visioconférence étaient silencieuses. Pour qu’elles restent silencieuses, choisissez « Aucun son » dans Paramètres → Rappels.
-> - Les statistiques d’utilisation anonymes indiquent désormais à quelle étape une connexion s’arrête et signalent les erreurs et les plantages : seulement des codes et l’endroit dans le code, jamais le texte de l’erreur. Vous pouvez les désactiver dans Paramètres → Aide.
+> - Tâches dans le widget et la zone de notification : le widget affiche sous vos événements les tâches du jour et celles en retard, et la liste de l’icône de la zone de notification ajoute celles de demain. Cochez une tâche directement depuis ces vues.
+> - Sous-tâches : ouvrez une tâche dans le panneau des tâches pour y ajouter une sous-tâche, la mettre sous la tâche du dessus ou sortir une sous-tâche dans la liste.
+> - Tant que le mode « Ne pas déranger » de Windows est activé, les rappels ne font aucun son et l’alerte bien visible part en silence dans le centre de notifications. Pour qu’elle s’ouvre quand même, cochez « Rappeler même en mode “Ne pas déranger” » sous le rappel de l’événement.
+> - Une réunion à laquelle deux de vos comptes sont invités s’affiche et vous prévient une seule fois, et Rejoindre ouvre Google Meet dans le compte de l’événement.
 
 ## Portuguese, Brazil (pt-br)
 
@@ -745,10 +745,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Lembrete no formulário do evento: escolha quando ser avisado ao criar ou editar um evento, até cinco lembretes por evento. Um evento de dia inteiro pode avisar você na véspera, no horário que escolher.
-> - Som do lembrete: sem som, o som do Windows, um dos três sons incluídos ou seu próprio arquivo WAV ou MP3. Escolha em Configurações → Lembretes; o alerta bem visível agora também tem som.
-> - As notificações de eventos agora tocam o som do Windows por padrão; antes, as de eventos sem videochamada eram silenciosas. Para mantê-las em silêncio, escolha “Sem som” em Configurações → Lembretes.
-> - As estatísticas de uso anônimas agora mostram em que etapa o login é interrompido e relatam erros e travamentos: apenas códigos e o ponto no código, nunca o texto do erro. Você pode desativá-las em Configurações → Ajuda.
+> - Tarefas no widget e na bandeja do sistema: o widget mostra abaixo dos seus eventos as tarefas de hoje e as atrasadas, e a lista do ícone da bandeja mostra também as de amanhã. Marque uma tarefa como concluída ali mesmo.
+> - Subtarefas: abra uma tarefa no painel de tarefas para adicionar uma subtarefa, torná-la subtarefa da tarefa acima ou tirar uma subtarefa para a lista.
+> - Enquanto o modo “Não incomodar” do Windows estiver ativado, os lembretes não tocam som e o alerta bem visível vai em silêncio para a central de notificações. Para que ele abra mesmo assim, marque “Lembrar mesmo no modo ‘Não incomodar’” abaixo do lembrete do evento.
+> - Uma reunião para a qual duas das suas contas foram convidadas aparece e avisa uma só vez, e Participar abre o Google Meet na conta do evento.
 
 ## German (de-de)
 
@@ -847,10 +847,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Erinnerung im Terminformular: Leg beim Erstellen oder Bearbeiten eines Termins fest, wann du erinnert wirst, bis zu fünf Erinnerungen pro Termin. Ein ganztägiger Termin kann dich am Vortag zur gewählten Uhrzeit erinnern.
-> - Erinnerungston: kein Ton, der Windows-Ton, einer von drei mitgelieferten Tönen oder deine eigene WAV- oder MP3-Datei. Einstellbar unter Einstellungen → Erinnerungen; auch die unübersehbare Erinnerung hat jetzt einen Ton.
-> - Terminbenachrichtigungen spielen jetzt standardmäßig den Windows-Ton; bisher waren Benachrichtigungen für Termine ohne Videoanruf stumm. Wenn sie still bleiben sollen, wähle „Kein Ton“ unter Einstellungen → Erinnerungen.
-> - Die anonyme Nutzungsstatistik zeigt jetzt, bei welchem Schritt eine Anmeldung abbricht, und meldet Fehler und Abstürze: nur Codes und die Stelle im Code, nie den Text des Fehlers. Du kannst sie unter Einstellungen → Hilfe ausschalten.
+> - Aufgaben im Widget und im Infobereich: Das Widget zeigt unter deinen Terminen die heute fälligen und die überfälligen Aufgaben, die Liste am Symbol im Infobereich zusätzlich die von morgen. Du kannst eine Aufgabe direkt dort abhaken.
+> - Unteraufgaben: Öffne eine Aufgabe in der Aufgabenliste der Seitenleiste, um eine Unteraufgabe hinzuzufügen, sie unter die Aufgabe darüber einzuordnen oder eine Unteraufgabe wieder herauszunehmen.
+> - Solange in Windows „Nicht stören“ eingeschaltet ist, bleiben Erinnerungen stumm, und die unübersehbare Erinnerung landet still im Benachrichtigungscenter. Wenn sie trotzdem erscheinen soll, setze unter der Erinnerung des Termins ein Häkchen bei „Auch bei ‚Nicht stören‘ erinnern“.
+> - Eine Besprechung, zu der zwei deiner Konten eingeladen sind, erscheint und erinnert nur einmal, und „Beitreten“ öffnet Google Meet im Konto des Termins.
 
 ## Japanese (ja-jp)
 
@@ -949,10 +949,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 予定のフォームで通知を設定：予定の作成や編集のときに、いつ通知するかを選べます。1 件の予定に最大 5 件まで。終日の予定は、前日の好きな時刻に通知できます。
-> - 通知音：音なし、Windows の音、内蔵の 3 種類の音、または自分の WAV・MP3 ファイルから選べます。設定 → 通知で変更でき、目立つ通知にも音が付きました。
-> - 予定の通知で、既定で Windows の音が鳴るようになりました。これまでは、ビデオ通話のない予定の通知は無音でした。音を鳴らしたくない場合は、設定 → 通知で「音なし」を選んでください。
-> - 匿名の利用統計で、ログインがどの段階で止まったかに加えて、エラーとクラッシュも送信されるようになりました。送られるのはコードとコード内の場所だけで、エラーの文章は送信されません。設定 → ヘルプでオフにできます。
+> - ウィジェットとトレイにタスク：ウィジェットでは予定の下に今日が期限のタスクと期限切れのタスクが表示され、トレイ アイコンの一覧には明日のタスクも表示されます。その場で完了にできます。
+> - サブタスク：タスク パネルでタスクを開くと、サブタスクを追加したり、上のタスクのサブタスクにしたり、サブタスクをリストに戻したりできます。
+> - Windows の「応答不可」がオンの間は、通知の音が鳴らず、目立つ通知も開かずに通知センターへ静かに届きます。それでも開きたい予定は、通知の下の「『応答不可』のときも通知する」にチェックを入れてください。
+> - 2 つのアカウントが招待されている会議は 1 回だけ表示・通知され、「参加」を押すと予定のアカウントで Google Meet が開きます。
 
 ## Chinese, Simplified (zh-cn)
 
@@ -1051,10 +1051,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 活动表单中的提醒：创建或编辑活动时即可选择何时提醒，每个活动最多五个提醒。全天活动可以在前一天你选定的时间提醒。
-> - 提醒声音：无声音、Windows 声音、三种内置声音之一，或你自己的 WAV 或 MP3 文件。在设置 → 提醒中选择；醒目提醒现在也有声音了。
-> - 活动通知现在默认播放 Windows 声音，以前没有视频通话的活动通知是无声的。如需保持安静，请在设置 → 提醒中选择“无声音”。
-> - 匿名使用统计现在还会显示登录停在哪一步，并报告错误和崩溃：只发送代码和代码中的位置，绝不发送错误文字。可在设置 → 帮助中关闭。
+> - 桌面小组件和托盘中的任务：小组件在活动下方显示今天到期和已逾期的任务，托盘图标的列表还会显示明天的任务。可以直接在那里勾选完成。
+> - 子任务：在任务面板中打开任务，即可添加子任务、将它设为上方任务的子任务，或将子任务移出到列表。
+> - Windows 开启“请勿打扰”时，提醒不会发出声音，醒目提醒会静默进入通知中心。如果仍要弹出，请在活动的提醒下方勾选“‘请勿打扰’时也提醒”。
+> - 你的两个账号都受邀参加的会议只显示和提醒一次，“加入”会在活动所属的账号中打开 Google Meet。
 
 ## Hindi (hi-in)
 
@@ -1153,10 +1153,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - इवेंट फ़ॉर्म में रिमाइंडर: इवेंट बनाते या बदलते समय ही चुनें कि कब याद दिलाया जाए, एक इवेंट में पाँच रिमाइंडर तक। पूरे दिन के इवेंट की याद एक दिन पहले आपके चुने समय पर दिलाई जा सकती है।
-> - रिमाइंडर की ध्वनि: कोई ध्वनि नहीं, Windows की ध्वनि, तीन में से कोई एक बिल्ट-इन ध्वनि या आपकी अपनी WAV या MP3 फ़ाइल। इसे सेटिंग → रिमाइंडर में चुनें; न छूटने वाले रिमाइंडर में भी अब ध्वनि है।
-> - इवेंट की सूचनाएँ अब डिफ़ॉल्ट रूप से Windows की ध्वनि के साथ आती हैं; पहले जिन इवेंट में वीडियो कॉल नहीं होती थी, उनकी सूचनाएँ बिना आवाज़ के आती थीं। उन्हें शांत रखने के लिए सेटिंग → रिमाइंडर में “कोई ध्वनि नहीं” चुनें।
-> - अनाम उपयोग के आँकड़े अब यह भी दिखाते हैं कि साइन इन किस चरण पर रुकता है, और त्रुटियों व क्रैश की जानकारी देते हैं: सिर्फ़ कोड और कोड में जगह, त्रुटि का टेक्स्ट कभी नहीं। इन्हें सेटिंग → सहायता में बंद किया जा सकता है।
+> - डेस्कटॉप विजेट और ट्रे में टास्क: विजेट आपके इवेंट के नीचे आज के और समय निकल चुके टास्क दिखाता है, और ट्रे आइकन की सूची में कल के टास्क भी दिखते हैं। टास्क को वहीं पूरा हुआ चिह्नित करें।
+> - सबटास्क: टास्क पैनल में कोई टास्क खोलें और उसमें सबटास्क जोड़ें, उसे ऊपर वाले टास्क का सबटास्क बनाएँ या किसी सबटास्क को वापस सूची में निकालें।
+> - जब तक Windows में “परेशान न करें” चालू है, रिमाइंडर बिना आवाज़ के आते हैं और न छूटने वाला रिमाइंडर चुपचाप सूचना केंद्र में चला जाता है। फिर भी उसे खुलवाने के लिए इवेंट के रिमाइंडर के नीचे “‘परेशान न करें’ मोड में भी याद दिलाएँ” चुनें।
+> - जिस मीटिंग में आपके दो खाते आमंत्रित हैं, वह एक ही बार दिखती है और एक ही बार याद दिलाती है, और “जुड़ें” इवेंट के खाते में Google Meet खोलता है।
 
 ## Arabic (ar-sa)
 
@@ -1255,10 +1255,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - التذكير في نموذج الحدث: اختر موعد التذكير عند إنشاء الحدث أو تعديله، حتى خمسة تذكيرات لكل حدث. يمكن التذكير بحدث يستمر طوال اليوم في اليوم السابق، في الوقت الذي تختاره.
-> - صوت التذكير: بدون صوت، أو صوت Windows، أو أحد ثلاثة أصوات مضمّنة، أو ملفك بصيغة WAV أو MP3. اختره من الإعدادات ← التذكيرات؛ وأصبح للتنبيه الذي لا يفوتك صوت أيضًا.
-> - أصبحت إشعارات الأحداث تُشغّل صوت Windows افتراضيًا، بعد أن كانت إشعارات الأحداث التي لا تتضمن مكالمة فيديو صامتة. لإبقائها صامتة، اختر «بدون صوت» من الإعدادات ← التذكيرات.
-> - أصبحت إحصاءات الاستخدام مجهولة الهوية تُظهر أيضًا الخطوة التي يتوقف عندها تسجيل الدخول، وتُبلغ عن الأخطاء والأعطال: رموز وموضع في الشيفرة فقط، ولا يُرسَل نص الخطأ أبدًا. يمكنك إيقافها من الإعدادات ← المساعدة.
+> - المهام في أداة سطح المكتب وفي علبة النظام: تعرض الأداة تحت أحداثك المهام المستحقة اليوم والمتأخرة، وتضيف القائمة التي تفتحها من أيقونة العلبة مهام الغد. ويمكنك تحديد المهمة كمكتملة من هناك مباشرة.
+> - المهام الفرعية: افتح مهمة في لوحة المهام لتضيف إليها مهمة فرعية، أو تجعلها مهمة فرعية من المهمة التي فوقها، أو تُخرج مهمة فرعية إلى القائمة.
+> - ما دام وضع «ممنوع الإزعاج» مفعّلًا في Windows، تصل التذكيرات بلا صوت ويذهب التنبيه الذي لا يفوتك بصمت إلى مركز الإشعارات. ولكي يظهر رغم ذلك، فعّل «التذكير حتى في وضع "ممنوع الإزعاج"» أسفل تذكير الحدث.
+> - الاجتماع الذي دُعي إليه حسابان من حساباتك يظهر ويذكّرك مرة واحدة فقط، وزر «انضمام» يفتح Google Meet في حساب الحدث.
 
 ## Bengali (bn-bd)
 
@@ -1357,10 +1357,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ইভেন্ট ফর্মে রিমাইন্ডার: ইভেন্ট তৈরি বা পরিবর্তনের সময়ই বেছে নিন কখন মনে করিয়ে দেওয়া হবে, প্রতিটি ইভেন্টে পাঁচটি পর্যন্ত রিমাইন্ডার। সারা দিনের ইভেন্টের কথা আগের দিন আপনার বেছে নেওয়া সময়ে মনে করিয়ে দেওয়া যায়।
-> - রিমাইন্ডারের শব্দ: কোনো শব্দ নয়, Windows-এর শব্দ, তিনটি বিল্ট-ইন শব্দের একটি বা আপনার নিজের WAV বা MP3 ফাইল। সেটিংস → রিমাইন্ডার থেকে বেছে নিন; চোখে পড়ার মতো রিমাইন্ডারেও এখন শব্দ আছে।
-> - ইভেন্টের বিজ্ঞপ্তিতে এখন ডিফল্টভাবে Windows-এর শব্দ বাজে; আগে ভিডিও কল ছাড়া ইভেন্টের বিজ্ঞপ্তি নিঃশব্দ ছিল। নিঃশব্দ রাখতে সেটিংস → রিমাইন্ডার থেকে “কোনো শব্দ নয়” বেছে নিন।
-> - বেনামি ব্যবহার-পরিসংখ্যান এখন দেখায় সাইন ইন কোন ধাপে থেমে যায়, এবং ত্রুটি ও ক্র্যাশের খবর দেয়: শুধু কোড আর কোডের অবস্থান, ত্রুটির টেক্সট কখনো নয়। এটি সেটিংস → সহায়তায় বন্ধ করা যায়।
+> - ডেস্কটপ উইজেট আর ট্রেতে টাস্ক: উইজেট আপনার ইভেন্টের নিচে আজকের ও সময় পেরিয়ে যাওয়া টাস্ক দেখায়, আর ট্রে আইকনের তালিকায় আগামীকালের টাস্কও থাকে। সেখান থেকেই টাস্ক সম্পন্ন হিসেবে চিহ্নিত করুন।
+> - সাবটাস্ক: টাস্ক প্যানেলে কোনো টাস্ক খুলে তাতে সাবটাস্ক যোগ করুন, সেটিকে উপরের টাস্কের সাবটাস্ক করুন বা কোনো সাবটাস্ককে আবার তালিকায় বের করে আনুন।
+> - Windows-এ “বিরক্ত করবেন না” চালু থাকলে রিমাইন্ডার শব্দ ছাড়াই আসে, আর চোখে পড়ার মতো রিমাইন্ডার নিঃশব্দে বিজ্ঞপ্তি কেন্দ্রে চলে যায়। তবুও খোলাতে চাইলে ইভেন্টের রিমাইন্ডারের নিচে “‘বিরক্ত করবেন না’ মোডেও মনে করিয়ে দিন” বেছে নিন।
+> - যে মিটিংয়ে আপনার দুটি অ্যাকাউন্ট আমন্ত্রিত, সেটি একবারই দেখা যায় ও একবারই মনে করিয়ে দেয়, আর “যোগ দিন” ইভেন্টের অ্যাকাউন্টে Google Meet খোলে।
 
 ## Screenshots
 
