@@ -31,7 +31,7 @@ export const actionStarted = createEvent();
 /** the bar of an action error is closed */
 export const actionErrorClosed = createEvent();
 /** the failed action went through later: its error is no longer true */
-export const actionRecovered = createEvent<string>();
+export const actionRecovered = createEvent<string[]>();
 
 /** the event is already moved on screen, before Google responds */
 export const eventShifted = createEvent<{ key: string; start: Date; end: Date }>();
@@ -111,7 +111,7 @@ const $eventsError = createStore<string | null>(null)
  *  closed or the user moves to another period. Every failure of one action is kept, each once */
 const $actionErrors = createStore<string[]>([])
   .on(actionFailed, (shown, m) => (shown.includes(m) ? shown : [...shown, m]))
-  .on(actionRecovered, (shown, m) => shown.filter((s) => s !== m))
+  .on(actionRecovered, (shown, gone) => shown.filter((s) => !gone.includes(s)))
   .reset([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
 export const $actionError = $actionErrors.map((errors) => (errors.length ? errors.join(" · ") : null));
 

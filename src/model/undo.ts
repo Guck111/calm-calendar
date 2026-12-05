@@ -11,8 +11,9 @@ import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx
 import { deletedCopies, moveEvent, occurrenceStart, splitRef } from "../shared/api/calendar";
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
+import { $range } from "./view";
 import { logError } from "../shared/lib/log";
-import { $events, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, actionErrorClosed, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -285,9 +286,15 @@ sample({
   target: $leftoverDeletes,
 });
 
-/** the bar's message of each deletion whose last attempt failed */
-const $deleteFailures = createStore<Record<string, string>>({})
-  .on(deleteFx.fail, (failures, { params, error }) => ({ ...failures, [keyOf(params)]: deleteFailure(error) }));
+/** the bar's messages of each deletion whose attempts failed, while the bar can still show them */
+const $deleteFailures = createStore<Record<string, string[]>>({})
+  .on(deleteFx.fail, (failures, { params, error }) => {
+    const key = keyOf(params);
+    const message = deleteFailure(error);
+    const known = failures[key] ?? [];
+    return { ...failures, [key]: known.includes(message) ? known : [...known, message] };
+  })
+  .reset([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
 const failedDeleteWentThrough = sample({
   clock: deleteFx.done,
   source: $deleteFailures,
@@ -297,11 +304,11 @@ const failedDeleteWentThrough = sample({
 $deleteFailures.on(failedDeleteWentThrough, (failures, { key }) =>
   Object.fromEntries(Object.entries(failures).filter(([k]) => k !== key)),
 );
-// the message stays while another deletion still fails with the same words
+// a message stays while another deletion still fails with the same words
 sample({
   clock: failedDeleteWentThrough,
-  filter: ({ key, failures }) => !Object.entries(failures).some(([k, m]) => k !== key && m === failures[key]),
-  fn: ({ key, failures }) => failures[key],
+  fn: ({ key, failures }) =>
+    failures[key].filter((m) => !Object.entries(failures).some(([k, others]) => k !== key && others.includes(m))),
   target: actionRecovered,
 });
 

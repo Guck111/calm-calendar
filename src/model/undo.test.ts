@@ -6,7 +6,7 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 type Change = { draft: EventDraft; scope: Scope };
 import { toCalendarEvent } from "../shared/api/calendar";
 import { deleteClicked, deleteFx, eventMoved, eventOpened, moveFx, scopeChosen } from "./editor";
-import { $events, $actionError, actionFailed, fetchEventsFx, reloadRequested } from "./events";
+import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
 import { $visibility } from "./calendars";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
@@ -445,6 +445,35 @@ describe("deletion is not lost", () => {
     await allSettled(fetchStatusFx, { scope });
     expect(scope.getState($deleteJournal)).toEqual([]);
     expect(scope.getState($actionError)).toBe(moveFailed);
+  });
+
+  it("a deletion that failed twice with different words and then went through takes both out of the bar", async () => {
+    const answers: (AppError | null)[] = [
+      { kind: "network", message: "offline" },
+      { kind: "google", message: "503", status: 503 },
+      { kind: "network", message: "offline", account: "work@example.com" },
+      null,
+    ];
+    const scope = fork({ handlers: [[deleteFx, () => { const a = answers.shift(); return a ? Promise.reject(a) : undefined; }], [persistDeleteFx, () => undefined]] });
+    const change: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" };
+    for (let i = 0; i < 4; i++) await allSettled(deleteFx, { scope, params: change });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it("a failure the bar no longer shows does not keep the same words of a later one there", async () => {
+    const offline: AppError = { kind: "network", message: "offline" };
+    let fail = true;
+    const scope = fork({ handlers: [[deleteFx, () => (fail ? Promise.reject(offline) : undefined)], [persistDeleteFx, () => undefined]] });
+    const change = (id: string): Change => ({ draft: { id, originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" });
+    for (const next of [actionStarted, actionErrorClosed]) {
+      fail = true;
+      await allSettled(deleteFx, { scope, params: change("a") });
+      await allSettled(next, { scope });
+      await allSettled(deleteFx, { scope, params: change("b") });
+      fail = false;
+      await allSettled(deleteFx, { scope, params: change("b") });
+      expect(scope.getState($actionError)).toBeNull();
+    }
   });
 
   it("a copy in an account removed from the app does not hold the deletion back: the rest is sent", async () => {
