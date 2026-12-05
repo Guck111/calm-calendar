@@ -385,6 +385,14 @@
   color: var(--accent-text);
 }
 
+/* the rule of this occurrence can't be changed from here: the fieldset is disabled */
+.custom input:disabled,
+.custom select:disabled,
+.day:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .ends {
   display: flex;
   flex-direction: column;
