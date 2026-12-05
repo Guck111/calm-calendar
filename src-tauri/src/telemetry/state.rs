@@ -70,7 +70,7 @@ impl State {
     }
 
     pub(super) fn batch(&self) -> &[Event] {
-        &self.queue[..self.queue.len().min(MAX_BATCH)]
+        self.queue.get(..self.queue.len().min(MAX_BATCH)).unwrap_or_default()
     }
 
     /// Removes the events that were just sent. While the request was on its way the queue may have been

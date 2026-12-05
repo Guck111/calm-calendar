@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 #[derive(Debug)]
 pub(super) struct Pattern {
     text: &'static str,
-    compiled: OnceLock<regex::Regex>,
+    compiled: OnceLock<Option<regex::Regex>>,
 }
 
 impl Pattern {
@@ -19,8 +19,9 @@ impl Pattern {
 
     pub(super) fn is_match(&self, value: &str) -> bool {
         self.compiled
-            .get_or_init(|| regex::Regex::new(&format!("^(?:{})$", self.text)).expect("the patterns are tested"))
-            .is_match(value)
+            .get_or_init(|| regex::Regex::new(&format!("^(?:{})$", self.text)).ok())
+            .as_ref()
+            .is_some_and(|pattern| pattern.is_match(value))
     }
 }
 
@@ -127,6 +128,13 @@ pub(super) fn listed(values: &[&'static str], value: &str) -> &'static str {
 mod tests {
     use super::*;
     use crate::oauth::SignInStep;
+
+    #[test]
+    fn a_pattern_that_does_not_compile_rejects_every_value() {
+        let broken = Pattern::new("(");
+        assert!(!broken.is_match("("));
+        assert!(!broken.is_match(""));
+    }
 
     #[test]
     fn only_listed_events_and_prop_values_pass() {

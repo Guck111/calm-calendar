@@ -27,10 +27,10 @@ fn usable_key(key: Option<&'static str>) -> Option<&'static str> {
 
 /// What goes into the x-calm-signature header: HMAC-SHA256 of the body under the key, in hex.
 /// The server makes the same check in analytics/src/signature.ts
-fn signature(key: &str, body: &[u8]) -> String {
-    let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).expect("HMAC takes a key of any length");
+fn signature(key: &str, body: &[u8]) -> Option<String> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).ok()?;
     mac.update(body);
-    mac.finalize().into_bytes().iter().map(|byte| format!("{byte:02x}")).collect()
+    Some(mac.finalize().into_bytes().iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// Only the released app sends: a development or test build has another identifier or is a debug build,
@@ -69,7 +69,8 @@ pub(super) fn build_sends(app: &AppHandle) -> bool {
 
 /// Sends the queue batch by batch. false — the server could not be reached, try again sooner
 pub(super) async fn flush(app: &AppHandle) -> bool {
-    let telemetry = app.state::<Telemetry>();
+    let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
+    let Some(http) = &telemetry.http else { return true };
     let Some(key) = stats_key() else { return true };
     loop {
         if !enabled(app) {
@@ -79,12 +80,12 @@ pub(super) async fn flush(app: &AppHandle) -> bool {
             Ok(state) if !state.batch().is_empty() => (state.body().to_string().into_bytes(), state.batch().to_vec()),
             _ => return true,
         };
+        let Some(signed) = signature(key, &body) else { return true };
         // the exact bytes that are signed are the bytes that are sent
-        let request = telemetry
-            .http
+        let request = http
             .post(ENDPOINT)
             .header("content-type", "application/json")
-            .header("x-calm-signature", signature(key, &body))
+            .header("x-calm-signature", signed)
             .body(body);
         let status = match request.send().await {
             Ok(response) => response.status().as_u16(),
@@ -125,12 +126,12 @@ mod tests {
     fn a_batch_is_signed_with_hmac_sha256_in_hex_as_the_server_checks_it() {
         // the well-known test vector; the server checks the same one (analytics/test/ingest.test.ts)
         assert_eq!(
-            signature("key", b"The quick brown fox jumps over the lazy dog"),
-            "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
+            signature("key", b"The quick brown fox jumps over the lazy dog").as_deref(),
+            Some("f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8")
         );
         assert_ne!(signature("kez", b"The quick brown fox jumps over the lazy dog"), signature("key", b"The quick brown fox jumps over the lazy dog"));
         assert_ne!(signature("key", b"the quick brown fox jumps over the lazy dog"), signature("key", b"The quick brown fox jumps over the lazy dog"));
-        assert_eq!(signature("key", b"").len(), 64);
+        assert_eq!(signature("key", b"").map(|hex| hex.len()), Some(64));
     }
 
     #[test]

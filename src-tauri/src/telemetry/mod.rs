@@ -13,6 +13,21 @@
 //! An install that updated from a version without statistics sends nothing until its owner has answered
 //! the notice in the main window: the first-start card that tells about statistics is long closed there.
 
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::string_slice,
+    clippy::unreachable,
+    clippy::todo,
+    clippy::unimplemented
+)]
+#![cfg_attr(
+    test,
+    allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::string_slice)
+)]
+
 mod catalog;
 mod failures;
 mod sender;
@@ -73,7 +88,7 @@ struct Telemetry {
     notice_pending: AtomicBool,
     /// the worker stopped and that is in the log already
     worker_gone: AtomicBool,
-    http: reqwest::Client,
+    http: Option<reqwest::Client>,
     /// the same for every event of this run, so worked out once at start
     version: String,
     os: String,
@@ -366,7 +381,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         // the events go to one address only: a redirect is not followed, the batch waits instead
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .expect("HTTP client");
+        .ok();
     let _ = APP.set(app.clone());
     let (mailbox, worker) = mpsc::channel(MAILBOX);
     app.manage(Telemetry {
