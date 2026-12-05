@@ -9,7 +9,7 @@ import { freeSlots } from "../shared/lib/free";
 import { expandIcs, parseIcs } from "../shared/lib/ics";
 import { eventsForDay, layoutDay } from "../shared/lib/layout";
 import { parseQuick, quickToDraft } from "../shared/lib/quick";
-import { $month, $status, fetchCalendarsFx, fetchMonthFx, minuteTicked, monthShifted } from "../widget/model";
+import { $month, $status, fetchCalendarsFx, fetchMonthFx, minuteTicked, monthShifted, scheduleShown } from "../widget/model";
 
 const WARSAW = "Europe/Warsaw";
 const NEW_YORK = "America/New_York";
@@ -131,6 +131,7 @@ describe("calendar DST regressions", () => {
       values: [[$status, statuses]],
       handlers: [[fetchCalendarsFx, loadCalendars], [fetchMonthFx, loadMonth]],
     });
+    await allSettled(scheduleShown, { scope });
     const today = startOfDay(new Date());
     const tick = (date: Date) => allSettled(minuteTicked, { scope, params: date });
 
