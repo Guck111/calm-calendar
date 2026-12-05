@@ -1,0 +1,209 @@
+//! Every event the app sends and the values its props may have: whatever is not on these lists never leaves
+
+use crate::{desktop, quick, settings};
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+/// A whole value that matches the pattern: digits and names of our own files, never free text.
+/// Compiled once, on its first use
+#[derive(Debug)]
+pub(super) struct Pattern {
+    text: &'static str,
+    compiled: OnceLock<regex::Regex>,
+}
+
+impl Pattern {
+    const fn new(text: &'static str) -> Self {
+        Self { text, compiled: OnceLock::new() }
+    }
+
+    pub(super) fn is_match(&self, value: &str) -> bool {
+        self.compiled
+            .get_or_init(|| regex::Regex::new(&format!("^(?:{})$", self.text)).expect("the patterns are tested"))
+            .is_match(value)
+    }
+}
+
+/// The values a prop may have
+#[derive(Clone, Copy, Debug)]
+enum Allowed {
+    Listed(&'static [&'static str]),
+    Matching(&'static Pattern),
+}
+use Allowed::{Listed, Matching};
+
+impl Allowed {
+    fn allows(self, value: &str) -> bool {
+        match self {
+            Listed(values) => values.contains(&value),
+            Matching(pattern) => pattern.is_match(value),
+        }
+    }
+}
+
+/// A prop of an event and the values it may have
+type Prop = (&'static str, Allowed);
+
+/// What failed: a Google request by what it did (google_op), or an operation of the app itself
+pub(super) const ERROR_OPS: &[&str] = &[
+    "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",
+    "event_move", "free_busy", "task_lists", "tasks_list", "task_create", "task_update", "task_delete", "file_share",
+    "file_update", "google_other", "drive_upload", "reminder_sound",
+];
+/// Error::kind without not_signed_in and cancelled: those are part of normal use and are not sent
+const ERROR_KINDS: &[&str] = &[
+    "not_configured", "denied", "timeout", "missing_scope", "no_access", "file_too_large", "unsupported_file", "google",
+    "network", "other",
+];
+pub(super) const ERROR_STATUSES: &[&str] = &["none", "400", "401", "403", "404", "409", "410", "412", "413", "429", "500", "502", "503", "other"];
+/// Google's codes for a refusal: of its APIs, then of its sign-in server. Another code goes as "other"
+pub(super) const ERROR_REASONS: &[&str] = &[
+    "badRequest", "invalid", "required", "invalidParameter", "timeRangeEmpty", "authError", "forbidden",
+    "forbiddenForNonOrganizer", "requiredAccessLevel", "dailyLimitExceeded",
+    "userRateLimitExceeded", "rateLimitExceeded", "quotaExceeded", "storageQuotaExceeded", "notFound", "deleted",
+    "duplicate", "conflict", "conditionNotMet", "backendError", "internalError", "RATE_LIMIT_EXCEEDED", "invalid_client",
+    "unauthorized_client", "invalid_request", "server_error", "temporarily_unavailable", "none", "other",
+];
+
+/// Where a panic happened: a file of this crate, of a crate from crates.io or of the standard library, and its line
+pub(super) static PLACE: Pattern = Pattern::new(r"other|(?:src|[a-z0-9_-]{1,64}-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}/src|library/[a-z_]{1,16}/src)(?:/[A-Za-z0-9_]{1,64}){1,8}\.rs:[1-9][0-9]{0,5}");
+/// Up to three frames of a window error's stack: a script file of the app and the line and column in it
+pub(super) static FRAMES: Pattern = Pattern::new(r"none|[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}(?:,[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}){0,2}");
+/// How many times a crash happened that day
+static COUNT: Pattern = Pattern::new(r"[1-9][0-9]{0,5}");
+pub(super) const MAX_COUNT: u32 = 999_999;
+/// The built-in error types of JavaScript; any other goes as "other"
+pub(super) const WINDOW_ERROR_TYPES: &[&str] =
+    &["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError", "other"];
+pub(super) const WINDOWS: &[&str] = &[desktop::MAIN, desktop::WIDGET, desktop::ALERT, desktop::AGENDA, quick::QUICK, settings::SETTINGS, "other"];
+
+/// Every event the app sends, with the props it must carry and their values.
+/// The same list is in analytics/src/events.ts: the server drops whatever is not on it
+static EVENTS: [(&str, &[Prop]); 13] = [
+    ("app_started", &[]),
+    ("first_launch", &[]),
+    ("sign_in_started", &[]),
+    ("sign_in_step", &[("step", Listed(&["browser_opened", "page_reopened", "code_received"]))]),
+    ("sign_in_ok", &[]),
+    ("sign_in_failed", &[("kind", Listed(&["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"]))]),
+    ("event_created", &[("via", Listed(&["form", "quick_add"]))]),
+    ("widget_on", &[]),
+    ("alert_shown", &[]),
+    ("settings_changed", &[("key", Listed(&["style", "language", "widget"]))]),
+    (
+        "error",
+        &[("op", Listed(ERROR_OPS)), ("kind", Listed(ERROR_KINDS)), ("status", Listed(ERROR_STATUSES)), ("reason", Listed(ERROR_REASONS))],
+    ),
+    ("panic", &[("place", Matching(&PLACE)), ("count", Matching(&COUNT))]),
+    (
+        "window_error",
+        &[("type", Listed(WINDOW_ERROR_TYPES)), ("window", Listed(WINDOWS)), ("frames", Matching(&FRAMES)), ("count", Matching(&COUNT))],
+    ),
+];
+/// Events that go once a UTC day with the number of times they happened
+pub(super) const CRASHES: [&str; 2] = ["panic", "window_error"];
+
+pub(super) type Props = BTreeMap<String, String>;
+
+/// The props an event carries. None — the event is not on the list, or one of its props is missing or has a value
+/// that is not on the list
+pub(super) fn clean(name: &str, props: &[(&str, &str)]) -> Option<Props> {
+    let (_, allowed) = EVENTS.iter().find(|(known, _)| *known == name)?;
+    allowed
+        .iter()
+        .map(|(key, values)| {
+            let value = props.iter().find(|(k, _)| k == key).map(|(_, v)| *v)?;
+            values.allows(value).then(|| ((*key).to_owned(), value.to_owned()))
+        })
+        .collect()
+}
+
+/// The value as it is on the list, or "other"
+pub(super) fn listed(values: &[&'static str], value: &str) -> &'static str {
+    values.iter().find(|listed| **listed == value).copied().unwrap_or("other")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::oauth::SignInStep;
+
+    #[test]
+    fn only_listed_events_and_prop_values_pass() {
+        assert_eq!(clean("app_started", &[]), Some(Props::new()));
+        assert_eq!(clean("calendar_opened", &[]), None);
+        assert_eq!(clean("", &[]), None);
+        assert_eq!(clean("event_created", &[("via", "quick_add")]), Some(Props::from([("via".into(), "quick_add".into())])));
+        assert_eq!(clean("event_created", &[("via", "Dentist at 5")]), None);
+        assert_eq!(clean("event_created", &[]), None);
+        assert_eq!(clean("event_created", &[("kind", "form")]), None);
+        assert_eq!(clean("settings_changed", &[("key", "style")]).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn props_that_are_not_on_the_list_are_dropped() {
+        assert_eq!(clean("app_started", &[("email", "me@gmail.com")]), Some(Props::new()));
+        assert_eq!(
+            clean("sign_in_failed", &[("email", "me@gmail.com"), ("kind", "network")]),
+            Some(Props::from([("kind".into(), "network".into())]))
+        );
+    }
+
+    #[test]
+    fn the_server_knows_every_event_and_value_the_app_sends() {
+        let server = include_str!("../../../analytics/src/events.ts");
+        let list = server.split("export const EVENTS").nth(1).unwrap().split("\n};").next().unwrap();
+        let compact: String = list.chars().filter(|c| !c.is_whitespace()).collect::<String>().replace(",]", "]").replace(",}", "}");
+        for (name, props) in EVENTS {
+            let listed = props
+                .iter()
+                .map(|(key, allowed)| match allowed {
+                    Listed(values) => format!("{key}:[{}]", values.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(",")),
+                    Matching(pattern) => format!("{key}:matching(String.raw`{}`)", pattern.text),
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            assert!(compact.contains(&format!("{name}:{{{listed}}}")), "{name}");
+        }
+        let names = list.lines().filter(|line| line.starts_with("  ") && !line.starts_with("   ") && line.contains(": {")).count();
+        assert_eq!(names, EVENTS.len(), "the server lists other events");
+    }
+
+    #[test]
+    fn an_error_event_with_a_free_text_value_is_not_sent() {
+        let props = [("op", "events_list"), ("kind", "google"), ("status", "403"), ("reason", "rateLimitExceeded")];
+        assert!(clean("error", &props).is_some());
+        for at in 0..4 {
+            let mut broken = props;
+            broken[at].1 = "me@gmail.com";
+            assert_eq!(clean("error", &broken), None, "{}", broken[at].0);
+        }
+        assert_eq!(clean("error", &props[..3]), None);
+    }
+
+    #[test]
+    fn free_form_values_pass_only_when_they_match_the_same_patterns_as_on_the_server() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../analytics/test/crash-values.json")).unwrap();
+        for (prop, allowed) in [("place", &PLACE), ("frames", &FRAMES), ("count", &COUNT)] {
+            for value in fixture[prop]["valid"].as_array().unwrap() {
+                assert!(allowed.is_match(value.as_str().unwrap()), "{prop}: {value}");
+            }
+            for value in fixture[prop]["invalid"].as_array().unwrap() {
+                assert!(!allowed.is_match(value.as_str().unwrap()), "{prop}: {value}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_sign_in_step_is_recorded_by_its_name() {
+        let steps = [
+            (SignInStep::BrowserOpened, "browser_opened"),
+            (SignInStep::PageReopened, "page_reopened"),
+            (SignInStep::CodeReceived, "code_received"),
+        ];
+        for (step, name) in steps {
+            assert_eq!(clean("sign_in_step", &[("step", step.code())]), Some(Props::from([("step".into(), name.into())])));
+        }
+        assert_eq!(clean("sign_in_step", &[("step", "me@gmail.com")]), None);
+    }
+}

@@ -1,0 +1,231 @@
+//! Errors and crashes, by codes from fixed lists and places in our own code, never by their text
+
+use super::catalog::{ERROR_REASONS, ERROR_STATUSES, FRAMES, PLACE, WINDOW_ERROR_TYPES, WINDOWS, listed};
+use crate::error::Error;
+use crate::logging;
+
+/// What a failed Google request did, by its method and the shape of its path without ids
+pub(super) fn google_op(method: &str, path: &str) -> &'static str {
+    let method = method.to_ascii_uppercase();
+    match (method.as_str(), logging::path_shape(path).as_str()) {
+        ("GET", "calendar/v3/users/me/calendarList") => "calendar_list",
+        ("GET", "calendar/v3/calendars/…/events") => "events_list",
+        ("POST", "calendar/v3/calendars/…/events") => "event_create",
+        ("GET", "calendar/v3/calendars/…/events/…") => "event_get",
+        ("PATCH", "calendar/v3/calendars/…/events/…") => "event_update",
+        ("DELETE", "calendar/v3/calendars/…/events/…") => "event_delete",
+        ("GET", "calendar/v3/calendars/…/events/…/instances") => "event_instances",
+        ("POST", "calendar/v3/calendars/…/events/…/move") => "event_move",
+        ("POST", "calendar/v3/freeBusy") => "free_busy",
+        ("GET", "tasks/v1/users/@me/lists") => "task_lists",
+        ("GET", "tasks/v1/lists/…/tasks") => "tasks_list",
+        ("POST", "tasks/v1/lists/…/tasks") => "task_create",
+        ("PATCH", "tasks/v1/lists/…/tasks/…") => "task_update",
+        ("DELETE", "tasks/v1/lists/…/tasks/…") => "task_delete",
+        ("POST", "drive/v3/files/…/permissions") => "file_share",
+        ("PATCH", "drive/v3/files/…") => "file_update",
+        _ => "google_other",
+    }
+}
+
+/// The props of the error event: codes from fixed lists, never the text of the error.
+/// None — a failure that is part of normal use: the sign-in expired or the person cancelled
+pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static str, &'static str); 4]> {
+    if matches!(error, Error::NotSignedIn | Error::Cancelled) {
+        return None;
+    }
+    let (status, reason) = match error {
+        Error::Google { status, reason, .. } => {
+            (listed(ERROR_STATUSES, &status.to_string()), reason.as_deref().map_or("none", |r| listed(ERROR_REASONS, r)))
+        }
+        _ => ("none", "none"),
+    };
+    Some([("op", op), ("kind", error.kind()), ("status", status), ("reason", reason)])
+}
+
+/// The file of a panic relative to its crate, and its line. A path outside our sources, crates.io and the standard
+/// library could carry the name of a folder of the person: it goes as "other"
+pub(super) fn panic_place(file: &str, line: u32) -> String {
+    let file = file.replace('\\', "/");
+    let relative = if file.starts_with("src/") {
+        Some(file.as_str())
+    } else if let Some((_, rest)) = file.split_once("/registry/src/") {
+        rest.split_once('/').map(|(_index, krate)| krate)
+    } else if let Some(rest) = file.strip_prefix("/rustc/") {
+        rest.find("/library/").map(|at| &rest[at + 1..])
+    } else {
+        None
+    };
+    relative.map(|path| format!("{path}:{line}")).filter(|place| PLACE.is_match(place)).unwrap_or_else(|| "other".into())
+}
+
+/// The props of a window error without its count: the type and the window from their lists, the frames only when
+/// they are positions in the app's script files
+pub(super) fn window_error_props<'a>(window: &str, kind: &str, frames: &'a str) -> [(&'static str, &'a str); 3] {
+    let frames = if FRAMES.is_match(frames) { frames } else { "none" };
+    [("type", listed(WINDOW_ERROR_TYPES, kind)), ("window", listed(WINDOWS, window)), ("frames", frames)]
+}
+
+/// Why a sign-in did not end with an account: the value of sign_in_failed.kind
+pub(super) fn sign_in_failure(error: &Error) -> &'static str {
+    match error {
+        Error::Cancelled => "cancelled",
+        Error::Timeout => "timeout",
+        Error::Denied(_) => "denied",
+        Error::MissingScope => "missing_scope",
+        Error::Google { .. } => "google_error",
+        Error::Network(_) => "network",
+        _ => "other",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::telemetry::catalog::{ERROR_OPS, Props, clean};
+
+    #[test]
+    fn a_failed_google_request_is_named_by_what_it_did_without_any_id() {
+        let cases = [
+            ("GET", "/calendar/v3/users/me/calendarList", "calendar_list"),
+            ("GET", "/calendar/v3/calendars/me%40gmail.com/events", "events_list"),
+            ("POST", "/calendar/v3/calendars/primary/events", "event_create"),
+            ("GET", "/calendar/v3/calendars/primary/events/abc", "event_get"),
+            ("PATCH", "/calendar/v3/calendars/primary/events/abc", "event_update"),
+            ("DELETE", "/calendar/v3/calendars/primary/events/abc", "event_delete"),
+            ("GET", "/calendar/v3/calendars/primary/events/abc/instances", "event_instances"),
+            ("POST", "/calendar/v3/calendars/primary/events/abc/move", "event_move"),
+            ("POST", "/calendar/v3/freeBusy", "free_busy"),
+            ("GET", "/tasks/v1/users/@me/lists", "task_lists"),
+            ("GET", "/tasks/v1/lists/MTIz/tasks", "tasks_list"),
+            ("POST", "/tasks/v1/lists/MTIz/tasks", "task_create"),
+            ("PATCH", "/tasks/v1/lists/MTIz/tasks/abc", "task_update"),
+            ("DELETE", "/tasks/v1/lists/MTIz/tasks/abc", "task_delete"),
+            ("POST", "/drive/v3/files/1AbC/permissions", "file_share"),
+            ("PATCH", "/drive/v3/files/1AbC", "file_update"),
+            ("get", "/calendar/v3/calendars/primary/events", "events_list"),
+            ("DELETE", "/calendar/v3/users/me/calendarList", "google_other"),
+            ("POST", "/tasks/v1/lists/MTIz/clear", "google_other"),
+            ("GET", "/calendar/v3/calendars/me@gmail.com/acl", "google_other"),
+        ];
+        for (method, path, op) in cases {
+            assert_eq!(google_op(method, path), op, "{method} {path}");
+            assert!(ERROR_OPS.contains(&op), "{op}");
+        }
+    }
+
+    #[test]
+    fn a_failed_operation_is_recorded_by_codes_from_fixed_lists_and_never_by_its_text() {
+        let google = |status, reason: Option<&str>| Error::Google {
+            status,
+            message: "me@gmail.com: Dentist at 5".into(),
+            reason: reason.map(str::to_owned),
+        };
+        let cases = [
+            (google(403, Some("rateLimitExceeded")), ["events_list", "google", "403", "rateLimitExceeded"]),
+            (google(429, Some("RATE_LIMIT_EXCEEDED")), ["events_list", "google", "429", "RATE_LIMIT_EXCEEDED"]),
+            (google(404, None), ["events_list", "google", "404", "none"]),
+            (google(418, Some("me@gmail.com")), ["events_list", "google", "other", "other"]),
+            (Error::Network("dns error: me@gmail.com".into()), ["events_list", "network", "none", "none"]),
+            (Error::NoAccess, ["events_list", "no_access", "none", "none"]),
+            (Error::Other(r"C:\Users\Arseni\a.wav".into()), ["events_list", "other", "none", "none"]),
+        ];
+        for (error, [op, kind, status, reason]) in cases {
+            let props = error_props("events_list", &error).unwrap();
+            assert_eq!(props, [("op", op), ("kind", kind), ("status", status), ("reason", reason)], "{error:?}");
+            assert_eq!(clean("error", &props).map(|p| p.len()), Some(4), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn every_kind_status_and_reason_the_app_gives_is_on_the_list() {
+        for error in [
+            Error::NotConfigured,
+            Error::Denied("x".into()),
+            Error::Timeout,
+            Error::MissingScope,
+            Error::NoAccess,
+            Error::FileTooLarge,
+            Error::UnsupportedFile,
+            Error::Network("x".into()),
+            Error::Other("x".into()),
+        ] {
+            assert!(clean("error", &error_props("drive_upload", &error).unwrap()).is_some(), "{error:?}");
+        }
+        for status in [400, 401, 403, 404, 409, 410, 412, 413, 429, 500, 502, 503] {
+            let error = Error::Google { status, message: String::new(), reason: None };
+            assert_eq!(error_props("reminder_sound", &error).unwrap()[2], ("status", status.to_string().as_str()));
+        }
+        for reason in ERROR_REASONS {
+            let error = Error::Google { status: 400, message: String::new(), reason: Some((*reason).into()) };
+            assert_eq!(error_props("file_share", &error).unwrap()[3], ("reason", *reason));
+        }
+    }
+
+    #[test]
+    fn a_sign_in_that_expired_or_was_cancelled_is_not_an_error() {
+        assert_eq!(error_props("events_list", &Error::NotSignedIn), None);
+        assert_eq!(error_props("drive_upload", &Error::Cancelled), None);
+    }
+
+    #[test]
+    fn a_panic_is_placed_by_its_file_relative_to_the_crate_and_its_line() {
+        let cases = [
+            (r"src\sync.rs", 214, "src/sync.rs:214"),
+            ("src/google/client.rs", 9, "src/google/client.rs:9"),
+            (r"C:\Users\Arseni\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tokio-1.48.0\src\runtime\park.rs", 12, "tokio-1.48.0/src/runtime/park.rs:12"),
+            ("/rustc/90b35a6239c3d8bdabc530a6a0816f7ff89a0aaf/library/core/src/option.rs", 2011, "library/core/src/option.rs:2011"),
+            (r"C:\Users\Arseni\projects\calm\src\sync.rs", 1, "other"),
+            (r"C:\Users\Arseni\.cargo\git\checkouts\tray-1a2b\3c4d\src\lib.rs", 1, "other"),
+            ("src/sync.rs", 0, "other"),
+            ("src/Dentist at 5.rs", 3, "other"),
+            ("", 1, "other"),
+        ];
+        for (file, line, place) in cases {
+            assert_eq!(panic_place(file, line), place, "{file}:{line}");
+            assert!(clean("panic", &[("place", &panic_place(file, line)), ("count", "1")]).is_some(), "{file}");
+        }
+    }
+
+    #[test]
+    fn a_panic_in_this_crate_is_placed_in_its_sources() {
+        let here = std::panic::Location::caller();
+        assert_eq!(panic_place(here.file(), here.line()), format!("src/telemetry/failures.rs:{}", here.line()));
+    }
+
+    #[test]
+    fn a_window_error_is_recorded_by_type_window_and_bundle_frames_from_fixed_lists() {
+        let frames = "index-B1a2.js:1:2345,index-B1a2.js:1:99";
+        assert_eq!(window_error_props("widget", "TypeError", frames), [("type", "TypeError"), ("window", "widget"), ("frames", frames)]);
+        assert_eq!(
+            window_error_props("me@gmail.com", "Cannot read properties of undefined", "index.js:1:2 me@gmail.com"),
+            [("type", "other"), ("window", "other"), ("frames", "none")]
+        );
+        for window in [crate::desktop::MAIN, crate::desktop::WIDGET, crate::desktop::ALERT, crate::desktop::AGENDA, crate::quick::QUICK, crate::settings::SETTINGS] {
+            assert_eq!(window_error_props(window, "Error", "none")[1], ("window", window));
+        }
+        for kind in WINDOW_ERROR_TYPES {
+            let mut props = window_error_props("main", kind, "none").to_vec();
+            props.push(("count", "1"));
+            assert!(clean("window_error", &props).is_some(), "{kind}");
+        }
+    }
+
+    #[test]
+    fn a_failed_sign_in_is_recorded_by_kind_without_the_error_text() {
+        let failures = [
+            (Error::Cancelled, "cancelled"),
+            (Error::Timeout, "timeout"),
+            (Error::Denied("access_denied".into()), "denied"),
+            (Error::MissingScope, "missing_scope"),
+            (Error::Google { status: 400, message: "me@gmail.com is not allowed".into(), reason: None }, "google_error"),
+            (Error::Network("dns".into()), "network"),
+            (Error::NotConfigured, "other"),
+            (Error::Other("Google did not return a refresh token".into()), "other"),
+        ];
+        for (error, kind) in failures {
+            assert_eq!(sign_in_failure(&error), kind);
+            assert_eq!(clean("sign_in_failed", &[("kind", sign_in_failure(&error))]), Some(Props::from([("kind".into(), kind.into())])));
+        }
+    }
+}

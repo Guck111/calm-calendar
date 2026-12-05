@@ -1,6 +1,6 @@
 // A notice for people who updated from a version without usage statistics. The first-start card that tells
 // about statistics is long closed for them, so the app sends nothing until they answer here: "OK" keeps
-// statistics on, "Turn off" turns them off. Rust decides whether the notice is due (src-tauri/src/telemetry.rs).
+// statistics on, "Turn off" turns them off. Rust decides whether the notice is due (src-tauri/src/telemetry/).
 import { createEffect, createEvent, createStore, sample } from "effector";
 import { logError } from "../shared/lib/log";
 import { answerStatsNotice, readStatsNotice, setUsageStats } from "../shared/lib/track";

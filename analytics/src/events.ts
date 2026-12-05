@@ -8,7 +8,7 @@ export const MAX_BATCH = 50;
 type Allowed = readonly string[] | RegExp;
 
 /** A free-form prop: digits and names of our own files only, never free text. The app checks its values against the
- *  same pattern (src-tauri/src/telemetry.rs) */
+ *  same pattern (src-tauri/src/telemetry/catalog.rs) */
 const matching = (pattern: string): RegExp => new RegExp(`^(?:${pattern})$`);
 
 /** Every event the app may send, with the props it may carry and their allowed values */

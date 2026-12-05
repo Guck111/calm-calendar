@@ -185,7 +185,8 @@ src-tauri/src/
   config.rs     OAuth client, account, widget and app settings
   desktop.rs    windows, tray, autostart, glass effect
   reminders.rs  reminder schedule and Windows notifications
-  telemetry.rs  anonymous usage statistics: install id, queue, sending
+  telemetry/    anonymous usage statistics: the list of events (catalog), install id and queue (state),
+                errors and crashes (failures), sending (sender)
 analytics/      the statistics service: a Cloudflare Worker with a D1 database and the dashboard page
 assets/
   icon.png      source for the app icons (npx tauri icon assets/icon.png)
