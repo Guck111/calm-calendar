@@ -48,9 +48,9 @@ export const pt: Dict = {
     calendarsFailed: (names: string) => `Não foi possível carregar as agendas: ${names}`,
     moveFailed: (message: string) => `Não foi possível mover o evento: ${message}`,
     changeFailed: (message: string) => `Não foi possível alterar o evento: ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `O evento foi salvo, mas as cópias em ${list} mantiveram a configuração anterior de “Lembrar mesmo no modo ‘Não incomodar’”: ${message}`
         : `O evento foi salvo, mas a cópia em ${list} manteve a configuração anterior de “Lembrar mesmo no modo ‘Não incomodar’”: ${message}`;
     },
@@ -271,6 +271,7 @@ export const pt: Dict = {
     nothing: "Nada encontrado",
     failed: (message: string) => `Não foi possível pesquisar: ${message}`,
     partial: (names: string) => `Algumas agendas não responderam: ${names}`,
+    cut: "Muitos resultados: os eventos posteriores não são mostrados. Refine a pesquisa.",
   },
   settings: {
     theme: "Tema",

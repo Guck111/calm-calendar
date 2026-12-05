@@ -682,14 +682,13 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
       if (account === "work@x") throw { kind: "network", message: "Can't reach Google" };
       return {};
     });
-    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual({
-      accounts: ["work@x"],
-      errors: [{ kind: "network", message: "Can't reach Google" }],
-    });
+    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual([
+      { account: "work@x", error: { kind: "network", message: "Can't reach Google" } },
+    ]);
     expect(googleRequest.mock.calls.filter(([account]) => account === ME).map(([, method]) => method)).toEqual(["PATCH"]);
   });
 
-  it("every account whose copy failed is named once, with every error, while the other copies are marked", async () => {
+  it("every copy that failed comes back with its account and error, while the other copies are marked", async () => {
     const copies = [
       ...alsoIn,
       { calendarId: calendarRef("work@x", "team"), id: "t1" },
@@ -703,10 +702,11 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
       if (account === "club@x") throw expired;
       return {};
     });
-    await expect(saveEditedEvent({ ...saved({ alsoIn: copies }), remindInQuiet: true })).resolves.toEqual({
-      accounts: ["work@x", "club@x"],
-      errors: [offline, offline, expired],
-    });
+    await expect(saveEditedEvent({ ...saved({ alsoIn: copies }), remindInQuiet: true })).resolves.toEqual([
+      { account: "work@x", error: offline },
+      { account: "work@x", error: offline },
+      { account: "club@x", error: expired },
+    ]);
     expect(googleRequest.mock.calls.filter(([account]) => account === "home@x").map(([, method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/h1`]]);
   });
 

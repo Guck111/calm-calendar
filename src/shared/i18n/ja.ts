@@ -252,6 +252,7 @@ export const ja: Dict = {
     nothing: "見つかりませんでした",
     failed: (message: string) => `検索できませんでした: ${message}`,
     partial: (names: string) => `応答しなかったカレンダー: ${names}`,
+    cut: "一致する予定が多すぎるため、後の予定は表示されていません。検索語を絞り込んでください。",
   },
   settings: {
     theme: "テーマ",

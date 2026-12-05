@@ -330,23 +330,33 @@ export const listEvents = async (calendarId: string, range: DateRange): Promise<
 };
 
 const SEARCH_SPAN_DAYS = 730;
-const SEARCH_LIMIT = 50;
+const SEARCH_LIMIT = 2500;
+const SEARCH_PAGES = 10;
+
+/** completeBefore: the search stopped with more matches at Google, the ones from this start on may be missing */
+export type Found = { events: CalendarEvent[]; completeBefore?: Date };
 
 /** Search by title, description and location — done by Google, two years in both directions */
-export const searchEvents = async (calendarId: string, query: string, now: Date): Promise<CalendarEvent[]> => {
-  if (splitRef(calendarId).account === FEED_ACCOUNT) {
-    const range = { start: addDays(now, -SEARCH_SPAN_DAYS), end: addDays(now, SEARCH_SPAN_DAYS) };
-    return searchFeedEvents(calendarId, query, range, SEARCH_LIMIT);
-  }
-  const page = await api<Page<RawEvent>>(calendarId, "GET", "", {
+export const searchEvents = async (calendarId: string, query: string, now: Date): Promise<Found> => {
+  const range = { start: addDays(now, -SEARCH_SPAN_DAYS), end: addDays(now, SEARCH_SPAN_DAYS) };
+  if (splitRef(calendarId).account === FEED_ACCOUNT) return { events: await searchFeedEvents(calendarId, query, range, SEARCH_LIMIT) };
+  const asked = {
     q: query,
     singleEvents: "true",
     orderBy: "startTime",
-    timeMin: addDays(now, -SEARCH_SPAN_DAYS).toISOString(),
-    timeMax: addDays(now, SEARCH_SPAN_DAYS).toISOString(),
+    timeMin: range.start.toISOString(),
+    timeMax: range.end.toISOString(),
     maxResults: String(SEARCH_LIMIT),
-  });
-  return (page.items ?? []).flatMap((e) => toCalendarEvent(calendarId, e, page.timeZone) ?? []);
+  };
+  const events: CalendarEvent[] = [];
+  let pageToken: string | undefined;
+  for (let pages = 0; pages < SEARCH_PAGES && events.length < SEARCH_LIMIT; pages++) {
+    const page = await api<Page<RawEvent>>(calendarId, "GET", "", pageToken ? { ...asked, pageToken } : asked);
+    events.push(...(page.items ?? []).flatMap((e) => toCalendarEvent(calendarId, e, page.timeZone) ?? []));
+    pageToken = page.nextPageToken;
+    if (!pageToken) return { events };
+  }
+  return { events, completeBefore: events.at(-1)?.start ?? range.start };
 };
 
 /** Nearest upcoming first, then past ones from newest to oldest */
@@ -642,12 +652,12 @@ export const savedInQuiet = (draft: EventDraft): boolean =>
   draft.baseline?.extendedProperties?.includes(`"${REMIND_IN_QUIET_KEY}":"1"`) ?? false;
 
 /** copies of a meeting the changed Do not disturb mark did not reach: their accounts and the error of each copy */
-export type CopiesNotMarked = { accounts: string[]; errors: AppError[] };
+export type CopyNotMarked = { account: string; error: AppError };
 
 /** A changed Do not disturb mark goes to the copies of the meeting in other accounts too, the ones that can be
  *  changed: any marked copy reminds. "This and following" from the first occurrence marks the whole series of a
  *  copy. The mark is private: guests get no email. A copy that fails does not stop the others */
-const markCopies = async (draft: EventDraft, scope: Scope): Promise<CopiesNotMarked | undefined> => {
+const markCopies = async (draft: EventDraft, scope: Scope): Promise<CopyNotMarked[] | undefined> => {
   if (draft.remindInQuiet === undefined || draft.remindInQuiet === savedInQuiet(draft)) return undefined;
   const body = { extendedProperties: { private: { [REMIND_IN_QUIET_KEY]: draft.remindInQuiet ? "1" : "0" } } };
   const copies = (draft.alsoIn ?? []).filter((c) => !c.readOnly);
@@ -660,8 +670,7 @@ const markCopies = async (draft: EventDraft, scope: Scope): Promise<CopiesNotMar
     const r = settled[i];
     return r.status === "rejected" ? [{ account: splitRef(c.calendarId).account, error: r.reason as AppError }] : [];
   });
-  if (!failed.length) return undefined;
-  return { accounts: [...new Set(failed.map((f) => f.account))], errors: failed.map((f) => f.error) };
+  return failed.length ? failed : undefined;
 };
 
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
@@ -671,7 +680,7 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
 /** The form's save: the event, then its changed mark goes to the other copies of the meeting. A copy that could not be
  *  marked does not undo the save: it is returned, not thrown. A new series started by "This and following" is
  *  no longer the meeting of the other copies, so they are left alone */
-export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<CopiesNotMarked | undefined> => {
+export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<CopyNotMarked[] | undefined> => {
   const newSeries = await saveShown(draft, scope);
   return newSeries ? undefined : markCopies(draft, scope);
 };

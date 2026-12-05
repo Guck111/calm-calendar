@@ -63,9 +63,9 @@ export const ar: Dict = {
     calendarsFailed: (names: string) => `تعذّر تحميل التقويمات: ${names}`,
     moveFailed: (message: string) => `تعذّر نقل الحدث: ${message}`,
     changeFailed: (message: string) => `تعذّر تغيير الحدث: ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `تم حفظ الحدث، لكن نسخه في ${list} احتفظت بالإعداد السابق لـ«التذكير حتى في وضع “ممنوع الإزعاج”»: ${message}`
         : `تم حفظ الحدث، لكن نسخته في ${list} احتفظت بالإعداد السابق لـ«التذكير حتى في وضع “ممنوع الإزعاج”»: ${message}`;
     },
@@ -282,6 +282,7 @@ export const ar: Dict = {
     nothing: "لم يُعثر على شيء",
     failed: (message: string) => `تعذّر البحث: ${message}`,
     partial: (names: string) => `لم تستجب بعض التقويمات: ${names}`,
+    cut: "نتائج كثيرة جدًا: لا تُعرض الأحداث اللاحقة. حدّد بحثك أكثر.",
   },
   settings: {
     theme: "السمة",

@@ -71,9 +71,9 @@ export const be: Dict = {
     calendarsFailed: (names: string) => `Не загрузіліся календары: ${names}`,
     moveFailed: (message: string) => `Не ўдалося перанесці падзею: ${message}`,
     changeFailed: (message: string) => `Не ўдалося змяніць падзею: ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `Падзея захавана, але копіі ў ${list} засталіся з ранейшай адзнакай «Нагадваць нават у рэжыме „Не турбаваць“»: ${message}`
         : `Падзея захавана, але копія ў ${list} засталася з ранейшай адзнакай «Нагадваць нават у рэжыме „Не турбаваць“»: ${message}`;
     },
@@ -285,6 +285,7 @@ export const be: Dict = {
     nothing: "Нічога не знойдзена",
     failed: (message: string) => `Не ўдалося выканаць пошук: ${message}`,
     partial: (names: string) => `Не адказалі календары: ${names}`,
+    cut: "Занадта шмат супадзенняў: пазнейшыя падзеі не паказаны. Удакладніце пошук.",
   },
   settings: {
     theme: "Тэма",

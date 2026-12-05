@@ -48,9 +48,9 @@ export const es: Dict = {
     calendarsFailed: (names: string) => `No se pudieron cargar los calendarios: ${names}`,
     moveFailed: (message: string) => `No se pudo mover el evento: ${message}`,
     changeFailed: (message: string) => `No se pudo cambiar el evento: ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `El evento se guardó, pero sus copias en ${list} mantienen el ajuste anterior de «Recordar incluso en modo “No molestar”»: ${message}`
         : `El evento se guardó, pero su copia en ${list} mantiene el ajuste anterior de «Recordar incluso en modo “No molestar”»: ${message}`;
     },
@@ -265,6 +265,7 @@ export const es: Dict = {
     nothing: "No se encontró nada",
     failed: (message: string) => `No se pudo buscar: ${message}`,
     partial: (names: string) => `Algunos calendarios no respondieron: ${names}`,
+    cut: "Demasiadas coincidencias: no se muestran los eventos posteriores. Precisa más la búsqueda.",
   },
   settings: {
     theme: "Tema",

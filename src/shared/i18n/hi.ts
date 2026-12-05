@@ -46,9 +46,9 @@ export const hi: Dict = {
     calendarsFailed: (names: string) => `ये कैलेंडर लोड नहीं हुए: ${names}`,
     moveFailed: (message: string) => `इवेंट नहीं खिसकाया जा सका: ${message}`,
     changeFailed: (message: string) => `इवेंट नहीं बदला जा सका: ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `इवेंट सहेजा गया, लेकिन ${list} वाली कॉपियों में “‘परेशान न करें’ मोड में भी याद दिलाएँ” की पुरानी सेटिंग ही रह गई: ${message}`
         : `इवेंट सहेजा गया, लेकिन ${list} वाली कॉपी में “‘परेशान न करें’ मोड में भी याद दिलाएँ” की पुरानी सेटिंग ही रह गई: ${message}`;
     },
@@ -260,6 +260,7 @@ export const hi: Dict = {
     nothing: "कुछ नहीं मिला",
     failed: (message: string) => `खोज नहीं हो सकी: ${message}`,
     partial: (names: string) => `कुछ कैलेंडर ने जवाब नहीं दिया: ${names}`,
+    cut: "बहुत ज़्यादा नतीजे: बाद के इवेंट नहीं दिखाए गए हैं। खोज को और सटीक बनाएँ।",
   },
   settings: {
     theme: "थीम",

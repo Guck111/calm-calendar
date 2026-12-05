@@ -185,8 +185,13 @@ describe("subscription search", () => {
   it("the app searches a subscription two years around now, without Google", async () => {
     fetchFeed.mockResolvedValue(ics(vevent("old", "Йога давно", 4), vevent("new", "Йога сейчас", 7)).replace("DTSTART:20261104", "DTSTART:20231104").replace("DTEND:20261104", "DTEND:20231104"));
     const now = new Date(Date.UTC(2026, 10, 10));
-    expect((await searchEvents(CALENDAR, "йога", now)).map((e) => e.title)).toEqual(["Йога сейчас"]);
-    expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2025, 5, 1)))).map((e) => e.title)).toEqual(["Йога давно", "Йога сейчас"]);
+    expect((await searchEvents(CALENDAR, "йога", now)).events.map((e) => e.title)).toEqual(["Йога сейчас"]);
+    expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2025, 5, 1)))).events.map((e) => e.title)).toEqual(["Йога давно", "Йога сейчас"]);
+  });
+
+  it("the app finds up to 2500 matches in a subscription, as in Google", async () => {
+    fetchFeed.mockResolvedValue(ics(vevent("daily", "Йога", 1, ["RRULE:FREQ=DAILY;COUNT=60"])));
+    expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2026, 10, 10)))).events).toHaveLength(60);
   });
 
   it("an empty query finds nothing and downloads nothing", async () => {

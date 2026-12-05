@@ -71,9 +71,9 @@ export const ru = {
     calendarsFailed: (names: string) => `Не загрузились календари: ${names}`,
     moveFailed: (message: string) => `Не удалось перенести событие: ${message}`,
     changeFailed: (message: string) => `Не удалось изменить событие: ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `Событие сохранено, но копии в ${list} остались с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: ${message}`
         : `Событие сохранено, но копия в ${list} осталась с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: ${message}`;
     },
@@ -291,6 +291,7 @@ export const ru = {
     nothing: "Ничего не найдено",
     failed: (message: string) => `Не удалось выполнить поиск: ${message}`,
     partial: (names: string) => `Не ответили календари: ${names}`,
+    cut: "Слишком много совпадений: более поздние события не показаны. Уточните поиск.",
   },
   settings: {
     theme: "Тема",

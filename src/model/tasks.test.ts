@@ -544,7 +544,7 @@ describe("subtasks", () => {
     const answer = deferred<Task>();
     const asked: unknown[] = [];
     const scope = await withList([[moveTaskFx, (m: { task: Task; place: unknown }) => (asked.push([m.task.id, m.place]), answer.promise)]]);
-    const move = allSettled(taskMoved, { scope, params: { key: "mine third", to: "in" } });
+    const move = allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } });
     await Promise.resolve();
     expect(byId(scope, "third")).toMatchObject({ parent: "second", position: "10" });
     expect(asked).toEqual([["third", { parent: "second", previous: "child" }]]);
@@ -567,7 +567,7 @@ describe("subtasks", () => {
   it("a subtask goes out right after its task", async () => {
     const asked: unknown[] = [];
     const scope = await withList([[moveTaskFx, async (m: { task: Task; place: unknown }) => (asked.push(m.place), { ...m.task, parent: undefined })]]);
-    await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000child", to: "out" } });
     expect(asked).toEqual([{ previous: "second" }]);
     expect(byId(scope, "child")?.parent).toBeUndefined();
   });
@@ -691,6 +691,36 @@ describe("subtasks", () => {
     answers[1].resolve(task("child", { position: "20" }));
     await Promise.all(all);
     expect(deleted).toEqual(["second"]);
+  });
+
+  it("a deletion the app sends once Google refused the move it waited for keeps the refusal in the bar", async () => {
+    const answer = deferred<Task>();
+    const scope = await withList([
+      [moveTaskFx, () => answer.promise],
+      [deleteTaskFx, () => new Promise(() => {})],
+    ]);
+    void allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } });
+    void allSettled(taskDeleted, { scope, params: "mine\u0000second" });
+    await nextTurn();
+    answer.reject({ kind: "google", message: "Google returned error 400" });
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($actionError)).toContain("Google returned error 400");
+  });
+
+  it("a move the app sends once Google refused the change it waited for keeps the refusal in the bar", async () => {
+    const saved = deferred<Task>();
+    const scope = await withList([
+      [patchTaskFx, () => saved.promise],
+      [moveTaskFx, () => new Promise(() => {})],
+    ]);
+    void allSettled(taskChanged, { scope, params: { key: "mine\u0000third", changes: { title: "Third!" } } });
+    void allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } });
+    await nextTurn();
+    saved.reject({ kind: "google", message: "Google returned error 400" });
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($actionError)).toContain("Google returned error 400");
   });
 
   it("a deletion that waits for a move goes also when Google refuses the move", async () => {
@@ -848,8 +878,8 @@ describe("subtasks", () => {
 
   it("a task a move on its way goes out after, or goes after under its task, is deleted once Google answers, not before", async () => {
     for (const [key, to, removed] of [
-      ["mine child", "out", "mine second"],
-      ["mine third", "in", "mine child"],
+      ["mine\u0000child", "out", "mine\u0000second"],
+      ["mine\u0000third", "in", "mine\u0000child"],
     ] as const) {
       const answer = deferred<Task>();
       const deleted: string[] = [];
@@ -984,7 +1014,7 @@ describe("subtasks", () => {
       [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
     ]);
     const all = [
-      allSettled(taskMoved, { scope, params: { key: "mine kid", to: "out" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
       allSettled(completedCleared, { scope, params: "mine" }),
     ];
     await nextTurn();
@@ -1008,7 +1038,7 @@ describe("subtasks", () => {
       [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
     ]);
     const all = [
-      allSettled(taskMoved, { scope, params: { key: "mine kid", to: "out" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
       allSettled(completedCleared, { scope, params: "mine" }),
     ];
     await nextTurn();
@@ -1150,9 +1180,9 @@ describe("subtasks", () => {
   it("a move Google refuses goes back and says why; one that is not possible is not sent", async () => {
     let sent = 0;
     const scope = await withList([[moveTaskFx, async () => (sent++, Promise.reject({ kind: "network", message: "Can't reach Google" }))]]);
-    await allSettled(taskMoved, { scope, params: { key: "mine first", to: "in" } });
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000first", to: "in" } });
     expect(sent).toBe(0);
-    await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000child", to: "out" } });
     expect(byId(scope, "child")).toMatchObject({ parent: "second" });
     expect(scope.getState($actionError)).toContain("Can't reach Google");
   });
@@ -1509,6 +1539,34 @@ describe("a change of a task whose account signed out", () => {
     await allSettled(fetchStatusFx, { scope });
     expect(scope.getState($openTask)).toBeNull();
     expect(scope.getState($newSubtaskOf)).toBeNull();
+  });
+
+  it("the task open for editing and the new subtask line close when a read brings their task completed elsewhere", async () => {
+    let completed = false;
+    const read = async ({ id }: { id: number }) => ({ lists: [mine], tasks: [{ ...bank, completed }], failed: [], id });
+    const scope = await started([[fetchTasksFx, read]]);
+    await allSettled(taskOpened, { scope, params: bank.key });
+    await allSettled(subtaskStarted, { scope, params: bank.key });
+    completed = true;
+    await allSettled(tasksRequested, { scope });
+    expect(scope.getState($openTask)).toBeNull();
+    expect(scope.getState($newSubtaskOf)).toBeNull();
+  });
+
+  it("a change refused by Google after the sign-in of the last account with tasks expired says nothing", async () => {
+    const status = statusAround([me], [{ ...me, signedIn: false }]);
+    const refused = deferred<never>();
+    const scope = await started([status.handler, [patchTaskFx, () => refused.promise]]);
+    void allSettled(taskToggled, { scope, params: bank.key });
+    await nextTurn();
+    status.signedOut();
+    void allSettled(fetchStatusFx, { scope });
+    await nextTurn();
+    expect(scope.getState($taskLists)).toEqual([]);
+    refused.reject({ kind: "network", message: "Can't reach Google" });
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($actionError)).toBeNull();
   });
 
   it("a read that brings the open task keeps it open, with its new subtask line", async () => {

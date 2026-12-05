@@ -10,7 +10,7 @@ import { calendarForTask, eventFromTask, sameDrop, type Drop } from "../shared/l
 import { sessionLost, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
 import { actionFailed, actionStarted, reloadRequested } from "./events";
-import { taskChanged } from "./tasks";
+import { taskChanged, taskScheduled } from "./tasks";
 
 /** the pointer moved far enough with a task under it */
 export const taskDragStarted = createEvent<Task>();
@@ -68,7 +68,7 @@ sample({ clock: timed, filter: (s) => s === null, fn: () => t.tasks.noCalendar, 
 sample({
   clock: scheduleTaskFx.done,
   fn: ({ params }) => ({ key: params.task.key, changes: { due: params.day } }),
-  target: taskChanged,
+  target: taskScheduled,
 });
 sample({ clock: scheduleTaskFx.done, target: reloadRequested });
 scheduleTaskFx.done.watch(() => broadcast("events-changed", { from: "main" }));

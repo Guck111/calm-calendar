@@ -517,7 +517,7 @@ describe("upcoming edges", () => {
   });
 });
 
-const task = (title: string, due: string): Task => ({ key: `l ${title}`, id: title, listId: "l", account: ME, title, due, completed: false, position: title });
+const task = (title: string, due: string): Task => ({ key: `l\u0000${title}`, id: title, listId: "l", account: ME, title, due, completed: false, position: title });
 const withTasks: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: ["tasks"] }] };
 
 describe("tasks in the widget", () => {
