@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { retentionCutoff } from "../src/events";
 import worker from "../src/index";
+import { EVENTS, OPTIONAL } from "../src/events";
 import { verifySignature } from "../src/signature";
 import crashValues from "./crash-values.json";
 import { sign, TEST_KEY } from "./sign";
@@ -159,6 +160,39 @@ describe("POST /v1/events", () => {
       JSON.stringify(counted),
       JSON.stringify({ ...codes, cause: "none", place: "none" }),
     ]);
+  });
+
+  it("lists optional props only among the props of their event", () => {
+    for (const [name, keys] of Object.entries(OPTIONAL)) {
+      for (const key of keys) expect(Object.keys(EVENTS[name]), `${name}.${key}`).toContain(key);
+    }
+  });
+
+  it("takes a crash only with all its props: going without some is for an error alone", async () => {
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "panic", at: NOW - 3000, props: { place: "src/sync.rs:214" } }),
+        event({ name: "panic", at: NOW - 2000, props: { count: "1" } }),
+        event({ name: "window_error", at: NOW - 1000, props: { type: "Error", window: "main", frames: "none" } }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 0 });
+    expect(await rows()).toEqual([]);
+  });
+
+  describe("free-form place of an error", () => {
+    const codes = { op: "settings_save", kind: "other", status: "none", reason: "none" };
+
+    it.each([...crashValues.place.valid, "none"])("takes %j", async (place) => {
+      const response = await send({ installId: INSTALL, events: [event({ name: "error", props: { ...codes, place } })] });
+      expect(await response.json()).toEqual({ accepted: 1 });
+    });
+
+    it.each(crashValues.place.invalid)("drops %j", async (place) => {
+      const response = await send({ installId: INSTALL, events: [event({ name: "error", props: { ...codes, place } })] });
+      expect(await response.json()).toEqual({ accepted: 0 });
+    });
   });
 
   it("takes stats_off only with where it was turned off", async () => {

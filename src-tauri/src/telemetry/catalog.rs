@@ -82,7 +82,8 @@ pub(super) static FRAMES: Pattern = Pattern::new(r"none|[A-Za-z0-9_-]{1,64}\.js:
 /// How many times a crash happened that day
 static COUNT: Pattern = Pattern::new(r"[1-9][0-9]{0,5}");
 pub(super) const MAX_COUNT: u32 = 999_999;
-/// The built-in error types of JavaScript; any other goes as "other"
+/// The built-in error types of JavaScript and CommandError, a command that failed in Rust and was not handled;
+/// any other goes as "other"
 pub(super) const WINDOW_ERROR_TYPES: &[&str] =
     &["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError", "CommandError", "other"];
 pub(super) const WINDOWS: &[&str] = &[desktop::MAIN, desktop::WIDGET, desktop::ALERT, desktop::AGENDA, quick::QUICK, settings::SETTINGS, "other"];
@@ -190,18 +191,33 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
                 .join(",");
-            assert!(compact.contains(&format!("{name}:{{{listed}}}")), "{name}");
+            let entry = format!("{name}:{{{listed}}}");
+            assert!(compact.contains(&format!("{{{entry}")) || compact.contains(&format!(",{entry}")), "{name}");
         }
         let names = list.lines().filter(|line| line.starts_with("  ") && !line.starts_with("   ") && line.contains(": {")).count();
         assert_eq!(names, EVENTS.len(), "the server lists other events");
 
         let optional = server.split("export const OPTIONAL").nth(1).unwrap().split("\n};").next().unwrap();
-        let compact: String = optional.chars().filter(|c| !c.is_whitespace()).collect();
+        let entries: Vec<String> = optional
+            .lines()
+            .filter(|line| line.starts_with("  "))
+            .map(|line| line.chars().filter(|c| !c.is_whitespace()).collect())
+            .collect();
         for (name, keys) in OPTIONAL {
             let listed = keys.iter().map(|key| format!("\"{key}\"")).collect::<Vec<_>>().join(",");
-            assert!(compact.contains(&format!("{name}:[{listed}],")), "optional props of {name}");
+            assert!(entries.contains(&format!("{name}:[{listed}],")), "optional props of {name}");
         }
-        assert_eq!(optional.lines().filter(|line| line.starts_with("  ")).count(), OPTIONAL.len(), "the server has other optional props");
+        assert_eq!(entries.len(), OPTIONAL.len(), "the server has other optional props");
+    }
+
+    #[test]
+    fn an_optional_prop_is_a_prop_of_its_event() {
+        for (name, keys) in OPTIONAL {
+            let (_, props) = EVENTS.iter().find(|(event, _)| *event == name).unwrap();
+            for key in keys {
+                assert!(props.iter().any(|(prop, _)| prop == key), "{name}.{key}");
+            }
+        }
     }
 
     #[test]
@@ -240,7 +256,7 @@ mod tests {
     #[test]
     fn free_form_values_pass_only_when_they_match_the_same_patterns_as_on_the_server() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../analytics/test/crash-values.json")).unwrap();
-        for (prop, allowed) in [("place", &PLACE), ("frames", &FRAMES), ("count", &COUNT)] {
+        for (prop, allowed) in [("place", &PLACE), ("frames", &FRAMES), ("count", &COUNT), ("place", &ERROR_PLACE)] {
             for value in fixture[prop]["valid"].as_array().unwrap() {
                 assert!(allowed.is_match(value.as_str().unwrap()), "{prop}: {value}");
             }
@@ -248,6 +264,13 @@ mod tests {
                 assert!(!allowed.is_match(value.as_str().unwrap()), "{prop}: {value}");
             }
         }
+    }
+
+    #[test]
+    fn an_error_takes_the_places_of_a_panic_and_none() {
+        assert_eq!(ERROR_PLACE.text, format!("none|{}", PLACE.text));
+        assert!(ERROR_PLACE.is_match("none"));
+        assert!(!PLACE.is_match("none"));
     }
 
     #[test]
