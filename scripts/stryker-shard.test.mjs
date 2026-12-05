@@ -21,12 +21,6 @@ describe("stryker shard", () => {
     expect(shardOptions(BASE, 1).mutate).toEqual([...BASE.mutate, ...others.map((glob) => `!${glob}`)]);
   });
 
-  it("keeps its own incremental file", () => {
-    const files = SHARDS.map((_, shard) => shardOptions(BASE, shard).incrementalFile);
-
-    expect(new Set(files).size).toBe(SHARDS.length);
-  });
-
   it("never breaks on its own score: the overall score decides", () => {
     expect(shardOptions(BASE, 0).thresholds).toEqual({ high: 80, low: 60, break: null });
     expect(shardOptions(BASE, 0).testRunner).toBe("vitest");

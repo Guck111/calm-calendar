@@ -20,7 +20,6 @@ export function shardOptions(base, shard) {
   return {
     ...base,
     mutate: [...base.mutate, ...otherShards.map((glob) => `!${glob}`)],
-    incrementalFile: `reports/stryker-incremental-${shard}.json`,
     thresholds: { ...base.thresholds, break: null },
   };
 }
