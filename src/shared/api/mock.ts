@@ -365,14 +365,16 @@ const flatten = (list: Json[], before: Date): Json[] => {
 
 const FAR = new Date(2100, 0, 1);
 
-type Properties = Record<string, Record<string, string>>;
+type Properties = Record<string, Record<string, string | null>>;
 
-/** Like Google's PATCH, hidden properties merge by scope and key: a patched private property keeps the others */
+/** Like Google's PATCH, hidden properties merge by scope and key: a patched private property keeps the others,
+ *  and one patched to null is taken off */
 const mergedProperties = (current: Json, body?: Json): Json => {
   const patch = body?.extendedProperties as Properties | undefined;
   if (!patch) return {};
   const was = (current.extendedProperties ?? {}) as Properties;
-  const scopes = Object.entries(patch).map(([scope, props]) => [scope, { ...was[scope], ...props }]);
+  const kept = (props: Record<string, string | null>) => Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null));
+  const scopes = Object.entries(patch).map(([scope, props]) => [scope, kept({ ...was[scope], ...props })]);
   return { extendedProperties: { ...was, ...Object.fromEntries(scopes) } };
 };
 

@@ -57,6 +57,13 @@ describe("one meeting in several accounts", () => {
       { id: "kate", own: undefined, notifiesGuests: undefined },
     ]);
   });
+
+  it("one marked copy among several marks the copy that stays", () => {
+    const team = { ...ev("team", "team", "primary", at(4, 9), "x"), remindInQuiet: true };
+    const all = ["me", "work", "team"].map((account) => `${account}\u0000primary`);
+    const [kept] = mergeSharedMeetings([ev("mine", "me", "primary", at(4, 9), "x"), ev("work", "work", "primary", at(4, 9), "x"), team], new Set(all));
+    expect(kept.remindInQuiet).toBe(true);
+  });
 });
 
 describe("event card beside its block", () => {

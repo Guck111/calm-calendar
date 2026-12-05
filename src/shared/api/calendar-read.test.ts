@@ -324,6 +324,8 @@ describe("series rule", () => {
       expect(laterOccurrence(draft(floating, { timeZone: "Pacific/Pago_Pago" }), { ...floating, timeZone: "Pacific/Kiritimati" })).toBe(false);
       const eventZone = { zone: "Pacific/Kiritimati", start: new Date(), end: new Date() };
       expect(laterOccurrence(draft(floating, { timeZone: "Pacific/Pago_Pago", originalTimes: eventZone }), floating)).toBe(false);
+      const westZone = { ...eventZone, zone: "Pacific/Pago_Pago" };
+      expect(laterOccurrence(draft(floating, { timeZone: "Pacific/Kiritimati", originalTimes: westZone }), floating)).toBe(false);
     });
   });
 });
