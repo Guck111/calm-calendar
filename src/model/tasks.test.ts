@@ -544,7 +544,7 @@ describe("subtasks", () => {
     const answer = deferred<Task>();
     const asked: unknown[] = [];
     const scope = await withList([[moveTaskFx, (m: { task: Task; place: unknown }) => (asked.push([m.task.id, m.place]), answer.promise)]]);
-    const move = allSettled(taskMoved, { scope, params: { key: "mine third", to: "in" } });
+    const move = allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } });
     await Promise.resolve();
     expect(byId(scope, "third")).toMatchObject({ parent: "second", position: "10" });
     expect(asked).toEqual([["third", { parent: "second", previous: "child" }]]);
@@ -567,7 +567,7 @@ describe("subtasks", () => {
   it("a subtask goes out right after its task", async () => {
     const asked: unknown[] = [];
     const scope = await withList([[moveTaskFx, async (m: { task: Task; place: unknown }) => (asked.push(m.place), { ...m.task, parent: undefined })]]);
-    await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000child", to: "out" } });
     expect(asked).toEqual([{ previous: "second" }]);
     expect(byId(scope, "child")?.parent).toBeUndefined();
   });
@@ -848,8 +848,8 @@ describe("subtasks", () => {
 
   it("a task a move on its way goes out after, or goes after under its task, is deleted once Google answers, not before", async () => {
     for (const [key, to, removed] of [
-      ["mine child", "out", "mine second"],
-      ["mine third", "in", "mine child"],
+      ["mine\u0000child", "out", "mine\u0000second"],
+      ["mine\u0000third", "in", "mine\u0000child"],
     ] as const) {
       const answer = deferred<Task>();
       const deleted: string[] = [];
@@ -984,7 +984,7 @@ describe("subtasks", () => {
       [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
     ]);
     const all = [
-      allSettled(taskMoved, { scope, params: { key: "mine kid", to: "out" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
       allSettled(completedCleared, { scope, params: "mine" }),
     ];
     await nextTurn();
@@ -1008,7 +1008,7 @@ describe("subtasks", () => {
       [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
     ]);
     const all = [
-      allSettled(taskMoved, { scope, params: { key: "mine kid", to: "out" } }),
+      allSettled(taskMoved, { scope, params: { key: "mine\u0000kid", to: "out" } }),
       allSettled(completedCleared, { scope, params: "mine" }),
     ];
     await nextTurn();
@@ -1150,9 +1150,9 @@ describe("subtasks", () => {
   it("a move Google refuses goes back and says why; one that is not possible is not sent", async () => {
     let sent = 0;
     const scope = await withList([[moveTaskFx, async () => (sent++, Promise.reject({ kind: "network", message: "Can't reach Google" }))]]);
-    await allSettled(taskMoved, { scope, params: { key: "mine first", to: "in" } });
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000first", to: "in" } });
     expect(sent).toBe(0);
-    await allSettled(taskMoved, { scope, params: { key: "mine child", to: "out" } });
+    await allSettled(taskMoved, { scope, params: { key: "mine\u0000child", to: "out" } });
     expect(byId(scope, "child")).toMatchObject({ parent: "second" });
     expect(scope.getState($actionError)).toContain("Can't reach Google");
   });
