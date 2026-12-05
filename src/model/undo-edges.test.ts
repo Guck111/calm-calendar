@@ -207,6 +207,19 @@ describe("deletion log edge cases", () => {
     }
   });
 
+  it("Google refusing even a fresh token while the account stays signed in doesn't resend the deletion in a loop", async () => {
+    let attempts = 0;
+    const scope = fork({
+      values: [[$leftoverDeletes, [change(dentist)]], [$deleteJournal, [change(dentist)]]],
+      handlers: [[deleteFx, () => (++attempts < 5 ? Promise.reject({ kind: "not_signed_in", message: "401" }) : undefined)],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(attempts).toBe(1);
+    expect(ids(scope.getState($leftoverDeletes))).toEqual(["dentist"]);
+  });
+
   it("when the deletion reached Google, the event isn't hidden anymore", async () => {
     const scope = scopeWith({}, () => Promise.reject({ kind: "google", message: "403: Forbidden", status: 403 }));
     await allSettled(deleteRequested, { scope, params: request(dentist) });

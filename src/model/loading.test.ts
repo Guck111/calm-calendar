@@ -336,6 +336,18 @@ describe("what starts a load", () => {
     expect(vi.mocked(forgetFeeds)).toHaveBeenCalledTimes(1);
   });
 
+  it("Google refusing even a fresh token while the account stays signed in doesn't reload calendars in a loop", async () => {
+    let attempts = 0;
+    const scope = fork({
+      handlers: [noRetry,
+        [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+        [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: ++attempts < 5 ? ["me@x"] : [] })],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(attempts).toBe(1);
+  });
+
   it("nothing loads while signed out", async () => {
     const calendarsFx = vi.fn();
     const eventsFx = vi.fn();

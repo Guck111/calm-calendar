@@ -45,8 +45,15 @@ export const $accounts = $status.map((s): Account[] => (s?.clientSource === "non
 export const hasFeature = (accounts: Account[], email: string, feature: Feature): boolean =>
   accounts.some((a) => a.email.toLowerCase() === email.toLowerCase() && a.signedIn && a.features.includes(feature));
 
+/** accounts with valid sign-in as one text: a re-read with the same sign-ins changes nothing */
+const $activeAccountsKey = $accounts.map((list) =>
+  list
+    .filter((a) => a.signedIn)
+    .map((a) => a.email)
+    .join("\n"),
+);
 /** accounts with valid sign-in — calendars are read from them */
-export const $activeAccounts = $accounts.map((list) => list.filter((a) => a.signedIn).map((a) => a.email));
+export const $activeAccounts = $activeAccountsKey.map((key) => (key ? key.split("\n") : []));
 
 // without an OAuth client the token can't be refreshed, so sign-in without a client is not considered valid
 export const $signedIn = $activeAccounts.map((list) => list.length > 0);
