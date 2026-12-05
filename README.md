@@ -158,6 +158,7 @@ They check the unit tests themselves: small bugs (mutants) are planted in the co
 ```powershell
 npm run test:mutation -- --incremental   # StrykerJS on src/**/*.ts; report in reports/mutation/index.html
 npm run test:mutation -- --incremental --concurrency 2   # with little free memory: 2 test processes, about 1.5 GB
+$env:STRYKER_SHARD = 1; npm run test:mutation -- stryker.shard.config.mjs --incremental --incrementalFile reports/stryker-incremental-1.json   # one CI runner's part (0 to 3) with its own saved results
 cargo install cargo-mutants --locked     # once
 cd src-tauri; cargo mutants -j 2          # Rust; report in src-tauri/mutants.out
 ```
