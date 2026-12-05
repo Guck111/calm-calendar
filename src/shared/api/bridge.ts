@@ -1,4 +1,4 @@
-import { invoke } from "./invoke";
+import { invoke, withCallSite } from "./invoke";
 import { t } from "../i18n";
 import type { AppError, AuthStatus, Feature } from "./types";
 import { inTauri } from "./bus";
@@ -78,7 +78,7 @@ const call = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     const error = toAppError(e);
     // an expired sign-in is not a failure: the UI will offer to sign in again
     if (!LOGGED_IN_RUST.has(cmd) && !EXPECTED.has(error.kind)) logWarn(`command ${cmd} failed`, error);
-    throw localize(error);
+    throw withCallSite(localize(error), e);
   }
 };
 

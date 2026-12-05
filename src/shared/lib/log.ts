@@ -17,9 +17,9 @@ const errorText = (e: unknown): string => {
 };
 
 /** Error text with stack, nothing extra: Error, a { kind, message } object from Rust with the place that called
- *  the command, or anything */
+ *  the command, or anything. An Error has its own stack */
 export const describeError = (e: unknown): string => {
-  const site = callSite(e);
+  const site = e instanceof Error ? undefined : callSite(e);
   return site ? `${errorText(e)}\n${site}` : errorText(e);
 };
 

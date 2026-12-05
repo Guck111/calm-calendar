@@ -32,6 +32,14 @@ describe("window log", () => {
     expect(frames.join("\n")).toContain("log.test");
   });
 
+  it("a failed command that threw an Error shows its own stack once", async () => {
+    const { invoke: callRust } = await import("../api/invoke");
+    const thrown = new TypeError("no Tauri here");
+    invoke.mockRejectedValueOnce(thrown);
+    const reason = await callRust("events_list").catch((e: unknown) => e);
+    expect(describeError(reason)).toBe(thrown.stack);
+  });
+
   it("goes to Rust with a level; the same message in a row is written once", () => {
     logError("save failed", { kind: "other", message: "x" });
     logError("save failed", { kind: "other", message: "x" });

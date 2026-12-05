@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const tauriInvoke = vi.hoisted(() => vi.fn());
 vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({ ...(await importOriginal()), invoke: tauriInvoke }));
 
-const { callSite, invoke } = await import("./invoke");
+const { callSite, invoke, withCallSite } = await import("./invoke");
 
 const rejection = async (promise: Promise<unknown>): Promise<unknown> => {
   try {
@@ -30,8 +30,7 @@ describe("invoke", () => {
     tauriInvoke.mockRejectedValue(error);
     const reason = await rejection(invoke("events_list"));
     expect(reason).toBe(error);
-    expect(callSite(reason)).toContain("invoke.test.ts");
-    expect(callSite(reason)).not.toMatch(/^Error/);
+    expect(callSite(reason)?.split("\n")[0]).toContain("invoke.test.ts");
   });
 
   it("leaves the marked object the same for everything that reads it", async () => {
@@ -55,6 +54,28 @@ describe("invoke", () => {
     expect(callSite(reason)).toBeUndefined();
   });
 
+  it("turns the frames into text only for a call that failed", async () => {
+    const prepare = vi.fn((error: Error) => error.message);
+    const v8 = Error as ErrorConstructor & { prepareStackTrace?: (error: Error) => string };
+    const original = v8.prepareStackTrace;
+    v8.prepareStackTrace = prepare;
+    try {
+      tauriInvoke.mockResolvedValue(1);
+      await invoke("events_list");
+      expect(prepare).not.toHaveBeenCalled();
+    } finally {
+      v8.prepareStackTrace = original;
+    }
+  });
+
+  it("puts the place on a copy of the failure", async () => {
+    tauriInvoke.mockRejectedValue({ kind: "network", message: "offline" });
+    const reason = await rejection(invoke("events_list"));
+    const copy = withCallSite({ kind: "network", message: "Нет сети" }, reason);
+    expect(callSite(copy)).toBe(callSite(reason));
+    expect(callSite(withCallSite({}, "no such command"))).toBeUndefined();
+  });
+
   it("knows no place for what did not come through it", () => {
     expect(callSite(new Error("x"))).toBeUndefined();
     expect(callSite(null)).toBeUndefined();
@@ -63,20 +84,15 @@ describe("invoke", () => {
 });
 
 describe("the window code", () => {
-  const TAURI_INVOKE = /import\s*\{[^}]*\binvoke\b[^}]*\}\s*from\s*["']@tauri-apps\/api\/core["']/;
+  const TAURI_CORE = "@tauri-apps/api/core";
   const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
 
   it("calls Rust through this invoke only", () => {
+    expect(Object.keys(sources)).toContain("/src/shared/api/invoke.ts");
     const offenders = Object.entries(sources)
       .filter(([file]) => file !== "/src/shared/api/invoke.ts" && !/\.test\.tsx?$/.test(file))
-      .filter(([, text]) => TAURI_INVOKE.test(text))
+      .filter(([, text]) => text.includes(TAURI_CORE))
       .map(([file]) => file);
     expect(offenders).toEqual([]);
-  });
-
-  it("is seen by the check", () => {
-    expect(TAURI_INVOKE.test('import { invoke } from "@tauri-apps/api/core";')).toBe(true);
-    expect(TAURI_INVOKE.test('import { Channel, invoke } from "@tauri-apps/api/core";')).toBe(true);
-    expect(TAURI_INVOKE.test('import { Channel } from "@tauri-apps/api/core";')).toBe(false);
   });
 });

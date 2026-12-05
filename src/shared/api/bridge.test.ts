@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import { recall, remember } from "./cache";
+import { callSite } from "./invoke";
 import type { AppError } from "./types";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -71,6 +72,13 @@ describe("errors from Rust", () => {
       message: `${t.errors.google(403)}. Rate limit exceeded\nretry later`,
       status: 403,
     });
+  });
+
+  it("an error in the language of the interface keeps the place in the window code that asked for it", async () => {
+    failWith({ kind: "network", message: "dns error" });
+    const error = await caught(googleRequest("me@x", "GET", "/p"));
+    expect(error.message).toBe(t.errors.network);
+    expect(callSite(error)).toContain("bridge.test");
   });
 
   it("a Google error without a status code and other errors keep their text", async () => {

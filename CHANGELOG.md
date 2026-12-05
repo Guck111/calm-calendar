@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Changed
 
-- The log file shows where in the app a failed action started, so a log sent to support points straight at the cause.
+- The log file now records which part of the app started a failed action, which makes problems reported to support quicker to trace.
 
 ## 0.18.0 — 2026-12-05
 
