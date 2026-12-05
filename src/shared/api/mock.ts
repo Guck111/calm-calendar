@@ -365,6 +365,17 @@ const flatten = (list: Json[], before: Date): Json[] => {
 
 const FAR = new Date(2100, 0, 1);
 
+type Properties = Record<string, Record<string, string>>;
+
+/** Like Google's PATCH, hidden properties merge by scope and key: a patched private property keeps the others */
+const mergedProperties = (current: Json, body?: Json): Json => {
+  const patch = body?.extendedProperties as Properties | undefined;
+  if (!patch) return {};
+  const was = (current.extendedProperties ?? {}) as Properties;
+  const scopes = Object.entries(patch).map(([scope, props]) => [scope, { ...was[scope], ...props }]);
+  return { extendedProperties: { ...was, ...Object.fromEntries(scopes) } };
+};
+
 /** Busy time of a person, as Google's freeBusy tells it. My own accounts are busy with their timed events;
  *  anna@example.com is busy 14:00–15:00 on weekdays; Google does not tell about people at unknown.test;
  *  everyone else is free */
@@ -492,12 +503,11 @@ const google = (
     body = { ...rest, attendees };
   }
   if (method === "PATCH") {
-    if (instance) {
-      list.push({ ...instance, ...body });
-      return list[list.length - 1];
-    }
-    list[index] = { ...list[index], ...body };
-    return list[index];
+    const current = list[index] ?? instance;
+    const next = { ...current, ...body, ...mergedProperties(current, body) };
+    if (instance) list.push(next);
+    else list[index] = next;
+    return next;
   }
   if (method === "DELETE") {
     if (instance) list.push({ ...instance, status: "cancelled" });
