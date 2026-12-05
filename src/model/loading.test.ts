@@ -24,6 +24,7 @@ import {
   $eventsRequestId,
   $loadError,
   $loading,
+  actionFailed,
   eventShifted,
   eventsHidden,
   eventsRestored,
@@ -239,6 +240,33 @@ describe("load errors", () => {
     await allSettled(fetchCalendarsFx, { scope, params: { accounts: ["me@x"], id: 2 } });
     await allSettled(fetchEventsFx, { scope, params: { calendars: [], range, id: 1 } });
     expect(session).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("an action error in the bar", () => {
+  const personal = cal("personal", "me@x");
+
+  it("stays through the reloads it starts, ahead of their errors, until the period changes or the calendar is refreshed", async () => {
+    const eventsFx = vi.fn(async ({ id }: { id: number }) =>
+      id === 3 ? Promise.reject({ kind: "network", message: "Offline" }) : { events: [], failed: [], lost: false, id },
+    );
+    const scope = fork({
+      handlers: [noRetry, [fetchStatusFx, async () => signedIn], [fetchCalendarsFx, async () => ({ calendars: [personal], failed: [], lost: [] })], [fetchEventsFx, eventsFx]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(actionFailed, { scope, params: "Couldn't delete the event" });
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($loadError)).toBe("Couldn't delete the event");
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($loadError)).toBe("Couldn't delete the event");
+    expect(eventsFx).toHaveBeenCalledTimes(3);
+
+    await allSettled(viewChanged, { scope, params: "day" });
+    expect(scope.getState($loadError)).toBeNull();
+
+    await allSettled(actionFailed, { scope, params: "Couldn't move the event" });
+    await allSettled(refreshRequested, { scope });
+    expect(scope.getState($loadError)).toBeNull();
   });
 });
 

@@ -59,7 +59,7 @@ Last updated: 2026-12-02 (0.17.0: the reminder field and sound, sign-in steps, f
 - When the calendar panel is 1160 px or narrower (the side panel is not counted: CSS container queries on `main`) the four view tabs become one button with a menu (Day, Week, Month, Schedule with their keys; arrows, Enter and Esc work in it), so the toolbar fits down to the smallest window of 760 px with the period title whole (`src/ui/ViewMenu.tsx`).
 - Calendars can be shown or hidden one by one; colors come from Google. The choice is remembered in the app.
 - Data refreshes every 5 minutes, when the window comes back to the front, and with the refresh button. The bottom of the sidebar says when the calendar was last loaded from Google ("Updated 10:42"; with the date if it was not today).
-- When Google does not answer (no network, Google busy or down: 429 and 5xx), the app tries again by itself after 5 seconds, 15 seconds and a minute, then goes on with the usual refresh. The error or "Offline" banner has a Retry button (`src/model/sync.ts`).
+- When Google does not answer (no network, Google busy or down: 429 and 5xx), the app tries again by itself after 5 seconds, 15 seconds and a minute, then goes on with the usual refresh. The error or "Offline" banner has a Retry button (`src/model/sync.ts`). An error of an action (a save, move or delete that failed) stays in the banner through the reload the action starts and ahead of a load error, until you move to another period or the calendar is refreshed (Retry, Refresh, coming back to the window) (`$actionError` in `src/model/events.ts`).
 
 ## Events
 

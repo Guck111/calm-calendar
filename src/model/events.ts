@@ -99,12 +99,16 @@ const $eventsError = createStore<string | null>(null)
   .on(eventsLoaded, (_, r) => (r.failed.length ? t.errors.calendarsFailed(r.failed.join(", ")) : null))
   .on(eventsFailed, (_, e) => e.message)
   .on(calendarsFailed, (_, e) => e.message)
-  .on(actionFailed, (_, m) => m)
   .reset(signOutFx.finally);
 
-/** load error; if there is none but one of the accounts didn't respond, say which */
-export const $loadError = combine($eventsError, $failedAccounts, (error, accounts) =>
-  error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
+/** A failed action stays through the reloads it starts itself, until the user moves to another period or refreshes */
+const $actionError = createStore<string | null>(null)
+  .on(actionFailed, (_, m) => m)
+  .reset([$range.updates, refreshRequested, signOutFx.finally]);
+
+/** the error of an action, else of loading; if there is none but one of the accounts didn't respond, say which */
+export const $loadError = combine($actionError, $eventsError, $failedAccounts, (action, error, accounts) =>
+  action ?? error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
 );
 
 sample({

@@ -11,7 +11,7 @@ import { actionFailed, refreshRequested, reloadRequested } from "../model/events
 import { quickFocusRequested } from "../model/quick";
 import { tasksPanelRequested } from "../model/sidebar";
 import { taskOpened, tasksRequested } from "../model/tasks";
-import { retryClicked } from "../model/sync";
+import { retryClicked, retryFx } from "../model/sync";
 import { dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
 import type { EventDraft } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -169,15 +169,21 @@ describe("the bar above the calendar", () => {
   it("shows a load error with Retry, which waits while loading", async () => {
     let held: Promise<void> | undefined;
     let release = () => {};
+    let failing = false;
     const loadCalendars = async () => {
       await held;
+      if (failing) throw { kind: "network", message: "Could not load" };
       return { calendars: CALENDARS, failed: [], lost: [] };
     };
-    const scope = await appScope({ handlers: [[fetchCalendarsFx, loadCalendars]] });
+    const noRetry = async () => {
+      throw new Error("no retries in this test");
+    };
+    const scope = await appScope({ handlers: [[fetchCalendarsFx, loadCalendars], [retryFx, noRetry]] });
     const calls = watch(scope, { retryClicked });
     show(scope);
-    await act(() => allSettled(actionFailed, { scope, params: "Could not save" }));
-    expect(screen.getByRole("status").textContent).toBe("Could not saveRetry");
+    failing = true;
+    await act(() => allSettled(refreshRequested, { scope }));
+    expect(screen.getByRole("status").textContent).toBe("Could not loadRetry");
 
     held = new Promise<void>((done) => (release = done));
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
