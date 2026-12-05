@@ -503,12 +503,15 @@ describe("what follows each action", () => {
       { kind: "network", message: "offline", account: "work@x" },
       { kind: "google", message: "404", status: 404 },
       { kind: "network", message: "offline" },
+      { kind: "network", message: "offline" },
     ];
     const scope = fork({ handlers: [[deleteFx, () => Promise.reject(failures.shift())]] });
     await allSettled(deleteFx, { scope, params: { draft: meeting, scope: "this" } });
     await allSettled(deleteFx, { scope, params: { draft: meeting, scope: "this" } });
     expect(vi.mocked(broadcast).mock.calls).toEqual(Array(2).fill(["events-changed", { from: "main" }]));
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
+    const othersCopy: EventDraft = { ...base, alsoIn: [{ calendarId: "work@x\u0000kate@x", id: "k1" }] };
+    await allSettled(deleteFx, { scope, params: { draft: othersCopy, scope: "this" } });
     expect(vi.mocked(broadcast)).toHaveBeenCalledTimes(2);
   });
 
