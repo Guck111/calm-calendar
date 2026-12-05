@@ -32,15 +32,16 @@ test("quick add creates an event for tomorrow", async () => {
   await switchToWindow(browser, "main");
   const input = await browser.$('input[aria-label="Quick add an event"]');
   await input.setValue("tomorrow 6am E2E check 30 min");
-  const today = () => new Date().toDateString();
-  const addedOn = today();
+  // the app's clock, as the quick add and T read it
+  const today = () => browser.execute(() => new Date().toDateString());
+  const addedOn = await today();
   await browser.keys("Enter");
   await browser.waitUntil(async () => (await input.getValue()) === "", { timeoutMsg: "quick add did not clear" });
   // Day view of tomorrow: T, D, then the next day. Esc takes focus off the quick add line; a click on main
   // would land on an empty slot or an event and open its form or card. T: the page may have loaded yesterday
   await browser.keys("Escape");
   await browser.keys("t");
-  const shownOn = today();
+  const shownOn = await today();
   await browser.keys("d");
   // tomorrow can be in this week's view too: only the Day view shows that the keys reached the calendar
   await waitForText(browser, '[role="tab"][aria-selected="true"]', "Day", 5_000);

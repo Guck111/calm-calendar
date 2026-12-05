@@ -175,16 +175,20 @@ export const $gridTasks = combine($tasks, $taskListVisibility, (tasks, visibilit
 );
 
 const closedIfRemoved = (key: string | null, removed: string[]) => (key !== null && removed.includes(key) ? null : key);
+/** a read without the task, after its sign-in expired or it was deleted elsewhere */
+const closedIfNotRead = (key: string | null, { tasks }: Loaded) => (key !== null && !tasks.some((x) => x.key === key) ? null : key);
 
 export const $newSubtaskOf = createStore<string | null>(null)
   .on(subtaskStarted, (_, key) => key)
   .on(taskOpened, () => null)
   .on(tasksRemoved, closedIfRemoved)
+  .on(tasksLoaded, closedIfNotRead)
   .reset(tasksEmptied);
 
 export const $openTask = createStore<string | null>(null)
   .on(taskOpened, (_, key) => key)
   .on(tasksRemoved, closedIfRemoved)
+  .on(tasksLoaded, closedIfNotRead)
   .reset(tasksEmptied);
 
 // --- reading ---
