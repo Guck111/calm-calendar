@@ -22,7 +22,7 @@ export const QuickWindow = () => {
   const quick = useRef<QuickAddHandle>(null);
   const writable = calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer");
 
-  useSmallWindow();
+  useSmallWindow({ schedule: false });
 
   useEffect(() => {
     // on every show — a fresh calendar list and the cursor in the input

@@ -495,7 +495,17 @@ describe("event form", () => {
       expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "This event" }));
       fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
       fireEvent.click(button("Delete"));
-      expect(button("This and following events")).toBeTruthy();
+      const deleting = screen.getByRole("group", { name: "Delete recurring event" });
+      expect(within(deleting).getByRole("button", { name: "This and following events" })).toBeTruthy();
+      expect(within(deleting).queryByText(NOTE)).toBeNull();
+    });
+
+    it("the note under the repeat goes with it while the start date is not a date", async () => {
+      const { scope } = await opened(occurrence(11), withSeries);
+      fireEvent.click(button("Edit"));
+      await act(() => allSettled(draftChanged, { scope, params: { startDate: "" } }));
+      expect(screen.queryByRole("combobox", { name: "Repeat" })).toBeNull();
+      expect(screen.queryByText(NOTE)).toBeNull();
     });
 
     it("from the first occurrence both choices stay and the repeat can be changed", async () => {

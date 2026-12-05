@@ -1,6 +1,6 @@
 // Google Tasks of every account that gave the "tasks" permission. A change shows on screen at once and goes
 // to Google after; a refusal puts the screen back and says why.
-import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample, type Effect } from "effector";
 import { toAppError } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import {
@@ -117,6 +117,16 @@ export const $taskLists = createStore<TaskList[]>([])
   .on(accountGone, (lists, gone) => lists.filter((x) => !isGone(x, gone)))
   .reset(tasksEmptied);
 
+/** Google's refusal of a change says why only while the account of the task is still signed in */
+const refusedWhileSignedIn = <P, D>(fx: Effect<P, D, AppError>, accountOf: (params: P) => string) =>
+  sample({
+    clock: fx.fail,
+    source: $taskLists,
+    filter: (lists, { params }) => lists.some((x) => x.account === accountOf(params)),
+    fn: (_, { error }) => t.tasks.saveFailed(error.message),
+    target: actionFailed,
+  });
+
 /** the task is replaced or put back: the screen was changed before Google answered */
 const taskSet = createEvent<Task>();
 const tasksRemoved = createEvent<string[]>();
@@ -140,6 +150,7 @@ export const $tasks = createStore<Task[]>([])
 sample({
   clock: accountGone,
   source: $tasks,
+  filter: (tasks, gone) => tasks.some((x) => isGone(x, gone)),
   fn: (tasks, gone) => tasks.filter((x) => isGone(x, gone)).map((x) => x.key),
   target: tasksRemoved,
 });
@@ -168,11 +179,13 @@ const closedIfRemoved = (key: string | null, removed: string[]) => (key !== null
 export const $newSubtaskOf = createStore<string | null>(null)
   .on(subtaskStarted, (_, key) => key)
   .on(taskOpened, () => null)
-  .on(tasksRemoved, closedIfRemoved);
+  .on(tasksRemoved, closedIfRemoved)
+  .reset(tasksEmptied);
 
 export const $openTask = createStore<string | null>(null)
   .on(taskOpened, (_, key) => key)
-  .on(tasksRemoved, closedIfRemoved);
+  .on(tasksRemoved, closedIfRemoved)
+  .reset(tasksEmptied);
 
 // --- reading ---
 
@@ -280,7 +293,7 @@ sample({
   fn: (_, { params }) => params.task,
   target: taskSet,
 });
-sample({ clock: patchTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
+refusedWhileSignedIn(patchTaskFx, ({ task }) => task.account);
 
 // --- creating ---
 
@@ -315,7 +328,7 @@ sample({
 sample({ clock: creation, target: createTaskFx });
 sample({ clock: createTaskFx.done, fn: ({ params, result }) => ({ key: params.tempKey, task: result }), target: taskReplaced });
 sample({ clock: createTaskFx.fail, fn: ({ params }) => [params.tempKey], target: tasksRemoved });
-sample({ clock: createTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
+refusedWhileSignedIn(createTaskFx, ({ list }) => list.account);
 
 // --- moving under another task and out ---
 
@@ -363,7 +376,7 @@ sample({ clock: moving, fn: (m) => m.shown, target: taskSet });
 sample({ clock: moving, fn: ({ task, place }) => ({ task, place }), target: moveTaskFx });
 sample({ clock: moveTaskFx.doneData, target: taskSet });
 sample({ clock: moveTaskFx.fail, fn: ({ params }) => params.task, target: taskSet });
-sample({ clock: moveTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
+refusedWhileSignedIn(moveTaskFx, ({ task }) => task.account);
 
 // --- reading after changes ---
 
@@ -459,13 +472,17 @@ const $removals = createStore<Record<string, Removal["removed"]>>({})
 
 sample({ clock: removal, fn: (r) => r.removed.map((x) => x.task.key), target: tasksRemoved });
 sample({ clock: removal, fn: (r) => r.task, target: deleteTaskFx });
-sample({
+const deletionRefused = sample({
   clock: deleteTaskFx.fail,
   source: $removals,
-  fn: (all, { params }) => all[params.key] ?? [],
-  target: tasksRestored,
+  fn: (all, { params }) => ({ key: params.key, removed: all[params.key] ?? [] }),
 });
-sample({ clock: deleteTaskFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
+sample({ clock: deletionRefused, fn: (r) => r.removed, target: tasksRestored });
+$removals.on([deleteTaskFx.done.map(({ params }) => params.key), deletionRefused.map((r) => r.key)], (all, key) => {
+  const { [key]: _, ...rest } = all;
+  return rest;
+});
+refusedWhileSignedIn(deleteTaskFx, (task) => task.account);
 
 // a completed task Google needs for a move or an added subtask is deleted once Google answers
 const clearingAsked = sample({
@@ -483,7 +500,7 @@ $waitingDeletions.on(clearingAsked, (asked, { waiting }) => [
 const clearing = clearingAsked.map(({ cleared }) => cleared).filter({ fn: (cleared) => cleared.length > 0 });
 sample({ clock: clearing, target: clearCompletedFx });
 sample({ clock: clearCompletedFx, fn: (tasks) => tasks.map((x) => x.key), target: tasksRemoved });
-sample({ clock: clearCompletedFx.failData, fn: (e) => t.tasks.saveFailed(e.message), target: actionFailed });
+refusedWhileSignedIn(clearCompletedFx, ([first]) => first.account);
 
 // the widget and the tray agenda show today's tasks: they read them again
 for (const fx of [patchTaskFx.done, createTaskFx.done, moveTaskFx.done, deleteTaskFx.done, clearCompletedFx.finally]) {

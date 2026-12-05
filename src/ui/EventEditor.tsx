@@ -789,15 +789,13 @@ const EventForm = () => {
       </div>
 
       {!seriesFailed && (
-        <>
-          <RepeatField
-            draft={draft}
-            loading={seriesLoading}
-            locked={onlyThis}
-            onChange={(recurrence) => change({ recurrence })}
-          />
-          {shared === "later" && <p className={s.note}>{t.scope.sharedSeries}</p>}
-        </>
+        <RepeatField
+          draft={draft}
+          loading={seriesLoading}
+          locked={onlyThis}
+          note={shared === "later" ? t.scope.sharedSeries : undefined}
+          onChange={(recurrence) => change({ recurrence })}
+        />
       )}
 
       <Field label={t.common.calendar}>

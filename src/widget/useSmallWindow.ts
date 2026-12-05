@@ -8,13 +8,14 @@ import { TASK_VISIBILITY_KEY } from "../shared/api/tasks";
 import { authChanged, refreshRequested, scheduleShown, tasksRefreshRequested, widgetStarted } from "./model";
 
 type Follows = {
-  /** a window that shows events and tasks: it reads them and follows changes made in another window */
-  schedule?: boolean;
+  /** a window that shows events and tasks: it reads them and follows changes made in another window.
+   *  Said by every window: one that forgets it would show no events */
+  schedule: boolean;
   /** calendars and task lists shown or hidden in the main window: for a window that does not read on every show */
   visibility?: boolean;
 };
 
-export const useSmallWindow = ({ schedule = false, visibility = false }: Follows = {}): void => {
+export const useSmallWindow = ({ schedule, visibility = false }: Follows): void => {
   const [start, onAuth, refresh, refreshTasks, showSchedule] = useUnit([
     widgetStarted,
     authChanged,

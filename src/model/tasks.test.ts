@@ -1413,3 +1413,91 @@ describe("telling the widget and the tray agenda", () => {
     expect(told()).toEqual([]);
   });
 });
+
+describe("a change of a task whose account signed out", () => {
+  const paid = task("paid", { key: "job\u0000paid", listId: "job", account: OTHER, completed: true, position: "2" });
+  const call = task("call", { key: "job\u0000call", listId: "job", account: OTHER, position: "z" });
+  /** the first read brings the tasks of me and of the other account; the reads after it never answer */
+  const firstReadOnly = () => {
+    let reads = 0;
+    const read = ({ id }: { id: number }) =>
+      ++reads === 1 ? Promise.resolve({ lists: [mine, job], tasks: [bank, deal, paid, call], failed: [], id }) : new Promise(() => {});
+    return [fetchTasksFx, read];
+  };
+  const refusal = { kind: "network", message: "Can't reach Google" } as const;
+
+  it.each([
+    ["ticked", patchTaskFx, (scope: Scope) => allSettled(taskToggled, { scope, params: deal.key })],
+    ["added", createTaskFx, (scope: Scope) => allSettled(taskCreated, { scope, params: { listId: "job", title: "Photos" } })],
+    ["moved", moveTaskFx, (scope: Scope) => allSettled(taskMoved, { scope, params: { key: call.key, to: "in" } })],
+    ["deleted", deleteTaskFx, (scope: Scope) => allSettled(taskDeleted, { scope, params: deal.key })],
+    ["cleared", clearCompletedFx, (scope: Scope) => allSettled(completedCleared, { scope, params: "job" })],
+  ] as const)("a task %s and refused by Google after its account signed out says nothing", async (_, fx, change) => {
+    const refused = deferred<never>();
+    const scope = await started([firstReadOnly(), [fx, () => refused.promise], [signOutFx, async () => undefined]], [me, otherWithTasks]);
+    void change(scope);
+    await nextTurn();
+    void allSettled(signOutFx, { scope, params: OTHER });
+    await nextTurn();
+    refused.reject(refusal);
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($loadError)).toBeNull();
+  });
+
+  it("a task refused by Google says why while its account is signed in", async () => {
+    const scope = await started(
+      [firstReadOnly(), [patchTaskFx, () => Promise.reject(refusal)], [signOutFx, async () => undefined]],
+      [me, otherWithTasks, work],
+    );
+    void allSettled(signOutFx, { scope, params: WORK });
+    await nextTurn();
+    void allSettled(taskToggled, { scope, params: deal.key });
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($loadError)).toContain("Can't reach Google");
+  });
+
+  it("a deletion waiting for a subtask of that account is dropped when Google adds the subtask", async () => {
+    const created = deferred<Task>();
+    const deleted: string[] = [];
+    const scope = await started(
+      [
+        firstReadOnly(),
+        [createTaskFx, () => created.promise],
+        [deleteTaskFx, async (t: Task) => void deleted.push(t.id)],
+        [signOutFx, async () => undefined],
+      ],
+      [me, otherWithTasks],
+    );
+    void allSettled(taskCreated, { scope, params: { listId: "job", title: "Photos", parent: "deal" } });
+    void allSettled(taskDeleted, { scope, params: deal.key });
+    await nextTurn();
+    void allSettled(signOutFx, { scope, params: OTHER });
+    await nextTurn();
+    created.resolve(task("photos", { key: "job\u0000photos", listId: "job", account: OTHER, parent: "deal" }));
+    await nextTurn();
+    await nextTurn();
+    expect(deleted).toEqual([]);
+  });
+
+  it("a sign-out of an account without tasks leaves the tasks as they are", async () => {
+    const scope = await started([firstReadOnly(), [signOutFx, async () => undefined]], [me, otherWithTasks, work]);
+    const shown = scope.getState($tasks);
+    void allSettled(signOutFx, { scope, params: WORK });
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($tasks)).toBe(shown);
+  });
+
+  it("the task open for editing and the new subtask line close when the tasks are emptied", async () => {
+    const status = statusAround([me], [{ ...me, signedIn: false }]);
+    const scope = await started([status.handler]);
+    await allSettled(taskOpened, { scope, params: bank.key });
+    await allSettled(subtaskStarted, { scope, params: bank.key });
+    status.signedOut();
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($openTask)).toBeNull();
+    expect(scope.getState($newSubtaskOf)).toBeNull();
+  });
+});
