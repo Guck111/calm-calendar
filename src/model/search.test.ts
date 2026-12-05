@@ -1,6 +1,6 @@
 // Event search: what the list under the input shows
 import { allSettled, fork } from "effector";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { $results, $searchProblem, queryChanged, searchFx, searchRequested } from "./search";
 import { t } from "../shared/i18n";
@@ -73,19 +73,36 @@ describe("a meeting several accounts were invited to", () => {
       end: new Date(2030, 0, 7, 11),
       ...more,
     }) as CalendarEvent;
+  const search = async () => {
+    const found = await allSettled(searchFx, {
+      scope: fork(),
+      params: { query: "planning", calendars: [calendar("me@x"), calendar("work@x")], id: 1 },
+    });
+    return (found.value as { results: CalendarEvent[] }).results;
+  };
+
+  beforeEach(() => {
+    vi.mocked(searchEvents).mockReset();
+  });
 
   it("is found once, with the Do not disturb mark of the other copy and the copy to change it in", async () => {
     vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
       calendarId.startsWith("me@x") ? [copy("me@x")] : [copy("work@x", { remindInQuiet: true })],
     );
-    const scope = fork();
-    const found = await allSettled(searchFx, {
-      scope,
-      params: { query: "planning", calendars: [calendar("me@x"), calendar("work@x")], id: 1 },
-    });
-    expect(found.status).toBe("done");
-    const [meeting, ...rest] = (found.value as { results: CalendarEvent[] }).results;
+    const [meeting, ...rest] = await search();
     expect(rest).toEqual([]);
     expect(meeting).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary", id: "m-work@x" }] });
+  });
+
+  it("keeps the copies of one meeting together within the 40 results", async () => {
+    const earlier = Array.from({ length: 39 }, (_, i) =>
+      copy("me@x", { key: `e${i}`, id: `e${i}`, iCalUID: `e${i}`, start: new Date(2030, 0, 6, 0, i), end: new Date(2030, 0, 6, 1, i) }),
+    );
+    vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
+      calendarId.startsWith("me@x") ? [...earlier, copy("me@x")] : [copy("work@x", { remindInQuiet: true })],
+    );
+    const results = await search();
+    expect(results).toHaveLength(40);
+    expect(results[39]).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary" }] });
   });
 });

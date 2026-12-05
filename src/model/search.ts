@@ -1,8 +1,7 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { searchEvents, sortByRelevance } from "../shared/api/calendar";
 import { toAppError } from "../shared/api/bridge";
-import { canWrite } from "../shared/api/load";
-import { mergeSharedMeetings } from "../shared/lib/shared-meetings";
+import { oneCopyPerMeeting } from "../shared/api/load";
 import { t } from "../shared/i18n";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
 import { $visibleCalendars } from "./calendars";
@@ -31,8 +30,10 @@ export const searchFx = createEffect<
   const rejected = settled.find((r) => r.status === "rejected");
   // nothing answered (offline, sign-in expired): that's an error, not "nothing found"
   if (rejected?.status === "rejected" && settled.every((r) => r.status === "rejected")) throw toAppError(rejected.reason);
-  const all = settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-  const found = mergeSharedMeetings(all, new Set(calendars.filter(canWrite).map((c) => c.id)));
+  const found = oneCopyPerMeeting(
+    settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+    calendars,
+  );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);
   return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed };
 });
