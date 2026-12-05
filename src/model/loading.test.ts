@@ -6,7 +6,7 @@ import { forgetFeeds } from "../shared/api/feeds";
 import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
-import { fetchStatusFx, sessionLost, signOutFx } from "./auth";
+import { fetchStatusFx, sessionLost, signInFx, signOutFx } from "./auth";
 import {
   $calendarById,
   $calendarsRequestId,
@@ -346,6 +346,17 @@ describe("what starts a load", () => {
     });
     await allSettled(fetchStatusFx, { scope });
     expect(attempts).toBe(1);
+  });
+
+  it("signing in again to an account already signed in loads its calendars again", async () => {
+    const calendarsFx = vi.fn(async () => ({ calendars: [personal], failed: [], lost: [] }));
+    const scope = fork({
+      handlers: [noRetry, [fetchStatusFx, async () => ({ ...signedIn })], [signInFx, async () => "ME@x"], [fetchCalendarsFx, calendarsFx],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(signInFx, { scope, params: undefined });
+    expect(calendarsFx).toHaveBeenCalledTimes(2);
   });
 
   it("nothing loads while signed out", async () => {

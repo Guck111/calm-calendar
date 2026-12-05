@@ -75,6 +75,13 @@ export const $authError = createStore<string | null>(null)
 
 export const $signingIn = signInFx.pending;
 
+/** sign-in into an account that already counted as signed in: the set of accounts stays the same, the sign-in is new */
+export const signedInAgain = sample({
+  clock: signInFx.doneData,
+  source: $activeAccounts,
+  filter: (active, email) => active.some((a) => a.toLowerCase() === email.toLowerCase()),
+});
+
 sample({ clock: [appStarted, sessionLost, statusRetryClicked], target: fetchStatusFx });
 sample({ clock: [signInClicked, accessRequested], filter: signInFx.pending.map((p) => !p), target: signInFx });
 sample({ clock: signInReopenClicked, target: reopenSignInFx });

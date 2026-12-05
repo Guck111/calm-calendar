@@ -4,7 +4,7 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
 import { t } from "../shared/i18n";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
-import { $accounts, $activeAccounts, $signOutHeld, signOutClicked, signOutFx, signOutResumed } from "./auth";
+import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
@@ -260,9 +260,9 @@ const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
 // resend: when the sign-in to every account of the deletion is valid (not just any account); one still signed out
 // would answer "not signed in" again, and each status check that follows would resend it again
 const leftoverDue = sample({
-  clock: $activeAccounts.updates,
-  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts },
-  fn: ({ left, journal, accounts }, active) =>
+  clock: [$activeAccounts.updates, signedInAgain],
+  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts },
+  fn: ({ left, journal, accounts, active }) =>
     left
       .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)))
       .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
