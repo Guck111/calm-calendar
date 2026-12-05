@@ -807,10 +807,10 @@ const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string
   if (!master) return occurrence();
   const zone = seriesZone(draft, master);
   const split = instant(draft.originalStart, zone);
-  const first = instant(master.start, zone);
-  if (!split || !first || split <= first) return deleteEvent(calendarId, master.id, query);
+  const first = parseTime(master.start, zone);
+  if (!split || !first || split <= first.date) return deleteEvent(calendarId, master.id, query);
   if (!master.recurrence) return;
-  const recurrence = truncateBefore(master.recurrence, split, draft.allDay, zone);
+  const recurrence = truncateBefore(master.recurrence, split, first.allDay, zone);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
 };

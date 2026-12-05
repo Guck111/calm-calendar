@@ -491,6 +491,19 @@ describe("deleting", () => {
     ]);
   });
 
+  it("an all-day series is trimmed to the day before, also from an occurrence moved to a time", async () => {
+    const series = master({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" } });
+    google(series);
+    const allDay = { allDay: true, originalStart: { date: "2026-11-11" } };
+    await deleteOccurrence(occurrence(series, "2026-11-11", allDay), "following");
+    await deleteOccurrence(occurrence(series, "2026-11-11", { ...allDay, allDay: false }), "following");
+    const trimmed = { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110"] };
+    expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+      ["PATCH", `${EVENTS}/s`, undefined, trimmed],
+      ["PATCH", `${EVENTS}/s`, undefined, trimmed],
+    ]);
+  });
+
   it("a series that already ends before the occurrence (trimmed earlier on another device) is not made longer", async () => {
     const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261104T235959Z"] });
     google(series);
