@@ -89,6 +89,11 @@ impl State {
         }
     }
 
+    /// The notice after an update was answered: from now on the switch in Settings decides
+    pub(super) fn notice_answered(&mut self) {
+        self.notice_pending = false;
+    }
+
     /// true once per UTC day
     pub(super) fn starts_day(&mut self, now_ms: i64) -> bool {
         let day = now_ms.div_euclid(DAY_MS);
@@ -302,6 +307,16 @@ mod tests {
             state.switch_set(enabled);
             assert!(!state.notice_pending, "switch set to {enabled}");
         }
+    }
+
+    #[test]
+    fn answering_the_notice_lets_counting_start_and_keeps_what_waits() {
+        let mut state = State::new();
+        state.notice_pending = true;
+        state.push(event("first_launch", 1));
+        state.notice_answered();
+        assert!(!state.notice_pending);
+        assert_eq!(state.queue.len(), 1);
     }
 
     #[test]
