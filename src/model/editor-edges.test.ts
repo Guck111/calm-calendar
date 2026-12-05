@@ -7,7 +7,6 @@ import type { CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { sessionLost } from "./auth";
-import { actionFailed } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import {
   $askScope,
@@ -43,7 +42,7 @@ import {
   slotClicked,
   validate,
 } from "./editor";
-import { $loadError, reloadRequested } from "./events";
+import { $loadError, actionFailed, reloadRequested } from "./events";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
