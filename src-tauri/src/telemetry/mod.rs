@@ -45,7 +45,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio::sync::mpsc::error::TrySendError;
 
 /// The notice is for an install that already existed when statistics appeared (there is no statistics file,
@@ -83,6 +83,8 @@ struct Telemetry {
     /// (a click, so a short wait is fine): counting a fact never waits for it
     state: Mutex<State>,
     mailbox: mpsc::Sender<Message>,
+    /// wakes the sending loop before its time: the farewell goes at once
+    send_now: Notify,
     /// the switch in Settings and state.notice_pending, read without waiting
     switch_on: AtomicBool,
     notice_pending: AtomicBool,
@@ -265,8 +267,9 @@ pub(crate) fn notice_answered(app: &AppHandle) {
     }
 }
 
-/// The switch in Settings. Turning it off deletes the events that were waiting to be sent
-pub(crate) fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
+/// The switch in Settings, in the notice after an update or on the sign-in screen (`from`: settings, notice, sign_in).
+/// Turning it off deletes the events that were waiting to be sent, and sends stats_off with where it was turned off
+pub(crate) fn set_enabled(app: &AppHandle, enabled: bool, from: &str) -> Result<()> {
     config::update_settings(app, |s| {
         s.usage_stats = enabled;
         Ok(())
@@ -275,9 +278,24 @@ pub(crate) fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
         telemetry.switch_on.store(enabled, Ordering::Relaxed);
         // using the switch answers the notice too
         telemetry.notice_pending.store(false, Ordering::Relaxed);
-        change_state(app, &telemetry, |state| state.switch_set(enabled));
+        if enabled {
+            change_state(app, &telemetry, State::turned_on);
+        } else {
+            let farewell = farewell(app, &telemetry, from);
+            change_state(app, &telemetry, |state| state.turned_off(farewell));
+            telemetry.send_now.notify_one();
+        }
     }
     Ok(())
+}
+
+/// The one event an install sends after statistics were turned off. None in a build that sends nothing
+fn farewell(app: &AppHandle, telemetry: &Telemetry, from: &str) -> Option<Event> {
+    if !build_sends(app) {
+        return None;
+    }
+    let props = clean("stats_off", &[("where", from)])?;
+    Some(new_event(app, telemetry, "stats_off", props, now_ms()))
 }
 
 /// A change of the state that is written at once
@@ -433,6 +451,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         worker_gone: AtomicBool::new(false),
         state: Mutex::new(state),
         mailbox,
+        send_now: Notify::new(),
         http,
         version: app.package_info().version.to_string(),
         os: os_version(),
@@ -450,7 +469,11 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         let mut wait = FIRST_SEND;
         let mut failures: u32 = 0;
         loop {
-            tokio::time::sleep(wait).await;
+            let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+            tokio::select! {
+                () = tokio::time::sleep(wait) => {}
+                () = telemetry.send_now.notified() => {}
+            }
             send_to_worker(&app, Counted::StartOfDay);
             failures = if flush(&app).await { 0 } else { failures.saturating_add(1) };
             wait = next_send(failures);
@@ -458,12 +481,17 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     });
 }
 
-/// Sends the queue batch by batch. false — the server could not be reached, try again sooner
+/// Sends the queue batch by batch, or only the farewell once statistics are off. false — the server could not be
+/// reached, try again sooner
 async fn flush(app: &AppHandle) -> bool {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
     let Some(http) = &telemetry.http else { return true };
-    while enabled(app) {
-        let next = telemetry.state.lock().ok().and_then(|state| Some((state.body()?, state.batch().to_vec())));
+    loop {
+        let counting = enabled(app);
+        let next = telemetry.state.lock().ok().and_then(|state| {
+            let batch = state.next_batch(counting).to_vec();
+            Some((state.body(&batch)?, batch))
+        });
         let Some((body, batch)) = next.filter(|(_, batch)| !batch.is_empty()) else { return true };
         match deliver(http, body).await {
             None => return true,
@@ -475,7 +503,6 @@ async fn flush(app: &AppHandle) -> bool {
             save(app, &state);
         }
     }
-    true
 }
 
 #[cfg(test)]

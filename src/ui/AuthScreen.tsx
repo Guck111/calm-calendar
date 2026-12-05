@@ -89,7 +89,7 @@ const StatsLine = () => {
   if (!sending || updateNotice) return null;
   const turnOff = () => {
     setSending(false);
-    void setUsageStats(false).catch(() => setSending(true));
+    void setUsageStats(false, "sign_in").catch(() => setSending(true));
   };
   return (
     <p className={s.hint}>

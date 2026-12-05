@@ -45,6 +45,9 @@ pub(super) struct State {
     /// the event of each error and crash of that day, by what tells it from the others, with the count so far
     #[serde(default, alias = "crashes_today")]
     counted_today: BTreeMap<String, Event>,
+    /// stats_off, the one event that goes after statistics were turned off, until it has left
+    #[serde(default)]
+    farewell: Option<Event>,
 }
 
 /// A random version 4 UUID. None: the system gave no random bytes
@@ -76,6 +79,7 @@ impl State {
             notice_pending: false,
             counted_day: None,
             counted_today: BTreeMap::new(),
+            farewell: None,
         })
     }
 
@@ -89,20 +93,33 @@ impl State {
         self.queue.get(..self.queue.len().min(MAX_BATCH)).unwrap_or_default()
     }
 
+    /// What goes next: the queue batch by batch while counting is on, only the farewell once it is off
+    pub(super) fn next_batch(&self, counting: bool) -> &[Event] {
+        if counting { self.batch() } else { self.farewell.as_slice() }
+    }
+
     /// Removes the events that were just sent. While the request was on its way the queue may have been
     /// cleared or have dropped its oldest events: only what is still at its start and was sent goes
     pub(super) fn sent(&mut self, sent: &[Event]) {
         let still_there = self.queue.iter().zip(sent).take_while(|(waiting, sent)| waiting == sent).count();
         self.queue.drain(..still_there);
+        if self.farewell.as_slice() == sent {
+            self.farewell = None;
+        }
     }
 
-    /// The switch in Settings was used. That is an answer to the notice after an update too. Turned off:
-    /// nothing waits to be sent any more; the install id stays for the day it is turned on again
-    pub(super) fn switch_set(&mut self, enabled: bool) {
+    /// The switch was turned on. That answers the notice after an update too, and a farewell not sent yet stays
+    pub(super) fn turned_on(&mut self) {
         self.notice_pending = false;
-        if !enabled {
-            self.queue.clear();
-        }
+        self.farewell = None;
+    }
+
+    /// The switch was turned off. That answers the notice after an update too. Nothing waits to be sent any more but
+    /// the farewell; the install id stays for the day it is turned on again
+    pub(super) fn turned_off(&mut self, farewell: Option<Event>) {
+        self.notice_pending = false;
+        self.queue.clear();
+        self.farewell = farewell;
     }
 
     /// The notice after an update was answered: from now on the switch in Settings decides
@@ -160,9 +177,9 @@ impl State {
         }
     }
 
-    /// What is posted to the server: the first batch of the queue
-    pub(super) fn body(&self) -> Option<Vec<u8>> {
-        serde_json::to_vec(&Body { install_id: &self.install_id, events: self.batch() }).ok()
+    /// What is posted to the server
+    pub(super) fn body(&self, events: &[Event]) -> Option<Vec<u8>> {
+        serde_json::to_vec(&Body { install_id: &self.install_id, events }).ok()
     }
 }
 
@@ -305,7 +322,7 @@ mod tests {
         let id = state.install_id.clone();
         state.push(event("app_started", 1));
         state.push(event("sign_in_ok", 2));
-        state.switch_set(false);
+        state.turned_off(None);
         assert!(state.queue.is_empty());
         assert!(state.batch().is_empty());
         assert_eq!(state.install_id, id);
@@ -315,7 +332,7 @@ mod tests {
     fn turning_the_switch_on_keeps_what_was_waiting() {
         let mut state = fresh();
         state.push(event("app_started", 1));
-        state.switch_set(true);
+        state.turned_on();
         assert_eq!(state.queue.len(), 1);
     }
 
@@ -324,7 +341,7 @@ mod tests {
         for enabled in [false, true] {
             let mut state = fresh();
             state.notice_pending = true;
-            state.switch_set(enabled);
+            if enabled { state.turned_on() } else { state.turned_off(None) }
             assert!(!state.notice_pending, "switch set to {enabled}");
         }
     }
@@ -340,13 +357,46 @@ mod tests {
     }
 
     #[test]
+    fn once_statistics_are_off_only_the_farewell_goes_and_then_nothing() {
+        let mut state = fresh();
+        state.push(event("app_started", 1));
+        state.turned_off(Some(event("stats_off", 2)));
+        assert!(state.next_batch(false) == [event("stats_off", 2)]);
+        let farewell = state.next_batch(false).to_vec();
+        state.sent(&farewell);
+        assert!(state.next_batch(false).is_empty());
+        assert!(state.queue.is_empty());
+    }
+
+    #[test]
+    fn the_farewell_waits_for_the_next_try_and_a_restart() {
+        let dir = temp_dir("farewell");
+        let mut state = fresh();
+        state.turned_off(Some(event("stats_off", 2)));
+        state.sent(&[]);
+        config::write_json(&dir, FILE, &state).unwrap();
+        let (again, _) = load(&dir).unwrap();
+        assert_eq!(again.next_batch(false), [event("stats_off", 2)]);
+    }
+
+    #[test]
+    fn turning_statistics_on_again_before_the_farewell_left_takes_it_back() {
+        let mut state = fresh();
+        state.turned_off(Some(event("stats_off", 2)));
+        state.turned_on();
+        assert!(state.next_batch(false).is_empty());
+        state.push(event("app_started", 3));
+        assert_eq!(state.next_batch(true), [event("app_started", 3)]);
+    }
+
+    #[test]
     fn the_request_body_is_what_the_server_expects() {
         let mut state = fresh();
         state.install_id = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b".into();
         state.push(event("sign_in_ok", 1_796_040_000_000));
         state.push(Event { props: clean("sign_in_failed", &[("kind", "timeout")]).unwrap(), ..event("sign_in_failed", 1_796_040_000_001) });
         assert_eq!(
-            serde_json::from_slice::<serde_json::Value>(&state.body().unwrap()).unwrap(),
+            serde_json::from_slice::<serde_json::Value>(&state.body(state.batch()).unwrap()).unwrap(),
             serde_json::json!({
                 "installId": "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b",
                 "events": [
@@ -363,7 +413,7 @@ mod tests {
         for at in 0..60 {
             state.push(event("app_started", at));
         }
-        let body: serde_json::Value = serde_json::from_slice(&state.body().unwrap()).unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&state.body(state.batch()).unwrap()).unwrap();
         assert_eq!(body["events"].as_array().unwrap().len(), MAX_BATCH);
     }
 

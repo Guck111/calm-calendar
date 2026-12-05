@@ -11,7 +11,7 @@ import { AuthScreen } from "./AuthScreen";
 
 const mocks = vi.hoisted(() => ({
   readSettings: vi.fn(async () => ({ usage_stats: false })),
-  setUsageStats: vi.fn(async (_on: boolean) => {}),
+  setUsageStats: vi.fn(async (_on: boolean, _from: string) => {}),
 }));
 vi.mock("../shared/lib/glass", () => ({ readSettings: mocks.readSettings }));
 vi.mock("../shared/telemetry", async (real) => ({
@@ -73,7 +73,7 @@ describe("usage statistics on the sign-in screen", () => {
     await act(async () => {});
     expect(line()).toBeTruthy();
     fireEvent.click(button("Turn off"));
-    expect(mocks.setUsageStats).toHaveBeenCalledWith(false);
+    expect(mocks.setUsageStats).toHaveBeenCalledWith(false, "sign_in");
     expect(line()).toBeNull();
     await act(async () => {});
     expect(line()).toBeNull();

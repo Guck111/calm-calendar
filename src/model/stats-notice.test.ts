@@ -8,6 +8,8 @@ import { minuteTicked } from "./view";
 import { welcomeClosed } from "./welcome";
 
 vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
+const setUsageStats = vi.hoisted(() => vi.fn(async (_on: boolean, _from: string) => {}));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), setUsageStats }));
 
 const setup = async ({ pending = true, turnOff = async () => {} } = {}) => {
   const calls: string[] = [];
@@ -28,6 +30,11 @@ const setup = async ({ pending = true, turnOff = async () => {} } = {}) => {
 };
 
 describe("notice about usage statistics after an update", () => {
+  it("turns statistics off saying it was done in the notice", async () => {
+    await turnOffFx();
+    expect(setUsageStats).toHaveBeenCalledWith(false, "notice");
+  });
+
   it("opens at start when the app says the notice has not been answered", async () => {
     expect((await setup()).open()).toBe(true);
   });

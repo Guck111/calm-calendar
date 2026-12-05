@@ -63,7 +63,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
     frames: matching(String.raw`none|[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}(?:,[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}){0,2}`),
     count: matching(String.raw`[1-9][0-9]{0,5}`),
   },
-  stats_off: { where: ["settings", "notice"] },
+  stats_off: { where: ["settings", "notice", "sign_in"] },
 };
 
 /** Props an event may go without: older versions of the app send the event without them */
