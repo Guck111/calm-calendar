@@ -52,17 +52,21 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
     // asking an account that is already signed in for one more permission is not a sign-in to count
     let counted = hint.is_none();
     if counted {
-        telemetry::sign_in_started(&app);
+        telemetry::record(&app, telemetry::Fact::SignInStarted);
     }
     let steps = app.clone();
     let report: oauth::StepReporter = std::sync::Arc::new(move |step| {
         if counted {
-            telemetry::sign_in_step(&steps, step);
+            telemetry::record(&steps, telemetry::Fact::SignInStep(step));
         }
     });
     let result = auth.sign_in(&app, hint.as_deref(), report).await;
     if counted {
-        telemetry::sign_in_finished(&app, &result);
+        let fact = match &result {
+            Ok(_) => telemetry::Fact::SignInOk,
+            Err(e) => telemetry::Fact::SignInFailed(e),
+        };
+        telemetry::record(&app, fact);
     }
     match &result {
         Ok(email) => log::info!("signed in: {}", logging::mask(email)),
@@ -103,7 +107,7 @@ async fn google_request(
     if let Err(e) = &result {
         let what = format!("Google {method} {} ({})", logging::path_shape(&path), logging::mask(&account));
         logging::command_failed(&what, e);
-        telemetry::google_request_failed(&app, &method, &path, e);
+        telemetry::record(&app, telemetry::Fact::GoogleFailed { method: &method, path: &path, error: e });
     }
     result
 }
@@ -139,7 +143,7 @@ async fn upload_attachment(
         Ok(_) => log::info!("{what}: done"),
         Err(e) => {
             logging::command_failed(&what, e);
-            telemetry::operation_failed(&app, "drive_upload", e);
+            telemetry::record(&app, telemetry::Fact::Failed(telemetry::Op::DriveUpload, e));
         }
     }
     result.map(Some)
@@ -155,7 +159,7 @@ fn log_message(window: tauri::Window, level: String, message: String) {
 /// The window is the one that called, not what it says it is
 #[tauri::command]
 fn window_failed(app: AppHandle, window: tauri::Window, kind: String, frames: String) {
-    telemetry::window_failed(&app, window.label(), &kind, &frames);
+    telemetry::record(&app, telemetry::Fact::WindowFailed { window: window.label(), kind: &kind, frames: &frames });
 }
 
 /// Log folder — for an email to support
@@ -237,7 +241,7 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
 fn track(app: AppHandle, name: String, props: Option<std::collections::BTreeMap<String, String>>) {
     let props = props.unwrap_or_default();
     let pairs: Vec<(&str, &str)> = props.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    telemetry::track_from_interface(&app, &name, &pairs);
+    telemetry::record_from_interface(&app, &name, &pairs);
 }
 
 /// The "Send anonymous usage statistics" switch; turning it off deletes the events waiting to be sent
@@ -272,7 +276,7 @@ fn get_desktop(app: AppHandle) -> desktop::DesktopState {
 /// visible, on_top: what to change; whatever isn't passed stays as it was
 #[tauri::command]
 fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) {
-    telemetry::track(&app, "settings_changed", &[("key", "widget")]);
+    telemetry::record(&app, telemetry::Fact::WidgetChanged);
     desktop::set_widget(&app, config::load_widget(&app).changed(visible, on_top));
 }
 
@@ -356,7 +360,7 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
         Ok(_) => log::info!("{what}: chosen"),
         Err(e) => {
             logging::command_failed(&what, e);
-            telemetry::operation_failed(&app, "reminder_sound", e);
+            telemetry::record(&app, telemetry::Fact::Failed(telemetry::Op::ReminderSound, e));
         }
     }
     let (name, settings) = chosen?;

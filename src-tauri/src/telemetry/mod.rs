@@ -57,7 +57,7 @@ fn now_ms() -> i64 {
 /// The app, for the panic hook: it has no other way to reach it
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
-pub struct Telemetry {
+struct Telemetry {
     state: Mutex<State>,
     http: reqwest::Client,
     /// the same for every event of this run, so worked out once at start
@@ -76,13 +76,74 @@ fn enabled(app: &AppHandle) -> bool {
     may_send(build_sends(app), config::usage_stats_on(app), notice_pending(app))
 }
 
+/// An operation of the app that failed. A failed Google request is named by its method and path instead
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Op {
+    DriveUpload,
+    ReminderSound,
+}
+
+impl Op {
+    #[cfg(test)]
+    const ALL: [Op; 2] = [Op::DriveUpload, Op::ReminderSound];
+
+    fn code(self) -> &'static str {
+        match self {
+            Op::DriveUpload => "drive_upload",
+            Op::ReminderSound => "reminder_sound",
+        }
+    }
+}
+
+/// What happened in the app. The app only names the fact: which event it becomes, whether and when it is sent
+/// is decided here
+pub(crate) enum Fact<'a> {
+    SignInStarted,
+    SignInStep(SignInStep),
+    SignInOk,
+    SignInFailed(&'a Error),
+    WidgetChanged,
+    AlertShown,
+    Failed(Op, &'a Error),
+    GoogleFailed { method: &'a str, path: &'a str, error: &'a Error },
+    WindowFailed { window: &'a str, kind: &'a str, frames: &'a str },
+}
+
+/// The event a fact becomes as it is. None: a failure or a crash, each counted its own way: a failure once a day by
+/// its codes, a crash with the number of times it happened that day
+fn plain_event(fact: &Fact) -> Option<(&'static str, Vec<(&'static str, &'static str)>)> {
+    match fact {
+        Fact::SignInStarted => Some(("sign_in_started", vec![])),
+        Fact::SignInStep(step) => Some(("sign_in_step", vec![("step", step.code())])),
+        Fact::SignInOk => Some(("sign_in_ok", vec![])),
+        Fact::SignInFailed(error) => Some(("sign_in_failed", vec![("kind", sign_in_failure(error))])),
+        Fact::WidgetChanged => Some(("settings_changed", vec![("key", "widget")])),
+        Fact::AlertShown => Some(("alert_shown", vec![])),
+        Fact::Failed(..) | Fact::GoogleFailed { .. } | Fact::WindowFailed { .. } => None,
+    }
+}
+
+/// Counts a fact. Never fails and never tells the caller anything back
+pub(crate) fn record(app: &AppHandle, fact: Fact) {
+    match fact {
+        Fact::Failed(op, error) => operation_failed(app, op.code(), error),
+        Fact::GoogleFailed { method, path, error } => operation_failed(app, google_op(method, path), error),
+        Fact::WindowFailed { window, kind, frames } => window_failed(app, window, kind, frames),
+        Fact::SignInStarted | Fact::SignInStep(_) | Fact::SignInOk | Fact::SignInFailed(_) | Fact::WidgetChanged | Fact::AlertShown => {
+            if let Some((name, props)) = plain_event(&fact) {
+                track(app, name, &props);
+            }
+        }
+    }
+}
+
 /// The owner of an updated install has not answered the notice about statistics yet
-pub fn notice_pending(app: &AppHandle) -> bool {
+pub(crate) fn notice_pending(app: &AppHandle) -> bool {
     app.try_state::<Telemetry>().is_some_and(|t| t.state.lock().is_ok_and(|state| state.notice_pending))
 }
 
 /// The notice was answered (kept on or turned off): from now on the switch in Settings decides
-pub fn notice_answered(app: &AppHandle) {
+pub(crate) fn notice_answered(app: &AppHandle) {
     if let Some(telemetry) = app.try_state::<Telemetry>()
         && let Ok(mut state) = telemetry.state.lock()
     {
@@ -93,7 +154,7 @@ pub fn notice_answered(app: &AppHandle) {
 
 /// Puts an event into the queue. Does nothing in a development build, with the switch off,
 /// or for an event that is not on the list
-pub fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
+fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     if !enabled(app) {
         return;
@@ -136,7 +197,7 @@ fn record_crash(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name:
 }
 
 /// A panic, from the panic hook. The event is in telemetry.json before the app ends and goes at the next start
-pub fn panicked(file: &str, line: u32) {
+pub(crate) fn panicked(file: &str, line: u32) {
     let Some(app) = APP.get() else { return };
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     // the panic may have come while this very thread held the queue: waiting for it would never end
@@ -148,7 +209,7 @@ pub fn panicked(file: &str, line: u32) {
 }
 
 /// An error a window did not handle
-pub fn window_failed(app: &AppHandle, window: &str, kind: &str, frames: &str) {
+fn window_failed(app: &AppHandle, window: &str, kind: &str, frames: &str) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     let Ok(mut state) = telemetry.state.lock() else { return };
     // an error in a loop only raises the count in memory: the next write of the queue keeps it
@@ -158,7 +219,7 @@ pub fn window_failed(app: &AppHandle, window: &str, kind: &str, frames: &str) {
 }
 
 /// The switch in Settings. Turning it off deletes the events that were waiting to be sent
-pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
+pub(crate) fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
     config::update_settings(app, |s| {
         s.usage_stats = enabled;
         Ok(())
@@ -177,30 +238,15 @@ fn sent_by_interface(name: &str) -> bool {
     name != "error" && !CRASHES.contains(&name)
 }
 
-pub fn track_from_interface(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
+/// An event a window names. Only the events on the list pass, and never an error or a crash
+pub(crate) fn record_from_interface(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
     if sent_by_interface(name) {
         track(app, name, props);
     }
 }
 
-pub fn sign_in_started(app: &AppHandle) {
-    track(app, "sign_in_started", &[]);
-}
-
-pub fn sign_in_step(app: &AppHandle, step: SignInStep) {
-    track(app, "sign_in_step", &[("step", step.code())]);
-}
-
-/// How a sign-in ended. Neither the account nor the text of the error is recorded
-pub fn sign_in_finished<T>(app: &AppHandle, result: &Result<T>) {
-    match result {
-        Ok(_) => track(app, "sign_in_ok", &[]),
-        Err(e) => track(app, "sign_in_failed", &[("kind", sign_in_failure(e))]),
-    }
-}
-
 /// An operation failed. The same failure goes once a UTC day
-pub fn operation_failed(app: &AppHandle, op: &'static str, error: &Error) {
+fn operation_failed(app: &AppHandle, op: &'static str, error: &Error) {
     let Some(props) = error_props(op, error) else { return };
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     let key = props.map(|(_, value)| value).join(" ");
@@ -208,10 +254,6 @@ pub fn operation_failed(app: &AppHandle, op: &'static str, error: &Error) {
     if fresh {
         track(app, "error", &props);
     }
-}
-
-pub fn google_request_failed(app: &AppHandle, method: &str, path: &str, error: &Error) {
-    operation_failed(app, google_op(method, path), error);
 }
 
 /// Once a UTC day: the app is in use, and whether the desktop widget is shown
@@ -229,7 +271,7 @@ fn track_start_of_day(app: &AppHandle) {
 
 /// first_run: the app has never been started on this computer; asked before anything is written
 /// to the settings folder
-pub fn setup(app: &AppHandle, first_run: bool) {
+pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     let (mut state, created) = config::config_dir(app).map(|dir| load(&dir)).unwrap_or_else(|_| (State::new(), false));
     if needs_notice(created, first_run, build_sends(app)) {
         state.notice_pending = true;
@@ -305,6 +347,37 @@ mod tests {
     fn the_interface_cannot_send_crashes_itself() {
         assert!(!sent_by_interface("panic"));
         assert!(!sent_by_interface("window_error"));
+    }
+
+    #[test]
+    fn every_operation_the_app_names_is_on_the_list() {
+        for op in Op::ALL {
+            assert!(catalog::ERROR_OPS.contains(&op.code()), "{op:?}");
+        }
+    }
+
+    #[test]
+    fn a_fact_becomes_its_event_with_props_from_the_list() {
+        let timeout = Error::Timeout;
+        let cases = [
+            (Fact::SignInStarted, Some(("sign_in_started", vec![]))),
+            (Fact::SignInStep(SignInStep::CodeReceived), Some(("sign_in_step", vec![("step", "code_received")]))),
+            (Fact::SignInOk, Some(("sign_in_ok", vec![]))),
+            (Fact::SignInFailed(&timeout), Some(("sign_in_failed", vec![("kind", "timeout")]))),
+            (Fact::WidgetChanged, Some(("settings_changed", vec![("key", "widget")]))),
+            (Fact::AlertShown, Some(("alert_shown", vec![]))),
+            // failures and crashes go their own way: a failure once a day by its codes, a crash with a count
+            (Fact::Failed(Op::DriveUpload, &timeout), None),
+            (Fact::GoogleFailed { method: "GET", path: "/tasks/v1/users/@me/lists", error: &timeout }, None),
+            (Fact::WindowFailed { window: "main", kind: "TypeError", frames: "none" }, None),
+        ];
+        for (fact, expected) in cases {
+            let event = plain_event(&fact);
+            assert_eq!(event, expected);
+            if let Some((name, props)) = event {
+                assert!(clean(name, &props).is_some(), "{name}");
+            }
+        }
     }
 
     #[test]
