@@ -1,0 +1,125 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { changedLines, mutantsInDiff } from "./mutants-in-diff.mjs";
+
+const DIFF = `diff --git a/src/a.ts b/src/a.ts
+index 1..2 100644
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -3 +3 @@ export const a = 1;
+-old
++new
+@@ -10,2 +9,0 @@
+-gone
+-gone
+@@ -20,0 +20,3 @@ function f() {
++one
++two
++three
+diff --git a/src/b.ts b/src/b.ts
+new file mode 100644
+--- /dev/null
++++ b/src/b.ts
+@@ -0,0 +1,2 @@
++first
++second
+diff --git a/src/c.ts b/src/c.ts
+deleted file mode 100644
+--- a/src/c.ts
++++ /dev/null
+@@ -1,2 +0,0 @@
+-x
+-y
+`;
+
+const mutant = (status, start, end = start) => ({
+  status,
+  mutatorName: "ConditionalExpression",
+  replacement: "true",
+  location: { start: { line: start, column: 1 }, end: { line: end, column: 9 } },
+});
+
+const report = (file, ...mutants) => ({ files: { [file]: { mutants } } });
+
+describe("changed lines", () => {
+  it("takes the added and changed lines of each file from a diff without context", () => {
+    expect(changedLines(DIFF)).toEqual(
+      new Map([
+        ["src/a.ts", new Set([3, 20, 21, 22])],
+        ["src/b.ts", new Set([1, 2])],
+      ]),
+    );
+  });
+
+  it("keeps a file name with a space and drops the hunks of a file name it cannot read", () => {
+    const diff = `diff --git a/src/sp ace.ts b/src/sp ace.ts
+--- a/src/sp ace.ts
++++ b/src/sp ace.ts\t
+@@ -1 +1 @@
++x
+diff --git "a/src/\\321\\217.ts" "b/src/\\321\\217.ts"
+--- "a/src/\\321\\217.ts"
++++ "b/src/\\321\\217.ts"
+@@ -50 +50 @@
++y
+`;
+
+    expect(changedLines(diff)).toEqual(new Map([["src/sp ace.ts", new Set([1])]]));
+  });
+
+  it("reads a diff with Windows line ends the same way", () => {
+    expect(changedLines(DIFF.replaceAll("\n", "\r\n"))).toEqual(changedLines(DIFF));
+  });
+});
+
+describe("mutants in the diff", () => {
+  const changed = new Map([["src/a.ts", new Set([3, 20])]]);
+
+  it("finds survived and uncovered mutants that touch a changed line", () => {
+    const reports = [report("src/a.ts", mutant("Survived", 3), mutant("NoCoverage", 18, 20), mutant("Survived", 4))];
+
+    expect(mutantsInDiff(reports, changed)).toEqual([
+      { file: "src/a.ts", line: 3, mutatorName: "ConditionalExpression", replacement: "true" },
+      { file: "src/a.ts", line: 18, mutatorName: "ConditionalExpression", replacement: "true" },
+    ]);
+  });
+
+  it("lets caught, ignored and invalid mutants through", () => {
+    const statuses = ["Killed", "Timeout", "Ignored", "CompileError", "RuntimeError"];
+    const reports = [report("src/a.ts", ...statuses.map((status) => mutant(status, 3)))];
+
+    expect(mutantsInDiff(reports, changed)).toEqual([]);
+  });
+
+  it("leaves out files the pull request did not change", () => {
+    expect(mutantsInDiff([report("src/other.ts", mutant("Survived", 3))], changed)).toEqual([]);
+  });
+});
+
+describe("mutants in the diff, run as the ts check runs it", () => {
+  const check = (shardReport) => {
+    const folder = mkdtempSync(join(tmpdir(), "mutants-in-diff-"));
+    mkdirSync(join(folder, "stryker-report-0"));
+    writeFileSync(join(folder, "stryker-report-0", "mutation.json"), JSON.stringify(shardReport));
+    writeFileSync(join(folder, "pr.diff"), DIFF);
+    const script = fileURLToPath(new URL("./mutants-in-diff.mjs", import.meta.url));
+    const { status, stdout } = spawnSync(process.execPath, [script, folder, join(folder, "pr.diff")], { encoding: "utf8" });
+    rmSync(folder, { recursive: true });
+    return { status, stdout };
+  };
+
+  it("fails and names a surviving mutant on a changed line", () => {
+    const { status, stdout } = check(report("src/b.ts", mutant("Survived", 2)));
+
+    expect(status).toBe(1);
+    expect(stdout).toContain("src/b.ts:2 ConditionalExpression: true");
+  });
+
+  it("passes when every mutant on a changed line is caught", () => {
+    expect(check(report("src/b.ts", mutant("Killed", 2), mutant("Survived", 5))).status).toBe(0);
+  });
+});
