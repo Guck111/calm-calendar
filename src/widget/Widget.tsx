@@ -71,7 +71,7 @@ const whenLabel = (e: CalendarEvent, today: Date): string => {
 /** timers, refresh on events from other windows and fitting the window height to the content */
 const useWidgetEffects = (cardRef: RefObject<HTMLDivElement | null>) => {
   const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
-  useSmallWindow({ schedule: true, visibility: true });
+  useSmallWindow({ schedule: true, visibility: true, month: true });
 
   useEffect(() => {
     const interval = window.setInterval(() => refresh(), REFRESH_MS);

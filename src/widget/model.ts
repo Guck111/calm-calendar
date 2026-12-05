@@ -29,6 +29,9 @@ export const tasksRefreshRequested = createEvent();
 /** the window shows events and tasks (the widget, the tray agenda): only then they are read; quick add, which needs only the calendars, does not */
 export const scheduleShown = createEvent();
 const $showsSchedule = createStore(false, { serialize: "ignore" }).on(scheduleShown, () => true);
+/** the window shows the month grid with its dots (the widget): only then is the month read */
+export const monthShown = createEvent();
+const $showsMonth = createStore(false, { serialize: "ignore" }).on(monthShown, () => true);
 
 // widget refresh re-downloads .ics subscriptions too
 refreshRequested.watch(forgetFeeds);
@@ -145,7 +148,7 @@ sample({
 
 sample({
   clock: [fetchCalendarsFx.doneData, $month.updates],
-  source: { calendars: $calendars, month: $month, signedIn: $signedIn, shows: $showsSchedule },
+  source: { calendars: $calendars, month: $month, signedIn: $signedIn, shows: $showsMonth },
   filter: ({ signedIn, shows }) => signedIn && shows,
   fn: ({ calendars, month }) => ({ calendars, month }),
   target: fetchMonthFx,
