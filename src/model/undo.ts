@@ -12,7 +12,7 @@ import { deletedCopies, moveEvent, occurrenceStart, splitRef } from "../shared/a
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
-import { $events, actionFailed, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, actionFailed, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -186,6 +186,7 @@ sample({
 sample({ clock: restoreMoveFx.finally, target: reloadRequested });
 restoreMoveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 restoreMoveFx.failData.watch((e) => e.kind === "other" && logError("undo move failed", e));
+sample({ clock: restoreMoveFx, fn: () => undefined, target: actionStarted });
 sample({ clock: restoreMoveFx.failData, fn: (e) => t.errors.moveFailed(e.message), target: actionFailed });
 
 // the deletion reached Google or didn't: stop hiding the hidden ones, the list will be reloaded

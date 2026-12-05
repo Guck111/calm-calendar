@@ -30,6 +30,7 @@ import {
   minuteTicked,
   monthShifted,
   refreshRequested,
+  monthShown,
   scheduleShown,
   widgetStarted,
   $month,
@@ -103,6 +104,7 @@ afterEach(() => {
 const started = async () => {
   const scope = fork();
   await allSettled(scheduleShown, { scope });
+  await allSettled(monthShown, { scope });
   await allSettled(widgetStarted, { scope });
   return scope;
 };

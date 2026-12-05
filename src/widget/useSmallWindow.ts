@@ -5,26 +5,30 @@ import { useEffect } from "react";
 import { subscribe } from "../shared/api/bus";
 import { VISIBILITY_KEY } from "../shared/api/calendar";
 import { TASK_VISIBILITY_KEY } from "../shared/api/tasks";
-import { authChanged, refreshRequested, scheduleShown, tasksRefreshRequested, widgetStarted } from "./model";
+import { authChanged, monthShown, refreshRequested, scheduleShown, tasksRefreshRequested, widgetStarted } from "./model";
 
 type Follows = {
   /** a window that shows events and tasks: it reads them and follows changes made in another window */
   schedule?: boolean;
   /** calendars and task lists shown or hidden in the main window: for a window that does not read on every show */
   visibility?: boolean;
+  /** a window with the month grid: it reads the events of the shown month too */
+  month?: boolean;
 };
 
-export const useSmallWindow = ({ schedule = false, visibility = false }: Follows = {}): void => {
-  const [start, onAuth, refresh, refreshTasks, showSchedule] = useUnit([
+export const useSmallWindow = ({ schedule = false, visibility = false, month = false }: Follows = {}): void => {
+  const [start, onAuth, refresh, refreshTasks, showSchedule, showMonth] = useUnit([
     widgetStarted,
     authChanged,
     refreshRequested,
     tasksRefreshRequested,
     scheduleShown,
+    monthShown,
   ]);
 
   useEffect(() => {
     if (schedule) showSchedule();
+    if (month) showMonth();
     start();
     const offs = [subscribe("auth-changed", () => onAuth())];
     if (schedule) {
@@ -39,5 +43,5 @@ export const useSmallWindow = ({ schedule = false, visibility = false }: Follows
       offs.push(() => window.removeEventListener("storage", onStorage));
     }
     return () => offs.forEach((off) => off());
-  }, [start, onAuth, refresh, refreshTasks, showSchedule, schedule, visibility]);
+  }, [start, onAuth, refresh, refreshTasks, showSchedule, showMonth, schedule, visibility, month]);
 };

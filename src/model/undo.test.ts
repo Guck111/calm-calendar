@@ -6,7 +6,7 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 type Change = { draft: EventDraft; scope: Scope };
 import { toCalendarEvent } from "../shared/api/calendar";
 import { deleteClicked, deleteFx, eventMoved, eventOpened, moveFx, scopeChosen } from "./editor";
-import { $events, $loadError, fetchEventsFx, reloadRequested } from "./events";
+import { $events, $actionError, actionFailed, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
 import { $visibility } from "./calendars";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
@@ -77,6 +77,22 @@ describe("undo delete", () => {
     expect(deleted).toHaveLength(1);
     expect(deleted[0]).toMatchObject({ draft: { id: "e1" }, scope: "this" });
     expect(scope.getState($undo)).toBeNull();
+  });
+
+  it("asking to delete takes the previous action error out of the bar", async () => {
+    const { scope } = setup();
+    await allSettled(actionFailed, { scope, params: "Couldn't save the task: Offline" });
+    await remove(scope, dentist);
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it("the deletion that goes to Google by itself keeps the error of an action made meanwhile", async () => {
+    const { scope, deleted, expire } = setup();
+    await remove(scope, dentist);
+    await allSettled(actionFailed, { scope, params: "Couldn't save the task: Offline" });
+    await expire();
+    expect(deleted).toHaveLength(1);
+    expect(scope.getState($actionError)).toBe("Couldn't save the task: Offline");
   });
 
   it("'Undo' brings the event back, and nothing goes to Google", async () => {
@@ -569,14 +585,14 @@ describe("deletion log that doesn't fit on disk", () => {
     const scope = fork();
     await allSettled(persistDeleteFx, { scope, params: [change] });
     expect(JSON.parse(data.get("calm.pendingDeletes") ?? "null")).toEqual([change]);
-    expect(scope.getState($loadError)).toBeNull();
+    expect(scope.getState($actionError)).toBeNull();
   });
 
   it("no room at all: the person is told, and an undone deletion doesn't stay on disk", async () => {
     const data = stubStorage("none");
     const scope = fork();
     await allSettled(persistDeleteFx, { scope, params: [change] });
-    expect(scope.getState($loadError)).toBe(t.errors.deleteNotSaved);
+    expect(scope.getState($actionError)).toBe(t.errors.deleteNotSaved);
     expect(data.has("calm.pendingDeletes")).toBe(false);
   });
 });

@@ -42,7 +42,7 @@ import {
   slotClicked,
   validate,
 } from "./editor";
-import { $loadError, actionFailed, reloadRequested } from "./events";
+import { $actionError, actionFailed, reloadRequested } from "./events";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -93,14 +93,14 @@ describe("real request handlers", () => {
     const scope = fork();
     const session = watch(scope, sessionLost);
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($loadError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google"));
+    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google"));
     expect(vi.mocked(logError)).not.toHaveBeenCalled();
 
     const odd = { kind: "other", message: "Bad body" } as const;
     const expired = { kind: "not_signed_in", message: "expired" } as const;
     vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ accounts: ["work@x", "team@x"], errors: [offline, odd] });
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($loadError)).toBe(t.errors.markNotCopied(["work@x", "team@x"], "Can't reach Google"));
+    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x", "team@x"], "Can't reach Google"));
     expect(vi.mocked(logError).mock.calls).toEqual([["mark of a meeting copy failed", odd]]);
     expect(session).not.toHaveBeenCalled();
 
@@ -272,7 +272,7 @@ describe("the card and the form", () => {
     await allSettled(saveClicked, { scope });
     expect(scope.getState($editorError)).toBeNull();
     expect(scope.getState($opened)).toBeNull();
-    expect(scope.getState($loadError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google"));
+    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google"));
     expect(reloads).toHaveBeenCalledTimes(1);
 
     const lost = fork({ handlers: handlers([[saveFx, async () => ({ accounts: ["work@x"], errors: [{ kind: "not_signed_in", message: "expired" }] })]]) });
@@ -464,11 +464,12 @@ describe("what follows each action", () => {
     const scope = fork({ handlers: [[moveFx, fail("m")], [patchFx, fail("p")], [deleteFx, fail("d")], [saveFx, async () => undefined], [rsvpFx, async () => undefined]] });
     const reloads = watch(scope, reloadRequested);
     await allSettled(moveFx, { scope, params: { event: ev(), start: new Date(), end: new Date() } });
-    expect(scope.getState($loadError)).toBe(t.errors.moveFailed("m"));
+    expect(scope.getState($actionError)).toBe(t.errors.moveFailed("m"));
     await allSettled(patchFx, { scope, params: { draft: { ...base, id: "e1" }, patch: { colorId: "1" } } });
-    expect(scope.getState($loadError)).toBe(t.errors.changeFailed("p"));
+    expect(scope.getState($actionError)).toBe(t.errors.changeFailed("p"));
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($loadError)).toBe(t.errors.deleteFailed("d"));
+    // a deletion sent after the Undo bar is not a new action of the person: its failure joins the shown one
+    expect(scope.getState($actionError)).toBe(`${t.errors.changeFailed("p")} · ${t.errors.deleteFailed("d")}`);
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     await allSettled(rsvpFx, { scope, params: { event: ev(), status: "declined" } });
     expect(reloads).toHaveBeenCalledTimes(5);
@@ -477,7 +478,7 @@ describe("what follows each action", () => {
   it("a copy of a meeting in another account that was not deleted is named in the bar", async () => {
     const scope = fork({ handlers: [[deleteFx, () => Promise.reject({ kind: "network", message: "offline", account: "work@x" })]] });
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($loadError)).toBe(t.errors.deleteCopyFailed("work@x", "offline"));
+    expect(scope.getState($actionError)).toBe(t.errors.deleteCopyFailed("work@x", "offline"));
   });
 
   it("every successful change tells the other windows", async () => {

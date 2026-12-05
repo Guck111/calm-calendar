@@ -59,13 +59,14 @@ const flush = () => act(async () => {
 const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "" } = {}) => {
   const loads = vi.fn();
   const taskReads = vi.fn();
+  const monthReads = vi.fn();
   const scope: Scope = fork({
     values: [[$now, now], [$today, at(11, 0)]] as never,
     handlers: [
       [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
       [fetchCalendarsFx, async () => CALENDARS],
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
-      [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
+      [fetchMonthFx, async ({ month }: { month: Date }) => (monthReads(), { month, events: [] })],
       [fetchTasksFx, async () => (taskReads(), [...tasks])],
       [
         completeTaskFx,
@@ -83,7 +84,7 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
     </Provider>,
   );
   await flush();
-  return { scope, loads, taskReads };
+  return { scope, loads, taskReads, monthReads };
 };
 
 const headings = () => screen.queryAllByRole("heading").map((h) => h.textContent);
@@ -191,6 +192,14 @@ describe("tray agenda", () => {
     await act(async () => mocks.listeners.get("events-changed")?.());
     await flush();
     expect(loads.mock.calls.length).toBe(n + 2);
+  });
+
+  it("reads the coming days, not the month grid it does not show", async () => {
+    const { loads, monthReads } = await show();
+    await act(async () => mocks.listeners.get("agenda-shown")?.());
+    await flush();
+    expect(loads).toHaveBeenCalled();
+    expect(monthReads).not.toHaveBeenCalled();
   });
 
   it("a calendar or a task list hidden in the calendar window does not make it read: it reads on every show", async () => {

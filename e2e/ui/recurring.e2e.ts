@@ -1,7 +1,7 @@
 // Recurring events: "this event" and "this and following" when saving and deleting, a new series from the form.
 // "Team standup" repeats every weekday at 9:30 from Monday two weeks ago (work account).
 import { test, expect, openApp, dialog, blocksByDay, blockOn } from "./fixtures";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const standupDays = async (page: Page) => {
   const days = await blocksByDay(page);
@@ -107,4 +107,26 @@ test("custom rule: every 2 weeks, 3 times", async ({ page, t }) => {
     await page.getByRole("button", { name: t.toolbar.forward }).click();
   }
   expect(weeks).toEqual([1, 0, 1, 0, 1, 0]);
+});
+
+test("a rule that can't be changed from this event looks locked", async ({ page, t }) => {
+  await openApp(page);
+  await (await blockOn(page, "Team standup", 12)).click();
+  await dialog(page).getByRole("button", { name: t.editor.edit }).click();
+  await dialog(page).getByLabel(t.repeat.label).first().selectOption("custom");
+  const days = dialog(page).getByRole("group", { name: t.repeat.days });
+  const look = (control: Locator) =>
+    control.evaluate((el) => ({ cursor: getComputedStyle(el).cursor, opacity: Number(getComputedStyle(el).opacity) }));
+  const day = days.getByRole("button").first();
+  const rule = days.locator("xpath=ancestor::fieldset[1]");
+  expect(await look(day)).toEqual({ cursor: "pointer", opacity: 1 });
+  expect((await look(rule)).opacity).toBe(1);
+
+  // the form locks the rule this way on a later occurrence of a meeting two accounts are invited to
+  await rule.evaluate((el) => {
+    (el as HTMLFieldSetElement).disabled = true;
+  });
+  expect((await look(day)).cursor).toBe("default");
+  // the whole rule is dimmed, its labels too
+  expect((await look(rule)).opacity).toBeLessThan(1);
 });

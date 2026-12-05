@@ -4,7 +4,7 @@ import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $status, fetchStatusFx } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
-import { fetchEventsFx } from "../model/events";
+import { actionFailed, fetchEventsFx } from "../model/events";
 import { freeSlotsRequested } from "../model/free";
 import { $cursor, $now, dateSelected, viewChanged } from "../model/view";
 import type { CalendarEvent } from "../shared/api/types";
@@ -50,6 +50,14 @@ const copy = () => screen.getByRole("button", { name: /^Cop/ }) as HTMLButtonEle
 const range = (a: Date, b: Date) => `${formatTime(a)}–${formatTime(b)}`;
 
 describe("free time", () => {
+  it("is counted while the bar shows that an action failed", async () => {
+    const scope = await show();
+    await act(() => allSettled(actionFailed, { scope, params: "Couldn't delete the event" }));
+    open();
+    expect(lines().length).toBeGreaterThan(0);
+    expect(copy().disabled).toBe(false);
+  });
+
   it("the clock button opens it; the cross, Esc and a click beside it close it", async () => {
     await show();
     const button = screen.getByRole("button", { name: "Free time" });
