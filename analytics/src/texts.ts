@@ -133,6 +133,7 @@ const ru: Texts = {
     error: "Ошибка",
     panic: "Падение Rust",
     window_error: "Ошибка окна",
+    stats_off: "Статистика выключена",
   },
   details: {
     sign_in_failed: {
@@ -151,6 +152,7 @@ const ru: Texts = {
     },
     event_created: { form: "в форме", quick_add: "быстрым созданием" },
     settings_changed: { style: "стиль", language: "язык", widget: "виджет" },
+    stats_off: { settings: "в настройках", notice: "в карточке после обновления" },
     window_error: {
       main: "Главное окно",
       widget: "Виджет на рабочем столе",
@@ -180,6 +182,14 @@ const ru: Texts = {
       google_other: "Другой запрос к Google",
       drive_upload: "Загрузка файла в Drive",
       reminder_sound: "Выбор звука напоминания",
+      settings_save: "Сохранение настроек",
+      credential_store: "Диспетчер учётных данных Windows",
+      browser_open: "Открытие браузера",
+      logs_open: "Открытие папки журнала",
+      feed_fetch: "Загрузка подписки .ics",
+      hotkey_register: "Горячая клавиша быстрого добавления",
+      autostart: "Автозапуск",
+      notification_show: "Показ уведомления",
       not_configured: "приложение не настроено для Google",
       denied: "отказ Google",
       timeout: "истекло время ожидания",
@@ -290,6 +300,7 @@ const en: Texts = {
     error: "Error",
     panic: "Rust panic",
     window_error: "Window error",
+    stats_off: "Statistics turned off",
   },
   details: {
     sign_in_failed: {
@@ -308,6 +319,7 @@ const en: Texts = {
     },
     event_created: { form: "in the form", quick_add: "by quick add" },
     settings_changed: { style: "style", language: "language", widget: "widget" },
+    stats_off: { settings: "in Settings", notice: "in the notice after an update" },
     window_error: {
       main: "Main window",
       widget: "Desktop widget",
@@ -337,6 +349,14 @@ const en: Texts = {
       google_other: "Another Google request",
       drive_upload: "Uploading a file to Drive",
       reminder_sound: "Choosing a reminder sound",
+      settings_save: "Saving the settings",
+      credential_store: "Windows Credential Manager",
+      browser_open: "Opening the browser",
+      logs_open: "Opening the log folder",
+      feed_fetch: "Loading an .ics subscription",
+      hotkey_register: "Quick add hotkey",
+      autostart: "Start with Windows",
+      notification_show: "Showing a notification",
       not_configured: "the app is not set up for Google",
       denied: "refused by Google",
       timeout: "timed out",
