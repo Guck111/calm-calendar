@@ -56,6 +56,19 @@ jobs:
           key: stryker-incremental-${{ matrix.shard }}-${{ github.sha }}
           restore-keys: stryker-incremental-${{ matrix.shard }}-
 
+      # One-off, until main has a cache of every shard: start from the last cache of the single ts job.
+      # Its path differs, so only those old caches match the prefix
+      - if: hashFiles(env.INCREMENTAL_FILE) == ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.sha }}
+          restore-keys: stryker-incremental-
+
+      - if: hashFiles(env.INCREMENTAL_FILE) == '' && hashFiles('reports/stryker-incremental.json') != ''
+        shell: bash
+        run: mv reports/stryker-incremental.json "$INCREMENTAL_FILE"
+
       - name: Mutation tests (TypeScript)
         shell: bash
         run: npx stryker run stryker.shard.config.mjs --incremental --incrementalFile "$INCREMENTAL_FILE" ${{ github.event_name == 'schedule' && '--force' || '' }}
