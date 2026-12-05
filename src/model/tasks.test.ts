@@ -1510,6 +1510,15 @@ describe("a change of a task whose account signed out", () => {
     expect(scope.getState($openTask)).toBeNull();
     expect(scope.getState($newSubtaskOf)).toBeNull();
   });
+
+  it("a read that brings the open task keeps it open, with its new subtask line", async () => {
+    const scope = await started();
+    await allSettled(taskOpened, { scope, params: bank.key });
+    await allSettled(subtaskStarted, { scope, params: bank.key });
+    await allSettled(tasksRequested, { scope });
+    expect(scope.getState($openTask)).toBe(bank.key);
+    expect(scope.getState($newSubtaskOf)).toBe(bank.key);
+  });
 });
 
 describe("a deletion Google answered keeps no copy of the task", () => {
