@@ -2,8 +2,8 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, type EventCallable } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteArmed, deleteRequested, draftOpened, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "../model/editor";
-import type { Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
+import { deleteArmed, deleteRequested, draftChanged, draftOpened, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "../model/editor";
+import type { Calendar, CalendarEvent, EventDraft, EventTime } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "../shared/lib/date";
 import { fromZoned } from "../shared/lib/tz";
@@ -29,16 +29,18 @@ type Setup = {
   calendars?: Calendar[];
   events?: CalendarEvent[];
   series?: string[];
+  /** when the series starts */
+  seriesStart?: EventTime;
   seriesFails?: boolean;
   saving?: Promise<void>;
 };
 
-const show = async ({ open, accounts, calendars, events, series = [], seriesFails, saving }: Setup) => {
+const show = async ({ open, accounts, calendars, events, series = [], seriesStart, seriesFails, saving }: Setup) => {
   const saves = vi.fn(async (_p: { draft: EventDraft; scope: string }) => saving);
   const answers = vi.fn(async (_p: { event: CalendarEvent; status: string }) => {});
   const series$ = async () => {
     if (seriesFails) throw { kind: "other", message: "no series" };
-    return series;
+    return { recurrence: series, start: seriesStart ?? null };
   };
   const scope = await appScope({ accounts, calendars, events, handlers: [[saveFx, saves], [rsvpFx, answers], [loadSeriesFx, series$]] });
   const deletes = vi.fn();
@@ -472,6 +474,90 @@ describe("event form", () => {
     expect(within(ask).getByRole("button", { name: "This and following events" })).toBeTruthy();
   });
 
+  describe("an occurrence of a meeting that is also in another account", () => {
+    const NOTE = "This meeting is also in another of your accounts, so all its events can be changed together only from the first one.";
+    const alsoIn = [{ calendarId: WORK_CAL, id: "w1", recurringEventId: "w" }];
+    const occurrence = (day: number) =>
+      ({ recurring: true, recurringEventId: "master", alsoIn, originalStart: { dateTime: new Date(2026, 10, day, 16).toISOString() } });
+    const seriesStart = { dateTime: new Date(2026, 10, 4, 16).toISOString() };
+    const withSeries = { accounts: [ME, WORK], series: ["RRULE:FREQ=WEEKLY"], seriesStart };
+    const repeat = () => screen.getAllByRole("combobox", { name: "Repeat" })[0] as HTMLSelectElement;
+
+    it("from a later occurrence saves only this event and says why; its repeat is locked; deleting asks as before", async () => {
+      await opened(occurrence(11), withSeries);
+      fireEvent.click(button("Edit"));
+      expect(repeat().disabled).toBe(true);
+      expect(screen.getByText(NOTE)).toBeTruthy();
+      fireEvent.click(button("Save"));
+      const ask = screen.getByRole("group", { name: "Save recurring event" });
+      expect(within(ask).getByText(NOTE)).toBeTruthy();
+      expect(within(ask).queryByRole("button", { name: "This and following events" })).toBeNull();
+      expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "This event" }));
+      fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+      fireEvent.click(button("Delete"));
+      expect(button("This and following events")).toBeTruthy();
+    });
+
+    it("from the first occurrence both choices stay and the repeat can be changed", async () => {
+      await opened(occurrence(4), withSeries);
+      fireEvent.click(button("Edit"));
+      expect(repeat().disabled).toBe(false);
+      expect(screen.queryByText(NOTE)).toBeNull();
+      fireEvent.click(button("Save"));
+      expect(button("This event")).toBeTruthy();
+      expect(button("This and following events")).toBeTruthy();
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    it("a custom rule of a later occurrence can't be changed either", async () => {
+      await opened(occurrence(11), { ...withSeries, series: ["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE"] });
+      fireEvent.click(button("Edit"));
+      const controls = [
+        screen.getByRole("spinbutton", { name: "Repeat every" }),
+        within(screen.getByRole("group", { name: "Days of the week" })).getAllByRole("button")[0],
+        screen.getByRole("radio", { name: "Never" }),
+      ];
+      for (const control of controls) expect(control.matches(":disabled")).toBe(true);
+    });
+
+    it("a rule changed anyway is not saved as this and following: the note says why only this event", async () => {
+      const { scope } = await opened(occurrence(11), withSeries);
+      fireEvent.click(button("Edit"));
+      await act(() => allSettled(draftChanged, { scope, params: { recurrence: ["RRULE:FREQ=DAILY"] } }));
+      fireEvent.click(button("Save"));
+      const ask = screen.getByRole("group", { name: "Save recurring event" });
+      expect(within(ask).getByText(NOTE)).toBeTruthy();
+      expect(within(ask).queryByText(/repeat has changed/)).toBeNull();
+      expect(within(ask).getByRole("button", { name: "This event" })).toBeTruthy();
+      expect(within(ask).queryByRole("button", { name: "This and following events" })).toBeNull();
+    });
+
+    it("while the series start is unknown saving offers only this event without the note", async () => {
+      await opened(occurrence(4), { accounts: [ME, WORK], seriesFails: true });
+      fireEvent.click(button("Edit"));
+      fireEvent.click(button("Save"));
+      const ask = screen.getByRole("group", { name: "Save recurring event" });
+      expect(within(ask).getByRole("button", { name: "This event" })).toBeTruthy();
+      expect(within(ask).queryByRole("button", { name: "This and following events" })).toBeNull();
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    it("while the series loads the repeat waits without the note", async () => {
+      const pending = new Promise<never>(() => {});
+      const scope = await appScope({ accounts: [ME, WORK], handlers: [[loadSeriesFx, () => pending]] });
+      void allSettled(eventOpened, { scope, params: event(occurrence(4)) });
+      await act(async () => {});
+      renderIn(scope, <EventEditor />);
+      fireEvent.click(button("Edit"));
+      expect(repeat().disabled).toBe(true);
+      expect(screen.queryByText(NOTE)).toBeNull();
+      fireEvent.click(button("Save"));
+      expect(button("This event")).toBeTruthy();
+      noButton("This and following events");
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
+  });
+
   it("while the series rule fails to load the repeat field is hidden", async () => {
     await opened({ recurring: true, recurringEventId: "master" }, { seriesFails: true });
     fireEvent.click(button("Edit"));
@@ -731,7 +817,7 @@ describe("details of the card and the form", () => {
   });
 
   it("while the series rule loads, the repeat list waits", async () => {
-    const pending = new Promise<string[]>(() => {});
+    const pending = new Promise<never>(() => {});
     const scope = await appScope({ handlers: [[loadSeriesFx, () => pending]] });
     void allSettled(eventOpened, { scope, params: event({ recurring: true, recurringEventId: "master" }) });
     await act(async () => {});

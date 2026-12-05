@@ -158,6 +158,7 @@ export const ja: Dict = {
     this: "この予定のみ",
     following: "これ以降のすべての予定",
     ruleChanged: "繰り返しを変更したため、この予定とそれ以降の予定に反映されます。",
+    sharedSeries: "この予定は別のアカウントにもあるため、繰り返し全体を変更できるのは最初の予定からだけです。",
   },
   accounts: {
     /** multiple Google accounts in one window */

@@ -28,7 +28,9 @@ import s from "./EventEditor.module.css";
 const clamp = (value: string, max: number) => Math.min(max, Math.max(1, Math.round(Number(value)) || 1));
 
 /** Custom rule: interval, weekdays, monthly variant and end */
-const CustomRule = ({ rule, start, onChange }: { rule: Rule; start: Date; onChange: (r: Rule) => void }) => {
+type CustomProps = { rule: Rule; start: Date; locked: boolean; onChange: (r: Rule) => void };
+
+const CustomRule = ({ rule, start, locked, onChange }: CustomProps) => {
   const r = t.repeat;
   const patch = (p: Partial<Rule>) => onChange({ ...rule, ...p });
   const toggle = (d: Weekday) => {
@@ -41,7 +43,7 @@ const CustomRule = ({ rule, start, onChange }: { rule: Rule; start: Date; onChan
   const count = rule.end.kind === "count" ? rule.end.count : 10;
 
   return (
-    <div className={s.custom}>
+    <fieldset className={s.custom} disabled={locked}>
       <div className={s.row}>
         <span className={s.rowLabel}>{r.interval}</span>
         <input
@@ -130,7 +132,7 @@ const CustomRule = ({ rule, start, onChange }: { rule: Rule; start: Date; onChan
           {r.countUnit(count)}
         </label>
       </fieldset>
-    </div>
+    </fieldset>
   );
 };
 
@@ -138,11 +140,13 @@ type Props = {
   draft: EventDraft;
   /** the series rule is still loading */
   loading: boolean;
+  /** the rule of this occurrence's series can't be changed from here */
+  locked?: boolean;
   onChange: (recurrence: string[]) => void;
 };
 
 /** "Repeat" field: presets from the start date and a custom rule */
-export const RepeatField = ({ draft, loading, onChange }: Props) => {
+export const RepeatField = ({ draft, loading, locked = false, onChange }: Props) => {
   const [customOpen, setCustomOpen] = useState(false);
   const r = t.repeat;
   const start = draftStart(draft);
@@ -172,7 +176,7 @@ export const RepeatField = ({ draft, loading, onChange }: Props) => {
     <>
       <label className={s.field}>
         <span>{r.label}</span>
-        <select value={value} onChange={(e) => onSelect(e.target.value)} disabled={loading}>
+        <select value={value} onChange={(e) => onSelect(e.target.value)} disabled={loading || locked}>
           {loading && <option value="loading">{r.loading}</option>}
           <option value="none">{r.none}</option>
           {PRESETS.map((id) => (
@@ -184,7 +188,7 @@ export const RepeatField = ({ draft, loading, onChange }: Props) => {
           <option value="custom">{value === "custom" && rule ? describeRule(rule, start) : r.custom}</option>
         </select>
       </label>
-      {value === "custom" && rule && <CustomRule rule={rule} start={start} onChange={set} />}
+      {value === "custom" && rule && <CustomRule rule={rule} start={start} locked={locked} onChange={set} />}
     </>
   );
 };

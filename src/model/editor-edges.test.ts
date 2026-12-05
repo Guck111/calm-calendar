@@ -14,9 +14,11 @@ import {
   $draft,
   $editorError,
   $mode,
+  $onlyThisOccurrence,
   $opened,
   $recurrenceEdited,
   $series,
+  $sharedOccurrence,
   applyChange,
   createClicked,
   deleteClicked,
@@ -47,7 +49,7 @@ vi.mock("../shared/api/calendar", async (original) => ({
   saveEditedEvent: vi.fn(async () => undefined),
   deleteOccurrence: vi.fn(async () => undefined),
   respondToEvent: vi.fn(async () => undefined),
-  loadRecurrence: vi.fn(async () => ["RRULE:FREQ=DAILY"]),
+  loadSeries: vi.fn(async () => ({ recurrence: ["RRULE:FREQ=DAILY"], start: null })),
 }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
 vi.mock("../shared/lib/log", async (original) => ({ ...(await original<typeof import("../shared/lib/log")>()), logError: vi.fn() }));
@@ -82,7 +84,7 @@ describe("real request handlers", () => {
     expect(vi.mocked(api.saveEditedEvent)).toHaveBeenCalledWith(base, "this");
     expect(vi.mocked(api.deleteOccurrence)).toHaveBeenCalledWith(base, "following");
     expect(vi.mocked(api.respondToEvent)).toHaveBeenCalledWith(ev(), "accepted");
-    expect(vi.mocked(api.loadRecurrence)).toHaveBeenCalledWith(CAL, "s");
+    expect(vi.mocked(api.loadSeries)).toHaveBeenCalledWith(CAL, "s");
   });
 
   it("a copy of the meeting the save could not mark comes from the calendar API to the bar", async () => {
@@ -95,34 +97,34 @@ describe("real request handlers", () => {
 
 describe("series rule of the open occurrence", () => {
   it("is empty while loading, filled or failed only for its own series", async () => {
-    let answer!: (lines: string[]) => void;
+    let answer!: (series: api.SeriesInfo) => void;
     let fail!: () => void;
     const scope = fork({ handlers: [[loadSeriesFx, ({ id }: { id: string }) =>
-      new Promise<string[]>((ok, no) => (id === "s" ? (answer = ok) : (fail = () => no({ kind: "network", message: "x" }))))]] });
+      new Promise<api.SeriesInfo>((ok, no) => (id === "s" ? (answer = ok) : (fail = () => no({ kind: "network", message: "x" }))))]] });
     const own = allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s" } });
-    expect(scope.getState($series)).toEqual({ calendarId: CAL, id: "s", lines: null, failed: false });
-    answer(["RRULE:FREQ=WEEKLY"]);
+    expect(scope.getState($series)).toEqual({ calendarId: CAL, id: "s", lines: null, start: null, failed: false });
+    answer({ recurrence: ["RRULE:FREQ=WEEKLY"], start: { dateTime: "2026-11-04T09:00:00+01:00" } });
     await own;
-    expect(scope.getState($series)?.lines).toEqual(["RRULE:FREQ=WEEKLY"]);
+    expect(scope.getState($series)).toMatchObject({ lines: ["RRULE:FREQ=WEEKLY"], start: { dateTime: "2026-11-04T09:00:00+01:00" } });
     const other = allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "other" } });
     fail();
     await other;
-    expect(scope.getState($series)).toEqual({ calendarId: CAL, id: "other", lines: null, failed: true });
+    expect(scope.getState($series)).toEqual({ calendarId: CAL, id: "other", lines: null, start: null, failed: true });
   });
 
   it("a late answer for another series or another calendar's copy changes nothing", async () => {
-    const waiting = new Map<string, { ok: (l: string[]) => void; no: (e: unknown) => void }>();
+    const waiting = new Map<string, { ok: (l: api.SeriesInfo) => void; no: (e: unknown) => void }>();
     const scope = fork({ handlers: [[loadSeriesFx, ({ calendarId, id }: { calendarId: string; id: string }) =>
-      new Promise<string[]>((ok, no) => waiting.set(`${calendarId}|${id}`, { ok, no }))]] });
+      new Promise<api.SeriesInfo>((ok, no) => waiting.set(`${calendarId}|${id}`, { ok, no }))]] });
     const load = (calendarId: string, id: string) => allSettled(loadSeriesFx, { scope, params: { calendarId, id } });
     const first = load(CAL, "s");
     const failing = load(CAL, "u");
     const current = load("other", "s");
-    waiting.get(`${CAL}|s`)?.ok(["x"]);
+    waiting.get(`${CAL}|s`)?.ok({ recurrence: ["x"], start: null });
     waiting.get(`${CAL}|u`)?.no({ kind: "network", message: "x" });
-    waiting.get("other|s")?.ok(["RRULE:FREQ=DAILY"]);
+    waiting.get("other|s")?.ok({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
     await Promise.all([first, failing, current]);
-    expect(scope.getState($series)).toEqual({ calendarId: "other", id: "s", lines: ["RRULE:FREQ=DAILY"], failed: false });
+    expect(scope.getState($series)).toEqual({ calendarId: "other", id: "s", lines: ["RRULE:FREQ=DAILY"], start: null, failed: false });
   });
 });
 
@@ -233,7 +235,7 @@ describe("form validation", () => {
 describe("the card and the form", () => {
   const handlers = (over: unknown[][] = []) => [
     [saveFx, async () => undefined], [deleteFx, async () => undefined], [rsvpFx, async () => undefined],
-    [loadSeriesFx, async () => ["RRULE:FREQ=DAILY"]], [moveFx, async () => undefined], [patchFx, async () => undefined], ...over,
+    [loadSeriesFx, async () => ({ recurrence: ["RRULE:FREQ=DAILY"], start: null })], [moveFx, async () => undefined], [patchFx, async () => undefined], ...over,
   ] as never;
 
   it("a save failure in the open form shows in the form", async () => {
@@ -272,14 +274,14 @@ describe("the card and the form", () => {
 
   it("the series rule fills an opened occurrence's form once, only for its own series", async () => {
     let rule = ["RRULE:FREQ=DAILY"];
-    const scope = fork({ handlers: handlers([[loadSeriesFx, async () => rule]]) });
+    const scope = fork({ handlers: handlers([[loadSeriesFx, async () => ({ recurrence: rule, start: null })]]) });
     await allSettled(eventOpened, { scope, params: occurrence });
     expect(scope.getState($draft)?.recurrence).toEqual(["RRULE:FREQ=DAILY"]);
     rule = ["RRULE:FREQ=WEEKLY"];
     await allSettled(loadSeriesFx, { scope, params: { calendarId: CAL, id: "s" } });
     expect(scope.getState($draft)?.recurrence).toEqual(["RRULE:FREQ=DAILY"]);
     const fresh = fork({ handlers: handlers([[loadSeriesFx, ({ calendarId }: { calendarId: string }) =>
-      calendarId === CAL ? new Promise(() => {}) : Promise.resolve(["RRULE:FREQ=WEEKLY"])]]) });
+      calendarId === CAL ? new Promise(() => {}) : Promise.resolve({ recurrence: ["RRULE:FREQ=WEEKLY"], start: null })]]) });
     scopeBind(eventOpened, { scope: fresh })(occurrence);
     await scopeBind(loadSeriesFx, { scope: fresh })({ calendarId: "other", id: "s" });
     expect(fresh.getState($draft)?.originalRecurrence).toBeUndefined();
@@ -321,6 +323,68 @@ describe("the card and the form", () => {
     finish();
     await answering;
     expect(scope.getState($editorError)).toBe("No answer");
+  });
+
+  describe("an occurrence of a meeting that is also in another account", () => {
+    const shared = (day: string) => ({
+      ...occurrence,
+      originalStart: { dateTime: `2026-11-${day}T09:00:00+01:00` },
+      alsoIn: [{ calendarId: "work@x\u0000primary", id: `w_${day}`, recurringEventId: "w" }],
+    });
+    const series = async () => ({ recurrence: ["RRULE:FREQ=WEEKLY"], start: { dateTime: "2026-11-04T09:00:00+01:00" } });
+    const saveAs = async (scope: EffectorScope, choice: "this" | "following") => {
+      await allSettled(editClicked, { scope });
+      await allSettled(saveClicked, { scope });
+      await allSettled(scopeChosen, { scope, params: choice });
+    };
+
+    it("from a later occurrence saves only this event: the other account would keep the old series", async () => {
+      const saves = vi.fn(async () => undefined);
+      const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, series]]) });
+      await allSettled(eventOpened, { scope, params: shared("11") });
+      expect(scope.getState($sharedOccurrence)).toBe("later");
+      expect(scope.getState($onlyThisOccurrence)).toBe(true);
+      await saveAs(scope, "following");
+      expect(saves).not.toHaveBeenCalled();
+      await allSettled(scopeChosen, { scope, params: "this" });
+      expect(saves).toHaveBeenCalledWith(expect.objectContaining({ scope: "this" }));
+    });
+
+    it("from the first occurrence still changes the whole series", async () => {
+      const saves = vi.fn(async () => undefined);
+      const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, series]]) });
+      await allSettled(eventOpened, { scope, params: shared("04") });
+      expect(scope.getState($sharedOccurrence)).toBe("first");
+      expect(scope.getState($onlyThisOccurrence)).toBe(false);
+      await saveAs(scope, "following");
+      expect(saves).toHaveBeenCalledWith(expect.objectContaining({ scope: "following" }));
+    });
+
+    it("saves only this event while its series start is unknown: loading, failed, another series", async () => {
+      const loading = fork({ handlers: handlers([[loadSeriesFx, () => new Promise(() => {})]]) });
+      scopeBind(eventOpened, { scope: loading })(shared("04"));
+      const failed = fork({ handlers: handlers([[loadSeriesFx, () => Promise.reject({ kind: "network", message: "x" })]]) });
+      await allSettled(eventOpened, { scope: failed, params: shared("04") });
+      const other = fork({ handlers: handlers([[loadSeriesFx, series]]) });
+      await allSettled(eventOpened, { scope: other, params: shared("04") });
+      await allSettled(loadSeriesFx, { scope: other, params: { calendarId: CAL, id: "another" } });
+      for (const scope of [loading, failed, other]) {
+        expect(scope.getState($sharedOccurrence)).toBe("unknown");
+        expect(scope.getState($onlyThisOccurrence)).toBe(true);
+      }
+    });
+
+    it("a meeting in one account only or a single event is not limited", async () => {
+      const scope = fork({ handlers: handlers([[loadSeriesFx, series]]) });
+      await allSettled(eventOpened, { scope, params: { ...shared("11"), alsoIn: undefined } });
+      expect(scope.getState($sharedOccurrence)).toBeNull();
+      expect(scope.getState($onlyThisOccurrence)).toBe(false);
+      await allSettled(eventOpened, { scope, params: { ...shared("11"), alsoIn: [] } });
+      expect(scope.getState($onlyThisOccurrence)).toBe(false);
+      await allSettled(eventOpened, { scope, params: { ...ev(), alsoIn: shared("11").alsoIn } });
+      expect(scope.getState($onlyThisOccurrence)).toBe(false);
+      expect(fork().getState($onlyThisOccurrence)).toBe(false);
+    });
   });
 
   it("no rule was edited without a form", () => {

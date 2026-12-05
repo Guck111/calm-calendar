@@ -422,11 +422,15 @@ type FullEvent = RawEvent & Record<string, unknown>;
 export const getEvent = (calendarId: string, eventId: string): Promise<FullEvent> =>
   api<FullEvent>(calendarId, "GET", one(eventId));
 
-/** Series recurrence rule: it is stored on the master event, occurrences don't have it */
-export const loadRecurrence = async (calendarId: string, recurringEventId: string): Promise<string[]> =>
-  (await getEvent(calendarId, recurringEventId)).recurrence ?? [];
-
 const instant = (time: EventTime | undefined, zone?: string): Date | null => parseTime(time, zone)?.date ?? null;
+
+/** series recurrence rule and when the series starts: both are stored on the master event, occurrences don't have them */
+export type SeriesInfo = { recurrence: string[]; start: EventTime | null };
+
+export const loadSeries = async (calendarId: string, recurringEventId: string): Promise<SeriesInfo> => {
+  const master = await getEvent(calendarId, recurringEventId);
+  return { recurrence: master.recurrence ?? [], start: master.start ?? null };
+};
 
 /** When a series occurrence is scheduled by the rule (originalStart), even if it was moved to another time;
  *  for a regular event — its start. "This and following" is counted from it, as when deleting in Google */
@@ -454,8 +458,17 @@ const hasCount = (lines: string[]) => {
   return rules.length === 1 && /(?:^RRULE:|;)COUNT=\d+(?:;|$)/i.test(rules[0]);
 };
 
-const seriesZone = (draft: EventDraft, master: RawEvent): string =>
+const seriesZone = (draft: EventDraft, master: Pick<RawEvent, "start">): string =>
   master.start?.timeZone ?? draft.originalStart?.timeZone ?? draft.originalTimes?.zone ?? draftZone(draft);
+
+/** The occurrence comes after the series' first one by its place in the series, wherever it was moved, as
+ *  planFollowing tells them: "This and following" from it starts a new series */
+export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null): boolean => {
+  const zone = seriesZone(draft, { start: seriesStart ?? undefined });
+  const at = instant(draft.originalStart, zone);
+  const first = instant(seriesStart ?? undefined, zone);
+  return Boolean(at && first && at > first);
+};
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
  *  ("every Wednesday" → "every Thursday"), and the occurrence count is reduced by those already passed */

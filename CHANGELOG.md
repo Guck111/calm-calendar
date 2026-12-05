@@ -25,6 +25,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - Join opens a Google Meet call in the Google account of the event. Before, the browser opened it in its first signed-in Google account, which could be another one.
 - A task you have just ticked or changed no longer jumps back for a moment, and a task you have just added no longer disappears until the next update, when the tasks are read again before Google has answered.
 - Signing out of one account no longer empties the task panel and the tasks in the calendar until the next update: the tasks of your other accounts stay.
+- A repeating meeting that two of your accounts are invited to no longer shows and reminds twice after "This and following" is saved from a later event. From such an event the form now saves only that event and says why; the whole series still changes from its first event.
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
 
 ## 0.17.0 — 2026-12-02

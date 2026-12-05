@@ -161,6 +161,7 @@ export const hi: Dict = {
     this: "सिर्फ़ यह इवेंट",
     following: "यह और इसके बाद के इवेंट",
     ruleChanged: "दोहराव बदला है, इसलिए बदलाव इस और इसके बाद के इवेंट पर लागू होगा।",
+    sharedSeries: "यह मीटिंग आपके दूसरे खाते में भी है, इसलिए इसके सभी इवेंट एक साथ सिर्फ़ पहले इवेंट से बदले जा सकते हैं।",
   },
   accounts: {
     /** multiple Google accounts in one window */

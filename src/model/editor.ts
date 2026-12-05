@@ -1,4 +1,4 @@
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/lib/track";
 import { t } from "../shared/i18n";
@@ -7,7 +7,8 @@ import {
   deleteOccurrence,
   draftInstant,
   draftZone,
-  loadRecurrence,
+  laterOccurrence,
+  loadSeries,
   moveEvent,
   patchEvent,
   recurrenceEdited,
@@ -16,9 +17,10 @@ import {
   savedInQuiet,
   withResponse,
   type ResponseStatus,
+  type SeriesInfo,
 } from "../shared/api/calendar";
 import { wallClock } from "../shared/lib/tz";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
+import type { AppError, CalendarEvent, EventDraft, EventTime, Scope } from "../shared/api/types";
 import {
   addDays,
   addMinutes,
@@ -81,20 +83,26 @@ export const patchFx = createEffect<{ draft: EventDraft & { id: string }; patch:
   ({ draft, patch }) => patchEvent(draft, Object.keys(patch) as (keyof EventDraft)[]),
 );
 
-/** the series rule is stored on the master event: load it when an occurrence is opened */
-export const loadSeriesFx = createEffect<{ calendarId: string; id: string }, string[], AppError>(({ calendarId, id }) =>
-  loadRecurrence(calendarId, id),
+/** the series rule and start are stored on the master event: load them when an occurrence is opened */
+export const loadSeriesFx = createEffect<{ calendarId: string; id: string }, SeriesInfo, AppError>(({ calendarId, id }) =>
+  loadSeries(calendarId, id),
 );
 
 /** Series id alone doesn't tell series apart: copies of one invitation in calendars of different accounts share it */
 export const sameSeries = (a: { calendarId: string; id: string }, b: { calendarId: string; id: string }): boolean =>
   a.calendarId === b.calendarId && a.id === b.id;
 
-/** rule of the currently open series: lines — null while loading and on error */
-export const $series = createStore<{ calendarId: string; id: string; lines: string[] | null; failed: boolean } | null>(null)
-  .on(loadSeriesFx, (_, { calendarId, id }) => ({ calendarId, id, lines: null, failed: false }))
+/** rule and start of the currently open series: lines and start are null while loading and on error */
+export const $series = createStore<{
+  calendarId: string;
+  id: string;
+  lines: string[] | null;
+  start: EventTime | null;
+  failed: boolean;
+} | null>(null)
+  .on(loadSeriesFx, (_, { calendarId, id }) => ({ calendarId, id, lines: null, start: null, failed: false }))
   .on(loadSeriesFx.done, (state, { params, result }) =>
-    state && sameSeries(state, params) ? { ...state, lines: result } : state,
+    state && sameSeries(state, params) ? { ...state, lines: result.recurrence, start: result.start } : state,
   )
   .on(loadSeriesFx.fail, (state, { params }) => (state && sameSeries(state, params) ? { ...state, failed: true } : state));
 
@@ -345,7 +353,7 @@ export const $draft = createStore<EventDraft | null>(null)
     d.recurringEventId &&
     sameSeries({ calendarId: d.originalCalendarId ?? d.calendarId, id: d.recurringEventId }, params) &&
     d.originalRecurrence === undefined
-      ? { ...d, recurrence: result, originalRecurrence: result }
+      ? { ...d, recurrence: result.recurrence, originalRecurrence: result.recurrence }
       : d,
   )
   .reset([editorClosed, saved, deleteRequested]);
@@ -426,6 +434,20 @@ export const $askScope = createStore<"save" | "delete" | null>(null)
 /** the rule in the form was changed: then editing is possible only for "this and following" */
 export const $recurrenceEdited = $draft.map((d) => (d ? recurrenceEdited(d) : false));
 
+/** Where the open occurrence of a meeting that is also in another account's calendar stands in its series: "unknown"
+ *  while the series start is loading or failed to load; null for any other event */
+export const $sharedOccurrence = combine($draft, $series, (d, series): "first" | "later" | "unknown" | null => {
+  if (!d?.recurringEventId || !d.alsoIn?.length) return null;
+  const own = series && sameSeries(series, { calendarId: d.originalCalendarId ?? d.calendarId, id: d.recurringEventId });
+  if (!own || !series.start) return "unknown";
+  return laterOccurrence(d, series.start) ? "later" : "first";
+});
+
+/** "This and following" from a later occurrence of such a meeting would start a new series in this account only, the
+ *  other account would keep the old one, and the meeting would show twice. Only this event is changed from it, the whole
+ *  series from the first one; while the series start is unknown the occurrence counts as a later one */
+export const $onlyThisOccurrence = $sharedOccurrence.map((at) => at === "later" || at === "unknown");
+
 export const $editorError = createStore<string | null>(null)
   .on([saveFailedHere, rsvpFx.failData], (_, e) => e.message)
   .reset([eventOpened, slotClicked, createClicked, draftOpened, editClicked, editCancelled, editorClosed, saveFx, deleteRequested, duplicated]);
@@ -486,8 +508,8 @@ sample({
 // the draft is checked again: the question doesn't let an invalid form through
 sample({
   clock: scopeChosen,
-  source: { ask: $askScope, draft: $draft, ok: $canSave },
-  filter: ({ ask, draft, ok }) => ask === "save" && Boolean(draft) && ok,
+  source: { ask: $askScope, draft: $draft, ok: $canSave, onlyThis: $onlyThisOccurrence },
+  filter: ({ ask, draft, ok, onlyThis }, scope) => ask === "save" && Boolean(draft) && ok && !(onlyThis && scope === "following"),
   fn: ({ draft }, scope) => ({ draft: draft as EventDraft, scope }),
   target: saveFx,
 });
