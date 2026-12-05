@@ -39,7 +39,7 @@ use crate::oauth::SignInStep;
 use crate::{i18n, store};
 use catalog::{CRASHES, Props, clean};
 use failures::{error_props, google_op, panic_place, sign_in_failure, window_error_props};
-use sender::{FIRST_SEND, build_sends, flush, next_send};
+use sender::{FIRST_SEND, Outcome, build_sends, deliver, next_send};
 use state::{Event, State, load, save};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -413,6 +413,28 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
             wait = next_send(failures);
         }
     });
+}
+
+/// Sends the queue batch by batch. false — the server could not be reached, try again sooner
+async fn flush(app: &AppHandle) -> bool {
+    let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
+    let Some(http) = &telemetry.http else { return true };
+    while enabled(app) {
+        let (body, batch) = match telemetry.state.lock() {
+            Ok(state) if !state.batch().is_empty() => (state.body().to_string().into_bytes(), state.batch().to_vec()),
+            _ => return true,
+        };
+        match deliver(http, body).await {
+            None => return true,
+            Some(Outcome::Retry) => return false,
+            Some(Outcome::Done) => {}
+        }
+        if let Ok(mut state) = telemetry.state.lock() {
+            state.sent(&batch);
+            save(app, &state);
+        }
+    }
+    true
 }
 
 #[cfg(test)]

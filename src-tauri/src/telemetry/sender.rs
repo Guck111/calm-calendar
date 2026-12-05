@@ -1,11 +1,9 @@
 //! Sending: only the released app does, every batch signed, to our own server and nowhere else
 
-use super::state::save;
-use super::{Telemetry, enabled};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 const ENDPOINT: &str = "https://stats.calmcalendar.co.uk/v1/events";
 const RELEASE_IDENTIFIER: &str = "com.arseni.calmcalendar";
@@ -40,7 +38,7 @@ fn sends(identifier: &str, debug_build: bool, official_build: bool) -> bool {
 }
 
 #[derive(Debug, PartialEq)]
-enum Outcome {
+pub(super) enum Outcome {
     /// stored, or refused by our server for good: the same batch would be refused again, so it is not kept either
     Done,
     Retry,
@@ -67,38 +65,19 @@ pub(super) fn build_sends(app: &AppHandle) -> bool {
     sends(&app.config().identifier, cfg!(debug_assertions), stats_key().is_some())
 }
 
-/// Sends the queue batch by batch. false — the server could not be reached, try again sooner
-pub(super) async fn flush(app: &AppHandle) -> bool {
-    let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
-    let Some(http) = &telemetry.http else { return true };
-    let Some(key) = stats_key() else { return true };
-    loop {
-        if !enabled(app) {
-            return true;
-        }
-        let (body, batch) = match telemetry.state.lock() {
-            Ok(state) if !state.batch().is_empty() => (state.body().to_string().into_bytes(), state.batch().to_vec()),
-            _ => return true,
-        };
-        let Some(signed) = signature(key, &body) else { return true };
-        // the exact bytes that are signed are the bytes that are sent
-        let request = http
-            .post(ENDPOINT)
-            .header("content-type", "application/json")
-            .header("x-calm-signature", signed)
-            .body(body);
-        let status = match request.send().await {
-            Ok(response) => response.status().as_u16(),
-            Err(_) => return false,
-        };
-        if outcome(status) == Outcome::Retry {
-            return false;
-        }
-        if let Ok(mut state) = telemetry.state.lock() {
-            state.sent(&batch);
-            save(app, &state);
-        }
-    }
+/// Signs one batch and sends it. None: the build cannot sign, nothing was sent
+pub(super) async fn deliver(http: &reqwest::Client, body: Vec<u8>) -> Option<Outcome> {
+    let signed = signature(stats_key()?, &body)?;
+    // the exact bytes that are signed are the bytes that are sent
+    let request = http
+        .post(ENDPOINT)
+        .header("content-type", "application/json")
+        .header("x-calm-signature", signed)
+        .body(body);
+    Some(match request.send().await {
+        Ok(response) => outcome(response.status().as_u16()),
+        Err(_) => Outcome::Retry,
+    })
 }
 
 #[cfg(test)]
