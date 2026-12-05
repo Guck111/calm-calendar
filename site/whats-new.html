@@ -49,6 +49,46 @@
         <p class="doc-meta">What changed in each version of the app, newest first.</p>
       </header>
 
+      <section class="release" id="v0.18.0">
+        <h2>0.18.0 <time datetime="2026-12-05">5 December 2026</time></h2>
+        <h3>New</h3>
+        <ul>
+          <li><strong>Tasks in the desktop widget and the tray agenda</strong>: the widget shows the tasks due today and the overdue ones under your events, the tray agenda shows the tasks of today, with the overdue ones, and of tomorrow. Tick a task to complete it, or click it to open it in the calendar.</li>
+          <li><strong>Subtasks</strong>: open a task in the task panel to add a subtask to it, to put it under the task above, or to take a subtask out to the list. Before, subtasks made in Google could only be ticked, edited and deleted.</li>
+          <li><strong>Remind even in Do not disturb</strong>: a checkbox under the reminder in the form of a timed event. While Windows keeps notifications quiet, the reminders of a marked event open the hard-to-miss alert with its sound. A bell next to the event title in the week, day and schedule views and a line in its card show that the event is marked. With notifications turned off, only the alert a minute before the start opens, where the alert setting allows it. The mark is saved with the event in Google, so it works on every computer with Calm Calendar. For a meeting that two of your accounts are invited to, the checkbox marks the event in both, and a mark set in either one shows (a copy in a calendar you can only read keeps its own).</li>
+        </ul>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>Do not disturb means quiet</strong>: while Windows &quot;Do not disturb&quot; is on, or a presentation or a full-screen game is running, reminders make no sound and the hard-to-miss alert does not open: it goes silently to the notification center with the other reminders (with notifications turned off, it does not come at all). This now also holds during a focus session of Windows 11 and with &quot;Windows sound&quot; chosen.</li>
+          <li><strong>A note about reminders on the day of an all-day event</strong>: when an all-day event has no reminder in the app, the form now says that reminders on the day itself set on the Google website are not shown. Google does not give them to other apps, so Calm Calendar does not notify them, and choosing a reminder in the form replaces them.</li>
+          <li><strong>Privacy policy: optional permissions</strong>: the policy now says that each time you sign in, Google's sign-in page again offers the optional permissions you have not granted. Before, it said only that the app asks for them again when you use the feature that needs them.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>The quick add window notices a sign-in and an added account at once. Before, once it had been opened, it did not notice them until the app was restarted: opened before the sign-in, it went on asking to sign in.</li>
+          <li>The tray agenda notices a sign-in and an added account at once. Before, once it had been opened, it did not notice them until the app was restarted: opened before the sign-in, it went on asking to sign in, and an account added later did not show.</li>
+          <li>A meeting that two of your accounts are invited to is shown once in the desktop widget and the tray agenda, as in the calendar. Before, it was there twice.</li>
+          <li>A meeting that two of your accounts are invited to reminds you once, and the hard-to-miss alert shows it once. Before, each account reminded of it. When the two invitations ask for different reminder times, you are reminded at each of them.</li>
+          <li>Join opens a Google Meet call in the Google account of the event. Before, the browser opened it in its first signed-in Google account, which could be another one.</li>
+          <li>A task you have just ticked or changed no longer jumps back for a moment, and a task you have just added no longer disappears until the next update, when the tasks are read again before Google has answered.</li>
+          <li>Signing out of one account no longer empties the task panel and the tasks in the calendar until the next update: the tasks of your other accounts stay.</li>
+          <li>A repeating meeting that two of your accounts are invited to no longer shows and reminds twice after &quot;This and following&quot; is saved from a later event. From such an event the form now saves only that event and says why; the whole series still changes from its first event.</li>
+          <li>When saving, moving or deleting an event fails, the bar above the calendar keeps saying why until your next action or until you close it, or until a failed delete goes through on a later try. Before, the calendar read again right after the failure and the message disappeared at once.</li>
+          <li>Search finds a meeting that two of your accounts are invited to once, as the calendar shows it, and its form shows and changes the Do not disturb mark of both copies (except a copy in a calendar you can only read). Before, search found it twice.</li>
+          <li>&quot;This and following&quot; deleted from a later occurrence of your meeting with guests now sends them Google's email, as deleting the whole series does. Before, Google told only guests outside Google Calendar.</li>
+          <li>Deleting &quot;This and following&quot; on a series that was already ended earlier on another device no longer makes it longer again: the deleted occurrences no longer come back and guests get no email.</li>
+          <li>Deleting an event that Google has already removed (on another device, or by a try whose answer did not arrive) no longer says &quot;Couldn't delete the event&quot;.</li>
+          <li>Deleting a meeting that two of your accounts are invited to deletes it in both. If one of them organizes the meeting, it is cancelled for everyone and the guests get Google's email; an account that is only invited removes it from its calendar. &quot;This and following&quot; applies to the series in each account. Before, only the copy on screen was deleted, and the meeting came back from the other account at the next update. The event you delete goes as before; another copy in someone else's calendar shared with your other account stays, and so does a copy in a calendar hidden in the app or one that did not load.</li>
+          <li>Signing out of an account, or the expired sign-in of your last account with tasks, no longer shows &quot;Couldn't save the task&quot; when Google then refuses a change of a task of that account.</li>
+          <li>When the sign-in of an account expires, or a task is deleted or completed on another device, the task open for editing closes. Before, it stayed, and after you signed in again it opened by itself.</li>
+          <li>A reminder of an all-day event now says which day it is for: &quot;Tomorrow · All day&quot; or &quot;In 2 days · All day&quot;. Before, it counted hours from midnight, so a reminder the day before at 9:00 said &quot;In 15 h&quot;.</li>
+          <li>Search finds the upcoming events of a word that is in many events, such as the name of a weekly meeting. Before, it found only the 50 earliest matches in each calendar, starting two years back, so the upcoming ones were often left out. With too many matches it now says so.</li>
+          <li>When Google kept refusing an account that the app still counted as signed in, the main window, the desktop widget, the tray agenda and the quick add window reloaded their calendars over and over without a pause, and the main window resent a pending delete the same way. Each window now tries once. The calendars load again with each window's usual refresh, when you sign in or out, or after a restart; the delete goes again when you sign in or out or after a restart.</li>
+          <li>Signing in again to an account that already counted as signed in reads its tasks again at once. Before, they waited for the next refresh, up to 5 minutes.</li>
+          <li>Moving an event to another calendar of the same account saves. Before, Google refused it with error 411 and the event stayed where it was.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.17.0">
         <h2>0.17.0 <time datetime="2026-12-02">2 December 2026</time></h2>
         <h3>New</h3>
