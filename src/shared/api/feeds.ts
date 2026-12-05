@@ -80,12 +80,18 @@ export const listFeedEvents = async (calendarId: string, range: DateRange): Prom
   return expandIcs(await loadFeed(feed), range, calendarId, FEED_ACCOUNT, t.common.untitled);
 };
 
-/** subscription search: in title, location and description, over the same period Google searches */
-export const searchFeedEvents = async (calendarId: string, query: string, range: DateRange, limit: number): Promise<CalendarEvent[]> => {
+/** subscription search: in title, location and description, over the same period Google searches, the earliest
+ *  first; completeBefore: the start of the first match left out */
+export const searchFeedEvents = async (
+  calendarId: string,
+  query: string,
+  range: DateRange,
+  limit: number,
+): Promise<{ events: CalendarEvent[]; completeBefore?: Date }> => {
   const needle = query.trim().toLocaleLowerCase();
-  if (!needle) return [];
-  const events = await listFeedEvents(calendarId, range);
-  return events
-    .filter((e) => [e.title, e.location, e.description].some((v) => v?.toLocaleLowerCase().includes(needle)))
-    .slice(0, limit);
+  if (!needle) return { events: [] };
+  const matches = (await listFeedEvents(calendarId, range))
+    .filter((e) => [e.title, e.location, e.description].some((v) => v?.toLocaleLowerCase().includes(needle)));
+  const leftOut = matches.at(limit);
+  return leftOut ? { events: matches.slice(0, limit), completeBefore: leftOut.start } : { events: matches };
 };

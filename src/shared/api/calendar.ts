@@ -336,10 +336,20 @@ const SEARCH_PAGES = 10;
 /** completeBefore: the search stopped with more matches at Google, the ones from this start on may be missing */
 export type Found = { events: CalendarEvent[]; completeBefore?: Date };
 
+const searchCompleteBefore = (last: CalendarEvent, calendarZone?: string): Date => {
+  const zone = knownZone(calendarZone) ?? localTimeZone();
+  const s = last.start;
+  const ordered = last.allDay ? fromZonedParts(s.getFullYear(), s.getMonth() + 1, s.getDate(), 0, 0, 0, zone) : s;
+  const day = wallClock(ordered, zone);
+  const dayStart = fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), 0, 0, 0, zone);
+  const firstAllDayLeftOut = new Date(day.getFullYear(), day.getMonth(), day.getDate() + (dayStart < ordered ? 1 : 0));
+  return new Date(Math.min(firstAllDayLeftOut.getTime(), ordered.getTime()));
+};
+
 /** Search by title, description and location — done by Google, two years in both directions */
 export const searchEvents = async (calendarId: string, query: string, now: Date): Promise<Found> => {
   const range = { start: addDays(now, -SEARCH_SPAN_DAYS), end: addDays(now, SEARCH_SPAN_DAYS) };
-  if (splitRef(calendarId).account === FEED_ACCOUNT) return { events: await searchFeedEvents(calendarId, query, range, SEARCH_LIMIT) };
+  if (splitRef(calendarId).account === FEED_ACCOUNT) return searchFeedEvents(calendarId, query, range, SEARCH_LIMIT);
   const asked = {
     q: query,
     singleEvents: "true",
@@ -350,13 +360,16 @@ export const searchEvents = async (calendarId: string, query: string, now: Date)
   };
   const events: CalendarEvent[] = [];
   let pageToken: string | undefined;
+  let calendarZone: string | undefined;
   for (let pages = 0; pages < SEARCH_PAGES && events.length < SEARCH_LIMIT; pages++) {
     const page = await api<Page<RawEvent>>(calendarId, "GET", "", pageToken ? { ...asked, pageToken } : asked);
     events.push(...(page.items ?? []).flatMap((e) => toCalendarEvent(calendarId, e, page.timeZone) ?? []));
     pageToken = page.nextPageToken;
+    calendarZone = page.timeZone;
     if (!pageToken) return { events };
   }
-  return { events, completeBefore: events.at(-1)?.start ?? range.start };
+  const last = events.at(-1);
+  return { events, completeBefore: last ? searchCompleteBefore(last, calendarZone) : range.start };
 };
 
 /** Nearest upcoming first, then past ones from newest to oldest */
@@ -737,7 +750,8 @@ export const withResponse = (e: CalendarEvent, status: ResponseStatus): Calendar
 export const deleteEvent = (calendarId: string, eventId: string, query?: Record<string, string>): Promise<void> =>
   api(calendarId, "DELETE", one(eventId), query);
 
-const alreadyGone = (e: AppError): boolean => e.status === 404 || e.status === 410;
+const deletedBefore = (e: AppError): boolean => e.status === 410;
+const alreadyGone = (e: AppError): boolean => deletedBefore(e) || e.status === 404;
 
 /** copies of a meeting deleted together with it: those in the other accounts' own calendars */
 export const deletedCopies = (draft: EventDraft): MeetingCopy[] => draft.alsoIn?.filter((c) => c.own) ?? [];
@@ -773,7 +787,7 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
     const result = settled[i];
     if (result.status === "fulfilled") return [];
     const error = toAppError(result.reason);
-    if (alreadyGone(error)) return [];
+    if (account ? alreadyGone(error) : deletedBefore(error)) return [];
     return [account ? { ...error, account } : error];
   });
   const thrown = failed.find(triedAgainLater) ?? failed[0];
@@ -793,9 +807,10 @@ const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string
   if (!master) return occurrence();
   const zone = seriesZone(draft, master);
   const split = instant(draft.originalStart, zone);
-  const first = instant(master.start, zone);
-  if (!split || !first || split <= first) return deleteEvent(calendarId, master.id, query);
-  await api(calendarId, "PATCH", one(master.id), query, {
-    recurrence: truncateBefore(master.recurrence ?? [], split, Boolean(master.start?.date), zone),
-  });
+  const first = parseTime(master.start, zone);
+  if (!split || !first || split <= first.date) return deleteEvent(calendarId, master.id, query);
+  if (!master.recurrence) return;
+  const recurrence = truncateBefore(master.recurrence, split, first.allDay, zone);
+  if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
+  await api(calendarId, "PATCH", one(master.id), query, { recurrence });
 };

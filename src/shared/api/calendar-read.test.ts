@@ -306,6 +306,24 @@ describe("search", () => {
     expect(googleRequest).toHaveBeenCalledTimes(10);
   });
 
+  it("a cut at an all-day event is complete only before its midnight in the calendar's zone, when that comes first", async () => {
+    const cutAt = async (timeZone: string, last: RawEvent) => {
+      googleRequest.mockReset().mockResolvedValue({ nextPageToken: "more", timeZone, items: [last] });
+      return (await searchEvents(CAL, "йога", new Date(Date.UTC(2026, 10, 4)))).completeBefore;
+    };
+    const allDay = event({ id: "d", start: { date: "2027-03-10" }, end: { date: "2027-03-11" } });
+    expect(await cutAt("", allDay)).toEqual(new Date(2027, 2, 10));
+    expect(await cutAt("Pacific/Kiritimati", allDay)).toEqual(new Date(Date.UTC(2027, 2, 9, 10)));
+    expect(await cutAt("Etc/GMT+12", allDay)).toEqual(new Date(2027, 2, 10));
+    expect(await cutAt("Pacific/Kiritimati", event({ id: "t", start: { dateTime: "2027-03-10T12:00:00Z" } }))).toEqual(new Date(Date.UTC(2027, 2, 10, 12)));
+    expect(await cutAt("Etc/GMT+12", event({ id: "t", start: { dateTime: "2027-03-10T12:00:00Z" } }))).toEqual(new Date(2027, 2, 10));
+    const lateEvening = new Date(Date.UTC(2027, 2, 10, 23));
+    const nextLocalMidnight = new Date(2027, 2, 11);
+    expect(await cutAt("Etc/GMT+12", event({ id: "t", start: { dateTime: lateEvening.toISOString() } }))).toEqual(
+      nextLocalMidnight < lateEvening ? nextLocalMidnight : lateEvening,
+    );
+  });
+
   it("upcoming results first, nearest first; then past ones, newest first", () => {
     const now = new Date(Date.UTC(2026, 10, 4, 12));
     const ev = (id: string, startH: number, endH: number) =>

@@ -490,6 +490,41 @@ describe("deletion is not lost", () => {
     }
   });
 
+  it("a status check with nothing to resend leaves the retry queue as it was", async () => {
+    const left: Change[] = [];
+    const scope = fork({
+      values: [[$leftoverDeletes, left]],
+      handlers: [[fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($leftoverDeletes)).toBe(left);
+  });
+
+  it("a deletion the journal resends that fails again says so in the bar, also after the bar was closed", async () => {
+    const offline: AppError = { kind: "network", message: "offline" };
+    const leftover: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" };
+    let signedIn = true;
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [leftover]],
+        [$deleteJournal, [leftover]],
+      ],
+      handlers: [
+        [deleteFx, () => Promise.reject(offline)],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn, features: [] }] })],
+      ],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($actionError)).toBe(t.errors.deleteFailed(offline.message));
+    await allSettled(actionErrorClosed, { scope });
+    signedIn = false;
+    await allSettled(fetchStatusFx, { scope });
+    signedIn = true;
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($actionError)).toBe(t.errors.deleteFailed(offline.message));
+  });
+
   it("a deletion Google refused for good does not wait for a retry", async () => {
     const change: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" };
     const other: Change = { ...change, draft: { ...change.draft, id: "e2" } };

@@ -1,4 +1,4 @@
-import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { t } from "../shared/i18n";
 import { occurrenceStart } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
@@ -107,12 +107,13 @@ const $eventsError = createStore<string | null>(null)
   .on(calendarsFailed, (_, e) => e.message)
   .reset(signOutFx.finally);
 
+export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
 /** A failed action stays through the reloads and refreshes after it, until the next action starts, the bar is
  *  closed or the user moves to another period. Every failure of one action is kept, each once */
 const $actionErrors = createStore<string[]>([])
   .on(actionFailed, (shown, m) => (shown.includes(m) ? shown : [...shown, m]))
   .on(actionRecovered, (shown, gone) => shown.filter((s) => !gone.includes(s)))
-  .reset([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
+  .reset(actionErrorsCleared);
 export const $actionError = $actionErrors.map((errors) => (errors.length ? errors.join(" · ") : null));
 
 /** load error; if there is none but one of the accounts didn't respond, say which */

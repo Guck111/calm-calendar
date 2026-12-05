@@ -432,14 +432,13 @@ describe("'this and following'", () => {
 });
 
 describe("deleting", () => {
-  it("an event Google has already removed counts as deleted; another refusal is still an error", async () => {
-    for (const already of [{ kind: "google", message: "410: Gone", status: 410 }, { kind: "google", message: "404: Not Found", status: 404 }]) {
-      googleRequest.mockRejectedValue(already);
-      await expect(deleteOccurrence(draft({ id: "e" }), "this")).resolves.toBeUndefined();
+  it("an event Google has already removed (410) counts as deleted; one it does not find (404) or another refusal is still an error", async () => {
+    googleRequest.mockRejectedValue({ kind: "google", message: "410: Gone", status: 410 });
+    await expect(deleteOccurrence(draft({ id: "e" }), "this")).resolves.toBeUndefined();
+    for (const refused of [{ kind: "google", message: "404: Not Found", status: 404 }, { kind: "google", message: "403: Forbidden", status: 403 }]) {
+      googleRequest.mockRejectedValue(refused);
+      await expect(deleteOccurrence(draft({ id: "e" }), "this")).rejects.toEqual(refused);
     }
-    const refused = { kind: "google", message: "403: Forbidden", status: 403 };
-    googleRequest.mockRejectedValue(refused);
-    await expect(deleteOccurrence(draft({ id: "e" }), "this")).rejects.toEqual(refused);
   });
 
   it("a regular event or one occurrence is deleted by itself, guests get a cancellation", async () => {
@@ -490,6 +489,40 @@ describe("deleting", () => {
       ["PATCH", `${EVENTS}/s`, undefined, trimmed],
       ["PATCH", `${EVENTS}/s`, { sendUpdates: "all" }, trimmed],
     ]);
+  });
+
+  it("an all-day series is trimmed to the day before, also from an occurrence moved to a time", async () => {
+    const series = master({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" } });
+    google(series);
+    const allDay = { allDay: true, originalStart: { date: "2026-11-11" } };
+    await deleteOccurrence(occurrence(series, "2026-11-11", allDay), "following");
+    await deleteOccurrence(occurrence(series, "2026-11-11", { ...allDay, allDay: false }), "following");
+    const trimmed = { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110"] };
+    expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+      ["PATCH", `${EVENTS}/s`, undefined, trimmed],
+      ["PATCH", `${EVENTS}/s`, undefined, trimmed],
+    ]);
+  });
+
+  it("a series that already ends before the occurrence (trimmed earlier on another device) is not made longer", async () => {
+    const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261104T235959Z"] });
+    google(series);
+    await deleteOccurrence(occurrence(series, "2026-11-11", { guests: [GUEST] }), "following");
+    expect(requests().map(([method]) => method)).toEqual(["GET"]);
+  });
+
+  it("a series with no rule to trim sends nothing", async () => {
+    const series = master({ recurrence: undefined });
+    google(series);
+    await deleteOccurrence(occurrence(series, "2026-11-11"), "following");
+    expect(requests().map(([method]) => method)).toEqual(["GET"]);
+  });
+
+  it("a retry of a trim that already went through sends nothing, so guests get no second email", async () => {
+    const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] });
+    google(series);
+    await deleteOccurrence(occurrence(series, "2026-11-11", { guests: [GUEST] }), "following");
+    expect(requests().map(([method]) => method)).toEqual(["GET"]);
   });
 });
 
@@ -576,13 +609,15 @@ describe("deleting a meeting two accounts are invited to", () => {
     ]);
   });
 
-  it("a copy Google has already removed (the organizer's cancellation reached it) counts as deleted", async () => {
-    failing({ [WORK]: gone });
-    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).resolves.toBeUndefined();
+  it("a copy Google has already removed (the organizer's cancellation reached it) or no longer finds counts as deleted", async () => {
+    for (const already of [gone, { kind: "google", message: "404: Not Found", status: 404 }]) {
+      failing({ [WORK]: already });
+      await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).resolves.toBeUndefined();
+    }
   });
 
   it("a retry after the shown copy is gone still deletes the other copies", async () => {
-    failing({ [ME]: { kind: "google", message: "404: Not Found", status: 404 } });
+    failing({ [ME]: gone });
     await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).resolves.toBeUndefined();
     expect(sent()).toContainEqual([WORK, "DELETE", `${EVENTS}/ws_1`, undefined]);
   });

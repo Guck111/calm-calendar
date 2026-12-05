@@ -115,6 +115,20 @@ describe("a meeting several accounts were invited to", () => {
     expect(meeting).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary", id: "m-work@x" }] });
   });
 
+  it("found in an account that organizes it, opens with that copy to delete too and its guests to tell", async () => {
+    const owned = (account: string) => ({ ...calendar(account), owned: true as const });
+    const guests = [{ email: "work@x", self: true }, { email: "kate@x" }];
+    vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
+      ({ events: calendarId.startsWith("me@x") ? [copy("me@x")] : [copy("work@x", { attendees: guests, organizerSelf: true } as Partial<CalendarEvent>)] }),
+    );
+    const found = await allSettled(searchFx, {
+      scope: fork(),
+      params: { query: "planning", calendars: [owned("me@x"), owned("work@x")], id: 1 },
+    });
+    const [meeting] = (found.value as { results: CalendarEvent[] }).results;
+    expect(meeting.alsoIn).toEqual([expect.objectContaining({ calendarId: "work@x|primary", own: true, notifiesGuests: true })]);
+  });
+
   it("keeps the copies of one meeting together within the 40 results", async () => {
     const earlier = Array.from({ length: 39 }, (_, i) =>
       copy("me@x", { key: `e${i}`, id: `e${i}`, iCalUID: `e${i}`, start: new Date(2030, 0, 6, 0, i), end: new Date(2030, 0, 6, 1, i) }),

@@ -11,9 +11,8 @@ import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx
 import { deletedCopies, moveEvent, occurrenceStart, splitRef } from "../shared/api/calendar";
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
-import { $range } from "./view";
 import { logError } from "../shared/lib/log";
-import { $events, actionErrorClosed, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -268,7 +267,7 @@ const leftoverDue = sample({
       .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)))
       .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
       .filter((c) => accountsOf(c).every((a) => active.includes(a))),
-});
+}).filter({ fn: (due) => due.length > 0 });
 $leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.some((d) => keyOf(d) === keyOf(c))));
 const replayFx = createEffect<Change[], void>(async (due) => {
   await Promise.allSettled(due.map((c) => deleteFx(c)));
@@ -291,7 +290,7 @@ const $deleteFailures = createStore<Record<string, string[]>>({})
     ...failures,
     [keyOf(params)]: [...new Set(failures[keyOf(params)]).add(deleteFailure(error))],
   }))
-  .reset([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
+  .reset(actionErrorsCleared);
 const failedDeleteWentThrough = sample({
   clock: deleteFx.done,
   source: $deleteFailures,

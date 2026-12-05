@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
+import { addDays } from "../lib/date";
 import { FEED_ACCOUNT, FEEDS_KEY } from "../lib/feeds";
 import { calendarRef, searchEvents } from "./calendar";
 import { downloadFeed, dropFeedCache, forgetFeeds, isCalendarText, listFeedEvents, searchFeedEvents } from "./feeds";
@@ -174,7 +175,7 @@ describe("subscription events", () => {
 describe("subscription search", () => {
   it("finds the words in title, location and description in any letter case", async () => {
     fetchFeed.mockResolvedValue(YOGA);
-    const found = async (query: string, limit = 50) => (await searchFeedEvents(CALENDAR, query, range, limit)).map((e) => e.title);
+    const found = async (query: string, limit = 50) => (await searchFeedEvents(CALENDAR, query, range, limit)).events.map((e) => e.title);
     expect(await found("  ЙОГ ")).toEqual(["Йога"]);
     expect(await found("ленина")).toEqual(["Йога"]);
     expect(await found("кубка")).toEqual(["Матч"]);
@@ -189,13 +190,29 @@ describe("subscription search", () => {
     expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2025, 5, 1)))).events.map((e) => e.title)).toEqual(["Йога давно", "Йога сейчас"]);
   });
 
+  it("a subscription with more than 2500 matches cuts the search as a Google calendar does", async () => {
+    fetchFeed.mockResolvedValue(ics(...["a", "b", "c", "d"].map((uid) => vevent(uid, "Йога", 1, ["RRULE:FREQ=DAILY"]))));
+    const { events, completeBefore } = await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2026, 10, 10)));
+    expect(events).toHaveLength(2500);
+    expect(completeBefore).toBeInstanceOf(Date);
+  });
+
   it("the app finds up to 2500 matches in a subscription, as in Google", async () => {
     fetchFeed.mockResolvedValue(ics(vevent("daily", "Йога", 1, ["RRULE:FREQ=DAILY;COUNT=60"])));
     expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2026, 10, 10)))).events).toHaveLength(60);
   });
 
+  it("with more matches than asked for, gives the earliest and says the rest start at the first one left out", async () => {
+    fetchFeed.mockResolvedValue(ics(vevent("daily", "Йога", 1, ["RRULE:FREQ=DAILY;COUNT=5"])));
+    const { events, completeBefore } = await searchFeedEvents(CALENDAR, "йога", range, 3);
+    expect(events).toHaveLength(3);
+    expect(events.every((e) => e.start < (completeBefore as Date))).toBe(true);
+    expect(completeBefore).toEqual(addDays(events[0].start, 3));
+    expect((await searchFeedEvents(CALENDAR, "йога", range, 5)).completeBefore).toBeUndefined();
+  });
+
   it("an empty query finds nothing and downloads nothing", async () => {
-    expect(await searchFeedEvents(CALENDAR, "   ", range, 50)).toEqual([]);
+    expect(await searchFeedEvents(CALENDAR, "   ", range, 50)).toEqual({ events: [] });
     expect(fetchFeed).not.toHaveBeenCalled();
   });
 });

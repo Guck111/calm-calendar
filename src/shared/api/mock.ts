@@ -487,7 +487,7 @@ const google = (
   }
   // an occurrence not yet changed exists only in expanded form
   const instance = index === -1 ? flatten(list, FAR).find((e) => e.id === id) : undefined;
-  if (index === -1 && !instance) throw { kind: "google", message: "mock: event not found" };
+  if (index === -1 && !instance) throw { kind: "google", message: method === "DELETE" ? "410: Gone" : "404: Not Found" };
   if (method === "GET") return list[index] ?? instance;
   if (m[3] === "/move") {
     const [moved] = list.splice(index, 1);
