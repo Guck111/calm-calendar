@@ -212,7 +212,7 @@ export const completeTaskFx = createEffect<Task, Task, AppError>((task) => patch
 const taskAccounts = (s: AuthStatus | null): string[] =>
   s && s.clientSource !== "none" ? s.accounts.filter((a) => a.signedIn && a.features.includes("tasks")).map((a) => a.email) : [];
 const $taskAccounts = $status.map(taskAccounts);
-const noTaskAccounts = statusRead.filter({ fn: (s) => taskAccounts(s).length === 0 });
+const noTaskAccounts = statusRead.filter({ fn: (status) => taskAccounts(status).length === 0 });
 
 /** Number of the latest read: only its answer is used. A read on its way when the last account with tasks left,
  *  or when Google completed a ticked task, could bring back what is gone, so it is dropped */
