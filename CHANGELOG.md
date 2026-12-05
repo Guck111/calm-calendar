@@ -28,10 +28,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - A repeating meeting that two of your accounts are invited to no longer shows and reminds twice after "This and following" is saved from a later event. From such an event the form now saves only that event and says why; the whole series still changes from its first event.
 - When saving, moving or deleting an event fails, the bar above the calendar keeps saying why until your next action or until you close it. Before, the calendar read again right after the failure and the message disappeared at once.
 - Search finds a meeting that two of your accounts are invited to once, as the calendar shows it, and its form shows and changes the Do not disturb mark of both copies. Before, search found it twice, and the form of each copy saw and changed only its own mark.
-- Search finds the upcoming events of a word that is in many events, such as the name of a weekly meeting. Before, it found only the 50 earliest matches in each calendar, starting two years back, so the upcoming ones were often left out. With too many matches it now says so.
 - Signing out of an account no longer shows "Couldn't save the task" when Google then refuses a change of a task of that account.
 - When the sign-in of an account expires, or a task is deleted on another device, the task open for editing and its "New subtask" line close. Before, they stayed, and after you signed in again they opened by themselves.
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
+- Search finds the upcoming events of a word that is in many events, such as the name of a weekly meeting. Before, it found only the 50 earliest matches in each calendar, starting two years back, so the upcoming ones were often left out. With too many matches it now says so.
 
 ## 0.17.0 — 2026-12-02
 
