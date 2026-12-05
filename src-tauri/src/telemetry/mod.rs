@@ -129,20 +129,6 @@ pub(crate) enum Fact<'a> {
     WindowFailed { window: &'a str, kind: &'a str, frames: &'a str },
 }
 
-/// The event a fact becomes as it is. None: a failure or a crash, each counted its own way: a failure once a day by
-/// its codes, a crash with the number of times it happened that day
-fn plain_event(fact: &Fact) -> Option<(&'static str, Vec<(&'static str, &'static str)>)> {
-    match fact {
-        Fact::SignInStarted => Some(("sign_in_started", vec![])),
-        Fact::SignInStep(step) => Some(("sign_in_step", vec![("step", step.code())])),
-        Fact::SignInOk => Some(("sign_in_ok", vec![])),
-        Fact::SignInFailed(error) => Some(("sign_in_failed", vec![("kind", sign_in_failure(error))])),
-        Fact::WidgetChanged => Some(("settings_changed", vec![("key", "widget")])),
-        Fact::AlertShown => Some(("alert_shown", vec![])),
-        Fact::Failed(..) | Fact::GoogleFailed { .. } | Fact::WindowFailed { .. } => None,
-    }
-}
-
 /// What the caller hands to the worker: codes and owned values only, so that it can return at once
 #[derive(Debug, PartialEq)]
 enum Counted {
@@ -159,7 +145,8 @@ struct Message {
     counted: Counted,
 }
 
-/// None: nothing to count, such as a sign-in that expired
+/// None: nothing to count, such as a sign-in that expired. A failure is counted once a day by its codes,
+/// a window error with the number of times it happened that day
 fn counted_of(fact: Fact) -> Option<Counted> {
     match fact {
         Fact::Failed(op, error) => error_props(op.code(), error).map(Counted::Failure),
@@ -167,9 +154,12 @@ fn counted_of(fact: Fact) -> Option<Counted> {
         Fact::WindowFailed { window, kind, frames } => {
             Some(Counted::WindowError(window_error_props(window, kind, frames).map(|(key, value)| (key, value.to_owned()))))
         }
-        Fact::SignInStarted | Fact::SignInStep(_) | Fact::SignInOk | Fact::SignInFailed(_) | Fact::WidgetChanged | Fact::AlertShown => {
-            plain_event(&fact).map(|(name, props)| event_of(name, &props))
-        }
+        Fact::SignInStarted => Some(event_of("sign_in_started", &[])),
+        Fact::SignInStep(step) => Some(event_of("sign_in_step", &[("step", step.code())])),
+        Fact::SignInOk => Some(event_of("sign_in_ok", &[])),
+        Fact::SignInFailed(error) => Some(event_of("sign_in_failed", &[("kind", sign_in_failure(error))])),
+        Fact::WidgetChanged => Some(event_of("settings_changed", &[("key", "widget")])),
+        Fact::AlertShown => Some(event_of("alert_shown", &[])),
     }
 }
 
@@ -462,23 +452,19 @@ mod tests {
     fn a_fact_becomes_its_event_with_props_from_the_list() {
         let timeout = Error::Timeout;
         let cases = [
-            (Fact::SignInStarted, Some(("sign_in_started", vec![]))),
-            (Fact::SignInStep(SignInStep::CodeReceived), Some(("sign_in_step", vec![("step", "code_received")]))),
-            (Fact::SignInOk, Some(("sign_in_ok", vec![]))),
-            (Fact::SignInFailed(&timeout), Some(("sign_in_failed", vec![("kind", "timeout")]))),
-            (Fact::WidgetChanged, Some(("settings_changed", vec![("key", "widget")]))),
-            (Fact::AlertShown, Some(("alert_shown", vec![]))),
-            // failures and crashes go their own way: a failure once a day by its codes, a crash with a count
-            (Fact::Failed(Op::DriveUpload, &timeout), None),
-            (Fact::GoogleFailed { method: "GET", path: "/tasks/v1/users/@me/lists", error: &timeout }, None),
-            (Fact::WindowFailed { window: "main", kind: "TypeError", frames: "none" }, None),
+            (Fact::SignInStarted, "sign_in_started", vec![]),
+            (Fact::SignInStep(SignInStep::CodeReceived), "sign_in_step", vec![("step", "code_received")]),
+            (Fact::SignInOk, "sign_in_ok", vec![]),
+            (Fact::SignInFailed(&timeout), "sign_in_failed", vec![("kind", "timeout")]),
+            (Fact::WidgetChanged, "settings_changed", vec![("key", "widget")]),
+            (Fact::AlertShown, "alert_shown", vec![]),
         ];
-        for (fact, expected) in cases {
-            let event = plain_event(&fact);
-            assert_eq!(event, expected);
-            if let Some((name, props)) = event {
-                assert!(clean(name, &props).is_some(), "{name}");
-            }
+        for (fact, name, props) in cases {
+            let Some(Counted::Event { name: counted, props: owned }) = counted_of(fact) else {
+                panic!("{name} is an event");
+            };
+            assert_eq!((counted.as_str(), borrowed(&owned)), (name, props.clone()));
+            assert!(clean(name, &props).is_some(), "{name}");
         }
     }
 
