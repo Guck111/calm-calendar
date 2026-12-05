@@ -58,6 +58,16 @@ describe("search when Google doesn't answer", () => {
     expect(scope.getState($searchProblem)).toBe(t.search.partial("Work"));
   });
 
+  it("results cut short by too many matches say so above the ones shown", async () => {
+    const scope = fork({
+      handlers: [[searchFx, async ({ id }: { id: number }) => ({ id, results: [dentist], failed: [], cut: true })]],
+    });
+    await allSettled(queryChanged, { scope, params: "dentist" });
+    await allSettled(searchRequested, { scope });
+    expect(scope.getState($results)).toEqual([dentist]);
+    expect(scope.getState($searchProblem)).toBe(t.search.cut);
+  });
+
   it("results cut short by too many matches say so, also with nothing left to show", async () => {
     const scope = fork({
       handlers: [[searchFx, async ({ id }: { id: number }) => ({ id, results: [], failed: ["Work"], cut: true })]],
