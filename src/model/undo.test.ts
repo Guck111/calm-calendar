@@ -317,7 +317,7 @@ describe("deletion is not lost", () => {
     expect(journal(saved)).toEqual(["e2"]);
   });
 
-  it("a network failure keeps the deletion in the log, a Google refusal (event already deleted) removes it", async () => {
+  it("a network failure keeps the deletion in the log, a Google refusal for good removes it", async () => {
     const saved: unknown[] = [];
     let error: AppError = { kind: "network", message: "нет сети" };
     const scope = fork({
@@ -331,7 +331,7 @@ describe("deletion is not lost", () => {
     await remove(scope, dentist);
     await allSettled(undoDismissed, { scope });
     expect(journal(saved)).toEqual(["e1"]);
-    error = { kind: "google", message: "410: Resource has been deleted", status: 410 };
+    error = { kind: "google", message: "403: Forbidden", status: 403 };
     await remove(scope, lunch);
     await allSettled(undoDismissed, { scope });
     expect(journal(saved)).toEqual(["e1"]);

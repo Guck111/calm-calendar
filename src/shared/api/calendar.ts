@@ -750,7 +750,6 @@ type DeletedCopy = { draft: EventDraft; query?: Record<string, string>; account?
  *  their accounts); a copy that fails does not stop the others. Of several failures the one worth trying again comes
  *  back, so the deletion stays in the log */
 export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<void> => {
-  if (!draft.alsoIn) return deleteCopy(draft, scope, notify(draft));
   const copies = deletedCopies(draft);
   const targets: DeletedCopy[] = [
     { draft, query: notify(draft) },
