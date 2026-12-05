@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 export const SHARDS = [
   ["src/ui/**"],
   ["src/model/**", "src/shared/lib/ics.ts"],
@@ -13,6 +15,8 @@ export const SHARDS = [
     "src/*",
   ],
 ];
+
+export const shardOf = (file) => SHARDS.findIndex((globs) => globs.some((glob) => posix.matchesGlob(file, glob)));
 
 export function shardOptions(base, shard) {
   if (!SHARDS[shard]) throw new Error(`No Stryker shard ${shard}: expected 0 to ${SHARDS.length - 1}`);
