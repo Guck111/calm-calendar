@@ -67,7 +67,9 @@ type Change = { draft: EventDraft; scope: Scope };
 /** done with the copies of the meeting its mark did not reach: the event itself is saved */
 export const saveFx = createEffect<Change, CopiesNotMarked | undefined, AppError>(({ draft, scope }) => saveEditedEvent(draft, scope));
 const copiesNotMarked = saveFx.doneData.filterMap((r) => r);
-const copyNotMarked = copiesNotMarked.map((r) => r.error);
+/** an expired sign-in first: it asks to sign in again */
+const shownError = (errors: AppError[]): AppError => errors.find((e) => e.kind === "not_signed_in") ?? errors[0];
+const markCopyError = copiesNotMarked.map(({ errors }) => shownError(errors));
 
 /** dragging in the grid: save the new time right away, without the form; for a series — only this occurrence */
 export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: Date }>();
@@ -545,7 +547,7 @@ sample({
 sample({ clock: patchFx.failData, fn: (e) => t.errors.changeFailed(e.message), target: actionFailed });
 sample({
   clock: copiesNotMarked,
-  fn: ({ accounts, error }) => t.errors.markNotCopied(accounts.join(", "), error.message),
+  fn: ({ accounts, errors }) => t.errors.markNotCopied(accounts, shownError(errors).message),
   target: actionFailed,
 });
 // on delete error the event returns to the screen after reloading
@@ -558,7 +560,9 @@ moveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 for (const [name, fx] of [["save", saveFx], ["delete", deleteFx], ["move", moveFx]] as const) {
   fx.failData.watch((e) => e.kind === "other" && logError(`${name} event failed`, e));
 }
-copyNotMarked.watch((e) => e.kind === "other" && logError("mark of a meeting copy failed", e));
+copiesNotMarked.watch(({ errors }) => {
+  for (const e of errors) if (e.kind === "other") logError("mark of a meeting copy failed", e);
+});
 
 // the widget will reload events
 saveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
@@ -569,7 +573,7 @@ saveFx.done.watch(({ params }) => {
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 
 sample({
-  clock: [saveFx.failData, copyNotMarked, deleteFx.failData, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],
+  clock: [saveFx.failData, markCopyError, deleteFx.failData, moveFx.failData, loadSeriesFx.failData, rsvpFx.failData],
   filter: (e) => e.kind === "not_signed_in",
   target: sessionLost,
 });

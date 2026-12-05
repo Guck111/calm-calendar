@@ -46,7 +46,12 @@ export const hi: Dict = {
     calendarsFailed: (names: string) => `ये कैलेंडर लोड नहीं हुए: ${names}`,
     moveFailed: (message: string) => `इवेंट नहीं खिसकाया जा सका: ${message}`,
     changeFailed: (message: string) => `इवेंट नहीं बदला जा सका: ${message}`,
-    markNotCopied: (accounts: string, message: string) => `इवेंट सहेजा गया, लेकिन ${accounts} में इसकी कॉपी में “परेशान न करें” की पुरानी सेटिंग बनी रही: ${message}`,
+    markNotCopied: (accounts: string[], message: string) => {
+      const list = accounts.join(", ");
+      return accounts.length > 1
+        ? `इवेंट सहेजा गया, लेकिन ${list} वाली कॉपियों में “‘परेशान न करें’ मोड में भी याद दिलाएँ” की पुरानी सेटिंग ही रह गई: ${message}`
+        : `इवेंट सहेजा गया, लेकिन ${list} वाली कॉपी में “‘परेशान न करें’ मोड में भी याद दिलाएँ” की पुरानी सेटिंग ही रह गई: ${message}`;
+    },
     deleteFailed: (message: string) => `इवेंट हटाया नहीं जा सका: ${message}`,
     noWritableCalendar: "ऐसा कोई कैलेंडर नहीं है जिसमें इवेंट जोड़े जा सकें",
     checkDateTime: "तारीख और समय जाँचें",

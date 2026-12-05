@@ -48,7 +48,12 @@ export const es: Dict = {
     calendarsFailed: (names: string) => `No se pudieron cargar los calendarios: ${names}`,
     moveFailed: (message: string) => `No se pudo mover el evento: ${message}`,
     changeFailed: (message: string) => `No se pudo cambiar el evento: ${message}`,
-    markNotCopied: (accounts: string, message: string) => `El evento se guardó, pero su copia en ${accounts} mantiene el ajuste anterior de «No molestar»: ${message}`,
+    markNotCopied: (accounts: string[], message: string) => {
+      const list = accounts.join(", ");
+      return accounts.length > 1
+        ? `El evento se guardó, pero sus copias en ${list} mantienen el ajuste anterior de «Recordar incluso en modo “No molestar”»: ${message}`
+        : `El evento se guardó, pero su copia en ${list} mantiene el ajuste anterior de «Recordar incluso en modo “No molestar”»: ${message}`;
+    },
     deleteFailed: (message: string) => `No se pudo eliminar el evento: ${message}`,
     noWritableCalendar: "No hay ningún calendario donde se puedan añadir eventos",
     checkDateTime: "Revisa la fecha y la hora",

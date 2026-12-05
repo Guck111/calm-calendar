@@ -637,8 +637,8 @@ export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> => 
 export const savedInQuiet = (draft: EventDraft): boolean =>
   draft.baseline?.extendedProperties?.includes(`"${REMIND_IN_QUIET_KEY}":"1"`) ?? false;
 
-/** copies of a meeting the changed Do not disturb mark did not reach: their accounts and the first error */
-export type CopiesNotMarked = { accounts: string[]; error: AppError };
+/** copies of a meeting the changed Do not disturb mark did not reach: their accounts and the error of each copy */
+export type CopiesNotMarked = { accounts: string[]; errors: AppError[] };
 
 /** A changed Do not disturb mark goes to the copies of the meeting in other accounts too, the ones that can be
  *  changed: any marked copy reminds. "This and following" from the first occurrence marks the whole series of a
@@ -652,10 +652,12 @@ const markCopies = async (draft: EventDraft, scope: Scope): Promise<CopiesNotMar
       api(c.calendarId, "PATCH", one(scope === "following" ? (c.recurringEventId ?? c.id) : c.id), { sendUpdates: "none" }, body),
     ),
   );
-  const failed = copies.filter((_, i) => settled[i].status === "rejected");
-  const first = settled.find((r) => r.status === "rejected");
-  if (first?.status !== "rejected") return undefined;
-  return { accounts: [...new Set(failed.map((c) => splitRef(c.calendarId).account))], error: first.reason as AppError };
+  const failed = copies.flatMap((c, i) => {
+    const r = settled[i];
+    return r.status === "rejected" ? [{ account: splitRef(c.calendarId).account, error: r.reason as AppError }] : [];
+  });
+  if (!failed.length) return undefined;
+  return { accounts: [...new Set(failed.map((f) => f.account))], errors: failed.map((f) => f.error) };
 };
 
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {

@@ -48,7 +48,12 @@ export const pt: Dict = {
     calendarsFailed: (names: string) => `Não foi possível carregar as agendas: ${names}`,
     moveFailed: (message: string) => `Não foi possível mover o evento: ${message}`,
     changeFailed: (message: string) => `Não foi possível alterar o evento: ${message}`,
-    markNotCopied: (accounts: string, message: string) => `O evento foi salvo, mas a cópia em ${accounts} manteve a configuração anterior de “Não incomodar”: ${message}`,
+    markNotCopied: (accounts: string[], message: string) => {
+      const list = accounts.join(", ");
+      return accounts.length > 1
+        ? `O evento foi salvo, mas as cópias em ${list} mantiveram a configuração anterior de “Lembrar mesmo no modo ‘Não incomodar’”: ${message}`
+        : `O evento foi salvo, mas a cópia em ${list} manteve a configuração anterior de “Lembrar mesmo no modo ‘Não incomodar’”: ${message}`;
+    },
     deleteFailed: (message: string) => `Não foi possível excluir o evento: ${message}`,
     noWritableCalendar: "Nenhuma agenda permite adicionar eventos",
     checkDateTime: "Verifique a data e a hora",

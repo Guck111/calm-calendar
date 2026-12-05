@@ -43,7 +43,7 @@ export const zh: Dict = {
     calendarsFailed: (names: string) => `无法加载日历：${names}`,
     moveFailed: (message: string) => `无法移动活动：${message}`,
     changeFailed: (message: string) => `无法更改活动：${message}`,
-    markNotCopied: (accounts: string, message: string) => `活动已保存，但 ${accounts} 中的副本仍是之前的“请勿打扰”设置：${message}`,
+    markNotCopied: (accounts: string[], message: string) => `活动已保存，但 ${accounts.join(", ")} 中的副本仍保留之前的“‘请勿打扰’时也提醒”设置：${message}`,
     deleteFailed: (message: string) => `无法删除活动：${message}`,
     noWritableCalendar: "没有可以添加活动的日历",
     checkDateTime: "请检查日期和时间",
