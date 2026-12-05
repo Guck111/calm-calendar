@@ -27,6 +27,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - Signing out of one account no longer empties the task panel and the tasks in the calendar until the next update: the tasks of your other accounts stay.
 - A repeating meeting that two of your accounts are invited to no longer shows and reminds twice after "This and following" is saved from a later event. From such an event the form now saves only that event and says why; the whole series still changes from its first event.
 - Search finds a meeting that two of your accounts are invited to once, as the calendar shows it, and its form shows and changes the Do not disturb mark of both copies. Before, search found it twice, and the form of each copy saw and changed only its own mark.
+- Deleting a meeting that two of your accounts are invited to deletes it in both: if one of them organizes it, the meeting is cancelled for everyone; an account that is only invited removes it from its calendar. "This and following" applies to the series in each account. Before, only the copy on screen was deleted, and the meeting came back from the other account at the next update. A copy in a calendar that the account can only read stays.
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
 
 ## 0.17.0 — 2026-12-02

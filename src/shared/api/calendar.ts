@@ -14,6 +14,7 @@ import type {
   CalendarEvent,
   EventDraft,
   EventTime,
+  MeetingCopy,
   Scope,
 } from "./types";
 import { addDays, combineDateTime, fromDateKey, localTimeZone, toDateKey, type DateRange } from "../lib/date";
@@ -724,8 +725,29 @@ export const withResponse = (e: CalendarEvent, status: ResponseStatus): Calendar
 export const deleteEvent = (calendarId: string, eventId: string, query?: Record<string, string>): Promise<void> =>
   api(calendarId, "DELETE", one(eventId), query);
 
-/** Delete an occurrence: only it or it and all following (from the first — the whole series) */
+const alreadyGone = (e: unknown): boolean => isAppError(e) && (e.status === 404 || e.status === 410);
+
+const copyDraft = (draft: EventDraft, { calendarId, id, recurringEventId }: MeetingCopy): EventDraft => ({
+  ...draft,
+  calendarId,
+  originalCalendarId: calendarId,
+  id,
+  recurringEventId,
+});
+
+/** Delete an occurrence: only it or it and all following (from the first — the whole series).
+ *  A meeting of several accounts is deleted in every copy that can be changed, so no copy shows it again: the
+ *  organizer's copy cancels it for everyone, a guest's copy leaves that calendar. A copy Google has already
+ *  removed counts as deleted, so a retry still reaches the rest; a copy that fails does not stop the others */
 export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<void> => {
+  const copies = (draft.alsoIn ?? []).filter((c) => !c.readOnly);
+  if (!copies.length) return deleteShown(draft, scope);
+  const settled = await Promise.allSettled([draft, ...copies.map((c) => copyDraft(draft, c))].map((d) => deleteShown(d, scope)));
+  const failed = settled.find((r): r is PromiseRejectedResult => r.status === "rejected" && !alreadyGone(r.reason));
+  if (failed) throw failed.reason;
+};
+
+const deleteShown = async (draft: EventDraft, scope: Scope): Promise<void> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   // guests get a cancellation email
   if (!draft.recurringEventId || scope === "this") return deleteEvent(calendarId, draft.id ?? "", notify(draft));
