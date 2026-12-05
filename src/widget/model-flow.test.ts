@@ -90,6 +90,13 @@ const events = vi.mocked(listEvents);
 
 const titles = (list: CalendarEvent[]) => list.map((e) => e.title);
 
+/** the status answers this from now on, and from the seventh read on fails: a loop ends as a failed test, not a hang */
+const askingStopsAfterSix = (answer = signedIn) =>
+  authStatus.mockImplementation(async () => {
+    if (authStatus.mock.calls.length > 6) throw error("network");
+    return answer;
+  });
+
 beforeEach(() => {
   authStatus.mockResolvedValue(signedIn);
   allCalendars.mockResolvedValue({ calendars: [calendar("primary")], failed: [], lost: [] });
@@ -261,19 +268,13 @@ describe("errors in the widget", () => {
 
     // the app marks the account signed out by then: the widget takes that status
     events.mockRejectedValue(error("not_signed_in"));
-    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    askingStopsAfterSix(status([{ email: ME, signedIn: false, features: [] }]));
     await allSettled(refreshRequested, { scope });
     expect(authStatus).toHaveBeenCalledTimes(3);
     expect(scope.getState($signedIn)).toBe(false);
   });
 
   describe("when Google refuses an account that still counts as signed in", () => {
-    const askingStopsAfterSix = (answer = signedIn) =>
-      authStatus.mockImplementation(async () => {
-        if (authStatus.mock.calls.length > 6) throw error("network");
-        return answer;
-      });
-
     it("the calendars ask for the status once and load nothing again", async () => {
       const scope = await started();
       askingStopsAfterSix();
