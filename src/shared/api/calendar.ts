@@ -337,13 +337,13 @@ const SEARCH_PAGES = 10;
 export type Found = { events: CalendarEvent[]; completeBefore?: Date };
 
 const searchCompleteBefore = (last: CalendarEvent, calendarZone?: string): Date => {
-  if (!isTimeZone(calendarZone)) return last.start;
+  const zone = knownZone(calendarZone) ?? localTimeZone();
   const s = last.start;
-  const ordered = last.allDay ? fromZonedParts(s.getFullYear(), s.getMonth() + 1, s.getDate(), 0, 0, 0, calendarZone) : s;
-  const day = wallClock(ordered, calendarZone);
-  const dayStart = fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), 0, 0, 0, calendarZone);
+  const ordered = last.allDay ? fromZonedParts(s.getFullYear(), s.getMonth() + 1, s.getDate(), 0, 0, 0, zone) : s;
+  const day = wallClock(ordered, zone);
+  const dayStart = fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), 0, 0, 0, zone);
   const firstAllDayLeftOut = new Date(day.getFullYear(), day.getMonth(), day.getDate() + (dayStart < ordered ? 1 : 0));
-  return firstAllDayLeftOut < ordered ? firstAllDayLeftOut : ordered;
+  return new Date(Math.min(firstAllDayLeftOut.getTime(), ordered.getTime()));
 };
 
 /** Search by title, description and location — done by Google, two years in both directions */
@@ -809,7 +809,8 @@ const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string
   const split = instant(draft.originalStart, zone);
   const first = instant(master.start, zone);
   if (!split || !first || split <= first) return deleteEvent(calendarId, master.id, query);
-  const recurrence = truncateBefore(master.recurrence ?? [], split, Boolean(master.start?.date), zone);
-  if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence ?? [])) return;
+  if (!master.recurrence) return;
+  const recurrence = truncateBefore(master.recurrence, split, draft.allDay, zone);
+  if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
 };

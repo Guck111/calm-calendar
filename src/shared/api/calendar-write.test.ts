@@ -498,6 +498,13 @@ describe("deleting", () => {
     expect(requests().map(([method]) => method)).toEqual(["GET"]);
   });
 
+  it("a series with no rule to trim sends nothing", async () => {
+    const series = master({ recurrence: undefined });
+    google(series);
+    await deleteOccurrence(occurrence(series, "2026-11-11"), "following");
+    expect(requests().map(([method]) => method)).toEqual(["GET"]);
+  });
+
   it("a retry of a trim that already went through sends nothing, so guests get no second email", async () => {
     const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] });
     google(series);

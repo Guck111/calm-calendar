@@ -312,6 +312,7 @@ describe("search", () => {
       return (await searchEvents(CAL, "йога", new Date(Date.UTC(2026, 10, 4)))).completeBefore;
     };
     const allDay = event({ id: "d", start: { date: "2027-03-10" }, end: { date: "2027-03-11" } });
+    expect(await cutAt("", allDay)).toEqual(new Date(2027, 2, 10));
     expect(await cutAt("Pacific/Kiritimati", allDay)).toEqual(new Date(Date.UTC(2027, 2, 9, 10)));
     expect(await cutAt("Etc/GMT+12", allDay)).toEqual(new Date(2027, 2, 10));
     expect(await cutAt("Pacific/Kiritimati", event({ id: "t", start: { dateTime: "2027-03-10T12:00:00Z" } }))).toEqual(new Date(Date.UTC(2027, 2, 10, 12)));

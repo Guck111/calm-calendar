@@ -75,16 +75,11 @@ export const formatUntil = (dateKey: string, allDay: boolean, zone?: string): st
 
 const isRRule = (line: string) => /^RRULE:/i.test(line);
 
-const DATE_STAMP = /^\d{8}$/;
-const UTC_STAMP = /^\d{8}T\d{6}Z$/;
-const fromUtcStamp = (s: string): Date =>
-  new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(9, 11), +s.slice(11, 13), +s.slice(13, 15)));
-
 const endsBefore = (line: string, split: Date, allDay: boolean): boolean => {
   const until = String(/[:;]UNTIL=([^;]+)/i.exec(line)?.[1]);
   return allDay
-    ? DATE_STAMP.test(until) && until < dateStamp(toDateKey(split))
-    : UTC_STAMP.test(until) && fromUtcStamp(until) < split;
+    ? until.length === 8 && until < dateStamp(toDateKey(split))
+    : until.endsWith("Z") && until < utcStamp(split);
 };
 
 const parseRule = (line: string, start: Date, zone?: string): Rule | null => {

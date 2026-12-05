@@ -131,6 +131,12 @@ describe("trimming a series before an occurrence", () => {
     expect(truncateBefore(["RRULE:FREQ=DAILY;UNTIL=20261104T235959"], split, false)).toEqual([
       `RRULE:FREQ=DAILY;UNTIL=${utcStamp(new Date(2026, 10, 18, 8, 59, 59))}`,
     ]);
+    expect(truncateBefore(["RRULE:FREQ=DAILY;UNTIL=20261105T000000Z"], new Date(2026, 10, 10), true)).toEqual(["RRULE:FREQ=DAILY;UNTIL=20261109"]);
+    for (const later of [new Date(2026, 10, 18, 9, 30), new Date(2026, 10, 18, 9, 0, 10)]) {
+      expect(truncateBefore([`RRULE:FREQ=DAILY;UNTIL=${utcStamp(later)}`], split, false)).toEqual([
+        `RRULE:FREQ=DAILY;UNTIL=${utcStamp(new Date(2026, 10, 18, 8, 59, 59))}`,
+      ]);
+    }
     const sameSecond = new Date(2026, 10, 18, 9, 0);
     expect(truncateBefore([`RRULE:FREQ=DAILY;UNTIL=${utcStamp(sameSecond)}`], sameSecond, false)).toEqual([
       `RRULE:FREQ=DAILY;UNTIL=${utcStamp(new Date(2026, 10, 18, 8, 59, 59))}`,
