@@ -370,7 +370,14 @@ fn start_of_day(app: &AppHandle, at: i64) {
 /// first_run: the app has never been started on this computer; asked before anything is written
 /// to the settings folder
 pub(crate) fn setup(app: &AppHandle, first_run: bool) {
-    let (mut state, created) = config::config_dir(app).map(|dir| load(&dir)).unwrap_or_else(|_| (State::new(), false));
+    let loaded = match config::config_dir(app) {
+        Ok(dir) => load(&dir),
+        Err(_) => State::new().map(|state| (state, false)),
+    };
+    let Some((mut state, created)) = loaded else {
+        log::warn!("statistics: the system gave no random install id, nothing is counted this run");
+        return;
+    };
     if needs_notice(created, first_run, build_sends(app)) {
         state.notice_pending = true;
         save(app, &state);
@@ -381,6 +388,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         // the events go to one address only: a redirect is not followed, the batch waits instead
         .redirect(reqwest::redirect::Policy::none())
         .build()
+        .inspect_err(|e| log::warn!("statistics: no HTTP client, nothing is sent this run: {e}"))
         .ok();
     let _ = APP.set(app.clone());
     let (mailbox, worker) = mpsc::channel(MAILBOX);
@@ -405,11 +413,11 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut wait = FIRST_SEND;
-        let mut failures = 0;
+        let mut failures: u32 = 0;
         loop {
             tokio::time::sleep(wait).await;
             send_to_worker(&app, Counted::StartOfDay);
-            failures = if flush(&app).await { 0 } else { failures + 1 };
+            failures = if flush(&app).await { 0 } else { failures.saturating_add(1) };
             wait = next_send(failures);
         }
     });
@@ -420,10 +428,8 @@ async fn flush(app: &AppHandle) -> bool {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
     let Some(http) = &telemetry.http else { return true };
     while enabled(app) {
-        let (body, batch) = match telemetry.state.lock() {
-            Ok(state) if !state.batch().is_empty() => (state.body().to_string().into_bytes(), state.batch().to_vec()),
-            _ => return true,
-        };
+        let next = telemetry.state.lock().ok().and_then(|state| Some((state.body()?, state.batch().to_vec())));
+        let Some((body, batch)) = next.filter(|(_, batch)| !batch.is_empty()) else { return true };
         match deliver(http, body).await {
             None => return true,
             Some(Outcome::Retry) => return false,
@@ -451,7 +457,7 @@ mod tests {
         assert!(!needs_notice(false, false, true));
         // a development build sends nothing, so there is nothing to tell
         assert!(!needs_notice(true, false, false));
-        assert!(!State::new().notice_pending);
+        assert!(!State::new().unwrap().notice_pending);
     }
 
     #[test]

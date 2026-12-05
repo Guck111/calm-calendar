@@ -39,7 +39,8 @@ tauri-plugin-global-shortcut = "2"
 log = "0.4"
 tauri-plugin-dialog = "2"
 # the random install id of the anonymous usage statistics
-uuid = { version = "1", features = ["v4"] }
+uuid = "1"
+getrandom = "0.4"
 # the signature of a batch of usage statistics
 hmac = "0.12"
 
