@@ -6,10 +6,10 @@ import { t } from "../shared/i18n";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
 import { $activeAccounts, $signOutHeld, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { broadcast } from "../shared/api/bus";
-import { isTransient } from "./sync";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
 import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
-import { moveEvent, occurrenceStart, splitRef } from "../shared/api/calendar";
+import { deletedCopies, moveEvent, occurrenceStart, splitRef } from "../shared/api/calendar";
+import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
 import { $events, actionFailed, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
@@ -214,21 +214,21 @@ export const $deleteJournal = createStore<Change[]>(journalOnDisk);
 /** deletions from the previous run that still need to be sent: they wait for a sign-in to their account */
 export const $leftoverDeletes = createStore<Change[]>(journalOnDisk);
 
-const accountOf = (c: Change) => splitRef(c.draft.originalCalendarId ?? c.draft.calendarId).account;
+/** accounts a deletion goes to: the event's own and those of the meeting's copies deleted with it */
+const accountsOf = (c: Change) => [
+  splitRef(c.draft.originalCalendarId ?? c.draft.calendarId).account,
+  ...deletedCopies(c.draft).map((copy) => splitRef(copy.calendarId).account),
+];
 
 /** Google gave a final answer: deleted, or nothing to delete (event already deleted, no access) */
 const settled = sample({
   clock: [
     deleteFx.done.map(({ params }) => params),
-    deleteFx.fail.filter({
-      fn: ({ error }) => !isTransient(error) && error.kind !== "not_signed_in" && error.kind !== "not_configured",
-    }).map(({ params }) => params),
+    deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => params),
   ],
 });
 // didn't go through (offline, sign-in expired): the deletion stays in the log and tries again on the next sign-in
-const retryLater = deleteFx.fail.filter({
-  fn: ({ error }) => isTransient(error) || error.kind === "not_signed_in" || error.kind === "not_configured",
-});
+const retryLater = deleteFx.fail.filter({ fn: ({ error }) => triedAgainLater(error) });
 
 $deleteJournal
   .on(deleteStarted, (list, { next }) => [...list.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)), (next as Deleted).change])
@@ -252,12 +252,13 @@ $leftoverDeletes
   .on(undone, (left, p) => (p.kind === "deleted" ? left.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : left))
   .on(settled, (left, change) => left.filter((c) => keyOf(c) !== keyOf(change)));
 
-// resend: when the sign-in to the deletion's account is valid (not just any account)
+// resend: when the sign-in to every account of the deletion is valid (not just any account); one still signed out
+// would answer "not signed in" again, and each status check that follows would resend it again
 const leftoverDue = sample({
   clock: $activeAccounts.updates,
   source: { left: $leftoverDeletes, journal: $deleteJournal },
   fn: ({ left, journal }, active) =>
-    left.filter((c) => active.includes(accountOf(c)) && journal.some((j) => keyOf(j) === keyOf(c))),
+    left.filter((c) => accountsOf(c).every((a) => active.includes(a)) && journal.some((j) => keyOf(j) === keyOf(c))),
 }).filter({ fn: (due) => due.length > 0 });
 $leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.includes(c)));
 const replayFx = createEffect<Change[], void>(async (due) => {

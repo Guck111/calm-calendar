@@ -26,7 +26,11 @@ export const canWrite = (c: Pick<Calendar, "accessRole">): boolean => c.accessRo
 
 /** A meeting several accounts were invited to comes once: the copy that can be edited, if there is one */
 export const oneCopyPerMeeting = (events: CalendarEvent[], calendars: Calendar[]): CalendarEvent[] =>
-  mergeSharedMeetings(events, new Set(calendars.filter(canWrite).map((c) => c.id)));
+  mergeSharedMeetings(
+    events,
+    new Set(calendars.filter(canWrite).map((c) => c.id)),
+    new Set(calendars.filter((c) => c.owned).map((c) => c.id)),
+  );
 
 /** Events of the calendars in the range; a meeting several accounts were invited to comes once.
  *  An error only if no calendar answered (offline, sign-in expired) */

@@ -43,6 +43,12 @@ describe("events of several calendars", () => {
     },
   );
 
+  it("mark the copy in a calendar its account owns", async () => {
+    events.mockImplementation(async (id) => [ev(`${id} copy`, id, id === "shown" ? "a@x" : "b@x", { iCalUID: "meeting" })]);
+    const loaded = await loadEvents([cal("shown", "a@x"), cal("own", "b@x", { owned: true })], range);
+    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "own", id: "own copy", own: true }]);
+  });
+
   it("keep the calendars that answered and name the ones that did not", async () => {
     events.mockImplementation(async (id) => {
       if (id === "team") throw error("network");

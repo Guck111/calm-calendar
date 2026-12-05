@@ -78,6 +78,7 @@ export const ru = {
         : `Событие сохранено, но копия в ${list} осталась с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: ${message}`;
     },
     deleteFailed: (message: string) => `Не удалось удалить событие: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `Не удалось удалить копию события в ${account}: ${message}`,
     noWritableCalendar: "Нет календаря, в который можно записать событие",
     checkDateTime: "Проверьте дату и время",
     endBeforeStart: "Конец события раньше начала",

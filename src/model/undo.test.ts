@@ -356,6 +356,42 @@ describe("deletion is not lost", () => {
     expect(deleted).toHaveLength(2);
     expect(scope.getState($deleteJournal)).toEqual([]);
   });
+
+  it("a meeting with a copy in another account is resent only while both accounts are signed in", async () => {
+    const deleted: Deleted[] = [];
+    const work = "work@example.com";
+    const leftover: Change = {
+      draft: {
+        id: "e1",
+        originalCalendarId: "me@example.com\u0000primary",
+        alsoIn: [{ calendarId: `${work}\u0000primary`, id: "w1", own: true }],
+      } as EventDraft,
+      scope: "this",
+    };
+    let workSignedIn = false;
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [leftover]],
+        [$deleteJournal, [leftover]],
+      ],
+      handlers: [
+        [deleteFx, (c: Deleted) => (deleted.push(c), workSignedIn ? undefined : Promise.reject({ kind: "not_signed_in", message: "" }))],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({
+          clientSource: "file",
+          accounts: [{ email: "me@example.com", signedIn: true, features: [] }, { email: work, signedIn: workSignedIn, features: [] }],
+        })],
+      ],
+    });
+    // the copy's account is signed out: each status check would resend the deletion again and again
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(fetchStatusFx, { scope });
+    expect(deleted).toHaveLength(0);
+    workSignedIn = true;
+    await allSettled(fetchStatusFx, { scope });
+    expect(deleted).toHaveLength(1);
+    expect(scope.getState($deleteJournal)).toEqual([]);
+  });
 });
 
 describe("moves and deletions mixed", () => {

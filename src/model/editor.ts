@@ -551,7 +551,11 @@ sample({
   target: actionFailed,
 });
 // on delete error the event returns to the screen after reloading
-sample({ clock: deleteFx.failData, fn: (e) => t.errors.deleteFailed(e.message), target: actionFailed });
+sample({
+  clock: deleteFx.failData,
+  fn: (e) => (e.account ? t.errors.deleteCopyFailed(e.account, e.message) : t.errors.deleteFailed(e.message)),
+  target: actionFailed,
+});
 sample({ clock: [saveFx.done, deleteFx.finally, moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
 patchFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 rsvpFx.done.watch(() => broadcast("events-changed", { from: "main" }));

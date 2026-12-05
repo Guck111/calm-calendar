@@ -24,14 +24,24 @@ export type Calendar = {
   holiday?: boolean;
   /** subscription to an .ics calendar by link from settings: read-only, Google doesn't know about it */
   feed?: boolean;
+  /** the account's own calendar: its primary one or one whose data it owns, not someone else's shared with it */
+  owned?: true;
 };
 
 /** event time in Google: date for all-day events, dateTime for the rest */
 export type EventTime = { date?: string; dateTime?: string; timeZone?: string };
 
 /** the same meeting in a calendar of another account: its own event there, its series for a series occurrence,
- *  and whether that calendar can only be read */
-export type MeetingCopy = { calendarId: string; id: string; recurringEventId?: string; readOnly?: true };
+ *  whether that calendar can only be read, whether the account owns it (its invitation or its own meeting, so deleting
+ *  the meeting deletes this copy too) and whether deleting it emails guests (the account organizes it, with guests) */
+export type MeetingCopy = {
+  calendarId: string;
+  id: string;
+  recurringEventId?: string;
+  readOnly?: true;
+  own?: true;
+  notifiesGuests?: true;
+};
 
 export type CalendarEvent = {
   /** unique across all calendars */
@@ -188,5 +198,5 @@ export type AppErrorKind =
   | "network"
   | "other";
 
-/** status — Google response code for errors of kind "google" */
-export type AppError = { kind: AppErrorKind; message: string; status?: number };
+/** status: Google response code for errors of kind "google"; account: the other account whose copy of a meeting failed */
+export type AppError = { kind: AppErrorKind; message: string; status?: number; account?: string };

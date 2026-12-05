@@ -77,6 +77,19 @@ describe("calendar list", () => {
     });
   });
 
+  it("a calendar is the account's own when it is its primary one or the account owns its data", async () => {
+    googleRequest.mockResolvedValueOnce({
+      items: [
+        { id: "me@x", accessRole: "owner", primary: true },
+        { id: "mine@group", accessRole: "owner", dataOwner: ME },
+        { id: "kate@x", accessRole: "owner" },
+        { id: "family@group", accessRole: "owner", dataOwner: "kate@x" },
+      ],
+    });
+    const owned = (await listCalendars(ME)).map((c) => [c.googleId, c.owned]);
+    expect(Object.fromEntries(owned)).toEqual({ "me@x": true, "mine@group": true, "kate@x": undefined, "family@group": undefined });
+  });
+
   it("primary first, then own calendars, then the rest, each group by name", async () => {
     googleRequest.mockResolvedValueOnce({
       items: [

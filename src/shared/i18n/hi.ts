@@ -53,6 +53,7 @@ export const hi: Dict = {
         : `इवेंट सहेजा गया, लेकिन ${list} वाली कॉपी में “‘परेशान न करें’ मोड में भी याद दिलाएँ” की पुरानी सेटिंग ही रह गई: ${message}`;
     },
     deleteFailed: (message: string) => `इवेंट हटाया नहीं जा सका: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `${account} वाली इवेंट की कॉपी हटाई नहीं जा सकी: ${message}`,
     noWritableCalendar: "ऐसा कोई कैलेंडर नहीं है जिसमें इवेंट जोड़े जा सकें",
     checkDateTime: "तारीख और समय जाँचें",
     endBeforeStart: "इवेंट शुरू होने से पहले खत्म हो रहा है",

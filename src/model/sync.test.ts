@@ -5,7 +5,8 @@ import type { AppError } from "../shared/api/types";
 import { fetchEventsFx } from "./events";
 import { calendarsRequested } from "./calendars";
 import { connectionChanged } from "./connection";
-import { $lastSynced, isTransient, retryClicked, retryDelay, retryFx, syncedText } from "./sync";
+import { isTransient } from "../shared/api/bridge";
+import { $lastSynced, retryClicked, retryDelay, retryFx, syncedText } from "./sync";
 import { t } from "../shared/i18n";
 
 afterEach(() => vi.useRealTimers());

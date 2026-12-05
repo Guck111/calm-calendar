@@ -55,6 +55,7 @@ export const fr: Dict = {
         : `L’événement est enregistré, mais sa copie dans ${list} garde l’ancien réglage « Rappeler même en mode “Ne pas déranger” » : ${message}`;
     },
     deleteFailed: (message: string) => `Impossible de supprimer l’événement : ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `Impossible de supprimer la copie de l’événement dans ${account} : ${message}`,
     noWritableCalendar: "Aucun agenda dans lequel ajouter des événements",
     checkDateTime: "Vérifiez la date et l’heure",
     endBeforeStart: "L’événement se termine avant de commencer",

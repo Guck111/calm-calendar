@@ -78,6 +78,7 @@ export const be: Dict = {
         : `Падзея захавана, але копія ў ${list} засталася з ранейшай адзнакай «Нагадваць нават у рэжыме „Не турбаваць“»: ${message}`;
     },
     deleteFailed: (message: string) => `Не ўдалося выдаліць падзею: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `Не ўдалося выдаліць копію падзеі ў ${account}: ${message}`,
     noWritableCalendar: "Няма календара, у які можна запісаць падзею",
     checkDateTime: "Праверце дату і час",
     endBeforeStart: "Канец падзеі раней за пачатак",

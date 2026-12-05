@@ -51,6 +51,7 @@ export const bn: Dict = {
         : `ইভেন্ট সংরক্ষিত হয়েছে, কিন্তু ${list}-এ থাকা কপিতে “‘বিরক্ত করবেন না’ মোডেও মনে করিয়ে দিন”-এর আগের সেটিং রয়ে গেছে: ${message}`;
     },
     deleteFailed: (message: string) => `ইভেন্ট মোছা যায়নি: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `${account}-এ থাকা ইভেন্টের কপি মোছা যায়নি: ${message}`,
     noWritableCalendar: "ইভেন্ট যোগ করা যায় এমন কোনো ক্যালেন্ডার নেই",
     checkDateTime: "তারিখ ও সময় যাচাই করুন",
     endBeforeStart: "ইভেন্টটি শুরুর আগেই শেষ হচ্ছে",

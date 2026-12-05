@@ -55,6 +55,7 @@ export const es: Dict = {
         : `El evento se guardó, pero su copia en ${list} mantiene el ajuste anterior de «Recordar incluso en modo “No molestar”»: ${message}`;
     },
     deleteFailed: (message: string) => `No se pudo eliminar el evento: ${message}`,
+    deleteCopyFailed: (account: string, message: string) => `No se pudo eliminar la copia del evento en ${account}: ${message}`,
     noWritableCalendar: "No hay ningún calendario donde se puedan añadir eventos",
     checkDateTime: "Revisa la fecha y la hora",
     endBeforeStart: "El evento termina antes de empezar",

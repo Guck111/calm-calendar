@@ -474,6 +474,12 @@ describe("what follows each action", () => {
     expect(reloads).toHaveBeenCalledTimes(5);
   });
 
+  it("a copy of a meeting in another account that was not deleted is named in the bar", async () => {
+    const scope = fork({ handlers: [[deleteFx, () => Promise.reject({ kind: "network", message: "offline", account: "work@x" })]] });
+    await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
+    expect(scope.getState($loadError)).toBe(t.errors.deleteCopyFailed("work@x", "offline"));
+  });
+
   it("every successful change tells the other windows", async () => {
     const scope = fork({ handlers: [[moveFx, async () => undefined], [patchFx, async () => undefined], [deleteFx, async () => undefined], [saveFx, async () => undefined], [rsvpFx, async () => undefined]] });
     await allSettled(moveFx, { scope, params: { event: ev(), start: new Date(), end: new Date() } });
