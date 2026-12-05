@@ -4,7 +4,7 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
 import { t } from "../shared/i18n";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
-import { $activeAccounts, $signOutHeld, signOutClicked, signOutFx, signOutResumed } from "./auth";
+import { $accounts, $activeAccounts, $signOutHeld, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
 import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
@@ -252,15 +252,24 @@ $leftoverDeletes
   .on(undone, (left, p) => (p.kind === "deleted" ? left.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : left))
   .on(settled, (left, change) => left.filter((c) => keyOf(c) !== keyOf(change)));
 
+/** the deletion without the meeting's copies in accounts no longer in the app: nothing can reach them */
+const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
+  ...c,
+  draft: { ...c.draft, alsoIn: c.draft.alsoIn?.filter((copy) => known.includes(splitRef(copy.calendarId).account)) },
+});
+
 // resend: when the sign-in to every account of the deletion is valid (not just any account); one still signed out
 // would answer "not signed in" again, and each status check that follows would resend it again
 const leftoverDue = sample({
   clock: $activeAccounts.updates,
-  source: { left: $leftoverDeletes, journal: $deleteJournal },
-  fn: ({ left, journal }, active) =>
-    left.filter((c) => accountsOf(c).every((a) => active.includes(a)) && journal.some((j) => keyOf(j) === keyOf(c))),
+  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts },
+  fn: ({ left, journal, accounts }, active) =>
+    left
+      .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)))
+      .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
+      .filter((c) => accountsOf(c).every((a) => active.includes(a))),
 }).filter({ fn: (due) => due.length > 0 });
-$leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.includes(c)));
+$leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.some((d) => keyOf(d) === keyOf(c))));
 const replayFx = createEffect<Change[], void>(async (due) => {
   await Promise.allSettled(due.map((c) => deleteFx(c)));
 });

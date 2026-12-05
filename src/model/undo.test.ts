@@ -375,7 +375,8 @@ describe("deletion is not lost", () => {
         [$deleteJournal, [leftover]],
       ],
       handlers: [
-        [deleteFx, (c: Deleted) => (deleted.push(c), workSignedIn ? undefined : Promise.reject({ kind: "not_signed_in", message: "" }))],
+        // after a few refusals Google takes it, so resending in a loop fails the check below instead of hanging
+        [deleteFx, (c: Deleted) => (deleted.push(c), workSignedIn || deleted.length > 3 ? undefined : Promise.reject({ kind: "not_signed_in", message: "" }))],
         [persistDeleteFx, () => undefined],
         [fetchStatusFx, () => ({
           clientSource: "file",
@@ -391,6 +392,30 @@ describe("deletion is not lost", () => {
     await allSettled(fetchStatusFx, { scope });
     expect(deleted).toHaveLength(1);
     expect(scope.getState($deleteJournal)).toEqual([]);
+  });
+
+  it("a copy in an account removed from the app does not hold the deletion back: the rest is sent", async () => {
+    const deleted: Deleted[] = [];
+    const copies = [
+      { calendarId: "work@example.com\u0000primary", id: "w1", own: true as const },
+      { calendarId: "home@example.com\u0000primary", id: "h1", own: true as const },
+    ];
+    const leftover: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary", alsoIn: copies } as EventDraft, scope: "this" };
+    const signedIn = (email: string) => ({ email, signedIn: true, features: [] });
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [leftover]],
+        [$deleteJournal, [leftover]],
+      ],
+      handlers: [
+        [deleteFx, (c: Deleted) => void deleted.push(c)],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [signedIn("me@example.com"), signedIn("work@example.com")] })],
+      ],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(deleted.map((c) => c.draft.alsoIn)).toEqual([[copies[0]]]);
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
   });
 });
 
