@@ -6,7 +6,7 @@ import { broadcast } from "../shared/api/bus";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
-import { fetchStatusFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
+import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
 import { $events, $actionError, actionFailed, fetchEventsFx, reloadRequested } from "./events";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoPaused, undoResumed, undoTimerFx } from "./undo";
@@ -205,6 +205,35 @@ describe("deletion log edge cases", () => {
       expect(ids(scope.getState($deleteJournal))).toEqual(["dentist"]);
       expect(ids(scope.getState($leftoverDeletes))).toEqual(["dentist"]);
     }
+  });
+
+  it("Google refusing even a fresh token while the account stays signed in doesn't resend the deletion in a loop", async () => {
+    let attempts = 0;
+    const scope = fork({
+      values: [[$leftoverDeletes, [change(dentist)]], [$deleteJournal, [change(dentist)]]],
+      handlers: [[deleteFx, () => (++attempts < 5 ? Promise.reject({ kind: "not_signed_in", message: "401" }) : undefined)],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(attempts).toBe(1);
+    expect(ids(scope.getState($leftoverDeletes))).toEqual(["dentist"]);
+  });
+
+  it("signing in again to the deletion's account resends it", async () => {
+    const deleted: Change[] = [];
+    const status = async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] });
+    const scope = fork({
+      values: [[$leftoverDeletes, [change(dentist)]], [$deleteJournal, [change(dentist)]]],
+      handlers: [[deleteFx, (c: Change) => {
+          deleted.push(c);
+          return Promise.reject({ kind: "not_signed_in", message: "401" });
+        }],
+        [persistDeleteFx, () => undefined], [fetchStatusFx, status], [signInFx, async () => "ME@example.com"]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(signInFx, { scope, params: undefined });
+    expect(ids(deleted)).toEqual(["dentist", "dentist"]);
   });
 
   it("when the deletion reached Google, the event isn't hidden anymore", async () => {

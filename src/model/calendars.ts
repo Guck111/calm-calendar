@@ -4,7 +4,7 @@ import { composeCalendars } from "../shared/api/load";
 import type { AppError, Calendar } from "../shared/api/types";
 import { holidayCalendar } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
-import { $activeAccounts, sessionLost, signOutFx } from "./auth";
+import { $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { $feeds, $holidayRegion } from "./display";
 
 
@@ -86,7 +86,7 @@ export const $calendarById = $calendars.map(
 
 // a new account, sign-out or expired sign-in changes the account list — reload calendars
 sample({
-  clock: [$activeAccounts.updates, calendarsRequested],
+  clock: [$activeAccounts.updates, signedInAgain, calendarsRequested],
   source: { accounts: $activeAccounts, id: $calendarsRequestId },
   filter: ({ accounts }) => accounts.length > 0,
   fn: ({ accounts, id }) => ({ accounts, id: id + 1 }),

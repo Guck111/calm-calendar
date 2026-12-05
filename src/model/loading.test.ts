@@ -6,7 +6,7 @@ import { forgetFeeds } from "../shared/api/feeds";
 import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
-import { fetchStatusFx, sessionLost, signOutFx } from "./auth";
+import { fetchStatusFx, sessionLost, signInFx, signOutFx } from "./auth";
 import {
   $calendarById,
   $calendarsRequestId,
@@ -334,6 +334,45 @@ describe("what starts a load", () => {
     await allSettled(refreshRequested, { scope });
     expect(calendarsFx).toHaveBeenLastCalledWith({ accounts: ["me@x"], id: 2 });
     expect(vi.mocked(forgetFeeds)).toHaveBeenCalledTimes(1);
+  });
+
+  it("Google refusing even a fresh token while the account stays signed in doesn't reload calendars in a loop", async () => {
+    let attempts = 0;
+    const scope = fork({
+      handlers: [noRetry,
+        [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+        [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: ++attempts < 5 ? ["me@x"] : [] })],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(attempts).toBe(1);
+  });
+
+  it("signing in again to an account already signed in loads its calendars again", async () => {
+    const calendarsFx = vi.fn(async () => ({ calendars: [personal], failed: [], lost: [] }));
+    const scope = fork({
+      handlers: [noRetry, [fetchStatusFx, async () => ({ ...signedIn })], [signInFx, async () => "ME@x"], [fetchCalendarsFx, calendarsFx],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(signInFx, { scope, params: undefined });
+    expect(calendarsFx).toHaveBeenCalledTimes(2);
+  });
+
+  it("signing in to a new account loads calendars once; signing in again to one of two accounts loads them again", async () => {
+    const account = (email: string) => ({ email, signedIn: true, features: [] });
+    let accounts = [account("a@x")];
+    const calendarsFx = vi.fn(async () => ({ calendars: [personal], failed: [], lost: [] }));
+    const scope = fork({
+      handlers: [noRetry, [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts })], [signInFx, async () => "b@x"], [fetchCalendarsFx, calendarsFx],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    accounts = [account("a@x"), account("B@x")];
+    await allSettled(signInFx, { scope, params: undefined });
+    expect(calendarsFx).toHaveBeenCalledTimes(2);
+    await allSettled(signInFx, { scope, params: undefined });
+    expect(calendarsFx).toHaveBeenCalledTimes(3);
   });
 
   it("nothing loads while signed out", async () => {
