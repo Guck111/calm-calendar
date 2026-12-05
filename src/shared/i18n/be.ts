@@ -71,6 +71,12 @@ export const be: Dict = {
     calendarsFailed: (names: string) => `Не загрузіліся календары: ${names}`,
     moveFailed: (message: string) => `Не ўдалося перанесці падзею: ${message}`,
     changeFailed: (message: string) => `Не ўдалося змяніць падзею: ${message}`,
+    markNotCopied: (accounts: string[], message: string) => {
+      const list = accounts.join(", ");
+      return accounts.length > 1
+        ? `Падзея захавана, але копіі ў ${list} засталіся з ранейшай адзнакай «Нагадваць нават у рэжыме „Не турбаваць“»: ${message}`
+        : `Падзея захавана, але копія ў ${list} засталася з ранейшай адзнакай «Нагадваць нават у рэжыме „Не турбаваць“»: ${message}`;
+    },
     deleteFailed: (message: string) => `Не ўдалося выдаліць падзею: ${message}`,
     noWritableCalendar: "Няма календара, у які можна запісаць падзею",
     checkDateTime: "Праверце дату і час",
