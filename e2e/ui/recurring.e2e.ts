@@ -118,16 +118,15 @@ test("a rule that can't be changed from this event looks locked", async ({ page,
   const look = (control: Locator) =>
     control.evaluate((el) => ({ cursor: getComputedStyle(el).cursor, opacity: Number(getComputedStyle(el).opacity) }));
   const day = days.getByRole("button").first();
-  const interval = dialog(page).getByLabel(t.repeat.interval);
+  const rule = days.locator("xpath=ancestor::fieldset[1]");
   expect(await look(day)).toEqual({ cursor: "pointer", opacity: 1 });
-  expect((await look(interval)).opacity).toBe(1);
+  expect((await look(rule)).opacity).toBe(1);
 
   // the form locks the rule this way on a later occurrence of a meeting two accounts are invited to
-  await days.evaluate((el) => {
-    el.closest("fieldset")!.disabled = true;
+  await rule.evaluate((el) => {
+    (el as HTMLFieldSetElement).disabled = true;
   });
-  const locked = await look(day);
-  expect(locked.cursor).toBe("default");
-  expect(locked.opacity).toBeLessThan(1);
-  expect((await look(interval)).opacity).toBeLessThan(1);
+  expect((await look(day)).cursor).toBe("default");
+  // the whole rule is dimmed, its labels too
+  expect((await look(rule)).opacity).toBeLessThan(1);
 });

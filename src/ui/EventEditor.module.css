@@ -386,11 +386,12 @@
 }
 
 /* the rule of this occurrence can't be changed from here: the fieldset is disabled */
-.custom input:disabled,
-.custom select:disabled,
+.custom:disabled {
+  opacity: 0.6;
+}
+
 .day:disabled {
   cursor: default;
-  opacity: 0.6;
 }
 
 .ends {
