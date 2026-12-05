@@ -35,7 +35,7 @@ pub(super) struct State {
     #[serde(default)]
     started_day: Option<i64>,
     #[serde(default)]
-    pub(super) queue: Vec<Event>,
+    queue: Vec<Event>,
     /// the app was updated from a version without statistics and its owner has not answered the notice yet
     #[serde(default)]
     pub(super) notice_pending: bool,
@@ -98,7 +98,7 @@ impl State {
     }
 
     /// What was seen on another UTC day is forgotten
-    pub(super) fn start_day(&mut self, now_ms: i64) {
+    fn start_day(&mut self, now_ms: i64) {
         let day = now_ms.div_euclid(DAY_MS);
         if self.errors_day != Some(day) {
             self.errors_day = Some(day);
@@ -481,5 +481,4 @@ mod tests {
         assert_eq!(state.install_id, "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b");
         assert!(state.queue.is_empty());
     }
-
 }

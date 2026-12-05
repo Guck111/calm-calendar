@@ -228,5 +228,4 @@ mod tests {
             assert_eq!(clean("sign_in_failed", &[("kind", sign_in_failure(&error))]), Some(Props::from([("kind".into(), kind.into())])));
         }
     }
-
 }

@@ -364,7 +364,7 @@ describe("signature of the build", () => {
   });
 
   it("agrees with the app on the algorithm: HMAC-SHA256 of the body in hex", async () => {
-    // the well-known test vector; the app checks the same one (src-tauri/src/telemetry.rs)
+    // the well-known test vector; the app checks the same one (src-tauri/src/telemetry/sender.rs)
     const body = new TextEncoder().encode("The quick brown fox jumps over the lazy dog");
     const mac = "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8";
     expect(await verifySignature("key", body, mac)).toBe(true);

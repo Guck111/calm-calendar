@@ -33,7 +33,7 @@ enum Allowed {
 use Allowed::{Listed, Matching};
 
 impl Allowed {
-    pub(super) fn allows(self, value: &str) -> bool {
+    fn allows(self, value: &str) -> bool {
         match self {
             Listed(values) => values.contains(&value),
             Matching(pattern) => pattern.is_match(value),
@@ -206,5 +206,4 @@ mod tests {
         }
         assert_eq!(clean("sign_in_step", &[("step", "me@gmail.com")]), None);
     }
-
 }

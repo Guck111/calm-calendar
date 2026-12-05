@@ -76,7 +76,7 @@ pub(super) async fn flush(app: &AppHandle) -> bool {
             return true;
         }
         let (body, batch) = match telemetry.state.lock() {
-            Ok(state) if !state.queue.is_empty() => (state.body().to_string().into_bytes(), state.batch().to_vec()),
+            Ok(state) if !state.batch().is_empty() => (state.body().to_string().into_bytes(), state.batch().to_vec()),
             _ => return true,
         };
         // the exact bytes that are signed are the bytes that are sent
@@ -163,5 +163,4 @@ mod tests {
         assert_eq!(minutes(40), 30);
         assert_eq!(minutes(u32::MAX), 30);
     }
-
 }
