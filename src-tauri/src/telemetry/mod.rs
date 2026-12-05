@@ -175,7 +175,7 @@ fn borrowed<K: AsRef<str>>(props: &[(K, String)]) -> Vec<(&str, &str)> {
 }
 
 /// Hands a message to the worker. A full mailbox drops it: counting never makes the app wait.
-/// false: the worker is gone
+/// true: the worker is there, the message may still be dropped; false: the worker is gone
 fn post(mailbox: &mpsc::Sender<Message>, message: Message) -> bool {
     !matches!(mailbox.try_send(message), Err(TrySendError::Closed(_)))
 }
@@ -263,19 +263,19 @@ fn handle(app: &AppHandle, Message { at, counted }: Message) {
     }
 }
 
-/// Puts an event into the queue. Does nothing in a development build, with the switch off,
-/// or for an event that is not on the list
+/// Puts an event into the queue. Does nothing in a development build, with the switch off (checked under the lock that
+/// turning it off takes, so nothing slips into the cleared queue), or for an event that is not on the list
 fn track(app: &AppHandle, name: &str, props: &[(&str, &str)], at: i64) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
-    if !enabled(app) {
-        return;
-    }
     let Some(props) = clean(name, props) else {
         log::warn!("statistics: no such event: {name}");
         return;
     };
     let event = new_event(app, &telemetry, name, props, at);
     if let Ok(mut state) = telemetry.state.lock() {
+        if !enabled(app) {
+            return;
+        }
         state.push(event);
         save(app, &state);
     }
@@ -517,12 +517,12 @@ mod tests {
         let (mailbox, mut worker) = tokio::sync::mpsc::channel(2);
         let (done, finished) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let taken: Vec<bool> = (0..3).map(|_| post(&mailbox, message())).collect();
-            let _ = done.send(taken);
+            let worker_alive: Vec<bool> = (0..3).map(|_| post(&mailbox, message())).collect();
+            let _ = done.send(worker_alive);
         });
-        let taken = finished.recv_timeout(Duration::from_secs(5)).expect("posting returned at once");
+        let worker_alive = finished.recv_timeout(Duration::from_secs(5)).expect("posting returned at once");
         // a full mailbox is not a stopped worker
-        assert_eq!(taken, [true, true, true]);
+        assert_eq!(worker_alive, [true, true, true]);
         let mut delivered = 0;
         while worker.try_recv().is_ok() {
             delivered += 1;
