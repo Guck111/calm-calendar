@@ -257,6 +257,14 @@ describe("POST /v1/events", () => {
     expect((await rows()).map((r) => r.props_json)).toEqual(['{"place":"src/sync.rs:214","count":"4"}']);
   });
 
+  it("raises the count of an error sent again with the same time", async () => {
+    const failure = (count: string) =>
+      event({ name: "error", props: { op: "drive_upload", kind: "network", status: "none", reason: "none", count } });
+    await send({ installId: INSTALL, events: [failure("1")] });
+    await send({ installId: INSTALL, events: [failure("3")] });
+    expect((await rows()).map((r) => JSON.parse(r.props_json).count)).toEqual(["3"]);
+  });
+
   it("does not let another crash at the same time take the place of the stored one", async () => {
     await send({ installId: INSTALL, events: [event({ name: "panic", props: { place: "src/sync.rs:214", count: "1" } })] });
     await send({ installId: INSTALL, events: [event({ name: "panic", props: { place: "src/tray.rs:5", count: "2" } })] });

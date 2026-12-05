@@ -160,8 +160,8 @@ struct Message {
     counted: Counted,
 }
 
-/// None: nothing to count, such as a sign-in that expired. A failure is counted once a day by its codes,
-/// a window error with the number of times it happened that day
+/// None: nothing to count, such as a sign-in that expired. A failure and a window error go once a day with the number
+/// of times they happened
 fn counted_of(fact: Fact) -> Option<Counted> {
     match fact {
         Fact::Failed(op, error) => error_props(op.code(), error).map(Counted::Failure),
@@ -272,8 +272,8 @@ fn work(app: AppHandle, mut mailbox: mpsc::Receiver<Message>) {
 fn handle(app: &AppHandle, Message { at, counted }: Message) {
     match counted {
         Counted::Event { name, props } => track(app, &name, &borrowed(&props), at),
-        Counted::Failure(props) => operation_failed(app, props, at),
-        Counted::WindowError(props) => window_failed(app, &borrowed(&props), at),
+        Counted::Failure(props) => counted_failure(app, "error", &props, at),
+        Counted::WindowError(props) => counted_failure(app, "window_error", &borrowed(&props), at),
         Counted::StartOfDay => start_of_day(app, at),
     }
 }
@@ -308,9 +308,9 @@ fn new_event(app: &AppHandle, telemetry: &Telemetry, name: &str, props: Props, a
     }
 }
 
-/// Queues a crash. None: nothing was recorded; Some(true): an event joined the queue, Some(false): only the count
-/// of a waiting one went up
-fn record_crash(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: &[(&str, &str)], at: i64) -> Option<bool> {
+/// Queues an error or a crash. None: nothing was recorded; Some(true): an event joined the queue, Some(false): only
+/// the count of a waiting one went up
+fn record_counted(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: &[(&str, &str)], at: i64) -> Option<bool> {
     if !enabled(app) {
         return None;
     }
@@ -319,7 +319,7 @@ fn record_crash(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name:
         log::warn!("statistics: no such event: {name}");
         return None;
     };
-    Some(state.crashed(new_event(app, telemetry, name, props, at)))
+    Some(state.counted(new_event(app, telemetry, name, props, at)))
 }
 
 /// A panic, from the panic hook. The event is in telemetry.json before the app ends and goes at the next start
@@ -329,28 +329,18 @@ pub(crate) fn panicked(file: &str, line: u32) {
     // the panic may have come while this very thread held the queue: waiting for it would never end
     let Ok(mut state) = telemetry.state.try_lock() else { return };
     // the app ends right after the hook: the queue is written at once, a raised count too
-    if record_crash(app, &telemetry, &mut state, "panic", &[("place", &panic_place(file, line))], now_ms()).is_some() {
+    if record_counted(app, &telemetry, &mut state, "panic", &[("place", &panic_place(file, line))], now_ms()).is_some() {
         save(app, &state);
     }
 }
 
-/// An error a window did not handle
-fn window_failed(app: &AppHandle, props: &[(&str, &str)], at: i64) {
+/// An operation failed or a window did not handle an error. A failure that repeats only raises the count in memory:
+/// the next write of the queue keeps it
+fn counted_failure(app: &AppHandle, name: &str, props: &[(&str, &str)], at: i64) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     let Ok(mut state) = telemetry.state.lock() else { return };
-    // an error in a loop only raises the count in memory: the next write of the queue keeps it
-    if record_crash(app, &telemetry, &mut state, "window_error", props, at) == Some(true) {
+    if record_counted(app, &telemetry, &mut state, name, props, at) == Some(true) {
         save(app, &state);
-    }
-}
-
-/// An operation failed. The same failure goes once a UTC day
-fn operation_failed(app: &AppHandle, props: [(&'static str, &'static str); 4], at: i64) {
-    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
-    let key = props.map(|(_, value)| value).join(" ");
-    let fresh = enabled(app) && telemetry.state.lock().is_ok_and(|mut state| state.first_today(&key, at));
-    if fresh {
-        track(app, "error", &props, at);
     }
 }
 

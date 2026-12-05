@@ -34,7 +34,8 @@ function countryOf(request: Request): string | null {
 }
 
 async function store(db: D1Database, batch: Batch, country: string | null, today: string): Promise<void> {
-  // a crash is sent again with the time of its first occurrence that day and a higher count: only the count changes.
+  // an error or a crash is sent again with the time of its first occurrence that day and a higher count: only the
+  // count changes.
   // Any other event that arrives twice is stored once
   const insert = db.prepare(
     `INSERT INTO events (install_id, name, day, at, version, lang, os, pkg, country, props_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

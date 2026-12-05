@@ -4,7 +4,7 @@ use super::catalog::{MAX_COUNT, Props};
 use crate::config;
 use serde::{Deserialize, Serialize};
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 use tauri::AppHandle;
 
@@ -39,15 +39,12 @@ pub(super) struct State {
     /// the app was updated from a version without statistics and its owner has not answered the notice yet
     #[serde(default)]
     pub(super) notice_pending: bool,
-    /// the UTC day of errors_today and crashes_today
-    #[serde(default)]
-    errors_day: Option<i64>,
-    /// the errors sent on that day: each goes once a day, so a failure that repeats does not flood the queue
-    #[serde(default)]
-    errors_today: BTreeSet<String>,
-    /// the event of each crash of that day, by what tells it from other crashes, with the count so far
-    #[serde(default)]
-    crashes_today: BTreeMap<String, Event>,
+    /// the UTC day of counted_today
+    #[serde(default, alias = "errors_day")]
+    counted_day: Option<i64>,
+    /// the event of each error and crash of that day, by what tells it from the others, with the count so far
+    #[serde(default, alias = "crashes_today")]
+    counted_today: BTreeMap<String, Event>,
 }
 
 /// A random version 4 UUID. None: the system gave no random bytes
@@ -77,9 +74,8 @@ impl State {
             started_day: None,
             queue: Vec::new(),
             notice_pending: false,
-            errors_day: None,
-            errors_today: BTreeSet::new(),
-            crashes_today: BTreeMap::new(),
+            counted_day: None,
+            counted_today: BTreeMap::new(),
         })
     }
 
@@ -125,32 +121,25 @@ impl State {
     /// What was seen on another UTC day is forgotten
     fn start_day(&mut self, now_ms: i64) {
         let day = now_ms.div_euclid(DAY_MS);
-        if self.errors_day != Some(day) {
-            self.errors_day = Some(day);
-            self.errors_today.clear();
-            self.crashes_today.clear();
+        if self.counted_day != Some(day) {
+            self.counted_day = Some(day);
+            self.counted_today.clear();
         }
     }
 
-    /// true the first time an error is seen on a UTC day
-    pub(super) fn first_today(&mut self, error: &str, now_ms: i64) -> bool {
-        self.start_day(now_ms);
-        self.errors_today.insert(error.to_owned())
-    }
-
-    /// A crash goes once a UTC day with the number of times it happened. The first of the day is queued; a repeat
-    /// raises the count of the day's event. Once that event has left, it is queued again with the time of the first,
-    /// and the server puts the new count in place of the old one. true: an event joined the queue
-    pub(super) fn crashed(&mut self, mut event: Event) -> bool {
+    /// An error or a crash goes once a UTC day with the number of times it happened. The first of the day is queued;
+    /// a repeat raises the count of the day's event. Once that event has left, it is queued again with the time of the
+    /// first, and the server puts the new count in place of the old one. true: an event joined the queue
+    pub(super) fn counted(&mut self, mut event: Event) -> bool {
         self.start_day(event.at);
         let signature = format!("{} {:?}", event.name, event.props.iter().filter(|(key, _)| *key != "count").collect::<Vec<_>>());
-        // the queue and the server tell crashes apart by name and time: another crash keeps its own millisecond
-        if !self.crashes_today.contains_key(&signature) {
-            while self.crashes_today.values().any(|seen| seen.name == event.name && seen.at == event.at) {
+        // the queue and the server tell events apart by name and time: another one keeps its own millisecond
+        if !self.counted_today.contains_key(&signature) {
+            while self.counted_today.values().any(|seen| seen.name == event.name && seen.at == event.at) {
                 event.at += 1;
             }
         }
-        let of_the_day = match self.crashes_today.entry(signature) {
+        let of_the_day = match self.counted_today.entry(signature) {
             Entry::Vacant(entry) => entry.insert(event).clone(),
             Entry::Occupied(mut entry) => {
                 let seen = entry.get_mut();
@@ -378,29 +367,13 @@ mod tests {
         assert_eq!(body["events"].as_array().unwrap().len(), MAX_BATCH);
     }
 
-    #[test]
-    fn the_same_error_is_sent_once_a_utc_day() {
-        let mut state = fresh();
-        let midnight = 1_728_000_000_000;
-        assert!(state.first_today("events_list network none none", midnight));
-        assert!(!state.first_today("events_list network none none", midnight + 86_399_999));
-        assert!(state.first_today("events_list google 403 rateLimitExceeded", midnight + 1));
-        assert!(state.first_today("events_list network none none", midnight + 86_400_000));
-        assert_eq!(state.errors_today.len(), 1);
-    }
-
-    #[test]
-    fn the_errors_sent_today_survive_a_restart() {
-        let dir = temp_dir("errors");
-        let mut state = fresh();
-        state.first_today("drive_upload network none none", 5 * DAY_MS);
-        config::write_json(&dir, FILE, &state).unwrap();
-        let (mut again, _) = load(&dir).unwrap();
-        assert!(!again.first_today("drive_upload network none none", 5 * DAY_MS + 1));
-    }
-
     fn crash(place: &str, at: i64) -> Event {
         Event { props: clean("panic", &[("place", place), ("count", "1")]).unwrap(), ..event("panic", at) }
+    }
+
+    fn failure(reason: &str, at: i64) -> Event {
+        let props = [("op", "events_list"), ("kind", "google"), ("status", "403"), ("reason", reason), ("count", "1")];
+        Event { props: clean("error", &props).unwrap(), ..event("error", at) }
     }
 
     fn count(event: &Event) -> &str {
@@ -408,13 +381,45 @@ mod tests {
     }
 
     #[test]
+    fn an_error_goes_once_a_utc_day_with_the_number_of_times_it_happened() {
+        let mut state = fresh();
+        let midnight = 1_728_000_000_000;
+        assert!(state.counted(failure("rateLimitExceeded", midnight + 5)));
+        assert!(!state.counted(failure("rateLimitExceeded", midnight + 86_399_999)));
+        assert!(state.counted(failure("forbidden", midnight + 6)));
+        let queued: Vec<_> = state.queue.iter().map(|e| (e.props["reason"].as_str(), e.at, count(e))).collect();
+        assert_eq!(queued, [("rateLimitExceeded", midnight + 5, "2"), ("forbidden", midnight + 6, "1")]);
+        assert!(state.counted(failure("rateLimitExceeded", midnight + DAY_MS)));
+        assert_eq!(count(&state.queue[2]), "1");
+    }
+
+    #[test]
+    fn the_count_of_the_day_goes_on_from_a_file_written_before_errors_were_counted() {
+        let dir = temp_dir("before-counts");
+        let mut state = fresh();
+        state.counted(crash("src/sync.rs:214", 5 * DAY_MS));
+        let mut old = serde_json::to_value(&state).unwrap();
+        let fields = old.as_object_mut().unwrap();
+        let day = fields.remove("counted_day").unwrap();
+        let crashes = fields.remove("counted_today").unwrap();
+        fields.insert("errors_day".into(), day);
+        fields.insert("counted_today".into(), crashes);
+        fields.insert("errors_today".into(), serde_json::json!(["drive_upload network none none"]));
+        std::fs::write(dir.join(FILE), old.to_string()).unwrap();
+        let (mut again, created) = load(&dir).unwrap();
+        assert!(!created);
+        assert!(!again.counted(crash("src/sync.rs:214", 5 * DAY_MS + 1)));
+        assert_eq!(again.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+    }
+
+    #[test]
     fn the_first_crash_of_a_day_is_queued_and_a_repeat_raises_its_count_while_it_waits() {
         let mut state = fresh();
         let midnight = 1_728_000_000_000;
-        assert!(state.crashed(crash("src/sync.rs:214", midnight + 5)));
+        assert!(state.counted(crash("src/sync.rs:214", midnight + 5)));
         // only the count of a waiting event changed: no new event to keep at once
-        assert!(!state.crashed(crash("src/sync.rs:214", midnight + 9)));
-        assert!(state.crashed(crash("src/tray.rs:5", midnight + 10)));
+        assert!(!state.counted(crash("src/sync.rs:214", midnight + 9)));
+        assert!(state.counted(crash("src/tray.rs:5", midnight + 10)));
         assert_eq!(state.queue.len(), 2);
         assert_eq!((state.queue[0].at, count(&state.queue[0])), (midnight + 5, "2"));
         assert_eq!(count(&state.queue[1]), "1");
@@ -424,15 +429,15 @@ mod tests {
     fn a_crash_that_repeats_after_its_event_left_goes_again_with_the_time_of_the_first_and_the_day_count() {
         let mut state = fresh();
         let midnight = 1_728_000_000_000;
-        state.crashed(crash("src/sync.rs:214", midnight + 5));
+        state.counted(crash("src/sync.rs:214", midnight + 5));
         let batch = state.batch().to_vec();
         state.sent(&batch);
-        assert!(state.crashed(crash("src/sync.rs:214", midnight + 60_000)));
-        assert!(!state.crashed(crash("src/sync.rs:214", midnight + 70_000)));
+        assert!(state.counted(crash("src/sync.rs:214", midnight + 60_000)));
+        assert!(!state.counted(crash("src/sync.rs:214", midnight + 70_000)));
         assert_eq!(state.queue.len(), 1);
         assert_eq!((state.queue[0].at, count(&state.queue[0])), (midnight + 5, "3"));
         // a new UTC day starts a new count
-        state.crashed(crash("src/sync.rs:214", midnight + DAY_MS));
+        state.counted(crash("src/sync.rs:214", midnight + DAY_MS));
         assert_eq!((state.queue[1].at, count(&state.queue[1])), (midnight + DAY_MS, "1"));
     }
 
@@ -440,10 +445,10 @@ mod tests {
     fn two_different_crashes_in_the_same_millisecond_are_both_kept() {
         let mut state = fresh();
         let midnight = 1_728_000_000_000;
-        assert!(state.crashed(crash("src/sync.rs:214", midnight + 5)));
-        assert!(state.crashed(crash("src/tray.rs:5", midnight + 5)));
-        assert!(!state.crashed(crash("src/sync.rs:214", midnight + 6)));
-        assert!(!state.crashed(crash("src/tray.rs:5", midnight + 6)));
+        assert!(state.counted(crash("src/sync.rs:214", midnight + 5)));
+        assert!(state.counted(crash("src/tray.rs:5", midnight + 5)));
+        assert!(!state.counted(crash("src/sync.rs:214", midnight + 6)));
+        assert!(!state.counted(crash("src/tray.rs:5", midnight + 6)));
         let queued: Vec<_> = state.queue.iter().map(|e| (e.props["place"].as_str(), e.at, count(e))).collect();
         assert_eq!(queued, [("src/sync.rs:214", midnight + 5, "2"), ("src/tray.rs:5", midnight + 6, "2")]);
     }
@@ -451,9 +456,9 @@ mod tests {
     #[test]
     fn a_crash_raised_while_its_batch_was_on_the_way_stays_for_the_next_one() {
         let mut state = fresh();
-        state.crashed(crash("src/sync.rs:214", 5));
+        state.counted(crash("src/sync.rs:214", 5));
         let batch = state.batch().to_vec();
-        state.crashed(crash("src/sync.rs:214", 9));
+        state.counted(crash("src/sync.rs:214", 9));
         state.sent(&batch);
         assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
     }
@@ -461,11 +466,11 @@ mod tests {
     #[test]
     fn the_count_of_a_crash_stops_at_the_highest_number_the_server_takes() {
         let mut state = fresh();
-        state.crashed(crash("src/sync.rs:214", 5));
-        state.crashes_today.values_mut().for_each(|e| {
+        state.counted(crash("src/sync.rs:214", 5));
+        state.counted_today.values_mut().for_each(|e| {
             e.props.insert("count".into(), "999999".into());
         });
-        state.crashed(crash("src/sync.rs:214", 9));
+        state.counted(crash("src/sync.rs:214", 9));
         assert_eq!(count(&state.queue[0]), "999999");
     }
 
@@ -473,10 +478,10 @@ mod tests {
     fn the_crashes_of_the_day_survive_a_restart() {
         let dir = temp_dir("crashes");
         let mut state = fresh();
-        state.crashed(crash("src/sync.rs:214", 5 * DAY_MS));
+        state.counted(crash("src/sync.rs:214", 5 * DAY_MS));
         config::write_json(&dir, FILE, &state).unwrap();
         let (mut again, _) = load(&dir).unwrap();
-        again.crashed(crash("src/sync.rs:214", 5 * DAY_MS + 1));
+        again.counted(crash("src/sync.rs:214", 5 * DAY_MS + 1));
         assert_eq!(again.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
     }
 
