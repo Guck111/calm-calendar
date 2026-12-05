@@ -31,7 +31,12 @@ pub fn setup(app: &AppHandle) {
         Some(l) => {
             app.manage(Launcher(l));
         }
-        None => log::warn!("autostart: no launcher for {exe}"),
+        None => crate::failed(
+            app,
+            crate::telemetry::Op::Autostart,
+            "autostart",
+            &crate::error::Error::other(format!("no launcher for {exe}")),
+        ),
     }
 }
 

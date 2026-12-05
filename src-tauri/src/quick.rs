@@ -49,7 +49,12 @@ pub fn setup(app: &AppHandle) {
                 });
             }
             Some(_) => {}
-            None => log::warn!("quick add shortcut: every shortcut is taken"),
+            None => crate::failed(
+                app,
+                crate::telemetry::Op::HotkeyRegister,
+                "quick add shortcut",
+                &crate::error::Error::other("every shortcut is taken".into()),
+            ),
         }
     }
     // development build only: `CALM_DEMO_QUICK=1` opens the window with the same code as the hotkey

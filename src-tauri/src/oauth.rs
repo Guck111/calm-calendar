@@ -401,7 +401,8 @@ impl Auth {
         let Some((url, report)) = pending else { return Ok(()) };
         app.opener()
             .open_url(url, None::<&str>)
-            .map_err(|e| Error::other(format!("Could not open the browser: {e}")))?;
+            .map_err(|e| Error::other(format!("Could not open the browser: {e}")))
+            .inspect_err(|e| crate::failed(app, crate::telemetry::Op::BrowserOpen, "open the sign-in page again", e))?;
         report(SignInStep::PageReopened);
         Ok(())
     }
@@ -472,9 +473,11 @@ impl Auth {
 
         let guard = self.begin_pending(auth_url.to_string(), report.clone());
 
+        // the sign-in command logs the failure itself
         app.opener()
             .open_url(auth_url.as_str(), None::<&str>)
-            .map_err(|e| Error::other(format!("Could not open the browser: {e}")))?;
+            .map_err(|e| Error::other(format!("Could not open the browser: {e}")))
+            .inspect_err(|e| crate::telemetry::record(app, crate::telemetry::Fact::Failed(crate::telemetry::Op::BrowserOpen, e)))?;
         report(SignInStep::BrowserOpened);
 
         let code = wait_or_cancel(
@@ -505,7 +508,9 @@ impl Auth {
             .as_deref()
             .and_then(email_from_id_token)
             .ok_or_else(|| Error::other("Google did not return the account email".into()))?;
-        keyring_entry(&self.keyring_service, &keyring_user(&email))?.set_password(&refresh)?;
+        keyring_entry(&self.keyring_service, &keyring_user(&email))
+            .and_then(|entry| Ok(entry.set_password(&refresh)?))
+            .inspect_err(|e| crate::telemetry::record(app, crate::telemetry::Fact::Failed(crate::telemetry::Op::CredentialStore, e)))?;
 
         let accounts = config::with_account(
             config::load_accounts(app).unwrap_or_default(),

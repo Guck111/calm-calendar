@@ -386,7 +386,7 @@ fn play_own(app: &AppHandle, settings: &Settings) {
     let turn = app.state::<Player>().0.replace_with(|| {
         device::start(&bytes, mime)
             .inspect_err(|e| {
-                log::warn!("reminder sound: {e}");
+                crate::failed(app, crate::telemetry::Op::ReminderSound, "reminder sound", &crate::error::Error::other(e.to_string()));
                 device::system();
             })
             .ok()
