@@ -108,12 +108,12 @@ describe("versions", () => {
       { install: "a", name: "error", day: "2026-11-28", props: { op: "events_list", kind: "network", status: "none", reason: "none" }, version: "0.17.0" },
       { install: "b", name: "window_error", day: "2026-11-29", props: { type: "Error", window: "main", frames: "none", count: "1" }, version: "0.17.0" },
       { install: "c", name: "app_started", day: "2026-11-29", version: "0.17.0" },
-      { install: "d", name: "app_started", day: "2026-11-29", version: "0.9.0" },
-      { install: "e", name: "panic", day: "2026-10-01", props: { place: "src/sync.rs:1", count: "1" }, version: "0.9.0" },
+      { install: "d", name: "app_started", day: "2026-11-29", version: "0.18.0" },
+      { install: "e", name: "panic", day: "2026-10-01", props: { place: "src/sync.rs:1", count: "1" }, version: "0.18.0" },
     ]);
     expect((await loadStats(env.DB, TODAY)).stability).toEqual([
+      { version: "0.18.0", installs: 1, panicked: 0, windowFailed: 0, errors: 0, crashes: 0 },
       { version: "0.17.0", installs: 3, panicked: 1, windowFailed: 1, errors: 4, crashes: 3 },
-      { version: "0.9.0", installs: 1, panicked: 0, windowFailed: 0, errors: 0, crashes: 0 },
     ]);
   });
 
@@ -131,6 +131,28 @@ describe("versions", () => {
       { version: "0.16.0", released: "2026-11-01", updated: 0, medianDays: null },
     ]);
   });
+
+  it("order the versions of an install by when it was first seen on each, not by their text", async () => {
+    await seed([
+      { install: "a", name: "app_started", day: "2026-11-20", version: "0.18.9" },
+      { install: "a", name: "app_started", day: "2026-11-20", version: "0.18.10" },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).updates).toEqual([
+      { version: "0.18.10", released: "2026-11-20", updated: 1, medianDays: 0 },
+      { version: "0.18.9", released: "2026-11-20", updated: 0, medianDays: null },
+    ]);
+  });
+
+  it("take the middle lag when an odd number of installs updated", async () => {
+    await seed([
+      { install: "r", name: "first_launch", day: "2026-11-10", version: "0.17.0" },
+      ...["a", "b", "c"].flatMap((install, i) => [
+        { install, name: "app_started", day: "2026-11-01", version: "0.16.0" },
+        { install, name: "app_started", day: `2026-11-1${[1, 3, 9][i]}`, version: "0.17.0" },
+      ]),
+    ]);
+    expect((await loadStats(env.DB, TODAY)).updates[0]).toEqual({ version: "0.17.0", released: "2026-11-10", updated: 3, medianDays: 3 });
+  });
 });
 
 describe("statistics turned off", () => {
@@ -143,13 +165,21 @@ describe("statistics turned off", () => {
       { install: "y", name: "sign_in_ok", day: "2026-11-21" },
       { install: "y", name: "stats_off", day: "2026-11-22", props: { where: "settings" } },
       { install: "z", name: "stats_off", day: "2026-11-23", props: { where: "notice" } },
+      { install: "s", name: "first_launch", day: "2026-11-24" },
+      { install: "s", name: "sign_in_started", day: "2026-11-24" },
+      { install: "s", name: "stats_off", day: "2026-11-24", props: { where: "sign_in" } },
+      { install: "v", name: "sign_in_ok", day: "2026-11-25" },
+      { install: "v", name: "event_created", day: "2026-11-25" },
+      { install: "v", name: "stats_off", day: "2026-11-26", props: { where: "settings" } },
       { install: "w", name: "first_launch", day: "2026-10-01" },
       { install: "w", name: "stats_off", day: "2026-10-01", props: { where: "settings" } },
     ]);
     expect((await loadStats(env.DB, TODAY)).statsOff).toEqual([
       { where: "notice", step: "none", installs: 1 },
+      { where: "settings", step: "created", installs: 1 },
       { where: "settings", step: "launched", installs: 1 },
       { where: "settings", step: "signedIn", installs: 1 },
+      { where: "sign_in", step: "started", installs: 1 },
     ]);
   });
 });

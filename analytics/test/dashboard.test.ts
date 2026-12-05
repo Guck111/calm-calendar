@@ -212,7 +212,7 @@ describe("dashboard page", () => {
     stats.events.push({ name: "error", detail: "events_list, network, none, none", count: 5, installs: 2 });
     const text = cells(renderDashboard(stats, "en"));
     expect(text).toContain(
-      "Errors Last 30 days. Times adds up how often an error happened, install-days count an install once a day. " +
+      "Errors Last 30 days. Times adds up how often an error happened, Install-days count an install once a day. " +
         "Only codes come in: what failed, the kind of error, the status and reason codes from Google, the cause and the place in our sources, never the text of the error. " +
         "Error Times Install-days Installs Place Versions " +
         "Loading events: no connection, dns 5 3 2 src/google.rs:12 0.9.0, 0.17.0 " +
@@ -292,7 +292,7 @@ describe("dashboard page", () => {
     stats.events.push({ name: "stats_off", detail: "settings", count: 4, installs: 4 });
     const text = cells(renderDashboard(stats, "en"));
     expect(text).toContain(
-      "Statistics turned off Last 30 days. An install that turned it off in the notice after an update sends nothing else. " +
+      "Statistics turned off Last 30 days. After turning it off an install sends this one event and nothing else. " +
         "Where Got as far as Installs in Settings Signed in 3 in the notice after an update nothing on record 2 in Settings Created an event 1",
     );
     expect(text).not.toContain("Statistics turned off: in Settings");

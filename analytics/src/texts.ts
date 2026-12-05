@@ -77,7 +77,7 @@ const ru: Texts = {
     launches: "Первых запусков за 30 дней",
     signedIn: "Вошли после первого запуска",
     legacy: "Активны без первого запуска",
-    legacyNote: "обновились с версии без статистики",
+    legacyNote: "обновились с версии без статистики или первый запуск старше 13 месяцев",
   },
   funnel: {
     title: "От первого запуска до первого события",
@@ -157,7 +157,7 @@ const ru: Texts = {
   },
   statsOff: {
     title: "Выключили статистику",
-    note: "Последние 30 дней. Установка, выключившая её в карточке после обновления, больше ничего не присылает.",
+    note: "Последние 30 дней. После выключения установка присылает только это событие и больше ничего.",
     where: "Где",
     step: "Дошли до",
     nothing: "ничего не известно",
@@ -294,7 +294,7 @@ const en: Texts = {
     launches: "First launches in 30 days",
     signedIn: "Signed in after a first launch",
     legacy: "Active without a first launch",
-    legacyNote: "updated from a version without statistics",
+    legacyNote: "updated from a version without statistics, or the first launch is older than 13 months",
   },
   funnel: {
     title: "From first launch to first event",
@@ -335,7 +335,7 @@ const en: Texts = {
   failures: { title: "Sign-in failures", column: "Reason" },
   errors: {
     title: "Errors",
-    note: "Last 30 days. Times adds up how often an error happened, install-days count an install once a day. Only codes come in: what failed, the kind of error, the status and reason codes from Google, the cause and the place in our sources, never the text of the error.",
+    note: "Last 30 days. Times adds up how often an error happened, Install-days count an install once a day. Only codes come in: what failed, the kind of error, the status and reason codes from Google, the cause and the place in our sources, never the text of the error.",
     column: "Error",
     days: "Install-days",
     place: "Place",
@@ -374,7 +374,7 @@ const en: Texts = {
   },
   statsOff: {
     title: "Statistics turned off",
-    note: "Last 30 days. An install that turned it off in the notice after an update sends nothing else.",
+    note: "Last 30 days. After turning it off an install sends this one event and nothing else.",
     where: "Where",
     step: "Got as far as",
     nothing: "nothing on record",

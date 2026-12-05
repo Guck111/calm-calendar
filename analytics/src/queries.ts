@@ -215,12 +215,12 @@ const STABILITY = `
     COALESCE(SUM(CASE WHEN name IN ('panic', 'window_error') THEN ${COUNTED} END), 0) AS crashes
   FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY version`;
 
-// an install is updated on a version that is not the first it was seen on
+// an install is updated on a version that is not the first it was seen on. Reads the whole history, like COHORTS
 const UPDATES = `
   WITH seen AS (
-    SELECT install_id, version, MIN(day) AS first_day FROM events WHERE day <= ?1 GROUP BY install_id, version
+    SELECT install_id, version, MIN(at) AS first_at, MIN(day) AS first_day FROM events WHERE day <= ?1 GROUP BY install_id, version
   ), ordered AS (
-    SELECT install_id, version, first_day, ROW_NUMBER() OVER (PARTITION BY install_id ORDER BY first_day, version) AS step FROM seen
+    SELECT install_id, version, first_day, ROW_NUMBER() OVER (PARTITION BY install_id ORDER BY first_at) AS step FROM seen
   ), released AS (
     SELECT version, MIN(first_day) AS day FROM seen GROUP BY version
   )
@@ -231,7 +231,8 @@ const UPDATES = `
 
 const LEGACY = `
   SELECT COUNT(DISTINCT install_id) AS installs FROM events
-  WHERE day BETWEEN ?2 AND ?1 AND install_id NOT IN (SELECT install_id FROM events WHERE name = 'first_launch')`;
+  WHERE day BETWEEN ?2 AND ?1
+    AND NOT EXISTS (SELECT 1 FROM events f WHERE f.install_id = events.install_id AND f.name = 'first_launch')`;
 
 const STATS_OFF = `
   WITH off AS (
