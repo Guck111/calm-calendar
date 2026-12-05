@@ -297,8 +297,9 @@ sample({
   fn: (_, { params }) => params.task,
   target: taskSet,
 });
+// the person's own change, not one the app sends once Google answered what it waited for
 sample({
-  clock: [patchTaskFx, createTaskFx, moveTaskFx, deleteTaskFx, clearCompletedFx],
+  clock: [taskToggled, taskChanged, taskCreated, taskMoved, taskDeleted, completedCleared],
   fn: () => undefined,
   target: actionStarted,
 });

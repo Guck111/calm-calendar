@@ -693,6 +693,21 @@ describe("subtasks", () => {
     expect(deleted).toEqual(["second"]);
   });
 
+  it("a deletion the app sends once Google refused the move it waited for keeps the refusal in the bar", async () => {
+    const answer = deferred<Task>();
+    const scope = await withList([
+      [moveTaskFx, () => answer.promise],
+      [deleteTaskFx, () => new Promise(() => {})],
+    ]);
+    void allSettled(taskMoved, { scope, params: { key: "mine\u0000third", to: "in" } });
+    void allSettled(taskDeleted, { scope, params: "mine\u0000second" });
+    await nextTurn();
+    answer.reject({ kind: "google", message: "Google returned error 400" });
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($actionError)).toContain("Google returned error 400");
+  });
+
   it("a deletion that waits for a move goes also when Google refuses the move", async () => {
     const answer = deferred<Task>();
     const deleted: { id: string; third?: Task }[] = [];
