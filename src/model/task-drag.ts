@@ -60,8 +60,8 @@ const timed = sample({
   },
 });
 
+sample({ clock: timed, fn: () => undefined, target: actionStarted });
 sample({ clock: timed.filterMap((s) => s ?? undefined), target: scheduleTaskFx });
-sample({ clock: scheduleTaskFx, fn: () => undefined, target: actionStarted });
 sample({ clock: timed, filter: (s) => s === null, fn: () => t.tasks.noCalendar, target: actionFailed });
 
 // the event exists: the task now belongs to its day, and the calendar shows the new event

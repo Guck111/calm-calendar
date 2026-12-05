@@ -292,6 +292,13 @@ describe("an action error in the bar", () => {
     expect(scope.getState($actionError)).toBe("Couldn't move the event");
   });
 
+  it("shows a failure whose own text has the separator once when it comes again", async () => {
+    const scope = await signedInScope();
+    await allSettled(actionFailed, { scope, params: "Couldn't save: Google · 403" });
+    await allSettled(actionFailed, { scope, params: "Couldn't save: Google · 403" });
+    expect(scope.getState($actionError)).toBe("Couldn't delete the event · Couldn't save: Google · 403");
+  });
+
   it("goes when it is closed", async () => {
     const scope = await signedInScope();
     await allSettled(actionErrorClosed, { scope });

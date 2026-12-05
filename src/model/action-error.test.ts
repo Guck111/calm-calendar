@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { $actionError, actionFailed } from "./events";
 import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx } from "./tasks";
-import { scheduleTaskFx } from "./task-drag";
 import { restoreMoveFx } from "./undo";
 
 const actions = {
@@ -18,7 +17,6 @@ const actions = {
   moveTaskFx,
   deleteTaskFx,
   clearCompletedFx,
-  scheduleTaskFx,
 } as unknown as Record<string, Effect<void, unknown, unknown>>;
 
 describe("an action that starts", () => {

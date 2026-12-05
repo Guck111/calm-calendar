@@ -107,9 +107,10 @@ const $eventsError = createStore<string | null>(null)
 
 /** A failed action stays through the reloads and refreshes after it, until the next action starts, the bar is
  *  closed or the user moves to another period. Every failure of one action is kept, each once */
-export const $actionError = createStore<string | null>(null)
-  .on(actionFailed, (shown, m) => (!shown ? m : shown.split(" · ").includes(m) ? shown : `${shown} · ${m}`))
+const $actionErrors = createStore<string[]>([])
+  .on(actionFailed, (shown, m) => (shown.includes(m) ? shown : [...shown, m]))
   .reset([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
+export const $actionError = $actionErrors.map((errors) => (errors.length ? errors.join(" · ") : null));
 
 /** load error; if there is none but one of the accounts didn't respond, say which */
 export const $loadError = combine($eventsError, $failedAccounts, (error, accounts) =>
