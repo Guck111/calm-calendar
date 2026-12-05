@@ -62,7 +62,11 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
     });
     let result = auth.sign_in(&app, hint.as_deref(), report).await;
     if counted {
-        telemetry::record(&app, telemetry::Fact::SignInFinished(result.as_ref().err()));
+        let fact = match &result {
+            Ok(_) => telemetry::Fact::SignInOk,
+            Err(e) => telemetry::Fact::SignInFailed(e),
+        };
+        telemetry::record(&app, fact);
     }
     match &result {
         Ok(email) => log::info!("signed in: {}", logging::mask(email)),

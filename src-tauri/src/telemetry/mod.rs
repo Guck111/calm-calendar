@@ -77,7 +77,7 @@ fn enabled(app: &AppHandle) -> bool {
 }
 
 /// An operation of the app that failed. A failed Google request is named by its method and path instead
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Op {
     DriveUpload,
     ReminderSound,
@@ -100,8 +100,8 @@ impl Op {
 pub(crate) enum Fact<'a> {
     SignInStarted,
     SignInStep(SignInStep),
-    /// None: the sign-in worked
-    SignInFinished(Option<&'a Error>),
+    SignInOk,
+    SignInFailed(&'a Error),
     WidgetChanged,
     AlertShown,
     Failed(Op, &'a Error),
@@ -109,13 +109,14 @@ pub(crate) enum Fact<'a> {
     WindowFailed { window: &'a str, kind: &'a str, frames: &'a str },
 }
 
-/// The event a fact becomes as it is. None: a failure, which is counted once a day by its codes
+/// The event a fact becomes as it is. None: a failure or a crash, each counted its own way: a failure once a day by
+/// its codes, a crash with the number of times it happened that day
 fn plain_event(fact: &Fact) -> Option<(&'static str, Vec<(&'static str, &'static str)>)> {
     match fact {
         Fact::SignInStarted => Some(("sign_in_started", vec![])),
         Fact::SignInStep(step) => Some(("sign_in_step", vec![("step", step.code())])),
-        Fact::SignInFinished(None) => Some(("sign_in_ok", vec![])),
-        Fact::SignInFinished(Some(error)) => Some(("sign_in_failed", vec![("kind", sign_in_failure(error))])),
+        Fact::SignInOk => Some(("sign_in_ok", vec![])),
+        Fact::SignInFailed(error) => Some(("sign_in_failed", vec![("kind", sign_in_failure(error))])),
         Fact::WidgetChanged => Some(("settings_changed", vec![("key", "widget")])),
         Fact::AlertShown => Some(("alert_shown", vec![])),
         Fact::Failed(..) | Fact::GoogleFailed { .. } | Fact::WindowFailed { .. } => None,
@@ -128,8 +129,8 @@ pub(crate) fn record(app: &AppHandle, fact: Fact) {
         Fact::Failed(op, error) => operation_failed(app, op.code(), error),
         Fact::GoogleFailed { method, path, error } => operation_failed(app, google_op(method, path), error),
         Fact::WindowFailed { window, kind, frames } => window_failed(app, window, kind, frames),
-        plain => {
-            if let Some((name, props)) = plain_event(&plain) {
+        Fact::SignInStarted | Fact::SignInStep(_) | Fact::SignInOk | Fact::SignInFailed(_) | Fact::WidgetChanged | Fact::AlertShown => {
+            if let Some((name, props)) = plain_event(&fact) {
                 track(app, name, &props);
             }
         }
@@ -361,11 +362,11 @@ mod tests {
         let cases = [
             (Fact::SignInStarted, Some(("sign_in_started", vec![]))),
             (Fact::SignInStep(SignInStep::CodeReceived), Some(("sign_in_step", vec![("step", "code_received")]))),
-            (Fact::SignInFinished(None), Some(("sign_in_ok", vec![]))),
-            (Fact::SignInFinished(Some(&timeout)), Some(("sign_in_failed", vec![("kind", "timeout")]))),
+            (Fact::SignInOk, Some(("sign_in_ok", vec![]))),
+            (Fact::SignInFailed(&timeout), Some(("sign_in_failed", vec![("kind", "timeout")]))),
             (Fact::WidgetChanged, Some(("settings_changed", vec![("key", "widget")]))),
             (Fact::AlertShown, Some(("alert_shown", vec![]))),
-            // failures go their own way: once a day, by codes, with a count
+            // failures and crashes go their own way: a failure once a day by its codes, a crash with a count
             (Fact::Failed(Op::DriveUpload, &timeout), None),
             (Fact::GoogleFailed { method: "GET", path: "/tasks/v1/users/@me/lists", error: &timeout }, None),
             (Fact::WindowFailed { window: "main", kind: "TypeError", frames: "none" }, None),
