@@ -177,7 +177,7 @@ A field under the "Create" button and in the widget; `N` focuses it. One line, a
 
 ## Search
 
-- `Ctrl+F` or `/`: searches titles, descriptions and locations in the visible calendars through Google, two years back and forward. Upcoming results first, then past ones from newest; a click opens the event on its day.
+- `Ctrl+F` or `/`: searches titles, descriptions and locations in the visible calendars through Google, two years back and forward. Upcoming results first, then past ones from newest; a click opens the event on its day. A meeting that several of your accounts are invited to is found once, as the calendar shows it, so its form shows and changes the Do not disturb mark of every copy (`mergeSharedMeetings` in `src/model/search.ts`).
 
 ## Video calls
 

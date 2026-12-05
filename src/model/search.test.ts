@@ -1,9 +1,15 @@
 // Event search: what the list under the input shows
 import { allSettled, fork } from "effector";
-import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../shared/api/types";
+import { describe, expect, it, vi } from "vitest";
+import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { $results, $searchProblem, queryChanged, searchFx, searchRequested } from "./search";
 import { t } from "../shared/i18n";
+import { searchEvents } from "../shared/api/calendar";
+
+vi.mock("../shared/api/calendar", async (original) => ({
+  ...(await original<typeof import("../shared/api/calendar")>()),
+  searchEvents: vi.fn(),
+}));
 
 const dentist = { key: "d", id: "d", calendarId: "c", title: "Dentist" } as unknown as CalendarEvent;
 
@@ -50,5 +56,36 @@ describe("search when Google doesn't answer", () => {
     await allSettled(searchRequested, { scope });
     expect(scope.getState($results)).toEqual([dentist]);
     expect(scope.getState($searchProblem)).toBe(t.search.partial("Work"));
+  });
+});
+
+describe("a meeting several accounts were invited to", () => {
+  const calendar = (account: string) => ({ id: `${account}|primary`, account, name: account, accessRole: "owner" }) as Calendar;
+  const copy = (account: string, more: Partial<CalendarEvent> = {}) =>
+    ({
+      key: `${account}|m`,
+      id: `m-${account}`,
+      calendarId: `${account}|primary`,
+      account,
+      iCalUID: "meeting",
+      title: "Planning",
+      start: new Date(2030, 0, 7, 10),
+      end: new Date(2030, 0, 7, 11),
+      ...more,
+    }) as CalendarEvent;
+
+  it("is found once, with the Do not disturb mark of the other copy and the copy to change it in", async () => {
+    vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
+      calendarId.startsWith("me@x") ? [copy("me@x")] : [copy("work@x", { remindInQuiet: true })],
+    );
+    const scope = fork();
+    const found = await allSettled(searchFx, {
+      scope,
+      params: { query: "planning", calendars: [calendar("me@x"), calendar("work@x")], id: 1 },
+    });
+    expect(found.status).toBe("done");
+    const [meeting, ...rest] = (found.value as { results: CalendarEvent[] }).results;
+    expect(rest).toEqual([]);
+    expect(meeting).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary", id: "m-work@x" }] });
   });
 });
