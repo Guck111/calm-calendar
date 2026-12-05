@@ -1511,6 +1511,34 @@ describe("a change of a task whose account signed out", () => {
     expect(scope.getState($newSubtaskOf)).toBeNull();
   });
 
+  it("the task open for editing and the new subtask line close when a read brings their task completed elsewhere", async () => {
+    let completed = false;
+    const read = async ({ id }: { id: number }) => ({ lists: [mine], tasks: [{ ...bank, completed }], failed: [], id });
+    const scope = await started([[fetchTasksFx, read]]);
+    await allSettled(taskOpened, { scope, params: bank.key });
+    await allSettled(subtaskStarted, { scope, params: bank.key });
+    completed = true;
+    await allSettled(tasksRequested, { scope });
+    expect(scope.getState($openTask)).toBeNull();
+    expect(scope.getState($newSubtaskOf)).toBeNull();
+  });
+
+  it("a change refused by Google after the sign-in of the last account with tasks expired says nothing", async () => {
+    const status = statusAround([me], [{ ...me, signedIn: false }]);
+    const refused = deferred<never>();
+    const scope = await started([status.handler, [patchTaskFx, () => refused.promise]]);
+    void allSettled(taskToggled, { scope, params: bank.key });
+    await nextTurn();
+    status.signedOut();
+    void allSettled(fetchStatusFx, { scope });
+    await nextTurn();
+    expect(scope.getState($taskLists)).toEqual([]);
+    refused.reject({ kind: "network", message: "Can't reach Google" });
+    await nextTurn();
+    await nextTurn();
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
   it("a read that brings the open task keeps it open, with its new subtask line", async () => {
     const scope = await started();
     await allSettled(taskOpened, { scope, params: bank.key });
