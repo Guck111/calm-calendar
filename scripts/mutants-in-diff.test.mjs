@@ -101,10 +101,14 @@ describe("mutants in the diff", () => {
 });
 
 describe("mutants in the diff, run as the ts check runs it", () => {
-  const check = (shardReport) => {
+  const OWNER_OF_DIFF_FILES = 3;
+
+  const check = (reportsByShard) => {
     const folder = mkdtempSync(join(tmpdir(), "mutants-in-diff-"));
-    mkdirSync(join(folder, "stryker-report-0"));
-    writeFileSync(join(folder, "stryker-report-0", "mutation.json"), JSON.stringify(shardReport));
+    for (const [shard, shardReport] of Object.entries(reportsByShard)) {
+      mkdirSync(join(folder, `stryker-report-${shard}`));
+      writeFileSync(join(folder, `stryker-report-${shard}`, "mutation.json"), JSON.stringify(shardReport));
+    }
     writeFileSync(join(folder, "pr.diff"), DIFF);
     const script = fileURLToPath(new URL("./mutants-in-diff.mjs", import.meta.url));
     const { status, stdout } = spawnSync(process.execPath, [script, folder, join(folder, "pr.diff")], { encoding: "utf8" });
@@ -113,13 +117,29 @@ describe("mutants in the diff, run as the ts check runs it", () => {
   };
 
   it("fails and names a surviving mutant on a changed line", () => {
-    const { status, stdout } = check(report("src/b.ts", mutant("Survived", 2)));
+    const { status, stdout } = check({ [OWNER_OF_DIFF_FILES]: report("src/b.ts", mutant("Survived", 2)) });
 
     expect(status).toBe(1);
     expect(stdout).toContain("src/b.ts:2 ConditionalExpression: true");
   });
 
   it("passes when every mutant on a changed line is caught", () => {
-    expect(check(report("src/b.ts", mutant("Killed", 2), mutant("Survived", 5))).status).toBe(0);
+    const owned = report("src/b.ts", mutant("Killed", 2), mutant("Survived", 5));
+
+    expect(check({ [OWNER_OF_DIFF_FILES]: owned }).status).toBe(0);
+  });
+
+  it("names a mutant only from the report of the shard that owns its file, not the stale copies in the other reports", () => {
+    const staleCopy = report("src/b.ts", mutant("Survived", 1), mutant("Survived", 2));
+    const owned = report("src/b.ts", mutant("Survived", 1), mutant("Killed", 2));
+
+    const { status, stdout } = check({ 0: staleCopy, 1: staleCopy, 2: staleCopy, [OWNER_OF_DIFF_FILES]: owned });
+
+    expect(status).toBe(1);
+    expect(stdout.split(/\r?\n/)).toEqual([
+      "src/b.ts:1 ConditionalExpression: true",
+      "1 mutant(s) in the changed lines survived or have no test",
+      "",
+    ]);
   });
 });
