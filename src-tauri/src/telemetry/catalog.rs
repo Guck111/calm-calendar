@@ -68,7 +68,7 @@ pub(super) const ERROR_REASONS: &[&str] = &[
 ];
 /// Why an operation failed, read on the computer from the error and never sent as text: the network, a Windows error
 /// code, the Windows credential store, or none
-const ERROR_CAUSES: &[&str] = &[
+pub(super) const ERROR_CAUSES: &[&str] = &[
     "dns", "connect_refused", "connect_timeout", "reset", "tls_cert", "tls", "proxy", "timeout", "body", "os_2", "os_3", "os_5",
     "os_32", "os_33", "os_112", "os_183", "os_1224", "os_1450", "os_other", "no_entry", "no_storage_access", "platform",
     "bad_encoding", "other", "none",
