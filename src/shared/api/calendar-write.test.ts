@@ -573,6 +573,11 @@ describe("deleting a meeting two accounts are invited to", () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
+  it("a retry whose copies all went with their accounts still counts the meeting Google has already removed as deleted", async () => {
+    googleRequest.mockRejectedValue(gone);
+    await expect(deleteOccurrence(draft({ id: "e", alsoIn: [] }), "this")).resolves.toBeUndefined();
+  });
+
   it("an event without other copies that Google has already removed is still an error", async () => {
     googleRequest.mockRejectedValue(gone);
     await expect(deleteOccurrence(draft({ id: "e" }), "this")).rejects.toEqual(gone);

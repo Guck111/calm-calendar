@@ -402,20 +402,25 @@ describe("deletion is not lost", () => {
     ];
     const leftover: Change = { draft: { id: "e1", originalCalendarId: "me@example.com\u0000primary", alsoIn: copies } as EventDraft, scope: "this" };
     const signedIn = (email: string) => ({ email, signedIn: true, features: [] });
+    let answer = () => {};
     const scope = fork({
       values: [
         [$leftoverDeletes, [leftover]],
         [$deleteJournal, [leftover]],
       ],
       handlers: [
-        [deleteFx, (c: Deleted) => void deleted.push(c)],
+        [deleteFx, (c: Deleted) => new Promise<void>((done) => ((answer = done), deleted.push(c)))],
         [persistDeleteFx, () => undefined],
         [fetchStatusFx, () => ({ clientSource: "file", accounts: [signedIn("me@example.com"), signedIn("work@example.com")] })],
       ],
     });
-    await allSettled(fetchStatusFx, { scope });
-    expect(deleted.map((c) => c.draft.alsoIn)).toEqual([[copies[0]]]);
+    const checked = allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(deleted).toHaveLength(1));
+    expect(deleted[0].draft.alsoIn).toEqual([copies[0]]);
+    // on its way to Google it no longer waits in the queue, so the next status check does not send it again
     expect(scope.getState($leftoverDeletes)).toEqual([]);
+    answer();
+    await checked;
   });
 });
 
