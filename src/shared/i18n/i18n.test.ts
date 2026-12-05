@@ -42,6 +42,11 @@ describe("dictionaries", () => {
 });
 
 describe("a Do not disturb mark that did not reach a copy", () => {
+  it.each(LANGS.filter((l) => l !== "ja" && l !== "zh"))("%s speaks of several copies differently from one", (l) => {
+    const { markNotCopied } = dictOf(l).errors;
+    expect(markNotCopied(["a@x", "b@x"], "Offline").replace("a@x, b@x", "a@x")).not.toBe(markNotCopied(["a@x"], "Offline"));
+  });
+
   it("speaks of one copy or of several", () => {
     expect(ru.errors.markNotCopied(["a@x"], "Нет сети")).toBe(
       "Событие сохранено, но копия в a@x осталась с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: Нет сети",

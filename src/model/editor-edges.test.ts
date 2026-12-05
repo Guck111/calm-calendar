@@ -7,6 +7,7 @@ import type { CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { sessionLost } from "./auth";
+import { actionFailed } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import {
   $askScope,
@@ -105,9 +106,11 @@ describe("real request handlers", () => {
     expect(session).not.toHaveBeenCalled();
 
     // an expired sign-in behind another error still asks to sign in again
+    const bar = watch(scope, actionFailed);
     vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ accounts: ["work@x", "team@x"], errors: [offline, expired] });
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     expect(session).toHaveBeenCalledTimes(1);
+    expect(bar).toHaveBeenCalledWith(t.errors.markNotCopied(["work@x", "team@x"], "expired"));
   });
 });
 
