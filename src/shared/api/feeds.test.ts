@@ -189,6 +189,11 @@ describe("subscription search", () => {
     expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2025, 5, 1)))).events.map((e) => e.title)).toEqual(["Йога давно", "Йога сейчас"]);
   });
 
+  it("the app finds up to 2500 matches in a subscription, as in Google", async () => {
+    fetchFeed.mockResolvedValue(ics(vevent("daily", "Йога", 1, ["RRULE:FREQ=DAILY;COUNT=60"])));
+    expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2026, 10, 10)))).events).toHaveLength(60);
+  });
+
   it("an empty query finds nothing and downloads nothing", async () => {
     expect(await searchFeedEvents(CALENDAR, "   ", range, 50)).toEqual([]);
     expect(fetchFeed).not.toHaveBeenCalled();

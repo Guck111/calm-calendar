@@ -264,6 +264,7 @@ export const de: Dict = {
     nothing: "Nichts gefunden",
     failed: (message: string) => `Suche fehlgeschlagen: ${message}`,
     partial: (names: string) => `Einige Kalender haben nicht geantwortet: ${names}`,
+    cut: "Zu viele Treffer: Spätere Termine werden nicht angezeigt. Grenze die Suche weiter ein.",
   },
   settings: {
     theme: "Design",

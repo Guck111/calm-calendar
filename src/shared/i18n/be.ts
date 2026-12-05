@@ -284,6 +284,7 @@ export const be: Dict = {
     nothing: "Нічога не знойдзена",
     failed: (message: string) => `Не ўдалося выканаць пошук: ${message}`,
     partial: (names: string) => `Не адказалі календары: ${names}`,
+    cut: "Занадта шмат супадзенняў: пазнейшыя падзеі не паказаны. Удакладніце пошук.",
   },
   settings: {
     theme: "Тэма",

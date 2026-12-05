@@ -50,12 +50,22 @@ describe("search when Google doesn't answer", () => {
 
   it("results from part of the calendars name the ones that didn't answer", async () => {
     const scope = fork({
-      handlers: [[searchFx, async ({ id }: { id: number }) => ({ id, results: [dentist], failed: ["Work"] })]],
+      handlers: [[searchFx, async ({ id }: { id: number }) => ({ id, results: [dentist], failed: ["Work"], cut: false })]],
     });
     await allSettled(queryChanged, { scope, params: "dentist" });
     await allSettled(searchRequested, { scope });
     expect(scope.getState($results)).toEqual([dentist]);
     expect(scope.getState($searchProblem)).toBe(t.search.partial("Work"));
+  });
+
+  it("results cut short by too many matches say so, also with nothing left to show", async () => {
+    const scope = fork({
+      handlers: [[searchFx, async ({ id }: { id: number }) => ({ id, results: [], failed: ["Work"], cut: true })]],
+    });
+    await allSettled(queryChanged, { scope, params: "dentist" });
+    await allSettled(searchRequested, { scope });
+    expect(scope.getState($results)).toEqual([]);
+    expect(scope.getState($searchProblem)).toBe(`${t.search.partial("Work")} · ${t.search.cut}`);
   });
 });
 
@@ -78,7 +88,7 @@ describe("a meeting several accounts were invited to", () => {
       scope: fork(),
       params: { query: "planning", calendars: [calendar("me@x"), calendar("work@x")], id: 1 },
     });
-    return (found.value as { results: CalendarEvent[] }).results;
+    return found.value as { results: CalendarEvent[]; cut: boolean };
   };
 
   beforeEach(() => {
@@ -89,7 +99,8 @@ describe("a meeting several accounts were invited to", () => {
     vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
       ({ events: calendarId.startsWith("me@x") ? [copy("me@x")] : [copy("work@x", { remindInQuiet: true })] }),
     );
-    const [meeting, ...rest] = await search();
+    const { results: [meeting, ...rest], cut } = await search();
+    expect(cut).toBe(false);
     expect(rest).toEqual([]);
     expect(meeting).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary", id: "m-work@x" }] });
   });
@@ -101,7 +112,7 @@ describe("a meeting several accounts were invited to", () => {
     vi.mocked(searchEvents).mockImplementation(async (calendarId) =>
       ({ events: calendarId.startsWith("me@x") ? [...earlier, copy("me@x")] : [copy("work@x", { remindInQuiet: true })] }),
     );
-    const results = await search();
+    const { results } = await search();
     expect(results).toHaveLength(40);
     expect(results[39]).toMatchObject({ calendarId: "me@x|primary", remindInQuiet: true, alsoIn: [{ calendarId: "work@x|primary" }] });
   });
@@ -114,7 +125,8 @@ describe("a meeting several accounts were invited to", () => {
         ? { events: [on("me@x", 7), on("me@x", 8)], completeBefore: new Date(2030, 0, 8, 10) }
         : { events: [on("work@x", 7), on("work@x", 8), on("work@x", 9)] },
     );
-    const results = await search();
+    const { results, cut } = await search();
     expect(results.map((e) => [e.key, e.alsoIn?.map((c) => c.id)])).toEqual([["me@x|7", ["m7-work@x"]]]);
+    expect(cut).toBe(true);
   });
 });

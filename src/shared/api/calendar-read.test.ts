@@ -266,20 +266,31 @@ describe("search", () => {
     expect((await searchEvents(CAL, "йога", now)).events).toEqual([]);
   });
 
-  it("a page Google cut short says the matches are complete only before its last occurrence", async () => {
-    googleRequest.mockResolvedValueOnce({
-      nextPageToken: "p2",
-      items: [event({ id: "a" }), event({ id: "b", start: { dateTime: "2026-11-05T09:00:00Z" } })],
-    });
+  it("reads on while Google gives a page token: a short or empty page is not the end", async () => {
+    googleRequest
+      .mockResolvedValueOnce({ nextPageToken: "p2", items: [] })
+      .mockResolvedValueOnce({ nextPageToken: "p3", items: [event({ id: "a" })] })
+      .mockResolvedValueOnce({ items: [event({ id: "b", start: { dateTime: "2026-11-05T09:00:00Z" } })] });
     const { events, completeBefore } = await searchEvents(CAL, "йога", new Date(Date.UTC(2026, 10, 4)));
     expect(events.map((e) => e.id)).toEqual(["a", "b"]);
-    expect(completeBefore).toEqual(new Date(Date.UTC(2026, 10, 5, 9)));
+    expect(completeBefore).toBeUndefined();
+    expect(googleRequest.mock.calls.map((c) => c[3].pageToken)).toEqual([undefined, "p2", "p3"]);
   });
 
-  it("a page Google cut short with nothing on it says no match is complete", async () => {
+  it("stops at 2500 matches: they are complete only before the last one", async () => {
+    const items = Array.from({ length: 2500 }, (_, i) => event({ id: `e${i}`, start: { dateTime: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString() } }));
+    googleRequest.mockResolvedValueOnce({ nextPageToken: "p2", items });
+    const { events, completeBefore } = await searchEvents(CAL, "йога", new Date(Date.UTC(2026, 10, 4)));
+    expect(events).toHaveLength(2500);
+    expect(completeBefore).toEqual(new Date(Date.UTC(2026, 0, 1, 0, 2499)));
+    expect(googleRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops after ten pages: with nothing found by then no match is complete", async () => {
     const now = new Date(Date.UTC(2026, 10, 4));
-    googleRequest.mockResolvedValueOnce({ nextPageToken: "p2", items: [] });
+    googleRequest.mockResolvedValue({ nextPageToken: "more", items: [] });
     expect(await searchEvents(CAL, "йога", now)).toEqual({ events: [], completeBefore: addDays(now, -730) });
+    expect(googleRequest).toHaveBeenCalledTimes(10);
   });
 
   it("upcoming results first, nearest first; then past ones, newest first", () => {

@@ -259,6 +259,7 @@ export const hi: Dict = {
     nothing: "कुछ नहीं मिला",
     failed: (message: string) => `खोज नहीं हो सकी: ${message}`,
     partial: (names: string) => `कुछ कैलेंडर ने जवाब नहीं दिया: ${names}`,
+    cut: "बहुत ज़्यादा नतीजे: बाद के इवेंट नहीं दिखाए गए हैं। खोज को और सटीक बनाएँ।",
   },
   settings: {
     theme: "थीम",

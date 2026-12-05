@@ -264,6 +264,7 @@ export const fr: Dict = {
     nothing: "Aucun résultat",
     failed: (message: string) => `Recherche impossible : ${message}`,
     partial: (names: string) => `Certains agendas n’ont pas répondu : ${names}`,
+    cut: "Trop de résultats : les événements ultérieurs ne sont pas affichés. Précisez la recherche.",
   },
   settings: {
     theme: "Thème",

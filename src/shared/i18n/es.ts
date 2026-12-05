@@ -264,6 +264,7 @@ export const es: Dict = {
     nothing: "No se encontró nada",
     failed: (message: string) => `No se pudo buscar: ${message}`,
     partial: (names: string) => `Algunos calendarios no respondieron: ${names}`,
+    cut: "Demasiadas coincidencias: no se muestran los eventos posteriores. Precisa más la búsqueda.",
   },
   settings: {
     theme: "Tema",

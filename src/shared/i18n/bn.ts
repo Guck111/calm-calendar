@@ -260,6 +260,7 @@ export const bn: Dict = {
     nothing: "কিছু পাওয়া যায়নি",
     failed: (message: string) => `খোঁজা যায়নি: ${message}`,
     partial: (names: string) => `কিছু ক্যালেন্ডার সাড়া দেয়নি: ${names}`,
+    cut: "অনেক বেশি ফলাফল: পরের ইভেন্টগুলো দেখানো হয়নি। খোঁজ আরও নির্দিষ্ট করুন।",
   },
   settings: {
     theme: "থিম",
