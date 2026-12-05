@@ -22,9 +22,12 @@ import {
   $conflicts,
   $events,
   $eventsRequestId,
+  $actionError,
   $loadError,
   $loading,
+  actionErrorClosed,
   actionFailed,
+  actionStarted,
   eventShifted,
   eventsHidden,
   eventsRestored,
@@ -245,28 +248,56 @@ describe("load errors", () => {
 
 describe("an action error in the bar", () => {
   const personal = cal("personal", "me@x");
-
-  it("stays through the reloads it starts, ahead of their errors, until the period changes or the calendar is refreshed", async () => {
-    const eventsFx = vi.fn(async ({ id }: { id: number }) =>
-      id === 3 ? Promise.reject({ kind: "network", message: "Offline" }) : { events: [], failed: [], lost: false, id },
-    );
+  const signedInScope = async (eventsFx = async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })) => {
     const scope = fork({
-      handlers: [noRetry, [fetchStatusFx, async () => signedIn], [fetchCalendarsFx, async () => ({ calendars: [personal], failed: [], lost: [] })], [fetchEventsFx, eventsFx]],
+      handlers: [
+        noRetry,
+        [fetchStatusFx, async () => signedIn],
+        [fetchCalendarsFx, async () => ({ calendars: [personal], failed: [], lost: [] })],
+        [fetchEventsFx, eventsFx],
+        [signOutFx, async () => undefined],
+      ],
     });
     await allSettled(fetchStatusFx, { scope });
     await allSettled(actionFailed, { scope, params: "Couldn't delete the event" });
-    await allSettled(reloadRequested, { scope });
-    expect(scope.getState($loadError)).toBe("Couldn't delete the event");
-    await allSettled(reloadRequested, { scope });
-    expect(scope.getState($loadError)).toBe("Couldn't delete the event");
-    expect(eventsFx).toHaveBeenCalledTimes(3);
+    return scope;
+  };
 
-    await allSettled(viewChanged, { scope, params: "day" });
+  it("stays through the reloads and refreshes after it, ahead of their errors, and is not a load error", async () => {
+    const scope = await signedInScope(async ({ id }: { id: number }) =>
+      id === 3 ? Promise.reject({ kind: "network", message: "Offline" }) : { events: [], failed: [], lost: false, id },
+    );
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($actionError)).toBe("Couldn't delete the event");
     expect(scope.getState($loadError)).toBeNull();
-
-    await allSettled(actionFailed, { scope, params: "Couldn't move the event" });
+    await allSettled(reloadRequested, { scope });
+    expect(scope.getState($loadError)).toBe("Offline");
     await allSettled(refreshRequested, { scope });
-    expect(scope.getState($loadError)).toBeNull();
+    expect(scope.getState($actionError)).toBe("Couldn't delete the event");
+  });
+
+  it("goes when another action starts", async () => {
+    const scope = await signedInScope();
+    await allSettled(actionStarted, { scope });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it("goes when it is closed", async () => {
+    const scope = await signedInScope();
+    await allSettled(actionErrorClosed, { scope });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it("goes when the period changes", async () => {
+    const scope = await signedInScope();
+    await allSettled(viewChanged, { scope, params: "day" });
+    expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it("goes on signing out", async () => {
+    const scope = await signedInScope();
+    await allSettled(signOutFx, { scope, params: "me@x" });
+    expect(scope.getState($actionError)).toBeNull();
   });
 });
 

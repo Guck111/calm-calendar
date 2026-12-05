@@ -6,7 +6,7 @@ import { t } from "../shared/i18n";
 import type { Drop } from "../shared/lib/task-drop";
 import { fetchStatusFx } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
-import { $loadError, fetchEventsFx } from "./events";
+import { $actionError, fetchEventsFx } from "./events";
 import { $taskDrag, scheduleTaskFx, taskDragCancelled, taskDragMoved, taskDragStarted, taskDropped } from "./task-drag";
 import { $tasks, fetchTasksFx, patchTaskFx } from "./tasks";
 
@@ -97,7 +97,7 @@ describe("dragging a task", () => {
     await allSettled(taskDropped, { scope });
     expect(sent.patches).toEqual([]);
     expect(scope.getState($tasks).find((x) => x.id === "bank")?.due).toBe("2026-11-09");
-    expect(scope.getState($loadError)).toContain("Can't reach Google");
+    expect(scope.getState($actionError)).toContain("Can't reach Google");
   });
 
   it("an account with no calendar to write to gets an explanation instead of an event", async () => {
@@ -106,6 +106,6 @@ describe("dragging a task", () => {
     await allSettled(taskDropped, { scope });
     expect(sent.drafts).toEqual([]);
     expect(sent.patches).toEqual([]);
-    expect(scope.getState($loadError)).toBe(t.tasks.noCalendar);
+    expect(scope.getState($actionError)).toBe(t.tasks.noCalendar);
   });
 });

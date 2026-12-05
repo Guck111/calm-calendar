@@ -35,7 +35,7 @@ import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rru
 import { broadcast } from "../shared/api/bus";
 import { sessionLost } from "./auth";
 import { $writableCalendars } from "./calendars";
-import { actionFailed, eventShifted, reloadRequested } from "./events";
+import { actionFailed, actionStarted, eventShifted, reloadRequested } from "./events";
 
 export const eventOpened = createEvent<CalendarEvent>();
 export const slotClicked = createEvent<{ start: Date; allDay?: boolean }>();
@@ -523,6 +523,7 @@ sample({
 });
 
 sample({ clock: eventMoved, target: moveFx });
+sample({ clock: [saveFx, deleteFx, moveFx, patchFx, rsvpFx], fn: () => undefined, target: actionStarted });
 sample({
   clock: eventMoved,
   fn: ({ event, start, end }) => ({ key: event.key, start, end }),

@@ -26,6 +26,10 @@ export const fetchEventsFx = createEffect<Request, Result, AppError>(async ({ ca
 
 /** an action on an event failed — show it in the error bar */
 export const actionFailed = createEvent<string>();
+/** an action on events, tasks or files started: the error of the previous one is no longer true */
+export const actionStarted = createEvent();
+/** the bar of an action error is closed */
+export const actionErrorClosed = createEvent();
 
 /** the event is already moved on screen, before Google responds */
 export const eventShifted = createEvent<{ key: string; start: Date; end: Date }>();
@@ -101,14 +105,15 @@ const $eventsError = createStore<string | null>(null)
   .on(calendarsFailed, (_, e) => e.message)
   .reset(signOutFx.finally);
 
-/** A failed action stays through the reloads it starts itself, until the user moves to another period or refreshes */
-const $actionError = createStore<string | null>(null)
+/** A failed action stays through the reloads and refreshes after it, until the next action starts, the bar is
+ *  closed or the user moves to another period */
+export const $actionError = createStore<string | null>(null)
   .on(actionFailed, (_, m) => m)
-  .reset([$range.updates, refreshRequested, signOutFx.finally]);
+  .reset([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
 
-/** the error of an action, else of loading; if there is none but one of the accounts didn't respond, say which */
-export const $loadError = combine($actionError, $eventsError, $failedAccounts, (action, error, accounts) =>
-  action ?? error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
+/** load error; if there is none but one of the accounts didn't respond, say which */
+export const $loadError = combine($eventsError, $failedAccounts, (error, accounts) =>
+  error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
 );
 
 sample({

@@ -42,7 +42,7 @@ import {
   slotClicked,
   validate,
 } from "./editor";
-import { $loadError, reloadRequested } from "./events";
+import { $actionError, reloadRequested } from "./events";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -91,7 +91,7 @@ describe("real request handlers", () => {
     vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ kind: "network", message: "Can't reach Google" });
     const scope = fork();
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($loadError)).toBe(t.errors.changeFailed("Can't reach Google"));
+    expect(scope.getState($actionError)).toBe(t.errors.changeFailed("Can't reach Google"));
   });
 });
 
@@ -254,7 +254,7 @@ describe("the card and the form", () => {
     await allSettled(saveClicked, { scope });
     expect(scope.getState($editorError)).toBeNull();
     expect(scope.getState($opened)).toBeNull();
-    expect(scope.getState($loadError)).toBe(t.errors.changeFailed("Can't reach Google"));
+    expect(scope.getState($actionError)).toBe(t.errors.changeFailed("Can't reach Google"));
     expect(reloads).toHaveBeenCalledTimes(1);
 
     const lost = fork({ handlers: handlers([[saveFx, async () => ({ kind: "not_signed_in", message: "expired" })]]) });
@@ -446,11 +446,11 @@ describe("what follows each action", () => {
     const scope = fork({ handlers: [[moveFx, fail("m")], [patchFx, fail("p")], [deleteFx, fail("d")], [saveFx, async () => undefined], [rsvpFx, async () => undefined]] });
     const reloads = watch(scope, reloadRequested);
     await allSettled(moveFx, { scope, params: { event: ev(), start: new Date(), end: new Date() } });
-    expect(scope.getState($loadError)).toBe(t.errors.moveFailed("m"));
+    expect(scope.getState($actionError)).toBe(t.errors.moveFailed("m"));
     await allSettled(patchFx, { scope, params: { draft: { ...base, id: "e1" }, patch: { colorId: "1" } } });
-    expect(scope.getState($loadError)).toBe(t.errors.changeFailed("p"));
+    expect(scope.getState($actionError)).toBe(t.errors.changeFailed("p"));
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($loadError)).toBe(t.errors.deleteFailed("d"));
+    expect(scope.getState($actionError)).toBe(t.errors.deleteFailed("d"));
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     await allSettled(rsvpFx, { scope, params: { event: ev(), status: "declined" } });
     expect(reloads).toHaveBeenCalledTimes(5);

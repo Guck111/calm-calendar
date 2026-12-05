@@ -1,7 +1,7 @@
 import { allSettled, createWatch, fork } from "effector";
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent, EventDraft } from "../shared/api/types";
-import { $loadError } from "./events";
+import { $actionError } from "./events";
 import {
   $askScope,
   $draft,
@@ -212,7 +212,7 @@ describe("closing the form while it saves", () => {
     const scope = await saveThenOpenAnother((save) => save.reject({ kind: "network", message: "offline" }));
     expect(scope.getState($draft)?.title).toBe("Second");
     expect(scope.getState($editorError)).toBeNull();
-    expect(scope.getState($loadError)).toContain("offline");
+    expect(scope.getState($actionError)).toContain("offline");
   });
 });
 

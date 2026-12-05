@@ -6,7 +6,7 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 type Change = { draft: EventDraft; scope: Scope };
 import { toCalendarEvent } from "../shared/api/calendar";
 import { deleteClicked, deleteFx, eventMoved, eventOpened, moveFx, scopeChosen } from "./editor";
-import { $events, $loadError, fetchEventsFx, reloadRequested } from "./events";
+import { $events, $actionError, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
 import { $visibility } from "./calendars";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
@@ -503,14 +503,14 @@ describe("deletion log that doesn't fit on disk", () => {
     const scope = fork();
     await allSettled(persistDeleteFx, { scope, params: [change] });
     expect(JSON.parse(data.get("calm.pendingDeletes") ?? "null")).toEqual([change]);
-    expect(scope.getState($loadError)).toBeNull();
+    expect(scope.getState($actionError)).toBeNull();
   });
 
   it("no room at all: the person is told, and an undone deletion doesn't stay on disk", async () => {
     const data = stubStorage("none");
     const scope = fork();
     await allSettled(persistDeleteFx, { scope, params: [change] });
-    expect(scope.getState($loadError)).toBe(t.errors.deleteNotSaved);
+    expect(scope.getState($actionError)).toBe(t.errors.deleteNotSaved);
     expect(data.has("calm.pendingDeletes")).toBe(false);
   });
 });

@@ -6,7 +6,7 @@ import { draftToBody } from "../shared/api/calendar";
 import type { Attachment, EventDraft } from "../shared/api/types";
 import { MAX_ATTACHMENTS } from "../shared/lib/attachments";
 import { $draft, draftChanged, draftOpened, editCancelled, editorClosed, saveFx } from "./editor";
-import { $loadError } from "./events";
+import { $actionError } from "./events";
 import {
   $askShare,
   $uploadError,
@@ -172,7 +172,7 @@ describe("a file that did not end up in a saved event", () => {
     const { scope } = await form(draft(), [[trashFx, async () => Promise.reject({ kind: "network", message: "offline" })]]);
     await allSettled(uploadClicked, { scope });
     await allSettled(editorClosed, { scope });
-    expect(scope.getState($loadError)).toBeNull();
+    expect(scope.getState($actionError)).toBeNull();
   });
 });
 
@@ -243,7 +243,7 @@ describe("guests and an uploaded file", () => {
     await allSettled(saveRequested, { scope });
     await allSettled(shareAnswered, { scope, params: true });
     expect(sent.saved).toHaveLength(1);
-    expect(scope.getState($loadError)).toContain("Google returned error 403");
+    expect(scope.getState($actionError)).toContain("Google returned error 403");
     expect(sent.trashed).toEqual([]);
   });
 });

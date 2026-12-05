@@ -22,7 +22,7 @@ import {
   saveFx,
   slotClicked,
 } from "./editor";
-import { actionFailed } from "./events";
+import { actionFailed, actionStarted } from "./events";
 
 export const uploadClicked = createEvent();
 /** the cross next to a file in the form */
@@ -173,4 +173,5 @@ const $sharePlan = createStore<Share[]>([])
   .reset(saveFx.fail);
 
 sample({ clock: saveFx.done, source: $sharePlan, filter: (plan) => plan.length > 0, target: shareFx });
+sample({ clock: shareFx, fn: () => undefined, target: actionStarted });
 sample({ clock: shareFx.failData, fn: (e) => t.editor.shareFailed(e.message), target: actionFailed });

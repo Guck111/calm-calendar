@@ -8,7 +8,7 @@ import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
-import { $events, $loadError, actionFailed, fetchEventsFx, reloadRequested } from "./events";
+import { $events, $actionError, actionFailed, fetchEventsFx, reloadRequested } from "./events";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoPaused, undoResumed, undoTimerFx } from "./undo";
 
 vi.mock("../shared/api/calendar", async (original) => ({
@@ -127,7 +127,7 @@ describe("undoing a move", () => {
     const { scope, move } = setup({ kind: "other", message: "bug" });
     await move(dentist);
     await allSettled(undoClicked, { scope });
-    expect(scope.getState($loadError)).toBe(t.errors.moveFailed("bug"));
+    expect(scope.getState($actionError)).toBe(t.errors.moveFailed("bug"));
     expect(vi.mocked(logError)).toHaveBeenCalledWith("undo move failed", { kind: "other", message: "bug" });
   });
 
@@ -224,7 +224,7 @@ describe("deletion log edge cases", () => {
     createWatch({ unit: persistDeleteFx.fail, fn: ({ params }) => failed(params.length), scope });
     const reported = watch(scope, actionFailed);
     await allSettled(deleteRequested, { scope, params: request(dentist) });
-    expect(scope.getState($loadError)).toBe(t.errors.deleteNotSaved);
+    expect(scope.getState($actionError)).toBe(t.errors.deleteNotSaved);
     await allSettled(undoClicked, { scope });
     expect(failed.mock.calls.map(([n]) => n)).toEqual([1, 0]);
     expect(reported).toHaveBeenCalledTimes(1);
