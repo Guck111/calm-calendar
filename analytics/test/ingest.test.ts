@@ -1,9 +1,8 @@
 import { createScheduledController } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { retentionCutoff } from "../src/events";
+import { EVENTS, OPTIONAL, retentionCutoff } from "../src/events";
 import worker from "../src/index";
-import { EVENTS, OPTIONAL } from "../src/events";
 import { verifySignature } from "../src/signature";
 import crashValues from "./crash-values.json";
 import { sign, TEST_KEY } from "./sign";
