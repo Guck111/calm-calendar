@@ -3,7 +3,7 @@ import { posix } from "node:path";
 export const SHARDS = [
   ["src/ui/**"],
   ["src/model/**", "src/shared/lib/ics.ts"],
-  ["src/shared/lib/!(quick-*|ics.ts)", "src/widget/**", "src/app/**"],
+  ["src/shared/lib/!(quick-*|ics.ts)", "src/shared/telemetry/**", "src/widget/**", "src/app/**"],
   [
     "src/shared/lib/quick-*",
     "src/shared/api/**",

@@ -2,7 +2,7 @@ import { createEffect, createEvent, sample } from "effector";
 import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
 import type { AppError, EventDraft } from "../shared/api/types";
-import { track } from "../shared/lib/track";
+import { track } from "../shared/telemetry";
 import { sessionLost } from "./auth";
 import { actionStarted, reloadRequested } from "./events";
 

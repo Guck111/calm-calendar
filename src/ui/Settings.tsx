@@ -51,7 +51,7 @@ import {
   type FontChoice,
   type FontId,
 } from "../shared/lib/appearance";
-import { setUsageStats, track } from "../shared/lib/track";
+import { setUsageStats, track } from "../shared/telemetry";
 import { Button, cx } from "./Button";
 import { openLogsFolder } from "../shared/lib/log";
 import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";

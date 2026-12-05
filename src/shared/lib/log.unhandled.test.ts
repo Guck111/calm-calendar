@@ -2,7 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const reportCrash = vi.hoisted(() => vi.fn());
-vi.mock("./crash", () => ({ reportCrash }));
+vi.mock("../telemetry", () => ({ reportCrash }));
 
 const { catchUnhandled } = await import("./log");
 

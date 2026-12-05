@@ -3,7 +3,7 @@
 // Nothing from an event or an account goes here: only the names and values below.
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../api/bus";
-import { readJson, removeJson } from "./storage";
+import { readJson, removeJson } from "../lib/storage";
 
 /** in the browser (npm run dev, interface tests) the notice after an update is played by this localStorage switch */
 const MOCK_NOTICE_KEY = "calm.mockStatsNotice";

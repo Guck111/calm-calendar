@@ -3,7 +3,7 @@
 // statistics on, "Turn off" turns them off. Rust decides whether the notice is due (src-tauri/src/telemetry/).
 import { createEffect, createEvent, createStore, sample } from "effector";
 import { logError } from "../shared/lib/log";
-import { answerStatsNotice, readStatsNotice, setUsageStats } from "../shared/lib/track";
+import { answerStatsNotice, readStatsNotice, setUsageStats } from "../shared/telemetry";
 import { appStarted } from "./auth";
 
 export const noticeKept = createEvent();

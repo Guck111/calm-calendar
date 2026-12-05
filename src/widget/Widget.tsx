@@ -26,7 +26,7 @@ import { isJoinable } from "../shared/lib/meeting";
 import { QuickAdd } from "../ui/QuickAdd";
 import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
-import { track } from "../shared/lib/track";
+import { track } from "../shared/telemetry";
 import { countdown } from "./countdown";
 import { EVENT_COLORS } from "../shared/lib/colors";
 import { $offlineText } from "../model/connection";

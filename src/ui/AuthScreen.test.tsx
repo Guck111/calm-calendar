@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   setUsageStats: vi.fn(async (_on: boolean) => {}),
 }));
 vi.mock("../shared/lib/glass", () => ({ readSettings: mocks.readSettings }));
-vi.mock("../shared/lib/track", () => ({
+vi.mock("../shared/telemetry", () => ({
   setUsageStats: mocks.setUsageStats,
   readStatsNotice: async () => false,
   answerStatsNotice: async () => {},

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { broadcast, inTauri, openMain, subscribe } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
-import { track } from "../shared/lib/track";
+import { track } from "../shared/telemetry";
 import { t } from "../shared/i18n";
 import { QuickAdd, type QuickAddHandle } from "../ui/QuickAdd";
 import { $calendars, $signedIn, $status, $calendarsTried, refreshRequested } from "../widget/model";
