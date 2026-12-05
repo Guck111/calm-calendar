@@ -112,7 +112,7 @@ const ru: Texts = {
   allEvents: { title: "Все события", column: "Событие" },
   limits: {
     title: "Суточные потолки",
-    note: "Сутки по UTC. Сверх потолка сервис ничего не записывает: так базу не переполнить и поддельных установок за день не больше потолка.",
+    note: "Сутки по UTC. Сверх потолка сервис не записывает событий, только отметку за сутки: так базу не переполнить и поддельных установок за день не больше потолка.",
     column: "Что считается",
     used: "Сегодня",
     events: "Принято событий",
@@ -279,7 +279,7 @@ const en: Texts = {
   allEvents: { title: "All events", column: "Event" },
   limits: {
     title: "Daily limits",
-    note: "UTC day. Above a limit the service writes nothing: the database cannot be filled up, and a day never gets more made-up installs than the limit.",
+    note: "UTC day. Above a limit the service writes no events, only a mark for the day: the database cannot be filled up, and a day never gets more made-up installs than the limit.",
     column: "What is counted",
     used: "Today",
     events: "Events accepted",
