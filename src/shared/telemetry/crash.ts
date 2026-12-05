@@ -1,7 +1,7 @@
 // Window crashes for the anonymous statistics: only the error type and where it happened in the built script files,
 // never the text of the error. Rust adds the window, checks both against its lists and patterns, and counts repeats
 // (src-tauri/src/telemetry/). scripts/crash-source.mjs turns the frames into lines of src with the version's source maps
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../api/invoke";
 import { inTauri } from "../api/bus";
 
 const TYPES = ["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError"];

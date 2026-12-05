@@ -1,5 +1,5 @@
 // Reminder schedule: events two days ahead → show times → Rust.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/api/invoke";
 import { t } from "../shared/i18n";
 import { createEffect, createStore, sample } from "effector";
 import { inTauri } from "../shared/api/bus";

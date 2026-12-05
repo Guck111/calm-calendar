@@ -1,6 +1,6 @@
 // Events between windows (main window and widget). In a browser without Tauri — quietly do nothing.
 import { emit, listen } from "@tauri-apps/api/event";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 

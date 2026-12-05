@@ -1,5 +1,5 @@
 // Microsoft Store: the rating dialog. Only the Store build (MSIX) has it; the installers from GitHub do not.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { inTauri } from "./bus";
 import { readJson } from "../lib/storage";
 

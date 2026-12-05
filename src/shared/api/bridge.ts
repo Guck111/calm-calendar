@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import { t } from "../i18n";
 import type { AppError, AuthStatus, Feature } from "./types";
 import { inTauri } from "./bus";

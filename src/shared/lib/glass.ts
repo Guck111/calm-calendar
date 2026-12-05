@@ -1,6 +1,6 @@
 // Glass effect. Rust turns on the blur itself (Windows DWM); here only
 // the attributes on <html> that CSS uses to make the window background translucent.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../api/invoke";
 import { inTauri, subscribe } from "../api/bus";
 import { DEFAULT_QUICK_HOTKEY } from "./hotkeys";
 

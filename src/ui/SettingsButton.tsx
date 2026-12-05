@@ -2,7 +2,7 @@
 // (it can be dragged outside the calendar), in the browser — in a window on top of the page.
 import { useState } from "react";
 import { useUnit } from "effector-react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/api/invoke";
 import { inTauri } from "../shared/api/bus";
 import { t } from "../shared/i18n";
 import { reloadRequested } from "../model/events";

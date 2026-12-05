@@ -2,7 +2,7 @@
 // The list of open reminders lives in Rust (get_alerts); the window only shows it and responds
 // with buttons: "Join", "Snooze 5 min", "Close".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/api/invoke";
 import { inTauri, subscribe } from "../shared/api/bus";
 import { openExternal } from "../shared/api/open";
 import { t } from "../shared/i18n";

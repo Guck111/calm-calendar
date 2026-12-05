@@ -1,13 +1,12 @@
 // Window log: errors go to the shared log file via Rust (src-tauri/src/logging.rs).
 // The log doesn't get event titles and descriptions, tokens or addresses: only what broke and where.
-import { invoke } from "@tauri-apps/api/core";
+import { callSite, invoke } from "../api/invoke";
 import { inTauri } from "../api/bus";
 import { reportCrash } from "../telemetry";
 
 export type LogLevel = "error" | "warn" | "info";
 
-/** Error text with stack, nothing extra: Error, a { kind, message } object from Rust, or anything */
-export const describeError = (e: unknown): string => {
+const errorText = (e: unknown): string => {
   // a V8 stack starts with the error text
   if (e instanceof Error) return e.stack ?? e.message;
   if (typeof e === "object" && e !== null && "message" in e) {
@@ -15,6 +14,13 @@ export const describeError = (e: unknown): string => {
     return kind ? `${String(kind)}: ${String(message)}` : String(message);
   }
   return String(e);
+};
+
+/** Error text with stack, nothing extra: Error, a { kind, message } object from Rust with the place that called
+ *  the command, or anything */
+export const describeError = (e: unknown): string => {
+  const site = callSite(e);
+  return site ? `${errorText(e)}\n${site}` : errorText(e);
 };
 
 // the same error in a loop mustn't flood the log: the same message is written at most once a minute

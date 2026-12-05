@@ -2,7 +2,7 @@
 // on top of any windows. The input is the same as in the sidebar and the widget; data is the widget's model.
 import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/api/invoke";
 import { broadcast, inTauri, openMain, subscribe } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
 import { track } from "../shared/telemetry";
