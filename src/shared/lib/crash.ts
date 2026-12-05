@@ -1,6 +1,6 @@
 // Window crashes for the anonymous statistics: only the error type and where it happened in the built script files,
 // never the text of the error. Rust adds the window, checks both against its lists and patterns, and counts repeats
-// (src-tauri/src/telemetry.rs). scripts/crash-source.mjs turns the frames into lines of src with the version's source maps
+// (src-tauri/src/telemetry/failures.rs). scripts/crash-source.mjs turns the frames into lines of src with the version's source maps
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../api/bus";
 

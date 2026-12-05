@@ -231,7 +231,7 @@ pub struct Settings {
     pub alerts: AlertMode,
     /// system-wide Windows hotkey for quick add ("ctrl+alt+space"); None — off
     pub quick_hotkey: Option<String>,
-    /// anonymous usage statistics (telemetry.rs); on until the person turns it off
+    /// anonymous usage statistics (telemetry/); on until the person turns it off
     pub usage_stats: bool,
     /// what plays with a notification and with the prominent reminder window (sound.rs)
     pub sound: Sound,

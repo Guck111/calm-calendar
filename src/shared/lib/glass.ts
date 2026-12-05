@@ -25,7 +25,7 @@ export type AppSettings = {
   alerts: AlertMode;
   /** hotkey for quick add from anywhere; null — off */
   quick_hotkey: string | null;
-  /** anonymous usage statistics are sent (src-tauri/src/telemetry.rs) */
+  /** anonymous usage statistics are sent (src-tauri/src/telemetry/) */
   usage_stats: boolean;
   sound: ReminderSound;
   /** name of the user's own sound file; null — none was chosen */
