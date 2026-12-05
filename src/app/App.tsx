@@ -10,7 +10,7 @@ import { tasksPanelRequested } from "../model/sidebar";
 import { taskOpened, tasksRequested } from "../model/tasks";
 import "../model/reminders";
 import type { EventDraft } from "../shared/api/types";
-import { $loadError, $loading, refreshRequested, reloadRequested } from "../model/events";
+import { $actionError, $loadError, $loading, actionErrorClosed, refreshRequested, reloadRequested } from "../model/events";
 import { retryClicked } from "../model/sync";
 import { displayReloaded } from "../model/display";
 import { secondZoneReloaded } from "../model/zones";
@@ -171,6 +171,19 @@ const Banner = ({ text }: { text: string }) => {
   );
 };
 
+/** Bar above the calendar: an action failed. Retrying the action is the user's call, so the bar only closes */
+const ActionErrorBar = ({ text }: { text: string }) => {
+  const close = useUnit(actionErrorClosed);
+  return (
+    <div className={s.banner} role="status">
+      <span>{text}</span>
+      <button type="button" className={s.retry} onClick={() => close()}>
+        {t.common.close}
+      </button>
+    </div>
+  );
+};
+
 /** Sign-in status couldn't be read on start: say so and offer to try again instead of a blank window */
 const StatusFailed = ({ message }: { message: string }) => {
   const retry = useUnit(statusRetryClicked);
@@ -188,12 +201,13 @@ const StatusFailed = ({ message }: { message: string }) => {
 };
 
 export const App = () => {
-  const [status, statusError, signedIn, view, editorOpen, loadError, offline] = useUnit([
+  const [status, statusError, signedIn, view, editorOpen, actionError, loadError, offline] = useUnit([
     $status,
     $statusError,
     $signedIn,
     $view,
     $editorOpen,
+    $actionError,
     $loadError,
     $offlineText,
   ]);
@@ -214,6 +228,7 @@ export const App = () => {
       <Sidebar />
       <main className={s.main}>
         <Toolbar />
+        {actionError && <ActionErrorBar text={actionError} />}
         {loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
         <div className={s.view}>{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
       </main>

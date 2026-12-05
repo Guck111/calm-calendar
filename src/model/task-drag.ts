@@ -9,7 +9,7 @@ import { t } from "../shared/i18n";
 import { calendarForTask, eventFromTask, sameDrop, type Drop } from "../shared/lib/task-drop";
 import { sessionLost, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
-import { actionFailed, reloadRequested } from "./events";
+import { actionFailed, actionStarted, reloadRequested } from "./events";
 import { taskChanged } from "./tasks";
 
 /** the pointer moved far enough with a task under it */
@@ -60,6 +60,7 @@ const timed = sample({
   },
 });
 
+sample({ clock: timed, fn: () => undefined, target: actionStarted });
 sample({ clock: timed.filterMap((s) => s ?? undefined), target: scheduleTaskFx });
 sample({ clock: timed, filter: (s) => s === null, fn: () => t.tasks.noCalendar, target: actionFailed });
 
