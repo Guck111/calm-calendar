@@ -44,6 +44,7 @@ export const bn: Dict = {
     calendarsFailed: (names: string) => `এই ক্যালেন্ডারগুলো লোড হয়নি: ${names}`,
     moveFailed: (message: string) => `ইভেন্টটি সরানো যায়নি: ${message}`,
     changeFailed: (message: string) => `ইভেন্ট বদলানো যায়নি: ${message}`,
+    markNotCopied: (accounts: string, message: string) => `ইভেন্ট সংরক্ষিত হয়েছে, কিন্তু ${accounts}-এ এর কপিতে “বিরক্ত করবেন না”-এর আগের সেটিং রয়ে গেছে: ${message}`,
     deleteFailed: (message: string) => `ইভেন্ট মোছা যায়নি: ${message}`,
     noWritableCalendar: "ইভেন্ট যোগ করা যায় এমন কোনো ক্যালেন্ডার নেই",
     checkDateTime: "তারিখ ও সময় যাচাই করুন",

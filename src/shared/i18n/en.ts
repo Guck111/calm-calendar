@@ -45,6 +45,8 @@ export const en: Dict = {
     calendarsFailed: (names: string) => `Couldn't load calendars: ${names}`,
     moveFailed: (message: string) => `Couldn't move the event: ${message}`,
     changeFailed: (message: string) => `Couldn't change the event: ${message}`,
+    /** the event is saved, its Do not disturb mark did not reach the copies of the meeting in these accounts */
+    markNotCopied: (accounts: string, message: string) => `The event is saved, but its copy in ${accounts} kept the old Do not disturb setting: ${message}`,
     deleteFailed: (message: string) => `Couldn't delete the event: ${message}`,
     noWritableCalendar: "No calendar you can add events to",
     checkDateTime: "Check the date and time",

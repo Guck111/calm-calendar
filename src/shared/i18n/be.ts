@@ -71,6 +71,7 @@ export const be: Dict = {
     calendarsFailed: (names: string) => `Не загрузіліся календары: ${names}`,
     moveFailed: (message: string) => `Не ўдалося перанесці падзею: ${message}`,
     changeFailed: (message: string) => `Не ўдалося змяніць падзею: ${message}`,
+    markNotCopied: (accounts: string, message: string) => `Падзея захавана, але яе копія ў ${accounts} засталася з ранейшай наладай «Не турбаваць»: ${message}`,
     deleteFailed: (message: string) => `Не ўдалося выдаліць падзею: ${message}`,
     noWritableCalendar: "Няма календара, у які можна запісаць падзею",
     checkDateTime: "Праверце дату і час",

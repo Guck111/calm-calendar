@@ -71,6 +71,7 @@ export const uk: Dict = {
     calendarsFailed: (names: string) => `Не завантажилися календарі: ${names}`,
     moveFailed: (message: string) => `Не вдалося перенести подію: ${message}`,
     changeFailed: (message: string) => `Не вдалося змінити подію: ${message}`,
+    markNotCopied: (accounts: string, message: string) => `Подію збережено, але її копія в ${accounts} лишилася з попереднім налаштуванням «Не турбувати»: ${message}`,
     deleteFailed: (message: string) => `Не вдалося видалити подію: ${message}`,
     noWritableCalendar: "Немає календаря, в який можна записати подію",
     checkDateTime: "Перевірте дату й час",

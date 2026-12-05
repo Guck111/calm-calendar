@@ -48,6 +48,7 @@ export const de: Dict = {
     calendarsFailed: (names: string) => `Kalender konnten nicht geladen werden: ${names}`,
     moveFailed: (message: string) => `Termin konnte nicht verschoben werden: ${message}`,
     changeFailed: (message: string) => `Termin konnte nicht geändert werden: ${message}`,
+    markNotCopied: (accounts: string, message: string) => `Der Termin ist gespeichert, aber seine Kopie in ${accounts} hat die alte „Nicht stören“-Einstellung behalten: ${message}`,
     deleteFailed: (message: string) => `Termin konnte nicht gelöscht werden: ${message}`,
     noWritableCalendar: "Kein Kalender, in den Termine eingetragen werden können",
     checkDateTime: "Prüfe Datum und Uhrzeit",

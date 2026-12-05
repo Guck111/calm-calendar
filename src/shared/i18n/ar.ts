@@ -63,6 +63,7 @@ export const ar: Dict = {
     calendarsFailed: (names: string) => `تعذّر تحميل التقويمات: ${names}`,
     moveFailed: (message: string) => `تعذّر نقل الحدث: ${message}`,
     changeFailed: (message: string) => `تعذّر تغيير الحدث: ${message}`,
+    markNotCopied: (accounts: string, message: string) => `تم حفظ الحدث، لكن نسخته في ${accounts} احتفظت بإعداد «ممنوع الإزعاج» السابق: ${message}`,
     deleteFailed: (message: string) => `تعذّر حذف الحدث: ${message}`,
     noWritableCalendar: "لا يوجد تقويم يمكن إضافة أحداث إليه",
     checkDateTime: "تحقّق من التاريخ والوقت",

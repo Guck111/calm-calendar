@@ -48,6 +48,7 @@ export const fr: Dict = {
     calendarsFailed: (names: string) => `Impossible de charger les agendas : ${names}`,
     moveFailed: (message: string) => `Impossible de déplacer l’événement : ${message}`,
     changeFailed: (message: string) => `Impossible de modifier l’événement : ${message}`,
+    markNotCopied: (accounts: string, message: string) => `L’événement est enregistré, mais sa copie dans ${accounts} garde l’ancien réglage « Ne pas déranger » : ${message}`,
     deleteFailed: (message: string) => `Impossible de supprimer l’événement : ${message}`,
     noWritableCalendar: "Aucun agenda dans lequel ajouter des événements",
     checkDateTime: "Vérifiez la date et l’heure",

@@ -637,17 +637,25 @@ export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> => 
 export const savedInQuiet = (draft: EventDraft): boolean =>
   draft.baseline?.extendedProperties?.includes(`"${REMIND_IN_QUIET_KEY}":"1"`) ?? false;
 
+/** copies of a meeting the changed Do not disturb mark did not reach: their accounts and the first error */
+export type CopiesNotMarked = { accounts: string[]; error: AppError };
+
 /** A changed Do not disturb mark goes to the copies of the meeting in other accounts too, the ones that can be
  *  changed: any marked copy reminds. "This and following" from the first occurrence marks the whole series of a
- *  copy. The mark is private: guests get no email */
-const markCopies = async (draft: EventDraft, scope: Scope): Promise<void> => {
-  if (draft.remindInQuiet === undefined || draft.remindInQuiet === savedInQuiet(draft)) return;
+ *  copy. The mark is private: guests get no email. A copy that fails does not stop the others */
+const markCopies = async (draft: EventDraft, scope: Scope): Promise<CopiesNotMarked | undefined> => {
+  if (draft.remindInQuiet === undefined || draft.remindInQuiet === savedInQuiet(draft)) return undefined;
   const body = { extendedProperties: { private: { [REMIND_IN_QUIET_KEY]: draft.remindInQuiet ? "1" : "0" } } };
-  await Promise.all(
-    (draft.alsoIn ?? []).filter((c) => !c.readOnly).map((c) =>
+  const copies = (draft.alsoIn ?? []).filter((c) => !c.readOnly);
+  const settled = await Promise.allSettled(
+    copies.map((c) =>
       api(c.calendarId, "PATCH", one(scope === "following" ? (c.recurringEventId ?? c.id) : c.id), { sendUpdates: "none" }, body),
     ),
   );
+  const failed = copies.filter((_, i) => settled[i].status === "rejected");
+  const first = settled.find((r) => r.status === "rejected");
+  if (first?.status !== "rejected") return undefined;
+  return { accounts: [...new Set(failed.map((c) => splitRef(c.calendarId).account))], error: first.reason as AppError };
 };
 
 export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<void> => {
@@ -655,17 +663,11 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
 };
 
 /** The form's save: the event, then its changed mark goes to the other copies of the meeting. A copy that could not be
- *  marked does not undo the save: its error is returned, not thrown. A new series started by "This and following" is
+ *  marked does not undo the save: it is returned, not thrown. A new series started by "This and following" is
  *  no longer the meeting of the other copies, so they are left alone */
-export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<AppError | undefined> => {
+export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<CopiesNotMarked | undefined> => {
   const newSeries = await saveShown(draft, scope);
-  if (newSeries) return undefined;
-  try {
-    await markCopies(draft, scope);
-  } catch (e) {
-    return e as AppError;
-  }
-  return undefined;
+  return newSeries ? undefined : markCopies(draft, scope);
 };
 
 const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {

@@ -527,13 +527,34 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
     expect(toCopies()).toEqual([]);
   });
 
-  it("a copy that could not be marked does not undo the save: its error comes back, the event was saved once", async () => {
+  it("a copy that could not be marked does not undo the save: its account and error come back, the event was saved once", async () => {
     googleRequest.mockImplementation(async (account: string) => {
       if (account === "work@x") throw { kind: "network", message: "Can't reach Google" };
       return {};
     });
-    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual({ kind: "network", message: "Can't reach Google" });
+    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual({
+      accounts: ["work@x"],
+      error: { kind: "network", message: "Can't reach Google" },
+    });
     expect(googleRequest.mock.calls.filter(([account]) => account === ME).map(([, method]) => method)).toEqual(["PATCH"]);
+  });
+
+  it("a copy that could not be marked does not stop the others: every account that failed is named once", async () => {
+    const copies = [
+      ...alsoIn,
+      { calendarId: calendarRef("work@x", "team"), id: "t1" },
+      { calendarId: calendarRef("home@x", "primary"), id: "h1" },
+      { calendarId: calendarRef("club@x", "primary"), id: "c1" },
+    ];
+    googleRequest.mockImplementation(async (account: string) => {
+      if (account === "work@x" || account === "club@x") throw { kind: "network", message: "Can't reach Google" };
+      return {};
+    });
+    await expect(saveEditedEvent({ ...saved({ alsoIn: copies }), remindInQuiet: true })).resolves.toEqual({
+      accounts: ["work@x", "club@x"],
+      error: { kind: "network", message: "Can't reach Google" },
+    });
+    expect(googleRequest.mock.calls.filter(([account]) => account === "home@x").map(([, method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/h1`]]);
   });
 
   it("'this and following' from the first occurrence marks the whole series of every copy", async () => {

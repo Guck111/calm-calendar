@@ -71,6 +71,7 @@ export const ru = {
     calendarsFailed: (names: string) => `Не загрузились календари: ${names}`,
     moveFailed: (message: string) => `Не удалось перенести событие: ${message}`,
     changeFailed: (message: string) => `Не удалось изменить событие: ${message}`,
+    markNotCopied: (accounts: string, message: string) => `Событие сохранено, но его копия в ${accounts} осталась с прежней настройкой «Не беспокоить»: ${message}`,
     deleteFailed: (message: string) => `Не удалось удалить событие: ${message}`,
     noWritableCalendar: "Нет календаря, в который можно записать событие",
     checkDateTime: "Проверьте дату и время",
