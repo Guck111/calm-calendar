@@ -9,6 +9,7 @@ import { deleteClicked, deleteFx, eventMoved, eventOpened, moveFx, scopeChosen }
 import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
 import { $visibility } from "./calendars";
+import { nextClicked } from "./view";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoExpired, undoPaused, undoResumed, undoTimerFx } from "./undo";
 
@@ -463,12 +464,25 @@ describe("deletion is not lost", () => {
   it("a failure the bar no longer shows does not keep the same words of a later one there", async () => {
     const offline: AppError = { kind: "network", message: "offline" };
     let fail = true;
-    const scope = fork({ handlers: [[deleteFx, () => (fail ? Promise.reject(offline) : undefined)], [persistDeleteFx, () => undefined]] });
+    const scope = fork({
+      handlers: [
+        [deleteFx, () => (fail ? Promise.reject(offline) : undefined)],
+        [persistDeleteFx, () => undefined],
+        [signOutFx, async () => undefined],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+      ],
+    });
     const change = (id: string): Change => ({ draft: { id, originalCalendarId: "me@example.com\u0000primary" } as EventDraft, scope: "this" });
-    for (const next of [actionStarted, actionErrorClosed]) {
+    const barGoes = [
+      () => allSettled(actionStarted, { scope }),
+      () => allSettled(actionErrorClosed, { scope }),
+      () => allSettled(nextClicked, { scope }),
+      () => allSettled(signOutFx, { scope, params: undefined }),
+    ];
+    for (const goes of barGoes) {
       fail = true;
       await allSettled(deleteFx, { scope, params: change("a") });
-      await allSettled(next, { scope });
+      await goes();
       await allSettled(deleteFx, { scope, params: change("b") });
       fail = false;
       await allSettled(deleteFx, { scope, params: change("b") });
