@@ -270,6 +270,7 @@ export const pt: Dict = {
     nothing: "Nada encontrado",
     failed: (message: string) => `Não foi possível pesquisar: ${message}`,
     partial: (names: string) => `Algumas agendas não responderam: ${names}`,
+    cut: "Muitos resultados: os eventos posteriores não são mostrados. Refine a pesquisa.",
   },
   settings: {
     theme: "Tema",

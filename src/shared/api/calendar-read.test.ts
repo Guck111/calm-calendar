@@ -238,19 +238,20 @@ describe("event list", () => {
 
   it("a subscription calendar doesn't go to Google", async () => {
     expect(await listEvents(calendarRef(FEED_ACCOUNT, "missing"), range)).toEqual([]);
-    expect(await searchEvents(calendarRef(FEED_ACCOUNT, "missing"), "йога", new Date())).toEqual([]);
+    expect((await searchEvents(calendarRef(FEED_ACCOUNT, "missing"), "йога", new Date())).events).toEqual([]);
     expect(googleRequest).not.toHaveBeenCalled();
   });
 });
 
 describe("search", () => {
-  it("asks Google for 50 occurrences two years around now and reads them in the calendar's zone", async () => {
+  it("asks Google for 2500 occurrences two years around now and reads them in the calendar's zone", async () => {
     const now = new Date(Date.UTC(2026, 10, 4));
     googleRequest.mockResolvedValueOnce({
       timeZone: "Asia/Tokyo",
       items: [event({ id: "a", start: { dateTime: "2026-11-04T09:00:00" } }), event({ id: "gone", status: "cancelled" })],
     });
-    const found = await searchEvents(calendarRef(ME, "team@x"), "йога", now);
+    const { events: found, completeBefore } = await searchEvents(calendarRef(ME, "team@x"), "йога", now);
+    expect(completeBefore).toBeUndefined();
     expect(found.map((e) => [e.id, e.start.toISOString()])).toEqual([["a", "2026-11-04T00:00:00.000Z"]]);
     expect(googleRequest).toHaveBeenCalledWith(ME, "GET", "/calendar/v3/calendars/team%40x/events", {
       q: "йога",
@@ -259,10 +260,37 @@ describe("search", () => {
       // two years each way in local days: a daylight saving change in between shifts the edge by an hour
       timeMin: addDays(now, -730).toISOString(),
       timeMax: addDays(now, 730).toISOString(),
-      maxResults: "50",
+      maxResults: "2500",
     }, undefined);
     googleRequest.mockResolvedValueOnce({});
-    expect(await searchEvents(CAL, "йога", now)).toEqual([]);
+    expect((await searchEvents(CAL, "йога", now)).events).toEqual([]);
+  });
+
+  it("reads on while Google gives a page token: a short or empty page is not the end", async () => {
+    googleRequest
+      .mockResolvedValueOnce({ nextPageToken: "p2", items: [] })
+      .mockResolvedValueOnce({ nextPageToken: "p3", items: [event({ id: "a" })] })
+      .mockResolvedValueOnce({ items: [event({ id: "b", start: { dateTime: "2026-11-05T09:00:00Z" } })] });
+    const { events, completeBefore } = await searchEvents(CAL, "йога", new Date(Date.UTC(2026, 10, 4)));
+    expect(events.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(completeBefore).toBeUndefined();
+    expect(googleRequest.mock.calls.map((c) => c[3].pageToken)).toEqual([undefined, "p2", "p3"]);
+  });
+
+  it("stops at 2500 matches: they are complete only before the last one", async () => {
+    const items = Array.from({ length: 2500 }, (_, i) => event({ id: `e${i}`, start: { dateTime: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString() } }));
+    googleRequest.mockResolvedValueOnce({ nextPageToken: "p2", items });
+    const { events, completeBefore } = await searchEvents(CAL, "йога", new Date(Date.UTC(2026, 10, 4)));
+    expect(events).toHaveLength(2500);
+    expect(completeBefore).toEqual(new Date(Date.UTC(2026, 0, 1, 0, 2499)));
+    expect(googleRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops after ten pages: with nothing found by then no match is complete", async () => {
+    const now = new Date(Date.UTC(2026, 10, 4));
+    googleRequest.mockResolvedValue({ nextPageToken: "more", items: [] });
+    expect(await searchEvents(CAL, "йога", now)).toEqual({ events: [], completeBefore: addDays(now, -730) });
+    expect(googleRequest).toHaveBeenCalledTimes(10);
   });
 
   it("upcoming results first, nearest first; then past ones, newest first", () => {

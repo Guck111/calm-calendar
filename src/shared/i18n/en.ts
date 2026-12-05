@@ -262,6 +262,7 @@ export const en: Dict = {
     nothing: "Nothing found",
     failed: (message: string) => `Couldn't search: ${message}`,
     partial: (names: string) => `Some calendars didn't respond: ${names}`,
+    cut: "Too many matches: later events are not shown. Narrow the search.",
   },
   settings: {
     theme: "Theme",

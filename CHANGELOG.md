@@ -31,6 +31,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - Signing out of an account, or the expired sign-in of your last account with tasks, no longer shows "Couldn't save the task" when Google then refuses a change of a task of that account.
 - When the sign-in of an account expires, or a task is deleted or completed on another device, the task open for editing and its "New subtask" line close. Before, they stayed, and after you signed in again they opened by themselves.
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
+- Search finds the upcoming events of a word that is in many events, such as the name of a weekly meeting. Before, it found only the 50 earliest matches in each calendar, starting two years back, so the upcoming ones were often left out. With too many matches it now says so.
 
 ## 0.17.0 — 2026-12-02
 

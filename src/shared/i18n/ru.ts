@@ -290,6 +290,7 @@ export const ru = {
     nothing: "Ничего не найдено",
     failed: (message: string) => `Не удалось выполнить поиск: ${message}`,
     partial: (names: string) => `Не ответили календари: ${names}`,
+    cut: "Слишком много совпадений: более поздние события не показаны. Уточните поиск.",
   },
   settings: {
     theme: "Тема",

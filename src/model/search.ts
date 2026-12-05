@@ -21,8 +21,8 @@ let lastId = 0;
 
 export const searchFx = createEffect<
   { query: string; calendars: Calendar[]; id: number },
-  /** failed — names of calendars that didn't answer: the results may be incomplete */
-  { id: number; results: CalendarEvent[]; failed: string[] },
+  /** failed: names of calendars that didn't answer, the results may be incomplete; cut: too many matches, later ones are left out */
+  { id: number; results: CalendarEvent[]; failed: string[]; cut: boolean },
   AppError
 >(async ({ query, calendars, id }) => {
   const now = new Date();
@@ -30,12 +30,14 @@ export const searchFx = createEffect<
   const rejected = settled.find((r) => r.status === "rejected");
   // nothing answered (offline, sign-in expired): that's an error, not "nothing found"
   if (rejected?.status === "rejected" && settled.every((r) => r.status === "rejected")) throw toAppError(rejected.reason);
+  const answers = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const completeBefore = Math.min(...answers.map((a) => a.completeBefore?.getTime() ?? Infinity));
   const found = oneCopyPerMeeting(
-    settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+    answers.flatMap((a) => a.events.filter((e) => e.start.getTime() < completeBefore)),
     calendars,
   );
   const failed = calendars.filter((_, i) => settled[i].status === "rejected").map((c) => c.name);
-  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed };
+  return { id, results: sortByRelevance(found, now).slice(0, MAX_RESULTS), failed, cut: completeBefore < Infinity };
 });
 
 export const $query = createStore("")
@@ -50,7 +52,10 @@ const $found = createStore<{ query: string; results: CalendarEvent[]; problem: s
       ? {
           query: params.query,
           results: result.results,
-          problem: result.failed.length ? t.search.partial(result.failed.join(", ")) : null,
+          problem:
+            [result.failed.length ? t.search.partial(result.failed.join(", ")) : null, result.cut ? t.search.cut : null]
+              .filter(Boolean)
+              .join(" · ") || null,
         }
       : state,
   )

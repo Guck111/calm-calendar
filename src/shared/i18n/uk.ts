@@ -284,6 +284,7 @@ export const uk: Dict = {
     nothing: "Нічого не знайдено",
     failed: (message: string) => `Не вдалося виконати пошук: ${message}`,
     partial: (names: string) => `Не відповіли календарі: ${names}`,
+    cut: "Забагато збігів: пізніші події не показано. Уточніть пошук.",
   },
   settings: {
     theme: "Тема",

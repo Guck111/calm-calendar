@@ -251,6 +251,7 @@ export const zh: Dict = {
     nothing: "未找到结果",
     failed: (message: string) => `无法搜索：${message}`,
     partial: (names: string) => `部分日历未响应：${names}`,
+    cut: "匹配结果过多，较晚的活动未显示。请缩小搜索范围。",
   },
   settings: {
     theme: "主题",

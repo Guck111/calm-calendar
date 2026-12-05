@@ -281,6 +281,7 @@ export const ar: Dict = {
     nothing: "لم يُعثر على شيء",
     failed: (message: string) => `تعذّر البحث: ${message}`,
     partial: (names: string) => `لم تستجب بعض التقويمات: ${names}`,
+    cut: "نتائج كثيرة جدًا: لا تُعرض الأحداث اللاحقة. حدّد بحثك أكثر.",
   },
   settings: {
     theme: "السمة",
