@@ -208,7 +208,7 @@ A field under the "Create" button and in the widget; `N` focuses it. One line, a
 
 ## Tray
 
-- Left click: the agenda for today and tomorrow above the taskbar, with Join for calls about to start and "Open calendar"; it hides on Esc or when focus leaves. Under each day's events, its open tasks (today also the overdue ones), with the tick and the title as in the widget. A sign-in or sign-out in the calendar window, or tasks allowed there, show here at once: the agenda checks the accounts again, as the widget does (`auth-changed`).
+- Left click: the agenda for today and tomorrow above the taskbar, with Join for calls about to start and "Open calendar"; it hides on Esc or when focus leaves. Under each day's events, its open tasks (today also the overdue ones), with the tick and the title as in the widget. A sign-in or sign-out in the calendar window, or tasks allowed there, show here at once: the agenda checks the accounts again, as the widget does (`auth-changed`). Each show reads the events of the coming days and the tasks, not the month the widget dots: only a window with the month grid reads it (`month` in `src/widget/useSmallWindow.ts`).
 - Right click: open calendar, show or hide the widget, keep the widget on top, start with Windows, quit.
 - Closing the main window hides it to the tray.
 
