@@ -31,6 +31,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tokio::sync::mpsc;
+use tokio::sync::mpsc::error::TrySendError;
 
 /// The notice is for an install that already existed when statistics appeared (there is no statistics file,
 /// but the app has run before) and only in a build that sends at all. A new install is told on the sign-in screen
@@ -63,11 +64,15 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 const MAILBOX: usize = 256;
 
 struct Telemetry {
-    /// changed by the worker, the sending loop and the panic hook only: the app's own threads never wait for it
+    /// changed by the worker, the sending loop, the panic hook and the two commands of the switch and the notice
+    /// (a click, so a short wait is fine): counting a fact never waits for it
     state: Mutex<State>,
     mailbox: mpsc::Sender<Message>,
-    /// state.notice_pending as the commands read it, without waiting
+    /// the switch in Settings and state.notice_pending, read without waiting
+    switch_on: AtomicBool,
     notice_pending: AtomicBool,
+    /// the worker stopped and that is in the log already
+    worker_gone: AtomicBool,
     http: reqwest::Client,
     /// the same for every event of this run, so worked out once at start
     version: String,
@@ -82,7 +87,13 @@ fn may_send(build_sends: bool, switch_on: bool, notice_pending: bool) -> bool {
 }
 
 fn enabled(app: &AppHandle) -> bool {
-    may_send(build_sends(app), config::usage_stats_on(app), notice_pending(app))
+    app.try_state::<Telemetry>().is_some_and(|telemetry| {
+        may_send(
+            build_sends(app),
+            telemetry.switch_on.load(Ordering::Relaxed),
+            telemetry.notice_pending.load(Ordering::Relaxed),
+        )
+    })
 }
 
 /// An operation of the app that failed. A failed Google request is named by its method and path instead
@@ -134,50 +145,66 @@ fn plain_event(fact: &Fact) -> Option<(&'static str, Vec<(&'static str, &'static
 
 /// What the caller hands to the worker: codes and owned values only, so that it can return at once
 #[derive(Debug, PartialEq)]
-enum Message {
+enum Counted {
     Event { name: String, props: Vec<(String, String)> },
     Failure([(&'static str, &'static str); 4]),
     WindowError([(&'static str, String); 3]),
-    Switch(bool),
-    NoticeAnswered,
+    /// the sending loop woke up: once a UTC day this is a start of the app
+    StartOfDay,
+}
+
+/// What is counted and when it happened: the worker may take it a moment later
+struct Message {
+    at: i64,
+    counted: Counted,
 }
 
 /// None: nothing to count, such as a sign-in that expired
-fn message_of(fact: Fact) -> Option<Message> {
+fn counted_of(fact: Fact) -> Option<Counted> {
     match fact {
-        Fact::Failed(op, error) => error_props(op.code(), error).map(Message::Failure),
-        Fact::GoogleFailed { method, path, error } => error_props(google_op(method, path), error).map(Message::Failure),
+        Fact::Failed(op, error) => error_props(op.code(), error).map(Counted::Failure),
+        Fact::GoogleFailed { method, path, error } => error_props(google_op(method, path), error).map(Counted::Failure),
         Fact::WindowFailed { window, kind, frames } => {
-            Some(Message::WindowError(window_error_props(window, kind, frames).map(|(key, value)| (key, value.to_owned()))))
+            Some(Counted::WindowError(window_error_props(window, kind, frames).map(|(key, value)| (key, value.to_owned()))))
         }
         Fact::SignInStarted | Fact::SignInStep(_) | Fact::SignInOk | Fact::SignInFailed(_) | Fact::WidgetChanged | Fact::AlertShown => {
-            plain_event(&fact).map(|(name, props)| event_message(name, &props))
+            plain_event(&fact).map(|(name, props)| event_of(name, &props))
         }
     }
 }
 
-fn event_message(name: &str, props: &[(&str, &str)]) -> Message {
-    Message::Event {
+fn event_of(name: &str, props: &[(&str, &str)]) -> Counted {
+    Counted::Event {
         name: name.to_owned(),
         props: props.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())).collect(),
     }
 }
 
-/// Hands a message to the worker. A full mailbox or a worker that is gone drops it: counting never makes the app wait
-fn post(mailbox: &mpsc::Sender<Message>, message: Message) {
-    let _ = mailbox.try_send(message);
+fn borrowed<K: AsRef<str>>(props: &[(K, String)]) -> Vec<(&str, &str)> {
+    props.iter().map(|(key, value)| (key.as_ref(), value.as_str())).collect()
 }
 
-fn send_to_worker(app: &AppHandle, message: Message) {
-    if let Some(telemetry) = app.try_state::<Telemetry>() {
-        post(&telemetry.mailbox, message);
+/// Hands a message to the worker. A full mailbox drops it: counting never makes the app wait.
+/// false: the worker is gone
+fn post(mailbox: &mpsc::Sender<Message>, message: Message) -> bool {
+    !matches!(mailbox.try_send(message), Err(TrySendError::Closed(_)))
+}
+
+/// Only what may be counted goes to the worker, with the time it happened
+fn send_to_worker(app: &AppHandle, counted: Counted) {
+    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+    if !enabled(app) {
+        return;
+    }
+    if !post(&telemetry.mailbox, Message { at: now_ms(), counted }) && !telemetry.worker_gone.swap(true, Ordering::Relaxed) {
+        log::warn!("statistics: the worker has stopped, nothing more is counted until the app starts again");
     }
 }
 
 /// Counts a fact. Returns at once: no waiting, no files, nothing for the caller to handle
 pub(crate) fn record(app: &AppHandle, fact: Fact) {
-    if let Some(message) = message_of(fact) {
-        send_to_worker(app, message);
+    if let Some(counted) = counted_of(fact) {
+        send_to_worker(app, counted);
     }
 }
 
@@ -189,7 +216,7 @@ fn sent_by_interface(name: &str) -> bool {
 /// An event a window names. Only the events on the list pass, and never an error or a crash
 pub(crate) fn record_from_interface(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
     if sent_by_interface(name) {
-        send_to_worker(app, event_message(name, props));
+        send_to_worker(app, event_of(name, props));
     }
 }
 
@@ -202,7 +229,7 @@ pub(crate) fn notice_pending(app: &AppHandle) -> bool {
 pub(crate) fn notice_answered(app: &AppHandle) {
     if let Some(telemetry) = app.try_state::<Telemetry>() {
         telemetry.notice_pending.store(false, Ordering::Relaxed);
-        post(&telemetry.mailbox, Message::NoticeAnswered);
+        change_state(app, &telemetry, State::notice_answered);
     }
 }
 
@@ -213,47 +240,42 @@ pub(crate) fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
         Ok(())
     })?;
     if let Some(telemetry) = app.try_state::<Telemetry>() {
+        telemetry.switch_on.store(enabled, Ordering::Relaxed);
         // using the switch answers the notice too
         telemetry.notice_pending.store(false, Ordering::Relaxed);
-        post(&telemetry.mailbox, Message::Switch(enabled));
+        change_state(app, &telemetry, |state| state.switch_set(enabled));
     }
     Ok(())
 }
 
-/// Takes the messages one by one, in the order they came
-async fn work(app: AppHandle, mut mailbox: mpsc::Receiver<Message>) {
-    while let Some(message) = mailbox.recv().await {
+/// A change of the state that is written at once
+fn change_state(app: &AppHandle, telemetry: &Telemetry, change: impl FnOnce(&mut State)) {
+    if let Ok(mut state) = telemetry.state.lock() {
+        change(&mut state);
+        save(app, &state);
+    }
+}
+
+/// Takes the messages one by one, in the order they came, on its own thread: reading and writing files
+/// keeps no thread of the app busy
+fn work(app: AppHandle, mut mailbox: mpsc::Receiver<Message>) {
+    while let Some(message) = mailbox.blocking_recv() {
         handle(&app, message);
     }
 }
 
-fn handle(app: &AppHandle, message: Message) {
-    match message {
-        Message::Event { name, props } => {
-            let props: Vec<(&str, &str)> = props.iter().map(|(key, value)| (key.as_str(), value.as_str())).collect();
-            track(app, &name, &props);
-        }
-        Message::Failure(props) => operation_failed(app, props),
-        Message::WindowError(props) => window_failed(app, &props.each_ref().map(|(key, value)| (*key, value.as_str()))),
-        Message::Switch(enabled) => change_state(app, |state| state.switch_set(enabled)),
-        Message::NoticeAnswered => change_state(app, |state| state.notice_pending = false),
-    }
-}
-
-/// A change of the state that is written at once, with the copy the commands read kept the same
-fn change_state(app: &AppHandle, change: impl FnOnce(&mut State)) {
-    if let Some(telemetry) = app.try_state::<Telemetry>()
-        && let Ok(mut state) = telemetry.state.lock()
-    {
-        change(&mut state);
-        telemetry.notice_pending.store(state.notice_pending, Ordering::Relaxed);
-        save(app, &state);
+fn handle(app: &AppHandle, Message { at, counted }: Message) {
+    match counted {
+        Counted::Event { name, props } => track(app, &name, &borrowed(&props), at),
+        Counted::Failure(props) => operation_failed(app, props, at),
+        Counted::WindowError(props) => window_failed(app, &borrowed(&props), at),
+        Counted::StartOfDay => start_of_day(app, at),
     }
 }
 
 /// Puts an event into the queue. Does nothing in a development build, with the switch off,
 /// or for an event that is not on the list
-fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
+fn track(app: &AppHandle, name: &str, props: &[(&str, &str)], at: i64) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     if !enabled(app) {
         return;
@@ -262,17 +284,17 @@ fn track(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
         log::warn!("statistics: no such event: {name}");
         return;
     };
-    let event = new_event(app, &telemetry, name, props);
+    let event = new_event(app, &telemetry, name, props, at);
     if let Ok(mut state) = telemetry.state.lock() {
         state.push(event);
         save(app, &state);
     }
 }
 
-fn new_event(app: &AppHandle, telemetry: &Telemetry, name: &str, props: Props) -> Event {
+fn new_event(app: &AppHandle, telemetry: &Telemetry, name: &str, props: Props, at: i64) -> Event {
     Event {
         name: name.to_owned(),
-        at: now_ms(),
+        at,
         version: telemetry.version.clone(),
         lang: i18n::current(app).code().to_owned(),
         os: telemetry.os.clone(),
@@ -283,8 +305,8 @@ fn new_event(app: &AppHandle, telemetry: &Telemetry, name: &str, props: Props) -
 
 /// Queues a crash. None: nothing was recorded; Some(true): an event joined the queue, Some(false): only the count
 /// of a waiting one went up
-fn record_crash(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: &[(&str, &str)]) -> Option<bool> {
-    if !may_send(build_sends(app), config::usage_stats_on(app), state.notice_pending) {
+fn record_crash(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: &[(&str, &str)], at: i64) -> Option<bool> {
+    if !enabled(app) {
         return None;
     }
     let props: Vec<(&str, &str)> = props.iter().copied().chain([("count", "1")]).collect();
@@ -292,7 +314,7 @@ fn record_crash(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name:
         log::warn!("statistics: no such event: {name}");
         return None;
     };
-    Some(state.crashed(new_event(app, telemetry, name, props)))
+    Some(state.crashed(new_event(app, telemetry, name, props, at)))
 }
 
 /// A panic, from the panic hook. The event is in telemetry.json before the app ends and goes at the next start
@@ -302,41 +324,41 @@ pub(crate) fn panicked(file: &str, line: u32) {
     // the panic may have come while this very thread held the queue: waiting for it would never end
     let Ok(mut state) = telemetry.state.try_lock() else { return };
     // the app ends right after the hook: the queue is written at once, a raised count too
-    if record_crash(app, &telemetry, &mut state, "panic", &[("place", &panic_place(file, line))]).is_some() {
+    if record_crash(app, &telemetry, &mut state, "panic", &[("place", &panic_place(file, line))], now_ms()).is_some() {
         save(app, &state);
     }
 }
 
 /// An error a window did not handle
-fn window_failed(app: &AppHandle, props: &[(&str, &str)]) {
+fn window_failed(app: &AppHandle, props: &[(&str, &str)], at: i64) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     let Ok(mut state) = telemetry.state.lock() else { return };
     // an error in a loop only raises the count in memory: the next write of the queue keeps it
-    if record_crash(app, &telemetry, &mut state, "window_error", props) == Some(true) {
+    if record_crash(app, &telemetry, &mut state, "window_error", props, at) == Some(true) {
         save(app, &state);
     }
 }
 
 /// An operation failed. The same failure goes once a UTC day
-fn operation_failed(app: &AppHandle, props: [(&'static str, &'static str); 4]) {
+fn operation_failed(app: &AppHandle, props: [(&'static str, &'static str); 4], at: i64) {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     let key = props.map(|(_, value)| value).join(" ");
-    let fresh = enabled(app) && telemetry.state.lock().is_ok_and(|mut state| state.first_today(&key, now_ms()));
+    let fresh = enabled(app) && telemetry.state.lock().is_ok_and(|mut state| state.first_today(&key, at));
     if fresh {
-        track(app, "error", &props);
+        track(app, "error", &props, at);
     }
 }
 
 /// Once a UTC day: the app is in use, and whether the desktop widget is shown
-fn track_start_of_day(app: &AppHandle) {
-    let fresh = enabled(app)
-        && app.state::<Telemetry>().state.lock().is_ok_and(|mut state| state.starts_day(now_ms()));
+fn start_of_day(app: &AppHandle, at: i64) {
+    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+    let fresh = enabled(app) && telemetry.state.lock().is_ok_and(|mut state| state.starts_day(at));
     if !fresh {
         return;
     }
-    track(app, "app_started", &[]);
+    track(app, "app_started", &[], at);
     if config::load_widget(app).visible {
-        track(app, "widget_on", &[]);
+        track(app, "widget_on", &[], at);
     }
 }
 
@@ -358,7 +380,9 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     let _ = APP.set(app.clone());
     let (mailbox, worker) = mpsc::channel(MAILBOX);
     app.manage(Telemetry {
+        switch_on: AtomicBool::new(config::usage_stats_on(app)),
         notice_pending: AtomicBool::new(state.notice_pending),
+        worker_gone: AtomicBool::new(false),
         state: Mutex::new(state),
         mailbox,
         http,
@@ -366,9 +390,12 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         os: os_version(),
         pkg: if store::is_store_build() { "store" } else { "installer" },
     });
-    tauri::async_runtime::spawn(work(app.clone(), worker));
+    let worker_app = app.clone();
+    if let Err(e) = std::thread::Builder::new().name("statistics".into()).spawn(move || work(worker_app, worker)) {
+        log::warn!("statistics: the worker did not start: {e}");
+    }
     if created && first_run {
-        send_to_worker(app, event_message("first_launch", &[]));
+        send_to_worker(app, event_of("first_launch", &[]));
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -376,7 +403,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         let mut failures = 0;
         loop {
             tokio::time::sleep(wait).await;
-            track_start_of_day(&app);
+            send_to_worker(&app, Counted::StartOfDay);
             failures = if flush(&app).await { 0 } else { failures + 1 };
             wait = next_send(failures);
         }
@@ -459,42 +486,69 @@ mod tests {
     fn the_caller_hands_over_codes_and_owned_values_only() {
         let text = Error::Network("dns error: me@gmail.com".into());
         let cases = [
-            (Fact::AlertShown, Some(Message::Event { name: "alert_shown".into(), props: vec![] })),
+            (Fact::AlertShown, Some(Counted::Event { name: "alert_shown".into(), props: vec![] })),
             (
                 Fact::WidgetChanged,
-                Some(Message::Event { name: "settings_changed".into(), props: vec![("key".into(), "widget".into())] }),
+                Some(Counted::Event { name: "settings_changed".into(), props: vec![("key".into(), "widget".into())] }),
             ),
-            (Fact::Failed(Op::DriveUpload, &text), Some(Message::Failure([("op", "drive_upload"), ("kind", "network"), ("status", "none"), ("reason", "none")]))),
+            (Fact::Failed(Op::DriveUpload, &text), Some(Counted::Failure([("op", "drive_upload"), ("kind", "network"), ("status", "none"), ("reason", "none")]))),
             (
                 Fact::GoogleFailed { method: "GET", path: "/tasks/v1/users/@me/lists", error: &text },
-                Some(Message::Failure([("op", "task_lists"), ("kind", "network"), ("status", "none"), ("reason", "none")])),
+                Some(Counted::Failure([("op", "task_lists"), ("kind", "network"), ("status", "none"), ("reason", "none")])),
             ),
             // part of normal use: nothing to hand over
             (Fact::Failed(Op::ReminderSound, &Error::Cancelled), None),
             (
                 Fact::WindowFailed { window: "widget", kind: "TypeError", frames: "index-B1a2.js:1:2" },
-                Some(Message::WindowError([("type", "TypeError".into()), ("window", "widget".into()), ("frames", "index-B1a2.js:1:2".into())])),
+                Some(Counted::WindowError([("type", "TypeError".into()), ("window", "widget".into()), ("frames", "index-B1a2.js:1:2".into())])),
             ),
         ];
         for (fact, expected) in cases {
-            assert_eq!(message_of(fact), expected);
+            assert_eq!(counted_of(fact), expected);
         }
+    }
+
+    #[test]
+    fn what_the_worker_takes_back_from_a_message_is_an_event_on_the_list() {
+        let Some(Counted::WindowError(props)) = counted_of(Fact::WindowFailed { window: "main", kind: "TypeError", frames: "index-B1a2.js:1:2" }) else {
+            panic!("a window error is counted");
+        };
+        let props: Vec<(&str, &str)> = borrowed(&props).into_iter().chain([("count", "1")]).collect();
+        assert!(clean("window_error", &props).is_some());
+        let Some(Counted::Event { name, props }) = counted_of(Fact::SignInStep(SignInStep::CodeReceived)) else {
+            panic!("a sign-in step is an event");
+        };
+        assert_eq!(borrowed(&props), [("step", "code_received")]);
+        assert!(clean(&name, &borrowed(&props)).is_some());
+    }
+
+    fn message() -> Message {
+        Message { at: 1, counted: Counted::StartOfDay }
     }
 
     #[test]
     fn a_full_mailbox_drops_the_message_and_never_makes_the_caller_wait() {
         let (mailbox, mut worker) = tokio::sync::mpsc::channel(2);
-        for _ in 0..3 {
-            post(&mailbox, Message::NoticeAnswered);
-        }
+        let (done, finished) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let taken: Vec<bool> = (0..3).map(|_| post(&mailbox, message())).collect();
+            let _ = done.send(taken);
+        });
+        let taken = finished.recv_timeout(Duration::from_secs(5)).expect("posting returned at once");
+        // a full mailbox is not a stopped worker
+        assert_eq!(taken, [true, true, true]);
         let mut delivered = 0;
         while worker.try_recv().is_ok() {
             delivered += 1;
         }
         assert_eq!(delivered, 2);
-        // the worker is gone: posting still returns at once
+    }
+
+    #[test]
+    fn posting_tells_when_the_worker_is_gone() {
+        let (mailbox, worker) = tokio::sync::mpsc::channel(2);
         drop(worker);
-        post(&mailbox, Message::NoticeAnswered);
+        assert!(!post(&mailbox, message()));
     }
 
     #[test]
