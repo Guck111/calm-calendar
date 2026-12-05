@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { SHARDS } from "./stryker-shard.mjs";
 
 const DETECTED = ["Killed", "Timeout"];
-const UNDETECTED = ["Survived", "NoCoverage"];
+export const UNDETECTED = ["Survived", "NoCoverage"];
 
 export function mutationScore(reports) {
   const statuses = reports.flatMap((report) =>
@@ -14,11 +14,14 @@ export function mutationScore(reports) {
   return valid > 0 ? (detected / valid) * 100 : Number.NaN;
 }
 
-if (process.argv[1]?.endsWith("mutation-score.mjs")) {
-  const folder = process.argv[2];
-  const reports = readdirSync(folder, { recursive: true })
+export const readReports = (folder) =>
+  readdirSync(folder, { recursive: true })
     .filter((file) => file.endsWith("mutation.json"))
     .map((file) => JSON.parse(readFileSync(join(folder, file), "utf8")));
+
+if (process.argv[1]?.endsWith("mutation-score.mjs")) {
+  const folder = process.argv[2];
+  const reports = readReports(folder);
   if (reports.length !== SHARDS.length) {
     console.error(`Expected ${SHARDS.length} Stryker reports in ${folder}, found ${reports.length}`);
     process.exit(1);
