@@ -315,6 +315,7 @@ describe("search", () => {
     expect(await cutAt("Pacific/Kiritimati", allDay)).toEqual(new Date(Date.UTC(2027, 2, 9, 10)));
     expect(await cutAt("Etc/GMT+12", allDay)).toEqual(new Date(2027, 2, 10));
     expect(await cutAt("Pacific/Kiritimati", event({ id: "t", start: { dateTime: "2027-03-10T12:00:00Z" } }))).toEqual(new Date(Date.UTC(2027, 2, 10, 12)));
+    expect(await cutAt("Etc/GMT+12", event({ id: "t", start: { dateTime: "2027-03-10T12:00:00Z" } }))).toEqual(new Date(2027, 2, 10));
   });
 
   it("upcoming results first, nearest first; then past ones, newest first", () => {

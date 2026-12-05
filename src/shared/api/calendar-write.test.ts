@@ -491,6 +491,13 @@ describe("deleting", () => {
     ]);
   });
 
+  it("a series that already ends before the occurrence (trimmed earlier on another device) is not made longer", async () => {
+    const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261104T235959Z"] });
+    google(series);
+    await deleteOccurrence(occurrence(series, "2026-11-11", { guests: [GUEST] }), "following");
+    expect(requests().map(([method]) => method)).toEqual(["GET"]);
+  });
+
   it("a retry of a trim that already went through sends nothing, so guests get no second email", async () => {
     const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] });
     google(series);

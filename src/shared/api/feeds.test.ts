@@ -190,6 +190,13 @@ describe("subscription search", () => {
     expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2025, 5, 1)))).events.map((e) => e.title)).toEqual(["Йога давно", "Йога сейчас"]);
   });
 
+  it("a subscription with more than 2500 matches cuts the search as a Google calendar does", async () => {
+    fetchFeed.mockResolvedValue(ics(...["a", "b", "c", "d"].map((uid) => vevent(uid, "Йога", 1, ["RRULE:FREQ=DAILY"]))));
+    const { events, completeBefore } = await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2026, 10, 10)));
+    expect(events).toHaveLength(2500);
+    expect(completeBefore).toBeInstanceOf(Date);
+  });
+
   it("the app finds up to 2500 matches in a subscription, as in Google", async () => {
     fetchFeed.mockResolvedValue(ics(vevent("daily", "Йога", 1, ["RRULE:FREQ=DAILY;COUNT=60"])));
     expect((await searchEvents(CALENDAR, "йога", new Date(Date.UTC(2026, 10, 10)))).events).toHaveLength(60);

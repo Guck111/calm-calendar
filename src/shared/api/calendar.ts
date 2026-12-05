@@ -336,10 +336,14 @@ const SEARCH_PAGES = 10;
 /** completeBefore: the search stopped with more matches at Google, the ones from this start on may be missing */
 export type Found = { events: CalendarEvent[]; completeBefore?: Date };
 
-const searchOrderStart = (e: CalendarEvent, calendarZone?: string): Date => {
-  if (!e.allDay || !isTimeZone(calendarZone)) return e.start;
-  const midnight = fromZonedParts(e.start.getFullYear(), e.start.getMonth() + 1, e.start.getDate(), 0, 0, 0, calendarZone);
-  return midnight < e.start ? midnight : e.start;
+const searchCompleteBefore = (last: CalendarEvent, calendarZone?: string): Date => {
+  if (!isTimeZone(calendarZone)) return last.start;
+  const s = last.start;
+  const ordered = last.allDay ? fromZonedParts(s.getFullYear(), s.getMonth() + 1, s.getDate(), 0, 0, 0, calendarZone) : s;
+  const day = wallClock(ordered, calendarZone);
+  const dayStart = fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), 0, 0, 0, calendarZone);
+  const firstAllDayLeftOut = new Date(day.getFullYear(), day.getMonth(), day.getDate() + (dayStart < ordered ? 1 : 0));
+  return firstAllDayLeftOut < ordered ? firstAllDayLeftOut : ordered;
 };
 
 /** Search by title, description and location — done by Google, two years in both directions */
@@ -365,7 +369,7 @@ export const searchEvents = async (calendarId: string, query: string, now: Date)
     if (!pageToken) return { events };
   }
   const last = events.at(-1);
-  return { events, completeBefore: last ? searchOrderStart(last, calendarZone) : range.start };
+  return { events, completeBefore: last ? searchCompleteBefore(last, calendarZone) : range.start };
 };
 
 /** Nearest upcoming first, then past ones from newest to oldest */

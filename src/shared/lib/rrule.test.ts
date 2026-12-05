@@ -120,6 +120,23 @@ describe("trimming a series before an occurrence", () => {
     expect(keys(occurrences(rule(lines) as Rule, wed, new Date(2027, 0, 1)))).toEqual(["2026-11-04", "2026-11-11"]);
   });
 
+  it("a rule that already ends before the split is left as it is, not made longer", () => {
+    const split = new Date(2026, 10, 18, 9, 0);
+    expect(truncateBefore(["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261104T235959Z"], split, false)).toEqual([
+      "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261104T235959Z",
+    ]);
+    expect(truncateBefore(["RRULE:FREQ=DAILY;UNTIL=20261105"], new Date(2026, 10, 10), true)).toEqual(["RRULE:FREQ=DAILY;UNTIL=20261105"]);
+    expect(truncateBefore(["RRULE:FREQ=DAILY;UNTIL=20261110"], new Date(2026, 10, 10), true)).toEqual(["RRULE:FREQ=DAILY;UNTIL=20261109"]);
+    expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], new Date(2026, 10, 10), true)).toEqual(["RRULE:FREQ=DAILY;UNTIL=20261109"]);
+    expect(truncateBefore(["RRULE:FREQ=DAILY;UNTIL=20261104T235959"], split, false)).toEqual([
+      `RRULE:FREQ=DAILY;UNTIL=${utcStamp(new Date(2026, 10, 18, 8, 59, 59))}`,
+    ]);
+    const sameSecond = new Date(2026, 10, 18, 9, 0);
+    expect(truncateBefore([`RRULE:FREQ=DAILY;UNTIL=${utcStamp(sameSecond)}`], sameSecond, false)).toEqual([
+      `RRULE:FREQ=DAILY;UNTIL=${utcStamp(new Date(2026, 10, 18, 8, 59, 59))}`,
+    ]);
+  });
+
   it("all-day event: UNTIL is the previous day", () => {
     expect(truncateBefore(["RRULE:FREQ=DAILY;UNTIL=20270101"], new Date(2026, 10, 10), true)).toEqual([
       "RRULE:FREQ=DAILY;UNTIL=20261109",

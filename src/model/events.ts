@@ -107,9 +107,9 @@ const $eventsError = createStore<string | null>(null)
   .on(calendarsFailed, (_, e) => e.message)
   .reset(signOutFx.finally);
 
+export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
 /** A failed action stays through the reloads and refreshes after it, until the next action starts, the bar is
  *  closed or the user moves to another period. Every failure of one action is kept, each once */
-export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
 const $actionErrors = createStore<string[]>([])
   .on(actionFailed, (shown, m) => (shown.includes(m) ? shown : [...shown, m]))
   .on(actionRecovered, (shown, gone) => shown.filter((s) => !gone.includes(s)))

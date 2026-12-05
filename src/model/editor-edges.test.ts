@@ -497,14 +497,19 @@ describe("what follows each action", () => {
     expect(scope.getState($actionError)).toBe(t.errors.deleteCopyFailed("work@x", "offline"));
   });
 
-  it("a deletion where a copy in another account failed tells the other windows: other copies may be gone", async () => {
-    let error: AppError = { kind: "network", message: "offline", account: "work@x" };
-    const scope = fork({ handlers: [[deleteFx, () => Promise.reject(error)]] });
+  it("a failed deletion of a meeting with copies in other accounts tells the other windows: some copies may be gone", async () => {
+    const meeting: EventDraft = { ...base, alsoIn: [{ calendarId: "work@x\u0000primary", id: "w1", own: true }] };
+    const failures: AppError[] = [
+      { kind: "network", message: "offline", account: "work@x" },
+      { kind: "google", message: "404", status: 404 },
+      { kind: "network", message: "offline" },
+    ];
+    const scope = fork({ handlers: [[deleteFx, () => Promise.reject(failures.shift())]] });
+    await allSettled(deleteFx, { scope, params: { draft: meeting, scope: "this" } });
+    await allSettled(deleteFx, { scope, params: { draft: meeting, scope: "this" } });
+    expect(vi.mocked(broadcast).mock.calls).toEqual(Array(2).fill(["events-changed", { from: "main" }]));
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
-    expect(vi.mocked(broadcast).mock.calls).toEqual([["events-changed", { from: "main" }]]);
-    error = { kind: "network", message: "offline" };
-    await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
-    expect(vi.mocked(broadcast)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(broadcast)).toHaveBeenCalledTimes(2);
   });
 
   it("every successful change tells the other windows", async () => {

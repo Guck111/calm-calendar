@@ -75,6 +75,18 @@ export const formatUntil = (dateKey: string, allDay: boolean, zone?: string): st
 
 const isRRule = (line: string) => /^RRULE:/i.test(line);
 
+const DATE_STAMP = /^\d{8}$/;
+const UTC_STAMP = /^\d{8}T\d{6}Z$/;
+const fromUtcStamp = (s: string): Date =>
+  new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(9, 11), +s.slice(11, 13), +s.slice(13, 15)));
+
+const endsBefore = (line: string, split: Date, allDay: boolean): boolean => {
+  const until = String(/[:;]UNTIL=([^;]+)/i.exec(line)?.[1]);
+  return allDay
+    ? DATE_STAMP.test(until) && until < dateStamp(toDateKey(split))
+    : UTC_STAMP.test(until) && fromUtcStamp(until) < split;
+};
+
 const parseRule = (line: string, start: Date, zone?: string): Rule | null => {
   const parts = new Map<string, string>();
   for (const part of line.slice(6).split(";")) {
@@ -230,7 +242,7 @@ export const filterRDates = (
 /** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following" */
 export const truncateBefore = (lines: string[], split: Date, allDay: boolean, zone?: string): string[] =>
   filterRDates(lines, split, "before", zone).map((line) => {
-    if (!isRRule(line)) return line;
+    if (!isRRule(line) || endsBefore(line, split, allDay)) return line;
     const kept = line
       .slice(6)
       .split(";")
