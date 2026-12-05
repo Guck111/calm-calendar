@@ -24,6 +24,10 @@ export type LoadedEvents = {
 
 export const canWrite = (c: Pick<Calendar, "accessRole">): boolean => c.accessRole === "owner" || c.accessRole === "writer";
 
+/** A meeting several accounts were invited to comes once: the copy that can be edited, if there is one */
+export const oneCopyPerMeeting = (events: CalendarEvent[], calendars: Calendar[]): CalendarEvent[] =>
+  mergeSharedMeetings(events, new Set(calendars.filter(canWrite).map((c) => c.id)));
+
 /** Events of the calendars in the range; a meeting several accounts were invited to comes once.
  *  An error only if no calendar answered (offline, sign-in expired) */
 export const loadEvents = async (calendars: Calendar[], range: DateRange): Promise<LoadedEvents> => {
@@ -32,7 +36,7 @@ export const loadEvents = async (calendars: Calendar[], range: DateRange): Promi
   if (calendars.length && errors.length === calendars.length) throw errors[0];
   const all = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
   return {
-    events: mergeSharedMeetings(all, new Set(calendars.filter(canWrite).map((c) => c.id))),
+    events: oneCopyPerMeeting(all, calendars),
     failed: calendars.filter((_, i) => results[i].status === "rejected").map((c) => c.name),
     lost: errors.some((e) => e.kind === "not_signed_in"),
   };

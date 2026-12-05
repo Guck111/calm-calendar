@@ -507,7 +507,7 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
     googleRequest.mock.calls.filter(([account]) => account === "work@x").map(([, method, path, query, body]) => [method, path, query, body]);
 
   it("marking writes the mark to every copy, without emails to guests", async () => {
-    await saveEditedEvent({ ...saved(), remindInQuiet: true });
+    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toBeUndefined();
     expect(toCopies()).toEqual([["PATCH", `${EVENTS}/w1`, quietly, mark("1")]]);
   });
 
@@ -527,13 +527,37 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
     expect(toCopies()).toEqual([]);
   });
 
-  it("a copy that could not be marked does not undo the save: its error comes back, the event was saved once", async () => {
+  it("a copy that could not be marked does not undo the save: its account and error come back, the event was saved once", async () => {
     googleRequest.mockImplementation(async (account: string) => {
       if (account === "work@x") throw { kind: "network", message: "Can't reach Google" };
       return {};
     });
-    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual({ kind: "network", message: "Can't reach Google" });
+    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual({
+      accounts: ["work@x"],
+      errors: [{ kind: "network", message: "Can't reach Google" }],
+    });
     expect(googleRequest.mock.calls.filter(([account]) => account === ME).map(([, method]) => method)).toEqual(["PATCH"]);
+  });
+
+  it("every account whose copy failed is named once, with every error, while the other copies are marked", async () => {
+    const copies = [
+      ...alsoIn,
+      { calendarId: calendarRef("work@x", "team"), id: "t1" },
+      { calendarId: calendarRef("home@x", "primary"), id: "h1" },
+      { calendarId: calendarRef("club@x", "primary"), id: "c1" },
+    ];
+    const offline = { kind: "network", message: "Can't reach Google" };
+    const expired = { kind: "not_signed_in", message: "expired" };
+    googleRequest.mockImplementation(async (account: string) => {
+      if (account === "work@x") throw offline;
+      if (account === "club@x") throw expired;
+      return {};
+    });
+    await expect(saveEditedEvent({ ...saved({ alsoIn: copies }), remindInQuiet: true })).resolves.toEqual({
+      accounts: ["work@x", "club@x"],
+      errors: [offline, offline, expired],
+    });
+    expect(googleRequest.mock.calls.filter(([account]) => account === "home@x").map(([, method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/h1`]]);
   });
 
   it("'this and following' from the first occurrence marks the whole series of every copy", async () => {

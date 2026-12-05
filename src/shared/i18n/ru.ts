@@ -71,6 +71,12 @@ export const ru = {
     calendarsFailed: (names: string) => `Не загрузились календари: ${names}`,
     moveFailed: (message: string) => `Не удалось перенести событие: ${message}`,
     changeFailed: (message: string) => `Не удалось изменить событие: ${message}`,
+    markNotCopied: (accounts: string[], message: string) => {
+      const list = accounts.join(", ");
+      return accounts.length > 1
+        ? `Событие сохранено, но копии в ${list} остались с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: ${message}`
+        : `Событие сохранено, но копия в ${list} осталась с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: ${message}`;
+    },
     deleteFailed: (message: string) => `Не удалось удалить событие: ${message}`,
     noWritableCalendar: "Нет календаря, в который можно записать событие",
     checkDateTime: "Проверьте дату и время",

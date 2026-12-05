@@ -71,6 +71,12 @@ export const uk: Dict = {
     calendarsFailed: (names: string) => `Не завантажилися календарі: ${names}`,
     moveFailed: (message: string) => `Не вдалося перенести подію: ${message}`,
     changeFailed: (message: string) => `Не вдалося змінити подію: ${message}`,
+    markNotCopied: (accounts: string[], message: string) => {
+      const list = accounts.join(", ");
+      return accounts.length > 1
+        ? `Подію збережено, але копії в ${list} лишилися з попередньою позначкою «Нагадувати навіть у режимі „Не турбувати“»: ${message}`
+        : `Подію збережено, але копія в ${list} лишилася з попередньою позначкою «Нагадувати навіть у режимі „Не турбувати“»: ${message}`;
+    },
     deleteFailed: (message: string) => `Не вдалося видалити подію: ${message}`,
     noWritableCalendar: "Немає календаря, в який можна записати подію",
     checkDateTime: "Перевірте дату й час",

@@ -63,6 +63,12 @@ export const ar: Dict = {
     calendarsFailed: (names: string) => `تعذّر تحميل التقويمات: ${names}`,
     moveFailed: (message: string) => `تعذّر نقل الحدث: ${message}`,
     changeFailed: (message: string) => `تعذّر تغيير الحدث: ${message}`,
+    markNotCopied: (accounts: string[], message: string) => {
+      const list = accounts.join(", ");
+      return accounts.length > 1
+        ? `تم حفظ الحدث، لكن نسخه في ${list} احتفظت بالإعداد السابق لـ«التذكير حتى في وضع “ممنوع الإزعاج”»: ${message}`
+        : `تم حفظ الحدث، لكن نسخته في ${list} احتفظت بالإعداد السابق لـ«التذكير حتى في وضع “ممنوع الإزعاج”»: ${message}`;
+    },
     deleteFailed: (message: string) => `تعذّر حذف الحدث: ${message}`,
     noWritableCalendar: "لا يوجد تقويم يمكن إضافة أحداث إليه",
     checkDateTime: "تحقّق من التاريخ والوقت",
