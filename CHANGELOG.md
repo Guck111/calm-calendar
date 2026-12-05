@@ -8,7 +8,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Tasks in the desktop widget and the tray agenda**: the widget shows the tasks due today and the overdue ones under your events, the tray agenda shows the tasks of today, with the overdue ones, and of tomorrow. Tick a task to complete it, or click it to open it in the calendar.
 - **Subtasks**: open a task in the task panel to add a subtask to it, to put it under the task above, or to take a subtask out to the list. Before, subtasks made in Google could only be ticked, edited and deleted.
-- **Remind even in Do not disturb**: a checkbox under the reminder in the form of a timed event. While Windows keeps notifications quiet, the reminders of a marked event open the hard-to-miss alert with its sound. A bell next to the event title in the week, day and schedule views and a line in its card show that the event is marked. With notifications turned off, only the alert a minute before the start opens, where the alert setting allows it. The mark is saved with the event in Google, so it works on every computer with Calm Calendar.
+- **Remind even in Do not disturb**: a checkbox under the reminder in the form of a timed event. While Windows keeps notifications quiet, the reminders of a marked event open the hard-to-miss alert with its sound. A bell next to the event title in the week, day and schedule views and a line in its card show that the event is marked. With notifications turned off, only the alert a minute before the start opens, where the alert setting allows it. The mark is saved with the event in Google, so it works on every computer with Calm Calendar. For a meeting that two of your accounts are invited to, the checkbox marks the event in both, and a mark set in either one shows.
 
 ### Changed
 
@@ -28,6 +28,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - A repeating meeting that two of your accounts are invited to no longer shows and reminds twice after "This and following" is saved from a later event. From such an event the form now saves only that event and says why; the whole series still changes from its first event.
 - When saving, moving or deleting an event fails, the bar above the calendar keeps saying why until your next action or until you close it. Before, the calendar read again right after the failure and the message disappeared at once.
 - Search finds a meeting that two of your accounts are invited to once, as the calendar shows it, and its form shows and changes the Do not disturb mark of both copies. Before, search found it twice, and the form of each copy saw and changed only its own mark.
+- Signing out of an account no longer shows "Couldn't save the task" when Google then refuses a change of a task of that account.
+- When the sign-in of an account expires, or a task is deleted on another device, the task open for editing and its "New subtask" line close. Before, they stayed, and after you signed in again they opened by themselves.
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
 
 ## 0.17.0 — 2026-12-02

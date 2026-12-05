@@ -89,6 +89,19 @@ describe("mock Google Calendar PATCH", () => {
     expect((await event("GET", `${CALENDAR}/${created.id}`)).extendedProperties).toEqual(MERGED);
   });
 
+  it("takes off a hidden property patched to null", async () => {
+    const created = await event("POST", CALENDAR, {
+      summary: "Review",
+      start: { dateTime: "2030-01-09T10:00:00Z" },
+      end: { dateTime: "2030-01-09T10:30:00Z" },
+      extendedProperties: structuredClone(PROPERTIES),
+    });
+
+    await event("PATCH", `${CALENDAR}/${created.id}`, { extendedProperties: { private: { other: null } } });
+
+    expect((await event("GET", `${CALENDAR}/${created.id}`)).extendedProperties).toEqual({ ...PROPERTIES, private: { calmTravelMinutes: "45" } });
+  });
+
   it("keeps the series' hidden properties when one occurrence gets a private property", async () => {
     const series = await event("POST", CALENDAR, {
       summary: "Gym",

@@ -142,11 +142,13 @@ type Props = {
   loading: boolean;
   /** the rule of this occurrence's series can't be changed from here */
   locked?: boolean;
+  /** why the rule is locked, under the field */
+  note?: string;
   onChange: (recurrence: string[]) => void;
 };
 
 /** "Repeat" field: presets from the start date and a custom rule */
-export const RepeatField = ({ draft, loading, locked = false, onChange }: Props) => {
+export const RepeatField = ({ draft, loading, locked = false, note, onChange }: Props) => {
   const [customOpen, setCustomOpen] = useState(false);
   const r = t.repeat;
   const start = draftStart(draft);
@@ -189,6 +191,7 @@ export const RepeatField = ({ draft, loading, locked = false, onChange }: Props)
         </select>
       </label>
       {value === "custom" && rule && <CustomRule rule={rule} start={start} locked={locked} onChange={set} />}
+      {note && <p className={s.note}>{note}</p>}
     </>
   );
 };
