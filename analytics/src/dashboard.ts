@@ -1,11 +1,11 @@
-import type { Cohort, Count, CrashCount, ErrorCount, EventCount, FunnelDay, Share, Stats } from "./queries";
+import type { Cohort, Count, CrashCount, ErrorCount, EventCount, FunnelDay, Share, Stability, Stats } from "./queries";
 import { LIMITS } from "./limits";
 import { type Lang, TEXTS, type Texts } from "./texts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const WINDOWS_11_BUILD = 22000;
 /** events with a card of their own, left out of the list of all events */
-const OWN_CARDS = ["error", "panic", "window_error"];
+const OWN_CARDS = ["error", "panic", "window_error", "stats_off"];
 /** A sign-in from start to end, in the order its events happen */
 const SIGN_IN_STEPS = [
   ["sign_in_started", ""],
@@ -146,21 +146,24 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
     const name = (code: string) => t.details.error?.[code] ?? code;
     const status = { none: "", other: t.errors.otherStatus }[e.status] ?? e.status;
     const reason = { none: "", other: t.errors.otherReason }[e.reason] ?? e.reason;
-    return `${name(e.op)}: ${[name(e.kind), status, reason].filter(Boolean).join(", ")}`;
+    const cause = e.cause === undefined ? t.errors.noCause : e.cause === "none" ? "" : e.cause;
+    return `${name(e.op)}: ${[name(e.kind), status, reason, cause].filter(Boolean).join(", ")}`;
   };
+  const place = (code: string | undefined): string => (code === undefined || code === "none" ? "—" : code === "other" ? t.crashes.otherPlace : code);
   const errors = card(
     t.errors.title,
     table(
-      [t.errors.column, t.times, t.installs, t.errors.versions],
-      stats.errors.map((e) => [errorName(e), e.count, e.installs, e.versions.join(", ")]),
+      [t.errors.column, t.times, t.errors.days, t.installs, t.errors.place, t.errors.versions],
+      stats.errors.map((e) => [errorName(e), e.count, e.days, e.installs, place(e.place), e.versions.join(", ")]),
     ),
     t.errors.note,
   );
 
-  const crashName = ({ name, props }: CrashCount): string => {
+  const crashName = ({ name, props, versions }: CrashCount): string => {
     if (name === "panic") return `${t.crashes.panic}: ${props.place === "other" ? t.crashes.otherPlace : props.place}`;
     const type = props.type === "other" ? t.crashes.otherType : props.type;
-    const frames = props.frames === "none" ? t.crashes.noFrames : props.frames.split(",").join(" ← ");
+    const frames =
+      props.frames === "none" ? t.crashes.noFrames : `node scripts/crash-source.mjs --version ${versions[versions.length - 1]} "${props.frames}"`;
     return `${t.details.window_error?.[props.window] ?? props.window}: ${type}, ${frames}`;
   };
   const crashes = card(
@@ -185,6 +188,53 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
       ],
     ) + (limitReached ? `<p class="alarm">${esc(t.limits.reached)}</p>` : ""),
     t.limits.note,
+  );
+
+  const per100 = (count: number, installs: number): string | number => (installs > 0 ? Math.round((100 * count) / installs) : "—");
+  const stable = (s: Stability) => [
+    s.version,
+    s.installs,
+    percent(s.installs - s.panicked, s.installs),
+    percent(s.installs - s.windowFailed, s.installs),
+    per100(s.errors, s.installs),
+    per100(s.crashes, s.installs),
+  ];
+  const stability = card(
+    t.stability.title,
+    table(
+      [t.stability.version, t.stability.installs, t.stability.withoutPanic, t.stability.withoutWindowError, t.stability.errors, t.stability.crashes],
+      stats.stability.map(stable),
+    ),
+    t.stability.note,
+  );
+  const updates = card(
+    t.updates.title,
+    table(
+      [t.updates.version, t.updates.released, t.updates.updated, t.updates.median],
+      stats.updates.map((u) => [u.version, u.released, u.updated, u.medianDays ?? "—"]),
+    ),
+    t.updates.note,
+  );
+
+  const steps: Record<string, string> = {
+    none: t.statsOff.nothing,
+    launched: t.funnel.launched,
+    started: t.funnel.started,
+    signedIn: t.funnel.signedIn,
+    created: t.funnel.created,
+  };
+  const statsOff = card(
+    t.statsOff.title,
+    table(
+      [t.statsOff.where, t.statsOff.step, t.installs],
+      stats.statsOff.map((s) => [t.details.stats_off?.[s.where] ?? s.where, steps[s.step] ?? s.step, s.installs]),
+    ),
+    t.statsOff.note,
+  );
+  const losses = card(
+    t.losses.title,
+    table([t.losses.reason, t.times, t.losses.days], stats.losses.map((l) => [t.losses.reasons[l.reason] ?? l.reason, l.count, l.days])),
+    t.losses.note,
   );
 
   const launched = sum(stats.funnel, (d) => d.launched);
@@ -219,6 +269,7 @@ ${tile(t.tiles.week, stats.active.week)}
 ${tile(t.tiles.month, stats.active.month)}
 ${tile(t.tiles.launches, launched)}
 ${tile(t.tiles.signedIn, percent(signedIn, launched), t.of(signedIn, launched))}
+${tile(t.tiles.legacy, stats.legacy, t.tiles.legacyNote)}
 </div>
 ${card(t.funnel.title, funnel(stats.funnel), t.funnel.note)}
 ${card(t.daily.title, columns(stats.daily), t.daily.note)}
@@ -242,10 +293,16 @@ ${counts(t.windows, stats.breakdowns.os, windows)}
 </div>
 ${crashes}
 ${errors}
+${stability}
+${updates}
 <div class="grid">
 ${card(t.signInSteps.title, table([t.signInSteps.column, t.times, t.installs], signInSteps), t.signInSteps.note)}
 ${card(t.failures.title, table([t.failures.column, t.times, t.installs], failures.map((e) => [detailName(e), e.count, e.installs])), t.last30)}
 ${card(t.allEvents.title, table([t.allEvents.column, t.times, t.installs], events.filter((e) => !OWN_CARDS.includes(e.name)).map((e) => [eventName(e), e.count, e.installs])), t.last30)}
+</div>
+<div class="grid">
+${statsOff}
+${losses}
 </div>
 ${limits}
 </main>

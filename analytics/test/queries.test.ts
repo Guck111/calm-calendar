@@ -4,7 +4,7 @@ import { loadStats } from "../src/queries";
 import { seed, seedFiveInstalls, TODAY } from "./seed";
 
 beforeEach(async () => {
-  await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM usage")]);
+  await env.DB.batch(["events", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 });
 
 describe("statistics for the dashboard", () => {
@@ -92,6 +92,82 @@ describe("statistics for the dashboard", () => {
       { name: "sign_in_started", detail: "", count: 3, installs: 3 },
     ]);
   });
+
+  it("counts the installs active in the last 30 days that have no first launch on record", async () => {
+    // D updated from a version without statistics; E has a first launch but was last seen in October
+    expect((await loadStats(env.DB, TODAY)).legacy).toBe(1);
+  });
+});
+
+describe("versions", () => {
+  it("measure how stable each version was in the last 30 days, the newest first", async () => {
+    await seed([
+      { install: "a", name: "app_started", day: "2026-11-30", version: "0.17.0" },
+      { install: "a", name: "panic", day: "2026-11-29", props: { place: "src/sync.rs:1", count: "2" }, version: "0.17.0" },
+      { install: "a", name: "error", day: "2026-11-29", props: { op: "events_list", kind: "network", status: "none", reason: "none", count: "3" }, version: "0.17.0" },
+      { install: "a", name: "error", day: "2026-11-28", props: { op: "events_list", kind: "network", status: "none", reason: "none" }, version: "0.17.0" },
+      { install: "b", name: "window_error", day: "2026-11-29", props: { type: "Error", window: "main", frames: "none", count: "1" }, version: "0.17.0" },
+      { install: "c", name: "app_started", day: "2026-11-29", version: "0.17.0" },
+      { install: "d", name: "app_started", day: "2026-11-29", version: "0.9.0" },
+      { install: "e", name: "panic", day: "2026-10-01", props: { place: "src/sync.rs:1", count: "1" }, version: "0.9.0" },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).stability).toEqual([
+      { version: "0.17.0", installs: 3, panicked: 1, windowFailed: 1, errors: 4, crashes: 3 },
+      { version: "0.9.0", installs: 1, panicked: 0, windowFailed: 0, errors: 0, crashes: 0 },
+    ]);
+  });
+
+  it("count the installs that updated to each version and the median days from its first install", async () => {
+    await seed([
+      { install: "a", name: "app_started", day: "2026-11-01", version: "0.16.0" },
+      { install: "a", name: "app_started", day: "2026-11-20", version: "0.17.0" },
+      { install: "b", name: "app_started", day: "2026-11-02", version: "0.16.0" },
+      { install: "b", name: "app_started", day: "2026-11-24", version: "0.17.0" },
+      { install: "b", name: "app_started", day: "2026-11-25", version: "0.17.0" },
+      { install: "c", name: "first_launch", day: "2026-11-18", version: "0.17.0" },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).updates).toEqual([
+      { version: "0.17.0", released: "2026-11-18", updated: 2, medianDays: 4 },
+      { version: "0.16.0", released: "2026-11-01", updated: 0, medianDays: null },
+    ]);
+  });
+});
+
+describe("statistics turned off", () => {
+  it("counts the installs of the last 30 days by where it was turned off and how far each got", async () => {
+    await seed([
+      { install: "x", name: "first_launch", day: "2026-11-20" },
+      { install: "x", name: "stats_off", day: "2026-11-20", props: { where: "settings" } },
+      { install: "y", name: "first_launch", day: "2026-11-21" },
+      { install: "y", name: "sign_in_started", day: "2026-11-21" },
+      { install: "y", name: "sign_in_ok", day: "2026-11-21" },
+      { install: "y", name: "stats_off", day: "2026-11-22", props: { where: "settings" } },
+      { install: "z", name: "stats_off", day: "2026-11-23", props: { where: "notice" } },
+      { install: "w", name: "first_launch", day: "2026-10-01" },
+      { install: "w", name: "stats_off", day: "2026-10-01", props: { where: "settings" } },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).statsOff).toEqual([
+      { where: "notice", step: "none", installs: 1 },
+      { where: "settings", step: "launched", installs: 1 },
+      { where: "settings", step: "signedIn", installs: 1 },
+    ]);
+  });
+});
+
+describe("server losses", () => {
+  it("add up what the server left out in the last 30 days by reason, with the days it happened", async () => {
+    const insert = env.DB.prepare("INSERT INTO rejections (day, reason, count) VALUES (?, ?, ?)");
+    await env.DB.batch([
+      insert.bind(TODAY, "name", 3),
+      insert.bind("2026-11-29", "name", 2),
+      insert.bind("2026-11-29", "day_full", 1),
+      insert.bind("2026-10-01", "lang", 5),
+    ]);
+    expect((await loadStats(env.DB, TODAY)).losses).toEqual([
+      { reason: "name", count: 5, days: 2 },
+      { reason: "day_full", count: 1, days: 1 },
+    ]);
+  });
 });
 
 describe("errors", () => {
@@ -111,8 +187,21 @@ describe("errors", () => {
       { install: "a", name: "app_started", day: "2026-11-30" },
     ]);
     expect((await loadStats(env.DB, TODAY)).errors).toEqual([
-      { ...offline, count: 3, installs: 2, versions: ["0.9.0", "0.17.0"] },
-      { ...rateLimit, count: 3, installs: 1, versions: ["0.17.0"] },
+      { ...offline, count: 3, days: 3, installs: 2, versions: ["0.9.0", "0.17.0"] },
+      { ...rateLimit, count: 3, days: 3, installs: 1, versions: ["0.17.0"] },
+    ]);
+  });
+
+  it("adds up the counts of an error that came with one, and tells errors apart by cause and place", async () => {
+    const denied = { op: "settings_save", kind: "other", status: "none", reason: "none", cause: "os_5", place: "src/config.rs:88" };
+    await seed([
+      error("a", "2026-11-30", { ...denied, count: "4" }, "0.18.0"),
+      error("a", "2026-11-29", { ...denied, count: "2" }, "0.18.0"),
+      error("b", "2026-11-29", { ...denied, place: "src/config.rs:90", count: "1" }, "0.18.0"),
+    ]);
+    expect((await loadStats(env.DB, TODAY)).errors).toEqual([
+      { ...denied, count: 6, days: 2, installs: 1, versions: ["0.18.0"] },
+      { ...denied, place: "src/config.rs:90", count: 1, days: 1, installs: 1, versions: ["0.18.0"] },
     ]);
   });
 });
@@ -170,6 +259,11 @@ describe("edge cases", () => {
     expect(stats.breakdowns.country).toEqual([]);
     expect(stats.events).toEqual([]);
     expect(stats.errors).toEqual([]);
+    expect(stats.legacy).toBe(0);
+    expect(stats.stability).toEqual([]);
+    expect(stats.updates).toEqual([]);
+    expect(stats.statsOff).toEqual([]);
+    expect(stats.losses).toEqual([]);
   });
 
   it("puts the first and the last day of the 7 and 30 day windows on the right side", async () => {

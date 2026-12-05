@@ -190,21 +190,35 @@ describe("dashboard page", () => {
     );
   });
 
-  it("lists errors by what failed and how in plain words, with the versions they came from", async () => {
+  it("lists errors by what failed, how, why and where in plain words, with the versions they came from", async () => {
     const stats = await loadStats(env.DB, TODAY);
     stats.errors = [
-      { op: "events_list", kind: "network", status: "none", reason: "none", count: 5, installs: 2, versions: ["0.9.0", "0.17.0"] },
-      { op: "file_share", kind: "google", status: "403", reason: "rateLimitExceeded", count: 1, installs: 1, versions: ["0.17.0"] },
-      { op: "event_create", kind: "google", status: "other", reason: "other", count: 1, installs: 1, versions: ["0.17.0"] },
+      {
+        op: "events_list",
+        kind: "network",
+        status: "none",
+        reason: "none",
+        cause: "dns",
+        place: "src/google.rs:12",
+        count: 5,
+        days: 3,
+        installs: 2,
+        versions: ["0.9.0", "0.17.0"],
+      },
+      { op: "file_share", kind: "google", status: "403", reason: "rateLimitExceeded", count: 1, days: 1, installs: 1, versions: ["0.17.0"] },
+      { op: "event_create", kind: "google", status: "other", reason: "other", cause: "none", place: "none", count: 1, days: 1, installs: 1, versions: ["0.17.0"] },
+      { op: "settings_save", kind: "other", status: "none", reason: "none", cause: "os_5", place: "other", count: 2, days: 1, installs: 1, versions: ["0.18.0"] },
     ];
     stats.events.push({ name: "error", detail: "events_list, network, none, none", count: 5, installs: 2 });
     const text = cells(renderDashboard(stats, "en"));
     expect(text).toContain(
-      "Errors Last 30 days. The same error counts once a day per install. Only codes come in: what failed, the kind of error, the status and reason codes from Google, never the text of the error. " +
-        "Error Times Installs Versions " +
-        "Loading events: no connection 5 2 0.9.0, 0.17.0 " +
-        "Sharing a file with guests: Google error, 403, rateLimitExceeded 1 1 0.17.0 " +
-        "Creating an event: Google error, another status, another reason 1 1 0.17.0",
+      "Errors Last 30 days. Times adds up how often an error happened, install-days count an install once a day. " +
+        "Only codes come in: what failed, the kind of error, the status and reason codes from Google, the cause and the place in our sources, never the text of the error. " +
+        "Error Times Install-days Installs Place Versions " +
+        "Loading events: no connection, dns 5 3 2 src/google.rs:12 0.9.0, 0.17.0 " +
+        "Sharing a file with guests: Google error, 403, rateLimitExceeded, no cause on record 1 1 1 — 0.17.0 " +
+        "Creating an event: Google error, another status, another reason 1 1 1 — 0.17.0 " +
+        "Saving the settings: another reason, os_5 2 1 1 place unknown 0.18.0",
     );
     expect(text.slice(text.indexOf("All events"))).not.toMatch(/events_list|no connection/);
   });
@@ -233,10 +247,69 @@ describe("dashboard page", () => {
         "Where Times Installs Versions Last seen " +
         "Rust panic: src/sync.rs:214 6 2 0.16.0, 0.17.0 2026-11-30 " +
         "Rust panic: place unknown 1 1 0.17.0 2026-11-29 " +
-        "Desktop widget: TypeError, index-B1a2.js:1:2345 ← index-B1a2.js:1:99 3 1 0.17.0 2026-11-28 " +
+        "Desktop widget: TypeError, node scripts/crash-source.mjs --version 0.17.0 &quot;index-B1a2.js:1:2345,index-B1a2.js:1:99&quot; 3 1 0.17.0 2026-11-28 " +
         "Main window: another type, no stack 1 1 0.17.0 2026-11-27",
     );
     expect(text.slice(text.indexOf("All events"))).not.toContain("src/sync.rs");
+  });
+
+  it("shows how stable each version is: active installs, shares without crashes, errors and crashes per 100 installs", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.stability = [
+      { version: "0.18.0", installs: 40, panicked: 2, windowFailed: 4, errors: 30, crashes: 7 },
+      { version: "0.17.0", installs: 0, panicked: 0, windowFailed: 0, errors: 0, crashes: 0 },
+    ];
+    expect(cells(renderDashboard(stats, "en"))).toContain(
+      "Stability of versions Last 30 days, by the version an install had when it sent the event. " +
+        "Version Active installs Without a Rust panic Without a window error Errors per 100 installs Crashes per 100 installs " +
+        "0.18.0 40 95% 90% 75 18 0.17.0 0 — — — —",
+    );
+  });
+
+  it("shows how many installs updated to each version and how soon", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.updates = [
+      { version: "0.18.0", released: "2026-11-25", updated: 12, medianDays: 1.5 },
+      { version: "0.17.0", released: "2026-11-10", updated: 0, medianDays: null },
+    ];
+    expect(cells(renderDashboard(stats, "en"))).toContain(
+      "Updates Days count from the first day the version was seen on any install. " +
+        "Version First seen Updated installs Median days to update 0.18.0 2026-11-25 12 1.5 0.17.0 2026-11-10 0 —",
+    );
+  });
+
+  it("counts the active installs that updated from a version without statistics", async () => {
+    expect(cells(await page())).toContain("Active without a first launch 1 updated from a version without statistics");
+  });
+
+  it("shows who turned statistics off, where and how far they had got", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.statsOff = [
+      { where: "settings", step: "signedIn", installs: 3 },
+      { where: "notice", step: "none", installs: 2 },
+      { where: "settings", step: "created", installs: 1 },
+    ];
+    stats.events.push({ name: "stats_off", detail: "settings", count: 4, installs: 4 });
+    const text = cells(renderDashboard(stats, "en"));
+    expect(text).toContain(
+      "Statistics turned off Last 30 days. An install that turned it off in the notice after an update sends nothing else. " +
+        "Where Got as far as Installs in Settings Signed in 3 in the notice after an update nothing on record 2 in Settings Created an event 1",
+    );
+    expect(text).not.toContain("Statistics turned off: in Settings");
+  });
+
+  it("shows what the server left out, by reason", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.losses = [
+      { reason: "props", count: 7, days: 3 },
+      { reason: "day_full", count: 1, days: 1 },
+      { reason: "future_reason", count: 1, days: 1 },
+    ];
+    expect(cells(renderDashboard(stats, "en"))).toContain(
+      "Left out by the server Last 30 days of signed batches. An event is counted by the first check it failed; " +
+        "a batch refused whole is counted once a day. Reason Times Days " +
+        "a value not on the list 7 3 the daily limit was reached 1 1 future_reason 1 1",
+    );
   });
 
   it("names every event in plain words instead of its code", async () => {
@@ -382,14 +455,33 @@ describe("dashboard page in Russian", () => {
   it("names errors in Russian", async () => {
     const stats = await loadStats(env.DB, TODAY);
     stats.errors = [
-      { op: "events_list", kind: "network", status: "none", reason: "none", count: 5, installs: 2, versions: ["0.17.0"] },
-      { op: "drive_upload", kind: "google", status: "other", reason: "other", count: 1, installs: 1, versions: ["0.17.0"] },
+      { op: "events_list", kind: "network", status: "none", reason: "none", cause: "dns", place: "src/google.rs:12", count: 5, days: 3, installs: 2, versions: ["0.17.0"] },
+      { op: "drive_upload", kind: "google", status: "other", reason: "other", count: 1, days: 1, installs: 1, versions: ["0.17.0"] },
     ];
     const text = cells(renderDashboard(stats, "ru"));
     expect(text).toContain("Ошибки Последние 30 дней.");
-    expect(text).toContain("Ошибка Раз Установок Версии");
-    expect(text).toContain("Загрузка событий: нет связи 5 2 0.17.0");
-    expect(text).toContain("Загрузка файла в Drive: ошибка Google, другой код ответа, другая причина 1 1 0.17.0");
+    expect(text).toContain("Ошибка Раз Дней установок Установок Место Версии");
+    expect(text).toContain("Загрузка событий: нет связи, dns 5 3 2 src/google.rs:12 0.17.0");
+    expect(text).toContain("Загрузка файла в Drive: ошибка Google, другой код ответа, другая причина, причина не записана 1 1 1 — 0.17.0");
+  });
+
+  it("names the new sections in Russian", async () => {
+    const stats = await loadStats(env.DB, TODAY);
+    stats.stability = [{ version: "0.18.0", installs: 4, panicked: 1, windowFailed: 0, errors: 2, crashes: 1 }];
+    stats.updates = [{ version: "0.18.0", released: "2026-11-25", updated: 3, medianDays: 2 }];
+    stats.statsOff = [{ where: "notice", step: "none", installs: 2 }];
+    stats.losses = [{ reason: "install_full", count: 1, days: 1 }];
+    stats.legacy = 5;
+    const text = cells(renderDashboard(stats, "ru"));
+    expect(text).toContain("Активны без первого запуска 5 обновились с версии без статистики");
+    expect(text).toContain("Стабильность версий");
+    expect(text).toContain("Версия Активных установок Без падения Rust Без ошибки окна Ошибок на 100 установок Падений на 100 установок 0.18.0 4 75% 100% 50 25");
+    expect(text).toContain("Обновления");
+    expect(text).toContain("Версия Впервые замечена Обновились Медиана дней до обновления 0.18.0 2026-11-25 3 2");
+    expect(text).toContain("Выключили статистику");
+    expect(text).toContain("Где Дошли до Установок в карточке после обновления ничего не известно 2");
+    expect(text).toContain("Отброшено сервером");
+    expect(text).toContain("Причина Раз Дней установка превысила свою долю за сутки 1 1");
   });
 
   it("names crashes in Russian", async () => {
