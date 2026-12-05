@@ -48,9 +48,9 @@ export const fr: Dict = {
     calendarsFailed: (names: string) => `Impossible de charger les agendas : ${names}`,
     moveFailed: (message: string) => `Impossible de déplacer l’événement : ${message}`,
     changeFailed: (message: string) => `Impossible de modifier l’événement : ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `L’événement est enregistré, mais ses copies dans ${list} gardent l’ancien réglage « Rappeler même en mode “Ne pas déranger” » : ${message}`
         : `L’événement est enregistré, mais sa copie dans ${list} garde l’ancien réglage « Rappeler même en mode “Ne pas déranger” » : ${message}`;
     },

@@ -227,8 +227,8 @@ describe("same series in two accounts", () => {
       handlers: [[loadSeriesFx, ({ calendarId }: { calendarId: string }) => rules[calendarId].promise]],
     });
     const steps = [
-      allSettled(eventOpened, { scope, params: { ...occurrence, calendarId: "home", key: "home w_20261111" } }),
-      allSettled(eventOpened, { scope, params: { ...occurrence, calendarId: "work", key: "work w_20261111" } }),
+      allSettled(eventOpened, { scope, params: { ...occurrence, calendarId: "home", key: "home\u0000w_20261111" } }),
+      allSettled(eventOpened, { scope, params: { ...occurrence, calendarId: "work", key: "work\u0000w_20261111" } }),
     ];
     rules.home.resolve({ recurrence: ["RRULE:FREQ=DAILY"], start: null });
     await Promise.resolve();

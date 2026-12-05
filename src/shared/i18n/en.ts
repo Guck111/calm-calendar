@@ -46,9 +46,9 @@ export const en: Dict = {
     moveFailed: (message: string) => `Couldn't move the event: ${message}`,
     changeFailed: (message: string) => `Couldn't change the event: ${message}`,
     /** the event is saved, its Do not disturb mark did not reach the copies of the meeting in these accounts */
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `The event is saved, but its copies in ${list} kept the old “Remind even in Do not disturb” setting: ${message}`
         : `The event is saved, but its copy in ${list} kept the old “Remind even in Do not disturb” setting: ${message}`;
     },

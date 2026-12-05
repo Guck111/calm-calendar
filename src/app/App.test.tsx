@@ -292,11 +292,11 @@ describe("messages from other windows", () => {
     show(scope);
     send("tasks-changed", { from: "main" });
     send("tasks-changed", { from: "widget" });
-    send("open-tasks", { key: "list task" });
+    send("open-tasks", { key: "list\u0000task" });
     send("open-tasks", {});
     expect(calls).toEqual([
       ["tasksRequested", undefined],
-      ["taskOpened", "list task"],
+      ["taskOpened", "list\u0000task"],
       // opening a task brings the task panel on screen
       ["tasksPanelRequested", undefined],
       ["tasksPanelRequested", undefined],

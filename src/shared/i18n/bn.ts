@@ -44,9 +44,9 @@ export const bn: Dict = {
     calendarsFailed: (names: string) => `এই ক্যালেন্ডারগুলো লোড হয়নি: ${names}`,
     moveFailed: (message: string) => `ইভেন্টটি সরানো যায়নি: ${message}`,
     changeFailed: (message: string) => `ইভেন্ট বদলানো যায়নি: ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `ইভেন্ট সংরক্ষিত হয়েছে, কিন্তু ${list}-এ থাকা কপিগুলোতে “‘বিরক্ত করবেন না’ মোডেও মনে করিয়ে দিন”-এর আগের সেটিং রয়ে গেছে: ${message}`
         : `ইভেন্ট সংরক্ষিত হয়েছে, কিন্তু ${list}-এ থাকা কপিতে “‘বিরক্ত করবেন না’ মোডেও মনে করিয়ে দিন”-এর আগের সেটিং রয়ে গেছে: ${message}`;
     },

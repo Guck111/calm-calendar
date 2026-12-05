@@ -35,27 +35,30 @@ describe("dictionaries", () => {
     expect(keys(dictOf(l)).sort()).toEqual(keys(ru).sort());
   });
   it.each(LANGS)("%s names every account whose copy kept the old Do not disturb mark, and the error", (l) => {
-    const text = dictOf(l).errors.markNotCopied(["a@x", "b@x"], "Offline");
+    const text = dictOf(l).errors.markNotCopied(["a@x", "b@x"], "Offline", 2);
     expect(text).toContain("a@x, b@x");
     expect(text).toContain("Offline");
   });
 });
 
 describe("a Do not disturb mark that did not reach a copy", () => {
-  it.each(LANGS.filter((l) => l !== "ja" && l !== "zh"))("%s speaks of several copies differently from one", (l) => {
+  it.each(LANGS.filter((l) => l !== "ja" && l !== "zh"))("%s speaks of several copies differently from one, also in one account", (l) => {
     const { markNotCopied } = dictOf(l).errors;
-    expect(markNotCopied(["a@x", "b@x"], "Offline").replace("a@x, b@x", "a@x")).not.toBe(markNotCopied(["a@x"], "Offline"));
+    expect(markNotCopied(["a@x"], "Offline", 2)).not.toBe(markNotCopied(["a@x"], "Offline", 1));
   });
 
   it("speaks of one copy or of several", () => {
-    expect(ru.errors.markNotCopied(["a@x"], "Нет сети")).toBe(
+    expect(ru.errors.markNotCopied(["a@x"], "Нет сети", 1)).toBe(
       "Событие сохранено, но копия в a@x осталась с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: Нет сети",
     );
-    expect(ru.errors.markNotCopied(["a@x", "b@x"], "Нет сети")).toBe(
+    expect(ru.errors.markNotCopied(["a@x"], "Нет сети", 2)).toBe(
+      "Событие сохранено, но копии в a@x остались с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: Нет сети",
+    );
+    expect(ru.errors.markNotCopied(["a@x", "b@x"], "Нет сети", 2)).toBe(
       "Событие сохранено, но копии в a@x, b@x остались с прежней отметкой «Напоминать даже в режиме „Не беспокоить“»: Нет сети",
     );
     setLang("en");
-    expect(t.errors.markNotCopied(["a@x", "b@x"], "Offline")).toBe(
+    expect(t.errors.markNotCopied(["a@x", "b@x"], "Offline", 2)).toBe(
       "The event is saved, but its copies in a@x, b@x kept the old “Remind even in Do not disturb” setting: Offline",
     );
   });

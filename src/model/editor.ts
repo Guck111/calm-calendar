@@ -16,7 +16,7 @@ import {
   saveEditedEvent,
   savedInQuiet,
   withResponse,
-  type CopiesNotMarked,
+  type CopyNotMarked,
   type ResponseStatus,
   type SeriesInfo,
 } from "../shared/api/calendar";
@@ -65,11 +65,21 @@ export const deleteArmed = createEvent();
 type Change = { draft: EventDraft; scope: Scope };
 
 /** done with the copies of the meeting its mark did not reach: the event itself is saved */
-export const saveFx = createEffect<Change, CopiesNotMarked | undefined, AppError>(({ draft, scope }) => saveEditedEvent(draft, scope));
+export const saveFx = createEffect<Change, CopyNotMarked[] | undefined, AppError>(({ draft, scope }) => saveEditedEvent(draft, scope));
 const copiesNotMarked = saveFx.doneData.filterMap((r) => r);
 /** an expired sign-in first: it asks to sign in again */
 const shownError = (errors: AppError[]): AppError => errors.find((e) => e.kind === "not_signed_in") ?? errors[0];
-const markCopyError = copiesNotMarked.map(({ errors }) => shownError(errors));
+const markCopyError = copiesNotMarked.map((failed) => shownError(failed.map((f) => f.error)));
+/** one text per reason, naming the accounts of the copies it stopped; the shown error first */
+const notMarkedText = (failed: CopyNotMarked[]) => {
+  const reasons = new Set([shownError(failed.map((f) => f.error)).message, ...failed.map((f) => f.error.message)]);
+  return [...reasons]
+    .map((message) => {
+      const copies = failed.filter((f) => f.error.message === message);
+      return t.errors.markNotCopied([...new Set(copies.map((c) => c.account))], message, copies.length);
+    })
+    .join(" · ");
+};
 
 /** dragging in the grid: save the new time right away, without the form; for a series — only this occurrence */
 export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: Date }>();
@@ -548,7 +558,7 @@ sample({
 sample({ clock: patchFx.failData, fn: (e) => t.errors.changeFailed(e.message), target: actionFailed });
 sample({
   clock: copiesNotMarked,
-  fn: ({ accounts, errors }) => t.errors.markNotCopied(accounts, shownError(errors).message),
+  fn: notMarkedText,
   target: actionFailed,
 });
 // on delete error the event returns to the screen after reloading
@@ -561,8 +571,8 @@ moveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 for (const [name, fx] of [["save", saveFx], ["delete", deleteFx], ["move", moveFx]] as const) {
   fx.failData.watch((e) => e.kind === "other" && logError(`${name} event failed`, e));
 }
-copiesNotMarked.watch(({ errors }) => {
-  for (const e of errors) if (e.kind === "other") logError("mark of a meeting copy failed", e);
+copiesNotMarked.watch((failed) => {
+  for (const { error } of failed) if (error.kind === "other") logError("mark of a meeting copy failed", error);
 });
 
 // the widget will reload events
