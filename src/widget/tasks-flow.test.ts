@@ -7,7 +7,7 @@ import { broadcast } from "../shared/api/bus";
 import { listAllCalendars, listEvents } from "../shared/api/calendar";
 import { TASK_VISIBILITY_KEY, listDueTasks, listTaskLists, patchTask, type Task, type TaskList } from "../shared/api/tasks";
 import type { AuthStatus } from "../shared/api/types";
-import { $taskError, $tasks, $today, authChanged, minuteTicked, refreshRequested, taskCompleted, tasksRefreshRequested, tasksShown, widgetStarted } from "./model";
+import { $taskError, $tasks, $today, authChanged, minuteTicked, refreshRequested, scheduleShown, taskCompleted, tasksRefreshRequested, widgetStarted } from "./model";
 
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn() }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original()), broadcast: vi.fn() }));
@@ -78,7 +78,7 @@ afterEach(() => {
 
 const started = async () => {
   const scope = fork({ values: [[$today, new Date(2026, 10, 11)]] });
-  await allSettled(tasksShown, { scope });
+  await allSettled(scheduleShown, { scope });
   await allSettled(widgetStarted, { scope });
   return scope;
 };

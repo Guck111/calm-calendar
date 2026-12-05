@@ -14,10 +14,12 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Do not disturb means quiet**: while Windows "Do not disturb" is on, or a presentation or a full-screen game is running, reminders make no sound and the hard-to-miss alert does not open: it goes silently to the notification center with the other reminders (with notifications turned off, it does not come at all). This now also holds during a focus session of Windows 11 and with "Windows sound" chosen.
 - **A note about reminders on the day of an all-day event**: when an all-day event has no reminder in the app, the form now says that reminders on the day itself set on the Google website are not shown. Google does not give them to other apps, so Calm Calendar does not notify them, and choosing a reminder in the form replaces them.
+- **Privacy policy: optional permissions**: the policy now says that each time you sign in, Google's sign-in page again offers the optional permissions you have not granted. Before, it said only that the app asks for them again when you use the feature that needs them.
 
 ### Fixed
 
 - The quick add window notices a sign-in and an added account at once. Before, once it had been opened, it did not notice them until the app was restarted: opened before the sign-in, it went on asking to sign in.
+- The tray agenda notices a sign-in and an added account at once. Before, once it had been opened, it did not notice them until the app was restarted: opened before the sign-in, it went on asking to sign in, and an account added later did not show.
 - A meeting that two of your accounts are invited to is shown once in the desktop widget and the tray agenda, as in the calendar. Before, it was there twice.
 - A meeting that two of your accounts are invited to reminds you once, and the hard-to-miss alert shows it once. Before, each account reminded of it. When the two invitations ask for different reminder times, you are reminded at each of them.
 - Join opens a Google Meet call in the Google account of the event. Before, the browser opened it in its first signed-in Google account, which could be another one.

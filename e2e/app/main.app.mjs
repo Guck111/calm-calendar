@@ -34,9 +34,13 @@ test("quick add creates an event for tomorrow", async () => {
   await input.setValue("tomorrow 6am E2E check 30 min");
   await browser.keys("Enter");
   await browser.waitUntil(async () => (await input.getValue()) === "", { timeoutMsg: "quick add did not clear" });
-  // Day view of tomorrow: D, then the next day
-  await browser.$("main").click();
+  // Day view of tomorrow: T, D, then the next day. Esc takes focus off the quick add line; a click on main
+  // would land on an empty slot or an event and open its form or card. T: the page may have loaded yesterday
+  await browser.keys("Escape");
+  await browser.keys("t");
   await browser.keys("d");
+  // tomorrow can be in this week's view too: only the Day view shows that the keys reached the calendar
+  await waitForText(browser, '[role="tab"][aria-selected="true"]', "Day", 5_000);
   await browser.keys("ArrowRight");
   await waitForText(browser, "main button", "E2E check");
 });

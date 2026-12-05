@@ -60,6 +60,7 @@ const show = async ({
 } = {}) => {
   const loads = vi.fn();
   const taskReads = vi.fn();
+  const eventReads = vi.fn();
   const scope: Scope = fork({
     handlers: [
       [
@@ -75,8 +76,8 @@ const show = async ({
           return Promise.resolve(calendars);
         },
       ],
-      [fetchUpcomingFx, async () => []],
-      [fetchMonthFx, async ({ month }: { month: Date }) => ({ month, events: [] })],
+      [fetchUpcomingFx, async () => (eventReads(), [])],
+      [fetchMonthFx, async ({ month }: { month: Date }) => (eventReads(), { month, events: [] })],
       [fetchTasksFx, async () => (taskReads(), [])],
     ] as never,
   });
@@ -86,7 +87,7 @@ const show = async ({
     </Provider>,
   );
   await flush();
-  return { scope, loads, taskReads };
+  return { scope, loads, taskReads, eventReads };
 };
 
 const line = () => screen.getByRole("textbox", { name: "Quick add an event" }) as HTMLInputElement;
@@ -198,6 +199,17 @@ describe("quick add window", () => {
     });
     await flush();
     expect(taskReads).not.toHaveBeenCalled();
+  });
+
+  it("reads no events, which it does not show: neither when it opens, nor on a show, nor after a sign-in", async () => {
+    const { loads, eventReads } = await show();
+    await act(async () => {
+      mocks.listeners.get("quick-shown")?.();
+      mocks.listeners.get("auth-changed")?.();
+    });
+    await flush();
+    expect(loads.mock.calls.length).toBeGreaterThan(1);
+    expect(eventReads).not.toHaveBeenCalled();
   });
 
   it("Esc hides the window; in a browser there is nothing to hide", async () => {
