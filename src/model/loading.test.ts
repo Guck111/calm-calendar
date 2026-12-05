@@ -282,6 +282,16 @@ describe("an action error in the bar", () => {
     expect(scope.getState($actionError)).toBeNull();
   });
 
+  it("keeps every failure of one action, each once, and only the failures of the next one after it starts", async () => {
+    const scope = await signedInScope();
+    await allSettled(actionFailed, { scope, params: "Couldn't share the file" });
+    await allSettled(actionFailed, { scope, params: "Couldn't share the file" });
+    expect(scope.getState($actionError)).toBe("Couldn't delete the event · Couldn't share the file");
+    await allSettled(actionStarted, { scope });
+    await allSettled(actionFailed, { scope, params: "Couldn't move the event" });
+    expect(scope.getState($actionError)).toBe("Couldn't move the event");
+  });
+
   it("goes when it is closed", async () => {
     const scope = await signedInScope();
     await allSettled(actionErrorClosed, { scope });

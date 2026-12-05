@@ -450,7 +450,8 @@ describe("what follows each action", () => {
     await allSettled(patchFx, { scope, params: { draft: { ...base, id: "e1" }, patch: { colorId: "1" } } });
     expect(scope.getState($actionError)).toBe(t.errors.changeFailed("p"));
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($actionError)).toBe(t.errors.deleteFailed("d"));
+    // a deletion sent after the Undo bar is not a new action of the person: its failure joins the shown one
+    expect(scope.getState($actionError)).toBe(`${t.errors.changeFailed("p")} · ${t.errors.deleteFailed("d")}`);
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     await allSettled(rsvpFx, { scope, params: { event: ev(), status: "declined" } });
     expect(reloads).toHaveBeenCalledTimes(5);

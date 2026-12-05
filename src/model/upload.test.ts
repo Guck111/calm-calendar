@@ -7,6 +7,7 @@ import type { Attachment, EventDraft } from "../shared/api/types";
 import { MAX_ATTACHMENTS } from "../shared/lib/attachments";
 import { $draft, draftChanged, draftOpened, editCancelled, editorClosed, saveFx } from "./editor";
 import { $actionError } from "./events";
+import { t } from "../shared/i18n";
 import {
   $askShare,
   $uploadError,
@@ -204,6 +205,20 @@ describe("guests and an uploaded file", () => {
     await allSettled(shareAnswered, { scope, params: true });
     expect(sent.shared).toHaveLength(1);
     expect(scope.getState($actionError)).toContain("the mark did not reach work@x");
+  });
+
+  it("a save whose mark did not reach a copy and whose file could not be shared says both", async () => {
+    const { scope } = await form(draft({ guests }), [
+      [saveFx, async () => ({ kind: "google", message: "the mark did not reach work@x" })],
+      [shareFx, async () => Promise.reject({ kind: "google", message: "Google returned error 403" })],
+    ]);
+    await allSettled(uploadClicked, { scope });
+    await allSettled(saveRequested, { scope });
+    await allSettled(shareAnswered, { scope, params: true });
+    expect(scope.getState($actionError)?.split(" · ")).toEqual([
+      t.errors.changeFailed("the mark did not reach work@x"),
+      t.editor.shareFailed("Google returned error 403"),
+    ]);
   });
 
   it("\"no\" saves and shares nothing", async () => {
