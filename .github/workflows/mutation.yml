@@ -42,6 +42,8 @@ jobs:
       INCREMENTAL_FILE: reports/stryker-incremental-${{ matrix.shard }}.json
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -69,6 +71,15 @@ jobs:
       - if: hashFiles(env.INCREMENTAL_FILE) == '' && hashFiles('reports/stryker-incremental.json') != ''
         shell: bash
         run: mv reports/stryker-incremental.json "$INCREMENTAL_FILE"
+
+      # Stryker reuses a static mutant that survived even when a new test kills it: a static mutant has no covering test,
+      # so a new test never counts as covering it. Static survivors of the files in the pull request are tested again
+      - name: Forget static survivors of the changed files
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          git -c core.quotePath=false diff --unified=0 "origin/${{ github.base_ref }}...HEAD" -- src > pr.diff
+          node scripts/forget-static-survivors.mjs "$INCREMENTAL_FILE" pr.diff
 
       - name: Mutation tests (TypeScript)
         shell: bash
