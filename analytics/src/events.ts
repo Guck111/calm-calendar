@@ -88,7 +88,7 @@ export interface EventRow {
   propsJson: string;
 }
 
-/** Why an event was left out: the first check it failed */
+/** Why an event was left out: the first check it failed. An item of the list that is not an object counts as name */
 export type Rejection = "name" | "at" | "at_old" | "at_ahead" | "version" | "lang" | "os" | "pkg" | "props";
 
 export interface Batch {

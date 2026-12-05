@@ -4,18 +4,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { EVENTS, OPTIONAL, retentionCutoff } from "../src/events";
 import worker from "../src/index";
 import { verifySignature } from "../src/signature";
+import { DAY_MS, event, INSTALL, NOW, type Row } from "./batch";
 import crashValues from "./crash-values.json";
 import { sign, TEST_KEY } from "./sign";
-
-const INSTALL = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b";
-const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-type Row = Record<string, unknown>;
-
-function event(over: Row = {}): Row {
-  return { name: "app_started", at: NOW - 1000, version: "0.16.0", lang: "ru", os: "10.0.26100", pkg: "store", ...over };
-}
 
 type Init = {
   method?: string;

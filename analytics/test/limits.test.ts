@@ -3,11 +3,10 @@ import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { LIMITS } from "../src/limits";
+import { INSTALL, NOW } from "./batch";
 import { sign, TEST_KEY } from "./sign";
 
-const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
 const TODAY = "2026-11-30";
-const INSTALL = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b";
 const OTHER = "7a1d2c3b-4e5f-4a6b-9c8d-0e1f2a3b4c5d";
 
 const events = (count: number, from = 1) =>

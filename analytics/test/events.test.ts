@@ -1,19 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseBatch } from "../src/events";
-
-const INSTALL = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b";
-const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const event = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
-  name: "app_started",
-  at: NOW - 1000,
-  version: "0.16.0",
-  lang: "ru",
-  os: "10.0.26100",
-  pkg: "store",
-  ...over,
-});
+import { DAY_MS, event, INSTALL, NOW } from "./batch";
 
 describe("parseBatch", () => {
   it("counts every event it leaves out by the first check it failed", () => {
@@ -40,6 +27,12 @@ describe("parseBatch", () => {
     );
     expect(batch?.events.map((e) => e.name)).toEqual(["app_started"]);
     expect(batch?.rejected).toEqual({ name: 3, at: 1, at_old: 2, at_ahead: 1, version: 1, lang: 1, os: 1, pkg: 1, props: 1 });
+  });
+
+  it("counts an event that fails several checks by the earliest of them", () => {
+    const broken = Object.entries({ at: "yesterday", version: "1.0", lang: "russian", os: "Windows 11", pkg: "zip", props: { via: "x" } });
+    const events = broken.map((_, i) => event({ name: "event_created", ...Object.fromEntries(broken.slice(i)) }));
+    expect(parseBatch({ installId: INSTALL, events }, NOW)?.rejected).toEqual({ at: 1, version: 1, lang: 1, os: 1, pkg: 1, props: 1 });
   });
 
   it("has nothing to count when every event passes", () => {
