@@ -89,27 +89,43 @@ describe("real request handlers", () => {
 
   it("a copy of the meeting the save could not mark comes from the calendar API to the bar and, when unexpected, to the log", async () => {
     const offline = { kind: "network", message: "Can't reach Google" } as const;
-    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ accounts: ["work@x"], errors: [offline] });
+    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce([{ account: "work@x", error: offline }]);
     const scope = fork();
     const session = watch(scope, sessionLost);
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google"));
+    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google", 1));
     expect(vi.mocked(logError)).not.toHaveBeenCalled();
 
     const odd = { kind: "other", message: "Bad body" } as const;
     const expired = { kind: "not_signed_in", message: "expired" } as const;
-    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ accounts: ["work@x", "team@x"], errors: [offline, odd] });
+    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce([{ account: "work@x", error: offline }, { account: "team@x", error: odd }]);
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
-    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x", "team@x"], "Can't reach Google"));
+    expect(scope.getState($actionError)?.split(" · ")).toEqual([
+      t.errors.markNotCopied(["work@x"], "Can't reach Google", 1),
+      t.errors.markNotCopied(["team@x"], "Bad body", 1),
+    ]);
     expect(vi.mocked(logError).mock.calls).toEqual([["mark of a meeting copy failed", odd]]);
     expect(session).not.toHaveBeenCalled();
 
     // an expired sign-in behind another error still asks to sign in again
     const bar = watch(scope, actionFailed);
-    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce({ accounts: ["work@x", "team@x"], errors: [offline, expired] });
+    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce([{ account: "work@x", error: offline }, { account: "team@x", error: expired }]);
     await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
     expect(session).toHaveBeenCalledTimes(1);
-    expect(bar).toHaveBeenCalledWith(t.errors.markNotCopied(["work@x", "team@x"], "expired"));
+    expect(bar).toHaveBeenCalledWith(
+      `${t.errors.markNotCopied(["team@x"], "expired", 1)} · ${t.errors.markNotCopied(["work@x"], "Can't reach Google", 1)}`,
+    );
+  });
+
+  it("two copies in one account that kept the old mark are named as copies, the account once", async () => {
+    const offline = { kind: "network", message: "Can't reach Google" } as const;
+    vi.mocked(api.saveEditedEvent).mockResolvedValueOnce([
+      { account: "work@x", error: offline },
+      { account: "work@x", error: offline },
+    ]);
+    const scope = fork();
+    await allSettled(saveFx, { scope, params: { draft: base, scope: "this" } });
+    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google", 2));
   });
 });
 
@@ -264,7 +280,7 @@ describe("the card and the form", () => {
   });
 
   it("a save whose mark did not reach another copy of the meeting closes the form, says why in the bar and reads the calendar again", async () => {
-    const copyFailed = { accounts: ["work@x"], errors: [{ kind: "network", message: "Can't reach Google" }] };
+    const copyFailed = [{ account: "work@x", error: { kind: "network", message: "Can't reach Google" } }];
     const scope = fork({ handlers: handlers([[saveFx, async () => copyFailed]]) });
     const reloads = watch(scope, reloadRequested);
     await allSettled(eventOpened, { scope, params: ev() });
@@ -272,10 +288,10 @@ describe("the card and the form", () => {
     await allSettled(saveClicked, { scope });
     expect(scope.getState($editorError)).toBeNull();
     expect(scope.getState($opened)).toBeNull();
-    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google"));
+    expect(scope.getState($actionError)).toBe(t.errors.markNotCopied(["work@x"], "Can't reach Google", 1));
     expect(reloads).toHaveBeenCalledTimes(1);
 
-    const lost = fork({ handlers: handlers([[saveFx, async () => ({ accounts: ["work@x"], errors: [{ kind: "not_signed_in", message: "expired" }] })]]) });
+    const lost = fork({ handlers: handlers([[saveFx, async () => [{ account: "work@x", error: { kind: "not_signed_in", message: "expired" } }]]]) });
     const session = watch(lost, sessionLost);
     await allSettled(saveFx, { scope: lost, params: { draft: base, scope: "this" } });
     expect(session).toHaveBeenCalledTimes(1);

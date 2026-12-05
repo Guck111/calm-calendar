@@ -48,9 +48,9 @@ export const de: Dict = {
     calendarsFailed: (names: string) => `Kalender konnten nicht geladen werden: ${names}`,
     moveFailed: (message: string) => `Termin konnte nicht verschoben werden: ${message}`,
     changeFailed: (message: string) => `Termin konnte nicht geändert werden: ${message}`,
-    markNotCopied: (accounts: string[], message: string) => {
+    markNotCopied: (accounts: string[], message: string, copies: number) => {
       const list = accounts.join(", ");
-      return accounts.length > 1
+      return copies > 1
         ? `Der Termin ist gespeichert, aber seine Kopien in ${list} haben die alte Einstellung „Auch bei ‚Nicht stören‘ erinnern“ behalten: ${message}`
         : `Der Termin ist gespeichert, aber seine Kopie in ${list} hat die alte Einstellung „Auch bei ‚Nicht stören‘ erinnern“ behalten: ${message}`;
     },
