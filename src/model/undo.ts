@@ -7,12 +7,12 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 import { $accounts, $activeAccounts, $signOutHeld, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
-import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
+import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
 import { deletedCopies, moveEvent, occurrenceStart, splitRef } from "../shared/api/calendar";
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
-import { $events, actionFailed, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
+import { $events, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
 export const UNDO_MS = 8000;
@@ -283,6 +283,26 @@ sample({
     journal.some((c) => keyOf(c) === keyOf(params)) && !left.some((c) => keyOf(c) === keyOf(params)),
   fn: ({ left }, { params }) => [...left, params],
   target: $leftoverDeletes,
+});
+
+/** the bar's message of each deletion whose last attempt failed */
+const $deleteFailures = createStore<Record<string, string>>({})
+  .on(deleteFx.fail, (failures, { params, error }) => ({ ...failures, [keyOf(params)]: deleteFailure(error) }));
+const failedDeleteWentThrough = sample({
+  clock: deleteFx.done,
+  source: $deleteFailures,
+  filter: (failures, { params }) => keyOf(params) in failures,
+  fn: (failures, { params }) => ({ key: keyOf(params), failures }),
+});
+$deleteFailures.on(failedDeleteWentThrough, (failures, { key }) =>
+  Object.fromEntries(Object.entries(failures).filter(([k]) => k !== key)),
+);
+// the message stays while another deletion still fails with the same words
+sample({
+  clock: failedDeleteWentThrough,
+  filter: ({ key, failures }) => !Object.entries(failures).some(([k, m]) => k !== key && m === failures[key]),
+  fn: ({ key, failures }) => failures[key],
+  target: actionRecovered,
 });
 
 // Signing out of an account while the "Deleted" bar is visible: first the deletion goes to Google, then the sign-out

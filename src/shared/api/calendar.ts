@@ -787,7 +787,7 @@ const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string
   const split = instant(draft.originalStart, zone);
   const first = instant(master.start, zone);
   if (!split || !first || split <= first) return deleteEvent(calendarId, master.id, query);
-  await api(calendarId, "PATCH", one(master.id), undefined, {
+  await api(calendarId, "PATCH", one(master.id), query, {
     recurrence: truncateBefore(master.recurrence ?? [], split, Boolean(master.start?.date), zone),
   });
 };

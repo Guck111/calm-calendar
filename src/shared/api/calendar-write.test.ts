@@ -441,18 +441,27 @@ describe("deleting", () => {
     ]);
   });
 
-  it("from the first occurrence on, the whole series is deleted", async () => {
+  it("from the first occurrence on, the whole series is deleted, guests get a cancellation", async () => {
     const series = master();
     google(series);
     await deleteOccurrence(occurrence(series, "2026-11-04"), "following");
-    expect(requests().at(-1)?.slice(0, 2)).toEqual(["DELETE", `${EVENTS}/s`]);
+    await deleteOccurrence(occurrence(series, "2026-11-04", { guests: [GUEST] }), "following");
+    expect(requests().filter(([method]) => method === "DELETE")).toEqual([
+      ["DELETE", `${EVENTS}/s`, undefined, undefined],
+      ["DELETE", `${EVENTS}/s`, { sendUpdates: "all" }, undefined],
+    ]);
   });
 
-  it("from a later occurrence on, the series is trimmed", async () => {
+  it("from a later occurrence on, the series is trimmed, guests are told", async () => {
     const series = master();
     google(series);
     await deleteOccurrence(occurrence(series, "2026-11-11"), "following");
-    expect(requests().at(-1)).toEqual(["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] }]);
+    await deleteOccurrence(occurrence(series, "2026-11-11", { guests: [GUEST] }), "following");
+    const trimmed = { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] };
+    expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+      ["PATCH", `${EVENTS}/s`, undefined, trimmed],
+      ["PATCH", `${EVENTS}/s`, { sendUpdates: "all" }, trimmed],
+    ]);
   });
 });
 
@@ -496,12 +505,21 @@ describe("deleting a meeting two accounts are invited to", () => {
     ]);
   });
 
-  it("from the first occurrence on, the whole series of every copy is deleted", async () => {
+  it("from the first occurrence on, the whole series of every copy is deleted; the organizer's copy tells its guests", async () => {
     twoSeries();
-    await deleteOccurrence(occurrence(master(), "2026-11-04", { alsoIn: [copy] }), "following");
-    expect(sent().filter(([, method]) => method === "DELETE").map((r) => r.slice(0, 3))).toEqual([
-      [ME, "DELETE", `${EVENTS}/s`],
-      [WORK, "DELETE", `${EVENTS}/ws`],
+    await deleteOccurrence(occurrence(master(), "2026-11-04", { alsoIn: [{ ...copy, notifiesGuests: true }] }), "following");
+    expect(sent().filter(([, method]) => method === "DELETE")).toEqual([
+      [ME, "DELETE", `${EVENTS}/s`, undefined],
+      [WORK, "DELETE", `${EVENTS}/ws`, { sendUpdates: "all" }],
+    ]);
+  });
+
+  it("from a later occurrence on, the organizer's copy tells its guests about the trim", async () => {
+    twoSeries();
+    await deleteOccurrence(occurrence(master(), "2026-11-11", { alsoIn: [{ ...copy, notifiesGuests: true }] }), "following");
+    expect(sent().filter(([, method]) => method === "PATCH")).toEqual([
+      [ME, "PATCH", `${EVENTS}/s`, undefined],
+      [WORK, "PATCH", `${EVENTS}/ws`, { sendUpdates: "all" }],
     ]);
   });
 

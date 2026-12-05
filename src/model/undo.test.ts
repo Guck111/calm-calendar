@@ -410,6 +410,43 @@ describe("deletion is not lost", () => {
     expect(scope.getState($deleteJournal)).toEqual([]);
   });
 
+  it("a resent deletion that goes through takes its failure out of the bar, once no other deletion failed the same way", async () => {
+    const work = "work@example.com";
+    const offline: AppError = { kind: "network", message: "Can't reach Google" };
+    const sharedLunch = { ...lunch, alsoIn: [{ calendarId: `${work}\u0000primary`, id: "w2", own: true as const }] };
+    let online = false;
+    let workSignedIn = false;
+    const accounts = () => [
+      { email: "me@example.com", signedIn: true, features: [] },
+      { email: work, signedIn: workSignedIn, features: [] },
+    ];
+    const scope = fork({
+      values: [[$events, [dentist, sharedLunch]]],
+      handlers: [
+        [deleteFx, () => (online ? undefined : Promise.reject(offline))],
+        [persistDeleteFx, () => undefined],
+        [undoTimerFx, () => -1],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: accounts() })],
+      ],
+    });
+    await remove(scope, dentist);
+    await remove(scope, sharedLunch);
+    await allSettled(undoDismissed, { scope });
+    const moveFailed = t.errors.moveFailed("409");
+    await allSettled(actionFailed, { scope, params: moveFailed });
+    const deleteFailed = t.errors.deleteFailed(offline.message);
+    expect(scope.getState($actionError)).toBe(`${deleteFailed} · ${moveFailed}`);
+    online = true;
+    // the lunch waits for its copy's account: its deletion still failed the same way
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($actionError)).toBe(`${deleteFailed} · ${moveFailed}`);
+    workSignedIn = true;
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($deleteJournal)).toEqual([]);
+    expect(scope.getState($actionError)).toBe(moveFailed);
+  });
+
   it("a copy in an account removed from the app does not hold the deletion back: the rest is sent", async () => {
     const deleted: Deleted[] = [];
     const copies = [

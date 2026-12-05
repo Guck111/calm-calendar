@@ -3,7 +3,7 @@ import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope }
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import { broadcast } from "../shared/api/bus";
-import type { CalendarEvent, EventDraft } from "../shared/api/types";
+import type { AppError, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { sessionLost } from "./auth";
@@ -479,6 +479,16 @@ describe("what follows each action", () => {
     const scope = fork({ handlers: [[deleteFx, () => Promise.reject({ kind: "network", message: "offline", account: "work@x" })]] });
     await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
     expect(scope.getState($actionError)).toBe(t.errors.deleteCopyFailed("work@x", "offline"));
+  });
+
+  it("a deletion where only a copy in another account failed tells the other windows: the rest is gone", async () => {
+    let error: AppError = { kind: "network", message: "offline", account: "work@x" };
+    const scope = fork({ handlers: [[deleteFx, () => Promise.reject(error)]] });
+    await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
+    expect(vi.mocked(broadcast).mock.calls).toEqual([["events-changed", { from: "main" }]]);
+    error = { kind: "network", message: "offline" };
+    await allSettled(deleteFx, { scope, params: { draft: base, scope: "this" } });
+    expect(vi.mocked(broadcast)).toHaveBeenCalledTimes(1);
   });
 
   it("every successful change tells the other windows", async () => {

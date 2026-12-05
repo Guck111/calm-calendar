@@ -49,6 +49,15 @@ describe("events of several calendars", () => {
     expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "own", id: "own copy", own: true }]);
   });
 
+  it("leave out the copy of a calendar that did not answer: deleting the meeting does not reach it", async () => {
+    events.mockImplementation(async (id) => {
+      if (id === "own") throw error("network");
+      return [ev("shown copy", id, "a@x", { iCalUID: "meeting" })];
+    });
+    const loaded = await loadEvents([cal("shown", "a@x"), cal("own", "b@x", { owned: true })], range);
+    expect(loaded.events).toEqual([ev("shown copy", "shown", "a@x", { iCalUID: "meeting" })]);
+  });
+
   it("keep the calendars that answered and name the ones that did not", async () => {
     events.mockImplementation(async (id) => {
       if (id === "team") throw error("network");
