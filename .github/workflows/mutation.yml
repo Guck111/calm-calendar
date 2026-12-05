@@ -101,9 +101,9 @@ jobs:
       - run: node scripts/mutation-score.mjs reports
 
       - name: No surviving mutant in the changed lines
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.ts-shard.result == 'success' }}
         run: |
-          git diff --unified=0 "origin/${{ github.base_ref }}...HEAD" -- src > pr.diff
+          git -c core.quotePath=false diff --unified=0 "origin/${{ github.base_ref }}...HEAD" -- src > pr.diff
           node scripts/mutants-in-diff.mjs reports pr.diff
 
   # Rust builds once per mutant: too slow for every push to main.

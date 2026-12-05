@@ -55,6 +55,22 @@ describe("changed lines", () => {
     );
   });
 
+  it("keeps a file name with a space and drops the hunks of a file name it cannot read", () => {
+    const diff = `diff --git a/src/sp ace.ts b/src/sp ace.ts
+--- a/src/sp ace.ts
++++ b/src/sp ace.ts\t
+@@ -1 +1 @@
++x
+diff --git "a/src/\\321\\217.ts" "b/src/\\321\\217.ts"
+--- "a/src/\\321\\217.ts"
++++ "b/src/\\321\\217.ts"
+@@ -50 +50 @@
++y
+`;
+
+    expect(changedLines(diff)).toEqual(new Map([["src/sp ace.ts", new Set([1])]]));
+  });
+
   it("reads a diff with Windows line ends the same way", () => {
     expect(changedLines(DIFF.replaceAll("\n", "\r\n"))).toEqual(changedLines(DIFF));
   });

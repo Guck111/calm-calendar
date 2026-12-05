@@ -5,10 +5,11 @@ export function changedLines(diff) {
   const changed = new Map();
   let lines;
   for (const row of diff.split(/\r?\n/)) {
-    const file = row.match(/^\+\+\+ (?:b\/(.+)|\/dev\/null)$/);
+    if (row.startsWith("diff --git ")) lines = undefined;
+    const file = row.match(/^\+\+\+ b\/(.+?)\t?$/);
     if (file) {
-      lines = file[1] ? new Set() : undefined;
-      if (lines) changed.set(file[1], lines);
+      lines = new Set();
+      changed.set(file[1], lines);
       continue;
     }
     const hunk = row.match(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/);
