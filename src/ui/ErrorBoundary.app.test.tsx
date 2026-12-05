@@ -9,7 +9,7 @@ const openLogsFolder = vi.hoisted(() => vi.fn(async () => {}));
 const reportCrash = vi.hoisted(() => vi.fn());
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), inTauri: true }));
 vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn(), openLogsFolder }));
-vi.mock("../shared/telemetry", () => ({ reportCrash }));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), reportCrash }));
 
 const Broken = (): never => {
   throw new Error("boom");

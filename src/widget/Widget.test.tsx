@@ -35,7 +35,7 @@ const mocks = vi.hoisted(() => ({
   startDragging: vi.fn(async () => {}),
 }));
 const track = vi.hoisted(() => vi.fn());
-vi.mock("../shared/telemetry", () => ({ track }));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {

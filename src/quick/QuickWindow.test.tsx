@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   openMain: vi.fn((_date?: string) => {}),
   broadcast: vi.fn((_name: string, _payload?: unknown) => {}),
   invoke: vi.fn(async (_cmd: string) => undefined),
+  track: vi.fn((_name: string, _props?: object) => {}),
   saveEvent: vi.fn(async (_draft: object) => {}),
   listeners: new Map<string, () => void>(),
 }));
@@ -30,6 +31,7 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
 vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
 
 const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
@@ -130,7 +132,7 @@ describe("quick add window", () => {
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: MINE, title: "Gym" }));
     expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "quick" });
-    expect(mocks.invoke).toHaveBeenCalledWith("track", { name: "event_created", props: { via: "quick_add" } });
+    expect(mocks.track).toHaveBeenCalledWith("event_created", { via: "quick_add" });
     expect(mocks.invoke).toHaveBeenCalledWith("hide_quick");
   });
 
