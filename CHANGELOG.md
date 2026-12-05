@@ -36,7 +36,8 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - When the sign-in of an account expires, or a task is deleted or completed on another device, the task open for editing closes. Before, it stayed, and after you signed in again it opened by itself.
 - A reminder of an all-day event now says which day it is for: "Tomorrow · All day" or "In 2 days · All day". Before, it counted hours from midnight, so a reminder the day before at 9:00 said "In 15 h".
 - Search finds the upcoming events of a word that is in many events, such as the name of a weekly meeting. Before, it found only the 50 earliest matches in each calendar, starting two years back, so the upcoming ones were often left out. With too many matches it now says so.
-- When Google kept refusing an account that the app still counted as signed in, the main window reloaded its calendars and resent a pending delete over and over, without a pause. It now tries once. The calendars load again when you refresh, sign in or out, or restart the app; the delete goes again when you sign in or out or restart the app.
+- When Google kept refusing an account that the app still counted as signed in, the main window, the desktop widget, the tray agenda and the quick add window reloaded their calendars over and over without a pause, and the main window resent a pending delete the same way. Each window now tries once. The calendars load again with the usual refresh (in the main window also every 5 minutes and when you come back to it), when you sign in or out, or after a restart; the delete goes again when you sign in or out or after a restart.
+- Signing in again to an account that already counted as signed in reads its tasks again at once. Before, they waited for the next refresh, up to 5 minutes.
 
 ## 0.17.0 — 2026-12-02
 

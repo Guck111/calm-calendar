@@ -1,6 +1,6 @@
 // Widget model. The widget window is a separate page with its own state,
 // so it has its own lightweight model on top of the same Google requests.
-import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars } from "../shared/api/calendar";
@@ -77,7 +77,7 @@ export const $month = createStore(startOfMonth(new Date()))
 
 export const $isCurrentMonth = combine($month, $today, isSameMonth);
 
-export const $status = createStore<AuthStatus | null>(null).on(fetchStatusFx.doneData, (_, s) => s);
+export const $status = createStore<AuthStatus | null>(null);
 /** accounts with valid sign-in */
 const activeAccounts = (s: AuthStatus | null): string[] =>
   s && s.clientSource !== "none" ? s.accounts.filter((a) => a.signedIn).map((a) => a.email) : [];
@@ -85,7 +85,19 @@ const activeAccounts = (s: AuthStatus | null): string[] =>
 export const $accounts = $status.map(activeAccounts);
 export const $signedIn = $accounts.map((list) => list.length > 0);
 
-const signedOut = fetchStatusFx.doneData.filter({ fn: (s) => activeAccounts(s).length === 0 });
+/** a request came back as signed out: the sign-ins are read again, and a read that finds the same accounts signed in
+ *  changes and loads nothing, so Google refusing even a fresh token does not make the window ask without end */
+const recheckStatusFx = createEffect<void, AuthStatus, AppError>(getAuthStatus);
+const signInsChanged = sample({
+  clock: recheckStatusFx.doneData,
+  source: $accounts,
+  filter: (before, status) => JSON.stringify(activeAccounts(status)) !== JSON.stringify(before),
+  fn: (_, status) => status,
+});
+const statusRead = merge([fetchStatusFx.doneData, signInsChanged]);
+$status.on(statusRead, (_, s) => s);
+
+const signedOut = statusRead.filter({ fn: (s) => activeAccounts(s).length === 0 });
 
 export const $calendars = createStore<Calendar[]>([]).on(fetchCalendarsFx.doneData, (_, c) => c).reset(signedOut);
 /** the calendar list has already been requested (successfully or not): before that "no calendars" means nothing yet */
@@ -132,7 +144,7 @@ export const $loading = fetchUpcomingFx.pending;
 sample({ clock: [widgetStarted, authChanged], target: fetchStatusFx });
 
 sample({
-  clock: [fetchStatusFx.doneData, refreshRequested],
+  clock: [statusRead, refreshRequested],
   source: $accounts,
   filter: (accounts) => accounts.length > 0,
   target: fetchCalendarsFx,
@@ -175,7 +187,7 @@ sample({
 sample({
   clock: [fetchCalendarsFx.failData, upcomingFailed],
   filter: (e) => e.kind === "not_signed_in",
-  target: authChanged,
+  target: recheckStatusFx,
 });
 
 // --- tasks: open ones due by tomorrow, for the widget (today and overdue) and the tray agenda (today, tomorrow) ---
@@ -200,7 +212,7 @@ export const completeTaskFx = createEffect<Task, Task, AppError>((task) => patch
 const taskAccounts = (s: AuthStatus | null): string[] =>
   s && s.clientSource !== "none" ? s.accounts.filter((a) => a.signedIn && a.features.includes("tasks")).map((a) => a.email) : [];
 const $taskAccounts = $status.map(taskAccounts);
-const noTaskAccounts = fetchStatusFx.doneData.filter({ fn: (s) => taskAccounts(s).length === 0 });
+const noTaskAccounts = statusRead.filter({ fn: (s) => taskAccounts(s).length === 0 });
 
 /** Number of the latest read: only its answer is used. A read on its way when the last account with tasks left,
  *  or when Google completed a ticked task, could bring back what is gone, so it is dropped */
@@ -232,7 +244,7 @@ completeTaskFx.done.watch(() => broadcast("tasks-changed", { from: "widget" }));
 
 const readAsked = createEvent();
 sample({
-  clock: [fetchStatusFx.doneData, refreshRequested, tasksRefreshRequested, readAsked],
+  clock: [statusRead, refreshRequested, tasksRefreshRequested, readAsked],
   source: { accounts: $taskAccounts, today: $today, id: $readId, shows: $showsSchedule },
   filter: ({ accounts, shows }) => shows && accounts.length > 0,
   fn: ({ accounts, today, id }) => ({ accounts, today, id: id + 1 }),
@@ -253,4 +265,4 @@ const readAfterTickFailure = sample({ clock: tasksLoaded, source: { failedAt: $r
 export const $taskError = createStore<string | null>(null)
   .on(completeTaskFx.failData, (_, e) => e.message)
   .reset([taskCompleted, noTaskAccounts, readAfterTickFailure]);
-sample({ clock: completeTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: authChanged });
+sample({ clock: completeTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: recheckStatusFx });

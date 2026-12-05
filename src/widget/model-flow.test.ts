@@ -259,12 +259,78 @@ describe("errors in the widget", () => {
     await allSettled(refreshRequested, { scope });
     expect(authStatus).toHaveBeenCalledTimes(2);
 
-    // the app marks the account signed out by then, or the widget would ask forever
+    // the app marks the account signed out by then: the widget takes that status
     events.mockRejectedValue(error("not_signed_in"));
     authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
     await allSettled(refreshRequested, { scope });
     expect(authStatus).toHaveBeenCalledTimes(3);
     expect(scope.getState($signedIn)).toBe(false);
+  });
+
+  describe("when Google refuses an account that still counts as signed in", () => {
+    const askingStopsAfterSix = (answer = signedIn) =>
+      authStatus.mockImplementation(async () => {
+        if (authStatus.mock.calls.length > 6) throw error("network");
+        return answer;
+      });
+
+    it("the calendars ask for the status once and load nothing again", async () => {
+      const scope = await started();
+      askingStopsAfterSix();
+      allCalendars.mockRejectedValue(error("not_signed_in"));
+      await allSettled(refreshRequested, { scope });
+      expect(authStatus).toHaveBeenCalledTimes(2);
+      expect(allCalendars).toHaveBeenCalledTimes(2);
+      expect(scope.getState($error)).toBe("not_signed_in");
+    });
+
+    it("the events ask for the status once and load nothing again", async () => {
+      const scope = await started();
+      askingStopsAfterSix();
+      events.mockRejectedValue(error("not_signed_in"));
+      await allSettled(refreshRequested, { scope });
+      expect(authStatus).toHaveBeenCalledTimes(2);
+      expect(allCalendars).toHaveBeenCalledTimes(2);
+    });
+
+    it("a refresh tries once more", async () => {
+      const scope = await started();
+      askingStopsAfterSix();
+      allCalendars.mockRejectedValue(error("not_signed_in"));
+      await allSettled(refreshRequested, { scope });
+      await allSettled(refreshRequested, { scope });
+      expect(authStatus).toHaveBeenCalledTimes(3);
+      expect(allCalendars).toHaveBeenCalledTimes(3);
+    });
+
+    it("a status read again with other accounts signed in is taken, and the calendars load for them once", async () => {
+      const scope = await started();
+      askingStopsAfterSix(status([{ email: ME, signedIn: false, features: [] }, { email: OTHER, signedIn: true, features: [] }]));
+      allCalendars.mockRejectedValueOnce(error("not_signed_in"));
+      await allSettled(refreshRequested, { scope });
+      expect(scope.getState($accounts)).toEqual([OTHER]);
+      expect(allCalendars).toHaveBeenLastCalledWith([OTHER]);
+      expect(authStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it("a status read again with nobody signed in clears calendars and events", async () => {
+      const scope = await started();
+      askingStopsAfterSix(status([{ email: ME, signedIn: false, features: [] }]));
+      allCalendars.mockRejectedValueOnce(error("not_signed_in"));
+      await allSettled(refreshRequested, { scope });
+      expect(scope.getState($calendars)).toEqual([]);
+      expect(scope.getState($upcoming)).toEqual([]);
+      expect(authStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it("a sign-in in another window loads again", async () => {
+      const scope = await started();
+      allCalendars.mockRejectedValueOnce(error("not_signed_in"));
+      await allSettled(refreshRequested, { scope });
+      await allSettled(authChanged, { scope });
+      expect(allCalendars).toHaveBeenCalledTimes(3);
+      expect(scope.getState($error)).toBeNull();
+    });
   });
 
   it("other failures do not ask for the status again", async () => {

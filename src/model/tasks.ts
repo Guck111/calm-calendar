@@ -22,7 +22,7 @@ import type { AppError } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { isTemp, lastOpenSubtask, nesting } from "../shared/lib/tasks";
-import { $accounts, fetchStatusFx, sessionLost, signOutFx } from "./auth";
+import { $accounts, fetchStatusFx, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { actionFailed, actionStarted, refreshRequested } from "./events";
 
 /** read the lists and tasks again */
@@ -410,7 +410,7 @@ const $readHeld = combine(
   (changing, signingOut, learningAccounts) => changing > 0 || signingOut || learningAccounts,
 );
 const readResumed = createEvent();
-const readAsked = merge([$taskAccountsKey.updates, refreshRequested, tasksRequested, readResumed]);
+const readAsked = merge([$taskAccountsKey.updates, signedInAgain, refreshRequested, tasksRequested, readResumed]);
 
 sample({
   clock: readAsked,

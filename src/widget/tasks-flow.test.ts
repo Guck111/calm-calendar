@@ -275,4 +275,32 @@ describe("ticking a task off in the widget", () => {
     await allSettled(taskCompleted, { scope, params: task("Today", "2026-11-11").key });
     expect(getAuthStatus).toHaveBeenCalled();
   });
+
+  it("a tick refused for an account that is signed out by now takes its tasks off", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
+    await allSettled(taskCompleted, { scope, params: today.key });
+    expect(scope.getState($tasks)).toEqual([]);
+  });
+
+  it("a tick refused when another account is signed out by now reads the tasks of those left", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[0], { ...status.accounts[1], signedIn: false }] });
+    vi.mocked(listTaskLists).mockClear();
+    await allSettled(taskCompleted, { scope, params: today.key });
+    expect(listTaskLists).toHaveBeenCalledWith(ME);
+  });
+
+  it("a tick refused for an account that still counts as signed in reads nothing again", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockRejectedValue({ kind: "not_signed_in", message: "Sign in" });
+    vi.mocked(listTaskLists).mockClear();
+    vi.mocked(listAllCalendars).mockClear();
+    await allSettled(taskCompleted, { scope, params: today.key });
+    expect(listTaskLists).not.toHaveBeenCalled();
+    expect(listAllCalendars).not.toHaveBeenCalled();
+    expect(titles(scope.getState($tasks))).toContain("Today");
+  });
 });

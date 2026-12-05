@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { broadcast } from "../shared/api/bus";
 import type { Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
-import { fetchStatusFx, signOutFx } from "./auth";
+import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $actionError } from "./events";
 import {
   $gridTasks,
@@ -213,6 +213,13 @@ describe("loading", () => {
     const scope = await started([handler, status.handler, [signOutFx, async () => status.signedOut()]]);
     await allSettled(signOutFx, { scope, params: WORK });
     expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
+    expect(asked).toEqual([[ME], [ME]]);
+  });
+
+  it("signing in again to an account already signed in reads its tasks again", async () => {
+    const { asked, handler } = countedReads();
+    const scope = await started([handler, [signInFx, async () => ME]]);
+    await allSettled(signInFx, { scope, params: undefined });
     expect(asked).toEqual([[ME], [ME]]);
   });
 
