@@ -148,7 +148,7 @@ pub(crate) enum Fact<'a> {
 #[derive(Debug, PartialEq)]
 enum Counted {
     Event { name: String, props: Vec<(String, String)> },
-    Failure([(&'static str, String); 5]),
+    Failure([(&'static str, String); 6]),
     WindowError([(&'static str, String); 3]),
     /// the sending loop woke up: once a UTC day this is a start of the app
     StartOfDay,
@@ -523,8 +523,8 @@ mod tests {
     fn the_caller_hands_over_codes_and_owned_values_only() {
         let text = Error::network("dns error: me@gmail.com".into());
         let place = text.place().map(|at| source_place(at.file(), at.line())).unwrap();
-        let failure = |values: [&str; 5]| {
-            let keys = ["op", "kind", "status", "reason", "place"];
+        let failure = |values: [&str; 6]| {
+            let keys = ["op", "kind", "status", "reason", "cause", "place"];
             Counted::Failure(std::array::from_fn(|i| (keys[i], values[i].to_owned())))
         };
         let cases = [
@@ -533,10 +533,10 @@ mod tests {
                 Fact::WidgetChanged,
                 Some(Counted::Event { name: "settings_changed".into(), props: vec![("key".into(), "widget".into())] }),
             ),
-            (Fact::Failed(Op::DriveUpload, &text), Some(failure(["drive_upload", "network", "none", "none", &place]))),
+            (Fact::Failed(Op::DriveUpload, &text), Some(failure(["drive_upload", "network", "none", "none", "dns", &place]))),
             (
                 Fact::GoogleFailed { method: "GET", path: "/tasks/v1/users/@me/lists", error: &text },
-                Some(failure(["task_lists", "network", "none", "none", &place])),
+                Some(failure(["task_lists", "network", "none", "none", "dns", &place])),
             ),
             // part of normal use: nothing to hand over
             (Fact::Failed(Op::ReminderSound, &Error::Cancelled), None),
