@@ -1,0 +1,26 @@
+export const SHARDS = [
+  ["src/ui/**"],
+  ["src/model/**", "src/shared/lib/ics.ts"],
+  ["src/shared/lib/!(quick-*|ics.ts)", "src/widget/**", "src/app/**"],
+  [
+    "src/shared/lib/quick-*",
+    "src/shared/api/**",
+    "src/shared/i18n/**",
+    "src/alert/**",
+    "src/agenda/**",
+    "src/quick/**",
+    "src/settings/**",
+    "src/*",
+  ],
+];
+
+export function shardOptions(base, shard) {
+  if (!SHARDS[shard]) throw new Error(`No Stryker shard ${shard}: expected 0 to ${SHARDS.length - 1}`);
+  const otherShards = SHARDS.filter((_, index) => index !== shard).flat();
+  return {
+    ...base,
+    mutate: [...base.mutate, ...otherShards.map((glob) => `!${glob}`)],
+    incrementalFile: `reports/stryker-incremental-${shard}.json`,
+    thresholds: { ...base.thresholds, break: null },
+  };
+}
