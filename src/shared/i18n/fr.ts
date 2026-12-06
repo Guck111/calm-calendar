@@ -393,7 +393,7 @@ export const fr: Dict = {
   },
   stats: {
     title: "Statistiques d’utilisation anonymes",
-    updateText: (section: string) => `L’application envoie des statistiques d’utilisation anonymes : la version utilisée, la réussite ou non de la connexion, quelques actions, comme la création d’un événement, ainsi que les codes des opérations qui ont échoué et l’endroit du code où s’est produit un échec ou un plantage. Jamais le texte des erreurs, ni rien de votre agenda ou de votre compte. Vous pouvez les désactiver maintenant ou plus tard dans les paramètres (${section}).`,
+    updateText: (section: string) => `L’application envoie des statistiques d’utilisation anonymes : la version utilisée, la réussite ou non de la connexion, quelques actions, comme la création d’un événement, ainsi que les codes des opérations qui ont échoué et l’endroit du code où s’est produit un échec ou un plantage. Jamais le texte des erreurs, ni rien de votre agenda ou de votre compte. Vous pouvez les désactiver maintenant ou plus tard dans les paramètres (${section}). Si vous les désactivez, un dernier message part pour le signaler.`,
     authText: "L’application envoie des statistiques d’utilisation anonymes : rien de votre agenda ni de votre compte.",
     off: "Désactiver",
     keep: "OK",

@@ -41,7 +41,7 @@ describe("notice about usage statistics", () => {
     expect(card()?.tagName).toBe("ASIDE");
     expect(
       screen.getByText(
-        "The app sends anonymous usage statistics: which version is in use, whether sign-in worked, a few actions such as creating an event, and the codes of failed operations with the place in the code where something failed or crashed. Never the error text and nothing from your calendar or account. You can turn it off now or later in Settings (Help).",
+        "The app sends anonymous usage statistics: which version is in use, whether sign-in worked, a few actions such as creating an event, and the codes of failed operations with the place in the code where something failed or crashed. Never the error text and nothing from your calendar or account. You can turn it off now or later in Settings (Help). Turning it off sends one last message that says so.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Turn off", "OK"]);
