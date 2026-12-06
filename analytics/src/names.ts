@@ -11,6 +11,12 @@ export function errorName(e: ErrorSignature, t: Texts): string {
   return `${name(e.op)}: ${[name(e.kind), status, reason, cause].filter(Boolean).join(", ")}`;
 }
 
+export const values = (props: Record<string, string>) => Object.values(props).join(" · ");
+
+/** what failed, and the place in our sources when there is one */
+export const errorLine = (e: ErrorSignature, t: Texts) =>
+  e.place === undefined || e.place === "none" ? errorName(e, t) : `${errorName(e, t)} · ${placeName(e.place, t)}`;
+
 export function placeName(code: string | undefined, t: Texts): string {
   return code === undefined || code === "none" ? "—" : code === "other" ? t.crashes.otherPlace : code;
 }
