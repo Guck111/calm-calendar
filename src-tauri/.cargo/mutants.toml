@@ -23,7 +23,7 @@ exclude_re = [
   # the Windows media player, the "Open file" dialog and the quiet state Windows reports
   '^src/sound\.rs:.*(replace|in) (device::.*|<impl Playing for .*>::stop|Player::stop|play_own|reminder_fired|windows_quiet|preview|pick_file)( |$)',
   '^src/store\.rs:.*(replace|in) (is_store_build|request_rating|dialog::.*)( |$)',
-  '^src/telemetry/mod\.rs:.*(replace|in) (now_ms|os_version|enabled|notice_pending|notice_answered|track|set_enabled|farewell|record|record_from_interface|send_to_worker|work|handle|change_state|counted_failure|new_event|record_counted|panicked|start_of_day|setup|flush|send_now|last_run|save_soon)( |$)',
+  '^src/telemetry/mod\.rs:.*(replace|in) (now_ms|os_version|enabled|notice_pending|notice_answered|track|set_enabled|farewell|record|record_from_interface|send_to_worker|work|handle|change_state|counted_failure|new_event|event_in|record_counted|panicked|start_of_day|setup|flush|send_now|last_run|save_soon)( |$)',
   '^src/telemetry/sender\.rs:.*(replace|in) (stats_key|build_sends|deliver)( |$)',
   '^src/telemetry/state\.rs:.*(replace|in) (save)( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',

@@ -43,6 +43,7 @@ use sender::{FIRST_SEND, Outcome, build_sends, deliver, next_send};
 use state::{Event, State, load, save, take_crashes, write_crash};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::path::PathBuf;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tokio::sync::{Notify, mpsc};
@@ -86,15 +87,32 @@ fn sent_at_once(name: &str) -> bool {
     name == "first_launch"
 }
 
+/// The queue is written once for all the counts raised within SAVE_DELAY
+#[derive(Default)]
+struct SaveTimer(AtomicBool);
+
+impl SaveTimer {
+    /// true: no write is waiting, the caller starts one
+    fn arm(&self) -> bool {
+        !self.0.swap(true, Ordering::Relaxed)
+    }
+
+    fn fired(&self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
+}
+
 struct Telemetry {
-    /// changed by the worker, the sending loop, the panic hook and the two commands of the switch and the notice
+    /// changed by the worker, the sending loop and the two commands of the switch and the notice
     /// (a click, so a short wait is fine): counting a fact never waits for it
     state: Mutex<State>,
     mailbox: mpsc::Sender<Message>,
     /// wakes the sending loop before its time: the first launch and the farewell go at once
     send_now: Notify,
-    /// a write of a raised count is waiting for SAVE_DELAY
-    save_pending: AtomicBool,
+    save_timer: SaveTimer,
+    /// the language of the last event and the settings folder, for the panic hook: it reads no file but the one it writes
+    lang: Mutex<&'static str>,
+    dir: Option<PathBuf>,
     /// the switch in Settings and state.notice_pending, read without waiting
     switch_on: AtomicBool,
     notice_pending: AtomicBool,
@@ -374,11 +392,19 @@ fn track(app: &AppHandle, name: &str, props: &[(&str, &str)], at: i64) {
 }
 
 fn new_event(app: &AppHandle, telemetry: &Telemetry, name: &str, props: Props, at: i64) -> Event {
+    let lang = i18n::current(app).code();
+    if let Ok(mut last) = telemetry.lang.lock() {
+        *last = lang;
+    }
+    event_in(telemetry, lang, name, props, at)
+}
+
+fn event_in(telemetry: &Telemetry, lang: &str, name: &str, props: Props, at: i64) -> Event {
     Event {
         name: name.to_owned(),
         at,
         version: telemetry.version.clone(),
-        lang: i18n::current(app).code().to_owned(),
+        lang: lang.to_owned(),
         os: telemetry.os.clone(),
         pkg: telemetry.pkg.to_owned(),
         props,
@@ -422,8 +448,10 @@ pub(crate) fn panicked(file: &str, line: u32) {
         log::warn!("statistics: a panic place off the list: {file}:{line}");
         return;
     };
-    let crash = new_event(app, &telemetry, "panic", props, now_ms());
-    if let Err(e) = config::config_dir(app).and_then(|dir| write_crash(&dir, crash)) {
+    let Some(dir) = &telemetry.dir else { return };
+    let lang = telemetry.lang.try_lock().map_or("en", |lang| *lang);
+    let crash = event_in(&telemetry, lang, "panic", props, now_ms());
+    if let Err(e) = write_crash(dir, crash) {
         log::warn!("statistics: the panic was not written: {e}");
     }
 }
@@ -437,13 +465,9 @@ fn last_run(app: &AppHandle) {
         return;
     }
     let Ok(mut state) = telemetry.state.lock() else { return };
-    if !enabled(app) {
-        return;
+    if state.add_crashes_of_last_run(crashes, enabled(app)) {
+        save(app, &state);
     }
-    for crash in crashes {
-        state.add_crash_of_last_run(crash);
-    }
-    save(app, &state);
 }
 
 /// An operation failed or a window did not handle an error. A failure that repeats raises the count of the day's event
@@ -463,14 +487,14 @@ fn counted_failure(app: &AppHandle, failure: &Counted, at: i64) {
 
 /// Writes the queue SAVE_DELAY later, once for all the counts raised meanwhile
 fn save_soon(app: &AppHandle, telemetry: &Telemetry) {
-    if telemetry.save_pending.swap(true, Ordering::Relaxed) {
+    if !telemetry.save_timer.arm() {
         return;
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(SAVE_DELAY).await;
         let Some(telemetry) = app.try_state::<Telemetry>() else { return };
-        telemetry.save_pending.store(false, Ordering::Relaxed);
+        telemetry.save_timer.fired();
         if let Ok(state) = telemetry.state.lock() {
             save(&app, &state);
         }
@@ -493,9 +517,10 @@ fn start_of_day(app: &AppHandle, at: i64) {
 /// first_run: the app has never been started on this computer; asked before anything is written
 /// to the settings folder
 pub(crate) fn setup(app: &AppHandle, first_run: bool) {
-    let loaded = match config::config_dir(app) {
-        Ok(dir) => load(&dir),
-        Err(_) => State::new().map(|state| (state, false)),
+    let dir = config::config_dir(app).ok();
+    let loaded = match &dir {
+        Some(dir) => load(dir),
+        None => State::new().map(|state| (state, false)),
     };
     let Some((mut state, created)) = loaded else {
         log::warn!("statistics: the system gave no random install id, nothing is counted this run");
@@ -522,7 +547,9 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         state: Mutex::new(state),
         mailbox,
         send_now: Notify::new(),
-        save_pending: AtomicBool::new(false),
+        save_timer: SaveTimer::default(),
+        lang: Mutex::new(i18n::current(app).code()),
+        dir,
         http,
         version: app.package_info().version.to_string(),
         os: os_version(),
@@ -603,6 +630,15 @@ mod tests {
         assert!(!switch(&switch_on, false));
         assert!(!switch(&switch_on, true));
         assert!(switch(&switch_on, true));
+    }
+
+    #[test]
+    fn a_raised_count_starts_one_write_until_it_was_done() {
+        let timer = SaveTimer::default();
+        assert!(timer.arm());
+        assert!(!timer.arm());
+        timer.fired();
+        assert!(timer.arm());
     }
 
     #[test]
