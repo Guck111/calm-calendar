@@ -1,4 +1,4 @@
-import { type Period, PERIODS, type Span, type Window } from "../period";
+import { daysIn, type Period, PERIODS, type Span, type Window } from "../period";
 import { EMPTY } from "../names";
 import type { Count, EventCount } from "../queries/common";
 import { PATHS, type Section } from "../sections";
@@ -89,7 +89,7 @@ export function tile({ label, value, note, change }: Tile): string {
 }
 
 export function tileRow(tiles: Tile[], span: Span, t: Texts): string {
-  const why = span.period !== "all" && span.previous === null ? `<p class="note">${esc(t.periods.noComparison(span.firstDay))}</p>` : "";
+  const why = span.period !== "all" && span.previous === null ? `<p class="note">${esc(t.periods.noComparison(daysIn(span.current), span.firstDay))}</p>` : "";
   return `<div class="tiles">${tiles.map(tile).join("")}</div>${why}`;
 }
 

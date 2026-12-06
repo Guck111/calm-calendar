@@ -230,16 +230,17 @@ describe("a change against the period before", () => {
 
   it("says under the tiles why there is none while the days before are not all kept, and only then", async () => {
     await seed([{ install: "a", name: "app_started", day: "2026-11-20" }]);
-    const why = "No comparison with the days before: data is kept since 20.11.2026.";
+    const why = "No comparison with the 30 days before: data is kept since 20.11.2026.";
     const overview = (period: Period) => loadOverview(env.DB, TODAY, period).then((o) => text(renderOverview(o, at("overview", "en", period))));
     const errors = (period: Period) => loadErrors(env.DB, TODAY, period, null).then((e) => text(renderErrors(e, at("errors", "en", period))));
     expect(await overview("30")).toContain(why);
     expect(await errors("30")).toContain(why);
     expect(await overview("all")).not.toContain("No comparison");
     expect(await errors("all")).not.toContain("No comparison");
+    expect(await errors("7")).toContain("No comparison with the 7 days before: data is kept since 20.11.2026.");
     await seed([{ install: "b", name: "app_started", day: "2026-10-01" }]);
     expect(await overview("30")).not.toContain("No comparison");
-    expect(TEXTS.ru.periods.noComparison("2026-11-20")).toBe("Сравнения с днями до того нет: данные хранятся с 20.11.2026.");
+    expect(TEXTS.ru.periods.noComparison(30, "2026-11-20")).toBe("Сравнения с предыдущими 30 днями нет: данные хранятся с 20.11.2026.");
   });
 });
 
