@@ -371,6 +371,19 @@ fn statistics_turned_off_once_more_after_a_save_that_failed_send_the_farewell() 
 }
 
 #[test]
+fn statistics_turned_on_after_a_save_that_failed_send_one_farewell_when_turned_off_again() {
+    let app = FakeApp::new("switch-refused-then-on");
+    app.refuse_switch(true);
+    assert!(set_enabled(&app, false, "settings").is_err());
+    app.refuse_switch(false);
+    set_enabled(&app, true, "settings").unwrap();
+    set_enabled(&app, false, "settings").unwrap();
+    send_all(&app, || {});
+    set_enabled(&app, false, "sign_in").unwrap();
+    assert!(farewell_waiting(&app).is_empty());
+}
+
+#[test]
 fn statistics_that_could_not_be_saved_on_stay_off() {
     let app = FakeApp::new("switch-on-refused");
     app.stats().switch_on.store(false, Ordering::Relaxed);
