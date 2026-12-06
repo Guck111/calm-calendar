@@ -11,7 +11,7 @@ const BUNDLE_FRAME = /^at (?:.*\()?[^\s()]*\/assets\/([\w-]+\.js):(\d+):(\d+)\)?
 
 /** what a command that failed in Rust rejects with: { kind, message } */
 const isCommandFailure = (reason: unknown): boolean =>
-  typeof reason === "object" && reason !== null && !(reason instanceof Error) && "kind" in reason;
+  typeof reason === "object" && reason !== null && "kind" in reason;
 
 export const errorType = (error: unknown): string => {
   if (error instanceof Error) return TYPES.includes(error.name) ? error.name : "other";
@@ -19,10 +19,10 @@ export const errorType = (error: unknown): string => {
 };
 
 /** the stack of a script error, or the place a failed command was called from */
-const stackOf = (error: unknown): string => (error instanceof Error ? error.stack : callSite(error)) ?? "";
+const stackOf = (error: unknown): string | undefined => (error instanceof Error ? error.stack : callSite(error));
 
 export const bundleFrames = (error: unknown): string => {
-  const lines = stackOf(error).split("\n");
+  const lines = String(stackOf(error)).split("\n");
   const frames = lines.flatMap((line) => {
     const frame = BUNDLE_FRAME.exec(line.trim());
     return frame ? [`${frame[1]}:${frame[2]}:${frame[3]}`] : [];

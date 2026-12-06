@@ -41,6 +41,7 @@ describe("window crash", () => {
     expect(errorType({ kind: "network", message: "offline" })).toBe("CommandError");
     expect(errorType(Object.assign(new Error("x"), { kind: "network" }))).toBe("Error");
     expect(errorType("no such command")).toBe("other");
+    expect(errorType(null)).toBe("other");
   });
 
   it("takes the frames of a failed command from the place it was called", async () => {
