@@ -528,16 +528,16 @@ fn next_send_batch(state: &State, counting: bool) -> Option<(Vec<u8>, Vec<Event>
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn turning_off_twice_tells_only_the_first_time_that_statistics_were_on() {
-        let switch_on = std::sync::atomic::AtomicBool::new(true);
-        assert!(super::switch(&switch_on, false));
-        assert!(!super::switch(&switch_on, false));
-        assert!(!super::switch(&switch_on, true));
-        assert!(super::switch(&switch_on, true));
+        let switch_on = AtomicBool::new(true);
+        assert!(switch(&switch_on, false));
+        assert!(!switch(&switch_on, false));
+        assert!(!switch(&switch_on, true));
+        assert!(switch(&switch_on, true));
     }
-
-    use super::*;
 
     #[test]
     fn only_an_install_that_existed_before_statistics_gets_the_notice() {
