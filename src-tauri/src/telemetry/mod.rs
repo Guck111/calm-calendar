@@ -116,16 +116,43 @@ fn enabled(app: &AppHandle) -> bool {
 pub(crate) enum Op {
     DriveUpload,
     ReminderSound,
+    SettingsSave,
+    CredentialStore,
+    BrowserOpen,
+    LogsOpen,
+    FeedFetch,
+    HotkeyRegister,
+    Autostart,
+    NotificationShow,
 }
 
 impl Op {
     #[cfg(test)]
-    const ALL: [Op; 2] = [Op::DriveUpload, Op::ReminderSound];
+    const ALL: [Op; 10] = [
+        Op::DriveUpload,
+        Op::ReminderSound,
+        Op::SettingsSave,
+        Op::CredentialStore,
+        Op::BrowserOpen,
+        Op::LogsOpen,
+        Op::FeedFetch,
+        Op::HotkeyRegister,
+        Op::Autostart,
+        Op::NotificationShow,
+    ];
 
     fn code(self) -> &'static str {
         match self {
             Op::DriveUpload => "drive_upload",
             Op::ReminderSound => "reminder_sound",
+            Op::SettingsSave => "settings_save",
+            Op::CredentialStore => "credential_store",
+            Op::BrowserOpen => "browser_open",
+            Op::LogsOpen => "logs_open",
+            Op::FeedFetch => "feed_fetch",
+            Op::HotkeyRegister => "hotkey_register",
+            Op::Autostart => "autostart",
+            Op::NotificationShow => "notification_show",
         }
     }
 }
@@ -490,6 +517,26 @@ mod tests {
     fn the_interface_cannot_send_crashes_itself() {
         assert!(!sent_by_interface("panic"));
         assert!(!sent_by_interface("window_error"));
+    }
+
+    #[test]
+    fn every_operation_goes_by_its_own_name() {
+        let codes: Vec<&str> = Op::ALL.iter().map(|op| op.code()).collect();
+        assert_eq!(
+            codes,
+            [
+                "drive_upload",
+                "reminder_sound",
+                "settings_save",
+                "credential_store",
+                "browser_open",
+                "logs_open",
+                "feed_fetch",
+                "hotkey_register",
+                "autostart",
+                "notification_show",
+            ]
+        );
     }
 
     #[test]

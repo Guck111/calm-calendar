@@ -70,9 +70,14 @@ fn tray_items(app: &AppHandle) -> Option<CheckItems> {
     app.state::<TrayItems>().0.lock().ok().and_then(|i| i.clone())
 }
 
+/// A failure to write the widget settings is logged and counted
+fn save_widget(app: &AppHandle, settings: WidgetSettings) {
+    let _ = crate::checked(app, crate::telemetry::Op::SettingsSave, "save the widget", config::save_widget(app, settings));
+}
+
 /// Show or hide the widget, keep it on top or not: from the UI; the tray menu checkboxes follow
 pub fn set_widget(app: &AppHandle, settings: WidgetSettings) {
-    config::save_widget(app, settings);
+    save_widget(app, settings);
     apply_widget(app, settings);
     if let Some(items) = tray_items(app) {
         let _ = items.widget.set_checked(settings.visible);
@@ -408,7 +413,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 visible: items.widget.is_checked().unwrap_or(true),
                 on_top: items.on_top.is_checked().unwrap_or(false),
             };
-            config::save_widget(app, settings);
+            save_widget(app, settings);
             apply_widget(app, settings);
             crate::telemetry::record(app, crate::telemetry::Fact::WidgetChanged);
         }

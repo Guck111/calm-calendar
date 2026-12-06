@@ -31,7 +31,7 @@ pub fn setup(app: &AppHandle) {
         Some(l) => {
             app.manage(Launcher(l));
         }
-        None => log::warn!("autostart: no launcher for {exe}"),
+        None => failed(app, &crate::error::Error::other(format!("no launcher for {exe}"))),
     }
 }
 
@@ -48,11 +48,21 @@ pub fn is_enabled(app: &AppHandle) -> bool {
 /// the user can disable autostart in Task Manager, then it can't be turned on.
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> bool {
     if packaged::is_packaged() {
-        return packaged::set_enabled(enabled);
+        return packaged::set_enabled(enabled).unwrap_or_else(|e| {
+            failed(app, &e);
+            false
+        });
     }
     let Some(launcher) = app.try_state::<Launcher>() else { return false };
-    let _ = if enabled { launcher.0.enable() } else { launcher.0.disable() };
+    if let Err(e) = if enabled { launcher.0.enable() } else { launcher.0.disable() } {
+        failed(app, &crate::error::Error::other(e.to_string()));
+    }
     launcher.0.is_enabled().unwrap_or(false)
+}
+
+/// Windows refused to change autostart. Turned off by the person in Task Manager is not a failure
+fn failed(app: &AppHandle, e: &crate::error::Error) {
+    crate::failed(app, crate::telemetry::Op::Autostart, "autostart", e);
 }
 
 /// The packaged app was started by Windows at user sign-in
@@ -91,8 +101,8 @@ mod packaged {
         off_ui_thread(|| task().and_then(|t| t.State()).map(is_on).unwrap_or(false)).unwrap_or(false)
     }
 
-    pub fn set_enabled(enabled: bool) -> bool {
-        off_ui_thread(move || {
+    pub fn set_enabled(enabled: bool) -> crate::error::Result<bool> {
+        let changed = off_ui_thread(move || {
             let task = task()?;
             if enabled {
                 task.RequestEnableAsync()?.join().map(is_on)
@@ -100,9 +110,11 @@ mod packaged {
                 task.Disable()?;
                 task.State().map(is_on)
             }
-        })
-        .and_then(|r| r.ok())
-        .unwrap_or(false)
+        });
+        match changed {
+            Some(state) => state.map_err(|e| crate::error::Error::other(e.to_string())),
+            None => Err(crate::error::Error::other("the autostart thread ended".into())),
+        }
     }
 
     pub fn launched_at_startup() -> bool {
@@ -123,8 +135,8 @@ mod packaged {
     pub fn is_enabled() -> bool {
         false
     }
-    pub fn set_enabled(_enabled: bool) -> bool {
-        false
+    pub fn set_enabled(_enabled: bool) -> crate::error::Result<bool> {
+        Ok(false)
     }
     pub fn launched_at_startup() -> bool {
         false

@@ -43,13 +43,18 @@ pub fn setup(app: &AppHandle) {
         match config::pick_hotkey(&chosen, |hotkey| register(app, Some(hotkey))) {
             Some(hotkey) if hotkey != chosen => {
                 log::info!("quick add shortcut: {chosen} is taken, using {hotkey}");
-                let _ = config::update_settings(app, |s| {
+                let _ = crate::save_settings(app, |s| {
                     s.quick_hotkey = Some(hotkey.to_owned());
                     Ok(())
                 });
             }
             Some(_) => {}
-            None => log::warn!("quick add shortcut: every shortcut is taken"),
+            None => crate::failed(
+                app,
+                crate::telemetry::Op::HotkeyRegister,
+                "quick add shortcut",
+                &crate::error::Error::other("every shortcut is taken".into()),
+            ),
         }
     }
     // development build only: `CALM_DEMO_QUICK=1` opens the window with the same code as the hotkey
