@@ -70,6 +70,7 @@ impl FakeApp {
                 dir: Some(dir),
                 sends,
                 switch_on: AtomicBool::new(true),
+                off_not_saved: AtomicBool::new(false),
                 terms_seen: AtomicU32::new(TERMS),
                 worker_gone: AtomicBool::new(false),
                 http: None,
@@ -140,8 +141,8 @@ impl FakeApp {
         *self.0.switch_saved.lock().unwrap()
     }
 
-    pub(crate) fn refuse_switch(&self) {
-        self.0.switch_refused.store(true, Ordering::Relaxed);
+    pub(crate) fn refuse_switch(&self, refused: bool) {
+        self.0.switch_refused.store(refused, Ordering::Relaxed);
     }
 }
 

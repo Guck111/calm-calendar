@@ -170,6 +170,15 @@ describe("urgent alerts", () => {
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
   });
 
+  it("tell about an error told as new late in the evening as new only, not as rising after midnight", async () => {
+    await seed(["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("dns") })));
+    await check(Date.parse(`${YESTERDAY}T23:50:00Z`));
+    await seed(["C", "D", "E"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
+    await check(Date.parse(`${TODAY}T00:10:00Z`));
+    await check();
+    expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
+  });
+
   it("tell once a day about a known error on three times its daily installs of the week before", async () => {
     const tls = { ...sameFailure, kind: "tls" };
     await known("error", sameFailure, YESTERDAY, "2026-11-01");
@@ -262,10 +271,16 @@ describe("urgent alerts", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("send nothing without the mail binding and the address", async () => {
+  it("read nothing and send nothing without the mail binding and the address", async () => {
     await seed([{ install: "A", name: "panic", day: TODAY, props: panic("src/sync.rs:214") }]);
-    await check(NOW, { DIGEST_TO: undefined });
-    await check(NOW, { EMAIL: undefined });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await check(NOW, { DIGEST_TO: undefined });
+      await check(NOW, { EMAIL: undefined });
+      expect(log).not.toHaveBeenCalledWith(expect.stringContaining("the alert check read"));
+    } finally {
+      log.mockRestore();
+    }
     expect(send).not.toHaveBeenCalled();
     await check();
     expect(send).toHaveBeenCalledTimes(1);
