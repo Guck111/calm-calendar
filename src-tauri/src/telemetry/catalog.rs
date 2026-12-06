@@ -91,14 +91,19 @@ pub(super) const WINDOWS: &[&str] = &[desktop::MAIN, desktop::WIDGET, desktop::A
 
 /// Every event the app sends, with the props it must carry and their values.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-static EVENTS: [(&str, &[Prop]); 14] = [
-    ("app_started", &[]),
+static EVENTS: [(&str, &[Prop]); 19] = [
+    ("app_started", &[("autostart", Listed(&["on", "off"])), ("launch", Listed(&["startup", "manual"]))]),
     ("first_launch", &[]),
+    ("window_opened", &[]),
+    ("calendar_loaded", &[]),
     ("sign_in_started", &[]),
     ("sign_in_step", &[("step", Listed(&["browser_opened", "page_reopened", "code_received"]))]),
     ("sign_in_ok", &[]),
     ("sign_in_failed", &[("kind", Listed(&["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"]))]),
     ("event_created", &[("via", Listed(&["form", "quick_add"]))]),
+    ("event_changed", &[]),
+    ("event_deleted", &[]),
+    ("notification_clicked", &[("action", Listed(&["open", "join"]))]),
     ("widget_on", &[]),
     ("alert_shown", &[]),
     ("settings_changed", &[("key", Listed(&["style", "language", "widget"]))]),
@@ -123,7 +128,7 @@ static EVENTS: [(&str, &[Prop]); 14] = [
 ];
 /// Props an event may go without: older versions of the app sent the event without them.
 /// The same list is in analytics/src/events.ts
-static OPTIONAL: [(&str, &[&str]); 1] = [("error", &["count", "cause", "place"])];
+static OPTIONAL: [(&str, &[&str]); 2] = [("app_started", &["autostart", "launch"]), ("error", &["count", "cause", "place"])];
 /// Events that go once a UTC day with the number of times they happened
 pub(super) const CRASHES: [&str; 2] = ["panic", "window_error"];
 
