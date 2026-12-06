@@ -49,7 +49,8 @@ type Prop = (&'static str, Allowed);
 pub(super) const ERROR_OPS: &[&str] = &[
     "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",
     "event_move", "free_busy", "task_lists", "tasks_list", "task_create", "task_update", "task_delete", "file_share",
-    "file_update", "google_other", "drive_upload", "reminder_sound",
+    "file_update", "google_other", "drive_upload", "reminder_sound", "settings_save", "credential_store", "browser_open",
+    "logs_open", "feed_fetch", "hotkey_register", "autostart", "notification_show",
 ];
 /// Error::kind without not_signed_in and cancelled: those are part of normal use and are not sent
 const ERROR_KINDS: &[&str] = &[
@@ -65,22 +66,32 @@ pub(super) const ERROR_REASONS: &[&str] = &[
     "duplicate", "conflict", "conditionNotMet", "backendError", "internalError", "RATE_LIMIT_EXCEEDED", "invalid_client",
     "unauthorized_client", "invalid_request", "server_error", "temporarily_unavailable", "none", "other",
 ];
+/// Why an operation failed, read on the computer from the error and never sent as text: the network, a Windows error
+/// code, the Windows credential store, or none
+const ERROR_CAUSES: &[&str] = &[
+    "dns", "connect_refused", "connect_timeout", "reset", "tls_cert", "tls", "proxy", "timeout", "body", "os_2", "os_3", "os_5",
+    "os_32", "os_33", "os_112", "os_183", "os_1224", "os_1450", "os_other", "no_entry", "no_storage_access", "platform",
+    "bad_encoding", "other", "none",
+];
 
 /// Where a panic happened: a file of this crate, of a crate from crates.io or of the standard library, and its line
 pub(super) static PLACE: Pattern = Pattern::new(r"other|(?:src|[a-z0-9_-]{1,64}-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}/src|library/[a-z_]{1,16}/src)(?:/[A-Za-z0-9_]{1,64}){1,8}\.rs:[1-9][0-9]{0,5}");
+/// Where in our code an error came from: a place like a panic's, or none when the error does not know it
+static ERROR_PLACE: Pattern = Pattern::new(r"none|other|(?:src|[a-z0-9_-]{1,64}-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}/src|library/[a-z_]{1,16}/src)(?:/[A-Za-z0-9_]{1,64}){1,8}\.rs:[1-9][0-9]{0,5}");
 /// Up to three frames of a window error's stack: a script file of the app and the line and column in it
 pub(super) static FRAMES: Pattern = Pattern::new(r"none|[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}(?:,[A-Za-z0-9_-]{1,64}\.js:[0-9]{1,7}:[0-9]{1,7}){0,2}");
 /// How many times a crash happened that day
 static COUNT: Pattern = Pattern::new(r"[1-9][0-9]{0,5}");
 pub(super) const MAX_COUNT: u32 = 999_999;
-/// The built-in error types of JavaScript; any other goes as "other"
+/// The built-in error types of JavaScript and CommandError, a command that failed in Rust and was not handled;
+/// any other goes as "other"
 pub(super) const WINDOW_ERROR_TYPES: &[&str] =
-    &["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError", "other"];
+    &["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError", "CommandError", "other"];
 pub(super) const WINDOWS: &[&str] = &[desktop::MAIN, desktop::WIDGET, desktop::ALERT, desktop::AGENDA, quick::QUICK, settings::SETTINGS, "other"];
 
 /// Every event the app sends, with the props it must carry and their values.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-static EVENTS: [(&str, &[Prop]); 13] = [
+static EVENTS: [(&str, &[Prop]); 14] = [
     ("app_started", &[]),
     ("first_launch", &[]),
     ("sign_in_started", &[]),
@@ -93,30 +104,47 @@ static EVENTS: [(&str, &[Prop]); 13] = [
     ("settings_changed", &[("key", Listed(&["style", "language", "widget"]))]),
     (
         "error",
-        &[("op", Listed(ERROR_OPS)), ("kind", Listed(ERROR_KINDS)), ("status", Listed(ERROR_STATUSES)), ("reason", Listed(ERROR_REASONS))],
+        &[
+            ("op", Listed(ERROR_OPS)),
+            ("kind", Listed(ERROR_KINDS)),
+            ("status", Listed(ERROR_STATUSES)),
+            ("reason", Listed(ERROR_REASONS)),
+            ("count", Matching(&COUNT)),
+            ("cause", Listed(ERROR_CAUSES)),
+            ("place", Matching(&ERROR_PLACE)),
+        ],
     ),
     ("panic", &[("place", Matching(&PLACE)), ("count", Matching(&COUNT))]),
     (
         "window_error",
         &[("type", Listed(WINDOW_ERROR_TYPES)), ("window", Listed(WINDOWS)), ("frames", Matching(&FRAMES)), ("count", Matching(&COUNT))],
     ),
+    ("stats_off", &[("where", Listed(&["settings", "notice"]))]),
 ];
+/// Props an event may go without: older versions of the app sent the event without them.
+/// The same list is in analytics/src/events.ts
+static OPTIONAL: [(&str, &[&str]); 1] = [("error", &["count", "cause", "place"])];
 /// Events that go once a UTC day with the number of times they happened
 pub(super) const CRASHES: [&str; 2] = ["panic", "window_error"];
 
 pub(super) type Props = BTreeMap<String, String>;
 
-/// The props an event carries. None — the event is not on the list, or one of its props is missing or has a value
-/// that is not on the list
+/// The props an event carries. None — the event is not on the list, or one of its props has a value that is not on
+/// the list, or is missing and not optional
 pub(super) fn clean(name: &str, props: &[(&str, &str)]) -> Option<Props> {
     let (_, allowed) = EVENTS.iter().find(|(known, _)| *known == name)?;
-    allowed
-        .iter()
-        .map(|(key, values)| {
-            let value = props.iter().find(|(k, _)| k == key).map(|(_, v)| *v)?;
-            values.allows(value).then(|| ((*key).to_owned(), value.to_owned()))
-        })
-        .collect()
+    let optional = OPTIONAL.iter().find(|(event, _)| *event == name).map_or(&[][..], |(_, keys)| *keys);
+    let mut kept = Props::new();
+    for (key, values) in allowed.iter() {
+        match props.iter().find(|(k, _)| k == key) {
+            Some((_, value)) if values.allows(value) => {
+                kept.insert((*key).to_owned(), (*value).to_owned());
+            }
+            None if optional.contains(key) => {}
+            _ => return None,
+        }
+    }
+    Some(kept)
 }
 
 /// The value as it is on the list, or "other"
@@ -171,10 +199,54 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
                 .join(",");
-            assert!(compact.contains(&format!("{name}:{{{listed}}}")), "{name}");
+            let entry = format!("{name}:{{{listed}}}");
+            assert!(compact.contains(&format!("{{{entry}")) || compact.contains(&format!(",{entry}")), "{name}");
         }
         let names = list.lines().filter(|line| line.starts_with("  ") && !line.starts_with("   ") && line.contains(": {")).count();
         assert_eq!(names, EVENTS.len(), "the server lists other events");
+
+        let optional = server.split("export const OPTIONAL").nth(1).unwrap().split("\n};").next().unwrap();
+        let entries: Vec<String> = optional
+            .lines()
+            .filter(|line| line.starts_with("  "))
+            .map(|line| line.chars().filter(|c| !c.is_whitespace()).collect())
+            .collect();
+        for (name, keys) in OPTIONAL {
+            let listed = keys.iter().map(|key| format!("\"{key}\"")).collect::<Vec<_>>().join(",");
+            assert!(entries.contains(&format!("{name}:[{listed}],")), "optional props of {name}");
+        }
+        assert_eq!(entries.len(), OPTIONAL.len(), "the server has other optional props");
+    }
+
+    #[test]
+    fn an_optional_prop_is_a_prop_of_its_event() {
+        for (name, keys) in OPTIONAL {
+            let (_, props) = EVENTS.iter().find(|(event, _)| *event == name).unwrap();
+            for key in keys {
+                assert!(props.iter().any(|(prop, _)| prop == key), "{name}.{key}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_error_goes_with_or_without_its_count_cause_and_place_each_checked_when_it_is_there() {
+        let codes = [("op", "settings_save"), ("kind", "other"), ("status", "none"), ("reason", "none")];
+        assert_eq!(clean("error", &codes).map(|props| props.len()), Some(4));
+        let full = [codes.as_slice(), &[("count", "12"), ("cause", "os_5"), ("place", "src/config.rs:88")]].concat();
+        assert_eq!(clean("error", &full).map(|props| props.len()), Some(7));
+        for (key, bad) in [("count", "0"), ("cause", "Access is denied. (os error 5)"), ("place", "C:/Users/me/src/config.rs:88")] {
+            let mut broken = full.clone();
+            broken.iter_mut().find(|(k, _)| *k == key).unwrap().1 = bad;
+            assert_eq!(clean("error", &broken), None, "{key}");
+        }
+        assert_eq!(clean("panic", &[("place", "src/sync.rs:214")]), None);
+    }
+
+    #[test]
+    fn stats_off_says_where_it_was_turned_off() {
+        assert_eq!(clean("stats_off", &[("where", "notice")]).map(|props| props.len()), Some(1));
+        assert_eq!(clean("stats_off", &[("where", "tray")]), None);
+        assert_eq!(clean("stats_off", &[]), None);
     }
 
     #[test]
@@ -192,7 +264,7 @@ mod tests {
     #[test]
     fn free_form_values_pass_only_when_they_match_the_same_patterns_as_on_the_server() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../analytics/test/crash-values.json")).unwrap();
-        for (prop, allowed) in [("place", &PLACE), ("frames", &FRAMES), ("count", &COUNT)] {
+        for (prop, allowed) in [("place", &PLACE), ("frames", &FRAMES), ("count", &COUNT), ("place", &ERROR_PLACE)] {
             for value in fixture[prop]["valid"].as_array().unwrap() {
                 assert!(allowed.is_match(value.as_str().unwrap()), "{prop}: {value}");
             }
@@ -200,6 +272,13 @@ mod tests {
                 assert!(!allowed.is_match(value.as_str().unwrap()), "{prop}: {value}");
             }
         }
+    }
+
+    #[test]
+    fn an_error_takes_the_places_of_a_panic_and_none() {
+        assert_eq!(ERROR_PLACE.text, format!("none|{}", PLACE.text));
+        assert!(ERROR_PLACE.is_match("none"));
+        assert!(!PLACE.is_match("none"));
     }
 
     #[test]

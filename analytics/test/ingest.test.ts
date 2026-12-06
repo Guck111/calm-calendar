@@ -1,7 +1,7 @@
 import { createScheduledController } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { retentionCutoff } from "../src/events";
+import { EVENTS, OPTIONAL, retentionCutoff } from "../src/events";
 import worker from "../src/index";
 import { verifySignature } from "../src/signature";
 import crashValues from "./crash-values.json";
@@ -137,6 +137,80 @@ describe("POST /v1/events", () => {
     });
     expect(await response.json()).toEqual({ accepted: 1 });
     expect((await rows()).map((r) => r.props_json)).toEqual([JSON.stringify(codes)]);
+  });
+
+  it("takes an error with or without its count, cause and place, each checked when it is there", async () => {
+    const codes = { op: "settings_save", kind: "other", status: "none", reason: "none" };
+    const counted = { ...codes, count: "12", cause: "os_5", place: "src/config.rs:88" };
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "error", at: NOW - 5000, props: codes }),
+        event({ name: "error", at: NOW - 4000, props: counted }),
+        event({ name: "error", at: NOW - 3000, props: { ...codes, cause: "none", place: "none" } }),
+        event({ name: "error", at: NOW - 2000, props: { ...counted, cause: "Access is denied. (os error 5)" } }),
+        event({ name: "error", at: NOW - 1000, props: { ...counted, place: "C:/Users/me/src/config.rs:88" } }),
+        event({ name: "error", at: NOW - 500, props: { ...counted, count: "0" } }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 3 });
+    expect((await rows()).map((r) => r.props_json)).toEqual([
+      JSON.stringify(codes),
+      JSON.stringify(counted),
+      JSON.stringify({ ...codes, cause: "none", place: "none" }),
+    ]);
+  });
+
+  it("lists optional props only among the props of their event", () => {
+    for (const [name, keys] of Object.entries(OPTIONAL)) {
+      for (const key of keys) expect(Object.keys(EVENTS[name]), `${name}.${key}`).toContain(key);
+    }
+  });
+
+  it("takes a crash only with all its props: going without some is for an error alone", async () => {
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "panic", at: NOW - 3000, props: { place: "src/sync.rs:214" } }),
+        event({ name: "panic", at: NOW - 2000, props: { count: "1" } }),
+        event({ name: "window_error", at: NOW - 1000, props: { type: "Error", window: "main", frames: "none" } }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 0 });
+    expect(await rows()).toEqual([]);
+  });
+
+  describe("free-form place of an error", () => {
+    const codes = { op: "settings_save", kind: "other", status: "none", reason: "none" };
+
+    it.each([...crashValues.place.valid, "none"])("takes %j", async (place) => {
+      const response = await send({ installId: INSTALL, events: [event({ name: "error", props: { ...codes, place } })] });
+      expect(await response.json()).toEqual({ accepted: 1 });
+    });
+
+    it.each(crashValues.place.invalid)("drops %j", async (place) => {
+      const response = await send({ installId: INSTALL, events: [event({ name: "error", props: { ...codes, place } })] });
+      expect(await response.json()).toEqual({ accepted: 0 });
+    });
+  });
+
+  it("takes stats_off only with where it was turned off", async () => {
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "stats_off", at: NOW - 3000, props: { where: "settings" } }),
+        event({ name: "stats_off", at: NOW - 2000, props: { where: "notice" } }),
+        event({ name: "stats_off", at: NOW - 1000, props: { where: "tray" } }),
+        event({ name: "stats_off", at: NOW - 500 }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 2 });
+  });
+
+  it("takes an unhandled command failure of a window as a window error", async () => {
+    const props = { type: "CommandError", window: "main", frames: "index-B1a2.js:1:2345", count: "1" };
+    const response = await send({ installId: INSTALL, events: [event({ name: "window_error", props })] });
+    expect(await response.json()).toEqual({ accepted: 1 });
   });
 
   it("takes a panic with the place in our sources and a count", async () => {

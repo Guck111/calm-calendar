@@ -426,8 +426,8 @@ describe("dashboard page in Russian", () => {
 
 describe("dashboard texts", () => {
   it.each(["ru", "en"] as const)("%s has a name for every event the server accepts and for every value of its prop", (lang) => {
-    // Google's status and reason codes are shown as they are
-    const codes = ["status", "reason", "type"];
+    // Google's status and reason codes and the causes of a failure are shown as they are
+    const codes = ["status", "reason", "type", "cause"];
     for (const [name, props] of Object.entries(EVENTS)) {
       expect(TEXTS[lang].events[name], name).toBeTruthy();
       for (const value of Object.entries(props).flatMap(([key, values]) => (codes.includes(key) || values instanceof RegExp ? [] : values))) {
