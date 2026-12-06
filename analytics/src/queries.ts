@@ -207,9 +207,10 @@ const CRASHES = `
   FROM events WHERE name IN ('panic', 'window_error') AND day BETWEEN ?2 AND ?1
   GROUP BY name, props ORDER BY installs DESC, count DESC, name, props LIMIT 50`;
 
-// an install that sent only stats_off is not counted: it can tell no crash
+const CAN_TELL_CRASHES = "name <> 'stats_off'";
+
 const STABILITY = `
-  SELECT version, COUNT(DISTINCT CASE WHEN name <> 'stats_off' THEN install_id END) AS installs,
+  SELECT version, COUNT(DISTINCT CASE WHEN ${CAN_TELL_CRASHES} THEN install_id END) AS installs,
     COUNT(DISTINCT CASE WHEN name = 'panic' THEN install_id END) AS panicked,
     COUNT(DISTINCT CASE WHEN name = 'window_error' THEN install_id END) AS windowFailed,
     COALESCE(SUM(CASE WHEN name = 'error' THEN ${COUNTED} END), 0) AS errors,
