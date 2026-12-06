@@ -198,4 +198,4 @@ assets/
 
 You may use, change and build the code for any purpose, but you may not publish a product that competes with Calm Calendar, and that includes a free copy in an app store.
 
-The license does not cover the name "Calm Calendar", the icon or the screenshots.
+The license does not cover the name "Calm Calendar", the icon or the screenshots: all rights to them are reserved.

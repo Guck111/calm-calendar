@@ -83,7 +83,7 @@ Expected rating: 3+ / Everyone.
 > • Access to tasks, Drive files and guests' availability is optional: each has its own checkbox at sign-in.
 > • Anonymous usage statistics carry nothing from your calendar or account. You can turn them off in Settings.
 > • Offline, the app shows the schedule it loaded last.
-> • Open source under the PolyForm Shield license.
+> • Source code on GitHub, under the PolyForm Shield license.
 >
 > Requires a Google account. The interface and quick add work in 13 languages: English, Spanish, French, Portuguese, German, Russian, Ukrainian, Belarusian, Japanese, Chinese, Hindi, Arabic and Bengali.
 
@@ -107,7 +107,7 @@ Expected rating: 3+ / Everyone.
 - Second time zone and a time zone for each event
 - Public holidays of 75 countries and week numbers
 - Subscriptions to .ics calendars
-- No ads, open source (PolyForm Shield), works offline with the last loaded schedule
+- No ads, source code on GitHub (PolyForm Shield), works offline with the last loaded schedule
 - Interface and quick add in 13 languages, including Arabic written right to left
 
 **Search terms** (up to 7):
@@ -123,7 +123,7 @@ Expected rating: 3+ / Everyone.
 5. Make it yours: five styles, each in light and dark, and your own pick of fonts.
 6. Everything from the keyboard: Ctrl+K opens the command menu, ? lists every shortcut.
 7. Find a time that works: see who is busy and pick the nearest time when everyone is free. Share your own free time as text.
-8. Your calendar stays yours: events go only between your PC and Google. No ads, open source, statistics you can turn off.
+8. Your calendar stays yours: events go only between your PC and Google. No ads, source code on GitHub, statistics you can turn off.
 9. Desktop widget with a clock, a countdown to your next event, the month and what comes next.
 10. One card for each event: join the call, open attachments, edit, duplicate or delete.
 
@@ -190,7 +190,7 @@ Expected rating: 3+ / Everyone.
 > • Доступ к задачам, файлам Диска и занятости гостей необязателен: при входе у каждого своя галочка.
 > • Анонимная статистика использования не содержит ничего из календаря и аккаунта. Её можно выключить в настройках.
 > • Без сети приложение показывает последнее загруженное расписание.
-> • Открытый исходный код под лицензией PolyForm Shield.
+> • Исходный код на GitHub, лицензия PolyForm Shield.
 >
 > Нужен аккаунт Google. Интерфейс и быстрое создание работают на 13 языках: русском, украинском, белорусском, английском, испанском, французском, португальском, немецком, японском, китайском, хинди, арабском и бенгальском.
 
@@ -214,7 +214,7 @@ Expected rating: 3+ / Everyone.
 - Второй часовой пояс и свой пояс у каждого события
 - Праздники 75 стран и номера недель
 - Подписки на календари .ics
-- Без рекламы, открытый исходный код (PolyForm Shield), без сети видно последнее загруженное расписание
+- Без рекламы, исходный код на GitHub (PolyForm Shield), без сети видно последнее загруженное расписание
 - Интерфейс и быстрое создание на 13 языках, включая арабский, где пишут справа налево
 
 **Search terms:** `календарь`, `виджет`, `планировщик`, `расписание`, `напоминания`, `ежедневник`, `тайм-блокинг`
@@ -228,7 +228,7 @@ Expected rating: 3+ / Everyone.
 5. Настройте под себя: пять стилей, у каждого светлый и тёмный вариант, и шрифты на ваш выбор.
 6. Всё с клавиатуры: Ctrl+K открывает меню команд, клавиша ? показывает все сочетания.
 7. Время, которое подойдёт всем: видно, кто занят, и можно выбрать ближайшее время, когда свободны все. Своё свободное время можно отправить текстом.
-8. Ваш календарь остаётся вашим: события передаются только между вашим компьютером и Google. Без рекламы, открытый исходный код, статистику можно выключить.
+8. Ваш календарь остаётся вашим: события передаются только между вашим компьютером и Google. Без рекламы, исходный код на GitHub, статистику можно выключить.
 9. Виджет на рабочем столе: часы, отсчёт до следующего события, месяц и ближайшие дела.
 10. У каждого события своя карточка: подключиться к звонку, открыть вложения, редактировать, создать копию или удалить.
 
@@ -291,7 +291,7 @@ Expected rating: 3+ / Everyone.
 > • Доступ до завдань, файлів Диска та зайнятості гостей необов’язковий: під час входу кожен має свій прапорець.
 > • Анонімна статистика використання не містить нічого з календаря чи облікового запису. Її можна вимкнути в налаштуваннях.
 > • Без мережі застосунок показує останній завантажений розклад.
-> • Відкритий вихідний код за ліцензією PolyForm Shield.
+> • Вихідний код на GitHub, ліцензія PolyForm Shield.
 >
 > Потрібен обліковий запис Google. Інтерфейс і швидке створення працюють 13 мовами: українською, російською, білоруською, англійською, іспанською, французькою, португальською, німецькою, японською, китайською, гінді, арабською та бенгальською.
 
@@ -315,7 +315,7 @@ Expected rating: 3+ / Everyone.
 - Другий часовий пояс і свій пояс у кожної події
 - Свята 75 країн і номери тижнів
 - Підписки на календарі .ics
-- Без реклами, відкритий вихідний код (PolyForm Shield), без мережі видно останній завантажений розклад
+- Без реклами, вихідний код на GitHub (PolyForm Shield), без мережі видно останній завантажений розклад
 - Інтерфейс і швидке створення 13 мовами, зокрема арабською, де пишуть справа наліво
 
 **Search terms:** `календар`, `віджет`, `планувальник`, `розклад`, `нагадування`, `щоденник`, `тайм-блокінг`
@@ -329,7 +329,7 @@ Expected rating: 3+ / Everyone.
 5. На свій смак: п’ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір.
 6. Усе з клавіатури: Ctrl+K відкриває меню команд, клавіша ? показує всі сполучення.
 7. Час, який підійде всім: видно, хто зайнятий, і можна вибрати найближчий час, коли вільні всі. Свій вільний час можна надіслати текстом.
-8. Ваш календар залишається вашим: події передаються лише між вашим комп’ютером і Google. Без реклами, відкритий вихідний код, статистику можна вимкнути.
+8. Ваш календар залишається вашим: події передаються лише між вашим комп’ютером і Google. Без реклами, вихідний код на GitHub, статистику можна вимкнути.
 9. Віджет на робочому столі: годинник, відлік до наступної події, місяць і найближчі справи.
 10. Кожна подія має свою картку: приєднатися до дзвінка, відкрити вкладення, редагувати, створити копію або видалити.
 
@@ -392,7 +392,7 @@ Expected rating: 3+ / Everyone.
 > • Доступ да задач, файлаў Дыска і занятасці гасцей неабавязковы: пры ўваходзе ў кожнага свая птушка.
 > • Ананімная статыстыка выкарыстання не змяшчае нічога з календара і ўліковага запісу. Яе можна выключыць у наладах.
 > • Без сеткі праграма паказвае апошні загружаны расклад.
-> • Адкрыты зыходны код на ўмовах ліцэнзіі PolyForm Shield.
+> • Зыходны код на GitHub, ліцэнзія PolyForm Shield.
 >
 > Патрэбны ўліковы запіс Google. Інтэрфейс і хуткае стварэнне працуюць на 13 мовах: беларускай, рускай, украінскай, англійскай, іспанскай, французскай, партугальскай, нямецкай, японскай, кітайскай, хіндзі, арабскай і бенгальскай.
 
@@ -416,7 +416,7 @@ Expected rating: 3+ / Everyone.
 - Другі часавы пояс і свой пояс у кожнай падзеі
 - Святы 75 краін і нумары тыдняў
 - Падпіскі на календары .ics
-- Без рэкламы, адкрыты зыходны код (PolyForm Shield), без сеткі відаць апошні загружаны расклад
+- Без рэкламы, зыходны код на GitHub (PolyForm Shield), без сеткі відаць апошні загружаны расклад
 - Інтэрфейс і хуткае стварэнне на 13 мовах, у тым ліку арабскай, дзе пішуць справа налева
 
 **Search terms:** `каляндар`, `віджэт`, `планавальнік`, `расклад`, `напаміны`, `задачы`, `планаванне часу`
@@ -430,7 +430,7 @@ Expected rating: 3+ / Everyone.
 5. На свой густ: пяць стыляў, у кожнага светлы і цёмны варыянт, і шрыфты на ваш выбар.
 6. Усё з клавіятуры: Ctrl+K адкрывае меню каманд, клавіша ? паказвае ўсе спалучэнні.
 7. Час, які падыдзе ўсім: відаць, хто заняты, і можна выбраць бліжэйшы час, калі вольныя ўсе. Свой вольны час можна адправіць тэкстам.
-8. Ваш каляндар застаецца вашым: падзеі перадаюцца толькі паміж вашым камп’ютарам і Google. Без рэкламы, адкрыты зыходны код, статыстыку можна выключыць.
+8. Ваш каляндар застаецца вашым: падзеі перадаюцца толькі паміж вашым камп’ютарам і Google. Без рэкламы, зыходны код на GitHub, статыстыку можна выключыць.
 9. Віджэт на працоўным стале: гадзіннік, адлік да наступнай падзеі, месяц і бліжэйшыя справы.
 10. У кожнай падзеі свая картка: падключыцца да званка, адкрыць далучэнні, рэдагаваць, стварыць копію або выдаліць.
 
@@ -493,7 +493,7 @@ Expected rating: 3+ / Everyone.
 > • El acceso a las tareas, a los archivos de Drive y a la disponibilidad de los invitados es opcional: cada uno tiene su casilla al iniciar sesión.
 > • Las estadísticas de uso anónimas no llevan nada de tu calendario ni de tu cuenta. Puedes desactivarlas en Ajustes.
 > • Sin conexión, la app muestra la última agenda que cargó.
-> • Código abierto con licencia PolyForm Shield.
+> • Código fuente en GitHub, con licencia PolyForm Shield.
 >
 > Necesitas una cuenta de Google. La interfaz y la creación rápida funcionan en 13 idiomas: español, inglés, francés, portugués, alemán, ruso, ucraniano, bielorruso, japonés, chino, hindi, árabe y bengalí.
 
@@ -517,7 +517,7 @@ Expected rating: 3+ / Everyone.
 - Segunda zona horaria y zona horaria propia para cada evento
 - Festivos de 75 países y números de semana
 - Suscripciones a calendarios .ics
-- Sin anuncios, código abierto (PolyForm Shield); sin conexión muestra la última agenda cargada
+- Sin anuncios, código fuente en GitHub (PolyForm Shield); sin conexión muestra la última agenda cargada
 - Interfaz y creación rápida en 13 idiomas, incluido el árabe de derecha a izquierda
 
 **Search terms:** `calendario`, `widget de escritorio`, `agenda`, `planificador`, `recordatorios`, `horario`, `bloques de tiempo`
@@ -531,7 +531,7 @@ Expected rating: 3+ / Everyone.
 5. A tu gusto: cinco estilos, cada uno en claro y oscuro, y las fuentes que prefieras.
 6. Todo desde el teclado: Ctrl+K abre el menú de comandos y ? muestra todos los atajos.
 7. Encuentra una hora para todos: mira quién está ocupado y elige el momento más cercano en el que todos estén libres. Comparte tus huecos libres como texto.
-8. Tu calendario sigue siendo tuyo: los eventos solo viajan entre tu PC y Google. Sin anuncios, código abierto y estadísticas que puedes desactivar.
+8. Tu calendario sigue siendo tuyo: los eventos solo viajan entre tu PC y Google. Sin anuncios, código fuente en GitHub y estadísticas que puedes desactivar.
 9. Widget de escritorio con un reloj, la cuenta atrás hasta tu próximo evento, el mes y lo que viene después.
 10. Una ficha para cada evento: únete a la llamada, abre los adjuntos, edita, duplica o elimina.
 
@@ -594,7 +594,7 @@ Expected rating: 3+ / Everyone.
 > • L’accès aux tâches, aux fichiers Drive et aux disponibilités des invités est facultatif : chacun a sa case à la connexion.
 > • Les statistiques d’utilisation anonymes ne contiennent rien de votre agenda ni de votre compte. Vous pouvez les désactiver dans Paramètres.
 > • Hors ligne, l’application affiche le dernier emploi du temps chargé.
-> • Open source, sous licence PolyForm Shield.
+> • Code source sur GitHub, sous licence PolyForm Shield.
 >
 > Un compte Google est nécessaire. L’interface et l’ajout rapide fonctionnent en 13 langues : français, anglais, espagnol, portugais, allemand, russe, ukrainien, biélorusse, japonais, chinois, hindi, arabe et bengali.
 
@@ -618,7 +618,7 @@ Expected rating: 3+ / Everyone.
 - Deuxième fuseau horaire et fuseau propre à chaque événement
 - Jours fériés de 75 pays et numéros de semaine
 - Abonnements à des agendas .ics
-- Sans publicité, open source (PolyForm Shield), fonctionne hors ligne avec le dernier emploi du temps chargé
+- Sans publicité, code source sur GitHub (PolyForm Shield), fonctionne hors ligne avec le dernier emploi du temps chargé
 - Interface et ajout rapide en 13 langues, dont l’arabe, écrit de droite à gauche
 
 **Search terms:** `agenda`, `calendrier`, `widget de bureau`, `planning`, `rappels`, `emploi du temps`, `time blocking`
@@ -632,7 +632,7 @@ Expected rating: 3+ / Everyone.
 5. À votre image : cinq styles, chacun en clair et en sombre, et les polices de votre choix.
 6. Tout au clavier : Ctrl+K ouvre le menu des commandes, ? affiche tous les raccourcis.
 7. Trouvez le bon créneau : voyez qui est occupé et choisissez le moment le plus proche où tout le monde est libre. Partagez vos créneaux libres en texte.
-8. Votre agenda reste le vôtre : les événements ne circulent qu’entre votre PC et Google. Sans publicité, open source, statistiques désactivables.
+8. Votre agenda reste le vôtre : les événements ne circulent qu’entre votre PC et Google. Sans publicité, code source sur GitHub, statistiques désactivables.
 9. Widget de bureau avec une horloge, un compte à rebours jusqu’au prochain événement, le mois et les événements à venir.
 10. Une fiche pour chaque événement : rejoindre l’appel, ouvrir les pièces jointes, modifier, dupliquer ou supprimer.
 
@@ -695,7 +695,7 @@ Expected rating: 3+ / Everyone.
 > • O acesso às tarefas, aos arquivos do Drive e à disponibilidade dos convidados é opcional: cada um tem sua própria caixa de seleção no login.
 > • As estatísticas de uso anônimas não levam nada da sua agenda nem da sua conta. Você pode desativá-las nas Configurações.
 > • Sem internet, o app mostra a última programação carregada.
-> • Código aberto, com licença PolyForm Shield.
+> • Código-fonte no GitHub, com licença PolyForm Shield.
 >
 > É necessária uma conta do Google. A interface e a criação rápida funcionam em 13 idiomas: português, inglês, espanhol, francês, alemão, russo, ucraniano, bielorrusso, japonês, chinês, hindi, árabe e bengali.
 
@@ -719,7 +719,7 @@ Expected rating: 3+ / Everyone.
 - Segundo fuso horário e fuso próprio para cada evento
 - Feriados de 75 países e números da semana
 - Assinaturas de agendas .ics
-- Sem anúncios, código aberto (PolyForm Shield); sem internet mostra a última programação carregada
+- Sem anúncios, código-fonte no GitHub (PolyForm Shield); sem internet mostra a última programação carregada
 - Interface e criação rápida em 13 idiomas, incluindo árabe da direita para a esquerda
 
 **Search terms:** `agenda`, `calendário`, `widget`, `planejador`, `lembretes`, `compromissos`, `time blocking`
@@ -733,7 +733,7 @@ Expected rating: 3+ / Everyone.
 5. Do seu jeito: cinco estilos, cada um em claro e escuro, e as fontes que você escolher.
 6. Tudo pelo teclado: Ctrl+K abre o menu de comandos e ? mostra todos os atalhos.
 7. Encontre um horário para todos: veja quem está ocupado e escolha o horário mais próximo em que todos estão livres. Compartilhe seus horários livres como texto.
-8. Sua agenda continua sendo sua: os eventos trafegam apenas entre o seu PC e o Google. Sem anúncios, código aberto e estatísticas que você pode desativar.
+8. Sua agenda continua sendo sua: os eventos trafegam apenas entre o seu PC e o Google. Sem anúncios, código-fonte no GitHub e estatísticas que você pode desativar.
 9. Widget na área de trabalho com relógio, contagem regressiva até o próximo evento, o mês e o que vem a seguir.
 10. Um card para cada evento: participe da chamada, abra os anexos, edite, duplique ou exclua.
 
@@ -796,7 +796,7 @@ Expected rating: 3+ / Everyone.
 > • Der Zugriff auf Aufgaben, Drive-Dateien und die Verfügbarkeit von Gästen ist freiwillig: Für jeden Zugriff gibt es beim Anmelden ein eigenes Kontrollkästchen.
 > • Die anonyme Nutzungsstatistik enthält nichts aus deinem Kalender oder Konto. Du kannst sie in den Einstellungen ausschalten.
 > • Offline zeigt die App die zuletzt geladenen Termine.
-> • Open Source unter der PolyForm-Shield-Lizenz.
+> • Quellcode auf GitHub, unter der PolyForm-Shield-Lizenz.
 >
 > Ein Google-Konto ist erforderlich. Oberfläche und Schnelleingabe gibt es in 13 Sprachen: Englisch, Spanisch, Französisch, Portugiesisch, Deutsch, Russisch, Ukrainisch, Belarussisch, Japanisch, Chinesisch, Hindi, Arabisch und Bengalisch.
 
@@ -820,7 +820,7 @@ Expected rating: 3+ / Everyone.
 - Zweite Zeitzone und eigene Zeitzone für jeden Termin
 - Feiertage aus 75 Ländern und Kalenderwochen
 - Abos von .ics-Kalendern
-- Keine Werbung, Open Source (PolyForm Shield), offline mit den zuletzt geladenen Terminen
+- Keine Werbung, Quellcode auf GitHub (PolyForm Shield), offline mit den zuletzt geladenen Terminen
 - Oberfläche und Schnelleingabe in 13 Sprachen, auch Arabisch von rechts nach links
 
 **Search terms:** `kalender`, `desktop widget`, `terminplaner`, `planer`, `erinnerungen`, `termine`, `time blocking`
@@ -834,7 +834,7 @@ Expected rating: 3+ / Everyone.
 5. Ganz nach deinem Geschmack: fünf Stile, jeweils hell und dunkel, und Schriften nach deiner Wahl.
 6. Alles über die Tastatur: Strg+K öffnet das Befehlsmenü, ? zeigt alle Tastenkürzel.
 7. Einen Termin finden, der allen passt: Sieh, wer beschäftigt ist, und wähle den nächsten Zeitpunkt, zu dem alle frei sind. Teile deine eigenen freien Zeiten als Text.
-8. Dein Kalender bleibt deiner: Termine gehen nur zwischen deinem PC und Google hin und her. Keine Werbung, Open Source, Statistik zum Ausschalten.
+8. Dein Kalender bleibt deiner: Termine gehen nur zwischen deinem PC und Google hin und her. Keine Werbung, Quellcode auf GitHub, Statistik zum Ausschalten.
 9. Desktop-Widget mit Uhr, Countdown bis zum nächsten Termin, Monat und dem, was als Nächstes kommt.
 10. Eine Karte für jeden Termin: dem Anruf beitreten, Anhänge öffnen, bearbeiten, duplizieren oder löschen.
 
@@ -897,7 +897,7 @@ Expected rating: 3+ / Everyone.
 > • タスク、ドライブのファイル、ゲストの空き状況へのアクセスは任意で、ログイン時にそれぞれのチェックボックスがあります。
 > • 匿名の利用統計には、カレンダーやアカウントの内容は含まれません。設定でオフにできます。
 > • オフラインのときは、最後に読み込んだ予定を表示します。
-> • PolyForm Shield ライセンスのオープンソースです。
+> • ソースコードは GitHub で公開しています（PolyForm Shield ライセンス）。
 >
 > Google アカウントが必要です。画面とクイック追加は、英語、スペイン語、フランス語、ポルトガル語、ドイツ語、ロシア語、ウクライナ語、ベラルーシ語、日本語、中国語、ヒンディー語、アラビア語、ベンガル語の 13 言語に対応しています。
 
@@ -921,7 +921,7 @@ Expected rating: 3+ / Everyone.
 - 2 つ目のタイムゾーンと予定ごとのタイムゾーン
 - 75 か国の祝日と週番号
 - .ics カレンダーの購読
-- 広告なし。オープンソース（PolyForm Shield）。オフラインでは最後に読み込んだ予定を表示
+- 広告なし。ソースコードは GitHub で公開（PolyForm Shield）。オフラインでは最後に読み込んだ予定を表示
 - 画面とクイック追加は 13 言語に対応（右から左に書くアラビア語も）
 
 **Search terms:** `カレンダー`, `ウィジェット`, `スケジュール`, `予定表`, `リマインダー`, `手帳`, `タイムブロッキング`
@@ -935,7 +935,7 @@ Expected rating: 3+ / Everyone.
 5. 自分好みに：スタイルは 5 種類で、それぞれライトとダークがあり、フォントも選べます。
 6. キーボードですべて操作：Ctrl+K でコマンドメニューが開き、? ですべてのショートカットが表示されます。
 7. 全員の都合が合う時間を：だれに予定があるかを確認し、全員が空いている直近の時間を選べます。自分の空き時間はテキストで共有できます。
-8. カレンダーのデータはあなたのもの：予定はお使いの PC と Google の間でのみやり取りされます。広告なし、オープンソース、利用統計はオフにできます。
+8. カレンダーのデータはあなたのもの：予定はお使いの PC と Google の間でのみやり取りされます。広告なし、ソースコードは GitHub で公開、利用統計はオフにできます。
 9. 時計、次の予定までのカウントダウン、月表示、このあとの予定を表示するデスクトップ ウィジェット。
 10. 予定ごとに 1 枚のカード：通話への参加、添付ファイルの表示、編集、複製、削除ができます。
 
@@ -998,7 +998,7 @@ Expected rating: 3+ / Everyone.
 > • 任务、云端硬盘文件和邀请对象忙闲状态的访问权限都是可选的：登录时各有单独的复选框。
 > • 匿名使用统计不包含日历或账号中的任何内容，可以在设置中关闭。
 > • 离线时，应用会显示最近一次加载的日程。
-> • 采用 PolyForm Shield 许可证开源。
+> • 源代码在 GitHub 上公开，采用 PolyForm Shield 许可证。
 >
 > 需要 Google 账号。界面和快速添加支持 13 种语言：英语、西班牙语、法语、葡萄牙语、德语、俄语、乌克兰语、白俄罗斯语、日语、中文、印地语、阿拉伯语和孟加拉语。
 
@@ -1022,7 +1022,7 @@ Expected rating: 3+ / Everyone.
 - 第二时区，每个活动可设单独时区
 - 75 个国家的法定节假日和周数
 - 订阅 .ics 日历
-- 无广告；开源（PolyForm Shield）；离线时显示最近加载的日程
+- 无广告；源代码在 GitHub 上公开（PolyForm Shield）；离线时显示最近加载的日程
 - 界面和快速添加支持 13 种语言，包括从右到左书写的阿拉伯语
 
 **Search terms:** `日历`, `桌面小组件`, `日程`, `日程安排`, `提醒`, `计划`, `时间块`
@@ -1036,7 +1036,7 @@ Expected rating: 3+ / Everyone.
 5. 按你的喜好来：五种风格，每种都有浅色和深色版本，字体也可以自选。
 6. 一切都能用键盘完成：Ctrl+K 打开命令菜单，按 ? 查看所有快捷键。
 7. 找到大家都方便的时间：看看谁在忙，选出最近大家都有空的时段。还能把自己的空闲时间复制成文字分享出去。
-8. 你的日历只属于你：活动只在你的电脑和 Google 之间传输。无广告、开源，使用统计可以关闭。
+8. 你的日历只属于你：活动只在你的电脑和 Google 之间传输。无广告、源代码在 GitHub 上公开，使用统计可以关闭。
 9. 桌面小组件：时钟、距下一个活动的倒计时、月历和接下来的安排。
 10. 每个活动一张卡片：加入通话、打开附件、编辑、创建副本或删除。
 
@@ -1099,7 +1099,7 @@ Expected rating: 3+ / Everyone.
 > • टास्क, Drive फ़ाइलों और मेहमानों की उपलब्धता तक पहुँच वैकल्पिक है: साइन-इन पर हर एक का अलग चेकबॉक्स है।
 > • अनाम उपयोग के आँकड़ों में आपके कैलेंडर या खाते से कुछ भी नहीं होता। इन्हें सेटिंग में बंद किया जा सकता है।
 > • इंटरनेट न होने पर ऐप आखिरी बार लोड किया गया शेड्यूल दिखाता है।
-> • PolyForm Shield लाइसेंस के तहत ओपन सोर्स।
+> • सोर्स कोड GitHub पर, PolyForm Shield लाइसेंस के तहत।
 >
 > Google खाता ज़रूरी है। इंटरफ़ेस और झटपट जोड़ना 13 भाषाओं में काम करते हैं: हिन्दी, अंग्रेज़ी, स्पेनिश, फ़्रेंच, पुर्तगाली, जर्मन, रूसी, यूक्रेनी, बेलारूसी, जापानी, चीनी, अरबी और बांग्ला।
 
@@ -1123,7 +1123,7 @@ Expected rating: 3+ / Everyone.
 - दूसरा टाइम ज़ोन और हर इवेंट का अपना टाइम ज़ोन
 - 75 देशों की छुट्टियाँ और हफ़्ते के नंबर
 - .ics कैलेंडर की सदस्यता
-- कोई विज्ञापन नहीं, ओपन सोर्स (PolyForm Shield), ऑफ़लाइन होने पर आखिरी बार लोड किया गया शेड्यूल
+- कोई विज्ञापन नहीं, सोर्स कोड GitHub पर (PolyForm Shield), ऑफ़लाइन होने पर आखिरी बार लोड किया गया शेड्यूल
 - 13 भाषाओं में इंटरफ़ेस और झटपट जोड़ना, दाएँ से बाएँ लिखी जाने वाली अरबी भी
 
 **Search terms:** `कैलेंडर`, `विजेट`, `शेड्यूल`, `रिमाइंडर`, `प्लानर`, `डायरी`, `टाइम ब्लॉकिंग`
@@ -1137,7 +1137,7 @@ Expected rating: 3+ / Everyone.
 5. अपने ढंग से सजाएँ: पाँच शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट।
 6. सब कुछ कीबोर्ड से: Ctrl+K कमांड मेन्यू खोलता है, ? सभी शॉर्टकट की सूची दिखाता है।
 7. सबके लिए सही समय खोजें: देखें कि कौन व्यस्त है और वह नज़दीकी समय चुनें जब सब खाली हों। अपना खाली समय टेक्स्ट के रूप में भेजें।
-8. आपका कैलेंडर, सिर्फ़ आपका: इवेंट सिर्फ़ आपके PC और Google के बीच जाते हैं। कोई विज्ञापन नहीं, ओपन सोर्स, और आँकड़े जिन्हें बंद किया जा सकता है।
+8. आपका कैलेंडर, सिर्फ़ आपका: इवेंट सिर्फ़ आपके PC और Google के बीच जाते हैं। कोई विज्ञापन नहीं, सोर्स कोड GitHub पर, और आँकड़े जिन्हें बंद किया जा सकता है।
 9. घड़ी, अगले इवेंट तक की उलटी गिनती, महीना और आगे के इवेंट वाला डेस्कटॉप विजेट।
 10. हर इवेंट का एक कार्ड: कॉल से जुड़ें, अटैचमेंट खोलें, बदलें, कॉपी बनाएँ या हटाएँ।
 
@@ -1200,7 +1200,7 @@ Expected rating: 3+ / Everyone.
 > • الوصول إلى المهام وملفات Drive وتوفر المدعوّين اختياري: لكل منها مربع اختيار عند تسجيل الدخول.
 > • لا تتضمن إحصاءات الاستخدام مجهولة الهوية شيئًا من تقويمك أو حسابك، ويمكنك إيقافها من الإعدادات.
 > • عند انقطاع الاتصال يعرض التطبيق آخر جدول حمّله.
-> • مفتوح المصدر بترخيص PolyForm Shield.
+> • الشيفرة المصدرية على GitHub بترخيص PolyForm Shield.
 >
 > يلزم حساب Google. الواجهة والإضافة السريعة متاحتان بـ 13 لغة: العربية والإنجليزية والإسبانية والفرنسية والبرتغالية والألمانية والروسية والأوكرانية والبيلاروسية واليابانية والصينية والهندية والبنغالية. العربية من اليمين إلى اليسار بالكامل، والإضافة السريعة تفهم الأرقام ٠١٢٣ أيضًا.
 
@@ -1224,7 +1224,7 @@ Expected rating: 3+ / Everyone.
 - منطقة زمنية ثانية ومنطقة زمنية لكل حدث
 - العطلات الرسمية في 75 دولة وأرقام الأسابيع
 - الاشتراك في تقويمات ‎.ics
-- بلا إعلانات، ومفتوح المصدر (PolyForm Shield)، ويعرض دون اتصال آخر جدول محمّل
+- بلا إعلانات، والشيفرة المصدرية على GitHub (PolyForm Shield)، ويعرض دون اتصال آخر جدول محمّل
 - الواجهة والإضافة السريعة بـ 13 لغة، منها العربية من اليمين إلى اليسار
 
 **Search terms:** `تقويم`, `أداة سطح المكتب`, `جدول المواعيد`, `مواعيد`, `تذكيرات`, `منظم`, `تنظيم الوقت`
@@ -1238,7 +1238,7 @@ Expected rating: 3+ / Everyone.
 5. اجعله على ذوقك: خمسة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وخطوط من اختيارك.
 6. كل شيء من لوحة المفاتيح: يفتح Ctrl+K قائمة الأوامر، ويعرض ? كل الاختصارات.
 7. وقت يناسب الجميع: اعرف من المشغول واختر أقرب وقت يتاح فيه الجميع. وشارك أوقات فراغك نصًّا.
-8. تقويمك يبقى لك: تنتقل الأحداث بين جهازك وGoogle فقط. بلا إعلانات، ومفتوح المصدر، وإحصاءات يمكنك إيقافها.
+8. تقويمك يبقى لك: تنتقل الأحداث بين جهازك وGoogle فقط. بلا إعلانات، والشيفرة المصدرية على GitHub، وإحصاءات يمكنك إيقافها.
 9. أداة سطح المكتب: ساعة وعدّ تنازلي حتى حدثك التالي والشهر والأحداث القادمة.
 10. بطاقة لكل حدث: انضم إلى المكالمة، وافتح المرفقات، وعدّل الحدث أو أنشئ نسخة منه أو احذفه.
 
@@ -1301,7 +1301,7 @@ Expected rating: 3+ / Everyone.
 > • টাস্ক, Drive ফাইল ও অতিথিদের ব্যস্ততার অনুমতি ঐচ্ছিক: সাইন-ইনের সময় প্রতিটির আলাদা চেকবক্স থাকে।
 > • বেনামি ব্যবহার-পরিসংখ্যানে আপনার ক্যালেন্ডার বা অ্যাকাউন্টের কিছুই থাকে না। সেটিংসে এটি বন্ধ করা যায়।
 > • ইন্টারনেট না থাকলে অ্যাপটি শেষবার লোড করা সময়সূচি দেখায়।
-> • PolyForm Shield লাইসেন্সের অধীনে ওপেন সোর্স।
+> • সোর্স কোড GitHub-এ, PolyForm Shield লাইসেন্সের অধীনে।
 >
 > একটি Google অ্যাকাউন্ট লাগবে। ইন্টারফেস আর দ্রুত যোগ ১৩টি ভাষায় কাজ করে: বাংলা, ইংরেজি, স্প্যানিশ, ফরাসি, পর্তুগিজ, জার্মান, রুশ, ইউক্রেনীয়, বেলারুশীয়, জাপানি, চীনা, হিন্দি ও আরবি। দ্রুত যোগ বাংলা অঙ্কও বোঝে।
 
@@ -1325,7 +1325,7 @@ Expected rating: 3+ / Everyone.
 - দ্বিতীয় টাইম জোন ও প্রতিটি ইভেন্টের নিজস্ব টাইম জোন
 - ৭৫টি দেশের সরকারি ছুটি ও সপ্তাহের নম্বর
 - .ics ক্যালেন্ডারের সাবস্ক্রিপশন
-- বিজ্ঞাপন নেই, ওপেন সোর্স (PolyForm Shield), অফলাইনে শেষবার লোড করা সময়সূচি
+- বিজ্ঞাপন নেই, সোর্স কোড GitHub-এ (PolyForm Shield), অফলাইনে শেষবার লোড করা সময়সূচি
 - ১৩টি ভাষায় ইন্টারফেস ও দ্রুত যোগ, ডান থেকে বাঁয়ে লেখা আরবিসহ
 
 **Search terms:** `ক্যালেন্ডার`, `উইজেট`, `সময়সূচি`, `রিমাইন্ডার`, `প্ল্যানার`, `ডায়েরি`, `টাইম ব্লকিং`
@@ -1339,7 +1339,7 @@ Expected rating: 3+ / Everyone.
 5. নিজের মতো করে সাজান: পাঁচটি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট।
 6. সবকিছু কিবোর্ড দিয়ে: Ctrl+K কমান্ড মেনু খোলে, ? চাপলে সব শর্টকাটের তালিকা দেখা যায়।
 7. সবার সুবিধামতো সময় খুঁজুন: কে ব্যস্ত দেখুন, আর সবচেয়ে কাছের সেই সময় বেছে নিন যখন সবাই ফাঁকা। নিজের ফাঁকা সময় টেক্সট হিসেবে পাঠান।
-8. আপনার ক্যালেন্ডার আপনারই থাকে: ইভেন্ট শুধু আপনার PC আর Google-এর মধ্যে যায়। বিজ্ঞাপন নেই, ওপেন সোর্স, পরিসংখ্যান বন্ধ করা যায়।
+8. আপনার ক্যালেন্ডার আপনারই থাকে: ইভেন্ট শুধু আপনার PC আর Google-এর মধ্যে যায়। বিজ্ঞাপন নেই, সোর্স কোড GitHub-এ, পরিসংখ্যান বন্ধ করা যায়।
 9. ডেস্কটপ উইজেটে ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, মাস আর এরপর কী আছে।
 10. প্রতিটি ইভেন্টের একটি কার্ড: কলে যোগ দিন, সংযুক্তি খুলুন, সম্পাদনা করুন, কপি তৈরি করুন বা মুছুন।
 
