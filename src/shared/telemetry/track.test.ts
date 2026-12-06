@@ -100,7 +100,11 @@ describe("anonymous usage statistics from the interface", () => {
 
   it("a failure to count never reaches the window", async () => {
     mocks.invoke.mockRejectedValue(new Error("no backend"));
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
     expect(() => track("event_created", { via: "form" })).not.toThrow();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });

@@ -86,7 +86,11 @@ describe("window crash", () => {
 
   it("does not break the window when Rust cannot take it", async () => {
     invoke.mockRejectedValue(new Error("no backend"));
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
     expect(() => reportCrash(new Error("x"))).not.toThrow();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });
