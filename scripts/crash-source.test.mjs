@@ -89,7 +89,7 @@ describe("where the maps come from", () => {
   it("refuses a file that unpacks to more than the limit", () => {
     const zip = zipOf([{ name: "a.js.map", text: "x".repeat(100) }]);
     expect(unzip(zip, 100).get("a.js.map").length).toBe(100);
-    expect(() => unzip(zip, 99)).toThrow();
+    expect(() => unzip(zip, 99)).toThrow("larger than 99 bytes");
   });
 
   it("reads stored files and skips the extra fields and comments of any length", () => {
