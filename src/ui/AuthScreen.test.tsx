@@ -123,6 +123,16 @@ describe("usage statistics on the sign-in screen", () => {
     expect(line()).toBeTruthy();
   });
 
+  it("stays gone after the notice turned statistics off, however late a slower read of the settings answers", async () => {
+    const answers: ((settings: { usage_stats: boolean }) => void)[] = [];
+    mocks.readSettings.mockImplementation(() => new Promise((answer) => answers.push(answer)));
+    const { scope } = await show({ updateNotice: true });
+    await act(() => allSettled(noticeTurnedOff, { scope }));
+    await act(async () => answers.at(-1)?.({ usage_stats: false }));
+    await act(async () => answers.slice(0, -1).forEach((answer) => answer({ usage_stats: true })));
+    expect(line()).toBeNull();
+  });
+
   it("is not on the form for the OAuth client", async () => {
     sending();
     await show({ source: "none" });
