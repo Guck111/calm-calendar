@@ -15,6 +15,8 @@ const MAX_QUEUE: usize = 200;
 const MAX_BATCH: usize = 50;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+/// An error or a crash whose event has left goes again at most this often: a count raised meanwhile waits
+const RESEND_AFTER_MS: i64 = 3 * 60 * 60 * 1000;
 
 /// What the statistics send, as told to the owner in the notice or on the sign-in screen. Raise it when they send
 /// more: the notice comes again
@@ -39,6 +41,13 @@ pub(super) struct Event {
     pub(super) props: Props,
 }
 
+/// When the event of an error or a crash of the day last joined the queue, and whether a raised count waits
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+struct Queued {
+    at: i64,
+    waiting: bool,
+}
+
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub(super) struct State {
     install_id: String,
@@ -59,6 +68,9 @@ pub(super) struct State {
     /// the event of each error and crash of that day, by what tells it from the others, with the count so far
     #[serde(default, alias = "crashes_today")]
     counted_today: BTreeMap<String, Event>,
+    /// for each of counted_today
+    #[serde(default)]
+    queued_today: BTreeMap<String, Queued>,
     /// stats_off, the one event that goes after statistics were turned off, until it has left
     #[serde(default)]
     farewell: Option<Event>,
@@ -94,6 +106,7 @@ impl State {
             notice_pending: false,
             counted_day: None,
             counted_today: BTreeMap::new(),
+            queued_today: BTreeMap::new(),
             farewell: None,
         })
     }
@@ -175,20 +188,44 @@ impl State {
         fresh
     }
 
-    /// What was seen on another UTC day is forgotten
-    fn start_day(&mut self, now_ms: i64) {
+    /// What was seen on another UTC day is forgotten, once the counts that waited have joined the queue. true: the
+    /// queue changed
+    fn start_day(&mut self, now_ms: i64) -> bool {
         let day = now_ms.div_euclid(DAY_MS);
-        if self.counted_day != Some(day) {
-            self.counted_day = Some(day);
-            self.counted_today.clear();
+        if self.counted_day == Some(day) {
+            return false;
         }
+        let changed = self.queue_waiting(|_| true, now_ms);
+        self.counted_day = Some(day);
+        self.counted_today.clear();
+        self.queued_today.clear();
+        changed
+    }
+
+    /// The counts that waited long enough join the queue. true: the queue changed
+    pub(super) fn release_waiting(&mut self, now_ms: i64) -> bool {
+        let new_day = self.start_day(now_ms);
+        self.queue_waiting(|queued| now_ms - queued.at >= RESEND_AFTER_MS, now_ms) || new_day
+    }
+
+    fn queue_waiting(&mut self, due: impl Fn(&Queued) -> bool, now_ms: i64) -> bool {
+        let waiting: Vec<String> = self.queued_today.iter().filter(|(_, queued)| queued.waiting && due(queued)).map(|(signature, _)| signature.clone()).collect();
+        for signature in &waiting {
+            if let Some(event) = self.counted_today.get(signature).cloned() {
+                self.push(event);
+            }
+            self.queued_today.insert(signature.clone(), Queued { at: now_ms, waiting: false });
+        }
+        !waiting.is_empty()
     }
 
     /// An error or a crash goes once a UTC day with the number of times it happened. The first of the day is queued;
     /// a repeat raises the count of the day's event. Once that event has left, it is queued again with the time of the
-    /// first, and the server puts the new count in place of the old one. true: an event joined the queue
+    /// first, at most once in RESEND_AFTER_MS, and the server puts the new count in place of the old one. true: an
+    /// event joined the queue
     pub(super) fn counted(&mut self, mut event: Event) -> bool {
-        self.start_day(event.at);
+        let now = event.at;
+        let new_day = self.start_day(now);
         let signature = signature(&event);
         let times = count_of(&event);
         // the queue and the server tell events apart by name and time: another one keeps its own millisecond
@@ -197,7 +234,7 @@ impl State {
                 event.at += 1;
             }
         }
-        let of_the_day = match self.counted_today.entry(signature) {
+        let of_the_day = match self.counted_today.entry(signature.clone()) {
             Entry::Vacant(entry) => entry.insert(event).clone(),
             Entry::Occupied(mut entry) => {
                 let seen = entry.get_mut();
@@ -205,12 +242,17 @@ impl State {
                 seen.clone()
             }
         };
-        match self.queue.iter_mut().find(|waiting| waiting.name == of_the_day.name && waiting.at == of_the_day.at) {
-            Some(waiting) => {
-                *waiting = of_the_day;
-                false
+        if let Some(waiting) = self.queue.iter_mut().find(|waiting| same_event(waiting, &of_the_day)) {
+            *waiting = of_the_day;
+            return new_day;
+        }
+        match self.queued_today.get_mut(&signature) {
+            Some(queued) if now - queued.at < RESEND_AFTER_MS => {
+                queued.waiting = true;
+                new_day
             }
-            None => {
+            _ => {
+                self.queued_today.insert(signature, Queued { at: now, waiting: false });
                 self.push(of_the_day);
                 true
             }
@@ -713,8 +755,8 @@ mod tests {
         state.counted(crash("src/sync.rs:214", midnight + 5));
         let batch = state.batch().to_vec();
         state.sent(&batch);
-        assert!(state.counted(crash("src/sync.rs:214", midnight + 60_000)));
-        assert!(!state.counted(crash("src/sync.rs:214", midnight + 70_000)));
+        assert!(state.counted(crash("src/sync.rs:214", midnight + 5 + RESEND_AFTER_MS)));
+        assert!(!state.counted(crash("src/sync.rs:214", midnight + 5 + RESEND_AFTER_MS + 10_000)));
         assert_eq!(state.queue.len(), 1);
         assert_eq!((state.queue[0].at, count(&state.queue[0])), (midnight + 5, "3"));
         // a new UTC day starts a new count
@@ -741,6 +783,60 @@ mod tests {
             assert!(state.counted(changed.clone()));
             assert_eq!(state.queue, [changed]);
         }
+    }
+
+    fn left(state: &mut State) {
+        let batch = state.batch().to_vec();
+        state.sent(&batch);
+    }
+
+    #[test]
+    fn a_count_raised_within_three_hours_after_its_event_left_waits_for_them() {
+        const HOUR_MS: i64 = 60 * 60 * 1000;
+        let mut state = fresh();
+        let midnight = 1_728_000_000_000;
+        state.counted(failure("rateLimitExceeded", midnight + 5));
+        left(&mut state);
+        assert!(!state.counted(failure("rateLimitExceeded", midnight + 5 + 3 * HOUR_MS - 60_000)));
+        assert!(state.queue.is_empty());
+        assert!(state.counted(failure("rateLimitExceeded", midnight + 5 + 3 * HOUR_MS)));
+        assert_eq!((state.queue[0].at, count(&state.queue[0])), (midnight + 5, "3"));
+    }
+
+    #[test]
+    fn a_waiting_count_goes_once_it_may_without_another_repeat() {
+        let mut state = fresh();
+        let midnight = 1_728_000_000_000;
+        state.counted(failure("rateLimitExceeded", midnight + 5));
+        left(&mut state);
+        state.counted(failure("rateLimitExceeded", midnight + 60_000));
+        assert!(!state.release_waiting(midnight + 4 + RESEND_AFTER_MS));
+        assert!(state.queue.is_empty());
+        assert!(state.release_waiting(midnight + 5 + RESEND_AFTER_MS));
+        assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+        left(&mut state);
+        assert!(!state.release_waiting(midnight + 10 * RESEND_AFTER_MS / 3));
+        assert!(state.queue.is_empty());
+    }
+
+    #[test]
+    fn a_count_that_waited_on_the_day_before_goes_before_the_counts_of_that_day_are_forgotten() {
+        let midnight = 1_728_000_000_000;
+        let late = midnight + DAY_MS - 60_000;
+        let waiting = || {
+            let mut state = fresh();
+            state.counted(failure("rateLimitExceeded", late - 60_000));
+            left(&mut state);
+            state.counted(failure("rateLimitExceeded", late));
+            state
+        };
+        let mut woken = waiting();
+        assert!(woken.release_waiting(midnight + DAY_MS));
+        assert_eq!(woken.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+        let mut failed_again = waiting();
+        assert!(failed_again.counted(failure("forbidden", midnight + DAY_MS)));
+        let queued: Vec<_> = failed_again.queue.iter().map(|e| (e.props["reason"].as_str(), count(e))).collect();
+        assert_eq!(queued, [("rateLimitExceeded", "2"), ("forbidden", "1")]);
     }
 
     #[test]
