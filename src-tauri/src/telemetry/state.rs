@@ -50,17 +50,37 @@ pub(super) struct State {
     crashes_today: BTreeMap<String, Event>,
 }
 
+/// A random version 4 UUID. None: the system gave no random bytes
+fn install_id(random: Result<[u8; 16], getrandom::Error>) -> Option<String> {
+    random.ok().map(|bytes| uuid::Builder::from_random_bytes(bytes).into_uuid().to_string())
+}
+
+fn random_bytes() -> Result<[u8; 16], getrandom::Error> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes)?;
+    Ok(bytes)
+}
+
+/// What is posted to the server
+#[derive(Serialize)]
+struct Body<'a> {
+    #[serde(rename = "installId")]
+    install_id: &'a str,
+    events: &'a [Event],
+}
+
 impl State {
-    pub(super) fn new() -> Self {
-        Self {
-            install_id: uuid::Uuid::new_v4().to_string(),
+    /// None: there is no random id to give the install
+    pub(super) fn new() -> Option<Self> {
+        Some(Self {
+            install_id: install_id(random_bytes())?,
             started_day: None,
             queue: Vec::new(),
             notice_pending: false,
             errors_day: None,
             errors_today: BTreeSet::new(),
             crashes_today: BTreeMap::new(),
-        }
+        })
     }
 
     pub(super) fn push(&mut self, event: Event) {
@@ -70,7 +90,7 @@ impl State {
     }
 
     pub(super) fn batch(&self) -> &[Event] {
-        &self.queue[..self.queue.len().min(MAX_BATCH)]
+        self.queue.get(..self.queue.len().min(MAX_BATCH)).unwrap_or_default()
     }
 
     /// Removes the events that were just sent. While the request was on its way the queue may have been
@@ -151,17 +171,17 @@ impl State {
         }
     }
 
-    /// What is posted to the server
-    pub(super) fn body(&self) -> serde_json::Value {
-        serde_json::json!({ "installId": self.install_id, "events": self.batch() })
+    /// What is posted to the server: the first batch of the queue
+    pub(super) fn body(&self) -> Option<Vec<u8>> {
+        serde_json::to_vec(&Body { install_id: &self.install_id, events: self.batch() }).ok()
     }
 }
 
-/// The saved state, or a new install id. true — there was no usable file
-pub(super) fn load(dir: &Path) -> (State, bool) {
+/// The saved state, or a new install id. true — there was no usable file. None: no file and no new id
+pub(super) fn load(dir: &Path) -> Option<(State, bool)> {
     match config::read_json::<State>(dir, FILE).filter(|s| uuid::Uuid::parse_str(&s.install_id).is_ok()) {
-        Some(state) => (state, false),
-        None => (State::new(), true),
+        Some(state) => Some((state, false)),
+        None => State::new().map(|state| (state, true)),
     }
 }
 
@@ -188,6 +208,10 @@ mod tests {
         }
     }
 
+    fn fresh() -> State {
+        State::new().unwrap()
+    }
+
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("calm-calendar-telemetry-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -196,8 +220,15 @@ mod tests {
     }
 
     #[test]
+    fn an_install_id_is_a_version_4_uuid_from_random_bytes_and_none_without_them() {
+        let id = install_id(Ok([0x5a; 16])).unwrap();
+        assert_eq!(uuid::Uuid::parse_str(&id).unwrap().get_version_num(), 4);
+        assert_eq!(install_id(Err(getrandom::Error::UNSUPPORTED)), None);
+    }
+
+    #[test]
     fn a_new_install_gets_a_random_version_4_uuid() {
-        let (a, b) = (State::new(), State::new());
+        let (a, b) = (fresh(), fresh());
         let id = uuid::Uuid::parse_str(&a.install_id).unwrap();
         assert_eq!(id.get_version_num(), 4);
         assert_eq!(a.install_id, id.hyphenated().to_string());
@@ -209,19 +240,19 @@ mod tests {
     #[test]
     fn the_unanswered_notice_survives_a_restart_and_old_files_have_none() {
         let dir = temp_dir("notice");
-        let mut state = State::new();
+        let mut state = fresh();
         state.notice_pending = true;
         config::write_json(&dir, FILE, &state).unwrap();
-        let (again, created) = load(&dir);
+        let (again, created) = load(&dir).unwrap();
         assert!(!created);
         assert!(again.notice_pending);
         std::fs::write(dir.join(FILE), r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b"}"#).unwrap();
-        assert!(!load(&dir).0.notice_pending);
+        assert!(!load(&dir).unwrap().0.notice_pending);
     }
 
     #[test]
     fn a_full_queue_drops_the_oldest_events() {
-        let mut state = State::new();
+        let mut state = fresh();
         for at in 0..MAX_QUEUE as i64 {
             state.push(event("app_started", at));
         }
@@ -236,7 +267,7 @@ mod tests {
 
     #[test]
     fn events_go_in_batches_of_fifty_oldest_first() {
-        let mut state = State::new();
+        let mut state = fresh();
         assert!(state.batch().is_empty());
         for at in 0..120 {
             state.push(event("app_started", at));
@@ -258,18 +289,18 @@ mod tests {
     fn only_events_that_were_sent_leave_the_queue() {
         let sent: Vec<Event> = (0..3).map(|at| event("app_started", at)).collect();
         // the switch was turned off and on while the batch was on its way: other events wait now
-        let mut cleared = State::new();
+        let mut cleared = fresh();
         cleared.push(event("sign_in_ok", 10));
         cleared.push(event("event_created", 11));
         cleared.sent(&sent);
         assert_eq!(cleared.queue.len(), 2);
         // the full queue dropped its two oldest events meanwhile: only the third of the batch is still there
-        let mut shifted = State::new();
+        let mut shifted = fresh();
         shifted.push(event("app_started", 2));
         shifted.push(event("sign_in_ok", 10));
         shifted.sent(&sent[2..]);
         assert_eq!(shifted.queue, [event("sign_in_ok", 10)]);
-        let mut stale = State::new();
+        let mut stale = fresh();
         stale.push(event("app_started", 2));
         stale.push(event("sign_in_ok", 10));
         stale.sent(&sent);
@@ -281,7 +312,7 @@ mod tests {
 
     #[test]
     fn turning_the_switch_off_deletes_the_waiting_events_and_keeps_the_install_id() {
-        let mut state = State::new();
+        let mut state = fresh();
         let id = state.install_id.clone();
         state.push(event("app_started", 1));
         state.push(event("sign_in_ok", 2));
@@ -293,7 +324,7 @@ mod tests {
 
     #[test]
     fn turning_the_switch_on_keeps_what_was_waiting() {
-        let mut state = State::new();
+        let mut state = fresh();
         state.push(event("app_started", 1));
         state.switch_set(true);
         assert_eq!(state.queue.len(), 1);
@@ -302,7 +333,7 @@ mod tests {
     #[test]
     fn using_the_switch_in_settings_answers_the_notice_after_an_update() {
         for enabled in [false, true] {
-            let mut state = State::new();
+            let mut state = fresh();
             state.notice_pending = true;
             state.switch_set(enabled);
             assert!(!state.notice_pending, "switch set to {enabled}");
@@ -311,7 +342,7 @@ mod tests {
 
     #[test]
     fn answering_the_notice_lets_counting_start_and_keeps_what_waits() {
-        let mut state = State::new();
+        let mut state = fresh();
         state.notice_pending = true;
         state.push(event("first_launch", 1));
         state.notice_answered();
@@ -321,12 +352,12 @@ mod tests {
 
     #[test]
     fn the_request_body_is_what_the_server_expects() {
-        let mut state = State::new();
+        let mut state = fresh();
         state.install_id = "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b".into();
         state.push(event("sign_in_ok", 1_796_040_000_000));
         state.push(Event { props: clean("sign_in_failed", &[("kind", "timeout")]).unwrap(), ..event("sign_in_failed", 1_796_040_000_001) });
         assert_eq!(
-            state.body(),
+            serde_json::from_slice::<serde_json::Value>(&state.body().unwrap()).unwrap(),
             serde_json::json!({
                 "installId": "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b",
                 "events": [
@@ -339,16 +370,17 @@ mod tests {
 
     #[test]
     fn the_body_carries_one_batch_not_the_whole_queue() {
-        let mut state = State::new();
+        let mut state = fresh();
         for at in 0..60 {
             state.push(event("app_started", at));
         }
-        assert_eq!(state.body()["events"].as_array().unwrap().len(), MAX_BATCH);
+        let body: serde_json::Value = serde_json::from_slice(&state.body().unwrap()).unwrap();
+        assert_eq!(body["events"].as_array().unwrap().len(), MAX_BATCH);
     }
 
     #[test]
     fn the_same_error_is_sent_once_a_utc_day() {
-        let mut state = State::new();
+        let mut state = fresh();
         let midnight = 1_728_000_000_000;
         assert!(state.first_today("events_list network none none", midnight));
         assert!(!state.first_today("events_list network none none", midnight + 86_399_999));
@@ -360,10 +392,10 @@ mod tests {
     #[test]
     fn the_errors_sent_today_survive_a_restart() {
         let dir = temp_dir("errors");
-        let mut state = State::new();
+        let mut state = fresh();
         state.first_today("drive_upload network none none", 5 * DAY_MS);
         config::write_json(&dir, FILE, &state).unwrap();
-        let (mut again, _) = load(&dir);
+        let (mut again, _) = load(&dir).unwrap();
         assert!(!again.first_today("drive_upload network none none", 5 * DAY_MS + 1));
     }
 
@@ -377,7 +409,7 @@ mod tests {
 
     #[test]
     fn the_first_crash_of_a_day_is_queued_and_a_repeat_raises_its_count_while_it_waits() {
-        let mut state = State::new();
+        let mut state = fresh();
         let midnight = 1_728_000_000_000;
         assert!(state.crashed(crash("src/sync.rs:214", midnight + 5)));
         // only the count of a waiting event changed: no new event to keep at once
@@ -390,7 +422,7 @@ mod tests {
 
     #[test]
     fn a_crash_that_repeats_after_its_event_left_goes_again_with_the_time_of_the_first_and_the_day_count() {
-        let mut state = State::new();
+        let mut state = fresh();
         let midnight = 1_728_000_000_000;
         state.crashed(crash("src/sync.rs:214", midnight + 5));
         let batch = state.batch().to_vec();
@@ -406,7 +438,7 @@ mod tests {
 
     #[test]
     fn two_different_crashes_in_the_same_millisecond_are_both_kept() {
-        let mut state = State::new();
+        let mut state = fresh();
         let midnight = 1_728_000_000_000;
         assert!(state.crashed(crash("src/sync.rs:214", midnight + 5)));
         assert!(state.crashed(crash("src/tray.rs:5", midnight + 5)));
@@ -418,7 +450,7 @@ mod tests {
 
     #[test]
     fn a_crash_raised_while_its_batch_was_on_the_way_stays_for_the_next_one() {
-        let mut state = State::new();
+        let mut state = fresh();
         state.crashed(crash("src/sync.rs:214", 5));
         let batch = state.batch().to_vec();
         state.crashed(crash("src/sync.rs:214", 9));
@@ -428,7 +460,7 @@ mod tests {
 
     #[test]
     fn the_count_of_a_crash_stops_at_the_highest_number_the_server_takes() {
-        let mut state = State::new();
+        let mut state = fresh();
         state.crashed(crash("src/sync.rs:214", 5));
         state.crashes_today.values_mut().for_each(|e| {
             e.props.insert("count".into(), "999999".into());
@@ -440,17 +472,17 @@ mod tests {
     #[test]
     fn the_crashes_of_the_day_survive_a_restart() {
         let dir = temp_dir("crashes");
-        let mut state = State::new();
+        let mut state = fresh();
         state.crashed(crash("src/sync.rs:214", 5 * DAY_MS));
         config::write_json(&dir, FILE, &state).unwrap();
-        let (mut again, _) = load(&dir);
+        let (mut again, _) = load(&dir).unwrap();
         again.crashed(crash("src/sync.rs:214", 5 * DAY_MS + 1));
         assert_eq!(again.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
     }
 
     #[test]
     fn app_start_is_counted_once_a_utc_day() {
-        let mut state = State::new();
+        let mut state = fresh();
         // 20 000 days after 1970, to the millisecond; a day is 86 400 000 ms
         let midnight = 1_728_000_000_000;
         assert!(state.starts_day(midnight));
@@ -466,12 +498,12 @@ mod tests {
     #[test]
     fn the_install_id_and_the_queue_survive_a_restart() {
         let dir = temp_dir("restart");
-        let (mut state, created) = load(&dir);
+        let (mut state, created) = load(&dir).unwrap();
         assert!(created);
         state.push(event("first_launch", 1));
         state.starts_day(5 * DAY_MS);
         config::write_json(&dir, FILE, &state).unwrap();
-        let (again, created) = load(&dir);
+        let (again, created) = load(&dir).unwrap();
         assert!(!created);
         assert_eq!(again, state);
     }
@@ -480,9 +512,9 @@ mod tests {
     fn a_broken_file_or_a_wrong_id_starts_a_new_install() {
         let dir = temp_dir("broken");
         std::fs::write(dir.join(FILE), "{not json").unwrap();
-        assert!(load(&dir).1);
+        assert!(load(&dir).unwrap().1);
         std::fs::write(dir.join(FILE), r#"{"install_id":"me@gmail.com","queue":[]}"#).unwrap();
-        let (state, created) = load(&dir);
+        let (state, created) = load(&dir).unwrap();
         assert!(created);
         assert!(uuid::Uuid::parse_str(&state.install_id).is_ok());
     }
@@ -491,7 +523,7 @@ mod tests {
     fn a_file_with_only_the_id_is_enough() {
         let dir = temp_dir("id-only");
         std::fs::write(dir.join(FILE), r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b"}"#).unwrap();
-        let (state, created) = load(&dir);
+        let (state, created) = load(&dir).unwrap();
         assert!(!created);
         assert_eq!(state.install_id, "3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b");
         assert!(state.queue.is_empty());

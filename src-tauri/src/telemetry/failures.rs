@@ -52,7 +52,7 @@ pub(super) fn panic_place(file: &str, line: u32) -> String {
     } else if let Some((_, rest)) = file.split_once("/registry/src/") {
         rest.split_once('/').map(|(_index, krate)| krate)
     } else if let Some(rest) = file.strip_prefix("/rustc/") {
-        rest.find("/library/").map(|at| &rest[at + 1..])
+        rest.find("/library/").and_then(|at| rest.get(at + 1..))
     } else {
         None
     };
