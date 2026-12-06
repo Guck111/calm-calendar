@@ -1,11 +1,22 @@
 //! Windows notification of a reminder. The Tauri notification plugin can't do buttons that open a link
 //! or turn the notification sound off, so we build the notification ourselves. A "Join" button with
 //! activationType="protocol" opens the link via Windows: it works from the Notification Center too,
-//! and when the app is already closed.
+//! and when the app is already closed. A click on the notification itself is heard while the app runs: it opens the
+//! main window.
 
-use windows::core::HSTRING;
+use std::collections::VecDeque;
+use std::sync::Mutex;
+use windows::core::{HSTRING, Interface, Ref};
 use windows::Data::Xml::Dom::XmlDocument;
-use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+use windows::Foundation::TypedEventHandler;
+use windows::UI::Notifications::{ToastActivatedEventArgs, ToastNotification, ToastNotificationManager};
+
+/// What a click on the notification itself hands back: its launch argument
+const OPEN: &str = "open";
+
+/// The notifications shown last, kept so that a click on one still waiting in the Notification Center is heard
+const KEPT: usize = 32;
+static SHOWN: Mutex<VecDeque<ToastNotification>> = Mutex::new(VecDeque::new());
 
 /// A borrowed AppUserModelID for running from target\debug and target\release: an uninstalled build has none of its own.
 /// The notification plugin does the same.
@@ -36,10 +47,28 @@ pub fn xml(title: &str, body: &str, action: Option<Action>, silent: bool) -> Str
         .unwrap_or_default();
     let audio = if silent { "<audio silent=\"true\"/>" } else { "" };
     format!(
-        "<toast><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual>{actions}{audio}</toast>",
+        "<toast launch=\"{OPEN}\"><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual>{actions}{audio}</toast>",
         escape(title),
         escape(body)
     )
+}
+
+/// The click was on the notification itself, not on its button
+fn opened(arguments: &str) -> bool {
+    arguments == OPEN
+}
+
+fn arguments(args: Ref<windows::core::IInspectable>) -> windows::core::Result<String> {
+    Ok(args.ok()?.cast::<ToastActivatedEventArgs>()?.Arguments()?.to_string())
+}
+
+fn keep(toast: ToastNotification) {
+    if let Ok(mut shown) = SHOWN.lock() {
+        shown.push_back(toast);
+        while shown.len() > KEPT {
+            shown.pop_front();
+        }
+    }
 }
 
 /// The same AppUserModelID as the notification plugin: in the installed app — identifier
@@ -55,11 +84,38 @@ fn app_id_for(identifier: &str, exe_dir: Option<&str>) -> String {
     if dev { POWERSHELL_APP_ID.to_owned() } else { identifier.to_owned() }
 }
 
-pub fn show(identifier: &str, title: &str, body: &str, action: Option<Action>, silent: bool) -> windows::core::Result<()> {
+/// on_open: called when the notification itself is clicked while the app runs
+pub fn show(
+    identifier: &str,
+    title: &str,
+    body: &str,
+    action: Option<Action>,
+    silent: bool,
+    on_open: impl Fn() + Send + 'static,
+) -> windows::core::Result<()> {
+    show_as(&app_id(identifier), title, body, action, silent, on_open)
+}
+
+fn show_as(
+    app_id: &str,
+    title: &str,
+    body: &str,
+    action: Option<Action>,
+    silent: bool,
+    on_open: impl Fn() + Send + 'static,
+) -> windows::core::Result<()> {
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(xml(title, body, action, silent)))?;
     let toast = ToastNotification::CreateToastNotification(&doc)?;
-    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id(identifier)))?.Show(&toast)
+    toast.Activated(&TypedEventHandler::new(move |_, args| {
+        if opened(&arguments(args)?) {
+            on_open();
+        }
+        Ok(())
+    }))?;
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)?;
+    keep(toast);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -79,7 +135,7 @@ mod tests {
         let plain = xml("Dentist", "In 10 min", None, false);
         assert_eq!(
             plain,
-            "<toast><visual><binding template=\"ToastGeneric\"><text>Dentist</text><text>In 10 min</text></binding></visual></toast>"
+            "<toast launch=\"open\"><visual><binding template=\"ToastGeneric\"><text>Dentist</text><text>In 10 min</text></binding></visual></toast>"
         );
         let silent = xml("Dentist", "In 10 min", None, true);
         assert!(silent.ends_with("</visual><audio silent=\"true\"/></toast>"));
@@ -88,6 +144,14 @@ mod tests {
             "</visual><actions><action content=\"Join &lt;now&gt;\" activationType=\"protocol\" arguments=\"https://meet.google.com/a\"/></actions><audio silent=\"true\"/></toast>"
         ));
         assert!(!xml("Call", "Now", Some(("Join", "https://meet.google.com/a")), false).contains("<audio"));
+    }
+
+    #[test]
+    fn only_a_click_on_the_notification_itself_opens_the_app() {
+        assert!(opened(OPEN));
+        // the Join button opens its link through Windows and never says so; should it, it is not a click on the body
+        assert!(!opened("https://meet.google.com/abc"));
+        assert!(!opened(""));
     }
 
     #[test]
@@ -114,7 +178,21 @@ mod tests {
             "Starting now · Join opens calmcalendar.co.uk",
             Some(("Join", "https://calmcalendar.co.uk/")),
             false,
+            || {},
         )
         .unwrap();
+    }
+
+    /// Shows a real notification and waits a minute for a click on it: `cargo test toast::tests::hears_a_click -- --ignored`
+    #[test]
+    #[ignore]
+    fn hears_a_click() {
+        let (clicked, heard) = std::sync::mpsc::channel();
+        // a test runs from target\debug\deps, which Windows knows under no app id of its own
+        show_as(POWERSHELL_APP_ID, "Calm Calendar: click me", "Not on Join", Some(("Join", "https://calmcalendar.co.uk/")), true, move || {
+            let _ = clicked.send(());
+        })
+        .unwrap();
+        heard.recv_timeout(std::time::Duration::from_secs(60)).expect("a click on the notification");
     }
 }

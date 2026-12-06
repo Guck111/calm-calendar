@@ -324,6 +324,18 @@ fn a_window_opened_while_counting_went_off_leaves_the_day_to_a_later_opening() {
 }
 
 #[test]
+fn every_click_on_a_reminder_notification_is_queued_and_opens_the_window_of_the_day_once() {
+    let app = FakeApp::new("notification-clicked");
+    for _ in 0..2 {
+        record(&app, Fact::NotificationOpened);
+        record(&app, Fact::WindowOpened);
+    }
+    app.work();
+    assert_eq!(app.queued(), ["notification_clicked", "window_opened", "notification_clicked"]);
+    assert_eq!(queued_event(&app, "notification_clicked").props["action"], "open");
+}
+
+#[test]
 fn the_first_load_of_the_calendar_is_queued_once_whatever_the_window_says() {
     let app = FakeApp::new("calendar-loaded");
     record_from_interface(&app, "calendar_loaded", &[]);

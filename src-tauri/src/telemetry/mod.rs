@@ -262,6 +262,8 @@ pub(crate) enum Fact<'a> {
     AlertShown,
     /// the main window was shown: from the tray, a hotkey, the widget, a second launch or a start by hand
     WindowOpened,
+    /// a reminder notification itself was clicked (its "Join" button opens the link through Windows, unheard)
+    NotificationOpened,
     Failed(Op, &'a Error),
     GoogleFailed { method: &'a str, path: &'a str, error: &'a Error },
     WindowFailed { window: &'a str, kind: &'a str, frames: &'a str },
@@ -301,6 +303,7 @@ fn counted_of(fact: Fact) -> Option<Counted> {
         Fact::WidgetChanged => Some(event_of("settings_changed", &[("key", "widget")])),
         Fact::AlertShown => Some(event_of("alert_shown", &[])),
         Fact::WindowOpened => Some(event_of("window_opened", &[])),
+        Fact::NotificationOpened => Some(event_of("notification_clicked", &[("action", "open")])),
     }
 }
 
@@ -906,6 +909,7 @@ mod tests {
             (Fact::WidgetChanged, "settings_changed", vec![("key", "widget")]),
             (Fact::AlertShown, "alert_shown", vec![]),
             (Fact::WindowOpened, "window_opened", vec![]),
+            (Fact::NotificationOpened, "notification_clicked", vec![("action", "open")]),
         ];
         for (fact, name, props) in cases {
             let Some(Counted::Event { name: counted, props: owned }) = counted_of(fact) else {
