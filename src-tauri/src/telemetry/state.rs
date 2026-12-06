@@ -9,6 +9,7 @@ use std::path::Path;
 use tauri::AppHandle;
 
 const FILE: &str = "telemetry.json";
+const CRASH_FILE: &str = "telemetry-crash.json";
 /// events kept while the server cannot be reached; beyond that the oldest are dropped
 const MAX_QUEUE: usize = 200;
 /// the server refuses longer batches
@@ -177,6 +178,16 @@ impl State {
         }
     }
 
+    /// A panic the last run wrote apart from the queue. One from an earlier day than the counts kept joins the queue
+    /// as it is: counting it would start that day again and lose the counts of today
+    pub(super) fn add_crash_of_last_run(&mut self, crash: Event) {
+        if self.counted_day.is_some_and(|day| crash.at.div_euclid(DAY_MS) < day) {
+            self.push(crash);
+        } else {
+            self.counted(crash);
+        }
+    }
+
     /// What is posted to the server
     pub(super) fn body(&self, events: &[Event]) -> Option<Vec<u8>> {
         serde_json::to_vec(&Body { install_id: &self.install_id, events }).ok()
@@ -189,6 +200,23 @@ pub(super) fn load(dir: &Path) -> Option<(State, bool)> {
         Some(state) => Some((state, false)),
         None => State::new().map(|state| (state, true)),
     }
+}
+
+/// A panic, written apart from the queue: the panic hook takes no lock, and the app ends right after it
+pub(super) fn write_crash(dir: &Path, crash: Event) -> crate::error::Result<()> {
+    let mut crashes = config::read_json::<Vec<Event>>(dir, CRASH_FILE).unwrap_or_default();
+    crashes.push(crash);
+    config::write_json(dir, CRASH_FILE, &crashes)
+}
+
+/// The panics the last run wrote. The file goes with them
+pub(super) fn take_crashes(dir: &Path) -> Vec<Event> {
+    let crashes = config::read_json(dir, CRASH_FILE).unwrap_or_default();
+    match std::fs::remove_file(dir.join(CRASH_FILE)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => log::warn!("statistics: the panics of the last run stay on disk: {e}"),
+        _ => {}
+    }
+    crashes
 }
 
 pub(super) fn save(app: &AppHandle, state: &State) {
@@ -451,6 +479,35 @@ mod tests {
         again.props.insert("count".into(), "5".into());
         assert!(!state.counted(again));
         assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+    }
+
+    #[test]
+    fn a_panic_is_kept_apart_from_the_queue_until_the_next_start_takes_it() {
+        let dir = temp_dir("crash-file");
+        assert!(take_crashes(&dir).is_empty());
+        write_crash(&dir, crash("src/sync.rs:214", 5 * DAY_MS)).unwrap();
+        write_crash(&dir, crash("src/auth.rs:9", 5 * DAY_MS + 1)).unwrap();
+        assert_eq!(take_crashes(&dir), [crash("src/sync.rs:214", 5 * DAY_MS), crash("src/auth.rs:9", 5 * DAY_MS + 1)]);
+        assert!(take_crashes(&dir).is_empty());
+        assert!(!dir.join(CRASH_FILE).exists());
+    }
+
+    #[test]
+    fn a_panic_of_the_last_run_on_the_same_day_raises_the_count_of_the_day() {
+        let mut state = fresh();
+        state.counted(crash("src/sync.rs:214", 5 * DAY_MS));
+        state.add_crash_of_last_run(crash("src/sync.rs:214", 5 * DAY_MS + 9));
+        assert_eq!(state.queue.iter().map(|e| (e.at, count(e))).collect::<Vec<_>>(), [(5 * DAY_MS, "2")]);
+    }
+
+    #[test]
+    fn a_panic_of_the_last_run_from_an_earlier_day_leaves_the_counts_of_today_alone() {
+        let mut state = fresh();
+        state.counted(crash("src/sync.rs:214", 5 * DAY_MS));
+        state.add_crash_of_last_run(crash("src/sync.rs:214", 4 * DAY_MS));
+        state.counted(crash("src/sync.rs:214", 5 * DAY_MS + 9));
+        let queued: Vec<_> = state.queue.iter().map(|e| (e.at, count(e))).collect();
+        assert_eq!(queued, [(5 * DAY_MS, "2"), (4 * DAY_MS, "1")]);
     }
 
     #[test]
