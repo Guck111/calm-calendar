@@ -54,6 +54,17 @@ export interface Texts {
   losses: { title: string; note: string; reason: string; days: string; reasons: Record<string, string> };
   allEvents: { title: string; column: string };
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
+  digest: {
+    subject: (day: string) => string;
+    crashes: (dayBefore: string, day: string) => string;
+    errors: string;
+    limits: string;
+    statsOff: string;
+    nearShare: string;
+    times: (count: number, installs: number) => string;
+    rising: (installs: number, average: number) => string;
+    of: (used: number, limit: number) => string;
+  };
   /** event code → name */
   events: Record<string, string>;
   /** event code → value of its prop → name */
@@ -191,6 +202,17 @@ const ru: Texts = {
     events: "Событий пришло (с отброшенными)",
     installs: "Установок за день",
     reached: "Потолок достигнут: остальные события приложения придержат и пришлют завтра. Если это не наплыв настоящих пользователей, кто-то шлёт поддельные события.",
+  },
+  digest: {
+    subject: (day) => `Calm Calendar: статистика за ${day}`,
+    crashes: (dayBefore, day) => `Новые падения за ${dayBefore} и ${day}`,
+    errors: "Ошибки, которых стало вдвое больше обычного",
+    limits: "Суточные потолки заняты на 80% и больше",
+    statsOff: "Статистику выключили",
+    nearShare: "Установок, занявших 80% своей суточной доли",
+    times: (count, installs) => `случаев: ${count}, установок: ${installs}`,
+    rising: (installs, average) => `установок: ${installs}, в среднем в день за неделю до того: ${average.toFixed(1).replace(".", ",")}`,
+    of: (used, limit) => `${used} из ${limit}`,
   },
   events: {
     app_started: "Приложение работало (раз в день)",
@@ -408,6 +430,17 @@ const en: Texts = {
     events: "Events received (including left out)",
     installs: "Installs seen",
     reached: "A limit is reached: the apps keep the rest and send it tomorrow. Unless real users came in a crowd, someone is sending made-up events.",
+  },
+  digest: {
+    subject: (day) => `Calm Calendar: statistics for ${day}`,
+    crashes: (dayBefore, day) => `New crashes on ${dayBefore} and ${day}`,
+    errors: "Errors twice as common as usual",
+    limits: "Daily limits used to 80% or more",
+    statsOff: "Statistics turned off",
+    nearShare: "Installs that used 80% of their daily share",
+    times: (count, installs) => `${count} times, ${installs} installs`,
+    rising: (installs, average) => `${installs} installs, ${average.toFixed(1)} a day over the week before`,
+    of: (used, limit) => `${used} of ${limit}`,
   },
   events: {
     app_started: "App was running (once a day)",

@@ -1,5 +1,6 @@
-import type { Cohort, Count, CrashCount, ErrorCount, EventCount, FunnelDay, Share, Stability, Stats } from "./queries";
+import type { Cohort, Count, CrashCount, EventCount, FunnelDay, Share, Stability, Stats } from "./queries";
 import { LIMITS } from "./limits";
+import { errorName, placeName } from "./names";
 import { type Lang, TEXTS, type Texts } from "./texts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -142,19 +143,11 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
     return e.detail ? `${name}: ${detailName(e)}` : name;
   };
 
-  const errorName = (e: ErrorCount): string => {
-    const name = (code: string) => t.details.error?.[code] ?? code;
-    const status = { none: "", other: t.errors.otherStatus }[e.status] ?? e.status;
-    const reason = { none: "", other: t.errors.otherReason }[e.reason] ?? e.reason;
-    const cause = e.cause === undefined ? t.errors.noCause : e.cause === "none" ? "" : e.cause;
-    return `${name(e.op)}: ${[name(e.kind), status, reason, cause].filter(Boolean).join(", ")}`;
-  };
-  const place = (code: string | undefined): string => (code === undefined || code === "none" ? "—" : code === "other" ? t.crashes.otherPlace : code);
   const errors = card(
     t.errors.title,
     table(
       [t.errors.column, t.times, t.errors.days, t.installs, t.errors.place, t.errors.versions],
-      stats.errors.map((e) => [errorName(e), e.count, e.days, e.installs, place(e.place), e.versions.join(", ")]),
+      stats.errors.map((e) => [errorName(e, t), e.count, e.days, e.installs, placeName(e.place, t), e.versions.join(", ")]),
     ),
     t.errors.note,
   );

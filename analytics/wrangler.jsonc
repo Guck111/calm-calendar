@@ -25,6 +25,10 @@
   // Workers Logs and Logpush stay off: they keep request metadata, and the privacy policy says only
   // the country code is kept. Turning them on needs a change of the policy first
 
-  // once a day: events older than 13 months are deleted
+  // the daily digest goes from stats@calmcalendar.co.uk to the DIGEST_TO secret; the domain is onboarded in
+  // Email Sending. Email Routing stays off: it would take over the MX records of the mail at Zoho
+  "send_email": [{ "name": "EMAIL" }],
+
+  // once a day: events older than 13 months are deleted, and the digest of the day before is mailed
   "triggers": { "crons": ["17 3 * * *"] }
 }
