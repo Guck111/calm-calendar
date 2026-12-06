@@ -247,6 +247,18 @@ describe("errors", () => {
   });
 });
 
+describe("errors on the day of an update", () => {
+  it("count an install once a day even when it sent the error from two versions that day", async () => {
+    const props = { op: "events_list", kind: "network", status: "none", reason: "none" };
+    await seed([
+      { install: "a", name: "error", day: "2026-11-30", props: { ...props, count: "2" }, version: "0.18.0" },
+      { install: "a", name: "error", day: "2026-11-30", props: { ...props, count: "1" }, version: "0.19.0" },
+    ]);
+    const [error] = (await loadStats(env.DB, TODAY)).errors;
+    expect([error?.count, error?.days, error?.installs]).toEqual([3, 1, 1]);
+  });
+});
+
 describe("crashes", () => {
   const panic = (install: string, day: string, place: string, count: string, version = "0.17.0") =>
     ({ install, name: "panic", day, props: { place, count }, version });

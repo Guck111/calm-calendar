@@ -196,7 +196,7 @@ const EVENTS = `
 const COUNTED = "COALESCE(CAST(json_extract(props_json, '$.count') AS INTEGER), 1)";
 
 const ERRORS = `
-  SELECT json_remove(props_json, '$.count') AS props, SUM(${COUNTED}) AS count, COUNT(*) AS days,
+  SELECT json_remove(props_json, '$.count') AS props, SUM(${COUNTED}) AS count, COUNT(DISTINCT install_id || ' ' || day) AS days,
     COUNT(DISTINCT install_id) AS installs, GROUP_CONCAT(DISTINCT version) AS versions
   FROM events WHERE name = 'error' AND day BETWEEN ?2 AND ?1
   GROUP BY props ORDER BY installs DESC, count DESC, props LIMIT 50`;
