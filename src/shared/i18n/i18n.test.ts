@@ -120,8 +120,12 @@ describe("Russian", () => {
 
 describe("wording", () => {
   it("ja keeps a space between a Latin word and Japanese text, in plain texts and in templates", () => {
-    const glued = /[A-Za-z][぀-ヿ一-鿿]|[぀-ヿ一-鿿][A-Za-z]/g;
-    expect(jaSource.match(glued)).toBeNull();
+    const glued = /[A-Za-z][぀-ヿ一-鿿]|[぀-ヿ一-鿿][A-Za-z]/;
+    const lines = jaSource
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("//"))
+      .map((line) => line.replace(/\\[nt]/g, " ").trim());
+    expect(lines.filter((line) => glued.test(line))).toEqual([]);
   });
 
   it("ar lists what the Telegram channel posts without the article", () => {
