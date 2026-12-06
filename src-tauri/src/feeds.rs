@@ -42,7 +42,7 @@ pub async fn fetch(url: &str) -> Result<String> {
     let mut resp = http().get(url).send().await.map_err(|e| {
         let e = e.without_url();
         log::warn!("calendar feed {host}: {e}");
-        Error::network(e.to_string())
+        Error::from(e)
     })?;
     let status = resp.status();
     if !status.is_success() {
@@ -56,7 +56,7 @@ pub async fn fetch(url: &str) -> Result<String> {
     while let Some(chunk) = resp.chunk().await.map_err(|e| {
         let e = e.without_url();
         log::warn!("calendar feed {host}: {e}");
-        Error::network(e.to_string())
+        Error::from(e)
     })? {
         body.extend_from_slice(&chunk);
         if body.len() > MAX_BYTES {
@@ -137,7 +137,7 @@ mod tests {
             String::from_utf8_lossy(&request[..n]).to_lowercase()
         });
         fetch(&url).await.unwrap();
-        let request = server.await.unwrap();
+        let request = tokio::time::timeout(std::time::Duration::from_secs(5), server).await.expect("no request came").unwrap();
         assert!(request.contains(concat!("user-agent: calmcalendar/", env!("CARGO_PKG_VERSION"))));
     }
 

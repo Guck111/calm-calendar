@@ -1,6 +1,6 @@
 //! Errors and crashes, by codes from fixed lists and places in our own code, never by their text
 
-use super::catalog::{ERROR_REASONS, ERROR_STATUSES, FRAMES, PLACE, WINDOW_ERROR_TYPES, WINDOWS, listed};
+use super::catalog::{ERROR_CAUSES, ERROR_REASONS, ERROR_STATUSES, FRAMES, PLACE, WINDOW_ERROR_TYPES, WINDOWS, listed};
 use crate::error::Error;
 use crate::logging;
 
@@ -31,7 +31,7 @@ pub(super) fn google_op(method: &str, path: &str) -> &'static str {
 /// The props of the error event without its count: codes from fixed lists and the line of our code the failure came
 /// from, never the text of the error. None — a failure that is part of normal use: the sign-in expired or the person
 /// cancelled
-pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static str, String); 5]> {
+pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static str, String); 6]> {
     if matches!(error, Error::NotSignedIn | Error::Cancelled) {
         return None;
     }
@@ -47,8 +47,84 @@ pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static 
         ("kind", error.kind().to_owned()),
         ("status", status.to_owned()),
         ("reason", reason.to_owned()),
+        ("cause", error_cause(error).to_owned()),
         ("place", place),
     ])
+}
+
+/// Why a network, system or credential store failure happened, by the codes and the English words the libraries put
+/// in its text. The text is read here and never leaves the computer; what the system adds is in its own language
+fn error_cause(error: &Error) -> &'static str {
+    match error {
+        Error::Network { text, .. } => network_cause(text),
+        Error::Other { text, .. } => match text.strip_prefix("Credential store: ") {
+            Some(store) => store_cause(store),
+            None => os_code(text).map_or("none", os_cause),
+        },
+        _ => "none",
+    }
+}
+
+/// The Windows error code at the end of a system error: "(os error 5)"
+fn os_code(text: &str) -> Option<i64> {
+    let (_, rest) = text.rsplit_once("(os error ")?;
+    rest.split(')').next()?.parse().ok()
+}
+
+fn os_cause(code: i64) -> &'static str {
+    let cause = format!("os_{code}");
+    ERROR_CAUSES.iter().find(|listed| **listed == cause).copied().unwrap_or("os_other")
+}
+
+/// Windows Sockets codes: the connection was refused, timed out, reset or aborted
+const WSA_REFUSED: i64 = 10061;
+const WSA_TIMED_OUT: i64 = 10060;
+const WSA_RESET: i64 = 10054;
+const WSA_ABORTED: i64 = 10053;
+
+fn network_cause(text: &str) -> &'static str {
+    let has = |words: &str| text.contains(words);
+    let connecting = has("client error (Connect)");
+    let code = os_code(text);
+    if has("dns error") {
+        "dns"
+    } else if has("tunnel error") {
+        "proxy"
+    } else if has("invalid peer certificate") {
+        "tls_cert"
+    } else if code == Some(WSA_REFUSED) {
+        "connect_refused"
+    } else if code == Some(WSA_TIMED_OUT) {
+        "connect_timeout"
+    } else if has("timed out") {
+        "timeout"
+    } else if matches!(code, Some(WSA_RESET | WSA_ABORTED)) || has("connection closed before message completed") {
+        "reset"
+    } else if has("error reading a body") {
+        "body"
+    } else if has("error decoding response body") {
+        "bad_response"
+    } else if has("tcp connect error") {
+        "unreachable"
+    } else if connecting {
+        "tls"
+    } else {
+        "other"
+    }
+}
+
+fn store_cause(text: &str) -> &'static str {
+    if text.starts_with("No matching entry") {
+        "no_entry"
+    } else if text.starts_with("Couldn't access platform secure storage") {
+        "no_storage_access"
+    } else if text.starts_with("Platform secure storage failure") {
+        "platform"
+    } else if text.starts_with("Data is not UTF-8 encoded") {
+        "bad_encoding"
+    } else {
+        "other"
+    }
 }
 
 /// The file of a panic or a failure relative to its crate, and its line. A path outside our sources, crates.io and the standard
@@ -142,7 +218,7 @@ mod tests {
         for (error, [op, kind, status, reason]) in cases {
             let props = error_props("events_list", &error).unwrap();
             assert_eq!(borrowed(&props)[..4], [("op", op), ("kind", kind), ("status", status), ("reason", reason)], "{error:?}");
-            assert_eq!(clean("error", &borrowed(&props)).map(|p| p.len()), Some(5), "{error:?}");
+            assert_eq!(clean("error", &borrowed(&props)).map(|p| p.len()), Some(6), "{error:?}");
         }
     }
 
@@ -175,8 +251,118 @@ mod tests {
     fn an_error_goes_with_the_line_of_our_code_it_came_from() {
         let line = line!() + 1;
         let made = Error::other("C:\\Users\\Arseni\\a.wav".into());
-        assert_eq!(error_props("drive_upload", &made).unwrap()[4], ("place", format!("src/telemetry/failures.rs:{line}")));
-        assert_eq!(error_props("drive_upload", &Error::Timeout).unwrap()[4], ("place", "none".to_owned()));
+        assert_eq!(error_props("drive_upload", &made).unwrap()[5], ("place", format!("src/telemetry/failures.rs:{line}")));
+        assert_eq!(error_props("drive_upload", &Error::Timeout).unwrap()[5], ("place", "none".to_owned()));
+    }
+
+    fn cause(error: impl Into<Error>) -> &'static str {
+        let cause = error_cause(&error.into());
+        assert!(ERROR_CAUSES.contains(&cause), "{cause}");
+        cause
+    }
+
+    async fn served(answer: &'static [u8]) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0; 1024];
+            let _ = socket.read(&mut request).await;
+            let _ = socket.write_all(answer).await;
+            tokio::time::sleep(std::time::Duration::from_millis(if answer.is_empty() { 2000 } else { 0 })).await;
+        });
+        address.to_string()
+    }
+
+    #[tokio::test]
+    async fn a_network_failure_is_told_by_what_the_connection_did() {
+        let direct = reqwest::Client::builder().no_proxy().build().unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed = format!("http://{}/", listener.local_addr().unwrap());
+        drop(listener);
+        assert_eq!(cause(direct.get(&closed).send().await.unwrap_err()), "connect_refused");
+        assert_eq!(cause(direct.get("http://calm-calendar.invalid/").send().await.unwrap_err()), "dns");
+        let silent = served(b"").await;
+        let impatient = reqwest::Client::builder().no_proxy().timeout(std::time::Duration::from_millis(300)).build().unwrap();
+        assert_eq!(cause(impatient.get(format!("http://{silent}/")).send().await.unwrap_err()), "timeout");
+        let hanging_up = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hung_up = format!("http://{}/", hanging_up.local_addr().unwrap());
+        tokio::spawn(async move { drop(hanging_up.accept().await) });
+        assert_eq!(cause(direct.get(&hung_up).send().await.unwrap_err()), "reset");
+        let short = served(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nabc").await;
+        assert_eq!(cause(direct.get(format!("http://{short}/")).send().await.unwrap().text().await.unwrap_err()), "body");
+        let portal = served(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n<html>").await;
+        let not_json = direct.get(format!("http://{portal}/")).send().await.unwrap().json::<serde_json::Value>().await.unwrap_err();
+        assert_eq!(cause(not_json), "bad_response");
+        assert_eq!(cause(direct.get("http://0.0.0.1/").send().await.unwrap_err()), "unreachable");
+        let proxy = served(b"HTTP/1.1 407 Proxy Authentication Required\r\n\r\n").await;
+        let behind_proxy = reqwest::Client::builder().proxy(reqwest::Proxy::all(format!("http://{proxy}")).unwrap()).build().unwrap();
+        assert_eq!(cause(behind_proxy.get("https://example.com/").send().await.unwrap_err()), "proxy");
+        let plain = served(b"HTTP/1.1 200 OK\r\n\r\n").await;
+        assert_eq!(cause(direct.get(format!("https://{plain}/")).send().await.unwrap_err()), "tls");
+    }
+
+    #[tokio::test]
+    async fn a_failed_calendar_feed_keeps_what_the_connection_did() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed = format!("http://{}/a.ics", listener.local_addr().unwrap());
+        drop(listener);
+        assert_eq!(cause(crate::feeds::fetch(&closed).await.unwrap_err()), "connect_refused");
+        let short = served(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nabc").await;
+        assert_eq!(cause(crate::feeds::fetch(&format!("http://{short}/a.ics")).await.unwrap_err()), "body");
+    }
+
+    #[test]
+    fn a_network_failure_seen_only_out_there_is_told_by_its_words() {
+        let network = |text: &str| cause(Error::network(text.into()));
+        let cases = [
+            ("error sending request: client error (Connect): invalid peer certificate: UnknownIssuer", "tls_cert"),
+            ("error sending request: client error (Connect): tcp connect error: Превышен таймаут. (os error 10060)", "connect_timeout"),
+            ("error sending request: client error (SendRequest): connection error: Удалённый хост принудительно разорвал существующее подключение. (os error 10054)", "reset"),
+            ("error sending request: client error (SendRequest): connection error: Программа на вашем хост-компьютере разорвала установленное подключение. (os error 10053)", "reset"),
+            ("builder error", "other"),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(network(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_system_failure_goes_by_its_windows_code() {
+        let io = |code| cause(std::io::Error::from_raw_os_error(code));
+        for (code, expected) in [(2, "os_2"), (5, "os_5"), (32, "os_32"), (112, "os_112"), (1450, "os_1450"), (87, "os_other")] {
+            assert_eq!(io(code), expected, "{code}");
+        }
+        assert_eq!(io(-2147024891), "os_other");
+        assert_eq!(cause(std::io::Error::other("no code")), "none");
+    }
+
+    #[test]
+    fn a_credential_store_failure_goes_by_what_the_store_said() {
+        let refused = || Box::new(std::io::Error::from_raw_os_error(5));
+        assert_eq!(cause(keyring::Error::NoEntry), "no_entry");
+        assert_eq!(cause(keyring::Error::NoStorageAccess(refused())), "no_storage_access");
+        assert_eq!(cause(keyring::Error::PlatformFailure(refused())), "platform");
+        assert_eq!(cause(keyring::Error::BadEncoding(vec![0xff])), "bad_encoding");
+        assert_eq!(cause(keyring::Error::TooLong("x".into(), 1)), "other");
+    }
+
+    #[test]
+    fn every_cause_goes_with_the_error_and_is_on_the_list() {
+        let errors = [
+            Error::from(std::io::Error::from_raw_os_error(5)),
+            Error::from(keyring::Error::NoEntry),
+            Error::network("error sending request: operation timed out".into()),
+            Error::other("Google did not return a refresh token".into()),
+            Error::Google { status: 403, message: "x".into(), reason: None },
+            Error::Timeout,
+        ];
+        let causes: Vec<String> = errors.iter().map(|e| error_props("drive_upload", e).unwrap()[4].1.clone()).collect();
+        assert_eq!(causes, ["os_5", "no_entry", "timeout", "none", "none", "none"]);
+        for error in &errors {
+            assert!(clean("error", &borrowed(&error_props("drive_upload", error).unwrap())).is_some(), "{error:?}");
+        }
     }
 
     #[test]
