@@ -6,6 +6,8 @@ import { crashLine, type ErrorSignature, errorLine } from "./names";
 import { DASHBOARD, type Message, owner } from "./notify";
 import { type Texts, TEXTS } from "./texts";
 
+/** the trigger of the urgent alerts in wrangler.jsonc; the other one is the daily run */
+export const ALERTS_CRON = "*/10 * * * *";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 /** a crash goes out with the next start of the app, which may be days later */

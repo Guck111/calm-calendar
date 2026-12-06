@@ -1,7 +1,7 @@
 import { createScheduledController, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { findProblems } from "../src/alerts";
-import worker, { ALERTS_CRON } from "../src/index";
+import { ALERTS_CRON, findProblems } from "../src/alerts";
+import worker from "../src/index";
 import wrangler from "../wrangler.jsonc?raw";
 import { seed, TODAY } from "./seed";
 
