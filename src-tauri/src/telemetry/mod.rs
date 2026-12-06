@@ -40,8 +40,8 @@ use crate::{i18n, store};
 use catalog::{CRASHES, Props, clean};
 use failures::{error_props, google_op, source_place, sign_in_failure, window_error_props};
 use sender::{FIRST_SEND, Outcome, build_sends, deliver, next_send};
-use state::{Event, State, load, save, take_crashes, write_crash};
-use std::sync::atomic::{AtomicBool, Ordering};
+use state::{Event, NEVER_TOLD, State, TERMS, load, save, take_crashes, write_crash};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -113,9 +113,9 @@ struct Telemetry {
     /// the language of the last event and the settings folder, for the panic hook: it reads no file but the one it writes
     lang: Mutex<&'static str>,
     dir: Option<PathBuf>,
-    /// the switch in Settings and state.notice_pending, read without waiting
+    /// the switch in Settings and state.terms_seen, read without waiting
     switch_on: AtomicBool,
-    notice_pending: AtomicBool,
+    terms_seen: AtomicU32,
     /// the worker stopped and that is in the log already
     worker_gone: AtomicBool,
     http: Option<reqwest::Client>,
@@ -126,9 +126,14 @@ struct Telemetry {
 }
 
 /// Whether an event may be queued and the queue sent: the build is one that sends, the switch is on,
-/// and the owner of an updated install has answered the notice
-fn may_send(build_sends: bool, switch_on: bool, notice_pending: bool) -> bool {
-    build_sends && switch_on && !notice_pending
+/// and the owner was told about statistics at least once
+fn may_send(build_sends: bool, switch_on: bool, terms_seen: u32) -> bool {
+    build_sends && switch_on && terms_seen != NEVER_TOLD
+}
+
+/// The notice is due while statistics are sent and their owner was not told what they send now
+fn notice_due(build_sends: bool, switch_on: bool, terms_seen: u32) -> bool {
+    build_sends && switch_on && terms_seen < TERMS
 }
 
 fn enabled(app: &AppHandle) -> bool {
@@ -136,7 +141,7 @@ fn enabled(app: &AppHandle) -> bool {
         may_send(
             build_sends(app),
             telemetry.switch_on.load(Ordering::Relaxed),
-            telemetry.notice_pending.load(Ordering::Relaxed),
+            telemetry.terms_seen.load(Ordering::Relaxed),
         )
     })
 }
@@ -284,15 +289,17 @@ pub(crate) fn record_from_interface(app: &AppHandle, name: &str, props: &[(&str,
     }
 }
 
-/// The owner of an updated install has not answered the notice about statistics yet
+/// The notice about statistics waits for an answer: after an update from a version without them, or one that sends more
 pub(crate) fn notice_pending(app: &AppHandle) -> bool {
-    app.try_state::<Telemetry>().is_some_and(|t| t.notice_pending.load(Ordering::Relaxed))
+    app.try_state::<Telemetry>().is_some_and(|telemetry| {
+        notice_due(build_sends(app), telemetry.switch_on.load(Ordering::Relaxed), telemetry.terms_seen.load(Ordering::Relaxed))
+    })
 }
 
 /// The notice was answered (kept on or turned off): from now on the switch in Settings decides
 pub(crate) fn notice_answered(app: &AppHandle) {
     if let Some(telemetry) = app.try_state::<Telemetry>() {
-        telemetry.notice_pending.store(false, Ordering::Relaxed);
+        telemetry.terms_seen.store(TERMS, Ordering::Relaxed);
         change_state(app, &telemetry, State::notice_answered);
     }
 }
@@ -306,7 +313,7 @@ pub(crate) fn set_enabled(app: &AppHandle, enabled: bool, from: &str) -> Result<
     })?;
     if let Some(telemetry) = app.try_state::<Telemetry>() {
         let was_on = switch(&telemetry.switch_on, enabled);
-        telemetry.notice_pending.store(false, Ordering::Relaxed);
+        telemetry.terms_seen.store(TERMS, Ordering::Relaxed);
         if enabled {
             change_state(app, &telemetry, State::turned_on);
         } else {
@@ -527,7 +534,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         return;
     };
     if needs_notice(created, first_run, build_sends(app)) {
-        state.notice_pending = true;
+        state.not_told();
         save(app, &state);
     }
     let http = reqwest::Client::builder()
@@ -542,7 +549,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     let (mailbox, worker) = mpsc::channel(MAILBOX);
     app.manage(Telemetry {
         switch_on: AtomicBool::new(config::usage_stats_on(app)),
-        notice_pending: AtomicBool::new(state.notice_pending),
+        terms_seen: AtomicU32::new(state.terms_seen()),
         worker_gone: AtomicBool::new(false),
         state: Mutex::new(state),
         mailbox,
@@ -651,17 +658,27 @@ mod tests {
         assert!(!needs_notice(false, false, true));
         // a development build sends nothing, so there is nothing to tell
         assert!(!needs_notice(true, false, false));
-        assert!(!State::new().unwrap().notice_pending);
     }
 
     #[test]
-    fn nothing_is_queued_or_sent_unless_the_build_sends_the_switch_is_on_and_the_notice_is_answered() {
-        assert!(may_send(true, true, false));
-        // a development build, the switch off, the notice still on screen
-        assert!(!may_send(false, true, false));
-        assert!(!may_send(true, false, false));
-        assert!(!may_send(true, true, true));
-        assert!(!may_send(false, false, true));
+    fn the_notice_comes_while_its_owner_has_not_been_told_what_is_sent_now() {
+        assert!(notice_due(true, true, NEVER_TOLD));
+        assert!(notice_due(true, true, TERMS - 1));
+        assert!(!notice_due(true, true, TERMS));
+        // statistics are off: nothing is sent, so there is nothing to tell
+        assert!(!notice_due(true, false, TERMS - 1));
+        assert!(!notice_due(false, true, NEVER_TOLD));
+    }
+
+    #[test]
+    fn nothing_is_queued_or_sent_unless_the_build_sends_the_switch_is_on_and_the_owner_was_told() {
+        assert!(may_send(true, true, TERMS));
+        // told before the statistics sent more: the notice about it does not hold them back
+        assert!(may_send(true, true, TERMS - 1));
+        // a development build, the switch off, never told about statistics
+        assert!(!may_send(false, true, TERMS));
+        assert!(!may_send(true, false, TERMS));
+        assert!(!may_send(true, true, NEVER_TOLD));
     }
 
     #[test]

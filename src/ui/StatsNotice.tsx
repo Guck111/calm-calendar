@@ -7,8 +7,8 @@ import { Button } from "./Button";
 // the same corner card as "What else Calm Calendar can do"
 import s from "./Welcome.module.css";
 
-/** Once, after an update from a version without usage statistics. It has no close button: nothing is sent
- *  until one of the two answers is given */
+/** Once, after an update from a version without usage statistics or from one that sent less. It has no close button:
+ *  it waits for one of the two answers */
 export const StatsNotice = () => {
   const [open, keep, turnOff, answeredInSettings] = useUnit([$statsNoticeOpen, noticeKept, noticeTurnedOff, noticeAnsweredInSettings]);
   // only while the notice is on screen: the switch in the Settings window answers it too

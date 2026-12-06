@@ -399,7 +399,7 @@ export const pt: Dict = {
   },
   stats: {
     title: "Estatísticas de uso anônimas",
-    updateText: (section: string) => `A partir desta versão, o app envia estatísticas de uso anônimas: qual versão está em uso, se o login deu certo e algumas ações, como criar um evento. Nada da sua agenda nem da sua conta. Você pode desativá-las agora ou depois nas Configurações (${section}).`,
+    updateText: (section: string) => `O app envia estatísticas de uso anônimas: qual versão está em uso, se o login deu certo, algumas ações, como criar um evento, e os códigos das operações que falharam com o ponto do código onde algo falhou ou o app foi encerrado por uma falha. Nunca o texto dos erros nem nada da sua agenda ou da sua conta. Você pode desativá-las agora ou depois nas Configurações (${section}). Ao desativá-las, é enviada uma última mensagem informando isso.`,
     authText: "O app envia estatísticas de uso anônimas: nada da sua agenda nem da sua conta.",
     off: "Desativar",
     keep: "OK",

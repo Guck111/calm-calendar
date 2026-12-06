@@ -36,12 +36,12 @@ const show = (open = true) => {
 const card = () => screen.queryByRole("complementary", { name: "Anonymous usage statistics" });
 
 describe("notice about usage statistics", () => {
-  it("says what is sent from this version and where the switch is, with two answers and no way to skip", () => {
+  it("says what is sent, where the switch is and that turning it off sends one last message, with two answers and no way to skip", () => {
     show();
     expect(card()?.tagName).toBe("ASIDE");
     expect(
       screen.getByText(
-        "From this version the app sends anonymous usage statistics: which version is in use, whether sign-in worked and a few actions such as creating an event. Nothing from your calendar or account. You can turn it off now or later in Settings (Help).",
+        "The app sends anonymous usage statistics: which version is in use, whether sign-in worked, a few actions such as creating an event, and the codes of failed operations with the place in the code where something failed or crashed. Never the error text and nothing from your calendar or account. You can turn it off now or later in Settings (Help). Turning it off sends one last message that says so.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Turn off", "OK"]);

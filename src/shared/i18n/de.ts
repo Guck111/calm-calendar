@@ -393,7 +393,7 @@ export const de: Dict = {
   },
   stats: {
     title: "Anonyme Nutzungsstatistik",
-    updateText: (section: string) => `Ab dieser Version sendet die App eine anonyme Nutzungsstatistik: welche Version genutzt wird, ob die Anmeldung geklappt hat und einige Aktionen, etwa das Erstellen eines Termins. Nichts aus deinem Kalender oder Konto. Du kannst sie jetzt oder später in den Einstellungen ausschalten (${section}).`,
+    updateText: (section: string) => `Die App sendet eine anonyme Nutzungsstatistik: welche Version genutzt wird, ob die Anmeldung geklappt hat, einige Aktionen, etwa das Erstellen eines Termins, und die Codes fehlgeschlagener Vorgänge mit der Stelle im Code, an der etwas fehlgeschlagen oder abgestürzt ist. Nie der Fehlertext und nichts aus deinem Kalender oder Konto. Du kannst sie jetzt oder später in den Einstellungen ausschalten (${section}). Beim Ausschalten wird noch eine letzte Nachricht gesendet, die das meldet.`,
     authText: "Die App sendet eine anonyme Nutzungsstatistik: nichts aus deinem Kalender oder Konto.",
     off: "Ausschalten",
     keep: "OK",
