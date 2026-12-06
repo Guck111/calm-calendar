@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $authError, $status, saveClientFx, signInFx } from "../model/auth";
-import { $statsNoticeOpen } from "../model/stats-notice";
+import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "../model/stats-notice";
 import type { AuthStatus } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
@@ -29,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  mocks.readSettings.mockReset().mockImplementation(async () => ({ usage_stats: false }));
   vi.useRealTimers();
   setLang("ru");
 });
@@ -100,6 +101,35 @@ describe("usage statistics on the sign-in screen", () => {
     sending();
     await show({ updateNotice: true });
     await act(async () => {});
+    expect(line()).toBeNull();
+  });
+
+  it("is gone once the notice turned statistics off, and back once the notice kept them on", async () => {
+    const settings = { usage_stats: true };
+    mocks.readSettings.mockImplementation(async () => ({ ...settings }));
+    const off = await show({ updateNotice: true });
+    await act(async () => {});
+    settings.usage_stats = false;
+    await act(() => allSettled(noticeTurnedOff, { scope: off.scope }));
+    await act(async () => {});
+    expect(mocks.setUsageStats).toHaveBeenCalledWith(false, "notice");
+    expect(line()).toBeNull();
+    cleanup();
+    settings.usage_stats = true;
+    const kept = await show({ updateNotice: true });
+    await act(async () => {});
+    await act(() => allSettled(noticeKept, { scope: kept.scope }));
+    await act(async () => {});
+    expect(line()).toBeTruthy();
+  });
+
+  it("stays gone after the notice turned statistics off, however late a slower read of the settings answers", async () => {
+    const answers: ((settings: { usage_stats: boolean }) => void)[] = [];
+    mocks.readSettings.mockImplementation(() => new Promise((answer) => answers.push(answer)));
+    const { scope } = await show({ updateNotice: true });
+    await act(() => allSettled(noticeTurnedOff, { scope }));
+    await act(async () => answers.at(-1)?.({ usage_stats: false }));
+    await act(async () => answers.slice(0, -1).forEach((answer) => answer({ usage_stats: true })));
     expect(line()).toBeNull();
   });
 

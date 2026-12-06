@@ -137,6 +137,15 @@ describe("urgent alerts", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("name an error by the cause and place of a release that tells them, not by the same error of a release that did not", async () => {
+    await seed([
+      { install: "A", name: "error", day: TODAY, props: sameFailure },
+      { install: "B", name: "error", day: TODAY, props: failure("dns") },
+    ]);
+    await check();
+    expect(texts()).toContain("Загрузка событий: нет связи, dns · src/google.rs:138: установок: 2");
+  });
+
   it("keep quiet about two new errors on one install each and keep neither as known", async () => {
     await seed([
       { install: "A", name: "error", day: TODAY, props: failure("reset") },
@@ -177,6 +186,26 @@ describe("urgent alerts", () => {
     await check(Date.parse(`${TODAY}T00:10:00Z`));
     await check();
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
+  });
+
+  it("tell about an error told as new as rising once a day has gone since that mail", async () => {
+    await seed(["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("dns") })));
+    await check(Date.parse(`${YESTERDAY}T00:10:00Z`));
+    await seed(["C", "D", "E"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
+    await check(Date.parse(`${TODAY}T00:05:00Z`));
+    expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
+    await check(Date.parse(`${TODAY}T00:20:00Z`));
+    expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок", "Calm Calendar: ошибка резко участилась"]);
+  });
+
+  it("tell about an error the migration took from the day before as rising on the day of the deploy", async () => {
+    await known("error", sameFailure, YESTERDAY);
+    await seed([
+      ...["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("dns") })),
+      ...["A", "B", "C", "D", "E"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })),
+    ]);
+    await check();
+    expect(subjects()).toEqual(["Calm Calendar: ошибка резко участилась"]);
   });
 
   it("tell once a day about a known error on three times its daily installs of the week before", async () => {
