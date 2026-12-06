@@ -50,7 +50,7 @@ pub(super) struct State {
     queue: Vec<Event>,
     /// the TERMS its owner was told about
     #[serde(default = "terms_of_older_files")]
-    pub(super) terms_seen: u32,
+    terms_seen: u32,
     /// terms_seen == NEVER_TOLD, kept for 0.16 to 0.18: they read only this, and a file they wrote has only this
     #[serde(default)]
     notice_pending: bool,
@@ -141,6 +141,10 @@ impl State {
     /// The notice after an update was answered: from now on the switch in Settings decides
     pub(super) fn notice_answered(&mut self) {
         self.told();
+    }
+
+    pub(super) fn terms_seen(&self) -> u32 {
+        self.terms_seen
     }
 
     /// An install updated from a version without statistics: nothing is sent until the notice is answered
@@ -360,6 +364,7 @@ mod tests {
         assert_eq!(terms_in(r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b","notice_pending":false}"#), 1);
         assert_eq!(terms_in(r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b","notice_pending":true}"#), NEVER_TOLD);
         let (unanswered, _) = load(&dir).unwrap();
+        assert_eq!(serde_json::to_value(&unanswered).unwrap()["notice_pending"], true);
         config::write_json(&dir, FILE, &unanswered).unwrap();
         assert_eq!(load(&dir).unwrap().0.terms_seen, NEVER_TOLD);
     }

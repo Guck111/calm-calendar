@@ -549,7 +549,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     let (mailbox, worker) = mpsc::channel(MAILBOX);
     app.manage(Telemetry {
         switch_on: AtomicBool::new(config::usage_stats_on(app)),
-        terms_seen: AtomicU32::new(state.terms_seen),
+        terms_seen: AtomicU32::new(state.terms_seen()),
         worker_gone: AtomicBool::new(false),
         state: Mutex::new(state),
         mailbox,
