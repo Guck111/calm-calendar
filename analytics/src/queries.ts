@@ -229,7 +229,7 @@ const UPDATES = `
   SELECT r.version AS version, r.day AS released, COUNT(o.install_id) AS updated,
     GROUP_CONCAT(CAST(julianday(o.first_day) - julianday(r.day) AS INTEGER)) AS lags
   FROM released r LEFT JOIN ordered o ON o.version = r.version AND o.step > 1
-  GROUP BY r.version, r.day ORDER BY r.day DESC, r.version LIMIT 12`;
+  GROUP BY r.version, r.day ORDER BY r.day DESC, r.version DESC LIMIT 12`;
 
 const LEGACY = `
   SELECT COUNT(DISTINCT install_id) AS installs FROM events
