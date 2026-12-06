@@ -277,29 +277,30 @@ mod tests {
 
     #[tokio::test]
     async fn a_network_failure_is_told_by_what_the_connection_did() {
+        let direct = reqwest::Client::builder().no_proxy().build().unwrap();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let closed = format!("http://{}/", listener.local_addr().unwrap());
         drop(listener);
-        assert_eq!(cause(reqwest::get(&closed).await.unwrap_err()), "connect_refused");
-        assert_eq!(cause(reqwest::get("http://calm-calendar.invalid/").await.unwrap_err()), "dns");
+        assert_eq!(cause(direct.get(&closed).send().await.unwrap_err()), "connect_refused");
+        assert_eq!(cause(direct.get("http://calm-calendar.invalid/").send().await.unwrap_err()), "dns");
         let silent = served(b"").await;
-        let impatient = reqwest::Client::builder().timeout(std::time::Duration::from_millis(300)).build().unwrap();
+        let impatient = reqwest::Client::builder().no_proxy().timeout(std::time::Duration::from_millis(300)).build().unwrap();
         assert_eq!(cause(impatient.get(format!("http://{silent}/")).send().await.unwrap_err()), "timeout");
         let hanging_up = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let hung_up = format!("http://{}/", hanging_up.local_addr().unwrap());
         tokio::spawn(async move { drop(hanging_up.accept().await) });
-        assert_eq!(cause(reqwest::get(&hung_up).await.unwrap_err()), "reset");
+        assert_eq!(cause(direct.get(&hung_up).send().await.unwrap_err()), "reset");
         let short = served(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nabc").await;
-        assert_eq!(cause(reqwest::get(format!("http://{short}/")).await.unwrap().text().await.unwrap_err()), "body");
+        assert_eq!(cause(direct.get(format!("http://{short}/")).send().await.unwrap().text().await.unwrap_err()), "body");
         let portal = served(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n<html>").await;
-        let not_json = reqwest::get(format!("http://{portal}/")).await.unwrap().json::<serde_json::Value>().await.unwrap_err();
+        let not_json = direct.get(format!("http://{portal}/")).send().await.unwrap().json::<serde_json::Value>().await.unwrap_err();
         assert_eq!(cause(not_json), "bad_response");
-        assert_eq!(cause(reqwest::get("http://0.0.0.1/").await.unwrap_err()), "unreachable");
+        assert_eq!(cause(direct.get("http://0.0.0.1/").send().await.unwrap_err()), "unreachable");
         let proxy = served(b"HTTP/1.1 407 Proxy Authentication Required\r\n\r\n").await;
         let behind_proxy = reqwest::Client::builder().proxy(reqwest::Proxy::all(format!("http://{proxy}")).unwrap()).build().unwrap();
         assert_eq!(cause(behind_proxy.get("https://example.com/").send().await.unwrap_err()), "proxy");
         let plain = served(b"HTTP/1.1 200 OK\r\n\r\n").await;
-        assert_eq!(cause(reqwest::get(format!("https://{plain}/")).await.unwrap_err()), "tls");
+        assert_eq!(cause(direct.get(format!("https://{plain}/")).send().await.unwrap_err()), "tls");
     }
 
     #[tokio::test]
