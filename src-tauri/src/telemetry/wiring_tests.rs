@@ -189,6 +189,21 @@ fn turning_statistics_off_saves_the_switch_and_sends_the_farewell_at_once() {
     assert!(app.asked_to_send());
 }
 
+/// An install that updated from a version without statistics has sent nothing yet: turning them off on the notice
+/// sends one event, the farewell, as the notice says
+#[test]
+fn turning_statistics_off_on_the_notice_after_an_update_sends_the_farewell_alone() {
+    let app = FakeApp::new("turn-off-on-notice");
+    app.not_told();
+    record(&app, Fact::SignInOk);
+    app.work();
+    set_enabled(&app, false, "notice").unwrap();
+    assert!(app.queued().is_empty());
+    assert_eq!(farewell_waiting(&app), ["stats_off"]);
+    assert_eq!(app.stats().state.lock().unwrap().next_batch(false)[0].props["where"], "notice");
+    assert!(app.asked_to_send());
+}
+
 #[test]
 fn turning_statistics_on_answers_the_notice_and_sends_nothing() {
     let app = FakeApp::new("turn-on");
