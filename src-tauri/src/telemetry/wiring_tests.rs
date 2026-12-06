@@ -183,12 +183,33 @@ fn a_wake_puts_a_count_that_waited_long_enough_in_the_queue_and_writes_it() {
         let crash = || new_event(&app, app.stats(), "panic", clean("panic", &[("place", "src/sync.rs:214"), ("count", "1")]).unwrap(), at);
         state.counted(crash());
         let batch = state.batch().to_vec();
-        state.sent(&batch);
+        state.sent(&batch, at);
         state.counted(crash());
     }
     handle(&app, Message { at: at + 3 * 60 * 60 * 1000, counted: Counted::StartOfDay });
     assert_eq!(app.queued(), ["panic"]);
     assert_eq!(app.saved(), ["panic"]);
+}
+
+#[test]
+fn a_wake_that_waited_for_the_switch_going_off_leaves_the_day_untouched() {
+    let app = FakeApp::new("wake-while-off");
+    let at = 1_728_000_000_000;
+    let started = std::sync::Barrier::new(2);
+    std::thread::scope(|scope| {
+        let mut state = app.stats().state.lock().unwrap();
+        let wake = scope.spawn(|| {
+            started.wait();
+            handle(&app, Message { at, counted: Counted::StartOfDay });
+        });
+        started.wait();
+        std::thread::sleep(Duration::from_millis(200));
+        app.stats().switch_on.store(false, Ordering::Relaxed);
+        state.turned_off(None);
+        drop(state);
+        wake.join().unwrap();
+    });
+    assert!(app.stats().state.lock().unwrap().starts_day(at));
 }
 
 #[test]

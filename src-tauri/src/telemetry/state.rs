@@ -137,9 +137,15 @@ impl State {
     /// Removes the events that were just sent. While the request was on its way the queue may have been
     /// cleared or have dropped its oldest events: only what is still at its start and was sent goes. An event whose
     /// count rose meanwhile stays to bring the new count, and the rest of the batch still goes. true: such an event
-    /// stayed, and it goes with the next send rather than at once, or a failure that keeps repeating would keep posting
-    pub(super) fn sent(&mut self, sent: &[Event]) -> bool {
+    /// stayed, and it goes with the next send rather than at once, or a failure that keeps repeating would keep posting.
+    /// The wait before a count goes again starts when its event left
+    pub(super) fn sent(&mut self, sent: &[Event], now_ms: i64) -> bool {
         let still_there = self.queue.iter().zip(sent).take_while(|(waiting, sent)| same_event(waiting, sent)).count();
+        for event in sent.iter().take(still_there) {
+            if let Some(queued) = self.queued_today.get_mut(&signature(event)) {
+                queued.at = now_ms;
+            }
+        }
         let waiting = self.queue.len();
         let mut batch = sent.iter().take(still_there);
         self.queue.retain(|waiting| !batch.next().is_some_and(|sent| waiting == sent));
@@ -486,13 +492,13 @@ mod tests {
         assert_eq!(state.batch().len(), MAX_BATCH);
         assert_eq!((state.batch()[0].at, state.batch()[49].at), (0, 49));
         let first = state.batch().to_vec();
-        state.sent(&first);
+        state.sent(&first, 0);
         assert_eq!((state.queue.len(), state.batch()[0].at), (70, 50));
         let second = state.batch().to_vec();
-        state.sent(&second);
+        state.sent(&second, 0);
         assert_eq!(state.batch().len(), 20);
         let rest = state.batch().to_vec();
-        state.sent(&rest);
+        state.sent(&rest, 0);
         assert!(state.queue.is_empty());
     }
 
@@ -503,27 +509,27 @@ mod tests {
         let mut cleared = fresh();
         cleared.push(event("sign_in_ok", 10));
         cleared.push(event("event_created", 11));
-        cleared.sent(&sent);
+        cleared.sent(&sent, 0);
         assert_eq!(cleared.queue.len(), 2);
         // the full queue dropped its two oldest events meanwhile: only the third of the batch is still there
         let mut shifted = fresh();
         shifted.push(event("app_started", 2));
         shifted.push(event("sign_in_ok", 10));
-        shifted.sent(&sent[2..]);
+        shifted.sent(&sent[2..], 0);
         assert_eq!(shifted.queue, [event("sign_in_ok", 10)]);
         let mut stale = fresh();
         stale.push(event("app_started", 2));
         stale.push(event("sign_in_ok", 10));
-        stale.sent(&sent);
+        stale.sent(&sent, 0);
         assert_eq!(stale.queue.len(), 2);
         // nothing was sent: nothing leaves
-        stale.sent(&[]);
+        stale.sent(&[], 0);
         assert_eq!(stale.queue.len(), 2);
         // an event in its place in the batch stays behind one that was not sent
         let mut behind = fresh();
         behind.push(event("app_started", 5));
         behind.push(event("app_started", 1));
-        behind.sent(&sent[..2]);
+        behind.sent(&sent[..2], 0);
         assert_eq!(behind.queue.len(), 2);
     }
 
@@ -574,7 +580,7 @@ mod tests {
         state.turned_off(Some(event("stats_off", 2)));
         assert!(state.next_batch(false) == [event("stats_off", 2)]);
         let farewell = state.next_batch(false).to_vec();
-        state.sent(&farewell);
+        state.sent(&farewell, 0);
         assert!(state.next_batch(false).is_empty());
         assert!(state.queue.is_empty());
     }
@@ -584,7 +590,7 @@ mod tests {
         let dir = temp_dir("farewell");
         let mut state = fresh();
         state.turned_off(Some(event("stats_off", 2)));
-        state.sent(&[]);
+        state.sent(&[], 0);
         config::write_json(&dir, FILE, &state).unwrap();
         let (again, _) = load(&dir).unwrap();
         assert_eq!(again.next_batch(false), [event("stats_off", 2)]);
@@ -636,6 +642,12 @@ mod tests {
         assert_eq!(body["events"].as_array().unwrap().len(), MAX_BATCH);
     }
 
+    #[test]
+    fn a_batch_holds_at_most_as_many_events_as_the_server_takes() {
+        let server = include_str!("../../../analytics/src/events.ts").lines().find(|line| line.starts_with("export const MAX_BATCH = "));
+        assert_eq!(server, Some(format!("export const MAX_BATCH = {MAX_BATCH};").as_str()));
+    }
+
     /// The largest body the server takes, from analytics/src/index.ts
     fn server_body_limit() -> usize {
         let line = include_str!("../../../analytics/src/index.ts").lines().find(|line| line.starts_with("const MAX_BODY_BYTES = ")).unwrap();
@@ -665,7 +677,7 @@ mod tests {
         }
         assert_eq!(state.batch().len(), MAX_BATCH_BYTES / size);
         let first = state.batch().to_vec();
-        state.sent(&first);
+        state.sent(&first, 0);
         assert_eq!(state.batch().first().map(|event| event.at), Some(1_000 + i64::try_from(first.len()).unwrap()));
     }
 
@@ -771,22 +783,28 @@ mod tests {
     }
 
     #[test]
-    fn the_count_of_the_day_goes_on_from_a_file_written_before_errors_were_counted() {
+    fn a_file_of_0_18_keeps_its_crash_waiting_and_the_new_version_counts_its_own() {
         let dir = temp_dir("before-counts");
         let mut state = fresh();
-        state.counted(crash("src/sync.rs:214", 5 * DAY_MS));
+        let crash_in = |version: &str, at| Event { version: version.into(), ..crash("src/sync.rs:214", at) };
+        let before = crash_in("0.18.0", 5 * DAY_MS);
+        state.counted(before.clone());
         let mut old = serde_json::to_value(&state).unwrap();
         let fields = old.as_object_mut().unwrap();
         let day = fields.remove("counted_day").unwrap();
-        let crashes = fields.remove("counted_today").unwrap();
+        fields.remove("counted_today");
+        fields.remove("queued_today");
         fields.insert("errors_day".into(), day);
-        fields.insert("crashes_today".into(), crashes);
+        // 0.18 told crashes apart by name and props alone
+        fields.insert("crashes_today".into(), serde_json::json!({ "panic [(\"place\", \"src/sync.rs:214\")]": before }));
         fields.insert("errors_today".into(), serde_json::json!(["drive_upload network none none"]));
         std::fs::write(dir.join(FILE), old.to_string()).unwrap();
         let (mut again, created) = load(&dir).unwrap();
         assert!(!created);
-        assert!(!again.counted(crash("src/sync.rs:214", 5 * DAY_MS + 1)));
-        assert_eq!(again.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+        assert!(again.counted(crash_in("0.19.0", 5 * DAY_MS)));
+        assert!(!again.counted(crash_in("0.19.0", 5 * DAY_MS + 2)));
+        let queued: Vec<_> = again.queue.iter().map(|e| (e.version.as_str(), e.at, count(e))).collect();
+        assert_eq!(queued, [("0.18.0", 5 * DAY_MS, "1"), ("0.19.0", 5 * DAY_MS + 1, "2")]);
     }
 
     #[test]
@@ -808,7 +826,7 @@ mod tests {
         let midnight = 1_728_000_000_000;
         state.counted(crash("src/sync.rs:214", midnight + 5));
         let batch = state.batch().to_vec();
-        state.sent(&batch);
+        state.sent(&batch, midnight + 5);
         assert!(state.counted(crash("src/sync.rs:214", midnight + 5 + RESEND_AFTER_MS)));
         assert!(!state.counted(crash("src/sync.rs:214", midnight + 5 + RESEND_AFTER_MS + 10_000)));
         assert_eq!(state.queue.len(), 1);
@@ -816,6 +834,19 @@ mod tests {
         // a new UTC day starts a new count
         state.counted(crash("src/sync.rs:214", midnight + DAY_MS));
         assert_eq!((state.queue[1].at, count(&state.queue[1])), (midnight + DAY_MS, "1"));
+    }
+
+    #[test]
+    fn the_three_hours_before_a_count_goes_again_start_when_its_event_left() {
+        let mut state = fresh();
+        let midnight = 1_728_000_000_000;
+        state.counted(crash("src/sync.rs:214", midnight + 5));
+        let batch = state.batch().to_vec();
+        let left = midnight + 5 + 4 * 60 * 60 * 1000;
+        state.sent(&batch, left);
+        assert!(!state.counted(crash("src/sync.rs:214", left + 60_000)));
+        assert!(state.queue.is_empty());
+        assert!(state.release_waiting(left + RESEND_AFTER_MS));
     }
 
     #[test]
@@ -833,7 +864,7 @@ mod tests {
             let mut state = fresh();
             state.counted(first.clone());
             let batch = state.batch().to_vec();
-            state.sent(&batch);
+            state.sent(&batch, midnight + 5);
             assert!(state.counted(changed.clone()));
             assert_eq!(state.queue, [changed]);
         }
@@ -841,7 +872,7 @@ mod tests {
 
     fn left(state: &mut State) {
         let batch = state.batch().to_vec();
-        state.sent(&batch);
+        state.sent(&batch, batch[0].at);
     }
 
     #[test]
@@ -931,7 +962,7 @@ mod tests {
         state.counted(crash("src/sync.rs:214", 5));
         let batch = state.batch().to_vec();
         state.counted(crash("src/sync.rs:214", 9));
-        state.sent(&batch);
+        state.sent(&batch, 0);
         assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
     }
 
@@ -943,7 +974,7 @@ mod tests {
         let batch = state.batch().to_vec();
         state.counted(crash("src/sync.rs:214", 9));
         state.push(event("sign_in_ok", 10));
-        state.sent(&batch);
+        state.sent(&batch, 0);
         let left: Vec<_> = state.queue.iter().map(|e| (e.name.as_str(), e.at)).collect();
         assert_eq!(left, [("panic", 5), ("sign_in_ok", 10)]);
         assert_eq!(count(&state.queue[0]), "2");
@@ -956,12 +987,12 @@ mod tests {
         state.push(event("app_started", 6));
         let batch = state.batch().to_vec();
         state.counted(crash("src/sync.rs:214", 9));
-        assert!(state.sent(&batch));
+        assert!(state.sent(&batch, 0));
         let left = state.batch().to_vec();
-        assert!(!state.sent(&left));
+        assert!(!state.sent(&left, 0));
         // a queue cleared or shifted meanwhile is not a raised count
         state.push(event("sign_in_ok", 10));
-        assert!(!state.sent(&batch));
+        assert!(!state.sent(&batch, 0));
     }
 
     #[test]

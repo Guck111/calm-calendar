@@ -2,7 +2,7 @@
 // is told once (a rise of an error and a broken sign-in once a UTC day). Totals only, never an install id.
 // Every check reads only the latest events of a few names (index events_name_day): what was seen before is kept in
 // the signatures table.
-import { type ErrorSignature, errorLine, values } from "./names";
+import { crashLine, type ErrorSignature, errorLine } from "./names";
 import { DASHBOARD, type Message, owner } from "./notify";
 import { type Texts, TEXTS } from "./texts";
 
@@ -107,11 +107,11 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
          SELECT signature, example, installs, COALESCE(install_days, 0) AS install_days
          FROM that_day LEFT JOIN week USING (signature)
          WHERE installs * ?4 >= ?5 * COALESCE(install_days, 0)
-           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND first_day < ?1)
+           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND first_day < ?1 AND last_day >= ?6)
            AND NOT EXISTS (SELECT 1 FROM alerts WHERE key = 'rising ' || ?1 || ' ' || that_day.signature)
          ORDER BY installs DESC, signature`,
       )
-      .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES),
+      .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES, knownFrom),
     db
       .prepare(
         `SELECT (SELECT COUNT(DISTINCT e.install_id) FROM events AS e WHERE ${signInFailed}) AS failed,
@@ -159,7 +159,7 @@ export function renderAlert(p: Problem, t: Texts): Message {
   switch (p.kind) {
     case "crash":
       return message(t.alerts.newCrash, [
-        `${t.events[p.seen.name] ?? p.seen.name} · ${values(p.props)}: ${t.digest.times(p.count, p.installs)}`,
+        `${crashLine(p.seen.name, p.props, t)}: ${t.digest.times(p.count, p.installs)}`,
         "",
         t.alerts.crashKnown,
       ]);
@@ -175,16 +175,21 @@ export function renderAlert(p: Problem, t: Texts): Message {
   }
 }
 
-const remembered = (db: D1Database, seen: Seen) =>
+/** A signature not seen since knownFrom, which the daily clean-up has not deleted yet, is seen anew from that day */
+const remembered = (db: D1Database, seen: Seen, knownFrom: string) =>
   db
     .prepare(
       `INSERT INTO signatures (name, signature, first_day, last_day) VALUES (?1, ?2, ?3, ?3)
-       ON CONFLICT (name, signature) DO UPDATE SET last_day = excluded.last_day WHERE last_day < excluded.last_day`,
+       ON CONFLICT (name, signature) DO UPDATE SET
+         first_day = CASE WHEN last_day < ?4 THEN excluded.first_day ELSE first_day END, last_day = excluded.last_day
+       WHERE last_day < excluded.last_day`,
     )
-    .bind(seen.name, seen.signature, seen.day);
+    .bind(seen.name, seen.signature, seen.day, knownFrom);
 
-const told = (db: D1Database, p: Problem, today: string) =>
-  p.kind === "crash" || p.kind === "new_error" ? remembered(db, p.seen) : db.prepare("INSERT OR IGNORE INTO alerts (key, day) VALUES (?, ?)").bind(p.key, today);
+const told = (db: D1Database, p: Problem, today: string, knownFrom: string) =>
+  p.kind === "crash" || p.kind === "new_error"
+    ? remembered(db, p.seen, knownFrom)
+    : db.prepare("INSERT OR IGNORE INTO alerts (key, day) VALUES (?, ?)").bind(p.key, today);
 
 /**
  * One check. A problem whose message was not sent is told on the next one; one whose mark could not be written after
@@ -196,15 +201,16 @@ export async function checkAlerts(env: Env, now: number): Promise<void> {
   const { problems, seenAgain, rowsRead } = await findProblems(env.DB, now);
   console.log(`statistics: the alert check read ${rowsRead} rows`);
   const today = utcDay(now);
+  const knownFrom = utcDay(now - KNOWN_FOR_DAYS * DAY_MS);
   for (const problem of problems) {
     try {
       await notify(renderAlert(problem, TEXTS.ru));
-      await told(env.DB, problem, today).run();
+      await told(env.DB, problem, today, knownFrom).run();
     } catch (error) {
       console.error(`statistics: the alert was not sent: ${problem.kind}`, error);
     }
   }
-  if (seenAgain.length) await env.DB.batch(seenAgain.map((seen) => remembered(env.DB, seen)));
+  if (seenAgain.length) await env.DB.batch(seenAgain.map((seen) => remembered(env.DB, seen, knownFrom)));
 }
 
 /** On the daily run: alerts told before yesterday and signatures not seen for 30 days are forgotten */

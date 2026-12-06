@@ -2,7 +2,7 @@
 // A quiet day sends nothing.
 import { EXAMPLE, SIGNATURE } from "./alerts";
 import { ALL_EVENTS, INSTALLS, LIMITS } from "./limits";
-import { type ErrorSignature, errorLine, values } from "./names";
+import { crashLine, type ErrorSignature, errorLine } from "./names";
 import { DASHBOARD, owner } from "./notify";
 import { reasonName, type Texts, TEXTS } from "./texts";
 
@@ -132,7 +132,7 @@ export function renderDigest(d: Digest, t: Texts): { subject: string; text: stri
   const text = [
     ...section(
       t.digest.crashes(daysBefore(d.day, 1), d.day),
-      d.crashes.map((c) => `${t.events[c.name] ?? c.name} · ${values(c.props)}: ${t.digest.times(c.count, c.installs)}`),
+      d.crashes.map((c) => `${crashLine(c.name, c.props, t)}: ${t.digest.times(c.count, c.installs)}`),
       t.alerts.crashKnown,
     ),
     ...section(

@@ -44,8 +44,9 @@ pub(super) enum Outcome {
     Retry,
 }
 
-/// 400 and 413 are the only refusals our server gives. Any other answer (a failure, or a block page or
-/// a redirect that something in front of the server put there) keeps the batch for the next try
+/// 400 and 413 are the only refusals our server gives. Any other answer (a failure, or a block page or a redirect that
+/// something in front of the server put there) keeps the batch for the next try. So does 401: a key missing or wrong on
+/// the server is put right, and the batches come then, while a build with an old key costs one request in 30 minutes
 fn outcome(status: u16) -> Outcome {
     match status {
         200..=299 | 400 | 413 => Outcome::Done,

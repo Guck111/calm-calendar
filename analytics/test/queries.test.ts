@@ -165,12 +165,12 @@ describe("versions", () => {
   it("keep the newer of two versions released on the oldest listed day, by number", async () => {
     await seed([
       ...Array.from({ length: 11 }, (_, i) => ({ install: "a", name: "app_started", day: `2026-11-${10 + i}`, version: `0.17.${i}` })),
-      { install: "b", name: "app_started", day: "2026-11-01", version: "0.16.8" },
       { install: "b", name: "app_started", day: "2026-11-01", version: "0.16.9" },
+      { install: "b", name: "app_started", day: "2026-11-01", version: "0.16.10" },
     ]);
     const versions = (await loadStats(env.DB, TODAY)).updates.map((update) => update.version);
     expect(versions).toHaveLength(12);
-    expect(versions.at(-1)).toBe("0.16.9");
+    expect(versions.at(-1)).toBe("0.16.10");
   });
 
   it("take the middle lag when an odd number of installs updated", async () => {

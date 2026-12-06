@@ -561,12 +561,13 @@ fn save_soon(host: &impl Host, telemetry: &Telemetry) {
 }
 
 /// On every wake the counts that waited long enough join the queue. Once a UTC day: the app is in use, and whether
-/// the desktop widget is shown. Sent at once: the send that woke this up may have taken the queue before these joined it
+/// the desktop widget is shown. Sent at once: the send that woke this up may have taken the queue before these joined it.
+/// Nothing with the switch off, read under the lock that turning it off takes
 fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
+    let Ok(mut state) = telemetry.state.lock() else { return };
     if !enabled(telemetry) {
         return;
     }
-    let Ok(mut state) = telemetry.state.lock() else { return };
     if state.release_waiting(at) {
         save(telemetry, &state);
     }
@@ -680,7 +681,7 @@ async fn send_queue<Sent: Future<Output = Option<Outcome>>>(telemetry: &Telemetr
             Some(Outcome::Done) => {}
         }
         let raised = telemetry.state.lock().is_ok_and(|mut state| {
-            let raised = state.sent(&batch);
+            let raised = state.sent(&batch, now_ms());
             save(telemetry, &state);
             raised
         });
@@ -802,7 +803,7 @@ mod tests {
         assert_eq!(batch, [farewell_event(2)]);
         assert!(String::from_utf8(body).unwrap().contains("stats_off"));
         assert_eq!(next_send_batch(&state, true), None);
-        state.sent(&batch);
+        state.sent(&batch, 3);
         assert_eq!(next_send_batch(&state, false), None);
     }
 

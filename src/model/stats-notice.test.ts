@@ -68,7 +68,7 @@ describe("notice about usage statistics after an update", () => {
     expect(calls).toEqual(["turn off", "answered"]);
   });
 
-  it("a failure to turn statistics off leaves the notice unanswered, so nothing is sent and it comes back", async () => {
+  it("a failure to turn statistics off leaves the notice unanswered, so it comes back", async () => {
     const { scope, calls } = await setup({ turnOff: () => Promise.reject(new Error("disk")) });
     await allSettled(noticeTurnedOff, { scope });
     expect(calls).toEqual(["turn off"]);

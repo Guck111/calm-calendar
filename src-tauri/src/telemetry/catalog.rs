@@ -242,6 +242,29 @@ mod tests {
         assert_eq!(clean("panic", &[("place", "src/sync.rs:214")]), None);
     }
 
+    /// The quoted words on the line of an interface file that starts with `start`
+    fn quoted_on(source: &str, start: &str) -> Vec<String> {
+        let line = source.lines().find(|line| line.starts_with(start)).unwrap();
+        line.split('"').skip(1).step_by(2).map(str::to_owned).collect()
+    }
+
+    #[test]
+    fn a_window_error_takes_every_type_the_interface_tells() {
+        let mut types = quoted_on(include_str!("../../../src/shared/telemetry/crash.ts"), "const TYPES = ");
+        types.extend(["CommandError".to_owned(), "other".to_owned()]);
+        assert_eq!(types, WINDOW_ERROR_TYPES);
+    }
+
+    #[test]
+    fn stats_off_takes_every_switch_of_the_interface() {
+        let switches = quoted_on(include_str!("../../../src/shared/telemetry/track.ts"), "export type StatsSwitch = ");
+        let places = EVENTS.iter().find(|(name, _)| *name == "stats_off").and_then(|(_, props)| match props {
+            [("where", Listed(places))] => Some(*places),
+            _ => None,
+        });
+        assert_eq!(Some(switches.iter().map(String::as_str).collect::<Vec<_>>().as_slice()), places);
+    }
+
     #[test]
     fn stats_off_says_where_it_was_turned_off() {
         for place in ["settings", "notice", "sign_in"] {

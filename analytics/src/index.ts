@@ -13,7 +13,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 const COUNTRY = /^[A-Z]{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** the urgent alerts; the other trigger is the daily run */
-const ALERTS_CRON = "*/10 * * * *";
+export const ALERTS_CRON = "*/10 * * * *";
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
