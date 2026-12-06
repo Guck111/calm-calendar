@@ -543,10 +543,18 @@ fn save_soon(host: &impl Host, telemetry: &Telemetry) {
     });
 }
 
-/// Once a UTC day: the app is in use, and whether the desktop widget is shown. Sent at once: the send that woke
-/// this up may have taken the queue before these joined it
+/// On every wake the counts that waited long enough join the queue. Once a UTC day: the app is in use, and whether
+/// the desktop widget is shown. Sent at once: the send that woke this up may have taken the queue before these joined it
 fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
-    let fresh = enabled(telemetry) && telemetry.state.lock().is_ok_and(|mut state| state.starts_day(at));
+    if !enabled(telemetry) {
+        return;
+    }
+    let Ok(mut state) = telemetry.state.lock() else { return };
+    if state.release_waiting(at) {
+        save(telemetry, &state);
+    }
+    let fresh = state.starts_day(at);
+    drop(state);
     if !fresh {
         return;
     }

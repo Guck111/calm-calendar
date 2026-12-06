@@ -101,6 +101,24 @@ fn a_window_error_is_counted() {
 }
 
 #[test]
+fn a_wake_puts_a_count_that_waited_long_enough_in_the_queue_and_writes_it() {
+    let app = FakeApp::new("waiting-count");
+    let at = 1_728_000_000_000;
+    {
+        let mut state = app.stats().state.lock().unwrap();
+        state.starts_day(at);
+        let crash = || new_event(&app, app.stats(), "panic", clean("panic", &[("place", "src/sync.rs:214"), ("count", "1")]).unwrap(), at);
+        state.counted(crash());
+        let batch = state.batch().to_vec();
+        state.sent(&batch);
+        state.counted(crash());
+    }
+    handle(&app, Message { at: at + 3 * 60 * 60 * 1000, counted: Counted::StartOfDay });
+    assert_eq!(app.queued(), ["panic"]);
+    assert_eq!(app.saved(), ["panic"]);
+}
+
+#[test]
 fn the_first_wake_of_a_day_counts_a_start_and_the_shown_widget_once() {
     let app = FakeApp::new("start-of-day");
     app.show_widget();
