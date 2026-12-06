@@ -49,7 +49,7 @@ type Prop = (&'static str, Allowed);
 pub(super) const ERROR_OPS: &[&str] = &[
     "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",
     "event_move", "free_busy", "task_lists", "tasks_list", "task_create", "task_update", "task_delete", "task_move", "file_share",
-    "file_update", "google_other", "drive_upload", "reminder_sound", "settings_save", "credential_store", "browser_open",
+    "file_update", "google_other", "drive_upload", "reminder_sound", "sound_choose", "settings_save", "credential_store", "browser_open",
     "logs_open", "feed_fetch", "hotkey_register", "autostart", "notification_show",
 ];
 /// Error::kind without not_signed_in and cancelled: those are part of normal use and are not sent

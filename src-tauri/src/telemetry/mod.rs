@@ -196,6 +196,7 @@ fn save(telemetry: &Telemetry, state: &State) {
 pub(crate) enum Op {
     DriveUpload,
     ReminderSound,
+    SoundChoose,
     SettingsSave,
     CredentialStore,
     BrowserOpen,
@@ -208,9 +209,10 @@ pub(crate) enum Op {
 
 impl Op {
     #[cfg(test)]
-    const ALL: [Op; 10] = [
+    const ALL: [Op; 11] = [
         Op::DriveUpload,
         Op::ReminderSound,
+        Op::SoundChoose,
         Op::SettingsSave,
         Op::CredentialStore,
         Op::BrowserOpen,
@@ -225,6 +227,7 @@ impl Op {
         match self {
             Op::DriveUpload => "drive_upload",
             Op::ReminderSound => "reminder_sound",
+            Op::SoundChoose => "sound_choose",
             Op::SettingsSave => "settings_save",
             Op::CredentialStore => "credential_store",
             Op::BrowserOpen => "browser_open",
@@ -823,6 +826,7 @@ mod tests {
             [
                 "drive_upload",
                 "reminder_sound",
+                "sound_choose",
                 "settings_save",
                 "credential_store",
                 "browser_open",
