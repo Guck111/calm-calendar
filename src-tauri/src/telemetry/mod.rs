@@ -106,6 +106,10 @@ impl SaveTimer {
     fn fired(&self) {
         self.0.store(false, Ordering::Relaxed);
     }
+
+    fn waiting(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
 }
 
 /// What the statistics need from the running app. The tests stand in for it, so the wiring is tested without a window
@@ -524,6 +528,16 @@ fn counted_failure(host: &impl Host, telemetry: &Telemetry, failure: &Counted, a
         Some(true) => save(telemetry, &state),
         Some(false) => save_soon(host, telemetry),
         None => {}
+    }
+}
+
+/// The app quits: a write that waits for SAVE_DELAY is done now
+pub(crate) fn save_waiting(host: &impl Host) {
+    let Some(telemetry) = host.telemetry() else { return };
+    if telemetry.save_timer.waiting()
+        && let Ok(state) = telemetry.state.lock()
+    {
+        save(telemetry, &state);
     }
 }
 

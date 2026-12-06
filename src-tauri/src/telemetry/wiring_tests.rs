@@ -92,6 +92,20 @@ fn a_failure_is_queued_once_with_its_operation_and_a_repeat_raises_its_count() {
 }
 
 #[test]
+fn a_count_raised_just_before_the_app_quits_is_written_when_it_quits() {
+    let app = FakeApp::new("quit");
+    save_waiting(&app);
+    assert!(!app.dir().join("telemetry.json").exists());
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    app.work();
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    app.work();
+    assert_eq!(saved_state(&app).batch()[0].props["count"], "1");
+    save_waiting(&app);
+    assert_eq!(saved_state(&app).batch()[0].props["count"], "2");
+}
+
+#[test]
 fn a_window_error_is_counted() {
     let app = FakeApp::new("window-error");
     record(&app, Fact::WindowFailed { window: "main", kind: "TypeError", frames: "index-B1a2.js:1:2" });
