@@ -1,6 +1,6 @@
 // Daily limits. The signature keeps strangers out, but its key can be dug out of an installed app.
 // Whatever happens then, the database of the free plan is never filled up and a day never gets more
-// made-up installs than the limit: above a limit nothing is written at all.
+// made-up installs than the limit: above a limit no event is written, only a mark for the day (src/rejections.ts).
 
 export const LIMITS = {
   /** events of one install on a UTC day; a real one sends a handful, or its queue of 200 after days offline */

@@ -3,6 +3,7 @@ import { renderDashboard } from "./dashboard";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
 import { reserve } from "./limits";
 import { loadStats } from "./queries";
+import { countRejected, markRefusal, type Refusal } from "./rejections";
 import { verifySignature } from "./signature";
 import { parseLang } from "./texts";
 
@@ -32,7 +33,7 @@ function countryOf(request: Request): string | null {
   return typeof country === "string" && COUNTRY.test(country) ? country : null;
 }
 
-async function store(db: D1Database, batch: Batch, country: string | null): Promise<void> {
+async function store(db: D1Database, batch: Batch, country: string | null, today: string): Promise<void> {
   // a crash is sent again with the time of its first occurrence that day and a higher count: only the count changes.
   // Any other event that arrives twice is stored once
   const insert = db.prepare(
@@ -41,9 +42,20 @@ async function store(db: D1Database, batch: Batch, country: string | null): Prom
      WHERE json_remove(excluded.props_json, '$.count') = json_remove(events.props_json, '$.count')
        AND CAST(json_extract(excluded.props_json, '$.count') AS INTEGER) > CAST(json_extract(events.props_json, '$.count') AS INTEGER)`,
   );
-  await db.batch(
-    batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson)),
-  );
+  const writes = [
+    ...batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson)),
+    ...countRejected(db, today, batch.rejected),
+  ];
+  await db.batch(writes);
+}
+
+/** A refusal is only a statistic: failing to note it does not change the answer */
+async function noteRefusal(db: D1Database, day: string, refusal: Refusal): Promise<void> {
+  try {
+    await markRefusal(db, day, refusal);
+  } catch (error) {
+    console.error("statistics: a refused batch was not noted", error);
+  }
 }
 
 /** The bytes of the body, or null when it is over the limit. A body that declares its size is refused without being
@@ -74,15 +86,26 @@ async function ingest(request: Request, env: Env): Promise<Response> {
   if (body === null) return json({ error: "too_large" }, 413);
   // before anything is parsed or the database is touched: an unsigned request costs nothing
   if (!(await verifySignature(env.STATS_KEY, body, request.headers.get("x-calm-signature")))) return json({ error: "unsigned" }, 401);
+  const today = utcDay(Date.now());
   const batch = parseBatch(parseJson(new TextDecoder().decode(body)), Date.now());
-  if (!batch) return json({ error: "bad_request" }, 400);
-  if (batch.events.length === 0) return json({ accepted: 0 });
-  const verdict = await reserve(env.DB, batch.installId, batch.events.length, utcDay(Date.now()));
+  if (!batch) {
+    await noteRefusal(env.DB, today, "bad_request");
+    return json({ error: "bad_request" }, 400);
+  }
+  // the events left out count too: otherwise a batch of them would make the server write without a limit
+  const sent = batch.events.length + Object.values(batch.rejected).reduce((sum, count) => sum + count, 0);
+  const verdict = await reserve(env.DB, batch.installId, sent, today);
   // the app keeps the batch and tries again later: tomorrow there is room
-  if (verdict === "day_full") return json({ error: "daily_limit" }, 429);
+  if (verdict === "day_full") {
+    await noteRefusal(env.DB, today, "day_full");
+    return json({ error: "daily_limit" }, 429);
+  }
   // more than an app ever sends in a day: the batch is not wanted back
-  if (verdict === "install_full") return json({ accepted: 0 });
-  await store(env.DB, batch, countryOf(request));
+  if (verdict === "install_full") {
+    await noteRefusal(env.DB, today, "install_full");
+    return json({ accepted: 0 });
+  }
+  await store(env.DB, batch, countryOf(request), today);
   return json({ accepted: batch.events.length });
 }
 
@@ -110,6 +133,7 @@ export default {
     const yesterday = utcDay(controller.scheduledTime - DAY_MS);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
+      env.DB.prepare("DELETE FROM rejections WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
       // the counters of the daily limits are of no use after their day
       env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(yesterday),
     ]);

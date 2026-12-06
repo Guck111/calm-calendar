@@ -113,10 +113,11 @@ describe("daily limits", () => {
     expect(await used()).toEqual({ "*": 1, "+": 1, [INSTALL]: 1 });
   });
 
-  it("cost no database work for a batch with nothing valid in it", async () => {
+  it("count a batch with nothing valid in it like any other, so its counted losses stay within the limits", async () => {
     const response = await send(INSTALL, [{ name: "not_on_the_list" }]);
     expect(await response.json()).toEqual({ accepted: 0 });
-    expect(await used()).toEqual({});
+    expect(await used()).toEqual({ "*": 1, "+": 1, [INSTALL]: 1 });
+    expect(await stored()).toBe(0);
   });
 
   it("the daily clean-up keeps the counters of today and yesterday only", async () => {

@@ -4,12 +4,14 @@ A Cloudflare Worker with a D1 database that counts how the app is used: how many
 
 - `POST /v1/events` takes a batch `{ installId, events: [{ name, at, version, lang, os, pkg, props }] }` from the app. The batch must be signed: the header `x-calm-signature` is the HMAC-SHA256 of the body, in hex, under the key built into the official app (`src/signature.ts`). Anything else gets 401 before the database is touched. Names, props and their values are checked against the list in `src/events.ts`; anything else is dropped. The IP address is never read or stored, only the two-letter country code that Cloudflare adds to the request.
 - `GET /dashboard` is the page with the numbers, in Russian; `/dashboard?lang=en` is the same page in English. The codes kept in the database (`app_started`, `sign_in_failed: timeout`, `store`, `PL`) are shown as names in the page language; the texts are in `src/texts.ts`, and a test fails when an event of `src/events.ts` has no name there. It sits behind Cloudflare Access and also checks the Access token itself, so it answers 403 until `TEAM_DOMAIN` and `POLICY_AUD` are set in `wrangler.jsonc`.
-- Daily limits (`src/limits.ts`) stand behind the signature: 300 events an install, 15,000 events and 2,000 installs a UTC day. Above a limit nothing is written, so the free plan of D1 (100,000 written rows a day) cannot be used up; the dashboard shows how much of the limits is used. An install over its share has its batch dropped; a full day answers 429, and the apps keep their events and try again later.
-- A cron trigger deletes events older than 13 months once a day, and the counters of the limits older than yesterday.
+- Daily limits (`src/limits.ts`) stand behind the signature: 300 events an install, 15,000 events and 2,000 installs a UTC day. Above a limit no event is written, only a mark that the day had a batch refused (once a day), so the free plan of D1 (100,000 written rows a day) cannot be used up; the dashboard shows how much of the limits is used. An install over its share has its batch dropped; a full day answers 429, and the apps keep their events and try again later. Events left out of a signed batch that fits the limits are counted by the check they failed (`src/rejections.ts`, the `rejections` table) and count against the limits like kept ones.
+- A cron trigger deletes events and the counts of left-out events older than 13 months once a day, and the counters of the limits older than yesterday.
 
 ## What is stored
 
 One row per event: the random install id, the event name, its time and UTC day, the app version, the interface language, the Windows version, the package type (`store` or `installer`), the country code and the allowed props (for example `{"kind":"timeout"}` for a failed sign-in). No account, no email, no event titles, no IP address.
+
+Per UTC day and reason: how many events the server left out, and a mark for a day that had a whole batch refused. No install id.
 
 ## Commands
 
@@ -33,7 +35,7 @@ Done once by the owner of the Cloudflare account; the sign-in happens in the bro
 7. Put the team domain (`https://<team>.cloudflareaccess.com`) and the application's AUD tag into `vars` in `wrangler.jsonc`, then `npx wrangler deploy` again.
 8. Check: `https://stats.calmcalendar.co.uk/dashboard` in a private window asks to sign in; `curl -i https://stats.calmcalendar.co.uk/dashboard` does not return the page; `curl -i -X POST https://stats.calmcalendar.co.uk/v1/events -H "content-type: application/json" -d "{}"` answers 401 from the Worker (`{"error":"unsigned"}`), not a block page or a redirect. The Access application must cover only the path `dashboard`: if it covers the whole host, the apps cannot post.
 
-A later change of the schema is a new file in `migrations/` and step 3 again.
+A later change of the schema is a new file in `migrations/` and step 3 again, before `npx wrangler deploy`: a Worker that meets a table it does not find answers 500.
 
 If the key leaks (the dashboard shows a limit reached without a crowd of real users): make a new key, put it into both places and release the app. The Worker then takes only the new versions; the made-up rows can be deleted by their day, country or version.
 
