@@ -306,7 +306,7 @@ export const es: Dict = {
     logsText: "Si algo no funciona, adjunta los archivos de esta carpeta a un correo a soporte. El registro no contiene títulos de eventos, contraseñas ni direcciones completas.",
     openLogs: "Abrir carpeta del registro",
     usageStats: "Enviar estadísticas de uso anónimas",
-    usageStatsText: "Nos muestra cuántas personas completan el inicio de sesión y siguen usando la app, y dónde falla. Se envían: un número aleatorio de esta instalación, la versión de la app, el idioma, la versión de Windows, el país, unas pocas acciones de una lista fija (la app estuvo en funcionamiento, el inicio de sesión se completó o falló, se creó un evento), los códigos de las operaciones fallidas y el punto del código donde la app se cerró inesperadamente. Nunca el texto de los errores ni nada de tu calendario ni de tu cuenta.",
+    usageStatsText: "Nos muestra cuántas personas completan el inicio de sesión y siguen usando la app, y dónde falla. Se envían: un número aleatorio de esta instalación, la versión de la app, el idioma, la versión de Windows, el país, unas pocas acciones de una lista fija (la app estuvo en funcionamiento, el inicio de sesión se completó o falló, se creó un evento), los códigos de las operaciones fallidas y el punto del código donde algo falló o la app se cerró inesperadamente. Nunca el texto de los errores ni nada de tu calendario ni de tu cuenta. Al desactivarlas se envía un último mensaje que lo indica.",
     trayHint: "El widget, «siempre visible» y el inicio con Windows están en el menú del icono de la bandeja.",
     quickHotkey: "Creación rápida desde cualquier lugar",
     quickHotkeyText: "Abre la creación rápida sobre cualquier ventana, incluso con el calendario en la bandeja.",
