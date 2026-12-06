@@ -29,9 +29,13 @@
 )]
 
 mod catalog;
+#[cfg(test)]
+mod fake;
 mod failures;
 mod sender;
 mod state;
+#[cfg(test)]
+mod wiring_tests;
 
 use crate::config;
 use crate::error::{Error, Result};
@@ -40,11 +44,13 @@ use crate::{i18n, store};
 use catalog::{CRASHES, Props, clean};
 use failures::{error_props, google_op, source_place, sign_in_failure, window_error_props};
 use sender::{FIRST_SEND, Outcome, build_sends, deliver, next_send};
-use state::{Event, NEVER_TOLD, State, TERMS, load, save, take_crashes, write_crash};
+use state::{Event, NEVER_TOLD, State, TERMS, load, take_crashes, write_crash};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::path::PathBuf;
 use std::time::Duration;
+#[cfg(test)]
+pub(crate) use fake::FakeApp;
 use tauri::{AppHandle, Manager};
 use tokio::sync::{Notify, mpsc};
 use tokio::sync::mpsc::error::TrySendError;
@@ -102,7 +108,39 @@ impl SaveTimer {
     }
 }
 
-struct Telemetry {
+/// What the statistics need from the running app. The tests stand in for it, so the wiring is tested without a window
+pub(crate) trait Host: Clone + Send + Sync + 'static {
+    fn telemetry(&self) -> Option<&Telemetry>;
+    /// the code of the interface language
+    fn lang(&self) -> &'static str;
+    fn widget_shown(&self) -> bool;
+    /// writes the switch in Settings
+    fn save_switch(&self, on: bool) -> Result<()>;
+}
+
+impl Host for AppHandle {
+    fn telemetry(&self) -> Option<&Telemetry> {
+        self.try_state::<Telemetry>().map(|telemetry| telemetry.inner())
+    }
+
+    fn lang(&self) -> &'static str {
+        i18n::current(self).code()
+    }
+
+    fn widget_shown(&self) -> bool {
+        config::load_widget(self).visible
+    }
+
+    fn save_switch(&self, on: bool) -> Result<()> {
+        config::update_settings(self, |s| {
+            s.usage_stats = on;
+            Ok(())
+        })
+        .map(drop)
+    }
+}
+
+pub(crate) struct Telemetry {
     /// changed by the worker, the sending loop and the two commands of the switch and the notice
     /// (a click, so a short wait is fine): counting a fact never waits for it
     state: Mutex<State>,
@@ -113,6 +151,8 @@ struct Telemetry {
     /// the language of the last event and the settings folder, for the panic hook: it reads no file but the one it writes
     lang: Mutex<&'static str>,
     dir: Option<PathBuf>,
+    /// a build that sends at all, worked out once at start
+    sends: bool,
     /// the switch in Settings and state.terms_seen, read without waiting
     switch_on: AtomicBool,
     terms_seen: AtomicU32,
@@ -136,14 +176,15 @@ fn notice_due(build_sends: bool, switch_on: bool, terms_seen: u32) -> bool {
     build_sends && switch_on && terms_seen < TERMS
 }
 
-fn enabled(app: &AppHandle) -> bool {
-    app.try_state::<Telemetry>().is_some_and(|telemetry| {
-        may_send(
-            build_sends(app),
-            telemetry.switch_on.load(Ordering::Relaxed),
-            telemetry.terms_seen.load(Ordering::Relaxed),
-        )
-    })
+fn enabled(telemetry: &Telemetry) -> bool {
+    may_send(telemetry.sends, telemetry.switch_on.load(Ordering::Relaxed), telemetry.terms_seen.load(Ordering::Relaxed))
+}
+
+/// Writes the queue to the statistics file
+fn save(telemetry: &Telemetry, state: &State) {
+    if let Some(dir) = &telemetry.dir {
+        state::save(dir, state);
+    }
 }
 
 /// An operation of the app that failed. A failed Google request is named by its method and path instead
@@ -260,9 +301,8 @@ fn post(mailbox: &mpsc::Sender<Message>, message: Message) -> bool {
 }
 
 /// Only what may be counted goes to the worker, with the time it happened
-fn send_to_worker(app: &AppHandle, counted: Counted) {
-    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
-    if !enabled(app) {
+fn send_to_worker(telemetry: &Telemetry, counted: Counted) {
+    if !enabled(telemetry) {
         return;
     }
     if !post(&telemetry.mailbox, Message { at: now_ms(), counted }) && !telemetry.worker_gone.swap(true, Ordering::Relaxed) {
@@ -271,9 +311,10 @@ fn send_to_worker(app: &AppHandle, counted: Counted) {
 }
 
 /// Counts a fact. Returns at once: no waiting, no files, nothing for the caller to handle
-pub(crate) fn record(app: &AppHandle, fact: Fact) {
+pub(crate) fn record(host: &impl Host, fact: Fact) {
+    let Some(telemetry) = host.telemetry() else { return };
     if let Some(counted) = counted_of(fact) {
-        send_to_worker(app, counted);
+        send_to_worker(telemetry, counted);
     }
 }
 
@@ -283,43 +324,41 @@ fn sent_by_interface(name: &str) -> bool {
 }
 
 /// An event a window names. Only the events on the list pass, and never an error or a crash
-pub(crate) fn record_from_interface(app: &AppHandle, name: &str, props: &[(&str, &str)]) {
+pub(crate) fn record_from_interface(host: &impl Host, name: &str, props: &[(&str, &str)]) {
+    let Some(telemetry) = host.telemetry() else { return };
     if sent_by_interface(name) {
-        send_to_worker(app, event_of(name, props));
+        send_to_worker(telemetry, event_of(name, props));
     }
 }
 
 /// The notice about statistics waits for an answer: after an update from a version without them, or one that sends more
-pub(crate) fn notice_pending(app: &AppHandle) -> bool {
-    app.try_state::<Telemetry>().is_some_and(|telemetry| {
-        notice_due(build_sends(app), telemetry.switch_on.load(Ordering::Relaxed), telemetry.terms_seen.load(Ordering::Relaxed))
+pub(crate) fn notice_pending(host: &impl Host) -> bool {
+    host.telemetry().is_some_and(|telemetry| {
+        notice_due(telemetry.sends, telemetry.switch_on.load(Ordering::Relaxed), telemetry.terms_seen.load(Ordering::Relaxed))
     })
 }
 
 /// The notice was answered (kept on or turned off): from now on the switch in Settings decides
-pub(crate) fn notice_answered(app: &AppHandle) {
-    if let Some(telemetry) = app.try_state::<Telemetry>() {
+pub(crate) fn notice_answered(host: &impl Host) {
+    if let Some(telemetry) = host.telemetry() {
         telemetry.terms_seen.store(TERMS, Ordering::Relaxed);
-        change_state(app, &telemetry, State::notice_answered);
+        change_state(telemetry, State::notice_answered);
     }
 }
 
 /// The switch in Settings, in the notice after an update or on the sign-in screen (`from`: settings, notice, sign_in).
 /// Turning it off deletes the events that were waiting to be sent, and sends stats_off with where it was turned off
-pub(crate) fn set_enabled(app: &AppHandle, enabled: bool, from: &str) -> Result<()> {
-    config::update_settings(app, |s| {
-        s.usage_stats = enabled;
-        Ok(())
-    })?;
-    if let Some(telemetry) = app.try_state::<Telemetry>() {
+pub(crate) fn set_enabled(host: &impl Host, enabled: bool, from: &str) -> Result<()> {
+    host.save_switch(enabled)?;
+    if let Some(telemetry) = host.telemetry() {
         let was_on = switch(&telemetry.switch_on, enabled);
         telemetry.terms_seen.store(TERMS, Ordering::Relaxed);
         if enabled {
-            change_state(app, &telemetry, State::turned_on);
+            change_state(telemetry, State::turned_on);
         } else {
-            let farewell = farewell(app, &telemetry, was_on, from);
-            change_state(app, &telemetry, |state| state.turned_off(farewell));
-            send_now(app);
+            let farewell = farewell(host, telemetry, was_on, from);
+            change_state(telemetry, |state| state.turned_off(farewell));
+            send_now(telemetry);
         }
     }
     Ok(())
@@ -331,9 +370,9 @@ fn switch(switch_on: &AtomicBool, enabled: bool) -> bool {
 }
 
 /// The one event an install sends after statistics were turned off
-fn farewell(app: &AppHandle, telemetry: &Telemetry, was_on: bool, from: &str) -> Option<Event> {
-    let props = farewell_props(build_sends(app), was_on, from)?;
-    Some(new_event(app, telemetry, "stats_off", props, now_ms()))
+fn farewell(host: &impl Host, telemetry: &Telemetry, was_on: bool, from: &str) -> Option<Event> {
+    let props = farewell_props(telemetry.sends, was_on, from)?;
+    Some(new_event(host, telemetry, "stats_off", props, now_ms()))
 }
 
 /// None in a build that sends nothing, when statistics were already off, or for a place off the list
@@ -345,61 +384,59 @@ fn farewell_props(sends: bool, was_on: bool, from: &str) -> Option<Props> {
 }
 
 /// A change of the state that is written at once
-fn change_state(app: &AppHandle, telemetry: &Telemetry, change: impl FnOnce(&mut State)) {
+fn change_state(telemetry: &Telemetry, change: impl FnOnce(&mut State)) {
     if let Ok(mut state) = telemetry.state.lock() {
         change(&mut state);
-        save(app, &state);
+        save(telemetry, &state);
     }
 }
 
 /// Takes the messages one by one, in the order they came, on its own thread: reading and writing files
 /// keeps no thread of the app busy
-fn work(app: AppHandle, mut mailbox: mpsc::Receiver<Message>) {
+fn work(host: impl Host, mut mailbox: mpsc::Receiver<Message>) {
     while let Some(message) = mailbox.blocking_recv() {
-        handle(&app, message);
+        handle(&host, message);
     }
 }
 
-fn handle(app: &AppHandle, Message { at, counted }: Message) {
+fn handle(host: &impl Host, Message { at, counted }: Message) {
+    let Some(telemetry) = host.telemetry() else { return };
     match counted {
         Counted::Event { name, props } => {
-            track(app, &name, &borrowed(&props), at);
+            track(host, telemetry, &name, &borrowed(&props), at);
             if sent_at_once(&name) {
-                send_now(app);
+                send_now(telemetry);
             }
         }
-        Counted::StartOfDay => start_of_day(app, at),
-        Counted::LastRun => last_run(app),
-        failure @ (Counted::Failure(_) | Counted::WindowError(_)) => counted_failure(app, &failure, at),
+        Counted::StartOfDay => start_of_day(host, telemetry, at),
+        Counted::LastRun => last_run(telemetry),
+        failure @ (Counted::Failure(_) | Counted::WindowError(_)) => counted_failure(host, telemetry, &failure, at),
     }
 }
 
-fn send_now(app: &AppHandle) {
-    if let Some(telemetry) = app.try_state::<Telemetry>() {
-        telemetry.send_now.notify_one();
-    }
+fn send_now(telemetry: &Telemetry) {
+    telemetry.send_now.notify_one();
 }
 
 /// Puts an event into the queue. Does nothing in a development build, with the switch off (checked under the lock that
 /// turning it off takes, so nothing slips into the cleared queue), or for an event that is not on the list
-fn track(app: &AppHandle, name: &str, props: &[(&str, &str)], at: i64) {
-    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+fn track(host: &impl Host, telemetry: &Telemetry, name: &str, props: &[(&str, &str)], at: i64) {
     let Some(props) = clean(name, props) else {
         log::warn!("statistics: no such event: {name}");
         return;
     };
-    let event = new_event(app, &telemetry, name, props, at);
+    let event = new_event(host, telemetry, name, props, at);
     if let Ok(mut state) = telemetry.state.lock() {
-        if !enabled(app) {
+        if !enabled(telemetry) {
             return;
         }
         state.push(event);
-        save(app, &state);
+        save(telemetry, &state);
     }
 }
 
-fn new_event(app: &AppHandle, telemetry: &Telemetry, name: &str, props: Props, at: i64) -> Event {
-    let lang = i18n::current(app).code();
+fn new_event(host: &impl Host, telemetry: &Telemetry, name: &str, props: Props, at: i64) -> Event {
+    let lang = host.lang();
     if let Ok(mut last) = telemetry.lang.lock() {
         *last = lang;
     }
@@ -420,11 +457,11 @@ fn event_in(telemetry: &Telemetry, lang: &str, name: &str, props: Props, at: i64
 
 /// Queues an error or a crash. None: nothing was recorded; Some(true): an event joined the queue, Some(false): only
 /// the count of a waiting one went up
-fn record_counted(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: Props, at: i64) -> Option<bool> {
-    if !enabled(app) {
+fn record_counted(host: &impl Host, telemetry: &Telemetry, state: &mut State, name: &str, props: Props, at: i64) -> Option<bool> {
+    if !enabled(telemetry) {
         return None;
     }
-    Some(state.counted(new_event(app, telemetry, name, props, at)))
+    Some(state.counted(new_event(host, telemetry, name, props, at)))
 }
 
 /// The props of a counted event, its count started at one. None: they are not on the list
@@ -448,7 +485,7 @@ fn counted_event(counted: &Counted) -> Option<(&'static str, Props)> {
 pub(crate) fn panicked(file: &str, line: u32) {
     let Some(app) = APP.get() else { return };
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
-    if !enabled(app) {
+    if !enabled(&telemetry) {
         return;
     }
     let Some(props) = first_count("panic", &[("place", &source_place(file, line))]) else {
@@ -464,60 +501,57 @@ pub(crate) fn panicked(file: &str, line: u32) {
 }
 
 /// The panics the last run wrote. They go only while counting is on; the file goes either way
-fn last_run(app: &AppHandle) {
-    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
-    let Ok(dir) = config::config_dir(app) else { return };
-    let crashes = take_crashes(&dir);
+fn last_run(telemetry: &Telemetry) {
+    let Some(dir) = &telemetry.dir else { return };
+    let crashes = take_crashes(dir);
     if crashes.is_empty() {
         return;
     }
     let Ok(mut state) = telemetry.state.lock() else { return };
-    if state.add_crashes_of_last_run(crashes, enabled(app)) {
-        save(app, &state);
+    if state.add_crashes_of_last_run(crashes, enabled(telemetry)) {
+        save(telemetry, &state);
     }
 }
 
 /// An operation failed or a window did not handle an error. A failure that repeats raises the count of the day's event
-fn counted_failure(app: &AppHandle, failure: &Counted, at: i64) {
+fn counted_failure(host: &impl Host, telemetry: &Telemetry, failure: &Counted, at: i64) {
     let Some((name, props)) = counted_event(failure) else {
         log::warn!("statistics: a failure off the list: {failure:?}");
         return;
     };
-    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     let Ok(mut state) = telemetry.state.lock() else { return };
-    match record_counted(app, &telemetry, &mut state, name, props, at) {
-        Some(true) => save(app, &state),
-        Some(false) => save_soon(app, &telemetry),
+    match record_counted(host, telemetry, &mut state, name, props, at) {
+        Some(true) => save(telemetry, &state),
+        Some(false) => save_soon(host, telemetry),
         None => {}
     }
 }
 
 /// Writes the queue SAVE_DELAY later, once for all the counts raised meanwhile
-fn save_soon(app: &AppHandle, telemetry: &Telemetry) {
+fn save_soon(host: &impl Host, telemetry: &Telemetry) {
     if !telemetry.save_timer.arm() {
         return;
     }
-    let app = app.clone();
+    let host = host.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(SAVE_DELAY).await;
-        let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+        let Some(telemetry) = host.telemetry() else { return };
         telemetry.save_timer.fired();
         if let Ok(state) = telemetry.state.lock() {
-            save(&app, &state);
+            save(telemetry, &state);
         }
     });
 }
 
 /// Once a UTC day: the app is in use, and whether the desktop widget is shown
-fn start_of_day(app: &AppHandle, at: i64) {
-    let Some(telemetry) = app.try_state::<Telemetry>() else { return };
-    let fresh = enabled(app) && telemetry.state.lock().is_ok_and(|mut state| state.starts_day(at));
+fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
+    let fresh = enabled(telemetry) && telemetry.state.lock().is_ok_and(|mut state| state.starts_day(at));
     if !fresh {
         return;
     }
-    track(app, "app_started", &[], at);
-    if config::load_widget(app).visible {
-        track(app, "widget_on", &[], at);
+    track(host, telemetry, "app_started", &[], at);
+    if host.widget_shown() {
+        track(host, telemetry, "widget_on", &[], at);
     }
 }
 
@@ -533,9 +567,12 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         log::warn!("statistics: the system gave no random install id, nothing is counted this run");
         return;
     };
-    if needs_notice(created, first_run, build_sends(app)) {
+    let sends = build_sends(app);
+    if needs_notice(created, first_run, sends) {
         state.not_told();
-        save(app, &state);
+        if let Some(dir) = &dir {
+            state::save(dir, &state);
+        }
     }
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
@@ -548,6 +585,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     let _ = APP.set(app.clone());
     let (mailbox, worker) = mpsc::channel(MAILBOX);
     app.manage(Telemetry {
+        sends,
         switch_on: AtomicBool::new(config::usage_stats_on(app)),
         terms_seen: AtomicU32::new(state.terms_seen()),
         worker_gone: AtomicBool::new(false),
@@ -566,21 +604,21 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     if let Err(e) = std::thread::Builder::new().name("statistics".into()).spawn(move || work(worker_app, worker)) {
         log::warn!("statistics: the worker did not start: {e}");
     }
-    // posted even with counting off: the file of the last run goes away either way
-    if let Some(telemetry) = app.try_state::<Telemetry>() {
+    if let Some(telemetry) = app.telemetry() {
+        // posted even with counting off: the file of the last run goes away either way
         post(&telemetry.mailbox, Message { at: now_ms(), counted: Counted::LastRun });
-    }
-    if created && first_run {
-        send_to_worker(app, event_of("first_launch", &[]));
+        if created && first_run {
+            send_to_worker(telemetry, event_of("first_launch", &[]));
+        }
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut wait = FIRST_SEND;
         let mut failures: u32 = 0;
         loop {
-            let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+            let Some(telemetry) = app.telemetry() else { return };
             wait_or_woken(wait, &telemetry.send_now).await;
-            send_to_worker(&app, Counted::StartOfDay);
+            send_to_worker(telemetry, Counted::StartOfDay);
             failures = if flush(&app).await { 0 } else { failures.saturating_add(1) };
             wait = next_send(failures);
         }
@@ -602,7 +640,7 @@ async fn flush(app: &AppHandle) -> bool {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
     let Some(http) = &telemetry.http else { return true };
     loop {
-        let next = telemetry.state.lock().ok().and_then(|state| next_send_batch(&state, enabled(app)));
+        let next = telemetry.state.lock().ok().and_then(|state| next_send_batch(&state, enabled(&telemetry)));
         let Some((body, batch)) = next else { return true };
         match deliver(http, body).await {
             None => return true,
@@ -611,7 +649,7 @@ async fn flush(app: &AppHandle) -> bool {
         }
         if let Ok(mut state) = telemetry.state.lock() {
             state.sent(&batch);
-            save(app, &state);
+            save(&telemetry, &state);
         }
     }
 }
