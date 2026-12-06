@@ -196,13 +196,15 @@ fn turning_statistics_on_again_takes_back_the_farewell_not_sent_yet() {
 }
 
 #[test]
-fn a_switch_that_could_not_be_saved_changes_nothing() {
+fn a_switch_that_could_not_be_saved_changes_nothing_and_counts_the_failure() {
     let app = FakeApp::new("switch-refused");
     app.refuse_switch();
     assert!(set_enabled(&app, false, "settings").is_err());
     assert!(app.stats().switch_on.load(Ordering::Relaxed));
     assert!(farewell_waiting(&app).is_empty());
     assert!(!app.asked_to_send());
+    app.work();
+    assert_eq!(queued_event(&app, "error").props["op"], "settings_save");
 }
 
 #[test]

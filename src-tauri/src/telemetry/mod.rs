@@ -349,7 +349,7 @@ pub(crate) fn notice_answered(host: &impl Host) {
 /// The switch in Settings, in the notice after an update or on the sign-in screen (`from`: settings, notice, sign_in).
 /// Turning it off deletes the events that were waiting to be sent, and sends stats_off with where it was turned off
 pub(crate) fn set_enabled(host: &impl Host, enabled: bool, from: &str) -> Result<()> {
-    host.save_switch(enabled)?;
+    crate::checked(host, Op::SettingsSave, "save the statistics switch", host.save_switch(enabled))?;
     if let Some(telemetry) = host.telemetry() {
         let was_on = switch(&telemetry.switch_on, enabled);
         telemetry.terms_seen.store(TERMS, Ordering::Relaxed);
