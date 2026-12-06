@@ -12,7 +12,11 @@ import { inflateRawSync } from "node:zlib";
 const FRAME = /^(.+\.js):(\d+):(\d+)$/;
 const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 const END_OF_DIRECTORY = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
+const STORED = 0;
 const DEFLATED = 8;
+/** a source map is a few megabytes: more is a broken archive */
+const MAX_MAP_BYTES = 256 * 2 ** 20;
+const DOWNLOAD_MS = 60_000;
 
 /** "../../src/ui/App.tsx" → "src/ui/App.tsx" */
 const fromRoot = (source) => source.replace(/^(\.\.?\/)+/, "");
@@ -56,7 +60,9 @@ export function unzip(zip) {
     const local = zip.readUInt32LE(at + 42);
     const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
     const data = zip.subarray(start, start + zip.readUInt32LE(at + 20));
-    files.set(name, zip.readUInt16LE(at + 10) === DEFLATED ? inflateRawSync(data) : data);
+    const method = zip.readUInt16LE(at + 10);
+    if (method !== STORED && method !== DEFLATED) throw new Error(`${name}: compression method ${method} is not supported`);
+    files.set(name, method === DEFLATED ? inflateRawSync(data, { maxOutputLength: MAX_MAP_BYTES }) : data);
     at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
   }
   return files;
@@ -64,7 +70,7 @@ export function unzip(zip) {
 
 /** readMap over the maps of a version's release */
 async function releaseMaps(version) {
-  const response = await fetch(sourceMapsUrl(version));
+  const response = await fetch(sourceMapsUrl(version), { signal: AbortSignal.timeout(DOWNLOAD_MS) });
   if (!response.ok) throw new Error(`no source maps for ${version}: ${response.status} from ${sourceMapsUrl(version)}`);
   const files = unzip(Buffer.from(await response.arrayBuffer()));
   return (file) => {
