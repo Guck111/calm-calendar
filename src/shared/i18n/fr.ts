@@ -327,7 +327,7 @@ export const fr: Dict = {
     feedbackLong: "Le texte est long, il a donc été copié : collez-le dans le message (Ctrl+V).",
     feedbackPaste: "(Collez ici le texte copié : Ctrl+V)",
     telegram: "Canal Telegram",
-    telegramText: "Nouvelles versions et astuces. Vous pouvez aussi nous y écrire.",
+    telegramText: "Nouvelles versions et petites astuces. Vous pouvez aussi nous y écrire.",
     telegramOpen: "Ouvrir le canal",
     onTop: "Widget toujours au premier plan",
     onTopText: "Sinon, les autres fenêtres le recouvrent.",

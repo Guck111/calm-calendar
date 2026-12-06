@@ -135,24 +135,32 @@ impl State {
     }
 
     /// Removes the events that were just sent. While the request was on its way the queue may have been
-    /// cleared or have dropped its oldest events: only what is still at its start and was sent goes. An event whose
-    /// count rose meanwhile stays to bring the new count, and the rest of the batch still goes. true: such an event
-    /// stayed, and it goes with the next send rather than at once, or a failure that keeps repeating would keep posting.
-    /// The wait before a count goes again starts when its event left
-    pub(super) fn sent(&mut self, sent: &[Event], now_ms: i64) -> bool {
+    /// cleared or have dropped its oldest events: only what is still at its start and was sent goes. The wait before a
+    /// count goes again starts when its event left, also for a count that rose while it was on its way: that count
+    /// leaves the queue and waits like any other, or a failure that keeps repeating would go with every send
+    pub(super) fn sent(&mut self, sent: &[Event], now_ms: i64) {
         let still_there = self.queue.iter().zip(sent).take_while(|(waiting, sent)| same_event(waiting, sent)).count();
         for event in sent.iter().take(still_there) {
             if let Some(queued) = self.queued_today.get_mut(&signature(event)) {
                 queued.at = now_ms;
             }
         }
-        let waiting = self.queue.len();
         let mut batch = sent.iter().take(still_there);
-        self.queue.retain(|waiting| !batch.next().is_some_and(|sent| waiting == sent));
+        let queued_today = &mut self.queued_today;
+        self.queue.retain(|waiting| match batch.next() {
+            None => true,
+            Some(sent) if waiting == sent => false,
+            Some(_) => match queued_today.get_mut(&signature(waiting)) {
+                Some(queued) => {
+                    queued.waiting = true;
+                    false
+                }
+                None => true,
+            },
+        });
         if self.farewell.as_slice() == sent {
             self.farewell = None;
         }
-        waiting - self.queue.len() < still_there
     }
 
     /// The switch was turned on. That answers the notice after an update too, and takes back a farewell not sent yet
@@ -957,13 +965,17 @@ mod tests {
     }
 
     #[test]
-    fn a_crash_raised_while_its_batch_was_on_the_way_stays_for_the_next_one() {
+    fn a_count_raised_while_its_batch_was_on_the_way_waits_three_hours_from_the_send() {
         let mut state = fresh();
-        state.counted(crash("src/sync.rs:214", 5));
+        let midnight = 1_728_000_000_000;
+        state.counted(crash("src/sync.rs:214", midnight + 5));
         let batch = state.batch().to_vec();
-        state.counted(crash("src/sync.rs:214", 9));
-        state.sent(&batch, 0);
-        assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+        state.counted(crash("src/sync.rs:214", midnight + 9));
+        state.sent(&batch, midnight + 20);
+        assert!(state.queue.is_empty());
+        assert!(!state.release_waiting(midnight + 19 + RESEND_AFTER_MS));
+        assert!(state.release_waiting(midnight + 20 + RESEND_AFTER_MS));
+        assert_eq!(state.queue.iter().map(|e| (e.at, count(e))).collect::<Vec<_>>(), [(midnight + 5, "2")]);
     }
 
     #[test]
@@ -976,23 +988,7 @@ mod tests {
         state.push(event("sign_in_ok", 10));
         state.sent(&batch, 0);
         let left: Vec<_> = state.queue.iter().map(|e| (e.name.as_str(), e.at)).collect();
-        assert_eq!(left, [("panic", 5), ("sign_in_ok", 10)]);
-        assert_eq!(count(&state.queue[0]), "2");
-    }
-
-    #[test]
-    fn a_count_raised_while_its_batch_was_on_the_way_goes_with_the_next_send_not_at_once() {
-        let mut state = fresh();
-        state.counted(crash("src/sync.rs:214", 5));
-        state.push(event("app_started", 6));
-        let batch = state.batch().to_vec();
-        state.counted(crash("src/sync.rs:214", 9));
-        assert!(state.sent(&batch, 0));
-        let left = state.batch().to_vec();
-        assert!(!state.sent(&left, 0));
-        // a queue cleared or shifted meanwhile is not a raised count
-        state.push(event("sign_in_ok", 10));
-        assert!(!state.sent(&batch, 0));
+        assert_eq!(left, [("sign_in_ok", 10)]);
     }
 
     #[test]
