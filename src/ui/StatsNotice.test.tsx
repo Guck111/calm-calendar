@@ -22,8 +22,7 @@ afterEach(() => {
   setLang("ru");
 });
 
-const show = (open = true) => {
-  const turnOff = vi.fn(async () => {});
+const show = (open = true, turnOff = vi.fn(async () => {})) => {
   const answer = vi.fn(async () => {});
   const scope: Scope = fork({
     values: [[$statsNoticeOpen, open]] as never,
@@ -46,6 +45,7 @@ describe("notice about usage statistics", () => {
     ).toBeTruthy();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Turn off", "OK"]);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("is not there when there is nothing to tell", () => {
@@ -82,5 +82,13 @@ describe("notice about usage statistics", () => {
     await vi.waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
     expect(turnOff).toHaveBeenCalledTimes(1);
     expect(card()).toBeNull();
+  });
+
+  it("stays and says so when statistics could not be turned off", async () => {
+    const { answer } = show(true, vi.fn(() => Promise.reject(new Error("disk"))));
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't save the setting");
+    expect(card()).not.toBeNull();
+    expect(answer).not.toHaveBeenCalled();
   });
 });

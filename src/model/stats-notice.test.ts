@@ -3,7 +3,7 @@ import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
 import { appStarted, fetchStatusFx } from "./auth";
 import { $ratingOpen, $ratingState, checkStoreFx } from "./rating";
-import { $statsNoticeOpen, answerFx, checkNoticeFx, noticeKept, noticeTurnedOff, turnOffFx } from "./stats-notice";
+import { $statsNoticeOpen, $turnOffFailed, answerFx, checkNoticeFx, noticeKept, noticeTurnedOff, turnOffFx } from "./stats-notice";
 import { minuteTicked } from "./view";
 import { welcomeClosed } from "./welcome";
 
@@ -68,10 +68,22 @@ describe("notice about usage statistics after an update", () => {
     expect(calls).toEqual(["turn off", "answered"]);
   });
 
-  it("a failure to turn statistics off leaves the notice unanswered, so it comes back", async () => {
-    const { scope, calls } = await setup({ turnOff: () => Promise.reject(new Error("disk")) });
+  it("a failure to turn statistics off leaves the notice on screen and unanswered, saying so", async () => {
+    const { scope, calls, open } = await setup({ turnOff: () => Promise.reject(new Error("disk")) });
     await allSettled(noticeTurnedOff, { scope });
     expect(calls).toEqual(["turn off"]);
+    expect(open()).toBe(true);
+    expect(scope.getState($turnOffFailed)).toBe(true);
+  });
+
+  it("forgets the failure when Turn off is pressed again", async () => {
+    let fails = true;
+    const { scope, open } = await setup({ turnOff: async () => { if (fails) throw new Error("disk"); } });
+    await allSettled(noticeTurnedOff, { scope });
+    fails = false;
+    await allSettled(noticeTurnedOff, { scope });
+    expect(scope.getState($turnOffFailed)).toBe(false);
+    expect(open()).toBe(false);
   });
 
   it("the rating card waits while the notice is on screen", async () => {

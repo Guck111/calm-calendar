@@ -177,20 +177,24 @@ export function renderAlert(p: Problem, t: Texts): Message {
   }
 }
 
-/** A signature not seen since knownFrom, which the daily clean-up has not deleted yet, is seen anew from that day */
-const remembered = (db: D1Database, seen: Seen, knownFrom: string) =>
+/**
+ * A signature is known from the day of the check that first saw it, not the day of its events, which may come after
+ * midnight: an error told as new is not rising on the same day. One not seen since knownFrom, which the daily clean-up
+ * has not deleted yet, is seen anew from that day
+ */
+const remembered = (db: D1Database, seen: Seen, today: string, knownFrom: string) =>
   db
     .prepare(
-      `INSERT INTO signatures (name, signature, first_day, last_day) VALUES (?1, ?2, ?3, ?3)
+      `INSERT INTO signatures (name, signature, first_day, last_day) VALUES (?1, ?2, ?5, ?3)
        ON CONFLICT (name, signature) DO UPDATE SET
          first_day = CASE WHEN last_day < ?4 THEN excluded.first_day ELSE first_day END, last_day = excluded.last_day
        WHERE last_day < excluded.last_day`,
     )
-    .bind(seen.name, seen.signature, seen.day, knownFrom);
+    .bind(seen.name, seen.signature, seen.day, knownFrom, today);
 
 const told = (db: D1Database, p: Problem, today: string, knownFrom: string) =>
   p.kind === "crash" || p.kind === "new_error"
-    ? remembered(db, p.seen, knownFrom)
+    ? remembered(db, p.seen, today, knownFrom)
     : db.prepare("INSERT OR IGNORE INTO alerts (key, day) VALUES (?, ?)").bind(p.key, today);
 
 /**
@@ -212,7 +216,7 @@ export async function checkAlerts(env: Env, now: number): Promise<void> {
       console.error(`statistics: the alert was not sent: ${problem.kind}`, error);
     }
   }
-  if (seenAgain.length) await env.DB.batch(seenAgain.map((seen) => remembered(env.DB, seen, knownFrom)));
+  if (seenAgain.length) await env.DB.batch(seenAgain.map((seen) => remembered(env.DB, seen, today, knownFrom)));
 }
 
 /** On the daily run: alerts told before yesterday and signatures not seen for 30 days are forgotten */
