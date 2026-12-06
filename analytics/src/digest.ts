@@ -119,6 +119,10 @@ export const isQuiet = (d: Digest): boolean =>
 
 const values = (props: Record<string, string>) => Object.values(props).join(" · ");
 
+/** what failed, and the place in our sources when there is one */
+const errorLine = (e: ErrorSignature, t: Texts) =>
+  e.place === undefined || e.place === "none" ? errorName(e, t) : `${errorName(e, t)} · ${placeName(e.place, t)}`;
+
 export function renderDigest(d: Digest, t: Texts): { subject: string; text: string } {
   const section = (title: string, lines: string[]) => (lines.length ? [title, ...lines.map((line) => `- ${line}`), ""] : []);
   const limits = [
@@ -133,7 +137,7 @@ export function renderDigest(d: Digest, t: Texts): { subject: string; text: stri
     ),
     ...section(
       t.digest.errors,
-      d.errors.map((e) => `${errorName(e.props, t)} · ${placeName(e.props.place, t)}: ${t.digest.rising(e.installs, e.average)}`),
+      d.errors.map((e) => `${errorLine(e.props, t)}: ${t.digest.rising(e.installs, e.average)}`),
     ),
     ...section(t.losses.title, d.losses.map((l) => `${t.losses.reasons[l.reason] ?? l.reason}: ${l.count}`)),
     ...section(t.digest.limits, limits),

@@ -155,6 +155,17 @@ describe("the daily digest", () => {
     expect(text).toContain("https://stats.calmcalendar.co.uk/dashboard");
   });
 
+  it("names an error without a place by what failed alone", () => {
+    const { place: _, ...noPlace } = failure("dns");
+    const errors = [
+      { props: { ...failure("dns"), place: "none" }, installs: 2, average: 0 },
+      { props: noPlace, installs: 2, average: 0 },
+    ];
+    const { text } = renderDigest({ ...QUIET, errors }, TEXTS.ru);
+    expect(text).toContain("- Загрузка событий: нет связи, dns: установок: 2");
+    expect(text).not.toContain("—");
+  });
+
   it("writes the average of an error in English with a decimal point", () => {
     const { text } = renderDigest({ ...QUIET, errors: [{ props: failure("reset"), installs: 2, average: 1 / 7 }] }, TEXTS.en);
     expect(text).toContain("2 installs, 0.1 a day over the week before");
