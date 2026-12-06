@@ -40,16 +40,16 @@ describe("invoke", () => {
     expect(frames.every((frame) => frame.trimStart().startsWith("at "))).toBe(true);
   });
 
-  it("leaves a failure unmarked when the engine gives no frames", async () => {
-    const v8 = Error as ErrorConstructor & { prepareStackTrace?: () => undefined };
+  it.each([undefined, "Error"])("knows no place when the engine gives no frames (stack %s)", async (stack) => {
+    const v8 = Error as ErrorConstructor & { prepareStackTrace?: () => string | undefined };
     const original = v8.prepareStackTrace;
-    v8.prepareStackTrace = () => undefined;
+    v8.prepareStackTrace = () => stack;
     try {
       const error = { kind: "network", message: "offline" };
       tauriInvoke.mockRejectedValue(error);
       const reason = await rejection(invoke("events_list"));
       expect(reason).toBe(error);
-      expect(Reflect.ownKeys(error)).toEqual(["kind", "message"]);
+      expect(callSite(reason)).toBeUndefined();
     } finally {
       v8.prepareStackTrace = original;
     }
@@ -63,7 +63,7 @@ describe("invoke", () => {
     expect(reason).toEqual({ kind: "network", message: "offline" });
   });
 
-  it("passes a rejection that cannot be marked as it is", async () => {
+  it("passes a rejection that is not an object as it is", async () => {
     tauriInvoke.mockRejectedValue("no such command");
     const text = await rejection(invoke("nothing"));
     expect(text).toBe("no such command");
@@ -71,12 +71,14 @@ describe("invoke", () => {
 
     tauriInvoke.mockRejectedValue(null);
     expect(await rejection(invoke("nothing"))).toBeNull();
+  });
 
+  it("knows the place of a frozen failure too", async () => {
     const frozen = Object.freeze({ kind: "other", message: "x" });
     tauriInvoke.mockRejectedValue(frozen);
     const reason = await rejection(invoke("nothing"));
     expect(reason).toBe(frozen);
-    expect(callSite(reason)).toBeUndefined();
+    expect(callSite(reason)?.split("\n")[0]).toContain("invoke.test.ts");
   });
 
   it("turns the frames into text only for a call that failed", async () => {
