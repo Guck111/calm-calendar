@@ -64,11 +64,18 @@ pub fn without_account(list: Vec<Account>, email: &str) -> Vec<Account> {
     list.into_iter().filter(|a| !a.email.eq_ignore_ascii_case(email)).collect()
 }
 
+/// A failure here and in write_json tells the line that asked for the file, so the statistics tell the files apart
+#[track_caller]
 pub(crate) fn config_dir(app: &AppHandle) -> Result<PathBuf> {
-    let dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| Error::other(e.to_string()))?;
+    existing_dir(app.path().app_config_dir())
+}
+
+#[track_caller]
+fn existing_dir(dir: tauri::Result<PathBuf>) -> Result<PathBuf> {
+    let dir = match dir {
+        Ok(dir) => dir,
+        Err(e) => return Err(Error::other(e.to_string())),
+    };
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
@@ -78,6 +85,7 @@ pub(crate) fn read_json<T: DeserializeOwned>(dir: &Path, file: &str) -> Option<T
 }
 
 /// Written next to the file and renamed over it: a crash or a power cut in the middle leaves the old file whole
+#[track_caller]
 pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &T) -> Result<()> {
     let unfinished = dir.join(format!("{file}.tmp"));
     std::fs::write(&unfinished, serde_json::to_string_pretty(value)?)?;
@@ -548,6 +556,21 @@ mod tests {
         std::fs::write(dir.join(ACCOUNTS_FILE), "{not json").unwrap();
         assert!(read_json::<Vec<Account>>(&dir, ACCOUNTS_FILE).is_none());
         assert!(write_json(&dir.join("missing"), ACCOUNTS_FILE, &[0]).is_err());
+    }
+
+    #[test]
+    fn each_file_written_or_folder_made_tells_its_own_place() {
+        let dir = temp_dir("places");
+        let line = |error: &Error| error.place().unwrap().line();
+        let settings = write_json(&dir.join("missing"), SETTINGS_FILE, &[0]).unwrap_err();
+        let accounts = write_json(&dir.join("missing"), ACCOUNTS_FILE, &[0]).unwrap_err();
+        assert_ne!(line(&settings), line(&accounts));
+        std::fs::write(dir.join("file"), "").unwrap();
+        let unknown = existing_dir(Err(tauri::Error::UnknownPath)).unwrap_err();
+        let not_made = existing_dir(Ok(dir.join("file").join("inside"))).unwrap_err();
+        assert_ne!(line(&unknown), line(&not_made));
+        let not_made_again = existing_dir(Ok(dir.join("file").join("inside"))).unwrap_err();
+        assert_ne!(line(&not_made), line(&not_made_again));
     }
 
     #[test]

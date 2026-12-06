@@ -259,7 +259,8 @@ fn delete_refresh_token(service: &str, email: &str) -> Result<()> {
     legacy.and(own)
 }
 
-/// Nothing to delete is not a failure
+/// Nothing to delete is not a failure. A failure tells the line that asked to delete
+#[track_caller]
 fn deleted(result: keyring::Result<()>) -> Result<()> {
     match result {
         Err(keyring::Error::NoEntry) => Ok(()),
@@ -631,6 +632,14 @@ mod tests {
         assert!(deleted(Err(keyring::Error::NoEntry)).is_ok());
         let refused = deleted(Err(keyring::Error::PlatformFailure(Box::new(std::io::Error::from_raw_os_error(5)))));
         assert!(matches!(refused, Err(Error::Other { text, .. }) if text.starts_with("Credential store: ")));
+    }
+
+    #[test]
+    fn each_delete_from_the_credential_store_tells_its_own_place() {
+        let refused = || Err(keyring::Error::PlatformFailure(Box::new(std::io::Error::from_raw_os_error(5))));
+        let legacy = deleted(refused()).unwrap_err();
+        let own = deleted(refused()).unwrap_err();
+        assert_ne!(legacy.place().unwrap().line(), own.place().unwrap().line());
     }
 
     #[test]
