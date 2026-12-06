@@ -4,6 +4,7 @@ import type { AppError, AuthStatus, Feature } from "./types";
 import { inTauri } from "./bus";
 import { clearCache } from "./cache";
 import { logWarn } from "../lib/log";
+import { isExpected } from "./expected";
 
 export const isAppError = (e: unknown): e is AppError =>
   typeof e === "object" && e !== null && "kind" in e && "message" in e;
@@ -71,16 +72,13 @@ const LOGGED_IN_RUST = new Set(["google_request", "sign_in"]);
 /** run, call and the bridge function the window called: the place of a failure starts at the window code */
 const BRIDGE_FRAMES = 3;
 
-/** not failures: the UI offers to sign in again, to give the missing permission, or to pick a smaller file */
-const EXPECTED = new Set<AppError["kind"]>(["not_signed_in", "cancelled", "no_access", "file_too_large"]);
-
 const call = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
   try {
     return await run<T>(cmd, args);
   } catch (e) {
     const error = toAppError(e);
     // an expired sign-in is not a failure: the UI will offer to sign in again
-    if (!LOGGED_IN_RUST.has(cmd) && !EXPECTED.has(error.kind)) logWarn(`command ${cmd} failed`, error);
+    if (!LOGGED_IN_RUST.has(cmd) && !isExpected(error)) logWarn(`command ${cmd} failed`, error);
     throw withCallSite(localize(error), e, BRIDGE_FRAMES);
   }
 };

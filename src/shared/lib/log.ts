@@ -3,6 +3,7 @@
 import { callSite, invoke } from "../api/invoke";
 import { inTauri } from "../api/bus";
 import { reportCrash } from "../telemetry";
+import { isExpected } from "../api/expected";
 
 export type LogLevel = "error" | "warn" | "info";
 
@@ -49,7 +50,8 @@ export const logWarn = (message: string, error?: unknown) => log("warn", message
 export const logInfo = (message: string) => log("info", message);
 
 /** Unhandled errors and rejected promises of the window go to the log and count as window crashes. A command that
- *  failed in Rust counts there by its codes and here as a CommandError: where the window did not handle it */
+ *  failed in Rust counts there by its codes and here as a CommandError: where the window did not handle it. A failure
+ *  the interface expects (an expired sign-in, a cancel) is not a crash */
 export const catchUnhandled = (): void => {
   window.addEventListener("error", (e) => {
     logError("unhandled error", e.error ?? e.message);
@@ -57,7 +59,7 @@ export const catchUnhandled = (): void => {
   });
   window.addEventListener("unhandledrejection", (e) => {
     logError("unhandled promise rejection", e.reason);
-    reportCrash(e.reason);
+    if (!isExpected(e.reason)) reportCrash(e.reason);
   });
 };
 
