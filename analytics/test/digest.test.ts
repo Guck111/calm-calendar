@@ -192,6 +192,13 @@ describe("the daily digest", () => {
     expect(text).toContain("https://stats.calmcalendar.co.uk/dashboard");
   });
 
+  it("says under the losses that a batch refused whole is counted once a day, and only when one was", () => {
+    const refused = [{ reason: "props", count: 4 }, { reason: "day_full", count: 1 }];
+    expect(renderDigest({ ...QUIET, losses: refused }, TEXTS.ru).text).toContain(TEXTS.ru.digest.refusedOnce);
+    expect(renderDigest({ ...QUIET, losses: refused }, TEXTS.en).text).toContain(TEXTS.en.digest.refusedOnce);
+    expect(renderDigest({ ...QUIET, losses: [{ reason: "props", count: 4 }] }, TEXTS.ru).text).not.toContain(TEXTS.ru.digest.refusedOnce);
+  });
+
   it("says under new crashes that one alike within 30 days counts as known, and only when there are new crashes", () => {
     const crashes = [{ name: "panic", props: { place: "src/sync.rs" }, count: 1, installs: 1 }];
     expect(renderDigest({ ...QUIET, crashes }, TEXTS.ru).text).toContain(TEXTS.ru.alerts.crashKnown);

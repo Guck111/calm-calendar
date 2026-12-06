@@ -137,25 +137,28 @@ impl State {
     /// Removes the events that were just sent. While the request was on its way the queue may have been
     /// cleared or have dropped its oldest events: only what is still at its start and was sent goes. The wait before a
     /// count goes again starts when its event left, also for a count that rose while it was on its way: that count
-    /// leaves the queue and waits like any other, or a failure that keeps repeating would go with every send
+    /// leaves the queue and waits like any other, or a failure that keeps repeating would go with every send. One of a
+    /// UTC day that ended while it was on its way stays in the queue: that day's counts are forgotten
     pub(super) fn sent(&mut self, sent: &[Event], now_ms: i64) {
         let still_there = self.queue.iter().zip(sent).take_while(|(waiting, sent)| same_event(waiting, sent)).count();
-        for event in sent.iter().take(still_there) {
-            if let Some(queued) = self.queued_today.get_mut(&signature(event)) {
+        let counted_today = &self.counted_today;
+        let of_today = |event: &Event| counted_today.get(&signature(event)).is_some_and(|seen| same_event(seen, event));
+        let queued_today = &mut self.queued_today;
+        for event in sent.iter().take(still_there).filter(|event| of_today(event)) {
+            if let Some(queued) = queued_today.get_mut(&signature(event)) {
                 queued.at = now_ms;
             }
         }
         let mut batch = sent.iter().take(still_there);
-        let queued_today = &mut self.queued_today;
         self.queue.retain(|waiting| match batch.next() {
             None => true,
             Some(sent) if waiting == sent => false,
             Some(_) => match queued_today.get_mut(&signature(waiting)) {
-                Some(queued) => {
+                Some(queued) if of_today(waiting) => {
                     queued.waiting = true;
                     false
                 }
-                None => true,
+                _ => true,
             },
         });
         if self.farewell.as_slice() == sent {
@@ -976,6 +979,24 @@ mod tests {
         assert!(!state.release_waiting(midnight + 19 + RESEND_AFTER_MS));
         assert!(state.release_waiting(midnight + 20 + RESEND_AFTER_MS));
         assert_eq!(state.queue.iter().map(|e| (e.at, count(e))).collect::<Vec<_>>(), [(midnight + 5, "2")]);
+    }
+
+    #[test]
+    fn a_count_raised_while_its_batch_was_on_the_way_over_midnight_goes_with_the_next_send() {
+        let midnight = 1_728_000_000_000;
+        let late = midnight + DAY_MS - 10_000;
+        let mut state = fresh();
+        state.counted(crash("src/sync.rs:214", late));
+        let batch = state.batch().to_vec();
+        state.counted(crash("src/sync.rs:214", late + 5_000));
+        state.counted(crash("src/sync.rs:214", midnight + DAY_MS + 2_000));
+        state.sent(&batch, midnight + DAY_MS + 3_000);
+        let queued: Vec<_> = state.queue.iter().map(|e| (e.at, count(e))).collect();
+        assert_eq!(queued, [(late, "2"), (midnight + DAY_MS + 2_000, "1")]);
+        let next = state.batch().to_vec();
+        state.sent(&next, midnight + DAY_MS + 4_000);
+        assert!(!state.release_waiting(midnight + DAY_MS + 4_000 + RESEND_AFTER_MS));
+        assert!(state.queue.is_empty());
     }
 
     #[test]

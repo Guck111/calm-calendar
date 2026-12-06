@@ -86,6 +86,21 @@ describe("notice about usage statistics after an update", () => {
     expect(open()).toBe(false);
   });
 
+  it("forgets the failure as soon as Turn off is pressed again, before the switch answers", async () => {
+    let answer: (() => void) | undefined;
+    let fails = true;
+    const turnOff = () => (fails ? Promise.reject(new Error("disk")) : new Promise<void>((resolve) => (answer = resolve)));
+    const { scope, open } = await setup({ turnOff });
+    await allSettled(noticeTurnedOff, { scope });
+    fails = false;
+    const pressedAgain = allSettled(noticeTurnedOff, { scope });
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    expect(scope.getState($turnOffFailed)).toBe(false);
+    answer?.();
+    await pressedAgain;
+    expect(open()).toBe(false);
+  });
+
   it("the rating card waits while the notice is on screen", async () => {
     const scope = fork({
       values: [[$ratingState, { since: "2026-11-01", answered: false }]],

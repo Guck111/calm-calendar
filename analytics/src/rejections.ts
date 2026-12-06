@@ -3,7 +3,8 @@
 import type { Batch } from "./events";
 
 /** A whole batch refused: it is marked once a day, so a repeat writes nothing */
-export type Refusal = "bad_request" | "install_full" | "day_full";
+export const REFUSALS = ["bad_request", "install_full", "day_full"] as const;
+export type Refusal = (typeof REFUSALS)[number];
 
 /** Adds the events a batch left out to the day's counts. They were counted against the daily limits first */
 export const countRejected = (db: D1Database, day: string, rejected: Batch["rejected"]): D1PreparedStatement[] => {

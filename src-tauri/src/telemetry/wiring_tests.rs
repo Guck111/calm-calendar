@@ -181,6 +181,10 @@ fn the_wait_before_a_count_goes_again_starts_when_the_send_took_its_event() {
     send_at(&app, || 1_728_000_000_000 + 5 * 60 * 60 * 1000, || Some(Outcome::Done), || {});
     assert!(!app.stats().state.lock().unwrap().counted(crash(at + 4 * HOUR_MS + 60_000)));
     assert!(app.queued().is_empty());
+    let send_clock = 1_728_000_000_000 + 5 * HOUR_MS;
+    assert!(!app.stats().state.lock().unwrap().release_waiting(send_clock + 3 * HOUR_MS - 1));
+    assert!(app.stats().state.lock().unwrap().release_waiting(send_clock + 3 * HOUR_MS));
+    assert_eq!(app.queued(), ["panic"]);
 }
 
 #[test]
@@ -230,6 +234,27 @@ fn a_wake_that_waited_for_the_switch_going_off_leaves_the_day_untouched() {
         wake.join().unwrap();
     });
     assert!(app.stats().state.lock().unwrap().starts_day(at));
+}
+
+#[test]
+fn a_failure_that_waited_for_the_switch_going_off_is_not_queued() {
+    let app = FakeApp::new("failure-while-off");
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    let started = std::sync::Barrier::new(2);
+    std::thread::scope(|scope| {
+        let mut state = app.stats().state.lock().unwrap();
+        let worker = scope.spawn(|| {
+            started.wait();
+            app.work();
+        });
+        started.wait();
+        std::thread::sleep(Duration::from_millis(200));
+        app.stats().switch_on.store(false, Ordering::Relaxed);
+        state.turned_off(None);
+        drop(state);
+        worker.join().unwrap();
+    });
+    assert!(app.queued().is_empty());
 }
 
 #[test]

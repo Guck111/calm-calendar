@@ -4,6 +4,7 @@ import { EXAMPLE, SIGNATURE } from "./alerts";
 import { ALL_EVENTS, INSTALLS, LIMITS } from "./limits";
 import { crashLine, type ErrorSignature, errorLine } from "./names";
 import { DASHBOARD, owner } from "./notify";
+import { REFUSALS } from "./rejections";
 import { reasonName, type Texts, TEXTS } from "./texts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -144,7 +145,11 @@ export function renderDigest(d: Digest, t: Texts): { subject: string; text: stri
       t.digest.errors,
       d.errors.map((e) => `${errorLine(e.props, t)}: ${t.digest.rising(e.installs, e.average)}`),
     ),
-    ...section(t.losses.title, d.losses.map((l) => `${reasonName(t, l.reason)}: ${l.count}`)),
+    ...section(
+      t.losses.title,
+      d.losses.map((l) => `${reasonName(t, l.reason)}: ${l.count}`),
+      d.losses.some((l) => (REFUSALS as readonly string[]).includes(l.reason)) ? t.digest.refusedOnce : undefined,
+    ),
     ...section(t.digest.limits, limits),
     ...section(t.digest.statsOff, d.statsOff.map((s) => `${t.details.stats_off?.[s.where] ?? s.where}: ${s.count}`)),
     DASHBOARD,
