@@ -88,9 +88,13 @@ export interface EventRow {
   propsJson: string;
 }
 
+/** Why an event was left out: the first check it failed. An item of the list that is not an object counts as name */
+export type Rejection = "name" | "at" | "at_old" | "at_ahead" | "version" | "lang" | "os" | "pkg" | "props";
+
 export interface Batch {
   installId: string;
   events: EventRow[];
+  rejected: Partial<Record<Rejection, number>>;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -112,27 +116,31 @@ function allowedProps(name: string, props: unknown): Record<string, string> | nu
   return kept;
 }
 
-function parseEvent(raw: unknown, now: number): EventRow | null {
-  if (!isObject(raw)) return null;
+function parseEvent(raw: unknown, now: number): EventRow | Rejection {
+  if (!isObject(raw)) return "name";
   const { name, at, version, lang, os, pkg } = raw;
-  if (typeof name !== "string" || !Object.hasOwn(EVENTS, name)) return null;
-  if (typeof at !== "number" || !Number.isInteger(at) || at < now - MAX_AGE_MS || at > now + MAX_AHEAD_MS) return null;
-  if (!matches(version, VERSION) || !matches(lang, LANG) || !matches(os, OS)) return null;
-  if (typeof pkg !== "string" || !PACKAGES.includes(pkg)) return null;
+  if (typeof name !== "string" || !Object.hasOwn(EVENTS, name)) return "name";
+  if (typeof at !== "number" || !Number.isInteger(at)) return "at";
+  if (at < now - MAX_AGE_MS) return "at_old";
+  if (at > now + MAX_AHEAD_MS) return "at_ahead";
+  if (!matches(version, VERSION)) return "version";
+  if (!matches(lang, LANG)) return "lang";
+  if (!matches(os, OS)) return "os";
+  if (typeof pkg !== "string" || !PACKAGES.includes(pkg)) return "pkg";
   const props = allowedProps(name, raw.props);
-  if (!props) return null;
+  if (!props) return "props";
   return { name, day: new Date(at).toISOString().slice(0, 10), at, version, lang, os, pkg, propsJson: JSON.stringify(props) };
 }
 
-/** null: the batch as a whole is malformed. Events that fail the checks are left out, the rest are kept */
+/** null: the batch as a whole is malformed. Events that fail the checks are left out and counted, the rest are kept */
 export function parseBatch(body: unknown, now: number): Batch | null {
   if (!isObject(body) || !matches(body.installId, UUID)) return null;
   const { events } = body;
   if (!Array.isArray(events) || events.length === 0 || events.length > MAX_BATCH) return null;
-  return {
-    installId: body.installId,
-    events: events.map((e) => parseEvent(e, now)).filter((e) => e !== null),
-  };
+  const parsed = events.map((e) => parseEvent(e, now));
+  const rejected: Batch["rejected"] = {};
+  for (const reason of parsed) if (typeof reason === "string") rejected[reason] = (rejected[reason] ?? 0) + 1;
+  return { installId: body.installId, events: parsed.filter((e) => typeof e !== "string"), rejected };
 }
 
 /** The first day that is kept: events from before it are older than 13 months */
