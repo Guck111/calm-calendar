@@ -105,14 +105,36 @@ fn a_count_raised_just_before_the_app_quits_is_written_when_it_quits() {
     assert_eq!(saved_state(&app).batch()[0].props["count"], "2");
 }
 
-fn send_all(app: &FakeApp, mut on_the_way: impl FnMut()) -> (bool, usize) {
+fn send_answered(app: &FakeApp, answer: fn() -> Option<Outcome>, mut on_the_way: impl FnMut()) -> (bool, usize) {
     let mut posts = 0;
     let all_sent = tauri::async_runtime::block_on(send_queue(app.stats(), |_| {
         posts += 1;
         on_the_way();
-        std::future::ready(Some(Outcome::Done))
+        std::future::ready(answer())
     }));
     (all_sent, posts)
+}
+
+fn send_all(app: &FakeApp, on_the_way: impl FnMut()) -> (bool, usize) {
+    send_answered(app, || Some(Outcome::Done), on_the_way)
+}
+
+#[test]
+fn a_batch_the_server_did_not_take_stays_and_the_next_send_comes_sooner() {
+    let app = FakeApp::new("retry");
+    record(&app, Fact::SignInOk);
+    app.work();
+    assert_eq!(send_answered(&app, || Some(Outcome::Retry), || {}), (false, 1));
+    assert_eq!(app.queued(), ["sign_in_ok"]);
+}
+
+#[test]
+fn a_build_that_cannot_sign_keeps_the_queue_without_retrying_sooner() {
+    let app = FakeApp::new("not-sent");
+    record(&app, Fact::SignInOk);
+    app.work();
+    assert_eq!(send_answered(&app, || None, || {}), (true, 1));
+    assert_eq!(app.queued(), ["sign_in_ok"]);
 }
 
 #[test]
