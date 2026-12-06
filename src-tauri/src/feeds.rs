@@ -137,7 +137,7 @@ mod tests {
             String::from_utf8_lossy(&request[..n]).to_lowercase()
         });
         fetch(&url).await.unwrap();
-        let request = server.await.unwrap();
+        let request = tokio::time::timeout(std::time::Duration::from_secs(5), server).await.expect("no request came").unwrap();
         assert!(request.contains(concat!("user-agent: calmcalendar/", env!("CARGO_PKG_VERSION"))));
     }
 
