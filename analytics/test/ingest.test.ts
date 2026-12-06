@@ -98,6 +98,18 @@ describe("POST /v1/events", () => {
     expect((await rows())[0].country).toBeNull();
   });
 
+  it("stores the events even when the events left out cannot be counted", async () => {
+    await env.DB.exec("ALTER TABLE rejections RENAME TO rejections_away");
+    try {
+      const response = await send({ installId: INSTALL, events: [event({ name: "calendar_opened" }), event({ name: "widget_on" })] });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ accepted: 1 });
+      expect((await rows()).map((r) => r.name)).toEqual(["widget_on"]);
+    } finally {
+      await env.DB.exec("ALTER TABLE rejections_away RENAME TO rejections");
+    }
+  });
+
   it("drops events with a name that is not on the list", async () => {
     const response = await send({ installId: INSTALL, events: [event({ name: "calendar_opened" }), event({ name: "widget_on" })] });
     expect(await response.json()).toEqual({ accepted: 1 });

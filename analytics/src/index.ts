@@ -47,11 +47,20 @@ async function store(db: D1Database, batch: Batch, country: string | null, today
      WHERE json_remove(excluded.props_json, '$.count') = json_remove(events.props_json, '$.count')
        AND CAST(json_extract(excluded.props_json, '$.count') AS INTEGER) > CAST(json_extract(events.props_json, '$.count') AS INTEGER)`,
   );
-  const writes = [
-    ...batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson)),
-    ...countRejected(db, today, batch.rejected),
-  ];
-  await db.batch(writes);
+  const writes = batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson));
+  if (writes.length) await db.batch(writes);
+  await noteRejected(db, today, batch.rejected);
+}
+
+/** The events left out are only a statistic: failing to count them does not lose the events kept */
+async function noteRejected(db: D1Database, day: string, rejected: Batch["rejected"]): Promise<void> {
+  const counts = countRejected(db, day, rejected);
+  if (!counts.length) return;
+  try {
+    await db.batch(counts);
+  } catch (error) {
+    console.error("statistics: the events left out were not counted", error);
+  }
 }
 
 /** A refusal is only a statistic: failing to note it does not change the answer */
