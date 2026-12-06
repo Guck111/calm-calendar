@@ -146,13 +146,17 @@ export default {
   async scheduled(controller, env): Promise<void> {
     if (controller.cron === ALERTS_CRON) return checkAlerts(env, controller.scheduledTime);
     const yesterday = utcDay(controller.scheduledTime - DAY_MS);
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
-      env.DB.prepare("DELETE FROM rejections WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
-      // the counters of the daily limits are of no use after their day
-      env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(yesterday),
-      ...forgetOldAlerts(env.DB, controller.scheduledTime),
-    ]);
+    try {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
+        env.DB.prepare("DELETE FROM rejections WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
+        // the counters of the daily limits are of no use after their day
+        env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(yesterday),
+        ...forgetOldAlerts(env.DB, controller.scheduledTime),
+      ]);
+    } catch (error) {
+      console.error("statistics: the daily clean-up failed", error);
+    }
     try {
       await sendDigest(env, yesterday);
     } catch (error) {

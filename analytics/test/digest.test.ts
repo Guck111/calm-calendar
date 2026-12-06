@@ -199,6 +199,20 @@ describe("the daily run", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("still mails the digest when the clean-up fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await seed([{ install: "A", name: "panic", day: YESTERDAY, props: panic("src/sync.rs:214") }]);
+    await env.DB.exec("ALTER TABLE alerts RENAME TO alerts_away");
+    try {
+      await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail());
+    } finally {
+      await env.DB.exec("ALTER TABLE alerts_away RENAME TO alerts");
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it("still cleans up when the mail is refused", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     send.mockRejectedValueOnce(new Error("E_RECIPIENT_NOT_ALLOWED"));
