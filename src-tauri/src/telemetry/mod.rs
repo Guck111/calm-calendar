@@ -657,9 +657,13 @@ async fn flush(app: &AppHandle) -> bool {
             Some(Outcome::Retry) => return false,
             Some(Outcome::Done) => {}
         }
-        if let Ok(mut state) = telemetry.state.lock() {
-            state.sent(&batch);
+        let raised = telemetry.state.lock().is_ok_and(|mut state| {
+            let raised = state.sent(&batch);
             save(&telemetry, &state);
+            raised
+        });
+        if raised {
+            return true;
         }
     }
 }
