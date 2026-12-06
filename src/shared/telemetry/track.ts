@@ -8,8 +8,13 @@ import { readJson, removeJson } from "../lib/storage";
 /** in the browser (npm run dev, interface tests) the notice after an update is played by this localStorage switch */
 const MOCK_NOTICE_KEY = "calm.mockStatsNotice";
 
+type NoProps = Record<string, never>;
+
 type Tracked = {
   event_created: { via: "form" | "quick_add" };
+  event_changed: NoProps;
+  event_deleted: NoProps;
+  calendar_loaded: NoProps;
   settings_changed: { key: "style" | "language" };
 };
 

@@ -477,11 +477,12 @@ pub fn run() {
             // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
             // but kept its one account elsewhere: an update from it is not a first run
             let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
-            telemetry::setup(app.handle(), first_run);
+            let at_sign_in = windowing::starts_hidden(std::env::args(), autostart::launched_at_startup());
+            telemetry::setup(app.handle(), first_run, at_sign_in);
             autostart::setup(app.handle());
             // the old version's sign-in (single account) moves into the account list
             oauth::migrate_legacy(app.handle());
-            desktop::setup(app.handle())?;
+            desktop::setup(app.handle(), at_sign_in)?;
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
             Ok(())

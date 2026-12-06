@@ -580,10 +580,15 @@ copiesNotMarked.watch((failed) => {
 
 // the widget will reload events
 saveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
-// a draft without an id is a new event; a saved change of an existing one is not counted
+// a draft without an id is a new event
 saveFx.done.watch(({ params }) => {
-  if (!params.draft.id) track("event_created", { via: "form" });
+  if (params.draft.id) track("event_changed", {});
+  else track("event_created", { via: "form" });
 });
+moveFx.done.watch(() => track("event_changed", {}));
+patchFx.done.watch(() => track("event_changed", {}));
+// a deletion reaches deleteFx only after its Undo bar closed: an undone one is never counted
+deleteFx.done.watch(() => track("event_deleted", {}));
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 const someCopyMayBeGone = ({ params }: { params: Change }): boolean => deletedCopies(params.draft).length > 0;
 deleteFx.fail.filter({ fn: someCopyMayBeGone }).watch(() => broadcast("events-changed", { from: "main" }));

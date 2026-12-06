@@ -10,6 +10,7 @@ struct Fake {
     telemetry: Telemetry,
     worker: Mutex<mpsc::Receiver<Message>>,
     widget_shown: AtomicBool,
+    autostart_on: AtomicBool,
     switch_saved: Mutex<Option<bool>>,
     switch_refused: AtomicBool,
 }
@@ -35,6 +36,10 @@ impl Host for FakeApp {
         self.0.widget_shown.load(Ordering::Relaxed)
     }
 
+    fn autostart_on(&self) -> bool {
+        self.0.autostart_on.load(Ordering::Relaxed)
+    }
+
     fn save_switch(&self, on: bool) -> Result<()> {
         if self.0.switch_refused.load(Ordering::Relaxed) {
             return Err(Error::Timeout);
@@ -47,15 +52,20 @@ impl Host for FakeApp {
 impl FakeApp {
     /// A released build with statistics on and the notice answered; name keeps its folder apart from other tests
     pub(crate) fn new(name: &str) -> Self {
-        Self::built(name, true)
+        Self::built(name, true, false)
     }
 
     /// A development build: it never sends
     pub(crate) fn development(name: &str) -> Self {
-        Self::built(name, false)
+        Self::built(name, false, false)
     }
 
-    fn built(name: &str, sends: bool) -> Self {
+    /// A released build that Windows started at sign-in
+    pub(crate) fn started_at_sign_in(name: &str) -> Self {
+        Self::built(name, true, true)
+    }
+
+    fn built(name: &str, sends: bool, at_sign_in: bool) -> Self {
         let dir = std::env::temp_dir().join(format!("calm-calendar-telemetry-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -69,6 +79,7 @@ impl FakeApp {
                 lang: Mutex::new("en"),
                 dir: Some(dir),
                 sends,
+                at_sign_in,
                 switch_on: AtomicBool::new(true),
                 off_not_saved: AtomicBool::new(false),
                 terms_seen: AtomicU32::new(TERMS),
@@ -80,6 +91,7 @@ impl FakeApp {
             },
             worker: Mutex::new(worker),
             widget_shown: AtomicBool::new(false),
+            autostart_on: AtomicBool::new(false),
             switch_saved: Mutex::new(None),
             switch_refused: AtomicBool::new(false),
         }))
@@ -135,6 +147,10 @@ impl FakeApp {
 
     pub(crate) fn show_widget(&self) {
         self.0.widget_shown.store(true, Ordering::Relaxed);
+    }
+
+    pub(crate) fn turn_autostart_on(&self) {
+        self.0.autostart_on.store(true, Ordering::Relaxed);
     }
 
     pub(crate) fn switch_saved(&self) -> Option<bool> {

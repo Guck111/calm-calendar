@@ -1,13 +1,16 @@
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EventDraft } from "../shared/api/types";
+import type { Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 
 const track = vi.hoisted(() => vi.fn());
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
-const { saveFx } = await import("./editor");
+const { deleteClicked, deleteFx, eventMoved, eventOpened, eventPatched, moveFx, patchFx, saveFx } = await import("./editor");
 const { quickCreateFx } = await import("./quick");
+const { $events, fetchEventsFx } = await import("./events");
+const { persistDeleteFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");
+const { toCalendarEvent } = await import("../shared/api/calendar");
 
 const draft: EventDraft = {
   calendarId: "primary",
@@ -38,9 +41,9 @@ describe("usage statistics: a created event", () => {
     expect(track.mock.calls).toEqual([["event_created", { via: "form" }]]);
   });
 
-  it("does not count a saved change of an existing event", async () => {
+  it("does not count a saved change of an existing event as a created one", async () => {
     await allSettled(saveFx, { scope: saved(), params: { draft: { ...draft, id: "e1" }, scope: "this" } });
-    expect(track).not.toHaveBeenCalled();
+    expect(track.mock.calls).not.toContainEqual(["event_created", { via: "form" }]);
   });
 
   it("counts an event created by quick add", async () => {
@@ -52,6 +55,114 @@ describe("usage statistics: a created event", () => {
     const scope = failing();
     await allSettled(saveFx, { scope, params: { draft, scope: "this" } });
     await allSettled(quickCreateFx, { scope, params: draft });
+    expect(track).not.toHaveBeenCalled();
+  });
+});
+
+const dentist = toCalendarEvent("me@example.com\u0000primary", {
+  id: "e1",
+  summary: "Dentist",
+  start: { dateTime: "2026-11-11T16:00:00+01:00" },
+  end: { dateTime: "2026-11-11T16:45:00+01:00" },
+  organizer: { email: "me@example.com", self: true },
+}) as CalendarEvent;
+
+const editing = () =>
+  fork({
+    values: [[$events, [dentist]]],
+    handlers: [
+      [saveFx, async () => {}],
+      [moveFx, async () => {}],
+      [patchFx, async () => {}],
+      [deleteFx, async () => {}],
+      [undoTimerFx, () => -1],
+      [persistDeleteFx, () => undefined],
+    ],
+  });
+
+const changed = () => track.mock.calls.filter(([name]) => name === "event_changed");
+const deleted = () => track.mock.calls.filter(([name]) => name === "event_deleted");
+const later = { start: new Date("2026-11-11T17:00:00+01:00"), end: new Date("2026-11-11T17:45:00+01:00") };
+
+describe("usage statistics: a changed event", () => {
+  it("counts a saved change of an existing event once, without anything from the event itself", async () => {
+    await allSettled(saveFx, { scope: editing(), params: { draft: { ...draft, id: "e1" }, scope: "following" } });
+    expect(track.mock.calls).toEqual([["event_changed", {}]]);
+  });
+
+  it("counts an event dragged or moved from the command menu", async () => {
+    await allSettled(eventMoved, { scope: editing(), params: { event: dentist, ...later } });
+    expect(changed()).toEqual([["event_changed", {}]]);
+  });
+
+  it("counts a field changed from the command menu", async () => {
+    await allSettled(eventPatched, { scope: editing(), params: { event: dentist, patch: { colorId: "5" } } });
+    expect(changed()).toEqual([["event_changed", {}]]);
+  });
+
+  it("does not count a change that Google did not save", async () => {
+    const fail = () => Promise.reject({ kind: "network", message: "offline" });
+    const scope = fork({ handlers: [[saveFx, fail], [moveFx, fail], [patchFx, fail]] });
+    await allSettled(saveFx, { scope, params: { draft: { ...draft, id: "e1" }, scope: "this" } });
+    await allSettled(eventMoved, { scope, params: { event: dentist, ...later } });
+    await allSettled(eventPatched, { scope, params: { event: dentist, patch: { colorId: "5" } } });
+    expect(track).not.toHaveBeenCalled();
+  });
+});
+
+describe("usage statistics: a deleted event", () => {
+  const remove = async (scope: ReturnType<typeof editing>) => {
+    await allSettled(eventOpened, { scope, params: dentist });
+    await allSettled(deleteClicked, { scope });
+  };
+
+  it("counts a deletion only once it went to Google, after the Undo bar closed", async () => {
+    const scope = editing();
+    await remove(scope);
+    expect(deleted()).toEqual([]);
+    await allSettled(undoDismissed, { scope });
+    expect(deleted()).toEqual([["event_deleted", {}]]);
+  });
+
+  it("counts nothing for a deletion that was undone", async () => {
+    const scope = editing();
+    await remove(scope);
+    await allSettled(undoClicked, { scope });
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("does not count a deletion that Google refused", async () => {
+    const scope = fork({
+      handlers: [
+        [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
+        [persistDeleteFx, () => undefined],
+      ],
+    });
+    await allSettled(deleteFx, { scope, params: { draft: { ...draft, id: "e1" }, scope: "this" } });
+    expect(track).not.toHaveBeenCalled();
+  });
+});
+
+describe("usage statistics: the first load of the calendar", () => {
+  const calendars = [{ id: "me@example.com\u0000primary", name: "Me" }] as Calendar[];
+  const range = { start: new Date("2026-11-09"), end: new Date("2026-11-16") };
+  const loading = (result: { failed: string[]; lost: boolean }) =>
+    fork({ handlers: [[fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], ...result, id })]] });
+  const load = (scope: ReturnType<typeof loading>, list = calendars) =>
+    allSettled(fetchEventsFx, { scope, params: { calendars: list, range, id: 1 } });
+
+  it("counts the first load of the events of this run once", async () => {
+    const scope = loading({ failed: [], lost: false });
+    await load(scope);
+    await load(scope);
+    expect(track.mock.calls).toEqual([["calendar_loaded", {}]]);
+  });
+
+  it("waits for a load with calendars in which every one of them answered", async () => {
+    const scope = loading({ failed: ["Work"], lost: false });
+    await load(scope);
+    await load(loading({ failed: [], lost: true }));
+    await load(loading({ failed: [], lost: false }), []);
     expect(track).not.toHaveBeenCalled();
   });
 });

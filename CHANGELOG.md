@@ -7,6 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Changed
 
 - **New license**: Calm Calendar moves from the MIT license to PolyForm Shield 1.0.0. You may still use, change and build the code for any purpose, but not publish a product that competes with it, a free copy in an app store included. Versions up to 0.19.0 were released under MIT.
+- **Usage statistics count a few more actions**: whether the main window was opened that day, when your events loaded in the app for the first time, whether the app is set to start with Windows and whether Windows started it, and when an event is changed or deleted. Nothing from the events themselves is sent. The privacy policy lists these too.
 
 ## 0.19.0 — 2026-12-06
 

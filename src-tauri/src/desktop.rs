@@ -32,6 +32,7 @@ fn window<R: Runtime>(app: &AppHandle<R>, label: &str) -> Option<WebviewWindow<R
 
 /// Shows the main window; if a date is passed, opens that day
 pub fn show_main(app: &AppHandle, date: Option<String>) {
+    crate::telemetry::record(app, crate::telemetry::Fact::WindowOpened);
     if let Some(w) = window(app, MAIN) {
         let _ = w.unminimize();
         let _ = w.show();
@@ -344,9 +345,10 @@ fn mark_config_windows(app: &AppHandle) {
     }
 }
 
-pub fn setup(app: &AppHandle) -> tauri::Result<()> {
+/// at_sign_in: Windows started the app at sign-in, the main window stays hidden
+pub fn setup(app: &AppHandle, at_sign_in: bool) -> tauri::Result<()> {
     mark_config_windows(app);
-    if !windowing::starts_hidden(std::env::args(), autostart::launched_at_startup()) {
+    if !at_sign_in {
         show_main(app, None);
     }
     let widget = config::load_widget(app);

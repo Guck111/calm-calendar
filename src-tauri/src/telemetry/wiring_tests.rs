@@ -282,6 +282,60 @@ fn the_start_of_a_day_is_sent_at_once_and_a_later_wake_waits() {
 }
 
 #[test]
+fn a_start_by_hand_with_autostart_off_says_so() {
+    let app = FakeApp::new("start-by-hand");
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
+    let props = queued_event(&app, "app_started").props;
+    assert_eq!((props["autostart"].as_str(), props["launch"].as_str()), ("off", "manual"));
+}
+
+#[test]
+fn a_start_by_windows_at_sign_in_with_autostart_on_says_so() {
+    let app = FakeApp::started_at_sign_in("start-at-sign-in");
+    app.turn_autostart_on();
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
+    let props = queued_event(&app, "app_started").props;
+    assert_eq!((props["autostart"].as_str(), props["launch"].as_str()), ("on", "startup"));
+}
+
+#[test]
+fn the_main_window_opened_is_queued_once_a_day() {
+    let app = FakeApp::new("window-opened");
+    record(&app, Fact::WindowOpened);
+    record(&app, Fact::WindowOpened);
+    app.work();
+    assert_eq!(app.queued(), ["window_opened"]);
+    assert_eq!(app.saved(), ["window_opened"]);
+    assert_eq!(queued_event(&app, "window_opened").props, Props::new());
+}
+
+#[test]
+fn a_window_opened_while_counting_went_off_leaves_the_day_to_a_later_opening() {
+    let app = FakeApp::new("window-opened-off");
+    record(&app, Fact::WindowOpened);
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    app.work();
+    app.stats().switch_on.store(true, Ordering::Relaxed);
+    record(&app, Fact::WindowOpened);
+    app.work();
+    assert_eq!(app.queued(), ["window_opened"]);
+}
+
+#[test]
+fn the_first_load_of_the_calendar_is_queued_once_whatever_the_window_says() {
+    let app = FakeApp::new("calendar-loaded");
+    record_from_interface(&app, "calendar_loaded", &[]);
+    app.work();
+    record_from_interface(&app, "calendar_loaded", &[]);
+    app.work();
+    assert_eq!(app.queued(), ["calendar_loaded"]);
+    assert_eq!(app.saved(), ["calendar_loaded"]);
+    assert!(!app.asked_to_send());
+}
+
+#[test]
 fn a_hidden_widget_is_not_counted_at_the_start_of_a_day() {
     let app = FakeApp::new("start-no-widget");
     send_to_worker(app.stats(), Counted::StartOfDay);
