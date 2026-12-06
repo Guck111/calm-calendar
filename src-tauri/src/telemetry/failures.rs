@@ -65,10 +65,22 @@ fn error_cause(error: &Error) -> &'static str {
     }
 }
 
-/// The Windows error code at the end of a system error: "(os error 5)"
+/// The Windows error code at the end of a system error: "(os error 5)", or of a Windows API error: "(0x80070005)".
+/// An HRESULT that wraps a Win32 code goes by that code
 fn os_code(text: &str) -> Option<i64> {
-    let (_, rest) = text.rsplit_once("(os error ")?;
-    rest.split(')').next()?.parse().ok()
+    let code_in = |opening: &str| text.rsplit_once(opening).and_then(|(_, rest)| rest.split(')').next());
+    let code = match code_in("(os error ") {
+        Some(decimal) => decimal.parse().ok()?,
+        None => i64::from(u32::from_str_radix(code_in("(0x")?, 16).ok()?),
+    };
+    Some(win32_code(code))
+}
+
+const FACILITY_WIN32: u32 = 0x8007_0000;
+
+fn win32_code(code: i64) -> i64 {
+    let hresult = code as u32;
+    if hresult & 0xFFFF_0000 == FACILITY_WIN32 { i64::from(hresult & 0xFFFF) } else { code }
 }
 
 fn os_cause(code: i64) -> &'static str {
@@ -334,8 +346,20 @@ mod tests {
         for (code, expected) in [(2, "os_2"), (5, "os_5"), (32, "os_32"), (112, "os_112"), (1450, "os_1450"), (87, "os_other")] {
             assert_eq!(io(code), expected, "{code}");
         }
-        assert_eq!(io(-2147024891), "os_other");
+        assert_eq!(io(0x8007_0005_u32 as i32), "os_5");
+        assert_eq!(io(0x8000_4005_u32 as i32), "os_other");
         assert_eq!(cause(std::io::Error::other("no code")), "none");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_failure_with_a_win32_code_goes_by_that_code() {
+        use windows::core::{Error as WindowsError, HRESULT};
+        let refused = || WindowsError::from_hresult(HRESULT(0x8007_0005_u32 as i32));
+        assert_eq!(cause(std::io::Error::from(refused())), "os_5");
+        assert_eq!(cause(Error::other(refused().to_string())), "os_5");
+        let unspecified = WindowsError::from_hresult(HRESULT(0x8000_4005_u32 as i32));
+        assert_eq!(cause(Error::other(unspecified.to_string())), "os_other");
     }
 
     #[test]

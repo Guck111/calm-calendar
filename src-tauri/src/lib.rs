@@ -219,7 +219,9 @@ fn hide_agenda(app: AppHandle) {
 #[tauri::command]
 async fn fetch_feed(app: AppHandle, url: String) -> error::Result<String> {
     let result = feeds::fetch(&url).await;
-    if let Err(e @ error::Error::Network { .. }) = &result {
+    if let Err(e) = &result
+        && feeds::counts(e)
+    {
         counted(&app, telemetry::Op::FeedFetch, e);
     }
     result

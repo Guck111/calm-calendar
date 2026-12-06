@@ -251,12 +251,12 @@ fn forget_refresh_token(app: &AppHandle, service: &str, email: &str) {
 /// The old version's entry with the same token is removed too: otherwise sign-out would be incomplete
 fn delete_refresh_token(service: &str, email: &str) -> Result<()> {
     let entry = keyring_entry(service, &keyring_user(email))?;
-    if let (Ok(token), Ok(legacy)) = (entry.get_password(), keyring_entry(service, LEGACY_KEYRING_USER))
-        && legacy.get_password().is_ok_and(|old| old == token)
-    {
-        deleted(legacy.delete_credential())?;
-    }
-    deleted(entry.delete_credential())
+    let legacy = match (entry.get_password(), keyring_entry(service, LEGACY_KEYRING_USER)) {
+        (Ok(token), Ok(legacy)) if legacy.get_password().is_ok_and(|old| old == token) => deleted(legacy.delete_credential()),
+        _ => Ok(()),
+    };
+    let own = deleted(entry.delete_credential());
+    legacy.and(own)
 }
 
 /// Nothing to delete is not a failure

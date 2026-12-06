@@ -35,6 +35,11 @@ pub fn normalize(url: &str) -> Result<url::Url> {
 }
 
 /// Calendar text by link. Only the site address goes to the log, without the path: the path may contain a secret key
+/// A failure of the connection is counted in the statistics; a wrong link or the answer of the site is not
+pub fn counts(error: &Error) -> bool {
+    matches!(error, Error::Network { .. })
+}
+
 pub async fn fetch(url: &str) -> Result<String> {
     let url = normalize(url)?;
     let host = url.host_str().unwrap_or("").to_owned();
@@ -68,7 +73,7 @@ pub async fn fetch(url: &str) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{fetch, normalize};
+    use super::{counts, fetch, normalize};
     use crate::error::Error;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
@@ -147,6 +152,14 @@ mod tests {
         let url = format!("http://{}/a.ics", listener.local_addr().unwrap());
         drop(listener);
         assert!(matches!(fetch(&url).await, Err(Error::Network { .. })));
+    }
+
+    #[test]
+    fn only_a_failure_of_the_connection_is_counted() {
+        assert!(counts(&Error::network("connection refused".into())));
+        assert!(!counts(&Error::other("HTTP 404".into())));
+        assert!(!counts(&normalize("not a link").unwrap_err()));
+        assert!(!counts(&normalize("ftp://example.com/a.ics").unwrap_err()));
     }
 
     #[test]
