@@ -52,6 +52,19 @@ describe("urgent alerts", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("tell about two new crashes in one check apart, each with its own place and counts", async () => {
+    await seed([
+      { install: "A", name: "panic", day: TODAY, props: panic("src/sync.rs:214", "3") },
+      { install: "B", name: "panic", day: TODAY, props: panic("src/auth.rs:40", "2") },
+    ]);
+    await check();
+    expect(subjects()).toEqual(["Calm Calendar: новое падение", "Calm Calendar: новое падение"]);
+    expect(texts()).toContain("Падение Rust · src/sync.rs:214: случаев: 3, установок: 1");
+    expect(texts()).toContain("Падение Rust · src/auth.rs:40: случаев: 2, установок: 1");
+    await check(NOW + 10 * 60 * 1000);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("tell about a crash that reached the server days after it happened", async () => {
     await seed([{ install: "A", name: "window_error", day: "2026-11-25", props: windowError("none") }]);
     await check();
@@ -103,6 +116,17 @@ describe("urgent alerts", () => {
     expect(texts()).toContain("Загрузка событий: нет связи, reset · src/google.rs:138: установок: 2");
     await check(NOW + 10 * 60 * 1000);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("keep quiet about two new errors on one install each and keep neither as known", async () => {
+    await seed([
+      { install: "A", name: "error", day: TODAY, props: failure("reset") },
+      { install: "B", name: "error", day: TODAY, props: googleFailure },
+    ]);
+    await check();
+    expect(send).not.toHaveBeenCalled();
+    expect(await lastDay("error", sameFailure)).toBeNull();
+    expect(await lastDay("error", { op: "events_list", kind: "google_error", status: "503", reason: "backendError" })).toBeNull();
   });
 
   it("take an error with another place or cause in a new release for the one seen before", async () => {
