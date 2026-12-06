@@ -37,7 +37,8 @@ function countryOf(request: Request): string | null {
   return typeof country === "string" && COUNTRY.test(country) ? country : null;
 }
 
-async function store(db: D1Database, batch: Batch, country: string | null, today: string): Promise<void> {
+/** The events go in one batch with their counts against the limits: a batch that fails is not counted */
+async function store(db: D1Database, batch: Batch, counts: D1PreparedStatement[], country: string | null, today: string): Promise<void> {
   // an error or a crash is sent again with the time of its first occurrence that day and a higher count: only the
   // count changes.
   // Any other event that arrives twice is stored once
@@ -48,7 +49,7 @@ async function store(db: D1Database, batch: Batch, country: string | null, today
        AND CAST(json_extract(excluded.props_json, '$.count') AS INTEGER) > CAST(json_extract(events.props_json, '$.count') AS INTEGER)`,
   );
   const writes = batch.events.map((e) => insert.bind(batch.installId, e.name, e.day, e.at, e.version, e.lang, e.os, e.pkg, country, e.propsJson));
-  if (writes.length) await db.batch(writes);
+  await db.batch([...counts, ...writes]);
   await noteRejected(db, today, batch.rejected);
 }
 
@@ -108,7 +109,7 @@ async function ingest(request: Request, env: Env): Promise<Response> {
   }
   // the events left out count too: otherwise a batch of them would make the server write without a limit
   const sent = batch.events.length + Object.values(batch.rejected).reduce((sum, count) => sum + count, 0);
-  const verdict = await reserve(env.DB, batch.installId, sent, today);
+  const { verdict, counts } = await reserve(env.DB, batch.installId, sent, today);
   // the app keeps the batch and tries again later: tomorrow there is room
   if (verdict === "day_full") {
     await noteRefusal(env.DB, today, "day_full");
@@ -119,7 +120,7 @@ async function ingest(request: Request, env: Env): Promise<Response> {
     await noteRefusal(env.DB, today, "install_full");
     return json({ accepted: 0 });
   }
-  await store(env.DB, batch, countryOf(request), today);
+  await store(env.DB, batch, counts, countryOf(request), today);
   return json({ accepted: batch.events.length });
 }
 

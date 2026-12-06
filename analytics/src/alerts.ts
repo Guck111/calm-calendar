@@ -158,7 +158,11 @@ export function renderAlert(p: Problem, t: Texts): Message {
   const message = (subject: string, lines: string[]) => ({ subject, text: [...lines, "", DASHBOARD].join("\n") });
   switch (p.kind) {
     case "crash":
-      return message(t.alerts.newCrash, [`${t.events[p.seen.name] ?? p.seen.name} · ${values(p.props)}: ${t.digest.times(p.count, p.installs)}`]);
+      return message(t.alerts.newCrash, [
+        `${t.events[p.seen.name] ?? p.seen.name} · ${values(p.props)}: ${t.digest.times(p.count, p.installs)}`,
+        "",
+        t.alerts.crashKnown,
+      ]);
     case "new_error":
       return message(t.alerts.newError, [`${errorLine(p.props, t)}: ${t.alerts.installs(p.installs)}`]);
     case "rising_error":
@@ -189,7 +193,8 @@ const told = (db: D1Database, p: Problem, today: string) =>
 export async function checkAlerts(env: Env, now: number): Promise<void> {
   const notify = owner(env);
   if (!notify) return;
-  const { problems, seenAgain } = await findProblems(env.DB, now);
+  const { problems, seenAgain, rowsRead } = await findProblems(env.DB, now);
+  console.log(`statistics: the alert check read ${rowsRead} rows`);
   const today = utcDay(now);
   for (const problem of problems) {
     try {

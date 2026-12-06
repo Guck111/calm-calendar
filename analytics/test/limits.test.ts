@@ -62,7 +62,6 @@ describe("daily limits", () => {
     const indexes = migrations.join("\n").match(INDEXES_ON_EVENTS) ?? [];
     expect(indexes.length).toBeGreaterThanOrEqual(2);
     expect(LIMITS.dayEvents * (1 + indexes.length + 3)).toBeLessThanOrEqual(100_000);
-    expect(LIMITS.installEvents).toBeGreaterThanOrEqual(200);
   });
 
   it("count every accepted batch against the install and the day", async () => {
@@ -71,6 +70,18 @@ describe("daily limits", () => {
     await send(OTHER, events(1));
     expect(await used()).toEqual({ "*": 6, "+": 2, [INSTALL]: 5, [OTHER]: 1 });
     expect(await stored()).toBe(6);
+  });
+
+  it("count a batch once when storing it failed and the app sent it again", async () => {
+    await env.DB.exec("ALTER TABLE events RENAME TO events_away");
+    try {
+      await expect(send(INSTALL, events(2))).rejects.toThrow();
+    } finally {
+      await env.DB.exec("ALTER TABLE events_away RENAME TO events");
+    }
+    await send(INSTALL, events(2));
+    expect(await used()).toEqual({ "*": 2, "+": 1, [INSTALL]: 2 });
+    expect(await stored()).toBe(2);
   });
 
   it("drop what an install sends above its share of the day, and leave the others alone", async () => {

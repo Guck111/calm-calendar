@@ -47,6 +47,7 @@ describe("urgent alerts", () => {
     expect(subjects()).toEqual(["Calm Calendar: новое падение"]);
     expect(texts()).toContain("Падение Rust · src/sync.rs:214: случаев: 5, установок: 2");
     expect(texts()).toContain("https://stats.calmcalendar.co.uk/dashboard");
+    expect(texts()).toContain("Падение того же типа в том же окне");
     expect(texts()).not.toContain("install-");
     await check(NOW + 10 * 60 * 1000);
     expect(send).toHaveBeenCalledTimes(1);
@@ -247,6 +248,17 @@ describe("urgent alerts", () => {
     const week = ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", YESTERDAY, TODAY];
     await seed(week.flatMap((day) => Array.from({ length: 150 }, (_, i) => ({ install: `other-${i}`, name: "app_started", day }))));
     expect((await findProblems(env.DB, NOW)).rowsRead).toBe(before);
+  });
+
+  it("write in the log how many rows of D1 a check read", async () => {
+    await seed([{ install: "A", name: "panic", day: TODAY, props: panic("src/sync.rs:214") }]);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await check();
+      expect(log).toHaveBeenCalledWith(expect.stringMatching(/^statistics: the alert check read [1-9]\d* rows$/));
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("are left to the frequent check: the daily run sends only the digest", async () => {

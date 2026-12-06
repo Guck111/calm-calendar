@@ -122,7 +122,8 @@ export const isQuiet = (d: Digest): boolean =>
   !d.statsOff.length;
 
 export function renderDigest(d: Digest, t: Texts): { subject: string; text: string } {
-  const section = (title: string, lines: string[]) => (lines.length ? [title, ...lines.map((line) => `- ${line}`), ""] : []);
+  const section = (title: string, lines: string[], note?: string) =>
+    lines.length ? [title, ...lines.map((line) => `- ${line}`), ...(note ? [note] : []), ""] : [];
   const limits = [
     ...(d.limits.dayEvents === null ? [] : [`${t.limits.events}: ${t.digest.of(d.limits.dayEvents, LIMITS.dayEvents)}`]),
     ...(d.limits.dayInstalls === null ? [] : [`${t.limits.installs}: ${t.digest.of(d.limits.dayInstalls, LIMITS.dayInstalls)}`]),
@@ -132,6 +133,7 @@ export function renderDigest(d: Digest, t: Texts): { subject: string; text: stri
     ...section(
       t.digest.crashes(daysBefore(d.day, 1), d.day),
       d.crashes.map((c) => `${t.events[c.name] ?? c.name} · ${values(c.props)}: ${t.digest.times(c.count, c.installs)}`),
+      t.alerts.crashKnown,
     ),
     ...section(
       t.digest.errors,
