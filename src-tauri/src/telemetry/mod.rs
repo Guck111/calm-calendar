@@ -666,17 +666,22 @@ async fn wait_or_woken(wait: Duration, send_now: &Notify) {
 async fn flush(app: &AppHandle) -> bool {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
     let Some(http) = &telemetry.http else { return true };
+    send_queue(&telemetry, |body| deliver(http, body)).await
+}
+
+/// A count raised while its batch was on the way ends the send: that count waits for the next one
+async fn send_queue<Sent: Future<Output = Option<Outcome>>>(telemetry: &Telemetry, mut deliver: impl FnMut(Vec<u8>) -> Sent) -> bool {
     loop {
-        let next = telemetry.state.lock().ok().and_then(|state| next_send_batch(&state, enabled(&telemetry)));
+        let next = telemetry.state.lock().ok().and_then(|state| next_send_batch(&state, enabled(telemetry)));
         let Some((body, batch)) = next else { return true };
-        match deliver(http, body).await {
+        match deliver(body).await {
             None => return true,
             Some(Outcome::Retry) => return false,
             Some(Outcome::Done) => {}
         }
         let raised = telemetry.state.lock().is_ok_and(|mut state| {
             let raised = state.sent(&batch);
-            save(&telemetry, &state);
+            save(telemetry, &state);
             raised
         });
         if raised {
