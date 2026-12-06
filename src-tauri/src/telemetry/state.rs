@@ -245,9 +245,12 @@ fn same_event(a: &Event, b: &Event) -> bool {
     a.name == b.name && a.at == b.at
 }
 
-/// What tells a counted event from another of its day: its name and props without the count
+/// What tells a counted event from another of its day: all but its time and count, so after an update or another
+/// change of the app the repeats count for what the app is now
 fn signature(event: &Event) -> String {
-    format!("{} {:?}", event.name, event.props.iter().filter(|(key, _)| *key != "count").collect::<Vec<_>>())
+    let Event { name, version, lang, os, pkg, props, .. } = event;
+    let props: Vec<_> = props.iter().filter(|(key, _)| *key != "count").collect();
+    format!("{name} {version} {lang} {os} {pkg} {props:?}")
 }
 
 fn count_of(event: &Event) -> u32 {
@@ -717,6 +720,27 @@ mod tests {
         // a new UTC day starts a new count
         state.counted(crash("src/sync.rs:214", midnight + DAY_MS));
         assert_eq!((state.queue[1].at, count(&state.queue[1])), (midnight + DAY_MS, "1"));
+    }
+
+    #[test]
+    fn an_error_after_an_update_on_the_same_day_counts_for_the_new_version() {
+        let midnight = 1_728_000_000_000;
+        let first = failure("rateLimitExceeded", midnight + 5);
+        let later = failure("rateLimitExceeded", midnight + 60_000);
+        let changes = [
+            Event { version: "0.17.0".into(), ..later.clone() },
+            Event { lang: "en".into(), ..later.clone() },
+            Event { os: "10.0.26200".into(), ..later.clone() },
+            Event { pkg: "github".into(), ..later.clone() },
+        ];
+        for changed in changes {
+            let mut state = fresh();
+            state.counted(first.clone());
+            let batch = state.batch().to_vec();
+            state.sent(&batch);
+            assert!(state.counted(changed.clone()));
+            assert_eq!(state.queue, [changed]);
+        }
     }
 
     #[test]
