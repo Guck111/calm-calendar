@@ -161,6 +161,8 @@ impl State {
     pub(super) fn turned_off(&mut self, farewell: Option<Event>) {
         self.told();
         self.queue.clear();
+        self.counted_today.clear();
+        self.queued_today.clear();
         self.farewell = farewell.or(self.farewell.take());
     }
 
@@ -464,6 +466,14 @@ mod tests {
         assert_eq!(state.queue.len(), MAX_QUEUE);
         assert_eq!(state.queue[0].at, 2);
         assert_eq!(state.queue[MAX_QUEUE - 1].at, 1001);
+    }
+
+    #[test]
+    fn a_full_queue_fits_the_daily_share_of_an_install_on_the_server() {
+        let limits = include_str!("../../../analytics/src/limits.ts");
+        let share = limits.split("installEvents:").nth(1).unwrap().split(',').next().unwrap();
+        let share: usize = share.trim().replace('_', "").parse().unwrap();
+        assert!(share >= MAX_QUEUE, "the server drops the rest of a full queue sent in one day");
     }
 
     #[test]
@@ -861,6 +871,26 @@ mod tests {
         left(&mut state);
         assert!(!state.release_waiting(midnight + 10 * RESEND_AFTER_MS / 3));
         assert!(state.queue.is_empty());
+    }
+
+    #[test]
+    fn turning_the_switch_off_deletes_the_waiting_counts_too() {
+        let midnight = 1_728_000_000_000;
+        let waiting_then_off = || {
+            let mut state = fresh();
+            state.counted(failure("rateLimitExceeded", midnight + 5));
+            left(&mut state);
+            state.counted(failure("rateLimitExceeded", midnight + 60_000));
+            state.turned_off(None);
+            state.turned_on();
+            state
+        };
+        let mut days_later = waiting_then_off();
+        days_later.release_waiting(midnight + 4 * DAY_MS);
+        assert!(days_later.queue.is_empty());
+        let mut same_day = waiting_then_off();
+        assert!(same_day.counted(failure("rateLimitExceeded", midnight + 120_000)));
+        assert_eq!(same_day.queue.iter().map(count).collect::<Vec<_>>(), ["1"]);
     }
 
     #[test]

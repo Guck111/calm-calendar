@@ -175,6 +175,13 @@ describe("the daily digest", () => {
     expect(text).toContain("https://stats.calmcalendar.co.uk/dashboard");
   });
 
+  it("says under new crashes that one alike within 30 days counts as known, and only when there are new crashes", () => {
+    const crashes = [{ name: "panic", props: { place: "src/sync.rs" }, count: 1, installs: 1 }];
+    expect(renderDigest({ ...QUIET, crashes }, TEXTS.ru).text).toContain(TEXTS.ru.alerts.crashKnown);
+    expect(renderDigest({ ...QUIET, crashes }, TEXTS.en).text).toContain(TEXTS.en.alerts.crashKnown);
+    expect(renderDigest({ ...QUIET, statsOff: [{ where: "settings", count: 1 }] }, TEXTS.ru).text).not.toContain(TEXTS.ru.alerts.crashKnown);
+  });
+
   it("names an error without a place by what failed alone", () => {
     const { place: _, ...noPlace } = failure("dns");
     const errors = [

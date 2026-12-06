@@ -70,6 +70,8 @@ export interface Texts {
   /** urgent alerts: the subjects, then the lines */
   alerts: {
     newCrash: string;
+    /** under new crashes: what counts as one seen before */
+    crashKnown: string;
     newError: string;
     risingError: string;
     signIn: string;
@@ -228,6 +230,7 @@ const ru: Texts = {
   },
   alerts: {
     newCrash: "Calm Calendar: новое падение",
+    crashKnown: "Падение того же типа в том же окне или в том же файле Rust за 30 дней считается уже известным и сюда не попадает. Все падения на дашборде.",
     newError: "Calm Calendar: новая ошибка у нескольких установок",
     risingError: "Calm Calendar: ошибка резко участилась",
     signIn: "Calm Calendar: вход не работает",
@@ -467,6 +470,7 @@ const en: Texts = {
   },
   alerts: {
     newCrash: "Calm Calendar: a new crash",
+    crashKnown: "A crash of the same type in the same window, or in the same Rust file, within 30 days counts as known and is not listed here. Every crash is on the dashboard.",
     newError: "Calm Calendar: a new error on several installs",
     risingError: "Calm Calendar: an error suddenly rose",
     signIn: "Calm Calendar: signing in is broken",

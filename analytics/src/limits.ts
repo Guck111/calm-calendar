@@ -25,9 +25,15 @@ interface Used {
   events: number;
 }
 
-/** Counts `count` events of an install against today's limits, or says which limit is in the way.
- *  Reads at most three rows; writes nothing when a limit is reached */
-export async function reserve(db: D1Database, installId: string, count: number, today: string): Promise<Verdict> {
+/** Checks `count` events of an install against today's limits and says which limit is in the way, if any. Reads at
+ *  most three rows and writes nothing: the counts come back to be written in one batch with the events, so a batch
+ *  that failed to be stored is not counted */
+export async function reserve(
+  db: D1Database,
+  installId: string,
+  count: number,
+  today: string,
+): Promise<{ verdict: Verdict; counts: D1PreparedStatement[] }> {
   const { results } = await db
     .prepare("SELECT install_id AS key, events FROM usage WHERE day = ?1 AND install_id IN (?2, ?3, ?4)")
     .bind(today, installId, ALL_EVENTS, INSTALLS)
@@ -35,13 +41,13 @@ export async function reserve(db: D1Database, installId: string, count: number, 
   const used = (key: string) => results.find((row) => row.key === key)?.events;
   const seenToday = used(installId) !== undefined;
 
-  if ((used(ALL_EVENTS) ?? 0) + count > LIMITS.dayEvents) return "day_full";
-  if (!seenToday && (used(INSTALLS) ?? 0) >= LIMITS.dayInstalls) return "day_full";
-  if ((used(installId) ?? 0) + count > LIMITS.installEvents) return "install_full";
+  if ((used(ALL_EVENTS) ?? 0) + count > LIMITS.dayEvents) return { verdict: "day_full", counts: [] };
+  if (!seenToday && (used(INSTALLS) ?? 0) >= LIMITS.dayInstalls) return { verdict: "day_full", counts: [] };
+  if ((used(installId) ?? 0) + count > LIMITS.installEvents) return { verdict: "install_full", counts: [] };
 
   const add = db.prepare(
     "INSERT INTO usage (day, install_id, events) VALUES (?1, ?2, ?3) ON CONFLICT (day, install_id) DO UPDATE SET events = events + ?3",
   );
-  await db.batch([add.bind(today, installId, count), add.bind(today, ALL_EVENTS, count), ...(seenToday ? [] : [add.bind(today, INSTALLS, 1)])]);
-  return "ok";
+  const counts = [add.bind(today, installId, count), add.bind(today, ALL_EVENTS, count), ...(seenToday ? [] : [add.bind(today, INSTALLS, 1)])];
+  return { verdict: "ok", counts };
 }
