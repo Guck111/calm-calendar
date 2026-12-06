@@ -394,6 +394,16 @@ mod tests {
     }
 
     #[test]
+    fn the_count_an_event_comes_with_does_not_make_it_another_error() {
+        let mut state = fresh();
+        state.counted(crash("src/sync.rs:214", 5 * DAY_MS));
+        let mut again = crash("src/sync.rs:214", 5 * DAY_MS + 1);
+        again.props.insert("count".into(), "5".into());
+        assert!(!state.counted(again));
+        assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+    }
+
+    #[test]
     fn the_count_of_the_day_goes_on_from_a_file_written_before_errors_were_counted() {
         let dir = temp_dir("before-counts");
         let mut state = fresh();
@@ -403,7 +413,7 @@ mod tests {
         let day = fields.remove("counted_day").unwrap();
         let crashes = fields.remove("counted_today").unwrap();
         fields.insert("errors_day".into(), day);
-        fields.insert("counted_today".into(), crashes);
+        fields.insert("crashes_today".into(), crashes);
         fields.insert("errors_today".into(), serde_json::json!(["drive_upload network none none"]));
         std::fs::write(dir.join(FILE), old.to_string()).unwrap();
         let (mut again, created) = load(&dir).unwrap();

@@ -272,9 +272,8 @@ fn work(app: AppHandle, mut mailbox: mpsc::Receiver<Message>) {
 fn handle(app: &AppHandle, Message { at, counted }: Message) {
     match counted {
         Counted::Event { name, props } => track(app, &name, &borrowed(&props), at),
-        Counted::Failure(props) => counted_failure(app, "error", &props, at),
-        Counted::WindowError(props) => counted_failure(app, "window_error", &borrowed(&props), at),
         Counted::StartOfDay => start_of_day(app, at),
+        failure => counted_failure(app, &failure, at),
     }
 }
 
@@ -310,16 +309,27 @@ fn new_event(app: &AppHandle, telemetry: &Telemetry, name: &str, props: Props, a
 
 /// Queues an error or a crash. None: nothing was recorded; Some(true): an event joined the queue, Some(false): only
 /// the count of a waiting one went up
-fn record_counted(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: &[(&str, &str)], at: i64) -> Option<bool> {
+fn record_counted(app: &AppHandle, telemetry: &Telemetry, state: &mut State, name: &str, props: Props, at: i64) -> Option<bool> {
     if !enabled(app) {
         return None;
     }
-    let props: Vec<(&str, &str)> = props.iter().copied().chain([("count", "1")]).collect();
-    let Some(props) = clean(name, &props) else {
-        log::warn!("statistics: no such event: {name}");
-        return None;
-    };
     Some(state.counted(new_event(app, telemetry, name, props, at)))
+}
+
+/// The props of a counted event, its count started at one. None: they are not on the list
+fn first_count(name: &str, props: &[(&str, &str)]) -> Option<Props> {
+    let props: Vec<(&str, &str)> = props.iter().copied().chain([("count", "1")]).collect();
+    clean(name, &props)
+}
+
+/// The counted event a failure or a window error becomes. None for any other message, or props off the list
+fn counted_event(counted: &Counted) -> Option<(&'static str, Props)> {
+    let (name, props) = match counted {
+        Counted::Failure(props) => ("error", props.to_vec()),
+        Counted::WindowError(props) => ("window_error", borrowed(props)),
+        Counted::Event { .. } | Counted::StartOfDay => return None,
+    };
+    first_count(name, &props).map(|props| (name, props))
 }
 
 /// A panic, from the panic hook. The event is in telemetry.json before the app ends and goes at the next start
@@ -329,14 +339,19 @@ pub(crate) fn panicked(file: &str, line: u32) {
     // the panic may have come while this very thread held the queue: waiting for it would never end
     let Ok(mut state) = telemetry.state.try_lock() else { return };
     // the app ends right after the hook: the queue is written at once, a raised count too
-    if record_counted(app, &telemetry, &mut state, "panic", &[("place", &panic_place(file, line))], now_ms()).is_some() {
+    let Some(props) = first_count("panic", &[("place", &panic_place(file, line))]) else { return };
+    if record_counted(app, &telemetry, &mut state, "panic", props, now_ms()).is_some() {
         save(app, &state);
     }
 }
 
 /// An operation failed or a window did not handle an error. A failure that repeats only raises the count in memory:
 /// the next write of the queue keeps it
-fn counted_failure(app: &AppHandle, name: &str, props: &[(&str, &str)], at: i64) {
+fn counted_failure(app: &AppHandle, failure: &Counted, at: i64) {
+    let Some((name, props)) = counted_event(failure) else {
+        log::warn!("statistics: a failure off the list: {failure:?}");
+        return;
+    };
     let Some(telemetry) = app.try_state::<Telemetry>() else { return };
     let Ok(mut state) = telemetry.state.lock() else { return };
     if record_counted(app, &telemetry, &mut state, name, props, at) == Some(true) {
@@ -529,16 +544,33 @@ mod tests {
 
     #[test]
     fn what_the_worker_takes_back_from_a_message_is_an_event_on_the_list() {
-        let Some(Counted::WindowError(props)) = counted_of(Fact::WindowFailed { window: "main", kind: "TypeError", frames: "index-B1a2.js:1:2" }) else {
-            panic!("a window error is counted");
-        };
-        let props: Vec<(&str, &str)> = borrowed(&props).into_iter().chain([("count", "1")]).collect();
-        assert!(clean("window_error", &props).is_some());
         let Some(Counted::Event { name, props }) = counted_of(Fact::SignInStep(SignInStep::CodeReceived)) else {
             panic!("a sign-in step is an event");
         };
         assert_eq!(borrowed(&props), [("step", "code_received")]);
         assert!(clean(&name, &borrowed(&props)).is_some());
+    }
+
+    #[test]
+    fn a_failure_and_a_window_error_become_their_counted_event_with_a_count_of_one() {
+        let error = Error::Network("dns error".into());
+        let failure = counted_of(Fact::Failed(Op::DriveUpload, &error)).unwrap();
+        let (name, props) = counted_event(&failure).unwrap();
+        assert_eq!(name, "error");
+        assert_eq!((props["op"].as_str(), props["count"].as_str()), ("drive_upload", "1"));
+        let window = counted_of(Fact::WindowFailed { window: "main", kind: "TypeError", frames: "index-B1a2.js:1:2" }).unwrap();
+        let (name, props) = counted_event(&window).unwrap();
+        assert_eq!(name, "window_error");
+        assert_eq!((props["type"].as_str(), props["count"].as_str()), ("TypeError", "1"));
+        assert_eq!(counted_event(&Counted::StartOfDay), None);
+        assert_eq!(counted_event(&event_of("sign_in_ok", &[])), None);
+    }
+
+    #[test]
+    fn a_panic_starts_its_count_at_one() {
+        let props = first_count("panic", &[("place", "src/sync.rs:214")]).unwrap();
+        assert_eq!(props["count"], "1");
+        assert_eq!(first_count("panic", &[("place", "C:/Users/me/src/sync.rs:214")]), None);
     }
 
     fn message() -> Message {
