@@ -552,12 +552,12 @@ describe("Help: anonymous usage statistics", () => {
     expect(stats().checked).toBe(true);
     expect(screen.getByText(/a random number for this install, the app version, language, Windows version, country, a few actions from a fixed list \(the app was running, sign-in worked or failed, an event was created\), the codes of failed operations and the place in the code where something failed or crashed\. Never the error text and nothing from your calendar or account\. Turning this off sends one last message that says so\./)).toBeTruthy();
     fireEvent.click(stats());
-    expect(mocks.setUsageStats).toHaveBeenLastCalledWith(false);
+    expect(mocks.setUsageStats).toHaveBeenLastCalledWith(false, "settings");
     expect(stats().checked).toBe(false);
     // the main window takes its notice about statistics off the screen: the choice is made
     await waitFor(() => expect(mocks.broadcast).toHaveBeenCalledWith("stats-notice-answered"));
     fireEvent.click(stats());
-    expect(mocks.setUsageStats).toHaveBeenLastCalledWith(true);
+    expect(mocks.setUsageStats).toHaveBeenLastCalledWith(true, "settings");
     expect(stats().checked).toBe(true);
   });
 

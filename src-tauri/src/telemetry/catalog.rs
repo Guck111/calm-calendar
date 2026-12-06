@@ -119,7 +119,7 @@ static EVENTS: [(&str, &[Prop]); 14] = [
         "window_error",
         &[("type", Listed(WINDOW_ERROR_TYPES)), ("window", Listed(WINDOWS)), ("frames", Matching(&FRAMES)), ("count", Matching(&COUNT))],
     ),
-    ("stats_off", &[("where", Listed(&["settings", "notice"]))]),
+    ("stats_off", &[("where", Listed(&["settings", "notice", "sign_in"]))]),
 ];
 /// Props an event may go without: older versions of the app sent the event without them.
 /// The same list is in analytics/src/events.ts
@@ -244,7 +244,9 @@ mod tests {
 
     #[test]
     fn stats_off_says_where_it_was_turned_off() {
-        assert_eq!(clean("stats_off", &[("where", "notice")]).map(|props| props.len()), Some(1));
+        for place in ["settings", "notice", "sign_in"] {
+            assert_eq!(clean("stats_off", &[("where", place)]).map(|props| props.len()), Some(1), "{place}");
+        }
         assert_eq!(clean("stats_off", &[("where", "tray")]), None);
         assert_eq!(clean("stats_off", &[]), None);
     }

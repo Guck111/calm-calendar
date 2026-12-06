@@ -273,10 +273,11 @@ fn track(app: AppHandle, name: String, props: Option<std::collections::BTreeMap<
     telemetry::record_from_interface(&app, &name, &pairs);
 }
 
-/// The "Send anonymous usage statistics" switch; turning it off deletes the events waiting to be sent
+/// The "Send anonymous usage statistics" switch (`from`: settings, notice or sign_in); turning it off deletes the
+/// events waiting to be sent and sends one stats_off with where it was turned off
 #[tauri::command]
-fn set_usage_stats(app: AppHandle, enabled: bool) -> Result<()> {
-    telemetry::set_enabled(&app, enabled)
+fn set_usage_stats(app: AppHandle, enabled: bool, from: String) -> Result<()> {
+    telemetry::set_enabled(&app, enabled, &from)
 }
 
 /// Whether the main window has to show the notice about statistics: the app was updated from a version

@@ -424,7 +424,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     setUsageStatsState(enabled);
     setError(null);
     try {
-      await setUsageStats(enabled);
+      await setUsageStats(enabled, "settings");
       // an answer to the notice about statistics too: the main window takes it off the screen
       broadcast("stats-notice-answered");
     } catch {

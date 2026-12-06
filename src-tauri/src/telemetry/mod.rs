@@ -8,8 +8,8 @@
 //! Events wait in telemetry.json in the settings folder and go to our own server in batches.
 //! Only the released app sends: development and test builds never do, and neither does a build without
 //! the signing key (one that somebody compiled for themselves). Every batch is signed with that key,
-//! and the server takes nothing unsigned. The switch in Settings turns
-//! sending off and deletes what was waiting.
+//! and the server takes nothing unsigned. The switch in Settings, in the notice after an update or on the sign-in
+//! screen turns sending off and deletes what was waiting; one stats_off with where it was turned off goes then.
 //! An install that updated from a version without statistics sends nothing until its owner has answered
 //! the notice in the main window: the first-start card that tells about statistics is long closed there.
 
@@ -45,7 +45,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio::sync::mpsc::error::TrySendError;
 
 /// The notice is for an install that already existed when statistics appeared (there is no statistics file,
@@ -83,6 +83,8 @@ struct Telemetry {
     /// (a click, so a short wait is fine): counting a fact never waits for it
     state: Mutex<State>,
     mailbox: mpsc::Sender<Message>,
+    /// wakes the sending loop before its time: the farewell goes at once
+    send_now: Notify,
     /// the switch in Settings and state.notice_pending, read without waiting
     switch_on: AtomicBool,
     notice_pending: AtomicBool,
@@ -242,7 +244,7 @@ pub(crate) fn record(app: &AppHandle, fact: Fact) {
 
 /// Errors and crashes come only from Rust: it sends each once a day, names the operation and checks the window
 fn sent_by_interface(name: &str) -> bool {
-    name != "error" && !CRASHES.contains(&name)
+    name != "error" && name != "stats_off" && !CRASHES.contains(&name)
 }
 
 /// An event a window names. Only the events on the list pass, and never an error or a crash
@@ -265,19 +267,44 @@ pub(crate) fn notice_answered(app: &AppHandle) {
     }
 }
 
-/// The switch in Settings. Turning it off deletes the events that were waiting to be sent
-pub(crate) fn set_enabled(app: &AppHandle, enabled: bool) -> Result<()> {
+/// The switch in Settings, in the notice after an update or on the sign-in screen (`from`: settings, notice, sign_in).
+/// Turning it off deletes the events that were waiting to be sent, and sends stats_off with where it was turned off
+pub(crate) fn set_enabled(app: &AppHandle, enabled: bool, from: &str) -> Result<()> {
     config::update_settings(app, |s| {
         s.usage_stats = enabled;
         Ok(())
     })?;
     if let Some(telemetry) = app.try_state::<Telemetry>() {
-        telemetry.switch_on.store(enabled, Ordering::Relaxed);
-        // using the switch answers the notice too
+        let was_on = switch(&telemetry.switch_on, enabled);
         telemetry.notice_pending.store(false, Ordering::Relaxed);
-        change_state(app, &telemetry, |state| state.switch_set(enabled));
+        if enabled {
+            change_state(app, &telemetry, State::turned_on);
+        } else {
+            let farewell = farewell(app, &telemetry, was_on, from);
+            change_state(app, &telemetry, |state| state.turned_off(farewell));
+            telemetry.send_now.notify_one();
+        }
     }
     Ok(())
+}
+
+/// Sets the switch and tells whether it was on: of two clicks that turn statistics off, only the first sends stats_off
+fn switch(switch_on: &AtomicBool, enabled: bool) -> bool {
+    switch_on.swap(enabled, Ordering::Relaxed)
+}
+
+/// The one event an install sends after statistics were turned off
+fn farewell(app: &AppHandle, telemetry: &Telemetry, was_on: bool, from: &str) -> Option<Event> {
+    let props = farewell_props(build_sends(app), was_on, from)?;
+    Some(new_event(app, telemetry, "stats_off", props, now_ms()))
+}
+
+/// None in a build that sends nothing, when statistics were already off, or for a place off the list
+fn farewell_props(sends: bool, was_on: bool, from: &str) -> Option<Props> {
+    if !sends || !was_on {
+        return None;
+    }
+    clean("stats_off", &[("where", from)])
 }
 
 /// A change of the state that is written at once
@@ -433,6 +460,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         worker_gone: AtomicBool::new(false),
         state: Mutex::new(state),
         mailbox,
+        send_now: Notify::new(),
         http,
         version: app.package_info().version.to_string(),
         os: os_version(),
@@ -450,7 +478,8 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         let mut wait = FIRST_SEND;
         let mut failures: u32 = 0;
         loop {
-            tokio::time::sleep(wait).await;
+            let Some(telemetry) = app.try_state::<Telemetry>() else { return };
+            wait_or_woken(wait, &telemetry.send_now).await;
             send_to_worker(&app, Counted::StartOfDay);
             failures = if flush(&app).await { 0 } else { failures.saturating_add(1) };
             wait = next_send(failures);
@@ -458,13 +487,23 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     });
 }
 
-/// Sends the queue batch by batch. false — the server could not be reached, try again sooner
+/// Until the next send is due, or sooner when something asks to send now (a permit given meanwhile counts)
+async fn wait_or_woken(wait: Duration, send_now: &Notify) {
+    tokio::select! {
+        () = tokio::time::sleep(wait) => {}
+        () = send_now.notified() => {}
+    }
+}
+
+/// Sends the queue batch by batch, or only the farewell once statistics are off. false — the server could not be
+/// reached, try again sooner. The switch is read under the lock that turning it off takes, so a batch taken after
+/// the click is never the old queue
 async fn flush(app: &AppHandle) -> bool {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
     let Some(http) = &telemetry.http else { return true };
-    while enabled(app) {
-        let next = telemetry.state.lock().ok().and_then(|state| Some((state.body()?, state.batch().to_vec())));
-        let Some((body, batch)) = next.filter(|(_, batch)| !batch.is_empty()) else { return true };
+    loop {
+        let next = telemetry.state.lock().ok().and_then(|state| next_send_batch(&state, enabled(app)));
+        let Some((body, batch)) = next else { return true };
         match deliver(http, body).await {
             None => return true,
             Some(Outcome::Retry) => return false,
@@ -475,12 +514,30 @@ async fn flush(app: &AppHandle) -> bool {
             save(app, &state);
         }
     }
-    true
+}
+
+/// The body and the events of the next batch: the queue while counting, otherwise only the farewell. None when
+/// there is nothing to send
+fn next_send_batch(state: &State, counting: bool) -> Option<(Vec<u8>, Vec<Event>)> {
+    let batch = state.next_batch(counting).to_vec();
+    if batch.is_empty() {
+        return None;
+    }
+    Some((state.body(&batch)?, batch))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn turning_off_twice_tells_only_the_first_time_that_statistics_were_on() {
+        let switch_on = AtomicBool::new(true);
+        assert!(switch(&switch_on, false));
+        assert!(!switch(&switch_on, false));
+        assert!(!switch(&switch_on, true));
+        assert!(switch(&switch_on, true));
+    }
 
     #[test]
     fn only_an_install_that_existed_before_statistics_gets_the_notice() {
@@ -517,6 +574,60 @@ mod tests {
     fn the_interface_cannot_send_crashes_itself() {
         assert!(!sent_by_interface("panic"));
         assert!(!sent_by_interface("window_error"));
+        assert!(!sent_by_interface("stats_off"));
+        assert!(sent_by_interface("event_created"));
+    }
+
+    #[test]
+    fn only_a_build_that_sends_says_goodbye_and_only_when_statistics_were_on() {
+        let settings = Some(Props::from([("where".into(), "settings".into())]));
+        assert_eq!(farewell_props(true, true, "settings"), settings);
+        assert_eq!(farewell_props(false, true, "settings"), None);
+        assert_eq!(farewell_props(true, false, "settings"), None);
+        assert_eq!(farewell_props(true, true, "tray"), None);
+    }
+
+    fn farewell_event(at: i64) -> Event {
+        Event {
+            name: "stats_off".into(),
+            at,
+            version: "0.19.0".into(),
+            lang: "en".into(),
+            os: "10.0.26100".into(),
+            pkg: "store".into(),
+            props: Props::from([("where".into(), "settings".into())]),
+        }
+    }
+
+    #[test]
+    fn with_statistics_off_only_the_farewell_is_sent() {
+        let mut state = State::new().unwrap();
+        state.push(Event { name: "app_started".into(), props: Props::new(), ..farewell_event(1) });
+        assert_eq!(next_send_batch(&state, true).map(|(_, batch)| batch.len()), Some(1));
+        state.turned_off(Some(farewell_event(2)));
+        let (body, batch) = next_send_batch(&state, false).unwrap();
+        assert_eq!(batch, [farewell_event(2)]);
+        assert!(String::from_utf8(body).unwrap().contains("stats_off"));
+        assert_eq!(next_send_batch(&state, true), None);
+        state.sent(&batch);
+        assert_eq!(next_send_batch(&state, false), None);
+    }
+
+    #[tokio::test]
+    async fn a_permit_to_send_now_ends_the_wait_at_once() {
+        let send_now = Notify::new();
+        send_now.notify_one();
+        let woken = tokio::time::timeout(Duration::from_secs(5), wait_or_woken(Duration::from_secs(3600), &send_now)).await;
+        assert!(woken.is_ok());
+    }
+
+    #[tokio::test]
+    async fn without_a_permit_the_wait_lasts_until_the_send_is_due() {
+        let send_now = Notify::new();
+        let early = tokio::time::timeout(Duration::from_millis(100), wait_or_woken(Duration::from_secs(3600), &send_now)).await;
+        assert!(early.is_err());
+        let due = tokio::time::timeout(Duration::from_secs(5), wait_or_woken(Duration::from_millis(10), &send_now)).await;
+        assert!(due.is_ok());
     }
 
     #[test]

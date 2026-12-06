@@ -13,9 +13,12 @@ type Tracked = {
   settings_changed: { key: "style" | "language" };
 };
 
-/** The switch in Settings. Turning it off also deletes the events that were waiting to be sent */
-export const setUsageStats = async (enabled: boolean): Promise<void> => {
-  if (inTauri) await invoke("set_usage_stats", { enabled });
+/** Where statistics can be turned on or off */
+export type StatsSwitch = "settings" | "notice" | "sign_in";
+
+/** The switch. Turning it off also deletes the events that were waiting to be sent and sends one stats_off */
+export const setUsageStats = async (enabled: boolean, from: StatsSwitch): Promise<void> => {
+  if (inTauri) await invoke("set_usage_stats", { enabled, from });
 };
 
 /** true: the app was updated from a version without statistics and its owner has not answered the notice yet.

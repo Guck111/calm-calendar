@@ -12,7 +12,7 @@ export const noticeTurnedOff = createEvent();
 export const noticeAnsweredInSettings = createEvent();
 
 export const checkNoticeFx = createEffect(readStatsNotice);
-export const turnOffFx = createEffect(() => setUsageStats(false));
+export const turnOffFx = createEffect(() => setUsageStats(false, "notice"));
 export const answerFx = createEffect(answerStatsNotice);
 
 export const $statsNoticeOpen = createStore(false)

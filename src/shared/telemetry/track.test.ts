@@ -22,19 +22,19 @@ beforeEach(() => {
 
 describe("the switch", () => {
   it("is saved by the app; a failure reaches the caller", async () => {
-    await setUsageStats(false);
-    await setUsageStats(true);
+    await setUsageStats(false, "notice");
+    await setUsageStats(true, "settings");
     expect(mocks.invoke.mock.calls).toEqual([
-      ["set_usage_stats", { enabled: false }],
-      ["set_usage_stats", { enabled: true }],
+      ["set_usage_stats", { enabled: false, from: "notice" }],
+      ["set_usage_stats", { enabled: true, from: "settings" }],
     ]);
     mocks.invoke.mockRejectedValueOnce(new Error("disk"));
-    await expect(setUsageStats(false)).rejects.toThrow("disk");
+    await expect(setUsageStats(false, "sign_in")).rejects.toThrow("disk");
   });
 
   it("does nothing in a browser", async () => {
     mocks.tauri = false;
-    await setUsageStats(false);
+    await setUsageStats(false, "settings");
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 });

@@ -247,7 +247,7 @@ const ru: Texts = {
     },
     event_created: { form: "в форме", quick_add: "быстрым созданием" },
     settings_changed: { style: "стиль", language: "язык", widget: "виджет" },
-    stats_off: { settings: "в настройках", notice: "в карточке после обновления" },
+    stats_off: { settings: "в настройках", notice: "в карточке после обновления", sign_in: "на экране входа" },
     window_error: {
       main: "Главное окно",
       widget: "Виджет на рабочем столе",
@@ -475,7 +475,7 @@ const en: Texts = {
     },
     event_created: { form: "in the form", quick_add: "by quick add" },
     settings_changed: { style: "style", language: "language", widget: "widget" },
-    stats_off: { settings: "in Settings", notice: "in the notice after an update" },
+    stats_off: { settings: "in Settings", notice: "in the notice after an update", sign_in: "on the sign-in screen" },
     window_error: {
       main: "Main window",
       widget: "Desktop widget",
