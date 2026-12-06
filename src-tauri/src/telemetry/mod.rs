@@ -273,7 +273,7 @@ fn handle(app: &AppHandle, Message { at, counted }: Message) {
     match counted {
         Counted::Event { name, props } => track(app, &name, &borrowed(&props), at),
         Counted::StartOfDay => start_of_day(app, at),
-        failure => counted_failure(app, &failure, at),
+        failure @ (Counted::Failure(_) | Counted::WindowError(_)) => counted_failure(app, &failure, at),
     }
 }
 
@@ -339,7 +339,10 @@ pub(crate) fn panicked(file: &str, line: u32) {
     // the panic may have come while this very thread held the queue: waiting for it would never end
     let Ok(mut state) = telemetry.state.try_lock() else { return };
     // the app ends right after the hook: the queue is written at once, a raised count too
-    let Some(props) = first_count("panic", &[("place", &panic_place(file, line))]) else { return };
+    let Some(props) = first_count("panic", &[("place", &panic_place(file, line))]) else {
+        log::warn!("statistics: a panic place off the list: {file}:{line}");
+        return;
+    };
     if record_counted(app, &telemetry, &mut state, "panic", props, now_ms()).is_some() {
         save(app, &state);
     }
