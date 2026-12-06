@@ -1,7 +1,7 @@
 // Where the digest and the urgent alerts reach the owner. Mail now; another channel, such as a Telegram bot,
 // is one more Notify here.
 
-import { PATHS } from "./pages/layout";
+import { PATHS } from "./sections";
 
 export interface Message {
   subject: string;

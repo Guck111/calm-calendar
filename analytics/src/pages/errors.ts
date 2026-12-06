@@ -1,6 +1,7 @@
 import { causeName, crashType, EMPTY, failureName, kindName, placeName } from "../names";
 import { addDays } from "../period";
 import type { CrashCount, ErrorCount, Errors, ErrorSummary, Stability } from "../queries/errors";
+import { PATHS } from "../sections";
 import { TEXTS, type Texts } from "../texts";
 import {
   type Bar,
@@ -13,7 +14,6 @@ import {
   legend,
   partsTip,
   type Part,
-  PATHS,
   percent,
   type Place,
   previousTip,
@@ -22,7 +22,7 @@ import {
   shareValue,
   table,
   type Tile,
-  tile,
+  tileRow,
 } from "./layout";
 
 const KINDS = ["network", "google", "timeout", "other", "denied", "missing_scope", "no_access"];
@@ -45,13 +45,15 @@ function tiles(e: Errors, t: Texts): string {
     note: t.tiles.newKindsNote(day),
     ...(countBefore !== null && { change: { text: countChange(count, countBefore), tip: t.periods.day(addDays(day, -1), String(countBefore)) } }),
   };
-  return `<div class="tiles">${[
-    shared(t.tiles.withError, (s) => ({ part: s.withError, whole: s.active })),
-    shared(t.tiles.withoutCrash, (s) => ({ part: s.active - s.crashed, whole: s.active })),
-    newKinds,
-  ]
-    .map(tile)
-    .join("")}</div>`;
+  return tileRow(
+    [
+      shared(t.tiles.withError, (s) => ({ part: s.withError, whole: s.active })),
+      shared(t.tiles.withoutCrash, (s) => ({ part: s.active - s.crashed, whole: s.active })),
+      newKinds,
+    ],
+    e.span,
+    t,
+  );
 }
 
 function daily(e: Errors, t: Texts): string {

@@ -1,7 +1,7 @@
 import { hasAccess } from "./access";
 import { ALERTS_CRON, checkAlerts, forgetOldAlerts } from "./alerts";
 import { renderDashboard, sectionOf } from "./dashboard";
-import type { Section } from "./pages/layout";
+import type { Section } from "./sections";
 import { sendDigest } from "./digest";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
 import { reserve } from "./limits";

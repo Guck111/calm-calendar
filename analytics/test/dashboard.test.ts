@@ -5,13 +5,14 @@ import { EVENTS } from "../src/events";
 import worker from "../src/index";
 import { LIMITS } from "../src/limits";
 import { renderErrors } from "../src/pages/errors";
-import { countChange, type Place, type Section, shareChange } from "../src/pages/layout";
+import { countChange, type Place, shareChange } from "../src/pages/layout";
 import { renderOverview } from "../src/pages/overview";
 import { renderService } from "../src/pages/service";
 import type { Period } from "../src/period";
 import { loadErrors } from "../src/queries/errors";
 import { loadOverview } from "../src/queries/overview";
 import { loadService } from "../src/queries/service";
+import type { Section } from "../src/sections";
 import { type Lang, TEXTS } from "../src/texts";
 import { seed, seedFiveInstalls, TODAY } from "./seed";
 
@@ -225,6 +226,20 @@ describe("a change against the period before", () => {
     expect(shareChange({ part: 6, whole: 10 }, { part: 4, whole: 10 }, "pp")).toBe("+20 pp");
     expect(shareChange({ part: 2, whole: 3 }, { part: 4, whole: 10 }, "pp")).toBe("−2");
     expect(shareChange({ part: 2, whole: 30 }, { part: 0, whole: 0 }, "pp")).toBe("+2");
+  });
+
+  it("says under the tiles why there is none while the days before are not all kept, and only then", async () => {
+    await seed([{ install: "a", name: "app_started", day: "2026-11-20" }]);
+    const why = "No comparison with the days before: data is kept since 20.11.2026.";
+    const overview = (period: Period) => loadOverview(env.DB, TODAY, period).then((o) => text(renderOverview(o, at("overview", "en", period))));
+    const errors = (period: Period) => loadErrors(env.DB, TODAY, period, null).then((e) => text(renderErrors(e, at("errors", "en", period))));
+    expect(await overview("30")).toContain(why);
+    expect(await errors("30")).toContain(why);
+    expect(await overview("all")).not.toContain("No comparison");
+    expect(await errors("all")).not.toContain("No comparison");
+    await seed([{ install: "b", name: "app_started", day: "2026-10-01" }]);
+    expect(await overview("30")).not.toContain("No comparison");
+    expect(TEXTS.ru.periods.noComparison("2026-11-20")).toBe("Сравнения с днями до того нет: данные хранятся с 20.11.2026.");
   });
 });
 

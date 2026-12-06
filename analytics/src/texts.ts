@@ -24,6 +24,7 @@ export interface Texts {
     window: (from: string, to: string) => string;
     previous: (from: string, to: string, value: string) => string;
     day: (day: string, value: string) => string;
+    noComparison: (firstDay: string) => string;
     points: string;
   };
   duration: { day: string; hour: string; minute: string; second: string };
@@ -142,6 +143,7 @@ const ru: Texts = {
     window: (from, to) => `С ${dmy(from)} по ${dmy(to)}.`,
     previous: (from, to, value) => `С ${dmy(from)} по ${dmy(to)}: ${value}`,
     day: (day, value) => `${dmy(day)}: ${value}`,
+    noComparison: (firstDay) => `Сравнения с днями до того нет: данные хранятся с ${dmy(firstDay)}.`,
     points: "п. п.",
   },
   duration: { day: "д", hour: "ч", minute: "мин", second: "с" },
@@ -427,6 +429,7 @@ const en: Texts = {
     window: (from, to) => `From ${dmy(from)} to ${dmy(to)}.`,
     previous: (from, to, value) => `${dmy(from)} to ${dmy(to)}: ${value}`,
     day: (day, value) => `${dmy(day)}: ${value}`,
+    noComparison: (firstDay) => `No comparison with the days before: data is kept since ${dmy(firstDay)}.`,
     points: "pp",
   },
   duration: { day: "d", hour: "h", minute: "min", second: "s" },

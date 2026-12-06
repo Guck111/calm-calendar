@@ -26,7 +26,7 @@ import {
   sum,
   table,
   type Tile,
-  tile,
+  tileRow,
 } from "./layout";
 
 const SIGN_IN_STEPS = [
@@ -65,15 +65,17 @@ function tiles(o: Overview, t: Texts): string {
       change: { text: `${signed(Math.round(now - earlier))} ${t.periods.points}`, tip: previousTip(t, before, `${Math.round(earlier)}%`) },
     }),
   };
-  return `<div class="tiles">${[
-    counted(t.tiles.active, (s) => s.active),
-    counted(t.tiles.fresh, (s) => s.launched),
-    shared(t.tiles.signedIn, (s) => ({ part: s.signedIn, whole: s.launched })),
-    shared(t.tiles.created, (s) => ({ part: s.created, whole: s.launched })),
-    sticky,
-  ]
-    .map(tile)
-    .join("")}</div>`;
+  return tileRow(
+    [
+      counted(t.tiles.active, (s) => s.active),
+      counted(t.tiles.fresh, (s) => s.launched),
+      shared(t.tiles.signedIn, (s) => ({ part: s.signedIn, whole: s.launched })),
+      shared(t.tiles.created, (s) => ({ part: s.created, whole: s.launched })),
+      sticky,
+    ],
+    o.span,
+    t,
+  );
 }
 
 function daily(o: Overview, t: Texts): string {

@@ -1,11 +1,8 @@
 import { type Period, PERIODS, type Span, type Window } from "../period";
 import { EMPTY } from "../names";
 import type { Count, EventCount } from "../queries/common";
+import { PATHS, type Section } from "../sections";
 import { type Lang, TEXTS, type Texts } from "../texts";
-
-export type Section = "overview" | "errors" | "service";
-
-export const PATHS: Record<Section, string> = { overview: "/dashboard", errors: "/dashboard/errors", service: "/dashboard/service" };
 
 export interface Place {
   section: Section;
@@ -89,6 +86,11 @@ export interface Tile {
 export function tile({ label, value, note, change }: Tile): string {
   const changed = change ? `<span class="change" ${tipped(change.tip, "")}>${esc(change.text)}</span>` : "";
   return `<div class="tile"><span class="label">${esc(label)}</span><span class="value">${esc(value)}</span>${changed}${note ? `<span class="note">${esc(note)}</span>` : ""}</div>`;
+}
+
+export function tileRow(tiles: Tile[], span: Span, t: Texts): string {
+  const why = span.period !== "all" && span.previous === null ? `<p class="note">${esc(t.periods.noComparison(span.firstDay))}</p>` : "";
+  return `<div class="tiles">${tiles.map(tile).join("")}</div>${why}`;
 }
 
 export function previousTip(t: Texts, previous: Window, value: string | number): string {

@@ -1,5 +1,6 @@
 import { renderErrors } from "./pages/errors";
-import { type Place, PATHS, type Section } from "./pages/layout";
+import type { Place } from "./pages/layout";
+import { PATHS, type Section } from "./sections";
 import { renderOverview } from "./pages/overview";
 import { renderService } from "./pages/service";
 import { parsePeriod } from "./period";
