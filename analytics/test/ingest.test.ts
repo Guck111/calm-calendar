@@ -211,6 +211,44 @@ describe("POST /v1/events", () => {
     expect(await response.json()).toEqual({ accepted: 3 });
   });
 
+  it("takes the events of 0.19.1 that carry no props", async () => {
+    const names = ["window_opened", "calendar_loaded", "event_changed", "event_deleted"];
+    const response = await send({ installId: INSTALL, events: names.map((name, i) => event({ name, at: NOW - 1000 * (names.length - i) })) });
+    expect(await response.json()).toEqual({ accepted: 4 });
+    expect((await rows()).map((r) => [r.name, r.props_json])).toEqual(names.map((name) => [name, "{}"]));
+  });
+
+  it("takes a click on a notification only with the action from its list", async () => {
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ name: "notification_clicked", at: NOW - 4000, props: { action: "open" } }),
+        event({ name: "notification_clicked", at: NOW - 3000, props: { action: "join" } }),
+        event({ name: "notification_clicked", at: NOW - 2000, props: { action: "snooze" } }),
+        event({ name: "notification_clicked", at: NOW - 1000 }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 2 });
+    expect((await rows()).map((r) => r.props_json)).toEqual(['{"action":"open"}', '{"action":"join"}']);
+  });
+
+  it("takes app_started with or without autostart and launch, each checked when it is there", async () => {
+    const full = { autostart: "on", launch: "startup" };
+    const response = await send({
+      installId: INSTALL,
+      events: [
+        event({ at: NOW - 6000 }),
+        event({ at: NOW - 5000, props: full }),
+        event({ at: NOW - 4000, props: { autostart: "off" } }),
+        event({ at: NOW - 3000, props: { launch: "manual" } }),
+        event({ at: NOW - 2000, props: { ...full, autostart: "yes" } }),
+        event({ at: NOW - 1000, props: { ...full, launch: "tray" } }),
+      ],
+    });
+    expect(await response.json()).toEqual({ accepted: 4 });
+    expect((await rows()).map((r) => r.props_json)).toEqual(["{}", JSON.stringify(full), '{"autostart":"off"}', '{"launch":"manual"}']);
+  });
+
   it("takes an unhandled command failure of a window as a window error", async () => {
     const props = { type: "CommandError", window: "main", frames: "index-B1a2.js:1:2345", count: "1" };
     const response = await send({ installId: INSTALL, events: [event({ name: "window_error", props })] });
