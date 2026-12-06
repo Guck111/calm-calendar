@@ -36,7 +36,7 @@ const show = (open = true) => {
 const card = () => screen.queryByRole("complementary", { name: "Anonymous usage statistics" });
 
 describe("notice about usage statistics", () => {
-  it("says what is sent from this version and where the switch is, with two answers and no way to skip", () => {
+  it("says what is sent, where the switch is and that turning it off sends one last message, with two answers and no way to skip", () => {
     show();
     expect(card()?.tagName).toBe("ASIDE");
     expect(

@@ -344,13 +344,13 @@ mod tests {
     #[test]
     fn what_the_owner_was_told_survives_a_restart() {
         let dir = temp_dir("terms");
-        assert_eq!(fresh().terms_seen, TERMS);
+        assert_eq!(fresh().terms_seen(), TERMS);
         let mut state = fresh();
         state.not_told();
         config::write_json(&dir, FILE, &state).unwrap();
         let (again, created) = load(&dir).unwrap();
         assert!(!created);
-        assert_eq!(again.terms_seen, NEVER_TOLD);
+        assert_eq!(again.terms_seen(), NEVER_TOLD);
     }
 
     #[test]
