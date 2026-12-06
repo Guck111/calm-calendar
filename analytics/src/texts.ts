@@ -14,7 +14,7 @@ export interface Texts {
   times: string;
   last30: string;
   of: (part: number | string, whole: number | string) => string;
-  tiles: { today: string; week: string; month: string; launches: string; signedIn: string };
+  tiles: { today: string; week: string; month: string; launches: string; signedIn: string; legacy: string; legacyNote: string };
   funnel: { title: string; note: string; launched: string; started: string; signedIn: string; created: string };
   daily: { title: string; note: string };
   retention: { title: string; note: string; week: string; day1: string; day7: string; day30: string };
@@ -27,8 +27,31 @@ export interface Texts {
   windows: { title: string; column: string };
   signInSteps: { title: string; note: string; column: string };
   failures: { title: string; column: string };
-  errors: { title: string; note: string; column: string; versions: string; otherStatus: string; otherReason: string };
+  errors: {
+    title: string;
+    note: string;
+    column: string;
+    days: string;
+    place: string;
+    versions: string;
+    otherStatus: string;
+    otherReason: string;
+    noCause: string;
+  };
   crashes: { title: string; note: string; column: string; last: string; panic: string; otherPlace: string; otherType: string; noFrames: string };
+  stability: {
+    title: string;
+    note: string;
+    version: string;
+    installs: string;
+    withoutPanic: string;
+    withoutWindowError: string;
+    errors: string;
+    crashes: string;
+  };
+  updates: { title: string; note: string; version: string; released: string; updated: string; median: string };
+  statsOff: { title: string; note: string; where: string; step: string; nothing: string };
+  losses: { title: string; note: string; reason: string; days: string; reasons: Record<string, string> };
   allEvents: { title: string; column: string };
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
   /** event code → name */
@@ -53,6 +76,8 @@ const ru: Texts = {
     month: "Активны за 30 дней",
     launches: "Первых запусков за 30 дней",
     signedIn: "Вошли после первого запуска",
+    legacy: "Активны без первого запуска",
+    legacyNote: "обновились с версии без статистики или первый запуск старше 13 месяцев",
   },
   funnel: {
     title: "От первого запуска до первого события",
@@ -93,11 +118,14 @@ const ru: Texts = {
   failures: { title: "Неудачные входы", column: "Причина" },
   errors: {
     title: "Ошибки",
-    note: "Последние 30 дней. Одна и та же ошибка считается не чаще раза в сутки на установку. Приходят только коды: что сломалось, тип ошибки, код ответа Google и код причины. Текста ошибки нет.",
+    note: "Последние 30 дней. «Раз» складывает, сколько раз ошибка случилась, а «Дней установок» считает установку раз в сутки. Приходят только коды: что сломалось, тип ошибки, код ответа и код причины от Google, причина сбоя и место в наших исходниках. Текста ошибки нет.",
     column: "Ошибка",
+    days: "Дней установок",
+    place: "Место",
     versions: "Версии",
     otherStatus: "другой код ответа",
     otherReason: "другая причина",
+    noCause: "причина не записана",
   },
   crashes: {
     title: "Падения",
@@ -108,6 +136,51 @@ const ru: Texts = {
     otherPlace: "место неизвестно",
     otherType: "другой тип",
     noFrames: "без стека",
+  },
+  stability: {
+    title: "Стабильность версий",
+    note: "Последние 30 дней, по версии, которая была у установки, когда она прислала событие.",
+    version: "Версия",
+    installs: "Активных установок",
+    withoutPanic: "Без падения Rust",
+    withoutWindowError: "Без ошибки окна",
+    errors: "Ошибок на 100 установок",
+    crashes: "Падений на 100 установок",
+  },
+  updates: {
+    title: "Обновления",
+    note: "Дни считаются от первого дня, когда версию заметили на любой установке.",
+    version: "Версия",
+    released: "Впервые замечена",
+    updated: "Обновились",
+    median: "Медиана дней до обновления",
+  },
+  statsOff: {
+    title: "Выключили статистику",
+    note: "Последние 30 дней. После выключения установка присылает только это событие и больше ничего.",
+    where: "Где",
+    step: "Дошли до",
+    nothing: "ничего не известно",
+  },
+  losses: {
+    title: "Отброшено сервером",
+    note: "Последние 30 дней, только подписанные пачки. Событие считается по первой проверке, которую не прошло; пачка, отвергнутая целиком, считается раз в сутки.",
+    reason: "Причина",
+    days: "Дней",
+    reasons: {
+      name: "событие не из списка",
+      at: "нет времени события",
+      at_old: "старше 30 дней",
+      at_ahead: "из будущего",
+      version: "неверная версия",
+      lang: "неверный язык",
+      os: "неверная версия Windows",
+      pkg: "неизвестный источник установки",
+      props: "значение не из списка",
+      bad_request: "испорченная пачка",
+      install_full: "установка превысила свою долю за сутки",
+      day_full: "достигнут суточный потолок",
+    },
   },
   allEvents: { title: "Все события", column: "Событие" },
   limits: {
@@ -220,6 +293,8 @@ const en: Texts = {
     month: "Active in 30 days",
     launches: "First launches in 30 days",
     signedIn: "Signed in after a first launch",
+    legacy: "Active without a first launch",
+    legacyNote: "updated from a version without statistics, or the first launch is older than 13 months",
   },
   funnel: {
     title: "From first launch to first event",
@@ -260,11 +335,14 @@ const en: Texts = {
   failures: { title: "Sign-in failures", column: "Reason" },
   errors: {
     title: "Errors",
-    note: "Last 30 days. The same error counts once a day per install. Only codes come in: what failed, the kind of error, the status and reason codes from Google, never the text of the error.",
+    note: "Last 30 days. Times adds up how often an error happened, Install-days count an install once a day. Only codes come in: what failed, the kind of error, the status and reason codes from Google, the cause and the place in our sources, never the text of the error.",
     column: "Error",
+    days: "Install-days",
+    place: "Place",
     versions: "Versions",
     otherStatus: "another status",
     otherReason: "another reason",
+    noCause: "no cause on record",
   },
   crashes: {
     title: "Crashes",
@@ -275,6 +353,51 @@ const en: Texts = {
     otherPlace: "place unknown",
     otherType: "another type",
     noFrames: "no stack",
+  },
+  stability: {
+    title: "Stability of versions",
+    note: "Last 30 days, by the version an install had when it sent the event.",
+    version: "Version",
+    installs: "Active installs",
+    withoutPanic: "Without a Rust panic",
+    withoutWindowError: "Without a window error",
+    errors: "Errors per 100 installs",
+    crashes: "Crashes per 100 installs",
+  },
+  updates: {
+    title: "Updates",
+    note: "Days count from the first day the version was seen on any install.",
+    version: "Version",
+    released: "First seen",
+    updated: "Updated installs",
+    median: "Median days to update",
+  },
+  statsOff: {
+    title: "Statistics turned off",
+    note: "Last 30 days. After turning it off an install sends this one event and nothing else.",
+    where: "Where",
+    step: "Got as far as",
+    nothing: "nothing on record",
+  },
+  losses: {
+    title: "Left out by the server",
+    note: "Last 30 days of signed batches. An event is counted by the first check it failed; a batch refused whole is counted once a day.",
+    reason: "Reason",
+    days: "Days",
+    reasons: {
+      name: "an event not on the list",
+      at: "no time of the event",
+      at_old: "older than 30 days",
+      at_ahead: "dated in the future",
+      version: "a malformed version",
+      lang: "a malformed language",
+      os: "a malformed Windows version",
+      pkg: "an unknown package",
+      props: "a value not on the list",
+      bad_request: "a malformed batch",
+      install_full: "an install over its share of the day",
+      day_full: "the daily limit was reached",
+    },
   },
   allEvents: { title: "All events", column: "Event" },
   limits: {

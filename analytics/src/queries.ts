@@ -44,7 +44,13 @@ export interface ErrorCount {
   kind: string;
   status: string;
   reason: string;
+  /** absent in the errors of versions that did not send it */
+  cause?: string;
+  place?: string;
+  /** the counters added up; an error of a version without a counter counts once */
   count: number;
+  /** days an install had the error, one per install and day */
+  days: number;
   installs: number;
   /** oldest first */
   versions: string[];
@@ -60,6 +66,42 @@ export interface CrashCount {
   /** oldest first */
   versions: string[];
   last: string;
+}
+
+export interface Stability {
+  version: string;
+  /** active in the last 30 days on this version */
+  installs: number;
+  /** of them, those with a Rust panic */
+  panicked: number;
+  /** of them, those with a window error */
+  windowFailed: number;
+  /** errors and crashes, their counters added up */
+  errors: number;
+  crashes: number;
+}
+
+export interface Update {
+  version: string;
+  /** the day the version was first seen */
+  released: string;
+  /** installs that came to it from an older version */
+  updated: number;
+  /** from the day it was first seen to the day each of them was first seen on it; null without updates */
+  medianDays: number | null;
+}
+
+export interface StatsOff {
+  where: string;
+  /** how far the install got before: none, launched, started, signedIn, created */
+  step: string;
+  installs: number;
+}
+
+export interface Loss {
+  reason: string;
+  count: number;
+  days: number;
 }
 
 export interface Stats {
@@ -81,6 +123,15 @@ export interface Stats {
   crashes: CrashCount[];
   /** how much of today's limits (limits.ts) is used */
   limits: { events: number; installs: number };
+  /** active in the last 30 days without a first launch on record: updated from a version without statistics */
+  legacy: number;
+  /** the newest version first */
+  stability: Stability[];
+  /** the version first seen last on top */
+  updates: Update[];
+  statsOff: StatsOff[];
+  /** what the server left out in the last 30 days, the most first */
+  losses: Loss[];
 }
 
 // ?1 is today, ?2 the first of the last 30 days, ?3 the Monday 11 weeks before this week's Monday
@@ -142,16 +193,69 @@ const EVENTS = `
   SELECT name, props_json AS props, COUNT(*) AS count, COUNT(DISTINCT install_id) AS installs
   FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY name, props_json ORDER BY name, props_json`;
 
+const COUNTED = "COALESCE(CAST(json_extract(props_json, '$.count') AS INTEGER), 1)";
+
 const ERRORS = `
-  SELECT props_json AS props, COUNT(*) AS count, COUNT(DISTINCT install_id) AS installs, GROUP_CONCAT(DISTINCT version) AS versions
+  SELECT json_remove(props_json, '$.count') AS props, SUM(${COUNTED}) AS count, COUNT(*) AS days,
+    COUNT(DISTINCT install_id) AS installs, GROUP_CONCAT(DISTINCT version) AS versions
   FROM events WHERE name = 'error' AND day BETWEEN ?2 AND ?1
-  GROUP BY props_json ORDER BY installs DESC, count DESC, props_json LIMIT 50`;
+  GROUP BY props ORDER BY installs DESC, count DESC, props LIMIT 50`;
 
 const CRASHES = `
   SELECT name, json_remove(props_json, '$.count') AS props, SUM(CAST(json_extract(props_json, '$.count') AS INTEGER)) AS count,
     COUNT(DISTINCT install_id) AS installs, GROUP_CONCAT(DISTINCT version) AS versions, MAX(day) AS last
   FROM events WHERE name IN ('panic', 'window_error') AND day BETWEEN ?2 AND ?1
   GROUP BY name, props ORDER BY installs DESC, count DESC, name, props LIMIT 50`;
+
+const STABILITY = `
+  SELECT version, COUNT(DISTINCT install_id) AS installs,
+    COUNT(DISTINCT CASE WHEN name = 'panic' THEN install_id END) AS panicked,
+    COUNT(DISTINCT CASE WHEN name = 'window_error' THEN install_id END) AS windowFailed,
+    COALESCE(SUM(CASE WHEN name = 'error' THEN ${COUNTED} END), 0) AS errors,
+    COALESCE(SUM(CASE WHEN name IN ('panic', 'window_error') THEN ${COUNTED} END), 0) AS crashes
+  FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY version`;
+
+// an install is updated on a version that is not the first it was seen on. Reads the whole history, like COHORTS
+const UPDATES = `
+  WITH seen AS (
+    SELECT install_id, version, MIN(at) AS first_at, MIN(day) AS first_day FROM events WHERE day <= ?1 GROUP BY install_id, version
+  ), ordered AS (
+    SELECT install_id, version, first_day, ROW_NUMBER() OVER (PARTITION BY install_id ORDER BY first_at) AS step FROM seen
+  ), released AS (
+    SELECT version, MIN(first_day) AS day FROM seen GROUP BY version
+  )
+  SELECT r.version AS version, r.day AS released, COUNT(o.install_id) AS updated,
+    GROUP_CONCAT(CAST(julianday(o.first_day) - julianday(r.day) AS INTEGER)) AS lags
+  FROM released r LEFT JOIN ordered o ON o.version = r.version AND o.step > 1
+  GROUP BY r.version, r.day ORDER BY r.day DESC, r.version LIMIT 12`;
+
+const LEGACY = `
+  SELECT COUNT(DISTINCT install_id) AS installs FROM events
+  WHERE day BETWEEN ?2 AND ?1
+    AND NOT EXISTS (SELECT 1 FROM events f WHERE f.install_id = events.install_id AND f.name = 'first_launch')`;
+
+const STATS_OFF = `
+  WITH off AS (
+    SELECT install_id, MAX(json_extract(props_json, '$.where')) AS place FROM events
+    WHERE name = 'stats_off' AND day BETWEEN ?2 AND ?1 GROUP BY install_id
+  ), reached AS (
+    SELECT install_id,
+      MAX(name = 'first_launch') AS launched,
+      MAX(name = 'sign_in_started') AS started,
+      MAX(name = 'sign_in_ok') AS signed_in,
+      MAX(name = 'event_created') AS created
+    FROM events WHERE install_id IN (SELECT install_id FROM off) GROUP BY install_id
+  )
+  SELECT o.place AS place,
+    CASE WHEN r.created THEN 'created' WHEN r.signed_in THEN 'signedIn' WHEN r.started THEN 'started'
+      WHEN r.launched THEN 'launched' ELSE 'none' END AS step,
+    COUNT(*) AS installs
+  FROM off o LEFT JOIN reached r ON r.install_id = o.install_id
+  GROUP BY place, step ORDER BY installs DESC, place, step`;
+
+const LOSSES = `
+  SELECT reason, SUM(count) AS count, COUNT(*) AS days FROM rejections WHERE day BETWEEN ?2 AND ?1
+  GROUP BY reason ORDER BY count DESC, reason`;
 
 const USED = `
   SELECT install_id AS key, events FROM usage WHERE day = ?1 AND install_id IN ('${ALL_EVENTS}', '${INSTALLS}')`;
@@ -190,8 +294,42 @@ function byVersion(a: string, b: string): number {
 }
 
 function errorCount(row: Row): ErrorCount {
-  const { op, kind, status, reason } = JSON.parse(String(row.props)) as Record<string, string>;
-  return { op, kind, status, reason, count: Number(row.count), installs: Number(row.installs), versions: versionsOf(row) };
+  const { op, kind, status, reason, cause, place } = JSON.parse(String(row.props)) as Record<string, string | undefined>;
+  return {
+    op: String(op),
+    kind: String(kind),
+    status: String(status),
+    reason: String(reason),
+    ...(cause === undefined ? {} : { cause }),
+    ...(place === undefined ? {} : { place }),
+    count: Number(row.count),
+    days: Number(row.days),
+    installs: Number(row.installs),
+    versions: versionsOf(row),
+  };
+}
+
+function stability(row: Row): Stability {
+  return {
+    version: String(row.version),
+    installs: Number(row.installs),
+    panicked: Number(row.panicked),
+    windowFailed: Number(row.windowFailed),
+    errors: Number(row.errors),
+    crashes: Number(row.crashes),
+  };
+}
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function update(row: Row): Update {
+  const lags = row.lags === null ? [] : String(row.lags).split(",").map(Number);
+  return { version: String(row.version), released: String(row.released), updated: Number(row.updated), medianDays: median(lags) };
 }
 
 function versionsOf(row: Row): string[] {
@@ -212,9 +350,10 @@ function bound(db: D1Database, sql: string, values: string[]): D1PreparedStateme
 export async function loadStats(db: D1Database, today: string): Promise<Stats> {
   const since = addDays(today, 1 - DAYS);
   const firstWeek = addDays(monday(today), -7 * (WEEKS - 1));
-  const queries = [ACTIVE, FUNNEL, DAILY, WEEKLY, COHORTS, EVENTS, ERRORS, CRASHES, USED, ...BREAKDOWNS.map(breakdown)];
+  const queries = [ACTIVE, FUNNEL, DAILY, WEEKLY, COHORTS, EVENTS, ERRORS, CRASHES, USED, LEGACY, STABILITY, UPDATES, STATS_OFF, LOSSES, ...BREAKDOWNS.map(breakdown)];
   const results = await db.batch<Row>(queries.map((sql) => bound(db, sql, [today, since, firstWeek])));
-  const [active, funnel, daily, weekly, cohorts, events, errors, crashes, used, ...breakdowns] = results.map((r) => r.results);
+  const [active, funnel, daily, weekly, cohorts, events, errors, crashes, used, legacy, stable, updates, statsOff, losses, ...breakdowns] =
+    results.map((r) => r.results);
   const usedBy = (key: string) => Number(used.find((row) => row.key === key)?.events ?? 0);
   return {
     today,
@@ -228,5 +367,10 @@ export async function loadStats(db: D1Database, today: string): Promise<Stats> {
     errors: errors.map(errorCount),
     crashes: crashes.map(crashCount),
     limits: { events: usedBy(ALL_EVENTS), installs: usedBy(INSTALLS) },
+    legacy: Number(legacy[0]?.installs ?? 0),
+    stability: stable.map(stability).sort((a, b) => byVersion(b.version, a.version)),
+    updates: updates.map(update),
+    statsOff: statsOff.map((r) => ({ where: String(r.place), step: String(r.step), installs: Number(r.installs) })),
+    losses: losses.map((r) => ({ reason: String(r.reason), count: Number(r.count), days: Number(r.days) })),
   };
 }
