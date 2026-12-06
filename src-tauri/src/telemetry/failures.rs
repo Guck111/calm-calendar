@@ -72,7 +72,8 @@ fn os_code(text: &str) -> Option<i64> {
     let code = match code_in("(os error ") {
         Some(decimal) => decimal.parse().ok()?,
         None => {
-            let hex = text.trim().strip_prefix("0x").or_else(|| code_in("(0x"))?;
+            let whole = text.trim().strip_prefix("0x").filter(|hex| hex.chars().all(|c| c.is_ascii_hexdigit()));
+            let hex = whole.or_else(|| code_in("(0x"))?;
             i64::from(u32::from_str_radix(hex, 16).ok()?)
         }
     };
@@ -366,7 +367,14 @@ mod tests {
         let without_text = WindowsError::from_hresult(HRESULT(0xA000_1234_u32 as i32));
         assert_eq!(without_text.to_string(), "0xA0001234");
         assert_eq!(cause(Error::other(without_text.to_string())), "os_other");
-        assert_eq!(cause(Error::other("unexpected byte 0x1F".into())), "none");
+    }
+
+    #[test]
+    fn a_hex_code_counts_only_as_the_whole_text_or_in_brackets() {
+        let other = |text: &str| cause(Error::other(text.into()));
+        assert_eq!(other("unexpected byte 0x1F"), "none");
+        assert_eq!(other("0x80070005"), "os_5");
+        assert_eq!(other("0x1F: access denied (0x80070005)"), "os_5");
     }
 
     #[test]
