@@ -98,7 +98,7 @@ describe("invoke", () => {
   it("puts the place on a copy of the failure", async () => {
     tauriInvoke.mockRejectedValue({ kind: "network", message: "offline" });
     const reason = await rejection(invoke("events_list"));
-    const copy = withCallSite({ kind: "network", message: "Нет сети" }, reason);
+    const copy = withCallSite({ kind: "network", message: "No network" }, reason);
     expect(callSite(copy)).toBe(callSite(reason));
     expect(callSite(withCallSite({}, "no such command"))).toBeUndefined();
   });

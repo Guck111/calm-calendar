@@ -24,6 +24,14 @@ describe("unhandled window errors", () => {
     window.dispatchEvent(rejection(error));
     window.dispatchEvent(rejection(command));
     window.dispatchEvent(rejection("no such command"));
-    expect(reportCrash.mock.calls).toEqual([[error], [command], ["no such command"]]);
+    window.dispatchEvent(rejection(null));
+    expect(reportCrash.mock.calls).toEqual([[error], [command], ["no such command"], [null]]);
+  });
+
+  it("leave out a rejection the interface expects: an expired sign-in or a cancel is not a crash", () => {
+    for (const kind of ["not_signed_in", "cancelled", "no_access", "file_too_large"]) {
+      window.dispatchEvent(rejection({ kind, message: "x" }));
+    }
+    expect(reportCrash).not.toHaveBeenCalled();
   });
 });

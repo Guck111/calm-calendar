@@ -21,8 +21,8 @@ export const setUsageStats = async (enabled: boolean, from: StatsSwitch): Promis
   if (inTauri) await invoke("set_usage_stats", { enabled, from });
 };
 
-/** true: the app was updated from a version without statistics and its owner has not answered the notice yet.
- *  Until then the app sends nothing */
+/** true: the owner has not answered the notice yet, after an update from a version without statistics (the app
+ *  sends nothing until then) or from one that sent less */
 export const readStatsNotice = async (): Promise<boolean> =>
   inTauri ? invoke<boolean>("stats_notice") : readJson<unknown>(MOCK_NOTICE_KEY, false) === true;
 
