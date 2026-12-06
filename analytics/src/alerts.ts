@@ -179,9 +179,9 @@ export function renderAlert(p: Problem, t: Texts): Message {
 }
 
 /**
- * A signature is known from the day of the check that first saw it, not the day of its events, which may come after
- * midnight. toldAt is the time of the mail about a new one: its rise is told only a day after it. One not seen since
- * knownFrom, which the daily clean-up has not deleted yet, is seen anew from that day
+ * A signature is known while its last day is not before knownFrom. toldAt is the time of the mail about it as new, kept
+ * when it is seen again: the rise of an error is told only a day after it. first_day, the day of the check that first
+ * saw it or saw it anew after knownFrom, is decided by nothing and kept to be read by hand
  */
 const remembered = (db: D1Database, seen: Seen, today: string, knownFrom: string, toldAt: number | null) =>
   db
