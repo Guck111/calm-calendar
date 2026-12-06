@@ -33,6 +33,28 @@ describe("invoke", () => {
     expect(callSite(reason)?.split("\n")[0]).toContain("invoke.test.ts");
   });
 
+  it("keeps every frame of the caller on its own line", async () => {
+    tauriInvoke.mockRejectedValue({ kind: "network", message: "offline" });
+    const frames = callSite(await rejection(invoke("events_list")))?.split("\n") ?? [];
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames.every((frame) => frame.trimStart().startsWith("at "))).toBe(true);
+  });
+
+  it("leaves a failure unmarked when the engine gives no frames", async () => {
+    const v8 = Error as ErrorConstructor & { prepareStackTrace?: () => undefined };
+    const original = v8.prepareStackTrace;
+    v8.prepareStackTrace = () => undefined;
+    try {
+      const error = { kind: "network", message: "offline" };
+      tauriInvoke.mockRejectedValue(error);
+      const reason = await rejection(invoke("events_list"));
+      expect(reason).toBe(error);
+      expect(Reflect.ownKeys(error)).toEqual(["kind", "message"]);
+    } finally {
+      v8.prepareStackTrace = original;
+    }
+  });
+
   it("leaves the marked object the same for everything that reads it", async () => {
     tauriInvoke.mockRejectedValue({ kind: "network", message: "offline" });
     const reason = await rejection(invoke("events_list"));
