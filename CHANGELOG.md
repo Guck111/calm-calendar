@@ -4,6 +4,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+### New
+
+- **Telegram channel**: we post new versions and short tips there, and you can write to us too. "Open the channel" in Settings → Help takes you to it, and so does the "Telegram" link at the bottom of every page of the website.
+
 ### Changed
 
 - **A notice about what usage statistics send now**: if usage statistics are on, a card in the corner of the main window says once what they send from this version, with "OK" and "Turn off". Sending goes on meanwhile.

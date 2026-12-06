@@ -5,6 +5,7 @@ import type { CalendarEvent } from "../api/types";
 import { parseQuick } from "../lib/quick";
 import { formatHour, formatTime, startOfWeek, toDateKey, viewTitle, weekdayLabels } from "../lib/date";
 import { LANGS, dictOf, setLang, t } from "./index";
+import jaSource from "./ja.ts?raw";
 import { ru } from "./ru";
 
 const event = (over: Partial<CalendarEvent>): CalendarEvent => ({
@@ -114,5 +115,28 @@ describe("Russian", () => {
     expect(t.common.today).toBe("Сегодня");
     expect(weekdayLabels()).toEqual(["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]);
     expect(plain(viewTitle("week", new Date(2026, 10, 30)))).toBe("30 ноября – 6 декабря 2026");
+  });
+});
+
+describe("wording", () => {
+  it("ja keeps a space between a Latin word and Japanese text, in plain texts and in templates", () => {
+    const glued = /[A-Za-z][぀-ヿ一-鿿]|[぀-ヿ一-鿿][A-Za-z]/;
+    const lines = jaSource
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("//"))
+      .map((line) => line.replace(/\\[nt]/g, " ").trim());
+    expect(lines.filter((line) => glued.test(line))).toEqual([]);
+  });
+
+  it("ar lists what the Telegram channel posts without the article", () => {
+    expect(dictOf("ar").settings.telegramText).toBe("إصدارات جديدة ونصائح قصيرة. يمكنك مراسلتنا هناك أيضًا.");
+  });
+
+  it.each([
+    ["hi", "सुझाव"],
+    ["bn", "পরামর্শ"],
+  ] as const)("%s does not call the tips of the Telegram channel by its word for a suggestion", (l, suggestion) => {
+    expect(dictOf(l).settings.feedbackKinds.idea).toBe(suggestion);
+    expect(dictOf(l).settings.telegramText).not.toContain(suggestion);
   });
 });

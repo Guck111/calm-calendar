@@ -10,7 +10,8 @@ const SITE = join(ROOT, "site");
 const STORE_URL = "https://apps.microsoft.com/detail/9N5HZ8P1QRMW";
 const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "hi", "bn", "ar"];
 
-const home = (lang) => readFileSync(join(SITE, lang === "en" ? "" : lang, "index.html"), "utf8");
+const pageOf = (lang, name) => readFileSync(join(SITE, lang === "en" ? "" : lang, name), "utf8");
+const home = (lang) => pageOf(lang, "index.html");
 const app = (html) =>
   JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]).find(
     (item) => item["@type"] === "SoftwareApplication",
@@ -27,6 +28,18 @@ describe("website home page", () => {
 
   it("the installers on GitHub stay as the download link", () => {
     expect(app(home("en")).downloadUrl).toBe("https://github.com/Guck111/calm-calendar/releases/latest");
+  });
+});
+
+describe("website: Telegram channel", () => {
+  const LINK = `<li><a href="https://t.me/calmcalendar">Telegram</a></li>`;
+
+  it.each(LANGS)("%s: the footer of the home page, the policy and the terms links to its open address, where the posts read without Telegram", (lang) => {
+    for (const name of ["index.html", "privacy.html", "terms.html"]) expect(pageOf(lang, name)).toContain(LINK);
+  });
+
+  it("the footer of What's new links to it too", () => {
+    expect(pageOf("en", "whats-new.html")).toContain(LINK);
   });
 });
 
@@ -47,6 +60,10 @@ describe("website: What's new", () => {
 
   it("says nothing about what is not released yet", () => {
     expect(page).not.toContain("Unreleased");
+  });
+
+  it("the changelog keeps web addresses out of plain text: the page would show one as text, not as a link", () => {
+    expect(changelog.replace(/`[^`]*`/g, "")).not.toMatch(/https?:\/\//);
   });
 
   it.each(LANGS)("%s: the home page links to it from the footer", (lang) => {
