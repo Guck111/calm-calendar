@@ -56,13 +56,13 @@ export interface Texts {
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
   digest: {
     subject: (day: string) => string;
-    crashes: string;
+    crashes: (dayBefore: string, day: string) => string;
     errors: string;
     limits: string;
     statsOff: string;
     nearShare: string;
     times: (count: number, installs: number) => string;
-    rising: (installs: number, average: string) => string;
+    rising: (installs: number, average: number) => string;
     of: (used: number, limit: number) => string;
   };
   /** event code → name */
@@ -205,13 +205,13 @@ const ru: Texts = {
   },
   digest: {
     subject: (day) => `Calm Calendar: статистика за ${day}`,
-    crashes: "Новые падения",
+    crashes: (dayBefore, day) => `Новые падения за ${dayBefore} и ${day}`,
     errors: "Ошибки, которых стало вдвое больше обычного",
     limits: "Суточные потолки заняты на 80% и больше",
     statsOff: "Статистику выключили",
-    nearShare: "Установок у 80% своей доли",
-    times: (count, installs) => `случаев ${count}, установок ${installs}`,
-    rising: (installs, average) => `установок ${installs}, в среднем за неделю ${average}`,
+    nearShare: "Установок, занявших 80% своей суточной доли",
+    times: (count, installs) => `случаев: ${count}, установок: ${installs}`,
+    rising: (installs, average) => `установок: ${installs}, в среднем в день за неделю до того: ${average.toFixed(1).replace(".", ",")}`,
     of: (used, limit) => `${used} из ${limit}`,
   },
   events: {
@@ -433,13 +433,13 @@ const en: Texts = {
   },
   digest: {
     subject: (day) => `Calm Calendar: statistics for ${day}`,
-    crashes: "New crashes",
+    crashes: (dayBefore, day) => `New crashes on ${dayBefore} and ${day}`,
     errors: "Errors twice as common as usual",
     limits: "Daily limits used to 80% or more",
     statsOff: "Statistics turned off",
-    nearShare: "Installs at 80% of their share",
+    nearShare: "Installs that used 80% of their daily share",
     times: (count, installs) => `${count} times, ${installs} installs`,
-    rising: (installs, average) => `${installs} installs, ${average} a day over the week before`,
+    rising: (installs, average) => `${installs} installs, ${average.toFixed(1)} a day over the week before`,
     of: (used, limit) => `${used} of ${limit}`,
   },
   events: {

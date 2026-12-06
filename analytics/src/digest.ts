@@ -1,12 +1,15 @@
 // The daily digest by email: what needs a look from the day before, in totals only, never an install id.
 // A quiet day sends nothing.
 import { ALL_EVENTS, INSTALLS, LIMITS } from "./limits";
+import { type ErrorSignature, errorName, placeName } from "./names";
 import { type Texts, TEXTS } from "./texts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** a crash is new when nothing alike came in these days before */
+/** a crash is new when nothing alike came in these days before the two days it is looked for in */
 const NEW_FOR_DAYS = 30;
 const AVERAGE_OF_DAYS = 7;
+/** an error on fewer installs is left to the dashboard, or one computer would send the mail almost every day */
+const RISING_FROM_INSTALLS = 2;
 const NEAR_LIMIT = 0.8;
 const FROM = { email: "stats@calmcalendar.co.uk", name: "Calm Calendar" };
 const DASHBOARD = "https://stats.calmcalendar.co.uk/dashboard";
@@ -20,7 +23,7 @@ export interface NewCrash {
 }
 
 export interface RisingError {
-  props: Record<string, string>;
+  props: ErrorSignature;
   installs: number;
   /** installs a day over the week before */
   average: number;
@@ -28,6 +31,7 @@ export interface RisingError {
 
 export interface Digest {
   day: string;
+  /** looked for on that day and the day before: a crash goes out with the next start, often on the next day */
   crashes: NewCrash[];
   errors: RisingError[];
   losses: { reason: string; count: number }[];
@@ -42,19 +46,19 @@ export async function loadDigest(db: D1Database, day: string): Promise<Digest> {
   const [crashes, errors, losses, usage, statsOff] = await db.batch([
     db
       .prepare(
-        `SELECT name, json_remove(props_json, '$.count') AS props,
-                SUM(COALESCE(CAST(json_extract(props_json, '$.count') AS INTEGER), 1)) AS count,
-                COUNT(DISTINCT install_id) AS installs
+        `WITH earlier AS (
+           SELECT DISTINCT name, json_remove(props_json, '$.count') AS signature
+           FROM events WHERE day >= ?3 AND day < ?2 AND name IN ('panic', 'window_error'))
+         SELECT e.name AS name, json_remove(e.props_json, '$.count') AS props,
+                SUM(COALESCE(CAST(json_extract(e.props_json, '$.count') AS INTEGER), 1)) AS count,
+                COUNT(DISTINCT e.install_id) AS installs
          FROM events AS e
-         WHERE day = ?1 AND name IN ('panic', 'window_error')
-           AND NOT EXISTS (
-             SELECT 1 FROM events AS o
-             WHERE o.day >= ?2 AND o.day < ?1 AND o.name = e.name
-               AND json_remove(o.props_json, '$.count') = json_remove(e.props_json, '$.count'))
-         GROUP BY name, props
+         LEFT JOIN earlier ON earlier.name = e.name AND earlier.signature = json_remove(e.props_json, '$.count')
+         WHERE e.day >= ?2 AND e.day <= ?1 AND e.name IN ('panic', 'window_error') AND earlier.name IS NULL
+         GROUP BY e.name, props
          ORDER BY installs DESC, count DESC, name, props`,
       )
-      .bind(day, daysBefore(day, NEW_FOR_DAYS)),
+      .bind(day, daysBefore(day, 1), daysBefore(day, NEW_FOR_DAYS + 1)),
     db
       .prepare(
         `WITH that_day AS (
@@ -65,10 +69,10 @@ export async function loadDigest(db: D1Database, day: string): Promise<Digest> {
            FROM events WHERE day >= ?2 AND day < ?1 AND name = 'error' GROUP BY props)
          SELECT that_day.props, installs, COALESCE(install_days, 0) AS install_days
          FROM that_day LEFT JOIN week USING (props)
-         WHERE installs * ?3 >= 2 * COALESCE(install_days, 0)
+         WHERE installs >= ?4 AND installs * ?3 >= 2 * COALESCE(install_days, 0)
          ORDER BY installs DESC, props`,
       )
-      .bind(day, daysBefore(day, AVERAGE_OF_DAYS), AVERAGE_OF_DAYS),
+      .bind(day, daysBefore(day, AVERAGE_OF_DAYS), AVERAGE_OF_DAYS, RISING_FROM_INSTALLS),
     db.prepare("SELECT reason, count FROM rejections WHERE day = ?1 ORDER BY count DESC, reason").bind(day),
     db
       .prepare("SELECT install_id AS key, events FROM usage WHERE day = ?1 AND (install_id IN (?2, ?3) OR events >= ?4)")
@@ -124,12 +128,12 @@ export function renderDigest(d: Digest, t: Texts): { subject: string; text: stri
   ];
   const text = [
     ...section(
-      t.digest.crashes,
+      t.digest.crashes(daysBefore(d.day, 1), d.day),
       d.crashes.map((c) => `${t.events[c.name] ?? c.name} · ${values(c.props)}: ${t.digest.times(c.count, c.installs)}`),
     ),
     ...section(
       t.digest.errors,
-      d.errors.map((e) => `${values(e.props)}: ${t.digest.rising(e.installs, e.average.toFixed(1))}`),
+      d.errors.map((e) => `${errorName(e.props, t)} · ${placeName(e.props.place, t)}: ${t.digest.rising(e.installs, e.average)}`),
     ),
     ...section(t.losses.title, d.losses.map((l) => `${t.losses.reasons[l.reason] ?? l.reason}: ${l.count}`)),
     ...section(t.digest.limits, limits),
