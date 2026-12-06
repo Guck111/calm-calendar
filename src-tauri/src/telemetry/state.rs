@@ -13,6 +13,8 @@ const CRASH_FILE: &str = "telemetry-crash.json";
 const MAX_QUEUE: usize = 200;
 /// the server refuses longer batches
 const MAX_BATCH: usize = 50;
+/// what the events of one batch may weigh as JSON: the server takes up to 16 KB with the install id around them
+const MAX_BATCH_BYTES: usize = 12 * 1024;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// An error or a crash whose event has left goes again at most this often: a count raised meanwhile waits
@@ -117,8 +119,14 @@ impl State {
         self.queue.drain(..extra);
     }
 
+    /// The oldest events, as many as fit in one request; the first goes even alone
     pub(super) fn batch(&self) -> &[Event] {
-        self.queue.get(..self.queue.len().min(MAX_BATCH)).unwrap_or_default()
+        let mut bytes = 0usize;
+        let fit = self.queue.iter().take(MAX_BATCH).take_while(|event| {
+            bytes = bytes.saturating_add(serde_json::to_vec(event).map_or(usize::MAX, |json| json.len()));
+            bytes <= MAX_BATCH_BYTES
+        });
+        self.queue.get(..fit.count().max(1).min(self.queue.len())).unwrap_or_default()
     }
 
     /// What goes next: the queue batch by batch while counting is on, only the farewell once it is off
@@ -616,6 +624,39 @@ mod tests {
         }
         let body: serde_json::Value = serde_json::from_slice(&state.body(state.batch()).unwrap()).unwrap();
         assert_eq!(body["events"].as_array().unwrap().len(), MAX_BATCH);
+    }
+
+    /// The largest body the server takes, from analytics/src/index.ts
+    fn server_body_limit() -> usize {
+        let line = include_str!("../../../analytics/src/index.ts").lines().find(|line| line.starts_with("const MAX_BODY_BYTES = ")).unwrap();
+        let product = line.trim_start_matches("const MAX_BODY_BYTES = ").trim_end_matches(';');
+        product.split(" * ").map(|factor| factor.parse::<usize>().unwrap()).product()
+    }
+
+    #[test]
+    fn a_batch_of_the_longest_events_still_fits_what_the_server_takes() {
+        let longest_place = format!("{}-9999.9999.9999/src{}.rs:999999", "a".repeat(64), format!("/{}", "b".repeat(64)).repeat(8));
+        let mut state = fresh();
+        for at in 0..60 {
+            state.push(crash(&longest_place, at));
+        }
+        let batch = state.batch();
+        assert!(!batch.is_empty());
+        assert!(state.body(batch).unwrap().len() <= server_body_limit());
+    }
+
+    #[test]
+    fn a_batch_takes_as_many_events_as_fit_and_the_rest_go_next() {
+        let place = format!("src{}.rs:1", format!("/{}", "c".repeat(64)).repeat(4));
+        let size = serde_json::to_vec(&crash(&place, 1_000)).unwrap().len();
+        let mut state = fresh();
+        for at in 1_000..1_060 {
+            state.push(crash(&place, at));
+        }
+        assert_eq!(state.batch().len(), MAX_BATCH_BYTES / size);
+        let first = state.batch().to_vec();
+        state.sent(&first);
+        assert_eq!(state.batch().first().map(|event| event.at), Some(1_000 + i64::try_from(first.len()).unwrap()));
     }
 
     fn crash(place: &str, at: i64) -> Event {
