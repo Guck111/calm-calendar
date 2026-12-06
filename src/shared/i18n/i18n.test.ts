@@ -116,3 +116,25 @@ describe("Russian", () => {
     expect(plain(viewTitle("week", new Date(2026, 10, 30)))).toBe("30 ноября – 6 декабря 2026");
   });
 });
+
+describe("wording", () => {
+  const texts = (o: object): string[] =>
+    Object.values(o).flatMap((v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? texts(v) : []));
+
+  it("ja keeps a space between a Latin word and Japanese text", () => {
+    const glued = /[A-Za-z][぀-ヿ一-鿿]|[぀-ヿ一-鿿][A-Za-z]/;
+    expect(texts(dictOf("ja")).filter((text) => glued.test(text))).toEqual([]);
+  });
+
+  it("ar lists what the Telegram channel posts without the article", () => {
+    expect(dictOf("ar").settings.telegramText).toBe("إصدارات جديدة ونصائح قصيرة. يمكنك مراسلتنا هناك أيضًا.");
+  });
+
+  it.each([
+    ["hi", "सुझाव"],
+    ["bn", "পরামর্শ"],
+  ] as const)("%s does not call the tips of the Telegram channel by its word for a suggestion", (l, suggestion) => {
+    expect(dictOf(l).settings.feedbackKinds.idea).toBe(suggestion);
+    expect(dictOf(l).settings.telegramText).not.toContain(suggestion);
+  });
+});

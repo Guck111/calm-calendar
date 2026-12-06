@@ -342,7 +342,7 @@ export const ar: Dict = {
     feedbackLong: "النص طويل، لذلك تم نسخه: الصقه في الرسالة (Ctrl+V).",
     feedbackPaste: "(الصق النص المنسوخ هنا: Ctrl+V)",
     telegram: "قناة Telegram",
-    telegramText: "الإصدارات الجديدة ونصائح قصيرة. يمكنك مراسلتنا هناك أيضًا.",
+    telegramText: "إصدارات جديدة ونصائح قصيرة. يمكنك مراسلتنا هناك أيضًا.",
     telegramOpen: "فتح القناة",
     onTop: "إبقاء الأداة فوق النوافذ",
     onTopText: "وإلا فستغطيها النوافذ الأخرى.",

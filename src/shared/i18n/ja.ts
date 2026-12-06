@@ -313,7 +313,7 @@ export const ja: Dict = {
     feedbackCopied: (email: string) => `コピーしました。${email} 宛てに送信してください`,
     feedbackLong: "テキストが長いためコピーしました。メールに貼り付けてください（Ctrl+V）。",
     feedbackPaste: "（コピーしたテキストをここに貼り付け: Ctrl+V）",
-    telegram: "Telegramチャンネル",
+    telegram: "Telegram チャンネル",
     telegramText: "新しいバージョンや使い方のヒントをお知らせします。チャンネルからメッセージを送ることもできます。",
     telegramOpen: "チャンネルを開く",
     onTop: "ウィジェットを常に手前に表示",

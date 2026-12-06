@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### New
 
-- **Telegram channel**: new versions and short tips are posted at https://t.me/calmcalendar, and you can write to us there too. "Open the channel" in Settings → Help takes you to it, and so does the link at the bottom of the website.
+- **Telegram channel**: new versions and short tips are posted in our Telegram channel, and you can write to us there too. "Open the channel" in Settings → Help takes you to it, and so does the "Telegram" link at the bottom of every page of the website.
 
 ### Changed
 
