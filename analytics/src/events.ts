@@ -44,7 +44,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
     ],
     count: matching(String.raw`[1-9][0-9]{0,5}`),
     cause: [
-      "dns", "connect_refused", "connect_timeout", "reset", "tls_cert", "tls", "proxy", "timeout", "body", "os_2", "os_3",
+      "dns", "connect_refused", "connect_timeout", "unreachable", "reset", "tls_cert", "tls", "proxy", "timeout", "body", "bad_response", "os_2", "os_3",
       "os_5", "os_32", "os_33", "os_112", "os_183", "os_1224", "os_1450", "os_other", "no_entry", "no_storage_access",
       "platform", "bad_encoding", "other", "none",
     ],
