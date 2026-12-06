@@ -125,18 +125,19 @@ impl State {
         }
     }
 
-    /// The switch was turned on. That answers the notice after an update too, and a farewell not sent yet stays
+    /// The switch was turned on. That answers the notice after an update too, and takes back a farewell not sent yet
     pub(super) fn turned_on(&mut self) {
         self.told();
         self.farewell = None;
     }
 
     /// The switch was turned off. That answers the notice after an update too. Nothing waits to be sent any more but
-    /// the farewell; the install id stays for the day it is turned on again
+    /// the farewell, and turning it off once more keeps one not sent yet; the install id stays for the day it is turned
+    /// on again
     pub(super) fn turned_off(&mut self, farewell: Option<Event>) {
         self.told();
         self.queue.clear();
-        self.farewell = farewell;
+        self.farewell = farewell.or(self.farewell.take());
     }
 
     /// The notice after an update was answered: from now on the switch in Settings decides
@@ -521,6 +522,14 @@ mod tests {
         config::write_json(&dir, FILE, &state).unwrap();
         let (again, _) = load(&dir).unwrap();
         assert_eq!(again.next_batch(false), [event("stats_off", 2)]);
+    }
+
+    #[test]
+    fn turning_statistics_off_once_more_keeps_the_farewell_that_has_not_left() {
+        let mut state = fresh();
+        state.turned_off(Some(event("stats_off", 2)));
+        state.turned_off(None);
+        assert_eq!(state.next_batch(false), [event("stats_off", 2)]);
     }
 
     #[test]
