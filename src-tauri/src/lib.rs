@@ -370,7 +370,7 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
     })();
     match &chosen {
         Ok(_) => log::info!("{what}: chosen"),
-        Err(e) => failed(&app, telemetry::Op::ReminderSound, &what, e),
+        Err(e) => failed(&app, telemetry::Op::SoundChoose, &what, e),
     }
     let (name, settings) = chosen?;
     sound::preview(&app, &settings);
