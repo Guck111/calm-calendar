@@ -363,7 +363,7 @@ describe("dashboard page", () => {
     const stats = await loadStats(env.DB, TODAY);
     stats.limits = { events: 12, installs: 3 };
     const calm = cells(renderDashboard(stats, "en"));
-    expect(calm).toContain("Events received (including left out) 12 of 15,000");
+    expect(calm).toContain("Events received (including left out) 12 of 12,500");
     expect(calm).toContain("Installs seen 3 of 2,000");
     expect(calm).not.toContain("A limit is reached");
     stats.limits = { events: LIMITS.dayEvents, installs: 3 };
@@ -378,7 +378,7 @@ describe("dashboard page", () => {
     const stats = await loadStats(env.DB, TODAY);
     stats.limits = { events: LIMITS.dayEvents, installs: 3 };
     const text = cells(renderDashboard(stats, "ru"));
-    expect(text).toContain("Событий пришло (с отброшенными) 15 000 из 15 000");
+    expect(text).toContain("Событий пришло (с отброшенными) 12 500 из 12 500");
     expect(text).toContain("Установок за день 3 из 2 000");
     expect(text).toContain("Потолок достигнут");
   });

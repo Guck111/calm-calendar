@@ -47,10 +47,21 @@ beforeEach(async () => {
   await env.DB.batch([env.DB.prepare("DELETE FROM events"), env.DB.prepare("DELETE FROM usage")]);
 });
 
+const INDEXES_ON_EVENTS = /CREATE (UNIQUE )?INDEX (IF NOT EXISTS )?\w+ ON events\b|UNIQUE \(install_id, name, at\)/g;
+
 describe("daily limits", () => {
+  it("find every form of an index on events in the migrations", () => {
+    const forms = ["CREATE INDEX a ON events (day)", "CREATE UNIQUE INDEX b ON events (at)", "CREATE INDEX IF NOT EXISTS c ON events (name)", "CREATE UNIQUE INDEX IF NOT EXISTS d ON events (os)", "UNIQUE (install_id, name, at)"];
+    expect(forms.join("\n").match(INDEXES_ON_EVENTS)).toHaveLength(forms.length);
+    expect("CREATE INDEX e ON events_old (day)".match(INDEXES_ON_EVENTS)).toBeNull();
+  });
+
   it("fit the free plan of the database even when every batch carries one event", () => {
-    // an event is three written rows (the table and its two indexes), a batch up to three counter rows
-    expect(LIMITS.dayEvents * 6).toBeLessThanOrEqual(100_000);
+    // an event is a written row of the table and one of each of its indexes, a batch up to three counter rows
+    const migrations = Object.values(import.meta.glob<string>("../migrations/*.sql", { query: "?raw", import: "default", eager: true }));
+    const indexes = migrations.join("\n").match(INDEXES_ON_EVENTS) ?? [];
+    expect(indexes.length).toBeGreaterThanOrEqual(2);
+    expect(LIMITS.dayEvents * (1 + indexes.length + 3)).toBeLessThanOrEqual(100_000);
     expect(LIMITS.installEvents).toBeGreaterThanOrEqual(200);
   });
 

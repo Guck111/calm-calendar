@@ -1,4 +1,5 @@
 import { hasAccess } from "./access";
+import { checkAlerts, forgetOldAlerts } from "./alerts";
 import { renderDashboard } from "./dashboard";
 import { sendDigest } from "./digest";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
@@ -11,6 +12,8 @@ import { parseLang } from "./texts";
 const MAX_BODY_BYTES = 16 * 1024;
 const COUNTRY = /^[A-Z]{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** the urgent alerts; the other trigger is the daily run */
+const ALERTS_CRON = "*/10 * * * *";
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
@@ -132,12 +135,14 @@ export default {
   },
 
   async scheduled(controller, env): Promise<void> {
+    if (controller.cron === ALERTS_CRON) return checkAlerts(env, controller.scheduledTime);
     const yesterday = utcDay(controller.scheduledTime - DAY_MS);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM events WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
       env.DB.prepare("DELETE FROM rejections WHERE day < ?").bind(retentionCutoff(controller.scheduledTime)),
       // the counters of the daily limits are of no use after their day
       env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(yesterday),
+      ...forgetOldAlerts(env.DB, controller.scheduledTime),
     ]);
     try {
       await sendDigest(env, yesterday);

@@ -65,6 +65,16 @@ export interface Texts {
     rising: (installs: number, average: number) => string;
     of: (used: number, limit: number) => string;
   };
+  /** urgent alerts: the subjects, then the lines */
+  alerts: {
+    newCrash: string;
+    newError: string;
+    risingError: string;
+    signIn: string;
+    installs: (installs: number) => string;
+    rising: (installs: number, average: number) => string;
+    signInFailed: (hours: number, installs: number) => string;
+  };
   /** event code → name */
   events: Record<string, string>;
   /** event code → value of its prop → name */
@@ -213,6 +223,15 @@ const ru: Texts = {
     times: (count, installs) => `случаев: ${count}, установок: ${installs}`,
     rising: (installs, average) => `установок: ${installs}, в среднем в день за неделю до того: ${average.toFixed(1).replace(".", ",")}`,
     of: (used, limit) => `${used} из ${limit}`,
+  },
+  alerts: {
+    newCrash: "Calm Calendar: новое падение",
+    newError: "Calm Calendar: новая ошибка у нескольких установок",
+    risingError: "Calm Calendar: ошибка резко участилась",
+    signIn: "Calm Calendar: вход не работает",
+    installs: (installs) => `установок: ${installs}`,
+    rising: (installs, average) => `установок сегодня: ${installs}, обычно в день: ${average.toFixed(1).replace(".", ",")}`,
+    signInFailed: (hours, installs) => `За ${hours} часов не смогли войти установок: ${installs}, не вошла ни одна`,
   },
   events: {
     app_started: "Приложение работало (раз в день)",
@@ -441,6 +460,15 @@ const en: Texts = {
     times: (count, installs) => `${count} times, ${installs} installs`,
     rising: (installs, average) => `${installs} installs, ${average.toFixed(1)} a day over the week before`,
     of: (used, limit) => `${used} of ${limit}`,
+  },
+  alerts: {
+    newCrash: "Calm Calendar: a new crash",
+    newError: "Calm Calendar: a new error on several installs",
+    risingError: "Calm Calendar: an error suddenly rose",
+    signIn: "Calm Calendar: signing in is broken",
+    installs: (installs) => `${installs} installs`,
+    rising: (installs, average) => `${installs} installs today, usually ${average.toFixed(1)} a day`,
+    signInFailed: (hours, installs) => `In ${hours} hours ${installs} installs failed to sign in and none succeeded`,
   },
   events: {
     app_started: "App was running (once a day)",

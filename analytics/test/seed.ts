@@ -6,6 +6,8 @@ export interface Seed {
   install: string;
   name: string;
   day: string;
+  /** the time on the device; noon of the day when left out */
+  at?: number;
   props?: Record<string, string>;
   version?: string;
   lang?: string;
@@ -26,7 +28,7 @@ export async function seed(events: Seed[]): Promise<void> {
         e.install,
         e.name,
         e.day,
-        Date.parse(`${e.day}T12:00:00Z`) + counter++,
+        e.at ?? Date.parse(`${e.day}T12:00:00Z`) + counter++,
         e.version ?? "0.16.0",
         e.lang ?? "en",
         e.os ?? "10.0.26100",

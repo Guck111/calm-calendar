@@ -29,6 +29,7 @@
   // Email Sending. Email Routing stays off: it would take over the MX records of the mail at Zoho
   "send_email": [{ "name": "EMAIL" }],
 
-  // once a day: events older than 13 months are deleted, and the digest of the day before is mailed
-  "triggers": { "crons": ["17 3 * * *"] }
+  // once a day: events older than 13 months are deleted, and the digest of the day before is mailed;
+  // every 10 minutes: the urgent alerts (src/alerts.ts)
+  "triggers": { "crons": ["17 3 * * *", "*/10 * * * *"] }
 }

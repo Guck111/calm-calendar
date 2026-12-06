@@ -1,7 +1,8 @@
 // The daily digest by email: what needs a look from the day before, in totals only, never an install id.
 // A quiet day sends nothing.
 import { ALL_EVENTS, INSTALLS, LIMITS } from "./limits";
-import { type ErrorSignature, errorName, placeName } from "./names";
+import { type ErrorSignature, errorLine, values } from "./names";
+import { DASHBOARD, owner } from "./notify";
 import { type Texts, TEXTS } from "./texts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -11,8 +12,6 @@ const AVERAGE_OF_DAYS = 7;
 /** an error on fewer installs is left to the dashboard, or one computer would send the mail almost every day */
 const RISING_FROM_INSTALLS = 2;
 const NEAR_LIMIT = 0.8;
-const FROM = { email: "stats@calmcalendar.co.uk", name: "Calm Calendar" };
-const DASHBOARD = "https://stats.calmcalendar.co.uk/dashboard";
 
 export interface NewCrash {
   name: string;
@@ -117,12 +116,6 @@ export const isQuiet = (d: Digest): boolean =>
   !d.limits.installsNearShare &&
   !d.statsOff.length;
 
-const values = (props: Record<string, string>) => Object.values(props).join(" · ");
-
-/** what failed, and the place in our sources when there is one */
-const errorLine = (e: ErrorSignature, t: Texts) =>
-  e.place === undefined || e.place === "none" ? errorName(e, t) : `${errorName(e, t)} · ${placeName(e.place, t)}`;
-
 export function renderDigest(d: Digest, t: Texts): { subject: string; text: string } {
   const section = (title: string, lines: string[]) => (lines.length ? [title, ...lines.map((line) => `- ${line}`), ""] : []);
   const limits = [
@@ -149,9 +142,9 @@ export function renderDigest(d: Digest, t: Texts): { subject: string; text: stri
 
 /** The digest of the day before, to the owner's address. Without the mail binding or the address nothing is sent */
 export async function sendDigest(env: Env, day: string): Promise<void> {
-  if (!env.EMAIL || !env.DIGEST_TO) return;
+  const notify = owner(env);
+  if (!notify) return;
   const digest = await loadDigest(env.DB, day);
   if (isQuiet(digest)) return;
-  const { subject, text } = renderDigest(digest, TEXTS.ru);
-  await env.EMAIL.send({ from: FROM, to: env.DIGEST_TO, subject, text });
+  await notify(renderDigest(digest, TEXTS.ru));
 }
