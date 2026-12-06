@@ -32,9 +32,9 @@ describe("website home page", () => {
 });
 
 describe("website: Telegram channel", () => {
-  const LINK = `<li><a href="https://t.me/+AzNjU-ryRyEzZmIy">Telegram</a></li>`;
+  const LINK = `<li><a href="https://t.me/calmcalendar">Telegram</a></li>`;
 
-  it.each(LANGS)("%s: the footer of the home page, the policy and the terms links to it by the invite link for the website", (lang) => {
+  it.each(LANGS)("%s: the footer of the home page, the policy and the terms links to its open address, where the posts read without Telegram", (lang) => {
     for (const name of ["index.html", "privacy.html", "terms.html"]) expect(pageOf(lang, name)).toContain(LINK);
   });
 
