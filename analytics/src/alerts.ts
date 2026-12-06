@@ -2,7 +2,7 @@
 // is told once (a rise of an error and a broken sign-in once a UTC day). Totals only, never an install id.
 // Every check reads only the latest events of a few names (index events_name_day): what was seen before is kept in
 // the signatures table.
-import { type ErrorSignature, errorLine, values } from "./names";
+import { crashLine, type ErrorSignature, errorLine } from "./names";
 import { DASHBOARD, type Message, owner } from "./notify";
 import { type Texts, TEXTS } from "./texts";
 
@@ -107,11 +107,11 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
          SELECT signature, example, installs, COALESCE(install_days, 0) AS install_days
          FROM that_day LEFT JOIN week USING (signature)
          WHERE installs * ?4 >= ?5 * COALESCE(install_days, 0)
-           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND first_day < ?1)
+           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND first_day < ?1 AND last_day >= ?6)
            AND NOT EXISTS (SELECT 1 FROM alerts WHERE key = 'rising ' || ?1 || ' ' || that_day.signature)
          ORDER BY installs DESC, signature`,
       )
-      .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES),
+      .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES, knownFrom),
     db
       .prepare(
         `SELECT (SELECT COUNT(DISTINCT e.install_id) FROM events AS e WHERE ${signInFailed}) AS failed,
@@ -159,7 +159,7 @@ export function renderAlert(p: Problem, t: Texts): Message {
   switch (p.kind) {
     case "crash":
       return message(t.alerts.newCrash, [
-        `${t.events[p.seen.name] ?? p.seen.name} · ${values(p.props)}: ${t.digest.times(p.count, p.installs)}`,
+        `${crashLine(p.seen.name, p.props, t)}: ${t.digest.times(p.count, p.installs)}`,
         "",
         t.alerts.crashKnown,
       ]);

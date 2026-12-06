@@ -64,10 +64,21 @@ pub fn without_account(list: Vec<Account>, email: &str) -> Vec<Account> {
     list.into_iter().filter(|a| !a.email.eq_ignore_ascii_case(email)).collect()
 }
 
+/// Where the app keeps its settings
+pub(crate) trait ConfigHome {
+    fn config_home(&self) -> tauri::Result<PathBuf>;
+}
+
+impl ConfigHome for AppHandle {
+    fn config_home(&self) -> tauri::Result<PathBuf> {
+        self.path().app_config_dir()
+    }
+}
+
 /// A failure here and in write_json tells the line that asked for the file, so the statistics tell the files apart
 #[track_caller]
-pub(crate) fn config_dir(app: &AppHandle) -> Result<PathBuf> {
-    existing_dir(app.path().app_config_dir())
+pub(crate) fn config_dir(app: &impl ConfigHome) -> Result<PathBuf> {
+    existing_dir(app.config_home())
 }
 
 #[track_caller]
@@ -572,6 +583,22 @@ mod tests {
         let not_made = existing_dir(Ok(dir.join("file").join("inside"))).unwrap_err();
         let not_made_again = existing_dir(Ok(dir.join("file").join("inside"))).unwrap_err();
         assert_ne!(line(&not_made), line(&not_made_again));
+    }
+
+    struct NoHome;
+
+    impl ConfigHome for NoHome {
+        fn config_home(&self) -> tauri::Result<PathBuf> {
+            Err(tauri::Error::UnknownPath)
+        }
+    }
+
+    #[test]
+    fn each_ask_for_the_settings_folder_tells_its_own_place() {
+        let line = |error: Error| error.place().unwrap().line();
+        let first = config_dir(&NoHome).unwrap_err();
+        let second = config_dir(&NoHome).unwrap_err();
+        assert_ne!(line(first), line(second));
     }
 
     #[test]

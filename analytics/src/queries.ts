@@ -2,6 +2,7 @@ import { ALL_EVENTS, INSTALLS } from "./limits";
 
 const DAYS = 30;
 const WEEKS = 12;
+const VERSIONS_SHOWN = 12;
 const BREAKDOWNS = ["version", "lang", "country", "pkg", "os"] as const;
 
 export type Breakdown = (typeof BREAKDOWNS)[number];
@@ -229,7 +230,7 @@ const UPDATES = `
   SELECT r.version AS version, r.day AS released, COUNT(o.install_id) AS updated,
     GROUP_CONCAT(CAST(julianday(o.first_day) - julianday(r.day) AS INTEGER)) AS lags
   FROM released r LEFT JOIN ordered o ON o.version = r.version AND o.step > 1
-  GROUP BY r.version, r.day ORDER BY r.day DESC, r.version DESC LIMIT 12`;
+  GROUP BY r.version, r.day`;
 
 const LEGACY = `
   SELECT COUNT(DISTINCT install_id) AS installs FROM events
@@ -372,7 +373,11 @@ export async function loadStats(db: D1Database, today: string): Promise<Stats> {
     limits: { events: usedBy(ALL_EVENTS), installs: usedBy(INSTALLS) },
     legacy: Number(legacy[0]?.installs ?? 0),
     stability: stable.map(stability).sort((a, b) => byVersion(b.version, a.version)),
-    updates: updates.map(update).sort((a, b) => b.released.localeCompare(a.released) || byVersion(b.version, a.version)),
+    // SQL compares versions as text, so they are put in order and cut here
+    updates: updates
+      .map(update)
+      .sort((a, b) => b.released.localeCompare(a.released) || byVersion(b.version, a.version))
+      .slice(0, VERSIONS_SHOWN),
     statsOff: statsOff.map((r) => ({ where: String(r.place), step: String(r.step), installs: Number(r.installs) })),
     losses: losses.map((r) => ({ reason: String(r.reason), count: Number(r.count), days: Number(r.days) })),
   };

@@ -1,13 +1,13 @@
 import { createScheduledController, env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findProblems } from "../src/alerts";
-import worker from "../src/index";
+import worker, { ALERTS_CRON } from "../src/index";
+import wrangler from "../wrangler.jsonc?raw";
 import { seed, TODAY } from "./seed";
 
 const YESTERDAY = "2026-11-29";
 const NOW = Date.parse(`${TODAY}T14:00:00Z`);
 const HOUR = 60 * 60 * 1000;
-const EVERY_TEN_MINUTES = "*/10 * * * *";
 const DAILY = "17 3 * * *";
 
 const panic = (place: string, count = "1") => ({ place, count });
@@ -19,7 +19,7 @@ const googleFailure = { op: "events_list", kind: "google_error", status: "503", 
 const send = vi.fn(async (_message: EmailMessageBuilder) => ({ messageId: "1" }));
 const withMail = (extra: Partial<Env> = {}) => ({ ...env, EMAIL: { send } as unknown as SendEmail, DIGEST_TO: "owner@example.com", ...extra });
 const check = (at = NOW, extra: Partial<Env> = {}) =>
-  worker.scheduled(createScheduledController({ scheduledTime: at, cron: EVERY_TEN_MINUTES }), withMail(extra));
+  worker.scheduled(createScheduledController({ scheduledTime: at, cron: ALERTS_CRON }), withMail(extra));
 const subjects = () => send.mock.calls.map(([message]) => message.subject);
 const texts = () => send.mock.calls.map(([message]) => message.text).join("\n");
 
@@ -38,6 +38,11 @@ beforeEach(async () => {
 });
 
 describe("urgent alerts", () => {
+  it("run on the trigger wrangler.jsonc sets for them, beside the daily run", () => {
+    const crons: string[] = JSON.parse(/"crons":\s*(\[[^\]]*\])/.exec(wrangler)?.[1] ?? "[]");
+    expect([...crons].sort()).toEqual([ALERTS_CRON, DAILY].sort());
+  });
+
   it("tell at once about a crash not seen in the 30 days before, once", async () => {
     await seed([
       { install: "install-a", name: "panic", day: TODAY, props: panic("src/sync.rs:214", "3") },
@@ -51,6 +56,18 @@ describe("urgent alerts", () => {
     expect(texts()).not.toContain("install-");
     await check(NOW + 10 * 60 * 1000);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("tell about a crash again when its mark could not be written after the message went", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const unwritable = { bind: () => ({ run: () => Promise.reject(new Error("D1 is busy")) }) };
+    const DB = new Proxy(env.DB, {
+      get: (db, key) => (key === "prepare" ? (sql: string) => (sql.startsWith("INSERT INTO signatures") ? unwritable : db.prepare(sql)) : Reflect.get(db, key).bind(db)),
+    });
+    await seed([{ install: "A", name: "panic", day: TODAY, props: panic("src/sync.rs:214") }]);
+    await check(NOW, { DB });
+    await check(NOW + 10 * 60 * 1000);
+    expect(subjects()).toEqual(["Calm Calendar: новое падение", "Calm Calendar: новое падение"]);
   });
 
   it("tell about two new crashes in one check apart, each with its own place and counts", async () => {
@@ -70,6 +87,7 @@ describe("urgent alerts", () => {
     await seed([{ install: "A", name: "window_error", day: "2026-11-25", props: windowError("none") }]);
     await check();
     expect(subjects()).toEqual(["Calm Calendar: новое падение"]);
+    expect(texts()).toContain("Ошибка окна · Главное окно · TypeError: случаев: 1, установок: 1");
   });
 
   it("keep quiet about a crash seen in the 30 days before, and tell again about one seen only earlier", async () => {
@@ -168,6 +186,13 @@ describe("urgent alerts", () => {
     await check();
     expect(subjects()).toEqual(["Calm Calendar: ошибка резко участилась"]);
     expect(texts()).toContain("установок сегодня: 3, обычно в день: 0,0");
+  });
+
+  it("tell about an error last seen before the 30 days as new, not as rising, before the clean-up forgets it", async () => {
+    await known("error", sameFailure, "2026-10-20", "2026-10-01");
+    await seed(["A", "B", "C"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
+    await check(Date.parse(`${TODAY}T01:00:00Z`));
+    expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
   });
 
   it("leave an error on fewer than three installs today to the daily digest", async () => {

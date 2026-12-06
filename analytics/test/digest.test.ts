@@ -155,7 +155,11 @@ describe("the daily digest", () => {
     const { subject, text } = renderDigest(
       {
         day: YESTERDAY,
-        crashes: [{ name: "panic", props: { place: "src/sync.rs:214" }, count: 5, installs: 2 }],
+        crashes: [
+          { name: "panic", props: { place: "src/sync.rs:214" }, count: 5, installs: 2 },
+          { name: "panic", props: { place: "other" }, count: 1, installs: 1 },
+          { name: "window_error", props: { type: "other", window: "quick", frames: "index-AAA.js:1:10" }, count: 1, installs: 1 },
+        ],
         errors: [{ props: failure("reset"), installs: 2, average: 1 / 7 }],
         losses: [{ reason: "props", count: 4 }],
         limits: { dayEvents: 12_000, dayInstalls: 900, installsNearShare: 1 },
@@ -166,6 +170,8 @@ describe("the daily digest", () => {
     expect(subject).toBe("Calm Calendar: статистика за 2026-11-29");
     expect(text).toContain("Новые падения за 2026-11-28 и 2026-11-29");
     expect(text).toContain("Падение Rust · src/sync.rs:214: случаев: 5, установок: 2");
+    expect(text).toContain("Падение Rust · место неизвестно: случаев: 1, установок: 1");
+    expect(text).toContain("Ошибка окна · Быстрое создание · другой тип: случаев: 1, установок: 1");
     expect(text).toContain("Загрузка событий: нет связи, reset · src/google.rs:138: установок: 2, в среднем в день за неделю до того: 0,1");
     expect(text).toContain("значение не из списка: 4");
     expect(text).toContain(`Событий пришло (с отброшенными): 12000 из ${LIMITS.dayEvents}`);

@@ -6,6 +6,11 @@ declare namespace Cloudflare {
   }
 }
 
+declare module "*.jsonc?raw" {
+  const text: string;
+  export default text;
+}
+
 declare module "*.sql?raw" {
   const text: string;
   export default text;

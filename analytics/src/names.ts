@@ -11,7 +11,13 @@ export function errorName(e: ErrorSignature, t: Texts): string {
   return `${name(e.op)}: ${[name(e.kind), status, reason, cause].filter(Boolean).join(", ")}`;
 }
 
-export const values = (props: Record<string, string>) => Object.values(props).join(" · ");
+/** a crash in a message: where it happened, in the dashboard words, without the frames the dashboard decodes */
+export function crashLine(name: string, props: Record<string, string>, t: Texts): string {
+  const what = t.events[name] ?? name;
+  if (name === "panic") return `${what} · ${placeName(props.place, t)}`;
+  const type = props.type === "other" ? t.crashes.otherType : props.type;
+  return `${what} · ${t.details.window_error?.[props.window] ?? props.window} · ${type}`;
+}
 
 /** what failed, and the place in our sources when there is one */
 export const errorLine = (e: ErrorSignature, t: Texts) =>
