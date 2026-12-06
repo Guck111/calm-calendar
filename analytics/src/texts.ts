@@ -1,5 +1,7 @@
 // Texts of the dashboard, in Russian (the default: its reader is Russian-speaking) and in English.
 // The database keeps short codes such as app_started; the page shows these names instead.
+import type { Rejection } from "./events";
+import type { Refusal } from "./rejections";
 
 export type Lang = "ru" | "en";
 
@@ -51,7 +53,7 @@ export interface Texts {
   };
   updates: { title: string; note: string; version: string; released: string; updated: string; median: string };
   statsOff: { title: string; note: string; where: string; step: string; nothing: string };
-  losses: { title: string; note: string; reason: string; days: string; reasons: Record<string, string> };
+  losses: { title: string; note: string; reason: string; days: string; reasons: Record<Rejection | Refusal, string> };
   allEvents: { title: string; column: string };
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
   digest: {
@@ -556,6 +558,9 @@ const en: Texts = {
 };
 
 export const TEXTS: Record<Lang, Texts> = { ru, en };
+
+/** a reason the database keeps, by its name; an unknown one as it is */
+export const reasonName = (t: Texts, reason: string): string => (t.losses.reasons as Record<string, string | undefined>)[reason] ?? reason;
 
 /** Russian unless English is asked for by name */
 export function parseLang(value: string | null): Lang {

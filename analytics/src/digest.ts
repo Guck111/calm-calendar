@@ -3,7 +3,7 @@
 import { ALL_EVENTS, INSTALLS, LIMITS } from "./limits";
 import { type ErrorSignature, errorLine, values } from "./names";
 import { DASHBOARD, owner } from "./notify";
-import { type Texts, TEXTS } from "./texts";
+import { reasonName, type Texts, TEXTS } from "./texts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** a crash is new when nothing alike came in these days before the two days it is looked for in */
@@ -132,7 +132,7 @@ export function renderDigest(d: Digest, t: Texts): { subject: string; text: stri
       t.digest.errors,
       d.errors.map((e) => `${errorLine(e.props, t)}: ${t.digest.rising(e.installs, e.average)}`),
     ),
-    ...section(t.losses.title, d.losses.map((l) => `${t.losses.reasons[l.reason] ?? l.reason}: ${l.count}`)),
+    ...section(t.losses.title, d.losses.map((l) => `${reasonName(t, l.reason)}: ${l.count}`)),
     ...section(t.digest.limits, limits),
     ...section(t.digest.statsOff, d.statsOff.map((s) => `${t.details.stats_off?.[s.where] ?? s.where}: ${s.count}`)),
     DASHBOARD,

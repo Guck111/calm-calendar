@@ -1,7 +1,7 @@
 import type { Cohort, Count, CrashCount, EventCount, FunnelDay, Share, Stability, Stats } from "./queries";
 import { LIMITS } from "./limits";
 import { errorName, placeName } from "./names";
-import { type Lang, TEXTS, type Texts } from "./texts";
+import { type Lang, reasonName, TEXTS, type Texts } from "./texts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const WINDOWS_11_BUILD = 22000;
@@ -226,7 +226,7 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
   );
   const losses = card(
     t.losses.title,
-    table([t.losses.reason, t.times, t.losses.days], stats.losses.map((l) => [t.losses.reasons[l.reason] ?? l.reason, l.count, l.days])),
+    table([t.losses.reason, t.times, t.losses.days], stats.losses.map((l) => [reasonName(t, l.reason), l.count, l.days])),
     t.losses.note,
   );
 
