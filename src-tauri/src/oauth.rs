@@ -401,7 +401,7 @@ impl Auth {
         let Some((url, report)) = pending else { return Ok(()) };
         app.opener()
             .open_url(url, None::<&str>)
-            .map_err(|e| Error::Other(format!("Could not open the browser: {e}")))?;
+            .map_err(|e| Error::other(format!("Could not open the browser: {e}")))?;
         report(SignInStep::PageReopened);
         Ok(())
     }
@@ -474,7 +474,7 @@ impl Auth {
 
         app.opener()
             .open_url(auth_url.as_str(), None::<&str>)
-            .map_err(|e| Error::Other(format!("Could not open the browser: {e}")))?;
+            .map_err(|e| Error::other(format!("Could not open the browser: {e}")))?;
         report(SignInStep::BrowserOpened);
 
         let code = wait_or_cancel(
@@ -498,13 +498,13 @@ impl Auth {
         let refresh = tokens
             .refresh_token
             .clone()
-            .ok_or_else(|| Error::Other("Google did not return a refresh token".into()))?;
+            .ok_or_else(|| Error::other("Google did not return a refresh token".into()))?;
         // email is the account key: without it there's nothing to attach the token to
         let email = tokens
             .id_token
             .as_deref()
             .and_then(email_from_id_token)
-            .ok_or_else(|| Error::Other("Google did not return the account email".into()))?;
+            .ok_or_else(|| Error::other("Google did not return the account email".into()))?;
         keyring_entry(&self.keyring_service, &keyring_user(&email))?.set_password(&refresh)?;
 
         let accounts = config::with_account(

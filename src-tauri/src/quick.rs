@@ -30,9 +30,9 @@ pub fn register(app: &AppHandle, hotkey: Option<&str>) -> Result<()> {
     let _ = shortcuts.unregister_all();
     let Some(hotkey) = hotkey else { return Ok(()) };
     if !config::valid_hotkey(hotkey) {
-        return Err(Error::Other(format!("unknown shortcut {hotkey}")));
+        return Err(Error::other(format!("unknown shortcut {hotkey}")));
     }
-    shortcuts.register(hotkey).map_err(|e| Error::Other(format!("shortcut {hotkey}: {e}")))
+    shortcuts.register(hotkey).map_err(|e| Error::other(format!("shortcut {hotkey}: {e}")))
 }
 
 /// At startup: the hotkey from settings. Taken by another program — the first free one from the list,

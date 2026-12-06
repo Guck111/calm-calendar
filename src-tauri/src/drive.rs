@@ -53,7 +53,7 @@ pub async fn upload(http: &reqwest::Client, token: &str, path: &Path) -> Result<
 async fn upload_to(http: &reqwest::Client, base: &str, token: &str, path: &Path, max_bytes: u64) -> Result<Uploaded> {
     let meta = std::fs::metadata(path)?;
     if !meta.is_file() {
-        return Err(Error::Other("Not a file".into()));
+        return Err(Error::other("Not a file".into()));
     }
     if meta.len() > max_bytes {
         return Err(Error::FileTooLarge);
@@ -61,7 +61,7 @@ async fn upload_to(http: &reqwest::Client, base: &str, token: &str, path: &Path,
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .ok_or_else(|| Error::Other("The file has no name".into()))?;
+        .ok_or_else(|| Error::other("The file has no name".into()))?;
 
     let session = http
         .post(format!("{base}/upload/drive/v3/files"))
@@ -79,16 +79,16 @@ async fn upload_to(http: &reqwest::Client, base: &str, token: &str, path: &Path,
         .get(reqwest::header::LOCATION)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned)
-        .ok_or_else(|| Error::Other("Google Drive did not return an upload address".into()))?;
+        .ok_or_else(|| Error::other("Google Drive did not return an upload address".into()))?;
     // the bytes go only where the first request went
     if !location.starts_with(&format!("{base}/")) {
-        return Err(Error::Other("Google Drive returned a foreign upload address".into()));
+        return Err(Error::other("Google Drive returned a foreign upload address".into()));
     }
 
     let file = path.to_owned();
     let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(file))
         .await
-        .map_err(|e| Error::Other(e.to_string()))??;
+        .map_err(|e| Error::other(e.to_string()))??;
     let saved = http.put(location).bearer_auth(token).body(bytes).send().await?;
     if !saved.status().is_success() {
         return Err(google_error(saved).await);
@@ -217,7 +217,7 @@ mod tests {
         let path = temp_file("a.txt", b"hello");
         let server = serve(listener, vec![response("200 OK", &[("Location", "http://evil.example/upload".into())], "")]);
         let result = upload_to(&reqwest::Client::new(), &base, "tok", &path, MAX_BYTES).await;
-        assert!(matches!(result, Err(Error::Other(_))), "{result:?}");
+        assert!(matches!(result, Err(Error::Other { .. })), "{result:?}");
         assert_eq!(server.await.unwrap().len(), 1);
     }
 

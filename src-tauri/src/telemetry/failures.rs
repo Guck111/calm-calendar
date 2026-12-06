@@ -28,9 +28,10 @@ pub(super) fn google_op(method: &str, path: &str) -> &'static str {
     }
 }
 
-/// The props of the error event: codes from fixed lists, never the text of the error.
-/// None — a failure that is part of normal use: the sign-in expired or the person cancelled
-pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static str, &'static str); 4]> {
+/// The props of the error event without its count: codes from fixed lists and the line of our code the failure came
+/// from, never the text of the error. None — a failure that is part of normal use: the sign-in expired or the person
+/// cancelled
+pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static str, String); 5]> {
     if matches!(error, Error::NotSignedIn | Error::Cancelled) {
         return None;
     }
@@ -40,12 +41,19 @@ pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static 
         }
         _ => ("none", "none"),
     };
-    Some([("op", op), ("kind", error.kind()), ("status", status), ("reason", reason)])
+    let place = error.place().map_or_else(|| "none".to_owned(), |at| source_place(at.file(), at.line()));
+    Some([
+        ("op", op.to_owned()),
+        ("kind", error.kind().to_owned()),
+        ("status", status.to_owned()),
+        ("reason", reason.to_owned()),
+        ("place", place),
+    ])
 }
 
-/// The file of a panic relative to its crate, and its line. A path outside our sources, crates.io and the standard
+/// The file of a panic or a failure relative to its crate, and its line. A path outside our sources, crates.io and the standard
 /// library could carry the name of a folder of the person: it goes as "other"
-pub(super) fn panic_place(file: &str, line: u32) -> String {
+pub(super) fn source_place(file: &str, line: u32) -> String {
     let file = file.replace('\\', "/");
     let relative = if file.starts_with("src/") {
         Some(file.as_str())
@@ -74,7 +82,7 @@ pub(super) fn sign_in_failure(error: &Error) -> &'static str {
         Error::Denied(_) => "denied",
         Error::MissingScope => "missing_scope",
         Error::Google { .. } => "google_error",
-        Error::Network(_) => "network",
+        Error::Network { .. } => "network",
         _ => "other",
     }
 }
@@ -82,6 +90,7 @@ pub(super) fn sign_in_failure(error: &Error) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::telemetry::borrowed;
     use crate::telemetry::catalog::{ERROR_OPS, Props, clean};
 
     #[test]
@@ -126,14 +135,14 @@ mod tests {
             (google(429, Some("RATE_LIMIT_EXCEEDED")), ["events_list", "google", "429", "RATE_LIMIT_EXCEEDED"]),
             (google(404, None), ["events_list", "google", "404", "none"]),
             (google(418, Some("me@gmail.com")), ["events_list", "google", "other", "other"]),
-            (Error::Network("dns error: me@gmail.com".into()), ["events_list", "network", "none", "none"]),
+            (Error::network("dns error: me@gmail.com".into()), ["events_list", "network", "none", "none"]),
             (Error::NoAccess, ["events_list", "no_access", "none", "none"]),
-            (Error::Other(r"C:\Users\Arseni\a.wav".into()), ["events_list", "other", "none", "none"]),
+            (Error::other(r"C:\Users\Arseni\a.wav".into()), ["events_list", "other", "none", "none"]),
         ];
         for (error, [op, kind, status, reason]) in cases {
             let props = error_props("events_list", &error).unwrap();
-            assert_eq!(props, [("op", op), ("kind", kind), ("status", status), ("reason", reason)], "{error:?}");
-            assert_eq!(clean("error", &props).map(|p| p.len()), Some(4), "{error:?}");
+            assert_eq!(borrowed(&props)[..4], [("op", op), ("kind", kind), ("status", status), ("reason", reason)], "{error:?}");
+            assert_eq!(clean("error", &borrowed(&props)).map(|p| p.len()), Some(5), "{error:?}");
         }
     }
 
@@ -147,19 +156,27 @@ mod tests {
             Error::NoAccess,
             Error::FileTooLarge,
             Error::UnsupportedFile,
-            Error::Network("x".into()),
-            Error::Other("x".into()),
+            Error::network("x".into()),
+            Error::other("x".into()),
         ] {
-            assert!(clean("error", &error_props("drive_upload", &error).unwrap()).is_some(), "{error:?}");
+            assert!(clean("error", &borrowed(&error_props("drive_upload", &error).unwrap())).is_some(), "{error:?}");
         }
         for status in [400, 401, 403, 404, 409, 410, 412, 413, 429, 500, 502, 503] {
             let error = Error::Google { status, message: String::new(), reason: None };
-            assert_eq!(error_props("reminder_sound", &error).unwrap()[2], ("status", status.to_string().as_str()));
+            assert_eq!(error_props("reminder_sound", &error).unwrap()[2], ("status", status.to_string()));
         }
         for reason in ERROR_REASONS {
             let error = Error::Google { status: 400, message: String::new(), reason: Some((*reason).into()) };
-            assert_eq!(error_props("file_share", &error).unwrap()[3], ("reason", *reason));
+            assert_eq!(error_props("file_share", &error).unwrap()[3], ("reason", (*reason).to_owned()));
         }
+    }
+
+    #[test]
+    fn an_error_goes_with_the_line_of_our_code_it_came_from() {
+        let line = line!() + 1;
+        let made = Error::other("C:\\Users\\Arseni\\a.wav".into());
+        assert_eq!(error_props("drive_upload", &made).unwrap()[4], ("place", format!("src/telemetry/failures.rs:{line}")));
+        assert_eq!(error_props("drive_upload", &Error::Timeout).unwrap()[4], ("place", "none".to_owned()));
     }
 
     #[test]
@@ -182,15 +199,15 @@ mod tests {
             ("", 1, "other"),
         ];
         for (file, line, place) in cases {
-            assert_eq!(panic_place(file, line), place, "{file}:{line}");
-            assert!(clean("panic", &[("place", &panic_place(file, line)), ("count", "1")]).is_some(), "{file}");
+            assert_eq!(source_place(file, line), place, "{file}:{line}");
+            assert!(clean("panic", &[("place", &source_place(file, line)), ("count", "1")]).is_some(), "{file}");
         }
     }
 
     #[test]
     fn a_panic_in_this_crate_is_placed_in_its_sources() {
         let here = std::panic::Location::caller();
-        assert_eq!(panic_place(here.file(), here.line()), format!("src/telemetry/failures.rs:{}", here.line()));
+        assert_eq!(source_place(here.file(), here.line()), format!("src/telemetry/failures.rs:{}", here.line()));
     }
 
     #[test]
@@ -219,9 +236,9 @@ mod tests {
             (Error::Denied("access_denied".into()), "denied"),
             (Error::MissingScope, "missing_scope"),
             (Error::Google { status: 400, message: "me@gmail.com is not allowed".into(), reason: None }, "google_error"),
-            (Error::Network("dns".into()), "network"),
+            (Error::network("dns".into()), "network"),
             (Error::NotConfigured, "other"),
-            (Error::Other("Google did not return a refresh token".into()), "other"),
+            (Error::other("Google did not return a refresh token".into()), "other"),
         ];
         for (error, kind) in failures {
             assert_eq!(sign_in_failure(&error), kind);
