@@ -315,7 +315,7 @@ const ru: Texts = {
       unsupported_file: "файл не WAV и не MP3",
       google: "ошибка Google",
       network: "нет связи",
-      other: "другая причина",
+      other: "сбой в приложении или системе",
     },
   },
 };
@@ -552,7 +552,7 @@ const en: Texts = {
       unsupported_file: "not a WAV or MP3 file",
       google: "Google error",
       network: "no connection",
-      other: "another reason",
+      other: "a failure in the app or the system",
     },
   },
 };
