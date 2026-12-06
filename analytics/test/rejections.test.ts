@@ -107,8 +107,10 @@ describe("a batch the server refuses whole", () => {
       headers: { "content-type": "application/json", "x-calm-signature": await sign(TEST_KEY, "{not json") },
       body: "{not json",
     });
-    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await worker.fetch(request, broken)).status).toBe(400);
+    expect(quiet).toHaveBeenCalledOnce();
+    quiet.mockRestore();
   });
 
   it("writes nothing to the database once the day has its mark", async () => {
