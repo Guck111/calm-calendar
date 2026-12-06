@@ -34,7 +34,8 @@ pub fn normalize(url: &str) -> Result<url::Url> {
     }
 }
 
-/// A failure of the connection is counted in the statistics; a wrong link or the answer of the site is not
+/// A failure of the connection is counted in the statistics, a link to a site that does not exist too; a malformed link
+/// or the answer of the site is not
 pub fn counts(error: &Error) -> bool {
     matches!(error, Error::Network { .. })
 }

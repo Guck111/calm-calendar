@@ -83,7 +83,7 @@ export async function loadDigest(db: D1Database, day: string): Promise<Digest> {
       .bind(day, ALL_EVENTS, INSTALLS, LIMITS.installEvents * NEAR_LIMIT),
     db
       .prepare(
-        `SELECT json_extract(props_json, '$.where') AS "where", COUNT(*) AS count
+        `SELECT json_extract(props_json, '$.where') AS "where", COUNT(DISTINCT install_id) AS count
          FROM events WHERE day = ?1 AND name = 'stats_off' GROUP BY "where" ORDER BY count DESC, "where"`,
       )
       .bind(day),

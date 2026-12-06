@@ -162,6 +162,14 @@ describe("urgent alerts", () => {
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
   });
 
+  it("tell about an error of the evening before that arrived after midnight as new, not as rising later that day", async () => {
+    await seed(["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("dns") })));
+    await check(Date.parse(`${TODAY}T00:10:00Z`));
+    await seed(["C", "D", "E"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
+    await check();
+    expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
+  });
+
   it("tell once a day about a known error on three times its daily installs of the week before", async () => {
     const tls = { ...sameFailure, kind: "tls" };
     await known("error", sameFailure, YESTERDAY, "2026-11-01");

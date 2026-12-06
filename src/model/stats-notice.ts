@@ -16,9 +16,12 @@ export const checkNoticeFx = createEffect(readStatsNotice);
 export const turnOffFx = createEffect(() => setUsageStats(false, "notice"));
 export const answerFx = createEffect(answerStatsNotice);
 
+// "Turn off" closes the notice only once statistics are really off; until then it stays and says what went wrong
 export const $statsNoticeOpen = createStore(false)
   .on(checkNoticeFx.doneData, (_, pending) => pending)
-  .reset([noticeKept, noticeTurnedOff, noticeAnsweredInSettings]);
+  .reset([noticeKept, turnOffFx.done, noticeAnsweredInSettings]);
+
+export const $turnOffFailed = createStore(false).on(turnOffFx.fail, () => true).reset(noticeTurnedOff);
 
 sample({ clock: appStarted, target: checkNoticeFx });
 sample({ clock: noticeKept, target: answerFx });

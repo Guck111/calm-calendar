@@ -37,6 +37,12 @@
   font-size: 13px;
 }
 
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
 .toggle,
 .tip {
   display: flex;

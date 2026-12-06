@@ -101,10 +101,12 @@ describe("the daily digest", () => {
     expect((await loadDigest(env.DB, YESTERDAY)).errors).toEqual([]);
   });
 
-  it("adds up what the server left out that day and the statistics turned off, by where", async () => {
+  it("adds up what the server left out that day and the installs that turned statistics off, by where", async () => {
     const insert = env.DB.prepare("INSERT INTO rejections (day, reason, count) VALUES (?, ?, ?)");
     await env.DB.batch([insert.bind(YESTERDAY, "props", 4), insert.bind(YESTERDAY, "day_full", 1), insert.bind(TODAY, "name", 9)]);
     await seed([
+      { install: "A", name: "stats_off", day: YESTERDAY, props: { where: "settings" } },
+      // turned off, on and off again: one install, as the dashboard counts it
       { install: "A", name: "stats_off", day: YESTERDAY, props: { where: "settings" } },
       { install: "B", name: "stats_off", day: YESTERDAY, props: { where: "settings" } },
       { install: "C", name: "stats_off", day: YESTERDAY, props: { where: "notice" } },
