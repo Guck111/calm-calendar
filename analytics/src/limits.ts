@@ -5,9 +5,9 @@
 export const LIMITS = {
   /** events of one install on a UTC day; a real one sends a handful, or its queue of 200 after days offline */
   installEvents: 300,
-  /** events of all installs on a UTC day. An event is three written rows and a batch up to three more,
-   *  and the free plan of D1 takes 100,000 written rows a day */
-  dayEvents: 15_000,
+  /** events of all installs on a UTC day. An event is four written rows (the table and its three indexes) and a
+   *  batch up to three more, and the free plan of D1 takes 100,000 written rows a day */
+  dayEvents: 12_500,
   /** installs seen on a UTC day */
   dayInstalls: 2_000,
 } as const;

@@ -49,8 +49,11 @@ beforeEach(async () => {
 
 describe("daily limits", () => {
   it("fit the free plan of the database even when every batch carries one event", () => {
-    // an event is three written rows (the table and its two indexes), a batch up to three counter rows
-    expect(LIMITS.dayEvents * 6).toBeLessThanOrEqual(100_000);
+    // an event is a written row of the table and one of each of its indexes, a batch up to three counter rows
+    const migrations = Object.values(import.meta.glob<string>("../migrations/*.sql", { query: "?raw", import: "default", eager: true }));
+    const indexes = migrations.join("\n").match(/CREATE INDEX \w+ ON events\b|UNIQUE \(install_id, name, at\)/g) ?? [];
+    expect(indexes.length).toBeGreaterThanOrEqual(2);
+    expect(LIMITS.dayEvents * (1 + indexes.length + 3)).toBeLessThanOrEqual(100_000);
     expect(LIMITS.installEvents).toBeGreaterThanOrEqual(200);
   });
 
