@@ -69,6 +69,9 @@ describe("invoke", () => {
     expect(text).toBe("no such command");
     expect(callSite(text)).toBeUndefined();
 
+    tauriInvoke.mockRejectedValue(null);
+    expect(await rejection(invoke("nothing"))).toBeNull();
+
     const frozen = Object.freeze({ kind: "other", message: "x" });
     tauriInvoke.mockRejectedValue(frozen);
     const reason = await rejection(invoke("nothing"));
