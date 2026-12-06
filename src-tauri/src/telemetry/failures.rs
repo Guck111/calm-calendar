@@ -65,13 +65,13 @@ fn error_cause(error: &Error) -> &'static str {
     }
 }
 
-/// The Windows error code at the end of a system error: "(os error 5)", or of a Windows API error: "(0x80070005)".
-/// An HRESULT that wraps a Win32 code goes by that code
+/// The Windows error code at the end of a system error: "(os error 5)", or of a Windows API error: "(0x80070005)", or
+/// "0xC00D36B4" alone when Windows has no text for it. An HRESULT that wraps a Win32 code goes by that code
 fn os_code(text: &str) -> Option<i64> {
     let code_in = |opening: &str| text.rsplit_once(opening).and_then(|(_, rest)| rest.split(')').next());
     let code = match code_in("(os error ") {
         Some(decimal) => decimal.parse().ok()?,
-        None => i64::from(u32::from_str_radix(code_in("(0x")?, 16).ok()?),
+        None => i64::from(u32::from_str_radix(code_in("0x")?, 16).ok()?),
     };
     Some(win32_code(code))
 }
@@ -360,6 +360,9 @@ mod tests {
         assert_eq!(cause(Error::other(refused().to_string())), "os_5");
         let unspecified = WindowsError::from_hresult(HRESULT(0x8000_4005_u32 as i32));
         assert_eq!(cause(Error::other(unspecified.to_string())), "os_other");
+        let without_text = WindowsError::from_hresult(HRESULT(0xA000_1234_u32 as i32));
+        assert_eq!(without_text.to_string(), "0xA0001234");
+        assert_eq!(cause(Error::other(without_text.to_string())), "os_other");
     }
 
     #[test]

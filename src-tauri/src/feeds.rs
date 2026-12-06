@@ -34,12 +34,12 @@ pub fn normalize(url: &str) -> Result<url::Url> {
     }
 }
 
-/// Calendar text by link. Only the site address goes to the log, without the path: the path may contain a secret key
 /// A failure of the connection is counted in the statistics; a wrong link or the answer of the site is not
 pub fn counts(error: &Error) -> bool {
     matches!(error, Error::Network { .. })
 }
 
+/// Calendar text by link. Only the site address goes to the log, without the path: the path may contain a secret key
 pub async fn fetch(url: &str) -> Result<String> {
     let url = normalize(url)?;
     let host = url.host_str().unwrap_or("").to_owned();
