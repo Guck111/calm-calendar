@@ -288,8 +288,10 @@ fn taken(crashes: Vec<Event>, removed: std::io::Result<()>) -> Vec<Event> {
     }
 }
 
+/// The folder is made again if it was removed while the app runs
 pub(super) fn save(dir: &Path, state: &State) {
-    if let Err(e) = config::write_json(dir, FILE, state) {
+    let written = std::fs::create_dir_all(dir).map_err(Into::into).and_then(|()| config::write_json(dir, FILE, state));
+    if let Err(e) = written {
         log::warn!("statistics queue was not saved: {e}");
     }
 }

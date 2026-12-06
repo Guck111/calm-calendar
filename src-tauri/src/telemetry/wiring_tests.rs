@@ -10,6 +10,7 @@ fn farewell_waiting(app: &FakeApp) -> Vec<String> {
 }
 
 fn saved_state(app: &FakeApp) -> State {
+    assert!(app.dir().join("telemetry.json").exists());
     load(app.dir()).unwrap().0
 }
 
@@ -163,7 +164,7 @@ fn turning_statistics_off_saves_the_switch_and_sends_the_farewell_at_once() {
 fn turning_statistics_on_answers_the_notice_and_sends_nothing() {
     let app = FakeApp::new("turn-on");
     app.stats().switch_on.store(false, Ordering::Relaxed);
-    app.stats().terms_seen.store(NEVER_TOLD, Ordering::Relaxed);
+    app.not_told();
     set_enabled(&app, true, "notice").unwrap();
     assert_eq!(app.switch_saved(), Some(true));
     assert!(app.stats().switch_on.load(Ordering::Relaxed));
@@ -171,6 +172,16 @@ fn turning_statistics_on_answers_the_notice_and_sends_nothing() {
     assert_eq!(saved_state(&app).terms_seen(), TERMS);
     assert!(farewell_waiting(&app).is_empty());
     assert!(!app.asked_to_send());
+}
+
+#[test]
+fn turning_statistics_on_again_takes_back_the_farewell_not_sent_yet() {
+    let app = FakeApp::new("turn-on-again");
+    set_enabled(&app, false, "settings").unwrap();
+    assert!(app.asked_to_send());
+    set_enabled(&app, true, "settings").unwrap();
+    assert!(farewell_waiting(&app).is_empty());
+    assert!(saved_state(&app).next_batch(false).is_empty());
 }
 
 #[test]
@@ -186,13 +197,13 @@ fn a_switch_that_could_not_be_saved_changes_nothing() {
 #[test]
 fn the_notice_waits_for_an_answer_only_in_a_build_that_sends() {
     let app = FakeApp::new("notice");
-    app.stats().terms_seen.store(NEVER_TOLD, Ordering::Relaxed);
+    app.not_told();
     assert!(notice_pending(&app));
     notice_answered(&app);
     assert!(!notice_pending(&app));
     assert_eq!(saved_state(&app).terms_seen(), TERMS);
     let development = FakeApp::development("notice-development");
-    development.stats().terms_seen.store(NEVER_TOLD, Ordering::Relaxed);
+    development.not_told();
     assert!(!notice_pending(&development));
 }
 
@@ -211,4 +222,13 @@ fn a_stopped_worker_is_noted_once() {
     app.close_worker();
     record(&app, Fact::SignInOk);
     assert!(app.stats().worker_gone.load(Ordering::Relaxed));
+}
+
+#[test]
+fn the_queue_is_written_even_after_its_folder_was_removed() {
+    let app = FakeApp::new("folder-removed");
+    std::fs::remove_dir_all(app.dir()).unwrap();
+    record(&app, Fact::SignInOk);
+    app.work();
+    assert_eq!(app.saved(), ["sign_in_ok"]);
 }

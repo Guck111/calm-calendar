@@ -14,6 +14,14 @@ struct Fake {
     switch_refused: AtomicBool,
 }
 
+impl Drop for Fake {
+    fn drop(&mut self) {
+        if let Some(dir) = &self.telemetry.dir {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
+
 impl Host for FakeApp {
     fn telemetry(&self) -> Option<&Telemetry> {
         Some(&self.0.telemetry)
@@ -109,11 +117,19 @@ impl FakeApp {
         load(self.dir()).map(|(state, _)| names(state.batch())).unwrap_or_default()
     }
 
-    /// Whether a send was asked for, taking the permit
+    /// Whether a send was asked for: the wait of the send loop ends at once. Takes the permit
     pub(crate) fn asked_to_send(&self) -> bool {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
         let send_now = &self.0.telemetry.send_now;
-        runtime.block_on(async { tokio::time::timeout(Duration::from_millis(1), send_now.notified()).await.is_ok() })
+        runtime.block_on(async {
+            tokio::time::timeout(Duration::from_millis(50), wait_or_woken(Duration::from_secs(3600), send_now)).await.is_ok()
+        })
+    }
+
+    /// Its owner was never told what the statistics send, in memory as after a start
+    pub(crate) fn not_told(&self) {
+        self.0.telemetry.terms_seen.store(NEVER_TOLD, Ordering::Relaxed);
+        self.0.telemetry.state.lock().unwrap().not_told();
     }
 
     pub(crate) fn show_widget(&self) {
