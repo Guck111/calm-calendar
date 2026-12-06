@@ -3,6 +3,7 @@
 use super::catalog::{ERROR_CAUSES, ERROR_REASONS, ERROR_STATUSES, FRAMES, PLACE, WINDOW_ERROR_TYPES, WINDOWS, listed};
 use crate::error::Error;
 use crate::logging;
+use std::io::ErrorKind;
 
 /// What a failed Google request did, by its method and the shape of its path without ids
 pub(super) fn google_op(method: &str, path: &str) -> &'static str {
@@ -22,6 +23,7 @@ pub(super) fn google_op(method: &str, path: &str) -> &'static str {
         ("POST", "tasks/v1/lists/…/tasks") => "task_create",
         ("PATCH", "tasks/v1/lists/…/tasks/…") => "task_update",
         ("DELETE", "tasks/v1/lists/…/tasks/…") => "task_delete",
+        ("POST", "tasks/v1/lists/…/tasks/…/move") => "task_move",
         ("POST", "drive/v3/files/…/permissions") => "file_share",
         ("PATCH", "drive/v3/files/…") => "file_update",
         _ => "google_other",
@@ -92,29 +94,30 @@ fn os_cause(code: i64) -> &'static str {
     ERROR_CAUSES.iter().find(|listed| **listed == cause).copied().unwrap_or("os_other")
 }
 
-/// Windows Sockets codes: the connection was refused, timed out, reset or aborted
-const WSA_REFUSED: i64 = 10061;
-const WSA_TIMED_OUT: i64 = 10060;
-const WSA_RESET: i64 = 10054;
-const WSA_ABORTED: i64 = 10053;
+/// What the code of a socket error means on this system: the codes differ between Windows and macOS
+fn socket_kind(code: i64) -> Option<ErrorKind> {
+    i32::try_from(code).ok().map(|code| std::io::Error::from_raw_os_error(code).kind())
+}
 
 fn network_cause(text: &str) -> &'static str {
     let has = |words: &str| text.contains(words);
     let connecting = has("client error (Connect)");
-    let code = os_code(text);
+    let socket = os_code(text).and_then(socket_kind);
     if has("dns error") {
         "dns"
     } else if has("tunnel error") {
         "proxy"
     } else if has("invalid peer certificate") {
         "tls_cert"
-    } else if code == Some(WSA_REFUSED) {
+    } else if socket == Some(ErrorKind::ConnectionRefused) {
         "connect_refused"
-    } else if code == Some(WSA_TIMED_OUT) {
+    } else if socket == Some(ErrorKind::TimedOut) {
         "connect_timeout"
     } else if has("timed out") {
         "timeout"
-    } else if matches!(code, Some(WSA_RESET | WSA_ABORTED)) || has("connection closed before message completed") {
+    } else if matches!(socket, Some(ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted))
+        || has("connection closed before message completed")
+    {
         "reset"
     } else if has("error reading a body") {
         "body"
@@ -202,6 +205,7 @@ mod tests {
             ("POST", "/tasks/v1/lists/MTIz/tasks", "task_create"),
             ("PATCH", "/tasks/v1/lists/MTIz/tasks/abc", "task_update"),
             ("DELETE", "/tasks/v1/lists/MTIz/tasks/abc", "task_delete"),
+            ("POST", "/tasks/v1/lists/MTIz/tasks/abc/move", "task_move"),
             ("POST", "/drive/v3/files/1AbC/permissions", "file_share"),
             ("PATCH", "/drive/v3/files/1AbC", "file_update"),
             ("get", "/calendar/v3/calendars/primary/events", "events_list"),
@@ -253,7 +257,7 @@ mod tests {
         ] {
             assert!(clean("error", &borrowed(&error_props("drive_upload", &error).unwrap())).is_some(), "{error:?}");
         }
-        for status in [400, 401, 403, 404, 409, 410, 412, 413, 429, 500, 502, 503] {
+        for status in [400, 401, 403, 404, 409, 410, 411, 412, 413, 429, 500, 502, 503] {
             let error = Error::Google { status, message: String::new(), reason: None };
             assert_eq!(error_props("reminder_sound", &error).unwrap()[2], ("status", status.to_string()));
         }
@@ -334,10 +338,22 @@ mod tests {
         let network = |text: &str| cause(Error::network(text.into()));
         let cases = [
             ("error sending request: client error (Connect): invalid peer certificate: UnknownIssuer", "tls_cert"),
+            ("builder error", "other"),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(network(text), expected, "{text}");
+        }
+    }
+
+    /// The words and socket codes of Windows
+    #[cfg(windows)]
+    #[test]
+    fn a_socket_failure_seen_only_out_there_is_told_by_its_windows_code() {
+        let network = |text: &str| cause(Error::network(text.into()));
+        let cases = [
             ("error sending request: client error (Connect): tcp connect error: Превышен таймаут. (os error 10060)", "connect_timeout"),
             ("error sending request: client error (SendRequest): connection error: Удалённый хост принудительно разорвал существующее подключение. (os error 10054)", "reset"),
             ("error sending request: client error (SendRequest): connection error: Программа на вашем хост-компьютере разорвала установленное подключение. (os error 10053)", "reset"),
-            ("builder error", "other"),
         ];
         for (text, expected) in cases {
             assert_eq!(network(text), expected, "{text}");
