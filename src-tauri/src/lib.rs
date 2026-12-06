@@ -263,7 +263,7 @@ fn set_usage_stats(app: AppHandle, enabled: bool, from: String) -> Result<()> {
 }
 
 /// Whether the main window has to show the notice about statistics: the app was updated from a version
-/// without them, and nothing is sent until the notice is answered
+/// without them (nothing is sent until the notice is answered) or from one that sent less
 #[tauri::command]
 fn stats_notice(app: AppHandle) -> bool {
     telemetry::notice_pending(&app)
