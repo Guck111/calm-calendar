@@ -113,7 +113,7 @@ setLang(import.meta.env.MODE === "test" ? "ru" : resolve(readLangSetting()));
 /** Tell the Rust side the language: tray menu and sign-in page in the browser */
 export const syncLangToRust = async (): Promise<void> => {
   if (!inTauri) return;
-  const { invoke } = await import("@tauri-apps/api/core");
+  const { invoke } = await import("../api/invoke");
   await invoke("set_language", { language: lang }).catch(() => {});
 };
 

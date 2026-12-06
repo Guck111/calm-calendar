@@ -2,7 +2,7 @@
 // (Windows 11 removed events from the taskbar clock). Data is the same model as the widget's.
 import { useUnit } from "effector-react";
 import { useEffect, type CSSProperties } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/api/invoke";
 import { inTauri, openMain, subscribe } from "../shared/api/bus";
 import { openExternal } from "../shared/api/open";
 import type { CalendarEvent } from "../shared/api/types";

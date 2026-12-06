@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Changed
+
+- The log file now records which part of the app started a failed action, which makes problems reported to support quicker to trace.
+
 ## 0.18.0 — 2026-12-05
 
 ### New

@@ -23,6 +23,23 @@ describe("window log", () => {
     expect(describeError("plain")).toBe("plain");
   });
 
+  it("an error of a failed command keeps the place in our code that called it", async () => {
+    const { invoke: callRust } = await import("../api/invoke");
+    invoke.mockRejectedValueOnce({ kind: "network", message: "offline" });
+    const reason = await callRust("events_list").catch((e: unknown) => e);
+    const [text, ...frames] = describeError(reason).split("\n");
+    expect(text).toBe("network: offline");
+    expect(frames.join("\n")).toContain("log.test");
+  });
+
+  it("a failed command that threw an Error shows its own stack once", async () => {
+    const { invoke: callRust } = await import("../api/invoke");
+    const thrown = new TypeError("no Tauri here");
+    invoke.mockRejectedValueOnce(thrown);
+    const reason = await callRust("events_list").catch((e: unknown) => e);
+    expect(describeError(reason)).toBe(thrown.stack);
+  });
+
   it("goes to Rust with a level; the same message in a row is written once", () => {
     logError("save failed", { kind: "other", message: "x" });
     logError("save failed", { kind: "other", message: "x" });
