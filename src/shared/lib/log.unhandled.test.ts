@@ -18,11 +18,12 @@ describe("unhandled window errors", () => {
     expect(reportCrash).toHaveBeenCalledWith(error);
   });
 
-  it("count a rejected promise as a crash only when it holds a script error", () => {
+  it("count every rejected promise as a crash: a command the window did not handle too", () => {
     const error = new RangeError("x");
+    const command = { kind: "network", message: "offline" };
     window.dispatchEvent(rejection(error));
-    // a command that failed in Rust is counted there by its codes
-    window.dispatchEvent(rejection({ kind: "network", message: "offline" }));
-    expect(reportCrash.mock.calls).toEqual([[error]]);
+    window.dispatchEvent(rejection(command));
+    window.dispatchEvent(rejection("no such command"));
+    expect(reportCrash.mock.calls).toEqual([[error], [command], ["no such command"]]);
   });
 });

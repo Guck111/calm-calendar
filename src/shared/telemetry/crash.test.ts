@@ -8,6 +8,7 @@ vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({
 vi.mock(import("../api/bus"), async (importOriginal) => ({ ...(await importOriginal()), inTauri: true }));
 
 const { bundleFrames, errorType, reportCrash } = await import("./crash");
+const { invoke: invokeRust } = await import("../api/invoke");
 
 const withStack = (error: Error, stack: string): Error => Object.assign(error, { stack });
 
@@ -34,6 +35,32 @@ describe("window crash", () => {
     expect(errorType(Object.assign(new Error("x"), { name: "me@gmail.com" }))).toBe("other");
     expect(errorType({ name: "TypeError", message: "x" })).toBe("other");
     expect(errorType("TypeError")).toBe("other");
+  });
+
+  it("is a CommandError when a command that failed in Rust was not handled", () => {
+    expect(errorType({ kind: "network", message: "offline" })).toBe("CommandError");
+    expect(errorType(Object.assign(new Error("x"), { kind: "network" }))).toBe("Error");
+    expect(errorType("no such command")).toBe("other");
+    expect(errorType(null)).toBe("other");
+  });
+
+  it("takes the frames of a failed command from the place it was called", async () => {
+    const v8 = Error as ErrorConstructor & { prepareStackTrace?: (error: Error) => string };
+    const original = v8.prepareStackTrace;
+    v8.prepareStackTrace = () => ["Error", "    at invoke (http://tauri.localhost/assets/index-B1a2_c3D.js:1:10)", ...RELEASE_STACK.split("\n").slice(1)].join("\n");
+    invoke.mockRejectedValueOnce({ kind: "network", message: "me@gmail.com" });
+    const failure = await invokeRust("events_list").catch((reason: unknown) => reason);
+    v8.prepareStackTrace = original;
+    reportCrash(failure);
+    expect(invoke.mock.calls.at(-1)).toEqual([
+      "window_failed",
+      { kind: "CommandError", frames: "index-B1a2_c3D.js:1:2345,Settings-Xy9.js:12:7,index-B1a2_c3D.js:1:99" },
+    ]);
+    expect(JSON.stringify(invoke.mock.calls)).not.toContain("me@gmail.com");
+  });
+
+  it("has no frames for a failed command that carries no place", () => {
+    expect(bundleFrames({ kind: "network", message: "offline" })).toBe("none");
   });
 
   it("takes the top three frames in the app's script files as file, line and column", () => {

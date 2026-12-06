@@ -81,6 +81,12 @@ describe("errors from Rust", () => {
     expect(callSite(error)).toContain("bridge.test");
   });
 
+  it("the place starts at the code that called the bridge, past the bridge's own frames", async () => {
+    failWith({ kind: "network", message: "dns error" });
+    const error = await caught(googleRequest("me@x", "GET", "/p"));
+    expect(callSite(error)?.split("\n")[0]).toContain("bridge.test");
+  });
+
   it("a Google error without a status code and other errors keep their text", async () => {
     failWith({ kind: "google", message: "connection reset" });
     expect(await caught(googleRequest("me@x", "GET", "/p"))).toEqual({ kind: "google", message: "connection reset" });
