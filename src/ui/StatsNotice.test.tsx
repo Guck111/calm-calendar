@@ -45,6 +45,7 @@ describe("notice about usage statistics", () => {
     ).toBeTruthy();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Turn off", "OK"]);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("is not there when there is nothing to tell", () => {
