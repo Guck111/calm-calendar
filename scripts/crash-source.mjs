@@ -9,7 +9,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 
-const FRAME = /^(.+\.js):(\d+):(\d+)$/;
+/** a built file is a name without a folder: a path could reach out of the folder of maps */
+const FRAME = /^([^/\\]+\.js):(\d+):(\d+)$/;
 const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 const END_OF_DIRECTORY = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
 const STORED = 0;
@@ -26,7 +27,8 @@ export function crashSource(readMap, frames) {
   if (frames === "none") return [];
   return frames.split(",").map((frame) => {
     const [, file, line, column] = FRAME.exec(frame) ?? [];
-    const map = file && readMap(file);
+    if (!file) return `${frame} → not a frame of a built file`;
+    const map = readMap(file);
     if (!map) return `${frame} → no source map for this file`;
     const entry = new SourceMap(map).findEntry(Number(line) - 1, Number(column) - 1);
     // findEntry falls back to the last mapping of an earlier line
@@ -68,9 +70,9 @@ export function unzip(zip, maxBytes = MAX_MAP_BYTES) {
   return files;
 }
 
-/** readMap over the maps of a version's release */
-async function releaseMaps(version) {
-  const response = await fetch(sourceMapsUrl(version), { signal: AbortSignal.timeout(DOWNLOAD_MS) });
+/** readMap over the maps of a version's release, packed at the top of its archive (.github/workflows/release.yml) */
+export async function releaseMaps(version, download = fetch) {
+  const response = await download(sourceMapsUrl(version), { signal: AbortSignal.timeout(DOWNLOAD_MS) });
   if (!response.ok) throw new Error(`no source maps for ${version}: ${response.status} from ${sourceMapsUrl(version)}`);
   const files = unzip(Buffer.from(await response.arrayBuffer()));
   return (file) => {
@@ -91,6 +93,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error('usage: node scripts/crash-source.mjs --version <X.Y.Z> | <source maps folder> "<frames from the dashboard>"');
     process.exit(1);
   }
-  const readMap = args.version ? await releaseMaps(args.version) : folderMaps(args.folder);
-  console.log(crashSource(readMap, args.frames).join("\n"));
+  try {
+    const readMap = args.version ? await releaseMaps(args.version) : folderMaps(args.folder);
+    console.log(crashSource(readMap, args.frames).join("\n"));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 }

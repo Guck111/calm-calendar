@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
-import { crashSource, parseArgs, sourceMapsUrl, unzip } from "./crash-source.mjs";
+import { crashSource, parseArgs, releaseMaps, sourceMapsUrl, unzip } from "./crash-source.mjs";
 
 /**
  * A zip archive as Compress-Archive and other packers make it: each file deflated (method 8) or stored (method 0),
@@ -63,6 +67,27 @@ describe("crash source", () => {
   it("has nothing to show for a crash without frames", () => {
     expect(crashSource(readMap, "none")).toEqual([]);
   });
+
+  it("never looks for the map of a file outside the folder of maps, and says the frame is not one of a built file", () => {
+    const asked = [];
+    const frames = ["../x.js:1:1", "a/x.js:1:1", "a\\x.js:1:1", "garbage"];
+    const result = crashSource((file) => asked.push(file) && null, frames.join(","));
+    expect(asked).toEqual([]);
+    expect(result).toEqual(frames.map((frame) => `${frame} → not a frame of a built file`));
+  });
+
+  it("ends with one line saying what went wrong, not a stack", () => {
+    const folder = mkdtempSync(join(tmpdir(), "crash-source-"));
+    try {
+      writeFileSync(join(folder, "index-X.js.map"), "{broken");
+      const run = spawnSync(process.execPath, ["scripts/crash-source.mjs", folder, "index-X.js:1:1"], { encoding: "utf8" });
+      expect(run.status).toBe(1);
+      expect(run.stderr.trim().split("\n")).toHaveLength(1);
+      expect(run.stderr).toMatch(/JSON/);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
 });
 
 describe("where the maps come from", () => {
@@ -115,5 +140,28 @@ describe("where the maps come from", () => {
     expect(sourceMapsUrl("0.18.0")).toBe(
       "https://github.com/Guck111/calm-calendar/releases/download/v0.18.0/calm-calendar-sourcemaps-0.18.0.zip",
     );
+  });
+
+  it("finds a frame's map at the top of the archive under the name the release packs it with", async () => {
+    const release = readFileSync(".github/workflows/release.yml", "utf8");
+    expect(release).toContain('Compress-Archive -Path sourcemaps/* -DestinationPath "calm-calendar-sourcemaps-$version.zip"');
+    expect(sourceMapsUrl("0.18.0").endsWith("/calm-calendar-sourcemaps-0.18.0.zip")).toBe(true);
+    const archive = zipOf([{ name: "index-X.js.map", text: JSON.stringify(MAP) }]);
+    const asked = [];
+    const download = async (url) => {
+      asked.push(url);
+      return new Response(archive);
+    };
+    const maps = await releaseMaps("0.18.0", download);
+    expect(asked).toEqual([sourceMapsUrl("0.18.0")]);
+    expect(crashSource(maps, "index-X.js:1:5,Settings-Y.js:1:1")).toEqual([
+      "index-X.js:1:5 → src/ui/App.tsx:3:3",
+      "Settings-Y.js:1:1 → no source map for this file",
+    ]);
+  });
+
+  it("says which version has no maps when the release has none", async () => {
+    const download = async () => new Response("Not Found", { status: 404 });
+    await expect(releaseMaps("9.9.9", download)).rejects.toThrow(`no source maps for 9.9.9: 404 from ${sourceMapsUrl("9.9.9")}`);
   });
 });
