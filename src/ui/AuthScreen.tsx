@@ -79,13 +79,19 @@ const ClientForm = () => {
 };
 
 /** Statistics are sent from the first start, before sign-in, and Settings open only after it:
- *  so the notice and the way to turn them off are right here. Read again when the notice about an update goes:
- *  its answer may have turned them off */
+ *  so the notice and the way to turn them off are right here. Read again when the notice about an update comes or goes:
+ *  its answer may have turned them off, and a read from before it is dropped */
 const StatsLine = () => {
   const updateNotice = useUnit($statsNoticeOpen);
   const [sending, setSending] = useState(false);
   useEffect(() => {
-    if (!updateNotice) void readSettings().then((settings) => setSending(settings.usage_stats));
+    let current = true;
+    void readSettings().then((settings) => {
+      if (current) setSending(settings.usage_stats);
+    });
+    return () => {
+      current = false;
+    };
   }, [updateNotice]);
   if (!sending || updateNotice) return null;
   const turnOff = () => {

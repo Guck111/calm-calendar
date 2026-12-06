@@ -63,6 +63,7 @@ export interface Texts {
     limits: string;
     statsOff: string;
     nearShare: string;
+    refusedOnce: string;
     times: (count: number, installs: number) => string;
     rising: (installs: number, average: number) => string;
     of: (used: number, limit: number) => string;
@@ -224,6 +225,7 @@ const ru: Texts = {
     limits: "Суточные потолки заняты на 80% и больше",
     statsOff: "Статистику выключили",
     nearShare: "Установок, занявших 80% своей суточной доли",
+    refusedOnce: "Пачка, отвергнутая целиком, считается раз в сутки, сколько бы их ни было.",
     times: (count, installs) => `случаев: ${count}, установок: ${installs}`,
     rising: (installs, average) => `установок: ${installs}, в среднем в день за неделю до того: ${average.toFixed(1).replace(".", ",")}`,
     of: (used, limit) => `${used} из ${limit}`,
@@ -464,6 +466,7 @@ const en: Texts = {
     limits: "Daily limits used to 80% or more",
     statsOff: "Statistics turned off",
     nearShare: "Installs that used 80% of their daily share",
+    refusedOnce: "A batch refused whole is counted once a day, however many there were.",
     times: (count, installs) => `${count} times, ${installs} installs`,
     rising: (installs, average) => `${installs} installs, ${average.toFixed(1)} a day over the week before`,
     of: (used, limit) => `${used} of ${limit}`,
