@@ -13,13 +13,18 @@ const matching = (pattern: string): RegExp => new RegExp(`^(?:${pattern})$`);
 
 /** Every event the app may send, with the props it may carry and their allowed values */
 export const EVENTS: Record<string, Record<string, Allowed>> = {
-  app_started: {},
+  app_started: { autostart: ["on", "off"], launch: ["startup", "manual"] },
   first_launch: {},
+  window_opened: {},
+  calendar_loaded: {},
   sign_in_started: {},
   sign_in_step: { step: ["browser_opened", "page_reopened", "code_received"] },
   sign_in_ok: {},
   sign_in_failed: { kind: ["cancelled", "timeout", "denied", "missing_scope", "google_error", "network", "other"] },
   event_created: { via: ["form", "quick_add"] },
+  event_changed: {},
+  event_deleted: {},
+  notification_clicked: { action: ["open", "join"] },
   widget_on: {},
   alert_shown: {},
   settings_changed: { key: ["style", "language", "widget"] },
@@ -68,6 +73,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
 
 /** Props an event may go without: older versions of the app send the event without them */
 export const OPTIONAL: Record<string, readonly string[]> = {
+  app_started: ["autostart", "launch"],
   error: ["count", "cause", "place"],
 };
 

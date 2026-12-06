@@ -35,6 +35,21 @@ describe("parseBatch", () => {
     expect(parseBatch({ installId: INSTALL, events }, NOW)?.rejected).toEqual({ at: 1, version: 1, lang: 1, os: 1, pkg: 1, props: 1 });
   });
 
+  it("counts a value off the list of a 0.19.1 event as props", () => {
+    const batch = parseBatch(
+      {
+        installId: INSTALL,
+        events: [
+          event({ name: "notification_clicked", props: { action: "dismiss" } }),
+          event({ props: { autostart: "maybe" } }),
+          event({ props: { launch: "tray" } }),
+        ],
+      },
+      NOW,
+    );
+    expect(batch?.rejected).toEqual({ props: 3 });
+  });
+
   it("has nothing to count when every event passes", () => {
     expect(parseBatch({ installId: INSTALL, events: [event()] }, NOW)?.rejected).toEqual({});
   });
