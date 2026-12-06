@@ -568,19 +568,21 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
     if !enabled(telemetry) {
         return;
     }
-    if state.release_waiting(at) {
+    let released = state.release_waiting(at);
+    if released {
         save(telemetry, &state);
     }
     let fresh = state.starts_day(at);
     drop(state);
-    if !fresh {
-        return;
+    if fresh {
+        track(host, telemetry, "app_started", &[], at);
+        if host.widget_shown() {
+            track(host, telemetry, "widget_on", &[], at);
+        }
     }
-    track(host, telemetry, "app_started", &[], at);
-    if host.widget_shown() {
-        track(host, telemetry, "widget_on", &[], at);
+    if released || fresh {
+        send_now(telemetry);
     }
-    send_now(telemetry);
 }
 
 /// first_run: the app has never been started on this computer; asked before anything is written
@@ -667,11 +669,11 @@ async fn wait_or_woken(wait: Duration, send_now: &Notify) {
 async fn flush(app: &AppHandle) -> bool {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
     let Some(http) = &telemetry.http else { return true };
-    send_queue(&telemetry, |body| deliver(http, body)).await
+    send_queue(&telemetry, now_ms, |body| deliver(http, body)).await
 }
 
-/// A count raised while its batch was on the way ends the send: that count waits for the next one
-async fn send_queue<Sent: Future<Output = Option<Outcome>>>(telemetry: &Telemetry, mut deliver: impl FnMut(Vec<u8>) -> Sent) -> bool {
+/// clock: the time a batch was taken by the server, from which the wait before its counts go again starts
+async fn send_queue<Sent: Future<Output = Option<Outcome>>>(telemetry: &Telemetry, clock: fn() -> i64, mut deliver: impl FnMut(Vec<u8>) -> Sent) -> bool {
     loop {
         let next = telemetry.state.lock().ok().and_then(|state| next_send_batch(&state, enabled(telemetry)));
         let Some((body, batch)) = next else { return true };
@@ -680,13 +682,9 @@ async fn send_queue<Sent: Future<Output = Option<Outcome>>>(telemetry: &Telemetr
             Some(Outcome::Retry) => return false,
             Some(Outcome::Done) => {}
         }
-        let raised = telemetry.state.lock().is_ok_and(|mut state| {
-            let raised = state.sent(&batch, now_ms());
+        if let Ok(mut state) = telemetry.state.lock() {
+            state.sent(&batch, clock());
             save(telemetry, &state);
-            raised
-        });
-        if raised {
-            return true;
         }
     }
 }

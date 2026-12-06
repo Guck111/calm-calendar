@@ -105,9 +105,13 @@ fn a_count_raised_just_before_the_app_quits_is_written_when_it_quits() {
     assert_eq!(saved_state(&app).batch()[0].props["count"], "2");
 }
 
-fn send_answered(app: &FakeApp, answer: fn() -> Option<Outcome>, mut on_the_way: impl FnMut()) -> (bool, usize) {
+fn send_answered(app: &FakeApp, answer: fn() -> Option<Outcome>, on_the_way: impl FnMut()) -> (bool, usize) {
+    send_at(app, now_ms, answer, on_the_way)
+}
+
+fn send_at(app: &FakeApp, clock: fn() -> i64, answer: fn() -> Option<Outcome>, mut on_the_way: impl FnMut()) -> (bool, usize) {
     let mut posts = 0;
-    let all_sent = tauri::async_runtime::block_on(send_queue(app.stats(), |_| {
+    let all_sent = tauri::async_runtime::block_on(send_queue(app.stats(), clock, |_| {
         posts += 1;
         on_the_way();
         std::future::ready(answer())
@@ -149,9 +153,12 @@ fn a_long_queue_leaves_in_several_batches_in_one_send() {
 }
 
 #[test]
-fn a_count_raised_while_its_batch_is_on_the_way_ends_the_send() {
+fn a_count_raised_while_its_batch_is_on_the_way_waits_and_the_send_goes_on() {
     let app = FakeApp::new("raised-on-the-way");
     record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    for _ in 0..60 {
+        record(&app, Fact::SignInOk);
+    }
     app.work();
     let mut raised = false;
     let (all_sent, posts) = send_all(&app, || {
@@ -160,8 +167,20 @@ fn a_count_raised_while_its_batch_is_on_the_way_ends_the_send() {
             app.work();
         }
     });
-    assert_eq!((all_sent, posts), (true, 1));
-    assert_eq!(queued_event(&app, "error").props["count"], "2");
+    assert_eq!((all_sent, posts), (true, 2));
+    assert!(app.queued().is_empty());
+}
+
+#[test]
+fn the_wait_before_a_count_goes_again_starts_when_the_send_took_its_event() {
+    const HOUR_MS: i64 = 60 * 60 * 1000;
+    let app = FakeApp::new("sent-when");
+    let at = 1_728_000_000_000 + HOUR_MS;
+    let crash = |at| new_event(&app, app.stats(), "panic", clean("panic", &[("place", "src/sync.rs:214"), ("count", "1")]).unwrap(), at);
+    app.stats().state.lock().unwrap().counted(crash(at));
+    send_at(&app, || 1_728_000_000_000 + 5 * 60 * 60 * 1000, || Some(Outcome::Done), || {});
+    assert!(!app.stats().state.lock().unwrap().counted(crash(at + 4 * HOUR_MS + 60_000)));
+    assert!(app.queued().is_empty());
 }
 
 #[test]
@@ -189,6 +208,7 @@ fn a_wake_puts_a_count_that_waited_long_enough_in_the_queue_and_writes_it() {
     handle(&app, Message { at: at + 3 * 60 * 60 * 1000, counted: Counted::StartOfDay });
     assert_eq!(app.queued(), ["panic"]);
     assert_eq!(app.saved(), ["panic"]);
+    assert!(app.asked_to_send());
 }
 
 #[test]
