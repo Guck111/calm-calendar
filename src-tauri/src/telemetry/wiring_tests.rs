@@ -114,6 +114,17 @@ fn the_first_wake_of_a_day_counts_a_start_and_the_shown_widget_once() {
 }
 
 #[test]
+fn the_start_of_a_day_is_sent_at_once_and_a_later_wake_waits() {
+    let app = FakeApp::new("start-sent-at-once");
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
+    assert!(app.asked_to_send());
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
+    assert!(!app.asked_to_send());
+}
+
+#[test]
 fn a_hidden_widget_is_not_counted_at_the_start_of_a_day() {
     let app = FakeApp::new("start-no-widget");
     send_to_worker(app.stats(), Counted::StartOfDay);

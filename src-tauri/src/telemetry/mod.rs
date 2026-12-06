@@ -543,7 +543,8 @@ fn save_soon(host: &impl Host, telemetry: &Telemetry) {
     });
 }
 
-/// Once a UTC day: the app is in use, and whether the desktop widget is shown
+/// Once a UTC day: the app is in use, and whether the desktop widget is shown. Sent at once: the send that woke
+/// this up took the queue before these joined it
 fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
     let fresh = enabled(telemetry) && telemetry.state.lock().is_ok_and(|mut state| state.starts_day(at));
     if !fresh {
@@ -553,6 +554,7 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
     if host.widget_shown() {
         track(host, telemetry, "widget_on", &[], at);
     }
+    send_now(telemetry);
 }
 
 /// first_run: the app has never been started on this computer; asked before anything is written
