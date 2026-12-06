@@ -240,7 +240,7 @@ const icon = (paths) =>
 const PROMISES = [
   [icon(`<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`), "Straight to Google", "Your events go between your computer and Google. They never reach us."],
   [icon(`<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>`), "No ads", "The app shows no ads and sells nothing about you."],
-  [icon(`<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>`), "Open source", "MIT license. Anyone can read the code on GitHub."],
+  [icon(`<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>`), "Open source", "PolyForm Shield license. Anyone can read the code on GitHub."],
   [icon(`<path d="M7 18h10a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18z"/><path d="M3 3l18 18"/>`), "Works offline", "The weeks you last opened are there without a network."],
   [icon(`<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>`), "You choose the access", "Tasks, Drive and guests' availability are optional: each has its own checkbox at sign-in."],
   [icon(`<rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="7" cy="12" r="3"/>`), "Statistics you can turn off", "A few anonymous events, never your calendar. One switch in Settings."],

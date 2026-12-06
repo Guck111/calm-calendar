@@ -83,7 +83,7 @@ Expected rating: 3+ / Everyone.
 > • Access to tasks, Drive files and guests' availability is optional: each has its own checkbox at sign-in.
 > • Anonymous usage statistics carry nothing from your calendar or account. You can turn them off in Settings.
 > • Offline, the app shows the schedule it loaded last.
-> • Open source under the MIT license.
+> • Open source under the PolyForm Shield license.
 >
 > Requires a Google account. The interface and quick add work in 13 languages: English, Spanish, French, Portuguese, German, Russian, Ukrainian, Belarusian, Japanese, Chinese, Hindi, Arabic and Bengali.
 
@@ -107,7 +107,7 @@ Expected rating: 3+ / Everyone.
 - Second time zone and a time zone for each event
 - Public holidays of 75 countries and week numbers
 - Subscriptions to .ics calendars
-- No ads, open source (MIT), works offline with the last loaded schedule
+- No ads, open source (PolyForm Shield), works offline with the last loaded schedule
 - Interface and quick add in 13 languages, including Arabic written right to left
 
 **Search terms** (up to 7):
@@ -190,7 +190,7 @@ Expected rating: 3+ / Everyone.
 > • Доступ к задачам, файлам Диска и занятости гостей необязателен: при входе у каждого своя галочка.
 > • Анонимная статистика использования не содержит ничего из календаря и аккаунта. Её можно выключить в настройках.
 > • Без сети приложение показывает последнее загруженное расписание.
-> • Открытый исходный код под лицензией MIT.
+> • Открытый исходный код под лицензией PolyForm Shield.
 >
 > Нужен аккаунт Google. Интерфейс и быстрое создание работают на 13 языках: русском, украинском, белорусском, английском, испанском, французском, португальском, немецком, японском, китайском, хинди, арабском и бенгальском.
 
@@ -214,7 +214,7 @@ Expected rating: 3+ / Everyone.
 - Второй часовой пояс и свой пояс у каждого события
 - Праздники 75 стран и номера недель
 - Подписки на календари .ics
-- Без рекламы, открытый исходный код (MIT), без сети видно последнее загруженное расписание
+- Без рекламы, открытый исходный код (PolyForm Shield), без сети видно последнее загруженное расписание
 - Интерфейс и быстрое создание на 13 языках, включая арабский, где пишут справа налево
 
 **Search terms:** `календарь`, `виджет`, `планировщик`, `расписание`, `напоминания`, `ежедневник`, `тайм-блокинг`
@@ -291,7 +291,7 @@ Expected rating: 3+ / Everyone.
 > • Доступ до завдань, файлів Диска та зайнятості гостей необов’язковий: під час входу кожен має свій прапорець.
 > • Анонімна статистика використання не містить нічого з календаря чи облікового запису. Її можна вимкнути в налаштуваннях.
 > • Без мережі застосунок показує останній завантажений розклад.
-> • Відкритий вихідний код за ліцензією MIT.
+> • Відкритий вихідний код за ліцензією PolyForm Shield.
 >
 > Потрібен обліковий запис Google. Інтерфейс і швидке створення працюють 13 мовами: українською, російською, білоруською, англійською, іспанською, французькою, португальською, німецькою, японською, китайською, гінді, арабською та бенгальською.
 
@@ -315,7 +315,7 @@ Expected rating: 3+ / Everyone.
 - Другий часовий пояс і свій пояс у кожної події
 - Свята 75 країн і номери тижнів
 - Підписки на календарі .ics
-- Без реклами, відкритий вихідний код (MIT), без мережі видно останній завантажений розклад
+- Без реклами, відкритий вихідний код (PolyForm Shield), без мережі видно останній завантажений розклад
 - Інтерфейс і швидке створення 13 мовами, зокрема арабською, де пишуть справа наліво
 
 **Search terms:** `календар`, `віджет`, `планувальник`, `розклад`, `нагадування`, `щоденник`, `тайм-блокінг`
@@ -392,7 +392,7 @@ Expected rating: 3+ / Everyone.
 > • Доступ да задач, файлаў Дыска і занятасці гасцей неабавязковы: пры ўваходзе ў кожнага свая птушка.
 > • Ананімная статыстыка выкарыстання не змяшчае нічога з календара і ўліковага запісу. Яе можна выключыць у наладах.
 > • Без сеткі праграма паказвае апошні загружаны расклад.
-> • Адкрыты зыходны код на ўмовах ліцэнзіі MIT.
+> • Адкрыты зыходны код на ўмовах ліцэнзіі PolyForm Shield.
 >
 > Патрэбны ўліковы запіс Google. Інтэрфейс і хуткае стварэнне працуюць на 13 мовах: беларускай, рускай, украінскай, англійскай, іспанскай, французскай, партугальскай, нямецкай, японскай, кітайскай, хіндзі, арабскай і бенгальскай.
 
@@ -416,7 +416,7 @@ Expected rating: 3+ / Everyone.
 - Другі часавы пояс і свой пояс у кожнай падзеі
 - Святы 75 краін і нумары тыдняў
 - Падпіскі на календары .ics
-- Без рэкламы, адкрыты зыходны код (MIT), без сеткі відаць апошні загружаны расклад
+- Без рэкламы, адкрыты зыходны код (PolyForm Shield), без сеткі відаць апошні загружаны расклад
 - Інтэрфейс і хуткае стварэнне на 13 мовах, у тым ліку арабскай, дзе пішуць справа налева
 
 **Search terms:** `каляндар`, `віджэт`, `планавальнік`, `расклад`, `напаміны`, `задачы`, `планаванне часу`
@@ -493,7 +493,7 @@ Expected rating: 3+ / Everyone.
 > • El acceso a las tareas, a los archivos de Drive y a la disponibilidad de los invitados es opcional: cada uno tiene su casilla al iniciar sesión.
 > • Las estadísticas de uso anónimas no llevan nada de tu calendario ni de tu cuenta. Puedes desactivarlas en Ajustes.
 > • Sin conexión, la app muestra la última agenda que cargó.
-> • Código abierto con licencia MIT.
+> • Código abierto con licencia PolyForm Shield.
 >
 > Necesitas una cuenta de Google. La interfaz y la creación rápida funcionan en 13 idiomas: español, inglés, francés, portugués, alemán, ruso, ucraniano, bielorruso, japonés, chino, hindi, árabe y bengalí.
 
@@ -517,7 +517,7 @@ Expected rating: 3+ / Everyone.
 - Segunda zona horaria y zona horaria propia para cada evento
 - Festivos de 75 países y números de semana
 - Suscripciones a calendarios .ics
-- Sin anuncios, código abierto (MIT); sin conexión muestra la última agenda cargada
+- Sin anuncios, código abierto (PolyForm Shield); sin conexión muestra la última agenda cargada
 - Interfaz y creación rápida en 13 idiomas, incluido el árabe de derecha a izquierda
 
 **Search terms:** `calendario`, `widget de escritorio`, `agenda`, `planificador`, `recordatorios`, `horario`, `bloques de tiempo`
@@ -594,7 +594,7 @@ Expected rating: 3+ / Everyone.
 > • L’accès aux tâches, aux fichiers Drive et aux disponibilités des invités est facultatif : chacun a sa case à la connexion.
 > • Les statistiques d’utilisation anonymes ne contiennent rien de votre agenda ni de votre compte. Vous pouvez les désactiver dans Paramètres.
 > • Hors ligne, l’application affiche le dernier emploi du temps chargé.
-> • Open source, sous licence MIT.
+> • Open source, sous licence PolyForm Shield.
 >
 > Un compte Google est nécessaire. L’interface et l’ajout rapide fonctionnent en 13 langues : français, anglais, espagnol, portugais, allemand, russe, ukrainien, biélorusse, japonais, chinois, hindi, arabe et bengali.
 
@@ -618,7 +618,7 @@ Expected rating: 3+ / Everyone.
 - Deuxième fuseau horaire et fuseau propre à chaque événement
 - Jours fériés de 75 pays et numéros de semaine
 - Abonnements à des agendas .ics
-- Sans publicité, open source (MIT), fonctionne hors ligne avec le dernier emploi du temps chargé
+- Sans publicité, open source (PolyForm Shield), fonctionne hors ligne avec le dernier emploi du temps chargé
 - Interface et ajout rapide en 13 langues, dont l’arabe, écrit de droite à gauche
 
 **Search terms:** `agenda`, `calendrier`, `widget de bureau`, `planning`, `rappels`, `emploi du temps`, `time blocking`
@@ -695,7 +695,7 @@ Expected rating: 3+ / Everyone.
 > • O acesso às tarefas, aos arquivos do Drive e à disponibilidade dos convidados é opcional: cada um tem sua própria caixa de seleção no login.
 > • As estatísticas de uso anônimas não levam nada da sua agenda nem da sua conta. Você pode desativá-las nas Configurações.
 > • Sem internet, o app mostra a última programação carregada.
-> • Código aberto, com licença MIT.
+> • Código aberto, com licença PolyForm Shield.
 >
 > É necessária uma conta do Google. A interface e a criação rápida funcionam em 13 idiomas: português, inglês, espanhol, francês, alemão, russo, ucraniano, bielorrusso, japonês, chinês, hindi, árabe e bengali.
 
@@ -719,7 +719,7 @@ Expected rating: 3+ / Everyone.
 - Segundo fuso horário e fuso próprio para cada evento
 - Feriados de 75 países e números da semana
 - Assinaturas de agendas .ics
-- Sem anúncios, código aberto (MIT); sem internet mostra a última programação carregada
+- Sem anúncios, código aberto (PolyForm Shield); sem internet mostra a última programação carregada
 - Interface e criação rápida em 13 idiomas, incluindo árabe da direita para a esquerda
 
 **Search terms:** `agenda`, `calendário`, `widget`, `planejador`, `lembretes`, `compromissos`, `time blocking`
@@ -796,7 +796,7 @@ Expected rating: 3+ / Everyone.
 > • Der Zugriff auf Aufgaben, Drive-Dateien und die Verfügbarkeit von Gästen ist freiwillig: Für jeden Zugriff gibt es beim Anmelden ein eigenes Kontrollkästchen.
 > • Die anonyme Nutzungsstatistik enthält nichts aus deinem Kalender oder Konto. Du kannst sie in den Einstellungen ausschalten.
 > • Offline zeigt die App die zuletzt geladenen Termine.
-> • Open Source unter der MIT-Lizenz.
+> • Open Source unter der PolyForm-Shield-Lizenz.
 >
 > Ein Google-Konto ist erforderlich. Oberfläche und Schnelleingabe gibt es in 13 Sprachen: Englisch, Spanisch, Französisch, Portugiesisch, Deutsch, Russisch, Ukrainisch, Belarussisch, Japanisch, Chinesisch, Hindi, Arabisch und Bengalisch.
 
@@ -820,7 +820,7 @@ Expected rating: 3+ / Everyone.
 - Zweite Zeitzone und eigene Zeitzone für jeden Termin
 - Feiertage aus 75 Ländern und Kalenderwochen
 - Abos von .ics-Kalendern
-- Keine Werbung, Open Source (MIT), offline mit den zuletzt geladenen Terminen
+- Keine Werbung, Open Source (PolyForm Shield), offline mit den zuletzt geladenen Terminen
 - Oberfläche und Schnelleingabe in 13 Sprachen, auch Arabisch von rechts nach links
 
 **Search terms:** `kalender`, `desktop widget`, `terminplaner`, `planer`, `erinnerungen`, `termine`, `time blocking`
@@ -897,7 +897,7 @@ Expected rating: 3+ / Everyone.
 > • タスク、ドライブのファイル、ゲストの空き状況へのアクセスは任意で、ログイン時にそれぞれのチェックボックスがあります。
 > • 匿名の利用統計には、カレンダーやアカウントの内容は含まれません。設定でオフにできます。
 > • オフラインのときは、最後に読み込んだ予定を表示します。
-> • MIT ライセンスのオープンソースです。
+> • PolyForm Shield ライセンスのオープンソースです。
 >
 > Google アカウントが必要です。画面とクイック追加は、英語、スペイン語、フランス語、ポルトガル語、ドイツ語、ロシア語、ウクライナ語、ベラルーシ語、日本語、中国語、ヒンディー語、アラビア語、ベンガル語の 13 言語に対応しています。
 
@@ -921,7 +921,7 @@ Expected rating: 3+ / Everyone.
 - 2 つ目のタイムゾーンと予定ごとのタイムゾーン
 - 75 か国の祝日と週番号
 - .ics カレンダーの購読
-- 広告なし。オープンソース（MIT）。オフラインでは最後に読み込んだ予定を表示
+- 広告なし。オープンソース（PolyForm Shield）。オフラインでは最後に読み込んだ予定を表示
 - 画面とクイック追加は 13 言語に対応（右から左に書くアラビア語も）
 
 **Search terms:** `カレンダー`, `ウィジェット`, `スケジュール`, `予定表`, `リマインダー`, `手帳`, `タイムブロッキング`
@@ -998,7 +998,7 @@ Expected rating: 3+ / Everyone.
 > • 任务、云端硬盘文件和邀请对象忙闲状态的访问权限都是可选的：登录时各有单独的复选框。
 > • 匿名使用统计不包含日历或账号中的任何内容，可以在设置中关闭。
 > • 离线时，应用会显示最近一次加载的日程。
-> • 采用 MIT 许可证开源。
+> • 采用 PolyForm Shield 许可证开源。
 >
 > 需要 Google 账号。界面和快速添加支持 13 种语言：英语、西班牙语、法语、葡萄牙语、德语、俄语、乌克兰语、白俄罗斯语、日语、中文、印地语、阿拉伯语和孟加拉语。
 
@@ -1022,7 +1022,7 @@ Expected rating: 3+ / Everyone.
 - 第二时区，每个活动可设单独时区
 - 75 个国家的法定节假日和周数
 - 订阅 .ics 日历
-- 无广告；开源（MIT）；离线时显示最近加载的日程
+- 无广告；开源（PolyForm Shield）；离线时显示最近加载的日程
 - 界面和快速添加支持 13 种语言，包括从右到左书写的阿拉伯语
 
 **Search terms:** `日历`, `桌面小组件`, `日程`, `日程安排`, `提醒`, `计划`, `时间块`
@@ -1099,7 +1099,7 @@ Expected rating: 3+ / Everyone.
 > • टास्क, Drive फ़ाइलों और मेहमानों की उपलब्धता तक पहुँच वैकल्पिक है: साइन-इन पर हर एक का अलग चेकबॉक्स है।
 > • अनाम उपयोग के आँकड़ों में आपके कैलेंडर या खाते से कुछ भी नहीं होता। इन्हें सेटिंग में बंद किया जा सकता है।
 > • इंटरनेट न होने पर ऐप आखिरी बार लोड किया गया शेड्यूल दिखाता है।
-> • MIT लाइसेंस के तहत ओपन सोर्स।
+> • PolyForm Shield लाइसेंस के तहत ओपन सोर्स।
 >
 > Google खाता ज़रूरी है। इंटरफ़ेस और झटपट जोड़ना 13 भाषाओं में काम करते हैं: हिन्दी, अंग्रेज़ी, स्पेनिश, फ़्रेंच, पुर्तगाली, जर्मन, रूसी, यूक्रेनी, बेलारूसी, जापानी, चीनी, अरबी और बांग्ला।
 
@@ -1123,7 +1123,7 @@ Expected rating: 3+ / Everyone.
 - दूसरा टाइम ज़ोन और हर इवेंट का अपना टाइम ज़ोन
 - 75 देशों की छुट्टियाँ और हफ़्ते के नंबर
 - .ics कैलेंडर की सदस्यता
-- कोई विज्ञापन नहीं, ओपन सोर्स (MIT), ऑफ़लाइन होने पर आखिरी बार लोड किया गया शेड्यूल
+- कोई विज्ञापन नहीं, ओपन सोर्स (PolyForm Shield), ऑफ़लाइन होने पर आखिरी बार लोड किया गया शेड्यूल
 - 13 भाषाओं में इंटरफ़ेस और झटपट जोड़ना, दाएँ से बाएँ लिखी जाने वाली अरबी भी
 
 **Search terms:** `कैलेंडर`, `विजेट`, `शेड्यूल`, `रिमाइंडर`, `प्लानर`, `डायरी`, `टाइम ब्लॉकिंग`
@@ -1200,7 +1200,7 @@ Expected rating: 3+ / Everyone.
 > • الوصول إلى المهام وملفات Drive وتوفر المدعوّين اختياري: لكل منها مربع اختيار عند تسجيل الدخول.
 > • لا تتضمن إحصاءات الاستخدام مجهولة الهوية شيئًا من تقويمك أو حسابك، ويمكنك إيقافها من الإعدادات.
 > • عند انقطاع الاتصال يعرض التطبيق آخر جدول حمّله.
-> • مفتوح المصدر بترخيص MIT.
+> • مفتوح المصدر بترخيص PolyForm Shield.
 >
 > يلزم حساب Google. الواجهة والإضافة السريعة متاحتان بـ 13 لغة: العربية والإنجليزية والإسبانية والفرنسية والبرتغالية والألمانية والروسية والأوكرانية والبيلاروسية واليابانية والصينية والهندية والبنغالية. العربية من اليمين إلى اليسار بالكامل، والإضافة السريعة تفهم الأرقام ٠١٢٣ أيضًا.
 
@@ -1224,7 +1224,7 @@ Expected rating: 3+ / Everyone.
 - منطقة زمنية ثانية ومنطقة زمنية لكل حدث
 - العطلات الرسمية في 75 دولة وأرقام الأسابيع
 - الاشتراك في تقويمات ‎.ics
-- بلا إعلانات، ومفتوح المصدر (MIT)، ويعرض دون اتصال آخر جدول محمّل
+- بلا إعلانات، ومفتوح المصدر (PolyForm Shield)، ويعرض دون اتصال آخر جدول محمّل
 - الواجهة والإضافة السريعة بـ 13 لغة، منها العربية من اليمين إلى اليسار
 
 **Search terms:** `تقويم`, `أداة سطح المكتب`, `جدول المواعيد`, `مواعيد`, `تذكيرات`, `منظم`, `تنظيم الوقت`
@@ -1301,7 +1301,7 @@ Expected rating: 3+ / Everyone.
 > • টাস্ক, Drive ফাইল ও অতিথিদের ব্যস্ততার অনুমতি ঐচ্ছিক: সাইন-ইনের সময় প্রতিটির আলাদা চেকবক্স থাকে।
 > • বেনামি ব্যবহার-পরিসংখ্যানে আপনার ক্যালেন্ডার বা অ্যাকাউন্টের কিছুই থাকে না। সেটিংসে এটি বন্ধ করা যায়।
 > • ইন্টারনেট না থাকলে অ্যাপটি শেষবার লোড করা সময়সূচি দেখায়।
-> • MIT লাইসেন্সের অধীনে ওপেন সোর্স।
+> • PolyForm Shield লাইসেন্সের অধীনে ওপেন সোর্স।
 >
 > একটি Google অ্যাকাউন্ট লাগবে। ইন্টারফেস আর দ্রুত যোগ ১৩টি ভাষায় কাজ করে: বাংলা, ইংরেজি, স্প্যানিশ, ফরাসি, পর্তুগিজ, জার্মান, রুশ, ইউক্রেনীয়, বেলারুশীয়, জাপানি, চীনা, হিন্দি ও আরবি। দ্রুত যোগ বাংলা অঙ্কও বোঝে।
 
@@ -1325,7 +1325,7 @@ Expected rating: 3+ / Everyone.
 - দ্বিতীয় টাইম জোন ও প্রতিটি ইভেন্টের নিজস্ব টাইম জোন
 - ৭৫টি দেশের সরকারি ছুটি ও সপ্তাহের নম্বর
 - .ics ক্যালেন্ডারের সাবস্ক্রিপশন
-- বিজ্ঞাপন নেই, ওপেন সোর্স (MIT), অফলাইনে শেষবার লোড করা সময়সূচি
+- বিজ্ঞাপন নেই, ওপেন সোর্স (PolyForm Shield), অফলাইনে শেষবার লোড করা সময়সূচি
 - ১৩টি ভাষায় ইন্টারফেস ও দ্রুত যোগ, ডান থেকে বাঁয়ে লেখা আরবিসহ
 
 **Search terms:** `ক্যালেন্ডার`, `উইজেট`, `সময়সূচি`, `রিমাইন্ডার`, `প্ল্যানার`, `ডায়েরি`, `টাইম ব্লকিং`
