@@ -27,7 +27,8 @@ export function crashSource(readMap, frames) {
   if (frames === "none") return [];
   return frames.split(",").map((frame) => {
     const [, file, line, column] = FRAME.exec(frame) ?? [];
-    const map = file && readMap(file);
+    if (!file) return `${frame} → not a frame of a built file`;
+    const map = readMap(file);
     if (!map) return `${frame} → no source map for this file`;
     const entry = new SourceMap(map).findEntry(Number(line) - 1, Number(column) - 1);
     // findEntry falls back to the last mapping of an earlier line

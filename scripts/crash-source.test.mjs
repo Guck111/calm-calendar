@@ -68,12 +68,12 @@ describe("crash source", () => {
     expect(crashSource(readMap, "none")).toEqual([]);
   });
 
-  it("never looks for the map of a file outside the folder of maps", () => {
+  it("never looks for the map of a file outside the folder of maps, and says the frame is not one of a built file", () => {
     const asked = [];
-    const frames = ["../x.js:1:1", "a/x.js:1:1", "a\\x.js:1:1"];
+    const frames = ["../x.js:1:1", "a/x.js:1:1", "a\\x.js:1:1", "garbage"];
     const result = crashSource((file) => asked.push(file) && null, frames.join(","));
     expect(asked).toEqual([]);
-    expect(result).toEqual(frames.map((frame) => `${frame} → no source map for this file`));
+    expect(result).toEqual(frames.map((frame) => `${frame} → not a frame of a built file`));
   });
 
   it("ends with one line saying what went wrong, not a stack", () => {
