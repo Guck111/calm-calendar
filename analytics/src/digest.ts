@@ -40,8 +40,11 @@ export interface Digest {
   statsOff: { where: string; count: number }[];
 }
 
-/** an error is the same across releases whatever line of our code it came from */
-const ERROR_SIGNATURE = "json_remove(props_json, '$.count', '$.place')";
+/**
+ * an error is the same across releases whatever line of our code it came from; one of a release before 0.19, which
+ * told no cause, counts as the same error with any cause
+ */
+const ERROR_SIGNATURE = "json_remove(e.props_json, '$.count', '$.place')";
 
 const daysBefore = (day: string, days: number) => new Date(Date.parse(day) - days * DAY_MS).toISOString().slice(0, 10);
 
@@ -65,12 +68,14 @@ export async function loadDigest(db: D1Database, day: string): Promise<Digest> {
     db
       .prepare(
         `WITH that_day AS (
-           SELECT ${ERROR_SIGNATURE} AS signature, MAX(json_remove(props_json, '$.count')) AS props,
-                  COUNT(DISTINCT install_id) AS installs
-           FROM events WHERE day = ?1 AND name = 'error' GROUP BY signature),
+           SELECT ${ERROR_SIGNATURE} AS signature, ${SIGNATURE} AS failed, json_extract(e.props_json, '$.cause') AS cause,
+                  ${EXAMPLE} AS props, COUNT(DISTINCT e.install_id) AS installs
+           FROM events AS e WHERE e.day = ?1 AND e.name = 'error' GROUP BY signature),
          week AS (
-           SELECT ${ERROR_SIGNATURE} AS signature, COUNT(DISTINCT install_id || ' ' || day) AS install_days
-           FROM events WHERE day >= ?2 AND day < ?1 AND name = 'error' GROUP BY signature)
+           SELECT that_day.signature, COUNT(DISTINCT e.install_id || ' ' || e.day) AS install_days
+           FROM that_day JOIN events AS e ON e.name = 'error' AND e.day >= ?2 AND e.day < ?1 AND ${SIGNATURE} = that_day.failed
+             AND COALESCE(json_extract(e.props_json, '$.cause'), that_day.cause) IS that_day.cause
+           GROUP BY that_day.signature)
          SELECT that_day.props, installs, COALESCE(install_days, 0) AS install_days
          FROM that_day LEFT JOIN week USING (signature)
          WHERE installs >= ?4 AND installs * ?3 >= 2 * COALESCE(install_days, 0)

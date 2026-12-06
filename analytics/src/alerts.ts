@@ -109,11 +109,11 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
          SELECT signature, example, installs, COALESCE(install_days, 0) AS install_days
          FROM that_day LEFT JOIN week USING (signature)
          WHERE installs * ?4 >= ?5 * COALESCE(install_days, 0)
-           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND first_day < ?1 AND last_day >= ?6)
+           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND first_day < ?7 AND last_day >= ?6)
            AND NOT EXISTS (SELECT 1 FROM alerts WHERE key = 'rising ' || ?1 || ' ' || that_day.signature)
          ORDER BY installs DESC, signature`,
       )
-      .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES, knownFrom),
+      .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES, knownFrom, utcDay(now - DAY_MS)),
     db
       .prepare(
         `SELECT (SELECT COUNT(DISTINCT e.install_id) FROM events AS e WHERE ${signInFailed}) AS failed,
@@ -179,7 +179,7 @@ export function renderAlert(p: Problem, t: Texts): Message {
 
 /**
  * A signature is known from the day of the check that first saw it, not the day of its events, which may come after
- * midnight: an error told as new is not rising on the same day. One not seen since knownFrom, which the daily clean-up
+ * midnight: an error told as new is not rising on that day or the next. One not seen since knownFrom, which the daily clean-up
  * has not deleted yet, is seen anew from that day
  */
 const remembered = (db: D1Database, seen: Seen, today: string, knownFrom: string) =>

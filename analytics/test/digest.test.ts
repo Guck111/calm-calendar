@@ -101,6 +101,15 @@ describe("the daily digest", () => {
     expect((await loadDigest(env.DB, YESTERDAY)).errors).toEqual([]);
   });
 
+  it("takes an error of a release that tells its cause for the same error of the week before, which told none", async () => {
+    const before = { op: "events_list", kind: "network", status: "none", reason: "none" };
+    await seed([
+      ...days(22, 28).flatMap((day) => ["A", "B"].map((install) => ({ install, name: "error", day, props: before }))),
+      ...["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("none") })),
+    ]);
+    expect((await loadDigest(env.DB, YESTERDAY)).errors).toEqual([]);
+  });
+
   it("adds up what the server left out that day and the installs that turned statistics off, by where", async () => {
     const insert = env.DB.prepare("INSERT INTO rejections (day, reason, count) VALUES (?, ?, ?)");
     await env.DB.batch([insert.bind(YESTERDAY, "props", 4), insert.bind(YESTERDAY, "day_full", 1), insert.bind(TODAY, "name", 9)]);

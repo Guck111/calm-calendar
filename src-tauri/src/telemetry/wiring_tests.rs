@@ -319,7 +319,7 @@ fn turning_statistics_off_on_the_notice_after_an_update_sends_the_farewell_alone
 }
 
 #[test]
-fn turning_statistics_on_answers_the_notice_and_sends_nothing() {
+fn turning_statistics_on_answers_the_notice_and_starts_the_day_at_once_without_a_farewell() {
     let app = FakeApp::new("turn-on");
     app.stats().switch_on.store(false, Ordering::Relaxed);
     app.not_told();
@@ -329,7 +329,7 @@ fn turning_statistics_on_answers_the_notice_and_sends_nothing() {
     assert!(!notice_pending(&app));
     assert_eq!(saved_state(&app).terms_seen(), TERMS);
     assert!(farewell_waiting(&app).is_empty());
-    assert!(!app.asked_to_send());
+    assert!(app.asked_to_send());
 }
 
 #[test]
@@ -343,15 +343,52 @@ fn turning_statistics_on_again_takes_back_the_farewell_not_sent_yet() {
 }
 
 #[test]
-fn a_switch_that_could_not_be_saved_changes_nothing_and_counts_the_failure() {
+fn statistics_that_could_not_be_saved_off_stop_until_the_app_quits_and_send_nothing_more() {
     let app = FakeApp::new("switch-refused");
-    app.refuse_switch();
-    assert!(set_enabled(&app, false, "settings").is_err());
-    assert!(app.stats().switch_on.load(Ordering::Relaxed));
-    assert!(farewell_waiting(&app).is_empty());
-    assert!(!app.asked_to_send());
+    record(&app, Fact::SignInOk);
     app.work();
-    assert_eq!(queued_event(&app, "error").props["op"], "settings_save");
+    app.refuse_switch(true);
+    assert!(set_enabled(&app, false, "notice").is_err());
+    assert!(!app.stats().switch_on.load(Ordering::Relaxed));
+    assert!(farewell_waiting(&app).is_empty());
+    assert!(!app.posted());
+    assert!(!app.asked_to_send());
+    record(&app, Fact::SignInOk);
+    assert!(!app.posted());
+}
+
+#[test]
+fn statistics_turned_off_once_more_after_a_save_that_failed_send_the_farewell() {
+    let app = FakeApp::new("switch-refused-then-saved");
+    app.refuse_switch(true);
+    assert!(set_enabled(&app, false, "settings").is_err());
+    app.refuse_switch(false);
+    set_enabled(&app, false, "settings").unwrap();
+    assert_eq!(farewell_waiting(&app), ["stats_off"]);
+    send_all(&app, || {});
+    set_enabled(&app, false, "settings").unwrap();
+    assert!(farewell_waiting(&app).is_empty());
+}
+
+#[test]
+fn statistics_that_could_not_be_saved_on_stay_off() {
+    let app = FakeApp::new("switch-on-refused");
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    app.refuse_switch(true);
+    assert!(set_enabled(&app, true, "settings").is_err());
+    assert!(!app.stats().switch_on.load(Ordering::Relaxed));
+    assert!(!app.asked_to_send());
+}
+
+#[test]
+fn a_failure_or_a_window_error_posted_before_the_switch_went_off_is_not_queued() {
+    let app = FakeApp::new("failure-off-meanwhile");
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    record(&app, Fact::WindowFailed { window: "main", kind: "TypeError", frames: "index-B1a2.js:1:2" });
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    app.work();
+    assert!(app.queued().is_empty());
+    assert!(app.saved().is_empty());
 }
 
 #[test]
@@ -359,9 +396,11 @@ fn the_notice_waits_for_an_answer_only_in_a_build_that_sends() {
     let app = FakeApp::new("notice");
     app.not_told();
     assert!(notice_pending(&app));
+    assert!(!app.asked_to_send());
     notice_answered(&app);
     assert!(!notice_pending(&app));
     assert_eq!(saved_state(&app).terms_seen(), TERMS);
+    assert!(app.asked_to_send());
     let development = FakeApp::development("notice-development");
     development.not_told();
     assert!(!notice_pending(&development));

@@ -159,6 +159,9 @@ pub(crate) struct Telemetry {
     sends: bool,
     /// the switch in Settings and state.terms_seen, read without waiting
     switch_on: AtomicBool,
+    /// statistics that were on were turned off in memory only, as the switch could not be saved: saved off later, they
+    /// send the farewell still
+    off_not_saved: AtomicBool,
     terms_seen: AtomicU32,
     /// the worker stopped and that is in the log already
     worker_gone: AtomicBool,
@@ -345,29 +348,39 @@ pub(crate) fn notice_pending(host: &impl Host) -> bool {
     })
 }
 
-/// The notice was answered (kept on or turned off): from now on the switch in Settings decides
+/// The notice was answered (kept on or turned off): from now on the switch in Settings decides. The start of the day
+/// goes at once: after an update from a version without statistics the first wake of this run counted nothing
 pub(crate) fn notice_answered(host: &impl Host) {
     if let Some(telemetry) = host.telemetry() {
         telemetry.terms_seen.store(TERMS, Ordering::Relaxed);
         change_state(telemetry, State::notice_answered);
+        send_now(telemetry);
     }
 }
 
 /// The switch in Settings, in the notice after an update or on the sign-in screen (`from`: settings, notice, sign_in).
-/// Turning it off deletes the events that were waiting to be sent, and sends stats_off with where it was turned off
+/// Turning it off deletes the events that were waiting to be sent, and sends stats_off with where it was turned off.
+/// Statistics that could not be saved off stop anyway until the app quits, and the failure is not counted: sending
+/// stops at once, as asked
 pub(crate) fn set_enabled(host: &impl Host, enabled: bool, from: &str) -> Result<()> {
-    crate::checked(host, Op::SettingsSave, "save the statistics switch", host.save_switch(enabled))?;
-    if let Some(telemetry) = host.telemetry() {
-        let was_on = switch(&telemetry.switch_on, enabled);
-        telemetry.terms_seen.store(TERMS, Ordering::Relaxed);
-        if enabled {
-            change_state(telemetry, State::turned_on);
-        } else {
-            let farewell = farewell(host, telemetry, was_on, from);
-            change_state(telemetry, |state| state.turned_off(farewell));
-            send_now(telemetry);
-        }
+    let Some(telemetry) = host.telemetry() else {
+        return crate::checked(host, Op::SettingsSave, "save the statistics switch", host.save_switch(enabled));
+    };
+    let was_on = !enabled && (switch(&telemetry.switch_on, false) || telemetry.off_not_saved.swap(false, Ordering::Relaxed));
+    if let Err(e) = crate::checked(host, Op::SettingsSave, "save the statistics switch", host.save_switch(enabled)) {
+        telemetry.off_not_saved.fetch_or(was_on, Ordering::Relaxed);
+        return Err(e);
     }
+    telemetry.terms_seen.store(TERMS, Ordering::Relaxed);
+    if enabled {
+        switch(&telemetry.switch_on, true);
+        telemetry.off_not_saved.store(false, Ordering::Relaxed);
+        change_state(telemetry, State::turned_on);
+    } else {
+        let farewell = farewell(host, telemetry, was_on, from);
+        change_state(telemetry, |state| state.turned_off(farewell));
+    }
+    send_now(telemetry);
     Ok(())
 }
 
@@ -617,6 +630,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     app.manage(Telemetry {
         sends,
         switch_on: AtomicBool::new(config::usage_stats_on(app)),
+        off_not_saved: AtomicBool::new(false),
         terms_seen: AtomicU32::new(state.terms_seen()),
         worker_gone: AtomicBool::new(false),
         state: Mutex::new(state),
