@@ -195,9 +195,14 @@ fn a_wake_puts_a_count_that_waited_long_enough_in_the_queue_and_writes_it() {
 fn a_wake_that_waited_for_the_switch_going_off_leaves_the_day_untouched() {
     let app = FakeApp::new("wake-while-off");
     let at = 1_728_000_000_000;
+    let started = std::sync::Barrier::new(2);
     std::thread::scope(|scope| {
         let mut state = app.stats().state.lock().unwrap();
-        let wake = scope.spawn(|| handle(&app, Message { at, counted: Counted::StartOfDay }));
+        let wake = scope.spawn(|| {
+            started.wait();
+            handle(&app, Message { at, counted: Counted::StartOfDay });
+        });
+        started.wait();
         std::thread::sleep(Duration::from_millis(200));
         app.stats().switch_on.store(false, Ordering::Relaxed);
         state.turned_off(None);

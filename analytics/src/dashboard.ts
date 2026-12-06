@@ -1,6 +1,6 @@
 import type { Cohort, Count, CrashCount, EventCount, FunnelDay, Share, Stability, Stats } from "./queries";
 import { LIMITS } from "./limits";
-import { errorName, placeName } from "./names";
+import { crashType, errorName, placeName } from "./names";
 import { type Lang, reasonName, TEXTS, type Texts } from "./texts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -154,7 +154,7 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
 
   const crashName = ({ name, props, versions }: CrashCount): string => {
     if (name === "panic") return `${t.crashes.panic}: ${props.place === "other" ? t.crashes.otherPlace : props.place}`;
-    const type = props.type === "other" ? t.crashes.otherType : props.type;
+    const type = crashType(props.type, t);
     const frames =
       props.frames === "none" ? t.crashes.noFrames : `node scripts/crash-source.mjs --version ${versions[versions.length - 1]} "${props.frames}"`;
     return `${t.details.window_error?.[props.window] ?? props.window}: ${type}, ${frames}`;

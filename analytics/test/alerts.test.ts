@@ -192,6 +192,7 @@ describe("urgent alerts", () => {
     await known("error", sameFailure, "2026-10-20", "2026-10-01");
     await seed(["A", "B", "C"].map((install) => ({ install, name: "error", day: TODAY, props: failure("dns") })));
     await check(Date.parse(`${TODAY}T01:00:00Z`));
+    await check(Date.parse(`${TODAY}T01:10:00Z`));
     expect(subjects()).toEqual(["Calm Calendar: новая ошибка у нескольких установок"]);
   });
 

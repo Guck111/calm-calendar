@@ -15,9 +15,10 @@ export function errorName(e: ErrorSignature, t: Texts): string {
 export function crashLine(name: string, props: Record<string, string>, t: Texts): string {
   const what = t.events[name] ?? name;
   if (name === "panic") return `${what} · ${placeName(props.place, t)}`;
-  const type = props.type === "other" ? t.crashes.otherType : props.type;
-  return `${what} · ${t.details.window_error?.[props.window] ?? props.window} · ${type}`;
+  return `${what} · ${t.details.window_error?.[props.window] ?? props.window} · ${crashType(props.type, t)}`;
 }
+
+export const crashType = (code: string | undefined, t: Texts) => (code === "other" ? t.crashes.otherType : code);
 
 /** what failed, and the place in our sources when there is one */
 export const errorLine = (e: ErrorSignature, t: Texts) =>

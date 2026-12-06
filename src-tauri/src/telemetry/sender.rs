@@ -44,12 +44,12 @@ pub(super) enum Outcome {
     Retry,
 }
 
-/// 400, 401 and 413 are the only refusals our server gives: 401 answers a build signed with a key the server no longer
-/// takes, and would answer it forever. Any other answer (a failure, or a block page or a redirect that something in
-/// front of the server put there) keeps the batch for the next try
+/// 400 and 413 are the only refusals our server gives. Any other answer (a failure, or a block page or a redirect that
+/// something in front of the server put there) keeps the batch for the next try. So does 401: a key missing or wrong on
+/// the server is put right, and the batches come then, while a build with an old key costs one request in 30 minutes
 fn outcome(status: u16) -> Outcome {
     match status {
-        200..=299 | 400 | 401 | 413 => Outcome::Done,
+        200..=299 | 400 | 413 => Outcome::Done,
         _ => Outcome::Retry,
     }
 }
@@ -126,11 +126,11 @@ mod tests {
 
     #[test]
     fn a_batch_is_done_when_our_server_stored_or_refused_it_and_kept_otherwise() {
-        for status in [200, 204, 299, 400, 401, 413] {
+        for status in [200, 204, 299, 400, 413] {
             assert_eq!(outcome(status), Outcome::Done, "{status}");
         }
         // 302 and 403 come from what stands in front of the server, never from the server itself
-        for status in [199, 300, 302, 399, 403, 404, 408, 412, 414, 429, 499, 500, 502, 503] {
+        for status in [199, 300, 302, 399, 401, 403, 404, 408, 412, 414, 429, 499, 500, 502, 503] {
             assert_eq!(outcome(status), Outcome::Retry, "{status}");
         }
     }
