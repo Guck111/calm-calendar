@@ -275,7 +275,7 @@ pub(crate) fn set_enabled(app: &AppHandle, enabled: bool, from: &str) -> Result<
         Ok(())
     })?;
     if let Some(telemetry) = app.try_state::<Telemetry>() {
-        let was_on = telemetry.switch_on.swap(enabled, Ordering::Relaxed);
+        let was_on = switch(&telemetry.switch_on, enabled);
         telemetry.notice_pending.store(false, Ordering::Relaxed);
         if enabled {
             change_state(app, &telemetry, State::turned_on);
@@ -286,6 +286,11 @@ pub(crate) fn set_enabled(app: &AppHandle, enabled: bool, from: &str) -> Result<
         }
     }
     Ok(())
+}
+
+/// Sets the switch and tells whether it was on: of two clicks that turn statistics off, only the first sends stats_off
+fn switch(switch_on: &AtomicBool, enabled: bool) -> bool {
+    switch_on.swap(enabled, Ordering::Relaxed)
 }
 
 /// The one event an install sends after statistics were turned off
@@ -491,7 +496,8 @@ async fn wait_or_woken(wait: Duration, send_now: &Notify) {
 }
 
 /// Sends the queue batch by batch, or only the farewell once statistics are off. false — the server could not be
-/// reached, try again sooner
+/// reached, try again sooner. The switch is read under the lock that turning it off takes, so a batch taken after
+/// the click is never the old queue
 async fn flush(app: &AppHandle) -> bool {
     let Some(telemetry) = app.try_state::<Telemetry>() else { return true };
     let Some(http) = &telemetry.http else { return true };
@@ -511,8 +517,7 @@ async fn flush(app: &AppHandle) -> bool {
 }
 
 /// The body and the events of the next batch: the queue while counting, otherwise only the farewell. None when
-/// there is nothing to send. The switch is read under the lock that turning it off takes, so a batch taken after
-/// the click is never the old queue
+/// there is nothing to send
 fn next_send_batch(state: &State, counting: bool) -> Option<(Vec<u8>, Vec<Event>)> {
     let batch = state.next_batch(counting).to_vec();
     if batch.is_empty() {
@@ -523,6 +528,15 @@ fn next_send_batch(state: &State, counting: bool) -> Option<(Vec<u8>, Vec<Event>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn turning_off_twice_tells_only_the_first_time_that_statistics_were_on() {
+        let switch_on = std::sync::atomic::AtomicBool::new(true);
+        assert!(super::switch(&switch_on, false));
+        assert!(!super::switch(&switch_on, false));
+        assert!(!super::switch(&switch_on, true));
+        assert!(super::switch(&switch_on, true));
+    }
+
     use super::*;
 
     #[test]
