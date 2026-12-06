@@ -1,8 +1,10 @@
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 use std::panic::Location;
 
-/// The line of our code where a failure was made, or where `?` passed it on
-pub type Place = &'static Location<'static>;
+/// The line of our code where a failure was made, or where `?` or `.into()` passed it on. Made only by the
+/// constructors and the `From` conversions here: `map_err(Error::from)` would give a line inside `core`
+#[derive(Debug)]
+pub struct Place(&'static Location<'static>);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -37,18 +39,18 @@ pub enum Error {
 impl Error {
     #[track_caller]
     pub fn network(text: String) -> Self {
-        Error::Network { text, at: Location::caller() }
+        Error::Network { text, at: Place(Location::caller()) }
     }
 
     #[track_caller]
     pub fn other(text: String) -> Self {
-        Error::Other { text, at: Location::caller() }
+        Error::Other { text, at: Place(Location::caller()) }
     }
 
     /// Where a network or other failure came from. The other kinds are told by the operation itself
-    pub fn place(&self) -> Option<Place> {
+    pub fn place(&self) -> Option<&'static Location<'static>> {
         match self {
-            Error::Network { at, .. } | Error::Other { at, .. } => Some(at),
+            Error::Network { at, .. } | Error::Other { at, .. } => Some(at.0),
             _ => None,
         }
     }
@@ -162,12 +164,28 @@ mod tests {
         assert!(Error::Google { status: 403, message: "x".into(), reason: None }.place().is_none());
     }
 
-    #[test]
-    fn a_failure_passed_on_by_the_question_mark_knows_that_line() {
-        let line = line!() + 1;
-        fn read() -> Result<Vec<u8>> { Ok(std::fs::read("no such file here")?) }
-        let at = read().unwrap_err().place().unwrap();
-        assert_eq!((at.file().replace('\\', "/"), at.line()), ("src/error.rs".to_owned(), line));
+    fn line_of(error: Error) -> (String, u32) {
+        let at = error.place().unwrap();
+        (at.file().replace('\\', "/"), at.line())
+    }
+
+    #[tokio::test]
+    async fn a_failure_of_every_library_passed_on_by_the_question_mark_knows_that_line() {
+        let here = |line| ("src/error.rs".to_owned(), line);
+        let first = line!() + 1;
+        fn io() -> Result<Vec<u8>> { Ok(std::fs::read("no such file here")?) }
+        fn json() -> Result<u8> { Ok(serde_json::from_str("x")?) }
+        fn url() -> Result<url::Url> { Ok(url::Url::parse("")?) }
+        fn keyring() -> Result<()> { Err(keyring::Error::NoEntry)? }
+        async fn network(url: &str) -> Result<reqwest::Response> { Ok(reqwest::get(url).await?) }
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed = format!("http://{}/", listener.local_addr().unwrap());
+        drop(listener);
+        assert_eq!(line_of(io().unwrap_err()), here(first));
+        assert_eq!(line_of(json().unwrap_err()), here(first + 1));
+        assert_eq!(line_of(url().unwrap_err()), here(first + 2));
+        assert_eq!(line_of(keyring().unwrap_err()), here(first + 3));
+        assert_eq!(line_of(network(&closed).await.unwrap_err()), here(first + 4));
     }
 
     #[test]

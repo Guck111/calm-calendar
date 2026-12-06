@@ -45,7 +45,10 @@ fn parse_method(method: &str) -> Result<Method> {
 }
 
 fn build_url(path: &str, query: &[(String, String)]) -> Result<Url> {
-    let rejected = || Error::other("API path is not allowed".into());
+    #[track_caller]
+    fn rejected() -> Error {
+        Error::other("API path is not allowed".into())
+    }
     // calendar and event ids are encoded whole, so dot segments,
     // backslashes, "?" and "#" can't be in the path — neither raw nor encoded
     let lower = path.to_ascii_lowercase();
@@ -267,6 +270,12 @@ mod tests {
             assert!(build_url(p, &[]).is_err(), "{p:?} must be rejected");
         }
         assert!(build_url("/calendar/v3/a\t/b", &[]).is_ok_and(|u| u.path() == "/calendar/v3/a/b"));
+    }
+
+    #[test]
+    fn the_two_checks_of_a_path_tell_which_one_refused_it() {
+        let line = |path| build_url(path, &[]).unwrap_err().place().unwrap().line();
+        assert_ne!(line("/calendar/v3/a..b"), line("/calendar/v3/.\t./.\t./oauth2/v2/userinfo"));
     }
 
     /// each piece alone, in a path that would otherwise stay inside /calendar/v3/
