@@ -17,6 +17,17 @@ const MAX_BATCH: usize = 50;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
+/// What the statistics send, as told to the owner in the notice or on the sign-in screen. Raise it when they send
+/// more: the notice comes again
+pub(super) const TERMS: u32 = 2;
+/// An install updated from a version without statistics: it sends nothing until its owner answers the notice
+pub(super) const NEVER_TOLD: u32 = 0;
+
+/// The files of 0.16 to 0.18 have no terms_seen: their owners were told what those versions sent
+const fn terms_of_older_files() -> u32 {
+    1
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(super) struct Event {
     pub(super) name: String,
@@ -37,9 +48,12 @@ pub(super) struct State {
     started_day: Option<i64>,
     #[serde(default)]
     queue: Vec<Event>,
-    /// the app was updated from a version without statistics and its owner has not answered the notice yet
-    #[serde(default)]
-    pub(super) notice_pending: bool,
+    /// the TERMS its owner was told about
+    #[serde(default = "terms_of_older_files")]
+    pub(super) terms_seen: u32,
+    /// what 0.16 to 0.18 wrote instead: true is a notice not answered yet, so never told
+    #[serde(default, skip_serializing)]
+    notice_pending: bool,
     /// the UTC day of counted_today
     #[serde(default, alias = "errors_day")]
     counted_day: Option<i64>,
@@ -77,6 +91,7 @@ impl State {
             install_id: install_id(random_bytes())?,
             started_day: None,
             queue: Vec::new(),
+            terms_seen: TERMS,
             notice_pending: false,
             counted_day: None,
             counted_today: BTreeMap::new(),
@@ -111,21 +126,29 @@ impl State {
 
     /// The switch was turned on. That answers the notice after an update too, and a farewell not sent yet stays
     pub(super) fn turned_on(&mut self) {
-        self.notice_pending = false;
+        self.terms_seen = TERMS;
         self.farewell = None;
     }
 
     /// The switch was turned off. That answers the notice after an update too. Nothing waits to be sent any more but
     /// the farewell; the install id stays for the day it is turned on again
     pub(super) fn turned_off(&mut self, farewell: Option<Event>) {
-        self.notice_pending = false;
+        self.terms_seen = TERMS;
         self.queue.clear();
         self.farewell = farewell;
     }
 
     /// The notice after an update was answered: from now on the switch in Settings decides
     pub(super) fn notice_answered(&mut self) {
-        self.notice_pending = false;
+        self.terms_seen = TERMS;
+    }
+
+    fn told_by_an_older_file(mut self) -> Self {
+        if self.notice_pending {
+            self.terms_seen = NEVER_TOLD;
+            self.notice_pending = false;
+        }
+        self
     }
 
     /// true once per UTC day
@@ -217,7 +240,7 @@ fn raise_count(event: &mut Event, by: u32) {
 /// The saved state, or a new install id. true — there was no usable file. None: no file and no new id
 pub(super) fn load(dir: &Path) -> Option<(State, bool)> {
     match config::read_json::<State>(dir, FILE).filter(|s| uuid::Uuid::parse_str(&s.install_id).is_ok()) {
-        Some(state) => Some((state, false)),
+        Some(state) => Some((state.told_by_an_older_file(), false)),
         None => State::new().map(|state| (state, true)),
     }
 }
@@ -305,16 +328,30 @@ mod tests {
     }
 
     #[test]
-    fn the_unanswered_notice_survives_a_restart_and_old_files_have_none() {
-        let dir = temp_dir("notice");
+    fn what_the_owner_was_told_survives_a_restart() {
+        let dir = temp_dir("terms");
+        assert_eq!(fresh().terms_seen, TERMS);
         let mut state = fresh();
-        state.notice_pending = true;
+        state.terms_seen = NEVER_TOLD;
         config::write_json(&dir, FILE, &state).unwrap();
         let (again, created) = load(&dir).unwrap();
         assert!(!created);
-        assert!(again.notice_pending);
-        std::fs::write(dir.join(FILE), r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b"}"#).unwrap();
-        assert!(!load(&dir).unwrap().0.notice_pending);
+        assert_eq!(again.terms_seen, NEVER_TOLD);
+    }
+
+    #[test]
+    fn a_file_of_an_older_version_says_what_its_owner_was_told() {
+        let dir = temp_dir("old-terms");
+        let terms_in = |file: &str| {
+            std::fs::write(dir.join(FILE), file).unwrap();
+            load(&dir).unwrap().0.terms_seen
+        };
+        assert_eq!(terms_in(r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b"}"#), 1);
+        assert_eq!(terms_in(r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b","notice_pending":false}"#), 1);
+        assert_eq!(terms_in(r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b","notice_pending":true}"#), NEVER_TOLD);
+        let (unanswered, _) = load(&dir).unwrap();
+        config::write_json(&dir, FILE, &unanswered).unwrap();
+        assert_eq!(load(&dir).unwrap().0.terms_seen, NEVER_TOLD);
     }
 
     #[test]
@@ -401,19 +438,19 @@ mod tests {
     fn using_the_switch_in_settings_answers_the_notice_after_an_update() {
         for enabled in [false, true] {
             let mut state = fresh();
-            state.notice_pending = true;
+            state.terms_seen = NEVER_TOLD;
             if enabled { state.turned_on() } else { state.turned_off(None) }
-            assert!(!state.notice_pending, "switch set to {enabled}");
+            assert_eq!(state.terms_seen, TERMS, "switch set to {enabled}");
         }
     }
 
     #[test]
     fn answering_the_notice_lets_counting_start_and_keeps_what_waits() {
         let mut state = fresh();
-        state.notice_pending = true;
+        state.terms_seen = NEVER_TOLD;
         state.push(event("first_launch", 1));
         state.notice_answered();
-        assert!(!state.notice_pending);
+        assert_eq!(state.terms_seen, TERMS);
         assert_eq!(state.queue.len(), 1);
     }
 
