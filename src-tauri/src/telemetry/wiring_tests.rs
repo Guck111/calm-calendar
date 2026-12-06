@@ -105,6 +105,43 @@ fn a_count_raised_just_before_the_app_quits_is_written_when_it_quits() {
     assert_eq!(saved_state(&app).batch()[0].props["count"], "2");
 }
 
+fn send_all(app: &FakeApp, mut on_the_way: impl FnMut()) -> (bool, usize) {
+    let mut posts = 0;
+    let all_sent = tauri::async_runtime::block_on(send_queue(app.stats(), |_| {
+        posts += 1;
+        on_the_way();
+        std::future::ready(Some(Outcome::Done))
+    }));
+    (all_sent, posts)
+}
+
+#[test]
+fn a_long_queue_leaves_in_several_batches_in_one_send() {
+    let app = FakeApp::new("batches");
+    for _ in 0..60 {
+        record(&app, Fact::SignInOk);
+    }
+    app.work();
+    assert_eq!(send_all(&app, || {}), (true, 2));
+    assert!(app.queued().is_empty());
+}
+
+#[test]
+fn a_count_raised_while_its_batch_is_on_the_way_ends_the_send() {
+    let app = FakeApp::new("raised-on-the-way");
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    app.work();
+    let mut raised = false;
+    let (all_sent, posts) = send_all(&app, || {
+        if !std::mem::replace(&mut raised, true) {
+            record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+            app.work();
+        }
+    });
+    assert_eq!((all_sent, posts), (true, 1));
+    assert_eq!(queued_event(&app, "error").props["count"], "2");
+}
+
 #[test]
 fn a_window_error_is_counted() {
     let app = FakeApp::new("window-error");
