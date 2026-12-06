@@ -49,7 +49,7 @@ export const sourceMapsUrl = (version) =>
   `https://github.com/Guck111/calm-calendar/releases/download/v${version}/calm-calendar-sourcemaps-${version}.zip`;
 
 /** The files of a zip archive by name, as Compress-Archive packs them: stored or deflated, without zip64 */
-export function unzip(zip) {
+export function unzip(zip, maxBytes = MAX_MAP_BYTES) {
   const end = zip.lastIndexOf(END_OF_DIRECTORY);
   if (end < 0) throw new Error("not a zip archive");
   const files = new Map();
@@ -62,7 +62,7 @@ export function unzip(zip) {
     const data = zip.subarray(start, start + zip.readUInt32LE(at + 20));
     const method = zip.readUInt16LE(at + 10);
     if (method !== STORED && method !== DEFLATED) throw new Error(`${name}: compression method ${method} is not supported`);
-    files.set(name, method === DEFLATED ? inflateRawSync(data, { maxOutputLength: MAX_MAP_BYTES }) : data);
+    files.set(name, method === DEFLATED ? inflateRawSync(data, { maxOutputLength: maxBytes }) : data);
     at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
   }
   return files;

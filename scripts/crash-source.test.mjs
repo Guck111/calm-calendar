@@ -86,6 +86,12 @@ describe("where the maps come from", () => {
     expect(() => unzip(Buffer.from("not a zip"))).toThrow("not a zip archive");
   });
 
+  it("refuses a file that unpacks to more than the limit", () => {
+    const zip = zipOf([{ name: "a.js.map", text: "x".repeat(100) }]);
+    expect(unzip(zip, 100).get("a.js.map").length).toBe(100);
+    expect(() => unzip(zip, 99)).toThrow();
+  });
+
   it("reads stored files and skips the extra fields and comments of any length", () => {
     const stored = "PK\u0005\u0006 looks like the end of the directory";
     const files = unzip(
