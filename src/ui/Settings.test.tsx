@@ -38,7 +38,7 @@ const mocks = vi.hoisted(() => ({
     }),
   ),
   initGlass: vi.fn((_on: (g: boolean) => void) => () => {}),
-  setGlass: vi.fn(async (_on: boolean, _from: string) => {}),
+  setGlass: vi.fn(async (_on: boolean) => {}),
   setWidget: vi.fn(async (_v: object) => {}),
   setAutostart: vi.fn(async (on: boolean) => on),
   setNotifications: vi.fn(async (_on: boolean) => {}),

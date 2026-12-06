@@ -191,11 +191,12 @@ describe("POST /v1/events", () => {
       events: [
         event({ name: "stats_off", at: NOW - 3000, props: { where: "settings" } }),
         event({ name: "stats_off", at: NOW - 2000, props: { where: "notice" } }),
+        event({ name: "stats_off", at: NOW - 1500, props: { where: "sign_in" } }),
         event({ name: "stats_off", at: NOW - 1000, props: { where: "tray" } }),
         event({ name: "stats_off", at: NOW - 500 }),
       ],
     });
-    expect(await response.json()).toEqual({ accepted: 2 });
+    expect(await response.json()).toEqual({ accepted: 3 });
   });
 
   it("takes an unhandled command failure of a window as a window error", async () => {
