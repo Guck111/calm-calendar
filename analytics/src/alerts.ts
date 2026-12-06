@@ -28,16 +28,16 @@ const withoutLine = (place: string) => `CASE WHEN instr(${place}, ':') > 0 THEN 
 /**
  * What tells a crash or an error from another, the same across releases: the file of a panic without its line, the
  * type and window of a window error without the frames of a bundle, what failed in an error without its cause and
- * place. The same expression fills the table in migrations/0004_alerts.sql
+ * place. The same expression fills the table in migrations/0004_alerts.sql, and the digest tells crashes by it
  */
-const SIGNATURE = `CASE e.name
+export const SIGNATURE = `CASE e.name
   WHEN 'panic' THEN json_object('place', ${withoutLine(prop("place"))})
   WHEN 'window_error' THEN json_object('type', ${prop("type")}, 'window', ${prop("window")})
   ELSE json_object('op', ${prop("op")}, 'kind', ${prop("kind")}, 'status', ${prop("status")}, 'reason', ${prop("reason")})
 END`;
 
 /** one of the events of a signature as it came, for the message */
-const EXAMPLE = "MAX(json_remove(e.props_json, '$.count'))";
+export const EXAMPLE = "MAX(json_remove(e.props_json, '$.count'))";
 
 interface Seen {
   name: string;
