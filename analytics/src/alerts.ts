@@ -158,7 +158,8 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
 }
 
 export function renderAlert(p: Problem, t: Texts): Message {
-  const message = (subject: string, lines: string[]) => ({ subject, text: [...lines, "", DASHBOARD].join("\n") });
+  const page = p.kind === "sign_in" ? DASHBOARD.overview : DASHBOARD.errors;
+  const message = (subject: string, lines: string[]) => ({ subject, text: [...lines, "", page].join("\n") });
   switch (p.kind) {
     case "crash":
       return message(t.alerts.newCrash, [

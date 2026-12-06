@@ -14,17 +14,49 @@ export interface Texts {
   unknown: string;
   installs: string;
   times: string;
-  last30: string;
   of: (part: number | string, whole: number | string) => string;
-  tiles: { today: string; week: string; month: string; launches: string; signedIn: string; legacy: string; legacyNote: string };
+  none: string;
+  menu: { label: string; overview: string; errors: string; service: string };
+  periods: {
+    label: string;
+    days: (days: number) => string;
+    since: (day: string) => string;
+    window: (from: string, to: string) => string;
+    previous: (from: string, to: string, value: string) => string;
+    day: (day: string, value: string) => string;
+    noComparison: (days: number, firstDay: string) => string;
+    points: string;
+  };
+  duration: { day: string; hour: string; minute: string; second: string };
+  tiles: {
+    active: string;
+    fresh: string;
+    signedIn: string;
+    created: string;
+    stickiness: string;
+    stickinessNote: string;
+    withError: string;
+    withoutCrash: string;
+    newKinds: string;
+    newKindsNote: (day: string) => string;
+  };
   funnel: { title: string; note: string; launched: string; started: string; signedIn: string; created: string };
-  daily: { title: string; note: string };
-  retention: { title: string; note: string; week: string; day1: string; day7: string; day30: string };
-  weekly: { title: string; week: string };
-  launches: { title: string; day: string };
+  daily: { title: string; note: string; fresh: string; returning: string };
+  retention: { title: string; note: (from: string) => string; week: string; day1: string; day7: string; day30: string };
   versions: { title: string; column: string };
   languages: { title: string; column: string };
-  countries: { title: string; column: string };
+  countries: { title: string; note: string; column: string; fresh: string; earlier: string; legacy: string };
+  newEvents: {
+    title: string;
+    since: (installs: number) => string;
+    window: { title: string; opened: string; trayOnly: string };
+    autostart: { title: string; on: string; startup: string; manual: string };
+    clicks: { title: string; perInstall: string; open: string; join: string; clickers: string };
+    wait: { title: string; median: string; loaded: string };
+    edits: { title: string; changed: string; deleted: string };
+  };
+  errorDays: { title: string; note: string; rare: string };
+  versionFilter: { label: string; all: string; show: string };
   packages: { title: string; column: string; names: Record<string, string> };
   windows: { title: string; column: string };
   signInSteps: { title: string; note: string; column: string };
@@ -39,6 +71,11 @@ export interface Texts {
     otherStatus: string;
     otherReason: string;
     noCause: string;
+    cause: string;
+    places: (count: number) => string;
+    last: string;
+    placesTitle: string;
+    daysTitle: string;
   };
   crashes: { title: string; note: string; column: string; last: string; panic: string; otherPlace: string; otherType: string; noFrames: string };
   stability: {
@@ -86,6 +123,8 @@ export interface Texts {
   details: Record<string, Record<string, string>>;
 }
 
+const dmy = (day: string) => day.split("-").reverse().join(".");
+
 const ru: Texts = {
   title: "Статистика Calm Calendar",
   name: "Русский",
@@ -94,20 +133,35 @@ const ru: Texts = {
   unknown: "неизвестно",
   installs: "Установок",
   times: "Раз",
-  last30: "Последние 30 дней.",
   of: (part, whole) => `${part} из ${whole}`,
+  none: "нет данных",
+  menu: { label: "Разделы", overview: "Обзор", errors: "Ошибки", service: "Служебное" },
+  periods: {
+    label: "Период",
+    days: (days) => `${days} дней`,
+    since: (day) => `с ${dmy(day)}`,
+    window: (from, to) => `С ${dmy(from)} по ${dmy(to)}.`,
+    previous: (from, to, value) => `С ${dmy(from)} по ${dmy(to)}: ${value}`,
+    day: (day, value) => `${dmy(day)}: ${value}`,
+    noComparison: (days, firstDay) => `Сравнения с предыдущими ${days} днями нет: данные хранятся с ${dmy(firstDay)}.`,
+    points: "п. п.",
+  },
+  duration: { day: "д", hour: "ч", minute: "мин", second: "с" },
   tiles: {
-    today: "Активны сегодня",
-    week: "Активны за 7 дней",
-    month: "Активны за 30 дней",
-    launches: "Первых запусков за 30 дней",
-    signedIn: "Вошли после первого запуска",
-    legacy: "Активны без первого запуска",
-    legacyNote: "обновились с версии без статистики или первый запуск старше 13 месяцев",
+    active: "Активные установки",
+    fresh: "Новые установки",
+    signedIn: "Вошли, из новых установок",
+    created: "Создали событие, из новых установок",
+    stickiness: "Липкость",
+    stickinessNote: "активных за день от активных за 7 дней, в среднем",
+    withError: "С ошибкой, из активных установок",
+    withoutCrash: "Без падений, из активных установок",
+    newKinds: "Новые виды ошибок за вчера",
+    newKindsNote: (day) => `${dmy(day)}, таких не было 30 дней до того`,
   },
   funnel: {
     title: "От первого запуска до первого события",
-    note: "Установки, впервые запущенные за последние 30 дней. Следующие шаги считаются, когда бы они ни произошли.",
+    note: "Установки, впервые запущенные за период. Следующие шаги считаются, когда бы они ни произошли.",
     launched: "Первый запуск",
     started: "Начали вход",
     signedIn: "Вошли",
@@ -115,21 +169,28 @@ const ru: Texts = {
   },
   daily: {
     title: "Активные установки по дням",
-    note: "Установки, приславшие за день хотя бы одно событие. Последние 30 дней.",
+    note: "Установки, приславшие за день хотя бы одно событие. Новые впервые запущены в этот день.",
+    fresh: "Новые",
+    returning: "Вернувшиеся",
   },
   retention: {
     title: "Остаются после первого запуска",
-    note: "Только новые установки, по неделе первого запуска. Доля тех, у кого день N уже закончился и кто был замечен в этот день или позже.",
+    note: (from) => `Установки, впервые запущенные с ${dmy(from)}, по неделе первого запуска. За 7 и 30 дней таблица показывает последние 12 недель. Доля тех, у кого день N уже закончился и кто был замечен в этот день или позже.`,
     week: "Неделя",
     day1: "1 день",
     day7: "7 дней",
     day30: "30 дней",
   },
-  weekly: { title: "Активные установки по неделям", week: "Неделя с" },
-  launches: { title: "Первые запуски по дням", day: "День" },
   versions: { title: "Версии", column: "Версия" },
   languages: { title: "Языки", column: "Язык" },
-  countries: { title: "Страны", column: "Страна" },
+  countries: {
+    title: "Страны",
+    note: "Активные установки. Обновились с версии без статистики: первого запуска нет в записях, это и установки с первым запуском старше 13 месяцев.",
+    column: "Страна",
+    fresh: "Новые за период",
+    earlier: "Установлены раньше",
+    legacy: "Обновились с версии без статистики",
+  },
   packages: {
     title: "Откуда установлено",
     column: "Источник",
@@ -138,13 +199,24 @@ const ru: Texts = {
   windows: { title: "Windows", column: "Выпуск" },
   signInSteps: {
     title: "Шаги входа",
-    note: "Последние 30 дней. Повторное открытие страницы считается при каждом нажатии, поэтому сравнивайте установки. Запрос ещё одного разрешения у уже вошедшего аккаунта не считается.",
+    note: "Повторное открытие страницы считается при каждом нажатии, поэтому сравнивайте установки. Запрос ещё одного разрешения у уже вошедшего аккаунта не считается.",
     column: "Шаг",
   },
   failures: { title: "Неудачные входы", column: "Причина" },
+  newEvents: {
+    title: "Новое в 0.19.1",
+    since: (installs) => `Данные с 0.19.1, установок на ней: ${installs}`,
+    window: { title: "Главное окно", opened: "Открывали окно", trayOnly: "Только в трее" },
+    autostart: { title: "Автозапуск", on: "С автозапуском (по последнему запуску)", startup: "Запусков с Windows", manual: "Запусков вручную" },
+    clicks: { title: "Нажатия на уведомления", perInstall: "На активную установку", open: "Открыто событие", join: "Кнопка «Подключиться»", clickers: "Нажимали" },
+    wait: { title: "От первого запуска до загрузки событий", median: "Медиана", loaded: "Загрузили события" },
+    edits: { title: "Изменения событий", changed: "Изменено событий (установок)", deleted: "Удалено событий (установок)" },
+  },
+  errorDays: { title: "Дни установок с ошибкой", note: "Установка считается раз в день по каждому типу ошибки.", rare: "Редкие виды" },
+  versionFilter: { label: "Версия", all: "все версии", show: "Показать" },
   errors: {
     title: "Ошибки",
-    note: "Последние 30 дней. «Раз» складывает, сколько раз ошибка случилась, а «Дней установок» считает установку раз в сутки. Приходят только коды: что сломалось, тип ошибки, код ответа и код причины от Google, причина сбоя и место в наших исходниках. Текста ошибки нет.",
+    note: "«Раз» складывает, сколько раз ошибка случилась, а «Дней установок» считает установку раз в сутки. Приходят только коды: что сломалось, тип ошибки, код ответа и код причины от Google, причина сбоя и место в наших исходниках. Текста ошибки нет.",
     column: "Ошибка",
     days: "Дней установок",
     place: "Место",
@@ -152,10 +224,15 @@ const ru: Texts = {
     otherStatus: "другой код ответа",
     otherReason: "другая причина",
     noCause: "причина не записана",
+    cause: "Причина",
+    places: (count) => `мест: ${count}`,
+    last: "Последний день",
+    placesTitle: "Места в коде: дней установок (установок)",
+    daysTitle: "По дням: установок",
   },
   crashes: {
     title: "Падения",
-    note: "Последние 30 дней. Одинаковые падения на одной установке за сутки по UTC приходят одним событием со счётчиком, а «Раз» складывает счётчики. Текст ошибки не приходит: у падения Rust есть только файл и строка в наших исходниках, у ошибки окна только её тип и позиции в собранном файле. Строки в src по этим позициям показывает scripts/crash-source.mjs с картами исходников той же версии.",
+    note: "Одинаковые падения на одной установке за сутки по UTC приходят одним событием со счётчиком, а «Раз» складывает счётчики. Текст ошибки не приходит: у падения Rust есть только файл и строка в наших исходниках, у ошибки окна только её тип и позиции в собранном файле. Строки в src по этим позициям показывает scripts/crash-source.mjs с картами исходников той же версии.",
     column: "Где",
     last: "Последний раз",
     panic: "Падение Rust",
@@ -165,7 +242,7 @@ const ru: Texts = {
   },
   stability: {
     title: "Стабильность версий",
-    note: "Последние 30 дней, по версии, которая была у установки, когда она прислала событие. Установка, приславшая только выключение статистики, не считается: о падениях она не скажет.",
+    note: "По версии, которая была у установки, когда она прислала событие. Установка, приславшая только выключение статистики, не считается: о падениях она не скажет.",
     version: "Версия",
     installs: "Активных установок",
     withoutPanic: "Без падения Rust",
@@ -183,14 +260,14 @@ const ru: Texts = {
   },
   statsOff: {
     title: "Выключили статистику",
-    note: "Последние 30 дней. После выключения установка присылает только это событие и больше ничего.",
+    note: "После выключения установка присылает только это событие и больше ничего.",
     where: "Где",
     step: "Дошли до",
     nothing: "ничего не известно",
   },
   losses: {
     title: "Отброшено сервером",
-    note: "Последние 30 дней, только подписанные пачки. Событие считается по первой проверке, которую не прошло; пачка, отвергнутая целиком, считается раз в сутки.",
+    note: "Только подписанные пачки. Событие считается по первой проверке, которую не прошло; пачка, отвергнутая целиком, считается раз в сутки.",
     reason: "Причина",
     days: "Дней",
     reasons: {
@@ -342,20 +419,35 @@ const en: Texts = {
   unknown: "unknown",
   installs: "Installs",
   times: "Times",
-  last30: "Last 30 days.",
   of: (part, whole) => `${part} of ${whole}`,
+  none: "no data",
+  menu: { label: "Sections", overview: "Overview", errors: "Errors", service: "Service" },
+  periods: {
+    label: "Period",
+    days: (days) => `${days} days`,
+    since: (day) => `since ${dmy(day)}`,
+    window: (from, to) => `From ${dmy(from)} to ${dmy(to)}.`,
+    previous: (from, to, value) => `${dmy(from)} to ${dmy(to)}: ${value}`,
+    day: (day, value) => `${dmy(day)}: ${value}`,
+    noComparison: (days, firstDay) => `No comparison with the ${days} days before: data is kept since ${dmy(firstDay)}.`,
+    points: "pp",
+  },
+  duration: { day: "d", hour: "h", minute: "min", second: "s" },
   tiles: {
-    today: "Active today",
-    week: "Active in 7 days",
-    month: "Active in 30 days",
-    launches: "First launches in 30 days",
-    signedIn: "Signed in after a first launch",
-    legacy: "Active without a first launch",
-    legacyNote: "updated from a version without statistics, or the first launch is older than 13 months",
+    active: "Active installs",
+    fresh: "New installs",
+    signedIn: "New installs that signed in",
+    created: "New installs that created an event",
+    stickiness: "Stickiness",
+    stickinessNote: "active in a day out of active in 7 days, on average",
+    withError: "Active installs with an error",
+    withoutCrash: "Active installs without a crash",
+    newKinds: "New kinds of error yesterday",
+    newKindsNote: (day) => `${dmy(day)}, none alike in the 30 days before`,
   },
   funnel: {
     title: "From first launch to first event",
-    note: "Installs first launched in the last 30 days. The later steps count whenever they happened.",
+    note: "Installs first launched in the period. The later steps count whenever they happened.",
     launched: "First launch",
     started: "Sign-in started",
     signedIn: "Signed in",
@@ -363,21 +455,28 @@ const en: Texts = {
   },
   daily: {
     title: "Active installs by day",
-    note: "Installs that sent any event on that day. Last 30 days.",
+    note: "Installs that sent any event on that day. New ones were first launched that day.",
+    fresh: "New",
+    returning: "Returning",
   },
   retention: {
     title: "Still active after the first launch",
-    note: "New installs only, by the week of their first launch. Share of those whose day N is over that were seen on that day or later.",
+    note: (from) => `Installs first launched since ${dmy(from)}, by the week of their first launch. For 7 and 30 days the table shows the last 12 weeks. Share of those whose day N is over that were seen on that day or later.`,
     week: "Week",
     day1: "1 day",
     day7: "7 days",
     day30: "30 days",
   },
-  weekly: { title: "Active installs by week", week: "Week from" },
-  launches: { title: "First launches by day", day: "Day" },
   versions: { title: "Versions", column: "Version" },
   languages: { title: "Languages", column: "Language" },
-  countries: { title: "Countries", column: "Country" },
+  countries: {
+    title: "Countries",
+    note: "Active installs. Updated from a version without statistics: no first launch on record, which also covers installs first launched more than 13 months ago.",
+    column: "Country",
+    fresh: "New in the period",
+    earlier: "Installed earlier",
+    legacy: "Updated from a version without statistics",
+  },
   packages: {
     title: "Installed from",
     column: "Source",
@@ -386,13 +485,24 @@ const en: Texts = {
   windows: { title: "Windows", column: "Release" },
   signInSteps: {
     title: "Sign-in steps",
-    note: "Last 30 days. Opening the page again counts every press, so compare installs. Asking a signed-in account for one more permission is not counted.",
+    note: "Opening the page again counts every press, so compare installs. Asking a signed-in account for one more permission is not counted.",
     column: "Step",
   },
   failures: { title: "Sign-in failures", column: "Reason" },
+  newEvents: {
+    title: "New in 0.19.1",
+    since: (installs) => `Data since 0.19.1, installs on it: ${installs}`,
+    window: { title: "Main window", opened: "Opened the window", trayOnly: "Tray only" },
+    autostart: { title: "Start with Windows", on: "Autostart on (at the last start)", startup: "Started with Windows", manual: "Started by hand" },
+    clicks: { title: "Notification clicks", perInstall: "Per active install", open: "Event opened", join: "Join button", clickers: "Clicked" },
+    wait: { title: "From first launch to events loaded", median: "Median", loaded: "Loaded the events" },
+    edits: { title: "Event edits", changed: "Events changed (installs)", deleted: "Events deleted (installs)" },
+  },
+  errorDays: { title: "Install-days with an error", note: "An install counts once a day for each kind of error.", rare: "Rare kinds" },
+  versionFilter: { label: "Version", all: "all versions", show: "Show" },
   errors: {
     title: "Errors",
-    note: "Last 30 days. Times adds up how often an error happened, Install-days count an install once a day. Only codes come in: what failed, the kind of error, the status and reason codes from Google, the cause and the place in our sources, never the text of the error.",
+    note: "Times adds up how often an error happened, Install-days count an install once a day. Only codes come in: what failed, the kind of error, the status and reason codes from Google, the cause and the place in our sources, never the text of the error.",
     column: "Error",
     days: "Install-days",
     place: "Place",
@@ -400,10 +510,15 @@ const en: Texts = {
     otherStatus: "another status",
     otherReason: "another reason",
     noCause: "no cause on record",
+    cause: "Cause",
+    places: (count) => `places: ${count}`,
+    last: "Last day",
+    placesTitle: "Places in the code: install-days (installs)",
+    daysTitle: "By day: installs",
   },
   crashes: {
     title: "Crashes",
-    note: "Last 30 days. The same crash on one install in one UTC day comes as one event with a counter, and Times adds the counters up. No error text comes in: a Rust panic has only the file and the line in our sources, a window error only its type and positions in the built file. scripts/crash-source.mjs turns those positions into lines in src with the source maps of that version.",
+    note: "The same crash on one install in one UTC day comes as one event with a counter, and Times adds the counters up. No error text comes in: a Rust panic has only the file and the line in our sources, a window error only its type and positions in the built file. scripts/crash-source.mjs turns those positions into lines in src with the source maps of that version.",
     column: "Where",
     last: "Last seen",
     panic: "Rust panic",
@@ -413,7 +528,7 @@ const en: Texts = {
   },
   stability: {
     title: "Stability of versions",
-    note: "Last 30 days, by the version an install had when it sent the event. An install that sent only that statistics were turned off is not counted: it can tell no crash.",
+    note: "By the version an install had when it sent the event. An install that sent only that statistics were turned off is not counted: it can tell no crash.",
     version: "Version",
     installs: "Active installs",
     withoutPanic: "Without a Rust panic",
@@ -431,14 +546,14 @@ const en: Texts = {
   },
   statsOff: {
     title: "Statistics turned off",
-    note: "Last 30 days. After turning it off an install sends this one event and nothing else.",
+    note: "After turning it off an install sends this one event and nothing else.",
     where: "Where",
     step: "Got as far as",
     nothing: "nothing on record",
   },
   losses: {
     title: "Left out by the server",
-    note: "Last 30 days of signed batches. An event is counted by the first check it failed; a batch refused whole is counted once a day.",
+    note: "Signed batches only. An event is counted by the first check it failed; a batch refused whole is counted once a day.",
     reason: "Reason",
     days: "Days",
     reasons: {

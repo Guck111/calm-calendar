@@ -1,13 +1,12 @@
 import { hasAccess } from "./access";
 import { ALERTS_CRON, checkAlerts, forgetOldAlerts } from "./alerts";
-import { renderDashboard } from "./dashboard";
+import { renderDashboard, sectionOf } from "./dashboard";
+import type { Section } from "./sections";
 import { sendDigest } from "./digest";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
 import { reserve } from "./limits";
-import { loadStats } from "./queries";
 import { countRejected, markRefusal, type Refusal } from "./rejections";
 import { verifySignature } from "./signature";
-import { parseLang } from "./texts";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const COUNTRY = /^[A-Z]{2}$/;
@@ -122,14 +121,12 @@ async function ingest(request: Request, env: Env): Promise<Response> {
   return json({ accepted: batch.events.length });
 }
 
-async function dashboard(request: Request, env: Env): Promise<Response> {
+async function dashboard(request: Request, env: Env, section: Section): Promise<Response> {
   if (request.method !== "GET") {
     return new Response(null, { status: 405, headers: { allow: "GET" } });
   }
   if (!(await hasAccess(request, env))) return new Response(null, { status: 403 });
-  const today = utcDay(Date.now());
-  const lang = parseLang(new URL(request.url).searchParams.get("lang"));
-  return new Response(renderDashboard(await loadStats(env.DB, today), lang), {
+  return new Response(await renderDashboard(env.DB, new URL(request.url), section, utcDay(Date.now())), {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
   });
 }
@@ -138,7 +135,8 @@ export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/v1/events") return ingest(request, env);
-    if (pathname === "/dashboard") return dashboard(request, env);
+    const section = sectionOf(pathname);
+    if (section) return dashboard(request, env, section);
     return new Response(null, { status: 404 });
   },
 
