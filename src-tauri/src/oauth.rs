@@ -533,7 +533,7 @@ impl Auth {
             &email,
             granted_features(&granted),
         );
-        config::save_accounts(app, &accounts)?;
+        config::save_accounts(app, &accounts).inspect_err(|e| crate::counted(app, crate::telemetry::Op::SettingsSave, e))?;
 
         self.tokens.lock().await.insert(
             email.to_ascii_lowercase(),
