@@ -567,8 +567,9 @@ mod tests {
         assert_ne!(line(&settings), line(&accounts));
         std::fs::write(dir.join("file"), "").unwrap();
         let unknown = existing_dir(Err(tauri::Error::UnknownPath)).unwrap_err();
+        let unknown_again = existing_dir(Err(tauri::Error::UnknownPath)).unwrap_err();
+        assert_ne!(line(&unknown), line(&unknown_again));
         let not_made = existing_dir(Ok(dir.join("file").join("inside"))).unwrap_err();
-        assert_ne!(line(&unknown), line(&not_made));
         let not_made_again = existing_dir(Ok(dir.join("file").join("inside"))).unwrap_err();
         assert_ne!(line(&not_made), line(&not_made_again));
     }
