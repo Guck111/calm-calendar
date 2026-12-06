@@ -68,7 +68,9 @@ describe("what else Calm Calendar can do", () => {
     mocks.readSettings.mockResolvedValueOnce({ alerts: "off", quick_hotkey: null, usage_stats: true });
     await show();
     expect(
-      screen.getByText("The app sends anonymous usage statistics: nothing from your calendar or account. You can turn it off in Settings (Help)."),
+      screen.getByText(
+        "The app sends anonymous usage statistics, for example whether sign-in worked, a few actions such as creating an event, and the codes of failed operations with the place in the code where something failed or crashed. Never the error text and nothing from your calendar or account. You can turn it off in Settings (Help). Turning it off sends one last message that says so.",
+      ),
     ).toBeTruthy();
   });
 

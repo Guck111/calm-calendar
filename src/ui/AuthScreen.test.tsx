@@ -64,7 +64,7 @@ describe("before the status is known", () => {
 });
 
 describe("usage statistics on the sign-in screen", () => {
-  const line = () => screen.queryByText(/The app sends anonymous usage statistics: nothing from your calendar or account./);
+  const line = () => screen.queryByText(/The app sends anonymous usage statistics, for example whether sign-in worked, .* the codes of failed operations with the place in the code .* Never the error text and nothing from your calendar or account. Turning it off sends one last message that says so./);
   const sending = () => mocks.readSettings.mockResolvedValueOnce({ usage_stats: true });
 
   it("says that statistics are sent and turns them off right there: Settings are not reachable before sign-in", async () => {
