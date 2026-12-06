@@ -343,7 +343,7 @@ fn turning_statistics_on_again_takes_back_the_farewell_not_sent_yet() {
 }
 
 #[test]
-fn statistics_that_could_not_be_saved_off_stop_until_the_app_quits_and_send_nothing_more() {
+fn statistics_that_could_not_be_saved_off_stop_until_the_app_quits_and_keep_the_queue_for_the_next_start() {
     let app = FakeApp::new("switch-refused");
     record(&app, Fact::SignInOk);
     app.work();
@@ -355,6 +355,9 @@ fn statistics_that_could_not_be_saved_off_stop_until_the_app_quits_and_send_noth
     assert!(!app.asked_to_send());
     record(&app, Fact::SignInOk);
     assert!(!app.posted());
+    assert_eq!(send_all(&app, || {}), (true, 0));
+    assert_eq!(app.queued(), ["sign_in_ok"]);
+    assert_eq!(app.saved(), ["sign_in_ok"]);
 }
 
 #[test]

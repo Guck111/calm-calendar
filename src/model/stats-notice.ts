@@ -26,7 +26,7 @@ export const $turnOffFailed = createStore(false).on(turnOffFx.fail, () => true).
 sample({ clock: appStarted, target: checkNoticeFx });
 sample({ clock: noticeKept, target: answerFx });
 sample({ clock: noticeTurnedOff, target: turnOffFx });
-// answered only once statistics are really off: until then the notice returns at the next start, and an install told of statistics before goes on sending
+// answered only once statistics are really off: until then the notice returns at the next start, and statistics stay off only until the app quits
 sample({ clock: turnOffFx.done, fn: () => undefined, target: answerFx });
 
 turnOffFx.failData.watch((e) => logError("usage statistics were not turned off", e));

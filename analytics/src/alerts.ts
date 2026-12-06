@@ -38,8 +38,8 @@ export const SIGNATURE = `CASE e.name
   ELSE json_object('op', ${prop("op")}, 'kind', ${prop("kind")}, 'status', ${prop("status")}, 'reason', ${prop("reason")})
 END`;
 
-/** one of the events of a signature as it came, for the message */
-export const EXAMPLE = "MAX(json_remove(e.props_json, '$.count'))";
+/** one of the events of a signature as it came, for the message: one that tells its cause, when a release before 0.19 sent the same without */
+export const EXAMPLE = "substr(MAX((json_extract(e.props_json, '$.cause') IS NOT NULL) || json_remove(e.props_json, '$.count')), 2)";
 
 interface Seen {
   name: string;
@@ -109,11 +109,12 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
          SELECT signature, example, installs, COALESCE(install_days, 0) AS install_days
          FROM that_day LEFT JOIN week USING (signature)
          WHERE installs * ?4 >= ?5 * COALESCE(install_days, 0)
-           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND first_day < ?7 AND last_day >= ?6)
+           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND last_day >= ?6
+                       AND (told_at IS NULL OR told_at <= ?7))
            AND NOT EXISTS (SELECT 1 FROM alerts WHERE key = 'rising ' || ?1 || ' ' || that_day.signature)
          ORDER BY installs DESC, signature`,
       )
-      .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES, knownFrom, utcDay(now - DAY_MS)),
+      .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES, knownFrom, now - DAY_MS),
     db
       .prepare(
         `SELECT (SELECT COUNT(DISTINCT e.install_id) FROM events AS e WHERE ${signInFailed}) AS failed,
@@ -179,23 +180,24 @@ export function renderAlert(p: Problem, t: Texts): Message {
 
 /**
  * A signature is known from the day of the check that first saw it, not the day of its events, which may come after
- * midnight: an error told as new is not rising on that day or the next. One not seen since knownFrom, which the daily clean-up
- * has not deleted yet, is seen anew from that day
+ * midnight. toldAt is the time of the mail about a new one: its rise is told only a day after it. One not seen since
+ * knownFrom, which the daily clean-up has not deleted yet, is seen anew from that day
  */
-const remembered = (db: D1Database, seen: Seen, today: string, knownFrom: string) =>
+const remembered = (db: D1Database, seen: Seen, today: string, knownFrom: string, toldAt: number | null) =>
   db
     .prepare(
-      `INSERT INTO signatures (name, signature, first_day, last_day) VALUES (?1, ?2, ?5, ?3)
+      `INSERT INTO signatures (name, signature, first_day, last_day, told_at) VALUES (?1, ?2, ?5, ?3, ?6)
        ON CONFLICT (name, signature) DO UPDATE SET
-         first_day = CASE WHEN last_day < ?4 THEN excluded.first_day ELSE first_day END, last_day = excluded.last_day
+         first_day = CASE WHEN last_day < ?4 THEN excluded.first_day ELSE first_day END, last_day = excluded.last_day,
+         told_at = COALESCE(excluded.told_at, told_at)
        WHERE last_day < excluded.last_day`,
     )
-    .bind(seen.name, seen.signature, seen.day, knownFrom, today);
+    .bind(seen.name, seen.signature, seen.day, knownFrom, today, toldAt);
 
-const told = (db: D1Database, p: Problem, today: string, knownFrom: string) =>
+const told = (db: D1Database, p: Problem, now: number, knownFrom: string) =>
   p.kind === "crash" || p.kind === "new_error"
-    ? remembered(db, p.seen, today, knownFrom)
-    : db.prepare("INSERT OR IGNORE INTO alerts (key, day) VALUES (?, ?)").bind(p.key, today);
+    ? remembered(db, p.seen, utcDay(now), knownFrom, now)
+    : db.prepare("INSERT OR IGNORE INTO alerts (key, day) VALUES (?, ?)").bind(p.key, utcDay(now));
 
 /**
  * One check. A problem whose message was not sent is told on the next one; one whose mark could not be written after
@@ -211,12 +213,12 @@ export async function checkAlerts(env: Env, now: number): Promise<void> {
   for (const problem of problems) {
     try {
       await notify(renderAlert(problem, TEXTS.ru));
-      await told(env.DB, problem, today, knownFrom).run();
+      await told(env.DB, problem, now, knownFrom).run();
     } catch (error) {
       console.error(`statistics: the alert was not sent: ${problem.kind}`, error);
     }
   }
-  if (seenAgain.length) await env.DB.batch(seenAgain.map((seen) => remembered(env.DB, seen, today, knownFrom)));
+  if (seenAgain.length) await env.DB.batch(seenAgain.map((seen) => remembered(env.DB, seen, today, knownFrom, null)));
 }
 
 /** On the daily run: alerts told before yesterday and signatures not seen for 30 days are forgotten */
