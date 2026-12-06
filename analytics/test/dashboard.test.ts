@@ -7,7 +7,7 @@ import { LIMITS } from "../src/limits";
 import { TEXTS } from "../src/texts";
 import worker from "../src/index";
 import { loadStats, type Stats } from "../src/queries";
-import { seedFiveInstalls, TODAY } from "./seed";
+import { seed, seedFiveInstalls, TODAY } from "./seed";
 
 const TEAM_DOMAIN = "https://calm-test.cloudflareaccess.com";
 const POLICY_AUD = "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2";
@@ -344,6 +344,13 @@ describe("dashboard page", () => {
     expect(at("First launch 3 3")).toBeLessThan(at("Sign-in started 3 3"));
     expect(at("Sign-in started 3 3")).toBeLessThan(at("Signed in 2 2"));
     expect(at("Signed in 2 2")).toBeLessThan(at("Event created: in the form 1 1"));
+  });
+
+  it("names each value of an event with several props", async () => {
+    await seed([{ install: "A", name: "app_started", day: TODAY, props: { autostart: "on", launch: "startup" } }]);
+    const stats = await loadStats(env.DB, TODAY);
+    expect(cells(renderDashboard(stats, "en"))).toContain("App was running (once a day): autostart on, started with Windows 1 1");
+    expect(cells(renderDashboard(stats, "ru"))).toContain("Приложение работало (раз в день): автозапуск включён, запущено с Windows 1 1");
   });
 
   it("shows a code it does not know as it is", async () => {

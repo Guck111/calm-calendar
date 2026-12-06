@@ -234,6 +234,17 @@ mod tests {
     }
 
     #[test]
+    fn app_started_goes_with_or_without_autostart_and_launch_each_checked_when_it_is_there() {
+        let full = [("autostart", "on"), ("launch", "startup")];
+        assert_eq!(clean("app_started", &[]).map(|props| props.len()), Some(0));
+        assert_eq!(clean("app_started", &full).map(|props| props.len()), Some(2));
+        assert_eq!(clean("app_started", &[("autostart", "off")]).map(|props| props.len()), Some(1));
+        assert_eq!(clean("app_started", &[("launch", "manual")]).map(|props| props.len()), Some(1));
+        assert_eq!(clean("app_started", &[("autostart", "yes"), ("launch", "startup")]), None);
+        assert_eq!(clean("app_started", &[("autostart", "on"), ("launch", "tray")]), None);
+    }
+
+    #[test]
     fn an_error_goes_with_or_without_its_count_cause_and_place_each_checked_when_it_is_there() {
         let codes = [("op", "settings_save"), ("kind", "other"), ("status", "none"), ("reason", "none")];
         assert_eq!(clean("error", &codes).map(|props| props.len()), Some(4));

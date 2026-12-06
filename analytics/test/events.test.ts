@@ -41,8 +41,8 @@ describe("parseBatch", () => {
         installId: INSTALL,
         events: [
           event({ name: "notification_clicked", props: { action: "dismiss" } }),
-          event({ props: { autostart: "maybe" } }),
-          event({ props: { launch: "tray" } }),
+          event({ name: "app_started", props: { autostart: "maybe" } }),
+          event({ name: "app_started", props: { launch: "tray" } }),
         ],
       },
       NOW,

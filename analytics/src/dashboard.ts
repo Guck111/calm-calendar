@@ -137,7 +137,11 @@ function page(stats: Stats, lang: Lang, t: Texts): string {
   const counts = (texts: { title: string; column: string }, rows: Count[], name: (value: string) => string = (v) => v): string =>
     card(texts.title, table([texts.column, t.installs], rows.map((r) => [r.value === "" ? t.unknown : name(r.value), r.installs])));
 
-  const detailName = (e: EventCount): string => t.details[e.name]?.[e.detail] ?? e.detail;
+  const detailName = (e: EventCount): string =>
+    e.detail
+      .split(", ")
+      .map((value) => t.details[e.name]?.[value] ?? value)
+      .join(", ");
   const eventName = (e: EventCount): string => {
     const name = t.events[e.name] ?? e.name;
     return e.detail ? `${name}: ${detailName(e)}` : name;
