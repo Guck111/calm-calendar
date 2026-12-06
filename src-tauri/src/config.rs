@@ -202,8 +202,8 @@ pub fn load_widget(app: &AppHandle) -> WidgetSettings {
     config_dir(app).ok().and_then(|d| read_json(&d, WIDGET_FILE)).unwrap_or_default()
 }
 
-pub fn save_widget(app: &AppHandle, settings: WidgetSettings) {
-    let _ = config_dir(app).and_then(|d| write_json(&d, WIDGET_FILE, &settings));
+pub fn save_widget(app: &AppHandle, settings: WidgetSettings) -> Result<()> {
+    write_json(&config_dir(app)?, WIDGET_FILE, &settings)
 }
 
 /// Prominent reminder: a window on top of all windows a minute before the event starts

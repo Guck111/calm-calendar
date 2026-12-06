@@ -43,7 +43,7 @@ pub fn setup(app: &AppHandle) {
         match config::pick_hotkey(&chosen, |hotkey| register(app, Some(hotkey))) {
             Some(hotkey) if hotkey != chosen => {
                 log::info!("quick add shortcut: {chosen} is taken, using {hotkey}");
-                let _ = config::update_settings(app, |s| {
+                let _ = crate::save_settings(app, |s| {
                     s.quick_hotkey = Some(hotkey.to_owned());
                     Ok(())
                 });

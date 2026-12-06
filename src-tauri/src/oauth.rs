@@ -241,15 +241,30 @@ fn stored_refresh_token(service: &str, email: &str) -> Option<String> {
     keyring_entry(service, &keyring_user(email)).ok()?.get_password().ok()
 }
 
-fn delete_refresh_token(service: &str, email: &str) {
-    let Ok(entry) = keyring_entry(service, &keyring_user(email)) else { return };
-    // the old version's entry with the same token is removed too: otherwise sign-out would be incomplete
+/// The account's token leaves the credential store; a failure is logged and counted
+fn forget_refresh_token(app: &AppHandle, service: &str, email: &str) {
+    if let Err(e) = delete_refresh_token(service, email) {
+        crate::failed(app, crate::telemetry::Op::CredentialStore, "delete the sign-in", &e);
+    }
+}
+
+/// The old version's entry with the same token is removed too: otherwise sign-out would be incomplete
+fn delete_refresh_token(service: &str, email: &str) -> Result<()> {
+    let entry = keyring_entry(service, &keyring_user(email))?;
     if let (Ok(token), Ok(legacy)) = (entry.get_password(), keyring_entry(service, LEGACY_KEYRING_USER))
         && legacy.get_password().is_ok_and(|old| old == token)
     {
-        let _ = legacy.delete_credential();
+        deleted(legacy.delete_credential())?;
     }
-    let _ = entry.delete_credential();
+    deleted(entry.delete_credential())
+}
+
+/// Nothing to delete is not a failure
+fn deleted(result: keyring::Result<()>) -> Result<()> {
+    match result {
+        Err(keyring::Error::NoEntry) => Ok(()),
+        other => Ok(other?),
+    }
 }
 
 /// Migrating the old version's sign-in: one token without email in the key and the email in account.json.
@@ -262,12 +277,18 @@ pub fn migrate_legacy(app: &AppHandle) {
     let service = &app.config().identifier;
     let token = keyring_entry(service, LEGACY_KEYRING_USER).ok().and_then(|e| e.get_password().ok());
     let mut accounts = Vec::new();
-    if let (Some(email), Some(token)) = (config::legacy_email(app), token)
-        && keyring_entry(service, &keyring_user(&email)).and_then(|e| Ok(e.set_password(&token)?)).is_ok()
-    {
-        accounts.push(Account { email, features: vec![] });
+    if let (Some(email), Some(token)) = (config::legacy_email(app), token) {
+        match keyring_entry(service, &keyring_user(&email)).and_then(|e| Ok(e.set_password(&token)?)) {
+            Ok(()) => accounts.push(Account { email, features: vec![] }),
+            Err(e) => crate::failed(app, crate::telemetry::Op::CredentialStore, "move the old sign-in", &e),
+        }
     }
-    let _ = config::save_accounts(app, &accounts);
+    save_accounts(app, &accounts);
+}
+
+/// A failure to write the accounts is logged and counted
+fn save_accounts(app: &AppHandle, accounts: &[Account]) {
+    let _ = crate::checked(app, crate::telemetry::Op::SettingsSave, "save accounts", config::save_accounts(app, accounts));
 }
 
 /// Gets the email from id_token. The signature isn't checked: the token was received
@@ -442,7 +463,7 @@ impl Auth {
     }
 
     /// account — whose refresh token to delete if Google no longer accepts it
-    async fn post_token(&self, form: &[(&str, &str)], account: Option<&str>) -> Result<TokenResponse> {
+    async fn post_token(&self, form: &[(&str, &str)]) -> Result<TokenResponse> {
         let resp = self.http.post(TOKEN_URL).form(form).send().await?;
         if resp.status().is_success() {
             return Ok(resp.json().await?);
@@ -452,11 +473,7 @@ impl Auth {
             error: "unknown".into(),
             error_description: None,
         });
-        let failure = token_failure(status, err);
-        if let (Error::NotSignedIn, Some(email)) = (&failure, account) {
-            delete_refresh_token(&self.keyring_service, email);
-        }
-        Err(failure)
+        Err(token_failure(status, err))
     }
 
     /// Sign in to one more account (or again to an already added one). Returns the email.
@@ -473,11 +490,10 @@ impl Auth {
 
         let guard = self.begin_pending(auth_url.to_string(), report.clone());
 
-        // the sign-in command logs the failure itself
         app.opener()
             .open_url(auth_url.as_str(), None::<&str>)
             .map_err(|e| Error::other(format!("Could not open the browser: {e}")))
-            .inspect_err(|e| crate::telemetry::record(app, crate::telemetry::Fact::Failed(crate::telemetry::Op::BrowserOpen, e)))?;
+            .inspect_err(|e| crate::counted(app, crate::telemetry::Op::BrowserOpen, e))?;
         report(SignInStep::BrowserOpened);
 
         let code = wait_or_cancel(
@@ -510,7 +526,7 @@ impl Auth {
             .ok_or_else(|| Error::other("Google did not return the account email".into()))?;
         keyring_entry(&self.keyring_service, &keyring_user(&email))
             .and_then(|entry| Ok(entry.set_password(&refresh)?))
-            .inspect_err(|e| crate::telemetry::record(app, crate::telemetry::Fact::Failed(crate::telemetry::Op::CredentialStore, e)))?;
+            .inspect_err(|e| crate::counted(app, crate::telemetry::Op::CredentialStore, e))?;
 
         let accounts = config::with_account(
             config::load_accounts(app).unwrap_or_default(),
@@ -540,7 +556,7 @@ impl Auth {
             ("code_verifier", verifier),
             ("redirect_uri", redirect_uri),
             ("grant_type", "authorization_code"),
-        ], None)
+        ])
         .await
     }
 
@@ -562,9 +578,13 @@ impl Auth {
                     ("refresh_token", refresh.as_str()),
                     ("grant_type", "refresh_token"),
                 ],
-                Some(account),
             )
-            .await?;
+            .await
+            .inspect_err(|failure| {
+                if matches!(failure, Error::NotSignedIn) {
+                    forget_refresh_token(app, &self.keyring_service, account);
+                }
+            })?;
         let value = tokens.access_token.clone();
         guard.insert(key, AccessToken::issued(tokens.access_token, tokens.expires_in, Instant::now()));
         Ok(value)
@@ -591,11 +611,11 @@ impl Auth {
                     .send()
                     .await;
             }
-            delete_refresh_token(&self.keyring_service, &a.email);
+            forget_refresh_token(app, &self.keyring_service, &a.email);
             self.forget_access_token(&a.email).await;
         }
         let rest = leaving.iter().fold(all, |list, a| config::without_account(list, &a.email));
-        let _ = config::save_accounts(app, &rest);
+        save_accounts(app, &rest);
     }
 }
 
@@ -604,6 +624,14 @@ mod tests {
     use super::*;
 
     const CALENDAR: &str = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events openid email";
+
+    #[test]
+    fn nothing_to_delete_is_no_failure_of_the_credential_store() {
+        assert!(deleted(Ok(())).is_ok());
+        assert!(deleted(Err(keyring::Error::NoEntry)).is_ok());
+        let refused = deleted(Err(keyring::Error::PlatformFailure(Box::new(std::io::Error::from_raw_os_error(5)))));
+        assert!(matches!(refused, Err(Error::Other { text, .. }) if text.starts_with("Credential store: ")));
+    }
 
     #[test]
     fn optional_permissions_become_features() {

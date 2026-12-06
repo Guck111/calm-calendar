@@ -240,13 +240,17 @@ impl Reminders {
         let silent = toast_silent(settings.sound, quiet);
         for r in &pass.notifications {
             let (title, body) = notification_text(r, settings.private_notifications);
-            if let Err(e) = show_toast(app, r, title, body, silent) {
-                crate::failed(app, crate::telemetry::Op::NotificationShow, "notification", &e);
-                let mut fallback = app.notification().builder().title(title).body(body);
-                if let Some(sound) = fallback_sound(settings.sound, quiet) {
-                    fallback = fallback.sound(sound);
-                }
-                let _ = fallback.show();
+            match show_toast(app, r, title, body, silent) {
+                Ok(true) => continue,
+                Ok(false) => {}
+                Err(e) => notification_failed(app, &e),
+            }
+            let mut fallback = app.notification().builder().title(title).body(body);
+            if let Some(sound) = fallback_sound(settings.sound, quiet) {
+                fallback = fallback.sound(sound);
+            }
+            if let Err(e) = fallback.show() {
+                notification_failed(app, &crate::error::Error::other(e.to_string()));
             }
         }
         if pass.alerted {
@@ -284,17 +288,23 @@ fn join_action(r: &Reminder) -> Option<(&str, &str)> {
     Some((r.join_label.as_deref()?, r.url.as_deref()?))
 }
 
+fn notification_failed(app: &AppHandle, e: &crate::error::Error) {
+    crate::failed(app, crate::telemetry::Op::NotificationShow, "notification", e);
+}
+
 /// Our own notification: with a "Join" button for a video meeting, silent when the sound is not left to Windows.
-/// An error — it could not be shown, the notification plugin shows a plain one
+/// true — it was shown; false or an error — the notification plugin shows a plain one
 #[cfg(windows)]
-fn show_toast(app: &AppHandle, r: &Reminder, title: &str, body: &str, silent: bool) -> crate::error::Result<()> {
+fn show_toast(app: &AppHandle, r: &Reminder, title: &str, body: &str, silent: bool) -> crate::error::Result<bool> {
     let identifier = &app.config().identifier;
-    crate::toast::show(identifier, title, body, join_action(r), silent).map_err(|e| crate::error::Error::other(e.to_string()))
+    crate::toast::show(identifier, title, body, join_action(r), silent)
+        .map(|()| true)
+        .map_err(|e| crate::error::Error::other(e.to_string()))
 }
 
 #[cfg(not(windows))]
-fn show_toast(_: &AppHandle, _: &Reminder, _: &str, _: &str, _: bool) -> crate::error::Result<()> {
-    Err(crate::error::Error::other("no own notifications on this system".into()))
+fn show_toast(_: &AppHandle, _: &Reminder, _: &str, _: &str, _: bool) -> crate::error::Result<bool> {
+    Ok(false)
 }
 
 /// Development build only: `CALM_DEMO_ALERT=1 npx tauri dev` immediately shows the

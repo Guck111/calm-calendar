@@ -38,15 +38,25 @@ struct AuthStatus {
 /// cancelled action are only noted in the log
 pub(crate) fn failed(app: &AppHandle, op: telemetry::Op, what: &str, e: &error::Error) {
     logging::command_failed(what, e);
+    counted(app, op, e);
+}
+
+/// A failed operation counted in the statistics only, where the log line is written by its own code
+pub(crate) fn counted(app: &AppHandle, op: telemetry::Op, e: &error::Error) {
     telemetry::record(app, telemetry::Fact::Failed(op, e));
 }
 
 /// The result as it was, with a failure logged and counted
-fn checked<T>(app: &AppHandle, op: telemetry::Op, what: &str, result: Result<T>) -> Result<T> {
+pub(crate) fn checked<T>(app: &AppHandle, op: telemetry::Op, what: &str, result: Result<T>) -> Result<T> {
     if let Err(e) = &result {
         failed(app, op, what, e);
     }
     result
+}
+
+/// Changes the settings and writes them; a failure to write is logged and counted
+pub(crate) fn save_settings(app: &AppHandle, change: impl FnOnce(&mut config::Settings) -> Result<()>) -> Result<config::Settings> {
+    checked(app, telemetry::Op::SettingsSave, "save settings", config::update_settings(app, change))
 }
 
 #[tauri::command]
@@ -204,10 +214,15 @@ fn hide_agenda(app: AppHandle) {
     desktop::hide_agenda(&app);
 }
 
-/// Download an .ics calendar by subscription link (from settings); the UI parses it
+/// Download an .ics calendar by subscription link (from settings); the UI parses it. Only a network failure counts:
+/// a wrong link or the site's own answer is not a failure of the app. The log line, with the site, is written by feeds
 #[tauri::command]
 async fn fetch_feed(app: AppHandle, url: String) -> error::Result<String> {
-    checked(&app, telemetry::Op::FeedFetch, "calendar feed", feeds::fetch(&url).await)
+    let result = feeds::fetch(&url).await;
+    if let Err(e @ error::Error::Network { .. }) = &result {
+        counted(&app, telemetry::Op::FeedFetch, e);
+    }
+    result
 }
 
 /// Open the settings window (gear in the main window) or raise the already open one.
@@ -241,10 +256,10 @@ fn set_quick_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()> {
         failed(&app, telemetry::Op::HotkeyRegister, "quick add shortcut", &e);
         return Err(e);
     }
-    checked(&app, telemetry::Op::SettingsSave, "save settings", config::update_settings(&app, |s| {
+    save_settings(&app, |s| {
         s.quick_hotkey = hotkey;
         Ok(())
-    }))?;
+    })?;
     Ok(())
 }
 
@@ -300,10 +315,10 @@ fn set_autostart(app: AppHandle, enabled: bool) -> bool {
 
 #[tauri::command]
 fn set_glass(app: AppHandle, enabled: bool) -> Result<()> {
-    checked(&app, telemetry::Op::SettingsSave, "save settings", config::update_settings(&app, |s| {
+    save_settings(&app, |s| {
         s.glass = enabled;
         Ok(())
-    }))?;
+    })?;
     desktop::apply_glass(&app, enabled);
     Ok(())
 }
@@ -314,10 +329,10 @@ async fn set_notifications(
     reminders: State<'_, reminders::Reminders>,
     enabled: bool,
 ) -> Result<()> {
-    checked(&app, telemetry::Op::SettingsSave, "save settings", config::update_settings(&app, |s| {
+    save_settings(&app, |s| {
         s.notifications = enabled;
         Ok(())
-    }))?;
+    })?;
     if !enabled {
         reminders.keep_alerts_only().await;
     }
@@ -327,23 +342,23 @@ async fn set_notifications(
 /// Prominent reminder: off, video meetings only or all timed events
 #[tauri::command]
 fn set_alerts(app: AppHandle, mode: config::AlertMode) -> Result<()> {
-    checked(&app, telemetry::Op::SettingsSave, "save settings", config::update_settings(&app, |s| {
+    save_settings(&app, |s| {
         s.alerts = mode;
         Ok(())
-    }))?;
+    })?;
     Ok(())
 }
 
 /// The reminder sound chosen in the settings: saved and played once, so the choice is heard
 #[tauri::command]
 async fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
-    let settings = checked(&app, telemetry::Op::SettingsSave, "save settings", config::update_settings(&app, |s| {
-        if sound == sound::Sound::Custom && s.custom_sound.is_none() {
-            return Err(error::Error::UnsupportedFile);
-        }
+    if sound == sound::Sound::Custom && config::load_settings(&app).custom_sound.is_none() {
+        return Err(error::Error::UnsupportedFile);
+    }
+    let settings = save_settings(&app, |s| {
         s.sound = sound;
         Ok(())
-    }))?;
+    })?;
     sound::preview(&app, &settings);
     Ok(())
 }
@@ -411,20 +426,20 @@ fn set_language(app: AppHandle, language: String) -> Result<()> {
     let Some(lang) = i18n::Lang::parse(&language) else {
         return Ok(());
     };
-    checked(&app, telemetry::Op::SettingsSave, "save settings", config::update_settings(&app, |s| {
+    save_settings(&app, |s| {
         s.language = Some(lang.code().to_owned());
         Ok(())
-    }))?;
+    })?;
     desktop::rebuild_tray_menu(&app);
     Ok(())
 }
 
 #[tauri::command]
 fn set_private_notifications(app: AppHandle, enabled: bool) -> Result<()> {
-    checked(&app, telemetry::Op::SettingsSave, "save settings", config::update_settings(&app, |s| {
+    save_settings(&app, |s| {
         s.private_notifications = enabled;
         Ok(())
-    }))?;
+    })?;
     Ok(())
 }
 
