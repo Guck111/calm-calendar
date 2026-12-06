@@ -716,6 +716,15 @@ describe("Help", () => {
     expect(screen.queryByRole("button", { name: "Open log folder" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Write to us" })).toBeTruthy();
   });
+
+  it("the Telegram channel opens by its invite link for the app", async () => {
+    await show();
+    open("Help");
+    const channel = screen.getByRole("heading", { name: "Telegram channel" }).closest("section")!;
+    expect(within(channel).getByText("New versions and short tips. You can write to us there too.")).toBeTruthy();
+    fireEvent.click(within(channel).getByRole("button", { name: "Open the channel" }));
+    expect(mocks.openExternal).toHaveBeenCalledWith("https://t.me/+kb7IWpGz_gYyOGY6");
+  });
 });
 
 describe("settings in detail", () => {

@@ -54,6 +54,7 @@ import {
 import { setUsageStats, track } from "../shared/telemetry";
 import { Button, cx } from "./Button";
 import { openLogsFolder } from "../shared/lib/log";
+import { TELEGRAM_CHANNEL_URL } from "../shared/lib/feedback";
 import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
 import { openExternal } from "../shared/api/open";
 import { Bell, Bolt, CalendarDays, Close, Contrast, Help } from "./icons";
@@ -849,6 +850,13 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
 
           <Pane id="help" current={section}>
             <FeedbackForm />
+            <section className={s.section}>
+              <h4>{t.settings.telegram}</h4>
+              <small className={s.sectionText}>{t.settings.telegramText}</small>
+              <div>
+                <Button onClick={() => void openExternal(TELEGRAM_CHANNEL_URL)}>{t.settings.telegramOpen}</Button>
+              </div>
+            </section>
             {/* the log is written by the app: the browser has none */}
             {inTauri && (
               <section className={s.section}>

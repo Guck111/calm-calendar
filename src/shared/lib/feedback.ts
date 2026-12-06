@@ -3,6 +3,8 @@
 
 export const SUPPORT_EMAIL = "support@calmcalendar.co.uk";
 
+export const TELEGRAM_CHANNEL_URL = "https://t.me/+kb7IWpGz_gYyOGY6";
+
 export const FEEDBACK_KINDS = ["idea", "problem", "question"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 

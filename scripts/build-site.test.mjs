@@ -28,6 +28,10 @@ describe("website home page", () => {
   it("the installers on GitHub stay as the download link", () => {
     expect(app(home("en")).downloadUrl).toBe("https://github.com/Guck111/calm-calendar/releases/latest");
   });
+
+  it.each(LANGS)("%s: the footer links to the Telegram channel by its invite link for the website", (lang) => {
+    expect(home(lang)).toContain(`<li><a href="https://t.me/+AzNjU-ryRyEzZmIy">Telegram</a></li>`);
+  });
 });
 
 describe("website: What's new", () => {
