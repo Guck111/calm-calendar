@@ -162,7 +162,7 @@ const ru: Texts = {
   },
   stability: {
     title: "Стабильность версий",
-    note: "Последние 30 дней, по версии, которая была у установки, когда она прислала событие.",
+    note: "Последние 30 дней, по версии, которая была у установки, когда она прислала событие. Установка, приславшая только выключение статистики, не считается: о падениях она не скажет.",
     version: "Версия",
     installs: "Активных установок",
     withoutPanic: "Без падения Rust",
@@ -399,7 +399,7 @@ const en: Texts = {
   },
   stability: {
     title: "Stability of versions",
-    note: "Last 30 days, by the version an install had when it sent the event.",
+    note: "Last 30 days, by the version an install had when it sent the event. An install that sent only that statistics were turned off is not counted: it can tell no crash.",
     version: "Version",
     installs: "Active installs",
     withoutPanic: "Without a Rust panic",

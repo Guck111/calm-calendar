@@ -207,13 +207,15 @@ const CRASHES = `
   FROM events WHERE name IN ('panic', 'window_error') AND day BETWEEN ?2 AND ?1
   GROUP BY name, props ORDER BY installs DESC, count DESC, name, props LIMIT 50`;
 
+const CAN_TELL_CRASHES = "name <> 'stats_off'";
+
 const STABILITY = `
-  SELECT version, COUNT(DISTINCT install_id) AS installs,
+  SELECT version, COUNT(DISTINCT CASE WHEN ${CAN_TELL_CRASHES} THEN install_id END) AS installs,
     COUNT(DISTINCT CASE WHEN name = 'panic' THEN install_id END) AS panicked,
     COUNT(DISTINCT CASE WHEN name = 'window_error' THEN install_id END) AS windowFailed,
     COALESCE(SUM(CASE WHEN name = 'error' THEN ${COUNTED} END), 0) AS errors,
     COALESCE(SUM(CASE WHEN name IN ('panic', 'window_error') THEN ${COUNTED} END), 0) AS crashes
-  FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY version`;
+  FROM events WHERE day BETWEEN ?2 AND ?1 GROUP BY version HAVING installs > 0`;
 
 // an install is updated on a version that is not the first it was seen on. Reads the whole history, like COHORTS
 const UPDATES = `

@@ -117,6 +117,17 @@ describe("versions", () => {
     ]);
   });
 
+  it("leave out of the stability an install that told only that statistics were turned off: it can tell no crash", async () => {
+    await seed([
+      { install: "a", name: "app_started", day: "2026-11-30", version: "0.18.0" },
+      { install: "b", name: "stats_off", day: "2026-11-30", props: { where: "notice" }, version: "0.18.0" },
+      { install: "c", name: "stats_off", day: "2026-11-30", props: { where: "notice" }, version: "0.17.0" },
+    ]);
+    const stats = await loadStats(env.DB, TODAY);
+    expect(stats.stability).toEqual([{ version: "0.18.0", installs: 1, panicked: 0, windowFailed: 0, errors: 0, crashes: 0 }]);
+    expect(stats.active.today).toBe(3);
+  });
+
   it("count the installs that updated to each version and the median days from its first install", async () => {
     await seed([
       { install: "a", name: "app_started", day: "2026-11-01", version: "0.16.0" },
