@@ -129,10 +129,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Tasks in the desktop widget and the tray: the widget shows the tasks due today and the overdue ones under your events, and the list from the tray icon adds tomorrow’s. Tick a task right there.
-> - Subtasks: open a task in the task panel to add a subtask, to make it a subtask of the task above, or to take a subtask out to the list.
-> - While Windows “Do not disturb” is on, reminders make no sound and the hard-to-miss alert goes quietly to the notification center. To be alerted anyway, tick “Remind even in Do not disturb” under the event’s reminder.
-> - A meeting two of your accounts are invited to shows and reminds you once, and Join opens Google Meet in the event’s account.
+> - Telegram channel: new versions and short tips, and you can write to us there too. Settings → Help → “Open the channel”.
+> - Usage statistics now also send the codes of failed operations and the place in the app’s code where something failed or crashed, never the text of an error. A card in the corner of the window says so once, with “OK” and “Turn off”.
+> - Turning usage statistics off sends one last message that they were turned off, and nothing after it.
 
 **Copyright and trademark info:** © 2026 Hushwhale
 
@@ -235,10 +234,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Задачи в виджете и в трее: виджет показывает под событиями задачи на сегодня и просроченные, а список по значку в трее ещё и задачи на завтра. Отметить задачу выполненной можно прямо там.
-> - Подзадачи: откройте задачу в панели задач, чтобы добавить подзадачу, сделать задачу подзадачей задачи выше или вынести подзадачу обратно в список.
-> - Пока в Windows включён режим «Не беспокоить», напоминания приходят без звука, а заметное напоминание тихо уходит в центр уведомлений. Чтобы оно всё равно открылось, отметьте «Напоминать даже в режиме „Не беспокоить“» под напоминанием события.
-> - Встреча, на которую приглашены два ваших аккаунта, показывается и напоминает о себе один раз, а «Подключиться» открывает Google Meet в аккаунте события.
+> - Канал в Telegram: новые версии и короткие советы, там же можно написать нам. Настройки → Помощь → «Открыть канал».
+> - Анонимная статистика использования теперь отправляет также коды неудавшихся операций и место в коде, где произошла ошибка или сбой. Текст ошибок не отправляется. Карточка в углу окна скажет об этом один раз, с кнопками «Хорошо» и «Выключить».
+> - Если выключить статистику, приложение отправит об этом одно последнее сообщение и больше ничего.
 
 ## Ukrainian (uk-ua)
 
@@ -337,10 +335,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Завдання у віджеті та в треї: віджет показує під подіями завдання на сьогодні та прострочені, а список за значком у треї показує ще й завдання на завтра. Позначити завдання виконаним можна просто там.
-> - Підзавдання: відкрийте завдання на панелі завдань, щоб додати підзавдання, зробити завдання підзавданням завдання вище або винести підзавдання назад до списку.
-> - Поки в Windows увімкнено режим «Не турбувати», нагадування надходять без звуку, а помітне нагадування тихо потрапляє до центру сповіщень. Щоб воно однаково відкрилося, позначте «Нагадувати навіть у режимі „Не турбувати“» під нагадуванням події.
-> - Зустріч, на яку запрошено два ваші облікові записи, показується й нагадує про себе один раз, а «Приєднатися» відкриває Google Meet в обліковому записі події.
+> - Канал у Telegram: нові версії та короткі поради, там теж можна написати нам. Налаштування → Допомога → «Відкрити канал».
+> - Анонімна статистика використання тепер надсилає також коди невдалих операцій і місце в коді, де сталася помилка або збій. Текст помилок не надсилається. Картка в куті вікна скаже про це один раз, з кнопками «Гаразд» і «Вимкнути».
+> - Якщо вимкнути статистику, застосунок надішле про це одне останнє повідомлення і більше нічого.
 
 ## Belarusian (be-by)
 
@@ -439,10 +436,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Задачы ў віджэце і ў трэі: віджэт паказвае пад падзеямі задачы на сёння і пратэрмінаваныя, а спіс па значку ў трэі паказвае яшчэ і задачы на заўтра. Адзначыць задачу выкананай можна адразу там.
-> - Падзадачы: адкрыйце задачу на панэлі задач, каб дадаць падзадачу, зрабіць задачу падзадачай задачы вышэй або вынесці падзадачу назад у спіс.
-> - Пакуль у Windows уключаны рэжым «Не турбаваць», напаміны прыходзяць без гуку, а прыкметны напамін ціха трапляе ў цэнтр апавяшчэнняў. Каб ён усё роўна адкрыўся, адзначце «Нагадваць нават у рэжыме „Не турбаваць“» пад напамінам падзеі.
-> - Сустрэча, на якую запрошаны два вашы ўліковыя запісы, паказваецца і нагадвае пра сябе адзін раз, а «Падключыцца» адкрывае Google Meet ва ўліковым запісе падзеі.
+> - Канал у Telegram: новыя версіі і кароткія парады, там таксама можна напісаць нам. Налады → Дапамога → «Адкрыць канал».
+> - Ананімная статыстыка выкарыстання цяпер адпраўляе таксама коды няўдалых аперацый і месца ў кодзе, дзе адбылася памылка або збой. Тэкст памылак не адпраўляецца. Картка ў куце акна скажа пра гэта адзін раз, з кнопкамі «Добра» і «Выключыць».
+> - Калі выключыць статыстыку, праграма адправіць пра гэта адно апошняе паведамленне і больш нічога.
 
 ## Spanish (es-es)
 
@@ -541,10 +537,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Tareas en el widget y en la bandeja del sistema: el widget muestra bajo tus eventos las tareas de hoy y las atrasadas, y la lista del icono de la bandeja añade las de mañana. Puedes marcarlas como hechas ahí mismo.
-> - Subtareas: abre una tarea en el panel de tareas para añadirle una subtarea, convertirla en subtarea de la tarea de arriba o sacar una subtarea a la lista.
-> - Mientras el modo «No molestar» de Windows está activado, los recordatorios no suenan y el aviso destacado va en silencio al centro de notificaciones. Para que se abra de todos modos, marca «Recordar incluso en modo “No molestar”» bajo el recordatorio del evento.
-> - Una reunión a la que están invitadas dos de tus cuentas aparece y avisa una sola vez, y Unirse abre Google Meet en la cuenta del evento.
+> - Canal de Telegram: nuevas versiones y consejos breves, y allí también puedes escribirnos. Ajustes → Ayuda → «Abrir el canal».
+> - Las estadísticas de uso anónimas ahora envían también los códigos de las operaciones fallidas y el punto del código donde algo falló o la app se cerró inesperadamente, nunca el texto de los errores. Una tarjeta en la esquina de la ventana lo avisa una sola vez, con «Aceptar» y «Desactivar».
+> - Al desactivar las estadísticas de uso se envía un último mensaje que lo indica, y nada más.
 
 ## French (fr-fr)
 
@@ -643,10 +638,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Tâches dans le widget et la zone de notification : le widget affiche sous vos événements les tâches du jour et celles en retard, et la liste de l’icône de la zone de notification ajoute celles de demain. Cochez une tâche directement depuis ces vues.
-> - Sous-tâches : ouvrez une tâche dans le panneau des tâches pour y ajouter une sous-tâche, la mettre sous la tâche du dessus ou sortir une sous-tâche dans la liste.
-> - Tant que le mode « Ne pas déranger » de Windows est activé, les rappels ne font aucun son et l’alerte bien visible part en silence dans le centre de notifications. Pour qu’elle s’ouvre quand même, cochez « Rappeler même en mode “Ne pas déranger” » sous le rappel de l’événement.
-> - Une réunion à laquelle deux de vos comptes sont invités s’affiche et vous prévient une seule fois, et Rejoindre ouvre Google Meet dans le compte de l’événement.
+> - Canal Telegram : nouvelles versions et petites astuces, et vous pouvez aussi nous y écrire. Paramètres → Aide → « Ouvrir le canal ».
+> - Les statistiques d’utilisation anonymes envoient désormais aussi les codes des opérations qui ont échoué et l’endroit du code où s’est produit un échec ou un plantage, jamais le texte des erreurs. Une carte dans le coin de la fenêtre le signale une seule fois, avec « OK » et « Désactiver ».
+> - Si vous désactivez les statistiques d’utilisation, un dernier message part pour le signaler, puis plus rien.
 
 ## Portuguese, Brazil (pt-br)
 
@@ -745,10 +739,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Tarefas no widget e na bandeja do sistema: o widget mostra abaixo dos seus eventos as tarefas de hoje e as atrasadas, e a lista do ícone da bandeja mostra também as de amanhã. Marque uma tarefa como concluída ali mesmo.
-> - Subtarefas: abra uma tarefa no painel de tarefas para adicionar uma subtarefa, torná-la subtarefa da tarefa acima ou tirar uma subtarefa para a lista.
-> - Enquanto o modo “Não incomodar” do Windows estiver ativado, os lembretes não tocam som e o alerta bem visível vai em silêncio para a central de notificações. Para que ele abra mesmo assim, marque “Lembrar mesmo no modo ‘Não incomodar’” abaixo do lembrete do evento.
-> - Uma reunião para a qual duas das suas contas foram convidadas aparece e avisa uma só vez, e Participar abre o Google Meet na conta do evento.
+> - Canal no Telegram: novas versões e dicas rápidas, e você também pode falar conosco por lá. Configurações → Ajuda → “Abrir o canal”.
+> - As estatísticas de uso anônimas agora enviam também os códigos das operações que falharam e o ponto do código onde algo falhou ou o app foi encerrado por uma falha, nunca o texto dos erros. Um cartão no canto da janela avisa isso uma única vez, com “OK” e “Desativar”.
+> - Ao desativar as estatísticas de uso, é enviada uma última mensagem informando isso, e nada mais.
 
 ## German (de-de)
 
@@ -847,10 +840,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Aufgaben im Widget und im Infobereich: Das Widget zeigt unter deinen Terminen die heute fälligen und die überfälligen Aufgaben, die Liste am Symbol im Infobereich zusätzlich die von morgen. Du kannst eine Aufgabe direkt dort abhaken.
-> - Unteraufgaben: Öffne eine Aufgabe in der Aufgabenliste der Seitenleiste, um eine Unteraufgabe hinzuzufügen, sie unter die Aufgabe darüber einzuordnen oder eine Unteraufgabe wieder herauszunehmen.
-> - Solange in Windows „Nicht stören“ eingeschaltet ist, bleiben Erinnerungen stumm, und die unübersehbare Erinnerung landet still im Benachrichtigungscenter. Wenn sie trotzdem erscheinen soll, setze unter der Erinnerung des Termins ein Häkchen bei „Auch bei ‚Nicht stören‘ erinnern“.
-> - Eine Besprechung, zu der zwei deiner Konten eingeladen sind, erscheint und erinnert nur einmal, und „Beitreten“ öffnet Google Meet im Konto des Termins.
+> - Telegram-Kanal: neue Versionen und kurze Tipps, und du kannst uns dort auch schreiben. Einstellungen → Hilfe → „Kanal öffnen“.
+> - Die anonyme Nutzungsstatistik sendet jetzt auch die Codes fehlgeschlagener Vorgänge und die Stelle im Code, an der etwas fehlgeschlagen oder abgestürzt ist, nie den Fehlertext. Eine Karte in der Ecke des Fensters sagt das einmal, mit „OK“ und „Ausschalten“.
+> - Beim Ausschalten der Nutzungsstatistik wird noch eine letzte Nachricht gesendet, die das meldet, danach nichts mehr.
 
 ## Japanese (ja-jp)
 
@@ -949,10 +941,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ウィジェットとトレイにタスク：ウィジェットでは予定の下に今日が期限のタスクと期限切れのタスクが表示され、トレイ アイコンの一覧には明日のタスクも表示されます。その場で完了にできます。
-> - サブタスク：タスク パネルでタスクを開くと、サブタスクを追加したり、上のタスクのサブタスクにしたり、サブタスクをリストに戻したりできます。
-> - Windows の「応答不可」がオンの間は、通知の音が鳴らず、目立つ通知も開かずに通知センターへ静かに届きます。それでも開きたい予定は、通知の下の「『応答不可』のときも通知する」にチェックを入れてください。
-> - 2 つのアカウントが招待されている会議は 1 回だけ表示・通知され、「参加」を押すと予定のアカウントで Google Meet が開きます。
+> - Telegram チャンネル：新しいバージョンや使い方のヒントをお知らせします。チャンネルからメッセージを送ることもできます。「設定」→「ヘルプ」→「チャンネルを開く」から開けます。
+> - 匿名の利用統計で、失敗した処理のエラーコードと、失敗やクラッシュが起きたコード上の場所も送信するようになりました。エラーメッセージの文面は送信されません。このことはウィンドウの隅のカードで一度だけお知らせし、「OK」か「オフにする」を選べます。
+> - 利用統計をオフにすると、そのことを伝える最後のメッセージが送信され、その後は何も送信されません。
 
 ## Chinese, Simplified (zh-cn)
 
@@ -1051,10 +1042,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 桌面小组件和托盘中的任务：小组件在活动下方显示今天到期和已逾期的任务，托盘图标的列表还会显示明天的任务。可以直接在那里勾选完成。
-> - 子任务：在任务面板中打开任务，即可添加子任务、将它设为上方任务的子任务，或将子任务移出到列表。
-> - Windows 开启“请勿打扰”时，提醒不会发出声音，醒目提醒会静默进入通知中心。如果仍要弹出，请在活动的提醒下方勾选“‘请勿打扰’时也提醒”。
-> - 你的两个账号都受邀参加的会议只显示和提醒一次，“加入”会在活动所属的账号中打开 Google Meet。
+> - Telegram 频道：发布新版本和使用技巧，你也可以在那里给我们留言。设置 → 帮助 → “打开频道”。
+> - 匿名使用统计现在还会发送失败操作的错误代码，以及出错或崩溃的代码位置，从不包含错误信息的文字。窗口角落的卡片会就此提示一次，可选择“好的”或“关闭”。
+> - 关闭使用统计时，会发送最后一条消息说明此事，之后不再发送任何内容。
 
 ## Hindi (hi-in)
 
@@ -1153,10 +1143,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - डेस्कटॉप विजेट और ट्रे में टास्क: विजेट आपके इवेंट के नीचे आज के और समय निकल चुके टास्क दिखाता है, और ट्रे आइकन की सूची में कल के टास्क भी दिखते हैं। टास्क को वहीं पूरा हुआ चिह्नित करें।
-> - सबटास्क: टास्क पैनल में कोई टास्क खोलें और उसमें सबटास्क जोड़ें, उसे ऊपर वाले टास्क का सबटास्क बनाएँ या किसी सबटास्क को वापस सूची में निकालें।
-> - जब तक Windows में “परेशान न करें” चालू है, रिमाइंडर बिना आवाज़ के आते हैं और न छूटने वाला रिमाइंडर चुपचाप सूचना केंद्र में चला जाता है। फिर भी उसे खुलवाने के लिए इवेंट के रिमाइंडर के नीचे “‘परेशान न करें’ मोड में भी याद दिलाएँ” चुनें।
-> - जिस मीटिंग में आपके दो खाते आमंत्रित हैं, वह एक ही बार दिखती है और एक ही बार याद दिलाती है, और “जुड़ें” इवेंट के खाते में Google Meet खोलता है।
+> - Telegram चैनल: नए संस्करण और छोटे टिप्स, और आप वहाँ भी हमें लिख सकते हैं। सेटिंग → सहायता → “चैनल खोलें”।
+> - अनाम उपयोग के आँकड़े अब विफल ऑपरेशनों के कोड और कोड में वह जगह भी भेजते हैं जहाँ कुछ विफल हुआ या ऐप क्रैश हुआ। त्रुटि संदेश का टेक्स्ट कभी नहीं भेजा जाता। विंडो के कोने में एक कार्ड यह बात एक बार बताता है, “ठीक है” और “बंद करें” के साथ।
+> - उपयोग के आँकड़े बंद करने पर एक आख़िरी संदेश जाता है जो यही बताता है, और उसके बाद कुछ नहीं।
 
 ## Arabic (ar-sa)
 
@@ -1255,10 +1244,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - المهام في أداة سطح المكتب وفي علبة النظام: تعرض الأداة تحت أحداثك المهام المستحقة اليوم والمتأخرة، وتضيف القائمة التي تفتحها من أيقونة العلبة مهام الغد. ويمكنك تحديد المهمة كمكتملة من هناك مباشرة.
-> - المهام الفرعية: افتح مهمة في لوحة المهام لتضيف إليها مهمة فرعية، أو تجعلها مهمة فرعية من المهمة التي فوقها، أو تُخرج مهمة فرعية إلى القائمة.
-> - ما دام وضع «ممنوع الإزعاج» مفعّلًا في Windows، تصل التذكيرات بلا صوت ويذهب التنبيه الذي لا يفوتك بصمت إلى مركز الإشعارات. ولكي يظهر رغم ذلك، فعّل «التذكير حتى في وضع "ممنوع الإزعاج"» أسفل تذكير الحدث.
-> - الاجتماع الذي دُعي إليه حسابان من حساباتك يظهر ويذكّرك مرة واحدة فقط، وزر «انضمام» يفتح Google Meet في حساب الحدث.
+> - قناة Telegram: إصدارات جديدة ونصائح قصيرة، ويمكنك مراسلتنا هناك أيضًا. افتح الإعدادات ثم المساعدة واختر «فتح القناة».
+> - أصبحت إحصاءات الاستخدام مجهولة الهوية ترسل أيضًا رموز العمليات التي فشلت والموضع في التعليمات البرمجية الذي حدث فيه فشل أو تعطّل، ولا تُرسل نص رسائل الخطأ أبدًا. تُخبرك بذلك بطاقة في زاوية النافذة مرة واحدة، مع «موافق» و«إيقاف».
+> - عند إيقاف إحصاءات الاستخدام تُرسَل رسالة أخيرة تُبلغ بذلك، ولا يُرسَل بعدها شيء.
 
 ## Bengali (bn-bd)
 
@@ -1357,10 +1345,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ডেস্কটপ উইজেট আর ট্রেতে টাস্ক: উইজেট আপনার ইভেন্টের নিচে আজকের ও সময় পেরিয়ে যাওয়া টাস্ক দেখায়, আর ট্রে আইকনের তালিকায় আগামীকালের টাস্কও থাকে। সেখান থেকেই টাস্ক সম্পন্ন হিসেবে চিহ্নিত করুন।
-> - সাবটাস্ক: টাস্ক প্যানেলে কোনো টাস্ক খুলে তাতে সাবটাস্ক যোগ করুন, সেটিকে উপরের টাস্কের সাবটাস্ক করুন বা কোনো সাবটাস্ককে আবার তালিকায় বের করে আনুন।
-> - Windows-এ “বিরক্ত করবেন না” চালু থাকলে রিমাইন্ডার শব্দ ছাড়াই আসে, আর চোখে পড়ার মতো রিমাইন্ডার নিঃশব্দে বিজ্ঞপ্তি কেন্দ্রে চলে যায়। তবুও খোলাতে চাইলে ইভেন্টের রিমাইন্ডারের নিচে “‘বিরক্ত করবেন না’ মোডেও মনে করিয়ে দিন” বেছে নিন।
-> - যে মিটিংয়ে আপনার দুটি অ্যাকাউন্ট আমন্ত্রিত, সেটি একবারই দেখা যায় ও একবারই মনে করিয়ে দেয়, আর “যোগ দিন” ইভেন্টের অ্যাকাউন্টে Google Meet খোলে।
+> - Telegram চ্যানেল: নতুন সংস্করণ ও ছোট ছোট টিপস, আর সেখানেও আমাদের লিখতে পারেন। সেটিংস → সহায়তা → “চ্যানেল খুলুন”।
+> - বেনামি ব্যবহার-পরিসংখ্যান এখন ব্যর্থ অপারেশনের কোড এবং কোডের সেই জায়গাও পাঠায় যেখানে কিছু ব্যর্থ হয়েছে বা অ্যাপ ক্র্যাশ করেছে। ত্রুটির বার্তার লেখা কখনও পাঠানো হয় না। উইন্ডোর কোণে একটি কার্ড এ কথা একবার জানায়, “ঠিক আছে” ও “বন্ধ করুন” সহ।
+> - ব্যবহার-পরিসংখ্যান বন্ধ করলে সে কথা জানিয়ে একটি শেষ বার্তা পাঠানো হয়, তারপর আর কিছু নয়।
 
 ## Screenshots
 
