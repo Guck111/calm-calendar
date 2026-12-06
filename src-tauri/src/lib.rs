@@ -557,6 +557,11 @@ pub fn run() {
             stats_notice,
             stats_notice_answered
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                telemetry::save_waiting(app);
+            }
+        });
 }

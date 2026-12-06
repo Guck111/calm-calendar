@@ -92,6 +92,20 @@ fn a_failure_is_queued_once_with_its_operation_and_a_repeat_raises_its_count() {
 }
 
 #[test]
+fn a_count_raised_just_before_the_app_quits_is_written_when_it_quits() {
+    let app = FakeApp::new("quit");
+    save_waiting(&app);
+    assert!(!app.dir().join("telemetry.json").exists());
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    app.work();
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    app.work();
+    assert_eq!(saved_state(&app).batch()[0].props["count"], "1");
+    save_waiting(&app);
+    assert_eq!(saved_state(&app).batch()[0].props["count"], "2");
+}
+
+#[test]
 fn a_window_error_is_counted() {
     let app = FakeApp::new("window-error");
     record(&app, Fact::WindowFailed { window: "main", kind: "TypeError", frames: "index-B1a2.js:1:2" });
@@ -186,6 +200,21 @@ fn turning_statistics_off_saves_the_switch_and_sends_the_farewell_at_once() {
     assert_eq!(saved_state(&app).next_batch(false).len(), 1);
     assert_eq!(app.stats().state.lock().unwrap().next_batch(false)[0].props["where"], "settings");
     assert!(app.queued().is_empty());
+    assert!(app.asked_to_send());
+}
+
+/// An install that updated from a version without statistics has sent nothing yet: turning them off on the notice
+/// sends one event, the farewell, as the notice says
+#[test]
+fn turning_statistics_off_on_the_notice_after_an_update_sends_the_farewell_alone() {
+    let app = FakeApp::new("turn-off-on-notice");
+    app.not_told();
+    record(&app, Fact::SignInOk);
+    app.work();
+    set_enabled(&app, false, "notice").unwrap();
+    assert!(app.queued().is_empty());
+    assert_eq!(farewell_waiting(&app), ["stats_off"]);
+    assert_eq!(app.stats().state.lock().unwrap().next_batch(false)[0].props["where"], "notice");
     assert!(app.asked_to_send());
 }
 
