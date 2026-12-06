@@ -94,9 +94,13 @@ fn os_cause(code: i64) -> &'static str {
     ERROR_CAUSES.iter().find(|listed| **listed == cause).copied().unwrap_or("os_other")
 }
 
+/// The codes of Windows Sockets. Other Windows codes, such as 995 for an aborted operation, share their kinds
+const WINDOWS_SOCKETS: std::ops::RangeInclusive<i64> = 10_000..=11_999;
+
 /// What the code of a socket error means on this system: the codes differ between Windows and macOS
 fn socket_kind(code: i64) -> Option<ErrorKind> {
-    i32::try_from(code).ok().map(|code| std::io::Error::from_raw_os_error(code).kind())
+    let socket = !cfg!(windows) || WINDOWS_SOCKETS.contains(&code);
+    i32::try_from(code).ok().filter(|_| socket).map(|code| std::io::Error::from_raw_os_error(code).kind())
 }
 
 fn network_cause(text: &str) -> &'static str {
@@ -354,6 +358,7 @@ mod tests {
             ("error sending request: client error (Connect): tcp connect error: Превышен таймаут. (os error 10060)", "connect_timeout"),
             ("error sending request: client error (SendRequest): connection error: Удалённый хост принудительно разорвал существующее подключение. (os error 10054)", "reset"),
             ("error sending request: client error (SendRequest): connection error: Программа на вашем хост-компьютере разорвала установленное подключение. (os error 10053)", "reset"),
+            ("error sending request: client error (SendRequest): connection error: Операция ввода/вывода была прервана из-за завершения потока команд или по запросу приложения. (os error 995)", "other"),
         ];
         for (text, expected) in cases {
             assert_eq!(network(text), expected, "{text}");
