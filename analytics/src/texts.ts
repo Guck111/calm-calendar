@@ -23,6 +23,7 @@ export interface Texts {
     since: (day: string) => string;
     window: (from: string, to: string) => string;
     previous: (from: string, to: string, value: string) => string;
+    day: (day: string, value: string) => string;
     points: string;
   };
   duration: { day: string; hour: string; minute: string; second: string };
@@ -36,11 +37,11 @@ export interface Texts {
     withError: string;
     withoutCrash: string;
     newKinds: string;
-    newKindsNote: string;
+    newKindsNote: (day: string) => string;
   };
   funnel: { title: string; note: string; launched: string; started: string; signedIn: string; created: string };
   daily: { title: string; note: string; fresh: string; returning: string };
-  retention: { title: string; note: string; week: string; day1: string; day7: string; day30: string };
+  retention: { title: string; note: (from: string) => string; week: string; day1: string; day7: string; day30: string };
   versions: { title: string; column: string };
   languages: { title: string; column: string };
   countries: { title: string; note: string; column: string; fresh: string; earlier: string; legacy: string };
@@ -53,7 +54,7 @@ export interface Texts {
     wait: { title: string; median: string; loaded: string };
     edits: { title: string; changed: string; deleted: string };
   };
-  errorDays: { title: string; note: string };
+  errorDays: { title: string; note: string; rare: string };
   versionFilter: { label: string; all: string; show: string };
   packages: { title: string; column: string; names: Record<string, string> };
   windows: { title: string; column: string };
@@ -140,6 +141,7 @@ const ru: Texts = {
     since: (day) => `с ${dmy(day)}`,
     window: (from, to) => `С ${dmy(from)} по ${dmy(to)}.`,
     previous: (from, to, value) => `С ${dmy(from)} по ${dmy(to)}: ${value}`,
+    day: (day, value) => `${dmy(day)}: ${value}`,
     points: "п. п.",
   },
   duration: { day: "д", hour: "ч", minute: "мин", second: "с" },
@@ -152,8 +154,8 @@ const ru: Texts = {
     stickinessNote: "активных за день от активных за 7 дней, в среднем",
     withError: "С ошибкой, из активных установок",
     withoutCrash: "Без падений, из активных установок",
-    newKinds: "Новые виды ошибок за последний день",
-    newKindsNote: "таких не было 30 дней до того",
+    newKinds: "Новые виды ошибок за вчера",
+    newKindsNote: (day) => `${dmy(day)}, таких не было 30 дней до того`,
   },
   funnel: {
     title: "От первого запуска до первого события",
@@ -171,7 +173,7 @@ const ru: Texts = {
   },
   retention: {
     title: "Остаются после первого запуска",
-    note: "Только установки, впервые запущенные за период, по неделе первого запуска. Доля тех, у кого день N уже закончился и кто был замечен в этот день или позже.",
+    note: (from) => `Установки, впервые запущенные с ${dmy(from)}, по неделе первого запуска. За 7 и 30 дней таблица показывает последние 12 недель. Доля тех, у кого день N уже закончился и кто был замечен в этот день или позже.`,
     week: "Неделя",
     day1: "1 день",
     day7: "7 дней",
@@ -208,7 +210,7 @@ const ru: Texts = {
     wait: { title: "От первого запуска до загрузки событий", median: "Медиана", loaded: "Загрузили события" },
     edits: { title: "Изменения событий", changed: "Изменено событий (установок)", deleted: "Удалено событий (установок)" },
   },
-  errorDays: { title: "Дни установок с ошибкой", note: "Установка считается раз в день по каждому типу ошибки." },
+  errorDays: { title: "Дни установок с ошибкой", note: "Установка считается раз в день по каждому типу ошибки.", rare: "Редкие виды" },
   versionFilter: { label: "Версия", all: "все версии", show: "Показать" },
   errors: {
     title: "Ошибки",
@@ -424,6 +426,7 @@ const en: Texts = {
     since: (day) => `since ${dmy(day)}`,
     window: (from, to) => `From ${dmy(from)} to ${dmy(to)}.`,
     previous: (from, to, value) => `${dmy(from)} to ${dmy(to)}: ${value}`,
+    day: (day, value) => `${dmy(day)}: ${value}`,
     points: "pp",
   },
   duration: { day: "d", hour: "h", minute: "min", second: "s" },
@@ -436,8 +439,8 @@ const en: Texts = {
     stickinessNote: "active in a day out of active in 7 days, on average",
     withError: "Active installs with an error",
     withoutCrash: "Active installs without a crash",
-    newKinds: "New kinds of error on the last day",
-    newKindsNote: "none alike in the 30 days before",
+    newKinds: "New kinds of error yesterday",
+    newKindsNote: (day) => `${dmy(day)}, none alike in the 30 days before`,
   },
   funnel: {
     title: "From first launch to first event",
@@ -455,7 +458,7 @@ const en: Texts = {
   },
   retention: {
     title: "Still active after the first launch",
-    note: "Only installs first launched in the period, by the week of their first launch. Share of those whose day N is over that were seen on that day or later.",
+    note: (from) => `Installs first launched since ${dmy(from)}, by the week of their first launch. For 7 and 30 days the table shows the last 12 weeks. Share of those whose day N is over that were seen on that day or later.`,
     week: "Week",
     day1: "1 day",
     day7: "7 days",
@@ -492,7 +495,7 @@ const en: Texts = {
     wait: { title: "From first launch to events loaded", median: "Median", loaded: "Loaded the events" },
     edits: { title: "Event edits", changed: "Events changed (installs)", deleted: "Events deleted (installs)" },
   },
-  errorDays: { title: "Install-days with an error", note: "An install counts once a day for each kind of error." },
+  errorDays: { title: "Install-days with an error", note: "An install counts once a day for each kind of error.", rare: "Rare kinds" },
   versionFilter: { label: "Version", all: "all versions", show: "Show" },
   errors: {
     title: "Errors",

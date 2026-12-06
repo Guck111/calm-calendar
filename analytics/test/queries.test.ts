@@ -28,6 +28,13 @@ describe("periods", () => {
     });
   });
 
+  it("compare with the window before only when it is all kept", () => {
+    expect(spanOf("30", TODAY, "2026-10-02").previous).toEqual({ from: "2026-10-02", to: "2026-10-31" });
+    expect(spanOf("30", TODAY, "2026-10-03").previous).toBeNull();
+    expect(spanOf("7", TODAY, "2026-11-20").previous).toBeNull();
+    expect(spanOf("7", TODAY, TODAY).previous).toBeNull();
+  });
+
   it("start all time at the first day kept, with nothing to compare it with", () => {
     expect(spanOf("all", TODAY, "2026-10-01")).toEqual({
       period: "all",
@@ -75,10 +82,11 @@ describe("overview", () => {
     expect((await loadOverview(env.DB, TODAY, "30")).summary.stickiness).toEqual({ daily: 7, weekly: 35 });
   });
 
-  it("measures which new installs of the period are still active 1, 7 and 30 days after the first launch, by its week", async () => {
+  it("measures which new installs are still active 1, 7 and 30 days after the first launch, by its week", async () => {
     // D has no first launch on record (it updated from a version without statistics): it is in no cohort
     expect((await loadOverview(env.DB, TODAY, "30")).cohorts).toEqual([
       { week: "2026-11-23", installs: 3, day1: { retained: 1, eligible: 2 }, day7: { retained: 0, eligible: 0 }, day30: { retained: 0, eligible: 0 } },
+      { week: "2026-09-28", installs: 1, day1: { retained: 1, eligible: 1 }, day7: { retained: 0, eligible: 1 }, day30: { retained: 0, eligible: 1 } },
     ]);
     expect((await loadOverview(env.DB, TODAY, "all")).cohorts.map((c) => c.week)).toEqual(["2026-11-23", "2026-09-28"]);
   });
@@ -165,6 +173,34 @@ describe("overview edge cases", () => {
       { install: "new", name: "first_launch", day: "2026-11-29" },
     ]);
     expect((await loadOverview(env.DB, TODAY, "30")).summary).toMatchObject({ launched: 1, started: 0, signedIn: 0, created: 0 });
+  });
+
+  it("measures the retention over the last 12 weeks whatever the period, so that day 30 is seen in 7 and 30 days", async () => {
+    await seed([
+      { install: "old", name: "first_launch", day: "2026-09-13" },
+      { install: "kept", name: "first_launch", day: "2026-10-21" },
+      { install: "kept", name: "app_started", day: "2026-11-21" },
+    ]);
+    for (const period of ["7", "30"] as const) {
+      const { cohorts, cohortsFrom } = await loadOverview(env.DB, TODAY, period);
+      expect(cohortsFrom).toBe("2026-09-14");
+      expect(cohorts).toContainEqual({
+        week: "2026-10-19",
+        installs: 1,
+        day1: { retained: 1, eligible: 1 },
+        day7: { retained: 1, eligible: 1 },
+        day30: { retained: 1, eligible: 1 },
+      });
+      expect(cohorts.map((c) => c.week)).not.toContain("2026-09-07");
+    }
+    const all = await loadOverview(env.DB, TODAY, "all");
+    expect(all.cohortsFrom).toBe("2026-09-13");
+    expect(all.cohorts.map((c) => c.week)).toContain("2026-09-07");
+  });
+
+  it("starts the retention at the first day kept when that is later than 12 weeks ago", async () => {
+    await seed([{ install: "a", name: "first_launch", day: "2026-10-01" }]);
+    expect((await loadOverview(env.DB, TODAY, "30")).cohortsFrom).toBe("2026-10-01");
   });
 
   it("keeps a cohort week on Monday when the first day is a Sunday or a Monday", async () => {
@@ -431,24 +467,32 @@ describe("errors page", () => {
       { install: "c", name: "window_error", day: "2026-11-29", props: { type: "Error", window: "main", frames: "none", count: "1" } },
       { install: "d", name: "stats_off", day: TODAY, props: { where: "settings" } },
       error("e", "2026-11-20", offline),
+      { install: "kept-since", name: "app_started", day: "2026-11-01" },
     ]);
     const { summary, previous } = await loadErrors(env.DB, TODAY, "7", null);
     expect(summary).toMatchObject({ active: 3, withError: 1, crashed: 1 });
     expect(previous).toMatchObject({ active: 1, withError: 1, crashed: 0 });
   });
 
-  it("counts the kinds of error first seen on the last day: none alike in the 30 days before", async () => {
+  it("counts the kinds of error first seen yesterday, the last whole day, and the day before: none alike in the 30 days before", async () => {
     await seed([
-      error("a", TODAY, offline),
-      error("a", TODAY, { ...offline, cause: "dns", place: "src/google.rs:1" }),
-      error("b", TODAY, rateLimit),
+      error("a", "2026-11-29", offline),
+      error("a", "2026-11-29", { ...offline, cause: "dns", place: "src/google.rs:1" }),
+      error("b", "2026-11-29", rateLimit),
       error("c", "2026-11-01", rateLimit),
-      error("d", TODAY, { ...rateLimit, op: "task_create" }),
-      error("e", "2026-10-30", { ...rateLimit, op: "task_create" }),
+      error("d", "2026-11-29", { ...rateLimit, op: "task_create" }),
+      error("e", "2026-10-29", { ...rateLimit, op: "task_create" }),
+      error("f", TODAY, { ...offline, op: "calendar_list" }),
+      error("g", "2026-11-28", { ...offline, op: "event_delete" }),
     ]);
-    const { summary, previous } = await loadErrors(env.DB, TODAY, "7", null);
-    expect(summary.newKinds).toBe(2);
-    expect(previous?.newKinds).toBe(0);
+    for (const period of ["7", "all"] as const) {
+      expect((await loadErrors(env.DB, TODAY, period, null)).newKinds).toEqual({ day: "2026-11-29", count: 2, before: 1 });
+    }
+  });
+
+  it("has no day before to compare the new kinds of error with when it was not kept", async () => {
+    await seed([error("a", "2026-11-29", offline)]);
+    expect((await loadErrors(env.DB, TODAY, "7", null)).newKinds).toEqual({ day: "2026-11-29", count: 1, before: null });
   });
 
   it("shows only the errors and crashes of the chosen version, and lists the versions to choose from", async () => {
@@ -488,7 +532,8 @@ describe("errors page", () => {
 
   it("returns zeros and empty lists for an empty database", async () => {
     const errors = await loadErrors(env.DB, TODAY, "30", null);
-    expect(errors.summary).toEqual({ active: 0, withError: 0, crashed: 0, newKinds: 0 });
+    expect(errors.summary).toEqual({ active: 0, withError: 0, crashed: 0 });
+    expect(errors.newKinds).toEqual({ day: "2026-11-29", count: 0, before: null });
     expect(errors.errors).toEqual([]);
     expect(errors.crashes).toEqual([]);
     expect(errors.stability).toEqual([]);

@@ -24,6 +24,10 @@ export function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+export function mondayOf(day: string): string {
+  return addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+}
+
 export function daysIn({ from, to }: Window): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
 }
@@ -36,5 +40,6 @@ export function spanOf(period: Period, today: string, firstDay: string): Span {
   if (period === "all") return { period, firstDay, current: { from: firstDay, to: today }, previous: null };
   const days = Number(period);
   const from = addDays(today, 1 - days);
-  return { period, firstDay, current: { from, to: today }, previous: { from: addDays(from, -days), to: addDays(from, -1) } };
+  const before = { from: addDays(from, -days), to: addDays(from, -1) };
+  return { period, firstDay, current: { from, to: today }, previous: before.from < firstDay ? null : before };
 }

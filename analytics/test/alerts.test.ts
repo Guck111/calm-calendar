@@ -51,7 +51,7 @@ describe("urgent alerts", () => {
     await check();
     expect(subjects()).toEqual(["Calm Calendar: новое падение"]);
     expect(texts()).toContain("Падение Rust · src/sync.rs:214: случаев: 5, установок: 2");
-    expect(texts()).toContain("https://stats.calmcalendar.co.uk/dashboard");
+    expect(texts()).toContain("https://stats.calmcalendar.co.uk/dashboard/errors");
     expect(texts()).toContain("Падение того же типа в том же окне");
     expect(texts()).not.toContain("install-");
     await check(NOW + 10 * 60 * 1000);
@@ -258,6 +258,7 @@ describe("urgent alerts", () => {
     expect(texts()).toContain("За 6 часов не смогли войти установок: 3, не вошла ни одна");
     expect(texts()).toContain("нет связи: 2");
     expect(texts()).not.toContain("отменён");
+    expect(texts()).toMatch(/https:\/\/stats\.calmcalendar\.co\.uk\/dashboard$/);
     await check(NOW + HOUR);
     expect(send).toHaveBeenCalledTimes(1);
   });

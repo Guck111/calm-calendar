@@ -1,4 +1,5 @@
 import { causeName, crashType, EMPTY, failureName, kindName, placeName } from "../names";
+import { addDays } from "../period";
 import type { CrashCount, ErrorCount, Errors, ErrorSummary, Stability } from "../queries/errors";
 import { TEXTS, type Texts } from "../texts";
 import {
@@ -25,7 +26,8 @@ import {
 } from "./layout";
 
 const KINDS = ["network", "google", "timeout", "other", "denied", "missing_scope", "no_access"];
-const REST_COLOR = "--c8";
+const RARE = "rare";
+const RARE_COLOR = "--c8";
 
 function tiles(e: Errors, t: Texts): string {
   const before = e.span.previous;
@@ -36,11 +38,12 @@ function tiles(e: Errors, t: Texts): string {
       change: { text: shareChange(pick(e.summary), pick(e.previous), t.periods.points), tip: previousTip(t, before, shareValue(pick(e.previous), t).value) },
     }),
   });
+  const { day, count, before: countBefore } = e.newKinds;
   const newKinds: Tile = {
     label: t.tiles.newKinds,
-    value: e.summary.newKinds,
-    note: t.tiles.newKindsNote,
-    ...(before && e.previous && { change: { text: countChange(e.summary.newKinds, e.previous.newKinds), tip: previousTip(t, before, e.previous.newKinds) } }),
+    value: count,
+    note: t.tiles.newKindsNote(day),
+    ...(countBefore !== null && { change: { text: countChange(count, countBefore), tip: t.periods.day(addDays(day, -1), String(countBefore)) } }),
   };
   return `<div class="tiles">${[
     shared(t.tiles.withError, (s) => ({ part: s.withError, whole: s.active })),
@@ -51,18 +54,20 @@ function tiles(e: Errors, t: Texts): string {
     .join("")}</div>`;
 }
 
-function kindColor(kind: string): string {
-  const index = KINDS.indexOf(kind);
-  return index < 0 ? REST_COLOR : `--c${index + 1}`;
-}
-
 function daily(e: Errors, t: Texts): string {
-  const seen = [...new Set(e.daily.flatMap((d) => Object.keys(d.kinds)))];
+  const keyOf = (kind: string) => (KINDS.includes(kind) ? kind : RARE);
   const order = (kind: string) => (KINDS.includes(kind) ? KINDS.indexOf(kind) : KINDS.length);
-  const series: Series[] = seen
+  const kinds: Series[] = [...new Set(e.daily.flatMap((d) => Object.keys(d.kinds)))]
     .sort((a, b) => order(a) - order(b) || a.localeCompare(b))
-    .map((kind) => ({ key: kind, label: kindName(kind, t), color: kindColor(kind) }));
-  const days: Bar[] = e.daily.map((d) => ({ label: d.day, values: d.kinds, tip: partsTip(d.day, series, d.kinds) }));
+    .map((kind) => ({ key: kind, label: kindName(kind, t), color: KINDS.includes(kind) ? `--c${KINDS.indexOf(kind) + 1}` : RARE_COLOR }));
+  const common = kinds.filter((s) => s.key === keyOf(s.key));
+  const series = common.length < kinds.length ? [...common, { key: RARE, label: t.errorDays.rare, color: RARE_COLOR }] : common;
+  const folded = (values: Record<string, number>) => {
+    const parts: Record<string, number> = {};
+    for (const [kind, installs] of Object.entries(values)) parts[keyOf(kind)] = (parts[keyOf(kind)] ?? 0) + installs;
+    return parts;
+  };
+  const days: Bar[] = e.daily.map((d) => ({ label: d.day, values: folded(d.kinds), tip: partsTip(d.day, kinds, d.kinds) }));
   return card(t.errorDays.title, legend(series) + columns(days, series), t.errorDays.note);
 }
 

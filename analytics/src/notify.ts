@@ -1,6 +1,8 @@
 // Where the digest and the urgent alerts reach the owner. Mail now; another channel, such as a Telegram bot,
 // is one more Notify here.
 
+import { PATHS } from "./pages/layout";
+
 export interface Message {
   subject: string;
   text: string;
@@ -9,7 +11,8 @@ export interface Message {
 export type Notify = (message: Message) => Promise<void>;
 
 const FROM = { email: "stats@calmcalendar.co.uk", name: "Calm Calendar" };
-export const DASHBOARD = "https://stats.calmcalendar.co.uk/dashboard";
+const SITE = "https://stats.calmcalendar.co.uk";
+export const DASHBOARD = { overview: SITE + PATHS.overview, errors: SITE + PATHS.errors, service: SITE + PATHS.service };
 
 /** null: no channel is set up, nothing is sent */
 export function owner(env: Env): Notify | null {

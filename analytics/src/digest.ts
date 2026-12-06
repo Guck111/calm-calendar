@@ -152,7 +152,8 @@ export function renderDigest(d: Digest, t: Texts): { subject: string; text: stri
     ),
     ...section(t.digest.limits, limits),
     ...section(t.digest.statsOff, d.statsOff.map((s) => `${t.details.stats_off?.[s.where] ?? s.where}: ${s.count}`)),
-    DASHBOARD,
+    ...(d.crashes.length || d.errors.length ? [DASHBOARD.errors] : []),
+    ...(d.losses.length || limits.length || d.statsOff.length ? [DASHBOARD.service] : []),
   ].join("\n");
   return { subject: t.digest.subject(d.day), text };
 }

@@ -1,8 +1,8 @@
 import { SIGNATURE } from "../alerts";
-import { everyDay, type Period, type Span } from "../period";
+import { addDays, everyDay, type Period, type Span } from "../period";
 import { bound, byVersion, COUNTED, IN_WINDOW, loadSpan, results, type Row, versionsOf } from "./common";
 
-export interface Place {
+export interface ErrorPlace {
   place?: string;
   days: number;
   installs: number;
@@ -23,7 +23,7 @@ export interface ErrorCount {
   /** oldest first */
   versions: string[];
   last: string;
-  places: Place[];
+  places: ErrorPlace[];
   byDay: { day: string; installs: number }[];
 }
 
@@ -50,7 +50,12 @@ export interface ErrorSummary {
   active: number;
   withError: number;
   crashed: number;
-  newKinds: number;
+}
+
+export interface NewKinds {
+  day: string;
+  count: number;
+  before: number | null;
 }
 
 export interface Errors {
@@ -59,6 +64,7 @@ export interface Errors {
   versions: string[];
   summary: ErrorSummary;
   previous: ErrorSummary | null;
+  newKinds: NewKinds;
   daily: { day: string; kinds: Record<string, number> }[];
   errors: ErrorCount[];
   crashes: CrashCount[];
@@ -131,7 +137,7 @@ function grouped<T>(rows: Row[], pick: (row: Row) => T): Map<string, T[]> {
 }
 
 function errorCounts(rows: Row[], placeRows: Row[], dayRows: Row[]): ErrorCount[] {
-  const places = grouped(placeRows, (r): Place => ({ ...(r.place === null ? {} : { place: String(r.place) }), days: Number(r.days), installs: Number(r.installs) }));
+  const places = grouped(placeRows, (r): ErrorPlace => ({ ...(r.place === null ? {} : { place: String(r.place) }), days: Number(r.days), installs: Number(r.installs) }));
   const days = grouped(dayRows, (r) => ({ day: String(r.day), installs: Number(r.installs) }));
   return rows.map((row) => {
     const { op, kind, status, reason, cause } = JSON.parse(String(row.props)) as Record<string, string | undefined>;
@@ -168,8 +174,8 @@ function stability(row: Row): Stability {
   };
 }
 
-function errorSummary(totals: Row, kinds: Row): ErrorSummary {
-  return { active: Number(totals.active), withError: Number(totals.withError), crashed: Number(totals.crashed), newKinds: Number(kinds.newKinds) };
+function errorSummary(totals: Row): ErrorSummary {
+  return { active: Number(totals.active), withError: Number(totals.withError), crashed: Number(totals.crashed) };
 }
 
 function byDay(rows: Row[], days: string[]): Errors["daily"] {
@@ -185,15 +191,25 @@ export async function loadErrors(db: D1Database, today: string, period: Period, 
   const span = await loadSpan(db, today, period);
   const { current, previous } = span;
   const chosen = version ?? "";
-  const now = [SUMMARY, NEW_KINDS, DAILY, ERRORS, PLACES, DAYS, CRASHES, STABILITY, VERSIONS].map((sql) => bound(db, sql, current, chosen));
-  const before = previous ? [SUMMARY, NEW_KINDS].map((sql) => bound(db, sql, previous, chosen)) : [];
-  const [totals, kinds, daily, errors, places, days, crashes, stable, versions, ...earlier] = await results(db, [...now, ...before]);
+  const day = addDays(today, -1);
+  const dayBefore = addDays(today, -2);
+  const kept = dayBefore >= span.firstDay;
+  const newKindsOn = (on: string) => bound(db, NEW_KINDS, { from: on, to: on }, chosen);
+  const now = [SUMMARY, DAILY, ERRORS, PLACES, DAYS, CRASHES, STABILITY, VERSIONS].map((sql) => bound(db, sql, current, chosen));
+  const before = previous ? [bound(db, SUMMARY, previous, chosen)] : [];
+  const [kinds, kindsBefore, totals, daily, errors, places, days, crashes, stable, versions, ...earlier] = await results(db, [
+    newKindsOn(day),
+    newKindsOn(dayBefore),
+    ...now,
+    ...before,
+  ]);
   return {
     span,
     version,
     versions: versions.map((r) => String(r.version)).sort((a, b) => byVersion(b, a)),
-    summary: errorSummary(totals[0], kinds[0]),
-    previous: previous ? errorSummary(earlier[0][0], earlier[1][0]) : null,
+    summary: errorSummary(totals[0]),
+    previous: previous ? errorSummary(earlier[0][0]) : null,
+    newKinds: { day, count: Number(kinds[0].newKinds), before: kept ? Number(kindsBefore[0].newKinds) : null },
     daily: byDay(daily, everyDay(current)),
     errors: errorCounts(errors, places, days),
     crashes: crashes.map(crashCount),

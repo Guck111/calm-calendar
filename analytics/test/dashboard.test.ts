@@ -285,6 +285,10 @@ describe("overview", () => {
     expect(html).toContain('<td class="num" style="background:color-mix(in srgb, var(--c1) 25%, transparent)">50% (1 of 2)</td>');
   });
 
+  it("says from which day the retention counts the new installs, whatever the period", async () => {
+    expect(text(await page())).toContain("Installs first launched since 01.10.2026, by the week of their first launch.");
+  });
+
   it("splits each country into new, earlier and updated installs, with all three in the tooltip", async () => {
     const html = await page();
     expect(tips(html)).toContain("United States\nNew in the period: 1\nInstalled earlier: 0\nUpdated from a version without statistics: 1");
@@ -356,6 +360,14 @@ describe("overview", () => {
     expect(html).toContain("Events changed (installs) 14 (3) Events deleted (installs) 2 (1)");
   });
 
+  it("writes a median wait under half a second as zero seconds", async () => {
+    const overview = await loadOverview(env.DB, TODAY, "30");
+    for (const medianWaitMs of [0, 400]) {
+      overview.newEvents = { ...overview.newEvents, installs: 1, launched: 1, loaded: 1, medianWaitMs };
+      expect(text(renderOverview(overview, at("overview")))).toContain("Median 0 s Loaded the events 1 of 1");
+    }
+  });
+
   it("shows the Russian labels and no English one", async () => {
     const html = text(await page("30", "ru"));
     for (const row of ["Активные установки 4 +2", "Новые установки 3 +3", "Первый запуск 3 100%", "Вошли 2 67%", "Соединенные Штаты 2", "Данные с 0.19.1, установок на ней: 0"]) {
@@ -386,14 +398,16 @@ describe("errors", () => {
   it("shows the share of active installs with an error and without a crash, and the new kinds of error", async () => {
     await seed([
       { install: "a", name: "app_started", day: TODAY },
-      { install: "b", name: "error", day: TODAY, props: offline },
+      { install: "b", name: "error", day: "2026-11-29", props: offline },
       { install: "c", name: "error", day: "2026-11-20", props: { ...offline, op: "calendar_list" } },
+      { install: "kept-since", name: "app_started", day: "2026-11-01" },
     ]);
     const html = renderErrors(await loadErrors(env.DB, TODAY, "7", null), at("errors", "en", "7"));
     expect(text(html)).toContain("Active installs with an error 1 of 2 0");
     expect(text(html)).toContain("Active installs without a crash 2 of 2 +1");
-    expect(text(html)).toContain("New kinds of error on the last day 1 +1");
+    expect(text(html)).toContain("New kinds of error yesterday 1 +1 29.11.2026, none alike in the 30 days before");
     expect(tips(html)).toContain("17.11.2026 to 23.11.2026: 1 of 1");
+    expect(tips(html)).toContain("28.11.2026: 0");
   });
 
   it("draws the install-days with an error by day and kind, with each kind in the tooltip", async () => {
@@ -406,6 +420,15 @@ describe("errors", () => {
     expect(html.match(/class="column"/g)).toHaveLength(7);
     expect(tips(html)).toContain("2026-11-30\nno connection: 2\nGoogle error: 1");
     expect(text(html)).toContain("no connection Google error");
+  });
+
+  it("draws the rare kinds of error as one part in its own color, and still names each of them in the tooltip", async () => {
+    const failed = (install: string, kind: string) => ({ install, name: "error", day: TODAY, props: { ...offline, kind } });
+    await seed([failed("a", "network"), failed("b", "not_configured"), failed("c", "file_too_large"), failed("d", "unsupported_file")]);
+    const html = renderErrors(await loadErrors(env.DB, TODAY, "7", null), at("errors", "en", "7"));
+    expect(text(html)).toContain("no connection Rare kinds");
+    expect(html).toContain('<i style="flex:3;background:var(--c8)"></i>');
+    expect(tips(html)).toContain("2026-11-30\nno connection: 1\nfile too large: 1\nthe app is not set up for Google: 1\nnot a WAV or MP3 file: 1");
   });
 
   it("lists the errors with cause, place, installs, install-days, versions and last day, each opening to its places and days", async () => {
@@ -486,6 +509,15 @@ describe("errors", () => {
     expect(html).toContain('<form class="filter" method="get" action="/dashboard/errors">');
     expect(html).toContain('<input type="hidden" name="period" value="7"><input type="hidden" name="lang" value="en">');
     expect(html).toContain('<option value="">all versions</option><option value="0.19.0">0.19.0</option><option value="0.18.0" selected>0.18.0</option>');
+  });
+
+  it("keeps the chosen version selected when the period has no events of it", async () => {
+    await seed([
+      { install: "a", name: "app_started", day: TODAY, version: "0.19.0" },
+      { install: "b", name: "app_started", day: "2026-10-01", version: "0.15.0" },
+    ]);
+    const html = renderErrors(await loadErrors(env.DB, TODAY, "7", "0.15.0"), at("errors", "en", "7", "0.15.0"));
+    expect(html).toContain('<option value="">all versions</option><option value="0.15.0" selected>0.15.0</option><option value="0.19.0">0.19.0</option>');
   });
 
   it("names errors and crashes in Russian", async () => {

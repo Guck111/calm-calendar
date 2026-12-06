@@ -1,4 +1,4 @@
-import { daysIn, everyDay, type Period, type Span, type Window } from "../period";
+import { addDays, daysIn, everyDay, mondayOf, type Period, type Span, type Window } from "../period";
 import {
   bound,
   breakdown,
@@ -17,6 +17,7 @@ import {
 } from "./common";
 
 const VERSIONS_SHOWN = 12;
+const COHORT_WEEKS = 12;
 const NEW_EVENTS_SINCE = "0.19.1";
 
 export interface Share {
@@ -79,6 +80,7 @@ export interface Overview {
   previous: Summary | null;
   daily: { day: string; fresh: number; returning: number }[];
   cohorts: Cohort[];
+  cohortsFrom: string;
   countries: Country[];
   versions: Count[];
   packages: Count[];
@@ -224,6 +226,12 @@ function summary(totals: Row, weeks: Row[], window: Window): Summary {
   };
 }
 
+function cohortStart({ period, firstDay, current }: Span): string {
+  if (period === "all") return firstDay;
+  const weeksAgo = addDays(mondayOf(current.to), -7 * (COHORT_WEEKS - 1));
+  return weeksAgo < firstDay ? firstDay : weeksAgo;
+}
+
 function cohort(row: Row): Cohort {
   const share = (days: number): Share => ({ retained: Number(row[`retained${days}`]), eligible: Number(row[`eligible${days}`]) });
   return { week: String(row.week), installs: Number(row.installs), day1: share(1), day7: share(7), day30: share(30) };
@@ -234,9 +242,20 @@ function update(row: Row): Update {
 }
 
 function newEvents(counted: Row, waits: Row): NewEvents {
-  const numbered = Object.fromEntries(Object.entries(counted).map(([key, value]) => [key, Number(value)]));
+  const n = (key: string) => Number(counted[key]);
   return {
-    ...(numbered as unknown as NewEvents),
+    installs: n("installs"),
+    windowOpened: n("windowOpened"),
+    autostartOn: n("autostartOn"),
+    startupLaunches: n("startupLaunches"),
+    manualLaunches: n("manualLaunches"),
+    opened: n("opened"),
+    joined: n("joined"),
+    clickers: n("clickers"),
+    changed: n("changed"),
+    changedInstalls: n("changedInstalls"),
+    deleted: n("deleted"),
+    deletedInstalls: n("deletedInstalls"),
     launched: Number(waits.launched),
     loaded: Number(waits.loaded),
     medianWaitMs: median(numbers(waits.waits)),
@@ -246,9 +265,11 @@ function newEvents(counted: Row, waits: Row): NewEvents {
 export async function loadOverview(db: D1Database, today: string, period: Period): Promise<Overview> {
   const span = await loadSpan(db, today, period);
   const { current, previous } = span;
-  const now = [SUMMARY, WEEKS, DAILY, COHORTS, COUNTRIES, breakdown("version"), breakdown("pkg"), SIGN_IN, UPDATES, NEW_EVENTS, TIME_TO_VALUE];
+  const cohortsFrom = cohortStart(span);
+  const now = [SUMMARY, WEEKS, DAILY, COUNTRIES, breakdown("version"), breakdown("pkg"), SIGN_IN, UPDATES, NEW_EVENTS, TIME_TO_VALUE];
   const before = previous ? [SUMMARY, WEEKS].map((sql) => bound(db, sql, previous)) : [];
-  const [totals, weeks, daily, cohorts, countries, versions, packages, signIn, updates, counted, waits, ...earlier] = await results(db, [
+  const [cohorts, totals, weeks, daily, countries, versions, packages, signIn, updates, counted, waits, ...earlier] = await results(db, [
+    bound(db, COHORTS, { from: cohortsFrom, to: current.to }),
     ...now.map((sql) => bound(db, sql, current, versionNumber(NEW_EVENTS_SINCE))),
     ...before,
   ]);
@@ -263,6 +284,7 @@ export async function loadOverview(db: D1Database, today: string, period: Period
       return { day, fresh, returning: Number(row?.installs ?? 0) - fresh };
     }),
     cohorts: cohorts.map(cohort),
+    cohortsFrom,
     countries: countries.map((r) => ({ value: String(r.value), fresh: Number(r.fresh), earlier: Number(r.earlier), legacy: Number(r.legacy) })),
     versions: versions.map(count),
     packages: packages.map(count),

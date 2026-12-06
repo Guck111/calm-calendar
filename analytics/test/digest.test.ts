@@ -189,7 +189,16 @@ describe("the daily digest", () => {
     expect(text).toContain(`Установок за день: 900 из ${LIMITS.dayInstalls}`);
     expect(text).toContain("Установок, занявших 80% своей суточной доли: 1");
     expect(text).toContain("в настройках: 2");
-    expect(text).toContain("https://stats.calmcalendar.co.uk/dashboard");
+    expect(text).toContain("https://stats.calmcalendar.co.uk/dashboard/errors\nhttps://stats.calmcalendar.co.uk/dashboard/service");
+  });
+
+  it("links the pages its sections come from", () => {
+    const losses = renderDigest({ ...QUIET, losses: [{ reason: "props", count: 4 }] }, TEXTS.ru).text;
+    expect(losses).toContain("https://stats.calmcalendar.co.uk/dashboard/service");
+    expect(losses).not.toContain("/dashboard/errors");
+    const crashes = renderDigest({ ...QUIET, crashes: [{ name: "panic", props: { place: "src/sync.rs:1" }, count: 1, installs: 1 }] }, TEXTS.ru).text;
+    expect(crashes).toContain("https://stats.calmcalendar.co.uk/dashboard/errors");
+    expect(crashes).not.toContain("/dashboard/service");
   });
 
   it("says under the losses that a batch refused whole is counted once a day, and only when one was", () => {

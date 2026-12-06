@@ -1,4 +1,4 @@
-import type { Cohort, NewEvents, Overview, Share, Summary } from "../queries/overview";
+import type { NewEvents, Overview, Share, Summary } from "../queries/overview";
 import { type Lang, TEXTS, type Texts } from "../texts";
 import { EMPTY } from "../names";
 import {
@@ -114,14 +114,15 @@ function signIn(o: Overview, t: Texts): string {
   );
 }
 
-function retention(cohorts: Cohort[], t: Texts): string {
+function retention({ cohorts, cohortsFrom }: Overview, t: Texts): string {
+  const note = t.retention.note(cohortsFrom);
   const cell = (s: Share) => (s.eligible > 0 ? `<td class="num"${shade(s.retained, s.eligible)}>${esc(`${percent(s.retained, s.eligible)} (${t.of(s.retained, s.eligible)})`)}</td>` : `<td class="num">${EMPTY}</td>`);
-  if (cohorts.length === 0) return card(t.retention.title, `<p class="empty">${esc(t.noData)}</p>`, t.retention.note);
+  if (cohorts.length === 0) return card(t.retention.title, `<p class="empty">${esc(t.noData)}</p>`, note);
   const head = [t.retention.week, t.installs, t.retention.day1, t.retention.day7, t.retention.day30]
     .map((h, i) => `<th${i > 0 ? ' class="num"' : ""}>${esc(h)}</th>`)
     .join("");
   const rows = cohorts.map((c) => `<tr><td>${esc(c.week)}</td><td class="num">${c.installs}</td>${cell(c.day1)}${cell(c.day7)}${cell(c.day30)}</tr>`).join("");
-  return card(t.retention.title, `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`, t.retention.note);
+  return card(t.retention.title, `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`, note);
 }
 
 function countries(o: Overview, t: Texts, lang: Lang): string {
@@ -152,7 +153,8 @@ function duration(ms: number, t: Texts): string {
     [Math.floor(seconds / 60) % 60, t.duration.minute],
     [seconds % 60, t.duration.second],
   ];
-  const first = Math.max(0, units.findIndex(([value]) => value > 0));
+  const first = units.findIndex(([value]) => value > 0);
+  if (first < 0) return `0 ${t.duration.second}`;
   return units
     .slice(first, first + 2)
     .map(([value, unit]) => `${value} ${unit}`)
@@ -208,7 +210,7 @@ function page(o: Overview, place: Place, t: Texts): string {
     tiles(o, t),
     daily(o, t),
     `<div class="grid">${funnel(o.summary, t)}${signIn(o, t)}</div>`,
-    retention(o.cohorts, t),
+    retention(o, t),
     countries(o, t, place.lang),
     `<div class="grid">${counts(t, t.packages, o.packages, packages)}${counts(t, t.versions, o.versions)}</div>`,
     updates,
