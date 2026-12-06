@@ -218,7 +218,7 @@ describe("dashboard page", () => {
         "Loading events: no connection, dns 5 3 2 src/google.rs:12 0.9.0, 0.17.0 " +
         "Sharing a file with guests: Google error, 403, rateLimitExceeded, no cause on record 1 1 1 — 0.17.0 " +
         "Creating an event: Google error, another status, another reason 1 1 1 — 0.17.0 " +
-        "Saving the settings: another reason, os_5 2 1 1 place unknown 0.18.0",
+        "Saving the settings: a failure in the app or the system, os_5 2 1 1 place unknown 0.18.0",
     );
     expect(text.slice(text.indexOf("All events"))).not.toMatch(/events_list|no connection/);
   });

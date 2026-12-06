@@ -1,5 +1,6 @@
 // The daily digest by email: what needs a look from the day before, in totals only, never an install id.
 // A quiet day sends nothing.
+import { EXAMPLE, SIGNATURE } from "./alerts";
 import { ALL_EVENTS, INSTALLS, LIMITS } from "./limits";
 import { type ErrorSignature, errorLine, values } from "./names";
 import { DASHBOARD, owner } from "./notify";
@@ -39,6 +40,9 @@ export interface Digest {
   statsOff: { where: string; count: number }[];
 }
 
+/** an error is the same across releases whatever line of our code it came from */
+const ERROR_SIGNATURE = "json_remove(props_json, '$.count', '$.place')";
+
 const daysBefore = (day: string, days: number) => new Date(Date.parse(day) - days * DAY_MS).toISOString().slice(0, 10);
 
 export async function loadDigest(db: D1Database, day: string): Promise<Digest> {
@@ -46,28 +50,29 @@ export async function loadDigest(db: D1Database, day: string): Promise<Digest> {
     db
       .prepare(
         `WITH earlier AS (
-           SELECT DISTINCT name, json_remove(props_json, '$.count') AS signature
-           FROM events WHERE day >= ?3 AND day < ?2 AND name IN ('panic', 'window_error'))
-         SELECT e.name AS name, json_remove(e.props_json, '$.count') AS props,
+           SELECT DISTINCT e.name, ${SIGNATURE} AS signature
+           FROM events AS e WHERE e.day >= ?3 AND e.day < ?2 AND e.name IN ('panic', 'window_error'))
+         SELECT e.name AS name, ${EXAMPLE} AS props,
                 SUM(COALESCE(CAST(json_extract(e.props_json, '$.count') AS INTEGER), 1)) AS count,
                 COUNT(DISTINCT e.install_id) AS installs
          FROM events AS e
-         LEFT JOIN earlier ON earlier.name = e.name AND earlier.signature = json_remove(e.props_json, '$.count')
+         LEFT JOIN earlier ON earlier.name = e.name AND earlier.signature = ${SIGNATURE}
          WHERE e.day >= ?2 AND e.day <= ?1 AND e.name IN ('panic', 'window_error') AND earlier.name IS NULL
-         GROUP BY e.name, props
+         GROUP BY e.name, ${SIGNATURE}
          ORDER BY installs DESC, count DESC, name, props`,
       )
       .bind(day, daysBefore(day, 1), daysBefore(day, NEW_FOR_DAYS + 1)),
     db
       .prepare(
         `WITH that_day AS (
-           SELECT json_remove(props_json, '$.count') AS props, COUNT(DISTINCT install_id) AS installs
-           FROM events WHERE day = ?1 AND name = 'error' GROUP BY props),
+           SELECT ${ERROR_SIGNATURE} AS signature, MAX(json_remove(props_json, '$.count')) AS props,
+                  COUNT(DISTINCT install_id) AS installs
+           FROM events WHERE day = ?1 AND name = 'error' GROUP BY signature),
          week AS (
-           SELECT json_remove(props_json, '$.count') AS props, COUNT(DISTINCT install_id || ' ' || day) AS install_days
-           FROM events WHERE day >= ?2 AND day < ?1 AND name = 'error' GROUP BY props)
+           SELECT ${ERROR_SIGNATURE} AS signature, COUNT(DISTINCT install_id || ' ' || day) AS install_days
+           FROM events WHERE day >= ?2 AND day < ?1 AND name = 'error' GROUP BY signature)
          SELECT that_day.props, installs, COALESCE(install_days, 0) AS install_days
-         FROM that_day LEFT JOIN week USING (props)
+         FROM that_day LEFT JOIN week USING (signature)
          WHERE installs >= ?4 AND installs * ?3 >= 2 * COALESCE(install_days, 0)
          ORDER BY installs DESC, props`,
       )

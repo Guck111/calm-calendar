@@ -81,6 +81,26 @@ describe("the daily digest", () => {
     ]);
   });
 
+  it("knows a crash of a new release by its file and by the type and window, not by the line or the bundle", async () => {
+    const windowError = (frames: string) => ({ type: "TypeError", window: "main", frames, count: "1" });
+    await seed([
+      { install: "C", name: "panic", day: "2026-11-10", props: panic("src/sync.rs:214") },
+      { install: "A", name: "panic", day: YESTERDAY, props: panic("src/sync.rs:220") },
+      { install: "C", name: "window_error", day: "2026-11-10", props: windowError("index-AAA.js:1:10") },
+      { install: "A", name: "window_error", day: YESTERDAY, props: windowError("index-BBB.js:1:12") },
+    ]);
+    expect((await loadDigest(env.DB, YESTERDAY)).crashes).toEqual([]);
+  });
+
+  it("knows an error by what failed and why, not by the place in the code that moved with a release", async () => {
+    const at = (place: string) => ({ ...failure("dns"), place });
+    await seed([
+      ...days(22, 28).flatMap((day) => ["A", "B"].map((install) => ({ install, name: "error", day, props: at("src/google.rs:138") }))),
+      ...["A", "B", "C"].map((install) => ({ install, name: "error", day: YESTERDAY, props: at("src/google.rs:141") })),
+    ]);
+    expect((await loadDigest(env.DB, YESTERDAY)).errors).toEqual([]);
+  });
+
   it("adds up what the server left out that day and the statistics turned off, by where", async () => {
     const insert = env.DB.prepare("INSERT INTO rejections (day, reason, count) VALUES (?, ?, ?)");
     await env.DB.batch([insert.bind(YESTERDAY, "props", 4), insert.bind(YESTERDAY, "day_full", 1), insert.bind(TODAY, "name", 9)]);
@@ -197,6 +217,20 @@ describe("the daily run", () => {
     await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail({ DIGEST_TO: undefined }));
     await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail({ EMAIL: undefined }));
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("still mails the digest when the clean-up fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await seed([{ install: "A", name: "panic", day: YESTERDAY, props: panic("src/sync.rs:214") }]);
+    await env.DB.exec("ALTER TABLE alerts RENAME TO alerts_away");
+    try {
+      await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail());
+    } finally {
+      await env.DB.exec("ALTER TABLE alerts_away RENAME TO alerts");
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 
   it("still cleans up when the mail is refused", async () => {

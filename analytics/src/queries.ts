@@ -229,7 +229,7 @@ const UPDATES = `
   SELECT r.version AS version, r.day AS released, COUNT(o.install_id) AS updated,
     GROUP_CONCAT(CAST(julianday(o.first_day) - julianday(r.day) AS INTEGER)) AS lags
   FROM released r LEFT JOIN ordered o ON o.version = r.version AND o.step > 1
-  GROUP BY r.version, r.day ORDER BY r.day DESC, r.version LIMIT 12`;
+  GROUP BY r.version, r.day ORDER BY r.day DESC, r.version DESC LIMIT 12`;
 
 const LEGACY = `
   SELECT COUNT(DISTINCT install_id) AS installs FROM events
@@ -238,7 +238,8 @@ const LEGACY = `
 
 const STATS_OFF = `
   WITH off AS (
-    SELECT install_id, MAX(json_extract(props_json, '$.where')) AS place FROM events
+    -- next to MAX(at), SQLite takes the place from the row of the last time
+    SELECT install_id, json_extract(props_json, '$.where') AS place, MAX(at) AS last_at FROM events
     WHERE name = 'stats_off' AND day BETWEEN ?2 AND ?1 GROUP BY install_id
   ), reached AS (
     SELECT install_id,
@@ -371,7 +372,7 @@ export async function loadStats(db: D1Database, today: string): Promise<Stats> {
     limits: { events: usedBy(ALL_EVENTS), installs: usedBy(INSTALLS) },
     legacy: Number(legacy[0]?.installs ?? 0),
     stability: stable.map(stability).sort((a, b) => byVersion(b.version, a.version)),
-    updates: updates.map(update),
+    updates: updates.map(update).sort((a, b) => b.released.localeCompare(a.released) || byVersion(b.version, a.version)),
     statsOff: statsOff.map((r) => ({ where: String(r.place), step: String(r.step), installs: Number(r.installs) })),
     losses: losses.map((r) => ({ reason: String(r.reason), count: Number(r.count), days: Number(r.days) })),
   };

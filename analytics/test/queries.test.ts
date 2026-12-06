@@ -154,6 +154,25 @@ describe("versions", () => {
     ]);
   });
 
+  it("put the newer of two versions released on the same day first, by number", async () => {
+    await seed([
+      { install: "a", name: "app_started", day: "2026-11-20", version: "0.18.8" },
+      { install: "a", name: "app_started", day: "2026-11-20", version: "0.18.9" },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).updates.map((update) => update.version)).toEqual(["0.18.9", "0.18.8"]);
+  });
+
+  it("keep the newer of two versions released on the oldest listed day, by number", async () => {
+    await seed([
+      ...Array.from({ length: 11 }, (_, i) => ({ install: "a", name: "app_started", day: `2026-11-${10 + i}`, version: `0.17.${i}` })),
+      { install: "b", name: "app_started", day: "2026-11-01", version: "0.16.8" },
+      { install: "b", name: "app_started", day: "2026-11-01", version: "0.16.9" },
+    ]);
+    const versions = (await loadStats(env.DB, TODAY)).updates.map((update) => update.version);
+    expect(versions).toHaveLength(12);
+    expect(versions.at(-1)).toBe("0.16.9");
+  });
+
   it("take the middle lag when an odd number of installs updated", async () => {
     await seed([
       { install: "r", name: "first_launch", day: "2026-11-10", version: "0.17.0" },
@@ -192,6 +211,16 @@ describe("statistics turned off", () => {
       { where: "settings", step: "signedIn", installs: 1 },
       { where: "sign_in", step: "started", installs: 1 },
     ]);
+  });
+});
+
+describe("statistics turned off twice", () => {
+  it("count an install by where it was turned off last", async () => {
+    await seed([
+      { install: "x", name: "stats_off", day: "2026-11-20", props: { where: "settings" } },
+      { install: "x", name: "stats_off", day: "2026-11-22", props: { where: "notice" } },
+    ]);
+    expect((await loadStats(env.DB, TODAY)).statsOff).toEqual([{ where: "notice", step: "none", installs: 1 }]);
   });
 });
 
