@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
 use std::path::Path;
-use tauri::AppHandle;
 
 const FILE: &str = "telemetry.json";
 const CRASH_FILE: &str = "telemetry-crash.json";
@@ -289,8 +288,8 @@ fn taken(crashes: Vec<Event>, removed: std::io::Result<()>) -> Vec<Event> {
     }
 }
 
-pub(super) fn save(app: &AppHandle, state: &State) {
-    if let Err(e) = config::config_dir(app).and_then(|dir| config::write_json(&dir, FILE, state)) {
+pub(super) fn save(dir: &Path, state: &State) {
+    if let Err(e) = config::write_json(dir, FILE, state) {
         log::warn!("statistics queue was not saved: {e}");
     }
 }

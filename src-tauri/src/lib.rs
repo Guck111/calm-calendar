@@ -3,6 +3,7 @@ mod config;
 mod desktop;
 mod drive;
 mod error;
+mod failure;
 mod feeds;
 mod google;
 mod i18n;
@@ -22,6 +23,7 @@ mod windowing;
 
 use config::ClientSource;
 use error::Result;
+pub(crate) use failure::{checked, counted, failed};
 use oauth::Auth;
 use serde::Serialize;
 use serde_json::Value;
@@ -32,26 +34,6 @@ use tauri_plugin_window_state::StateFlags;
 struct AuthStatus {
     client_source: ClientSource,
     accounts: Vec<oauth::AccountStatus>,
-}
-
-/// A failed operation of the app: a line in the log and an error in the statistics. A sign-in that expired and a
-/// cancelled action are only noted in the log
-pub(crate) fn failed(app: &AppHandle, op: telemetry::Op, what: &str, e: &error::Error) {
-    logging::command_failed(what, e);
-    counted(app, op, e);
-}
-
-/// A failed operation counted in the statistics only, where the log line is written by its own code
-pub(crate) fn counted(app: &AppHandle, op: telemetry::Op, e: &error::Error) {
-    telemetry::record(app, telemetry::Fact::Failed(op, e));
-}
-
-/// The result as it was, with a failure logged and counted
-pub(crate) fn checked<T>(app: &AppHandle, op: telemetry::Op, what: &str, result: Result<T>) -> Result<T> {
-    if let Err(e) = &result {
-        failed(app, op, what, e);
-    }
-    result
 }
 
 /// Changes the settings and writes them; a failure to write is logged and counted

@@ -1,0 +1,134 @@
+use super::*;
+use std::path::Path;
+use std::sync::Arc;
+
+/// The app as the statistics see it, without a window: its own folder, language, widget and switch
+#[derive(Clone)]
+pub(crate) struct FakeApp(Arc<Fake>);
+
+struct Fake {
+    telemetry: Telemetry,
+    worker: Mutex<mpsc::Receiver<Message>>,
+    widget_shown: AtomicBool,
+    switch_saved: Mutex<Option<bool>>,
+    switch_refused: AtomicBool,
+}
+
+impl Host for FakeApp {
+    fn telemetry(&self) -> Option<&Telemetry> {
+        Some(&self.0.telemetry)
+    }
+
+    fn lang(&self) -> &'static str {
+        "uk"
+    }
+
+    fn widget_shown(&self) -> bool {
+        self.0.widget_shown.load(Ordering::Relaxed)
+    }
+
+    fn save_switch(&self, on: bool) -> Result<()> {
+        if self.0.switch_refused.load(Ordering::Relaxed) {
+            return Err(Error::Timeout);
+        }
+        *self.0.switch_saved.lock().unwrap() = Some(on);
+        Ok(())
+    }
+}
+
+impl FakeApp {
+    /// A released build with statistics on and the notice answered; name keeps its folder apart from other tests
+    pub(crate) fn new(name: &str) -> Self {
+        Self::built(name, true)
+    }
+
+    /// A development build: it never sends
+    pub(crate) fn development(name: &str) -> Self {
+        Self::built(name, false)
+    }
+
+    fn built(name: &str, sends: bool) -> Self {
+        let dir = std::env::temp_dir().join(format!("calm-calendar-telemetry-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (mailbox, worker) = mpsc::channel(MAILBOX);
+        Self(Arc::new(Fake {
+            telemetry: Telemetry {
+                state: Mutex::new(State::new().unwrap()),
+                mailbox,
+                send_now: Notify::new(),
+                save_timer: SaveTimer::default(),
+                lang: Mutex::new("en"),
+                dir: Some(dir),
+                sends,
+                switch_on: AtomicBool::new(true),
+                terms_seen: AtomicU32::new(TERMS),
+                worker_gone: AtomicBool::new(false),
+                http: None,
+                version: "1.2.3".to_owned(),
+                os: "10.0.26100".to_owned(),
+                pkg: "store",
+            },
+            worker: Mutex::new(worker),
+            widget_shown: AtomicBool::new(false),
+            switch_saved: Mutex::new(None),
+            switch_refused: AtomicBool::new(false),
+        }))
+    }
+
+    pub(crate) fn stats(&self) -> &Telemetry {
+        &self.0.telemetry
+    }
+
+    pub(crate) fn dir(&self) -> &Path {
+        self.0.telemetry.dir.as_deref().unwrap()
+    }
+
+    /// The worker takes what was posted so far
+    pub(crate) fn work(&self) {
+        while let Ok(message) = self.0.worker.lock().unwrap().try_recv() {
+            handle(self, message);
+        }
+    }
+
+    pub(crate) fn posted(&self) -> bool {
+        !self.0.worker.lock().unwrap().is_empty()
+    }
+
+    pub(crate) fn close_worker(&self) {
+        self.0.worker.lock().unwrap().close();
+    }
+
+    /// The names in the queue, oldest first
+    pub(crate) fn queued(&self) -> Vec<String> {
+        names(self.0.telemetry.state.lock().unwrap().batch())
+    }
+
+    /// The names in the queue that is written to the file
+    pub(crate) fn saved(&self) -> Vec<String> {
+        load(self.dir()).map(|(state, _)| names(state.batch())).unwrap_or_default()
+    }
+
+    /// Whether a send was asked for, taking the permit
+    pub(crate) fn asked_to_send(&self) -> bool {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let send_now = &self.0.telemetry.send_now;
+        runtime.block_on(async { tokio::time::timeout(Duration::from_millis(1), send_now.notified()).await.is_ok() })
+    }
+
+    pub(crate) fn show_widget(&self) {
+        self.0.widget_shown.store(true, Ordering::Relaxed);
+    }
+
+    pub(crate) fn switch_saved(&self) -> Option<bool> {
+        *self.0.switch_saved.lock().unwrap()
+    }
+
+    pub(crate) fn refuse_switch(&self) {
+        self.0.switch_refused.store(true, Ordering::Relaxed);
+    }
+}
+
+fn names(events: &[Event]) -> Vec<String> {
+    events.iter().map(|event| event.name.clone()).collect()
+}

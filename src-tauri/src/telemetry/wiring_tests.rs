@@ -1,0 +1,214 @@
+use super::fake::FakeApp;
+use super::*;
+
+fn queued_event(app: &FakeApp, name: &str) -> Event {
+    app.stats().state.lock().unwrap().batch().iter().find(|event| event.name == name).unwrap().clone()
+}
+
+fn farewell_waiting(app: &FakeApp) -> Vec<String> {
+    app.stats().state.lock().unwrap().next_batch(false).iter().map(|event| event.name.clone()).collect()
+}
+
+fn saved_state(app: &FakeApp) -> State {
+    load(app.dir()).unwrap().0
+}
+
+#[test]
+fn a_fact_joins_the_queue_in_the_app_language_and_is_written_to_the_file() {
+    let app = FakeApp::new("fact");
+    record(&app, Fact::SignInOk);
+    assert!(app.queued().is_empty());
+    app.work();
+    assert_eq!(app.queued(), ["sign_in_ok"]);
+    assert_eq!(app.saved(), ["sign_in_ok"]);
+    assert_eq!(queued_event(&app, "sign_in_ok").lang, "uk");
+    assert_eq!(*app.stats().lang.lock().unwrap(), "uk");
+    assert!(!app.asked_to_send());
+}
+
+#[test]
+fn nothing_is_counted_while_the_switch_is_off_or_the_owner_was_not_told() {
+    let app = FakeApp::new("switch-off");
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    record(&app, Fact::SignInOk);
+    assert!(!app.posted());
+    app.stats().switch_on.store(true, Ordering::Relaxed);
+    app.stats().terms_seen.store(NEVER_TOLD, Ordering::Relaxed);
+    record(&app, Fact::SignInOk);
+    assert!(!app.posted());
+}
+
+#[test]
+fn a_fact_posted_before_the_switch_went_off_is_not_queued() {
+    let app = FakeApp::new("off-meanwhile");
+    record(&app, Fact::SignInOk);
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    app.work();
+    assert!(app.queued().is_empty());
+    assert!(app.saved().is_empty());
+}
+
+#[test]
+fn the_first_launch_is_sent_at_once_and_other_events_wait() {
+    let app = FakeApp::new("first-launch");
+    record_from_interface(&app, "event_created", &[("via", "form")]);
+    app.work();
+    assert!(!app.asked_to_send());
+    record_from_interface(&app, "first_launch", &[]);
+    app.work();
+    assert_eq!(app.queued(), ["event_created", "first_launch"]);
+    assert!(app.asked_to_send());
+}
+
+#[test]
+fn a_window_names_neither_an_error_nor_a_crash() {
+    let app = FakeApp::new("interface");
+    for name in ["error", "panic", "window_error", "stats_off"] {
+        record_from_interface(&app, name, &[]);
+    }
+    assert!(!app.posted());
+}
+
+#[test]
+fn a_failure_is_queued_once_with_its_operation_and_a_repeat_raises_its_count() {
+    let app = FakeApp::new("failure");
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    app.work();
+    let error = queued_event(&app, "error");
+    assert_eq!(error.props["op"], "settings_save");
+    assert_eq!(error.props["count"], "1");
+    assert_eq!(app.saved(), ["error"]);
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    app.work();
+    assert_eq!(app.queued(), ["error"]);
+    assert_eq!(queued_event(&app, "error").props["count"], "2");
+    let written_count = || saved_state(&app).batch()[0].props["count"].clone();
+    let deadline = std::time::Instant::now() + SAVE_DELAY * 3;
+    while written_count() != "2" && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(written_count(), "2");
+}
+
+#[test]
+fn a_window_error_is_counted() {
+    let app = FakeApp::new("window-error");
+    record(&app, Fact::WindowFailed { window: "main", kind: "TypeError", frames: "index-B1a2.js:1:2" });
+    app.work();
+    assert_eq!(queued_event(&app, "window_error").props["window"], "main");
+    assert_eq!(app.saved(), ["window_error"]);
+}
+
+#[test]
+fn the_first_wake_of_a_day_counts_a_start_and_the_shown_widget_once() {
+    let app = FakeApp::new("start-of-day");
+    app.show_widget();
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
+    assert_eq!(app.queued(), ["app_started", "widget_on"]);
+    assert_eq!(app.saved(), ["app_started", "widget_on"]);
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
+    assert_eq!(app.queued(), ["app_started", "widget_on"]);
+}
+
+#[test]
+fn a_hidden_widget_is_not_counted_at_the_start_of_a_day() {
+    let app = FakeApp::new("start-no-widget");
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
+    assert_eq!(app.queued(), ["app_started"]);
+}
+
+#[test]
+fn the_panics_of_the_last_run_join_the_queue() {
+    let app = FakeApp::new("last-run");
+    let crash = event_in(app.stats(), "en", "panic", clean("panic", &[("place", "src/lib.rs:1"), ("count", "1")]).unwrap(), now_ms());
+    write_crash(app.dir(), crash).unwrap();
+    post(&app.stats().mailbox, Message { at: now_ms(), counted: Counted::LastRun });
+    app.work();
+    assert_eq!(app.queued(), ["panic"]);
+    assert_eq!(app.saved(), ["panic"]);
+    assert!(take_crashes(app.dir()).is_empty());
+}
+
+#[test]
+fn the_panics_of_the_last_run_are_dropped_while_the_switch_is_off() {
+    let app = FakeApp::new("last-run-off");
+    let crash = event_in(app.stats(), "en", "panic", clean("panic", &[("place", "src/lib.rs:1"), ("count", "1")]).unwrap(), now_ms());
+    write_crash(app.dir(), crash).unwrap();
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    post(&app.stats().mailbox, Message { at: now_ms(), counted: Counted::LastRun });
+    app.work();
+    assert!(app.queued().is_empty());
+    assert!(take_crashes(app.dir()).is_empty());
+}
+
+#[test]
+fn turning_statistics_off_saves_the_switch_and_sends_the_farewell_at_once() {
+    let app = FakeApp::new("turn-off");
+    record(&app, Fact::SignInOk);
+    app.work();
+    set_enabled(&app, false, "settings").unwrap();
+    assert_eq!(app.switch_saved(), Some(false));
+    assert!(!app.stats().switch_on.load(Ordering::Relaxed));
+    assert_eq!(farewell_waiting(&app), ["stats_off"]);
+    assert_eq!(saved_state(&app).next_batch(false).len(), 1);
+    assert_eq!(app.stats().state.lock().unwrap().next_batch(false)[0].props["where"], "settings");
+    assert!(app.queued().is_empty());
+    assert!(app.asked_to_send());
+}
+
+#[test]
+fn turning_statistics_on_answers_the_notice_and_sends_nothing() {
+    let app = FakeApp::new("turn-on");
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    app.stats().terms_seen.store(NEVER_TOLD, Ordering::Relaxed);
+    set_enabled(&app, true, "notice").unwrap();
+    assert_eq!(app.switch_saved(), Some(true));
+    assert!(app.stats().switch_on.load(Ordering::Relaxed));
+    assert!(!notice_pending(&app));
+    assert_eq!(saved_state(&app).terms_seen(), TERMS);
+    assert!(farewell_waiting(&app).is_empty());
+    assert!(!app.asked_to_send());
+}
+
+#[test]
+fn a_switch_that_could_not_be_saved_changes_nothing() {
+    let app = FakeApp::new("switch-refused");
+    app.refuse_switch();
+    assert!(set_enabled(&app, false, "settings").is_err());
+    assert!(app.stats().switch_on.load(Ordering::Relaxed));
+    assert!(farewell_waiting(&app).is_empty());
+    assert!(!app.asked_to_send());
+}
+
+#[test]
+fn the_notice_waits_for_an_answer_only_in_a_build_that_sends() {
+    let app = FakeApp::new("notice");
+    app.stats().terms_seen.store(NEVER_TOLD, Ordering::Relaxed);
+    assert!(notice_pending(&app));
+    notice_answered(&app);
+    assert!(!notice_pending(&app));
+    assert_eq!(saved_state(&app).terms_seen(), TERMS);
+    let development = FakeApp::development("notice-development");
+    development.stats().terms_seen.store(NEVER_TOLD, Ordering::Relaxed);
+    assert!(!notice_pending(&development));
+}
+
+#[test]
+fn nothing_is_counted_in_a_build_that_does_not_send() {
+    let app = FakeApp::development("development");
+    record(&app, Fact::SignInOk);
+    assert!(!app.posted());
+    set_enabled(&app, false, "settings").unwrap();
+    assert!(farewell_waiting(&app).is_empty());
+}
+
+#[test]
+fn a_stopped_worker_is_noted_once() {
+    let app = FakeApp::new("worker-gone");
+    app.close_worker();
+    record(&app, Fact::SignInOk);
+    assert!(app.stats().worker_gone.load(Ordering::Relaxed));
+}
