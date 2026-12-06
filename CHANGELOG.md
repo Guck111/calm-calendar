@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Changed
 
-- **A notice about what usage statistics send now**: if you kept them on after an earlier update, a card in the corner of the main window says once what they send from this version, with "OK" and "Turn off".
+- **A notice about what usage statistics send now**: if usage statistics are on, a card in the corner of the main window says once what they send from this version, with "OK" and "Turn off". Sending goes on meanwhile.
 - Turning usage statistics off sends one last note that they were turned off, and where (Settings, the notice after an update or the sign-in screen). Nothing is sent after it.
 - The log file now records which part of the app started a failed action, which makes problems reported to support quicker to trace.
 - **Usage statistics tell more about what went wrong**: a failed operation also sends why the connection or the system refused it, from a fixed list (such as "server address not found", "certificate not accepted" or a Windows error code), and the place in the app's code it came from. The same error goes once a day with the number of times it happened that day. Failures of saving the settings, keeping the sign-in in Windows Credential Manager, the keyboard shortcut, starting with Windows, calendars subscribed by link and notifications are counted too. The text of an error is still never sent.

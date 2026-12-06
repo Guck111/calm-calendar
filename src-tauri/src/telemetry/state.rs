@@ -51,8 +51,8 @@ pub(super) struct State {
     /// the TERMS its owner was told about
     #[serde(default = "terms_of_older_files")]
     pub(super) terms_seen: u32,
-    /// what 0.16 to 0.18 wrote instead: true is a notice not answered yet, so never told
-    #[serde(default, skip_serializing)]
+    /// terms_seen == NEVER_TOLD, kept for 0.16 to 0.18: they read only this, and a file they wrote has only this
+    #[serde(default)]
     notice_pending: bool,
     /// the UTC day of counted_today
     #[serde(default, alias = "errors_day")]
@@ -126,27 +126,37 @@ impl State {
 
     /// The switch was turned on. That answers the notice after an update too, and a farewell not sent yet stays
     pub(super) fn turned_on(&mut self) {
-        self.terms_seen = TERMS;
+        self.told();
         self.farewell = None;
     }
 
     /// The switch was turned off. That answers the notice after an update too. Nothing waits to be sent any more but
     /// the farewell; the install id stays for the day it is turned on again
     pub(super) fn turned_off(&mut self, farewell: Option<Event>) {
-        self.terms_seen = TERMS;
+        self.told();
         self.queue.clear();
         self.farewell = farewell;
     }
 
     /// The notice after an update was answered: from now on the switch in Settings decides
     pub(super) fn notice_answered(&mut self) {
+        self.told();
+    }
+
+    /// An install updated from a version without statistics: nothing is sent until the notice is answered
+    pub(super) fn not_told(&mut self) {
+        self.terms_seen = NEVER_TOLD;
+        self.notice_pending = true;
+    }
+
+    fn told(&mut self) {
         self.terms_seen = TERMS;
+        self.notice_pending = false;
     }
 
     fn told_by_an_older_file(mut self) -> Self {
         if self.notice_pending {
             self.terms_seen = NEVER_TOLD;
-            self.notice_pending = false;
         }
         self
     }
@@ -332,7 +342,7 @@ mod tests {
         let dir = temp_dir("terms");
         assert_eq!(fresh().terms_seen, TERMS);
         let mut state = fresh();
-        state.terms_seen = NEVER_TOLD;
+        state.not_told();
         config::write_json(&dir, FILE, &state).unwrap();
         let (again, created) = load(&dir).unwrap();
         assert!(!created);
@@ -352,6 +362,23 @@ mod tests {
         let (unanswered, _) = load(&dir).unwrap();
         config::write_json(&dir, FILE, &unanswered).unwrap();
         assert_eq!(load(&dir).unwrap().0.terms_seen, NEVER_TOLD);
+    }
+
+    #[test]
+    fn an_older_version_reads_from_the_file_whether_the_notice_waits() {
+        let waits = |state: &State| serde_json::to_value(state).unwrap()["notice_pending"].clone();
+        let mut state = fresh();
+        assert_eq!(waits(&state), false);
+        state.not_told();
+        assert_eq!(waits(&state), true);
+        state.notice_answered();
+        assert_eq!(waits(&state), false);
+        state.not_told();
+        state.turned_on();
+        assert_eq!(waits(&state), false);
+        state.not_told();
+        state.turned_off(None);
+        assert_eq!(waits(&state), false);
     }
 
     #[test]
@@ -438,7 +465,7 @@ mod tests {
     fn using_the_switch_in_settings_answers_the_notice_after_an_update() {
         for enabled in [false, true] {
             let mut state = fresh();
-            state.terms_seen = NEVER_TOLD;
+            state.not_told();
             if enabled { state.turned_on() } else { state.turned_off(None) }
             assert_eq!(state.terms_seen, TERMS, "switch set to {enabled}");
         }
@@ -447,7 +474,7 @@ mod tests {
     #[test]
     fn answering_the_notice_lets_counting_start_and_keeps_what_waits() {
         let mut state = fresh();
-        state.terms_seen = NEVER_TOLD;
+        state.not_told();
         state.push(event("first_launch", 1));
         state.notice_answered();
         assert_eq!(state.terms_seen, TERMS);

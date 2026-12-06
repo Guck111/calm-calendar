@@ -534,7 +534,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
         return;
     };
     if needs_notice(created, first_run, build_sends(app)) {
-        state.terms_seen = NEVER_TOLD;
+        state.not_told();
         save(app, &state);
     }
     let http = reqwest::Client::builder()
