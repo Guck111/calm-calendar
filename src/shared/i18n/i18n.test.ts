@@ -5,6 +5,7 @@ import type { CalendarEvent } from "../api/types";
 import { parseQuick } from "../lib/quick";
 import { formatHour, formatTime, startOfWeek, toDateKey, viewTitle, weekdayLabels } from "../lib/date";
 import { LANGS, dictOf, setLang, t } from "./index";
+import jaSource from "./ja.ts?raw";
 import { ru } from "./ru";
 
 const event = (over: Partial<CalendarEvent>): CalendarEvent => ({
@@ -118,12 +119,9 @@ describe("Russian", () => {
 });
 
 describe("wording", () => {
-  const texts = (o: object): string[] =>
-    Object.values(o).flatMap((v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? texts(v) : []));
-
-  it("ja keeps a space between a Latin word and Japanese text", () => {
-    const glued = /[A-Za-z][぀-ヿ一-鿿]|[぀-ヿ一-鿿][A-Za-z]/;
-    expect(texts(dictOf("ja")).filter((text) => glued.test(text))).toEqual([]);
+  it("ja keeps a space between a Latin word and Japanese text, in plain texts and in templates", () => {
+    const glued = /[A-Za-z][぀-ヿ一-鿿]|[぀-ヿ一-鿿][A-Za-z]/g;
+    expect(jaSource.match(glued)).toBeNull();
   });
 
   it("ar lists what the Telegram channel posts without the article", () => {

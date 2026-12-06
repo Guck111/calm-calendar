@@ -29,10 +29,17 @@ describe("website home page", () => {
   it("the installers on GitHub stay as the download link", () => {
     expect(app(home("en")).downloadUrl).toBe("https://github.com/Guck111/calm-calendar/releases/latest");
   });
+});
 
-  it.each(LANGS)("%s: the footer of every page links to the Telegram channel by its invite link for the website", (lang) => {
-    for (const name of ["index.html", "privacy.html", "terms.html"])
-      expect(pageOf(lang, name)).toContain(`<li><a href="https://t.me/+AzNjU-ryRyEzZmIy">Telegram</a></li>`);
+describe("website: Telegram channel", () => {
+  const LINK = `<li><a href="https://t.me/+AzNjU-ryRyEzZmIy">Telegram</a></li>`;
+
+  it.each(LANGS)("%s: the footer of the home page, the policy and the terms links to it by the invite link for the website", (lang) => {
+    for (const name of ["index.html", "privacy.html", "terms.html"]) expect(pageOf(lang, name)).toContain(LINK);
+  });
+
+  it("the footer of What's new links to it too", () => {
+    expect(pageOf("en", "whats-new.html")).toContain(LINK);
   });
 });
 
@@ -53,10 +60,6 @@ describe("website: What's new", () => {
 
   it("says nothing about what is not released yet", () => {
     expect(page).not.toContain("Unreleased");
-  });
-
-  it("links to the Telegram channel from the footer", () => {
-    expect(page).toContain(`<li><a href="https://t.me/+AzNjU-ryRyEzZmIy">Telegram</a></li>`);
   });
 
   it("the changelog keeps web addresses out of plain text: the page would show one as text, not as a link", () => {
