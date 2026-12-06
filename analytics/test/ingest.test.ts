@@ -465,6 +465,12 @@ describe("signature of the build", () => {
   });
 });
 
+describe("the Worker", () => {
+  it("exports its handlers alone: Cloudflare does not start a Worker whose main module exports anything else", async () => {
+    expect(Object.keys(await import("../src/index"))).toEqual(["default"]);
+  });
+});
+
 describe("other requests", () => {
   it("answers 405 to a GET of the events address", async () => {
     const response = await send(null, { method: "GET" });

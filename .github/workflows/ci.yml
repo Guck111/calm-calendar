@@ -94,3 +94,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
+      # The tests import src/index.ts as a module; Cloudflare also checks that the Worker starts, so start it here
+      - name: The Worker starts
+        run: |
+          npx wrangler dev --local --port 8787 > dev.log 2>&1 &
+          for i in $(seq 1 90); do
+            [ "$(curl -s -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/nope)" = 404 ] && exit 0
+            sleep 1
+          done
+          cat dev.log
+          exit 1

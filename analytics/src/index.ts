@@ -1,5 +1,5 @@
 import { hasAccess } from "./access";
-import { checkAlerts, forgetOldAlerts } from "./alerts";
+import { ALERTS_CRON, checkAlerts, forgetOldAlerts } from "./alerts";
 import { renderDashboard } from "./dashboard";
 import { sendDigest } from "./digest";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
@@ -12,8 +12,6 @@ import { parseLang } from "./texts";
 const MAX_BODY_BYTES = 16 * 1024;
 const COUNTRY = /^[A-Z]{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** the urgent alerts; the other trigger is the daily run */
-export const ALERTS_CRON = "*/10 * * * *";
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
