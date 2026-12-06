@@ -1,6 +1,7 @@
 // Urgent alerts: what we can fix ourselves, told within minutes instead of the next morning's digest. Each problem
 // is told once (a rise of an error and a broken sign-in once a UTC day). Totals only, never an install id.
-// Every check reads only the latest events: what was seen before is kept in the signatures table.
+// Every check reads only the latest events of a few names (index events_name_day): what was seen before is kept in
+// the signatures table.
 import { type ErrorSignature, errorLine, values } from "./names";
 import { DASHBOARD, type Message, owner } from "./notify";
 import { type Texts, TEXTS } from "./texts";
@@ -17,7 +18,26 @@ const RISING_TIMES = 3;
 const AVERAGE_OF_DAYS = 7;
 const SIGN_IN_HOURS = 6;
 const SIGN_IN_FAILED_INSTALLS = 3;
+/** sign-ins the person ended: closed the window, declined, or left calendar access unticked */
+const SIGN_IN_CHOICES = "'cancelled', 'denied', 'missing_scope'";
 const ALERTS_KEPT_DAYS = 2;
+
+const prop = (key: string) => `json_extract(e.props_json, '$.${key}')`;
+const withoutLine = (place: string) => `CASE WHEN instr(${place}, ':') > 0 THEN substr(${place}, 1, instr(${place}, ':') - 1) ELSE ${place} END`;
+
+/**
+ * What tells a crash or an error from another, the same across releases: the file of a panic without its line, the
+ * type and window of a window error without the frames of a bundle, what failed in an error without its cause and
+ * place. The same expression fills the table in migrations/0004_alerts.sql
+ */
+const SIGNATURE = `CASE e.name
+  WHEN 'panic' THEN json_object('place', ${withoutLine(prop("place"))})
+  WHEN 'window_error' THEN json_object('type', ${prop("type")}, 'window', ${prop("window")})
+  ELSE json_object('op', ${prop("op")}, 'kind', ${prop("kind")}, 'status', ${prop("status")}, 'reason', ${prop("reason")})
+END`;
+
+/** one of the events of a signature as it came, for the message */
+const EXAMPLE = "MAX(json_remove(e.props_json, '$.count'))";
 
 interface Seen {
   name: string;
@@ -38,6 +58,8 @@ interface Found {
   problems: Problem[];
   /** signatures seen again, to keep them known */
   seenAgain: Seen[];
+  /** what the check cost in rows of D1 */
+  rowsRead: number;
 }
 
 export async function findProblems(db: D1Database, now: number): Promise<Found> {
@@ -45,26 +67,27 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
   const knownFrom = utcDay(now - KNOWN_FOR_DAYS * DAY_MS);
   const signInFrom = now - SIGN_IN_HOURS * HOUR_MS;
   const signInKey = `sign_in ${today}`;
-  const [crashes, errors, rising, signIn, signInKinds] = await db.batch([
+  const signInFailed = `e.name = 'sign_in_failed' AND e.day >= ?1 AND e.at >= ?2 AND ${prop("kind")} NOT IN (${SIGN_IN_CHOICES})`;
+  const results = await db.batch([
     db
       .prepare(
-        `SELECT e.name, json_remove(e.props_json, '$.count') AS signature, MAX(e.day) AS day,
-                SUM(COALESCE(CAST(json_extract(e.props_json, '$.count') AS INTEGER), 1)) AS count,
+        `SELECT e.name, ${SIGNATURE} AS signature, ${EXAMPLE} AS example, MAX(e.day) AS day,
+                SUM(COALESCE(CAST(${prop("count")} AS INTEGER), 1)) AS count,
                 COUNT(DISTINCT e.install_id) AS installs, MAX(s.last_day) AS known
          FROM events AS e
-         LEFT JOIN signatures AS s ON s.name = e.name AND s.signature = json_remove(e.props_json, '$.count') AND s.last_day >= ?2
-         WHERE e.day >= ?1 AND e.name IN ('panic', 'window_error')
+         LEFT JOIN signatures AS s ON s.name = e.name AND s.signature = ${SIGNATURE} AND s.last_day >= ?2
+         WHERE e.name IN ('panic', 'window_error') AND e.day >= ?1
          GROUP BY e.name, signature
          ORDER BY installs DESC, count DESC, e.name, signature`,
       )
       .bind(utcDay(now - CRASH_DAYS * DAY_MS), knownFrom),
     db
       .prepare(
-        `SELECT json_remove(e.props_json, '$.count') AS signature, MAX(e.day) AS day,
+        `SELECT ${SIGNATURE} AS signature, ${EXAMPLE} AS example, MAX(e.day) AS day,
                 COUNT(DISTINCT e.install_id) AS installs, MAX(s.last_day) AS known
          FROM events AS e
-         LEFT JOIN signatures AS s ON s.name = 'error' AND s.signature = json_remove(e.props_json, '$.count') AND s.last_day >= ?2
-         WHERE e.day >= ?1 AND e.name = 'error'
+         LEFT JOIN signatures AS s ON s.name = 'error' AND s.signature = ${SIGNATURE} AND s.last_day >= ?2
+         WHERE e.name = 'error' AND e.day >= ?1
          GROUP BY signature
          HAVING installs >= ?3
          ORDER BY installs DESC, signature`,
@@ -73,58 +96,62 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
     db
       .prepare(
         `WITH that_day AS (
-           SELECT json_remove(props_json, '$.count') AS signature, COUNT(DISTINCT install_id) AS installs
-           FROM events WHERE day = ?1 AND name = 'error' GROUP BY signature HAVING installs >= ?3),
+           SELECT ${SIGNATURE} AS signature, ${EXAMPLE} AS example, COUNT(DISTINCT e.install_id) AS installs
+           FROM events AS e WHERE e.name = 'error' AND e.day = ?1
+           GROUP BY signature HAVING installs >= ?3),
          week AS (
-           SELECT json_remove(props_json, '$.count') AS signature, COUNT(DISTINCT install_id || ' ' || day) AS install_days
-           FROM events
-           WHERE day >= ?2 AND day < ?1 AND name = 'error' AND json_remove(props_json, '$.count') IN (SELECT signature FROM that_day)
+           SELECT ${SIGNATURE} AS signature, COUNT(DISTINCT e.install_id || ' ' || e.day) AS install_days
+           FROM events AS e
+           WHERE e.name = 'error' AND e.day >= ?2 AND e.day < ?1 AND ${SIGNATURE} IN (SELECT signature FROM that_day)
            GROUP BY signature)
-         SELECT signature, installs, install_days
-         FROM that_day JOIN week USING (signature)
-         WHERE installs * ?4 >= ?5 * install_days
-           AND NOT EXISTS (SELECT 1 FROM alerts WHERE key = 'rising ' || ?1 || ' ' || signature)
+         SELECT signature, example, installs, COALESCE(install_days, 0) AS install_days
+         FROM that_day LEFT JOIN week USING (signature)
+         WHERE installs * ?4 >= ?5 * COALESCE(install_days, 0)
+           AND EXISTS (SELECT 1 FROM signatures WHERE name = 'error' AND signature = that_day.signature AND first_day < ?1)
+           AND NOT EXISTS (SELECT 1 FROM alerts WHERE key = 'rising ' || ?1 || ' ' || that_day.signature)
          ORDER BY installs DESC, signature`,
       )
       .bind(today, utcDay(now - AVERAGE_OF_DAYS * DAY_MS), RISING_INSTALLS, AVERAGE_OF_DAYS, RISING_TIMES),
     db
       .prepare(
-        `SELECT (SELECT COUNT(DISTINCT install_id) FROM events WHERE day >= ?1 AND at >= ?2 AND name = 'sign_in_failed') AS failed,
-                (SELECT COUNT(*) FROM events WHERE day >= ?1 AND at >= ?2 AND name = 'sign_in_ok') AS ok,
+        `SELECT (SELECT COUNT(DISTINCT e.install_id) FROM events AS e WHERE ${signInFailed}) AS failed,
+                (SELECT COUNT(*) FROM events AS e WHERE e.name = 'sign_in_ok' AND e.day >= ?1 AND e.at >= ?2) AS ok,
                 EXISTS (SELECT 1 FROM alerts WHERE key = ?3) AS told`,
       )
       .bind(utcDay(signInFrom), signInFrom, signInKey),
     db
       .prepare(
-        `SELECT json_extract(props_json, '$.kind') AS kind, COUNT(DISTINCT install_id) AS installs
-         FROM events WHERE day >= ?1 AND at >= ?2 AND name = 'sign_in_failed'
+        `SELECT ${prop("kind")} AS kind, COUNT(DISTINCT e.install_id) AS installs
+         FROM events AS e WHERE ${signInFailed}
          GROUP BY kind ORDER BY installs DESC, kind`,
       )
       .bind(utcDay(signInFrom), signInFrom),
   ]);
+  const [crashes, errors, rising, signIn, signInKinds] = results;
   const rows = <T>(result: D1Result) => result.results as T[];
-  type Signature = { signature: string; day: string; installs: number; known: string | null };
+  type Signature = { signature: string; example: string; day: string; installs: number; known: string | null };
   const problems: Problem[] = [];
   const seenAgain: Seen[] = [];
   for (const c of rows<Signature & { name: string; count: number }>(crashes)) {
     const seen = { name: c.name, signature: c.signature, day: c.day };
     if (c.known) seenAgain.push(seen);
-    else problems.push({ kind: "crash", seen, props: JSON.parse(c.signature), count: c.count, installs: c.installs });
+    else problems.push({ kind: "crash", seen, props: JSON.parse(c.example), count: c.count, installs: c.installs });
   }
   for (const e of rows<Signature>(errors)) {
     const seen = { name: "error", signature: e.signature, day: e.day };
     if (e.known) seenAgain.push(seen);
-    else problems.push({ kind: "new_error", seen, props: JSON.parse(e.signature), installs: e.installs });
+    else problems.push({ kind: "new_error", seen, props: JSON.parse(e.example), installs: e.installs });
   }
-  for (const r of rows<{ signature: string; installs: number; install_days: number }>(rising)) {
+  for (const r of rows<{ signature: string; example: string; installs: number; install_days: number }>(rising)) {
     const key = `rising ${today} ${r.signature}`;
-    problems.push({ kind: "rising_error", key, props: JSON.parse(r.signature), installs: r.installs, average: r.install_days / AVERAGE_OF_DAYS });
+    problems.push({ kind: "rising_error", key, props: JSON.parse(r.example), installs: r.installs, average: r.install_days / AVERAGE_OF_DAYS });
   }
   const [s] = rows<{ failed: number; ok: number; told: number }>(signIn);
   if (s && s.failed >= SIGN_IN_FAILED_INSTALLS && s.ok === 0 && !s.told) {
     problems.push({ kind: "sign_in", key: signInKey, installs: s.failed, kinds: rows(signInKinds) });
   }
-  return { problems, seenAgain };
+  const rowsRead = results.reduce((sum, result) => sum + (result.meta.rows_read ?? 0), 0);
+  return { problems, seenAgain, rowsRead };
 }
 
 export function renderAlert(p: Problem, t: Texts): Message {
@@ -147,7 +174,7 @@ export function renderAlert(p: Problem, t: Texts): Message {
 const remembered = (db: D1Database, seen: Seen) =>
   db
     .prepare(
-      `INSERT INTO signatures (name, signature, last_day) VALUES (?1, ?2, ?3)
+      `INSERT INTO signatures (name, signature, first_day, last_day) VALUES (?1, ?2, ?3, ?3)
        ON CONFLICT (name, signature) DO UPDATE SET last_day = excluded.last_day WHERE last_day < excluded.last_day`,
     )
     .bind(seen.name, seen.signature, seen.day);
@@ -155,7 +182,10 @@ const remembered = (db: D1Database, seen: Seen) =>
 const told = (db: D1Database, p: Problem, today: string) =>
   p.kind === "crash" || p.kind === "new_error" ? remembered(db, p.seen) : db.prepare("INSERT OR IGNORE INTO alerts (key, day) VALUES (?, ?)").bind(p.key, today);
 
-/** One check. A problem whose message was not sent is told on the next one */
+/**
+ * One check. A problem whose message was not sent is told on the next one; one whose mark could not be written after
+ * the message went is told again, which is better than never
+ */
 export async function checkAlerts(env: Env, now: number): Promise<void> {
   const notify = owner(env);
   if (!notify) return;
