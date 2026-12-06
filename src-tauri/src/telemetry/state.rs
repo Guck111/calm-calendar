@@ -151,6 +151,7 @@ impl State {
     pub(super) fn counted(&mut self, mut event: Event) -> bool {
         self.start_day(event.at);
         let signature = signature(&event);
+        let times = count_of(&event);
         // the queue and the server tell events apart by name and time: another one keeps its own millisecond
         if !self.counted_today.contains_key(&signature) {
             while self.counted_today.values().any(|seen| seen.name == event.name && seen.at == event.at) {
@@ -161,7 +162,7 @@ impl State {
             Entry::Vacant(entry) => entry.insert(event).clone(),
             Entry::Occupied(mut entry) => {
                 let seen = entry.get_mut();
-                raise_count(seen);
+                raise_count(seen, times);
                 seen.clone()
             }
         };
@@ -205,9 +206,12 @@ fn signature(event: &Event) -> String {
     format!("{} {:?}", event.name, event.props.iter().filter(|(key, _)| *key != "count").collect::<Vec<_>>())
 }
 
-fn raise_count(event: &mut Event) {
-    let count = event.props.get("count").and_then(|c| c.parse::<u32>().ok()).unwrap_or(1);
-    event.props.insert("count".into(), count.saturating_add(1).min(MAX_COUNT).to_string());
+fn count_of(event: &Event) -> u32 {
+    event.props.get("count").and_then(|c| c.parse().ok()).unwrap_or(1)
+}
+
+fn raise_count(event: &mut Event, by: u32) {
+    event.props.insert("count".into(), count_of(event).saturating_add(by).min(MAX_COUNT).to_string());
 }
 
 /// The saved state, or a new install id. true — there was no usable file. None: no file and no new id
@@ -224,7 +228,7 @@ pub(super) fn write_crash(dir: &Path, crash: Event) -> crate::error::Result<()> 
     let mut crashes = config::read_json::<Vec<Event>>(dir, CRASH_FILE).unwrap_or_default();
     let same = |seen: &&mut Event| signature(seen) == signature(&crash) && seen.at.div_euclid(DAY_MS) == crash.at.div_euclid(DAY_MS);
     match crashes.iter_mut().find(same) {
-        Some(seen) => raise_count(seen),
+        Some(seen) => raise_count(seen, count_of(&crash)),
         None => crashes.push(crash),
     }
     config::write_json(dir, CRASH_FILE, &crashes)
@@ -507,7 +511,17 @@ mod tests {
         let mut again = crash("src/sync.rs:214", 5 * DAY_MS + 1);
         again.props.insert("count".into(), "5".into());
         assert!(!state.counted(again));
-        assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+        assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["6"]);
+    }
+
+    #[test]
+    fn a_panic_of_the_last_run_adds_its_whole_count_to_the_one_of_the_day() {
+        let mut state = fresh();
+        state.counted(crash("src/sync.rs:214", 5 * DAY_MS));
+        let mut written = crash("src/sync.rs:214", 5 * DAY_MS + 9);
+        written.props.insert("count".into(), "3".into());
+        assert!(state.add_crashes_of_last_run(vec![written], true));
+        assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["4"]);
     }
 
     #[test]
