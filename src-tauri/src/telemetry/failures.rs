@@ -66,21 +66,21 @@ fn error_cause(error: &Error) -> &'static str {
 }
 
 /// The Windows error code at the end of a system error: "(os error 5)"
-fn os_code(text: &str) -> Option<u32> {
+fn os_code(text: &str) -> Option<i64> {
     let (_, rest) = text.rsplit_once("(os error ")?;
     rest.split(')').next()?.parse().ok()
 }
 
-fn os_cause(code: u32) -> &'static str {
+fn os_cause(code: i64) -> &'static str {
     let cause = format!("os_{code}");
     ERROR_CAUSES.iter().find(|listed| **listed == cause).copied().unwrap_or("os_other")
 }
 
 /// Windows Sockets codes: the connection was refused, timed out, reset or aborted
-const WSA_REFUSED: u32 = 10061;
-const WSA_TIMED_OUT: u32 = 10060;
-const WSA_RESET: u32 = 10054;
-const WSA_ABORTED: u32 = 10053;
+const WSA_REFUSED: i64 = 10061;
+const WSA_TIMED_OUT: i64 = 10060;
+const WSA_RESET: i64 = 10054;
+const WSA_ABORTED: i64 = 10053;
 
 fn network_cause(text: &str) -> &'static str {
     let has = |words: &str| text.contains(words);
@@ -88,21 +88,25 @@ fn network_cause(text: &str) -> &'static str {
     let code = os_code(text);
     if has("dns error") {
         "dns"
-    } else if has("tunnel") || has("proxy") {
+    } else if has("tunnel error") {
         "proxy"
     } else if has("invalid peer certificate") {
         "tls_cert"
     } else if code == Some(WSA_REFUSED) {
         "connect_refused"
-    } else if code == Some(WSA_TIMED_OUT) || (connecting && has("timed out")) {
+    } else if code == Some(WSA_TIMED_OUT) {
         "connect_timeout"
     } else if has("timed out") {
         "timeout"
     } else if matches!(code, Some(WSA_RESET | WSA_ABORTED)) || has("connection closed before message completed") {
         "reset"
-    } else if has("error decoding response body") || has("error reading a body") {
+    } else if has("error reading a body") {
         "body"
-    } else if connecting && !has("tcp connect error") {
+    } else if has("error decoding response body") {
+        "bad_response"
+    } else if has("tcp connect error") {
+        "unreachable"
+    } else if connecting {
         "tls"
     } else {
         "other"
@@ -252,7 +256,9 @@ mod tests {
     }
 
     fn cause(error: impl Into<Error>) -> &'static str {
-        error_cause(&error.into())
+        let cause = error_cause(&error.into());
+        assert!(ERROR_CAUSES.contains(&cause), "{cause}");
+        cause
     }
 
     async fn served(answer: &'static [u8]) -> String {
@@ -285,18 +291,35 @@ mod tests {
         assert_eq!(cause(reqwest::get(&hung_up).await.unwrap_err()), "reset");
         let short = served(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nabc").await;
         assert_eq!(cause(reqwest::get(format!("http://{short}/")).await.unwrap().text().await.unwrap_err()), "body");
+        let portal = served(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n<html>").await;
+        let not_json = reqwest::get(format!("http://{portal}/")).await.unwrap().json::<serde_json::Value>().await.unwrap_err();
+        assert_eq!(cause(not_json), "bad_response");
+        assert_eq!(cause(reqwest::get("http://0.0.0.1/").await.unwrap_err()), "unreachable");
+        let proxy = served(b"HTTP/1.1 407 Proxy Authentication Required\r\n\r\n").await;
+        let behind_proxy = reqwest::Client::builder().proxy(reqwest::Proxy::all(format!("http://{proxy}")).unwrap()).build().unwrap();
+        assert_eq!(cause(behind_proxy.get("https://example.com/").send().await.unwrap_err()), "proxy");
         let plain = served(b"HTTP/1.1 200 OK\r\n\r\n").await;
         assert_eq!(cause(reqwest::get(format!("https://{plain}/")).await.unwrap_err()), "tls");
     }
 
+    #[tokio::test]
+    async fn a_failed_calendar_feed_keeps_what_the_connection_did() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed = format!("http://{}/a.ics", listener.local_addr().unwrap());
+        drop(listener);
+        assert_eq!(cause(crate::feeds::fetch(&closed).await.unwrap_err()), "connect_refused");
+        let short = served(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nabc").await;
+        assert_eq!(cause(crate::feeds::fetch(&format!("http://{short}/a.ics")).await.unwrap_err()), "body");
+    }
+
     #[test]
     fn a_network_failure_seen_only_out_there_is_told_by_its_words() {
-        let network = |text: &str| error_cause(&Error::network(text.into()));
+        let network = |text: &str| cause(Error::network(text.into()));
         let cases = [
             ("error sending request: client error (Connect): invalid peer certificate: UnknownIssuer", "tls_cert"),
-            ("error sending request: client error (Connect): unsuccessful tunnel", "proxy"),
             ("error sending request: client error (Connect): tcp connect error: Превышен таймаут. (os error 10060)", "connect_timeout"),
             ("error sending request: client error (SendRequest): connection error: Удалённый хост принудительно разорвал существующее подключение. (os error 10054)", "reset"),
+            ("error sending request: client error (SendRequest): connection error: Программа на вашем хост-компьютере разорвала установленное подключение. (os error 10053)", "reset"),
             ("builder error", "other"),
         ];
         for (text, expected) in cases {
@@ -310,6 +333,7 @@ mod tests {
         for (code, expected) in [(2, "os_2"), (5, "os_5"), (32, "os_32"), (112, "os_112"), (1450, "os_1450"), (87, "os_other")] {
             assert_eq!(io(code), expected, "{code}");
         }
+        assert_eq!(io(-2147024891), "os_other");
         assert_eq!(cause(std::io::Error::other("no code")), "none");
     }
 
