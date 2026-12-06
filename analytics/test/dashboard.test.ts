@@ -261,6 +261,7 @@ describe("dashboard page", () => {
     ];
     expect(cells(renderDashboard(stats, "en"))).toContain(
       "Stability of versions Last 30 days, by the version an install had when it sent the event. " +
+        "An install that sent only that statistics were turned off is not counted: it can tell no crash. " +
         "Version Active installs Without a Rust panic Without a window error Errors per 100 installs Crashes per 100 installs " +
         "0.18.0 40 95% 90% 75 18 0.17.0 0 — — — —",
     );
