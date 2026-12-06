@@ -114,10 +114,12 @@ impl State {
     }
 
     /// Removes the events that were just sent. While the request was on its way the queue may have been
-    /// cleared or have dropped its oldest events: only what is still at its start and was sent goes
+    /// cleared or have dropped its oldest events: only what is still at its start and was sent goes. An event whose
+    /// count rose meanwhile stays to bring the new count, and the rest of the batch still goes
     pub(super) fn sent(&mut self, sent: &[Event]) {
-        let still_there = self.queue.iter().zip(sent).take_while(|(waiting, sent)| waiting == sent).count();
-        self.queue.drain(..still_there);
+        let still_there = self.queue.iter().zip(sent).take_while(|(waiting, sent)| same_event(waiting, sent)).count();
+        let mut batch = sent.iter().take(still_there);
+        self.queue.retain(|waiting| !batch.next().is_some_and(|sent| waiting == sent));
         if self.farewell.as_slice() == sent {
             self.farewell = None;
         }
@@ -235,6 +237,11 @@ impl State {
     pub(super) fn body(&self, events: &[Event]) -> Option<Vec<u8>> {
         serde_json::to_vec(&Body { install_id: &self.install_id, events }).ok()
     }
+}
+
+/// The queue and the server tell events apart by name and time
+fn same_event(a: &Event, b: &Event) -> bool {
+    a.name == b.name && a.at == b.at
 }
 
 /// What tells a counted event from another of its day: its name and props without the count
@@ -445,6 +452,12 @@ mod tests {
         // nothing was sent: nothing leaves
         stale.sent(&[]);
         assert_eq!(stale.queue.len(), 2);
+        // an event in its place in the batch stays behind one that was not sent
+        let mut behind = fresh();
+        behind.push(event("app_started", 5));
+        behind.push(event("app_started", 1));
+        behind.sent(&sent[..2]);
+        assert_eq!(behind.queue.len(), 2);
     }
 
     #[test]
@@ -717,6 +730,20 @@ mod tests {
         state.counted(crash("src/sync.rs:214", 9));
         state.sent(&batch);
         assert_eq!(state.queue.iter().map(count).collect::<Vec<_>>(), ["2"]);
+    }
+
+    #[test]
+    fn a_count_raised_while_its_batch_was_on_the_way_lets_the_rest_of_the_batch_leave() {
+        let mut state = fresh();
+        state.counted(crash("src/sync.rs:214", 5));
+        state.push(event("app_started", 6));
+        let batch = state.batch().to_vec();
+        state.counted(crash("src/sync.rs:214", 9));
+        state.push(event("sign_in_ok", 10));
+        state.sent(&batch);
+        let left: Vec<_> = state.queue.iter().map(|e| (e.name.as_str(), e.at)).collect();
+        assert_eq!(left, [("panic", 5), ("sign_in_ok", 10)]);
+        assert_eq!(count(&state.queue[0]), "2");
     }
 
     #[test]
