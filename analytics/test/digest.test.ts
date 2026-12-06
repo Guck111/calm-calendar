@@ -1,0 +1,162 @@
+import { createScheduledController, env } from "cloudflare:test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { isQuiet, loadDigest, renderDigest } from "../src/digest";
+import worker from "../src/index";
+import { LIMITS } from "../src/limits";
+import { TEXTS } from "../src/texts";
+import { seed, TODAY } from "./seed";
+
+const YESTERDAY = "2026-11-29";
+const NOW = Date.parse(`${TODAY}T03:17:00Z`);
+
+const panic = (place: string, count = "1") => ({ place, count });
+const failure = (cause: string) => ({ op: "events_list", kind: "network", status: "none", reason: "none", cause, place: "src/google.rs:138" });
+
+const days = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => new Date(Date.UTC(2026, 10, from + i)).toISOString().slice(0, 10));
+
+beforeEach(async () => {
+  await env.DB.batch(["events", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+});
+
+describe("the daily digest", () => {
+  it("names a crash first seen that day, with its counts, and leaves out one seen in the 30 days before", async () => {
+    await seed([
+      { install: "A", name: "panic", day: YESTERDAY, props: panic("src/sync.rs:214", "3") },
+      { install: "B", name: "panic", day: YESTERDAY, props: panic("src/sync.rs:214", "2") },
+      { install: "A", name: "panic", day: YESTERDAY, props: panic("src/auth.rs:9") },
+      { install: "C", name: "panic", day: "2026-11-05", props: panic("src/auth.rs:9") },
+      { install: "C", name: "window_error", day: YESTERDAY, props: { type: "TypeError", window: "main", frames: "none", count: "1" } },
+      { install: "C", name: "panic", day: TODAY, props: panic("src/today.rs:1") },
+    ]);
+    const { crashes } = await loadDigest(env.DB, YESTERDAY);
+    expect(crashes).toEqual([
+      { name: "panic", props: { place: "src/sync.rs:214" }, count: 5, installs: 2 },
+      { name: "window_error", props: { type: "TypeError", window: "main", frames: "none" }, count: 1, installs: 1 },
+    ]);
+  });
+
+  it("names an error that reached twice the installs of its daily average over the week before", async () => {
+    const steady = days(22, 28).flatMap((day) => [
+      { install: "A", name: "error", day, props: failure("dns") },
+      { install: "B", name: "error", day, props: failure("dns") },
+    ]);
+    await seed([
+      ...steady,
+      { install: "A", name: "error", day: "2026-11-25", props: failure("reset") },
+      ...["A", "B", "C"].map((install) => ({ install, name: "error", day: YESTERDAY, props: failure("dns") })),
+      ...["A", "B"].map((install) => ({ install, name: "error", day: YESTERDAY, props: { ...failure("reset"), count: "4" } })),
+      { install: "A", name: "error", day: "2026-11-21", props: failure("tls") },
+      { install: "A", name: "error", day: YESTERDAY, props: failure("tls") },
+    ]);
+    const { errors } = await loadDigest(env.DB, YESTERDAY);
+    expect(errors).toEqual([
+      { props: failure("reset"), installs: 2, average: 1 / 7 },
+      { props: failure("tls"), installs: 1, average: 0 },
+    ]);
+  });
+
+  it("adds up what the server left out that day and the statistics turned off, by where", async () => {
+    const insert = env.DB.prepare("INSERT INTO rejections (day, reason, count) VALUES (?, ?, ?)");
+    await env.DB.batch([insert.bind(YESTERDAY, "props", 4), insert.bind(YESTERDAY, "day_full", 1), insert.bind(TODAY, "name", 9)]);
+    await seed([
+      { install: "A", name: "stats_off", day: YESTERDAY, props: { where: "settings" } },
+      { install: "B", name: "stats_off", day: YESTERDAY, props: { where: "settings" } },
+      { install: "C", name: "stats_off", day: YESTERDAY, props: { where: "notice" } },
+      { install: "D", name: "stats_off", day: TODAY, props: { where: "notice" } },
+    ]);
+    const { losses, statsOff } = await loadDigest(env.DB, YESTERDAY);
+    expect(losses).toEqual([
+      { reason: "props", count: 4 },
+      { reason: "day_full", count: 1 },
+    ]);
+    expect(statsOff).toEqual([
+      { where: "settings", count: 2 },
+      { where: "notice", count: 1 },
+    ]);
+  });
+
+  it("names the daily limits used above 80% and the installs near their own share", async () => {
+    const insert = env.DB.prepare("INSERT INTO usage (day, install_id, events) VALUES (?, ?, ?)");
+    await env.DB.batch([
+      insert.bind(YESTERDAY, "*", LIMITS.dayEvents * 0.8),
+      insert.bind(YESTERDAY, "+", LIMITS.dayInstalls * 0.8 - 1),
+      insert.bind(YESTERDAY, "A", LIMITS.installEvents * 0.8),
+      insert.bind(YESTERDAY, "B", LIMITS.installEvents * 0.8 - 1),
+      insert.bind(TODAY, "*", LIMITS.dayEvents),
+    ]);
+    const { limits } = await loadDigest(env.DB, YESTERDAY);
+    expect(limits).toEqual({ dayEvents: LIMITS.dayEvents * 0.8, dayInstalls: null, installsNearShare: 1 });
+  });
+
+  it("is quiet on a day with nothing to tell", async () => {
+    await seed([{ install: "A", name: "app_started", day: YESTERDAY }]);
+    expect(isQuiet(await loadDigest(env.DB, YESTERDAY))).toBe(true);
+    await seed([{ install: "A", name: "stats_off", day: YESTERDAY, props: { where: "settings" } }]);
+    expect(isQuiet(await loadDigest(env.DB, YESTERDAY))).toBe(false);
+  });
+
+  it("writes the digest as plain text in the reader's words, without any install id", () => {
+    const { subject, text } = renderDigest(
+      {
+        day: YESTERDAY,
+        crashes: [{ name: "panic", props: { place: "src/sync.rs:214" }, count: 5, installs: 2 }],
+        errors: [{ props: failure("reset"), installs: 2, average: 1 / 7 }],
+        losses: [{ reason: "props", count: 4 }],
+        limits: { dayEvents: 12_000, dayInstalls: null, installsNearShare: 1 },
+        statsOff: [{ where: "settings", count: 2 }],
+      },
+      TEXTS.ru,
+    );
+    expect(subject).toBe("Calm Calendar: статистика за 2026-11-29");
+    expect(text).toContain("Падение Rust · src/sync.rs:214: случаев 5, установок 2");
+    expect(text).toContain("events_list · network · none · none · reset · src/google.rs:138: установок 2, в среднем за неделю 0.1");
+    expect(text).toContain("значение не из списка: 4");
+    expect(text).toContain(`Событий пришло (с отброшенными): 12000 из ${LIMITS.dayEvents}`);
+    expect(text).toContain("Установок у 80% своей доли: 1");
+    expect(text).toContain("в настройках: 2");
+    expect(text).toContain("https://stats.calmcalendar.co.uk/dashboard");
+  });
+});
+
+describe("the daily run", () => {
+  const send = vi.fn(async (_message: EmailMessageBuilder) => ({ messageId: "1" }));
+  const withMail = (extra: Partial<Env> = {}) => ({ ...env, EMAIL: { send } as unknown as SendEmail, DIGEST_TO: "owner@example.com", ...extra });
+
+  beforeEach(() => {
+    send.mockClear();
+  });
+
+  it("mails the digest of the day before to the owner", async () => {
+    await seed([{ install: "A", name: "panic", day: YESTERDAY, props: panic("src/sync.rs:214") }]);
+    await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail());
+    expect(send).toHaveBeenCalledTimes(1);
+    const [message] = send.mock.calls[0];
+    expect(message.to).toBe("owner@example.com");
+    expect(message.from).toEqual({ email: "stats@calmcalendar.co.uk", name: "Calm Calendar" });
+    expect(message.subject).toBe("Calm Calendar: статистика за 2026-11-29");
+    expect(message.text).toContain("src/sync.rs:214");
+  });
+
+  it("sends nothing on a quiet day or without the mail binding and the address", async () => {
+    await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail());
+    await seed([{ install: "A", name: "panic", day: YESTERDAY, props: panic("src/sync.rs:214") }]);
+    await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail({ DIGEST_TO: undefined }));
+    await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail({ EMAIL: undefined }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("still cleans up when the mail is refused", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    send.mockRejectedValueOnce(new Error("E_RECIPIENT_NOT_ALLOWED"));
+    await seed([
+      { install: "A", name: "panic", day: YESTERDAY, props: panic("src/sync.rs:214") },
+      { install: "A", name: "app_started", day: "2025-10-01" },
+    ]);
+    await worker.scheduled(createScheduledController({ scheduledTime: NOW }), withMail());
+    const { results } = await env.DB.prepare("SELECT day FROM events ORDER BY day").all<{ day: string }>();
+    expect(results.map((r) => r.day)).toEqual([YESTERDAY]);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+});

@@ -7,6 +7,10 @@ declare namespace Cloudflare {
     POLICY_AUD?: string;
     /** The key the official build of the app signs its batches with. A secret: npx wrangler secret put STATS_KEY */
     STATS_KEY?: string;
+    /** Cloudflare Email Sending: the daily digest */
+    EMAIL?: SendEmail;
+    /** Where the daily digest goes, an address verified in Email Sending. A secret: npx wrangler secret put DIGEST_TO */
+    DIGEST_TO?: string;
   }
 }
 

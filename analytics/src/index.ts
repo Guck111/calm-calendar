@@ -1,5 +1,6 @@
 import { hasAccess } from "./access";
 import { renderDashboard } from "./dashboard";
+import { sendDigest } from "./digest";
 import { type Batch, parseBatch, retentionCutoff } from "./events";
 import { reserve } from "./limits";
 import { loadStats } from "./queries";
@@ -138,5 +139,10 @@ export default {
       // the counters of the daily limits are of no use after their day
       env.DB.prepare("DELETE FROM usage WHERE day < ?").bind(yesterday),
     ]);
+    try {
+      await sendDigest(env, yesterday);
+    } catch (error) {
+      console.error("statistics: the daily digest was not sent", error);
+    }
   },
 } satisfies ExportedHandler<Env>;
