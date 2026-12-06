@@ -77,7 +77,7 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
          FROM events AS e
          LEFT JOIN signatures AS s ON s.name = e.name AND s.signature = ${SIGNATURE} AND s.last_day >= ?2
          WHERE e.name IN ('panic', 'window_error') AND e.day >= ?1
-         GROUP BY e.name, 2
+         GROUP BY e.name, ${SIGNATURE}
          ORDER BY installs DESC, count DESC, e.name, signature`,
       )
       .bind(utcDay(now - CRASH_DAYS * DAY_MS), knownFrom),
@@ -88,7 +88,7 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
          FROM events AS e
          LEFT JOIN signatures AS s ON s.name = 'error' AND s.signature = ${SIGNATURE} AND s.last_day >= ?2
          WHERE e.name = 'error' AND e.day >= ?1
-         GROUP BY 1
+         GROUP BY ${SIGNATURE}
          HAVING installs >= ?3
          ORDER BY installs DESC, signature`,
       )
