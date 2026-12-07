@@ -49,8 +49,11 @@ impl MainWindow for AppHandle {
 
 /// Shows the main window; if a date is passed, opens that day
 pub(crate) fn show_main(app: &impl MainWindow, date: Option<String>) {
-    crate::telemetry::record(app, crate::telemetry::Fact::WindowOpened);
     app.reveal_main(date);
+}
+
+pub(crate) fn main_focused(app: &impl crate::telemetry::Host) {
+    crate::telemetry::record(app, crate::telemetry::Fact::WindowOpened);
 }
 
 pub(crate) fn show_at_start(app: &impl MainWindow, at_sign_in: bool) {

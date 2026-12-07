@@ -162,7 +162,7 @@ pub(crate) struct Telemetry {
     dir: Option<PathBuf>,
     /// a build that sends at all, worked out once at start
     sends: bool,
-    at_sign_in: bool,
+    launch: Mutex<Option<&'static str>>,
     /// the switch in Settings and state.terms_seen, read without waiting
     switch_on: AtomicBool,
     /// statistics that were on were turned off in memory only, as the switch could not be saved: saved off later, they
@@ -583,17 +583,20 @@ fn save_soon(host: &impl Host, telemetry: &Telemetry) {
     });
 }
 
-fn start_props(autostart_on: bool, at_sign_in: bool) -> [(&'static str, &'static str); 2] {
-    [
-        ("autostart", if autostart_on { "on" } else { "off" }),
-        ("launch", if at_sign_in { "startup" } else { "manual" }),
-    ]
+fn launch_of(at_sign_in: bool) -> &'static str {
+    if at_sign_in { "startup" } else { "manual" }
+}
+
+fn start_props(autostart_on: bool, launch: Option<&'static str>) -> Vec<(&'static str, &'static str)> {
+    let autostart = ("autostart", if autostart_on { "on" } else { "off" });
+    std::iter::once(autostart).chain(launch.map(|launch| ("launch", launch))).collect()
 }
 
 /// On every wake the counts that waited long enough join the queue. Once a UTC day: the app is in use, and whether
 /// the desktop widget is shown. Sent at once: the send that woke this up may have taken the queue before these joined it.
 /// Nothing with the switch off, read under the lock that turning it off takes
 fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
+    let launch = telemetry.launch.lock().ok().and_then(|mut launch| launch.take());
     let Ok(mut state) = telemetry.state.lock() else { return };
     if !enabled(telemetry) {
         return;
@@ -605,7 +608,7 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
     let fresh = state.starts_day(at);
     drop(state);
     if fresh {
-        track(host, telemetry, "app_started", &start_props(host.autostart_on(), telemetry.at_sign_in), at);
+        track(host, telemetry, "app_started", &start_props(host.autostart_on(), launch), at);
         if host.widget_shown() {
             track(host, telemetry, "widget_on", &[], at);
         }
@@ -646,7 +649,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool, at_sign_in: bool) {
     let (mailbox, worker) = mpsc::channel(MAILBOX);
     app.manage(Telemetry {
         sends,
-        at_sign_in,
+        launch: Mutex::new(Some(launch_of(at_sign_in))),
         switch_on: AtomicBool::new(config::usage_stats_on(app)),
         off_not_saved: AtomicBool::new(false),
         terms_seen: AtomicU32::new(state.terms_seen()),
@@ -804,11 +807,12 @@ mod tests {
 
     #[test]
     fn a_start_says_whether_autostart_is_on_and_whether_windows_started_it_at_sign_in() {
-        assert_eq!(start_props(false, false), [("autostart", "off"), ("launch", "manual")]);
-        assert_eq!(start_props(true, false), [("autostart", "on"), ("launch", "manual")]);
-        assert_eq!(start_props(false, true), [("autostart", "off"), ("launch", "startup")]);
-        for (autostart, at_sign_in) in [(false, false), (true, true)] {
-            assert!(clean("app_started", &start_props(autostart, at_sign_in)).is_some());
+        assert_eq!(start_props(false, Some(launch_of(false))), [("autostart", "off"), ("launch", "manual")]);
+        assert_eq!(start_props(true, Some(launch_of(false))), [("autostart", "on"), ("launch", "manual")]);
+        assert_eq!(start_props(false, Some(launch_of(true))), [("autostart", "off"), ("launch", "startup")]);
+        assert_eq!(start_props(true, None), [("autostart", "on")]);
+        for (autostart, launch) in [(false, Some(launch_of(false))), (true, Some(launch_of(true))), (true, None)] {
+            assert!(clean("app_started", &start_props(autostart, launch)).is_some());
         }
     }
 

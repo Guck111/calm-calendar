@@ -497,6 +497,11 @@ pub fn run() {
                 // settings belong to the main window: without it they have no reason to stay on screen
                 settings::close(window.app_handle());
             }
+            if let WindowEvent::Focused(true) = event
+                && window.label() == desktop::MAIN
+            {
+                desktop::main_focused(window.app_handle());
+            }
             // the agenda at the tray icon hides as soon as focus leaves
             if let WindowEvent::Focused(false) = event {
                 if window.label() == desktop::AGENDA {

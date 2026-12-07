@@ -85,7 +85,7 @@ impl FakeApp {
                 lang: Mutex::new("en"),
                 dir: Some(dir),
                 sends,
-                at_sign_in,
+                launch: Mutex::new(Some(launch_of(at_sign_in))),
                 switch_on: AtomicBool::new(true),
                 off_not_saved: AtomicBool::new(false),
                 terms_seen: AtomicU32::new(TERMS),
