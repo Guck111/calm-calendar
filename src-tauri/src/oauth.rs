@@ -429,6 +429,10 @@ impl Auth {
         Ok(())
     }
 
+    pub fn sign_in_url(&self) -> Option<String> {
+        self.pending.lock().ok()?.as_ref().map(|p| p.url.clone())
+    }
+
     /// The person changed their mind: sign_in stops waiting for the browser and returns Error::Cancelled
     pub fn cancel_sign_in(&self) {
         if let Ok(p) = self.pending.lock()
@@ -916,8 +920,19 @@ mod tests {
         Arc::new(|_| {})
     }
 
-    fn pending_url(auth: &Auth) -> Option<String> {
-        auth.pending.lock().unwrap().as_ref().map(|p| p.url.clone())
+    #[test]
+    fn the_link_to_copy_is_the_waiting_sign_in_and_only_while_it_waits() {
+        let auth = Auth::new("test");
+        assert_eq!(auth.sign_in_url(), None);
+
+        let first = auth.begin_pending("first".into(), silent());
+        assert_eq!(auth.sign_in_url().as_deref(), Some("first"));
+        let second = auth.begin_pending("second".into(), silent());
+        drop(first);
+        assert_eq!(auth.sign_in_url().as_deref(), Some("second"));
+
+        drop(second);
+        assert_eq!(auth.sign_in_url(), None);
     }
 
     #[tokio::test]
@@ -927,7 +942,7 @@ mod tests {
         auth.cancel_sign_in();
         tokio::time::timeout(Duration::from_secs(1), guard.cancel.notified()).await.unwrap();
         drop(guard);
-        assert_eq!(pending_url(&auth), None);
+        assert_eq!(auth.sign_in_url(), None);
     }
 
     #[tokio::test]
@@ -938,12 +953,12 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(1), first.cancel.notified()).await.unwrap();
 
         drop(first);
-        assert_eq!(pending_url(&auth).as_deref(), Some("second"));
+        assert_eq!(auth.sign_in_url().as_deref(), Some("second"));
         auth.cancel_sign_in();
         tokio::time::timeout(Duration::from_secs(1), second.cancel.notified()).await.unwrap();
 
         drop(second);
-        assert_eq!(pending_url(&auth), None);
+        assert_eq!(auth.sign_in_url(), None);
     }
 
     #[tokio::test]

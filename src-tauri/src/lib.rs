@@ -88,6 +88,11 @@ fn sign_in_reopen(app: AppHandle, auth: State<'_, Auth>) -> Result<()> {
 }
 
 #[tauri::command]
+fn sign_in_url(auth: State<'_, Auth>) -> Option<String> {
+    auth.sign_in_url()
+}
+
+#[tauri::command]
 fn sign_in_cancel(auth: State<'_, Auth>) {
     auth.cancel_sign_in();
 }
@@ -527,6 +532,7 @@ pub fn run() {
             save_client_config,
             sign_in,
             sign_in_reopen,
+            sign_in_url,
             sign_in_cancel,
             sign_out,
             google_request,

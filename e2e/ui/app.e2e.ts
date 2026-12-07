@@ -140,6 +140,28 @@ test.describe("sign in", () => {
   });
 });
 
+test.describe("sign-in link", () => {
+  test.use({ contextOptions: { permissions: ["clipboard-read", "clipboard-write"] } });
+
+  // the browser did not open or opened unseen: the link can be pasted by hand
+  test("while waiting for the browser the sign-in link can be copied", async ({ page, t }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      (globalThis as unknown as { calmMock: { signIn: string } }).calmMock.signIn = "hang";
+    });
+    const aside = page.locator("aside");
+    await aside.getByRole("button", { name: t.accounts.add }).click();
+    await expect(aside.getByText(t.auth.pasteHint)).toBeVisible();
+
+    await aside.getByRole("button", { name: t.auth.copyLink }).click();
+    await expect(aside.getByRole("button", { name: t.auth.linkCopied })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
+
+    await aside.getByRole("button", { name: t.common.cancel }).click();
+    await expect(aside.getByRole("button", { name: t.auth.copyLink })).toHaveCount(0);
+  });
+});
+
 test.describe("window error screen", () => {
   test("the main window offers to restart instead of a blank page", async ({ page, t }) => {
     await page.goto("/?crash=1");

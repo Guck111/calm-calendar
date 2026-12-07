@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, signInCancelClicked, signInFx, signInReopenClicked, signOutClicked } from "../model/auth";
+import { $authError, copySignInLinkFx, signInCancelClicked, signInFx, signInReopenClicked, signOutClicked } from "../model/auth";
 import { $calendarsWithVisibility } from "../model/calendars";
 import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
@@ -267,6 +267,23 @@ describe("adding an account", () => {
     expect(cancel).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
+  });
+
+  it("while waiting the sign-in link can be copied, for a browser that did not open", async () => {
+    let copied = true;
+    await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, async () => copied]] });
+    fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
+    expect(await screen.findByText("Paste the link into your browser if it did not open.")).toBeTruthy();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
+    expect(screen.getByRole("button", { name: "Link copied" })).toBeTruthy();
+    await act(async () => vi.advanceTimersByTime(2000));
+    expect(screen.getByRole("button", { name: "Copy the sign-in link" })).toBeTruthy();
+
+    copied = false;
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
+    expect(screen.queryByRole("button", { name: "Link copied" })).toBeNull();
   });
 
   it("a sign-in error and the time of the last update are shown", async () => {

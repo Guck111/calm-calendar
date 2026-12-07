@@ -6,12 +6,14 @@ import { broadcast } from "../shared/api/bus";
 import * as api from "../shared/api/calendar";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { t } from "../shared/i18n";
+import { copyText } from "../shared/lib/clipboard";
 import {
   $accounts,
   $authError,
   $editingClient,
   cancelSignInFx,
   clientEditCancelled,
+  copySignInLinkFx,
   clientEditRequested,
   clientSubmitted,
   fetchStatusFx,
@@ -31,10 +33,12 @@ vi.mock("../shared/api/bridge", async (original) => ({
   ...(await original<typeof import("../shared/api/bridge")>()),
   signIn: vi.fn(async () => "me@x"),
   reopenSignIn: vi.fn(async () => undefined),
+  signInUrl: vi.fn(async () => null),
   cancelSignIn: vi.fn(async () => undefined),
   signOut: vi.fn(async () => undefined),
   saveClientConfig: vi.fn(async () => undefined),
 }));
+vi.mock("../shared/lib/clipboard", () => ({ copyText: vi.fn(async () => true) }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 
@@ -210,6 +214,16 @@ describe("stored view and display settings", () => {
 });
 
 describe("sign-in", () => {
+  it("copying puts the waiting sign-in link on the clipboard, and nothing once the sign-in ended", async () => {
+    vi.mocked(bridge.signInUrl).mockResolvedValueOnce("https://accounts.google.com/o/oauth2/v2/auth?state=s");
+    expect((await allSettled(copySignInLinkFx, { scope: fork() })).value).toBe(true);
+    expect(vi.mocked(copyText)).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?state=s");
+
+    vi.mocked(copyText).mockClear();
+    expect((await allSettled(copySignInLinkFx, { scope: fork() })).value).toBe(false);
+    expect(vi.mocked(copyText)).not.toHaveBeenCalled();
+  });
+
   it("the sign-in requests go to the app", async () => {
     const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file", accounts: [] })]] });
     await allSettled(signInFx, { scope, params: "" });
