@@ -1,6 +1,7 @@
 //! Where windows open and when they stay hidden. Only numbers here, no windows,
 //! so the rules are tested apart from Tauri (desktop.rs, quick.rs and settings.rs apply them).
 
+use crate::desktop::MAIN;
 use std::time::{Duration, Instant};
 use tauri::{PhysicalPosition, PhysicalRect, PhysicalSize};
 
@@ -21,6 +22,10 @@ const SETTINGS_MIN_HEIGHT: f64 = 320.0;
 /// Started by Windows at sign-in: by the flag (Run key) or by the activation kind (MSIX)
 pub fn starts_hidden(mut args: impl Iterator<Item = String>, at_startup: bool) -> bool {
     args.any(|a| a == HIDDEN_ARG) || at_startup
+}
+
+pub fn opens_main(label: &str, focused: bool, visible: bool) -> bool {
+    label == MAIN && focused && visible
 }
 
 /// The agenda hid on focus loss a moment ago, so this click is the one that took the focus
@@ -78,6 +83,9 @@ pub fn centered(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::desktop::{AGENDA, ALERT, WIDGET};
+    use crate::quick::QUICK;
+    use crate::settings::SETTINGS;
 
     fn area(x: i32, y: i32, width: u32, height: u32) -> Area {
         PhysicalRect { position: PhysicalPosition::new(x, y), size: PhysicalSize::new(width, height) }
@@ -97,6 +105,28 @@ mod tests {
         assert!(starts_hidden(args(&["calm.exe", "--hidden"]), false));
         assert!(starts_hidden(args(&["calm.exe"]), true));
         assert!(!starts_hidden(args(&["calm.exe", "--hidden-not"]), false));
+    }
+
+    #[test]
+    fn focus_of_the_visible_main_window_opens_it() {
+        assert!(opens_main(MAIN, true, true));
+    }
+
+    #[test]
+    fn focus_of_the_hidden_main_window_at_a_hidden_start_does_not_open_it() {
+        assert!(!opens_main(MAIN, true, false));
+    }
+
+    #[test]
+    fn focus_loss_of_the_main_window_does_not_open_it() {
+        assert!(!opens_main(MAIN, false, true));
+    }
+
+    #[test]
+    fn focus_of_other_windows_does_not_open_the_main_window() {
+        for label in [WIDGET, AGENDA, ALERT, QUICK, SETTINGS] {
+            assert!(!opens_main(label, true, true), "{label}");
+        }
     }
 
     #[test]
