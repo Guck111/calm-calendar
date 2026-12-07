@@ -1,6 +1,6 @@
 //! Sending: only the released app does, every batch signed, to our own server and nowhere else
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use std::time::Duration;
 use tauri::AppHandle;

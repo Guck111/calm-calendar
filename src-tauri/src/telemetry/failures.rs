@@ -137,13 +137,13 @@ fn network_cause(text: &str) -> &'static str {
 }
 
 fn store_cause(text: &str) -> &'static str {
-    if text.starts_with("No matching entry") {
+    if text.starts_with("No matching credential") {
         "no_entry"
-    } else if text.starts_with("Couldn't access platform secure storage") {
+    } else if text.starts_with("Couldn't access platform storage") {
         "no_storage_access"
-    } else if text.starts_with("Platform secure storage failure") {
+    } else if text.starts_with("Platform failure") {
         "platform"
-    } else if text.starts_with("Data is not UTF-8 encoded") {
+    } else if text.starts_with("Password data is not valid UTF-8") {
         "bad_encoding"
     } else {
         "other"
