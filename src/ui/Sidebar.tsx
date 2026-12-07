@@ -200,7 +200,7 @@ const CalendarList = () => {
 };
 
 const AddAccount = () => {
-  const [signIn, signingIn, error, accessMissing, synced] = useUnit([
+  const [signIn, signingIn, error, missing, synced] = useUnit([
     signInClicked,
     $signingIn,
     $authError,
@@ -210,10 +210,14 @@ const AddAccount = () => {
   return (
     <div className={s.account}>
       {synced !== null && <p className={s.synced}>{syncedText(synced)}</p>}
-      {accessMissing ? <MissingCalendarAccess /> : error && <p className={s.error}>{error}</p>}
-      <button type="button" className={s.add} onClick={() => signIn()} disabled={signingIn}>
-        <Plus size={12} /> {signingIn ? t.auth.finishInBrowser : t.accounts.add}
-      </button>
+      {!missing && error && <p className={s.error}>{error}</p>}
+      {missing?.account === null ? (
+        <MissingCalendarAccess />
+      ) : (
+        <button type="button" className={s.add} onClick={() => signIn()} disabled={signingIn}>
+          <Plus size={12} /> {signingIn ? t.auth.finishInBrowser : t.accounts.add}
+        </button>
+      )}
       {signingIn && <SignInActions />}
     </div>
   );

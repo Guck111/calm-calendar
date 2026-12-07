@@ -190,11 +190,13 @@ describe("sign-in", () => {
     const signIn = vi
       .fn(async () => "me@example.com")
       .mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted. Sign in again and tick both calendar boxes" });
-    const { view } = await show({ signIn });
+    await show({ signIn });
     await act(async () => fireEvent.click(button("Sign in with Google")));
     expect(screen.getByRole("heading", { name: "Calendar access not granted" })).toBeTruthy();
     expect(screen.getByText(/Tick both calendar boxes on the Google page/)).toBeTruthy();
-    expect(view.container.querySelector("[class*=error]")).toBeNull();
+    expect(screen.queryByText(/Calendar access was not granted/)).toBeNull();
+    // the Sign in button the keyboard was on is gone: the focus goes to its replacement
+    expect(document.activeElement).toBe(button("Try again"));
 
     await act(async () => fireEvent.click(button("Try again")));
     expect(signIn).toHaveBeenCalledTimes(2);
