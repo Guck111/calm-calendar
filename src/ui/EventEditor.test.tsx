@@ -146,6 +146,13 @@ describe("event card", () => {
     expect(mocks.openExternal).toHaveBeenCalledWith(`https://drive.google.com/file/d/1/view?authuser=${encodeURIComponent(ME)}`);
   });
 
+  it("an attachment opens in the account of the event, not in the first signed-in one", async () => {
+    const attachments = [{ fileUrl: "https://docs.google.com/document/d/d1/edit", title: "Agenda" }];
+    await opened({ calendarId: WORK_CAL, account: WORK, attachments }, { accounts: [ME, WORK] });
+    fireEvent.click(button(/Agenda/));
+    expect(mocks.openExternal).toHaveBeenCalledWith(`https://docs.google.com/document/d/d1/edit?authuser=${encodeURIComponent(WORK)}`);
+  });
+
   it("an event marked to remind in Do not disturb says so", async () => {
     await opened({ remindInQuiet: true });
     expect(within(dialog() as HTMLElement).getByText("Remind even in Do not disturb")).toBeTruthy();

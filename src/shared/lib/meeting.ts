@@ -56,17 +56,20 @@ export const findMeeting = (e: MeetingSource): Meeting | undefined => {
 
 /** A Google Meet call opens in the account the event comes from, not in the browser's first signed-in Google account.
  *  The account is named by its email: its number depends on the order of sign-ins */
-export const inAccount = (meeting: Meeting | undefined, account: string): Meeting | undefined =>
-  meeting?.provider === "Google Meet" ? { ...meeting, url: withAuthUser(meeting.url, account) } : meeting;
+export const inAccount = (meeting: Meeting | undefined, account: string): Meeting | undefined => {
+  if (meeting?.provider !== "Google Meet") return meeting;
+  const url = URL.parse(meeting.url);
+  return url ? { ...meeting, url: withAuthUser(url, account) } : meeting;
+};
 
 const DRIVE_HOSTS = new Set(["docs.google.com", "drive.google.com"]);
 
-export const fileInAccount = (fileUrl: string, account: string): string =>
-  URL.canParse(fileUrl) && DRIVE_HOSTS.has(new URL(fileUrl).hostname) ? withAuthUser(fileUrl, account) : fileUrl;
+export const fileInAccount = (fileUrl: string, account: string): string => {
+  const url = URL.parse(fileUrl);
+  return url && DRIVE_HOSTS.has(url.hostname) ? withAuthUser(url, account) : fileUrl;
+};
 
-const withAuthUser = (link: string, account: string): string => {
-  if (!URL.canParse(link)) return link;
-  const url = new URL(link);
+const withAuthUser = (url: URL, account: string): string => {
   url.searchParams.set("authuser", account);
   return url.toString();
 };
