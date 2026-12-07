@@ -390,6 +390,14 @@ export const zh: Dict = {
     off: "关闭",
     keep: "好的",
   },
+  update: {
+    title: (v: string) => `${v} 版本已发布`,
+    text: "应用将关闭几秒钟，更新后会重新打开。",
+    install: "更新并重启",
+    installing: "正在更新…",
+    later: "稍后",
+    failed: "无法更新，请稍后再试。",
+  },
   rating: {
     title: "喜欢 Calm Calendar 吗？",
     text: "在 Microsoft Store 中评分可以帮助更多人发现这款应用，只需几秒钟。",

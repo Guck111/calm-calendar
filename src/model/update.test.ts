@@ -1,0 +1,136 @@
+// A newer version found on GitHub (installer builds only): the corner card offers it until "Later" for that version
+import { allSettled, fork } from "effector";
+import { describe, expect, it, vi } from "vitest";
+import { logError } from "../shared/lib/log";
+import { welcomeClosed, welcomeRequested } from "./welcome";
+
+import {
+  $installFailed,
+  $offeredUpdate,
+  $updateVersion,
+  installUpdateFx,
+  readUpdateFx,
+  updateFound,
+  updateInstallClicked,
+  updateLater,
+  updateWanted,
+} from "./update";
+
+vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
+
+const setup = async ({ found = null as string | null, install = async () => {} } = {}) => {
+  const installs: number[] = [];
+  const scope = fork({
+    handlers: [
+      [readUpdateFx, async () => found],
+      [
+        installUpdateFx,
+        async () => {
+          installs.push(1);
+          await install();
+        },
+      ],
+    ],
+  });
+  await allSettled(welcomeClosed, { scope });
+  await allSettled(updateWanted, { scope });
+  return { scope, installs, open: () => scope.getState($offeredUpdate) !== null };
+};
+
+describe("update card", () => {
+  it("shows a version found before the window asked", async () => {
+    const { scope } = await setup({ found: "0.20.0" });
+    expect(scope.getState($offeredUpdate)).toBe("0.20.0");
+    expect(scope.getState($updateVersion)).toBe("0.20.0");
+  });
+
+  it("is not there while nothing was found", async () => {
+    expect((await setup()).open()).toBe(false);
+  });
+
+  it("shows a version found while the window is open", async () => {
+    const { scope, open } = await setup();
+    await allSettled(updateFound, { scope, params: "0.20.0" });
+    expect(open()).toBe(true);
+  });
+
+  it("Later hides it until a newer version is found", async () => {
+    const { scope, open } = await setup({ found: "0.20.0" });
+    await allSettled(updateLater, { scope });
+    expect(open()).toBe(false);
+    await allSettled(updateFound, { scope, params: "0.20.0" });
+    expect(open()).toBe(false);
+    await allSettled(updateFound, { scope, params: "0.20.1" });
+    expect(open()).toBe(true);
+  });
+
+  it("waits while the first-start card is on screen", async () => {
+    const { scope, open } = await setup({ found: "0.20.0" });
+    await allSettled(welcomeRequested, { scope });
+    expect(open()).toBe(false);
+  });
+
+  it("Update and restart installs the found version", async () => {
+    const { scope, installs } = await setup({ found: "0.20.0" });
+    await allSettled(updateInstallClicked, { scope });
+    expect(installs).toHaveLength(1);
+    expect(scope.getState($installFailed)).toBe(false);
+  });
+
+  it("a failed install says so and can be tried again", async () => {
+    let fail = true;
+    const { scope, installs, open } = await setup({
+      found: "0.20.0",
+      install: async () => {
+        if (fail) throw new Error("download failed");
+      },
+    });
+    await allSettled(updateInstallClicked, { scope });
+    expect(scope.getState($installFailed)).toBe(true);
+    expect(logError).toHaveBeenCalledWith("update failed", expect.any(Error));
+    expect(open()).toBe(true);
+    fail = false;
+    await allSettled(updateInstallClicked, { scope });
+    expect(installs).toHaveLength(2);
+    expect(scope.getState($installFailed)).toBe(false);
+  });
+});
+
+describe("Later after a restart", () => {
+  const restart = async (stored: Record<string, string>, found: string | null = "0.20.0") => {
+    vi.resetModules();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => stored[k] ?? null,
+      setItem: (k: string, v: string) => void (stored[k] = v),
+    });
+    const model = await import("./update");
+    const welcome = await import("./welcome");
+    const scope = fork({ handlers: [[model.readUpdateFx, async () => found]] });
+    await allSettled(welcome.welcomeClosed, { scope });
+    await allSettled(model.updateWanted, { scope });
+    return { model, scope };
+  };
+
+  it("keeps the version put off", async () => {
+    const stored: Record<string, string> = {};
+    const { model } = await restart(stored);
+    model.updateFound("0.20.0");
+    model.updateLater();
+    expect(stored["calm.updateLater"]).toBe('"0.20.0"');
+    const after = await restart(stored);
+    expect(after.scope.getState(after.model.$offeredUpdate)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("a stored value that is not a version hides nothing", async () => {
+    const { model, scope } = await restart({ "calm.updateLater": "42" });
+    expect(scope.getState(model.$offeredUpdate)).toBe("0.20.0");
+    vi.unstubAllGlobals();
+  });
+
+  it("offers nothing while nothing was found, whatever was put off", async () => {
+    const { model, scope } = await restart({ "calm.updateLater": '"0.19.9"' }, null);
+    expect(scope.getState(model.$offeredUpdate)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});

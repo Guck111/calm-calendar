@@ -252,11 +252,12 @@ pub(crate) enum Op {
     HotkeyRegister,
     Autostart,
     NotificationShow,
+    UpdateInstall,
 }
 
 impl Op {
     #[cfg(test)]
-    const ALL: [Op; 11] = [
+    const ALL: [Op; 12] = [
         Op::DriveUpload,
         Op::ReminderSound,
         Op::SoundChoose,
@@ -268,6 +269,7 @@ impl Op {
         Op::HotkeyRegister,
         Op::Autostart,
         Op::NotificationShow,
+        Op::UpdateInstall,
     ];
 
     fn code(self) -> &'static str {
@@ -283,6 +285,7 @@ impl Op {
             Op::HotkeyRegister => "hotkey_register",
             Op::Autostart => "autostart",
             Op::NotificationShow => "notification_show",
+            Op::UpdateInstall => "update_install",
         }
     }
 }
@@ -918,6 +921,7 @@ mod tests {
                 "hotkey_register",
                 "autostart",
                 "notification_show",
+                "update_install",
             ]
         );
     }

@@ -19,6 +19,7 @@ mod telemetry;
 mod test_server;
 #[cfg(windows)]
 mod toast;
+mod updater;
 mod windowing;
 
 use config::ClientSource;
@@ -187,6 +188,18 @@ async fn store_rating_available() -> bool {
 #[tauri::command]
 fn request_store_rating(app: AppHandle) {
     store::request_rating(&app);
+}
+
+/// The newer version found on GitHub that the main window offers; none in the Store build
+#[tauri::command]
+fn update_found(found: State<'_, updater::Found>) -> Option<String> {
+    found.version()
+}
+
+/// "Update and restart": downloads the found version and starts its installer, which reopens the app
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<()> {
+    updater::install(&app).await
 }
 
 /// Open the main window from the widget or the tray agenda, on the needed day if necessary ("2026-11-04")
@@ -459,6 +472,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(quick::plugin())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 // we decide window visibility ourselves: the main one is hidden on autostart, the widget follows the setting
@@ -490,6 +504,7 @@ pub fn run() {
             desktop::setup(app.handle(), at_sign_in)?;
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
+            updater::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -564,6 +579,8 @@ pub fn run() {
             open_logs,
             store_rating_available,
             request_store_rating,
+            update_found,
+            install_update,
             track,
             set_usage_stats,
             stats_notice,

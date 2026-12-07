@@ -138,6 +138,7 @@
         <h2 id="data-storage">Where the data is stored</h2>
         <p>All processing of your Google data happens on your computer. Calm Calendar talks directly to Google's servers (<code>accounts.google.com</code>, <code>oauth2.googleapis.com</code>, <code>www.googleapis.com</code>) over encrypted HTTPS connections. None of your Google data is sent to us or to any other third party. The only thing the app sends to us is the anonymous usage statistics described in the next section.</p>
         <p>If you add a calendar subscription by link (Settings → Calendar subscriptions), the app also downloads that .ics file directly from the address you entered; that site sees an ordinary download request from your computer. A click on an event’s location opens Google Maps in your browser with that location as the search.</p>
+        <p>If you installed the app from GitHub (the .exe or .msi installer), it asks GitHub (<code>github.com</code>) once a day for the number of the latest version; GitHub sees an ordinary download request from your computer, with nothing about you or your calendar. A newer version is downloaded from GitHub only when you choose to update. The version from Microsoft Store never asks: the Store updates it.</p>
         <p>A file you attach to an event goes from your computer straight to your Google Drive. The app keeps no copy of it.</p>
         <p>The app keeps the following on your computer:</p>
         <ul>

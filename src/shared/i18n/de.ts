@@ -405,6 +405,14 @@ export const de: Dict = {
     off: "Ausschalten",
     keep: "OK",
   },
+  update: {
+    title: (v: string) => `Version ${v} ist da`,
+    text: "Die App schließt sich für ein paar Sekunden und öffnet sich aktualisiert wieder.",
+    install: "Aktualisieren und neu starten",
+    installing: "Wird aktualisiert…",
+    later: "Später",
+    failed: "Aktualisierung fehlgeschlagen. Versuch es später noch einmal.",
+  },
   rating: {
     title: "Gefällt dir Calm Calendar?",
     text: "Eine Bewertung im Microsoft Store hilft anderen, die App zu finden. Das dauert nur ein paar Sekunden.",
