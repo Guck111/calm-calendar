@@ -132,11 +132,11 @@ describe("calendar access not ticked on the Google page", () => {
   it("is told apart from other sign-in errors by its kind", async () => {
     const missing = signInFailingOnce(missingScope);
     await allSettled(signInClicked, { scope: missing.scope });
-    expect(missing.scope.getState($calendarAccessMissing)).toBe(true);
+    expect(missing.scope.getState($calendarAccessMissing)).toEqual({ account: null });
 
     const timeout = signInFailingOnce({ kind: "timeout", message: "Calendar access was not granted" });
     await allSettled(signInClicked, { scope: timeout.scope });
-    expect(timeout.scope.getState($calendarAccessMissing)).toBe(false);
+    expect(timeout.scope.getState($calendarAccessMissing)).toBeNull();
     await allSettled(calendarAccessRetryClicked, { scope: timeout.scope });
     expect(timeout.hints).toHaveLength(1);
   });
@@ -144,9 +144,10 @@ describe("calendar access not ticked on the Google page", () => {
   it("'Try again' starts the same sign-in, with the account it was for, and the screen goes away", async () => {
     const { scope, hints } = signInFailingOnce(missingScope);
     await allSettled(accessRequested, { scope, params: "me@gmail.com" });
+    expect(scope.getState($calendarAccessMissing)).toEqual({ account: "me@gmail.com" });
     await allSettled(calendarAccessRetryClicked, { scope });
     expect(hints).toEqual(["me@gmail.com", "me@gmail.com"]);
-    expect(scope.getState($calendarAccessMissing)).toBe(false);
+    expect(scope.getState($calendarAccessMissing)).toBeNull();
   });
 
   it("'Try again' after an ordinary sign-in lets Google ask which account again", async () => {
@@ -169,7 +170,7 @@ describe("calendar access not ticked on the Google page", () => {
     });
     await allSettled(signInClicked, { scope });
     await allSettled(calendarAccessRetryClicked, { scope });
-    expect(scope.getState($calendarAccessMissing)).toBe(false);
+    expect(scope.getState($calendarAccessMissing)).toBeNull();
     expect(scope.getState($authError)).toBe("Sign-in timed out");
   });
 });

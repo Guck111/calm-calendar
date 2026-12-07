@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, copySignInLinkFx, signInCancelClicked, signInFx, signInReopenClicked, signOutClicked } from "../model/auth";
+import { $authError, accessRequested, copySignInLinkFx, signInCancelClicked, signInFx, signInReopenClicked, signOutClicked } from "../model/auth";
 import { $calendarsWithVisibility } from "../model/calendars";
 import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
@@ -21,10 +21,10 @@ vi.hoisted(() => {
   window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;
 });
 
-// Wednesday, November 11, 2026, 12:00; in English the week starts on Sunday
 // jsdom has no layout and no scrolling
 Element.prototype.scrollIntoView = () => {};
 
+// Wednesday, November 11, 2026, 12:00; in English the week starts on Sunday
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 11, 12, 0));
@@ -308,16 +308,28 @@ describe("adding an account", () => {
     expect(announced()).toBe("Could not copy the link");
   });
 
-  it("calendar boxes not ticked: says what to tick instead of an error line, and Try again signs in again", async () => {
-    const signIn = vi.fn(async () => WORK).mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted" });
-    const { container } = await show({ handlers: [[signInFx, signIn]] });
+  it("calendar boxes not ticked: says what to tick in place of an error line and Add account; Try again signs in again", async () => {
+    const message = "Calendar access was not granted";
+    const signIn = vi.fn(async () => WORK).mockRejectedValueOnce({ kind: "missing_scope", message });
+    await show({ handlers: [[signInFx, signIn]] });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Add account/ })));
     expect(screen.getByRole("heading", { name: "Calendar access not granted" })).toBeTruthy();
-    expect(container.querySelector("[class*=error]")).toBeNull();
+    expect(screen.queryByText(message)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add account/ })).toBeNull();
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     expect(signIn).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("heading", { name: "Calendar access not granted" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
+  });
+
+  it("calendar boxes unticked while giving access to one account: the screen is there, not under Add account", async () => {
+    const message = "Calendar access was not granted";
+    const { scope } = await show({ handlers: [[signInFx, async () => Promise.reject({ kind: "missing_scope", message })]] });
+    await act(async () => void (await allSettled(accessRequested, { scope, params: ME })));
+    expect(screen.queryByRole("heading", { name: "Calendar access not granted" })).toBeNull();
+    expect(screen.queryByText(message)).toBeNull();
+    expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
   });
 
   it("a sign-in error and the time of the last update are shown", async () => {

@@ -196,7 +196,7 @@ export const en: Dict = {
   },
   calendarAccess: {
     title: "Calendar access not granted",
-    text: "Without both calendar permissions your events can't be shown or changed. Tick both calendar boxes on the Google page.",
+    text: "Without both calendar permissions, your events can't be shown or changed. Tick both calendar boxes on the Google page.",
     retry: "Try again",
   },
   tasks: {

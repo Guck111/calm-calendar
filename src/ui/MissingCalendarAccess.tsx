@@ -7,13 +7,16 @@ import { CalendarDays, Check } from "./icons";
 import s from "./MissingCalendarAccess.module.css";
 
 /** Google sign-in came back without the calendar permissions: shows which boxes to tick and signs in again.
- *  Scrolls into view: in the side panel it may appear below the window edge. The picture is a scheme, not Google's page: it holds no text and survives Google's redesigns */
+ *  Scrolls into view, as it may appear below the edge of the side panel, and takes the focus: it replaces the button
+ *  the keyboard was on. The picture is a scheme, not Google's page: it holds no text and survives Google's redesigns */
 export const MissingCalendarAccess = () => {
   const retry = useUnit(calendarAccessRetryClicked);
   const title = useId();
   const box = useRef<HTMLElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    void box.current?.scrollIntoView({ block: "nearest" });
+    box.current?.scrollIntoView({ block: "nearest" });
+    retryButton.current?.focus({ preventScroll: true });
   }, []);
   return (
     <section ref={box} className={s.box} aria-labelledby={title}>
@@ -32,7 +35,7 @@ export const MissingCalendarAccess = () => {
           </div>
         ))}
       </div>
-      <Button variant="primary" onClick={() => retry()}>
+      <Button ref={retryButton} variant="primary" onClick={() => retry()}>
         {t.calendarAccess.retry}
       </Button>
     </section>
