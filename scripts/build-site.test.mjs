@@ -26,6 +26,13 @@ describe("website home page", () => {
     expect(home(lang)).toContain(`<a class="btn btn-primary" href="${STORE_URL}?cid=website">`);
   });
 
+  it.each(LANGS)("%s: under the buttons, the winget command installs the same Store app, left to right in every language", (lang) => {
+    const strings = JSON.parse(readFileSync(join(SITE, "i18n", `${lang}.json`), "utf8"));
+    expect(home(lang)).toContain(
+      `<p class="cta-terminal">${strings.cta_terminal} <code dir="ltr" translate="no">winget install ${STORE_URL.split("/").pop()}</code></p>`,
+    );
+  });
+
   it("the installers on GitHub stay as the download link", () => {
     expect(app(home("en")).downloadUrl).toBe("https://github.com/Guck111/calm-calendar/releases/latest");
   });

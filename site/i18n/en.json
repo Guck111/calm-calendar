@@ -18,6 +18,7 @@
   "hero_lead": "A free, ad-free desktop calendar for Windows that shows your Google Calendar in day, week, month and schedule views, with a desktop widget and quick add from any app.",
   "cta_store": "Get it from Microsoft Store",
   "cta_github": "Download from GitHub",
+  "cta_terminal": "Or from a terminal:",
   "hero_shot_alt": "Calm Calendar window showing a week view with a sidebar of calendars and colored events for each day",
   "features_title": "What it does",
   "features_lead": "Your Google Calendar in a native Windows window, without ads.",

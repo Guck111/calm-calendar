@@ -12,7 +12,8 @@ import { releasesHtml, releasesOf } from "./lib/changelog.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site");
 const BASE_URL = "https://calmcalendar.co.uk";
-const STORE_URL = "https://apps.microsoft.com/detail/9N5HZ8P1QRMW";
+const STORE_ID = "9N5HZ8P1QRMW";
+const STORE_URL = `https://apps.microsoft.com/detail/${STORE_ID}`;
 // Visits are counted by Cloudflare Web Analytics: no cookies, nothing stored in the browser (described in the
 // privacy policy, section "This website"). The token names the site in Cloudflare > Web Analytics > Manage site;
 // it is not a secret, every page carries it. The tag is the one Cloudflare gives for manual installation
@@ -140,6 +141,7 @@ const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), lan
     .replaceAll("{{ROOT}}", lang === "en" ? "" : "../")
     .replaceAll("{{SELF_HOME}}", "./")
     .replaceAll("{{STORE_URL}}", STORE_URL)
+    .replaceAll("{{STORE_ID}}", STORE_ID)
     .replaceAll("{{ANALYTICS}}", ANALYTICS)
     .replaceAll("{{HREFLANG_LINKS}}", alternates)
     .replaceAll("{{LANG_SWITCH_LINKS}}", languages);
