@@ -143,7 +143,7 @@ describe("event card", () => {
     expect(within(card).getByText("Bring the X-ray")).toBeTruthy();
     expect(within(card).getByText("Travel time")).toBeTruthy();
     fireEvent.click(button(/Plan\.pdf/));
-    expect(mocks.openExternal).toHaveBeenCalledWith("https://drive.google.com/file/d/1/view");
+    expect(mocks.openExternal).toHaveBeenCalledWith(`https://drive.google.com/file/d/1/view?authuser=${encodeURIComponent(ME)}`);
   });
 
   it("an event marked to remind in Do not disturb says so", async () => {

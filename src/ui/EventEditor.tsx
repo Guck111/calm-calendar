@@ -41,6 +41,7 @@ import { MAX_REMINDERS } from "../shared/lib/reminder-options";
 import { Button, cx } from "./Button";
 import { ChevronRight, Close, External, MapPin, Paperclip, Video, Warning } from "./icons";
 import { MAX_ATTACHMENTS, parseDriveLink } from "../shared/lib/attachments";
+import { fileInAccount } from "../shared/lib/meeting";
 import { $accounts, hasFeature } from "../model/auth";
 import {
   $askShare,
@@ -330,7 +331,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
               <ul className={s.files}>
                 {event.attachments.map((a) => (
                   <li key={a.fileUrl}>
-                    <button type="button" className={s.file} onClick={() => void openExternal(a.fileUrl)} title={a.fileUrl}>
+                    <button type="button" className={s.file} onClick={() => void openExternal(fileInAccount(a.fileUrl, event.account))} title={a.fileUrl}>
                       <Paperclip /> {a.title}
                     </button>
                   </li>
