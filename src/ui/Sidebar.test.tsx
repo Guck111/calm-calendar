@@ -270,8 +270,12 @@ describe("adding an account", () => {
   });
 
   it("while waiting the sign-in link can be copied; only how it went is announced, for two seconds after each click", async () => {
-    let copied = true;
-    await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, async () => copied]] });
+    let copied: boolean | "broken" = true;
+    const copyHandler = async () => {
+      if (copied === "broken") throw { kind: "other", message: "no bridge" };
+      return copied;
+    };
+    await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, copyHandler]] });
     fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
     const hint = "If the sign-in page did not open, paste the link into any browser.";
     const line = await screen.findByText(hint);
@@ -292,6 +296,11 @@ describe("adding an account", () => {
     expect(screen.getByText(hint)).toBeTruthy();
 
     copied = false;
+    await copy();
+    expect(announced()).toBe("Could not copy the link");
+
+    await act(async () => vi.advanceTimersByTime(2000));
+    copied = "broken";
     await copy();
     expect(announced()).toBe("Could not copy the link");
   });
@@ -357,9 +366,11 @@ describe("small parts", () => {
 
   it("the sign-in way out can stand in the middle", () => {
     const { container, rerender } = render(<SignInActions />);
-    expect((container.firstElementChild as HTMLElement).className).not.toContain("center");
+    const [row, hint] = [...container.children] as HTMLElement[];
+    expect([row.className, hint.className]).toEqual([expect.not.stringContaining("center"), expect.not.stringContaining("center")]);
     rerender(<SignInActions center />);
-    expect((container.firstElementChild as HTMLElement).className).toMatch(/row\S* \S*center/);
+    expect(row.className).toMatch(/row\S* \S*center/);
+    expect(hint.className).toMatch(/hint\S* \S*center/);
   });
 });
 

@@ -9,7 +9,6 @@ export const SignInActions = ({ center = false }: { center?: boolean }) => {
   const [reopen, copy, cancel] = useUnit([signInReopenClicked, copySignInLinkFx, signInCancelClicked]);
   const [result, setResult] = useState<{ text: string } | null>(null);
   useEffect(() => {
-    if (!result) return;
     const shown = setTimeout(() => setResult(null), 2000);
     return () => clearTimeout(shown);
   }, [result]);
