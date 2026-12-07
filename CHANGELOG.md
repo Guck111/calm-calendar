@@ -4,6 +4,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+### Changed
+
+- **Crashes of the Store version are easier to fix**: the package sent to Microsoft Store now comes with the app's debug symbols, so the crash reports Windows already sends to Microsoft show where in the code the app failed. The app itself and what it sends stay the same.
+
 ### Fixed
 
 - **Usage statistics count changes and deletions more exactly**: pressing "Save" in an event without changing anything is no longer counted as a change, since nothing goes to Google. Deleting a meeting is counted also when its copy in another of your accounts could not be deleted.

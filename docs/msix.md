@@ -9,6 +9,8 @@ npx tauri build --no-bundle          # with CALM_GOOGLE_CLIENT_ID / CALM_GOOGLE_
 
 The package goes to `src-tauri\target\msix\`. Manifest template: `src-tauri\msix\AppxManifest.xml`.
 
+Next to the `.msix` the script makes the Store upload `CalmCalendar_<version>.0_x64.msixupload`: a zip of the `.msix` and `CalmCalendar_<version>.0_x64.appxsym`, which is a zip of `calm_calendar.pdb`. With these symbols Partner Center → Health can show stack traces of crashes instead of "Uncategorized". The release profile (`src-tauri/Cargo.toml`) writes line tables into that PDB; the exe itself carries no debug info. Format: [Packaging MSIX apps → Create your app package upload file manually](https://learn.microsoft.com/en-us/windows/msix/package/packaging-uwp-apps), [App package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements).
+
 ## Local testing
 
 Turn on Developer Mode (Settings → System → For developers), then:
@@ -71,9 +73,9 @@ The kit installs the package, so it has to be signed with a certificate the mach
 
 ## Updating the Store
 
-The app is in the Store: https://apps.microsoft.com/detail/9N5HZ8P1QRMW. The identity values are set as repository variables, so every release has the Store `.msix` among its files. A new version reaches the Store by hand:
+The app is in the Store: https://apps.microsoft.com/detail/9N5HZ8P1QRMW. The identity values are set as repository variables, so every release has the Store `.msix` and `.msixupload` among its files. A new version reaches the Store by hand:
 
-1. Download `CalmCalendar_<version>.0_x64.msix` from the GitHub release.
-2. Partner Center → Calm Calendar → Start update → Packages: upload the file and save. The older package leaves the submission on Save.
+1. Download `CalmCalendar_<version>.0_x64.msixupload` from the GitHub release (releases up to 0.19.1 have only the `.msix`).
+2. Partner Center → Calm Calendar → Start update → Packages: upload the `.msixupload` (not the `.msix`: only the upload file carries the symbols) and save. The older package leaves the submission on Save.
 3. Store listings: put "What's new in this version" and any changed texts from `docs/store-listing.md` into each of the 13 languages.
 4. Submit for certification. It usually takes a few hours; after it the update is published by itself.
