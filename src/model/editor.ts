@@ -11,11 +11,13 @@ import {
   laterOccurrence,
   loadSeries,
   moveEvent,
+  onlyCopiesFailed,
   patchEvent,
   recurrenceEdited,
   respondToEvent,
   saveEditedEvent,
   savedInQuiet,
+  sendsNothing,
   withResponse,
   type CopyNotMarked,
   type ResponseStatus,
@@ -581,12 +583,13 @@ copiesNotMarked.watch((failed) => {
 // the widget will reload events
 saveFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 saveFx.done.watch(({ params }) => {
-  if (params.draft.id) track("event_changed", {});
-  else track("event_created", { via: "form" });
+  if (!params.draft.id) track("event_created", { via: "form" });
+  else if (!sendsNothing(params.draft, params.scope)) track("event_changed", {});
 });
 moveFx.done.watch(() => track("event_changed", {}));
 patchFx.done.watch(() => track("event_changed", {}));
 deleteFx.done.watch(() => track("event_deleted", {}));
+deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_deleted", {}));
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 const someCopyMayBeGone = ({ params }: { params: Change }): boolean => deletedCopies(params.draft).length > 0;
 deleteFx.fail.filter({ fn: someCopyMayBeGone }).watch(() => broadcast("events-changed", { from: "main" }));

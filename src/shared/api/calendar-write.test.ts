@@ -9,15 +9,17 @@ import {
   moveEvent,
   myResponse,
   occurrenceStart,
+  onlyCopiesFailed,
   patchEvent,
   planFollowing,
   respondToEvent,
   saveEditedEvent,
   saveEvent,
+  sendsNothing,
   withResponse,
   type RawEvent,
 } from "./calendar";
-import type { CalendarEvent, EventDraft } from "./types";
+import type { AppError, CalendarEvent, EventDraft, Scope } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
@@ -212,6 +214,30 @@ describe("saving an event", () => {
     await saveEvent({ ...opened, baseline, title: "Новое" });
     await saveEvent({ ...opened, baseline, startTime: "09:30" });
     expect(requests().map(([, , , body]) => Object.keys(body as object).sort())).toEqual([["summary"], ["end", "start"]]);
+  });
+
+  it("tells a save of an event that sends nothing to Google from one that sends something", async () => {
+    const opened = draft({ id: "e" });
+    const unchanged = { ...opened, baseline: bodyBaseline(opened) };
+    const series = master();
+    const saves: [EventDraft, Scope][] = [
+      [unchanged, "this"],
+      [unchanged, "following"],
+      [{ ...unchanged, title: "Новое" }, "this"],
+      [{ ...unchanged, originalCalendarId: PRIMARY, calendarId: calendarRef(ME, "sport") }, "this"],
+      [opened, "this"],
+      [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)) }, "this"],
+      [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)) }, "following"],
+    ];
+    const sent = [];
+    for (const [shown, scope] of saves) {
+      googleRequest.mockReset();
+      google(series);
+      await saveEvent(shown, scope);
+      sent.push(googleRequest.mock.calls.length > 0);
+    }
+    expect(sent).toEqual([false, false, true, true, true, false, true]);
+    expect(saves.map(([shown, scope]) => !sendsNothing(shown, scope))).toEqual(sent);
   });
 
   it("after a move to another calendar the event is patched in its new calendar", async () => {
@@ -641,6 +667,20 @@ describe("deleting a meeting two accounts are invited to", () => {
     await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...expired, account: WORK });
     failing({ [ME]: refused, [WORK]: { kind: "google", message: "500", status: 500 } });
     await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toMatchObject({ status: 500 });
+  });
+
+  it("tells a deletion that removed the event and failed for good only in a copy, so it will not be tried again", async () => {
+    const refused = { kind: "google", message: "403: Forbidden", status: 403 };
+    const failure = (byAccount: Record<string, unknown>) => {
+      failing(byAccount);
+      return deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this").catch((e: AppError) => e);
+    };
+    expect(onlyCopiesFailed((await failure({ [WORK]: refused })) as AppError)).toBe(true);
+    expect(onlyCopiesFailed((await failure({ [ME]: gone, [WORK]: refused })) as AppError)).toBe(true);
+    for (const notRemoved of [{ [ME]: refused, [WORK]: refused }, { [ME]: offline, [WORK]: refused }, { [ME]: refused }]) {
+      expect(onlyCopiesFailed((await failure(notRemoved)) as AppError)).toBe(false);
+    }
+    expect(onlyCopiesFailed((await failure({ [WORK]: offline })) as AppError)).toBe(false);
   });
 
   it("a failure of the app itself that does not come back is logged", async () => {
