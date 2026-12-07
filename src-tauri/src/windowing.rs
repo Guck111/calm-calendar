@@ -114,7 +114,8 @@ mod tests {
         assert!(!starts_hidden(args(&["calm.exe", "--hidden-not"]), false));
     }
 
-    /// A window by its label and what Windows says of its visibility; None: the question failed
+    /// A window by its label and what Windows says of its visibility; None: the question failed.
+    /// Only the main window may be asked
     struct Shown(&'static str, Option<bool>);
 
     impl Focused for Shown {
@@ -123,6 +124,7 @@ mod tests {
         }
 
         fn is_visible(&self) -> tauri::Result<bool> {
+            assert_eq!(self.0, MAIN, "the visibility of another window was asked");
             self.1.ok_or(tauri::Error::WindowNotFound)
         }
     }

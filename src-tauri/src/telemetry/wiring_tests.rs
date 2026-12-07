@@ -382,10 +382,13 @@ fn a_start_at_sign_in_keeps_the_main_window_hidden() {
 #[test]
 fn every_click_on_a_reminder_notification_is_queued_and_opens_the_day_of_its_event() {
     let app = FakeApp::new("notification-clicked");
-    let dentist = crate::reminders::opener(app.clone(), Some("2026-11-05".into()));
-    let all_day = crate::reminders::opener(app.clone(), None);
+    let reminder = |day: Option<&str>| -> crate::reminders::Reminder {
+        serde_json::from_value(serde_json::json!({ "key": "k", "title": "Dentist", "body": "", "at": 0, "day": day })).unwrap()
+    };
+    let dentist = crate::reminders::opener(app.clone(), &reminder(Some("2026-11-05")));
+    let without_day = crate::reminders::opener(app.clone(), &reminder(None));
     dentist();
-    all_day();
+    without_day();
     dentist();
     app.work();
     assert_eq!(app.shown_days(), [Some("2026-11-05".into()), None, Some("2026-11-05".into())]);
