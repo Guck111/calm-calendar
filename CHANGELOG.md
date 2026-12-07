@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### New
 
-- **"Copy the sign-in link"** while the app waits for you to finish signing in: if the browser did not open or opened somewhere you can't see, copy the link and paste it into any browser to go on.
+- **"Copy the sign-in link"** while the app waits for you to finish signing in: if the sign-in page did not open or opened somewhere you can't see, copy the link and paste it into any browser to go on.
 
 ### Changed
 

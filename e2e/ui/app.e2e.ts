@@ -154,7 +154,7 @@ test.describe("sign-in link", () => {
     await expect(aside.getByText(t.auth.pasteHint)).toBeVisible();
 
     await aside.getByRole("button", { name: t.auth.copyLink }).click();
-    await expect(aside.getByRole("button", { name: t.auth.linkCopied })).toBeVisible();
+    await expect(aside.getByRole("status")).toHaveText(t.auth.linkCopied);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
 
     await aside.getByRole("button", { name: t.common.cancel }).click();

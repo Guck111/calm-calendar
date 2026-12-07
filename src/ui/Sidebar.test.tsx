@@ -269,21 +269,27 @@ describe("adding an account", () => {
     expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
   });
 
-  it("while waiting the sign-in link can be copied, for a browser that did not open", async () => {
+  it("while waiting the sign-in link can be copied, and the line under the buttons says how it went", async () => {
     let copied = true;
     await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, async () => copied]] });
     fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
-    expect(await screen.findByText("Paste the link into your browser if it did not open.")).toBeTruthy();
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toBe("If the sign-in page did not open, paste the link into any browser.");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const copy = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
 
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
-    expect(screen.getByRole("button", { name: "Link copied" })).toBeTruthy();
-    await act(async () => vi.advanceTimersByTime(2000));
-    expect(screen.getByRole("button", { name: "Copy the sign-in link" })).toBeTruthy();
+    await copy();
+    expect(status.textContent).toBe("Link copied");
+    await act(async () => vi.advanceTimersByTime(1500));
+    await copy();
+    await act(async () => vi.advanceTimersByTime(1500));
+    expect(status.textContent).toBe("Link copied");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(status.textContent).toBe("If the sign-in page did not open, paste the link into any browser.");
 
     copied = false;
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
-    expect(screen.queryByRole("button", { name: "Link copied" })).toBeNull();
+    await copy();
+    expect(status.textContent).toBe("Could not copy the link");
   });
 
   it("a sign-in error and the time of the last update are shown", async () => {
