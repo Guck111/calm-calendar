@@ -14,10 +14,10 @@ export const GiveAccess = ({ account, feature }: { account: string; feature: Fea
   return (
     <div className={s.box} data-feature={feature}>
       <p className={s.text}>{t.access[feature]}</p>
-      {missing?.account === account ? (
+      {missing?.account === account && missing.feature === feature ? (
         <MissingCalendarAccess />
       ) : (
-        <button type="button" className={s.give} onClick={() => request(account)} disabled={signingIn}>
+        <button type="button" className={s.give} onClick={() => request({ account, feature })} disabled={signingIn}>
           {signingIn ? t.auth.finishInBrowser : t.access.give}
         </button>
       )}

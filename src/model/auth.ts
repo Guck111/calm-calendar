@@ -9,8 +9,8 @@ export const appStarted = createEvent();
 export const sessionLost = createEvent();
 /** Google sign-in: first account, another one, or again into an account whose sign-in expired */
 export const signInClicked = createEvent();
-/** "Give access": the same sign-in for an account that lacks an optional permission (its email) */
-export const accessRequested = createEvent<string>();
+/** "Give access": the same sign-in for an account that lacks an optional permission, from the place of that feature */
+export const accessRequested = createEvent<{ account: string; feature: Feature }>();
 /** sign out of one account; without email — of all */
 export const signOutClicked = createEvent<string | void>();
 export const clientSubmitted = createEvent<{ clientId: string; clientSecret: string }>();
@@ -78,11 +78,24 @@ export const $authError = createStore<string | null>(null)
   .on(saveClientFx.failData, (_, e) => e.message)
   .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled]);
 
-/** Google sign-in came back without the calendar permissions ticked: the account it was for ("Give access"),
- *  null for a sign-in where Google asked which account */
-export const $calendarAccessMissing = createStore<{ account: string | null } | null>(null)
-  .on(signInFx.fail, (_, { params, error }) => (error.kind === "missing_scope" ? { account: params || null } : null))
-  .reset(signInFx);
+const notSigningIn = signInFx.pending.map((pending) => !pending);
+const signInStarted = sample({ clock: signInClicked, filter: notSigningIn });
+const accessSignInStarted = sample({ clock: accessRequested, filter: notSigningIn });
+/** the feature whose "Give access" started the sign-in; null for an ordinary sign-in */
+const $accessAskedFor = createStore<Feature | null>(null)
+  .on(accessSignInStarted, (_, { feature }) => feature)
+  .reset(signInStarted);
+/** Google sign-in came back without the calendar permissions ticked: the account and the feature it was for
+ *  ("Give access"), nulls for a sign-in where Google asked which account */
+export const $calendarAccessMissing = createStore<{ account: string | null; feature: Feature | null } | null>(null).reset(
+  signInFx,
+);
+sample({
+  clock: signInFx.fail,
+  source: $accessAskedFor,
+  fn: (feature, { params, error }) => (error.kind === "missing_scope" ? { account: params || null, feature } : null),
+  target: $calendarAccessMissing,
+});
 /** the same sign-in again: to the same account, if it was for one */
 export const calendarAccessRetryClicked = createEvent();
 sample({
@@ -103,7 +116,8 @@ export const signedInAgain = sample({
 });
 
 sample({ clock: [appStarted, sessionLost, statusRetryClicked], target: fetchStatusFx });
-sample({ clock: [signInClicked, accessRequested], filter: signInFx.pending.map((p) => !p), target: signInFx });
+sample({ clock: signInStarted, target: signInFx });
+sample({ clock: accessSignInStarted, fn: ({ account }) => account, target: signInFx });
 sample({ clock: signInReopenClicked, target: reopenSignInFx });
 sample({ clock: signInCancelClicked, target: cancelSignInFx });
 /** sign-out is held: a pending deletion must reach Google first (model/undo.ts), otherwise it
