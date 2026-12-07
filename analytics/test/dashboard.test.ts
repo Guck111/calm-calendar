@@ -321,7 +321,7 @@ describe("overview", () => {
 
   it("says which installs the daily chart, the funnel and the countries count", async () => {
     const html = text(await page());
-    expect(html).toContain("Installs that sent any event on that day but turning statistics off.");
+    expect(html).toContain("Installs that sent any event that day other than turning statistics off.");
     expect(html).toContain("for the comparison with the period before, only until its end.");
     expect(html).toContain("Active installs, each by the country of its last event. The bars show the 20 largest countries, the legend counts them all.");
   });

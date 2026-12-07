@@ -463,7 +463,7 @@ const en: Texts = {
   },
   daily: {
     title: "Active installs by day",
-    note: "Installs that sent any event on that day but turning statistics off. New ones were first launched that day.",
+    note: "Installs that sent any event that day other than turning statistics off. New ones were first launched that day.",
     fresh: "New",
     returning: "Returning",
   },
