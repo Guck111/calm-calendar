@@ -60,6 +60,11 @@ fn seconds_until_check(now: i64, started: i64, last_check: Option<i64>, last_fai
     (due - now).clamp(0, DAY) as u64
 }
 
+/// GitHub could not be reached: worth asking again soon. A missing or broken latest.json waits for the next day
+fn retried_soon(e: &Error) -> bool {
+    matches!(e, Error::Network { .. })
+}
+
 fn app_error(e: tauri_plugin_updater::Error) -> Error {
     match e {
         tauri_plugin_updater::Error::Network(_) | tauri_plugin_updater::Error::Reqwest(_) => Error::network(e.to_string()),
@@ -79,12 +84,22 @@ fn mark_restart(dir: &Path) -> Result<()> {
     crate::config::write_json(dir, RESTART_MARK, &true)
 }
 
+fn has_restart_mark(dir: &Path) -> bool {
+    dir.join(RESTART_MARK).exists()
+}
+
 fn take_restart_mark(dir: &Path) -> bool {
     std::fs::remove_file(dir.join(RESTART_MARK)).is_ok()
 }
 
 /// The installer starts the new version with the arguments of the old one, `--hidden` of an autostart too:
 /// a start right after an update shows the window the person updated from
+/// The installer was about to start: the tray is gone, so a failed start leaves only a restart, and the mark shows
+/// the window of the restarted app
+fn closing(app: &AppHandle) -> bool {
+    crate::config::config_dir(app).is_ok_and(|dir| has_restart_mark(&dir))
+}
+
 pub fn restarted_after_update(app: &AppHandle) -> bool {
     crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir))
 }
@@ -143,7 +158,7 @@ fn updater(app: &AppHandle) -> Result<Updater> {
         .map_err(app_error)
 }
 
-/// false: GitHub could not be asked, try again soon
+/// false: GitHub could not be reached, try again soon
 async fn check(app: &AppHandle) -> bool {
     let found = async { updater(app)?.check().await.map_err(app_error) }.await;
     match found {
@@ -162,7 +177,7 @@ async fn check(app: &AppHandle) -> bool {
         }
         Err(e) => {
             log::warn!("update check failed: {e}");
-            false
+            !retried_soon(&e)
         }
     }
 }
@@ -175,6 +190,11 @@ pub async fn install(app: &AppHandle) -> Result<()> {
     let result = update.download_and_install(|_, _| {}, || {}).await.map_err(app_error);
     if let Err(e) = &result {
         crate::failed(app, crate::telemetry::Op::UpdateInstall, "update", e);
+        if closing(app) {
+            log::warn!("the installer did not start after the app got ready to close: restarting");
+            crate::telemetry::save_waiting(app);
+            app.restart();
+        }
     }
     result
 }
@@ -247,6 +267,22 @@ mod tests {
     #[test]
     fn a_failure_long_ago_does_not_hold_back_the_check() {
         assert_eq!(seconds_until_check(START, START, None, Some(START - 3 * DAY)), 60);
+    }
+
+    #[test]
+    fn only_a_network_failure_is_tried_again_soon() {
+        assert!(retried_soon(&Error::network("connection refused".into())));
+        assert!(!retried_soon(&app_error(tauri_plugin_updater::Error::ReleaseNotFound)));
+        assert!(!retried_soon(&Error::other("bad signature".into())));
+    }
+
+    #[test]
+    fn the_mark_tells_whether_the_app_was_already_getting_ready_to_close() {
+        let dir = temp_dir("closing");
+        assert!(!has_restart_mark(&dir));
+        mark_restart(&dir).unwrap();
+        assert!(has_restart_mark(&dir));
+        assert!(has_restart_mark(&dir));
     }
 
     #[test]
