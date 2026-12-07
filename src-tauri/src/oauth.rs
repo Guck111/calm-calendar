@@ -7,7 +7,7 @@ use crate::config::{self, Account, ClientConfig};
 use crate::error::{Error, Result};
 use crate::i18n::{self, Lang};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use rand::{Rng, distributions::Alphanumeric};
+use rand::{RngExt, distr::Alphanumeric};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -221,7 +221,7 @@ fn token_failure(status: u16, err: TokenError) -> Error {
 }
 
 fn random_string(len: usize) -> String {
-    rand::thread_rng()
+    rand::rng()
         .sample_iter(&Alphanumeric)
         .take(len)
         .map(char::from)

@@ -63,7 +63,7 @@ fn on_activated(arguments: windows::core::Result<String>, on_open: &impl Fn()) -
 }
 
 fn arguments(args: Ref<windows::core::IInspectable>) -> windows::core::Result<String> {
-    Ok(args.ok()?.cast::<ToastActivatedEventArgs>()?.Arguments()?.to_string())
+    Ok(args.ok()?.cast::<ToastActivatedEventArgs>()?.Arguments()?.to_string_lossy())
 }
 
 fn keep<T>(kept: &Mutex<VecDeque<T>>, toast: T) {
@@ -94,7 +94,7 @@ pub fn show(
     body: &str,
     action: Option<Action>,
     silent: bool,
-    on_open: impl Fn() + Send + 'static,
+    on_open: impl Fn() + Send + Sync + 'static,
 ) -> windows::core::Result<()> {
     show_as(&app_id(identifier), title, body, action, silent, on_open)
 }
@@ -105,7 +105,7 @@ fn show_as(
     body: &str,
     action: Option<Action>,
     silent: bool,
-    on_open: impl Fn() + Send + 'static,
+    on_open: impl Fn() + Send + Sync + 'static,
 ) -> windows::core::Result<()> {
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(xml(title, body, action, silent)))?;
@@ -158,15 +158,15 @@ mod tests {
         assert!(on_activated(Ok(OPEN.to_owned()), &count).is_ok());
         assert_eq!(clicks.get(), 1);
         assert!(on_activated(Ok("https://meet.google.com/abc".to_owned()), &count).is_ok());
-        assert!(on_activated(arguments(Ref::default()), &count).is_err());
+        assert!(on_activated(arguments(Ref::<windows::core::IInspectable>::default()), &count).is_err());
         assert_eq!(clicks.get(), 1);
     }
 
     #[test]
     fn a_click_without_toast_arguments_is_not_read_as_any_argument() {
-        assert!(arguments(Ref::default()).is_err());
+        assert!(arguments(Ref::<windows::core::IInspectable>::default()).is_err());
         let not_a_click: windows::core::IInspectable = XmlDocument::new().unwrap().cast().unwrap();
-        assert!(arguments(Ref::from(&not_a_click)).is_err());
+        assert!(arguments(Ref::<windows::core::IInspectable>::from(&not_a_click)).is_err());
     }
 
     #[test]
@@ -183,7 +183,7 @@ mod tests {
     fn a_notification_shown_is_kept_so_that_its_click_is_heard() {
         let app_id = HSTRING::from("calm-calendar-tests");
         let before = SHOWN.lock().unwrap().len();
-        let shown = show_as(&app_id.to_string(), "Calm Calendar: test", "Never shown", None, true, || {});
+        let shown = show_as(&app_id.to_string_lossy(), "Calm Calendar: test", "Never shown", None, true, || {});
         let _ = ToastNotificationManager::History().and_then(|history| history.ClearWithId(&app_id));
         assert_eq!(SHOWN.lock().unwrap().len() > before, shown.is_ok(), "{shown:?}");
     }
