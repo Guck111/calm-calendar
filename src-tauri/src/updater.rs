@@ -15,8 +15,11 @@ use crate::error::{Error, Result};
 
 const RELEASE_IDENTIFIER: &str = "com.arseni.calmcalendar";
 const FIRST_CHECK_AFTER_START: i64 = 60;
+const RETRY_AFTER_FAILURE: i64 = 60 * 60;
 const DAY: i64 = 24 * 60 * 60;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
 const STATE_FILE: &str = "updater.json";
+const RESTART_MARK: &str = "updated.json";
 pub const UPDATE_FOUND: &str = "update-found";
 
 /// The newer version the last check found, kept to be installed when asked
@@ -46,9 +49,14 @@ fn checks(identifier: &str, debug_build: bool, packaged: bool) -> bool {
     identifier == RELEASE_IDENTIFIER && !debug_build && !packaged
 }
 
-fn seconds_until_check(now: i64, started: i64, last_check: Option<i64>) -> u64 {
+fn enabled(identifier: &str) -> bool {
+    checks(identifier, cfg!(debug_assertions), crate::autostart::is_packaged())
+}
+
+fn seconds_until_check(now: i64, started: i64, last_check: Option<i64>, last_failure: Option<i64>) -> u64 {
     let after_start = started + FIRST_CHECK_AFTER_START;
-    let due = last_check.map_or(after_start, |last| after_start.max(last + DAY));
+    let after_check = last_check.map_or(after_start, |last| after_start.max(last + DAY));
+    let due = last_failure.map_or(after_check, |failed| after_check.max(failed + RETRY_AFTER_FAILURE));
     (due - now).clamp(0, DAY) as u64
 }
 
@@ -67,6 +75,20 @@ fn write_last_check(dir: &Path, at: i64) -> Result<()> {
     crate::config::write_json(dir, STATE_FILE, &Checked { at })
 }
 
+fn mark_restart(dir: &Path) -> Result<()> {
+    crate::config::write_json(dir, RESTART_MARK, &true)
+}
+
+fn take_restart_mark(dir: &Path) -> bool {
+    std::fs::remove_file(dir.join(RESTART_MARK)).is_ok()
+}
+
+/// The installer starts the new version with the arguments of the old one, `--hidden` of an autostart too:
+/// a start right after an update shows the window the person updated from
+pub fn restarted_after_update(app: &AppHandle) -> bool {
+    crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir))
+}
+
 fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -78,19 +100,25 @@ pub fn start(app: &AppHandle) {
     app.manage(Found::default());
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if !checks(&app.config().identifier, cfg!(debug_assertions), crate::autostart::is_packaged()) {
+        if !enabled(&app.config().identifier) {
             log::info!("update checks are off in this build");
             return;
         }
         let started = now();
         let dir = crate::config::config_dir(&app);
         let mut last_check = dir.as_deref().ok().and_then(read_last_check);
+        let mut last_failure = None;
         loop {
-            tokio::time::sleep(Duration::from_secs(seconds_until_check(now(), started, last_check))).await;
-            check(&app).await;
-            last_check = Some(now());
+            tokio::time::sleep(Duration::from_secs(seconds_until_check(now(), started, last_check, last_failure))).await;
+            let checked = check(&app).await;
+            let at = now();
+            if !checked {
+                last_failure = Some(at);
+                continue;
+            }
+            last_check = Some(at);
             if let Ok(dir) = &dir
-                && let Err(e) = write_last_check(dir, now())
+                && let Err(e) = write_last_check(dir, at)
             {
                 log::warn!("the time of the update check was not saved: {e}");
             }
@@ -98,19 +126,25 @@ pub fn start(app: &AppHandle) {
     });
 }
 
-/// The installer closes the app: the statistics waiting to be sent are saved first
+/// The installer closes the app: the statistics waiting to be sent are saved first, and the new version is told
+/// to show its window
 fn updater(app: &AppHandle) -> Result<Updater> {
     let quitting = app.clone();
     app.updater_builder()
+        .timeout(REQUEST_TIMEOUT)
         .on_before_exit(move || {
             crate::telemetry::save_waiting(&quitting);
+            if let Err(e) = crate::config::config_dir(&quitting).and_then(|dir| mark_restart(&dir)) {
+                log::warn!("the window will not show after the update: {e}");
+            }
             quitting.cleanup_before_exit();
         })
         .build()
         .map_err(app_error)
 }
 
-async fn check(app: &AppHandle) {
+/// false: GitHub could not be asked, try again soon
+async fn check(app: &AppHandle) -> bool {
     let found = async { updater(app)?.check().await.map_err(app_error) }.await;
     match found {
         Ok(Some(update)) => {
@@ -120,24 +154,29 @@ async fn check(app: &AppHandle) {
             if let Err(e) = app.emit_to(crate::desktop::MAIN, UPDATE_FOUND, version) {
                 log::warn!("the main window was not told about the update: {e}");
             }
+            true
         }
-        Ok(None) => log::info!("no update"),
-        Err(e) => log::warn!("update check failed: {e}"),
+        Ok(None) => {
+            log::info!("no update");
+            true
+        }
+        Err(e) => {
+            log::warn!("update check failed: {e}");
+            false
+        }
     }
 }
 
-/// Downloads the found version and starts its installer, which closes the app and opens the new one
+/// Downloads the found version and starts its installer, which ends this process and opens the new version
 pub async fn install(app: &AppHandle) -> Result<()> {
     let Some(update) = app.state::<Found>().get() else {
         return Err(Error::other("no update was found".into()));
     };
-    match update.download_and_install(|_, _| {}, || {}).await.map_err(app_error) {
-        Ok(()) => app.restart(),
-        Err(e) => {
-            crate::failed(app, crate::telemetry::Op::UpdateInstall, "update", &e);
-            Err(e)
-        }
+    let result = update.download_and_install(|_, _| {}, || {}).await.map_err(app_error);
+    if let Err(e) = &result {
+        crate::failed(app, crate::telemetry::Op::UpdateInstall, "update", e);
     }
+    result
 }
 
 #[cfg(test)]
@@ -172,28 +211,56 @@ mod tests {
 
     #[test]
     fn the_first_check_waits_a_minute_after_the_start() {
-        assert_eq!(seconds_until_check(START, START, None), 60);
-        assert_eq!(seconds_until_check(START + 20, START, None), 40);
-        assert_eq!(seconds_until_check(START + 90, START, None), 0);
+        assert_eq!(seconds_until_check(START, START, None, None), 60);
+        assert_eq!(seconds_until_check(START + 20, START, None, None), 40);
+        assert_eq!(seconds_until_check(START + 90, START, None, None), 0);
     }
 
     #[test]
     fn a_check_made_today_waits_until_a_day_has_passed_since_it() {
         let two_hours_ago = START - 2 * 60 * 60;
-        assert_eq!(seconds_until_check(START, START, Some(two_hours_ago)), 22 * 60 * 60);
-        assert_eq!(seconds_until_check(START + 22 * 60 * 60, START, Some(two_hours_ago)), 0);
+        assert_eq!(seconds_until_check(START, START, Some(two_hours_ago), None), 22 * 60 * 60);
+        assert_eq!(seconds_until_check(START + 22 * 60 * 60, START, Some(two_hours_ago), None), 0);
     }
 
     #[test]
     fn a_check_older_than_a_day_still_waits_the_minute_after_the_start() {
-        assert_eq!(seconds_until_check(START, START, Some(START - 3 * DAY)), 60);
-        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 30)), 60);
-        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 100)), 100);
+        assert_eq!(seconds_until_check(START, START, Some(START - 3 * DAY), None), 60);
+        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 30), None), 60);
+        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 100), None), 100);
     }
 
     #[test]
     fn a_check_dated_in_the_future_by_a_clock_moved_back_waits_no_more_than_a_day() {
-        assert_eq!(seconds_until_check(START, START, Some(START + 10 * DAY)), DAY as u64);
+        assert_eq!(seconds_until_check(START, START, Some(START + 10 * DAY), None), DAY as u64);
+    }
+
+    #[test]
+    fn a_failed_check_is_tried_again_in_an_hour_not_a_day() {
+        let failed = START + 60;
+        assert_eq!(seconds_until_check(failed, START, None, Some(failed)), 60 * 60);
+        let checked = START - DAY + 60;
+        assert_eq!(seconds_until_check(failed, START, Some(checked), Some(failed)), 60 * 60);
+        assert_eq!(seconds_until_check(failed + 60 * 60, START, Some(checked), Some(failed)), 0);
+    }
+
+    #[test]
+    fn a_failure_long_ago_does_not_hold_back_the_check() {
+        assert_eq!(seconds_until_check(START, START, None, Some(START - 3 * DAY)), 60);
+    }
+
+    #[test]
+    fn a_build_run_by_the_tests_never_asks_github() {
+        assert!(!enabled(RELEASE_IDENTIFIER));
+    }
+
+    #[test]
+    fn the_window_shows_once_after_the_installer_restarted_the_app() {
+        let dir = temp_dir("restart");
+        assert!(!take_restart_mark(&dir));
+        mark_restart(&dir).unwrap();
+        assert!(take_restart_mark(&dir));
+        assert!(!take_restart_mark(&dir));
     }
 
     #[test]
