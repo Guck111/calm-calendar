@@ -92,14 +92,14 @@ fn take_restart_mark(dir: &Path) -> bool {
     std::fs::remove_file(dir.join(RESTART_MARK)).is_ok()
 }
 
-/// The installer starts the new version with the arguments of the old one, `--hidden` of an autostart too:
-/// a start right after an update shows the window the person updated from
 /// The installer was about to start: the tray is gone, so a failed start leaves only a restart, and the mark shows
 /// the window of the restarted app
 fn closing(app: &AppHandle) -> bool {
     crate::config::config_dir(app).is_ok_and(|dir| has_restart_mark(&dir))
 }
 
+/// The installer starts the new version with the arguments of the old one, `--hidden` of an autostart too:
+/// a start right after an update shows the window the person updated from
 pub fn restarted_after_update(app: &AppHandle) -> bool {
     crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir))
 }
