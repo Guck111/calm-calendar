@@ -60,12 +60,18 @@ $package = Join-Path $out "$name.msix"
 & $makeappx.FullName pack /o /d $layout /p $package
 if ($LASTEXITCODE) { throw "makeappx exited with code $LASTEXITCODE" }
 
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 function New-Zip([string[]]$Files, [string]$Destination) {
-    Compress-Archive -Path $Files -DestinationPath "$Destination.zip" -Force
-    Move-Item "$Destination.zip" $Destination -Force
+    Remove-Item -LiteralPath $Destination -ErrorAction Ignore
+    $zip = [IO.Compression.ZipFile]::Open($Destination, 'Create')
+    try {
+        foreach ($file in $Files) {
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file, (Split-Path $file -Leaf), 'Optimal') | Out-Null
+        }
+    } finally { $zip.Dispose() }
 }
 
-# the Store upload carries the symbols, so Partner Center → Health shows stack traces of crashes
+# the Store upload carries the symbols, so that Partner Center → Health can show stack traces of crashes
 $symbols = Join-Path $out "$name.appxsym"
 $upload = Join-Path $out "$name.msixupload"
 New-Zip $pdb $symbols

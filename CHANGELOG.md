@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Changed
 
-- **Crashes of the Store version are easier to fix**: the package sent to Microsoft Store now comes with the app's debug symbols, so the crash reports Windows already sends to Microsoft show where in the code the app failed. The app itself and what it sends stay the same.
+- **Crashes of the Store version are easier to fix**: the package sent to Microsoft Store now comes with the app's debug symbols, which should help us see where in the code the app failed in the crash reports Windows already sends to Microsoft. The app itself and what it sends stay the same.
 
 ### Fixed
 
