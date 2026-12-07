@@ -129,9 +129,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Telegram channel: new versions and short tips, and you can write to us there too. Settings → Help → “Open the channel”.
-> - Usage statistics now also send the codes of failed operations and the place in the app’s code where something failed or crashed, never the text of an error. A card in the corner of the window says so once, with “OK” and “Turn off”.
-> - Turning usage statistics off sends one last message that they were turned off, and nothing after it.
+> - A click on a reminder notification opens the calendar on the day of the event, also when the window is hidden in the tray. “Join” works as before.
+> - Anonymous usage statistics count a few more actions: whether the main window was used that day, the first load of your events, whether the app starts with Windows, changed and deleted events, and clicks on reminder notifications. Nothing from your events is sent.
+> - The source code on GitHub is now under the PolyForm Shield 1.0.0 license.
 
 **Copyright and trademark info:** © 2026 Hushwhale
 
@@ -234,9 +234,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Канал в Telegram: новые версии и короткие советы, там же можно написать нам. Настройки → Помощь → «Открыть канал».
-> - Анонимная статистика использования теперь отправляет также коды неудавшихся операций и место в коде, где произошла ошибка или сбой. Текст ошибок не отправляется. Карточка в углу окна скажет об этом один раз, с кнопками «Хорошо» и «Выключить».
-> - Если выключить статистику, приложение отправит об этом одно последнее сообщение и больше ничего.
+> - Нажатие на уведомление о напоминании открывает календарь на дне события, даже когда окно свёрнуто в трей. «Подключиться» работает как раньше.
+> - Анонимная статистика использования учитывает ещё несколько действий: открывали ли главное окно в этот день, первую загрузку ваших событий, запускается ли приложение вместе с Windows, изменение и удаление событий, нажатия на уведомления о напоминаниях. Ничего из самих событий не отправляется.
+> - Исходный код на GitHub теперь распространяется по лицензии PolyForm Shield 1.0.0.
 
 ## Ukrainian (uk-ua)
 
@@ -335,9 +335,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Канал у Telegram: нові версії та короткі поради, там теж можна написати нам. Налаштування → Допомога → «Відкрити канал».
-> - Анонімна статистика використання тепер надсилає також коди невдалих операцій і місце в коді, де сталася помилка або збій. Текст помилок не надсилається. Картка в куті вікна скаже про це один раз, з кнопками «Гаразд» і «Вимкнути».
-> - Якщо вимкнути статистику, застосунок надішле про це одне останнє повідомлення і більше нічого.
+> - Натискання на сповіщення про нагадування відкриває календар на дні події, навіть коли вікно згорнуто в трей. «Приєднатися» працює як раніше.
+> - Анонімна статистика використання враховує ще кілька дій: чи відкривали головне вікно цього дня, перше завантаження ваших подій, чи запускається застосунок разом із Windows, зміну й видалення подій, натискання на сповіщення про нагадування. Нічого із самих подій не надсилається.
+> - Вихідний код на GitHub тепер поширюється за ліцензією PolyForm Shield 1.0.0.
 
 ## Belarusian (be-by)
 
@@ -436,9 +436,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Канал у Telegram: новыя версіі і кароткія парады, там таксама можна напісаць нам. Налады → Дапамога → «Адкрыць канал».
-> - Ананімная статыстыка выкарыстання цяпер адпраўляе таксама коды няўдалых аперацый і месца ў кодзе, дзе адбылася памылка або збой. Тэкст памылак не адпраўляецца. Картка ў куце акна скажа пра гэта адзін раз, з кнопкамі «Добра» і «Выключыць».
-> - Калі выключыць статыстыку, праграма адправіць пра гэта адно апошняе паведамленне і больш нічога.
+> - Націск на апавяшчэнне пра напамін адкрывае каляндар на дні падзеі, нават калі акно згорнута ў трэй. «Падключыцца» працуе як раней.
+> - Ананімная статыстыка выкарыстання ўлічвае яшчэ некалькі дзеянняў: ці адкрывалі галоўнае акно ў гэты дзень, першую загрузку вашых падзей, ці запускаецца праграма разам з Windows, змяненне і выдаленне падзей, націскі на апавяшчэнні пра напаміны. Нічога з саміх падзей не адпраўляецца.
+> - Зыходны код на GitHub цяпер распаўсюджваецца па ліцэнзіі PolyForm Shield 1.0.0.
 
 ## Spanish (es-es)
 
@@ -537,9 +537,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Canal de Telegram: nuevas versiones y consejos breves, y allí también puedes escribirnos. Ajustes → Ayuda → «Abrir el canal».
-> - Las estadísticas de uso anónimas ahora envían también los códigos de las operaciones fallidas y el punto del código donde algo falló o la app se cerró inesperadamente, nunca el texto de los errores. Una tarjeta en la esquina de la ventana lo avisa una sola vez, con «Aceptar» y «Desactivar».
-> - Al desactivar las estadísticas de uso se envía un último mensaje que lo indica, y nada más.
+> - Al hacer clic en una notificación de recordatorio, el calendario se abre en el día del evento, también con la ventana oculta en la bandeja del sistema. «Unirse» funciona como antes.
+> - Las estadísticas de uso anónimas cuentan algunas acciones más: si se usó la ventana principal ese día, la primera carga de tus eventos, si la app se inicia con Windows, los eventos cambiados y eliminados, y los clics en las notificaciones de recordatorio. No se envía nada de tus eventos.
+> - El código fuente en GitHub ahora está bajo la licencia PolyForm Shield 1.0.0.
 
 ## French (fr-fr)
 
@@ -638,9 +638,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Canal Telegram : nouvelles versions et petites astuces, et vous pouvez aussi nous y écrire. Paramètres → Aide → « Ouvrir le canal ».
-> - Les statistiques d’utilisation anonymes envoient désormais aussi les codes des opérations qui ont échoué et l’endroit du code où s’est produit un échec ou un plantage, jamais le texte des erreurs. Une carte dans le coin de la fenêtre le signale une seule fois, avec « OK » et « Désactiver ».
-> - Si vous désactivez les statistiques d’utilisation, un dernier message part pour le signaler, puis plus rien.
+> - Un clic sur une notification de rappel ouvre l’agenda au jour de l’événement, même quand la fenêtre est réduite dans la zone de notification. « Rejoindre » fonctionne comme avant.
+> - Les statistiques d’utilisation anonymes comptent quelques actions de plus : si la fenêtre principale a servi ce jour-là, le premier chargement de vos événements, si l’application démarre avec Windows, les événements modifiés et supprimés, et les clics sur les notifications de rappel. Rien de vos événements n’est envoyé.
+> - Le code source sur GitHub est désormais sous licence PolyForm Shield 1.0.0.
 
 ## Portuguese, Brazil (pt-br)
 
@@ -739,9 +739,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Canal no Telegram: novas versões e dicas rápidas, e você também pode falar conosco por lá. Configurações → Ajuda → “Abrir o canal”.
-> - As estatísticas de uso anônimas agora enviam também os códigos das operações que falharam e o ponto do código onde algo falhou ou o app foi encerrado por uma falha, nunca o texto dos erros. Um cartão no canto da janela avisa isso uma única vez, com “OK” e “Desativar”.
-> - Ao desativar as estatísticas de uso, é enviada uma última mensagem informando isso, e nada mais.
+> - Um clique em uma notificação de lembrete abre a agenda no dia do evento, mesmo com a janela na bandeja do sistema. “Participar” funciona como antes.
+> - As estatísticas de uso anônimas contam mais algumas ações: se a janela principal foi usada naquele dia, o primeiro carregamento dos seus eventos, se o app inicia com o Windows, eventos alterados e excluídos, e cliques nas notificações de lembrete. Nada dos seus eventos é enviado.
+> - O código-fonte no GitHub agora está sob a licença PolyForm Shield 1.0.0.
 
 ## German (de-de)
 
@@ -840,9 +840,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Telegram-Kanal: neue Versionen und kurze Tipps, und du kannst uns dort auch schreiben. Einstellungen → Hilfe → „Kanal öffnen“.
-> - Die anonyme Nutzungsstatistik sendet jetzt auch die Codes fehlgeschlagener Vorgänge und die Stelle im Code, an der etwas fehlgeschlagen oder abgestürzt ist, nie den Fehlertext. Eine Karte in der Ecke des Fensters sagt das einmal, mit „OK“ und „Ausschalten“.
-> - Beim Ausschalten der Nutzungsstatistik wird noch eine letzte Nachricht gesendet, die das meldet, danach nichts mehr.
+> - Ein Klick auf eine Erinnerungsbenachrichtigung öffnet den Kalender am Tag des Termins, auch wenn das Fenster im Infobereich liegt. „Beitreten“ funktioniert wie bisher.
+> - Die anonyme Nutzungsstatistik zählt ein paar Aktionen mehr: ob das Hauptfenster an dem Tag benutzt wurde, das erste Laden deiner Termine, ob die App mit Windows startet, geänderte und gelöschte Termine sowie Klicks auf Erinnerungsbenachrichtigungen. Aus deinen Terminen selbst wird nichts gesendet.
+> - Der Quellcode auf GitHub steht jetzt unter der Lizenz PolyForm Shield 1.0.0.
 
 ## Japanese (ja-jp)
 
@@ -941,9 +941,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Telegram チャンネル：新しいバージョンや使い方のヒントをお知らせします。チャンネルからメッセージを送ることもできます。「設定」→「ヘルプ」→「チャンネルを開く」から開けます。
-> - 匿名の利用統計で、失敗した処理のエラーコードと、失敗やクラッシュが起きたコード上の場所も送信するようになりました。エラーメッセージの文面は送信されません。このことはウィンドウの隅のカードで一度だけお知らせし、「OK」か「オフにする」を選べます。
-> - 利用統計をオフにすると、そのことを伝える最後のメッセージが送信され、その後は何も送信されません。
+> - リマインダーの通知をクリックすると、ウィンドウがタスクトレイにあるときでも、その予定の日でカレンダーが開きます。「参加」はこれまでどおり使えます。
+> - 匿名の利用統計で、いくつかの操作も数えるようになりました：その日にメイン ウィンドウを使ったか、予定の最初の読み込み、Windows と一緒に起動する設定か、予定の変更と削除、リマインダー通知のクリック。予定の内容は送信されません。
+> - GitHub のソースコードは PolyForm Shield 1.0.0 ライセンスになりました。
 
 ## Chinese, Simplified (zh-cn)
 
@@ -1042,9 +1042,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Telegram 频道：发布新版本和使用技巧，你也可以在那里给我们留言。设置 → 帮助 → “打开频道”。
-> - 匿名使用统计现在还会发送失败操作的错误代码，以及出错或崩溃的代码位置，从不包含错误信息的文字。窗口角落的卡片会就此提示一次，可选择“好的”或“关闭”。
-> - 关闭使用统计时，会发送最后一条消息说明此事，之后不再发送任何内容。
+> - 点击提醒通知会在活动当天打开日历，窗口隐藏在托盘中时也一样。“加入”照常使用。
+> - 匿名使用统计现在多统计几项操作：当天是否使用了主窗口、首次加载你的活动、应用是否随 Windows 启动、活动的修改和删除，以及对提醒通知的点击。不会发送活动本身的任何内容。
+> - GitHub 上的源代码现采用 PolyForm Shield 1.0.0 许可证。
 
 ## Hindi (hi-in)
 
@@ -1143,9 +1143,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Telegram चैनल: नए संस्करण और छोटे टिप्स, और आप वहाँ भी हमें लिख सकते हैं। सेटिंग → सहायता → “चैनल खोलें”।
-> - अनाम उपयोग के आँकड़े अब विफल ऑपरेशनों के कोड और कोड में वह जगह भी भेजते हैं जहाँ कुछ विफल हुआ या ऐप क्रैश हुआ। त्रुटि संदेश का टेक्स्ट कभी नहीं भेजा जाता। विंडो के कोने में एक कार्ड यह बात एक बार बताता है, “ठीक है” और “बंद करें” के साथ।
-> - उपयोग के आँकड़े बंद करने पर एक आख़िरी संदेश जाता है जो यही बताता है, और उसके बाद कुछ नहीं।
+> - रिमाइंडर की सूचना पर क्लिक करने से कैलेंडर इवेंट वाले दिन पर खुलता है, तब भी जब विंडो ट्रे में छिपी हो। “जुड़ें” पहले की तरह काम करता है।
+> - अनाम उपयोग के आँकड़े अब कुछ और क्रियाएँ गिनते हैं: उस दिन मुख्य विंडो इस्तेमाल हुई या नहीं, आपके इवेंट का पहली बार लोड होना, ऐप Windows के साथ शुरू होता है या नहीं, बदले और हटाए गए इवेंट, और रिमाइंडर की सूचनाओं पर क्लिक। आपके इवेंट की कोई जानकारी नहीं भेजी जाती।
+> - GitHub पर सोर्स कोड अब PolyForm Shield 1.0.0 लाइसेंस के तहत है।
 
 ## Arabic (ar-sa)
 
@@ -1244,9 +1244,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - قناة Telegram: إصدارات جديدة ونصائح قصيرة، ويمكنك مراسلتنا هناك أيضًا. افتح الإعدادات ثم المساعدة واختر «فتح القناة».
-> - أصبحت إحصاءات الاستخدام مجهولة الهوية ترسل أيضًا رموز العمليات التي فشلت والموضع في التعليمات البرمجية الذي حدث فيه فشل أو تعطّل، ولا تُرسل نص رسائل الخطأ أبدًا. تُخبرك بذلك بطاقة في زاوية النافذة مرة واحدة، مع «موافق» و«إيقاف».
-> - عند إيقاف إحصاءات الاستخدام تُرسَل رسالة أخيرة تُبلغ بذلك، ولا يُرسَل بعدها شيء.
+> - النقر على إشعار التذكير يفتح التقويم على يوم الحدث، حتى والنافذة مخفية في علبة النظام. ويعمل زر «انضمام» كما كان.
+> - أصبحت إحصاءات الاستخدام مجهولة الهوية تحسب بعض الإجراءات الإضافية: هل استُخدمت النافذة الرئيسية في ذلك اليوم، وأول تحميل لأحداثك، وهل يبدأ التطبيق مع Windows، والأحداث المعدّلة والمحذوفة، والنقرات على إشعارات التذكير. لا يُرسَل أي شيء من أحداثك.
+> - أصبحت الشيفرة المصدرية على GitHub مرخّصة بموجب PolyForm Shield 1.0.0.
 
 ## Bengali (bn-bd)
 
@@ -1345,9 +1345,9 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Telegram চ্যানেল: নতুন সংস্করণ ও ছোট ছোট টিপস, আর সেখানেও আমাদের লিখতে পারেন। সেটিংস → সহায়তা → “চ্যানেল খুলুন”।
-> - বেনামি ব্যবহার-পরিসংখ্যান এখন ব্যর্থ অপারেশনের কোড এবং কোডের সেই জায়গাও পাঠায় যেখানে কিছু ব্যর্থ হয়েছে বা অ্যাপ ক্র্যাশ করেছে। ত্রুটির বার্তার লেখা কখনও পাঠানো হয় না। উইন্ডোর কোণে একটি কার্ড এ কথা একবার জানায়, “ঠিক আছে” ও “বন্ধ করুন” সহ।
-> - ব্যবহার-পরিসংখ্যান বন্ধ করলে সে কথা জানিয়ে একটি শেষ বার্তা পাঠানো হয়, তারপর আর কিছু নয়।
+> - রিমাইন্ডারের বিজ্ঞপ্তিতে ক্লিক করলে ক্যালেন্ডার ইভেন্টের দিনে খোলে, উইন্ডো ট্রেতে লুকানো থাকলেও। “যোগ দিন” আগের মতোই কাজ করে।
+> - বেনামি ব্যবহার-পরিসংখ্যান এখন আরও কয়েকটি কাজ গোনে: সেদিন মূল উইন্ডো ব্যবহার হয়েছে কি না, আপনার ইভেন্ট প্রথমবার লোড হওয়া, অ্যাপ Windows-এর সঙ্গে চালু হয় কি না, বদলানো ও মুছে ফেলা ইভেন্ট, আর রিমাইন্ডারের বিজ্ঞপ্তিতে ক্লিক। আপনার ইভেন্টের কোনো কিছুই পাঠানো হয় না।
+> - GitHub-এ সোর্স কোড এখন PolyForm Shield 1.0.0 লাইসেন্সের অধীনে।
 
 ## Screenshots
 
