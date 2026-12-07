@@ -56,10 +56,8 @@ pub(super) struct State {
     /// the UTC day (days since 1970) of the last app_started: it is sent once a day
     #[serde(default)]
     started_day: Option<i64>,
-    /// the UTC day of the last window_opened: it is sent once a day
     #[serde(default)]
     opened_day: Option<i64>,
-    /// calendar_loaded went: it is sent once an install
     #[serde(default)]
     calendar_loaded: bool,
     #[serde(default)]
@@ -223,8 +221,6 @@ impl State {
         fresh_day(&mut self.started_day, now_ms)
     }
 
-    /// Whether an event goes now: the main window opened goes once a UTC day, the first load of the calendar once
-    /// an install, any other every time
     pub(super) fn first_of(&mut self, name: &str, now_ms: i64) -> bool {
         match name {
             "window_opened" => fresh_day(&mut self.opened_day, now_ms),
@@ -327,7 +323,6 @@ impl State {
     }
 }
 
-/// true when now is on another UTC day than the one kept, which becomes the kept day
 fn fresh_day(kept: &mut Option<i64>, now_ms: i64) -> bool {
     let day = now_ms.div_euclid(DAY_MS);
     kept.replace(day) != Some(day)
@@ -1081,7 +1076,6 @@ mod tests {
         let (mut again, _) = load(&dir).unwrap();
         assert!(!again.first_of("window_opened", midnight + 60_000));
         assert!(again.first_of("window_opened", midnight + DAY_MS));
-        // the start of a day is a day of its own
         assert!(again.starts_day(midnight + DAY_MS));
     }
 

@@ -42,7 +42,6 @@ pub struct Reminder {
     pub start: i64,
     #[serde(default)]
     pub end: i64,
-    /// the day of the event ("2026-11-05"): a click on the notification opens it in the main window
     #[serde(default)]
     pub day: Option<String>,
     /// video meeting service: Google Meet, Zoom…
@@ -295,9 +294,8 @@ fn notification_failed(app: &AppHandle, e: &crate::error::Error) {
     crate::failed(app, crate::telemetry::Op::NotificationShow, "notification", e);
 }
 
-/// A click on a reminder notification opens the main window on the day of its event
 #[cfg(windows)]
-fn notification_opened(app: &AppHandle, day: Option<String>) {
+pub(crate) fn notification_opened(app: &impl crate::desktop::MainWindow, day: Option<String>) {
     crate::telemetry::record(app, crate::telemetry::Fact::NotificationOpened);
     crate::desktop::show_main(app, day);
 }

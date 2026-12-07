@@ -32,7 +32,6 @@ export type Reminder = {
   /** event start and end: the reminder window, when it opens instead of the notification, counts down to the start */
   start: number;
   end: number;
-  /** the day of the event ("2026-11-05"): a click on the notification opens it in the main window */
   day: string;
   /** remind even while Windows keeps notifications quiet: then the reminder window opens */
   remindInQuiet?: boolean;

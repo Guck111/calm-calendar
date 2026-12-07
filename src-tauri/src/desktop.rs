@@ -30,16 +30,32 @@ fn window<R: Runtime>(app: &AppHandle<R>, label: &str) -> Option<WebviewWindow<R
     app.get_webview_window(label)
 }
 
-/// Shows the main window; if a date is passed, opens that day
-pub fn show_main(app: &AppHandle, date: Option<String>) {
-    crate::telemetry::record(app, crate::telemetry::Fact::WindowOpened);
-    if let Some(w) = window(app, MAIN) {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
+pub(crate) trait MainWindow: crate::telemetry::Host {
+    fn reveal_main(&self, date: Option<String>);
+}
+
+impl MainWindow for AppHandle {
+    fn reveal_main(&self, date: Option<String>) {
+        if let Some(w) = window(self, MAIN) {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+        if let Some(date) = date {
+            let _ = self.emit_to(MAIN, "open-date", OpenDate { date });
+        }
     }
-    if let Some(date) = date {
-        let _ = app.emit_to(MAIN, "open-date", OpenDate { date });
+}
+
+/// Shows the main window; if a date is passed, opens that day
+pub(crate) fn show_main(app: &impl MainWindow, date: Option<String>) {
+    crate::telemetry::record(app, crate::telemetry::Fact::WindowOpened);
+    app.reveal_main(date);
+}
+
+pub(crate) fn show_at_start(app: &impl MainWindow, at_sign_in: bool) {
+    if !at_sign_in {
+        show_main(app, None);
     }
 }
 
@@ -345,12 +361,9 @@ fn mark_config_windows(app: &AppHandle) {
     }
 }
 
-/// at_sign_in: Windows started the app at sign-in, the main window stays hidden
 pub fn setup(app: &AppHandle, at_sign_in: bool) -> tauri::Result<()> {
     mark_config_windows(app);
-    if !at_sign_in {
-        show_main(app, None);
-    }
+    show_at_start(app, at_sign_in);
     let widget = config::load_widget(app);
     apply_widget(app, widget);
     // development build only: `CALM_DEMO_AGENDA=1 npx tauri dev` opens the agenda right away,

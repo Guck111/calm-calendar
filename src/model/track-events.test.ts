@@ -158,11 +158,17 @@ describe("usage statistics: the first load of the calendar", () => {
     expect(track.mock.calls).toEqual([["calendar_loaded", {}]]);
   });
 
-  it("waits for a load with calendars in which every one of them answered", async () => {
-    const scope = loading({ failed: ["Work"], lost: false });
+  it("waits for a load in which at least one calendar answered", async () => {
+    const scope = loading({ failed: ["Me"], lost: false });
     await load(scope);
     await load(loading({ failed: [], lost: true }));
     await load(loading({ failed: [], lost: false }), []);
     expect(track).not.toHaveBeenCalled();
+  });
+
+  it("counts a load in which one calendar keeps failing while another answered", async () => {
+    const work = { id: "me@example.com\u0000work", name: "Work" } as Calendar;
+    await load(loading({ failed: ["Work"], lost: false }), [...calendars, work]);
+    expect(track.mock.calls).toEqual([["calendar_loaded", {}]]);
   });
 });

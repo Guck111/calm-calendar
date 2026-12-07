@@ -11,6 +11,7 @@ struct Fake {
     worker: Mutex<mpsc::Receiver<Message>>,
     widget_shown: AtomicBool,
     autostart_on: AtomicBool,
+    shown_days: Mutex<Vec<Option<String>>>,
     switch_saved: Mutex<Option<bool>>,
     switch_refused: AtomicBool,
 }
@@ -49,6 +50,12 @@ impl Host for FakeApp {
     }
 }
 
+impl crate::desktop::MainWindow for FakeApp {
+    fn reveal_main(&self, date: Option<String>) {
+        self.0.shown_days.lock().unwrap().push(date);
+    }
+}
+
 impl FakeApp {
     /// A released build with statistics on and the notice answered; name keeps its folder apart from other tests
     pub(crate) fn new(name: &str) -> Self {
@@ -60,7 +67,6 @@ impl FakeApp {
         Self::built(name, false, false)
     }
 
-    /// A released build that Windows started at sign-in
     pub(crate) fn started_at_sign_in(name: &str) -> Self {
         Self::built(name, true, true)
     }
@@ -92,6 +98,7 @@ impl FakeApp {
             worker: Mutex::new(worker),
             widget_shown: AtomicBool::new(false),
             autostart_on: AtomicBool::new(false),
+            shown_days: Mutex::new(Vec::new()),
             switch_saved: Mutex::new(None),
             switch_refused: AtomicBool::new(false),
         }))
@@ -151,6 +158,10 @@ impl FakeApp {
 
     pub(crate) fn turn_autostart_on(&self) {
         self.0.autostart_on.store(true, Ordering::Relaxed);
+    }
+
+    pub(crate) fn shown_days(&self) -> Vec<Option<String>> {
+        self.0.shown_days.lock().unwrap().clone()
     }
 
     pub(crate) fn switch_saved(&self) -> Option<bool> {

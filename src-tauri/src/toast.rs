@@ -1,8 +1,7 @@
 //! Windows notification of a reminder. The Tauri notification plugin can't do buttons that open a link
 //! or turn the notification sound off, so we build the notification ourselves. A "Join" button with
 //! activationType="protocol" opens the link via Windows: it works from the Notification Center too,
-//! and when the app is already closed. A click on the notification itself is heard while the app runs: it opens the
-//! main window.
+//! and when the app is already closed.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -11,10 +10,8 @@ use windows::Data::Xml::Dom::XmlDocument;
 use windows::Foundation::TypedEventHandler;
 use windows::UI::Notifications::{ToastActivatedEventArgs, ToastNotification, ToastNotificationManager};
 
-/// What a click on the notification itself hands back: its launch argument
 const OPEN: &str = "open";
 
-/// The notifications shown last, kept so that a click on one still waiting in the Notification Center is heard
 const KEPT: usize = 32;
 static SHOWN: Mutex<VecDeque<ToastNotification>> = Mutex::new(VecDeque::new());
 
@@ -53,7 +50,6 @@ pub fn xml(title: &str, body: &str, action: Option<Action>, silent: bool) -> Str
     )
 }
 
-/// The click was on the notification itself, not on its button
 fn opened(arguments: &str) -> bool {
     arguments == OPEN
 }
@@ -84,7 +80,6 @@ fn app_id_for(identifier: &str, exe_dir: Option<&str>) -> String {
     if dev { POWERSHELL_APP_ID.to_owned() } else { identifier.to_owned() }
 }
 
-/// on_open: called when the notification itself is clicked while the app runs
 pub fn show(
     identifier: &str,
     title: &str,
@@ -149,7 +144,6 @@ mod tests {
     #[test]
     fn only_a_click_on_the_notification_itself_opens_the_app() {
         assert!(opened(OPEN));
-        // the Join button opens its link through Windows and never says so; should it, it is not a click on the body
         assert!(!opened("https://meet.google.com/abc"));
         assert!(!opened(""));
     }
@@ -183,12 +177,10 @@ mod tests {
         .unwrap();
     }
 
-    /// Shows a real notification and waits a minute for a click on it: `cargo test toast::tests::hears_a_click -- --ignored`
     #[test]
     #[ignore]
     fn hears_a_click() {
         let (clicked, heard) = std::sync::mpsc::channel();
-        // a test runs from target\debug\deps, which Windows knows under no app id of its own
         show_as(POWERSHELL_APP_ID, "Calm Calendar: click me", "Not on Join", Some(("Join", "https://calmcalendar.co.uk/")), true, move || {
             let _ = clicked.send(());
         })

@@ -118,7 +118,6 @@ pub(crate) trait Host: Clone + Send + Sync + 'static {
     /// the code of the interface language
     fn lang(&self) -> &'static str;
     fn widget_shown(&self) -> bool;
-    /// the app starts at Windows sign-in
     fn autostart_on(&self) -> bool;
     /// writes the switch in Settings
     fn save_switch(&self, on: bool) -> Result<()>;
@@ -163,7 +162,6 @@ pub(crate) struct Telemetry {
     dir: Option<PathBuf>,
     /// a build that sends at all, worked out once at start
     sends: bool,
-    /// Windows started this run at sign-in
     at_sign_in: bool,
     /// the switch in Settings and state.terms_seen, read without waiting
     switch_on: AtomicBool,
@@ -260,9 +258,7 @@ pub(crate) enum Fact<'a> {
     SignInFailed(&'a Error),
     WidgetChanged,
     AlertShown,
-    /// the main window was shown: from the tray, a hotkey, the widget, a second launch or a start by hand
     WindowOpened,
-    /// a reminder notification itself was clicked (its "Join" button opens the link through Windows, unheard)
     NotificationOpened,
     Failed(Op, &'a Error),
     GoogleFailed { method: &'a str, path: &'a str, error: &'a Error },
@@ -453,8 +449,7 @@ fn send_now(telemetry: &Telemetry) {
 }
 
 /// Puts an event into the queue. Does nothing in a development build, with the switch off (checked under the lock that
-/// turning it off takes, so nothing slips into the cleared queue), for an event that is not on the list, or for one
-/// that goes once a day or once an install and already went
+/// turning it off takes, so nothing slips into the cleared queue), or for an event that is not on the list
 fn track(host: &impl Host, telemetry: &Telemetry, name: &str, props: &[(&str, &str)], at: i64) {
     let Some(props) = clean(name, props) else {
         log::warn!("statistics: no such event: {name}");
@@ -588,7 +583,6 @@ fn save_soon(host: &impl Host, telemetry: &Telemetry) {
     });
 }
 
-/// What app_started says: whether autostart is on and whether Windows started this run at sign-in
 fn start_props(autostart_on: bool, at_sign_in: bool) -> [(&'static str, &'static str); 2] {
     [
         ("autostart", if autostart_on { "on" } else { "off" }),
@@ -622,7 +616,7 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
 }
 
 /// first_run: the app has never been started on this computer; asked before anything is written
-/// to the settings folder. at_sign_in: Windows started this run at sign-in
+/// to the settings folder
 pub(crate) fn setup(app: &AppHandle, first_run: bool, at_sign_in: bool) {
     let dir = config::config_dir(app).ok();
     let loaded = match &dir {

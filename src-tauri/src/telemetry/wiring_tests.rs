@@ -324,13 +324,38 @@ fn a_window_opened_while_counting_went_off_leaves_the_day_to_a_later_opening() {
 }
 
 #[test]
-fn every_click_on_a_reminder_notification_is_queued_and_opens_the_window_of_the_day_once() {
-    let app = FakeApp::new("notification-clicked");
-    for _ in 0..2 {
-        record(&app, Fact::NotificationOpened);
-        record(&app, Fact::WindowOpened);
-    }
+fn showing_the_main_window_opens_the_day_asked_for_and_counts_the_opening_once_a_day() {
+    let app = FakeApp::new("show-main");
+    crate::desktop::show_main(&app, Some("2026-11-05".into()));
+    crate::desktop::show_main(&app, None);
     app.work();
+    assert_eq!(app.shown_days(), [Some("2026-11-05".into()), None]);
+    assert_eq!(app.queued(), ["window_opened"]);
+}
+
+#[test]
+fn a_start_at_sign_in_keeps_the_main_window_hidden_and_is_no_opening() {
+    let hidden = FakeApp::started_at_sign_in("start-hidden");
+    crate::desktop::show_at_start(&hidden, true);
+    hidden.work();
+    assert!(hidden.shown_days().is_empty());
+    assert!(hidden.queued().is_empty());
+
+    let by_hand = FakeApp::new("start-shown");
+    crate::desktop::show_at_start(&by_hand, false);
+    by_hand.work();
+    assert_eq!(by_hand.shown_days(), [None]);
+    assert_eq!(by_hand.queued(), ["window_opened"]);
+}
+
+#[cfg(windows)]
+#[test]
+fn every_click_on_a_reminder_notification_is_queued_and_opens_the_day_of_its_event() {
+    let app = FakeApp::new("notification-clicked");
+    crate::reminders::notification_opened(&app, Some("2026-11-05".into()));
+    crate::reminders::notification_opened(&app, Some("2026-11-06".into()));
+    app.work();
+    assert_eq!(app.shown_days(), [Some("2026-11-05".into()), Some("2026-11-06".into())]);
     assert_eq!(app.queued(), ["notification_clicked", "window_opened", "notification_clicked"]);
     assert_eq!(queued_event(&app, "notification_clicked").props["action"], "open");
 }

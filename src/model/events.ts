@@ -143,13 +143,12 @@ sample({
 
 sample({ clock: eventsLoaded, filter: (r) => r.lost, target: sessionLost });
 
-// the statistics keep the first load of an install; the window sends it once a run
 const $loadCounted = createStore(false);
 const firstLoad = sample({
   clock: fetchEventsFx.done,
   source: $loadCounted,
   filter: (counted, { params, result }) =>
-    !counted && params.calendars.length > 0 && result.failed.length === 0 && !result.lost,
+    !counted && result.failed.length < params.calendars.length && !result.lost,
 });
 $loadCounted.on(firstLoad, () => true);
 firstLoad.watch(() => track("calendar_loaded", {}));
