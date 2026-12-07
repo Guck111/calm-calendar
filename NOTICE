@@ -1,0 +1,14 @@
+Calm Calendar
+Copyright 2026 Arseni
+
+The source code is licensed under the PolyForm Shield License 1.0.0, see LICENSE.
+
+That license covers the code only. It grants no rights to the name "Calm Calendar"
+or to the app's icon and screenshots: all rights to them are reserved. These are:
+
+- the icon: assets/icon.png, public/icon.png, the files in src-tauri/icons/, and
+  site/icon.png, site/icon-512.png, site/apple-touch-icon.png, site/favicon-32.png,
+  site/favicon.ico;
+- the screenshots: the files in docs/store/ and site/screenshot-*.png.
+
+A copy or a fork has to use its own name and icon.
