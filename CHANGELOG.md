@@ -4,6 +4,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+### New
+
+- **"Copy the sign-in link"** while the app waits for you to finish signing in: if the sign-in page did not open or opened somewhere you can't see, copy the link and paste it into any browser to go on.
+
 ### Changed
 
 - **Crashes of the Store version are easier to fix**: the package sent to Microsoft Store now comes with the app's debug symbols, which should help us see where in the code the app failed in the crash reports Windows already sends to Microsoft. The app itself and what it sends stay the same.

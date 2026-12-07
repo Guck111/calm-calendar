@@ -1,6 +1,7 @@
 import { createEffect, createEvent, createStore, sample } from "effector";
 import * as bridge from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
+import { copyText } from "../shared/lib/clipboard";
 import type { Account, AppError, AuthStatus, Feature } from "../shared/api/types";
 
 export const appStarted = createEvent();
@@ -23,6 +24,10 @@ export const signInReopenClicked = createEvent();
 /** changed mind about signing in: Rust stops waiting for the browser, signInFx rejects with kind "cancelled" */
 export const signInCancelClicked = createEvent();
 export const reopenSignInFx = createEffect<void, void, AppError>(() => bridge.reopenSignIn());
+export const copySignInLinkFx = createEffect<void, boolean, AppError>(async () => {
+  const url = await bridge.signInUrl();
+  return url !== null && copyText(url);
+});
 export const cancelSignInFx = createEffect<void, void, AppError>(() => bridge.cancelSignIn());
 export const signOutFx = createEffect<string | void, void, AppError>((account) => bridge.signOut(account || undefined));
 export const saveClientFx = createEffect<{ clientId: string; clientSecret: string }, void, AppError>(

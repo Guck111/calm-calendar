@@ -620,8 +620,11 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
     case "sign_in_reopen":
       mockControl.reopened += 1;
       return null;
+    case "sign_in_url":
+      return cancelSignIn && "https://accounts.google.com/o/oauth2/v2/auth?client_id=mock&state=mock";
     case "sign_in_cancel":
       cancelSignIn?.();
+      cancelSignIn = null;
       return null;
     case "sign_in": {
       if (mockControl.signIn === "hang")

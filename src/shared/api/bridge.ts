@@ -50,6 +50,7 @@ const MOCKED = new Set([
   "auth_status",
   "sign_in",
   "sign_in_reopen",
+  "sign_in_url",
   "sign_in_cancel",
   "sign_out",
   "save_client_config",
@@ -106,6 +107,7 @@ export const saveClientConfig = (clientId: string, clientSecret: string): Promis
  *  hint — sign in to this account again, to give it one more permission */
 export const signIn = (hint?: string): Promise<string> => call<string>("sign_in", hint ? { hint } : {});
 export const reopenSignIn = (): Promise<void> => call("sign_in_reopen");
+export const signInUrl = (): Promise<string | null> => call<string | null>("sign_in_url");
 export const cancelSignIn = (): Promise<void> => call("sign_in_cancel");
 
 /** Sign out of one account, without account — of all. Saved responses are erased too */

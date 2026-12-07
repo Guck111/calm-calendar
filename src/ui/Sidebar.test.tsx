@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, signInCancelClicked, signInFx, signInReopenClicked, signOutClicked } from "../model/auth";
+import { $authError, copySignInLinkFx, signInCancelClicked, signInFx, signInReopenClicked, signOutClicked } from "../model/auth";
 import { $calendarsWithVisibility } from "../model/calendars";
 import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
@@ -269,6 +269,42 @@ describe("adding an account", () => {
     expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
   });
 
+  it("while waiting the sign-in link can be copied; only how it went is announced, for two seconds after each click", async () => {
+    let copied: boolean | "broken" = true;
+    const copyHandler = async () => {
+      if (copied === "broken") throw { kind: "other", message: "no bridge" };
+      return copied;
+    };
+    await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, copyHandler]] });
+    fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
+    const hint = "If the sign-in page did not open, paste the link into any browser.";
+    const line = await screen.findByText(hint);
+    const announced = () => line.querySelector("[aria-live=polite]")?.textContent;
+    expect(announced()).toBe("");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const copy = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
+
+    await copy();
+    expect(announced()).toBe("Link copied");
+    expect(screen.queryByText(hint)).toBeNull();
+    await act(async () => vi.advanceTimersByTime(1500));
+    await copy();
+    await act(async () => vi.advanceTimersByTime(1500));
+    expect(announced()).toBe("Link copied");
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(announced()).toBe("");
+    expect(screen.getByText(hint)).toBeTruthy();
+
+    copied = false;
+    await copy();
+    expect(announced()).toBe("Could not copy the link");
+
+    await act(async () => vi.advanceTimersByTime(2000));
+    copied = "broken";
+    await copy();
+    expect(announced()).toBe("Could not copy the link");
+  });
+
   it("a sign-in error and the time of the last update are shown", async () => {
     // the events loaded with the panel's scope are the last update: now
     await show({ values: [[$authError, "Sign-in timed out"]] });
@@ -330,9 +366,11 @@ describe("small parts", () => {
 
   it("the sign-in way out can stand in the middle", () => {
     const { container, rerender } = render(<SignInActions />);
-    expect((container.firstElementChild as HTMLElement).className).not.toContain("center");
+    const [row, hint] = [...container.children] as HTMLElement[];
+    expect([row.className, hint.className]).toEqual([expect.not.stringContaining("center"), expect.not.stringContaining("center")]);
     rerender(<SignInActions center />);
-    expect((container.firstElementChild as HTMLElement).className).toMatch(/row\S* \S*center/);
+    expect(row.className).toMatch(/row\S* \S*center/);
+    expect(hint.className).toMatch(/hint\S* \S*center/);
   });
 });
 
