@@ -65,6 +65,11 @@ fn failed(app: &AppHandle, e: &crate::error::Error) {
     crate::failed(app, crate::telemetry::Op::Autostart, "autostart", e);
 }
 
+/// The process runs from an MSIX package: the Store's, or one registered by hand
+pub fn is_packaged() -> bool {
+    packaged::is_packaged()
+}
+
 /// The packaged app was started by Windows at user sign-in
 pub fn launched_at_startup() -> bool {
     packaged::launched_at_startup()

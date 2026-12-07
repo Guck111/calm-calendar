@@ -67,5 +67,15 @@
         "type": "downloadBootstrapper"
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/Guck111/calm-calendar/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE2MTlENTAxNEY0MDA3MTIKUldRU0IwQlBBZFVaRmxadEttaWZHeXEwcjMwUDdVVkMrcVZyQXVXQWV4bytzdExxUG1ZS0JxaWYK",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

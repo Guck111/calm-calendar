@@ -403,6 +403,14 @@ export const en: Dict = {
     off: "Turn off",
     keep: "OK",
   },
+  update: {
+    title: (v: string) => `Version ${v} is out`,
+    text: "The app will close for a few seconds and reopen with the new version.",
+    install: "Update and restart",
+    installing: "Updating…",
+    later: "Later",
+    failed: "Couldn't update. Try again later.",
+  },
   rating: {
     title: "Enjoying Calm Calendar?",
     text: "A rating in Microsoft Store helps other people find the app. It takes a few seconds.",

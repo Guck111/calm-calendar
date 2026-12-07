@@ -53,10 +53,11 @@ vi.mock("../ui/UndoToast", () => ({ UndoToast: () => "UndoToast" }));
 vi.mock("../ui/TaskDragLayer", () => ({ TaskDragLayer: () => "TaskDragLayer" }));
 vi.mock("../ui/Welcome", () => ({ Welcome: () => "Welcome" }));
 vi.mock("../ui/RateCard", () => ({ RateCard: () => "RateCard" }));
+vi.mock("../ui/UpdateCard", () => ({ UpdateCard: () => "UpdateCard" }));
 vi.mock("../ui/CommandMenu", () => ({ CommandMenu: () => "CommandMenu" }));
 vi.mock("../ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
 
-const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "CommandMenu", "Shortcuts"];
+const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "UpdateCard", "CommandMenu", "Shortcuts"];
 
 beforeEach(() => {
   setLang("en");

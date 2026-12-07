@@ -34,6 +34,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
       "event_move", "free_busy", "task_lists", "tasks_list", "task_create", "task_update", "task_delete", "task_move", "file_share",
       "file_update", "google_other", "drive_upload", "reminder_sound", "sound_choose", "settings_save", "credential_store",
       "browser_open", "logs_open", "feed_fetch", "hotkey_register", "autostart", "notification_show",
+      "update_install",
     ],
     kind: [
       "not_configured", "denied", "timeout", "missing_scope", "no_access", "file_too_large", "unsupported_file", "google",

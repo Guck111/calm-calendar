@@ -139,6 +139,7 @@
         <h2 id="data-storage">数据的存储位置</h2>
         <p>对你的 Google 数据的所有处理都在你的电脑上进行。Calm Calendar 通过加密的 HTTPS 连接直接与 Google 的服务器（<code>accounts.google.com</code>、<code>oauth2.googleapis.com</code>、<code>www.googleapis.com</code>）通信。你的 Google 数据不会发送给我们或任何其他第三方。应用发送给我们的只有下一节所述的匿名使用统计。</p>
         <p>如果你通过链接添加日历订阅（设置 → 日历订阅），应用还会直接从你输入的地址下载该 .ics 文件；该网站会看到一个来自你电脑的普通下载请求。点击活动的地点会在浏览器中打开 Google 地图并搜索该地点。</p>
+        <p>如果你是从 GitHub 安装的应用（.exe 或 .msi 安装程序），应用每天会向 GitHub（<code>github.com</code> 及其文件存储 <code>release-assets.githubusercontent.com</code>）查询一次最新版本号；GitHub 只会看到一个来自你电脑的普通下载请求，其中不含任何关于你或你日历的信息。只有在你选择更新时，才会从 GitHub 下载新版本。Microsoft Store 版本从不进行这项查询，它由 Store 负责更新。</p>
         <p>你为活动添加的附件会从你的电脑直接传到你的 Google 云端硬盘。应用不保留任何副本。</p>
         <p>应用会在你的电脑上保存以下内容：</p>
         <ul>
@@ -149,6 +150,7 @@
           <li><strong>已授予的权限。</strong>每个账号授予了哪些可选权限，以便应用知道显示哪些功能。</li>
           <li><strong>日历订阅。</strong>你添加的链接以及每个日历最近一次下载的副本，用于离线显示。删除订阅时会同时删除其副本。</li>
           <li><strong>设置</strong>，例如主题、语言、小组件位置以及显示哪些日历。</li>
+          <li><strong>检查更新。</strong> 仅限从 GitHub 安装的版本：上次检查新版本的时间，保存在应用设置文件夹中的 <code>updater.json</code> 文件里；以及你用“稍后”推迟的版本，保存在应用的本地存储中。</li>
           <li><strong>使用统计文件。</strong>随机生成的安装标识符和等待发送的事件（见下一节），保存在应用设置文件夹中的 <code>telemetry.json</code> 文件里。应用崩溃后，相应的事件会在同一文件夹的 <code>telemetry-crash.json</code> 文件中等待，直到下次启动。</li>
           <li><strong>日志文件。</strong>位于 <code>%LOCALAPPDATA%\com.arseni.calmcalendar\logs</code> 的技术日志会记录应用启动、登录、退出登录和错误，以便排查问题。其中不包含活动标题或说明，也不包含令牌；电子邮件地址会缩写为首字母加域名（<code>a***@gmail.com</code>）。最多保留五个 1&nbsp;MB 的文件，更早的会被自动删除。日志不会自行离开你的电脑：只有当你把它附在发给技术支持的电子邮件中时（设置 → “打开日志文件夹”），我们才会看到。</li>
         </ul>

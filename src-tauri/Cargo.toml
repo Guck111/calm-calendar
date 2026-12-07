@@ -45,6 +45,7 @@ getrandom = "0.4"
 hmac = "0.13"
 # the sign-in token is stored in the system password store
 keyring = "4"
+tauri-plugin-updater = "2"
 
 [target.'cfg(windows)'.dependencies]
 # rounded corners and no border for the widget window (DWM)

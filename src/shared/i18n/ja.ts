@@ -392,6 +392,14 @@ export const ja: Dict = {
     off: "オフにする",
     keep: "OK",
   },
+  update: {
+    title: (v: string) => `バージョン ${v} が公開されました`,
+    text: "アプリが数秒間閉じ、更新された状態で再び開きます。",
+    install: "更新して再起動",
+    installing: "更新しています…",
+    later: "後で",
+    failed: "更新できませんでした。しばらくしてからもう一度お試しください。",
+  },
   rating: {
     title: "Calm Calendar はいかがですか？",
     text: "Microsoft Store での評価は、ほかの人がこのアプリを見つける助けになります。数秒で終わります。",

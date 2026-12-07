@@ -34,14 +34,17 @@ jobs:
       - run: npm ci
       - run: npm test
 
-      # the OAuth client can be baked into the build via repository secrets; without them the app asks for it on start
+      # the OAuth client can be baked into the build via repository secrets; without them the app asks for it on start.
+      # tauri.release.conf.json signs the installers for the updater of the GitHub builds: the build fails without the key
       - name: Build installers
-        run: npm run tauri build
+        run: npm run tauri build -- --config src-tauri/tauri.release.conf.json
         env:
           CALM_GOOGLE_CLIENT_ID: ${{ secrets.CALM_GOOGLE_CLIENT_ID }}
           CALM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALM_GOOGLE_CLIENT_SECRET }}
           # signs the batches of anonymous usage statistics; without it the build sends none
           CALM_STATS_KEY: ${{ secrets.CALM_STATS_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       # the source maps of the windows' scripts stay out of the app (vite.config.ts) and are kept with each version:
       # scripts/crash-source.mjs turns the positions of a window crash from the statistics into lines of src
@@ -83,6 +86,11 @@ jobs:
         shell: bash
         run: node scripts/release-notes.mjs "${{ github.ref_name }}" > release-notes.md
 
+      # what the installed GitHub builds ask for once a day: the version, its notes and the signed installer of each kind
+      - if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: node scripts/updater-manifest.mjs "${{ github.ref_name }}" release-notes.md > latest.json
+
       # for a tag, create a GitHub release with the installers and the source maps of that version
       - if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
@@ -94,3 +102,4 @@ jobs:
             src-tauri/target/msix/*.msix
             src-tauri/target/msix/*.msixupload
             calm-calendar-sourcemaps-*.zip
+            latest.json
