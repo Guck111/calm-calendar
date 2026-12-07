@@ -77,24 +77,21 @@ impl FakeApp {
         std::fs::create_dir_all(&dir).unwrap();
         let (mailbox, worker) = mpsc::channel(MAILBOX);
         Self(Arc::new(Fake {
-            telemetry: Telemetry {
-                state: Mutex::new(State::new().unwrap()),
+            telemetry: Telemetry::new(
+                Start {
+                    state: State::new().unwrap(),
+                    dir: Some(dir),
+                    sends,
+                    at_sign_in,
+                    switch_on: true,
+                    lang: "en",
+                    http: None,
+                    version: "1.2.3".to_owned(),
+                    os: "10.0.26100".to_owned(),
+                    pkg: "store",
+                },
                 mailbox,
-                send_now: Notify::new(),
-                save_timer: SaveTimer::default(),
-                lang: Mutex::new("en"),
-                dir: Some(dir),
-                sends,
-                launch: Mutex::new(Some(launch_of(at_sign_in))),
-                switch_on: AtomicBool::new(true),
-                off_not_saved: AtomicBool::new(false),
-                terms_seen: AtomicU32::new(TERMS),
-                worker_gone: AtomicBool::new(false),
-                http: None,
-                version: "1.2.3".to_owned(),
-                os: "10.0.26100".to_owned(),
-                pkg: "store",
-            },
+            ),
             worker: Mutex::new(worker),
             widget_shown: AtomicBool::new(false),
             autostart_on: AtomicBool::new(false),

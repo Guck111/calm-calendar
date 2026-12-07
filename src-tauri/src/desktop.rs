@@ -47,6 +47,16 @@ impl MainWindow for AppHandle {
     }
 }
 
+impl<R: Runtime> windowing::Focused for tauri::Window<R> {
+    fn label(&self) -> &str {
+        tauri::Window::label(self)
+    }
+
+    fn is_visible(&self) -> tauri::Result<bool> {
+        tauri::Window::is_visible(self)
+    }
+}
+
 /// Shows the main window; if a date is passed, opens that day
 pub(crate) fn show_main(app: &impl MainWindow, date: Option<String>) {
     app.reveal_main(date);
