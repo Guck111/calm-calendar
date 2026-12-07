@@ -14,10 +14,16 @@ export const MissingCalendarAccess = () => {
   const title = useId();
   const box = useRef<HTMLElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    box.current?.scrollIntoView({ block: "nearest" });
-    retryButton.current?.focus({ preventScroll: true });
-  }, []);
+  useEffect(
+    () => {
+      // Stryker disable next-line OptionalChaining: the effect runs after mount, when the ref is always set
+      box.current?.scrollIntoView({ block: "nearest" });
+      // Stryker disable next-line OptionalChaining: the effect runs after mount, when the ref is always set
+      retryButton.current?.focus({ preventScroll: true });
+    },
+    // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+    [],
+  );
   return (
     <section ref={box} className={s.box} aria-labelledby={title}>
       <h2 id={title} className={s.title}>
@@ -25,10 +31,10 @@ export const MissingCalendarAccess = () => {
       </h2>
       <p className={s.text}>{t.calendarAccess.text}</p>
       <div className={s.scheme} aria-hidden>
-        {["wide", "short"].map((line) => (
-          <div key={line} className={s.row}>
+        {[0, 1].map((row) => (
+          <div key={row} className={s.row}>
             <CalendarDays size={14} />
-            <span className={`${s.line} ${s[line]}`} />
+            <span className={s.line} />
             <span className={s.tick}>
               <Check size={10} />
             </span>

@@ -22,6 +22,7 @@
     "src/ui/FindTime.tsx",
     "src/ui/FreeSlots.tsx",
     "src/ui/GiveAccess.tsx",
+    "src/ui/MissingCalendarAccess.tsx",
     "src/ui/MonthView.tsx",
     "src/ui/QuickAdd.tsx",
     "src/ui/RateCard.tsx",

@@ -40,16 +40,13 @@
 }
 
 .line {
+  flex: 1;
   height: 6px;
   border-radius: 3px;
   background: var(--border-strong);
 }
 
-.wide {
-  flex: 1;
-}
-
-.short {
+.row:last-child .line {
   flex: 0 0 55%;
   margin-inline-end: auto;
 }
