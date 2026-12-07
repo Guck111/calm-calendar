@@ -26,11 +26,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # the patterns of the free-form statistics props, the same as on the server
 regex = "1"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "form", "rustls"] }
 tokio = { version = "1", features = ["net", "io-util", "time", "sync", "macros", "rt"] }
-sha2 = "0.10"
-base64 = "0.22"
-rand = "0.8"
+sha2 = "0.11"
+base64 = "0.23"
+rand = "0.10"
 url = "2"
 thiserror = "2"
 tauri-plugin-log = "2"
@@ -42,25 +42,25 @@ tauri-plugin-dialog = "2"
 uuid = "1"
 getrandom = "0.4"
 # the signature of a batch of usage statistics
-hmac = "0.12"
+hmac = "0.13"
 
 # The sign-in token is stored in the system password store
 [target.'cfg(windows)'.dependencies]
-keyring = { version = "3", features = ["windows-native"] }
+keyring = "4"
 # rounded corners and no border for the widget window (DWM)
-windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_LibraryLoader"] }
+windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_LibraryLoader"] }
 # autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog
 # the Windows version for the anonymous usage statistics
-windows-version = "0.1"
+windows-version = "0.101"
 # Media_*, Storage_Streams, Win32_Media_Audio: the reminder sound (sound.rs)
-windows = { version = "0.62", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Win32_Media_Audio"] }
+windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Win32_Media_Audio"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-keyring = { version = "3", features = ["apple-native"] }
+keyring = "4"
 
 # No system store on Linux for now (development only)
 [target.'cfg(all(not(windows), not(target_os = "macos")))'.dependencies]
-keyring = { version = "3" }
+keyring = "4"
 
 [profile.release]
 codegen-units = 1
@@ -78,4 +78,4 @@ debug = "none"
 proptest = "1"
 
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
