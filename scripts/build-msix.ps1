@@ -1,7 +1,7 @@
 ﻿# Packs the built calm-calendar.exe into MSIX.
 #
 #   npx tauri build --no-bundle
-#   .\scripts\build-msix.ps1                 # package .msix for upload to Partner Center
+#   .\scripts\build-msix.ps1                 # package .msix, and .msixupload (.msix + symbols) for Partner Center
 #   .\scripts\build-msix.ps1 -Register       # install from the folder without signing (needs Developer Mode)
 #
 # For the Store, Identity values come from Partner Center → Product identity.
@@ -18,7 +18,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $tauri = Join-Path $root 'src-tauri'
 $exe = Join-Path $tauri 'target\release\calm-calendar.exe'
+$pdb = Join-Path $tauri 'target\release\calm_calendar.pdb'
 if (-not (Test-Path $exe)) { throw "No $exe. First run: npx tauri build --no-bundle" }
+if (-not $Register -and -not (Test-Path $pdb)) { throw "No $pdb next to the exe: the release profile must keep debug info" }
 
 # MSIX version has four numbers; for the Store the last one must be 0
 $semver = (Get-Content (Join-Path $tauri 'tauri.conf.json') -Raw | ConvertFrom-Json).version
@@ -53,7 +55,25 @@ $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\ma
     Sort-Object FullName -Descending | Select-Object -First 1
 if (-not $makeappx) { throw 'No makeappx.exe: install the Windows SDK' }
 
-$package = Join-Path $out "CalmCalendar_${version}_x64.msix"
+$name = "CalmCalendar_${version}_x64"
+$package = Join-Path $out "$name.msix"
 & $makeappx.FullName pack /o /d $layout /p $package
 if ($LASTEXITCODE) { throw "makeappx exited with code $LASTEXITCODE" }
-Get-Item $package | Select-Object FullName, Length
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+function New-Zip([string[]]$Files, [string]$Destination) {
+    Remove-Item -LiteralPath $Destination -ErrorAction Ignore
+    $zip = [IO.Compression.ZipFile]::Open($Destination, 'Create')
+    try {
+        foreach ($file in $Files) {
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file, (Split-Path $file -Leaf), 'Optimal') | Out-Null
+        }
+    } finally { $zip.Dispose() }
+}
+
+# the Store upload carries the symbols, so that Partner Center → Health can show stack traces of crashes
+$symbols = Join-Path $out "$name.appxsym"
+$upload = Join-Path $out "$name.msixupload"
+New-Zip $pdb $symbols
+New-Zip $package, $symbols $upload
+Get-Item $package, $upload | Select-Object FullName, Length
