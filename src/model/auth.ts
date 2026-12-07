@@ -87,9 +87,10 @@ const $accessAskedFor = createStore<Feature | null>(null)
   .reset(signInStarted);
 /** Google sign-in came back without the calendar permissions ticked: the account and the feature it was for
  *  ("Give access"), nulls for a sign-in where Google asked which account */
-export const $calendarAccessMissing = createStore<{ account: string | null; feature: Feature | null } | null>(null).reset(
+export const $calendarAccessMissing = createStore<{ account: string | null; feature: Feature | null } | null>(null).reset([
   signInFx,
-);
+  signOutFx.done,
+]);
 sample({
   clock: signInFx.fail,
   source: $accessAskedFor,

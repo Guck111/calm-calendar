@@ -26,7 +26,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # the patterns of the free-form statistics props, the same as on the server
 regex = "1"
-reqwest = { version = "0.13", default-features = false, features = ["json", "query", "form", "rustls"] }
+# system-proxy: the proxy set in Windows settings, as in the browser (tests/system_proxy.rs)
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "form", "rustls", "system-proxy"] }
 tokio = { version = "1", features = ["net", "io-util", "time", "sync", "macros", "rt"] }
 sha2 = "0.11"
 base64 = "0.23"
@@ -70,6 +71,10 @@ debug = "none"
 
 [dev-dependencies]
 proptest = "1"
+# a mock app for the updater plugin: the update it finds
+tauri = { version = "2.13", features = ["tray-icon", "test"] }
 
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "0.101", features = ["Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+# the proxy of tests/system_proxy.rs, in a copy of the registry
+windows-registry = "0.6"

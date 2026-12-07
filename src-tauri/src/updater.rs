@@ -10,6 +10,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt};
+use tauri_plugin_window_state::AppHandleExt;
 
 use crate::error::{Error, Result};
 
@@ -141,8 +142,8 @@ pub fn start(app: &AppHandle) {
     });
 }
 
-/// The installer closes the app: the statistics waiting to be sent are saved first, and the new version is told
-/// to show its window
+/// The installer closes the app without the exit event: the statistics waiting to be sent and the places of the
+/// windows are saved first, and the new version is told to show its window
 fn updater(app: &AppHandle) -> Result<Updater> {
     let quitting = app.clone();
     app.updater_builder()
@@ -152,10 +153,19 @@ fn updater(app: &AppHandle) -> Result<Updater> {
             if let Err(e) = crate::config::config_dir(&quitting).and_then(|dir| mark_restart(&dir)) {
                 log::warn!("the window will not show after the update: {e}");
             }
+            if let Err(e) = quitting.save_window_state(crate::SAVED_WINDOW_STATE) {
+                log::warn!("the places of the windows were not saved before the update: {e}");
+            }
             quitting.cleanup_before_exit();
         })
         .build()
         .map_err(app_error)
+}
+
+/// The updater's timeout covers only the check: a download stuck halfway would keep the button busy until a restart
+fn with_download_timeout(mut update: Update) -> Update {
+    update.timeout = Some(REQUEST_TIMEOUT);
+    update
 }
 
 /// false: GitHub could not be reached, try again soon
@@ -187,7 +197,7 @@ pub async fn install(app: &AppHandle) -> Result<()> {
     let Some(update) = app.state::<Found>().get() else {
         return Err(Error::other("no update was found".into()));
     };
-    let result = update.download_and_install(|_, _| {}, || {}).await.map_err(app_error);
+    let result = with_download_timeout(update).download_and_install(|_, _| {}, || {}).await.map_err(app_error);
     if let Err(e) = &result {
         crate::failed(app, crate::telemetry::Op::UpdateInstall, "update", e);
         if closing(app) {
@@ -316,6 +326,21 @@ mod tests {
     fn any_other_failure_of_the_updater_counts_as_other() {
         let e = app_error(tauri_plugin_updater::Error::EmptyEndpoints);
         assert_eq!(e.kind(), "other");
+    }
+
+    fn found_update() -> Update {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+        context.config_mut().plugins.0.insert("updater".into(), config["plugins"]["updater"].clone());
+        let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
+        let release = serde_json::json!({ "version": "99.0.0", "url": "https://example.invalid/setup.exe", "signature": "" });
+        app.updater().unwrap().restore_update(release).unwrap().unwrap()
+    }
+
+    #[test]
+    fn the_download_of_an_update_gives_up_after_ten_minutes_like_the_check() {
+        assert_eq!(found_update().timeout, None);
+        assert_eq!(with_download_timeout(found_update()).timeout, Some(Duration::from_secs(600)));
     }
 
     #[test]
