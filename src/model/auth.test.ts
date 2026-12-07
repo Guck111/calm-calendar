@@ -4,11 +4,13 @@ import type { Account, AuthStatus } from "../shared/api/types";
 import {
   $activeAccounts,
   $authError,
+  $calendarAccessMissing,
   $needsClient,
   $signedIn,
   $status,
   $statusError,
   accessRequested,
+  calendarAccessRetryClicked,
   cancelSignInFx,
   fetchStatusFx,
   hasFeature,
@@ -106,6 +108,69 @@ describe("sign-in state", () => {
 
   it("if sign-in expired everywhere, show the sign-in screen", async () => {
     expect(await run("build", [{ ...me, signedIn: false }])).toMatchObject({ signedIn: false, active: [] });
+  });
+});
+
+describe("calendar access not ticked on the Google page", () => {
+  const missingScope = { kind: "missing_scope", message: "Calendar access was not granted" };
+
+  const signInFailingOnce = (error: object) => {
+    const hints: unknown[] = [];
+    const scope = fork({
+      handlers: [
+        [signInFx, async (hint: unknown) => {
+          hints.push(hint);
+          if (hints.length === 1) throw error;
+          return "me@gmail.com";
+        }],
+        [fetchStatusFx, () => null],
+      ],
+    });
+    return { scope, hints };
+  };
+
+  it("is told apart from other sign-in errors by its kind", async () => {
+    const missing = signInFailingOnce(missingScope);
+    await allSettled(signInClicked, { scope: missing.scope });
+    expect(missing.scope.getState($calendarAccessMissing)).toBe(true);
+
+    const timeout = signInFailingOnce({ kind: "timeout", message: "Calendar access was not granted" });
+    await allSettled(signInClicked, { scope: timeout.scope });
+    expect(timeout.scope.getState($calendarAccessMissing)).toBe(false);
+    await allSettled(calendarAccessRetryClicked, { scope: timeout.scope });
+    expect(timeout.hints).toHaveLength(1);
+  });
+
+  it("'Try again' starts the same sign-in, with the account it was for, and the screen goes away", async () => {
+    const { scope, hints } = signInFailingOnce(missingScope);
+    await allSettled(accessRequested, { scope, params: "me@gmail.com" });
+    await allSettled(calendarAccessRetryClicked, { scope });
+    expect(hints).toEqual(["me@gmail.com", "me@gmail.com"]);
+    expect(scope.getState($calendarAccessMissing)).toBe(false);
+  });
+
+  it("'Try again' after an ordinary sign-in lets Google ask which account again", async () => {
+    const { scope, hints } = signInFailingOnce(missingScope);
+    await allSettled(signInClicked, { scope });
+    await allSettled(calendarAccessRetryClicked, { scope });
+    expect(hints).toEqual([undefined, undefined]);
+  });
+
+  it("a later sign-in that fails for another reason replaces the screen with that error", async () => {
+    const hints: unknown[] = [];
+    const scope = fork({
+      handlers: [
+        [signInFx, async (hint: unknown) => {
+          hints.push(hint);
+          throw hints.length === 1 ? missingScope : { kind: "timeout", message: "Sign-in timed out" };
+        }],
+        [fetchStatusFx, () => null],
+      ],
+    });
+    await allSettled(signInClicked, { scope });
+    await allSettled(calendarAccessRetryClicked, { scope });
+    expect(scope.getState($calendarAccessMissing)).toBe(false);
+    expect(scope.getState($authError)).toBe("Sign-in timed out");
   });
 });
 

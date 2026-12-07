@@ -524,14 +524,15 @@ const google = (
 };
 
 /** For autotests: window.calmMock.outage = "network" | "503" — Google doesn't respond, null — responds again */
-/** outage — network or Google failure; signIn "hang" — the browser never came back from sign-in (wait until cancel);
+/** outage — network or Google failure; signIn "hang" — the browser never came back from sign-in (wait until cancel),
+ *  "missing_scope" — the next sign-in comes back without the calendar boxes ticked;
  *  reopened — how many times the sign-in page was opened again */
 /** slow — Google response delay, ms (to check the "Loading…" state) */
 /** upload — what "Upload from computer" does: a file by default, "cancel" — the dialog was closed,
  *  "too_large" — the file is over the limit; uploaded, shared, trashed — what happened to Drive files */
 const mockControl: {
   outage: "network" | "503" | null;
-  signIn: "hang" | null;
+  signIn: "hang" | "missing_scope" | null;
   reopened: number;
   slow: number;
   upload: "cancel" | "too_large" | null;
@@ -631,6 +632,10 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
         return new Promise((_, reject) => {
           cancelSignIn = () => reject({ kind: "cancelled", message: "Sign-in cancelled" });
         });
+      if (mockControl.signIn === "missing_scope") {
+        mockControl.signIn = null;
+        throw { kind: "missing_scope", message: "Calendar access was not granted" };
+      }
       // sign in to the first of two accounts that isn't added yet; with a hint — to that account again
       const next = (args.hint as string | undefined) ?? [ME, WORK].find((a) => !accounts.includes(a)) ?? ME;
       accounts = [...new Set([...accounts, next])];

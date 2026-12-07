@@ -213,6 +213,11 @@ export const ar: Dict = {
     freebusy: "لمعرفة متى يكون المدعوّون مشغولين، اسمح بالتحقق من التوفر في تقويم Google.",
     give: "منح الوصول",
   },
+  calendarAccess: {
+    title: "لم يُمنح الوصول إلى التقويم",
+    text: "بدون إذنَي التقويم كليهما لا يمكن عرض أحداثك ولا تعديلها. حدّد مربعَي التقويم في صفحة Google.",
+    retry: "حاول مرة أخرى",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "المهام",

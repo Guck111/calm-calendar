@@ -78,6 +78,20 @@ export const $authError = createStore<string | null>(null)
   .on(saveClientFx.failData, (_, e) => e.message)
   .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled]);
 
+/** Google sign-in came back without the calendar permissions ticked: the account hint of that sign-in, to start it again */
+const $calendarAccessRetry = createStore<{ hint: string | void } | null>(null)
+  .on(signInFx.fail, (_, { params, error }) => (error.kind === "missing_scope" ? { hint: params } : null))
+  .reset(signInFx);
+export const $calendarAccessMissing = $calendarAccessRetry.map(Boolean);
+export const calendarAccessRetryClicked = createEvent();
+sample({
+  clock: calendarAccessRetryClicked,
+  source: $calendarAccessRetry,
+  filter: $calendarAccessMissing,
+  fn: (retry) => retry?.hint,
+  target: signInFx,
+});
+
 export const $signingIn = signInFx.pending;
 
 /** sign-in into an account that already counted as signed in: the set of accounts stays the same, the sign-in is new */

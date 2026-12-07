@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { useEffect, useRef, useState } from "react";
-import { $accounts, $authError, $signingIn, signInClicked, signOutClicked } from "../model/auth";
+import { $accounts, $authError, $calendarAccessMissing, $signingIn, signInClicked, signOutClicked } from "../model/auth";
 import type { Calendar } from "../shared/api/types";
 import { $calendarsWithVisibility, $writableCalendars, calendarToggled } from "../model/calendars";
 import { createClicked, draftOpened } from "../model/editor";
@@ -11,6 +11,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { TaskPanel } from "./TaskPanel";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { SignInActions } from "./SignInActions";
+import { MissingCalendarAccess } from "./MissingCalendarAccess";
 import { $cursor, $range, $today, $view, dateSelected } from "../model/view";
 import { $weekNumbers } from "../model/display";
 import { $lastSynced, syncedText } from "../model/sync";
@@ -199,11 +200,17 @@ const CalendarList = () => {
 };
 
 const AddAccount = () => {
-  const [signIn, signingIn, error, synced] = useUnit([signInClicked, $signingIn, $authError, $lastSynced]);
+  const [signIn, signingIn, error, accessMissing, synced] = useUnit([
+    signInClicked,
+    $signingIn,
+    $authError,
+    $calendarAccessMissing,
+    $lastSynced,
+  ]);
   return (
     <div className={s.account}>
       {synced !== null && <p className={s.synced}>{syncedText(synced)}</p>}
-      {error && <p className={s.error}>{error}</p>}
+      {accessMissing ? <MissingCalendarAccess /> : error && <p className={s.error}>{error}</p>}
       <button type="button" className={s.add} onClick={() => signIn()} disabled={signingIn}>
         <Plus size={12} /> {signingIn ? t.auth.finishInBrowser : t.accounts.add}
       </button>

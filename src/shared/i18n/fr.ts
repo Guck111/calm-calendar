@@ -196,6 +196,11 @@ export const fr: Dict = {
     freebusy: "Pour voir quand les invités sont occupés, autorisez la consultation des disponibilités dans Google Agenda.",
     give: "Autoriser l’accès",
   },
+  calendarAccess: {
+    title: "Pas d’accès à l’agenda",
+    text: "Sans les deux autorisations de l’agenda, vos événements ne peuvent être ni affichés ni modifiés. Cochez les deux cases de l’agenda sur la page Google.",
+    retry: "Réessayer",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "Tâches",

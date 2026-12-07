@@ -202,6 +202,11 @@ export const pt: Dict = {
     freebusy: "Para ver quando os convidados estão ocupados, permita consultar a disponibilidade no Google Agenda.",
     give: "Dar acesso",
   },
+  calendarAccess: {
+    title: "Sem acesso à agenda",
+    text: "Sem as duas permissões da agenda, não é possível mostrar nem alterar seus eventos. Marque as duas caixas da agenda na página do Google.",
+    retry: "Tentar de novo",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "Tarefas",

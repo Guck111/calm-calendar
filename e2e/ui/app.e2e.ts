@@ -162,6 +162,32 @@ test.describe("sign-in link", () => {
   });
 });
 
+test.describe("calendar access not ticked", () => {
+  test.use({ viewport: { width: 1440, height: 640 } });
+
+  test("sign-in without the calendar boxes shows what to tick, and Try again signs in", async ({ page, t }) => {
+    await openApp(page);
+    const aside = page.locator("aside");
+    const work = aside.getByRole("group", { name: "work@example.com" });
+    await work.getByRole("button", { name: t.sidebar.signOut, exact: true }).click();
+    await work.getByRole("button", { name: t.accounts.confirmSignOut }).click();
+    await expect(work).toHaveCount(0);
+    await page.evaluate(() => {
+      (globalThis as unknown as { calmMock: { signIn: string } }).calmMock.signIn = "missing_scope";
+    });
+    await aside.getByRole("button", { name: t.accounts.add }).click();
+    const screen = aside.getByRole("region", { name: t.calendarAccess.title });
+    await expect(screen).toContainText(t.calendarAccess.text);
+    await expect(aside.getByText(t.errors.missingScope)).toHaveCount(0);
+    // the panel is taller than the window: the screen scrolls into view down to its button
+    await expect(screen.getByRole("button", { name: t.calendarAccess.retry })).toBeInViewport({ ratio: 1 });
+
+    await screen.getByRole("button", { name: t.calendarAccess.retry }).click();
+    await expect(work).toBeVisible();
+    await expect(screen).toHaveCount(0);
+  });
+});
+
 test.describe("window error screen", () => {
   test("the main window offers to restart instead of a blank page", async ({ page, t }) => {
     await page.goto("/?crash=1");
