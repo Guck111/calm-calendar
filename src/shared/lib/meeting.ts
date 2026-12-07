@@ -57,10 +57,21 @@ export const findMeeting = (e: MeetingSource): Meeting | undefined => {
 /** A Google Meet call opens in the account the event comes from, not in the browser's first signed-in Google account.
  *  The account is named by its email: its number depends on the order of sign-ins */
 export const inAccount = (meeting: Meeting | undefined, account: string): Meeting | undefined => {
-  if (!meeting || meeting.provider !== "Google Meet" || !URL.canParse(meeting.url)) return meeting;
-  const url = new URL(meeting.url);
+  if (meeting?.provider !== "Google Meet") return meeting;
+  const url = URL.parse(meeting.url);
+  return url ? { ...meeting, url: withAuthUser(url, account) } : meeting;
+};
+
+const DRIVE_HOSTS = new Set(["docs.google.com", "drive.google.com"]);
+
+export const fileInAccount = (fileUrl: string, account: string): string => {
+  const url = URL.parse(fileUrl);
+  return url && DRIVE_HOSTS.has(url.hostname) ? withAuthUser(url, account) : fileUrl;
+};
+
+const withAuthUser = (url: URL, account: string): string => {
   url.searchParams.set("authuser", account);
-  return { ...meeting, url: url.toString() };
+  return url.toString();
 };
 
 /** The "Join" button is shown in advance: 15 minutes before the start and until the meeting ends */

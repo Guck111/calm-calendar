@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMeeting, inAccount, isJoinable, shortPlace } from "./meeting";
+import { fileInAccount, findMeeting, inAccount, isJoinable, shortPlace } from "./meeting";
 
 describe("findMeeting", () => {
   it("takes the video entry point of conferenceData first", () => {
@@ -104,5 +104,28 @@ describe("a Google Meet link in the event's account", () => {
     expect(inAccount(zoom, "me@gmail.com")).toEqual(zoom);
     expect(inAccount(meet("https://"), "me@gmail.com")).toEqual(meet("https://"));
     expect(inAccount(undefined, "me@gmail.com")).toBeUndefined();
+  });
+});
+
+describe("a Google Drive attachment in the event's account", () => {
+  it("a Docs or Drive file opens in the account named by its email", () => {
+    expect(fileInAccount("https://docs.google.com/document/d/1AbC/edit", "work@company.com")).toBe(
+      "https://docs.google.com/document/d/1AbC/edit?authuser=work%40company.com",
+    );
+    expect(fileInAccount("https://drive.google.com/file/d/f2/view?usp=drive_web", "me@gmail.com")).toBe(
+      "https://drive.google.com/file/d/f2/view?usp=drive_web&authuser=me%40gmail.com",
+    );
+  });
+
+  it("replaces the account the link already named", () => {
+    expect(fileInAccount("https://docs.google.com/spreadsheets/d/s1/edit?authuser=1", "me@gmail.com")).toBe(
+      "https://docs.google.com/spreadsheets/d/s1/edit?authuser=me%40gmail.com",
+    );
+  });
+
+  it("leaves a file of another service, and an address that is not a link, as they are", () => {
+    expect(fileInAccount("https://www.dropbox.com/s/abc/plan.pdf", "me@gmail.com")).toBe("https://www.dropbox.com/s/abc/plan.pdf");
+    expect(fileInAccount("https://docs.google.com.evil.example/d/1", "me@gmail.com")).toBe("https://docs.google.com.evil.example/d/1");
+    expect(fileInAccount("drive/1", "me@gmail.com")).toBe("drive/1");
   });
 });

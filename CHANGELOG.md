@@ -11,6 +11,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
+- **Google Drive attachments open in the event's account**: with several Google accounts signed in to the browser, a Docs, Sheets, Slides or Drive file attached to an event now opens in the account the event comes from, like "Join" for Google Meet, instead of the browser's first account.
 - **Usage statistics count changes and deletions more exactly**: pressing "Save" in an event without changing anything is no longer counted as a change, since nothing goes to Google. Deleting a meeting is counted also when its copy in another of your accounts could not be deleted.
 
 ## 0.19.1 — 2026-12-07
