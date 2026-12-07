@@ -149,6 +149,8 @@ describe("usage statistics: a deleted event", () => {
   });
 
   it("counts a deletion left from the last run once, when it reaches Google after the sign-in", async () => {
+    const me = { email: "me@example.com", signedIn: true, features: [] };
+    let accounts = [me];
     const leftover = { draft: { ...draft, id: "e1", calendarId: "me@example.com\u0000primary" }, scope: "this" as const };
     const scope = fork({
       values: [
@@ -158,10 +160,11 @@ describe("usage statistics: a deleted event", () => {
       handlers: [
         [deleteFx, async () => {}],
         [persistDeleteFx, () => undefined],
-        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts })],
       ],
     });
     await allSettled(fetchStatusFx, { scope });
+    accounts = [me, { email: "work@example.com", signedIn: true, features: [] }];
     await allSettled(fetchStatusFx, { scope });
     expect(deleted()).toEqual([["event_deleted", {}]]);
   });
