@@ -58,8 +58,8 @@ fn arguments(args: Ref<windows::core::IInspectable>) -> windows::core::Result<St
     Ok(args.ok()?.cast::<ToastActivatedEventArgs>()?.Arguments()?.to_string())
 }
 
-fn keep(toast: ToastNotification) {
-    if let Ok(mut shown) = SHOWN.lock() {
+fn keep<T>(kept: &Mutex<VecDeque<T>>, toast: T) {
+    if let Ok(mut shown) = kept.lock() {
         shown.push_back(toast);
         while shown.len() > KEPT {
             shown.pop_front();
@@ -109,7 +109,7 @@ fn show_as(
         Ok(())
     }))?;
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)?;
-    keep(toast);
+    keep(&SHOWN, toast);
     Ok(())
 }
 
@@ -146,6 +146,31 @@ mod tests {
         assert!(opened(OPEN));
         assert!(!opened("https://meet.google.com/abc"));
         assert!(!opened(""));
+    }
+
+    #[test]
+    fn a_click_without_toast_arguments_is_not_read_as_any_argument() {
+        assert!(arguments(Ref::default()).is_err());
+        let not_a_click: windows::core::IInspectable = XmlDocument::new().unwrap().cast().unwrap();
+        assert!(arguments(Ref::from(&not_a_click)).is_err());
+    }
+
+    #[test]
+    fn keeps_the_last_notifications_shown_and_lets_older_ones_go() {
+        let shown = Mutex::new(VecDeque::new());
+        for toast in 1..=KEPT + 2 {
+            keep(&shown, toast);
+        }
+        let kept: Vec<usize> = shown.into_inner().unwrap().into();
+        assert_eq!(kept, (3..=KEPT + 2).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_notification_shown_is_kept_so_that_its_click_is_heard() {
+        let before = SHOWN.lock().unwrap().len();
+        if show_as("calm-calendar-tests", "Calm Calendar: test", "Never shown", None, true, || {}).is_ok() {
+            assert_eq!(SHOWN.lock().unwrap().len(), before + 1);
+        }
     }
 
     #[test]
