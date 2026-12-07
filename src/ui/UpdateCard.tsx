@@ -27,11 +27,14 @@ export const UpdateCard = () => {
     updateInstallClicked,
     updateLater,
   ]);
-  useEffect(() => {
-    wanted();
-    return subscribe<string>("update-found", found);
+  useEffect(
+    () => {
+      wanted();
+      return subscribe<string>("update-found", found);
+    },
     // Stryker disable next-line ArrayDeclaration: useUnit gives the same functions on every render, so the effect runs once either way
-  }, [wanted, found]);
+    [wanted, found],
+  );
   if (version === null) return null;
   return (
     <aside className={s.card} aria-labelledby="update-title">
