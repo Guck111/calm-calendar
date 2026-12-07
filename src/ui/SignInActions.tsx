@@ -27,8 +27,9 @@ export const SignInActions = ({ center = false }: { center?: boolean }) => {
           {t.common.cancel}
         </button>
       </div>
-      <p className={center ? `${s.hint} ${s.center}` : s.hint} role="status">
-        {result?.text ?? t.auth.pasteHint}
+      <p className={center ? `${s.hint} ${s.center}` : s.hint}>
+        <span aria-live="polite">{result?.text}</span>
+        {!result && t.auth.pasteHint}
       </p>
     </>
   );

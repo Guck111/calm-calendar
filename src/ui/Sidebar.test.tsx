@@ -269,27 +269,31 @@ describe("adding an account", () => {
     expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
   });
 
-  it("while waiting the sign-in link can be copied, and the line under the buttons says how it went", async () => {
+  it("while waiting the sign-in link can be copied; only how it went is announced, for two seconds after each click", async () => {
     let copied = true;
     await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, async () => copied]] });
     fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
-    const status = await screen.findByRole("status");
-    expect(status.textContent).toBe("If the sign-in page did not open, paste the link into any browser.");
+    const hint = "If the sign-in page did not open, paste the link into any browser.";
+    const line = await screen.findByText(hint);
+    const announced = () => line.querySelector("[aria-live=polite]")?.textContent;
+    expect(announced()).toBe("");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const copy = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
 
     await copy();
-    expect(status.textContent).toBe("Link copied");
+    expect(announced()).toBe("Link copied");
+    expect(screen.queryByText(hint)).toBeNull();
     await act(async () => vi.advanceTimersByTime(1500));
     await copy();
     await act(async () => vi.advanceTimersByTime(1500));
-    expect(status.textContent).toBe("Link copied");
+    expect(announced()).toBe("Link copied");
     await act(async () => vi.advanceTimersByTime(500));
-    expect(status.textContent).toBe("If the sign-in page did not open, paste the link into any browser.");
+    expect(announced()).toBe("");
+    expect(screen.getByText(hint)).toBeTruthy();
 
     copied = false;
     await copy();
-    expect(status.textContent).toBe("Could not copy the link");
+    expect(announced()).toBe("Could not copy the link");
   });
 
   it("a sign-in error and the time of the last update are shown", async () => {
