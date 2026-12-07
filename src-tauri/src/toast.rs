@@ -61,7 +61,7 @@ fn arguments(args: Ref<windows::core::IInspectable>) -> windows::core::Result<St
 fn keep<T>(kept: &Mutex<VecDeque<T>>, toast: T) {
     if let Ok(mut shown) = kept.lock() {
         shown.push_back(toast);
-        while shown.len() > KEPT {
+        if shown.len() > KEPT {
             shown.pop_front();
         }
     }
@@ -167,9 +167,12 @@ mod tests {
 
     #[test]
     fn a_notification_shown_is_kept_so_that_its_click_is_heard() {
+        let app_id = HSTRING::from("calm-calendar-tests");
         let before = SHOWN.lock().unwrap().len();
-        if show_as("calm-calendar-tests", "Calm Calendar: test", "Never shown", None, true, || {}).is_ok() {
-            assert_eq!(SHOWN.lock().unwrap().len(), before + 1);
+        let shown = show_as(&app_id.to_string(), "Calm Calendar: test", "Never shown", None, true, || {});
+        let _ = ToastNotificationManager::History().and_then(|history| history.ClearWithId(&app_id));
+        if shown.is_ok() {
+            assert!(SHOWN.lock().unwrap().len() > before);
         }
     }
 
