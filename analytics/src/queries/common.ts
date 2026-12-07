@@ -16,6 +16,8 @@ export interface EventCount {
 
 export const IN_WINDOW = "day BETWEEN ?2 AND ?1";
 
+export const NOT_STATS_OFF = "name <> 'stats_off'";
+
 export const COUNTED = "COALESCE(CAST(json_extract(props_json, '$.count') AS INTEGER), 1)";
 
 export const breakdown = (column: string, where = "1") => `

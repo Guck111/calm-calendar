@@ -1,3 +1,4 @@
+import { VERSION } from "./events";
 import { renderErrors } from "./pages/errors";
 import type { Place } from "./pages/layout";
 import { PATHS, type Section } from "./sections";
@@ -8,8 +9,6 @@ import { loadErrors } from "./queries/errors";
 import { loadOverview } from "./queries/overview";
 import { loadService } from "./queries/service";
 import { parseLang } from "./texts";
-
-const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 
 export function sectionOf(pathname: string): Section | null {
   return (Object.keys(PATHS) as Section[]).find((section) => PATHS[section] === pathname) ?? null;

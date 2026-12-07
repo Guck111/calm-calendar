@@ -29,6 +29,8 @@ import {
   tileRow,
 } from "./layout";
 
+const COUNTRIES_SHOWN = 20;
+
 const SIGN_IN_STEPS = [
   ["sign_in_started", ""],
   ["sign_in_step", "browser_opened"],
@@ -134,7 +136,7 @@ function countries(o: Overview, t: Texts, lang: Lang): string {
     { key: "earlier", label: t.countries.earlier, color: "--gray" },
     { key: "legacy", label: t.countries.legacy, color: "--c2" },
   ];
-  const rows = o.countries.map((c): Bar => {
+  const rows = o.countries.slice(0, COUNTRIES_SHOWN).map((c): Bar => {
     const label = c.value === "" ? t.unknown : name(c.value);
     const values = { fresh: c.fresh, earlier: c.earlier, legacy: c.legacy };
     return { label, values, tip: partsTip(label, series, values) };
@@ -163,41 +165,50 @@ function duration(ms: number, t: Texts): string {
     .join(" ");
 }
 
+interface Block {
+  title: string;
+  note?: string;
+  installs: number;
+  since: string;
+  facts: [string, string | number][];
+}
+
 function newEvents(n: NewEvents, t: Texts, lang: Lang): string {
   const texts = t.newEvents;
-  const since = `<p class="note">${esc(texts.since(n.installs))}</p>`;
   const share = (part: number, whole: number) => shareValue({ part, whole }, t).value;
   const decimal = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
-  const blocks: [string, [string, string | number][]][] = [
-    [texts.window.title, [
+  const onIt = { installs: n.installs, since: texts.since(n.installs) };
+  const blocks: Block[] = [
+    { title: texts.window.title, ...onIt, facts: [
       [texts.window.opened, share(n.windowOpened, n.installs)],
       [texts.window.trayOnly, share(n.installs - n.windowOpened, n.installs)],
-    ]],
-    [texts.autostart.title, [
+    ] },
+    { title: texts.autostart.title, note: texts.autostart.note, ...onIt, facts: [
       [texts.autostart.on, share(n.autostartOn, n.installs)],
       [texts.autostart.startup, n.startupLaunches],
       [texts.autostart.manual, n.manualLaunches],
-    ]],
-    [texts.clicks.title, [
+    ] },
+    { title: texts.clicks.title, ...onIt, facts: [
       [texts.clicks.perInstall, decimal.format((n.opened + n.joined) / Math.max(1, n.installs))],
       [texts.clicks.open, n.opened],
       [texts.clicks.join, n.joined],
       [texts.clicks.clickers, share(n.clickers, n.installs)],
-    ]],
-    [texts.wait.title, [
+    ] },
+    { title: texts.wait.title, installs: n.launched, since: texts.newSince(n.launched), facts: [
       [texts.wait.median, n.medianWaitMs === null ? t.none : duration(n.medianWaitMs, t)],
       [texts.wait.loaded, share(n.loaded, n.launched)],
-    ]],
-    [texts.edits.title, [
+    ] },
+    { title: texts.edits.title, ...onIt, facts: [
       [texts.edits.changed, `${n.changed} (${n.changedInstalls})`],
       [texts.edits.deleted, `${n.deleted} (${n.deletedInstalls})`],
-    ]],
+    ] },
   ];
-  const cards = blocks.map(([title, facts]) =>
-    n.installs === 0
-      ? `<section class="card placeholder"><h2>${esc(title)}</h2>${since}</section>`
-      : card(title, `${since}<dl class="facts">${facts.map(([label, value]) => fact(label, value)).join("")}</dl>`),
-  );
+  const cards = blocks.map(({ title, note, installs, since, facts }) => {
+    const caption = `<p class="note">${esc(since)}</p>`;
+    return installs === 0
+      ? `<section class="card placeholder"><h2>${esc(title)}</h2>${caption}</section>`
+      : card(title, `${caption}<dl class="facts">${facts.map(([label, value]) => fact(label, value)).join("")}</dl>`, note);
+  });
   return `<h2>${esc(texts.title)}</h2><div class="grid">${cards.join("")}</div>`;
 }
 

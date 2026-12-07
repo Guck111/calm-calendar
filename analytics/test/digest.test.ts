@@ -201,6 +201,16 @@ describe("the daily digest", () => {
     expect(crashes).not.toContain("/dashboard/service");
   });
 
+  it.each<[string, Partial<Digest>, string, string]>([
+    ["errors", { errors: [{ props: failure("dns"), installs: 2, average: 0 }] }, "errors", "service"],
+    ["limits", { limits: { ...QUIET.limits, dayInstalls: 1 } }, "service", "errors"],
+    ["statistics turned off", { statsOff: [{ where: "settings", count: 1 }] }, "service", "errors"],
+  ])("links only the page of %s when the day had nothing else", (_, part, linked, other) => {
+    const { text } = renderDigest({ ...QUIET, ...part }, TEXTS.ru);
+    expect(text).toContain(`https://stats.calmcalendar.co.uk/dashboard/${linked}`);
+    expect(text).not.toContain(`/dashboard/${other}`);
+  });
+
   it("says under the losses that a batch refused whole is counted once a day, and only when one was", () => {
     const refused = [{ reason: "props", count: 4 }, { reason: "day_full", count: 1 }];
     expect(renderDigest({ ...QUIET, losses: refused }, TEXTS.ru).text).toContain(TEXTS.ru.digest.refusedOnce);

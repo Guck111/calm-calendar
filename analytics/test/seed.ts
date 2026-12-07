@@ -16,6 +16,9 @@ export interface Seed {
   os?: string;
 }
 
+/** more countries than the overview draws */
+export const COUNTRIES = ["AT", "BE", "BR", "CA", "CH", "CZ", "DE", "DK", "ES", "FI", "FR", "GB", "IE", "IT", "JP", "NL", "NO", "PL", "PT", "SE", "US"];
+
 let counter = 0;
 
 export async function seed(events: Seed[]): Promise<void> {
