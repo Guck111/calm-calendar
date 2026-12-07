@@ -54,6 +54,14 @@ fn opened(arguments: &str) -> bool {
     arguments == OPEN
 }
 
+/// A click on the notification: on_open only when the notification itself was clicked, not a button
+fn on_activated(arguments: windows::core::Result<String>, on_open: &impl Fn()) -> windows::core::Result<()> {
+    if opened(&arguments?) {
+        on_open();
+    }
+    Ok(())
+}
+
 fn arguments(args: Ref<windows::core::IInspectable>) -> windows::core::Result<String> {
     Ok(args.ok()?.cast::<ToastActivatedEventArgs>()?.Arguments()?.to_string())
 }
@@ -102,12 +110,7 @@ fn show_as(
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(xml(title, body, action, silent)))?;
     let toast = ToastNotification::CreateToastNotification(&doc)?;
-    toast.Activated(&TypedEventHandler::new(move |_, args| {
-        if opened(&arguments(args)?) {
-            on_open();
-        }
-        Ok(())
-    }))?;
+    toast.Activated(&TypedEventHandler::new(move |_, args| on_activated(arguments(args), &on_open)))?;
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)?;
     keep(&SHOWN, toast);
     Ok(())
@@ -149,6 +152,17 @@ mod tests {
     }
 
     #[test]
+    fn a_click_on_the_notification_itself_calls_its_handler_and_one_on_join_or_without_arguments_does_not() {
+        let clicks = std::cell::Cell::new(0);
+        let count = || clicks.set(clicks.get() + 1);
+        assert!(on_activated(Ok(OPEN.to_owned()), &count).is_ok());
+        assert_eq!(clicks.get(), 1);
+        assert!(on_activated(Ok("https://meet.google.com/abc".to_owned()), &count).is_ok());
+        assert!(on_activated(arguments(Ref::default()), &count).is_err());
+        assert_eq!(clicks.get(), 1);
+    }
+
+    #[test]
     fn a_click_without_toast_arguments_is_not_read_as_any_argument() {
         assert!(arguments(Ref::default()).is_err());
         let not_a_click: windows::core::IInspectable = XmlDocument::new().unwrap().cast().unwrap();
@@ -171,9 +185,7 @@ mod tests {
         let before = SHOWN.lock().unwrap().len();
         let shown = show_as(&app_id.to_string(), "Calm Calendar: test", "Never shown", None, true, || {});
         let _ = ToastNotificationManager::History().and_then(|history| history.ClearWithId(&app_id));
-        if shown.is_ok() {
-            assert!(SHOWN.lock().unwrap().len() > before);
-        }
+        assert_eq!(SHOWN.lock().unwrap().len() > before, shown.is_ok(), "{shown:?}");
     }
 
     #[test]

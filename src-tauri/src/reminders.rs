@@ -294,20 +294,22 @@ fn notification_failed(app: &AppHandle, e: &crate::error::Error) {
     crate::failed(app, crate::telemetry::Op::NotificationShow, "notification", e);
 }
 
+/// What a click on the notification of a reminder does: it is counted, and the main window opens the day of its event
 #[cfg(windows)]
-pub(crate) fn notification_opened(app: &impl crate::desktop::MainWindow, day: Option<String>) {
-    crate::telemetry::record(app, crate::telemetry::Fact::NotificationOpened);
-    crate::desktop::show_main(app, day);
+pub(crate) fn opener(app: impl crate::desktop::MainWindow, r: &Reminder) -> impl Fn() + Send + 'static {
+    let day = r.day.clone();
+    move || {
+        crate::telemetry::record(&app, crate::telemetry::Fact::NotificationOpened);
+        crate::desktop::show_main(&app, day.clone());
+    }
 }
 
 /// Our own notification: with a "Join" button for a video meeting, silent when the sound is not left to Windows.
 /// true — it was shown; false or an error — the notification plugin shows a plain one
 #[cfg(windows)]
 fn show_toast(app: &AppHandle, r: &Reminder, title: &str, body: &str, silent: bool) -> crate::error::Result<bool> {
-    let identifier = &app.config().identifier;
-    let (app, day) = (app.clone(), r.day.clone());
-    let opened = move || notification_opened(&app, day.clone());
-    crate::toast::show(identifier, title, body, join_action(r), silent, opened)
+    let opened = opener(app.clone(), r);
+    crate::toast::show(&app.config().identifier, title, body, join_action(r), silent, opened)
         .map(|()| true)
         .map_err(|e| crate::error::Error::other(e.to_string()))
 }

@@ -20,8 +20,8 @@ const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// An error or a crash whose event has left goes again at most this often: a count raised meanwhile waits
 const RESEND_AFTER_MS: i64 = 3 * 60 * 60 * 1000;
 
-/// What the statistics send, as told to the owner in the notice or on the sign-in screen. Raise it when they send
-/// more: the notice comes again
+/// What the statistics send, as told to the owner in the notice or on the sign-in screen. Raising it shows the notice
+/// again to every install, so it is raised only for a change that must be asked about again, not for every new event
 pub(super) const TERMS: u32 = 2;
 /// An install updated from a version without statistics: it sends nothing until its owner answers the notice
 pub(super) const NEVER_TOLD: u32 = 0;

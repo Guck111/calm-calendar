@@ -24,8 +24,15 @@ pub fn starts_hidden(mut args: impl Iterator<Item = String>, at_startup: bool) -
     args.any(|a| a == HIDDEN_ARG) || at_startup
 }
 
-pub fn opens_main(label: &str, focused: bool, visible: bool) -> bool {
-    label == MAIN && focused && visible
+/// What the focus rule asks of a window
+pub trait Focused {
+    fn label(&self) -> &str;
+    fn is_visible(&self) -> tauri::Result<bool>;
+}
+
+/// The main window got focus while it is visible; a visibility Windows did not tell counts as hidden
+pub fn opens_main(window: &impl Focused, focused: bool) -> bool {
+    window.label() == MAIN && focused && window.is_visible().unwrap_or(false)
 }
 
 /// The agenda hid on focus loss a moment ago, so this click is the one that took the focus
@@ -107,25 +114,45 @@ mod tests {
         assert!(!starts_hidden(args(&["calm.exe", "--hidden-not"]), false));
     }
 
+    /// A window by its label and what Windows says of its visibility; None: the question failed.
+    /// Only the main window may be asked
+    struct Shown(&'static str, Option<bool>);
+
+    impl Focused for Shown {
+        fn label(&self) -> &str {
+            self.0
+        }
+
+        fn is_visible(&self) -> tauri::Result<bool> {
+            assert_eq!(self.0, MAIN, "the visibility of another window was asked");
+            self.1.ok_or(tauri::Error::WindowNotFound)
+        }
+    }
+
     #[test]
     fn focus_of_the_visible_main_window_opens_it() {
-        assert!(opens_main(MAIN, true, true));
+        assert!(opens_main(&Shown(MAIN, Some(true)), true));
     }
 
     #[test]
     fn focus_of_the_hidden_main_window_at_a_hidden_start_does_not_open_it() {
-        assert!(!opens_main(MAIN, true, false));
+        assert!(!opens_main(&Shown(MAIN, Some(false)), true));
+    }
+
+    #[test]
+    fn focus_of_the_main_window_whose_visibility_is_unknown_does_not_open_it() {
+        assert!(!opens_main(&Shown(MAIN, None), true));
     }
 
     #[test]
     fn focus_loss_of_the_main_window_does_not_open_it() {
-        assert!(!opens_main(MAIN, false, true));
+        assert!(!opens_main(&Shown(MAIN, Some(true)), false));
     }
 
     #[test]
     fn focus_of_other_windows_does_not_open_the_main_window() {
         for label in [WIDGET, AGENDA, ALERT, QUICK, SETTINGS] {
-            assert!(!opens_main(label, true, true), "{label}");
+            assert!(!opens_main(&Shown(label, Some(true)), true), "{label}");
         }
     }
 

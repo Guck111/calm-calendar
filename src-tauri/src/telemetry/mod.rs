@@ -178,6 +178,44 @@ pub(crate) struct Telemetry {
     pkg: &'static str,
 }
 
+/// What a run starts statistics with, worked out once from the app and the computer
+struct Start {
+    state: State,
+    dir: Option<PathBuf>,
+    sends: bool,
+    /// Windows started this run at sign-in
+    at_sign_in: bool,
+    switch_on: bool,
+    lang: &'static str,
+    http: Option<reqwest::Client>,
+    version: String,
+    os: String,
+    pkg: &'static str,
+}
+
+impl Telemetry {
+    fn new(start: Start, mailbox: mpsc::Sender<Message>) -> Self {
+        Self {
+            launch: Mutex::new(Some(launch_of(start.at_sign_in))),
+            terms_seen: AtomicU32::new(start.state.terms_seen()),
+            state: Mutex::new(start.state),
+            mailbox,
+            send_now: Notify::new(),
+            save_timer: SaveTimer::default(),
+            lang: Mutex::new(start.lang),
+            dir: start.dir,
+            sends: start.sends,
+            switch_on: AtomicBool::new(start.switch_on),
+            off_not_saved: AtomicBool::new(false),
+            worker_gone: AtomicBool::new(false),
+            http: start.http,
+            version: start.version,
+            os: start.os,
+            pkg: start.pkg,
+        }
+    }
+}
+
 /// Whether an event may be queued and the queue sent: the build is one that sends, the switch is on,
 /// and the owner was told about statistics at least once
 fn may_send(build_sends: bool, switch_on: bool, terms_seen: u32) -> bool {
@@ -647,24 +685,19 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool, at_sign_in: bool) {
         .ok();
     let _ = APP.set(app.clone());
     let (mailbox, worker) = mpsc::channel(MAILBOX);
-    app.manage(Telemetry {
-        sends,
-        launch: Mutex::new(Some(launch_of(at_sign_in))),
-        switch_on: AtomicBool::new(config::usage_stats_on(app)),
-        off_not_saved: AtomicBool::new(false),
-        terms_seen: AtomicU32::new(state.terms_seen()),
-        worker_gone: AtomicBool::new(false),
-        state: Mutex::new(state),
-        mailbox,
-        send_now: Notify::new(),
-        save_timer: SaveTimer::default(),
-        lang: Mutex::new(i18n::current(app).code()),
+    let start = Start {
+        state,
         dir,
+        sends,
+        at_sign_in,
+        switch_on: config::usage_stats_on(app),
+        lang: i18n::current(app).code(),
         http,
         version: app.package_info().version.to_string(),
         os: os_version(),
         pkg: if store::is_store_build() { "store" } else { "installer" },
-    });
+    };
+    app.manage(Telemetry::new(start, mailbox));
     let worker_app = app.clone();
     if let Err(e) = std::thread::Builder::new().name("statistics".into()).spawn(move || work(worker_app, worker)) {
         log::warn!("statistics: the worker did not start: {e}");

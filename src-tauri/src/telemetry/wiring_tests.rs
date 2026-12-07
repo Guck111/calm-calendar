@@ -15,6 +15,30 @@ fn saved_state(app: &FakeApp) -> State {
 }
 
 #[test]
+fn a_run_starts_with_its_own_switch_notice_language_and_launch() {
+    let mut state = State::new().unwrap();
+    state.not_told();
+    let (mailbox, _worker) = mpsc::channel(MAILBOX);
+    let start = Start {
+        state,
+        dir: None,
+        sends: true,
+        at_sign_in: true,
+        switch_on: false,
+        lang: "be",
+        http: None,
+        version: "1.2.3".to_owned(),
+        os: "10.0.26100".to_owned(),
+        pkg: "installer",
+    };
+    let telemetry = Telemetry::new(start, mailbox);
+    assert!(!telemetry.switch_on.load(Ordering::Relaxed));
+    assert_eq!(telemetry.terms_seen.load(Ordering::Relaxed), NEVER_TOLD);
+    assert_eq!(*telemetry.lang.lock().unwrap(), "be");
+    assert_eq!(*telemetry.launch.lock().unwrap(), Some("startup"));
+}
+
+#[test]
 fn a_fact_joins_the_queue_in_the_app_language_and_is_written_to_the_file() {
     let app = FakeApp::new("fact");
     record(&app, Fact::SignInOk);
@@ -382,11 +406,17 @@ fn a_start_at_sign_in_keeps_the_main_window_hidden() {
 #[test]
 fn every_click_on_a_reminder_notification_is_queued_and_opens_the_day_of_its_event() {
     let app = FakeApp::new("notification-clicked");
-    crate::reminders::notification_opened(&app, Some("2026-11-05".into()));
-    crate::reminders::notification_opened(&app, Some("2026-11-06".into()));
+    let reminder = |day: Option<&str>| -> crate::reminders::Reminder {
+        serde_json::from_value(serde_json::json!({ "key": "k", "title": "Dentist", "body": "", "at": 0, "day": day })).unwrap()
+    };
+    let dentist = crate::reminders::opener(app.clone(), &reminder(Some("2026-11-05")));
+    let without_day = crate::reminders::opener(app.clone(), &reminder(None));
+    dentist();
+    without_day();
+    dentist();
     app.work();
-    assert_eq!(app.shown_days(), [Some("2026-11-05".into()), Some("2026-11-06".into())]);
-    assert_eq!(app.queued(), ["notification_clicked", "notification_clicked"]);
+    assert_eq!(app.shown_days(), [Some("2026-11-05".into()), None, Some("2026-11-05".into())]);
+    assert_eq!(app.queued(), ["notification_clicked", "notification_clicked", "notification_clicked"]);
     assert_eq!(queued_event(&app, "notification_clicked").props["action"], "open");
 }
 

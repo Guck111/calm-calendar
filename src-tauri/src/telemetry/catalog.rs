@@ -224,6 +224,26 @@ mod tests {
     }
 
     #[test]
+    fn every_event_the_window_tracks_is_on_the_list_with_every_value_of_its_prop() {
+        let window = include_str!("../../../src/shared/telemetry/track.ts");
+        let tracked = window.split("type Tracked = {").nth(1).unwrap().split("
+};").next().unwrap();
+        let entries: Vec<&str> = tracked.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+        assert!(entries.len() >= 5, "{entries:?}");
+        for entry in entries {
+            let (name, props) = entry.trim_end_matches(';').split_once(": ").unwrap();
+            if props == "NoProps" {
+                assert_eq!(clean(name, &[]), Some(Props::new()), "{name}");
+                continue;
+            }
+            let (key, values) = props.trim_matches(['{', '}', ' ']).split_once(": ").unwrap();
+            for value in values.split(" | ").map(|value| value.trim_matches('"')) {
+                assert_eq!(clean(name, &[(key, value)]).map(|kept| kept.len()), Some(1), "{name}.{key} = {value}");
+            }
+        }
+    }
+
+    #[test]
     fn an_optional_prop_is_a_prop_of_its_event() {
         for (name, keys) in OPTIONAL {
             let (_, props) = EVENTS.iter().find(|(event, _)| *event == name).unwrap();
