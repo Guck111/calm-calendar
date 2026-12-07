@@ -1,6 +1,6 @@
 import { SIGNATURE } from "../alerts";
 import { addDays, everyDay, type Period, type Span } from "../period";
-import { bound, byVersion, COUNTED, IN_WINDOW, loadSpan, results, type Row, TELLS, versionsOf } from "./common";
+import { bound, byVersion, COUNTED, IN_WINDOW, loadSpan, results, type Row, NOT_STATS_OFF, versionsOf } from "./common";
 
 export interface ErrorPlace {
   place?: string;
@@ -76,7 +76,7 @@ const NEW_FOR_DAYS = 30;
 const ERROR = "json_remove(props_json, '$.count', '$.place')";
 
 const SUMMARY = `
-  SELECT COUNT(DISTINCT CASE WHEN ${TELLS} THEN install_id END) AS active,
+  SELECT COUNT(DISTINCT CASE WHEN ${NOT_STATS_OFF} THEN install_id END) AS active,
     COUNT(DISTINCT CASE WHEN name = 'error' THEN install_id END) AS withError,
     COUNT(DISTINCT CASE WHEN name IN ('panic', 'window_error') THEN install_id END) AS crashed
   FROM events WHERE ${IN_WINDOW} AND ${OF_VERSION}`;
@@ -119,7 +119,7 @@ const CRASHES = `
   GROUP BY name, props ORDER BY installs DESC, count DESC, name, props LIMIT 50`;
 
 const STABILITY = `
-  SELECT version, COUNT(DISTINCT CASE WHEN ${TELLS} THEN install_id END) AS installs,
+  SELECT version, COUNT(DISTINCT CASE WHEN ${NOT_STATS_OFF} THEN install_id END) AS installs,
     COUNT(DISTINCT CASE WHEN name = 'panic' THEN install_id END) AS panicked,
     COUNT(DISTINCT CASE WHEN name = 'window_error' THEN install_id END) AS windowFailed,
     COALESCE(SUM(CASE WHEN name = 'error' THEN ${COUNTED} END), 0) AS errors,

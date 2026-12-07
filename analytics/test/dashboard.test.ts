@@ -319,6 +319,13 @@ describe("overview", () => {
     expect(tips(html).filter((tip) => tip.endsWith("Updated from a version without statistics: 1"))).toHaveLength(20);
   });
 
+  it("says which installs the daily chart, the funnel and the countries count", async () => {
+    const html = text(await page());
+    expect(html).toContain("Installs that sent any event on that day but turning statistics off.");
+    expect(html).toContain("for the comparison with the period before, only until its end.");
+    expect(html).toContain("Active installs, each by the country of its last event. The bars show the 20 largest countries, the legend counts them all.");
+  });
+
   it("names countries and packages instead of their codes", async () => {
     const html = text(await page());
     for (const row of ["United States 2", "Germany 1", "Poland 1", "Microsoft Store 3", "Installer (.exe, .msi) 1"]) expect(html).toContain(row);
@@ -350,7 +357,7 @@ describe("overview", () => {
   it("shows a dashed box with the number of installs on 0.19.1 instead of the blocks of its events while there is none", async () => {
     const html = await page();
     expect(html.match(/class="card placeholder"/g)).toHaveLength(5);
-    expect(text(html).match(/Data since 0\.19\.1, installs on it or later: 0/g)).toHaveLength(4);
+    expect(text(html).match(/Data since 0\.19\.1, installs on 0\.19\.1 or later: 0/g)).toHaveLength(4);
     expect(text(html)).toContain("New installs on 0.19.1 or later: 0");
     expect(text(html)).not.toContain("Opened the window");
   });
@@ -386,7 +393,7 @@ describe("overview", () => {
     };
     const html = text(renderOverview(overview, at("overview")));
     expect(html).not.toContain("installs on it: 0");
-    expect(html.match(/Data since 0\.19\.1, installs on it or later: 10/g)).toHaveLength(4);
+    expect(html.match(/Data since 0\.19\.1, installs on 0\.19\.1 or later: 10/g)).toHaveLength(4);
     expect(html).toContain("New installs on 0.19.1 or later: 4 Median 1 min 35 s Loaded the events 3 of 4");
     expect(html).toContain("Opened the window 70% Tray only 30%");
     expect(html).toContain("At most one start a UTC day per install: the first start of the day counts.");
@@ -406,7 +413,7 @@ describe("overview", () => {
 
   it("shows the Russian labels and no English one", async () => {
     const html = text(await page("30", "ru"));
-    for (const row of ["Активные установки 4 +2", "Новые установки 3 +3", "Первый запуск 3 100%", "Вошли 2 67%", "Соединенные Штаты 2", "Данные с 0.19.1, установок на ней и новее: 0"]) {
+    for (const row of ["Активные установки 4 +2", "Новые установки 3 +3", "Первый запуск 3 100%", "Вошли 2 67%", "Соединенные Штаты 2", "Данные с 0.19.1, установок на 0.19.1 и новее: 0"]) {
       expect(html).toContain(row);
     }
     expect(html).not.toMatch(/Installs|Active |First launch|Sign-in|Signed in|Country|Version |Reason|Times|unknown|No data yet|New in/);

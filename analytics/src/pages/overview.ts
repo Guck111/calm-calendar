@@ -168,7 +168,6 @@ function duration(ms: number, t: Texts): string {
 interface Block {
   title: string;
   note?: string;
-  /** the installs the facts are about */
   installs: number;
   since: string;
   facts: [string, string | number][];

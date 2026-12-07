@@ -4,15 +4,19 @@ import { DAY_MS, event, INSTALL, NOW } from "./batch";
 
 const SOURCES = import.meta.glob<string>("../src/**/*.ts", { query: "?raw", import: "default", eager: true });
 
-function namesInSql(source: string): string[] {
-  const compared = Array.from(source.matchAll(/\bname\s*(?:=|<>)\s*'([^']*)'/g), (m) => m[1]);
-  const listed = Array.from(source.matchAll(/\bname\s+(?:NOT\s+)?IN\s*\(([^)]*)\)/g), (m) => Array.from(m[1].matchAll(/'([^']*)'/g), (n) => n[1])).flat();
-  return [...compared, ...listed];
+const matches = (text: string, pattern: RegExp) => Array.from(text.matchAll(pattern), (m) => m[1]);
+
+function namesUsed(source: string): string[] {
+  const compared = matches(source, /\bname\s*(?:=|<>)\s*'([^']*)'/g);
+  const listed = matches(source, /\bname\s+(?:NOT\s+)?IN\s*\(([^)]*)\)/g).flatMap((list) => matches(list, /'([^']*)'/g));
+  const cases = matches(source, /\bCASE\s+[\w.]*name\b([\s\S]*?)\bEND\b/g).flatMap((body) => matches(body, /\bWHEN\s+'([^']*)'/g));
+  const inCode = matches(source, /\.name\s*===\s*"([^"]*)"/g);
+  return [...compared, ...listed, ...cases, ...inCode];
 }
 
-describe("the queries", () => {
-  it("name only events the server takes", () => {
-    const named = Object.entries(SOURCES).flatMap(([file, source]) => namesInSql(source).map((name) => `${file}: ${name}`));
+describe("the code", () => {
+  it("names only events the server takes", () => {
+    const named = Object.entries(SOURCES).flatMap(([file, source]) => namesUsed(source).map((name) => `${file}: ${name}`));
     expect(named.length).toBeGreaterThan(30);
     expect(named.filter((entry) => !(entry.split(": ")[1] in EVENTS))).toEqual([]);
   });

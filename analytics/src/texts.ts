@@ -162,7 +162,7 @@ const ru: Texts = {
   },
   funnel: {
     title: "От первого запуска до первого события",
-    note: "Установки, впервые запущенные за период. Следующие шаги считаются, когда бы они ни произошли.",
+    note: "Установки, впервые запущенные за период. Следующие шаги считаются, когда бы они ни произошли, а для сравнения с прошлым периодом только до его конца.",
     launched: "Первый запуск",
     started: "Начали вход",
     signedIn: "Вошли",
@@ -170,7 +170,7 @@ const ru: Texts = {
   },
   daily: {
     title: "Активные установки по дням",
-    note: "Установки, приславшие за день хотя бы одно событие. Новые впервые запущены в этот день.",
+    note: "Установки, приславшие за день хотя бы одно событие, кроме выключения статистики. Новые впервые запущены в этот день.",
     fresh: "Новые",
     returning: "Вернувшиеся",
   },
@@ -186,7 +186,7 @@ const ru: Texts = {
   languages: { title: "Языки", column: "Язык" },
   countries: {
     title: "Страны",
-    note: "Активные установки. Обновились с версии без статистики: первого запуска нет в записях, это и установки с первым запуском старше 13 месяцев.",
+    note: "Активные установки, каждая по стране, откуда пришло её последнее событие. Полосы показывают 20 крупнейших стран, легенда считает все. Обновились с версии без статистики: первого запуска нет в записях, это и установки с первым запуском старше 13 месяцев.",
     column: "Страна",
     fresh: "Новые за период",
     earlier: "Установлены раньше",
@@ -206,7 +206,7 @@ const ru: Texts = {
   failures: { title: "Неудачные входы", column: "Причина" },
   newEvents: {
     title: "Новое в 0.19.1",
-    since: (installs) => `Данные с 0.19.1, установок на ней и новее: ${installs}`,
+    since: (installs) => `Данные с 0.19.1, установок на 0.19.1 и новее: ${installs}`,
     newSince: (installs) => `Новых установок на 0.19.1 и новее: ${installs}`,
     window: { title: "Главное окно", opened: "Открывали окно", trayOnly: "Только в трее" },
     autostart: {
@@ -455,7 +455,7 @@ const en: Texts = {
   },
   funnel: {
     title: "From first launch to first event",
-    note: "Installs first launched in the period. The later steps count whenever they happened.",
+    note: "Installs first launched in the period. The later steps count whenever they happened; for the comparison with the period before, only until its end.",
     launched: "First launch",
     started: "Sign-in started",
     signedIn: "Signed in",
@@ -463,7 +463,7 @@ const en: Texts = {
   },
   daily: {
     title: "Active installs by day",
-    note: "Installs that sent any event on that day. New ones were first launched that day.",
+    note: "Installs that sent any event on that day but turning statistics off. New ones were first launched that day.",
     fresh: "New",
     returning: "Returning",
   },
@@ -479,7 +479,7 @@ const en: Texts = {
   languages: { title: "Languages", column: "Language" },
   countries: {
     title: "Countries",
-    note: "Active installs. Updated from a version without statistics: no first launch on record, which also covers installs first launched more than 13 months ago.",
+    note: "Active installs, each by the country of its last event. The bars show the 20 largest countries, the legend counts them all. Updated from a version without statistics: no first launch on record, which also covers installs first launched more than 13 months ago.",
     column: "Country",
     fresh: "New in the period",
     earlier: "Installed earlier",
@@ -499,7 +499,7 @@ const en: Texts = {
   failures: { title: "Sign-in failures", column: "Reason" },
   newEvents: {
     title: "New in 0.19.1",
-    since: (installs) => `Data since 0.19.1, installs on it or later: ${installs}`,
+    since: (installs) => `Data since 0.19.1, installs on 0.19.1 or later: ${installs}`,
     newSince: (installs) => `New installs on 0.19.1 or later: ${installs}`,
     window: { title: "Main window", opened: "Opened the window", trayOnly: "Tray only" },
     autostart: {

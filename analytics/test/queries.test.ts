@@ -199,6 +199,8 @@ describe("overview edge cases", () => {
     expect(overview.summary.stickiness).toEqual({ daily: 1, weekly: 7 });
     expect(overview.daily.at(-1)).toEqual({ day: TODAY, fresh: 0, returning: 1 });
     expect(overview.countries).toEqual([{ value: "US", fresh: 0, earlier: 0, legacy: 1 }]);
+    expect(overview.versions).toEqual([{ value: "0.16.0", installs: 1 }]);
+    expect(overview.packages).toEqual([{ value: "store", installs: 1 }]);
   });
 
   it("does not count the steps of installs that were not first launched in the period", async () => {
