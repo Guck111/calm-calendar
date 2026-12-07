@@ -7,6 +7,7 @@ import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
 import type { DateRange } from "../shared/lib/date";
 import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
 import { logError } from "../shared/lib/log";
+import { track } from "../shared/telemetry";
 import { $signedIn, sessionLost, signOutFx } from "./auth";
 import { $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $range } from "./view";
@@ -141,6 +142,16 @@ sample({
 });
 
 sample({ clock: eventsLoaded, filter: (r) => r.lost, target: sessionLost });
+
+const $loadCounted = createStore(false);
+const firstLoad = sample({
+  clock: fetchEventsFx.done,
+  source: $loadCounted,
+  filter: (counted, { params, result }) =>
+    !counted && result.failed.length < params.calendars.length && !result.lost,
+});
+$loadCounted.on(firstLoad, () => true);
+firstLoad.watch(() => track("calendar_loaded", {}));
 
 // failures of the UI itself (not Google responses — Rust logs those) go to the log
 fetchEventsFx.failData.watch((e) => e.kind === "other" && logError("loading events failed", e));

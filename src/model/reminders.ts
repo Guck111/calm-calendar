@@ -6,7 +6,7 @@ import { inTauri } from "../shared/api/bus";
 import { listEvents } from "../shared/api/calendar";
 import { canWrite } from "../shared/api/load";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
-import { daysBetween, formatTime } from "../shared/lib/date";
+import { daysBetween, formatTime, toDateKey } from "../shared/lib/date";
 import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
 import { $signedIn, signOutFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
@@ -32,6 +32,7 @@ export type Reminder = {
   /** event start and end: the reminder window, when it opens instead of the notification, counts down to the start */
   start: number;
   end: number;
+  day: string;
   /** remind even while Windows keeps notifications quiet: then the reminder window opens */
   remindInQuiet?: boolean;
 };
@@ -99,6 +100,7 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
     at,
     start: e.start.getTime(),
     end: e.end.getTime(),
+    day: toDateKey(e.start),
     ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join, provider: e.meeting.provider } : {}),
     ...(e.remindInQuiet && !e.allDay ? { remindInQuiet: true } : {}),
   };

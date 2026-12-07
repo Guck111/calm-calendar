@@ -57,6 +57,10 @@ pub(super) struct State {
     #[serde(default)]
     started_day: Option<i64>,
     #[serde(default)]
+    opened_day: Option<i64>,
+    #[serde(default)]
+    calendar_loaded: bool,
+    #[serde(default)]
     queue: Vec<Event>,
     /// the TERMS its owner was told about
     #[serde(default = "terms_of_older_files")]
@@ -103,6 +107,8 @@ impl State {
         Some(Self {
             install_id: install_id(random_bytes())?,
             started_day: None,
+            opened_day: None,
+            calendar_loaded: false,
             queue: Vec::new(),
             terms_seen: TERMS,
             notice_pending: false,
@@ -212,10 +218,15 @@ impl State {
 
     /// true once per UTC day
     pub(super) fn starts_day(&mut self, now_ms: i64) -> bool {
-        let day = now_ms.div_euclid(DAY_MS);
-        let fresh = self.started_day != Some(day);
-        self.started_day = Some(day);
-        fresh
+        fresh_day(&mut self.started_day, now_ms)
+    }
+
+    pub(super) fn first_of(&mut self, name: &str, now_ms: i64) -> bool {
+        match name {
+            "window_opened" => fresh_day(&mut self.opened_day, now_ms),
+            "calendar_loaded" => !std::mem::replace(&mut self.calendar_loaded, true),
+            _ => true,
+        }
     }
 
     /// What was seen on another UTC day is forgotten, once the counts that waited have joined the queue. true: the
@@ -310,6 +321,11 @@ impl State {
     pub(super) fn body(&self, events: &[Event]) -> Option<Vec<u8>> {
         serde_json::to_vec(&Body { install_id: &self.install_id, events }).ok()
     }
+}
+
+fn fresh_day(kept: &mut Option<i64>, now_ms: i64) -> bool {
+    let day = now_ms.div_euclid(DAY_MS);
+    kept.replace(day) != Some(day)
 }
 
 /// The queue and the server tell events apart by name and time
@@ -1047,6 +1063,49 @@ mod tests {
         assert_eq!(state.started_day, Some(20_001));
         // a clock set back to another day counts as a new day too
         assert!(state.starts_day(midnight));
+    }
+
+    #[test]
+    fn the_main_window_opened_is_counted_once_a_utc_day_and_the_day_survives_a_restart() {
+        let dir = temp_dir("opened-day");
+        let mut state = fresh();
+        let midnight = 1_728_000_000_000;
+        assert!(state.first_of("window_opened", midnight + 5));
+        assert!(!state.first_of("window_opened", midnight + 86_399_999));
+        config::write_json(&dir, FILE, &state).unwrap();
+        let (mut again, _) = load(&dir).unwrap();
+        assert!(!again.first_of("window_opened", midnight + 60_000));
+        assert!(again.first_of("window_opened", midnight + DAY_MS));
+        assert!(again.starts_day(midnight + DAY_MS));
+    }
+
+    #[test]
+    fn the_first_load_of_the_calendar_is_counted_once_ever_also_after_a_restart() {
+        let dir = temp_dir("calendar-loaded");
+        let mut state = fresh();
+        assert!(state.first_of("calendar_loaded", 5));
+        assert!(!state.first_of("calendar_loaded", 5 + 2 * DAY_MS));
+        config::write_json(&dir, FILE, &state).unwrap();
+        let (mut again, _) = load(&dir).unwrap();
+        assert!(!again.first_of("calendar_loaded", 5 + 3 * DAY_MS));
+    }
+
+    #[test]
+    fn other_events_go_every_time() {
+        let mut state = fresh();
+        for name in ["event_created", "event_changed", "event_deleted", "notification_clicked"] {
+            assert!(state.first_of(name, 5), "{name}");
+            assert!(state.first_of(name, 6), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_file_of_0_19_0_has_neither_window_nor_load_counted() {
+        let dir = temp_dir("older-marks");
+        std::fs::write(dir.join(FILE), r#"{"install_id":"3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b","started_day":20000}"#).unwrap();
+        let (mut state, _) = load(&dir).unwrap();
+        assert!(state.first_of("window_opened", 20_000 * DAY_MS));
+        assert!(state.first_of("calendar_loaded", 20_000 * DAY_MS));
     }
 
     #[test]

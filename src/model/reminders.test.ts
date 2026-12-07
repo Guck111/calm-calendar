@@ -66,6 +66,14 @@ describe("reminders", () => {
     expect(onDay(6, 2 * 1440 - 9 * 60)).toBe("Через 2 дн. · Весь день");
   });
 
+  it("names the day of the event, which a click on the notification opens", () => {
+    const tomorrow = ev({ reminders: [10], start: new Date(2026, 10, 5, 9), end: new Date(2026, 10, 5, 10) });
+    expect(buildReminders([tomorrow], calendars, now)[0].day).toBe("2026-11-05");
+    const allDay = ev({ allDay: true, start: new Date(2026, 10, 5), end: new Date(2026, 10, 6), reminders: [5 * 60] });
+    expect(buildReminders([allDay], calendars, now)[0].day).toBe("2026-11-05");
+    expect(buildAlerts([ev({})], now)[0].day).toBe("2026-11-04");
+  });
+
   it("occurrences have different keys so each one is shown", () => {
     const a = ev({ reminders: [10] });
     const b = ev({ reminders: [10], start: new Date(2026, 10, 5, 19), end: new Date(2026, 10, 5, 20) });

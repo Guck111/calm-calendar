@@ -42,6 +42,8 @@ pub struct Reminder {
     pub start: i64,
     #[serde(default)]
     pub end: i64,
+    #[serde(default)]
+    pub day: Option<String>,
     /// video meeting service: Google Meet, Zoom…
     #[serde(default)]
     pub provider: Option<String>,
@@ -292,12 +294,20 @@ fn notification_failed(app: &AppHandle, e: &crate::error::Error) {
     crate::failed(app, crate::telemetry::Op::NotificationShow, "notification", e);
 }
 
+#[cfg(windows)]
+pub(crate) fn notification_opened(app: &impl crate::desktop::MainWindow, day: Option<String>) {
+    crate::telemetry::record(app, crate::telemetry::Fact::NotificationOpened);
+    crate::desktop::show_main(app, day);
+}
+
 /// Our own notification: with a "Join" button for a video meeting, silent when the sound is not left to Windows.
 /// true — it was shown; false or an error — the notification plugin shows a plain one
 #[cfg(windows)]
 fn show_toast(app: &AppHandle, r: &Reminder, title: &str, body: &str, silent: bool) -> crate::error::Result<bool> {
     let identifier = &app.config().identifier;
-    crate::toast::show(identifier, title, body, join_action(r), silent)
+    let (app, day) = (app.clone(), r.day.clone());
+    let opened = move || notification_opened(&app, day.clone());
+    crate::toast::show(identifier, title, body, join_action(r), silent, opened)
         .map(|()| true)
         .map_err(|e| crate::error::Error::other(e.to_string()))
 }
@@ -330,6 +340,7 @@ async fn demo_alert(app: &AppHandle) {
         start,
         end: start + 30 * 60_000,
         provider: Some("Google Meet".into()),
+        day: None,
         remind_in_quiet: false,
         snoozed: false,
     };
@@ -375,6 +386,7 @@ mod tests {
             start: 0,
             end: 0,
             provider: None,
+            day: None,
             remind_in_quiet: false,
             snoozed: false,
         }
@@ -444,10 +456,11 @@ mod tests {
             r#"[{"key":"ev","title":"Call","body":"In 1 min · 10:00","private_title":"Event","private_body":"In 1 min",
                 "detail":"10:00","private_detail":"10:00 private","at":1,"start":2,"end":3,
                 "url":"https://meet.google.com/abc","join_label":"Join","provider":"Google Meet",
-                "remind_in_quiet":true,"alert":true}]"#,
+                "remind_in_quiet":true,"alert":true,"day":"2026-11-18"}]"#,
         )
         .unwrap();
         let r = &v[0];
+        assert_eq!(r.day.as_deref(), Some("2026-11-18"));
         assert_eq!((r.key.as_str(), r.title.as_str(), r.body.as_str()), ("ev", "Call", "In 1 min · 10:00"));
         assert_eq!((r.private_title.as_deref(), r.private_body.as_deref()), (Some("Event"), Some("In 1 min")));
         assert_eq!((r.detail.as_deref(), r.private_detail.as_deref()), (Some("10:00"), Some("10:00 private")));

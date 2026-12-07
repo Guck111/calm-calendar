@@ -118,6 +118,7 @@ pub(crate) trait Host: Clone + Send + Sync + 'static {
     /// the code of the interface language
     fn lang(&self) -> &'static str;
     fn widget_shown(&self) -> bool;
+    fn autostart_on(&self) -> bool;
     /// writes the switch in Settings
     fn save_switch(&self, on: bool) -> Result<()>;
 }
@@ -133,6 +134,10 @@ impl Host for AppHandle {
 
     fn widget_shown(&self) -> bool {
         config::load_widget(self).visible
+    }
+
+    fn autostart_on(&self) -> bool {
+        crate::autostart::is_enabled(self)
     }
 
     fn save_switch(&self, on: bool) -> Result<()> {
@@ -157,6 +162,7 @@ pub(crate) struct Telemetry {
     dir: Option<PathBuf>,
     /// a build that sends at all, worked out once at start
     sends: bool,
+    launch: Mutex<Option<&'static str>>,
     /// the switch in Settings and state.terms_seen, read without waiting
     switch_on: AtomicBool,
     /// statistics that were on were turned off in memory only, as the switch could not be saved: saved off later, they
@@ -252,6 +258,8 @@ pub(crate) enum Fact<'a> {
     SignInFailed(&'a Error),
     WidgetChanged,
     AlertShown,
+    WindowOpened,
+    NotificationOpened,
     Failed(Op, &'a Error),
     GoogleFailed { method: &'a str, path: &'a str, error: &'a Error },
     WindowFailed { window: &'a str, kind: &'a str, frames: &'a str },
@@ -290,6 +298,8 @@ fn counted_of(fact: Fact) -> Option<Counted> {
         Fact::SignInFailed(error) => Some(event_of("sign_in_failed", &[("kind", sign_in_failure(error))])),
         Fact::WidgetChanged => Some(event_of("settings_changed", &[("key", "widget")])),
         Fact::AlertShown => Some(event_of("alert_shown", &[])),
+        Fact::WindowOpened => Some(event_of("window_opened", &[])),
+        Fact::NotificationOpened => Some(event_of("notification_clicked", &[("action", "open")])),
     }
 }
 
@@ -447,7 +457,7 @@ fn track(host: &impl Host, telemetry: &Telemetry, name: &str, props: &[(&str, &s
     };
     let event = new_event(host, telemetry, name, props, at);
     if let Ok(mut state) = telemetry.state.lock() {
-        if !enabled(telemetry) {
+        if !enabled(telemetry) || !state.first_of(name, at) {
             return;
         }
         state.push(event);
@@ -573,6 +583,15 @@ fn save_soon(host: &impl Host, telemetry: &Telemetry) {
     });
 }
 
+fn launch_of(at_sign_in: bool) -> &'static str {
+    if at_sign_in { "startup" } else { "manual" }
+}
+
+fn start_props(autostart_on: bool, launch: Option<&'static str>) -> Vec<(&'static str, &'static str)> {
+    let autostart = ("autostart", if autostart_on { "on" } else { "off" });
+    std::iter::once(autostart).chain(launch.map(|launch| ("launch", launch))).collect()
+}
+
 /// On every wake the counts that waited long enough join the queue. Once a UTC day: the app is in use, and whether
 /// the desktop widget is shown. Sent at once: the send that woke this up may have taken the queue before these joined it.
 /// Nothing with the switch off, read under the lock that turning it off takes
@@ -581,6 +600,7 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
     if !enabled(telemetry) {
         return;
     }
+    let launch = telemetry.launch.lock().ok().and_then(|mut launch| launch.take());
     let released = state.release_waiting(at);
     if released {
         save(telemetry, &state);
@@ -588,7 +608,7 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
     let fresh = state.starts_day(at);
     drop(state);
     if fresh {
-        track(host, telemetry, "app_started", &[], at);
+        track(host, telemetry, "app_started", &start_props(host.autostart_on(), launch), at);
         if host.widget_shown() {
             track(host, telemetry, "widget_on", &[], at);
         }
@@ -600,7 +620,7 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
 
 /// first_run: the app has never been started on this computer; asked before anything is written
 /// to the settings folder
-pub(crate) fn setup(app: &AppHandle, first_run: bool) {
+pub(crate) fn setup(app: &AppHandle, first_run: bool, at_sign_in: bool) {
     let dir = config::config_dir(app).ok();
     let loaded = match &dir {
         Some(dir) => load(dir),
@@ -629,6 +649,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool) {
     let (mailbox, worker) = mpsc::channel(MAILBOX);
     app.manage(Telemetry {
         sends,
+        launch: Mutex::new(Some(launch_of(at_sign_in))),
         switch_on: AtomicBool::new(config::usage_stats_on(app)),
         off_not_saved: AtomicBool::new(false),
         terms_seen: AtomicU32::new(state.terms_seen()),
@@ -785,6 +806,17 @@ mod tests {
     }
 
     #[test]
+    fn a_start_says_whether_autostart_is_on_and_whether_windows_started_it_at_sign_in() {
+        assert_eq!(start_props(false, Some(launch_of(false))), [("autostart", "off"), ("launch", "manual")]);
+        assert_eq!(start_props(true, Some(launch_of(false))), [("autostart", "on"), ("launch", "manual")]);
+        assert_eq!(start_props(false, Some(launch_of(true))), [("autostart", "off"), ("launch", "startup")]);
+        assert_eq!(start_props(true, None), [("autostart", "on")]);
+        for (autostart, launch) in [(false, Some(launch_of(false))), (true, Some(launch_of(true))), (true, None)] {
+            assert!(clean("app_started", &start_props(autostart, launch)).is_some());
+        }
+    }
+
+    #[test]
     fn only_a_build_that_sends_says_goodbye_and_only_when_statistics_were_on() {
         let settings = Some(Props::from([("where".into(), "settings".into())]));
         assert_eq!(farewell_props(true, true, "settings"), settings);
@@ -874,6 +906,8 @@ mod tests {
             (Fact::SignInFailed(&timeout), "sign_in_failed", vec![("kind", "timeout")]),
             (Fact::WidgetChanged, "settings_changed", vec![("key", "widget")]),
             (Fact::AlertShown, "alert_shown", vec![]),
+            (Fact::WindowOpened, "window_opened", vec![]),
+            (Fact::NotificationOpened, "notification_clicked", vec![("action", "open")]),
         ];
         for (fact, name, props) in cases {
             let Some(Counted::Event { name: counted, props: owned }) = counted_of(fact) else {

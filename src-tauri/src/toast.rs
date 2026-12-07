@@ -3,9 +3,17 @@
 //! activationType="protocol" opens the link via Windows: it works from the Notification Center too,
 //! and when the app is already closed.
 
-use windows::core::HSTRING;
+use std::collections::VecDeque;
+use std::sync::Mutex;
+use windows::core::{HSTRING, Interface, Ref};
 use windows::Data::Xml::Dom::XmlDocument;
-use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+use windows::Foundation::TypedEventHandler;
+use windows::UI::Notifications::{ToastActivatedEventArgs, ToastNotification, ToastNotificationManager};
+
+const OPEN: &str = "open";
+
+const KEPT: usize = 32;
+static SHOWN: Mutex<VecDeque<ToastNotification>> = Mutex::new(VecDeque::new());
 
 /// A borrowed AppUserModelID for running from target\debug and target\release: an uninstalled build has none of its own.
 /// The notification plugin does the same.
@@ -36,10 +44,27 @@ pub fn xml(title: &str, body: &str, action: Option<Action>, silent: bool) -> Str
         .unwrap_or_default();
     let audio = if silent { "<audio silent=\"true\"/>" } else { "" };
     format!(
-        "<toast><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual>{actions}{audio}</toast>",
+        "<toast launch=\"{OPEN}\"><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual>{actions}{audio}</toast>",
         escape(title),
         escape(body)
     )
+}
+
+fn opened(arguments: &str) -> bool {
+    arguments == OPEN
+}
+
+fn arguments(args: Ref<windows::core::IInspectable>) -> windows::core::Result<String> {
+    Ok(args.ok()?.cast::<ToastActivatedEventArgs>()?.Arguments()?.to_string())
+}
+
+fn keep<T>(kept: &Mutex<VecDeque<T>>, toast: T) {
+    if let Ok(mut shown) = kept.lock() {
+        shown.push_back(toast);
+        if shown.len() > KEPT {
+            shown.pop_front();
+        }
+    }
 }
 
 /// The same AppUserModelID as the notification plugin: in the installed app — identifier
@@ -55,11 +80,37 @@ fn app_id_for(identifier: &str, exe_dir: Option<&str>) -> String {
     if dev { POWERSHELL_APP_ID.to_owned() } else { identifier.to_owned() }
 }
 
-pub fn show(identifier: &str, title: &str, body: &str, action: Option<Action>, silent: bool) -> windows::core::Result<()> {
+pub fn show(
+    identifier: &str,
+    title: &str,
+    body: &str,
+    action: Option<Action>,
+    silent: bool,
+    on_open: impl Fn() + Send + 'static,
+) -> windows::core::Result<()> {
+    show_as(&app_id(identifier), title, body, action, silent, on_open)
+}
+
+fn show_as(
+    app_id: &str,
+    title: &str,
+    body: &str,
+    action: Option<Action>,
+    silent: bool,
+    on_open: impl Fn() + Send + 'static,
+) -> windows::core::Result<()> {
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(xml(title, body, action, silent)))?;
     let toast = ToastNotification::CreateToastNotification(&doc)?;
-    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id(identifier)))?.Show(&toast)
+    toast.Activated(&TypedEventHandler::new(move |_, args| {
+        if opened(&arguments(args)?) {
+            on_open();
+        }
+        Ok(())
+    }))?;
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)?;
+    keep(&SHOWN, toast);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -79,7 +130,7 @@ mod tests {
         let plain = xml("Dentist", "In 10 min", None, false);
         assert_eq!(
             plain,
-            "<toast><visual><binding template=\"ToastGeneric\"><text>Dentist</text><text>In 10 min</text></binding></visual></toast>"
+            "<toast launch=\"open\"><visual><binding template=\"ToastGeneric\"><text>Dentist</text><text>In 10 min</text></binding></visual></toast>"
         );
         let silent = xml("Dentist", "In 10 min", None, true);
         assert!(silent.ends_with("</visual><audio silent=\"true\"/></toast>"));
@@ -88,6 +139,41 @@ mod tests {
             "</visual><actions><action content=\"Join &lt;now&gt;\" activationType=\"protocol\" arguments=\"https://meet.google.com/a\"/></actions><audio silent=\"true\"/></toast>"
         ));
         assert!(!xml("Call", "Now", Some(("Join", "https://meet.google.com/a")), false).contains("<audio"));
+    }
+
+    #[test]
+    fn only_a_click_on_the_notification_itself_opens_the_app() {
+        assert!(opened(OPEN));
+        assert!(!opened("https://meet.google.com/abc"));
+        assert!(!opened(""));
+    }
+
+    #[test]
+    fn a_click_without_toast_arguments_is_not_read_as_any_argument() {
+        assert!(arguments(Ref::default()).is_err());
+        let not_a_click: windows::core::IInspectable = XmlDocument::new().unwrap().cast().unwrap();
+        assert!(arguments(Ref::from(&not_a_click)).is_err());
+    }
+
+    #[test]
+    fn keeps_the_last_notifications_shown_and_lets_older_ones_go() {
+        let shown = Mutex::new(VecDeque::new());
+        for toast in 1..=KEPT + 2 {
+            keep(&shown, toast);
+        }
+        let kept: Vec<usize> = shown.into_inner().unwrap().into();
+        assert_eq!(kept, (3..=KEPT + 2).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_notification_shown_is_kept_so_that_its_click_is_heard() {
+        let app_id = HSTRING::from("calm-calendar-tests");
+        let before = SHOWN.lock().unwrap().len();
+        let shown = show_as(&app_id.to_string(), "Calm Calendar: test", "Never shown", None, true, || {});
+        let _ = ToastNotificationManager::History().and_then(|history| history.ClearWithId(&app_id));
+        if shown.is_ok() {
+            assert!(SHOWN.lock().unwrap().len() > before);
+        }
     }
 
     #[test]
@@ -114,7 +200,19 @@ mod tests {
             "Starting now · Join opens calmcalendar.co.uk",
             Some(("Join", "https://calmcalendar.co.uk/")),
             false,
+            || {},
         )
         .unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn hears_a_click() {
+        let (clicked, heard) = std::sync::mpsc::channel();
+        show_as(POWERSHELL_APP_ID, "Calm Calendar: click me", "Not on Join", Some(("Join", "https://calmcalendar.co.uk/")), true, move || {
+            let _ = clicked.send(());
+        })
+        .unwrap();
+        heard.recv_timeout(std::time::Duration::from_secs(60)).expect("a click on the notification");
     }
 }
