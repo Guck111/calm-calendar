@@ -314,6 +314,17 @@ fn a_run_says_how_it_was_launched_only_on_the_day_it_started() {
 }
 
 #[test]
+fn a_run_keeps_how_it_was_launched_until_statistics_are_allowed() {
+    let app = FakeApp::started_at_sign_in("launch-kept");
+    let today = now_ms();
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    handle(&app, Message { at: today, counted: Counted::StartOfDay });
+    app.stats().switch_on.store(true, Ordering::Relaxed);
+    handle(&app, Message { at: today, counted: Counted::StartOfDay });
+    assert_eq!(queued_event(&app, "app_started").props.get("launch").map(String::as_str), Some("startup"));
+}
+
+#[test]
 fn a_run_that_starts_on_a_day_already_counted_tells_no_launch_later() {
     let app = FakeApp::new("launch-day-counted");
     let today = now_ms();

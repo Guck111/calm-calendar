@@ -596,11 +596,11 @@ fn start_props(autostart_on: bool, launch: Option<&'static str>) -> Vec<(&'stati
 /// the desktop widget is shown. Sent at once: the send that woke this up may have taken the queue before these joined it.
 /// Nothing with the switch off, read under the lock that turning it off takes
 fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
-    let launch = telemetry.launch.lock().ok().and_then(|mut launch| launch.take());
     let Ok(mut state) = telemetry.state.lock() else { return };
     if !enabled(telemetry) {
         return;
     }
+    let launch = telemetry.launch.lock().ok().and_then(|mut launch| launch.take());
     let released = state.release_waiting(at);
     if released {
         save(telemetry, &state);
