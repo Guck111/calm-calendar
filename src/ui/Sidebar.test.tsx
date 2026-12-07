@@ -22,6 +22,9 @@ vi.hoisted(() => {
 });
 
 // Wednesday, November 11, 2026, 12:00; in English the week starts on Sunday
+// jsdom has no layout and no scrolling
+Element.prototype.scrollIntoView = () => {};
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 11, 12, 0));
@@ -294,6 +297,18 @@ describe("adding an account", () => {
     copied = false;
     await copy();
     expect(announced()).toBe("Could not copy the link");
+  });
+
+  it("calendar boxes not ticked: says what to tick instead of an error line, and Try again signs in again", async () => {
+    const signIn = vi.fn(async () => WORK).mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted" });
+    const { container } = await show({ handlers: [[signInFx, signIn]] });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Add account/ })));
+    expect(screen.getByRole("heading", { name: "Calendar access not granted" })).toBeTruthy();
+    expect(container.querySelector("[class*=error]")).toBeNull();
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    expect(signIn).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("heading", { name: "Calendar access not granted" })).toBeNull();
   });
 
   it("a sign-in error and the time of the last update are shown", async () => {

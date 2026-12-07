@@ -21,6 +21,9 @@ vi.mock("../shared/telemetry", async (real) => ({
   answerStatsNotice: async () => {},
 }));
 
+// jsdom has no layout and no scrolling
+Element.prototype.scrollIntoView = () => {};
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 11, 12));
@@ -181,6 +184,21 @@ describe("sign-in", () => {
   it("an error is shown above the button", async () => {
     await show({ error: "Sign-in timed out" });
     expect(screen.getByText("Sign-in timed out")).toBeTruthy();
+  });
+
+  it("calendar boxes not ticked: says what to tick instead of an error line, and Try again signs in again", async () => {
+    const signIn = vi
+      .fn(async () => "me@example.com")
+      .mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted. Sign in again and tick both calendar boxes" });
+    const { view } = await show({ signIn });
+    await act(async () => fireEvent.click(button("Sign in with Google")));
+    expect(screen.getByRole("heading", { name: "Calendar access not granted" })).toBeTruthy();
+    expect(screen.getByText(/Tick both calendar boxes on the Google page/)).toBeTruthy();
+    expect(view.container.querySelector("[class*=error]")).toBeNull();
+
+    await act(async () => fireEvent.click(button("Try again")));
+    expect(signIn).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("heading", { name: "Calendar access not granted" })).toBeNull();
   });
 
   it("a personal build's own client can be changed; a built-in one can't", async () => {

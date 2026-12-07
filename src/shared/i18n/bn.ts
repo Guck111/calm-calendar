@@ -192,6 +192,11 @@ export const bn: Dict = {
     freebusy: "অতিথিরা কখন ব্যস্ত তা দেখতে Google Calendar-এ ব্যস্ততা যাচাইয়ের অনুমতি দিন।",
     give: "অনুমতি দিন",
   },
+  calendarAccess: {
+    title: "ক্যালেন্ডারের অনুমতি দেওয়া হয়নি",
+    text: "ক্যালেন্ডারের দুটি অনুমতি ছাড়া আপনার ইভেন্ট দেখানো বা বদলানো যায় না। Google-এর পেজে ক্যালেন্ডারের দুটি বাক্সেই টিক দিন।",
+    retry: "আবার চেষ্টা করুন",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "টাস্ক",

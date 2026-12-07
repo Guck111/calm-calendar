@@ -194,6 +194,11 @@ export const en: Dict = {
     freebusy: "To see when guests are busy, allow the app to check availability in Google Calendar.",
     give: "Give access",
   },
+  calendarAccess: {
+    title: "Calendar access not granted",
+    text: "Without both calendar permissions your events can't be shown or changed. Tick both calendar boxes on the Google page.",
+    retry: "Try again",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "Tasks",
