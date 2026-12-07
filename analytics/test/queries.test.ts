@@ -4,7 +4,7 @@ import { parsePeriod, spanOf } from "../src/period";
 import { loadErrors } from "../src/queries/errors";
 import { loadOverview } from "../src/queries/overview";
 import { loadService } from "../src/queries/service";
-import { seed, seedFiveInstalls, TODAY } from "./seed";
+import { COUNTRIES, seed, seedFiveInstalls, TODAY } from "./seed";
 
 beforeEach(async () => {
   await env.DB.batch(["events", "usage", "rejections"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
@@ -164,6 +164,43 @@ describe("overview edge cases", () => {
     expect((await loadOverview(env.DB, "2026-11-30", "30")).summary).toMatchObject({ launched: 1, signedIn: 1 });
   });
 
+  it("does not count in the window before a step taken after it", async () => {
+    await seed([
+      { install: "A", name: "first_launch", day: "2026-11-20" },
+      { install: "A", name: "sign_in_started", day: "2026-11-23" },
+      { install: "A", name: "sign_in_ok", day: "2026-11-24" },
+      { install: "A", name: "event_created", day: "2026-11-28", props: { via: "form" } },
+      { install: "kept-since", name: "app_started", day: "2026-11-10" },
+    ]);
+    expect((await loadOverview(env.DB, TODAY, "7")).previous).toMatchObject({ launched: 1, started: 1, signedIn: 0, created: 0 });
+  });
+
+  it("counts an install that was seen from two countries once, by the country it was seen from last", async () => {
+    await seed([
+      { install: "A", name: "first_launch", day: "2026-11-20", country: "DE" },
+      { install: "A", name: "app_started", day: "2026-11-28", country: "PL" },
+      { install: "A", name: "app_started", day: "2026-11-27", country: "DE" },
+    ]);
+    expect((await loadOverview(env.DB, TODAY, "30")).countries).toEqual([{ value: "PL", fresh: 1, earlier: 0, legacy: 0 }]);
+  });
+
+  it("lists every country, however many there are", async () => {
+    await seed(COUNTRIES.map((country) => ({ install: country, name: "app_started", day: TODAY, country })));
+    expect((await loadOverview(env.DB, TODAY, "30")).countries).toHaveLength(COUNTRIES.length);
+  });
+
+  it("does not count as active an install that only said statistics were turned off", async () => {
+    await seed([
+      { install: "a", name: "app_started", day: TODAY },
+      { install: "off", name: "stats_off", day: TODAY, props: { where: "notice" }, country: "DE" },
+    ]);
+    const overview = await loadOverview(env.DB, TODAY, "7");
+    expect(overview.summary.active).toBe(1);
+    expect(overview.summary.stickiness).toEqual({ daily: 1, weekly: 7 });
+    expect(overview.daily.at(-1)).toEqual({ day: TODAY, fresh: 0, returning: 1 });
+    expect(overview.countries).toEqual([{ value: "US", fresh: 0, earlier: 0, legacy: 1 }]);
+  });
+
   it("does not count the steps of installs that were not first launched in the period", async () => {
     await seed([
       { install: "old", name: "first_launch", day: "2026-10-01" },
@@ -302,6 +339,21 @@ describe("the events of 0.19.1", () => {
       { install: "a", name: "calendar_loaded", day: TODAY, at: start + 900_000, version: "0.19.1" },
     ]);
     expect((await loadOverview(env.DB, TODAY, "30")).newEvents).toMatchObject({ launched: 4, loaded: 3, medianWaitMs: 90_000 });
+  });
+
+  it("are counted within the period only", async () => {
+    await seed([on("a", "0.19.1", "window_opened", undefined, "2026-11-20")]);
+    expect((await loadOverview(env.DB, TODAY, "7")).newEvents).toMatchObject({ installs: 0, windowOpened: 0 });
+  });
+
+  it("measure the wait only for installs first launched on 0.19.1 or later", async () => {
+    await seed([on("a", "0.19.0", "first_launch", undefined, "2026-11-20"), on("a", "0.19.1", "calendar_loaded")]);
+    expect((await loadOverview(env.DB, TODAY, "30")).newEvents).toMatchObject({ launched: 0, loaded: 0, medianWaitMs: null });
+  });
+
+  it("leave out an install that only said statistics were turned off: it can tell nothing else", async () => {
+    await seed([on("a", "0.19.1", "app_started", { autostart: "on", launch: "manual" }), on("b", "0.19.1", "stats_off", { where: "notice" })]);
+    expect((await loadOverview(env.DB, TODAY, "30")).newEvents).toMatchObject({ installs: 1, autostartOn: 1 });
   });
 });
 
@@ -509,6 +561,35 @@ describe("errors page", () => {
     expect(filtered.crashes.map((c) => c.props.place)).toEqual(["src/sync.rs:1"]);
     expect(filtered.summary).toMatchObject({ active: 1, withError: 1, crashed: 1 });
     expect(filtered.versions).toEqual(["0.19.0", "0.18.0", "0.9.0"]);
+  });
+
+  it("follows the chosen version in the chart by day, the new kinds, the places, the days and the window before", async () => {
+    await seed([
+      error("a", "2026-11-29", { ...offline, place: "src/google.rs:1" }, "0.19.0"),
+      error("b", "2026-11-27", { ...offline, place: "src/google.rs:2" }, "0.18.0"),
+      error("b", "2026-11-29", { ...rateLimit, op: "task_create" }, "0.18.0"),
+      error("c", "2026-11-20", rateLimit, "0.18.0"),
+      { install: "d", name: "app_started", day: "2026-11-10", version: "0.19.0" },
+    ]);
+    const filtered = await loadErrors(env.DB, TODAY, "7", "0.19.0");
+    expect(filtered.daily.filter((d) => Object.keys(d.kinds).length > 0)).toEqual([{ day: "2026-11-29", kinds: { network: 1 } }]);
+    expect(filtered.newKinds.count).toBe(0);
+    expect(filtered.errors.map(({ kind, places, byDay }) => ({ kind, places, byDay }))).toEqual([
+      { kind: "network", places: [{ place: "src/google.rs:1", days: 1, installs: 1 }], byDay: [{ day: "2026-11-29", installs: 1 }] },
+    ]);
+    expect(filtered.previous).toEqual({ active: 0, withError: 0, crashed: 0 });
+  });
+
+  it("does not count as a new kind an error the chosen version had not had but another version had", async () => {
+    await seed([error("a", "2026-11-27", offline, "0.18.0"), error("b", "2026-11-29", offline, "0.19.0")]);
+    expect((await loadErrors(env.DB, TODAY, "30", "0.19.0")).newKinds.count).toBe(0);
+  });
+
+  it("lists the places and the days of an error within the period only", async () => {
+    await seed([error("a", "2026-11-29", { ...offline, place: "src/google.rs:1" }), error("a", "2026-10-20", { ...offline, place: "src/google.rs:2" })]);
+    const [first] = (await loadErrors(env.DB, TODAY, "30", null)).errors;
+    expect(first?.places).toEqual([{ place: "src/google.rs:1", days: 1, installs: 1 }]);
+    expect(first?.byDay).toEqual([{ day: "2026-11-29", installs: 1 }]);
   });
 
   it("adds up the counts of the same crash in the period, the most widespread first, with the last day seen", async () => {

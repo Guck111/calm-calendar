@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { parseBatch } from "../src/events";
+import { EVENTS, parseBatch } from "../src/events";
 import { DAY_MS, event, INSTALL, NOW } from "./batch";
+
+const SOURCES = import.meta.glob<string>("../src/**/*.ts", { query: "?raw", import: "default", eager: true });
+
+function namesInSql(source: string): string[] {
+  const compared = Array.from(source.matchAll(/\bname\s*(?:=|<>)\s*'([^']*)'/g), (m) => m[1]);
+  const listed = Array.from(source.matchAll(/\bname\s+(?:NOT\s+)?IN\s*\(([^)]*)\)/g), (m) => Array.from(m[1].matchAll(/'([^']*)'/g), (n) => n[1])).flat();
+  return [...compared, ...listed];
+}
+
+describe("the queries", () => {
+  it("name only events the server takes", () => {
+    const named = Object.entries(SOURCES).flatMap(([file, source]) => namesInSql(source).map((name) => `${file}: ${name}`));
+    expect(named.length).toBeGreaterThan(30);
+    expect(named.filter((entry) => !(entry.split(": ")[1] in EVENTS))).toEqual([]);
+  });
+});
 
 describe("parseBatch", () => {
   it("counts every event it leaves out by the first check it failed", () => {

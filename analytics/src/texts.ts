@@ -49,8 +49,9 @@ export interface Texts {
   newEvents: {
     title: string;
     since: (installs: number) => string;
+    newSince: (installs: number) => string;
     window: { title: string; opened: string; trayOnly: string };
-    autostart: { title: string; on: string; startup: string; manual: string };
+    autostart: { title: string; note: string; on: string; startup: string; manual: string };
     clicks: { title: string; perInstall: string; open: string; join: string; clickers: string };
     wait: { title: string; median: string; loaded: string };
     edits: { title: string; changed: string; deleted: string };
@@ -205,18 +206,25 @@ const ru: Texts = {
   failures: { title: "Неудачные входы", column: "Причина" },
   newEvents: {
     title: "Новое в 0.19.1",
-    since: (installs) => `Данные с 0.19.1, установок на ней: ${installs}`,
+    since: (installs) => `Данные с 0.19.1, установок на ней и новее: ${installs}`,
+    newSince: (installs) => `Новых установок на 0.19.1 и новее: ${installs}`,
     window: { title: "Главное окно", opened: "Открывали окно", trayOnly: "Только в трее" },
-    autostart: { title: "Автозапуск", on: "С автозапуском (по последнему запуску)", startup: "Запусков с Windows", manual: "Запусков вручную" },
+    autostart: {
+      title: "Автозапуск",
+      note: "Не больше одного запуска в сутки по UTC на установку: считается первый запуск дня.",
+      on: "С автозапуском (по последнему запуску)",
+      startup: "Запусков с Windows",
+      manual: "Запусков вручную",
+    },
     clicks: { title: "Нажатия на уведомления", perInstall: "На активную установку", open: "Открыто событие", join: "Кнопка «Подключиться»", clickers: "Нажимали" },
     wait: { title: "От первого запуска до загрузки событий", median: "Медиана", loaded: "Загрузили события" },
     edits: { title: "Изменения событий", changed: "Изменено событий (установок)", deleted: "Удалено событий (установок)" },
   },
-  errorDays: { title: "Дни установок с ошибкой", note: "Установка считается раз в день по каждому типу ошибки.", rare: "Редкие виды" },
+  errorDays: { title: "Дни установок с ошибкой", note: "Установка считается раз в день по каждому виду ошибки.", rare: "Редкие виды" },
   versionFilter: { label: "Версия", all: "все версии", show: "Показать" },
   errors: {
     title: "Ошибки",
-    note: "«Раз» складывает, сколько раз ошибка случилась, а «Дней установок» считает установку раз в сутки. Приходят только коды: что сломалось, тип ошибки, код ответа и код причины от Google, причина сбоя и место в наших исходниках. Текста ошибки нет.",
+    note: "«Раз» складывает, сколько раз ошибка случилась, а «Дней установок» считает установку раз в сутки. Приходят только коды: что сломалось, вид ошибки, код ответа и код причины от Google, причина сбоя и место в наших исходниках. Текста ошибки нет.",
     column: "Ошибка",
     days: "Дней установок",
     place: "Место",
@@ -491,9 +499,16 @@ const en: Texts = {
   failures: { title: "Sign-in failures", column: "Reason" },
   newEvents: {
     title: "New in 0.19.1",
-    since: (installs) => `Data since 0.19.1, installs on it: ${installs}`,
+    since: (installs) => `Data since 0.19.1, installs on it or later: ${installs}`,
+    newSince: (installs) => `New installs on 0.19.1 or later: ${installs}`,
     window: { title: "Main window", opened: "Opened the window", trayOnly: "Tray only" },
-    autostart: { title: "Start with Windows", on: "Autostart on (at the last start)", startup: "Started with Windows", manual: "Started by hand" },
+    autostart: {
+      title: "Start with Windows",
+      note: "At most one start a UTC day per install: the first start of the day counts.",
+      on: "Autostart on (at the last start)",
+      startup: "Started with Windows",
+      manual: "Started by hand",
+    },
     clicks: { title: "Notification clicks", perInstall: "Per active install", open: "Event opened", join: "Join button", clickers: "Clicked" },
     wait: { title: "From first launch to events loaded", median: "Median", loaded: "Loaded the events" },
     edits: { title: "Event edits", changed: "Events changed (installs)", deleted: "Events deleted (installs)" },

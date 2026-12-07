@@ -97,11 +97,10 @@ export function previousTip(t: Texts, previous: Window, value: string | number):
   return t.periods.previous(previous.from, previous.to, String(value));
 }
 
-export function table(t: Texts, head: string[], rows: (string | number)[][], raw = false): string {
+export function table(t: Texts, head: string[], rows: (string | number)[][]): string {
   if (rows.length === 0) return `<p class="empty">${esc(t.noData)}</p>`;
-  const cell = (value: string | number) => (raw ? String(value) : esc(value));
   const th = head.map((h, i) => `<th${i > 0 ? ' class="num"' : ""}>${esc(h)}</th>`).join("");
-  const body = rows.map((row) => `<tr>${row.map((value, i) => `<td${i > 0 ? ' class="num"' : ""}>${cell(value)}</td>`).join("")}</tr>`).join("");
+  const body = rows.map((row) => `<tr>${row.map((value, i) => `<td${i > 0 ? ' class="num"' : ""}>${esc(value)}</td>`).join("")}</tr>`).join("");
   return `<table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`;
 }
 

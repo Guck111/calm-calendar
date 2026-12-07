@@ -78,7 +78,7 @@ export const OPTIONAL: Record<string, readonly string[]> = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+export const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 const LANG = /^[a-z]{2}$/;
 const OS = /^\d{1,2}\.\d{1,2}\.\d{1,6}$/;
 const PACKAGES = ["store", "installer"];

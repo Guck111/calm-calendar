@@ -14,6 +14,7 @@ import {
   numbers,
   results,
   type Row,
+  TELLS,
 } from "./common";
 
 const VERSIONS_SHOWN = 12;
@@ -108,10 +109,10 @@ const SUMMARY = `
       MAX(name = 'sign_in_ok') AS signed_in,
       MAX(name = 'event_created') AS created
     FROM events
-    WHERE install_id IN (SELECT install_id FROM launches) AND name IN ('sign_in_started', 'sign_in_ok', 'event_created')
+    WHERE install_id IN (SELECT install_id FROM launches) AND name IN ('sign_in_started', 'sign_in_ok', 'event_created') AND day <= ?1
     GROUP BY install_id
   )
-  SELECT (SELECT COUNT(DISTINCT install_id) FROM events WHERE ${IN_WINDOW}) AS active,
+  SELECT (SELECT COUNT(DISTINCT install_id) FROM events WHERE ${IN_WINDOW} AND ${TELLS}) AS active,
     COUNT(*) AS launched,
     COALESCE(SUM(r.started), 0) AS started,
     COALESCE(SUM(r.signed_in), 0) AS signedIn,
@@ -121,7 +122,7 @@ const SUMMARY = `
 const WEEKS = `
   SELECT CAST((julianday(?1) - julianday(day)) / 7 AS INTEGER) AS block, COUNT(DISTINCT install_id) AS weekly,
     COUNT(DISTINCT install_id || ' ' || day) AS daily
-  FROM events WHERE ${IN_WINDOW} GROUP BY block`;
+  FROM events WHERE ${IN_WINDOW} AND ${TELLS} GROUP BY block`;
 
 const DAILY = `
   WITH fresh AS (
@@ -129,7 +130,7 @@ const DAILY = `
   )
   SELECT e.day AS day, COUNT(DISTINCT e.install_id) AS installs, COUNT(DISTINCT f.install_id) AS fresh
   FROM events e LEFT JOIN fresh f ON f.install_id = e.install_id AND f.day = e.day
-  WHERE e.day BETWEEN ?2 AND ?1 GROUP BY e.day`;
+  WHERE e.day BETWEEN ?2 AND ?1 AND ${TELLS} GROUP BY e.day`;
 
 // an install counts for day N once that day is over: today's part of the day would drag the share down
 const still = (days: number) => `
@@ -148,7 +149,8 @@ const COHORTS = `
 
 const COUNTRIES = `
   WITH active AS (
-    SELECT DISTINCT install_id, COALESCE(country, '') AS value FROM events WHERE ${IN_WINDOW}
+    -- next to MAX(at), SQLite takes the country from the row of the last time
+    SELECT install_id, COALESCE(country, '') AS value, MAX(at) FROM events WHERE ${IN_WINDOW} AND ${TELLS} GROUP BY install_id
   ), launched AS (
     SELECT install_id, MIN(day) AS day FROM events
     WHERE name = 'first_launch' AND install_id IN (SELECT install_id FROM active) GROUP BY install_id
@@ -158,7 +160,7 @@ const COUNTRIES = `
     COUNT(CASE WHEN l.day < ?2 THEN 1 END) AS earlier,
     COUNT(CASE WHEN l.day IS NULL THEN 1 END) AS legacy
   FROM active a LEFT JOIN launched l ON l.install_id = a.install_id
-  GROUP BY a.value ORDER BY COUNT(*) DESC, a.value LIMIT 20`;
+  GROUP BY a.value ORDER BY COUNT(*) DESC, a.value`;
 
 const SIGN_IN = eventCounts("name IN ('sign_in_started', 'sign_in_step', 'sign_in_ok', 'sign_in_failed')");
 
@@ -182,7 +184,7 @@ const installsWhere = (condition: string) => `COUNT(DISTINCT CASE WHEN ${conditi
 
 const NEW_EVENTS = `
   WITH recent AS (
-    SELECT * FROM events WHERE ${IN_WINDOW} AND ${VERSION_NUMBER} >= ?3
+    SELECT * FROM events WHERE ${IN_WINDOW} AND ${TELLS} AND ${VERSION_NUMBER} >= ?3
   ), autostart AS (
     SELECT install_id, ${prop("autostart")} AS autostart, MAX(at) FROM recent
     WHERE name = 'app_started' AND ${prop("autostart")} IS NOT NULL GROUP BY install_id

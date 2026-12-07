@@ -14,7 +14,7 @@ import { loadOverview } from "../src/queries/overview";
 import { loadService } from "../src/queries/service";
 import type { Section } from "../src/sections";
 import { type Lang, TEXTS } from "../src/texts";
-import { seed, seedFiveInstalls, TODAY } from "./seed";
+import { COUNTRIES, seed, seedFiveInstalls, TODAY } from "./seed";
 
 const TEAM_DOMAIN = "https://calm-test.cloudflareaccess.com";
 const POLICY_AUD = "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2";
@@ -311,6 +311,14 @@ describe("overview", () => {
     expect(text(html)).toContain("New in the period 3 Installed earlier 0 Updated from a version without statistics 1");
   });
 
+  it("draws the 20 largest countries and counts all of them in the legend, so that it adds up to the active installs", async () => {
+    await seed(COUNTRIES.map((country) => ({ install: country, name: "app_started", day: TODAY, country })));
+    const html = renderOverview(await loadOverview(env.DB, TODAY, "30"), at("overview"));
+    expect(text(html)).toContain(`Active installs ${COUNTRIES.length}`);
+    expect(text(html)).toContain(`New in the period 0 Installed earlier 0 Updated from a version without statistics ${COUNTRIES.length}`);
+    expect(tips(html).filter((tip) => tip.endsWith("Updated from a version without statistics: 1"))).toHaveLength(20);
+  });
+
   it("names countries and packages instead of their codes", async () => {
     const html = text(await page());
     for (const row of ["United States 2", "Germany 1", "Poland 1", "Microsoft Store 3", "Installer (.exe, .msi) 1"]) expect(html).toContain(row);
@@ -342,8 +350,18 @@ describe("overview", () => {
   it("shows a dashed box with the number of installs on 0.19.1 instead of the blocks of its events while there is none", async () => {
     const html = await page();
     expect(html.match(/class="card placeholder"/g)).toHaveLength(5);
-    expect(text(html).match(/Data since 0\.19\.1, installs on it: 0/g)).toHaveLength(5);
+    expect(text(html).match(/Data since 0\.19\.1, installs on it or later: 0/g)).toHaveLength(4);
+    expect(text(html)).toContain("New installs on 0.19.1 or later: 0");
     expect(text(html)).not.toContain("Opened the window");
+  });
+
+  it("shows a dashed box instead of the wait for the first load while no install was first launched on 0.19.1", async () => {
+    const overview = await loadOverview(env.DB, TODAY, "30");
+    overview.newEvents = { ...overview.newEvents, installs: 3, windowOpened: 1 };
+    const html = renderOverview(overview, at("overview"));
+    expect(html.match(/class="card placeholder"/g)).toHaveLength(1);
+    expect(text(html)).toContain("From first launch to events loaded New installs on 0.19.1 or later: 0");
+    expect(text(html)).not.toContain("Median");
   });
 
   it("shows the blocks of the 0.19.1 events among the installs on it", async () => {
@@ -368,8 +386,10 @@ describe("overview", () => {
     };
     const html = text(renderOverview(overview, at("overview")));
     expect(html).not.toContain("installs on it: 0");
-    expect(html.match(/Data since 0\.19\.1, installs on it: 10/g)).toHaveLength(5);
+    expect(html.match(/Data since 0\.19\.1, installs on it or later: 10/g)).toHaveLength(4);
+    expect(html).toContain("New installs on 0.19.1 or later: 4 Median 1 min 35 s Loaded the events 3 of 4");
     expect(html).toContain("Opened the window 70% Tray only 30%");
+    expect(html).toContain("At most one start a UTC day per install: the first start of the day counts.");
     expect(html).toContain("Autostart on (at the last start) 40% Started with Windows 30 Started by hand 12");
     expect(html).toContain("Per active install 1.5 Event opened 9 Join button 6 Clicked 50%");
     expect(html).toContain("Median 1 min 35 s Loaded the events 3 of 4");
@@ -386,7 +406,7 @@ describe("overview", () => {
 
   it("shows the Russian labels and no English one", async () => {
     const html = text(await page("30", "ru"));
-    for (const row of ["Активные установки 4 +2", "Новые установки 3 +3", "Первый запуск 3 100%", "Вошли 2 67%", "Соединенные Штаты 2", "Данные с 0.19.1, установок на ней: 0"]) {
+    for (const row of ["Активные установки 4 +2", "Новые установки 3 +3", "Первый запуск 3 100%", "Вошли 2 67%", "Соединенные Штаты 2", "Данные с 0.19.1, установок на ней и новее: 0"]) {
       expect(html).toContain(row);
     }
     expect(html).not.toMatch(/Installs|Active |First launch|Sign-in|Signed in|Country|Version |Reason|Times|unknown|No data yet|New in/);
@@ -545,6 +565,31 @@ describe("errors", () => {
     expect(html).toContain("Загрузка файла в Drive: ошибка Google, другой код ответа, другая причина причина не записана");
     expect(html).toContain("Быстрое создание: другой тип, без стека 2 1 0.17.0 2026-11-28");
     expect(html).not.toMatch(/Installs|Times|Error |No data yet/);
+  });
+});
+
+describe("escaping", () => {
+  const hostile = `<b>"x'&`;
+  const escaped = "&lt;b&gt;&quot;x&#39;&amp;";
+
+  it("escapes what comes from the database in the tooltips and the tables of the errors page", async () => {
+    const errors = await loadErrors(env.DB, TODAY, "7", null);
+    errors.daily = errors.daily.map((d) => ({ ...d, kinds: { [hostile]: 1 } }));
+    errors.crashes = [{ name: "panic", props: { place: hostile }, count: 1, installs: 1, versions: [hostile], last: TODAY }];
+    const html = renderErrors(errors, at("errors", "en", "7"));
+    expect(html).not.toContain(hostile);
+    expect(tips(html)).toContain(`${TODAY}\n${escaped}: 1`);
+    expect(html).toContain(`title="${TODAY}\n${escaped}: 1"`);
+    expect(text(html)).toContain(`${escaped} 1 1 ${escaped}`);
+  });
+
+  it("escapes what comes from the database in the tables of the service page", async () => {
+    const service = await loadService(env.DB, TODAY, "30");
+    service.statsOff = [{ where: hostile, step: hostile, installs: 1 }];
+    service.losses = [{ reason: hostile, count: 1, days: 1 }];
+    const html = renderService(service, at("service"));
+    expect(html).not.toContain(hostile);
+    expect(html.match(new RegExp(escaped, "g"))).toHaveLength(3);
   });
 });
 
