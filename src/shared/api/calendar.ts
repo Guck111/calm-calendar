@@ -721,6 +721,12 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   return false;
 };
 
+/** a save of an opened event that changed nothing in it: no request goes to Google */
+export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
+  !(draft.recurringEventId && scope === "following") &&
+  (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId &&
+  !Object.keys(changedFields(eventBody(draft), draft.baseline)).length;
+
 export type ResponseStatus = NonNullable<Attendee["responseStatus"]>;
 
 /** Own response to an invitation; undefined — the meeting is our own or the account is not in the guest list */
@@ -794,6 +800,10 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
   for (const e of failed) if (e !== thrown && e.kind === "other") logError("delete of a meeting copy failed", e);
   if (thrown) throw thrown;
 };
+
+/** The deletion removed the event itself and failed for good only in a copy of the meeting: it will not be tried
+ *  again. deleteOccurrence throws the event's own error before a copy's unless the copy's will be tried again */
+export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && !triedAgainLater(e);
 
 const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;

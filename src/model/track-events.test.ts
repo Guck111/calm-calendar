@@ -6,10 +6,11 @@ const track = vi.hoisted(() => vi.fn());
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
-const { deleteClicked, deleteFx, eventMoved, eventOpened, eventPatched, moveFx, patchFx, saveFx } = await import("./editor");
+const { deleteClicked, deleteFx, eventMoved, eventOpened, eventPatched, fromEvent, moveFx, patchFx, saveFx } = await import("./editor");
 const { quickCreateFx } = await import("./quick");
 const { $events, fetchEventsFx } = await import("./events");
-const { persistDeleteFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");
+const { $deleteJournal, $leftoverDeletes, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");
+const { fetchStatusFx } = await import("./auth");
 const { toCalendarEvent } = await import("../shared/api/calendar");
 
 const draft: EventDraft = {
@@ -75,6 +76,7 @@ const editing = () =>
       [moveFx, async () => {}],
       [patchFx, async () => {}],
       [deleteFx, async () => {}],
+      [restoreMoveFx, async () => {}],
       [undoTimerFx, () => -1],
       [persistDeleteFx, () => undefined],
     ],
@@ -90,6 +92,14 @@ describe("usage statistics: a changed event", () => {
     expect(track.mock.calls).toEqual([["event_changed", {}]]);
   });
 
+  it("does not count a save that sent nothing to Google", async () => {
+    const scope = editing();
+    await allSettled(saveFx, { scope, params: { draft: fromEvent(dentist), scope: "this" } });
+    expect(changed()).toEqual([]);
+    await allSettled(saveFx, { scope, params: { draft: { ...fromEvent(dentist), title: "Doctor" }, scope: "this" } });
+    expect(changed()).toEqual([["event_changed", {}]]);
+  });
+
   it("counts an event dragged or moved from the command menu", async () => {
     await allSettled(eventMoved, { scope: editing(), params: { event: dentist, ...later } });
     expect(changed()).toEqual([["event_changed", {}]]);
@@ -97,6 +107,13 @@ describe("usage statistics: a changed event", () => {
 
   it("counts a field changed from the command menu", async () => {
     await allSettled(eventPatched, { scope: editing(), params: { event: dentist, patch: { colorId: "5" } } });
+    expect(changed()).toEqual([["event_changed", {}]]);
+  });
+
+  it("does not count undoing a move as another change", async () => {
+    const scope = editing();
+    await allSettled(eventMoved, { scope, params: { event: dentist, ...later } });
+    await allSettled(undoClicked, { scope });
     expect(changed()).toEqual([["event_changed", {}]]);
   });
 
@@ -129,6 +146,39 @@ describe("usage statistics: a deleted event", () => {
     await remove(scope);
     await allSettled(undoClicked, { scope });
     expect(track).not.toHaveBeenCalled();
+  });
+
+  it("counts a deletion left from the last run once, when it reaches Google after the sign-in", async () => {
+    const me = { email: "me@example.com", signedIn: true, features: [] };
+    let accounts = [me];
+    const leftover = { draft: { ...draft, id: "e1", calendarId: "me@example.com\u0000primary" }, scope: "this" as const };
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [leftover]],
+        [$deleteJournal, [leftover]],
+      ],
+      handlers: [
+        [deleteFx, async () => {}],
+        [persistDeleteFx, () => undefined],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts })],
+      ],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    accounts = [me, { email: "work@example.com", signedIn: true, features: [] }];
+    await allSettled(fetchStatusFx, { scope });
+    expect(deleted()).toEqual([["event_deleted", {}]]);
+  });
+
+  it("counts a deletion that removed the event though a copy of the meeting in another account refused it", async () => {
+    const refusing = (error: object) =>
+      fork({ handlers: [[deleteFx, () => Promise.reject(error)], [persistDeleteFx, () => undefined]] });
+    const remove = (error: object) =>
+      allSettled(deleteFx, { scope: refusing(error), params: { draft: { ...draft, id: "e1" }, scope: "this" } });
+    await remove({ kind: "network", message: "offline", account: "work@example.com" });
+    await remove({ kind: "google", message: "403: Forbidden", status: 403 });
+    expect(deleted()).toEqual([]);
+    await remove({ kind: "google", message: "403: Forbidden", status: 403, account: "work@example.com" });
+    expect(deleted()).toEqual([["event_deleted", {}]]);
   });
 
   it("does not count a deletion that Google refused", async () => {
