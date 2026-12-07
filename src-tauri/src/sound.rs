@@ -205,7 +205,7 @@ mod device {
         // a file that turns out not to be a sound fails after Play has returned: the reminder still gets a sound
         player.MediaFailed(&TypedEventHandler::<MediaPlayer, MediaPlayerFailedEventArgs>::new(|_, failure| {
             let reason = failure.as_ref().and_then(|f| f.ErrorMessage().ok()).unwrap_or_default();
-            log::warn!("reminder sound could not be played: {reason}");
+            log::warn!("reminder sound could not be played: {}", reason.display());
             system();
             Ok(())
         }))?;
