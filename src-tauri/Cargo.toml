@@ -43,10 +43,10 @@ uuid = "1"
 getrandom = "0.4"
 # the signature of a batch of usage statistics
 hmac = "0.13"
-
-# The sign-in token is stored in the system password store
-[target.'cfg(windows)'.dependencies]
+# the sign-in token is stored in the system password store
 keyring = "4"
+
+[target.'cfg(windows)'.dependencies]
 # rounded corners and no border for the widget window (DWM)
 windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_LibraryLoader"] }
 # autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog
@@ -54,13 +54,6 @@ windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Gra
 windows-version = "0.101"
 # Media_*, Storage_Streams, Win32_Media_Audio: the reminder sound (sound.rs)
 windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Win32_Media_Audio"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-keyring = "4"
-
-# No system store on Linux for now (development only)
-[target.'cfg(all(not(windows), not(target_os = "macos")))'.dependencies]
-keyring = "4"
 
 [profile.release]
 codegen-units = 1
