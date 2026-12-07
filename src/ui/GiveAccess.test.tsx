@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $authError, accessRequested, signInCancelClicked, signInFx, signInReopenClicked } from "../model/auth";
@@ -74,10 +74,27 @@ describe("give access", () => {
     expect(signIns).toEqual([ME, ME]);
   });
 
+  it("calendar boxes unticked: only the box whose button started the sign-in shows the screen", async () => {
+    const scope: Scope = await appScope({
+      handlers: [[signInFx, async () => Promise.reject({ kind: "missing_scope", message: "Calendar access was not granted" })]],
+    });
+    renderIn(
+      scope,
+      <>
+        <GiveAccess account={ME} feature="tasks" />
+        <GiveAccess account={ME} feature="drive" />
+      </>,
+    );
+    const drive = screen.getByText("To attach a file from this computer, allow the app to save it to your Google Drive.").parentElement as HTMLElement;
+    await act(async () => void fireEvent.click(within(drive).getByRole("button", { name: "Give access" })));
+    expect(screen.getAllByRole("heading", { name: "Calendar access not granted" })).toHaveLength(1);
+    expect(within(drive).getByRole("heading", { name: "Calendar access not granted" })).toBeTruthy();
+  });
+
   it("calendar boxes unticked for another account: neither the screen nor the error line here", async () => {
     const message = "Calendar access was not granted";
     const { scope } = await show("tasks", [], () => Promise.reject({ kind: "missing_scope", message }));
-    await act(async () => void (await allSettled(accessRequested, { scope, params: WORK })));
+    await act(async () => void (await allSettled(accessRequested, { scope, params: { account: WORK, feature: "tasks" } })));
     expect(screen.queryByRole("heading", { name: "Calendar access not granted" })).toBeNull();
     expect(screen.queryByText(message)).toBeNull();
     expect(screen.getByRole("button", { name: "Give access" })).toBeTruthy();

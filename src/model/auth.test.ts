@@ -54,7 +54,7 @@ describe("optional Google permissions", () => {
       ],
     });
     await allSettled(fetchStatusFx, { scope });
-    await allSettled(accessRequested, { scope, params: "me@gmail.com" });
+    await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "tasks" } });
     expect(hints).toEqual(["me@gmail.com"]);
     expect(scope.getState($status)?.accounts[0].features).toEqual(["tasks"]);
   });
@@ -132,7 +132,7 @@ describe("calendar access not ticked on the Google page", () => {
   it("is told apart from other sign-in errors by its kind", async () => {
     const missing = signInFailingOnce(missingScope);
     await allSettled(signInClicked, { scope: missing.scope });
-    expect(missing.scope.getState($calendarAccessMissing)).toEqual({ account: null });
+    expect(missing.scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
 
     const timeout = signInFailingOnce({ kind: "timeout", message: "Calendar access was not granted" });
     await allSettled(signInClicked, { scope: timeout.scope });
@@ -143,8 +143,8 @@ describe("calendar access not ticked on the Google page", () => {
 
   it("'Try again' starts the same sign-in, with the account it was for, and the screen goes away", async () => {
     const { scope, hints } = signInFailingOnce(missingScope);
-    await allSettled(accessRequested, { scope, params: "me@gmail.com" });
-    expect(scope.getState($calendarAccessMissing)).toEqual({ account: "me@gmail.com" });
+    await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "tasks" } });
+    expect(scope.getState($calendarAccessMissing)).toEqual({ account: "me@gmail.com", feature: "tasks" });
     await allSettled(calendarAccessRetryClicked, { scope });
     expect(hints).toEqual(["me@gmail.com", "me@gmail.com"]);
     expect(scope.getState($calendarAccessMissing)).toBeNull();
@@ -155,6 +155,25 @@ describe("calendar access not ticked on the Google page", () => {
     await allSettled(signInClicked, { scope });
     await allSettled(calendarAccessRetryClicked, { scope });
     expect(hints).toEqual([undefined, undefined]);
+  });
+
+  it("an ordinary sign-in after 'Give access' is not taken for that permission's request", async () => {
+    const scope = fork({ handlers: [[signInFx, async () => Promise.reject(missingScope)], [fetchStatusFx, () => null]] });
+    await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
+    await allSettled(signInClicked, { scope });
+    expect(scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
+  });
+
+  it("'Give access' pressed while another sign-in waits does not claim that sign-in", async () => {
+    let fail = (_: unknown) => {};
+    const scope = fork({
+      handlers: [[signInFx, () => new Promise<string>((_, reject) => (fail = reject))], [fetchStatusFx, () => null]],
+    });
+    const waiting = allSettled(signInClicked, { scope });
+    const asked = allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
+    fail(missingScope);
+    await Promise.all([waiting, asked]);
+    expect(scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
   });
 
   it("a later sign-in that fails for another reason replaces the screen with that error", async () => {

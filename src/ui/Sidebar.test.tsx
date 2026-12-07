@@ -317,7 +317,7 @@ describe("adding an account", () => {
   it("calendar boxes unticked while giving access to one account: the screen is there, not under Add account", async () => {
     const message = "Calendar access was not granted";
     const { scope } = await show({ handlers: [[signInFx, async () => Promise.reject({ kind: "missing_scope", message })]] });
-    await act(async () => void (await allSettled(accessRequested, { scope, params: ME })));
+    await act(async () => void (await allSettled(accessRequested, { scope, params: { account: ME, feature: "tasks" } })));
     expect(screen.queryByRole("heading", { name: "Calendar access not granted" })).toBeNull();
     expect(screen.queryByText(message)).toBeNull();
     expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
