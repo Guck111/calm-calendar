@@ -219,6 +219,12 @@ export const ru = {
     freebusy: "Чтобы видеть, когда гости заняты, разрешите проверять занятость в Google Календаре.",
     give: "Дать доступ",
   },
+  /** Google sign-in came back without the calendar permissions ticked */
+  calendarAccess: {
+    title: "Нет доступа к календарю",
+    text: "Без обоих разрешений на календарь ваши события нельзя показать и изменить. Отметьте на странице Google обе галочки календаря.",
+    retry: "Попробовать снова",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "Задачи",

@@ -11,6 +11,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Changed
 
+- **Signing in without calendar access explains what to do**: if you leave the calendar boxes unticked on the Google page, the app no longer shows just an error line. It shows which two boxes to tick and a "Try again" button that opens the sign-in again.
 - **Crashes of the Store version are easier to fix**: the package sent to Microsoft Store now comes with the app's debug symbols, which should help us see where in the code the app failed in the crash reports Windows already sends to Microsoft. The app itself and what it sends stay the same.
 - **Updated app framework**: Calm Calendar now runs on Tauri 2.13, the latest version of the framework it is built on. It brings fixes for Windows, among them a rare crash while typing through an input method (IME) and a rare freeze of the app.
 

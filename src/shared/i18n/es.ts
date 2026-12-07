@@ -196,6 +196,11 @@ export const es: Dict = {
     freebusy: "Para ver cuándo están ocupados los invitados, permite consultar la disponibilidad en Google Calendar.",
     give: "Dar acceso",
   },
+  calendarAccess: {
+    title: "Sin acceso al calendario",
+    text: "Sin los dos permisos del calendario no se pueden mostrar ni cambiar tus eventos. Marca las dos casillas del calendario en la página de Google.",
+    retry: "Volver a intentarlo",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "Tareas",

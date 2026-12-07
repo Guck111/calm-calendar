@@ -191,6 +191,11 @@ export const hi: Dict = {
     freebusy: "मेहमान कब व्यस्त हैं यह देखने के लिए Google Calendar में उपलब्धता जाँचने की अनुमति दें।",
     give: "अनुमति दें",
   },
+  calendarAccess: {
+    title: "कैलेंडर की अनुमति नहीं मिली",
+    text: "कैलेंडर की दोनों अनुमतियों के बिना आपके इवेंट न दिखाए जा सकते हैं, न बदले जा सकते हैं। Google के पेज पर कैलेंडर के दोनों बॉक्स चुनें।",
+    retry: "फिर से कोशिश करें",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "टास्क",

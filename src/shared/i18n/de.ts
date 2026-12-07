@@ -196,6 +196,11 @@ export const de: Dict = {
     freebusy: "Um zu sehen, wann Gäste beschäftigt sind, erlaube die Abfrage der Verfügbarkeit im Google Kalender.",
     give: "Zugriff erlauben",
   },
+  calendarAccess: {
+    title: "Kein Zugriff auf den Kalender",
+    text: "Ohne beide Kalenderberechtigungen können deine Termine nicht angezeigt und geändert werden. Setze auf der Google-Seite beide Kalender-Häkchen.",
+    retry: "Erneut versuchen",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "Aufgaben",

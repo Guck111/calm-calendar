@@ -183,6 +183,11 @@ export const ja: Dict = {
     freebusy: "ゲストの予定の有無を表示するには、Google カレンダーでの空き時間の確認を許可してください。",
     give: "アクセスを許可",
   },
+  calendarAccess: {
+    title: "カレンダーへのアクセスが許可されていません",
+    text: "カレンダーの 2 つの権限がないと、予定の表示も変更もできません。Google のページでカレンダーの 2 つのチェックを入れてください。",
+    retry: "もう一度試す",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "タスク",

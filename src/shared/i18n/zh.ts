@@ -183,6 +183,11 @@ export const zh: Dict = {
     freebusy: "要查看邀请对象何时有安排，请允许在 Google 日历中查询忙闲状态。",
     give: "授予权限",
   },
+  calendarAccess: {
+    title: "未授予日历访问权限",
+    text: "没有日历的两项权限，就无法显示和更改你的日程。请在 Google 页面上勾选日历的两个选项。",
+    retry: "再试一次",
+  },
   tasks: {
     /** Google Tasks in the side panel and in the calendar */
     title: "任务",
