@@ -4,6 +4,7 @@ import { t } from "../shared/i18n";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   $authError,
+  $calendarAccessMissing,
   $needsClient,
   $signingIn,
   $status,
@@ -17,6 +18,7 @@ import { $statsNoticeOpen } from "../model/stats-notice";
 import { readSettings } from "../shared/lib/glass";
 import { setUsageStats } from "../shared/telemetry";
 import { Button } from "./Button";
+import { MissingCalendarAccess } from "./MissingCalendarAccess";
 import { SignInActions } from "./SignInActions";
 import s from "./AuthScreen.module.css";
 
@@ -109,10 +111,11 @@ const StatsLine = () => {
 };
 
 const SignIn = () => {
-  const [status, signingIn, error, signIn, editClient] = useUnit([
+  const [status, signingIn, error, accessMissing, signIn, editClient] = useUnit([
     $status,
     $signingIn,
     $authError,
+    $calendarAccessMissing,
     signInClicked,
     clientEditRequested,
   ]);
@@ -122,11 +125,17 @@ const SignIn = () => {
         <span>{formatDayNumber(new Date())}</span>
       </div>
       <h1 className={s.title}>Calm Calendar</h1>
-      <p className={s.text}>{t.auth.tagline}</p>
-      {error && <p className={s.error}>{error}</p>}
-      <Button variant="primary" className={s.wide} onClick={() => signIn()} disabled={signingIn}>
-        {signingIn ? t.auth.finishInBrowser : t.auth.signIn}
-      </Button>
+      {accessMissing ? (
+        <MissingCalendarAccess />
+      ) : (
+        <>
+          <p className={s.text}>{t.auth.tagline}</p>
+          {error && <p className={s.error}>{error}</p>}
+          <Button variant="primary" className={s.wide} onClick={() => signIn()} disabled={signingIn}>
+            {signingIn ? t.auth.finishInBrowser : t.auth.signIn}
+          </Button>
+        </>
+      )}
       {signingIn && (
         <>
           <p className={s.hint}>{t.auth.tabHint}</p>
