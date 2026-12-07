@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe("calendar access screen", () => {
-  it("scrolls itself into view as little as needed and puts the focus on Try again without a second jump", async () => {
+  it("scrolls itself into view as little as needed and puts the focus on Try again without a second jump", () => {
     const focus = vi.spyOn(HTMLElement.prototype, "focus");
     renderIn(fork(), <MissingCalendarAccess />);
     const region = screen.getByRole("region", { name: "Calendar access not granted" });
