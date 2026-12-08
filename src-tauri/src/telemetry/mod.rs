@@ -85,8 +85,8 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 /// Messages the worker has not taken yet; beyond that new ones are dropped
 const MAILBOX: usize = 256;
 
-/// How long quitting waits for the worker to take what was posted before: the window is gone by then, and the person
-/// waits for nothing but the process to end
+/// How long quitting waits for the worker to take what was posted before: Exit in the tray menu, or the exit hook of an
+/// update, which waits with the windows still open. The worker usually answers at once
 const QUIT_WAIT: Duration = Duration::from_secs(2);
 
 /// A count that went up is written at most this often: a window error that repeats fast does not keep the disk busy

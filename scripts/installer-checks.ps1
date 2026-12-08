@@ -89,11 +89,21 @@ function Install-Nsis {
 }
 
 # _?= runs the uninstaller in place and waits for it: without it, it starts a copy of itself and returns at once.
-# In place it cannot delete itself and its folder, which Tauri's own installer then deletes, as here
-function Uninstall-Nsis([string]$Flags = '') {
-    $line = (@('/S', $Flags, "_?=$nsisDir") | Where-Object { $_ }) -join ' '
+# In place it cannot delete itself and its folder, which Tauri's own installer then deletes, as here.
+# -Passive: /P instead of /S, with the uninstaller's window. A message box there waits for a click nobody makes, so
+# the wait has a limit
+function Uninstall-Nsis([string]$Flags = '', [switch]$Passive) {
+    $mode = if ($Passive) { '/P' } else { '/S' }
+    $line = (@($mode, $Flags, "_?=$nsisDir") | Where-Object { $_ }) -join ' '
     Write-Host "  uninstall.exe $line"
-    $process = Start-Process (Join-Path $nsisDir 'uninstall.exe') -ArgumentList $line -Wait -PassThru
+    $process = Start-Process (Join-Path $nsisDir 'uninstall.exe') -ArgumentList $line -PassThru
+    # without the handle taken while the process runs, ExitCode stays empty
+    $null = $process.Handle
+    if (-not $process.WaitForExit(120000)) {
+        $process.Kill()
+        throw "the .exe uninstaller $line did not end within 2 minutes"
+    }
+    $process.WaitForExit()
     if ($process.ExitCode -ne 0) { throw "the .exe uninstaller ended with $($process.ExitCode)" }
     Assert-That "the .exe uninstaller removed the app" (-not (Test-Path (Join-Path $nsisDir $binary)))
     Remove-Item $nsisDir -Recurse -Force
@@ -229,6 +239,14 @@ foreach ($flags in '', '/DELETEAPPDATA') {
         Assert-That 'the autostart of the .msi copy is kept' ((Get-Value $runKey $product) -eq $autostart) (Get-Value $runKey $product)
         Assert-Settings -Kept $true
     }
+}
+
+Test-Case '(d) a passive .exe uninstall with /DELETEAPPDATA and the .msi copy installed ends without a message' {
+    Install-Both
+    Add-Settings
+    Uninstall-Nsis '/DELETEAPPDATA' -Passive
+    Assert-MsiIn $programFilesDir
+    Assert-Settings -Kept $true
 }
 
 foreach ($unquoted in $false, $true) {
