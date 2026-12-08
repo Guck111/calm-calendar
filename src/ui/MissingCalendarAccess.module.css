@@ -9,7 +9,14 @@
   background: var(--bg);
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .title {
+  flex: 1;
   margin: 0;
   color: var(--text);
   font-size: 15px;

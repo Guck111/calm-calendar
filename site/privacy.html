@@ -58,7 +58,7 @@
     <article class="wrap prose">
       <header class="doc-head" id="top">
         <h1>Calm Calendar Privacy Policy</h1>
-        <p class="doc-meta">Effective date: <time datetime="2026-12-07">December 7, 2026</time></p>
+        <p class="doc-meta">Effective date: <time datetime="2026-12-08">December 8, 2026</time></p>
       </header>
 
       <nav class="card toc" aria-labelledby="toc-title">
@@ -149,7 +149,7 @@
           <li><strong>Permissions you gave.</strong> Which optional permissions each account granted, so that the app knows which features to show.</li>
           <li><strong>Calendar subscriptions.</strong> The links you add and the last downloaded copy of each calendar, so that it is shown offline. Removing a subscription deletes its copy.</li>
           <li><strong>Settings</strong>, such as theme, language, the widget position and which calendars are shown.</li>
-          <li><strong>Update check.</strong> GitHub installs only: the time of the last check for a new version, in the file <code>updater.json</code> in the app’s settings folder, and the version you put off with “Later”, in the app’s local storage.</li>
+          <li><strong>Update check.</strong> GitHub installs only: the time of the last check for a new version, in the file <code>updater.json</code> in the app’s settings folder, and the version you put off with “Later”, in the app’s local storage. While an update installs, the file <code>updated.json</code> in the same folder tells the new version to show its window and is deleted when it starts. The downloaded installer stays in the Windows temporary folder until the app’s next start, which deletes it.</li>
           <li><strong>Usage statistics file.</strong> The random install identifier and the events waiting to be sent (see the next section), in the file <code>telemetry.json</code> in the app's settings folder. After a crash, its event waits there in <code>telemetry-crash.json</code> until the next start.</li>
           <li><strong>Log file.</strong> A technical log in <code>%LOCALAPPDATA%\com.arseni.calmcalendar\logs</code> records app starts, sign-ins and sign-outs, and errors, so that problems can be investigated. It contains no event titles or descriptions and no tokens; email addresses are shortened to the first letter and the domain (<code>a***@gmail.com</code>). Up to five files of 1&nbsp;MB are kept, older ones are deleted automatically. The log never leaves your computer by itself: we see it only if you attach it to an email to support (Settings → “Open log folder”).</li>
         </ul>

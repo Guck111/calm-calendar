@@ -4,15 +4,21 @@ import type { Account, AuthStatus } from "../shared/api/types";
 import {
   $activeAccounts,
   $authError,
+  $calendarAccessFocused,
   $calendarAccessMissing,
+  $calendarAccessUnderAddAccount,
   $needsClient,
   $signedIn,
   $status,
   $statusError,
   accessRequested,
+  calendarAccessClosed,
+  calendarAccessFocused,
   calendarAccessRetryClicked,
   cancelSignInFx,
   fetchStatusFx,
+  giveAccessHidden,
+  giveAccessShown,
   hasFeature,
   reopenSignInFx,
   signInCancelClicked,
@@ -202,6 +208,57 @@ describe("calendar access not ticked on the Google page", () => {
     await allSettled(signInClicked, { scope });
     await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
     expect(scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
+  });
+
+  it("closing the screen brings back the button it replaced, with no error line in its place", async () => {
+    const { scope, hints } = signInFailingOnce(missingScope);
+    await allSettled(signInClicked, { scope });
+    expect(scope.getState($authError)).toBe(missingScope.message);
+    await allSettled(calendarAccessClosed, { scope });
+    expect(scope.getState($calendarAccessMissing)).toBeNull();
+    expect(scope.getState($authError)).toBeNull();
+    await allSettled(calendarAccessRetryClicked, { scope });
+    expect(hints).toHaveLength(1);
+  });
+
+  it("takes the focus only the first time it is shown after each failed sign-in", async () => {
+    const hints: unknown[] = [];
+    const scope = fork({
+      handlers: [[signInFx, async (hint: unknown) => Promise.reject((hints.push(hint), missingScope))], [fetchStatusFx, () => null]],
+    });
+    await allSettled(signInClicked, { scope });
+    expect(scope.getState($calendarAccessFocused)).toBe(false);
+    await allSettled(calendarAccessFocused, { scope });
+    expect(scope.getState($calendarAccessFocused)).toBe(true);
+    await allSettled(calendarAccessRetryClicked, { scope });
+    expect(hints).toHaveLength(2);
+    expect(scope.getState($calendarAccessFocused)).toBe(false);
+  });
+
+  it("is shown under Add account unless the Give access block it came from is on screen", async () => {
+    const { scope } = signInFailingOnce(missingScope);
+    const tasks = { account: "me@gmail.com", feature: "tasks" } as const;
+    const under = () => scope.getState($calendarAccessUnderAddAccount);
+    expect(under()).toBe(false);
+    await allSettled(giveAccessShown, { scope, params: tasks });
+    await allSettled(giveAccessShown, { scope, params: tasks });
+    await allSettled(giveAccessShown, { scope, params: { account: "me@gmail.com", feature: "drive" } });
+    await allSettled(accessRequested, { scope, params: tasks });
+    expect(under()).toBe(false);
+    await allSettled(giveAccessHidden, { scope, params: tasks });
+    expect(under()).toBe(false);
+    await allSettled(giveAccessHidden, { scope, params: tasks });
+    expect(under()).toBe(true);
+    await allSettled(giveAccessHidden, { scope, params: tasks });
+    await allSettled(giveAccessShown, { scope, params: tasks });
+    expect(under()).toBe(false);
+  });
+
+  it("after an ordinary sign-in it is under Add account whatever Give access blocks are on screen", async () => {
+    const { scope } = signInFailingOnce(missingScope);
+    await allSettled(giveAccessShown, { scope, params: { account: "me@gmail.com", feature: "tasks" } });
+    await allSettled(signInClicked, { scope });
+    expect(scope.getState($calendarAccessUnderAddAccount)).toBe(true);
   });
 
   it("a later sign-in that fails for another reason replaces the screen with that error", async () => {

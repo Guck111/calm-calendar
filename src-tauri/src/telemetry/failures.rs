@@ -337,6 +337,34 @@ mod tests {
         assert_eq!(cause(crate::feeds::fetch(&format!("http://{short}/a.ics")).await.unwrap_err()), "body");
     }
 
+    /// A server whose certificate no authority signed: Windows' store does not trust it
+    fn served_with_unknown_certificate() -> u16 {
+        use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
+        let certificate = CertificateDer::from(include_bytes!("../../tests/fixtures/self-signed.der").to_vec());
+        let key = PrivatePkcs8KeyDer::from(include_bytes!("../../tests/fixtures/self-signed.key.der").to_vec());
+        let config = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![certificate], key.into())
+            .unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut connection = rustls::ServerConnection::new(std::sync::Arc::new(config)).unwrap();
+            let _ = connection.complete_io(&mut socket);
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn a_certificate_windows_does_not_trust_is_told_apart_from_other_tls_failures() {
+        let port = served_with_unknown_certificate();
+        let direct = reqwest::Client::builder().no_proxy().build().unwrap();
+        assert_eq!(cause(direct.get(format!("https://localhost:{port}/")).send().await.unwrap_err()), "tls_cert");
+    }
+
     #[test]
     fn a_network_failure_seen_only_out_there_is_told_by_its_words() {
         let network = |text: &str| cause(Error::network(text.into()));

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, accessRequested, copySignInLinkFx, signInCancelClicked, signInFx, signInReopenClicked, signOutClicked } from "../model/auth";
+import { $authError, accessRequested, copySignInLinkFx, signInCancelClicked, signInFx, signInClicked, signInReopenClicked, signOutClicked } from "../model/auth";
 import { $calendarsWithVisibility } from "../model/calendars";
 import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
@@ -13,6 +14,7 @@ import type { Account, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, MINE, WORK, appScope, calendar, renderIn } from "./app-scope.test-utils";
+import { GiveAccess } from "./GiveAccess";
 import { Sidebar } from "./Sidebar";
 import { SignInActions } from "./SignInActions";
 
@@ -44,9 +46,10 @@ type Setup = {
   handlers?: [unknown, unknown][];
   narrow?: boolean;
   view?: "day" | "week" | "month";
+  ui?: ReactNode;
 };
 
-const show = async ({ accounts, calendars, values = [], handlers = [], narrow = false, view = "week" }: Setup = {}) => {
+const show = async ({ accounts, calendars, values = [], handlers = [], narrow = false, view = "week", ui = <Sidebar /> }: Setup = {}) => {
   const scope: Scope = await appScope({
     calendars,
     values: [[$now, new Date(2026, 10, 11, 12)], [$today, new Date(2026, 10, 11)], ...values],
@@ -59,7 +62,7 @@ const show = async ({ accounts, calendars, values = [], handlers = [], narrow = 
   await allSettled(viewChanged, { scope, params: view });
   await allSettled(dateSelected, { scope, params: new Date(2026, 10, 11) });
   if (narrow) await allSettled(narrowChanged, { scope, params: true });
-  const rendered = renderIn(scope, <Sidebar />);
+  const rendered = renderIn(scope, ui);
   return { scope, container: rendered.container };
 };
 
@@ -280,7 +283,7 @@ describe("adding an account", () => {
     };
     await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, copyHandler]] });
     fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
-    const hint = "If the sign-in page did not open, paste the link into any browser.";
+    const hint = "If the sign-in page did not open, paste the link into any browser on this computer.";
     const line = await screen.findByText(hint);
     const announced = () => line.querySelector("[aria-live=polite]")?.textContent;
     expect(announced()).toBe("");
@@ -308,6 +311,16 @@ describe("adding an account", () => {
     expect(announced()).toBe("Could not copy the link");
   });
 
+  it("a copy that comes too late, when the sign-in already ended, says nothing", async () => {
+    await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, async () => null]] });
+    fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
+    const hint = "If the sign-in page did not open, paste the link into any browser on this computer.";
+    const line = await screen.findByText(hint);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
+    expect(line.querySelector("[aria-live=polite]")?.textContent).toBe("");
+    expect(screen.getByText(hint)).toBeTruthy();
+  });
+
   it("calendar boxes not ticked: says what to tick in place of an error line and Add account; Try again signs in again", async () => {
     const message = "Calendar access was not granted";
     const signIn = vi.fn(async () => WORK).mockRejectedValueOnce({ kind: "missing_scope", message });
@@ -323,10 +336,113 @@ describe("adding an account", () => {
     expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
   });
 
-  it("calendar boxes unticked while giving access to one account: the screen is there, not under Add account", async () => {
+  it("calendar boxes unticked while giving access to one account: the screen is in its block, not under Add account", async () => {
     const message = "Calendar access was not granted";
     const { scope } = await show({ handlers: [[signInFx, async () => Promise.reject({ kind: "missing_scope", message })]] });
+    const block = renderIn(scope, <GiveAccess account={ME} feature="tasks" />);
     await act(async () => void (await allSettled(accessRequested, { scope, params: { account: ME, feature: "tasks" } })));
+    expect(screen.getAllByRole("heading", { name: "Calendar access not granted" })).toHaveLength(1);
+    expect(within(block.container).getByRole("heading", { name: "Calendar access not granted" })).toBeTruthy();
+    expect(screen.queryByText(message)).toBeNull();
+    expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();
+  });
+
+  it("the button the keyboard was on goes away or is disabled while waiting: the focus goes to the first way out", async () => {
+    const waiting = () => new Promise<string>(() => {});
+    const signIn = vi.fn(waiting).mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted" });
+    await show({ handlers: [[signInFx, signIn]] });
+    const reopen = () => screen.getByRole("button", { name: "Open the sign-in page again" });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Add account/ })));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    expect(document.activeElement).toBe(reopen());
+
+    cleanup();
+    await show({ handlers: [[signInFx, waiting]] });
+    const add = screen.getByRole("button", { name: /Add account/ });
+    add.focus();
+    await act(async () => void fireEvent.click(add));
+    expect(document.activeElement).toBe(reopen());
+  });
+
+  it("a sign-in asked for in a Give access block keeps the focus in that block, also after Try again", async () => {
+    const waiting = () => new Promise<string>(() => {});
+    const editor = (
+      <>
+        <Sidebar />
+        <div role="dialog" aria-modal="true">
+          <GiveAccess account={ME} feature="drive" />
+        </div>
+      </>
+    );
+    const reopenInEditor = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Open the sign-in page again" });
+    await show({ handlers: [[signInFx, waiting]], ui: editor });
+    const give = screen.getByRole("button", { name: "Give access" });
+    give.focus();
+    await act(async () => void fireEvent.click(give));
+    expect(document.activeElement).toBe(reopenInEditor());
+
+    cleanup();
+    const signIn = vi.fn(waiting).mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted" });
+    await show({ handlers: [[signInFx, signIn]], ui: editor });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Give access" })));
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Try again" })));
+    expect(document.activeElement).toBe(reopenInEditor());
+  });
+
+  it("Add account keeps the focus under it when a Give access block stands earlier on the screen", async () => {
+    await show({
+      handlers: [[signInFx, () => new Promise<string>(() => {})]],
+      ui: (
+        <>
+          <section aria-label="Tasks">
+            <GiveAccess account={ME} feature="tasks" />
+          </section>
+          <Sidebar />
+        </>
+      ),
+    });
+    const add = screen.getByRole("button", { name: /Add account/ });
+    add.focus();
+    await act(async () => void fireEvent.click(add));
+    expect(document.activeElement).toBe(screen.getAllByRole("button", { name: "Open the sign-in page again" })[1]);
+  });
+
+  it("Try again under Add account after the block that asked is gone takes the focus there", async () => {
+    const signIn = vi
+      .fn(() => new Promise<string>(() => {}))
+      .mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted" });
+    const { scope } = await show({ handlers: [[signInFx, signIn]] });
+    const block = renderIn(scope, <GiveAccess account={ME} feature="drive" />);
+    await act(async () => void (await allSettled(accessRequested, { scope, params: { account: ME, feature: "drive" } })));
+    block.unmount();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open the sign-in page again" }));
+  });
+
+  it("a sign-in started while the keyboard is elsewhere leaves the focus there", async () => {
+    const { scope } = await show({ handlers: [[signInFx, () => new Promise<string>(() => {})]] });
+    const search = document.body.appendChild(document.createElement("input"));
+    search.focus();
+    await act(async () => void allSettled(signInClicked, { scope }));
+    expect(screen.getByRole("button", { name: "Open the sign-in page again" })).toBeTruthy();
+    expect(document.activeElement).toBe(search);
+    search.remove();
+  });
+
+  it("the block that asked for access is gone: the screen moves under Add account, and Close brings the button back", async () => {
+    const message = "Calendar access was not granted";
+    const signIn = vi.fn(async (_hint: unknown) => Promise.reject({ kind: "missing_scope", message }));
+    const { scope } = await show({ handlers: [[signInFx, signIn]] });
+    const block = renderIn(scope, <GiveAccess account={ME} feature="drive" />);
+    await act(async () => void (await allSettled(accessRequested, { scope, params: { account: ME, feature: "drive" } })));
+    expect(screen.queryByRole("button", { name: /Add account/ })).toBeTruthy();
+    block.unmount();
+    expect(screen.getByRole("heading", { name: "Calendar access not granted" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add account/ })).toBeNull();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    expect(signIn.mock.calls.map(([hint]) => hint)).toEqual([ME, ME]);
+
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close" })));
     expect(screen.queryByRole("heading", { name: "Calendar access not granted" })).toBeNull();
     expect(screen.queryByText(message)).toBeNull();
     expect(screen.getByRole("button", { name: /Add account/ })).toBeTruthy();

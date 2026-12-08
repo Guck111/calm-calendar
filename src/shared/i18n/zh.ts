@@ -72,7 +72,7 @@ export const zh: Dict = {
     copyLink: "复制登录链接",
     linkCopied: "链接已复制",
     copyFailed: "无法复制链接",
-    pasteHint: "如果登录页面没有打开，请将链接粘贴到任意浏览器中。",
+    pasteHint: "如果登录页面没有打开，请将链接粘贴到这台电脑上的任意浏览器中。",
     tabHint: "如果没有打开新标签页，请检查浏览器是否已最小化。",
     changeClient: "更换 OAuth 客户端",
   },

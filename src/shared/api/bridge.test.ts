@@ -17,7 +17,7 @@ vi.mock("./bus", () => ({
 vi.mock("../lib/log", () => ({ logWarn }));
 
 const bridge = await import("./bridge");
-const { cancelSignIn, fetchFeed, getAuthStatus, googleRequest, isAppError, pickAndUpload, reopenSignIn, saveClientConfig, signIn, signInUrl, signOut, toAppError } =
+const { cancelSignIn, fetchFeed, getAuthStatus, googleRequest, isAppError, pickAndUpload, reopenSignIn, saveClientConfig, signIn, copySignInLink, signOut, toAppError } =
   bridge;
 
 beforeEach(() => {
@@ -155,14 +155,14 @@ describe("commands", () => {
     invoke.mockResolvedValue("me@x");
     expect(await signIn()).toBe("me@x");
     await reopenSignIn();
-    await signInUrl();
+    await copySignInLink();
     await cancelSignIn();
     await saveClientConfig("id", "secret");
     await fetchFeed("webcal://example.com/a.ics");
     expect(invoke.mock.calls).toEqual([
       ["sign_in", {}],
       ["sign_in_reopen", undefined],
-      ["sign_in_url", undefined],
+      ["copy_sign_in_link", undefined],
       ["sign_in_cancel", undefined],
       ["save_client_config", { clientId: "id", clientSecret: "secret" }],
       ["fetch_feed", { url: "webcal://example.com/a.ics" }],
@@ -214,7 +214,7 @@ describe("where commands run", () => {
       getAuthStatus(),
       signIn(),
       reopenSignIn(),
-      signInUrl(),
+      copySignInLink(),
       cancelSignIn(),
       signOut("nobody@x"),
       saveClientConfig("id", "secret"),
@@ -246,7 +246,7 @@ describe("where commands run", () => {
     await Promise.allSettled([
       mocked.getAuthStatus(),
       mocked.reopenSignIn(),
-      mocked.signInUrl(),
+      mocked.copySignInLink(),
       mocked.cancelSignIn(),
       mocked.signOut("nobody@x"),
       mocked.saveClientConfig("id", "secret"),

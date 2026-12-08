@@ -24,6 +24,19 @@ pub fn starts_hidden(mut args: impl Iterator<Item = String>, at_startup: bool) -
     args.any(|a| a == HIDDEN_ARG) || at_startup
 }
 
+/// How the app started: by Windows at sign-in or by hand, and whether the main window waits in the tray.
+/// The installer of an update restarts the app with the arguments of the old one: the launch stays the old one's,
+/// and the window the person updated from is shown
+#[derive(Debug, PartialEq)]
+pub struct Start {
+    pub at_sign_in: bool,
+    pub hidden: bool,
+}
+
+pub fn start(at_sign_in: bool, restarted_after_update: bool) -> Start {
+    Start { at_sign_in, hidden: at_sign_in && !restarted_after_update }
+}
+
 /// What the focus rule asks of a window
 pub trait Focused {
     fn label(&self) -> &str;
@@ -112,6 +125,14 @@ mod tests {
         assert!(starts_hidden(args(&["calm.exe", "--hidden"]), false));
         assert!(starts_hidden(args(&["calm.exe"]), true));
         assert!(!starts_hidden(args(&["calm.exe", "--hidden-not"]), false));
+    }
+
+    #[test]
+    fn a_restart_by_the_installer_of_an_update_shows_the_window_and_keeps_the_launch_of_the_old_app() {
+        assert_eq!(start(true, false), Start { at_sign_in: true, hidden: true });
+        assert_eq!(start(true, true), Start { at_sign_in: true, hidden: false });
+        assert_eq!(start(false, true), Start { at_sign_in: false, hidden: false });
+        assert_eq!(start(false, false), Start { at_sign_in: false, hidden: false });
     }
 
     /// A window by its label and what Windows says of its visibility; None: the question failed.

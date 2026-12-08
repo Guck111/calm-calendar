@@ -1,7 +1,6 @@
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import * as bridge from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
-import { copyText } from "../shared/lib/clipboard";
 import type { Account, AppError, AuthStatus, Feature } from "../shared/api/types";
 
 export const appStarted = createEvent();
@@ -24,10 +23,8 @@ export const signInReopenClicked = createEvent();
 /** changed mind about signing in: Rust stops waiting for the browser, signInFx rejects with kind "cancelled" */
 export const signInCancelClicked = createEvent();
 export const reopenSignInFx = createEffect<void, void, AppError>(() => bridge.reopenSignIn());
-export const copySignInLinkFx = createEffect<void, boolean, AppError>(async () => {
-  const url = await bridge.signInUrl();
-  return url !== null && copyText(url);
-});
+/** null: the sign-in already ended, there is nothing to copy */
+export const copySignInLinkFx = createEffect<void, boolean | null, AppError>(() => bridge.copySignInLink());
 export const cancelSignInFx = createEffect<void, void, AppError>(() => bridge.cancelSignIn());
 export const signOutFx = createEffect<string | void, void, AppError>((account) => bridge.signOut(account || undefined));
 export const saveClientFx = createEffect<{ clientId: string; clientSecret: string }, void, AppError>(
@@ -72,11 +69,14 @@ export const $needsClient = sample({
   fn: ({ status, editing }) => editing || status?.clientSource === "none",
 });
 
+/** "Close" on the "no calendar access" screen: the button it replaced comes back */
+export const calendarAccessClosed = createEvent();
+
 export const $authError = createStore<string | null>(null)
   // cancelling sign-in is the person's decision, not an error
   .on(signInFx.failData, (prev, e) => (e.kind === "cancelled" ? prev : e.message))
   .on(saveClientFx.failData, (_, e) => e.message)
-  .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled]);
+  .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed]);
 
 const notSigningIn = signInFx.pending.map((pending) => !pending);
 const signInStarted = sample({ clock: signInClicked, filter: notSigningIn });
@@ -90,7 +90,30 @@ const $accessAskedFor = createStore<Feature | null>(null)
 export const $calendarAccessMissing = createStore<{ account: string | null; feature: Feature | null } | null>(null).reset([
   signInFx,
   signOutFx.done,
+  calendarAccessClosed,
 ]);
+/** the screen took the focus once: shown again (another tab of the side panel, the editor opened again) it leaves the focus be */
+export const calendarAccessFocused = createEvent();
+export const $calendarAccessFocused = createStore(false).on(calendarAccessFocused, () => true).reset(signInFx);
+
+export type AccessBlock = { account: string; feature: Feature };
+/** "Give access" blocks on screen: the screen goes into the block whose request it answers while that block is on screen */
+export const giveAccessShown = createEvent<AccessBlock>();
+export const giveAccessHidden = createEvent<AccessBlock>();
+export const blockKey = ({ account, feature }: { account: string | null; feature: Feature | null }) => JSON.stringify([account, feature]);
+// Stryker disable next-line ArrayDeclaration: a key is a JSON pair, so no block ever matches the text Stryker puts in
+const $giveAccessOnScreen = createStore<string[]>([])
+  .on(giveAccessShown, (keys, block) => [...keys, blockKey(block)])
+  .on(giveAccessHidden, (keys, block) => {
+    const at = keys.indexOf(blockKey(block));
+    return keys.filter((_, i) => i !== at);
+  });
+/** the screen after an ordinary sign-in, or after "Give access" whose block is gone (the editor closed) */
+export const $calendarAccessUnderAddAccount = combine(
+  $calendarAccessMissing,
+  $giveAccessOnScreen,
+  (missing, onScreen) => missing !== null && !onScreen.includes(blockKey(missing)),
+);
 sample({
   clock: signInFx.fail,
   source: $accessAskedFor,
@@ -106,6 +129,16 @@ sample({
   fn: (missing) => missing.account ?? undefined,
   target: signInFx,
 });
+/** the "Give access" block that asked for the waiting sign-in, also when it is tried again; null for "Add account" and the sign-in screen */
+const $signInAskedIn = createStore<string | null>(null)
+  .on(accessSignInStarted, (_, block) => blockKey(block))
+  .reset(signInStarted);
+/** where the way out of the waiting sign-in takes the focus: the block that asked, or under "Add account" when it is gone */
+export const $signInActionsFocused = combine(
+  $signInAskedIn,
+  $giveAccessOnScreen,
+  (asked, onScreen) => onScreen.find((key) => key === asked) ?? null,
+);
 
 export const $signingIn = signInFx.pending;
 

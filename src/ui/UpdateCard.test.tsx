@@ -8,11 +8,17 @@ import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { UpdateCard } from "./UpdateCard";
 
-const bus = vi.hoisted(() => ({ listeners: new Map<string, (payload: unknown) => void>() }));
+const bus = vi.hoisted(() => ({
+  listeners: new Map<string, (payload: unknown) => void>(),
+  registering: [] as (() => void)[],
+  slow: false,
+}));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
-  subscribe: (name: string, handler: (payload: unknown) => void) => {
+  subscribe: (name: string, handler: (payload: unknown) => void, listening?: () => void) => {
     bus.listeners.set(name, handler);
+    if (bus.slow) bus.registering.push(() => listening?.());
+    else listening?.();
     return () => bus.listeners.delete(name);
   },
 }));
@@ -21,6 +27,8 @@ beforeEach(() => setLang("en"));
 afterEach(() => {
   cleanup();
   bus.listeners.clear();
+  bus.registering.length = 0;
+  bus.slow = false;
   setLang("ru");
 });
 
@@ -53,6 +61,19 @@ describe("update card", () => {
     await vi.waitFor(() => expect(bus.listeners.has("update-found")).toBe(true));
     bus.listeners.get("update-found")?.("0.20.0");
     await vi.waitFor(() => expect(card()).toBeTruthy());
+  });
+
+  it("asks what was found only once it listens: a version found in between is not missed", async () => {
+    bus.slow = true;
+    const read = vi.fn(async () => "0.20.0");
+    const scope = fork({ handlers: [[readUpdateFx, read]] as never });
+    await allSettled(welcomeClosed, { scope });
+    renderIn(scope, <UpdateCard />);
+    await Promise.resolve();
+    expect(read).not.toHaveBeenCalled();
+    bus.registering.forEach((done) => done());
+    await vi.waitFor(() => expect(card()).toBeTruthy());
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("Update and restart installs and waits", async () => {

@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { useEffect, useRef, useState } from "react";
-import { $accounts, $authError, $calendarAccessMissing, $signingIn, signInClicked, signOutClicked } from "../model/auth";
+import { $accounts, $authError, $calendarAccessMissing, $calendarAccessUnderAddAccount, $signingIn, signInClicked, signOutClicked } from "../model/auth";
 import type { Calendar } from "../shared/api/types";
 import { $calendarsWithVisibility, $writableCalendars, calendarToggled } from "../model/calendars";
 import { createClicked, draftOpened } from "../model/editor";
@@ -200,18 +200,19 @@ const CalendarList = () => {
 };
 
 const AddAccount = () => {
-  const [signIn, signingIn, error, missing, synced] = useUnit([
+  const [signIn, signingIn, error, missing, here, synced] = useUnit([
     signInClicked,
     $signingIn,
     $authError,
     $calendarAccessMissing,
+    $calendarAccessUnderAddAccount,
     $lastSynced,
   ]);
   return (
     <div className={s.account}>
       {synced !== null && <p className={s.synced}>{syncedText(synced)}</p>}
       {!missing && error && <p className={s.error}>{error}</p>}
-      {missing?.account === null ? (
+      {here ? (
         <MissingCalendarAccess />
       ) : (
         <button type="button" className={s.add} onClick={() => signIn()} disabled={signingIn}>

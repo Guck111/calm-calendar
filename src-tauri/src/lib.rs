@@ -1,4 +1,6 @@
 mod autostart;
+#[cfg(windows)]
+mod clipboard;
 mod config;
 mod desktop;
 mod drive;
@@ -94,8 +96,18 @@ fn sign_in_reopen(app: AppHandle, auth: State<'_, Auth>) -> Result<()> {
 }
 
 #[tauri::command]
-fn sign_in_url(auth: State<'_, Auth>) -> Option<String> {
-    auth.sign_in_url()
+fn copy_sign_in_link(auth: State<'_, Auth>) -> Option<bool> {
+    auth.sign_in_url().map(|url| copy_privately(&url))
+}
+
+#[cfg(windows)]
+fn copy_privately(text: &str) -> bool {
+    clipboard::copy_privately(text)
+}
+
+#[cfg(not(windows))]
+fn copy_privately(_: &str) -> bool {
+    false
 }
 
 #[tauri::command]
@@ -500,13 +512,13 @@ pub fn run() {
             // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
             // but kept its one account elsewhere: an update from it is not a first run
             let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
-            let at_sign_in = !updater::restarted_after_update(app.handle())
-                && windowing::starts_hidden(std::env::args(), autostart::launched_at_startup());
-            telemetry::setup(app.handle(), first_run, at_sign_in);
+            let restarted = updater::restarted_after_update(app.handle());
+            let start = windowing::start(windowing::starts_hidden(std::env::args(), autostart::launched_at_startup()), restarted);
+            telemetry::setup(app.handle(), first_run, start.at_sign_in);
             autostart::setup(app.handle());
             // the old version's sign-in (single account) moves into the account list
             oauth::migrate_legacy(app.handle());
-            desktop::setup(app.handle(), at_sign_in)?;
+            desktop::setup(app.handle(), start.hidden)?;
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
             updater::start(app.handle());
@@ -552,7 +564,7 @@ pub fn run() {
             save_client_config,
             sign_in,
             sign_in_reopen,
-            sign_in_url,
+            copy_sign_in_link,
             sign_in_cancel,
             sign_out,
             google_request,
@@ -598,4 +610,23 @@ pub fn run() {
                 telemetry::save_waiting(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    macro_rules! command {
+        ($name:ident) => {{
+            let _ = super::$name;
+            stringify!($name)
+        }};
+    }
+
+    #[test]
+    fn the_window_calls_the_updater_and_the_sign_in_link_by_their_rust_names() {
+        let update = include_str!("../../src/shared/api/update.ts");
+        let bridge = include_str!("../../src/shared/api/bridge.ts");
+        for (name, script) in [(command!(update_found), update), (command!(install_update), update), (command!(copy_sign_in_link), bridge)] {
+            assert!(script.contains(&format!("(\"{name}\")")), "{name}");
+        }
+    }
 }

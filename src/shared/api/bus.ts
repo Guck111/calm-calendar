@@ -10,12 +10,20 @@ export const broadcast = (name: BusEvent, payload?: unknown): void => {
   if (inTauri) void emit(name, payload);
 };
 
-export const subscribe = <T>(name: BusEvent, handler: (payload: T) => void): (() => void) => {
-  if (!inTauri) return () => {};
+/** listening: called once the listener is registered, or Tauri refused it; what was sent before has to be asked for */
+export const subscribe = <T>(name: BusEvent, handler: (payload: T) => void, listening?: () => void): (() => void) => {
+  if (!inTauri) {
+    listening?.();
+    return () => {};
+  }
   // Registration in Tauri is asynchronous: if the component unmounts before it ends, the listener is removed
   // only later, and events in between must not reach the handler of an unmounted component
   let active = true;
   const unlisten = listen<T>(name, (e) => active && handler(e.payload));
+  const ask = () => {
+    if (active) listening?.();
+  };
+  unlisten.then(ask, ask);
   return () => {
     active = false;
     unlisten.then((off) => off()).catch(() => {});

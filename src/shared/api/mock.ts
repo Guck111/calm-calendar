@@ -1,6 +1,7 @@
 // Replacement of Rust commands for developing the UI in a regular browser (npm run dev without Tauri).
 // Not included in the app build: loaded dynamically, only when there is no Tauri.
 import { lang } from "../i18n";
+import { copyText } from "../lib/clipboard";
 import { readJson } from "../lib/storage";
 import type { Feature } from "./types";
 import { addDays, localTimeZone, startOfDay, startOfWeek, toDateKey } from "../lib/date";
@@ -621,8 +622,8 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
     case "sign_in_reopen":
       mockControl.reopened += 1;
       return null;
-    case "sign_in_url":
-      return cancelSignIn && "https://accounts.google.com/o/oauth2/v2/auth?client_id=mock&state=mock";
+    case "copy_sign_in_link":
+      return cancelSignIn && copyText("https://accounts.google.com/o/oauth2/v2/auth?client_id=mock&state=mock");
     case "sign_in_cancel":
       cancelSignIn?.();
       cancelSignIn = null;

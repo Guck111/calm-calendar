@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { calendarAccessRetryClicked } from "../model/auth";
+import { $calendarAccessFocused, calendarAccessClosed, calendarAccessRetryClicked } from "../model/auth";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { MissingCalendarAccess } from "./MissingCalendarAccess";
@@ -29,6 +29,29 @@ describe("calendar access screen", () => {
     const retry = screen.getByRole("button", { name: "Try again" });
     expect(document.activeElement).toBe(retry);
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it("shown again after the first time, it leaves the focus and the scroll where they are", () => {
+    const scope = fork();
+    const first = renderIn(scope, <MissingCalendarAccess />);
+    expect(scope.getState($calendarAccessFocused)).toBe(true);
+    first.unmount();
+    scrolled.mockClear();
+    const elsewhere = document.body.appendChild(document.createElement("button"));
+    elsewhere.focus();
+    renderIn(scope, <MissingCalendarAccess />);
+    expect(scrolled).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
+  it("Close puts back the button it replaced", async () => {
+    const scope = fork();
+    const closed = vi.fn();
+    createWatch({ unit: calendarAccessClosed, scope, fn: closed });
+    renderIn(scope, <MissingCalendarAccess />);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close" })));
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it("the scheme shows two calendar permissions, each with a ticked box", () => {

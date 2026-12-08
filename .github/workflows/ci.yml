@@ -49,6 +49,11 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+      # skipped in a plain cargo test: it replaces the text on the clipboard of whoever runs it
+      - name: Sign-in link on the Windows clipboard
+        working-directory: src-tauri
+        run: cargo test --lib clipboard -- --ignored
+
       # any clippy warning fails the check, so new ones are fixed right away
       - name: Rust lints
         working-directory: src-tauri

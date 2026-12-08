@@ -82,7 +82,7 @@ export const pt: Dict = {
     copyLink: "Copiar o link de login",
     linkCopied: "Link copiado",
     copyFailed: "Não foi possível copiar o link",
-    pasteHint: "Se a página de login não abriu, cole o link em qualquer navegador.",
+    pasteHint: "Se a página de login não abriu, cole o link em qualquer navegador deste computador.",
     tabHint: "Se nenhuma aba abriu, veja se o navegador está minimizado.",
     changeClient: "Trocar cliente OAuth",
   },

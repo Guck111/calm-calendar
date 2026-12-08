@@ -6,7 +6,6 @@ import { broadcast } from "../shared/api/bus";
 import * as api from "../shared/api/calendar";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { t } from "../shared/i18n";
-import { copyText } from "../shared/lib/clipboard";
 import {
   $accounts,
   $authError,
@@ -33,12 +32,11 @@ vi.mock("../shared/api/bridge", async (original) => ({
   ...(await original<typeof import("../shared/api/bridge")>()),
   signIn: vi.fn(async () => "me@x"),
   reopenSignIn: vi.fn(async () => undefined),
-  signInUrl: vi.fn(async () => null),
+  copySignInLink: vi.fn(async () => null),
   cancelSignIn: vi.fn(async () => undefined),
   signOut: vi.fn(async () => undefined),
   saveClientConfig: vi.fn(async () => undefined),
 }));
-vi.mock("../shared/lib/clipboard", () => ({ copyText: vi.fn(async () => true) }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 
@@ -214,14 +212,10 @@ describe("stored view and display settings", () => {
 });
 
 describe("sign-in", () => {
-  it("copying puts the waiting sign-in link on the clipboard, and nothing once the sign-in ended", async () => {
-    vi.mocked(bridge.signInUrl).mockResolvedValueOnce("https://accounts.google.com/o/oauth2/v2/auth?state=s");
-    expect((await allSettled(copySignInLinkFx, { scope: fork() })).value).toBe(true);
-    expect(vi.mocked(copyText)).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?state=s");
-
-    vi.mocked(copyText).mockClear();
+  it("the app copies the waiting sign-in link itself, and says when the sign-in already ended", async () => {
+    vi.mocked(bridge.copySignInLink).mockResolvedValueOnce(false);
     expect((await allSettled(copySignInLinkFx, { scope: fork() })).value).toBe(false);
-    expect(vi.mocked(copyText)).not.toHaveBeenCalled();
+    expect((await allSettled(copySignInLinkFx, { scope: fork() })).value).toBeNull();
   });
 
   it("the sign-in requests go to the app", async () => {

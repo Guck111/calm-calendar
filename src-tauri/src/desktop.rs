@@ -66,8 +66,8 @@ pub(crate) fn main_focused(app: &impl crate::telemetry::Host) {
     crate::telemetry::record(app, crate::telemetry::Fact::WindowOpened);
 }
 
-pub(crate) fn show_at_start(app: &impl MainWindow, at_sign_in: bool) {
-    if !at_sign_in {
+pub(crate) fn show_at_start(app: &impl MainWindow, hidden: bool) {
+    if !hidden {
         show_main(app, None);
     }
 }
@@ -374,9 +374,9 @@ fn mark_config_windows(app: &AppHandle) {
     }
 }
 
-pub fn setup(app: &AppHandle, at_sign_in: bool) -> tauri::Result<()> {
+pub fn setup(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     mark_config_windows(app);
-    show_at_start(app, at_sign_in);
+    show_at_start(app, hidden);
     let widget = config::load_widget(app);
     apply_widget(app, widget);
     // development build only: `CALM_DEMO_AGENDA=1 npx tauri dev` opens the agenda right away,

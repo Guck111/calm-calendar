@@ -46,11 +46,12 @@ getrandom = "0.4"
 hmac = "0.13"
 # the sign-in token is stored in the system password store
 keyring = "4"
-tauri-plugin-updater = "2"
+# without its TLS of its own (ring): it uses the TLS of the app's reqwest (aws-lc-rs)
+tauri-plugin-updater = { version = "2", default-features = false, features = ["system-proxy", "zip"] }
 
 [target.'cfg(windows)'.dependencies]
 # rounded corners and no border for the widget window (DWM)
-windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_LibraryLoader"] }
+windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole"] }
 # autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog
 # the Windows version for the anonymous usage statistics
 windows-version = "0.101"
@@ -71,8 +72,12 @@ debug = "none"
 
 [dev-dependencies]
 proptest = "1"
+# a server with a certificate Windows does not trust (tests/fixtures/self-signed.der)
+rustls = "0.23"
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.101", features = ["Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 # the proxy of tests/system_proxy.rs, in a copy of the registry
 windows-registry = "0.6"
+# the sign-in as 0.19.1 saved it in the Windows password store
+keyring3 = { package = "keyring", version = "3", features = ["windows-native"] }
