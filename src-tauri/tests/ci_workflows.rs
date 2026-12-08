@@ -1,14 +1,35 @@
 use std::path::{Path, PathBuf};
 
-const SAVE_ON_MAIN_ONLY: &str = "save-if: ${{ github.ref == 'refs/heads/main' }}";
+const SAVE_ON_MAIN: &str = "save-if: ${{ github.ref == 'refs/heads/main' }}";
+const SAVE_ON_MAIN_FIRST_RUN: &str = "save-if: ${{ github.ref == 'refs/heads/main' && matrix.run == 1 }}";
+const CANCEL_PULL_REQUESTS_ONLY: &str = "cancel-in-progress: ${{ github.event_name == 'pull_request' }}";
 
 struct RustCache {
-    saved_on_main_only: bool,
+    save_if: Option<String>,
     shared_key: Option<String>,
+    in_run_matrix: bool,
+    saved_on_main_by_itself: bool,
 }
 
 fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
+}
+
+fn has_line(text: &str, wanted: &str) -> bool {
+    text.lines().any(|line| line.trim() == wanted)
+}
+
+fn block<'a>(lines: &[&'a str], start: usize) -> Vec<&'a str> {
+    let nested = lines[start + 1..]
+        .iter()
+        .take_while(|next| next.trim().is_empty() || indent(next) > indent(lines[start]))
+        .map(|next| next.trim());
+    std::iter::once(lines[start].trim()).chain(nested).collect()
+}
+
+fn enclosing_job<'a>(lines: &[&'a str], step: usize) -> Vec<&'a str> {
+    let is_job_header = |line: &str| indent(line) == 2 && !line.trim().is_empty() && !line.trim().starts_with('#');
+    (0..step).rev().find(|&i| is_job_header(lines[i])).map_or_else(Vec::new, |header| block(lines, header))
 }
 
 fn is_rust_cache(setting: &str) -> bool {
@@ -17,33 +38,33 @@ fn is_rust_cache(setting: &str) -> bool {
     })
 }
 
+fn setting<'a>(settings: &[&'a str], name: &str) -> Option<&'a str> {
+    settings.iter().find_map(|setting| setting.strip_prefix(name)).map(str::trim)
+}
+
 fn rust_caches(workflow: &str) -> Vec<RustCache> {
     let lines: Vec<&str> = workflow.lines().collect();
-    lines
-        .iter()
-        .enumerate()
-        .filter_map(|(start, line)| {
-            let item = line.trim_start().strip_prefix("- ")?;
-            let rest = lines[start + 1..]
-                .iter()
-                .take_while(|next| next.trim().is_empty() || indent(next) > indent(line))
-                .map(|next| next.trim());
-            let settings: Vec<&str> = std::iter::once(item.trim()).chain(rest).collect();
-            settings.iter().any(|setting| is_rust_cache(setting)).then(|| RustCache {
-                saved_on_main_only: settings.contains(&SAVE_ON_MAIN_ONLY),
-                shared_key: settings
-                    .iter()
-                    .find_map(|setting| setting.strip_prefix("shared-key:"))
-                    .map(|key| key.trim().to_owned()),
+    let on_schedule = lines.contains(&"  schedule:");
+    let on_push_to_main = lines.windows(2).any(|pair| pair == ["  push:", "    branches: [main]"]);
+    (0..lines.len())
+        .filter(|&start| lines[start].trim_start().starts_with("- "))
+        .filter_map(|start| {
+            let mut settings = block(&lines, start);
+            settings[0] = settings[0].trim_start_matches("- ").trim();
+            if !settings.iter().any(|setting| is_rust_cache(setting)) {
+                return None;
+            }
+            let job = enclosing_job(&lines, start);
+            let skips_push =
+                job.iter().any(|line| line.starts_with("if:") && line.contains("github.event_name != 'push'"));
+            Some(RustCache {
+                save_if: setting(&settings, "save-if:").map(|value| format!("save-if: {value}")),
+                shared_key: setting(&settings, "shared-key:").map(str::to_owned),
+                in_run_matrix: job.windows(2).any(|pair| pair[0] == "matrix:" && pair[1].starts_with("run:")),
+                saved_on_main_by_itself: on_schedule || (on_push_to_main && !skips_push),
             })
         })
         .collect()
-}
-
-fn runs_on_main_by_itself(workflow: &str) -> bool {
-    let lines: Vec<&str> = workflow.lines().collect();
-    lines.contains(&"  schedule:")
-        || lines.windows(2).any(|pair| pair == ["  push:", "    branches: [main]"])
 }
 
 fn workflows() -> PathBuf {
@@ -54,24 +75,13 @@ fn workflow(name: &str) -> String {
     std::fs::read_to_string(workflows().join(name)).unwrap()
 }
 
-struct WorkflowCache {
-    workflow: String,
-    runs_on_main_by_itself: bool,
-    cache: RustCache,
-}
-
-fn all_rust_caches() -> Vec<WorkflowCache> {
-    let caches: Vec<WorkflowCache> = std::fs::read_dir(workflows())
+fn all_rust_caches() -> Vec<(String, RustCache)> {
+    let caches: Vec<(String, RustCache)> = std::fs::read_dir(workflows())
         .unwrap()
         .flat_map(|entry| {
             let path = entry.unwrap().path();
-            let text = std::fs::read_to_string(&path).unwrap();
-            let workflow = path.file_name().unwrap().to_string_lossy().into_owned();
-            rust_caches(&text).into_iter().map(move |cache| WorkflowCache {
-                workflow: workflow.clone(),
-                runs_on_main_by_itself: runs_on_main_by_itself(&text),
-                cache,
-            })
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            rust_caches(&std::fs::read_to_string(&path).unwrap()).into_iter().map(move |cache| (name.clone(), cache))
         })
         .collect();
     assert!(!caches.is_empty(), "no rust-cache steps found in {}", workflows().display());
@@ -79,14 +89,16 @@ fn all_rust_caches() -> Vec<WorkflowCache> {
 }
 
 #[test]
-fn a_new_commit_cancels_older_pull_request_runs_while_runs_on_main_and_releases_finish() {
-    for name in ["ci.yml", "app-tests.yml", "mutation.yml", "installers.yml"] {
-        assert!(
-            workflow(name).contains("cancel-in-progress: ${{ github.event_name == 'pull_request' }}"),
-            "{name}"
-        );
+fn a_new_commit_cancels_older_pull_request_runs_while_every_run_on_main_finishes() {
+    for name in ["ci", "app-tests", "installers"] {
+        let workflow = workflow(&format!("{name}.yml"));
+        let own_group_off_pull_requests =
+            format!("group: {name}-${{{{ github.event_name == 'pull_request' && github.ref || github.run_id }}}}");
+        assert!(has_line(&workflow, &own_group_off_pull_requests), "{name}");
+        assert!(has_line(&workflow, CANCEL_PULL_REQUESTS_ONLY), "{name}");
     }
-    assert!(!workflow("release.yml").contains("cancel-in-progress"));
+    assert!(has_line(&workflow("mutation.yml"), CANCEL_PULL_REQUESTS_ONLY));
+    assert!(!workflow("release.yml").lines().any(|line| line.trim().starts_with("concurrency:")));
 }
 
 #[test]
@@ -94,33 +106,52 @@ fn debug_and_test_builds_in_ci_leave_out_debug_info() {
     for name in ["ci.yml", "app-tests.yml"] {
         let workflow = workflow(name);
         for setting in ["CARGO_PROFILE_DEV_DEBUG: 0", "CARGO_PROFILE_TEST_DEBUG: 0"] {
-            assert!(workflow.contains(setting), "{name}: {setting}");
+            assert!(has_line(&workflow, setting), "{name}: {setting}");
         }
     }
 }
 
 #[test]
-fn rust_caches_are_saved_only_from_main_and_pull_requests_only_restore_them() {
-    for found in all_rust_caches() {
-        assert!(found.cache.saved_on_main_only, "{}", found.workflow);
+fn a_commented_out_setting_does_not_count() {
+    for setting in [CANCEL_PULL_REQUESTS_ONLY, "CARGO_PROFILE_DEV_DEBUG: 0"] {
+        assert!(!has_line(&format!("  # {setting}\n"), setting), "{setting}");
+        assert!(has_line(&format!("  {setting}\n"), setting), "{setting}");
+    }
+}
+
+#[test]
+fn rust_caches_are_saved_only_from_main_once_per_run_and_pull_requests_only_restore_them() {
+    for (workflow, cache) in all_rust_caches() {
+        let expected = if cache.in_run_matrix { SAVE_ON_MAIN_FIRST_RUN } else { SAVE_ON_MAIN };
+        assert_eq!(cache.save_if.as_deref(), Some(expected), "{workflow}");
     }
 }
 
 #[test]
 fn every_rust_cache_gets_saved_on_main_without_a_manual_run() {
     let caches = all_rust_caches();
-    for found in &caches {
-        let key = &found.cache.shared_key;
-        let shares_a_saved_key = key.is_some()
-            && caches.iter().any(|other| &other.cache.shared_key == key && other.runs_on_main_by_itself);
-        assert!(found.runs_on_main_by_itself || shares_a_saved_key, "{}", found.workflow);
+    for (workflow, cache) in &caches {
+        let shares_a_saved_key = cache.shared_key.is_some()
+            && caches.iter().any(|(_, other)| other.shared_key == cache.shared_key && other.saved_on_main_by_itself);
+        assert!(cache.saved_on_main_by_itself || shares_a_saved_key, "{workflow}");
     }
+}
+
+#[test]
+fn a_job_that_skips_pushes_saves_on_main_only_on_schedule() {
+    let workflow = |schedule: &str| {
+        format!(
+            "on:\n  pull_request:\n  push:\n    branches: [main]\n{schedule}\njobs:\n  rust-shard:\n    if: github.event_name != 'push'\n    steps:\n      - uses: Swatinem/rust-cache@v2\n"
+        )
+    };
+    assert!(!rust_caches(&workflow(""))[0].saved_on_main_by_itself);
+    assert!(rust_caches(&workflow("  schedule:\n    - cron: \"0 3 * * 1\"\n"))[0].saved_on_main_by_itself);
 }
 
 #[test]
 fn a_commented_out_save_condition_does_not_count() {
     let step = "      - uses: Swatinem/rust-cache@v2\n        with:\n          # save-if: ${{ github.ref == 'refs/heads/main' }}\n";
-    assert!(!rust_caches(step)[0].saved_on_main_only);
+    assert_eq!(rust_caches(step)[0].save_if, None);
 }
 
 #[test]
@@ -133,6 +164,6 @@ fn a_rust_cache_step_is_found_however_its_action_is_written() {
     ] {
         let caches = rust_caches(&format!("{start}{save_if}      - run: cargo test\n"));
         assert_eq!(caches.len(), 1, "{start}");
-        assert!(caches[0].saved_on_main_only, "{start}");
+        assert_eq!(caches[0].save_if.as_deref(), Some(SAVE_ON_MAIN), "{start}");
     }
 }
