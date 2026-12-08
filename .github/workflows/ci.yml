@@ -18,7 +18,12 @@ env:
 
 jobs:
   test:
+    name: ${{ matrix.run == 1 && 'test' || format('test, run {0}', matrix.run) }}
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ github.event_name == 'push' && fromJSON('[1, 2, 3]') || fromJSON('[1]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -63,7 +68,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.run }}
           path: |
             playwright-report
             test-results
