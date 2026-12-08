@@ -246,6 +246,13 @@ code {
   gap: 0.75rem 1rem;
 }
 
+.cta-terminal {
+  margin-block: 1rem 0;
+  color: var(--text-muted);
+}
+
+.cta-terminal code { user-select: all; white-space: nowrap; }
+
 .shot {
   margin: 3rem auto 0;
   max-width: 1040px;

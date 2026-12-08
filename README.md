@@ -14,6 +14,12 @@
 ## Download and install
 
 1. Install it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW), or download `Calm.Calendar_…_x64-setup.exe` (or the `.msi`) from the [latest release](https://github.com/Guck111/calm-calendar/releases/latest) and run it.
+
+   From a terminal, the Store version installs with:
+
+   ```powershell
+   winget install 9N5HZ8P1QRMW
+   ```
 2. Click "Sign in with Google" — sign-in happens in your browser, no setup needed. The two calendar permissions are required; Tasks, files in Google Drive and guests' availability are optional, each with its own checkbox.
 
 The app is free, has no ads and no account of its own. Your events go straight between your computer and Google and never reach us. The app sends anonymous usage statistics (a random install number, the version, the language, a few events such as "sign-in failed", the codes of failed operations and the place in the code where something failed or crashed; never the text of an error and nothing from your calendar or account), which you can turn off in Settings → Help. Turning them off sends one last message that says so. Details: [privacy policy](https://calmcalendar.co.uk/privacy.html).
