@@ -327,10 +327,20 @@ mod tests {
     }
 
     #[test]
-    fn the_start_keeps_the_way_it_chose_and_a_test_build_leaves_the_run_key_alone() {
+    fn the_start_keeps_the_way_it_chose() {
         let app = tauri::test::mock_app();
         assert!(setup(app.handle()).is_ok());
         assert!(app.handle().try_state::<Autostart>().is_some_and(|autostart| autostart.way.is_some()));
+    }
+
+    /// Read from the source: running a build that would take the entry over would rewrite the entry of this computer
+    #[test]
+    fn the_start_takes_the_run_key_entry_over_only_in_the_released_app() {
+        let source = include_str!("autostart.rs").replace("\r\n", "\n");
+        let setup = &source[source.find("pub fn setup<R: Runtime>(").unwrap()..];
+        let setup = &setup[..setup.find("\n}\n").unwrap()];
+        assert!(setup.contains("let release = crate::updater::release_build(&app.config().identifier, cfg!(debug_assertions));"));
+        assert!(setup.contains("if repoints(release, run_key, "));
     }
 
     #[test]
