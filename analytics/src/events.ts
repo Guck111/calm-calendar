@@ -51,7 +51,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
     count: matching(String.raw`[1-9][0-9]{0,5}`),
     cause: [
       "dns", "connect_refused", "connect_timeout", "unreachable", "reset", "tls_cert", "tls", "proxy", "timeout", "body", "bad_response", "os_2", "os_3",
-      "os_5", "os_32", "os_33", "os_112", "os_183", "os_1224", "os_1450", "os_other", "no_entry", "no_storage_access",
+      "os_5", "os_32", "os_33", "os_112", "os_183", "os_1224", "os_1450", "os_1603", "os_1618", "os_1619", "os_1625", "os_other", "no_entry", "no_storage_access",
       "platform", "bad_encoding", "other", "none",
     ],
     place: matching(String.raw`none|other|(?:src|[a-z0-9_-]{1,64}-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}/src|library/[a-z_]{1,16}/src)(?:/[A-Za-z0-9_]{1,64}){1,8}\.rs:[1-9][0-9]{0,5}`),

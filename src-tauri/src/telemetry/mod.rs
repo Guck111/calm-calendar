@@ -729,7 +729,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool, at_sign_in: bool) {
 }
 
 /// Until the next send is due, or sooner when something asks to send now (a permit given meanwhile counts)
-async fn wait_or_woken(wait: Duration, send_now: &Notify) {
+pub(crate) async fn wait_or_woken(wait: Duration, send_now: &Notify) {
     tokio::select! {
         () = tokio::time::sleep(wait) => {}
         () = send_now.notified() => {}

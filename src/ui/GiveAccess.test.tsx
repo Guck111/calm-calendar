@@ -75,6 +75,27 @@ describe("give access", () => {
     expect(signIns).toEqual([ME, ME]);
   });
 
+  it("the sign-in that Try again started gives the focus back to Give access when it ends", async () => {
+    let end = (_e: unknown) => {};
+    const missing = { kind: "missing_scope", message: "Calendar access was not granted" };
+    const fails = vi.fn(() => new Promise<string>((_, reject) => (end = reject))).mockRejectedValueOnce(missing);
+    await show("tasks", [], fails);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Give access" })));
+    screen.getByRole("button", { name: "Try again" }).focus();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    await act(async () => end({ kind: "cancelled", message: "cancelled" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Give access" }));
+  });
+
+  it("the cross of the calendar access screen gives the focus to Give access, which comes back", async () => {
+    const missing = { kind: "missing_scope", message: "Calendar access was not granted" };
+    await show("tasks", [], async () => Promise.reject(missing));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Give access" })));
+    screen.getByRole("button", { name: "Close" }).focus();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close" })));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Give access" }));
+  });
+
   it("calendar boxes unticked: only the box whose button started the sign-in shows the screen", async () => {
     const scope: Scope = await appScope({
       handlers: [[signInFx, async () => Promise.reject({ kind: "missing_scope", message: "Calendar access was not granted" })]],

@@ -24,8 +24,14 @@ export const readNotInstalledFx = createEffect(updateNotInstalled);
 
 export const $installing = installUpdateFx.pending;
 
-export const $updateVersion = createStore<string | null>(null).on(readUpdateFx.doneData, (version, found) => found ?? version);
+/** a find that came after the window asked what Rust found: the answer is older and changes nothing */
+const $foundSinceAsked = createStore(false)
+  .on(updateFound, () => true)
+  .reset(readUpdateFx);
+export const $updateVersion = createStore<string | null>(null);
 // the card offering the update being installed stays until the app closes
+const $newsToTheCard = combine($foundSinceAsked, $installing, (found, installing) => !found && !installing);
+sample({ clock: readUpdateFx.doneData, filter: $newsToTheCard, target: $updateVersion });
 sample({ clock: updateFound, filter: $installing.map((installing) => !installing), target: $updateVersion });
 
 const $laterVersion = createStore(readJson<string | null>(KEY, null));
@@ -47,10 +53,15 @@ export const $offeredUpdate = combine(
     installing || (version !== later && !welcomeAsked && !noticeOpen) ? version : null,
 );
 export const $installFailed = createStore(false).on(installUpdateFx.fail, () => true).reset(installUpdateFx);
+/** tried again in this run: what Rust keeps about the update that did not install is no longer news */
+const $triedAgain = createStore(false).on(installUpdateFx, () => true);
 /** the update started before this run did not install: the old version was started again */
-export const $notInstalled = createStore<NotInstalled>(null).on(readNotInstalledFx.doneData, (_, notInstalled) => notInstalled).reset(installUpdateFx);
+export const $notInstalled = createStore<NotInstalled>(null).reset(installUpdateFx);
+sample({ clock: readNotInstalledFx.doneData, filter: $triedAgain.map((tried) => !tried), target: $notInstalled });
 
 sample({ clock: updateWanted, target: [readUpdateFx, readNotInstalledFx] });
+// an MSI update that did not install while this run was open: Rust checks at once and then sends what it found
+sample({ clock: updateFound, target: readNotInstalledFx });
 sample({ clock: updateLater, source: $updateVersion, target: $laterVersion });
 sample({ clock: updateInstallClicked, target: installUpdateFx });
 

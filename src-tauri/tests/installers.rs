@@ -35,6 +35,17 @@ fn the_msi_reads_the_key_tauris_installers_write_the_install_folder_to() {
     assert_eq!(fragment.matches(&key).count(), 2, "{key}");
 }
 
+/// The fragment takes the install folder the way main.wxs of this CLI does, only from HKCU. A later main.wxs also looks
+/// in HKLM: an update of the CLI asks for the fragment to be compared with the new template first
+#[test]
+fn the_msi_fragment_was_compared_with_the_wix_template_of_the_tauri_cli_in_use() {
+    let lock: serde_json::Value = serde_json::from_str(include_str!("../../package-lock.json")).unwrap();
+    assert_eq!(
+        lock["packages"]["node_modules/@tauri-apps/cli"]["version"], "2.13.0",
+        "compare src-tauri/wix/install-dir.wxs with main.wxs of the new Tauri CLI, then put its version here"
+    );
+}
+
 #[test]
 fn the_msi_links_our_fragment_through_the_component_group_it_defines() {
     let wix = &bundle_windows()["wix"];

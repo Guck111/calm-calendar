@@ -2,6 +2,8 @@
 //! Its own process: the proxy is set in a copy of the current user's registry that only this process sees.
 #![cfg(windows)]
 
+mod common;
+
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use windows_registry::CURRENT_USER;
@@ -46,11 +48,12 @@ fn without_proxy_variables() {
 async fn every_request_of_the_app_goes_through_the_proxy_set_in_windows() {
     without_proxy_variables();
     let proxy = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let clients = {
-        let _copy = RegistryCopy::with_proxy(&proxy.local_addr().unwrap().to_string());
-        calm_calendar_lib::http_clients()
-    };
-    let count = clients.len();
+    // the updater builds its client for each check: the setting has to be there until it asked
+    let copy = RegistryCopy::with_proxy(&proxy.local_addr().unwrap().to_string());
+    let clients = calm_calendar_lib::http_clients();
+    let app = common::app_with_updater();
+    let updater = calm_calendar_lib::updater_asking(app.handle(), "http://calm-calendar.invalid/updates".parse().unwrap());
+    let count = clients.len() + 1;
     let served = tokio::spawn(async move {
         let mut asked = Vec::new();
         for _ in 0..count {
@@ -66,8 +69,12 @@ async fn every_request_of_the_app_goes_through_the_proxy_set_in_windows() {
         let answer = client.get(format!("http://calm-calendar.invalid/{name}")).send().await.unwrap().text().await.unwrap();
         assert_eq!(answer, "ok", "{name}");
     }
+    // "ok" is no latest.json: only the way the request went counts
+    let _ = updater.check().await;
+    drop(copy);
+    let names = clients.iter().map(|(name, _)| *name).chain(["updates"]);
     assert_eq!(
-        served.await.unwrap(),
-        clients.iter().map(|(name, _)| format!("GET http://calm-calendar.invalid/{name} HTTP/1.1")).collect::<Vec<_>>()
+        tokio::time::timeout(std::time::Duration::from_secs(10), served).await.expect("every request reached the proxy").unwrap(),
+        names.map(|name| format!("GET http://calm-calendar.invalid/{name} HTTP/1.1")).collect::<Vec<_>>()
     );
 }

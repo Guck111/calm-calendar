@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, $status, saveClientFx, signInFx } from "../model/auth";
+import { $authError, $status, calendarAccessClosed, saveClientFx, signInFx } from "../model/auth";
 import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "../model/stats-notice";
 import type { AuthStatus } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -200,6 +200,40 @@ describe("sign-in", () => {
     button("Try again").focus();
     await act(async () => fireEvent.click(button("Try again")));
     expect(document.activeElement).toBe(button("Open the sign-in page again"));
+  });
+
+  it("the sign-in that Try again started gives the focus back to Sign in with Google when it ends", async () => {
+    let end = (_e: unknown) => {};
+    const signIn = vi
+      .fn(() => new Promise<string>((_, reject) => (end = reject)))
+      .mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted" });
+    await show({ signIn });
+    await act(async () => fireEvent.click(button("Sign in with Google")));
+    button("Try again").focus();
+    await act(async () => fireEvent.click(button("Try again")));
+    await act(async () => end({ kind: "cancelled", message: "cancelled" }));
+    expect(document.activeElement).toBe(button("Sign in with Google"));
+  });
+
+  it("the cross of the calendar access screen gives the focus to Sign in with Google, which comes back", async () => {
+    const signIn = vi.fn(async () => Promise.reject({ kind: "missing_scope", message: "Calendar access was not granted" }));
+    await show({ signIn });
+    await act(async () => fireEvent.click(button("Sign in with Google")));
+    button("Close").focus();
+    await act(async () => fireEvent.click(button("Close")));
+    expect(document.activeElement).toBe(button("Sign in with Google"));
+  });
+
+  it("the calendar access screen that goes away while the keyboard is elsewhere leaves the focus there", async () => {
+    const signIn = vi.fn(async () => Promise.reject({ kind: "missing_scope", message: "Calendar access was not granted" }));
+    const { scope } = await show({ signIn });
+    await act(async () => fireEvent.click(button("Sign in with Google")));
+    const elsewhere = document.body.appendChild(document.createElement("input"));
+    elsewhere.focus();
+    await act(() => allSettled(calendarAccessClosed, { scope }));
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeTruthy();
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
   });
 
   it("an error is shown above the button", async () => {

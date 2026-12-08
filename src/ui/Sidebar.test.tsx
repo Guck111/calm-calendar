@@ -9,6 +9,7 @@ import {
   accessRequested,
   cancelSignInFx,
   copySignInLinkFx,
+  fetchStatusFx,
   signInCancelClicked,
   signInFx,
   signInClicked,
@@ -440,6 +441,44 @@ describe("adding an account", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Cancel" })));
     await act(async () => end({ kind: "cancelled", message: "cancelled" }));
     expect(screen.queryByRole("button", { name: "Open the sign-in page again" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Add account/ }));
+  });
+
+  it("Cancel gives the focus back to Sign in again of an expired account, not to Add account", async () => {
+    let end = (_e: unknown) => {};
+    const expired = [{ email: ME, signedIn: false, features: [] }];
+    await show({
+      accounts: expired,
+      handlers: [
+        [signInFx, () => new Promise<string>((_, reject) => (end = reject))],
+        [fetchStatusFx, async () => ({ clientSource: "build", accounts: expired })],
+      ],
+    });
+    const again = within(screen.getByRole("group", { name: ME })).getByRole("button", { name: "Sign in again" });
+    again.focus();
+    await act(async () => void fireEvent.click(again));
+    await act(async () => end({ kind: "cancelled", message: "cancelled" }));
+    expect(document.activeElement).toBe(again);
+  });
+
+  it("the sign-in that Try again started gives the focus back to Add account when it ends", async () => {
+    let end = (_e: unknown) => {};
+    const missing = { kind: "missing_scope", message: "Calendar access was not granted" };
+    const signIn = vi.fn(() => new Promise<string>((_, reject) => (end = reject))).mockRejectedValueOnce(missing);
+    await show({ handlers: [[signInFx, signIn]] });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Add account/ })));
+    screen.getByRole("button", { name: "Try again" }).focus();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    await act(async () => end({ kind: "cancelled", message: "cancelled" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Add account/ }));
+  });
+
+  it("the cross of the calendar access screen gives the focus to Add account, which comes back", async () => {
+    const missing = { kind: "missing_scope", message: "Calendar access was not granted" };
+    await show({ handlers: [[signInFx, async () => Promise.reject(missing)]] });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Add account/ })));
+    screen.getByRole("button", { name: "Close" }).focus();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Close" })));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /Add account/ }));
   });
 

@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { createContext, useContext, useEffect, useId, useRef } from "react";
+import { createContext, type RefObject, useContext, useEffect, useId, useRef } from "react";
 import { $calendarAccessFocused, calendarAccessClosed, calendarAccessFocused, calendarAccessRetryClicked } from "../model/auth";
 import { t } from "../shared/i18n";
 import { Button } from "./Button";
@@ -12,9 +12,10 @@ export const PanelHidden = createContext(false);
 /** Google sign-in came back without the calendar permissions: shows which boxes to tick and signs in again.
  *  The first time it is on screen after a failed sign-in it scrolls into view, as it may appear below the edge of the
  *  side panel, and takes the focus when the keyboard has lost it: it replaces the button the keyboard was on.
- *  Inside a hidden side panel (PanelHidden) it waits until the panel shows. The two ticked rows quote Google's labels
+ *  Inside a hidden side panel (PanelHidden) it waits until the panel shows. Closed with the keyboard on it, it hands
+ *  the focus to startButton, the button it replaced, which comes back. The two ticked rows quote Google's labels
  *  of the required permissions; the text above also says what they are for, in case Google rewords them */
-export const MissingCalendarAccess = () => {
+export const MissingCalendarAccess = ({ startButton }: { startButton?: RefObject<HTMLButtonElement | null> }) => {
   const hidden = useContext(PanelHidden);
   const [retry, close, focused, wasFocused] = useUnit([
     calendarAccessRetryClicked,
@@ -33,6 +34,13 @@ export const MissingCalendarAccess = () => {
     if ((document.activeElement ?? document.body).matches("body, :disabled")) retryButton.current?.focus({ preventScroll: true });
     focused();
   }, [wasFocused, hidden, focused]);
+  useEffect(
+    () => () => {
+      if (document.activeElement === document.body) startButton?.current?.focus();
+    },
+    // Stryker disable next-line ArrayDeclaration: a ref object never changes, so any list runs the cleanup only at unmount
+    [startButton],
+  );
   return (
     <section ref={box} className={s.box} aria-labelledby={title}>
       <div className={s.head}>
