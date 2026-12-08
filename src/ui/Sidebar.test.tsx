@@ -3,12 +3,23 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { allSettled, createWatch, type Scope } from "effector";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, accessRequested, copySignInLinkFx, signInCancelClicked, signInFx, signInClicked, signInReopenClicked, signOutClicked } from "../model/auth";
+import {
+  $authError,
+  $calendarAccessFocused,
+  accessRequested,
+  cancelSignInFx,
+  copySignInLinkFx,
+  signInCancelClicked,
+  signInFx,
+  signInClicked,
+  signInReopenClicked,
+  signOutClicked,
+} from "../model/auth";
 import { $calendarsWithVisibility } from "../model/calendars";
 import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
-import { narrowChanged, sidebarToggled } from "../model/sidebar";
+import { $sidebarMode, narrowChanged, sidebarToggled } from "../model/sidebar";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Account, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -417,6 +428,61 @@ describe("adding an account", () => {
     block.unmount();
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open the sign-in page again" }));
+  });
+
+  it("Cancel gives the focus back to Add account, which the keyboard was on", async () => {
+    let end = (_e: unknown) => {};
+    const signIn = () => new Promise<string>((_, reject) => (end = reject));
+    await show({ handlers: [[signInFx, signIn], [cancelSignInFx, async () => {}]] });
+    const add = screen.getByRole("button", { name: /Add account/ });
+    add.focus();
+    await act(async () => void fireEvent.click(add));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Cancel" })));
+    await act(async () => end({ kind: "cancelled", message: "cancelled" }));
+    expect(screen.queryByRole("button", { name: "Open the sign-in page again" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Add account/ }));
+  });
+
+  it("a sign-in that ends gives the focus back to Add account, unless the keyboard moved on meanwhile", async () => {
+    let finish = () => {};
+    const signIn = () => new Promise<string>((resolve) => (finish = () => resolve(ME)));
+    await show({ handlers: [[signInFx, signIn]] });
+    const add = screen.getByRole("button", { name: /Add account/ });
+    add.focus();
+    await act(async () => void fireEvent.click(add));
+    await act(async () => finish());
+    expect(document.activeElement).toBe(add);
+
+    await act(async () => void fireEvent.click(add));
+    const search = document.body.appendChild(document.createElement("input"));
+    search.focus();
+    await act(async () => finish());
+    expect(document.activeElement).toBe(search);
+    search.remove();
+  });
+
+  it("the calendar access screen in a hidden panel waits to take the focus until the panel shows", async () => {
+    const missing = { kind: "missing_scope", message: "Calendar access was not granted" };
+    const { scope } = await show({ narrow: true, handlers: [[signInFx, async () => Promise.reject(missing)]] });
+    await act(async () => void (await allSettled(signInClicked, { scope })));
+    expect(document.activeElement).toBe(document.body);
+    expect(scope.getState($calendarAccessFocused)).toBe(false);
+    await act(() => allSettled(sidebarToggled, { scope }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
+  });
+
+  it("the calendar access screen in a Tasks block of a hidden panel waits to take the focus until the panel shows", async () => {
+    const missing = { kind: "missing_scope", message: "Calendar access was not granted" };
+    const { scope } = await show({
+      narrow: true,
+      values: [[$sidebarMode, "tasks"]],
+      handlers: [[signInFx, async () => Promise.reject(missing)]],
+    });
+    await act(async () => void (await allSettled(accessRequested, { scope, params: { account: ME, feature: "tasks" } })));
+    expect(document.activeElement).toBe(document.body);
+    expect(scope.getState($calendarAccessFocused)).toBe(false);
+    await act(() => allSettled(sidebarToggled, { scope }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
   });
 
   it("a sign-in started while the keyboard is elsewhere leaves the focus there", async () => {

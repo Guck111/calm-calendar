@@ -198,7 +198,7 @@ export const de: Dict = {
   },
   calendarAccess: {
     title: "Kein Zugriff auf den Kalender",
-    text: "Ohne beide Kalenderberechtigungen können deine Termine nicht angezeigt und geändert werden. Setze auf der Google-Seite beide Kalender-Häkchen.",
+    text: "Ohne beide Kalenderberechtigungen können deine Termine weder angezeigt noch geändert werden. Setze auf der Google-Seite beide Kalender-Häkchen.",
     retry: "Erneut versuchen",
   },
   tasks: {
@@ -412,7 +412,7 @@ export const de: Dict = {
   },
   update: {
     title: (v: string) => `Version ${v} ist da`,
-    text: "Die App schließt sich für ein paar Sekunden und öffnet sich aktualisiert wieder.",
+    text: "Die App schließt sich für ein paar Sekunden und öffnet sich aktualisiert wieder. Fragt Windows nach einer Erlaubnis, stimme zu, sonst öffnet sich die App nicht von selbst wieder.",
     install: "Aktualisieren und neu starten",
     installing: "Wird aktualisiert…",
     later: "Später",

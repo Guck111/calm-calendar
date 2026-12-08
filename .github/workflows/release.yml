@@ -78,6 +78,14 @@ jobs:
           $missing = $env:INSTALLERS -split "`n" | Where-Object { $_ -and -not (Test-Path $_) }
           if ($missing) { throw "not built: $($missing -join ', ')" }
 
+      # every run checks the signatures as the installed apps would and makes latest.json: a secret made with another key
+      # fails here, in a run without a tag, before any release does. A tag makes latest.json again with the release notes
+      - name: Check the updater signatures
+        shell: bash
+        run: |
+          echo "A run without a tag: no release notes" > check-notes.md
+          node scripts/updater-manifest.mjs "$(node -p "require('./src-tauri/tauri.conf.json').version")" check-notes.md > latest.json
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: calm-calendar-windows
@@ -85,6 +93,7 @@ jobs:
           path: |
             ${{ env.INSTALLERS }}
             src-tauri/target/release/bundle/*/*.sig
+            latest.json
           if-no-files-found: error
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

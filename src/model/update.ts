@@ -1,41 +1,48 @@
 // A newer version of the installer builds found on GitHub (Rust checks a minute after the start, then once a day).
-// The corner card offers it; "Later" hides it until a newer version is found.
+// The corner card offers it; "Later" hides it until a newer version is found. A release taken back is no longer offered.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { foundUpdate, installUpdate } from "../shared/api/update";
 import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $statsNoticeOpen } from "./stats-notice";
-import { $welcomeOpen } from "./welcome";
+import { welcomeClosed, welcomeRequested } from "./welcome";
 
 const KEY = "calm.updateLater";
 
 /** the window is ready to show an update: asks what Rust found before it was listening */
 export const updateWanted = createEvent();
-export const updateFound = createEvent<string>();
+/** what a check found, null: nothing newer, also a release taken back */
+export const updateFound = createEvent<string | null>();
 export const updateLater = createEvent();
 export const updateInstallClicked = createEvent();
 
 export const readUpdateFx = createEffect(foundUpdate);
 export const installUpdateFx = createEffect(installUpdate);
 
-export const $updateVersion = createStore<string | null>(null)
-  .on(readUpdateFx.doneData, (version, found) => found ?? version)
-  .on(updateFound, (_, found) => found);
+export const $installing = installUpdateFx.pending;
+
+export const $updateVersion = createStore<string | null>(null).on(readUpdateFx.doneData, (version, found) => found ?? version);
+// the card offering the update being installed stays until the app closes
+sample({ clock: updateFound, filter: $installing.map((installing) => !installing), target: $updateVersion });
 
 const $laterVersion = createStore(readJson<string | null>(KEY, null));
 $laterVersion.watch((version) => writeJson(KEY, version));
 
-/** the version the corner card offers; none while there is nothing new or another card is on screen */
+/** "What Calm Calendar can do" asked for from the Ctrl+K menu in this run. The first-start card left open since an
+ *  earlier run is not: it would hold the update back for good, so it gives way to the update card (src/ui/Welcome.tsx) */
+const $welcomeAsked = createStore(false).on(welcomeRequested, () => true).reset(welcomeClosed);
+
+/** the version the corner card offers; none while there is nothing new or another card is on screen, unless it installs */
 export const $offeredUpdate = combine(
   $updateVersion,
   $laterVersion,
-  $welcomeOpen,
+  $welcomeAsked,
   $statsNoticeOpen,
+  $installing,
   // one corner card at a time; the rating card is in the Store build only, which never finds an update
-  (version, later, welcomeOpen, noticeOpen) => (version !== later && !welcomeOpen && !noticeOpen ? version : null),
+  (version, later, welcomeAsked, noticeOpen, installing) =>
+    installing || (version !== later && !welcomeAsked && !noticeOpen) ? version : null,
 );
-
-export const $installing = installUpdateFx.pending;
 export const $installFailed = createStore(false).on(installUpdateFx.fail, () => true).reset(installUpdateFx);
 
 sample({ clock: updateWanted, target: readUpdateFx });

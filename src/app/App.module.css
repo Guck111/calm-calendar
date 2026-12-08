@@ -6,6 +6,25 @@
   padding: var(--shell-gap);
 }
 
+/* the corner cards stand under the sign-in card: in a small window one in the corner would cover the sign-in button */
+.signIn {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 16px;
+  padding: 24px;
+}
+
+.signIn > aside {
+  position: static;
+  flex-shrink: 0;
+  width: min(440px, 100%);
+  max-height: none;
+}
+
 /* no overflow: the search dropdown extends past the panel; the toolbar and .view round the corners */
 .main {
   flex: 1;

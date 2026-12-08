@@ -3,7 +3,7 @@ import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
 import { logError } from "../shared/lib/log";
 import { answerFx, checkNoticeFx, noticeKept } from "./stats-notice";
-import { welcomeClosed, welcomeRequested } from "./welcome";
+import { $welcomeOpen, welcomeClosed, welcomeRequested } from "./welcome";
 
 import {
   $installFailed,
@@ -67,9 +67,23 @@ describe("update card", () => {
     expect(open()).toBe(true);
   });
 
-  it("waits while the first-start card is on screen", async () => {
+  it("waits while the card asked for from the Ctrl+K menu is on screen", async () => {
     const { scope, open } = await setup({ found: "0.20.0" });
     await allSettled(welcomeRequested, { scope });
+    expect(open()).toBe(false);
+    await allSettled(welcomeClosed, { scope });
+    expect(open()).toBe(true);
+  });
+
+  it("takes the corner from a first-start card left open since an earlier run", async () => {
+    const scope = fork({ values: [[$welcomeOpen, true]], handlers: [[readUpdateFx, async () => "0.20.0"]] });
+    await allSettled(updateWanted, { scope });
+    expect(scope.getState($offeredUpdate)).toBe("0.20.0");
+  });
+
+  it("goes away when the release it offered is taken back", async () => {
+    const { scope, open } = await setup({ found: "0.20.0" });
+    await allSettled(updateFound, { scope, params: null });
     expect(open()).toBe(false);
   });
 
@@ -87,6 +101,17 @@ describe("update card", () => {
     await allSettled(updateInstallClicked, { scope });
     expect(installs).toHaveLength(1);
     expect(scope.getState($installFailed)).toBe(false);
+  });
+
+  it("stays while the update installs: neither the Ctrl+K card nor a check that finds nothing takes it away", async () => {
+    let finish = () => {};
+    const { scope } = await setup({ found: "0.20.0", install: () => new Promise<void>((done) => (finish = done)) });
+    const installed = allSettled(updateInstallClicked, { scope });
+    void allSettled(welcomeRequested, { scope });
+    void allSettled(updateFound, { scope, params: null });
+    expect(scope.getState($offeredUpdate)).toBe("0.20.0");
+    finish();
+    await installed;
   });
 
   it("a failed install says so and can be tried again", async () => {

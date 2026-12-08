@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $statsNoticeOpen } from "../model/stats-notice";
+import { $updateVersion } from "../model/update";
 import { $welcomeOpen } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
@@ -43,8 +44,8 @@ afterEach(() => {
   setLang("ru");
 });
 
-const show = async (open = true) => {
-  const scope: Scope = fork({ values: [[$welcomeOpen, open]] as never });
+const show = async (open = true, update: string | null = null) => {
+  const scope: Scope = fork({ values: [[$welcomeOpen, open], [$updateVersion, update]] as never });
   renderIn(scope, <Welcome />);
   await act(async () => {});
   return scope;
@@ -54,6 +55,11 @@ const toggle = (name: string) => screen.getByRole("switch", { name: new RegExp(`
 const failing = () => Promise.reject(new Error("no"));
 
 describe("what else Calm Calendar can do", () => {
+  it("steps aside while an update is offered in the same corner", async () => {
+    await show(true, "0.20.0");
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
   it("a side card, not a dialog, with the switches, the shortcut and the tray tip", async () => {
     await show();
     const card = screen.getByRole("complementary", { name: "What else Calm Calendar can do" });

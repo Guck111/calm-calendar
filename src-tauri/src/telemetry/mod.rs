@@ -659,6 +659,15 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
     }
 }
 
+pub(crate) fn http_client() -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
+        // the events go to one address only: a redirect is not followed, the batch waits instead
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+}
+
 /// first_run: the app has never been started on this computer; asked before anything is written
 /// to the settings folder
 pub(crate) fn setup(app: &AppHandle, first_run: bool, at_sign_in: bool) {
@@ -678,14 +687,7 @@ pub(crate) fn setup(app: &AppHandle, first_run: bool, at_sign_in: bool) {
             state::save(dir, &state);
         }
     }
-    let http = reqwest::Client::builder()
-        .timeout(Duration::from_secs(15))
-        .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
-        // the events go to one address only: a redirect is not followed, the batch waits instead
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .inspect_err(|e| log::warn!("statistics: no HTTP client, nothing is sent this run: {e}"))
-        .ok();
+    let http = http_client().inspect_err(|e| log::warn!("statistics: no HTTP client, nothing is sent this run: {e}")).ok();
     let _ = APP.set(app.clone());
     let (mailbox, worker) = mpsc::channel(MAILBOX);
     let start = Start {
@@ -773,6 +775,20 @@ fn next_send_batch(state: &State, counting: bool) -> Option<(Vec<u8>, Vec<Event>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn statistics_do_not_follow_a_redirect_away_from_our_server() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/events", server.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut stream, _) = server.accept().await.unwrap();
+            let _ = stream.read(&mut [0; 4096]).await;
+            let _ = stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: http://calm-calendar.invalid/\r\nContent-Length: 0\r\n\r\n").await;
+        });
+        let answer = http_client().unwrap().post(url).send().await.unwrap();
+        assert_eq!(answer.status(), 302);
+    }
 
     #[test]
     fn turning_off_twice_tells_only_the_first_time_that_statistics_were_on() {

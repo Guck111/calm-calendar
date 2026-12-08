@@ -9,7 +9,7 @@ use std::time::Duration;
 /// link calendars are never larger than this; protects against an accidental link to a huge file
 const MAX_BYTES: usize = 10 * 1024 * 1024;
 
-fn http() -> &'static reqwest::Client {
+pub(crate) fn http() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
         reqwest::Client::builder()

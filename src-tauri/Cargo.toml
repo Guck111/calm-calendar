@@ -72,6 +72,8 @@ debug = "none"
 
 [dev-dependencies]
 proptest = "1"
+# a mock app for the updater plugin (updater.rs)
+tauri = { version = "2.13", features = ["tray-icon", "test"] }
 # a server with a certificate Windows does not trust (tests/fixtures/self-signed.der)
 rustls = "0.23"
 

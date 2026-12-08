@@ -76,7 +76,8 @@ export const $authError = createStore<string | null>(null)
   // cancelling sign-in is the person's decision, not an error
   .on(signInFx.failData, (prev, e) => (e.kind === "cancelled" ? prev : e.message))
   .on(saveClientFx.failData, (_, e) => e.message)
-  .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed]);
+  // after a sign-out the screen starts over: a missing permission of the account gone is no longer the matter
+  .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed, signOutFx.done]);
 
 const notSigningIn = signInFx.pending.map((pending) => !pending);
 const signInStarted = sample({ clock: signInClicked, filter: notSigningIn });
@@ -89,7 +90,6 @@ const $accessAskedFor = createStore<Feature | null>(null)
  *  ("Give access"), nulls for a sign-in where Google asked which account */
 export const $calendarAccessMissing = createStore<{ account: string | null; feature: Feature | null } | null>(null).reset([
   signInFx,
-  signOutFx.done,
   calendarAccessClosed,
 ]);
 /** the screen took the focus once: shown again (another tab of the side panel, the editor opened again) it leaves the focus be */
@@ -114,6 +114,14 @@ export const $calendarAccessUnderAddAccount = combine(
   $giveAccessOnScreen,
   (missing, onScreen) => missing !== null && !onScreen.includes(blockKey(missing)),
 );
+/** signed out of the account the screen is about, of all accounts, or of any when the screen named none */
+sample({
+  clock: signOutFx.done,
+  source: $calendarAccessMissing,
+  filter: (missing, { params }) => !params || !missing?.account || missing.account.toLowerCase() === params.toLowerCase(),
+  fn: () => null,
+  target: $calendarAccessMissing,
+});
 sample({
   clock: signInFx.fail,
   source: $accessAskedFor,

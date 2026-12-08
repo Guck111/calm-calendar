@@ -412,7 +412,7 @@ export const fr: Dict = {
   },
   update: {
     title: (v: string) => `La version ${v} est disponible`,
-    text: "L’application se fermera quelques secondes et se rouvrira à jour.",
+    text: "L’application se fermera quelques secondes et se rouvrira à jour. Si Windows demande une autorisation, acceptez-la, sinon l’application ne se rouvrira pas d’elle-même.",
     install: "Mettre à jour et redémarrer",
     installing: "Mise à jour…",
     later: "Plus tard",

@@ -11,7 +11,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { TaskPanel } from "./TaskPanel";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { SignInActions } from "./SignInActions";
-import { MissingCalendarAccess } from "./MissingCalendarAccess";
+import { MissingCalendarAccess, PanelHidden } from "./MissingCalendarAccess";
 import { $cursor, $range, $today, $view, dateSelected } from "../model/view";
 import { $weekNumbers } from "../model/display";
 import { $lastSynced, syncedText } from "../model/sync";
@@ -256,16 +256,18 @@ export const Sidebar = () => {
     <>
       {pulledOut && <div className={s.scrim} onMouseDown={() => close()} />}
       <aside id="sidebar" className={cx(s.sidebar, !shown && s.hidden, over && s.over)}>
-        <Button variant="primary" className={s.create} onClick={() => create()} title={t.common.newEvent}>
-          <Plus /> {t.sidebar.create}
-        </Button>
-        <SidebarQuickAdd />
-        <MiniMonth />
-        <div className={s.lists}>
-          <ModeSwitch />
-          {mode === "tasks" ? <TaskPanel /> : <CalendarList />}
-        </div>
-        <AddAccount />
+        <PanelHidden.Provider value={!shown}>
+          <Button variant="primary" className={s.create} onClick={() => create()} title={t.common.newEvent}>
+            <Plus /> {t.sidebar.create}
+          </Button>
+          <SidebarQuickAdd />
+          <MiniMonth />
+          <div className={s.lists}>
+            <ModeSwitch />
+            {mode === "tasks" ? <TaskPanel /> : <CalendarList />}
+          </div>
+          <AddAccount />
+        </PanelHidden.Provider>
       </aside>
     </>
   );

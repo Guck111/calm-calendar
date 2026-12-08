@@ -90,12 +90,30 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
     result
 }
 
+/// The HTTP clients of the app by what they reach, for tests/system_proxy.rs. The updater plugin builds its client
+/// from reqwest's defaults and hands it to `updater::giving_up_when_stalled`
+#[doc(hidden)]
+pub fn http_clients() -> [(&'static str, reqwest::Client); 4] {
+    [
+        ("google", Auth::new(String::new()).http().clone()),
+        ("feeds", feeds::http().clone()),
+        ("statistics", telemetry::http_client().expect("the statistics client")),
+        (
+            "updates",
+            updater::giving_up_when_stalled(reqwest::Client::builder(), updater::STALL_TIMEOUT)
+                .build()
+                .expect("the updater client"),
+        ),
+    ]
+}
+
 #[tauri::command]
 fn sign_in_reopen(app: AppHandle, auth: State<'_, Auth>) -> Result<()> {
     auth.reopen_sign_in(&app)
 }
 
-#[tauri::command]
+/// async: the clipboard another app holds is waited for, which would freeze the window on the main thread
+#[tauri::command(async)]
 fn copy_sign_in_link(auth: State<'_, Auth>) -> Option<bool> {
     auth.sign_in_url().map(|url| copy_privately(&url))
 }
@@ -628,5 +646,12 @@ mod tests {
         for (name, script) in [(command!(update_found), update), (command!(install_update), update), (command!(copy_sign_in_link), bridge)] {
             assert!(script.contains(&format!("(\"{name}\")")), "{name}");
         }
+    }
+
+    #[test]
+    fn copying_the_sign_in_link_waits_for_a_busy_clipboard_off_the_main_thread() {
+        let source: Vec<&str> = include_str!("lib.rs").lines().map(str::trim).collect();
+        let at = source.iter().position(|line| line.starts_with(&format!("fn {}(", command!(copy_sign_in_link)))).unwrap();
+        assert_eq!(source[at - 1], "#[tauri::command(async)]");
     }
 }

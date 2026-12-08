@@ -1,8 +1,7 @@
 .screen {
-  height: 100%;
+  align-self: stretch;
   display: grid;
   place-items: center;
-  padding: 24px;
 }
 
 .card {

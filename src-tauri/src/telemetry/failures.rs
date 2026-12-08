@@ -337,6 +337,15 @@ mod tests {
         assert_eq!(cause(crate::feeds::fetch(&format!("http://{short}/a.ics")).await.unwrap_err()), "body");
     }
 
+    #[tokio::test]
+    async fn a_failed_update_download_keeps_what_the_connection_did() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed = format!("http://{}/setup.exe", listener.local_addr().unwrap());
+        drop(listener);
+        let refused = reqwest::Client::builder().no_proxy().build().unwrap().get(&closed).send().await.unwrap_err();
+        assert_eq!(cause(crate::updater::app_error(tauri_plugin_updater::Error::Reqwest(refused))), "connect_refused");
+    }
+
     /// A server whose certificate no authority signed: Windows' store does not trust it
     fn served_with_unknown_certificate() -> u16 {
         use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};

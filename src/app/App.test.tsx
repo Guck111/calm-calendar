@@ -53,7 +53,8 @@ vi.mock("../ui/UndoToast", () => ({ UndoToast: () => "UndoToast" }));
 vi.mock("../ui/TaskDragLayer", () => ({ TaskDragLayer: () => "TaskDragLayer" }));
 vi.mock("../ui/Welcome", () => ({ Welcome: () => "Welcome" }));
 vi.mock("../ui/RateCard", () => ({ RateCard: () => "RateCard" }));
-vi.mock("../ui/UpdateCard", () => ({ UpdateCard: () => "UpdateCard" }));
+// an element of its own: on the sign-in screen it stands right after the AuthScreen text
+vi.mock("../ui/UpdateCard", () => ({ UpdateCard: () => <span>UpdateCard</span> }));
 vi.mock("../ui/CommandMenu", () => ({ CommandMenu: () => "CommandMenu" }));
 vi.mock("../ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
 
@@ -145,6 +146,13 @@ describe("what the window shows", () => {
     show(scope);
     expect(screen.getByText("AuthScreen")).toBeTruthy();
     expect(screen.queryByText("Sidebar")).toBeNull();
+  });
+
+  it("offers an update on the sign-in screen too: a sign-in the next version fixes is not a dead end", async () => {
+    const scope = signedOut();
+    await allSettled(fetchStatusFx, { scope });
+    show(scope);
+    expect(screen.getByText("UpdateCard")).toBeTruthy();
   });
 
   it("the calendar with all its parts once signed in", async () => {

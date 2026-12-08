@@ -410,7 +410,7 @@ export const en: Dict = {
   },
   update: {
     title: (v: string) => `Version ${v} is out`,
-    text: "The app will close for a few seconds and reopen with the new version.",
+    text: "The app will close for a few seconds and reopen with the new version. If Windows asks for permission, allow it, or the app won't reopen.",
     install: "Update and restart",
     installing: "Updating…",
     later: "Later",

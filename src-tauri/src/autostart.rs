@@ -37,7 +37,7 @@ pub fn setup(app: &AppHandle) {
 
 /// Whether autostart is on now
 pub fn is_enabled(app: &AppHandle) -> bool {
-    if packaged::is_packaged() {
+    if packaged::by_startup_task() {
         packaged::is_enabled()
     } else {
         app.try_state::<Launcher>().is_some_and(|l| l.0.is_enabled().unwrap_or(false))
@@ -47,7 +47,7 @@ pub fn is_enabled(app: &AppHandle) -> bool {
 /// Turns autostart on or off. Returns the state after the attempt:
 /// the user can disable autostart in Task Manager, then it can't be turned on.
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> bool {
-    if packaged::is_packaged() {
+    if packaged::by_startup_task() {
         return packaged::set_enabled(enabled).unwrap_or_else(|e| {
             failed(app, &e);
             false
@@ -65,9 +65,23 @@ fn failed(app: &AppHandle, e: &crate::error::Error) {
     crate::failed(app, crate::telemetry::Op::Autostart, "autostart", e);
 }
 
-/// The process runs from an MSIX package: the Store's, or one registered by hand
+/// The process runs from an MSIX package: the Store's, or one registered by hand. When Windows gives no clear answer,
+/// it counts as packaged: an unpackaged app asks GitHub for updates, which a Store app must never do
 pub fn is_packaged() -> bool {
     packaged::is_packaged()
+}
+
+/// Windows' answer to "does this process run from a package"; None: it gave no clear one
+type PackageAnswer = Option<bool>;
+
+/// Autostart goes through the StartupTask only when Windows said there is a package: the Run key works for any
+/// build, while the StartupTask of a build without a package can never be turned on
+fn starts_by_task(answer: PackageAnswer) -> bool {
+    answer == Some(true)
+}
+
+fn packaged_for_updates(answer: PackageAnswer) -> bool {
+    answer != Some(false)
 }
 
 /// The packaged app was started by Windows at user sign-in
@@ -81,6 +95,8 @@ mod packaged {
     use windows::ApplicationModel::{AppInstance, Package, StartupTask, StartupTaskState};
     use windows::Win32::Foundation::APPMODEL_ERROR_NO_PACKAGE;
     use windows::core::{HSTRING, Result};
+
+    use super::PackageAnswer;
 
     /// TaskId from AppxManifest.xml
     const TASK_ID: &str = "CalmCalendarStartup";
@@ -99,14 +115,25 @@ mod packaged {
         state == StartupTaskState::Enabled || state == StartupTaskState::EnabledByPolicy
     }
 
-    /// Only Windows' own "no package" makes the app unpackaged: an unpackaged app asks GitHub for updates,
-    /// which a Store app must never do
-    pub fn packaged(current: Result<()>) -> bool {
-        current.err().is_none_or(|e| e.code() != APPMODEL_ERROR_NO_PACKAGE.to_hresult())
+    /// Only Windows' own "no package" says there is none; any other failure of the question is no answer
+    pub fn packaged(current: Result<()>) -> PackageAnswer {
+        match current {
+            Ok(()) => Some(true),
+            Err(e) if e.code() == APPMODEL_ERROR_NO_PACKAGE.to_hresult() => Some(false),
+            Err(_) => None,
+        }
+    }
+
+    fn answer() -> PackageAnswer {
+        off_ui_thread(|| packaged(Package::Current().map(drop))).flatten()
     }
 
     pub fn is_packaged() -> bool {
-        off_ui_thread(|| packaged(Package::Current().map(drop))).unwrap_or(true)
+        super::packaged_for_updates(answer())
+    }
+
+    pub fn by_startup_task() -> bool {
+        super::starts_by_task(answer())
     }
 
     pub fn is_enabled() -> bool {
@@ -144,6 +171,9 @@ mod packaged {
     pub fn is_packaged() -> bool {
         false
     }
+    pub fn by_startup_task() -> bool {
+        false
+    }
     pub fn is_enabled() -> bool {
         false
     }
@@ -157,16 +187,30 @@ mod packaged {
 
 #[cfg(test)]
 mod tests {
-    use super::launcher;
+    use super::{launcher, packaged_for_updates, starts_by_task};
 
     #[cfg(windows)]
     #[test]
     fn only_windows_saying_there_is_no_package_counts_as_unpackaged() {
         use windows::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, E_ACCESSDENIED};
         use windows::core::Error;
-        assert!(super::packaged::packaged(Ok(())));
-        assert!(!super::packaged::packaged(Err(Error::from(APPMODEL_ERROR_NO_PACKAGE.to_hresult()))));
-        assert!(super::packaged::packaged(Err(Error::from(E_ACCESSDENIED))));
+        assert_eq!(super::packaged::packaged(Ok(())), Some(true));
+        assert_eq!(super::packaged::packaged(Err(Error::from(APPMODEL_ERROR_NO_PACKAGE.to_hresult()))), Some(false));
+        assert_eq!(super::packaged::packaged(Err(Error::from(E_ACCESSDENIED))), None);
+    }
+
+    #[test]
+    fn without_a_clear_answer_the_app_asks_no_updates_and_starts_through_the_run_key() {
+        assert!(packaged_for_updates(None));
+        assert!(!starts_by_task(None));
+    }
+
+    #[test]
+    fn a_clear_answer_decides_both_the_same_way() {
+        assert!(packaged_for_updates(Some(true)));
+        assert!(starts_by_task(Some(true)));
+        assert!(!packaged_for_updates(Some(false)));
+        assert!(!starts_by_task(Some(false)));
     }
 
     #[test]

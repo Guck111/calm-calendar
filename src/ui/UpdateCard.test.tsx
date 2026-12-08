@@ -45,7 +45,9 @@ describe("update card", () => {
   it("offers the found version calmly in the corner, without taking the focus", async () => {
     await show("0.20.0");
     await vi.waitFor(() => expect(card()?.tagName).toBe("ASIDE"));
-    expect(screen.getByText("The app will close for a few seconds and reopen with the new version.")).toBeTruthy();
+    expect(
+      screen.getByText("The app will close for a few seconds and reopen with the new version. If Windows asks for permission, allow it, or the app won't reopen."),
+    ).toBeTruthy();
     expect(screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label"))).toEqual([
       "Later",
       "Later",
@@ -85,6 +87,8 @@ describe("update card", () => {
     await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
     const busy = screen.getByRole("button", { name: "Updating…" }) as HTMLButtonElement;
     expect(busy.disabled).toBe(true);
+    // the app is about to close: putting the card away would leave it closing without a word
+    expect(screen.getAllByRole("button", { name: "Later" }).map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, true]);
     finish();
   });
 
