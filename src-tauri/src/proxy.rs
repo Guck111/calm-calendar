@@ -49,16 +49,38 @@ fn through(url: &Url, chosen: &Chosen) -> Option<String> {
     proxy.filter(|_| !listed(url, &chosen.direct)).cloned()
 }
 
-/// An entry with `*` is read as Windows reads it, the rest by reqwest's own rules: domains with their subdomains,
-/// addresses and ranges
 fn listed(url: &Url, direct: &str) -> bool {
-    let (patterns, rest): (Vec<&str>, Vec<&str>) = direct.split(',').map(str::trim).partition(|entry| entry.contains('*'));
-    let host = url.host_str().unwrap_or_default();
-    if patterns.iter().any(|pattern| fits(pattern, host)) {
-        return true;
+    direct.split(',').map(str::trim).filter(|entry| !entry.is_empty()).any(|entry| skips(url, entry))
+}
+
+/// An entry as Windows writes it: `http://` and `:8080` narrow it to the requests of that protocol and port, and `*`
+/// stands for any characters. A host without `*` is read by reqwest's own rules: a domain with its subdomains, an
+/// address or a range
+fn skips(url: &Url, entry: &str) -> bool {
+    let (scheme, rest) = entry.split_once("://").map_or((None, entry), |(scheme, rest)| (Some(scheme), rest));
+    let (host, port) = host_and_port(rest);
+    let other_scheme = scheme.is_some_and(|scheme| !scheme.eq_ignore_ascii_case(url.scheme()));
+    if other_scheme || port.is_some_and(|port| Some(port) != url.port_or_known_default()) {
+        return false;
+    }
+    if host.contains('*') {
+        return fits(host, url.host_str().unwrap_or_default());
     }
     let Ok(uri) = url.as_str().parse::<http::Uri>() else { return false };
-    Matcher::builder().all("http://proxy.invalid").no(rest.join(",")).build().intercept(&uri).is_none()
+    Matcher::builder().all("http://proxy.invalid").no(host).build().intercept(&uri).is_none()
+}
+
+/// `intra.corp:8080` and `[fd00::1]:8080`; `::1` and `fd00::/8` have no port
+fn host_and_port(entry: &str) -> (&str, Option<u16>) {
+    let split = match entry.strip_prefix('[') {
+        Some(ipv6) => Some(ipv6.split_once("]:").unwrap_or((ipv6.trim_end_matches(']'), ""))),
+        None => entry.split_once(':').filter(|(_, port)| !port.contains(':')),
+    };
+    match split {
+        Some((host, "")) => (host, None),
+        Some((host, port)) => port.parse().map_or((entry, None), |port| (host, Some(port))),
+        None => (entry, None),
+    }
 }
 
 /// `*` stands for any characters, none too, the case aside: the host of a URL is in lower case
@@ -130,27 +152,13 @@ fn per_protocol(server: &str) -> (Option<String>, Option<String>) {
     (of("http"), of("https"))
 }
 
-/// Windows separates the addresses by `;` or spaces and writes `*.example.com`, `192.168.*` and `*intranet*`; `<local>`
-/// is not understood
+/// Windows separates the entries by `;` or spaces; `<local>` is not understood
 fn bypass_list(windows: &str) -> String {
     windows
         .split(|separator: char| separator == ';' || separator.is_whitespace())
         .filter(|entry| !entry.is_empty())
-        .map(|entry| ipv4_wildcard(entry).unwrap_or_else(|| entry.trim_start_matches("*.").to_owned()))
         .collect::<Vec<_>>()
         .join(",")
-}
-
-/// `192.168.*` as `192.168.0.0/16`
-fn ipv4_wildcard(entry: &str) -> Option<String> {
-    let parts: Vec<&str> = entry.split('.').collect();
-    let known = parts.iter().position(|part| *part == "*")?;
-    let octets = parts[..known].iter().map(|part| part.parse::<u8>()).collect::<Result<Vec<_>, _>>().ok()?;
-    if !(1..=3).contains(&known) || parts[known..].iter().any(|part| *part != "*") {
-        return None;
-    }
-    let address: Vec<String> = (0..4).map(|at| octets.get(at).copied().unwrap_or(0).to_string()).collect();
-    Some(format!("{}/{}", address.join("."), known * 8))
 }
 
 #[cfg(test)]
@@ -244,23 +252,65 @@ mod tests {
         assert_eq!(only_local.direct, LOCAL);
     }
 
+    /// With `bypass` as the Windows list, the requests of `direct` skip the proxy and those of `proxied` take it
+    fn assert_ways(bypass: &str, direct: &[&str], proxied: &[&str]) {
+        let chosen = from_windows("proxy.corp:8080", bypass);
+        let through = |url: &str| through(&url.parse().unwrap(), &chosen);
+        for url in direct {
+            assert_eq!(through(url), None, "{bypass}: {url}");
+        }
+        for url in proxied {
+            assert_eq!(through(url), Some("proxy.corp:8080".into()), "{bypass}: {url}");
+        }
+    }
+
     #[test]
     fn the_windows_list_is_read_as_windows_writes_it() {
-        let read = from_windows("proxy.corp:8080", "*.intra.corp; 10.*;192.168.*.*;172.16.5.*;files.corp;<local>").direct;
-        assert_eq!(read, format!("intra.corp,10.0.0.0/8,192.168.0.0/16,172.16.5.0/24,files.corp,<local>,{LOCAL}"));
-        assert_eq!(from_windows("proxy.corp:8080", "a.corp b.corp\t*int*").direct, format!("a.corp,b.corp,*int*,{LOCAL}"));
+        assert_ways(
+            "*.intra.corp; 10.*;192.168.*.*;172.16.5.*;files.corp",
+            &["https://a.intra.corp/", "http://10.1.2.3/", "https://192.168.4.5/", "http://172.16.5.9/", "https://files.corp/"],
+            &["https://intra.corp/", "https://intra.corp.example/", "http://172.16.6.1/", "http://11.0.0.1/"],
+        );
+        assert_ways("a.corp b.corp\t*int*", &["https://a.corp/", "https://b.corp/", "https://x-int-y.org/"], &["https://c.corp/"]);
     }
 
     #[test]
     fn a_wildcard_anywhere_in_the_windows_list_stands_for_any_characters() {
-        let chosen = from_windows("proxy.corp:8080", "*intranet*;MS*;www.*.com;10.1*.5.*");
-        let through = |url: &str| through(&url.parse().unwrap(), &chosen);
-        for direct in ["https://my-intranet.corp/", "http://intranet/", "https://msn.org/", "https://www.example.com/", "http://10.12.5.7/", "http://10.1.5.7/"] {
-            assert_eq!(through(direct), None, "{direct}");
-        }
-        for proxied in ["https://example.com/", "https://www.example.org/", "https://amsn.org/", "http://10.2.5.7/", "http://10.12.6.7/"] {
-            assert_eq!(through(proxied), Some("proxy.corp:8080".into()), "{proxied}");
-        }
+        assert_ways(
+            "*intranet*;MS*;www.*.com;10.1*.5.*",
+            &["https://my-intranet.corp/", "http://intranet/", "https://msn.org/", "https://www.example.com/", "http://10.12.5.7/", "http://10.1.5.7/"],
+            &["https://example.com/", "https://www.example.org/", "https://amsn.org/", "http://10.2.5.7/", "http://10.12.6.7/"],
+        );
+        assert_ways("*.intra.*", &["https://a.intra.com/", "https://cal.intra.example/"], &["https://intra.com/"]);
+        assert_ways("*.*.corp", &["https://a.b.corp/"], &["https://x.corp/"]);
+    }
+
+    #[test]
+    fn a_protocol_or_a_port_in_the_windows_list_narrows_the_entry_to_its_requests() {
+        assert_ways(
+            "http://plain.corp;HTTPS://secure.corp;ports.corp:8080;10.0.0.5:8443;[fd00::1]:8080;http://*.web.corp:8080",
+            &[
+                "http://plain.corp/",
+                "https://secure.corp/",
+                "http://ports.corp:8080/",
+                "https://ports.corp:8080/",
+                "https://10.0.0.5:8443/",
+                "http://[fd00::1]:8080/",
+                "http://a.web.corp:8080/",
+            ],
+            &[
+                "https://plain.corp/",
+                "http://secure.corp/",
+                "http://ports.corp/",
+                "https://ports.corp:8443/",
+                "https://10.0.0.5/",
+                "http://[fd00::1]/",
+                "http://a.web.corp/",
+                "https://a.web.corp:8080/",
+            ],
+        );
+        assert_ways("http://*", &["http://any.corp/"], &["https://any.corp/"]);
+        assert_ways("[fd00::2];odd.corp:x", &["http://[fd00::2]/", "http://[::1]:5000/"], &["https://odd.corp/", "http://[fd00::3]/"]);
     }
 
     #[test]
@@ -269,16 +319,5 @@ mod tests {
         assert!(!fits("*in*in", "xin"));
         assert!(!fits("in*in", "in"));
         assert!(fits("*", "any.host"));
-    }
-
-    #[test]
-    fn only_a_wildcard_at_the_end_of_an_ipv4_address_is_a_range() {
-        assert_eq!(ipv4_wildcard("10.1.2.3"), None);
-        assert_eq!(ipv4_wildcard("*"), None);
-        assert_eq!(ipv4_wildcard("10.*.3.*"), None);
-        assert_eq!(ipv4_wildcard("10.1.2.3.*"), None);
-        assert_eq!(ipv4_wildcard("intra.*"), None);
-        assert_eq!(ipv4_wildcard("300.*"), None);
-        assert_eq!(ipv4_wildcard("10.1.2.*"), Some("10.1.2.0/24".into()));
     }
 }
