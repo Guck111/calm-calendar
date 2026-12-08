@@ -26,8 +26,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # the patterns of the free-form statistics props, the same as on the server
 regex = "1"
-# system-proxy: the proxy set in Windows settings, as in the browser (tests/system_proxy.rs)
-reqwest = { version = "0.13", default-features = false, features = ["json", "query", "form", "rustls", "system-proxy"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "form", "rustls"] }
 tokio = { version = "1", features = ["net", "io-util", "time", "sync", "macros", "rt"] }
 sha2 = "0.11"
 base64 = "0.23"
@@ -47,7 +46,7 @@ hmac = "0.13"
 # the sign-in token is stored in the system password store
 keyring = "4"
 # without its TLS of its own (ring): it uses the TLS of the app's reqwest (aws-lc-rs)
-tauri-plugin-updater = { version = "2", default-features = false, features = ["system-proxy"] }
+tauri-plugin-updater = { version = "2", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 # rounded corners and no border for the widget window (DWM)
@@ -55,7 +54,7 @@ windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Gra
 # autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog
 # the Windows version for the anonymous usage statistics
 windows-version = "0.101"
-# the Run key entry of autostart: which copy of the app it starts
+# the Run key entry of autostart: which copy of the app it starts; the proxy set in Windows settings (proxy.rs)
 windows-registry = "0.6"
 # Media_*, Storage_Streams, Win32_Media_Audio: the reminder sound (sound.rs)
 windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Win32_Media_Audio"] }
@@ -81,7 +80,5 @@ rustls = "0.23"
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.101", features = ["Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
-# the proxy of tests/system_proxy.rs, in a copy of the registry
-windows-registry = "0.6"
 # the sign-in as 0.19.1 saved it in the Windows password store
 keyring3 = { package = "keyring", version = "3", features = ["windows-native"] }

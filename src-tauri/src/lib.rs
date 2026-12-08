@@ -11,6 +11,7 @@ mod google;
 mod i18n;
 mod logging;
 mod oauth;
+mod proxy;
 mod quick;
 mod reminders;
 mod settings;
@@ -91,12 +92,12 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
 }
 
 /// The HTTP clients of the app by what they reach, for tests/system_proxy.rs and tests/windows_roots.rs. The updater
-/// plugin builds its own for each check: `updater_asking`
+/// plugin builds its own for each check and download: `updater_asking`
 #[doc(hidden)]
 pub fn http_clients() -> [(&'static str, reqwest::Client); 3] {
     [
         ("google", Auth::new(String::new()).http().clone()),
-        ("feeds", feeds::http().clone()),
+        ("feeds", feeds::client()),
         ("statistics", telemetry::http_client().expect("the statistics client")),
     ]
 }
@@ -685,19 +686,24 @@ mod tests {
         assert!(run.contains("if let Err(e) = autostart {\n                autostart::failed(app.handle(), &e);"));
     }
 
-    /// The clients the app builds itself, outside the tests of each file; the updater plugin builds its own
-    fn clients_built_in(dir: &std::path::Path) -> usize {
+    /// Each source file as the app and its tests
+    fn sources(dir: &std::path::Path) -> Vec<(std::path::PathBuf, String, String)> {
         std::fs::read_dir(dir)
             .unwrap()
             .map(|entry| entry.unwrap().path())
-            .map(|path| {
+            .flat_map(|path| {
                 if path.is_dir() {
-                    return clients_built_in(&path);
+                    return sources(&path);
                 }
                 let source = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
-                clients_in(source.split("#[cfg(test)]\nmod tests").next().unwrap())
+                let (app, tests) = source.split_once("#[cfg(test)]\nmod tests").unwrap_or((&source, ""));
+                vec![(path.clone(), app.to_owned(), tests.to_owned())]
             })
-            .sum()
+            .collect()
+    }
+
+    fn src() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
     }
 
     fn clients_in(source: &str) -> usize {
@@ -726,8 +732,19 @@ mod tests {
 
     #[test]
     fn every_http_client_the_app_builds_is_on_the_list_the_proxy_and_certificate_tests_check() {
-        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        assert_eq!(clients_built_in(&src), super::http_clients().len());
+        // the updater plugin builds its own
+        let built: usize = sources(&src()).iter().map(|(_, app, _)| clients_in(app)).sum();
+        assert_eq!(built, super::http_clients().len());
+    }
+
+    /// With a proxy set on the computer that runs the tests, a request to their local servers would go to it
+    #[test]
+    fn the_tests_reach_their_local_servers_past_the_proxy_of_the_computer() {
+        // lib.rs holds the patterns of these checks
+        for (path, _, tests) in sources(&src()).into_iter().filter(|(path, ..)| !path.ends_with("lib.rs")) {
+            let own = ["Client::builder().no_proxy()", "Client::builder().proxy("].map(|set| tests.matches(set).count());
+            assert_eq!(clients_in(&tests), own.iter().sum::<usize>(), "{}", path.display());
+        }
     }
 
     #[test]

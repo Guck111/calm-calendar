@@ -9,15 +9,18 @@ use std::time::Duration;
 /// link calendars are never larger than this; protects against an accidental link to a huge file
 const MAX_BYTES: usize = 10 * 1024 * 1024;
 
-pub(crate) fn http() -> &'static reqwest::Client {
+/// Built at the first subscription loaded after the start
+fn http() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .timeout(Duration::from_secs(20))
-            .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .unwrap_or_default()
-    })
+    CLIENT.get_or_init(client)
+}
+
+pub(crate) fn client() -> reqwest::Client {
+    crate::proxy::system(reqwest::Client::builder())
+        .timeout(Duration::from_secs(20))
+        .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .unwrap_or_default()
 }
 
 /// webcal:// is the same link over https; schemes other than http and https are not accepted

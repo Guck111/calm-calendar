@@ -489,7 +489,7 @@ pub(crate) fn asking<R: Runtime>(app: &AppHandle<R>, latest: url::Url) -> Update
 }
 
 fn configured(builder: UpdaterBuilder, stall: Duration) -> UpdaterBuilder {
-    builder.timeout(REQUEST_TIMEOUT).configure_client(move |client| giving_up_when_stalled(client, stall))
+    builder.timeout(REQUEST_TIMEOUT).configure_client(move |client| giving_up_when_stalled(crate::proxy::system(client), stall))
 }
 
 /// A connection that stops sending gives up, a slow one that keeps sending goes on: a download stuck halfway would
@@ -843,7 +843,7 @@ mod tests {
 
     #[test]
     fn a_failed_request_of_the_updater_counts_as_network() {
-        let request = reqwest::Client::new().get("not a url").build().unwrap_err();
+        let request = reqwest::Client::builder().no_proxy().build().unwrap().get("not a url").build().unwrap_err();
         assert_eq!(app_error(tauri_plugin_updater::Error::Reqwest(request)).kind(), "network");
     }
 
@@ -867,7 +867,7 @@ mod tests {
                 let _ = stream.write_all(part).await;
             }
         });
-        let client = giving_up_when_stalled(reqwest::Client::builder(), stall).build().unwrap();
+        let client = giving_up_when_stalled(reqwest::Client::builder().no_proxy(), stall).build().unwrap();
         client.get(url).send().await?.text().await
     }
 
@@ -948,7 +948,7 @@ mod tests {
             let _ = std::io::Read::read(&mut stream, &mut request);
             stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"version\"").unwrap();
         });
-        let response = reqwest::get(format!("http://127.0.0.1:{port}/latest.json")).await.unwrap();
+        let response = reqwest::Client::builder().no_proxy().build().unwrap().get(format!("http://127.0.0.1:{port}/latest.json")).send().await.unwrap();
         let cut = response.json::<serde_json::Value>().await.unwrap_err();
         assert!(retried_soon(&app_error(tauri_plugin_updater::Error::Reqwest(cut))));
     }

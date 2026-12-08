@@ -673,7 +673,7 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
 }
 
 pub(crate) fn http_client() -> reqwest::Result<reqwest::Client> {
-    reqwest::Client::builder()
+    crate::proxy::system(reqwest::Client::builder())
         .timeout(Duration::from_secs(15))
         .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
         // the events go to one address only: a redirect is not followed, the batch waits instead

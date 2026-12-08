@@ -365,7 +365,7 @@ mod tests {
             stream.write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n").await.unwrap();
             (seen.headers, String::from_utf8(seen.body).unwrap())
         });
-        prepared(&reqwest::Client::new(), &method, &url, "token", body.as_ref()).send().await.unwrap();
+        prepared(&reqwest::Client::builder().no_proxy().build().unwrap(), &method, &url, "token", body.as_ref()).send().await.unwrap();
         server.await.unwrap()
     }
 

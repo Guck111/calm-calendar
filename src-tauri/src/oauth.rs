@@ -398,7 +398,7 @@ impl Auth {
     pub fn new(keyring_service: impl Into<String>) -> Self {
         Self {
             keyring_service: keyring_service.into(),
-            http: reqwest::Client::builder()
+            http: crate::proxy::system(reqwest::Client::builder())
                 .timeout(Duration::from_secs(30))
                 .build()
                 .expect("HTTP client"),

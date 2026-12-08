@@ -177,7 +177,7 @@ mod tests {
         fn json() -> Result<u8> { Ok(serde_json::from_str("x")?) }
         fn url() -> Result<url::Url> { Ok(url::Url::parse("")?) }
         fn keyring() -> Result<()> { Err(keyring::Error::NoEntry)? }
-        async fn network(url: &str) -> Result<reqwest::Response> { Ok(reqwest::get(url).await?) }
+        async fn network(url: &str) -> Result<reqwest::Response> { Ok(reqwest::Client::builder().no_proxy().build()?.get(url).send().await?) }
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let closed = format!("http://{}/", listener.local_addr().unwrap());
         drop(listener);
@@ -199,7 +199,7 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/calendars/someone%40gmail.com/events", listener.local_addr().unwrap());
         drop(listener);
-        let error: Error = reqwest::get(&url).await.unwrap_err().into();
+        let error: Error = reqwest::Client::builder().no_proxy().build().unwrap().get(&url).send().await.unwrap_err().into();
         let message = error.to_string();
         assert!(message.starts_with("Network: "), "{message}");
         assert!(!message.contains("gmail"), "{message}");
