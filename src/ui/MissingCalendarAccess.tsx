@@ -7,10 +7,11 @@ import { CalendarDays, Check, Close } from "./icons";
 import s from "./MissingCalendarAccess.module.css";
 
 /** Google sign-in came back without the calendar permissions: shows which boxes to tick and signs in again.
- *  The first time after a failed sign-in it scrolls into view, as it may appear below the edge of the side panel, and
- *  takes the focus: it replaces the button the keyboard was on. The picture is a scheme, not Google's page: it holds
- *  no text and survives Google's redesigns */
-export const MissingCalendarAccess = () => {
+ *  The first time it is on screen after a failed sign-in it scrolls into view, as it may appear below the edge of the
+ *  side panel, and takes the focus when the keyboard has lost it: it replaces the button the keyboard was on.
+ *  hidden: in the side panel while the panel is hidden, it waits until the panel shows. The picture is a scheme, not
+ *  Google's page: it holds no text and survives Google's redesigns */
+export const MissingCalendarAccess = ({ hidden = false }: { hidden?: boolean }) => {
   const [retry, close, focused, wasFocused] = useUnit([
     calendarAccessRetryClicked,
     calendarAccessClosed,
@@ -20,18 +21,14 @@ export const MissingCalendarAccess = () => {
   const title = useId();
   const box = useRef<HTMLElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
-  useEffect(
-    () => {
-      if (wasFocused) return;
-      // Stryker disable next-line OptionalChaining: the effect runs after mount, when the ref is always set
-      box.current?.scrollIntoView({ block: "nearest" });
-      // Stryker disable next-line OptionalChaining: the effect runs after mount, when the ref is always set
-      retryButton.current?.focus({ preventScroll: true });
-      focused();
-    },
-    // Stryker disable next-line ArrayDeclaration: the screen goes away whenever wasFocused turns back to false, so the effect acts only on mount either way
-    [wasFocused, focused],
-  );
+  useEffect(() => {
+    if (wasFocused || hidden) return;
+    // Stryker disable next-line OptionalChaining: the effect runs after mount, when the ref is always set
+    box.current?.scrollIntoView({ block: "nearest" });
+    // Stryker disable next-line OptionalChaining: the effect runs after mount, when the ref is always set
+    if ((document.activeElement ?? document.body).matches("body, :disabled")) retryButton.current?.focus({ preventScroll: true });
+    focused();
+  }, [wasFocused, hidden, focused]);
   return (
     <section ref={box} className={s.box} aria-labelledby={title}>
       <div className={s.head}>

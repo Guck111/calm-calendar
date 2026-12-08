@@ -4,6 +4,7 @@ import { createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $calendarAccessFocused, calendarAccessClosed, calendarAccessRetryClicked } from "../model/auth";
 import { setLang } from "../shared/i18n";
+import { Provider } from "effector-react";
 import { renderIn } from "./app-scope.test-utils";
 import { MissingCalendarAccess } from "./MissingCalendarAccess";
 
@@ -43,6 +44,28 @@ describe("calendar access screen", () => {
     expect(scrolled).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(elsewhere);
     elsewhere.remove();
+  });
+
+  it("appearing while the keyboard is on something else, it scrolls into view but leaves the focus there", () => {
+    const scope = fork();
+    const elsewhere = document.body.appendChild(document.createElement("input"));
+    elsewhere.focus();
+    renderIn(scope, <MissingCalendarAccess />);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(elsewhere);
+    expect(scope.getState($calendarAccessFocused)).toBe(true);
+    elsewhere.remove();
+  });
+
+  it("in a hidden side panel it neither scrolls nor takes the focus, and does both once shown", () => {
+    const scope = fork();
+    const view = renderIn(scope, <MissingCalendarAccess hidden />);
+    expect(scrolled).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+    expect(scope.getState($calendarAccessFocused)).toBe(false);
+    view.rerender(<Provider value={scope}><MissingCalendarAccess hidden={false} /></Provider>);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
   });
 
   it("Close puts back the button it replaced", async () => {

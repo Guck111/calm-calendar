@@ -688,6 +688,20 @@ mod tests {
         assert_eq!(read.as_deref(), Some("1//refresh-token-é"));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn signing_out_deletes_a_sign_in_saved_by_the_version_before_the_update() {
+        let service = format!("calm-calendar-test-keyring3-delete-{}", std::process::id());
+        let email = "Old.Install@Example.com";
+        let saved = keyring3::Entry::new(&service, &keyring_user(email)).unwrap();
+        saved.set_password("1//refresh-token-é").unwrap();
+        let deleted = delete_refresh_token(&service, email);
+        let left = saved.get_password();
+        let _ = saved.delete_credential();
+        deleted.unwrap();
+        assert!(matches!(left, Err(keyring3::Error::NoEntry)), "{left:?}");
+    }
+
     fn query(url: &Url, name: &str) -> Option<String> {
         url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.into_owned())
     }

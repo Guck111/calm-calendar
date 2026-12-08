@@ -31,21 +31,43 @@ impl Drop for RegistryCopy {
     }
 }
 
+/// The variables come first for reqwest: set on the computer that runs the test, they would take its place
+fn without_proxy_variables() {
+    for name in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "REQUEST_METHOD"] {
+        // SAFETY: the only test of this process, before it starts any other thread that reads the environment
+        unsafe {
+            std::env::remove_var(name);
+            std::env::remove_var(name.to_lowercase());
+        }
+    }
+}
+
 #[tokio::test]
-async fn a_request_goes_through_the_proxy_set_in_windows() {
+async fn every_request_of_the_app_goes_through_the_proxy_set_in_windows() {
+    without_proxy_variables();
     let proxy = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let client = {
+    let clients = {
         let _copy = RegistryCopy::with_proxy(&proxy.local_addr().unwrap().to_string());
-        reqwest::Client::new()
+        calm_calendar_lib::http_clients()
     };
+    let count = clients.len();
     let served = tokio::spawn(async move {
-        let (mut stream, _) = proxy.accept().await.unwrap();
-        let mut request = vec![0; 4096];
-        let read = stream.read(&mut request).await.unwrap();
-        stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok").await.unwrap();
-        String::from_utf8_lossy(&request[..read]).lines().next().unwrap_or_default().to_owned()
+        let mut asked = Vec::new();
+        for _ in 0..count {
+            let (mut stream, _) = proxy.accept().await.unwrap();
+            let mut request = vec![0; 4096];
+            let read = stream.read(&mut request).await.unwrap();
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok").await.unwrap();
+            asked.push(String::from_utf8_lossy(&request[..read]).lines().next().unwrap_or_default().to_owned());
+        }
+        asked
     });
-    let answer = client.get("http://calm-calendar.invalid/ping").send().await.unwrap().text().await.unwrap();
-    assert_eq!(answer, "ok");
-    assert_eq!(served.await.unwrap(), "GET http://calm-calendar.invalid/ping HTTP/1.1");
+    for (name, client) in &clients {
+        let answer = client.get(format!("http://calm-calendar.invalid/{name}")).send().await.unwrap().text().await.unwrap();
+        assert_eq!(answer, "ok", "{name}");
+    }
+    assert_eq!(
+        served.await.unwrap(),
+        clients.iter().map(|(name, _)| format!("GET http://calm-calendar.invalid/{name} HTTP/1.1")).collect::<Vec<_>>()
+    );
 }

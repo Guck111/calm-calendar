@@ -212,10 +212,14 @@ describe("stored view and display settings", () => {
 });
 
 describe("sign-in", () => {
-  it("the app copies the waiting sign-in link itself, and says when the sign-in already ended", async () => {
-    vi.mocked(bridge.copySignInLink).mockResolvedValueOnce(false);
-    expect((await allSettled(copySignInLinkFx, { scope: fork() })).value).toBe(false);
-    expect((await allSettled(copySignInLinkFx, { scope: fork() })).value).toBeNull();
+  // what the command does is in bridge.test.ts ("copy_sign_in_link") and src-tauri/src/clipboard.rs
+  it("Copy link asks the app each time and passes on its answer: copied, not copied, or the sign-in already ended", async () => {
+    const copy = vi.mocked(bridge.copySignInLink);
+    copy.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const answers = [];
+    for (let i = 0; i < 3; i++) answers.push((await allSettled(copySignInLinkFx, { scope: fork() })).value);
+    expect(answers).toEqual([true, false, null]);
+    expect(copy).toHaveBeenCalledTimes(3);
   });
 
   it("the sign-in requests go to the app", async () => {

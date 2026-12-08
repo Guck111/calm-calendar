@@ -1,17 +1,18 @@
 // A newer version of the installer builds found on GitHub (Rust checks a minute after the start, then once a day).
-// The corner card offers it; "Later" hides it until a newer version is found.
+// The corner card offers it; "Later" hides it until a newer version is found. A release taken back is no longer offered.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { foundUpdate, installUpdate } from "../shared/api/update";
 import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $statsNoticeOpen } from "./stats-notice";
-import { $welcomeOpen } from "./welcome";
+import { welcomeClosed, welcomeRequested } from "./welcome";
 
 const KEY = "calm.updateLater";
 
 /** the window is ready to show an update: asks what Rust found before it was listening */
 export const updateWanted = createEvent();
-export const updateFound = createEvent<string>();
+/** what a check found, null: nothing newer, also a release taken back */
+export const updateFound = createEvent<string | null>();
 export const updateLater = createEvent();
 export const updateInstallClicked = createEvent();
 
@@ -25,14 +26,18 @@ export const $updateVersion = createStore<string | null>(null)
 const $laterVersion = createStore(readJson<string | null>(KEY, null));
 $laterVersion.watch((version) => writeJson(KEY, version));
 
+/** "What Calm Calendar can do" asked for from the Ctrl+K menu in this run. The first-start card left open since an
+ *  earlier run is not: it would hold the update back for good, so it gives way to the update card (src/ui/Welcome.tsx) */
+const $welcomeAsked = createStore(false).on(welcomeRequested, () => true).reset(welcomeClosed);
+
 /** the version the corner card offers; none while there is nothing new or another card is on screen */
 export const $offeredUpdate = combine(
   $updateVersion,
   $laterVersion,
-  $welcomeOpen,
+  $welcomeAsked,
   $statsNoticeOpen,
   // one corner card at a time; the rating card is in the Store build only, which never finds an update
-  (version, later, welcomeOpen, noticeOpen) => (version !== later && !welcomeOpen && !noticeOpen ? version : null),
+  (version, later, welcomeAsked, noticeOpen) => (version !== later && !welcomeAsked && !noticeOpen ? version : null),
 );
 
 export const $installing = installUpdateFx.pending;

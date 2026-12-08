@@ -28,7 +28,7 @@ export const UpdateCard = () => {
     updateLater,
   ]);
   useEffect(
-    () => subscribe<string>("update-found", found, wanted),
+    () => subscribe<string | null>("update-found", found, wanted),
     // Stryker disable next-line ArrayDeclaration: useUnit gives the same functions on every render, so the effect runs once either way
     [wanted, found],
   );
@@ -39,7 +39,7 @@ export const UpdateCard = () => {
         <h2 id="update-title" className={s.title}>
           {t.update.title(version)}
         </h2>
-        <Button variant="ghost" icon onClick={() => later()} aria-label={t.update.later}>
+        <Button variant="ghost" icon disabled={installing} onClick={() => later()} aria-label={t.update.later}>
           <Close size={14} />
         </Button>
       </div>
@@ -50,7 +50,7 @@ export const UpdateCard = () => {
         </p>
       )}
       <div className={s.actions}>
-        <Button variant="ghost" onClick={() => later()}>
+        <Button variant="ghost" disabled={installing} onClick={() => later()}>
           {t.update.later}
         </Button>
         <Button variant="primary" disabled={installing} onClick={() => install()}>

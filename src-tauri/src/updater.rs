@@ -5,11 +5,12 @@
 
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_updater::{Update, Updater, UpdaterExt};
+use tauri_plugin_updater::{Update, Updater, UpdaterBuilder, UpdaterExt};
 use tauri_plugin_window_state::AppHandleExt;
 
 use crate::error::{Error, Result};
@@ -29,20 +30,50 @@ const RESTART_MARK_LIFETIME: i64 = 15 * 60;
 pub const UPDATE_FOUND: &str = "update-found";
 
 /// The newer version the last check found, kept to be installed when asked
-#[derive(Default)]
-pub struct Found(Mutex<Option<Update>>);
+pub struct Found<T = Update>(Mutex<Option<T>>);
 
-impl Found {
-    fn get(&self) -> Option<Update> {
+impl<T> Default for Found<T> {
+    fn default() -> Self {
+        Self(Mutex::new(None))
+    }
+}
+
+impl<T: Clone> Found<T> {
+    fn get(&self) -> Option<T> {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    fn set(&self, update: Update) {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(update);
+    /// An answer replaces what the last one found, also with nothing: a release taken back is no longer offered.
+    /// A failure keeps it. false: GitHub could not be reached, try again soon
+    fn record(&self, checked: Result<Option<T>>) -> bool {
+        match checked {
+            Ok(found) => {
+                *self.0.lock().unwrap_or_else(|e| e.into_inner()) = found;
+                true
+            }
+            Err(e) => !retried_soon(&e),
+        }
     }
+}
 
+impl Found {
     pub fn version(&self) -> Option<String> {
         self.get().map(|update| update.version)
+    }
+}
+
+/// The updater's exit hook ran: the tray is gone and the windows are hidden, so an installer that then fails to start
+/// leaves only a restart
+#[derive(Default)]
+pub struct Closing(AtomicBool);
+
+impl Closing {
+    fn begin(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    fn restarts_after(&self, installed: &Result<()>) -> bool {
+        installed.is_err() && self.0.load(Ordering::SeqCst)
     }
 }
 
@@ -102,11 +133,12 @@ fn retried_soon(e: &Error) -> bool {
     matches!(e, Error::Network { .. })
 }
 
-fn app_error(e: tauri_plugin_updater::Error) -> Error {
-    match &e {
-        tauri_plugin_updater::Error::Network(_) => Error::network(e.to_string()),
-        tauri_plugin_updater::Error::Reqwest(request) if !broken_file(request) => Error::network(e.to_string()),
-        _ => Error::other(e.to_string()),
+/// A failed request keeps the chain of its causes, which tells why the connection failed
+pub(crate) fn app_error(e: tauri_plugin_updater::Error) -> Error {
+    match e {
+        tauri_plugin_updater::Error::Reqwest(request) if !broken_file(&request) => request.into(),
+        e @ tauri_plugin_updater::Error::Network(_) => Error::network(e.to_string()),
+        e => Error::other(e.to_string()),
     }
 }
 
@@ -124,10 +156,6 @@ fn write_last_check(dir: &Path, at: i64) -> Result<()> {
 
 fn mark_restart(dir: &Path, at: i64) -> Result<()> {
     crate::config::write_json(dir, RESTART_MARK, &Marked { at })
-}
-
-fn has_restart_mark(dir: &Path) -> bool {
-    dir.join(RESTART_MARK).exists()
 }
 
 fn take_restart_mark(dir: &Path, now: i64) -> bool {
@@ -151,12 +179,6 @@ fn remove_downloaded_installers(temp: &Path, app_name: &str) {
     }
 }
 
-/// The installer was about to start: the tray is gone, so a failed start leaves only a restart, and the mark shows
-/// the window of the restarted app
-fn closing(app: &AppHandle) -> bool {
-    crate::config::config_dir(app).is_ok_and(|dir| has_restart_mark(&dir))
-}
-
 /// The installer starts the new version with the arguments of the old one, `--hidden` of an autostart too:
 /// a start right after an update shows the window the person updated from
 pub fn restarted_after_update(app: &AppHandle) -> bool {
@@ -171,7 +193,8 @@ fn now() -> i64 {
 }
 
 pub fn start(app: &AppHandle) {
-    app.manage(Found::default());
+    app.manage(Found::<Update>::default());
+    app.manage(Closing::default());
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if !enabled(&app.config().identifier) {
@@ -204,10 +227,9 @@ pub fn start(app: &AppHandle) {
 /// windows are saved first, and the new version is told to show its window
 fn updater(app: &AppHandle) -> Result<Updater> {
     let quitting = app.clone();
-    app.updater_builder()
-        .timeout(REQUEST_TIMEOUT)
-        .configure_client(|client| giving_up_when_stalled(client, STALL_TIMEOUT))
+    configured(app.updater_builder(), STALL_TIMEOUT)
         .on_before_exit(move || {
+            quitting.state::<Closing>().begin();
             crate::telemetry::save_waiting(&quitting);
             if let Err(e) = crate::config::config_dir(&quitting).and_then(|dir| mark_restart(&dir, now())) {
                 log::warn!("the window will not show after the update: {e}");
@@ -217,6 +239,10 @@ fn updater(app: &AppHandle) -> Result<Updater> {
         })
         .build()
         .map_err(app_error)
+}
+
+fn configured(builder: UpdaterBuilder, stall: Duration) -> UpdaterBuilder {
+    builder.timeout(REQUEST_TIMEOUT).configure_client(move |client| giving_up_when_stalled(client, stall))
 }
 
 /// A connection that stops sending gives up, a slow one that keeps sending goes on: a download stuck halfway would
@@ -243,26 +269,19 @@ fn save_windows(app: &AppHandle) {
 
 /// false: GitHub could not be reached, try again soon
 async fn check(app: &AppHandle) -> bool {
-    let found = async { updater(app)?.check().await.map_err(app_error) }.await;
-    match found {
-        Ok(Some(update)) => {
-            log::info!("update {} found", update.version);
-            let version = update.version.clone();
-            app.state::<Found>().set(update);
-            if let Err(e) = app.emit_to(crate::desktop::MAIN, UPDATE_FOUND, version) {
-                log::warn!("the main window was not told about the update: {e}");
-            }
-            true
-        }
-        Ok(None) => {
-            log::info!("no update");
-            true
-        }
-        Err(e) => {
-            log::warn!("update check failed: {e}");
-            !retried_soon(&e)
-        }
+    let checked = async { updater(app)?.check().await.map_err(app_error) }.await;
+    match &checked {
+        Ok(Some(update)) => log::info!("update {} found", update.version),
+        Ok(None) => log::info!("no update"),
+        Err(e) => log::warn!("update check failed: {e}"),
     }
+    let answered = checked.is_ok();
+    let found = app.state::<Found>();
+    let went_through = found.record(checked);
+    if answered && let Err(e) = app.emit_to(crate::desktop::MAIN, UPDATE_FOUND, found.version()) {
+        log::warn!("the main window was not told about the update: {e}");
+    }
+    went_through
 }
 
 /// Downloads the found version and starts its installer, which ends this process and opens the new version
@@ -273,11 +292,11 @@ pub async fn install(app: &AppHandle) -> Result<()> {
     let result = update.download_and_install(|_, _| {}, || {}).await.map_err(app_error);
     if let Err(e) = &result {
         crate::failed(app, crate::telemetry::Op::UpdateInstall, "update", e);
-        if closing(app) {
-            log::warn!("the installer did not start after the app got ready to close: restarting");
-            crate::telemetry::save_waiting(app);
-            app.restart();
-        }
+    }
+    if app.state::<Closing>().restarts_after(&result) {
+        log::warn!("the installer did not start after the app got ready to close: restarting");
+        crate::telemetry::save_waiting(app);
+        app.restart();
     }
     result
 }
@@ -360,12 +379,39 @@ mod tests {
     }
 
     #[test]
-    fn the_mark_tells_whether_the_app_was_already_getting_ready_to_close() {
-        let dir = temp_dir("closing");
-        assert!(!has_restart_mark(&dir));
-        mark_restart(&dir, START).unwrap();
-        assert!(has_restart_mark(&dir));
-        assert!(has_restart_mark(&dir));
+    fn an_installer_that_fails_to_start_after_the_exit_hook_restarts_the_app() {
+        let closing = Closing::default();
+        closing.begin();
+        assert!(closing.restarts_after(&Err(Error::other("the installer was not started".into()))));
+        assert!(!closing.restarts_after(&Ok(())));
+    }
+
+    #[test]
+    fn a_download_that_fails_before_the_exit_hook_leaves_the_app_running() {
+        let closing = Closing::default();
+        assert!(!closing.restarts_after(&Err(Error::network("connection refused".into()))));
+    }
+
+    #[test]
+    fn what_a_check_finds_is_kept_until_an_answer_says_otherwise() {
+        let found = Found::<u32>::default();
+        assert_eq!(found.get(), None);
+        assert!(found.record(Ok(Some(20))));
+        assert_eq!(found.get(), Some(20));
+        assert!(!found.record(Err(Error::network("connection refused".into()))));
+        assert_eq!(found.get(), Some(20));
+        assert!(found.record(Err(app_error(tauri_plugin_updater::Error::ReleaseNotFound))));
+        assert_eq!(found.get(), Some(20));
+        assert!(found.record(Ok(Some(21))));
+        assert_eq!(found.get(), Some(21));
+    }
+
+    #[test]
+    fn a_release_taken_back_is_no_longer_offered() {
+        let found = Found::<u32>::default();
+        found.record(Ok(Some(20)));
+        assert!(found.record(Ok(None)));
+        assert_eq!(found.get(), None);
     }
 
     #[test]
@@ -441,9 +487,38 @@ mod tests {
             ["https://github.com/Guck111/calm-calendar/releases/latest/download/latest.json"]
         );
         assert!(updater.require_signed_version);
+        assert!(!updater.allow_downgrades);
         assert!(!updater.dangerous_insecure_transport_protocol);
+        assert!(!updater.dangerous_accept_invalid_certs);
+        assert!(!updater.dangerous_accept_invalid_hostnames);
+        // the only mode that both restarts the app after NSIS and runs MSI without administrator rights at hand
+        let windows = updater.windows.expect("the Windows settings of the updater");
+        assert_eq!(windows.install_mode.nsis_args(), ["/P"]);
+        assert_eq!(windows.install_mode.msiexec_args(), ["/passive"]);
         let key = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, &updater.pubkey).unwrap();
         assert!(String::from_utf8(key).unwrap().starts_with("untrusted comment: minisign public key"));
+    }
+
+    /// An app with the updater plugin set up as tauri.conf.json sets it
+    fn app_with_updater() -> tauri::App<tauri::test::MockRuntime> {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+        context.config_mut().plugins.0.insert("updater".into(), config["plugins"]["updater"].clone());
+        tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_updater_gives_up_on_a_server_that_stops_answering() {
+        let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("https://127.0.0.1:{}/latest.json", silent.local_addr().unwrap().port()).parse().unwrap();
+        tokio::spawn(async move {
+            let (_connection, _) = silent.accept().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(30)).await;
+        });
+        let app = app_with_updater();
+        let updater = configured(app.updater_builder(), Duration::from_millis(200)).endpoints(vec![endpoint]).unwrap().build().unwrap();
+        let checked = tokio::time::timeout(Duration::from_secs(5), updater.check()).await;
+        assert!(checked.expect("the check gave up by itself").is_err());
     }
 
     #[tokio::test]
@@ -462,10 +537,7 @@ mod tests {
             let (mut stream, _) = listener.accept().unwrap();
             let mut request = [0; 1024];
             let _ = std::io::Read::read(&mut stream, &mut request);
-            stream.write_all(b"HTTP/1.1 200 OK
-Content-Length: 100
-
-{\"version\"").unwrap();
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"version\"").unwrap();
         });
         let response = reqwest::get(format!("http://127.0.0.1:{port}/latest.json")).await.unwrap();
         let cut = response.json::<serde_json::Value>().await.unwrap_err();
@@ -491,14 +563,14 @@ Content-Length: 100
         assert!(take_restart_mark(&dir, START + RESTART_MARK_LIFETIME));
         mark_restart(&dir, START).unwrap();
         assert!(!take_restart_mark(&dir, START + RESTART_MARK_LIFETIME + 1));
-        assert!(!has_restart_mark(&dir));
+        assert!(!dir.join(RESTART_MARK).exists());
         mark_restart(&dir, START).unwrap();
         assert!(take_restart_mark(&dir, START - RESTART_MARK_LIFETIME));
         mark_restart(&dir, START).unwrap();
         assert!(!take_restart_mark(&dir, START - RESTART_MARK_LIFETIME - 1));
         std::fs::write(dir.join(RESTART_MARK), "true").unwrap();
         assert!(!take_restart_mark(&dir, START));
-        assert!(!has_restart_mark(&dir));
+        assert!(!dir.join(RESTART_MARK).exists());
     }
 
     #[test]
@@ -519,7 +591,7 @@ Content-Length: 100
     fn the_window_listens_for_the_event_the_updater_sends() {
         let quoted = format!("\"{UPDATE_FOUND}\"");
         assert!(include_str!("../../src/shared/api/bus.ts").contains(&quoted));
-        assert!(include_str!("../../src/ui/UpdateCard.tsx").contains(&format!("subscribe<string>({quoted}")));
+        assert!(include_str!("../../src/ui/UpdateCard.tsx").contains(&format!("subscribe<string | null>({quoted}")));
     }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {

@@ -181,6 +181,27 @@ describe("sign-in", () => {
     expect(button("Sign in with Google").disabled).toBe(false);
   });
 
+  it("the focus goes from Sign in with Google to the way out beside it, and comes back after Cancel", async () => {
+    let end = (_e: unknown) => {};
+    await show({ source: "file", signIn: vi.fn(() => new Promise<string>((_, reject) => (end = reject))) });
+    button("Sign in with Google").focus();
+    await act(async () => fireEvent.click(button("Sign in with Google")));
+    expect(document.activeElement).toBe(button("Open the sign-in page again"));
+    await act(async () => end({ kind: "cancelled", message: "cancelled" }));
+    expect(document.activeElement).toBe(button("Sign in with Google"));
+  });
+
+  it("Try again on the calendar access screen hands the focus to the way out of the new sign-in", async () => {
+    const signIn = vi
+      .fn(() => new Promise<string>(() => {}))
+      .mockRejectedValueOnce({ kind: "missing_scope", message: "Calendar access was not granted" });
+    await show({ signIn });
+    await act(async () => fireEvent.click(button("Sign in with Google")));
+    button("Try again").focus();
+    await act(async () => fireEvent.click(button("Try again")));
+    expect(document.activeElement).toBe(button("Open the sign-in page again"));
+  });
+
   it("an error is shown above the button", async () => {
     await show({ error: "Sign-in timed out" });
     expect(screen.getByText("Sign-in timed out")).toBeTruthy();

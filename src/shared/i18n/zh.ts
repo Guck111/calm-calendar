@@ -185,7 +185,7 @@ export const zh: Dict = {
   },
   calendarAccess: {
     title: "未授予日历访问权限",
-    text: "没有日历的两项权限，就无法显示和更改你的日程。请在 Google 页面上勾选日历的两个选项。",
+    text: "没有日历的两项权限，就既无法显示，也无法更改你的日程。请在 Google 页面上勾选日历的两个选项。",
     retry: "再试一次",
   },
   tasks: {
@@ -397,7 +397,7 @@ export const zh: Dict = {
   },
   update: {
     title: (v: string) => `${v} 版本已发布`,
-    text: "应用将关闭几秒钟，更新后会重新打开。",
+    text: "应用将关闭几秒钟，更新后会重新打开。如果 Windows 请求权限，请允许，否则应用不会自动重新打开。",
     install: "更新并重启",
     installing: "正在更新…",
     later: "稍后",

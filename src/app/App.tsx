@@ -220,6 +220,7 @@ export const App = () => {
     return (
       <>
         <AuthScreen />
+        <UpdateCard />
         <StatsNotice />
       </>
     );

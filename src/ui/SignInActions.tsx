@@ -5,7 +5,8 @@ import { t } from "../shared/i18n";
 import s from "./SignInActions.module.css";
 
 /** While waiting for the browser with sign-in: the tab could have got lost or the person changed their mind — without a way out they'd wait 5 minutes.
- *  The button that started the sign-in is disabled or gone by now: the keyboard moves on to the first way out beside it.
+ *  The button that started the sign-in is disabled or gone by now: the keyboard moves on to the first way out beside it,
+ *  and back to that button once the sign-in ends, if it is still there and the keyboard did not move on meanwhile.
  *  block: the "Give access" block it stands in */
 export const SignInActions = ({ center = false, block }: { center?: boolean; block?: AccessBlock }) => {
   const [reopen, copy, cancel, focusedAt] = useUnit([signInReopenClicked, copySignInLinkFx, signInCancelClicked, $signInActionsFocused]);
@@ -14,8 +15,13 @@ export const SignInActions = ({ center = false, block }: { center?: boolean; blo
   const first = useRef<HTMLButtonElement>(null);
   useEffect(
     () => {
+      const before = document.activeElement ?? document.body;
+      if (!takesFocus || !before.matches("body, :disabled")) return;
       // Stryker disable next-line OptionalChaining: the effect runs after mount, when the ref is always set
-      if (takesFocus && (document.activeElement ?? document.body).matches("body, :disabled")) first.current?.focus();
+      first.current?.focus();
+      return () => {
+        if (document.activeElement === document.body && before instanceof HTMLElement) before.focus();
+      };
     },
     // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
     [],

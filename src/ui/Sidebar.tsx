@@ -199,7 +199,7 @@ const CalendarList = () => {
   );
 };
 
-const AddAccount = () => {
+const AddAccount = ({ shown }: { shown: boolean }) => {
   const [signIn, signingIn, error, missing, here, synced] = useUnit([
     signInClicked,
     $signingIn,
@@ -213,7 +213,7 @@ const AddAccount = () => {
       {synced !== null && <p className={s.synced}>{syncedText(synced)}</p>}
       {!missing && error && <p className={s.error}>{error}</p>}
       {here ? (
-        <MissingCalendarAccess />
+        <MissingCalendarAccess hidden={!shown} />
       ) : (
         <button type="button" className={s.add} onClick={() => signIn()} disabled={signingIn}>
           <Plus size={12} /> {signingIn ? t.auth.finishInBrowser : t.accounts.add}
@@ -265,7 +265,7 @@ export const Sidebar = () => {
           <ModeSwitch />
           {mode === "tasks" ? <TaskPanel /> : <CalendarList />}
         </div>
-        <AddAccount />
+        <AddAccount shown={shown} />
       </aside>
     </>
   );

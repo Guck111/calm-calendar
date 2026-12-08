@@ -418,7 +418,7 @@ export const pt: Dict = {
   },
   update: {
     title: (v: string) => `A versão ${v} está disponível`,
-    text: "O app vai fechar por alguns segundos e abrir de novo já atualizado.",
+    text: "O app vai fechar por alguns segundos e abrir de novo já atualizado. Se o Windows pedir permissão, permita; caso contrário, o app não vai abrir de novo sozinho.",
     install: "Atualizar e reiniciar",
     installing: "Atualizando…",
     later: "Mais tarde",
