@@ -24,18 +24,22 @@ pub fn copy_privately(text: &str) -> bool {
     if !open() {
         return false;
     }
-    let written = fill(private_entries(text), |format, data| put(id(format), data));
+    let written = fill(private_entries(text), empty, |format, data| put(id(format), data));
     unsafe { CloseClipboard() };
     written
 }
 
 /// All of the entries or none: the link without its marks would go into clipboard history and the cloud
-fn fill(entries: Vec<(Format, Vec<u8>)>, mut put: impl FnMut(Format, &[u8]) -> bool) -> bool {
-    let written = unsafe { EmptyClipboard() } != 0 && entries.into_iter().all(|(format, data)| put(format, &data));
+fn fill(entries: Vec<(Format, Vec<u8>)>, mut empty: impl FnMut() -> bool, mut put: impl FnMut(Format, &[u8]) -> bool) -> bool {
+    let written = empty() && entries.into_iter().all(|(format, data)| put(format, &data));
     if !written {
-        unsafe { EmptyClipboard() };
+        empty();
     }
     written
+}
+
+fn empty() -> bool {
+    unsafe { EmptyClipboard() != 0 }
 }
 
 fn open() -> bool {
@@ -135,6 +139,63 @@ mod tests {
         holder
     }
 
+    /// Fills a clipboard kept in memory: what was emptied and put, in order, and whether it worked
+    fn filled(empties: bool, fails_on: Option<Format>) -> (bool, Vec<String>) {
+        let steps = std::cell::RefCell::new(Vec::new());
+        let written = fill(
+            private_entries("https://accounts.google.com/?state=s"),
+            || {
+                steps.borrow_mut().push("empty".to_owned());
+                empties
+            },
+            |format, _| {
+                let fails = fails_on.as_ref() == Some(&format);
+                steps.borrow_mut().push(format!("{format:?}"));
+                !fails
+            },
+        );
+        (written, steps.into_inner())
+    }
+
+    #[test]
+    fn the_link_goes_on_an_emptied_clipboard_with_all_its_marks() {
+        assert_eq!(
+            filled(true, None),
+            (
+                true,
+                vec![
+                    "empty".to_owned(),
+                    "Text".to_owned(),
+                    "Named(\"ExcludeClipboardContentFromMonitorProcessing\")".to_owned(),
+                    "Named(\"CanIncludeInClipboardHistory\")".to_owned(),
+                    "Named(\"CanUploadToCloudClipboard\")".to_owned(),
+                ]
+            )
+        );
+    }
+
+    #[test]
+    fn a_mark_that_does_not_go_on_stops_the_copy_and_takes_the_link_off_again() {
+        assert_eq!(
+            filled(true, Some(Format::Named("CanIncludeInClipboardHistory"))),
+            (
+                false,
+                vec![
+                    "empty".to_owned(),
+                    "Text".to_owned(),
+                    "Named(\"ExcludeClipboardContentFromMonitorProcessing\")".to_owned(),
+                    "Named(\"CanIncludeInClipboardHistory\")".to_owned(),
+                    "empty".to_owned(),
+                ]
+            )
+        );
+    }
+
+    #[test]
+    fn a_clipboard_that_cannot_be_emptied_gets_nothing() {
+        assert_eq!(filled(false, None), (false, vec!["empty".to_owned(), "empty".to_owned()]));
+    }
+
     #[test]
     #[ignore = "opens the system clipboard"]
     fn a_clipboard_another_app_keeps_open_is_given_up_on_after_a_few_tries() {
@@ -168,7 +229,7 @@ mod tests {
     fn a_link_whose_marks_failed_to_go_on_the_clipboard_is_taken_off_it() {
         let (written, found) = keeping_the_text_on_the_clipboard(|| {
             assert!(open());
-            let written = fill(private_entries("https://accounts.google.com/?state=s"), |format, data| {
+            let written = fill(private_entries("https://accounts.google.com/?state=s"), empty, |format, data| {
                 format == Format::Text && put(id(format), data)
             });
             unsafe { CloseClipboard() };

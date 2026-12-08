@@ -1,5 +1,5 @@
 import { allSettled, fork } from "effector";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Account, AuthStatus } from "../shared/api/types";
 import {
   $activeAccounts,
@@ -225,6 +225,15 @@ describe("calendar access not ticked on the Google page", () => {
     await allSettled(signInClicked, { scope });
     await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
     expect(scope.getState($calendarAccessMissing)).toBeNull();
+  });
+
+  it("signing out of one account with no calendar access screen open goes through without an error", async () => {
+    const failed = vi.spyOn(console, "error").mockImplementation(() => {});
+    const scope = fork({ handlers: [[signOutFx, async () => {}], [fetchStatusFx, () => null]] });
+    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    expect(scope.getState($calendarAccessMissing)).toBeNull();
+    expect(failed).not.toHaveBeenCalled();
+    failed.mockRestore();
   });
 
   it("a sign-out that failed keeps the screen", async () => {
