@@ -91,6 +91,32 @@ describe("update card", () => {
     expect(open()).toBe(false);
   });
 
+  it("goes away when the window asks again and the release it offered was taken back meanwhile", async () => {
+    let found: string | null = "0.20.0";
+    const scope = fork({ handlers: [[readUpdateFx, async () => found], [readNotInstalledFx, async () => null]] });
+    await allSettled(updateWanted, { scope });
+    expect(scope.getState($updateVersion)).toBe("0.20.0");
+    await allSettled(updateFound, { scope, params: "0.20.0" });
+    found = null;
+    await allSettled(updateWanted, { scope });
+    expect(scope.getState($updateVersion)).toBeNull();
+  });
+
+  it("an answer to the window's question older than a find that came meanwhile changes nothing", async () => {
+    let answer = (_found: string | null) => {};
+    const scope = fork({
+      handlers: [
+        [readUpdateFx, () => new Promise<string | null>((resolve) => (answer = resolve))],
+        [readNotInstalledFx, async () => null],
+      ],
+    });
+    const asked = allSettled(updateWanted, { scope });
+    const foundMeanwhile = allSettled(updateFound, { scope, params: "0.20.1" });
+    answer(null);
+    await Promise.all([asked, foundMeanwhile]);
+    expect(scope.getState($updateVersion)).toBe("0.20.1");
+  });
+
   it("waits while the statistics notice is on screen, and shows once it is answered", async () => {
     const { scope, open } = await setup();
     await allSettled(checkNoticeFx, { scope });

@@ -24,7 +24,12 @@ export const readNotInstalledFx = createEffect(updateNotInstalled);
 
 export const $installing = installUpdateFx.pending;
 
-export const $updateVersion = createStore<string | null>(null).on(readUpdateFx.doneData, (version, found) => found ?? version);
+/** a find that came after the window asked what Rust found: the answer is older and changes nothing */
+const $foundSinceAsked = createStore(false)
+  .on(updateFound, () => true)
+  .reset(readUpdateFx);
+export const $updateVersion = createStore<string | null>(null);
+sample({ clock: readUpdateFx.doneData, filter: $foundSinceAsked.map((found) => !found), target: $updateVersion });
 // the card offering the update being installed stays until the app closes
 sample({ clock: updateFound, filter: $installing.map((installing) => !installing), target: $updateVersion });
 
