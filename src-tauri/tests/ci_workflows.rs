@@ -24,9 +24,28 @@ fn rust_cache_steps(workflow: &str) -> Vec<String> {
         .collect()
 }
 
+fn workflows() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../.github/workflows")
+}
+
+fn workflow(name: &str) -> String {
+    std::fs::read_to_string(workflows().join(name)).unwrap()
+}
+
+#[test]
+fn a_new_commit_cancels_older_pull_request_runs_while_runs_on_main_and_releases_finish() {
+    for name in ["ci.yml", "app-tests.yml", "mutation.yml"] {
+        assert!(
+            workflow(name).contains("cancel-in-progress: ${{ github.event_name == 'pull_request' }}"),
+            "{name}"
+        );
+    }
+    assert!(!workflow("release.yml").contains("cancel-in-progress"));
+}
+
 #[test]
 fn rust_caches_are_saved_only_from_main_and_pull_requests_only_restore_them() {
-    let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../.github/workflows");
+    let workflows = workflows();
     let mut steps = 0;
     for entry in std::fs::read_dir(&workflows).unwrap() {
         let path = entry.unwrap().path();
