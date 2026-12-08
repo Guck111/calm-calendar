@@ -19,6 +19,8 @@ mod sound;
 mod store;
 mod telemetry;
 #[cfg(test)]
+mod test_log;
+#[cfg(test)]
 mod test_server;
 #[cfg(windows)]
 mod toast;

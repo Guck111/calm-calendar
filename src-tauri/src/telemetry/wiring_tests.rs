@@ -634,10 +634,18 @@ fn nothing_is_counted_in_a_build_that_does_not_send() {
 
 #[test]
 fn a_stopped_worker_is_noted_once() {
+    crate::test_log::capture();
+    let stopped = || crate::test_log::logged_here("statistics: the worker has stopped");
     let app = FakeApp::new("worker-gone");
-    app.close_worker();
     record(&app, Fact::SignInOk);
+    assert!(stopped().is_empty());
+    app.close_worker();
+    for _ in 0..3 {
+        record(&app, Fact::SignInOk);
+    }
     assert!(app.stats().worker_gone.load(Ordering::Relaxed));
+    assert_eq!(stopped().len(), 1);
+    assert_eq!(stopped()[0].0, log::Level::Warn);
 }
 
 #[test]

@@ -109,35 +109,8 @@ pub fn command_failed(what: &str, e: &Error) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_log::{capture, logged};
     use log::Level;
-    use std::sync::{Mutex, Once};
-
-    static RECORDS: Mutex<Vec<(Level, String, String)>> = Mutex::new(Vec::new());
-
-    struct Capture;
-
-    impl log::Log for Capture {
-        fn enabled(&self, _: &log::Metadata) -> bool {
-            true
-        }
-        fn log(&self, r: &log::Record) {
-            RECORDS.lock().unwrap().push((r.level(), r.target().to_owned(), r.args().to_string()));
-        }
-        fn flush(&self) {}
-    }
-
-    fn capture() {
-        static INIT: Once = Once::new();
-        INIT.call_once(|| {
-            log::set_logger(&Capture).unwrap();
-            log::set_max_level(log::LevelFilter::Trace);
-        });
-    }
-
-    /// Records whose text contains the marker: tests run in parallel and share the logger
-    fn logged(marker: &str) -> Vec<(Level, String, String)> {
-        RECORDS.lock().unwrap().iter().filter(|r| r.2.contains(marker)).cloned().collect()
-    }
 
     #[test]
     fn interface_messages_keep_their_level() {
