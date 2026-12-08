@@ -73,7 +73,11 @@ fn saved_from_main_once_per_run(cache: &RustCache) -> bool {
     };
     let one_of_the_runs =
         format!(r"^save-if: \$\{{\{{ github\.ref == 'refs/heads/main' && matrix\.{key} == (\d+) \}}\}}$");
-    regex::Regex::new(&one_of_the_runs).unwrap().captures(save_if).is_some_and(|value| values.contains(&value[1]))
+    let numbers = regex::Regex::new(r"\d+").unwrap();
+    regex::Regex::new(&one_of_the_runs)
+        .unwrap()
+        .captures(save_if)
+        .is_some_and(|value| numbers.find_iter(values).any(|number| number.as_str() == &value[1]))
 }
 
 fn workflows() -> PathBuf {
@@ -178,24 +182,27 @@ fn a_rust_cache_step_is_found_however_its_action_is_written() {
 
 #[test]
 fn a_job_with_a_matrix_saves_its_rust_cache_from_one_of_its_runs() {
-    let job = |save_if: &str| {
-        format!(
+    let saved_once = |shards: &str, save_if: &str| {
+        let job = format!(
             "jobs:
   rust-shard:
     strategy:
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: {shards}
     steps:
       - uses: Swatinem/rust-cache@v2
         with:
           {save_if}
 "
-        )
+        );
+        saved_from_main_once_per_run(&rust_caches(&job)[0])
     };
-    let saved_once = |save_if: &str| saved_from_main_once_per_run(&rust_caches(&job(save_if))[0]);
-    assert!(!saved_once(SAVE_ON_MAIN));
-    assert!(!saved_once("save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 4 }}"));
-    assert!(saved_once("save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 0 }}"));
+    let on_shard = |shard: u32| format!("save-if: ${{{{ github.ref == 'refs/heads/main' && matrix.shard == {shard} }}}}");
+    assert!(!saved_once("[0, 1, 2, 3]", SAVE_ON_MAIN));
+    assert!(!saved_once("[0, 1, 2, 3]", &on_shard(4)));
+    assert!(saved_once("[0, 1, 2, 3]", &on_shard(0)));
+    assert!(!saved_once("[10, 11]", &on_shard(1)));
+    assert!(saved_once("[10, 11]", &on_shard(11)));
 }
 
 #[test]
