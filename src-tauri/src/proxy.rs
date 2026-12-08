@@ -45,14 +45,14 @@ fn windows() -> Option<Windows> {
     None
 }
 
-/// The variables come first, each on its own
+/// The variable of a protocol comes first, then Windows, then `ALL_PROXY`, as reqwest read them
 fn chosen(variable: impl Fn(&str) -> Option<String>, windows: Option<Windows>) -> Chosen {
     let variable = |name| variable(name).filter(|value| !value.is_empty());
     let (http, https) = windows.as_ref().map_or((None, None), |windows| per_protocol(&windows.server));
     let bypass = variable("NO_PROXY").or_else(|| windows.map(|windows| bypass_list(&windows.bypass)));
     Chosen {
-        http: variable("HTTP_PROXY").or(http),
-        https: variable("HTTPS_PROXY").or(https),
+        http: variable("HTTP_PROXY").or(http).or_else(|| variable("ALL_PROXY")),
+        https: variable("HTTPS_PROXY").or(https).or_else(|| variable("ALL_PROXY")),
         direct: bypass.into_iter().chain([LOCAL.to_owned()]).filter(|list| !list.is_empty()).collect::<Vec<_>>().join(","),
     }
 }
@@ -161,7 +161,23 @@ mod tests {
     }
 
     #[test]
+    fn all_proxy_takes_what_neither_its_variable_nor_windows_set() {
+        let variables = |name: &str| match name {
+            "ALL_PROXY" => Some("all.corp:3128".to_owned()),
+            "HTTP_PROXY" => Some("web.corp:80".to_owned()),
+            _ => None,
+        };
+        let alone = chosen(|name| (name == "ALL_PROXY").then(|| "all.corp:3128".to_owned()), None);
+        assert_eq!((alone.http, alone.https), both("all.corp:3128"));
+        let with_http = chosen(variables, None);
+        assert_eq!((with_http.http, with_http.https), (Some("web.corp:80".into()), Some("all.corp:3128".into())));
+        let with_windows = chosen(variables, Some(Windows { server: "https=secure.corp:443".into(), bypass: String::new() }));
+        assert_eq!((with_windows.http, with_windows.https), (Some("web.corp:80".into()), Some("secure.corp:443".into())));
+    }
+
+    #[test]
     fn a_server_on_this_computer_always_goes_direct() {
+        assert_eq!(LOCAL, "localhost,127.0.0.1,::1");
         assert_eq!(from_windows("proxy.corp:8080", "").direct, LOCAL);
         let only_local = chosen(|name| (name == "NO_PROXY").then(String::new), None);
         assert_eq!(only_local.direct, LOCAL);

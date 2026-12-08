@@ -23,10 +23,19 @@ struct RegistryCopy(String);
 
 impl RegistryCopy {
     fn with_proxy(server: &str, bypass: Option<&str>) -> Self {
+        Self::with(1, server, bypass)
+    }
+
+    /// Windows keeps the address of a proxy turned off
+    fn with_proxy_off(server: &str) -> Self {
+        Self::with(0, server, None)
+    }
+
+    fn with(enabled: u32, server: &str, bypass: Option<&str>) -> Self {
         let copy = Self(format!(r"Software\CalmCalendarTests-system-proxy-{}", std::process::id()));
         let user = CURRENT_USER.create(&copy.0).unwrap();
         let settings = user.create(INTERNET_SETTINGS).unwrap();
-        settings.set_u32("ProxyEnable", 1).unwrap();
+        settings.set_u32("ProxyEnable", enabled).unwrap();
         settings.set_string("ProxyServer", server).unwrap();
         if let Some(bypass) = bypass {
             settings.set_string("ProxyOverride", bypass).unwrap();
@@ -167,11 +176,28 @@ async fn a_socks_proxy_is_passed_by_and_every_request_goes_direct() {
 }
 
 #[tokio::test]
+async fn a_proxy_turned_off_in_windows_is_passed_by() {
+    let _alone = ONE_AT_A_TIME.lock().await;
+    without_proxy_variables();
+    let proxy = Server::on("127.0.0.1", "proxied").await;
+    let site = Server::on(NOT_LOCAL, "direct").await;
+    let _copy = RegistryCopy::with_proxy_off(&proxy.address());
+    let clients = calm_calendar_lib::http_clients();
+    let app = common::app_with_updater();
+    for (name, client) in &clients {
+        assert_eq!(text(client, format!("http://{NOT_LOCAL}:{}/{name}", site.port)).await, "direct", "{name}");
+    }
+    updater(&app, &format!("http://{NOT_LOCAL}:{}/latest.json", site.port)).check().await.unwrap();
+    assert_eq!(proxy.asked(), Vec::<String>::new());
+}
+
+#[tokio::test]
 async fn a_server_on_this_computer_is_reached_direct() {
     let _alone = ONE_AT_A_TIME.lock().await;
     without_proxy_variables();
     let proxy = Server::on("127.0.0.1", "proxied").await;
     let local = Server::on("127.0.0.1", "direct").await;
+    let local_ipv6 = Server::on("::1", "direct").await;
     let _copy = RegistryCopy::with_proxy(&proxy.address(), None);
     let clients = calm_calendar_lib::http_clients();
     let app = common::app_with_updater();
@@ -179,6 +205,7 @@ async fn a_server_on_this_computer_is_reached_direct() {
         for host in ["127.0.0.1", "localhost"] {
             assert_eq!(text(client, format!("http://{host}:{}/{name}", local.port)).await, "direct", "{name} {host}");
         }
+        assert_eq!(text(client, format!("http://[::1]:{}/{name}", local_ipv6.port)).await, "direct", "{name} ::1");
     }
     updater(&app, &format!("http://localhost:{}/latest.json", local.port)).check().await.unwrap();
     assert_eq!(proxy.asked(), Vec::<String>::new());
