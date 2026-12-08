@@ -91,7 +91,8 @@ fn understood((from, proxy): (&'static str, String)) -> Option<String> {
 }
 
 /// One proxy for every protocol, `host:port`, or one for each, `http=host:port;https=host:port;socks=host:port`. A
-/// protocol without one of its own goes direct, SOCKS too: reqwest is built without it
+/// protocol without one of its own goes direct, SOCKS too: reqwest is built without it. The name of a protocol is read in
+/// any case, as Microsoft's own example writes `HTTP=`
 fn per_protocol(server: &str) -> (Option<String>, Option<String>) {
     let server = server.trim();
     if !server.contains('=') {
@@ -101,7 +102,8 @@ fn per_protocol(server: &str) -> (Option<String>, Option<String>) {
     let of = |protocol: &str| {
         server
             .split(';')
-            .find_map(|entry| entry.trim().strip_prefix(protocol)?.strip_prefix('='))
+            .filter_map(|entry| entry.split_once('='))
+            .find_map(|(name, proxy)| name.trim().eq_ignore_ascii_case(protocol).then_some(proxy))
             .map(str::trim)
             .filter(|proxy| !proxy.is_empty())
             .map(str::to_owned)
@@ -161,6 +163,7 @@ mod tests {
         assert_eq!(proxies("https=secure.corp:443"), (None, Some("secure.corp:443".into())));
         assert_eq!(proxies("http=web.corp:80"), (Some("web.corp:80".into()), None));
         assert_eq!(proxies("ftp=files.corp:21;https= secure.corp:443"), (None, Some("secure.corp:443".into())));
+        assert_eq!(proxies("HTTP=web.corp:80;Https=secure.corp:443"), (Some("web.corp:80".into()), Some("secure.corp:443".into())));
     }
 
     #[test]
