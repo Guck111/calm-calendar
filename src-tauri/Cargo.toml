@@ -47,6 +47,9 @@ hmac = "0.13"
 keyring = "4"
 # without its TLS of its own (ring): it uses the TLS of the app's reqwest (aws-lc-rs)
 tauri-plugin-updater = { version = "2", default-features = false }
+# which address skips the proxy, decided per request by the list reqwest itself uses (proxy.rs)
+hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
+http = "1"
 
 [target.'cfg(windows)'.dependencies]
 # rounded corners and no border for the widget window (DWM)

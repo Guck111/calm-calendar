@@ -1,10 +1,16 @@
 //! The proxy set by hand in Windows settings, read as Windows writes it. reqwest would take a proxy set per protocol for
 //! the address of one proxy, and would send a server on this computer through the proxy.
 
-use reqwest::{ClientBuilder, NoProxy, Proxy};
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+
+use hyper_util::client::proxy::matcher::Matcher;
+use reqwest::{ClientBuilder, Proxy, Url};
 
 /// A server on this computer is reached direct
 const LOCAL: &str = "localhost,127.0.0.1,::1";
+
+const WINDOWS: &str = "Windows settings";
 
 /// Windows' setting while its proxy is on
 struct Windows {
@@ -19,19 +25,34 @@ struct Chosen {
     direct: String,
 }
 
-/// Every client of the app is built through here: the setting is read when the client is built
+/// Every client of the app is built through here. The setting is read again for each request: the app runs for days,
+/// and the person turns the proxy on at the office and off at home
 pub(crate) fn system(client: ClientBuilder) -> ClientBuilder {
+    client.no_proxy().proxy(Proxy::custom(|url| through(url, &current())))
+}
+
+fn current() -> Chosen {
     #[cfg(windows)]
     let windows = windows();
     #[cfg(not(windows))]
     let windows = None;
-    let chosen = chosen(|name| std::env::var(name).ok(), windows);
-    let direct = NoProxy::from_string(&chosen.direct);
-    [chosen.http.map(Proxy::http), chosen.https.map(Proxy::https)]
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .fold(client.no_proxy(), |client, proxy| client.proxy(proxy.no_proxy(direct.clone())))
+    chosen(|name| std::env::var(name).ok(), windows)
+}
+
+/// The proxy of the request, `None` to go direct
+fn through(url: &Url, chosen: &Chosen) -> Option<String> {
+    let proxy = match url.scheme() {
+        "http" => chosen.http.as_ref(),
+        "https" => chosen.https.as_ref(),
+        _ => None,
+    };
+    proxy.filter(|_| !listed(url, &chosen.direct)).cloned()
+}
+
+/// The list is read by reqwest's own rules: domains with their subdomains, addresses and ranges
+fn listed(url: &Url, direct: &str) -> bool {
+    let Ok(uri) = url.as_str().parse::<http::Uri>() else { return false };
+    Matcher::builder().all("http://proxy.invalid").no(direct).build().intercept(&uri).is_none()
 }
 
 #[cfg(windows)]
@@ -46,14 +67,27 @@ fn windows() -> Option<Windows> {
 
 /// The variable of a protocol comes first, then Windows, then `ALL_PROXY`, as reqwest read them
 fn chosen(variable: impl Fn(&str) -> Option<String>, windows: Option<Windows>) -> Chosen {
-    let variable = |name| variable(name).filter(|value| !value.is_empty());
+    let variable = |name| variable(name).filter(|value| !value.is_empty()).map(|value| (name, value));
     let (http, https) = windows.as_ref().map_or((None, None), |windows| per_protocol(&windows.server));
-    let bypass = variable("NO_PROXY").or_else(|| windows.map(|windows| bypass_list(&windows.bypass)));
+    let from_windows = |proxy: Option<String>| proxy.map(|proxy| (WINDOWS, proxy));
+    let bypass = variable("NO_PROXY").map(|(_, list)| list).or_else(|| windows.map(|windows| bypass_list(&windows.bypass)));
     Chosen {
-        http: variable("HTTP_PROXY").or(http).or_else(|| variable("ALL_PROXY")),
-        https: variable("HTTPS_PROXY").or(https).or_else(|| variable("ALL_PROXY")),
+        http: variable("HTTP_PROXY").or(from_windows(http)).or_else(|| variable("ALL_PROXY")).and_then(understood),
+        https: variable("HTTPS_PROXY").or(from_windows(https)).or_else(|| variable("ALL_PROXY")).and_then(understood),
         direct: bypass.into_iter().chain([LOCAL.to_owned()]).filter(|list| !list.is_empty()).collect::<Vec<_>>().join(","),
     }
+}
+
+/// An address reqwest cannot read goes direct, as before: the log tells where it was set, once, without the address
+fn understood((from, proxy): (&'static str, String)) -> Option<String> {
+    static TOLD: Mutex<BTreeSet<(&str, String)>> = Mutex::new(BTreeSet::new());
+    if Proxy::all(proxy.as_str()).is_ok() {
+        return Some(proxy);
+    }
+    if TOLD.lock().is_ok_and(|mut told| told.insert((from, proxy))) {
+        log::warn!("The proxy address in {from} is not understood: requests go direct");
+    }
+    None
 }
 
 /// One proxy for every protocol, `host:port`, or one for each, `http=host:port;https=host:port;socks=host:port`. A
@@ -135,6 +169,12 @@ mod tests {
         assert_eq!(proxies("https=;socks=127.0.0.1:1080"), (None, None));
         assert_eq!(proxies(""), (None, None));
         assert_eq!(proxies("  "), (None, None));
+    }
+
+    #[test]
+    fn an_address_not_understood_is_no_proxy() {
+        assert_eq!(proxies("proxy.corp:808O"), (None, None));
+        assert_eq!(proxies("http=web.corp:8O;https=secure.corp:443"), (None, Some("secure.corp:443".into())));
     }
 
     #[test]
