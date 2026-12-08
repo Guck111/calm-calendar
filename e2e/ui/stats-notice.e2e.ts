@@ -67,7 +67,13 @@ test.describe("notice about usage statistics on the sign-in screen", () => {
     await expect(signIn).toBeInViewport();
     const button = (await signIn.boundingBox())!;
     const below = (await card.boundingBox())!;
+    const screen = (await card.locator("..").boundingBox())!;
     expect(below.y).toBeGreaterThan(button.y + button.height);
+    expect(below.x + below.width > button.x && button.x + button.width > below.x).toBe(true);
+    expect(below.x).toBeGreaterThanOrEqual(screen.x);
+    expect(below.x + below.width).toBeLessThanOrEqual(screen.x + screen.width);
+    expect(await card.locator("..").getByRole("button", { name: t.auth.signIn }).count()).toBe(1);
+    expect(await card.evaluate((el) => getComputedStyle(el).position)).toBe("static");
     // to the end of the sign-in screen: scrollIntoViewIfNeeded stops a fraction of a pixel short of the card's edge
     await card.evaluate((el) => el.parentElement!.scrollTo({ top: el.parentElement!.scrollHeight }));
     await expect(card).toBeInViewport({ ratio: 1 });
