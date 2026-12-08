@@ -717,9 +717,12 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(30)).await;
         });
         let app = app_with_updater();
-        let updater = configured(app.updater_builder(), Duration::from_millis(200)).endpoints(vec![endpoint]).unwrap().build().unwrap();
+        let stall = Duration::from_millis(200);
+        let updater = configured(app.updater_builder(), stall).endpoints(vec![endpoint]).unwrap().build().unwrap();
+        let started = std::time::Instant::now();
         let checked = tokio::time::timeout(Duration::from_secs(5), updater.check()).await;
         assert!(checked.expect("the check gave up by itself").is_err());
+        assert!(started.elapsed() >= stall, "it gave up before the server had been silent for the stall time");
     }
 
     #[tokio::test]
