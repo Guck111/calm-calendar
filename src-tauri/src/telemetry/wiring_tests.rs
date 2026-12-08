@@ -154,6 +154,39 @@ fn quitting_waits_for_a_worker_that_does_not_answer_only_so_long() {
     assert!(app.saved().is_empty());
 }
 
+fn a_raised_count_waiting_to_be_written(app: &FakeApp) {
+    for _ in 0..2 {
+        record(app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+        app.work();
+    }
+    assert_eq!(saved_state(app).batch()[0].props["count"], "1");
+}
+
+fn quits_at_once_writing_the_raised_count(app: &FakeApp) {
+    let started = std::time::Instant::now();
+    save_waiting(app);
+    assert!(started.elapsed() < Duration::from_millis(200));
+    assert_eq!(saved_state(app).batch()[0].props["count"], "2");
+}
+
+#[test]
+fn quitting_after_the_worker_stopped_does_not_wait_for_it() {
+    let app = FakeApp::new("quit-closed");
+    a_raised_count_waiting_to_be_written(&app);
+    app.close_worker();
+    quits_at_once_writing_the_raised_count(&app);
+}
+
+#[test]
+fn quitting_with_a_full_mailbox_does_not_wait_for_the_worker() {
+    let app = FakeApp::new("quit-full");
+    a_raised_count_waiting_to_be_written(&app);
+    while app.stats().mailbox.capacity() > 0 {
+        record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    }
+    quits_at_once_writing_the_raised_count(&app);
+}
+
 fn send_answered(app: &FakeApp, answer: fn() -> Option<Outcome>, on_the_way: impl FnMut()) -> (bool, usize) {
     send_at(app, now_ms, answer, on_the_way)
 }
