@@ -172,6 +172,8 @@ test.describe("calendar access not ticked", () => {
     await work.getByRole("button", { name: t.sidebar.signOut, exact: true }).click();
     await work.getByRole("button", { name: t.accounts.confirmSignOut }).click();
     await expect(work).toHaveCount(0);
+    // signing out reloads the calendars of the remaining account; rows that arrive later would push the screen down
+    await expect(aside.getByRole("group", { name: "me@example.com" }).getByText("Family")).toBeVisible();
     await page.evaluate(() => {
       (globalThis as unknown as { calmMock: { signIn: string } }).calmMock.signIn = "missing_scope";
     });
