@@ -676,6 +676,18 @@ mod tests {
         assert!(!has_calendar_scopes(""));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_sign_in_saved_by_the_version_before_the_update_is_still_read() {
+        let service = format!("calm-calendar-test-keyring3-{}", std::process::id());
+        let email = "Old.Install@Example.com";
+        let saved = keyring3::Entry::new(&service, &keyring_user(email)).unwrap();
+        saved.set_password("1//refresh-token-é").unwrap();
+        let read = stored_refresh_token(&service, email);
+        saved.delete_credential().unwrap();
+        assert_eq!(read.as_deref(), Some("1//refresh-token-é"));
+    }
+
     fn query(url: &Url, name: &str) -> Option<String> {
         url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.into_owned())
     }

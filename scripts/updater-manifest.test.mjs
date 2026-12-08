@@ -77,6 +77,13 @@ describe("installers of the build", () => {
     });
   });
 
+  it("refuses a build with two installers of one kind: which one an install gets would be a guess", () => {
+    const dir = signedBuild();
+    writeFileSync(join(dir, "msi/Calm Calendar_0.20.0_x64_ru-RU.msi"), "installer");
+    writeFileSync(join(dir, "msi/Calm Calendar_0.20.0_x64_ru-RU.msi.sig"), SIGNED_0_20_0);
+    expect(() => readBundles(dir, "0.20.0", TEST_KEY)).toThrow("more than one signed msi installer of 0.20.0");
+  });
+
   it("refuses a build whose installer was not signed", () => {
     const dir = bundle({
       "nsis/Calm Calendar_0.20.0_x64-setup.exe": "installer",

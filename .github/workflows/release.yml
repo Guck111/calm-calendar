@@ -15,6 +15,12 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+    env:
+      INSTALLERS: |-
+        src-tauri/target/release/bundle/nsis/*.exe
+        src-tauri/target/release/bundle/msi/*.msi
+        src-tauri/target/msix/*.msix
+        src-tauri/target/msix/*.msixupload
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -56,9 +62,8 @@ jobs:
 
       # package for the Microsoft Store. Identity comes from Partner Center → Product identity and
       # is set by repository variables (Settings → Variables): MSIX_IDENTITY_NAME,
-      # MSIX_PUBLISHER, MSIX_PUBLISHER_DISPLAY_NAME. Until they exist, the step is skipped.
+      # MSIX_PUBLISHER, MSIX_PUBLISHER_DISPLAY_NAME
       - name: Build MSIX for Microsoft Store
-        if: vars.MSIX_IDENTITY_NAME != ''
         shell: pwsh
         run: >
           ./scripts/build-msix.ps1
@@ -66,14 +71,21 @@ jobs:
           -Publisher "${{ vars.MSIX_PUBLISHER }}"
           -PublisherDisplayName "${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}"
 
+      # a run without a tag builds everything a release would publish: a missing file fails it before any tag does
+      - name: Check that every installer was built
+        shell: pwsh
+        run: |
+          $missing = $env:INSTALLERS -split "`n" | Where-Object { $_ -and -not (Test-Path $_) }
+          if ($missing) { throw "not built: $($missing -join ', ')" }
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: calm-calendar-windows
+          # with the updater signatures, so that a run without a tag can be checked as latest.json would be
           path: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/msi/*.msi
-            src-tauri/target/msix/*.msix
-            src-tauri/target/msix/*.msixupload
+            ${{ env.INSTALLERS }}
+            src-tauri/target/release/bundle/*/*.sig
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -97,10 +109,8 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           body_path: release-notes.md
+          fail_on_unmatched_files: true
           files: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/msi/*.msi
-            src-tauri/target/msix/*.msix
-            src-tauri/target/msix/*.msixupload
+            ${{ env.INSTALLERS }}
             calm-calendar-sourcemaps-*.zip
             latest.json

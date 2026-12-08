@@ -47,10 +47,12 @@ const checkSignature = (name, file, signature, publicKey, version) => {
 
 const signedInstaller = (dir, kind, version, publicKey) => {
   const folder = join(dir, kind);
-  const name = existsSync(folder)
-    ? readdirSync(folder).find((file) => file.includes(`_${version}_`) && !file.endsWith(".sig") && existsSync(join(folder, `${file}.sig`)))
-    : undefined;
-  if (!name) throw new Error(`no signed ${kind} installer of ${version}`);
+  const names = existsSync(folder)
+    ? readdirSync(folder).filter((file) => file.includes(`_${version}_`) && !file.endsWith(".sig") && existsSync(join(folder, `${file}.sig`)))
+    : [];
+  if (names.length === 0) throw new Error(`no signed ${kind} installer of ${version}`);
+  if (names.length > 1) throw new Error(`more than one signed ${kind} installer of ${version}`);
+  const [name] = names;
   const signature = readFileSync(join(folder, `${name}.sig`), "utf8").trim();
   checkSignature(name, readFileSync(join(folder, name)), signature, publicKey, version);
   return { name, signature };

@@ -1,5 +1,6 @@
 import { useUnit } from "effector-react";
-import { $authError, $calendarAccessMissing, $signingIn, accessRequested } from "../model/auth";
+import { useEffect } from "react";
+import { $authError, $calendarAccessMissing, $signingIn, accessRequested, giveAccessHidden, giveAccessShown } from "../model/auth";
 import type { Feature } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { MissingCalendarAccess } from "./MissingCalendarAccess";
@@ -10,7 +11,18 @@ import s from "./GiveAccess.module.css";
  *  Google opens in the browser with this account, the new permission is one more checkbox there.
  *  Unticking the calendar boxes on that page shows here which ones to tick */
 export const GiveAccess = ({ account, feature }: { account: string; feature: Feature }) => {
-  const [request, signingIn, error, missing] = useUnit([accessRequested, $signingIn, $authError, $calendarAccessMissing]);
+  const [request, signingIn, error, missing, shown, hidden] = useUnit([
+    accessRequested,
+    $signingIn,
+    $authError,
+    $calendarAccessMissing,
+    giveAccessShown,
+    giveAccessHidden,
+  ]);
+  useEffect(() => {
+    shown({ account, feature });
+    return () => void hidden({ account, feature });
+  }, [account, feature, shown, hidden]);
   return (
     <div className={s.box} data-feature={feature}>
       <p className={s.text}>{t.access[feature]}</p>
@@ -21,7 +33,7 @@ export const GiveAccess = ({ account, feature }: { account: string; feature: Fea
           {signingIn ? t.auth.finishInBrowser : t.access.give}
         </button>
       )}
-      {signingIn && <SignInActions />}
+      {signingIn && <SignInActions block={{ account, feature }} />}
       {!missing && error && <p className={s.error}>{error}</p>}
     </div>
   );

@@ -6,20 +6,20 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### New
 
-- **"Copy the sign-in link"** while the app waits for you to finish signing in: if the sign-in page did not open or opened somewhere you can't see, copy the link and paste it into any browser to go on.
+- **"Copy the sign-in link"** while the app waits for you to finish signing in: if the sign-in page did not open or opened somewhere you can't see, copy the link and paste it into any browser on this computer to go on.
 - **The version from GitHub updates itself**: if you installed Calm Calendar with the `.exe` or `.msi` file from GitHub, it now checks once a day whether a new version is out and offers it in a small card in the corner of the main window. "Update and restart" installs it in a few seconds, "Later" hides the card until the next version. An install made before this version has to be updated by hand once. The version from Microsoft Store keeps updating through the Store and never asks GitHub.
 - **Install from a terminal**: `winget install 9N5HZ8P1QRMW` installs the Microsoft Store version. The website shows the command under the download buttons, and the README in its install steps.
 
 ### Changed
 
-- **Signing in without calendar access explains what to do**: if you leave the calendar boxes unticked on the Google page, the app no longer shows just an error line. It shows which two boxes to tick and a "Try again" button that opens the sign-in again.
+- **Signing in without calendar access explains what to do**: if you leave the calendar boxes unticked on the Google page, the app no longer shows just an error line. It shows which two boxes to tick and a "Try again" button that opens the sign-in again; the cross closes it.
 - **Crashes of the Store version are easier to fix**: the package sent to Microsoft Store now comes with the app's debug symbols, which should help us see where in the code the app failed in the crash reports Windows already sends to Microsoft. The app itself and what it sends stay the same.
 - **The proxy set in Windows is used**: if you set a proxy by hand in Windows settings (Network & internet → Proxy), Calm Calendar now goes through it, like your browser, for signing in, your calendars, subscriptions and updates. Before, it ignored that setting. If the app stops reaching Google after the update, check that proxy setting, then restart Calm Calendar (Exit in the tray menu and start it again): the setting is read when the app starts.
 - **Updated app framework**: Calm Calendar now runs on Tauri 2.13, the latest version of the framework it is built on. It brings fixes for Windows, among them a rare crash while typing through an input method (IME) and a rare freeze of the app.
 
 ### Fixed
 
-- **Google Drive attachments open in the event's account**: with several Google accounts signed in to the browser, a Docs, Sheets, Slides or Drive file attached to an event now opens in the account the event comes from, like "Join" for Google Meet, instead of the browser's first account.
+- **Google Drive attachments open in the event's account**: with several Google accounts signed in to the browser, a Docs, Sheets, Slides or Drive file attached to an event now opens in the account the event comes from, like "Join" for Google Meet, instead of the browser's first account, also when the link was copied while another account was open.
 - **Usage statistics count changes and deletions more exactly**: pressing "Save" in an event without changing anything is no longer counted as a change, since nothing goes to Google. Deleting a meeting is counted also when its copy in another of your accounts could not be deleted.
 
 ## 0.19.1 — 2026-12-07

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fileInAccount, findMeeting, inAccount, isJoinable, shortPlace } from "./meeting";
 
 describe("findMeeting", () => {
@@ -107,6 +107,22 @@ describe("a Google Meet link in the event's account", () => {
   });
 });
 
+describe("links in an older WebView2, without URL.parse (before Chromium 126)", () => {
+  const parse = URL.parse;
+  beforeEach(() => void Reflect.deleteProperty(URL, "parse"));
+  afterEach(() => void (URL.parse = parse));
+
+  it("a call and a file still open in the event's account", () => {
+    expect(inAccount({ url: "https://meet.google.com/abc-defg-hij", provider: "Google Meet" }, "me@gmail.com")?.url).toBe(
+      "https://meet.google.com/abc-defg-hij?authuser=me%40gmail.com",
+    );
+    expect(fileInAccount("https://docs.google.com/document/d/1AbC/edit", "me@gmail.com")).toBe(
+      "https://docs.google.com/document/d/1AbC/edit?authuser=me%40gmail.com",
+    );
+    expect(fileInAccount("drive/1", "me@gmail.com")).toBe("drive/1");
+  });
+});
+
 describe("a Google Drive attachment in the event's account", () => {
   it("a Docs or Drive file opens in the account named by its email", () => {
     expect(fileInAccount("https://docs.google.com/document/d/1AbC/edit", "work@company.com")).toBe(
@@ -120,6 +136,27 @@ describe("a Google Drive attachment in the event's account", () => {
   it("replaces the account the link already named", () => {
     expect(fileInAccount("https://docs.google.com/spreadsheets/d/s1/edit?authuser=1", "me@gmail.com")).toBe(
       "https://docs.google.com/spreadsheets/d/s1/edit?authuser=me%40gmail.com",
+    );
+  });
+
+  it("drops the account number the link's author had in its path: only the email names the account", () => {
+    expect(fileInAccount("https://drive.google.com/drive/u/1/folders/F1", "me@gmail.com")).toBe(
+      "https://drive.google.com/drive/folders/F1?authuser=me%40gmail.com",
+    );
+    expect(fileInAccount("https://docs.google.com/document/u/0/d/1AbC/edit", "me@gmail.com")).toBe(
+      "https://docs.google.com/document/d/1AbC/edit?authuser=me%40gmail.com",
+    );
+    expect(fileInAccount("https://drive.google.com/u/12/uc?id=f3", "me@gmail.com")).toBe(
+      "https://drive.google.com/uc?id=f3&authuser=me%40gmail.com",
+    );
+    expect(fileInAccount("https://drive.google.com/drive/folders/u/1/x", "me@gmail.com")).toBe(
+      "https://drive.google.com/drive/folders/u/1/x?authuser=me%40gmail.com",
+    );
+  });
+
+  it("keeps the sheet the link points to, and an email with a plus", () => {
+    expect(fileInAccount("https://docs.google.com/spreadsheets/d/s1/edit#gid=0", "me+work@gmail.com")).toBe(
+      "https://docs.google.com/spreadsheets/d/s1/edit?authuser=me%2Bwork%40gmail.com#gid=0",
     );
   });
 

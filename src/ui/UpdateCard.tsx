@@ -28,10 +28,7 @@ export const UpdateCard = () => {
     updateLater,
   ]);
   useEffect(
-    () => {
-      wanted();
-      return subscribe<string>("update-found", found);
-    },
+    () => subscribe<string>("update-found", found, wanted),
     // Stryker disable next-line ArrayDeclaration: useUnit gives the same functions on every render, so the effect runs once either way
     [wanted, found],
   );

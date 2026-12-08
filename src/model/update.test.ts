@@ -2,6 +2,7 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
 import { logError } from "../shared/lib/log";
+import { answerFx, checkNoticeFx, noticeKept } from "./stats-notice";
 import { welcomeClosed, welcomeRequested } from "./welcome";
 
 import {
@@ -23,6 +24,8 @@ const setup = async ({ found = null as string | null, install = async () => {} }
   const scope = fork({
     handlers: [
       [readUpdateFx, async () => found],
+      [checkNoticeFx, async () => true],
+      [answerFx, async () => {}],
       [
         installUpdateFx,
         async () => {
@@ -68,6 +71,15 @@ describe("update card", () => {
     const { scope, open } = await setup({ found: "0.20.0" });
     await allSettled(welcomeRequested, { scope });
     expect(open()).toBe(false);
+  });
+
+  it("waits while the statistics notice is on screen, and shows once it is answered", async () => {
+    const { scope, open } = await setup();
+    await allSettled(checkNoticeFx, { scope });
+    await allSettled(updateFound, { scope, params: "0.20.0" });
+    expect(open()).toBe(false);
+    await allSettled(noticeKept, { scope });
+    expect(scope.getState($offeredUpdate)).toBe("0.20.0");
   });
 
   it("Update and restart installs the found version", async () => {

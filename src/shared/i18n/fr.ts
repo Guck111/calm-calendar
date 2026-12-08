@@ -82,7 +82,7 @@ export const fr: Dict = {
     copyLink: "Copier le lien de connexion",
     linkCopied: "Lien copié",
     copyFailed: "Impossible de copier le lien",
-    pasteHint: "Si la page de connexion ne s’est pas ouverte, collez le lien dans n’importe quel navigateur.",
+    pasteHint: "Si la page de connexion ne s’est pas ouverte, collez le lien dans n’importe quel navigateur de cet ordinateur.",
     tabHint: "Si aucun onglet ne s’est ouvert, vérifiez que le navigateur n’est pas réduit.",
     changeClient: "Changer de client OAuth",
   },

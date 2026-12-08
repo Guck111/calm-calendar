@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
+import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, accessRequested, signInCancelClicked, signInFx, signInReopenClicked } from "../model/auth";
+import { $authError, $calendarAccessUnderAddAccount, accessRequested, signInCancelClicked, signInFx, signInReopenClicked } from "../model/auth";
 import type { Feature } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
@@ -98,6 +99,22 @@ describe("give access", () => {
     expect(screen.queryByRole("heading", { name: "Calendar access not granted" })).toBeNull();
     expect(screen.queryByText(message)).toBeNull();
     expect(screen.getByRole("button", { name: "Give access" })).toBeTruthy();
+  });
+
+  it("a block that now asks for another account answers for that account, not the one before", async () => {
+    const scope: Scope = await appScope({
+      handlers: [[signInFx, async () => Promise.reject({ kind: "missing_scope", message: "Calendar access was not granted" })]],
+    });
+    const view = renderIn(scope, <GiveAccess account={ME} feature="freebusy" />);
+    view.rerender(
+      <Provider value={scope}>
+        <GiveAccess account={WORK} feature="freebusy" />
+      </Provider>,
+    );
+    await act(async () => void (await allSettled(accessRequested, { scope, params: { account: WORK, feature: "freebusy" } })));
+    expect(scope.getState($calendarAccessUnderAddAccount)).toBe(false);
+    await act(async () => void (await allSettled(accessRequested, { scope, params: { account: ME, feature: "freebusy" } })));
+    expect(scope.getState($calendarAccessUnderAddAccount)).toBe(true);
   });
 
   it("shows why the sign-in failed", async () => {

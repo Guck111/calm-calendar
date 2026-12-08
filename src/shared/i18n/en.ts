@@ -80,7 +80,7 @@ export const en: Dict = {
     copyLink: "Copy the sign-in link",
     linkCopied: "Link copied",
     copyFailed: "Could not copy the link",
-    pasteHint: "If the sign-in page did not open, paste the link into any browser.",
+    pasteHint: "If the sign-in page did not open, paste the link into any browser on this computer.",
     tabHint: "If no tab opened, check whether the browser is minimized.",
     changeClient: "Change OAuth client",
   },

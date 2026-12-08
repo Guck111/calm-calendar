@@ -23,6 +23,9 @@ const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MAIN_THREAD_WAIT: Duration = Duration::from_secs(5);
 const STATE_FILE: &str = "updater.json";
 const RESTART_MARK: &str = "updated.json";
+/// The installer restarts the app within seconds; a mark older than this was left by an install that never ran
+/// (Windows' administrator prompt of the MSI refused), and the next start at sign-in stays in the tray
+const RESTART_MARK_LIFETIME: i64 = 15 * 60;
 pub const UPDATE_FOUND: &str = "update-found";
 
 /// The newer version the last check found, kept to be installed when asked
@@ -48,6 +51,37 @@ struct Checked {
     at: i64,
 }
 
+#[derive(Serialize, Deserialize)]
+struct Marked {
+    at: i64,
+}
+
+#[derive(Default)]
+struct Schedule {
+    last_check: Option<i64>,
+    last_failure: Option<i64>,
+}
+
+impl Schedule {
+    fn from_saved(last_check: Option<i64>) -> Self {
+        Self { last_check, last_failure: None }
+    }
+
+    fn wait(&self, now: i64, started: i64) -> u64 {
+        seconds_until_check(now, started, self.last_check, self.last_failure)
+    }
+
+    /// true: the check went through, and its time is to be saved
+    fn record(&mut self, went_through: bool, at: i64) -> bool {
+        if went_through {
+            self.last_check = Some(at);
+        } else {
+            self.last_failure = Some(at);
+        }
+        went_through
+    }
+}
+
 fn checks(identifier: &str, debug_build: bool, packaged: bool) -> bool {
     identifier == RELEASE_IDENTIFIER && !debug_build && !packaged
 }
@@ -69,10 +103,15 @@ fn retried_soon(e: &Error) -> bool {
 }
 
 fn app_error(e: tauri_plugin_updater::Error) -> Error {
-    match e {
-        tauri_plugin_updater::Error::Network(_) | tauri_plugin_updater::Error::Reqwest(_) => Error::network(e.to_string()),
+    match &e {
+        tauri_plugin_updater::Error::Network(_) => Error::network(e.to_string()),
+        tauri_plugin_updater::Error::Reqwest(request) if !broken_file(request) => Error::network(e.to_string()),
         _ => Error::other(e.to_string()),
     }
+}
+
+fn broken_file(request: &reqwest::Error) -> bool {
+    std::error::Error::source(request).is_some_and(|cause| cause.is::<serde_json::Error>())
 }
 
 fn read_last_check(dir: &Path) -> Option<i64> {
@@ -83,16 +122,33 @@ fn write_last_check(dir: &Path, at: i64) -> Result<()> {
     crate::config::write_json(dir, STATE_FILE, &Checked { at })
 }
 
-fn mark_restart(dir: &Path) -> Result<()> {
-    crate::config::write_json(dir, RESTART_MARK, &true)
+fn mark_restart(dir: &Path, at: i64) -> Result<()> {
+    crate::config::write_json(dir, RESTART_MARK, &Marked { at })
 }
 
 fn has_restart_mark(dir: &Path) -> bool {
     dir.join(RESTART_MARK).exists()
 }
 
-fn take_restart_mark(dir: &Path) -> bool {
-    std::fs::remove_file(dir.join(RESTART_MARK)).is_ok()
+fn take_restart_mark(dir: &Path, now: i64) -> bool {
+    let marked = crate::config::read_json::<Marked>(dir, RESTART_MARK);
+    std::fs::remove_file(dir.join(RESTART_MARK)).is_ok() && marked.is_some_and(|m| (now - m.at).abs() <= RESTART_MARK_LIFETIME)
+}
+
+/// The installer runs from the temporary folder, and the plugin ends the old process before it could remove it
+fn remove_downloaded_installers(temp: &Path, app_name: &str) {
+    let prefix = format!("{app_name}-");
+    let Ok(entries) = std::fs::read_dir(temp) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with(&prefix)
+            && name.contains("-updater-")
+            && entry.path().is_dir()
+            && let Err(e) = std::fs::remove_dir_all(entry.path())
+        {
+            log::warn!("an installer of an earlier update was not removed: {e}");
+        }
+    }
 }
 
 /// The installer was about to start: the tray is gone, so a failed start leaves only a restart, and the mark shows
@@ -104,7 +160,7 @@ fn closing(app: &AppHandle) -> bool {
 /// The installer starts the new version with the arguments of the old one, `--hidden` of an autostart too:
 /// a start right after an update shows the window the person updated from
 pub fn restarted_after_update(app: &AppHandle) -> bool {
-    crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir))
+    crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir, now()))
 }
 
 fn now() -> i64 {
@@ -122,20 +178,20 @@ pub fn start(app: &AppHandle) {
             log::info!("update checks are off in this build");
             return;
         }
+        let name = app.package_info().name.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(FIRST_CHECK_AFTER_START.unsigned_abs())).await;
+            remove_downloaded_installers(&std::env::temp_dir(), &name);
+        });
         let started = now();
         let dir = crate::config::config_dir(&app);
-        let mut last_check = dir.as_deref().ok().and_then(read_last_check);
-        let mut last_failure = None;
+        let mut schedule = Schedule::from_saved(dir.as_deref().ok().and_then(read_last_check));
         loop {
-            tokio::time::sleep(Duration::from_secs(seconds_until_check(now(), started, last_check, last_failure))).await;
-            let checked = check(&app).await;
+            tokio::time::sleep(Duration::from_secs(schedule.wait(now(), started))).await;
+            let went_through = check(&app).await;
             let at = now();
-            if !checked {
-                last_failure = Some(at);
-                continue;
-            }
-            last_check = Some(at);
-            if let Ok(dir) = &dir
+            if schedule.record(went_through, at)
+                && let Ok(dir) = &dir
                 && let Err(e) = write_last_check(dir, at)
             {
                 log::warn!("the time of the update check was not saved: {e}");
@@ -153,7 +209,7 @@ fn updater(app: &AppHandle) -> Result<Updater> {
         .configure_client(|client| giving_up_when_stalled(client, STALL_TIMEOUT))
         .on_before_exit(move || {
             crate::telemetry::save_waiting(&quitting);
-            if let Err(e) = crate::config::config_dir(&quitting).and_then(|dir| mark_restart(&dir)) {
+            if let Err(e) = crate::config::config_dir(&quitting).and_then(|dir| mark_restart(&dir, now())) {
                 log::warn!("the window will not show after the update: {e}");
             }
             save_windows(&quitting);
@@ -307,7 +363,7 @@ mod tests {
     fn the_mark_tells_whether_the_app_was_already_getting_ready_to_close() {
         let dir = temp_dir("closing");
         assert!(!has_restart_mark(&dir));
-        mark_restart(&dir).unwrap();
+        mark_restart(&dir, START).unwrap();
         assert!(has_restart_mark(&dir));
         assert!(has_restart_mark(&dir));
     }
@@ -320,10 +376,10 @@ mod tests {
     #[test]
     fn the_window_shows_once_after_the_installer_restarted_the_app() {
         let dir = temp_dir("restart");
-        assert!(!take_restart_mark(&dir));
-        mark_restart(&dir).unwrap();
-        assert!(take_restart_mark(&dir));
-        assert!(!take_restart_mark(&dir));
+        assert!(!take_restart_mark(&dir, START));
+        mark_restart(&dir, START).unwrap();
+        assert!(take_restart_mark(&dir, START + 60));
+        assert!(!take_restart_mark(&dir, START + 60));
     }
 
     #[test]
@@ -388,6 +444,82 @@ mod tests {
         assert!(!updater.dangerous_insecure_transport_protocol);
         let key = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, &updater.pubkey).unwrap();
         assert!(String::from_utf8(key).unwrap().starts_with("untrusted comment: minisign public key"));
+    }
+
+    #[tokio::test]
+    async fn a_broken_latest_json_waits_for_the_next_day() {
+        let page = tauri::http::Response::new("<html>Sign in to the Wi-Fi</html>");
+        let broken = reqwest::Response::from(page).json::<serde_json::Value>().await.unwrap_err();
+        assert!(!retried_soon(&app_error(tauri_plugin_updater::Error::Reqwest(broken))));
+    }
+
+    #[tokio::test]
+    async fn a_latest_json_cut_off_by_the_network_is_asked_for_again_soon() {
+        use std::io::Write;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0; 1024];
+            let _ = std::io::Read::read(&mut stream, &mut request);
+            stream.write_all(b"HTTP/1.1 200 OK
+Content-Length: 100
+
+{\"version\"").unwrap();
+        });
+        let response = reqwest::get(format!("http://127.0.0.1:{port}/latest.json")).await.unwrap();
+        let cut = response.json::<serde_json::Value>().await.unwrap_err();
+        assert!(retried_soon(&app_error(tauri_plugin_updater::Error::Reqwest(cut))));
+    }
+
+    #[test]
+    fn a_failed_check_is_retried_in_an_hour_and_a_check_that_went_through_is_saved_and_waits_a_day() {
+        let mut schedule = Schedule::default();
+        assert!(!schedule.record(false, START + 60));
+        assert_eq!(schedule.wait(START + 60, START), 60 * 60);
+        assert!(schedule.record(true, START + 2 * 60 * 60));
+        assert_eq!(schedule.wait(START + 2 * 60 * 60, START), DAY as u64);
+        assert_eq!(Schedule::from_saved(Some(START - 60 * 60)).wait(START, START), 23 * 60 * 60);
+    }
+
+    #[test]
+    fn the_window_shows_after_an_update_only_if_the_installer_restarted_the_app_soon_after_the_mark() {
+        let dir = temp_dir("stale");
+        mark_restart(&dir, START).unwrap();
+        assert!(take_restart_mark(&dir, START + 14 * 60));
+        mark_restart(&dir, START).unwrap();
+        assert!(take_restart_mark(&dir, START + RESTART_MARK_LIFETIME));
+        mark_restart(&dir, START).unwrap();
+        assert!(!take_restart_mark(&dir, START + RESTART_MARK_LIFETIME + 1));
+        assert!(!has_restart_mark(&dir));
+        mark_restart(&dir, START).unwrap();
+        assert!(take_restart_mark(&dir, START - RESTART_MARK_LIFETIME));
+        mark_restart(&dir, START).unwrap();
+        assert!(!take_restart_mark(&dir, START - RESTART_MARK_LIFETIME - 1));
+        std::fs::write(dir.join(RESTART_MARK), "true").unwrap();
+        assert!(!take_restart_mark(&dir, START));
+        assert!(!has_restart_mark(&dir));
+    }
+
+    #[test]
+    fn the_installers_left_in_the_temporary_folder_by_earlier_updates_are_removed() {
+        let temp = temp_dir("downloads");
+        for dir in ["Calm Calendar-0.19.2-updater-a1b2c3", "Calm Calendar-0.20.0-updater-xyz", "Other App-1.0.0-updater-abc", "Calm Calendar-notes"] {
+            std::fs::create_dir_all(temp.join(dir)).unwrap();
+        }
+        std::fs::write(temp.join("Calm Calendar-0.19.2-updater-a1b2c3").join("Calm Calendar-0.19.2-installer.exe"), "MZ").unwrap();
+        std::fs::write(temp.join("Calm Calendar-1.0.0-updater-file"), "").unwrap();
+        remove_downloaded_installers(&temp, "Calm Calendar");
+        let mut left: Vec<_> = std::fs::read_dir(&temp).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, ["Calm Calendar-1.0.0-updater-file", "Calm Calendar-notes", "Other App-1.0.0-updater-abc"]);
+    }
+
+    #[test]
+    fn the_window_listens_for_the_event_the_updater_sends() {
+        let quoted = format!("\"{UPDATE_FOUND}\"");
+        assert!(include_str!("../../src/shared/api/bus.ts").contains(&quoted));
+        assert!(include_str!("../../src/ui/UpdateCard.tsx").contains(&format!("subscribe<string>({quoted}")));
     }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {

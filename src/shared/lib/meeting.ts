@@ -54,20 +54,34 @@ export const findMeeting = (e: MeetingSource): Meeting | undefined => {
   return findMeetingInText(e.location) ?? findMeetingInText(e.description);
 };
 
+/** URL.parse needs Chromium 126, a WebView2 held back by policy may be older */
+const parsed = (text: string): URL | null => {
+  try {
+    return new URL(text);
+  } catch {
+    return null;
+  }
+};
+
 /** A Google Meet call opens in the account the event comes from, not in the browser's first signed-in Google account.
  *  The account is named by its email: its number depends on the order of sign-ins */
 export const inAccount = (meeting: Meeting | undefined, account: string): Meeting | undefined => {
   if (meeting?.provider !== "Google Meet") return meeting;
-  const url = URL.parse(meeting.url);
-  return url ? { ...meeting, url: withAuthUser(url, account) } : meeting;
+  const url = parsed(meeting.url);
+  return url === null ? meeting : { ...meeting, url: withAuthUser(url, account) };
 };
 
 const DRIVE_HOSTS = new Set(["docs.google.com", "drive.google.com"]);
 
 export const fileInAccount = (fileUrl: string, account: string): string => {
-  const url = URL.parse(fileUrl);
-  return url && DRIVE_HOSTS.has(url.hostname) ? withAuthUser(url, account) : fileUrl;
+  const url = parsed(fileUrl);
+  if (url === null || !DRIVE_HOSTS.has(url.hostname)) return fileUrl;
+  url.pathname = withoutAccountNumber(url.pathname);
+  return withAuthUser(url, account);
 };
+
+/** "/drive/u/1/…": the number of the account in the browser of whoever copied the link, which may not be the email's */
+const withoutAccountNumber = (path: string): string => path.replace(/^(\/[a-z]+)?\/u\/\d+\//, "$1/");
 
 const withAuthUser = (url: URL, account: string): string => {
   url.searchParams.set("authuser", account);

@@ -82,7 +82,7 @@ export const de: Dict = {
     copyLink: "Anmeldelink kopieren",
     linkCopied: "Link kopiert",
     copyFailed: "Link konnte nicht kopiert werden",
-    pasteHint: "Wenn sich die Anmeldeseite nicht geöffnet hat, füge den Link in einen beliebigen Browser ein.",
+    pasteHint: "Wenn sich die Anmeldeseite nicht geöffnet hat, füge den Link in einen beliebigen Browser auf diesem Computer ein.",
     tabHint: "Wenn sich kein Tab geöffnet hat, prüfe, ob der Browser minimiert ist.",
     changeClient: "OAuth-Client ändern",
   },

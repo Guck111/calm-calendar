@@ -82,7 +82,7 @@ export const es: Dict = {
     copyLink: "Copiar el enlace de inicio de sesión",
     linkCopied: "Enlace copiado",
     copyFailed: "No se pudo copiar el enlace",
-    pasteHint: "Si la página de inicio de sesión no se abrió, pega el enlace en cualquier navegador.",
+    pasteHint: "Si la página de inicio de sesión no se abrió, pega el enlace en cualquier navegador de este equipo.",
     tabHint: "Si no se abrió ninguna pestaña, mira si el navegador está minimizado.",
     changeClient: "Cambiar cliente OAuth",
   },
