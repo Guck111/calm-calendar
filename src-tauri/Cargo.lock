@@ -480,6 +480,8 @@ dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.4",
  "hmac",
+ "http",
+ "hyper-util",
  "keyring 3.6.3",
  "keyring 4.2.0",
  "log",

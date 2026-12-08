@@ -86,3 +86,16 @@ fn the_installers_are_checked_when_a_pull_request_changes_what_they_are_made_of(
     assert!(workflow.contains("./scripts/installer-checks.ps1"));
     assert!(manifest_dir().join("../scripts/installer-checks.ps1").is_file());
 }
+
+/// The workflow checks installers built as the release builds the ones people download
+#[test]
+fn the_installers_are_checked_as_the_release_builds_them() {
+    let build = |workflow: &str| {
+        let mut lines = workflow.lines().map(str::trim);
+        lines.find(|line| *line == "- name: Build installers").expect("the build step");
+        lines.next().and_then(|line| line.strip_prefix("run: ")).expect("its command on one line").to_owned()
+    };
+    let release = build(include_str!("../../.github/workflows/release.yml"));
+    assert!(release.starts_with("npm run tauri build"), "{release}");
+    assert_eq!(build(include_str!("../../.github/workflows/installers.yml")), release);
+}

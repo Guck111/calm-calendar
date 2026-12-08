@@ -696,6 +696,8 @@ pub(crate) fn http_client() -> reqwest::Result<reqwest::Client> {
         .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
         // the events go to one address only: a redirect is not followed, the batch waits instead
         .redirect(reqwest::redirect::Policy::none())
+        // a connection for each request: it goes the way the proxy setting says at that moment
+        .pool_max_idle_per_host(0)
         .build()
 }
 
