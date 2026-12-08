@@ -32,7 +32,7 @@ jobs:
   # Four runners take about a quarter of the mutants each: the globs in scripts/stryker-shard.mjs were balanced by mutant count.
   # 360 minutes is the limit of a GitHub-hosted runner
   ts-shard:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
