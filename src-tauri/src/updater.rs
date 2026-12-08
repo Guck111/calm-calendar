@@ -206,14 +206,17 @@ fn take_restart_mark(dir: &Path, now: i64) -> bool {
     std::fs::remove_file(dir.join(RESTART_MARK)).is_ok() && marked.is_some_and(|m| (now - m.at).abs() <= RESTART_MARK_LIFETIME)
 }
 
-/// The installer runs from the temporary folder, and the plugin ends the old process before it could remove it
-fn remove_downloaded_installers(temp: &Path, app_name: &str) {
+/// The installer runs from the temporary folder, and the plugin ends the old process before it could remove it.
+/// The folder of this process holds the installer it may be about to start
+fn remove_downloaded_installers(temp: &Path, app_name: &str, process: u32) {
     let prefix = format!("{app_name}-");
+    let own = format!("-updater-{process}");
     let Ok(entries) = std::fs::read_dir(temp) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with(&prefix)
             && name.contains("-updater-")
+            && !name.ends_with(&own)
             && entry.path().is_dir()
             && let Err(e) = std::fs::remove_dir_all(entry.path())
         {
@@ -260,7 +263,7 @@ pub fn start(app: &AppHandle) {
         let name = app.package_info().name.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(Duration::from_secs(FIRST_CHECK_AFTER_START.unsigned_abs())).await;
-            remove_downloaded_installers(&std::env::temp_dir(), &name);
+            remove_downloaded_installers(&std::env::temp_dir(), &name, std::process::id());
         });
         let started = now();
         let dir = crate::config::config_dir(&app);
@@ -725,7 +728,7 @@ mod tests {
         }
         std::fs::write(temp.join("Calm Calendar-0.19.2-updater-a1b2c3").join("Calm Calendar-0.19.2-installer.exe"), "MZ").unwrap();
         std::fs::write(temp.join("Calm Calendar-1.0.0-updater-file"), "").unwrap();
-        remove_downloaded_installers(&temp, "Calm Calendar");
+        remove_downloaded_installers(&temp, "Calm Calendar", 1);
         let mut left: Vec<_> = std::fs::read_dir(&temp).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         left.sort();
         assert_eq!(left, ["Calm Calendar-1.0.0-updater-file", "Calm Calendar-notes", "Other App-1.0.0-updater-abc"]);
@@ -815,12 +818,20 @@ mod tests {
     }
 
     #[test]
+    fn the_installer_this_process_is_about_to_start_is_not_removed() {
+        let temp = temp_dir("own");
+        let own = write_installer(&temp, "Calm Calendar", "0.20.0", b"msi").unwrap();
+        remove_downloaded_installers(&temp, "Calm Calendar", std::process::id());
+        assert_eq!(std::fs::read(&own).unwrap(), b"msi");
+    }
+
+    #[test]
     fn the_downloaded_msi_is_removed_by_a_later_start_like_the_plugins_installers() {
         let temp = temp_dir("msi");
         let msi = write_installer(&temp, "Calm Calendar", "0.20.0", b"msi").unwrap();
         assert_eq!(std::fs::read(&msi).unwrap(), b"msi");
         assert_eq!(msi.file_name().unwrap(), "Calm Calendar-0.20.0-installer.msi");
-        remove_downloaded_installers(&temp, "Calm Calendar");
+        remove_downloaded_installers(&temp, "Calm Calendar", std::process::id() + 1);
         assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
     }
 
