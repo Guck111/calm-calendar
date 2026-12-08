@@ -402,7 +402,7 @@ export const zh: Dict = {
     installing: "正在更新…",
     later: "稍后",
     failed: "无法更新，请稍后再试。",
-    notInstalled: "更新未能安装。请再试一次，如果 Windows 请求权限，请允许。",
+    declined: "由于 Windows 未获得权限，更新未能安装。请再试一次，并在 Windows 请求时允许。",
   },
   rating: {
     title: "喜欢 Calm Calendar 吗？",

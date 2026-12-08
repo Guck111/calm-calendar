@@ -415,7 +415,7 @@ export const en: Dict = {
     installing: "Updating…",
     later: "Later",
     failed: "Couldn't update. Try again later.",
-    notInstalled: "The update wasn't installed. Try again, and if Windows asks for permission, allow it.",
+    declined: "The update wasn't installed because Windows didn't get permission. Try again and allow it when Windows asks.",
   },
   rating: {
     title: "Enjoying Calm Calendar?",

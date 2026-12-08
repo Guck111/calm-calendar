@@ -417,7 +417,7 @@ export const fr: Dict = {
     installing: "Mise à jour…",
     later: "Plus tard",
     failed: "Impossible de mettre à jour. Réessayez plus tard.",
-    notInstalled: "La mise à jour n’a pas été installée. Réessayez et, si Windows demande une autorisation, acceptez-la.",
+    declined: "La mise à jour n’a pas été installée, car Windows n’a pas reçu l’autorisation. Réessayez et acceptez-la quand Windows la demande.",
   },
   rating: {
     title: "Vous aimez Calm Calendar ?",

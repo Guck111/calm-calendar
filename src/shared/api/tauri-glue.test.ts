@@ -127,10 +127,10 @@ describe("Store rating", () => {
 describe("updates of the installer builds", () => {
   it("inside Tauri Rust tells the found version and installs it", async () => {
     inApp();
-    invoke.mockResolvedValueOnce("0.20.0").mockResolvedValueOnce(true);
+    invoke.mockResolvedValueOnce("0.20.0").mockResolvedValueOnce("declined");
     const { foundUpdate, installUpdate, updateNotInstalled } = await import("./update");
     expect(await foundUpdate()).toBe("0.20.0");
-    expect(await updateNotInstalled()).toBe(true);
+    expect(await updateNotInstalled()).toBe("declined");
     await installUpdate();
     expect(invoke.mock.calls).toEqual([["update_found"], ["update_not_installed"], ["install_update"]]);
   });
@@ -139,7 +139,7 @@ describe("updates of the installer builds", () => {
     inBrowser();
     const { foundUpdate, installUpdate, updateNotInstalled } = await import("./update");
     expect(await foundUpdate()).toBeNull();
-    expect(await updateNotInstalled()).toBe(false);
+    expect(await updateNotInstalled()).toBeNull();
     await installUpdate();
     expect(invoke).not.toHaveBeenCalled();
   });

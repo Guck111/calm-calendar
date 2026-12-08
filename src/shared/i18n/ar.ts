@@ -432,7 +432,7 @@ export const ar: Dict = {
     installing: "جارٍ التحديث…",
     later: "لاحقًا",
     failed: "تعذّر التحديث. حاول مرة أخرى لاحقًا.",
-    notInstalled: "لم يُثبَّت التحديث. حاول مرة أخرى، وإذا طلب Windows إذنًا فاسمح به.",
+    declined: "لم يُثبَّت التحديث لأن Windows لم يحصل على إذن. حاول مرة أخرى واسمح به عندما يطلبه Windows.",
   },
   rating: {
     title: "هل يعجبك Calm Calendar؟",

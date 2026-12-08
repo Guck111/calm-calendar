@@ -18,7 +18,7 @@ describe("update in the browser", () => {
   });
 
   it("no update was started before, so none failed to install", async () => {
-    expect(await updateNotInstalled()).toBe(false);
+    expect(await updateNotInstalled()).toBeNull();
   });
 
   it("installing does nothing without the app", async () => {

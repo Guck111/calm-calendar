@@ -9,7 +9,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use base64::Engine;
 use tauri::utils::{config::BundleType, platform::bundle_type};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, Updater, UpdaterBuilder, UpdaterExt};
@@ -26,14 +25,17 @@ pub(crate) const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MAIN_THREAD_WAIT: Duration = Duration::from_secs(5);
 const STATE_FILE: &str = "updater.json";
 const RESTART_MARK: &str = "updated.json";
-/// The installer restarts the app within seconds; a mark older than this was left by an install that never ran
-/// (Windows' administrator prompt of the MSI refused), and the next start at sign-in stays in the tray
+/// The installer restarts the app within seconds; a mark older than this was left by an install that never ended
+/// (the computer turned off while Windows asked for administrator rights), and the next start at sign-in stays in
+/// the tray
 const RESTART_MARK_LIFETIME: i64 = 15 * 60;
 pub const UPDATE_FOUND: &str = "update-found";
 /// The watcher of an MSI update starts the old version again with this and msiexec's code when nothing was installed
 const NOT_INSTALLED_ARG: &str = "--update-not-installed=";
 /// msiexec's codes of an install that went through, also when it asks for a restart of Windows or starts one
 const INSTALLED_CODES: &str = "0, 1641, 3010";
+/// msiexec's code when the person refused Windows' request for administrator rights
+const DECLINED_CODE: &str = "1602";
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -85,12 +87,21 @@ impl Closing {
     }
 }
 
-/// The MSI update before this start did not install: the card says so
-pub struct NotInstalled(bool);
+/// The MSI update before this start did not install: msiexec's code, which the watcher started this version with
+pub struct NotInstalled(Option<String>);
 
 impl NotInstalled {
-    pub fn happened(&self) -> bool {
-        self.0
+    fn from_args(args: impl IntoIterator<Item = String>) -> Self {
+        Self(args.into_iter().find_map(|arg| arg.strip_prefix(NOT_INSTALLED_ARG).map(str::to_owned)))
+    }
+
+    fn code(&self) -> Option<&str> {
+        self.0.as_deref()
+    }
+
+    /// What the card says: declined, Windows' request for administrator rights refused; failed, anything else
+    pub fn problem(&self) -> Option<&'static str> {
+        self.code().map(|code| if code == DECLINED_CODE { "declined" } else { "failed" })
     }
 }
 
@@ -108,29 +119,34 @@ struct Marked {
 struct Schedule {
     last_check: Option<i64>,
     last_failure: Option<i64>,
+    at_once: bool,
 }
 
 impl Schedule {
     fn from_saved(last_check: Option<i64>) -> Self {
-        Self { last_check, last_failure: None }
+        Self { last_check, ..Self::default() }
     }
 
-    /// After an update that did not install, the person waits for the card: the check goes at once, not a day after
-    /// the last one. Gives the schedule and the time it counts the start from
-    fn at_start(last_check: Option<i64>, now: i64, not_installed: bool) -> (Self, i64) {
+    /// After an update that did not install, the person waits for the card: the first check goes at once, and one
+    /// that fails is tried again in an hour, not a day after the last check
+    fn at_start(last_check: Option<i64>, not_installed: bool) -> Self {
         if not_installed {
-            (Self::default(), now - FIRST_CHECK_AFTER_START)
+            Self { at_once: true, ..Self::default() }
         } else {
-            (Self::from_saved(last_check), now)
+            Self::from_saved(last_check)
         }
     }
 
     fn wait(&self, now: i64, started: i64) -> u64 {
+        if self.at_once {
+            return 0;
+        }
         seconds_until_check(now, started, self.last_check, self.last_failure)
     }
 
     /// true: the check went through, and its time is to be saved
     fn record(&mut self, went_through: bool, at: i64) -> bool {
+        self.at_once = false;
         if went_through {
             self.last_check = Some(at);
         } else {
@@ -211,11 +227,11 @@ fn remove_downloaded_installers(temp: &Path, app_name: &str) {
 /// that did not install
 pub fn restarted_after_update(app: &AppHandle) -> bool {
     let marked = crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir, now()));
-    marked || not_installed_code(std::env::args()).is_some()
+    shows_window(marked, &NotInstalled::from_args(std::env::args()))
 }
 
-fn not_installed_code(args: impl IntoIterator<Item = String>) -> Option<String> {
-    args.into_iter().find_map(|arg| arg.strip_prefix(NOT_INSTALLED_ARG).map(str::to_owned))
+fn shows_window(marked: bool, not_installed: &NotInstalled) -> bool {
+    marked || not_installed.code().is_some()
 }
 
 fn now() -> i64 {
@@ -226,17 +242,18 @@ fn now() -> i64 {
 }
 
 pub fn start(app: &AppHandle) {
-    let not_installed = not_installed_code(std::env::args());
+    let not_installed = NotInstalled::from_args(std::env::args());
+    let code = not_installed.code().map(str::to_owned);
     app.manage(Found::<Update>::default());
     app.manage(Closing::default());
-    app.manage(NotInstalled(not_installed.is_some()));
+    app.manage(not_installed);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if !enabled(&app.config().identifier) {
             log::info!("update checks are off in this build");
             return;
         }
-        if let Some(code) = &not_installed {
+        if let Some(code) = &code {
             let e = Error::other(format!("msiexec ended with code {code}"));
             crate::failed(&app, crate::telemetry::Op::UpdateInstall, "update", &e);
         }
@@ -245,9 +262,9 @@ pub fn start(app: &AppHandle) {
             tokio::time::sleep(Duration::from_secs(FIRST_CHECK_AFTER_START.unsigned_abs())).await;
             remove_downloaded_installers(&std::env::temp_dir(), &name);
         });
+        let started = now();
         let dir = crate::config::config_dir(&app);
-        let (mut schedule, started) =
-            Schedule::at_start(dir.as_deref().ok().and_then(read_last_check), now(), not_installed.is_some());
+        let mut schedule = Schedule::at_start(dir.as_deref().ok().and_then(read_last_check), code.is_some());
         loop {
             tokio::time::sleep(Duration::from_secs(schedule.wait(now(), started))).await;
             let went_through = check(&app).await;
@@ -330,7 +347,7 @@ pub async fn install(app: &AppHandle) -> Result<()> {
     let Some(update) = app.state::<Found>().get() else {
         return Err(Error::other("no update was found".into()));
     };
-    let result = if bundle_type() == Some(BundleType::Msi) {
+    let result = if installs_with_watcher(bundle_type()) {
         install_msi(app, &update).await
     } else {
         update.download_and_install(|_, _| {}, || {}).await.map_err(app_error)
@@ -341,9 +358,21 @@ pub async fn install(app: &AppHandle) -> Result<()> {
     if app.state::<Closing>().restarts_after(&result) {
         log::warn!("the installer did not start after the app got ready to close: restarting");
         crate::telemetry::save_waiting(app);
-        app.restart();
+        let mut env = app.env();
+        env.args_os = without_not_installed(env.args_os);
+        tauri::process::restart(&env);
     }
     result
+}
+
+fn installs_with_watcher(bundle: Option<BundleType>) -> bool {
+    bundle == Some(BundleType::Msi)
+}
+
+/// The exit hook has already let go of the tray and the windows, so the restart goes without them. An update that
+/// did not install before is not this one's failure
+fn without_not_installed(args: Vec<std::ffi::OsString>) -> Vec<std::ffi::OsString> {
+    args.into_iter().filter(|arg| !arg.to_string_lossy().starts_with(NOT_INSTALLED_ARG)).collect()
 }
 
 /// The plugin starts msiexec and ends the app without waiting for it, so Windows' request for administrator rights
@@ -389,7 +418,7 @@ fn not_installed_args(hidden: bool) -> String {
 fn watcher_script(installer: &Path, installer_args: &str, app: &Path, app_args: &str) -> String {
     let quoted = |text: &str| format!("'{}'", text.replace('\'', "''"));
     format!(
-        "$installer = Start-Process -FilePath {} -ArgumentList {} -Wait -PassThru\n\
+        "$installer = Start-Process -FilePath {} -ArgumentList {} -Wait -PassThru; \
          if (@({INSTALLED_CODES}) -notcontains $installer.ExitCode) {{ Start-Process -FilePath {} -ArgumentList ({} + $installer.ExitCode) }}",
         quoted(&installer.to_string_lossy()),
         quoted(installer_args),
@@ -399,10 +428,8 @@ fn watcher_script(installer: &Path, installer_args: &str, app: &Path, app_args: 
 }
 
 fn spawn_watcher(script: &str) -> Result<std::process::Child> {
-    let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
     let mut powershell = std::process::Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"));
-    powershell.args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encoded]);
+    powershell.args(["-NoProfile", "-NonInteractive", "-Command", script]);
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut powershell, CREATE_NO_WINDOW);
     Ok(powershell.spawn()?)
@@ -707,18 +734,58 @@ mod tests {
 
     #[test]
     fn a_start_after_an_update_that_did_not_install_carries_the_code_of_msiexec() {
-        assert_eq!(not_installed_code(args(&["calm.exe", "--hidden", "--update-not-installed=1602"])), Some("1602".into()));
-        assert_eq!(not_installed_code(args(&["calm.exe", "--update-not-installed="])), Some(String::new()));
-        assert_eq!(not_installed_code(args(&["calm.exe", "--hidden"])), None);
+        let not_installed = |list: &[&str]| NotInstalled::from_args(args(list));
+        assert_eq!(not_installed(&["calm.exe", "--hidden", "--update-not-installed=1602"]).code(), Some("1602"));
+        assert_eq!(not_installed(&["calm.exe", "--update-not-installed="]).code(), Some(""));
+        assert_eq!(not_installed(&["calm.exe", "--hidden"]).code(), None);
     }
 
     #[test]
-    fn after_an_update_that_did_not_install_the_check_goes_at_once() {
+    fn the_card_says_permission_only_when_the_request_for_it_was_refused() {
+        let problem = |arg: &str| NotInstalled::from_args(args(&["calm.exe", arg])).problem();
+        assert_eq!(problem("--update-not-installed=1602"), Some("declined"));
+        assert_eq!(problem("--update-not-installed=1603"), Some("failed"));
+        assert_eq!(problem("--update-not-installed="), Some("failed"));
+        assert_eq!(problem("--hidden"), None);
+    }
+
+    #[test]
+    fn the_window_shows_after_the_installer_restarted_the_app_or_an_update_did_not_install() {
+        let installed = NotInstalled::from_args(args(&["calm.exe", "--hidden"]));
+        let not_installed = NotInstalled::from_args(args(&["calm.exe", "--hidden", "--update-not-installed=1602"]));
+        assert!(shows_window(true, &installed));
+        assert!(shows_window(false, &not_installed));
+        assert!(!shows_window(false, &installed));
+    }
+
+    #[test]
+    fn only_an_msi_install_is_updated_through_the_watcher() {
+        assert!(installs_with_watcher(Some(BundleType::Msi)));
+        assert!(!installs_with_watcher(Some(BundleType::Nsis)));
+        assert!(!installs_with_watcher(None));
+    }
+
+    #[test]
+    fn a_restart_after_a_watcher_that_did_not_start_forgets_the_update_that_did_not_install() {
+        let os = |list: &[&str]| list.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();
+        assert_eq!(
+            without_not_installed(os(&["calm.exe", "--hidden", "--update-not-installed=1602"])),
+            os(&["calm.exe", "--hidden"])
+        );
+        assert_eq!(without_not_installed(os(&["calm.exe"])), os(&["calm.exe"]));
+    }
+
+    #[test]
+    fn after_an_update_that_did_not_install_the_check_goes_at_once_then_as_usual() {
         let checked_an_hour_ago = Some(START - 60 * 60);
-        let (schedule, started) = Schedule::at_start(checked_an_hour_ago, START, true);
-        assert_eq!(schedule.wait(START, started), 0);
-        let (schedule, started) = Schedule::at_start(checked_an_hour_ago, START, false);
-        assert_eq!(schedule.wait(START, started), 23 * 60 * 60);
+        let mut schedule = Schedule::at_start(checked_an_hour_ago, true);
+        assert_eq!(schedule.wait(START, START), 0);
+        schedule.record(true, START);
+        assert_eq!(schedule.wait(START, START), DAY as u64);
+        let mut failed = Schedule::at_start(checked_an_hour_ago, true);
+        failed.record(false, START);
+        assert_eq!(failed.wait(START, START), 60 * 60);
+        assert_eq!(Schedule::at_start(checked_an_hour_ago, false).wait(START, START), 23 * 60 * 60);
     }
 
     #[test]
@@ -753,7 +820,7 @@ mod tests {
         let dir = temp_dir(&format!("watcher-o'brien-{installer_code}"));
         let started = dir.join("started again.txt");
         let app_args = format!(r#"/c >"{}" echo --hidden "#, started.display());
-        let script = watcher_script(&system32("cmd.exe"), &format!("/c exit {installer_code}"), &system32("cmd.exe"), &app_args);
+        let script = watcher_script(&system32("cmd.exe"), &format!(r#"/c "exit {installer_code}""#), &system32("cmd.exe"), &app_args);
         let status = spawn_watcher(&script).unwrap().wait().unwrap();
         (started, status)
     }

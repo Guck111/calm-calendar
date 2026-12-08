@@ -24,6 +24,18 @@ fn the_nsis_uninstaller_runs_our_hook_after_removing_the_app() {
 }
 
 #[test]
+fn the_msi_reads_the_key_tauris_installers_write_the_install_folder_to() {
+    let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    let key = format!(
+        r#"Root="HKCU" Key="Software\{}\{}""#,
+        config["bundle"]["publisher"].as_str().unwrap(),
+        config["productName"].as_str().unwrap()
+    );
+    let fragment = read(&bundle_windows()["wix"]["fragmentPaths"][0]);
+    assert_eq!(fragment.matches(&key).count(), 2, "{key}");
+}
+
+#[test]
 fn the_msi_links_our_fragment_through_the_component_group_it_defines() {
     let wix = &bundle_windows()["wix"];
     let fragments = wix["fragmentPaths"].as_array().expect("fragment paths");

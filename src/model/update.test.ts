@@ -11,6 +11,7 @@ import {
   $offeredUpdate,
   $updateVersion,
   installUpdateFx,
+  type NotInstalled,
   readNotInstalledFx,
   readUpdateFx,
   updateFound,
@@ -21,7 +22,7 @@ import {
 
 vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
 
-const setup = async ({ found = null as string | null, install = async () => {}, notInstalled = false } = {}) => {
+const setup = async ({ found = null as string | null, install = async () => {}, notInstalled = null as NotInstalled } = {}) => {
   const installs: number[] = [];
   const scope = fork({
     handlers: [
@@ -107,11 +108,12 @@ describe("update card", () => {
   });
 
   it("an update started before this run that did not install says so until it is tried again", async () => {
-    expect((await setup({ found: "0.20.0" })).scope.getState($notInstalled)).toBe(false);
-    const { scope } = await setup({ found: "0.20.0", notInstalled: true });
-    expect(scope.getState($notInstalled)).toBe(true);
+    expect((await setup({ found: "0.20.0" })).scope.getState($notInstalled)).toBeNull();
+    expect((await setup({ found: "0.20.0", notInstalled: "failed" })).scope.getState($notInstalled)).toBe("failed");
+    const { scope } = await setup({ found: "0.20.0", notInstalled: "declined" });
+    expect(scope.getState($notInstalled)).toBe("declined");
     await allSettled(updateInstallClicked, { scope });
-    expect(scope.getState($notInstalled)).toBe(false);
+    expect(scope.getState($notInstalled)).toBeNull();
   });
 
   it("stays while the update installs: neither the Ctrl+K card nor a check that finds nothing takes it away", async () => {

@@ -413,7 +413,7 @@ export const bn: Dict = {
     installing: "আপডেট হচ্ছে…",
     later: "পরে",
     failed: "আপডেট করা যায়নি। পরে আবার চেষ্টা করুন।",
-    notInstalled: "আপডেট ইনস্টল হয়নি। আবার চেষ্টা করুন, আর Windows অনুমতি চাইলে অনুমতি দিন।",
+    declined: "আপডেট ইনস্টল হয়নি, কারণ Windows অনুমতি পায়নি। আবার চেষ্টা করুন এবং Windows অনুমতি চাইলে অনুমতি দিন।",
   },
   rating: {
     title: "Calm Calendar ভালো লাগছে?",

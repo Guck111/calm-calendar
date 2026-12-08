@@ -404,7 +404,7 @@ export const ja: Dict = {
     installing: "更新しています…",
     later: "後で",
     failed: "更新できませんでした。しばらくしてからもう一度お試しください。",
-    notInstalled: "更新はインストールされませんでした。もう一度お試しください。Windows から許可を求められたら許可してください。",
+    declined: "Windows の許可が得られなかったため、更新はインストールされませんでした。もう一度お試しのうえ、Windows から求められたら許可してください。",
   },
   rating: {
     title: "Calm Calendar はいかがですか？",

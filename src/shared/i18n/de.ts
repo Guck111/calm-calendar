@@ -417,7 +417,7 @@ export const de: Dict = {
     installing: "Wird aktualisiert…",
     later: "Später",
     failed: "Aktualisierung fehlgeschlagen. Versuch es später noch einmal.",
-    notInstalled: "Das Update wurde nicht installiert. Versuch es noch einmal, und wenn Windows nach einer Erlaubnis fragt, stimme zu.",
+    declined: "Das Update wurde nicht installiert, weil Windows keine Erlaubnis bekommen hat. Versuch es noch einmal und stimme zu, wenn Windows fragt.",
   },
   rating: {
     title: "Gefällt dir Calm Calendar?",

@@ -231,10 +231,10 @@ fn update_found(found: State<'_, updater::Found>) -> Option<String> {
     found.version()
 }
 
-/// The MSI update started before this run did not install: the window says so on the card
+/// The MSI update started before this run did not install: the window says so on the card, declined or failed
 #[tauri::command]
-fn update_not_installed(not_installed: State<'_, updater::NotInstalled>) -> bool {
-    not_installed.happened()
+fn update_not_installed(not_installed: State<'_, updater::NotInstalled>) -> Option<&'static str> {
+    not_installed.problem()
 }
 
 /// "Update and restart": downloads the found version and starts its installer, which reopens the app
