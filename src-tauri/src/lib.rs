@@ -506,8 +506,9 @@ pub fn run() {
         // the log plugin goes first so that errors of other plugins get into it too
         .plugin(logging::plugin())
         // a second launch (e.g. from a shortcut) doesn't create a second instance, but shows the window
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             desktop::show_main(app, None);
+            updater::started_again(app, args);
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())

@@ -107,6 +107,22 @@ describe("update card", () => {
     expect(scope.getState($installFailed)).toBe(false);
   });
 
+  it("an update that did not install while this run was open says so once the check made right after it answers", async () => {
+    let notInstalled: NotInstalled = null;
+    const scope = fork({
+      handlers: [
+        [readUpdateFx, async () => null],
+        [readNotInstalledFx, async () => notInstalled],
+        [checkNoticeFx, async () => true],
+      ],
+    });
+    await allSettled(welcomeClosed, { scope });
+    await allSettled(updateWanted, { scope });
+    notInstalled = "declined";
+    await allSettled(updateFound, { scope, params: "0.20.0" });
+    expect(scope.getState($notInstalled)).toBe("declined");
+  });
+
   it("an update started before this run that did not install says so until it is tried again", async () => {
     expect((await setup({ found: "0.20.0" })).scope.getState($notInstalled)).toBeNull();
     expect((await setup({ found: "0.20.0", notInstalled: "failed" })).scope.getState($notInstalled)).toBe("failed");

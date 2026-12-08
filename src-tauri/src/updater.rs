@@ -87,22 +87,31 @@ impl Closing {
     }
 }
 
-/// The MSI update before this start did not install: msiexec's code, which the watcher started this version with
-pub struct NotInstalled(Option<String>);
+/// The MSI update before this start did not install: msiexec's code, which the watcher started this version with.
+/// A later start hands its arguments over to this one: the person opened the app while Windows asked for the rights
+#[derive(Default)]
+pub struct NotInstalled(Mutex<Option<String>>);
 
 impl NotInstalled {
     fn from_args(args: impl IntoIterator<Item = String>) -> Self {
-        Self(args.into_iter().find_map(|arg| arg.strip_prefix(NOT_INSTALLED_ARG).map(str::to_owned)))
+        Self(Mutex::new(args.into_iter().find_map(|arg| arg.strip_prefix(NOT_INSTALLED_ARG).map(str::to_owned))))
     }
 
-    fn code(&self) -> Option<&str> {
-        self.0.as_deref()
+    fn code(&self) -> Option<String> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// false: the later start brought no update that did not install
+    fn take_over(&self, later: NotInstalled) -> bool {
+        let Some(code) = later.code() else { return false };
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(code);
+        true
     }
 
     /// What the statistics count: nothing when the person refused Windows' request, like a cancel of their own anywhere
     /// else. msiexec's code is a Windows error code and is counted as one
     fn failure(&self) -> Option<Error> {
-        let code = self.code().filter(|code| *code != DECLINED_CODE)?;
+        let code = self.code().filter(|code| code != DECLINED_CODE)?;
         Some(match code.parse() {
             Ok(code) => std::io::Error::from_raw_os_error(code).into(),
             Err(_) => Error::other(format!("msiexec ended with code {code}")),
@@ -256,8 +265,9 @@ fn now() -> i64 {
 
 pub fn start(app: &AppHandle) {
     let not_installed = NotInstalled::from_args(std::env::args());
-    let code = not_installed.code().map(str::to_owned);
+    let code = not_installed.code();
     app.manage(Found::<Update>::default());
+    app.manage(CheckNow::default());
     app.manage(Closing::default());
     app.manage(not_installed);
     let app = app.clone();
@@ -278,8 +288,9 @@ pub fn start(app: &AppHandle) {
         let started = now();
         let dir = crate::config::config_dir(&app);
         let mut schedule = Schedule::at_start(dir.as_deref().ok().and_then(read_last_check), code.is_some());
+        let check_now = app.state::<CheckNow>();
         loop {
-            tokio::time::sleep(Duration::from_secs(schedule.wait(now(), started))).await;
+            crate::telemetry::wait_or_woken(Duration::from_secs(schedule.wait(now(), started)), &check_now.0).await;
             let went_through = check(&app).await;
             let at = now();
             if schedule.record(went_through, at)
@@ -290,6 +301,33 @@ pub fn start(app: &AppHandle) {
             }
         }
     });
+}
+
+/// Asked by a later start that brought an update that did not install: the check goes at once
+#[derive(Default)]
+pub struct CheckNow(tokio::sync::Notify);
+
+/// A start while this one runs hands its arguments over and ends. One started by the watcher of an MSI update that
+/// did not install brings msiexec's code, kept as at a start of its own
+pub fn started_again(app: &AppHandle, args: Vec<String>) {
+    if let (Some(running), Some(check_now)) = (app.try_state::<NotInstalled>(), app.try_state::<CheckNow>()) {
+        hand_over(&running, NotInstalled::from_args(args), app, &check_now.0, enabled(&app.config().identifier));
+    }
+}
+
+fn hand_over(
+    running: &NotInstalled,
+    later: NotInstalled,
+    host: &impl crate::telemetry::Host,
+    check_now: &tokio::sync::Notify,
+    checks: bool,
+) {
+    if !running.take_over(later) || !checks {
+        return;
+    }
+    log::warn!("an update was not installed while the app ran: msiexec ended with code {}", running.code().unwrap_or_default());
+    count_not_installed(host, running);
+    check_now.notify_one();
 }
 
 fn count_not_installed(host: &impl crate::telemetry::Host, not_installed: &NotInstalled) {
@@ -764,8 +802,8 @@ mod tests {
     #[test]
     fn a_start_after_an_update_that_did_not_install_carries_the_code_of_msiexec() {
         let not_installed = |list: &[&str]| NotInstalled::from_args(args(list));
-        assert_eq!(not_installed(&["calm.exe", "--hidden", "--update-not-installed=1602"]).code(), Some("1602"));
-        assert_eq!(not_installed(&["calm.exe", "--update-not-installed="]).code(), Some(""));
+        assert_eq!(not_installed(&["calm.exe", "--hidden", "--update-not-installed=1602"]).code().as_deref(), Some("1602"));
+        assert_eq!(not_installed(&["calm.exe", "--update-not-installed="]).code().as_deref(), Some(""));
         assert_eq!(not_installed(&["calm.exe", "--hidden"]).code(), None);
     }
 
@@ -799,6 +837,34 @@ mod tests {
         assert_eq!(counted_after("--update-not-installed=1625"), [("update_install".into(), "os_1625".into())]);
         assert_eq!(counted_after("--update-not-installed=1612"), [("update_install".into(), "os_other".into())]);
         assert_eq!(counted_after("--update-not-installed="), [("update_install".into(), "none".into())]);
+    }
+
+    #[test]
+    fn a_later_start_hands_over_an_update_that_did_not_install_while_this_one_ran() {
+        let running = NotInstalled::default();
+        assert!(!running.take_over(NotInstalled::from_args(args(&["calm.exe"]))));
+        assert_eq!(running.problem(), None);
+        assert!(running.take_over(NotInstalled::from_args(args(&["calm.exe", "--hidden", "--update-not-installed=1602"]))));
+        assert_eq!(running.problem(), Some("declined"));
+        assert!(!running.take_over(NotInstalled::from_args(args(&["calm.exe"]))));
+        assert_eq!(running.problem(), Some("declined"));
+    }
+
+    async fn handed_over(arg: &str, checks: bool) -> (Vec<String>, bool) {
+        let app = crate::telemetry::FakeApp::new(&format!("handed-over{arg}{checks}"));
+        let (running, check_now) = (NotInstalled::default(), tokio::sync::Notify::new());
+        hand_over(&running, NotInstalled::from_args(args(&["calm.exe", arg])), &app, &check_now, checks);
+        app.work();
+        let asked = tokio::time::timeout(Duration::from_millis(50), check_now.notified()).await.is_ok();
+        (app.queued_props().into_iter().map(|props| props["cause"].clone()).collect(), asked)
+    }
+
+    #[tokio::test]
+    async fn an_update_that_did_not_install_while_this_run_was_open_is_counted_and_checked_for_at_once() {
+        assert_eq!(handed_over("--update-not-installed=1603", true).await, (vec!["os_1603".to_owned()], true));
+        assert_eq!(handed_over("--update-not-installed=1602", true).await, (vec![], true));
+        assert_eq!(handed_over("--hidden", true).await, (vec![], false));
+        assert_eq!(handed_over("--update-not-installed=1603", false).await, (vec![], false));
     }
 
     #[test]

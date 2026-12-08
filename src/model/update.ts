@@ -51,6 +51,8 @@ export const $installFailed = createStore(false).on(installUpdateFx.fail, () => 
 export const $notInstalled = createStore<NotInstalled>(null).on(readNotInstalledFx.doneData, (_, notInstalled) => notInstalled).reset(installUpdateFx);
 
 sample({ clock: updateWanted, target: [readUpdateFx, readNotInstalledFx] });
+// an MSI update that did not install while this run was open: Rust checks at once and then sends what it found
+sample({ clock: updateFound, target: readNotInstalledFx });
 sample({ clock: updateLater, source: $updateVersion, target: $laterVersion });
 sample({ clock: updateInstallClicked, target: installUpdateFx });
 
