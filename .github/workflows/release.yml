@@ -78,13 +78,22 @@ jobs:
           $missing = $env:INSTALLERS -split "`n" | Where-Object { $_ -and -not (Test-Path $_) }
           if ($missing) { throw "not built: $($missing -join ', ')" }
 
-      # every run checks the signatures as the installed apps would and makes latest.json: a secret made with another key
-      # fails here, in a run without a tag, before any release does. A tag makes latest.json again with the release notes
-      - name: Check the updater signatures
+      # release notes are this version's section of CHANGELOG.md; without it we don't publish the release.
+      # latest.json is what the installed GitHub builds ask for once a day: the version, its notes and the signed installer
+      # of each kind. Every run checks the signatures as the installed apps would (made by the key in tauri.conf.json,
+      # naming the version): a secret made with another key fails here, in a run without a tag, before any release does.
+      # A run without a tag gets notes that say so, and its artifact holds the latest.json a tag would publish
+      - name: Release notes and latest.json
         shell: bash
         run: |
-          echo "A run without a tag: no release notes" > check-notes.md
-          node scripts/updater-manifest.mjs "$(node -p "require('./src-tauri/tauri.conf.json').version")" check-notes.md > latest.json
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="$GITHUB_REF_NAME"
+            node scripts/release-notes.mjs "$version" > release-notes.md
+          else
+            version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+            echo "A run without a tag: no release notes" > release-notes.md
+          fi
+          node scripts/updater-manifest.mjs "$version" release-notes.md > latest.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -101,17 +110,6 @@ jobs:
           name: calm-calendar-sourcemaps
           path: calm-calendar-sourcemaps-*.zip
           if-no-files-found: error
-
-      # release notes are this version's section of CHANGELOG.md; without it we don't publish the release
-      - if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: node scripts/release-notes.mjs "${{ github.ref_name }}" > release-notes.md
-
-      # what the installed GitHub builds ask for once a day: the version, its notes and the signed installer of each kind;
-      # fails when a signature is not one the installed apps accept (made by the key in tauri.conf.json, naming the version)
-      - if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: node scripts/updater-manifest.mjs "${{ github.ref_name }}" release-notes.md > latest.json
 
       # for a tag, create a GitHub release with the installers and the source maps of that version
       - if: startsWith(github.ref, 'refs/tags/v')

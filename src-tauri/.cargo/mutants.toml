@@ -22,7 +22,7 @@ exclude_re = [
   # the Windows media player, the "Open file" dialog and the quiet state Windows reports
   '^src/sound\.rs:.*(replace|in) (device::.*|<impl Playing for .*>::stop|Player::stop|play_own|reminder_fired|windows_quiet|preview|pick_file)( |$)',
   # the Run key and the StartupTask of Windows
-  '^src/autostart\.rs:.*(replace|in) (setup|is_enabled|set_enabled|failed|is_packaged|launched_at_startup|packaged::(off_ui_thread|task|is_on|answer|is_packaged|is_enabled|set_enabled|launched_at_startup))( |$)',
+  '^src/autostart\.rs:.*(replace|in) (setup|set_enabled|failed|launched_at_startup|<impl Way for (StartupTask|RunKey)>::(is_on|turn)|run_key::registered|packaged::(off_ui_thread|task|is_on|answer|is_enabled|set_enabled|launched_at_startup))( |$)',
   '^src/store\.rs:.*(replace|in) (is_store_build|request_rating|dialog::.*)( |$)',
   '^src/telemetry/mod\.rs:.*(replace|in) (now_ms|os_version|work|panicked|setup|flush|<impl Host for AppHandle>::.*)( |$)',
   '^src/telemetry/sender\.rs:.*(replace|in) (stats_key|build_sends|deliver)( |$)',
@@ -30,7 +30,7 @@ exclude_re = [
   '^src/clipboard\.rs:.*(replace|in) (copy_privately|open|empty|id|put)( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
   # GitHub's latest.json, the installer and the main window: what the updater plugin does with the running app
-  '^src/updater\.rs:.*(replace|in) (Found::version|now|start|updater|prepare_exit|save_windows|check|install|install_msi|restarted_after_update|started_again)( |$)',
+  '^src/updater\.rs:.*(replace|in) (Found::version|now|start|updater|prepare_exit|save_windows|install|install_msi|restarted_after_update|started_again)( |$)',
   # a test build is a debug build, so only the answer "off" can be seen in a test
   '^src/updater\.rs:.*replace enabled -> bool with false$',
 ]

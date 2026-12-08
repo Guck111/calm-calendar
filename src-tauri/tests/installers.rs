@@ -1,5 +1,6 @@
 //! The installers are built with our additions to Tauri's templates: the files the configuration names exist and
-//! define what the templates pick up. What they do is checked on built installers, see docs/features.md.
+//! define what the templates pick up. What they do is checked on built installers by the installers workflow
+//! (scripts/installer-checks.ps1), see docs/features.md.
 
 use std::path::{Path, PathBuf};
 
@@ -56,4 +57,33 @@ fn the_msi_links_our_fragment_through_the_component_group_it_defines() {
         let defined = format!("<ComponentGroup Id=\"{}\"", group.as_str().unwrap());
         assert!(read(fragment).contains(&defined), "{defined}");
     }
+}
+
+/// The workflow builds and checks the installers only for a pull request that changes what they are made of: our
+/// additions where the configuration names them, the configurations, and the Tauri CLI with its templates
+#[test]
+fn the_installers_are_checked_when_a_pull_request_changes_what_they_are_made_of() {
+    let workflow = include_str!("../../.github/workflows/installers.yml");
+    let filter = workflow
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("installers='")?.strip_suffix('\''))
+        .expect("the filter of changed files");
+    let changes = regex::Regex::new(filter).unwrap();
+    let windows = bundle_windows();
+    let ours = [&windows["nsis"]["installerHooks"], &windows["wix"]["fragmentPaths"][0]]
+        .map(|path| format!("src-tauri/{}", path.as_str().unwrap()));
+    let made_of = [
+        "src-tauri/tauri.conf.json",
+        "src-tauri/tauri.release.conf.json",
+        "package-lock.json",
+        "scripts/installer-checks.ps1",
+        ".github/workflows/installers.yml",
+    ];
+    for path in ours.iter().map(String::as_str).chain(made_of) {
+        assert!(changes.is_match(path), "{path}");
+    }
+    assert!(!changes.is_match("src-tauri/src/updater.rs"));
+
+    assert!(workflow.contains("./scripts/installer-checks.ps1"));
+    assert!(manifest_dir().join("../scripts/installer-checks.ps1").is_file());
 }

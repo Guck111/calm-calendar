@@ -1,9 +1,9 @@
 // latest.json for the updater of the GitHub installer builds (src-tauri/src/updater.rs)
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { manifestFor, readBundles } from "./updater-manifest.mjs";
+import { MANIFEST, manifestFor, REPOSITORY, readBundles } from "./updater-manifest.mjs";
 
 const RELEASE = "https://github.com/Guck111/calm-calendar/releases/download/v0.20.0";
 
@@ -35,6 +35,22 @@ describe("updater manifest", () => {
 
   it("an install of unknown kind gets the per-user installer, which needs no administrator", () => {
     expect(manifest.platforms["windows-x86_64"]).toEqual(manifest.platforms["windows-x86_64-nsis"]);
+  });
+});
+
+describe("where the installed apps look for the manifest", () => {
+  const root = new URL("../", import.meta.url);
+  const workflow = readFileSync(new URL(".github/workflows/release.yml", root), "utf8");
+
+  it("the app asks for the manifest of the latest release of the repository the installers link to", () => {
+    const config = JSON.parse(readFileSync(new URL("src-tauri/tauri.conf.json", root), "utf8"));
+    expect(config.plugins.updater.endpoints).toEqual([`${REPOSITORY}/releases/latest/download/${MANIFEST}`]);
+  });
+
+  it("the release workflow writes the manifest under that name and attaches it to the release", () => {
+    expect(workflow).toContain(`node scripts/updater-manifest.mjs "$version" release-notes.md > ${MANIFEST}`);
+    const attached = workflow.slice(workflow.indexOf("softprops/action-gh-release")).split("\n");
+    expect(attached.map((line) => line.trim())).toContain(MANIFEST);
   });
 });
 

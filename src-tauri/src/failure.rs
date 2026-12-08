@@ -13,6 +13,12 @@ pub(crate) fn counted(app: &impl telemetry::Host, op: telemetry::Op, e: &Error) 
     telemetry::record(app, telemetry::Fact::Failed(op, e));
 }
 
+/// A failed operation right before the app ends: counted and saved before this returns
+pub(crate) fn failed_before_exit(app: &impl telemetry::Host, op: telemetry::Op, what: &str, e: &Error) {
+    logging::command_failed(what, e);
+    telemetry::record_before_exit(app, telemetry::Fact::Failed(op, e));
+}
+
 /// The result as it was, with a failure logged and counted
 pub(crate) fn checked<T>(app: &impl telemetry::Host, op: telemetry::Op, what: &str, result: Result<T>) -> Result<T> {
     if let Err(e) = &result {
@@ -48,5 +54,19 @@ mod tests {
         counted(&app, telemetry::Op::DriveUpload, &Error::Timeout);
         app.work();
         assert_eq!(app.queued(), ["error"]);
+    }
+
+    #[test]
+    fn a_failure_right_before_the_app_ends_is_saved_without_waiting_for_the_worker() {
+        let app = FakeApp::new("before-exit");
+        failed_before_exit(&app, telemetry::Op::UpdateInstall, "update", &Error::other("no installer".into()));
+        assert_eq!(app.saved(), ["error"]);
+    }
+
+    #[test]
+    fn a_failure_right_before_the_app_ends_counts_nothing_in_a_build_that_never_sends() {
+        let app = FakeApp::development("before-exit-development");
+        failed_before_exit(&app, telemetry::Op::UpdateInstall, "update", &Error::other("no installer".into()));
+        assert_eq!(app.saved(), Vec::<String>::new());
     }
 }
