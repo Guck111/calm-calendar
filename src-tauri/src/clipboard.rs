@@ -2,7 +2,7 @@ use std::ptr::{copy_nonoverlapping, null_mut};
 use std::thread::sleep;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::GlobalFree;
-use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
+use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
 use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 
@@ -20,7 +20,39 @@ fn private_entries(text: &str) -> Vec<(Format, Vec<u8>)> {
     std::iter::once((Format::Text, text)).chain(KEEP_OUT_OF_HISTORY.map(|name| (Format::Named(name), no.clone()))).collect()
 }
 
-pub fn copy_privately(text: &str) -> bool {
+const TRIES: usize = 10;
+
+/// The link on the clipboard, as the clipboard was right after it was copied. Dropped, it takes the link off
+/// again, unless something else was copied since
+pub struct Copied(u32);
+
+impl Drop for Copied {
+    fn drop(&mut self) {
+        let sequence = self.0;
+        // another app may hold the clipboard: its wait holds up no one
+        std::thread::spawn(move || take_off(sequence));
+    }
+}
+
+pub fn copy_link(text: &str) -> Option<Copied> {
+    copy_privately(text).then(|| Copied(sequence()))
+}
+
+fn sequence() -> u32 {
+    unsafe { GetClipboardSequenceNumber() }
+}
+
+/// Empties the clipboard if nothing changed it since `copied`
+fn take_off(copied: u32) -> bool {
+    if sequence() != copied || !open() {
+        return false;
+    }
+    let taken = sequence() == copied && empty();
+    unsafe { CloseClipboard() };
+    taken
+}
+
+fn copy_privately(text: &str) -> bool {
     if !open() {
         return false;
     }
@@ -43,9 +75,16 @@ fn empty() -> bool {
 }
 
 fn open() -> bool {
-    (0..10).any(|_| unsafe { OpenClipboard(null_mut()) } != 0 || {
-        sleep(Duration::from_millis(20));
-        false
+    retried(|| unsafe { OpenClipboard(null_mut()) } != 0, || sleep(Duration::from_millis(20)))
+}
+
+/// A pause between the tries, none after the last one
+fn retried(mut attempt: impl FnMut() -> bool, mut pause: impl FnMut()) -> bool {
+    (0..TRIES).any(|n| {
+        if n > 0 {
+            pause();
+        }
+        attempt()
     })
 }
 
@@ -196,6 +235,40 @@ mod tests {
         assert_eq!(filled(false, None), (false, vec!["empty".to_owned(), "empty".to_owned()]));
     }
 
+    /// How many tries and pauses it takes when the try given by `works_at` works (counting from 1)
+    fn tries(works_at: Option<usize>) -> (bool, Vec<&'static str>) {
+        let steps = std::cell::RefCell::new(Vec::new());
+        let mut tried = 0;
+        let opened = retried(
+            || {
+                tried += 1;
+                steps.borrow_mut().push("try");
+                Some(tried) == works_at
+            },
+            || steps.borrow_mut().push("pause"),
+        );
+        (opened, steps.into_inner())
+    }
+
+    #[test]
+    fn a_clipboard_free_at_once_is_opened_without_a_pause() {
+        assert_eq!(tries(Some(1)), (true, vec!["try"]));
+    }
+
+    #[test]
+    fn a_busy_clipboard_is_tried_again_after_a_pause() {
+        assert_eq!(tries(Some(3)), (true, vec!["try", "pause", "try", "pause", "try"]));
+    }
+
+    #[test]
+    fn a_clipboard_busy_for_every_try_is_given_up_on_without_a_pause_after_the_last() {
+        let (opened, steps) = tries(None);
+        assert!(!opened);
+        assert_eq!(steps.iter().filter(|&&step| step == "try").count(), TRIES);
+        assert_eq!(steps.iter().filter(|&&step| step == "pause").count(), TRIES - 1);
+        assert_eq!(steps.last(), Some(&"try"));
+    }
+
     #[test]
     #[ignore = "opens the system clipboard"]
     fn a_clipboard_another_app_keeps_open_is_given_up_on_after_a_few_tries() {
@@ -237,6 +310,30 @@ mod tests {
         });
         assert!(!written);
         assert_eq!(found, [None]);
+    }
+
+    #[test]
+    #[ignore = "replaces the text on the system clipboard"]
+    fn the_link_of_a_sign_in_that_ended_is_taken_off_the_clipboard() {
+        let (taken, found) = keeping_the_text_on_the_clipboard(|| {
+            assert!(copy_privately("https://accounts.google.com/?state=s"));
+            (take_off(sequence()), clipboard(&[u32::from(CF_UNICODETEXT)]))
+        });
+        assert!(taken);
+        assert_eq!(found, [None]);
+    }
+
+    #[test]
+    #[ignore = "replaces the text on the system clipboard"]
+    fn what_was_copied_after_the_link_stays_on_the_clipboard() {
+        let (taken, found) = keeping_the_text_on_the_clipboard(|| {
+            assert!(copy_privately("https://accounts.google.com/?state=s"));
+            let copied = sequence();
+            assert!(copy_privately("copied since"));
+            (take_off(copied), clipboard(&[u32::from(CF_UNICODETEXT)]))
+        });
+        assert!(!taken);
+        assert_eq!(found, [Some(utf16("copied since"))]);
     }
 
     #[test]

@@ -27,7 +27,7 @@ exclude_re = [
   '^src/telemetry/mod\.rs:.*(replace|in) (now_ms|os_version|work|panicked|setup|flush|<impl Host for AppHandle>::.*)( |$)',
   '^src/telemetry/sender\.rs:.*(replace|in) (stats_key|build_sends|deliver)( |$)',
   # the Windows clipboard
-  '^src/clipboard\.rs:.*(replace|in) (copy_privately|open|empty|id|put)( |$)',
+  '^src/clipboard\.rs:.*(replace|in) (copy_privately|copy_link|sequence|take_off|<impl Drop for Copied>::drop|open|empty|id|put)( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
   # GitHub's latest.json, the installer and the main window: what the updater plugin does with the running app
   '^src/updater\.rs:.*(replace|in) (Found::version|now|start|updater|prepare_exit|save_windows|install|install_found|install_msi|restarted_after_update|started_again)( |$)',
