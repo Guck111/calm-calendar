@@ -118,15 +118,40 @@ fn a_failure_is_queued_once_with_its_operation_and_a_repeat_raises_its_count() {
 #[test]
 fn a_count_raised_just_before_the_app_quits_is_written_when_it_quits() {
     let app = FakeApp::new("quit");
-    save_waiting(&app);
+    save_within(&app, Duration::ZERO);
     assert!(!app.dir().join("telemetry.json").exists());
     record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
     app.work();
     record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
     app.work();
     assert_eq!(saved_state(&app).batch()[0].props["count"], "1");
-    save_waiting(&app);
+    save_within(&app, Duration::ZERO);
     assert_eq!(saved_state(&app).batch()[0].props["count"], "2");
+}
+
+#[test]
+fn quitting_waits_for_the_worker_to_take_what_was_posted_before() {
+    let app = FakeApp::new("quit-posted");
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    let worker = app.clone();
+    let working = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        worker.work();
+    });
+    save_waiting(&app);
+    assert_eq!(app.saved(), ["error"]);
+    working.join().unwrap();
+}
+
+#[test]
+fn quitting_waits_for_a_worker_that_does_not_answer_only_so_long() {
+    let app = FakeApp::new("quit-stuck");
+    record(&app, Fact::Failed(Op::SettingsSave, &Error::Timeout));
+    let started = std::time::Instant::now();
+    save_within(&app, Duration::from_millis(200));
+    assert!(started.elapsed() >= Duration::from_millis(200));
+    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(app.saved().is_empty());
 }
 
 fn send_answered(app: &FakeApp, answer: fn() -> Option<Outcome>, on_the_way: impl FnMut()) -> (bool, usize) {

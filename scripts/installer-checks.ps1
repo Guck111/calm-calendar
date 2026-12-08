@@ -131,8 +131,11 @@ function Install-Both {
     Assert-MsiIn $programFilesDir
 }
 
-function Set-Autostart([string]$Dir) {
-    Set-Value $runKey $product "`"$(Join-Path $Dir $binary)`" --hidden"
+# 0.19.1 and earlier wrote the path without quotes
+function Set-Autostart([string]$Dir, [switch]$Unquoted) {
+    $path = Join-Path $Dir $binary
+    if (-not $Unquoted) { $path = "`"$path`"" }
+    Set-Value $runKey $product "$path --hidden"
 }
 
 function Add-Settings {
@@ -205,10 +208,19 @@ Test-Case '(d) an .exe uninstall with /DELETEAPPDATA and no .msi copy deletes th
     Assert-That "HKCU\$manufacturerKey is gone" (-not (Test-Key $manufacturerKey))
 }
 
+Test-Case '(d) an .exe uninstall with /DELETEAPPDATA deletes the settings when the .msi copy of InstallDir is gone' {
+    Install-Nsis
+    Set-Value $productKey 'InstallDir' "$programFilesDir\"
+    Add-Settings
+    Uninstall-Nsis '/DELETEAPPDATA'
+    Assert-Settings -Kept $false
+    Assert-That "HKCU\$manufacturerKey is gone" (-not (Test-Key $manufacturerKey))
+}
+
 foreach ($flags in '', '/DELETEAPPDATA') {
     Test-Case "(d) an .exe uninstall with flags '$flags' leaves the .msi copy its autostart, settings and InstallDir" {
         Install-Both
-        Set-Autostart $programFilesDir
+        Set-Autostart $programFilesDir -Unquoted:($flags -eq '')
         $autostart = Get-Value $runKey $product
         Add-Settings
         Uninstall-Nsis $flags
@@ -219,11 +231,13 @@ foreach ($flags in '', '/DELETEAPPDATA') {
     }
 }
 
-Test-Case '(d) an .exe uninstall removes an autostart of its own copy, with the .msi copy installed' {
-    Install-Both
-    Set-Autostart $nsisDir.ToUpperInvariant()
-    Uninstall-Nsis
-    Assert-That 'the autostart of the .exe copy is removed' ($null -eq (Get-Value $runKey $product)) (Get-Value $runKey $product)
+foreach ($unquoted in $false, $true) {
+    Test-Case "(d) an .exe uninstall removes an autostart of its own copy, with the .msi copy installed (unquoted: $unquoted)" {
+        Install-Both
+        Set-Autostart $nsisDir.ToUpperInvariant() -Unquoted:$unquoted
+        Uninstall-Nsis
+        Assert-That 'the autostart of the .exe copy is removed' ($null -eq (Get-Value $runKey $product)) (Get-Value $runKey $product)
+    }
 }
 
 Write-Host '-- cleaning up'

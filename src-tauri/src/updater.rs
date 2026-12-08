@@ -638,15 +638,17 @@ fn not_installed_args(hidden: bool, version: &str) -> String {
     format!("{hidden}{NOT_INSTALLED_ARG}{version}:")
 }
 
-/// Removes the downloaded installer once msiexec ends, then starts the old version again with msiexec's code unless
-/// the install went through: 0, or 3010 and 1641 when msiexec asks for a restart of Windows or starts one. The paths
-/// come as environment variables, never inside PowerShell's quotes: a name like O’Brien holds a quote PowerShell also
-/// reads as its own
+/// Once msiexec ends, starts the old version again with msiexec's code unless the install went through: 0, or 3010
+/// and 1641 when msiexec asks for a restart of Windows or starts one. Then removes the downloaded installer, trying
+/// for a minute: Windows Installer may still hold it for a while. The paths come as environment variables, never
+/// inside PowerShell's quotes: a name like O’Brien holds a quote PowerShell also reads as its own
 const WATCHER_SCRIPT: &str = "$installer = Start-Process -FilePath $env:CALM_CALENDAR_INSTALLER \
     -ArgumentList $env:CALM_CALENDAR_INSTALLER_ARGS -Wait -PassThru; \
-    Remove-Item -LiteralPath $env:CALM_CALENDAR_DOWNLOAD -Recurse -Force -ErrorAction SilentlyContinue; \
     if (@(0, 1641, 3010) -notcontains $installer.ExitCode) \
-    { Start-Process -FilePath $env:CALM_CALENDAR_APP -ArgumentList ($env:CALM_CALENDAR_APP_ARGS + $installer.ExitCode) }";
+    { Start-Process -FilePath $env:CALM_CALENDAR_APP -ArgumentList ($env:CALM_CALENDAR_APP_ARGS + $installer.ExitCode) }; \
+    for ($try = 0; $try -lt 60; $try++) \
+    { Remove-Item -LiteralPath $env:CALM_CALENDAR_DOWNLOAD -Recurse -Force -ErrorAction SilentlyContinue; \
+    if (-not (Test-Path -LiteralPath $env:CALM_CALENDAR_DOWNLOAD)) { break }; Start-Sleep -Seconds 1 }";
 
 /// download: the folder of the downloaded installer
 fn spawn_watcher(installer: &Path, installer_args: &str, download: &Path, app: &Path, app_args: &str) -> Result<std::process::Child> {
@@ -1224,7 +1226,9 @@ mod tests {
     fn read_soon(file: &Path) -> Option<String> {
         let until = std::time::Instant::now() + Duration::from_secs(10);
         while std::time::Instant::now() < until {
-            if let Ok(text) = std::fs::read_to_string(file) {
+            if let Ok(text) = std::fs::read_to_string(file)
+                && !text.trim().is_empty()
+            {
                 return Some(text.trim().to_owned());
             }
             std::thread::sleep(Duration::from_millis(100));
@@ -1254,6 +1258,23 @@ mod tests {
             assert!(!dir.join("started again.txt").exists(), "{code}");
             assert!(!download_left(&dir), "{code}");
         }
+    }
+
+    /// Windows Installer may hold the MSI for a while after msiexec has ended
+    #[cfg(windows)]
+    #[test]
+    fn an_msi_still_held_after_msiexec_ended_is_removed_once_let_go_and_the_old_version_starts_without_waiting() {
+        let dir = temp_dir("watcher-held");
+        let msi = write_installer(&dir, "Calm Calendar", "0.20.0", b"msi").unwrap();
+        let held = std::os::windows::fs::OpenOptionsExt::share_mode(std::fs::File::options().read(true), 0).open(&msi).unwrap();
+        let app_args = format!(r#"/c >"{}" echo "#, dir.join("started again.txt").display());
+        let mut watcher = spawn_watcher(&system32("cmd.exe"), "/c exit 1603", msi.parent().unwrap(), &system32("cmd.exe"), &app_args).unwrap();
+        assert_eq!(read_soon(&dir.join("started again.txt")).as_deref(), Some("1603"));
+        std::thread::sleep(Duration::from_secs(2));
+        assert!(download_left(&dir));
+        drop(held);
+        assert!(watcher.wait().unwrap().success());
+        assert!(!download_left(&dir));
     }
 
     #[tokio::test]
