@@ -198,7 +198,9 @@ export const fr: Dict = {
   },
   calendarAccess: {
     title: "Pas d’accès à l’agenda",
-    text: "Sans les deux autorisations de l’agenda, vos événements ne peuvent être ni affichés ni modifiés. Cochez les deux cases de l’agenda sur la page Google.",
+    text: "Pour afficher et modifier vos événements, l’application doit accéder à la liste des agendas et aux événements. Sur la page Google, cochez ces deux cases (les autres sont facultatives, «\u00a0Tout sélectionner\u00a0» convient aussi)\u00a0:",
+    calendarList: "«\u00a0Consulter la liste des agendas Google auxquels vous êtes abonné\u00a0»",
+    events: "«\u00a0Afficher et modifier les événements de tous vos agendas\u00a0»",
     retry: "Réessayer",
   },
   tasks: {

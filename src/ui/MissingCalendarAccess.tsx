@@ -12,8 +12,8 @@ export const PanelHidden = createContext(false);
 /** Google sign-in came back without the calendar permissions: shows which boxes to tick and signs in again.
  *  The first time it is on screen after a failed sign-in it scrolls into view, as it may appear below the edge of the
  *  side panel, and takes the focus when the keyboard has lost it: it replaces the button the keyboard was on.
- *  Inside a hidden side panel (PanelHidden) it waits until the panel shows. The picture is a scheme, not
- *  Google's page: it holds no text and survives Google's redesigns */
+ *  Inside a hidden side panel (PanelHidden) it waits until the panel shows. The two ticked rows quote Google's labels
+ *  of the required permissions; the text above also says what they are for, in case Google rewords them */
 export const MissingCalendarAccess = () => {
   const hidden = useContext(PanelHidden);
   const [retry, close, focused, wasFocused] = useUnit([
@@ -44,17 +44,17 @@ export const MissingCalendarAccess = () => {
         </Button>
       </div>
       <p className={s.text}>{t.calendarAccess.text}</p>
-      <div className={s.scheme} aria-hidden>
-        {[0, 1].map((row) => (
-          <div key={row} className={s.row}>
+      <ul className={s.scheme}>
+        {[t.calendarAccess.calendarList, t.calendarAccess.events].map((label) => (
+          <li key={label} className={s.row}>
             <CalendarDays size={14} />
-            <span className={s.line} />
+            <span className={s.label}>{label}</span>
             <span className={s.tick}>
               <Check size={10} />
             </span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
       <Button ref={retryButton} variant="primary" onClick={() => retry()}>
         {t.calendarAccess.retry}
       </Button>

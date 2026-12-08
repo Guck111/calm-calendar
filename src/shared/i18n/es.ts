@@ -198,7 +198,9 @@ export const es: Dict = {
   },
   calendarAccess: {
     title: "Sin acceso al calendario",
-    text: "Sin los dos permisos del calendario no se pueden mostrar ni cambiar tus eventos. Marca las dos casillas del calendario en la página de Google.",
+    text: "Para mostrar y cambiar tus eventos, la app necesita acceso a la lista de calendarios y a los eventos. En la página de Google, marca estas dos casillas (las demás son opcionales; también vale «Seleccionar todo»):",
+    calendarList: "«Ver la lista de los calendarios de Google a los que te has suscrito»",
+    events: "«Ver y editar eventos de todos tus calendarios»",
     retry: "Volver a intentarlo",
   },
   tasks: {

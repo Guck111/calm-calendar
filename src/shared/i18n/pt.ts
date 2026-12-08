@@ -204,7 +204,9 @@ export const pt: Dict = {
   },
   calendarAccess: {
     title: "Sem acesso à agenda",
-    text: "Sem as duas permissões da agenda, não é possível mostrar nem alterar seus eventos. Marque as duas caixas da agenda na página do Google.",
+    text: "Para mostrar e alterar seus eventos, o app precisa de acesso à lista de agendas e aos eventos. Na página do Google, marque estas duas caixas (as outras são opcionais, “Selecionar tudo” também serve):",
+    calendarList: "“Ver a lista de agendas do Google em que você se inscreveu”",
+    events: "“Ver e editar eventos em todas as suas agendas”",
     retry: "Tentar de novo",
   },
   tasks: {

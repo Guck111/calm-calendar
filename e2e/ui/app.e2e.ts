@@ -178,6 +178,7 @@ test.describe("calendar access not ticked", () => {
     await aside.getByRole("button", { name: t.accounts.add }).click();
     const screen = aside.getByRole("region", { name: t.calendarAccess.title });
     await expect(screen).toContainText(t.calendarAccess.text);
+    await expect(screen.getByRole("listitem")).toHaveText([t.calendarAccess.calendarList, t.calendarAccess.events]);
     await expect(aside.getByText(t.errors.missingScope)).toHaveCount(0);
     // the panel is taller than the window: the screen scrolls into view down to its button
     await expect(screen.getByRole("button", { name: t.calendarAccess.retry })).toBeInViewport({ ratio: 1 });
