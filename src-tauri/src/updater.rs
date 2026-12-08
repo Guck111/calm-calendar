@@ -475,8 +475,7 @@ fn built<R: Runtime>(app: &AppHandle<R>, endpoints: Option<Vec<url::Url>>, befor
 
 fn prepare_exit(app: &AppHandle) {
     app.state::<Closing>().let_go(app, || {
-        crate::telemetry::save_waiting(app);
-        app.state::<crate::oauth::Auth>().take_off_copied_link();
+        crate::exit::prepare(app, &app.state::<crate::oauth::Auth>());
         if let Err(e) = crate::config::config_dir(app).and_then(|dir| mark_restart(&dir, now())) {
             log::warn!("the window will not show after the update: {e}");
         }

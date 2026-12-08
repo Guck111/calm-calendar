@@ -1,0 +1,48 @@
+use crate::oauth::Auth;
+use crate::telemetry;
+
+/// The app quits, by Exit or by the installer of an update: the copied sign-in link, which carries the email, leaves
+/// the clipboard before the wait for the statistics, as Windows may end the process during that wait
+pub(crate) fn prepare(host: &impl telemetry::Host, auth: &Auth) {
+    auth.take_off_copied_link();
+    telemetry::save_waiting(host);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::oauth::CopiedLink;
+    use crate::telemetry::FakeApp;
+    use std::sync::{Arc, Mutex};
+
+    struct Copied {
+        app: FakeApp,
+        saved_when_taken_off: Arc<Mutex<Option<Vec<String>>>>,
+    }
+
+    impl CopiedLink for Copied {
+        fn take_off_now(self: Box<Self>) {
+            *self.saved_when_taken_off.lock().unwrap() = Some(self.app.saved());
+        }
+    }
+
+    #[test]
+    fn the_copied_sign_in_link_leaves_the_clipboard_before_the_wait_for_the_statistics() {
+        let app = FakeApp::new("exit");
+        let auth = Auth::new("test");
+        let _waiting = auth.begin_pending("link".into(), Arc::new(|_| {}));
+        let saved_when_taken_off = Arc::new(Mutex::new(None));
+        let link = Copied { app: app.clone(), saved_when_taken_off: saved_when_taken_off.clone() };
+        auth.copy_sign_in_link(move |_| Some(Box::new(link) as Box<dyn CopiedLink>));
+        crate::counted(&app, telemetry::Op::SettingsSave, &crate::error::Error::Timeout);
+        let worker = app.clone();
+        let working = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            worker.work();
+        });
+        prepare(&app, &auth);
+        assert_eq!(*saved_when_taken_off.lock().unwrap(), Some(Vec::<String>::new()));
+        assert_eq!(app.saved(), ["error"]);
+        working.join().unwrap();
+    }
+}

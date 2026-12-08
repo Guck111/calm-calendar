@@ -5,6 +5,7 @@ mod config;
 mod desktop;
 mod drive;
 mod error;
+mod exit;
 mod failure;
 mod feeds;
 mod google;
@@ -647,8 +648,7 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                telemetry::save_waiting(app);
-                app.state::<Auth>().take_off_copied_link();
+                exit::prepare(app, &app.state::<Auth>());
             }
         });
 }
@@ -755,6 +755,16 @@ mod tests {
             let own = ["Client::builder().no_proxy()", "Client::builder().proxy("].map(|set| tests.matches(set).count());
             assert_eq!(clients_in(&tests), own.iter().sum::<usize>(), "{}", path.display());
         }
+    }
+
+    #[test]
+    fn both_exits_take_the_sign_in_link_off_before_they_wait_for_the_statistics() {
+        assert!(run_source().contains("if let tauri::RunEvent::Exit = event {\n                exit::prepare(app, &app.state::<Auth>());\n            }"));
+        let updater = include_str!("updater.rs").replace("\r\n", "\n");
+        assert!(updater.contains("fn prepare_exit(app: &AppHandle) {\n    app.state::<Closing>().let_go(app, || {\n        crate::exit::prepare(app, &app.state::<crate::oauth::Auth>());"));
+        let mut waiting: Vec<_> = sources(&src()).into_iter().filter(|(path, app, _)| app.contains("save_waiting(") && !path.ends_with("wiring_tests.rs")).map(|(path, ..)| path).collect();
+        waiting.sort();
+        assert_eq!(waiting, [src().join("exit.rs"), src().join("telemetry").join("mod.rs")]);
     }
 
     struct Copied;
