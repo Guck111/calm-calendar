@@ -76,8 +76,10 @@ impl Found {
 pub struct Closing(AtomicBool);
 
 impl Closing {
-    fn begin(&self) {
+    /// The tray and the windows go only together with the mark that a failed installer has to restart the app
+    fn let_go(&self, tray_and_windows: impl FnOnce()) {
         self.0.store(true, Ordering::SeqCst);
+        tray_and_windows();
     }
 
     fn restarts_after(&self, installed: &Result<()>) -> bool {
@@ -288,13 +290,14 @@ fn updater(app: &AppHandle) -> Result<Updater> {
 }
 
 fn prepare_exit(app: &AppHandle) {
-    app.state::<Closing>().begin();
-    crate::telemetry::save_waiting(app);
-    if let Err(e) = crate::config::config_dir(app).and_then(|dir| mark_restart(&dir, now())) {
-        log::warn!("the window will not show after the update: {e}");
-    }
-    save_windows(app);
-    app.cleanup_before_exit();
+    app.state::<Closing>().let_go(|| {
+        crate::telemetry::save_waiting(app);
+        if let Err(e) = crate::config::config_dir(app).and_then(|dir| mark_restart(&dir, now())) {
+            log::warn!("the window will not show after the update: {e}");
+        }
+        save_windows(app);
+        app.cleanup_before_exit();
+    });
 }
 
 fn configured(builder: UpdaterBuilder, stall: Duration) -> UpdaterBuilder {
@@ -511,9 +514,18 @@ mod tests {
     }
 
     #[test]
+    fn letting_go_of_the_tray_and_the_windows_makes_a_failed_installer_restart_the_app() {
+        let closing = Closing::default();
+        let mut let_go = false;
+        closing.let_go(|| let_go = true);
+        assert!(let_go);
+        assert!(closing.restarts_after(&Err(Error::other("the installer was not started".into()))));
+    }
+
+    #[test]
     fn an_installer_that_fails_to_start_after_the_exit_hook_restarts_the_app() {
         let closing = Closing::default();
-        closing.begin();
+        closing.let_go(|| {});
         assert!(closing.restarts_after(&Err(Error::other("the installer was not started".into()))));
         assert!(!closing.restarts_after(&Ok(())));
     }
