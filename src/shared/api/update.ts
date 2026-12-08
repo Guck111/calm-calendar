@@ -14,6 +14,11 @@ const mockFound = (): string | null => {
 /** the newer version Rust found on GitHub, if any */
 export const foundUpdate = async (): Promise<string | null> => (inTauri ? invoke<string | null>("update_found") : mockFound());
 
+/** the MSI update started before this run did not install: declined, Windows' request for permission refused; failed, anything else */
+export type NotInstalled = "declined" | "failed" | null;
+
+export const updateNotInstalled = async (): Promise<NotInstalled> => (inTauri ? invoke<NotInstalled>("update_not_installed") : null);
+
 /** downloads the found version and starts its installer, which closes the app and opens the new one */
 export const installUpdate = async (): Promise<void> => {
   if (inTauri) await invoke("install_update");

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tauri's template takes the install folder from the registry, also from the value an NSIS install writes there.
+     A per-machine install in the folder of the NSIS install would write over its files, and in the user's own folder
+     would be out of reach for the other people of the computer: a folder that came only from NSIS gives way to
+     Program Files. A folder of an earlier MSI install stays, as its autostart and pinned shortcuts point there.
+     AppSearch runs in both sequences and writes the registry folder over INSTALLDIR, also over the one chosen in the
+     setup dialog or given on the command line: that one is kept aside before AppSearch and put back after it. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <ComponentGroup Id="MachineInstallDir" />
+    <Property Id="NSISINSTALLDIR">
+      <RegistrySearch Id="NsisInstallDir" Root="HKCU" Key="Software\Arseni\Calm Calendar" Type="raw" />
+    </Property>
+    <Property Id="MSIINSTALLDIR">
+      <RegistrySearch Id="MsiInstallDir" Root="HKCU" Key="Software\Arseni\Calm Calendar" Name="InstallDir" Type="raw" />
+    </Property>
+    <SetProperty Id="CHOSENINSTALLDIR" Value="[INSTALLDIR]" Before="AppSearch" Sequence="both">INSTALLDIR</SetProperty>
+    <SetProperty Id="INSTALLDIR" Action="KeepChosenInstallDir" Value="[CHOSENINSTALLDIR]" After="AppSearch" Sequence="both">CHOSENINSTALLDIR</SetProperty>
+    <SetProperty Id="INSTALLDIR" Action="LeaveNsisInstallDir" Value="[ProgramFiles64Folder][ProductName]\" After="AppSearch" Sequence="both">NSISINSTALLDIR AND NOT MSIINSTALLDIR AND NOT CHOSENINSTALLDIR</SetProperty>
+  </Fragment>
+</Wix>

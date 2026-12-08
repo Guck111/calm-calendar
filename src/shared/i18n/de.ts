@@ -412,11 +412,12 @@ export const de: Dict = {
   },
   update: {
     title: (v: string) => `Version ${v} ist da`,
-    text: "Die App schließt sich für ein paar Sekunden und öffnet sich aktualisiert wieder. Fragt Windows nach einer Erlaubnis, stimme zu, sonst öffnet sich die App nicht von selbst wieder.",
+    text: "Die App schließt sich für ein paar Sekunden und öffnet sich aktualisiert wieder. Fragt Windows nach einer Erlaubnis, stimme zu, sonst wird das Update nicht installiert.",
     install: "Aktualisieren und neu starten",
     installing: "Wird aktualisiert…",
     later: "Später",
     failed: "Aktualisierung fehlgeschlagen. Versuch es später noch einmal.",
+    declined: "Das Update wurde nicht installiert, weil Windows keine Erlaubnis bekommen hat. Versuch es noch einmal und stimme zu, wenn Windows fragt.",
   },
   rating: {
     title: "Gefällt dir Calm Calendar?",

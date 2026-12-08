@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import {
   $installFailed,
   $installing,
+  $notInstalled,
   $offeredUpdate,
   updateFound,
   updateInstallClicked,
@@ -18,10 +19,11 @@ import s from "./Welcome.module.css";
 
 /** "Version 0.x is out": a newer installer build found on GitHub. Does not take the focus or cover the calendar */
 export const UpdateCard = () => {
-  const [version, installing, failed, wanted, found, install, later] = useUnit([
+  const [version, installing, failed, notInstalled, wanted, found, install, later] = useUnit([
     $offeredUpdate,
     $installing,
     $installFailed,
+    $notInstalled,
     updateWanted,
     updateFound,
     updateInstallClicked,
@@ -44,9 +46,9 @@ export const UpdateCard = () => {
         </Button>
       </div>
       <p className={s.intro}>{t.update.text}</p>
-      {failed && (
+      {(failed || notInstalled) && (
         <p className={s.error} role="alert">
-          {t.update.failed}
+          {notInstalled === "declined" && !failed ? t.update.declined : t.update.failed}
         </p>
       )}
       <div className={s.actions}>

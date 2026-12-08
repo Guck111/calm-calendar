@@ -29,7 +29,7 @@ exclude_re = [
   '^src/clipboard\.rs:.*(replace|in) (copy_privately|open|empty|id|put)( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
   # GitHub's latest.json, the installer and the main window: what the updater plugin does with the running app
-  '^src/updater\.rs:.*(replace|in) (Found::version|now|start|updater|save_windows|check|install|restarted_after_update)( |$)',
+  '^src/updater\.rs:.*(replace|in) (Found::version|now|start|updater|prepare_exit|save_windows|check|install|install_msi|restarted_after_update)( |$)',
   # a test build is a debug build, so only the answer "off" can be seen in a test
   '^src/updater\.rs:.*replace enabled -> bool with false$',
 ]

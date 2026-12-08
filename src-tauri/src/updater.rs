@@ -3,12 +3,13 @@
 //! A packaged app (the Store's MSIX, or a package registered by hand) never asks: the Store updates it, and an app that
 //! replaced itself would break the package and the Store's rules. Development and test builds never ask either.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use tauri::utils::{config::BundleType, platform::bundle_type};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, Updater, UpdaterBuilder, UpdaterExt};
 use tauri_plugin_window_state::AppHandleExt;
@@ -24,10 +25,19 @@ pub(crate) const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MAIN_THREAD_WAIT: Duration = Duration::from_secs(5);
 const STATE_FILE: &str = "updater.json";
 const RESTART_MARK: &str = "updated.json";
-/// The installer restarts the app within seconds; a mark older than this was left by an install that never ran
-/// (Windows' administrator prompt of the MSI refused), and the next start at sign-in stays in the tray
+/// The installer restarts the app within seconds; a mark older than this was left by an install that never ended
+/// (the computer turned off while Windows asked for administrator rights), and the next start at sign-in stays in
+/// the tray
 const RESTART_MARK_LIFETIME: i64 = 15 * 60;
 pub const UPDATE_FOUND: &str = "update-found";
+/// The watcher of an MSI update starts the old version again with this and msiexec's code when nothing was installed
+const NOT_INSTALLED_ARG: &str = "--update-not-installed=";
+/// msiexec's codes of an install that went through, also when it asks for a restart of Windows or starts one
+const INSTALLED_CODES: &str = "0, 1641, 3010";
+/// msiexec's code when the person refused Windows' request for administrator rights
+const DECLINED_CODE: &str = "1602";
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// The newer version the last check found, kept to be installed when asked
 pub struct Found<T = Update>(Mutex<Option<T>>);
@@ -77,6 +87,24 @@ impl Closing {
     }
 }
 
+/// The MSI update before this start did not install: msiexec's code, which the watcher started this version with
+pub struct NotInstalled(Option<String>);
+
+impl NotInstalled {
+    fn from_args(args: impl IntoIterator<Item = String>) -> Self {
+        Self(args.into_iter().find_map(|arg| arg.strip_prefix(NOT_INSTALLED_ARG).map(str::to_owned)))
+    }
+
+    fn code(&self) -> Option<&str> {
+        self.0.as_deref()
+    }
+
+    /// What the card says: declined, Windows' request for administrator rights refused; failed, anything else
+    pub fn problem(&self) -> Option<&'static str> {
+        self.code().map(|code| if code == DECLINED_CODE { "declined" } else { "failed" })
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Checked {
     at: i64,
@@ -91,19 +119,34 @@ struct Marked {
 struct Schedule {
     last_check: Option<i64>,
     last_failure: Option<i64>,
+    at_once: bool,
 }
 
 impl Schedule {
     fn from_saved(last_check: Option<i64>) -> Self {
-        Self { last_check, last_failure: None }
+        Self { last_check, ..Self::default() }
+    }
+
+    /// After an update that did not install, the person waits for the card: the first check goes at once, and one
+    /// that fails is tried again in an hour, not a day after the last check
+    fn at_start(last_check: Option<i64>, not_installed: bool) -> Self {
+        if not_installed {
+            Self { at_once: true, ..Self::default() }
+        } else {
+            Self::from_saved(last_check)
+        }
     }
 
     fn wait(&self, now: i64, started: i64) -> u64 {
+        if self.at_once {
+            return 0;
+        }
         seconds_until_check(now, started, self.last_check, self.last_failure)
     }
 
     /// true: the check went through, and its time is to be saved
     fn record(&mut self, went_through: bool, at: i64) -> bool {
+        self.at_once = false;
         if went_through {
             self.last_check = Some(at);
         } else {
@@ -180,9 +223,15 @@ fn remove_downloaded_installers(temp: &Path, app_name: &str) {
 }
 
 /// The installer starts the new version with the arguments of the old one, `--hidden` of an autostart too:
-/// a start right after an update shows the window the person updated from
+/// a start right after an update shows the window the person updated from, and so does a start after an update
+/// that did not install
 pub fn restarted_after_update(app: &AppHandle) -> bool {
-    crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir, now()))
+    let marked = crate::config::config_dir(app).is_ok_and(|dir| take_restart_mark(&dir, now()));
+    shows_window(marked, &NotInstalled::from_args(std::env::args()))
+}
+
+fn shows_window(marked: bool, not_installed: &NotInstalled) -> bool {
+    marked || not_installed.code().is_some()
 }
 
 fn now() -> i64 {
@@ -193,13 +242,20 @@ fn now() -> i64 {
 }
 
 pub fn start(app: &AppHandle) {
+    let not_installed = NotInstalled::from_args(std::env::args());
+    let code = not_installed.code().map(str::to_owned);
     app.manage(Found::<Update>::default());
     app.manage(Closing::default());
+    app.manage(not_installed);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if !enabled(&app.config().identifier) {
             log::info!("update checks are off in this build");
             return;
+        }
+        if let Some(code) = &code {
+            let e = Error::other(format!("msiexec ended with code {code}"));
+            crate::failed(&app, crate::telemetry::Op::UpdateInstall, "update", &e);
         }
         let name = app.package_info().name.clone();
         tauri::async_runtime::spawn(async move {
@@ -208,7 +264,7 @@ pub fn start(app: &AppHandle) {
         });
         let started = now();
         let dir = crate::config::config_dir(&app);
-        let mut schedule = Schedule::from_saved(dir.as_deref().ok().and_then(read_last_check));
+        let mut schedule = Schedule::at_start(dir.as_deref().ok().and_then(read_last_check), code.is_some());
         loop {
             tokio::time::sleep(Duration::from_secs(schedule.wait(now(), started))).await;
             let went_through = check(&app).await;
@@ -228,17 +284,19 @@ pub fn start(app: &AppHandle) {
 fn updater(app: &AppHandle) -> Result<Updater> {
     let quitting = app.clone();
     configured(app.updater_builder(), STALL_TIMEOUT)
-        .on_before_exit(move || {
-            quitting.state::<Closing>().begin();
-            crate::telemetry::save_waiting(&quitting);
-            if let Err(e) = crate::config::config_dir(&quitting).and_then(|dir| mark_restart(&dir, now())) {
-                log::warn!("the window will not show after the update: {e}");
-            }
-            save_windows(&quitting);
-            quitting.cleanup_before_exit();
-        })
+        .on_before_exit(move || prepare_exit(&quitting))
         .build()
         .map_err(app_error)
+}
+
+fn prepare_exit(app: &AppHandle) {
+    app.state::<Closing>().begin();
+    crate::telemetry::save_waiting(app);
+    if let Err(e) = crate::config::config_dir(app).and_then(|dir| mark_restart(&dir, now())) {
+        log::warn!("the window will not show after the update: {e}");
+    }
+    save_windows(app);
+    app.cleanup_before_exit();
 }
 
 fn configured(builder: UpdaterBuilder, stall: Duration) -> UpdaterBuilder {
@@ -289,16 +347,92 @@ pub async fn install(app: &AppHandle) -> Result<()> {
     let Some(update) = app.state::<Found>().get() else {
         return Err(Error::other("no update was found".into()));
     };
-    let result = update.download_and_install(|_, _| {}, || {}).await.map_err(app_error);
+    let result = if installs_with_watcher(bundle_type()) {
+        install_msi(app, &update).await
+    } else {
+        update.download_and_install(|_, _| {}, || {}).await.map_err(app_error)
+    };
     if let Err(e) = &result {
         crate::failed(app, crate::telemetry::Op::UpdateInstall, "update", e);
     }
     if app.state::<Closing>().restarts_after(&result) {
         log::warn!("the installer did not start after the app got ready to close: restarting");
         crate::telemetry::save_waiting(app);
-        app.restart();
+        let mut env = app.env();
+        env.args_os = without_not_installed(env.args_os);
+        tauri::process::restart(&env);
     }
     result
+}
+
+fn installs_with_watcher(bundle: Option<BundleType>) -> bool {
+    bundle == Some(BundleType::Msi)
+}
+
+/// The exit hook has already let go of the tray and the windows, so the restart goes without them. An update that
+/// did not install before is not this one's failure
+fn without_not_installed(args: Vec<std::ffi::OsString>) -> Vec<std::ffi::OsString> {
+    args.into_iter().filter(|arg| !arg.to_string_lossy().starts_with(NOT_INSTALLED_ARG)).collect()
+}
+
+/// The plugin starts msiexec and ends the app without waiting for it, so Windows' request for administrator rights
+/// refused would leave the person without the app. A hidden PowerShell waits for msiexec instead and starts this
+/// version again when nothing was installed. msiexec is started the same way as by the plugin, without the rights:
+/// the new version it opens runs without them too
+async fn install_msi(app: &AppHandle, update: &Update) -> Result<()> {
+    let bytes = update.download(|_, _| {}, || {}).await.map_err(app_error)?;
+    let msi = write_installer(&std::env::temp_dir(), &app.package_info().name, &update.version, &bytes)?;
+    let exe = std::env::current_exe()?;
+    let hidden = std::env::args().any(|arg| arg == crate::windowing::HIDDEN_ARG);
+    prepare_exit(app);
+    spawn_watcher(&watcher_script(&system32("msiexec.exe"), &msiexec_args(&msi, hidden), &exe, &not_installed_args(hidden)))?;
+    std::process::exit(0)
+}
+
+/// Where the plugin puts it, so that the next start removes it the same way
+fn write_installer(temp: &Path, app_name: &str, version: &str, bytes: &[u8]) -> Result<PathBuf> {
+    let dir = temp.join(format!("{app_name}-{version}-updater-{}", std::process::id()));
+    std::fs::create_dir_all(&dir)?;
+    let msi = dir.join(format!("{app_name}-{version}-installer.msi"));
+    std::fs::write(&msi, bytes)?;
+    Ok(msi)
+}
+
+fn system32(file: &str) -> PathBuf {
+    let root = std::env::var_os("SYSTEMROOT").unwrap_or_else(|| r"C:\Windows".into());
+    Path::new(&root).join("System32").join(file)
+}
+
+/// The arguments the plugin gives msiexec in passive mode: msiexec opens the new version with `--hidden` of an autostart
+fn msiexec_args(msi: &Path, hidden: bool) -> String {
+    let launch = if hidden { crate::windowing::HIDDEN_ARG } else { "" };
+    format!(r#"/i "{}" /passive /promptrestart AUTOLAUNCHAPP=True LAUNCHAPPARGS="{launch}""#, msi.display())
+}
+
+/// The code of msiexec goes after them
+fn not_installed_args(hidden: bool) -> String {
+    let hidden = if hidden { format!("{} ", crate::windowing::HIDDEN_ARG) } else { String::new() };
+    format!("{hidden}{NOT_INSTALLED_ARG}")
+}
+
+fn watcher_script(installer: &Path, installer_args: &str, app: &Path, app_args: &str) -> String {
+    let quoted = |text: &str| format!("'{}'", text.replace('\'', "''"));
+    format!(
+        "$installer = Start-Process -FilePath {} -ArgumentList {} -Wait -PassThru; \
+         if (@({INSTALLED_CODES}) -notcontains $installer.ExitCode) {{ Start-Process -FilePath {} -ArgumentList ({} + $installer.ExitCode) }}",
+        quoted(&installer.to_string_lossy()),
+        quoted(installer_args),
+        quoted(&app.to_string_lossy()),
+        quoted(app_args),
+    )
+}
+
+fn spawn_watcher(script: &str) -> Result<std::process::Child> {
+    let mut powershell = std::process::Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"));
+    powershell.args(["-NoProfile", "-NonInteractive", "-Command", script]);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut powershell, CREATE_NO_WINDOW);
+    Ok(powershell.spawn()?)
 }
 
 #[cfg(test)]
@@ -592,6 +726,134 @@ mod tests {
         let quoted = format!("\"{UPDATE_FOUND}\"");
         assert!(include_str!("../../src/shared/api/bus.ts").contains(&quoted));
         assert!(include_str!("../../src/ui/UpdateCard.tsx").contains(&format!("subscribe<string | null>({quoted}")));
+    }
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|arg| arg.to_string()).collect()
+    }
+
+    #[test]
+    fn a_start_after_an_update_that_did_not_install_carries_the_code_of_msiexec() {
+        let not_installed = |list: &[&str]| NotInstalled::from_args(args(list));
+        assert_eq!(not_installed(&["calm.exe", "--hidden", "--update-not-installed=1602"]).code(), Some("1602"));
+        assert_eq!(not_installed(&["calm.exe", "--update-not-installed="]).code(), Some(""));
+        assert_eq!(not_installed(&["calm.exe", "--hidden"]).code(), None);
+    }
+
+    #[test]
+    fn the_card_says_permission_only_when_the_request_for_it_was_refused() {
+        let problem = |arg: &str| NotInstalled::from_args(args(&["calm.exe", arg])).problem();
+        assert_eq!(problem("--update-not-installed=1602"), Some("declined"));
+        assert_eq!(problem("--update-not-installed=1603"), Some("failed"));
+        assert_eq!(problem("--update-not-installed="), Some("failed"));
+        assert_eq!(problem("--hidden"), None);
+    }
+
+    #[test]
+    fn the_window_shows_after_the_installer_restarted_the_app_or_an_update_did_not_install() {
+        let installed = NotInstalled::from_args(args(&["calm.exe", "--hidden"]));
+        let not_installed = NotInstalled::from_args(args(&["calm.exe", "--hidden", "--update-not-installed=1602"]));
+        assert!(shows_window(true, &installed));
+        assert!(shows_window(false, &not_installed));
+        assert!(!shows_window(false, &installed));
+    }
+
+    #[test]
+    fn only_an_msi_install_is_updated_through_the_watcher() {
+        assert!(installs_with_watcher(Some(BundleType::Msi)));
+        assert!(!installs_with_watcher(Some(BundleType::Nsis)));
+        assert!(!installs_with_watcher(None));
+    }
+
+    #[test]
+    fn a_restart_after_a_watcher_that_did_not_start_forgets_the_update_that_did_not_install() {
+        let os = |list: &[&str]| list.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();
+        assert_eq!(
+            without_not_installed(os(&["calm.exe", "--hidden", "--update-not-installed=1602"])),
+            os(&["calm.exe", "--hidden"])
+        );
+        assert_eq!(without_not_installed(os(&["calm.exe"])), os(&["calm.exe"]));
+    }
+
+    #[test]
+    fn after_an_update_that_did_not_install_the_check_goes_at_once_then_as_usual() {
+        let checked_an_hour_ago = Some(START - 60 * 60);
+        let mut schedule = Schedule::at_start(checked_an_hour_ago, true);
+        assert_eq!(schedule.wait(START, START), 0);
+        schedule.record(true, START);
+        assert_eq!(schedule.wait(START, START), DAY as u64);
+        let mut failed = Schedule::at_start(checked_an_hour_ago, true);
+        failed.record(false, START);
+        assert_eq!(failed.wait(START, START), 60 * 60);
+        assert_eq!(Schedule::at_start(checked_an_hour_ago, false).wait(START, START), 23 * 60 * 60);
+    }
+
+    #[test]
+    fn msiexec_gets_the_arguments_the_plugin_gives_it_in_passive_mode() {
+        let msi = Path::new(r"C:\Temp\Calm Calendar-0.20.0-updater-1\Calm Calendar-0.20.0-installer.msi");
+        assert_eq!(
+            msiexec_args(msi, true),
+            r#"/i "C:\Temp\Calm Calendar-0.20.0-updater-1\Calm Calendar-0.20.0-installer.msi" /passive /promptrestart AUTOLAUNCHAPP=True LAUNCHAPPARGS="--hidden""#
+        );
+        assert!(msiexec_args(msi, false).ends_with(r#" AUTOLAUNCHAPP=True LAUNCHAPPARGS="""#));
+    }
+
+    #[test]
+    fn the_old_version_started_again_keeps_its_hidden_start() {
+        assert_eq!(not_installed_args(true), "--hidden --update-not-installed=");
+        assert_eq!(not_installed_args(false), "--update-not-installed=");
+    }
+
+    #[test]
+    fn the_downloaded_msi_is_removed_by_a_later_start_like_the_plugins_installers() {
+        let temp = temp_dir("msi");
+        let msi = write_installer(&temp, "Calm Calendar", "0.20.0", b"msi").unwrap();
+        assert_eq!(std::fs::read(&msi).unwrap(), b"msi");
+        assert_eq!(msi.file_name().unwrap(), "Calm Calendar-0.20.0-installer.msi");
+        remove_downloaded_installers(&temp, "Calm Calendar");
+        assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
+    }
+
+    /// cmd.exe plays msiexec, ending with the code given, and the app, writing the arguments it got into a file
+    #[cfg(windows)]
+    fn watch(installer_code: &str) -> (std::path::PathBuf, std::process::ExitStatus) {
+        let dir = temp_dir(&format!("watcher-o'brien-{installer_code}"));
+        let started = dir.join("started again.txt");
+        let app_args = format!(r#"/c >"{}" echo --hidden "#, started.display());
+        let script = watcher_script(&system32("cmd.exe"), &format!(r#"/c "exit {installer_code}""#), &system32("cmd.exe"), &app_args);
+        let status = spawn_watcher(&script).unwrap().wait().unwrap();
+        (started, status)
+    }
+
+    #[cfg(windows)]
+    fn read_soon(file: &Path) -> Option<String> {
+        let until = std::time::Instant::now() + Duration::from_secs(10);
+        while std::time::Instant::now() < until {
+            if let Ok(text) = std::fs::read_to_string(file) {
+                return Some(text.trim().to_owned());
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        None
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_msi_update_that_did_not_install_starts_the_old_version_again_with_the_code() {
+        let (started, status) = watch("1602");
+        assert!(status.success());
+        assert_eq!(read_soon(&started).as_deref(), Some("--hidden 1602"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_msi_update_that_installed_leaves_the_start_to_msiexec() {
+        for code in ["0", "1641", "3010"] {
+            let (started, status) = watch(code);
+            assert!(status.success());
+            std::thread::sleep(Duration::from_secs(1));
+            assert!(!started.exists(), "{code}");
+        }
     }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {

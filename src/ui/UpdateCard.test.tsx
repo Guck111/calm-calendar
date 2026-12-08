@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installUpdateFx, readUpdateFx } from "../model/update";
+import { installUpdateFx, readNotInstalledFx, readUpdateFx } from "../model/update";
 import { welcomeClosed } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
@@ -46,7 +46,7 @@ describe("update card", () => {
     await show("0.20.0");
     await vi.waitFor(() => expect(card()?.tagName).toBe("ASIDE"));
     expect(
-      screen.getByText("The app will close for a few seconds and reopen with the new version. If Windows asks for permission, allow it, or the app won't reopen."),
+      screen.getByText("The app will close for a few seconds and reopen with the new version. If Windows asks for permission, allow it, or the update won't install."),
     ).toBeTruthy();
     expect(screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label"))).toEqual([
       "Later",
@@ -101,6 +101,59 @@ describe("update card", () => {
     );
     await vi.waitFor(() => expect(card()).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Update and restart" }));
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Couldn't update. Try again later."));
+  });
+
+  const showNotInstalled = async (problem: "declined" | "failed") => {
+    const scope = fork({
+      handlers: [
+        [readUpdateFx, async () => "0.20.0"],
+        [readNotInstalledFx, async () => problem],
+        [installUpdateFx, async () => {}],
+      ] as never,
+    });
+    await allSettled(welcomeClosed, { scope });
+    renderIn(scope, <UpdateCard />);
+  };
+
+  it("says why the update started before this run did not install, until it is tried again", async () => {
+    await showNotInstalled("declined");
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe(
+        "The update wasn't installed because Windows didn't get permission. Try again and allow it when Windows asks.",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Update and restart" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("a try in this run that failed is what the card says, also after it shows again", async () => {
+    const scope = fork({
+      handlers: [
+        [readUpdateFx, async () => "0.20.0"],
+        [readNotInstalledFx, async () => "declined"],
+        [
+          installUpdateFx,
+          async () => {
+            throw new Error("download failed");
+          },
+        ],
+      ] as never,
+    });
+    await allSettled(welcomeClosed, { scope });
+    renderIn(scope, <UpdateCard />);
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Windows didn't get permission"));
+    fireEvent.click(screen.getByRole("button", { name: "Update and restart" }));
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Couldn't update. Try again later."));
+    cleanup();
+    renderIn(scope, <UpdateCard />);
+    await vi.waitFor(() => expect(card()).toBeTruthy());
+    await allSettled(scope);
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't update. Try again later.");
+  });
+
+  it("an update before this run that failed for another reason says only that it failed", async () => {
+    await showNotInstalled("failed");
     await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Couldn't update. Try again later."));
   });
 

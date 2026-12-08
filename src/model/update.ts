@@ -1,11 +1,13 @@
 // A newer version of the installer builds found on GitHub (Rust checks a minute after the start, then once a day).
 // The corner card offers it; "Later" hides it until a newer version is found. A release taken back is no longer offered.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { foundUpdate, installUpdate } from "../shared/api/update";
+import { foundUpdate, installUpdate, type NotInstalled, updateNotInstalled } from "../shared/api/update";
 import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $statsNoticeOpen } from "./stats-notice";
 import { welcomeClosed, welcomeRequested } from "./welcome";
+
+export type { NotInstalled };
 
 const KEY = "calm.updateLater";
 
@@ -18,6 +20,7 @@ export const updateInstallClicked = createEvent();
 
 export const readUpdateFx = createEffect(foundUpdate);
 export const installUpdateFx = createEffect(installUpdate);
+export const readNotInstalledFx = createEffect(updateNotInstalled);
 
 export const $installing = installUpdateFx.pending;
 
@@ -44,8 +47,10 @@ export const $offeredUpdate = combine(
     installing || (version !== later && !welcomeAsked && !noticeOpen) ? version : null,
 );
 export const $installFailed = createStore(false).on(installUpdateFx.fail, () => true).reset(installUpdateFx);
+/** the update started before this run did not install: the old version was started again */
+export const $notInstalled = createStore<NotInstalled>(null).on(readNotInstalledFx.doneData, (_, notInstalled) => notInstalled).reset(installUpdateFx);
 
-sample({ clock: updateWanted, target: readUpdateFx });
+sample({ clock: updateWanted, target: [readUpdateFx, readNotInstalledFx] });
 sample({ clock: updateLater, source: $updateVersion, target: $laterVersion });
 sample({ clock: updateInstallClicked, target: installUpdateFx });
 
