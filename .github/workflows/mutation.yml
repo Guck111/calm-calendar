@@ -55,24 +55,36 @@ jobs:
       - run: npm ci
 
       # Incremental mode re-tests only mutants in changed code and reuses the rest from the last main run of the same shard
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - id: incremental
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.INCREMENTAL_FILE }}
           key: stryker-incremental-${{ matrix.shard }}-${{ github.sha }}
           restore-keys: stryker-incremental-${{ matrix.shard }}-
 
       # Stryker reuses a mutant that survived or had no test when no new test covers it, and a test that kills a mutant
-      # only while its module loads never counts as covering it. Such results of the changed files are tested again
+      # only while its module loads never counts as covering it. Such results of the changed files are tested again:
+      # on a pull request the files it changes, on main every file changed since the commit the restored cache was saved at
       - name: Forget results of the changed files that a new test may have changed
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         shell: bash
+        env:
+          PULL_REQUEST_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          MATCHED_KEY: ${{ steps.incremental.outputs.cache-matched-key }}
         run: |
-          git -c core.quotePath=false diff --unified=0 "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}...HEAD" -- src > changes.diff
+          base="${PULL_REQUEST_BASE:-${MATCHED_KEY##*-}}"
+          git -c core.quotePath=false diff --unified=0 "${base:-HEAD}...HEAD" -- src > changes.diff
           node scripts/forget-stale-results.mjs "$INCREMENTAL_FILE" changes.diff
 
       - name: Mutation tests (TypeScript)
         shell: bash
         run: npx stryker run stryker.shard.config.mjs --incremental --incrementalFile "$INCREMENTAL_FILE" ${{ github.event_name == 'schedule' && '--force' || '' }}
+
+      - if: steps.incremental.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.INCREMENTAL_FILE }}
+          key: ${{ steps.incremental.outputs.cache-primary-key }}
 
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -128,7 +140,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 0 }}
 
       - name: Install cargo-mutants
         run: cargo install cargo-mutants --locked --version 27.1.0

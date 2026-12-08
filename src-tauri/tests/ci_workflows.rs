@@ -1,13 +1,12 @@
 use std::path::{Path, PathBuf};
 
 const SAVE_ON_MAIN: &str = "save-if: ${{ github.ref == 'refs/heads/main' }}";
-const SAVE_ON_MAIN_FIRST_RUN: &str = "save-if: ${{ github.ref == 'refs/heads/main' && matrix.run == 1 }}";
 const CANCEL_PULL_REQUESTS_ONLY: &str = "cancel-in-progress: ${{ github.event_name == 'pull_request' }}";
 
 struct RustCache {
     save_if: Option<String>,
     shared_key: Option<String>,
-    in_run_matrix: bool,
+    matrix: Option<String>,
     saved_on_main_by_itself: bool,
 }
 
@@ -60,11 +59,21 @@ fn rust_caches(workflow: &str) -> Vec<RustCache> {
             Some(RustCache {
                 save_if: setting(&settings, "save-if:").map(|value| format!("save-if: {value}")),
                 shared_key: setting(&settings, "shared-key:").map(str::to_owned),
-                in_run_matrix: job.windows(2).any(|pair| pair[0] == "matrix:" && pair[1].starts_with("run:")),
+                matrix: job.windows(2).find(|pair| pair[0] == "matrix:").map(|pair| pair[1].to_owned()),
                 saved_on_main_by_itself: on_schedule || (on_push_to_main && !skips_push),
             })
         })
         .collect()
+}
+
+fn saved_from_main_once_per_run(cache: &RustCache) -> bool {
+    let Some(save_if) = cache.save_if.as_deref() else { return false };
+    let Some((key, values)) = cache.matrix.as_deref().and_then(|entry| entry.split_once(':')) else {
+        return save_if == SAVE_ON_MAIN;
+    };
+    let one_of_the_runs =
+        format!(r"^save-if: \$\{{\{{ github\.ref == 'refs/heads/main' && matrix\.{key} == (\d+) \}}\}}$");
+    regex::Regex::new(&one_of_the_runs).unwrap().captures(save_if).is_some_and(|value| values.contains(&value[1]))
 }
 
 fn workflows() -> PathBuf {
@@ -122,8 +131,7 @@ fn a_commented_out_setting_does_not_count() {
 #[test]
 fn rust_caches_are_saved_only_from_main_once_per_run_and_pull_requests_only_restore_them() {
     for (workflow, cache) in all_rust_caches() {
-        let expected = if cache.in_run_matrix { SAVE_ON_MAIN_FIRST_RUN } else { SAVE_ON_MAIN };
-        assert_eq!(cache.save_if.as_deref(), Some(expected), "{workflow}");
+        assert!(saved_from_main_once_per_run(&cache), "{workflow}: {:?}", cache.save_if);
     }
 }
 
@@ -166,4 +174,33 @@ fn a_rust_cache_step_is_found_however_its_action_is_written() {
         assert_eq!(caches.len(), 1, "{start}");
         assert_eq!(caches[0].save_if.as_deref(), Some(SAVE_ON_MAIN), "{start}");
     }
+}
+
+#[test]
+fn a_job_with_a_matrix_saves_its_rust_cache_from_one_of_its_runs() {
+    let job = |save_if: &str| {
+        format!(
+            "jobs:
+  rust-shard:
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: Swatinem/rust-cache@v2
+        with:
+          {save_if}
+"
+        )
+    };
+    let saved_once = |save_if: &str| saved_from_main_once_per_run(&rust_caches(&job(save_if))[0]);
+    assert!(!saved_once(SAVE_ON_MAIN));
+    assert!(!saved_once("save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 4 }}"));
+    assert!(saved_once("save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 0 }}"));
+}
+
+#[test]
+fn a_push_to_main_forgets_stale_results_of_every_commit_since_the_restored_stryker_cache() {
+    let workflow = workflow("mutation.yml");
+    assert!(has_line(&workflow, "MATCHED_KEY: ${{ steps.incremental.outputs.cache-matched-key }}"));
+    assert!(!workflow.contains("github.event.before"));
 }
