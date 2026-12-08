@@ -363,12 +363,12 @@ mod tests {
     #[test]
     fn the_entry_this_copy_writes_is_the_one_it_takes_for_its_own() {
         let name = format!("Calm Calendar autostart test {}", std::process::id());
-        let exe = r"C:\Program Files\Calm Calendar\calm-calendar.exe";
-        let entry = TestEntry(name.clone(), launcher(&name, exe).unwrap());
+        let exe_nowhere = r"C:\Program Files\Calm Calendar autostart test\calm-calendar.exe";
+        let entry = TestEntry(name.clone(), launcher(&name, exe_nowhere).unwrap());
         entry.1.enable().unwrap();
         let written = run_key::registered(&name);
         assert!(written.is_some());
-        assert!(!starts_another_copy(written.as_deref(), exe));
+        assert!(!starts_another_copy(written.as_deref(), exe_nowhere));
         assert!(starts_another_copy(written.as_deref(), r"C:\Users\me\AppData\Local\Calm Calendar\calm-calendar.exe"));
     }
 
