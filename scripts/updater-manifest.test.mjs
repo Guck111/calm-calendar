@@ -54,6 +54,62 @@ describe("where the installed apps look for the manifest", () => {
   });
 });
 
+describe("who in the release workflow holds the updater key and the right to publish", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const jobs = Object.fromEntries(
+    workflow
+      .slice(workflow.indexOf("\njobs:\n"))
+      .split(/\n(?= {2}[a-z]+:\n)/)
+      .slice(1)
+      .map((job) => [job.slice(2, job.indexOf(":")), job]),
+  );
+  const steps = (job) => job.split(/\n(?= {6}- )/).slice(1);
+
+  it("builds, signs and publishes in separate jobs, each after the one before", () => {
+    expect(Object.keys(jobs)).toEqual(["build", "sign", "publish"]);
+    expect(jobs.sign).toContain("needs: build");
+    expect(jobs.publish).toContain("needs: [build, sign]");
+  });
+
+  it("the key reaches only the step that signs, in a job that runs no code of the repository or its dependencies", () => {
+    const withKey = Object.entries(jobs).flatMap(([name, job]) =>
+      steps(job)
+        .filter((step) => step.includes("TAURI_SIGNING_PRIVATE_KEY"))
+        .map((step) => [name, step]),
+    );
+    expect(withKey).toHaveLength(1);
+    const [[job, step]] = withKey;
+    expect(job).toBe("sign");
+    expect(step).toContain("signer sign");
+    for (const dependencies of ["npm ci", "npm install", "npm test", "tauri build", "cargo"]) {
+      expect(jobs.sign).not.toContain(dependencies);
+    }
+    expect(jobs.sign).toContain("sparse-checkout");
+  });
+
+  it("the signing step runs the Tauri CLI of the version the lock file pins, the same that builds", () => {
+    const [step] = steps(jobs.sign).filter((step) => step.includes("signer sign"));
+    expect(step).toContain(`require('./package-lock.json').packages['node_modules/@tauri-apps/cli'].version`);
+    expect(step).toContain('--app-version "$version"');
+  });
+
+  it("only the publishing job may write to the repository, and no job keeps the token in its checkout", () => {
+    expect(workflow.slice(0, workflow.indexOf("\njobs:\n"))).toContain("permissions:\n  contents: read");
+    const writers = Object.entries(jobs).filter(([, job]) => job.includes("contents: write"));
+    expect(writers.map(([name]) => name)).toEqual(["publish"]);
+    expect(jobs.publish).not.toContain("actions/checkout");
+    for (const job of [jobs.build, jobs.sign]) {
+      const checkout = job.slice(job.indexOf("actions/checkout"));
+      expect(checkout.slice(0, checkout.indexOf("\n      - "))).toContain("persist-credentials: false");
+    }
+  });
+
+  it("a tag makes a draft release, which reaches the installs only once published by hand", () => {
+    expect(jobs.publish).toContain("if: startsWith(github.ref, 'refs/tags/v')");
+    expect(jobs.publish).toContain("draft: true");
+  });
+});
+
 // signed with throwaway keys made for this test by `tauri signer generate`, the file being the text "installer"
 const TEST_KEY =
   "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1NDYzRTYxQzIwNDkwMjUKUldRbGtBVENZVDVHOWV0MHdDRXVmSDB6c0J1MCtRNHhoQnhhZ29xUmJLVnRRNmNsaXdOMmRhdzYK";

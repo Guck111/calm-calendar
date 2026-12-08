@@ -59,7 +59,7 @@ jobs:
 
       - run: npm ci
 
-      # without tauri.release.conf.json, which asks for the updater signatures and so for the key: no secrets here
+      # without the updater key or any other secret: the release workflow signs in a job of its own
       - name: Build installers
         run: npm run tauri build
 
