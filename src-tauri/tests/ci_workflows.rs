@@ -44,6 +44,16 @@ fn a_new_commit_cancels_older_pull_request_runs_while_runs_on_main_and_releases_
 }
 
 #[test]
+fn debug_and_test_builds_in_ci_leave_out_debug_info() {
+    for name in ["ci.yml", "app-tests.yml"] {
+        let workflow = workflow(name);
+        for setting in ["CARGO_PROFILE_DEV_DEBUG: 0", "CARGO_PROFILE_TEST_DEBUG: 0"] {
+            assert!(workflow.contains(setting), "{name}: {setting}");
+        }
+    }
+}
+
+#[test]
 fn rust_caches_are_saved_only_from_main_and_pull_requests_only_restore_them() {
     let workflows = workflows();
     let mut steps = 0;
