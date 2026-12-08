@@ -231,9 +231,10 @@ describe("calendar access not ticked on the Google page", () => {
     const failed = vi.spyOn(console, "error").mockImplementation(() => {});
     const scope = fork({ handlers: [[signOutFx, async () => {}], [fetchStatusFx, () => null]] });
     await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
-    expect(scope.getState($calendarAccessMissing)).toBeNull();
-    expect(failed).not.toHaveBeenCalled();
+    const errors = failed.mock.calls.length;
     failed.mockRestore();
+    expect(scope.getState($calendarAccessMissing)).toBeNull();
+    expect(errors).toBe(0);
   });
 
   it("a sign-out that failed keeps the screen", async () => {
