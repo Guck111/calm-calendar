@@ -348,8 +348,12 @@ fn holds_young_msi(dir: &Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else { return false };
     entries.flatten().any(|entry| {
         entry.path().extension().is_some_and(|ext| ext.eq_ignore_ascii_case("msi"))
-            && entry.metadata().and_then(|meta| meta.modified()).is_ok_and(|at| at.elapsed().unwrap_or_default() < MSI_KEPT_FOR)
+            && entry.metadata().and_then(|meta| meta.modified()).is_ok_and(|at| young(at.elapsed().unwrap_or_default()))
     })
+}
+
+fn young(age: Duration) -> bool {
+    age < MSI_KEPT_FOR
 }
 
 /// The installer starts the new version with the arguments of the old one, `--hidden` of an autostart too:
@@ -1266,6 +1270,13 @@ mod tests {
         let second = installing.running();
         again.ended(&Ok(()));
         assert!(second.await.is_ok());
+    }
+
+    #[test]
+    fn a_downloaded_msi_is_young_for_a_day() {
+        assert!(young(Duration::ZERO));
+        assert!(young(MSI_KEPT_FOR - Duration::from_secs(1)));
+        assert!(!young(MSI_KEPT_FOR));
     }
 
     #[tokio::test]
