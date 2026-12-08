@@ -1,7 +1,6 @@
 // Window log: errors go to the shared log file via Rust (src-tauri/src/logging.rs).
 // The log doesn't get event titles and descriptions, tokens or addresses: only what broke and where.
-import { callSite, invoke } from "../api/invoke";
-import { inTauri } from "../api/bus";
+import { callSite, inTauri, invoke } from "../api/invoke";
 import { reportCrash } from "../telemetry";
 import { isExpected } from "../api/expected";
 

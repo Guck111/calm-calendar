@@ -475,8 +475,7 @@ fn built<R: Runtime>(app: &AppHandle<R>, endpoints: Option<Vec<url::Url>>, befor
 
 fn prepare_exit(app: &AppHandle) {
     app.state::<Closing>().let_go(app, || {
-        crate::telemetry::save_waiting(app);
-        app.state::<crate::oauth::Auth>().take_off_copied_link();
+        crate::exit::prepare(app, &app.state::<crate::oauth::Auth>());
         if let Err(e) = crate::config::config_dir(app).and_then(|dir| mark_restart(&dir, now())) {
             log::warn!("the window will not show after the update: {e}");
         }
@@ -798,6 +797,16 @@ mod tests {
         assert!(release_build(RELEASE_IDENTIFIER, false));
         assert!(!release_build(RELEASE_IDENTIFIER, true));
         assert!(!release_build("com.arseni.calmcalendar.check", false));
+    }
+
+    #[test]
+    fn an_install_that_failed_is_counted_and_restarts_the_app_saying_which_version_did_not_install() {
+        let source = include_str!("updater.rs").replace("\r\n", "\n");
+        let install = &source[source.find("async fn install_found(app: &AppHandle) -> Result<()> {").unwrap()..];
+        let install = &install[..install.find("\n}\n").unwrap()];
+        let at = |line: &str| install.find(line).unwrap_or_else(|| panic!("{line}"));
+        assert!(at("let result = ") < at("if after_install(app, &app.state::<Closing>(), &app.state::<CheckNow>().0, &result) {"));
+        assert!(install.contains("env.args_os = restart_args(env.args_os, &update.version);\n        tauri::process::restart(&env);"));
     }
 
     #[test]

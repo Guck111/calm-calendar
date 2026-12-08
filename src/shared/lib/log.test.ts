@@ -5,7 +5,7 @@ vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({
   ...(await importOriginal()),
   invoke: (...args: unknown[]) => invoke(...args),
 }));
-vi.mock(import("../api/bus"), async (importOriginal) => ({ ...(await importOriginal()), inTauri: true }));
+vi.mock(import("../api/invoke"), async (importOriginal) => ({ ...(await importOriginal()), inTauri: true }));
 
 const { describeError, log, logError } = await import("./log");
 

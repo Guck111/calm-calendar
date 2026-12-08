@@ -443,14 +443,17 @@ impl Auth {
     }
 
     /// Copies the link of the waiting sign-in: None when no sign-in waits, also when it ended or another one took
-    /// its place while the clipboard was busy; otherwise whether it was copied
+    /// its place while the clipboard was busy; otherwise whether it was copied. A copy that failed keeps the link
+    /// copied before
     pub fn copy_sign_in_link(&self, copy: impl FnOnce(&str) -> Option<Box<dyn CopiedLink>>) -> Option<bool> {
         let (url, cancel) = self.pending.lock().ok()?.as_ref().map(|p| (p.url.clone(), p.cancel.clone()))?;
         let copied = copy(&url);
         let mut pending = self.pending.lock().ok()?;
         let waiting = pending.as_mut().filter(|p| Arc::ptr_eq(&p.cancel, &cancel))?;
         let done = copied.is_some();
-        waiting.copied = copied;
+        if done {
+            waiting.copied = copied;
+        }
         Some(done)
     }
 
@@ -1092,6 +1095,18 @@ mod tests {
         assert_eq!(asked.as_deref(), Some("link"));
         assert!(!taken(&taken_off));
         drop(guard);
+        assert!(taken(&taken_off));
+    }
+
+    #[test]
+    fn a_copy_that_failed_keeps_the_link_copied_before_on_the_clipboard() {
+        let auth = Auth::new("test");
+        let _waiting = auth.begin_pending("link".into(), silent());
+        let (taken_off, copy) = copied();
+        auth.copy_sign_in_link(copy);
+        assert_eq!(auth.copy_sign_in_link(|_| None), Some(false));
+        assert!(!taken(&taken_off));
+        auth.take_off_copied_link();
         assert!(taken(&taken_off));
     }
 

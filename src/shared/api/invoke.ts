@@ -1,5 +1,7 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 
+export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
 const callSites = new WeakMap<object, string | undefined>();
 
 const callerFrames = (stack: string | undefined): string | undefined => stack?.split("\n").slice(2).join("\n") || undefined;

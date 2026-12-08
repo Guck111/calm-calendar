@@ -343,12 +343,33 @@ mod tests {
         assert!(setup.contains("if repoints(release, run_key, "));
     }
 
+    /// A Run key entry written for a test, removed with what auto-launch writes next to it for Task Manager
+    #[cfg(windows)]
+    struct TestEntry(String, AutoLaunch);
+
+    #[cfg(windows)]
+    impl Drop for TestEntry {
+        fn drop(&mut self) {
+            let _ = self.1.disable();
+            let _ = windows_registry::CURRENT_USER
+                .options()
+                .write()
+                .open(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run")
+                .and_then(|key| key.remove_value(&self.0));
+        }
+    }
+
+    #[cfg(windows)]
     #[test]
     fn the_entry_this_copy_writes_is_the_one_it_takes_for_its_own() {
-        let exe = r"C:\Program Files\Calm Calendar\calm-calendar.exe";
-        let written = auto_launch::AutoLaunch::new("Calm Calendar", exe, WindowsEnableMode::CurrentUser, &[HIDDEN_ARG]);
-        assert_eq!(written.get_args(), [HIDDEN_ARG]);
-        assert!(!starts_another_copy(Some(&format!("\"{}\" {}", written.get_app_path(), written.get_args().join(" "))), exe));
+        let name = format!("Calm Calendar autostart test {}", std::process::id());
+        let exe_nowhere = r"C:\Program Files\Calm Calendar autostart test\calm-calendar.exe";
+        let entry = TestEntry(name.clone(), launcher(&name, exe_nowhere).unwrap());
+        entry.1.enable().unwrap();
+        let written = run_key::registered(&name);
+        assert!(written.is_some());
+        assert!(!starts_another_copy(written.as_deref(), exe_nowhere));
+        assert!(starts_another_copy(written.as_deref(), r"C:\Users\me\AppData\Local\Calm Calendar\calm-calendar.exe"));
     }
 
     /// Autostart that records what it was asked; refuses: Windows says no to every change
