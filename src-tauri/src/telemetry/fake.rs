@@ -129,6 +129,11 @@ impl FakeApp {
         names(self.0.telemetry.state.lock().unwrap().batch())
     }
 
+    /// The props of the events in the queue, oldest first
+    pub(crate) fn queued_props(&self) -> Vec<std::collections::BTreeMap<String, String>> {
+        self.0.telemetry.state.lock().unwrap().batch().iter().map(|event| event.props.clone()).collect()
+    }
+
     /// The names in the queue that is written to the file
     pub(crate) fn saved(&self) -> Vec<String> {
         load(self.dir()).map(|(state, _)| names(state.batch())).unwrap_or_default()

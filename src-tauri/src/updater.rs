@@ -99,6 +99,16 @@ impl NotInstalled {
         self.0.as_deref()
     }
 
+    /// What the statistics count: nothing when the person refused Windows' request, like a cancel of their own anywhere
+    /// else. msiexec's code is a Windows error code and is counted as one
+    fn failure(&self) -> Option<Error> {
+        let code = self.code().filter(|code| *code != DECLINED_CODE)?;
+        Some(match code.parse() {
+            Ok(code) => std::io::Error::from_raw_os_error(code).into(),
+            Err(_) => Error::other(format!("msiexec ended with code {code}")),
+        })
+    }
+
     /// What the card says: declined, Windows' request for administrator rights refused; failed, anything else
     pub fn problem(&self) -> Option<&'static str> {
         self.code().map(|code| if code == DECLINED_CODE { "declined" } else { "failed" })
@@ -257,8 +267,8 @@ pub fn start(app: &AppHandle) {
             return;
         }
         if let Some(code) = &code {
-            let e = Error::other(format!("msiexec ended with code {code}"));
-            crate::failed(&app, crate::telemetry::Op::UpdateInstall, "update", &e);
+            log::warn!("the update before this start was not installed: msiexec ended with code {code}");
+            count_not_installed(&app, &app.state::<NotInstalled>());
         }
         let name = app.package_info().name.clone();
         tauri::async_runtime::spawn(async move {
@@ -280,6 +290,12 @@ pub fn start(app: &AppHandle) {
             }
         }
     });
+}
+
+fn count_not_installed(host: &impl crate::telemetry::Host, not_installed: &NotInstalled) {
+    if let Some(e) = not_installed.failure() {
+        crate::counted(host, crate::telemetry::Op::UpdateInstall, &e);
+    }
 }
 
 /// The installer closes the app without the exit event: the statistics waiting to be sent and the places of the
@@ -760,6 +776,29 @@ mod tests {
         assert_eq!(problem("--update-not-installed=1603"), Some("failed"));
         assert_eq!(problem("--update-not-installed="), Some("failed"));
         assert_eq!(problem("--hidden"), None);
+    }
+
+    fn counted_after(arg: &str) -> Vec<(String, String)> {
+        let app = crate::telemetry::FakeApp::new(&format!("not-installed{arg}"));
+        count_not_installed(&app, &NotInstalled::from_args(args(&["calm.exe", arg])));
+        app.work();
+        app.queued_props().into_iter().map(|props| (props["op"].clone(), props["cause"].clone())).collect()
+    }
+
+    #[test]
+    fn a_refused_request_for_administrator_rights_is_the_persons_choice_and_is_not_counted() {
+        assert_eq!(counted_after("--update-not-installed=1602"), []);
+        assert_eq!(counted_after("--hidden"), []);
+    }
+
+    #[test]
+    fn an_update_that_did_not_install_is_counted_with_the_code_of_msiexec_when_it_is_listed() {
+        assert_eq!(counted_after("--update-not-installed=1603"), [("update_install".into(), "os_1603".into())]);
+        assert_eq!(counted_after("--update-not-installed=1618"), [("update_install".into(), "os_1618".into())]);
+        assert_eq!(counted_after("--update-not-installed=1619"), [("update_install".into(), "os_1619".into())]);
+        assert_eq!(counted_after("--update-not-installed=1625"), [("update_install".into(), "os_1625".into())]);
+        assert_eq!(counted_after("--update-not-installed=1612"), [("update_install".into(), "os_other".into())]);
+        assert_eq!(counted_after("--update-not-installed="), [("update_install".into(), "none".into())]);
     }
 
     #[test]
