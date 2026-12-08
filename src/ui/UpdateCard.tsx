@@ -48,7 +48,7 @@ export const UpdateCard = () => {
       <p className={s.intro}>{t.update.text}</p>
       {(failed || notInstalled) && (
         <p className={s.error} role="alert">
-          {notInstalled === "declined" ? t.update.declined : t.update.failed}
+          {notInstalled === "declined" && !failed ? t.update.declined : t.update.failed}
         </p>
       )}
       <div className={s.actions}>

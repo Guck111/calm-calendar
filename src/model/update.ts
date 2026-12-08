@@ -2,12 +2,12 @@
 // The corner card offers it; "Later" hides it until a newer version is found. A release taken back is no longer offered.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { foundUpdate, installUpdate, type NotInstalled, updateNotInstalled } from "../shared/api/update";
-
-export type { NotInstalled };
 import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $statsNoticeOpen } from "./stats-notice";
 import { welcomeClosed, welcomeRequested } from "./welcome";
+
+export type { NotInstalled };
 
 const KEY = "calm.updateLater";
 

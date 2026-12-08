@@ -127,6 +127,31 @@ describe("update card", () => {
     await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
+  it("a try in this run that failed is what the card says, also after it shows again", async () => {
+    const scope = fork({
+      handlers: [
+        [readUpdateFx, async () => "0.20.0"],
+        [readNotInstalledFx, async () => "declined"],
+        [
+          installUpdateFx,
+          async () => {
+            throw new Error("download failed");
+          },
+        ],
+      ] as never,
+    });
+    await allSettled(welcomeClosed, { scope });
+    renderIn(scope, <UpdateCard />);
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Windows didn't get permission"));
+    fireEvent.click(screen.getByRole("button", { name: "Update and restart" }));
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Couldn't update. Try again later."));
+    cleanup();
+    renderIn(scope, <UpdateCard />);
+    await vi.waitFor(() => expect(card()).toBeTruthy());
+    await allSettled(scope);
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't update. Try again later.");
+  });
+
   it("an update before this run that failed for another reason says only that it failed", async () => {
     await showNotInstalled("failed");
     await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Couldn't update. Try again later."));
