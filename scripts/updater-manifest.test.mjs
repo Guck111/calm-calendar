@@ -81,16 +81,18 @@ describe("who in the release workflow holds the updater key and the right to pub
     const [[job, step]] = withKey;
     expect(job).toBe("sign");
     expect(step).toContain("signer sign");
-    for (const dependencies of ["npm ci", "npm install", "npm test", "tauri build", "cargo"]) {
+    for (const dependencies of ["npm install", "npm test", "npx", "tauri build", "cargo"]) {
       expect(jobs.sign).not.toContain(dependencies);
     }
+    const installs = jobs.sign.split("\n").filter((line) => line.includes("npm ci"));
+    expect(installs.map((line) => line.trim())).toEqual(['npm ci --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/tauri-cli"']);
     expect(jobs.sign).toContain("sparse-checkout");
   });
 
   it("the signing step runs the Tauri CLI of the version the lock file pins, the same that builds", () => {
     const [step] = steps(jobs.sign).filter((step) => step.includes("signer sign"));
-    expect(step).toContain(`require('./package-lock.json').packages['node_modules/@tauri-apps/cli'].version`);
-    expect(step).toContain('--app-version "$version"');
+    expect(step).toContain('"$RUNNER_TEMP/tauri-cli/node_modules/.bin/tauri" signer sign --app-version "$version"');
+    expect(step).not.toContain("npm");
   });
 
   it("only the publishing job may write to the repository, and no job keeps the token in its checkout", () => {
