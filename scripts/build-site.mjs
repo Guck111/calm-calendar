@@ -20,7 +20,8 @@ const STORE_URL = `https://apps.microsoft.com/detail/${STORE_ID}`;
 const ANALYTICS_TOKEN = "61fef65b4cf44034bb3ba2fd8c5cfca5";
 const ANALYTICS = `  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${ANALYTICS_TOKEN}"}'></script>`;
 const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
-const TODAY = new Date().toISOString().slice(0, 10);
+// SITE_TODAY: the date of the home page in the sitemap, fixed by the CI check that the site was built from its sources
+const TODAY = process.env.SITE_TODAY || new Date().toISOString().slice(0, 10);
 
 // name: own-script name for the switcher; hreflang: code for search engines; locale: og:locale
 const LANGS = {

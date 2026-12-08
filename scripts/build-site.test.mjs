@@ -1,4 +1,4 @@
-// Checks the built website pages (site/**/index.html): run `node scripts/build-site.mjs` after changing the site.
+// Checks the built website pages (site/**/index.html): run `node scripts/build-site.mjs` after changing the site; CI fails when it was not run.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -33,6 +33,14 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx tsc -p e2e
 
+      # pages.yml puts site/ online as committed: a text or a document changed without `node scripts/build-site.mjs`
+      # would go out stale. The home page's date in the sitemap is the day of the build, so the check keeps the committed one
+      - name: Website built from its sources
+        shell: bash
+        run: |
+          SITE_TODAY=$(grep -m1 -o '<lastmod>[0-9-]*' site/sitemap.xml | cut -d'>' -f2) node scripts/build-site.mjs
+          git diff --exit-code -- site
+
       # UI tests: Playwright against npm run dev on mock data, in the installed Chrome
       - name: Interface tests
         run: npm run test:ui
