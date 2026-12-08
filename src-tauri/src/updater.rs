@@ -32,8 +32,6 @@ const RESTART_MARK_LIFETIME: i64 = 15 * 60;
 pub const UPDATE_FOUND: &str = "update-found";
 /// The watcher of an MSI update starts the old version again with this and msiexec's code when nothing was installed
 const NOT_INSTALLED_ARG: &str = "--update-not-installed=";
-/// msiexec's codes of an install that went through, also when it asks for a restart of Windows or starts one
-const INSTALLED_CODES: &str = "0, 1641, 3010";
 /// msiexec's code when the person refused Windows' request for administrator rights
 const DECLINED_CODE: &str = "1602";
 #[cfg(windows)]
@@ -385,7 +383,7 @@ async fn install_msi(app: &AppHandle, update: &Update) -> Result<()> {
     let exe = std::env::current_exe()?;
     let hidden = std::env::args().any(|arg| arg == crate::windowing::HIDDEN_ARG);
     prepare_exit(app);
-    spawn_watcher(&watcher_script(&system32("msiexec.exe"), &msiexec_args(&msi, hidden), &exe, &not_installed_args(hidden)))?;
+    spawn_watcher(&system32("msiexec.exe"), &msiexec_args(&msi, hidden), &exe, &not_installed_args(hidden))?;
     std::process::exit(0)
 }
 
@@ -415,21 +413,21 @@ fn not_installed_args(hidden: bool) -> String {
     format!("{hidden}{NOT_INSTALLED_ARG}")
 }
 
-fn watcher_script(installer: &Path, installer_args: &str, app: &Path, app_args: &str) -> String {
-    let quoted = |text: &str| format!("'{}'", text.replace('\'', "''"));
-    format!(
-        "$installer = Start-Process -FilePath {} -ArgumentList {} -Wait -PassThru; \
-         if (@({INSTALLED_CODES}) -notcontains $installer.ExitCode) {{ Start-Process -FilePath {} -ArgumentList ({} + $installer.ExitCode) }}",
-        quoted(&installer.to_string_lossy()),
-        quoted(installer_args),
-        quoted(&app.to_string_lossy()),
-        quoted(app_args),
-    )
-}
+/// Starts the old version again with msiexec's code unless the install went through: 0, or 3010 and 1641 when msiexec
+/// asks for a restart of Windows or starts one. The paths come as environment variables, never inside PowerShell's
+/// quotes: a name like O’Brien holds a quote PowerShell also reads as its own
+const WATCHER_SCRIPT: &str = "$installer = Start-Process -FilePath $env:CALM_CALENDAR_INSTALLER \
+    -ArgumentList $env:CALM_CALENDAR_INSTALLER_ARGS -Wait -PassThru; if (@(0, 1641, 3010) -notcontains $installer.ExitCode) \
+    { Start-Process -FilePath $env:CALM_CALENDAR_APP -ArgumentList ($env:CALM_CALENDAR_APP_ARGS + $installer.ExitCode) }";
 
-fn spawn_watcher(script: &str) -> Result<std::process::Child> {
+fn spawn_watcher(installer: &Path, installer_args: &str, app: &Path, app_args: &str) -> Result<std::process::Child> {
     let mut powershell = std::process::Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"));
-    powershell.args(["-NoProfile", "-NonInteractive", "-Command", script]);
+    powershell
+        .args(["-NoProfile", "-NonInteractive", "-Command", WATCHER_SCRIPT])
+        .env("CALM_CALENDAR_INSTALLER", installer)
+        .env("CALM_CALENDAR_INSTALLER_ARGS", installer_args)
+        .env("CALM_CALENDAR_APP", app)
+        .env("CALM_CALENDAR_APP_ARGS", app_args);
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut powershell, CREATE_NO_WINDOW);
     Ok(powershell.spawn()?)
@@ -817,11 +815,11 @@ mod tests {
     /// cmd.exe plays msiexec, ending with the code given, and the app, writing the arguments it got into a file
     #[cfg(windows)]
     fn watch(installer_code: &str) -> (std::path::PathBuf, std::process::ExitStatus) {
-        let dir = temp_dir(&format!("watcher-o'brien-{installer_code}"));
+        let dir = temp_dir(&format!("watcher-o'brien-o’neil-{installer_code}"));
         let started = dir.join("started again.txt");
         let app_args = format!(r#"/c >"{}" echo --hidden "#, started.display());
-        let script = watcher_script(&system32("cmd.exe"), &format!(r#"/c "exit {installer_code}""#), &system32("cmd.exe"), &app_args);
-        let status = spawn_watcher(&script).unwrap().wait().unwrap();
+        let watcher = spawn_watcher(&system32("cmd.exe"), &format!(r#"/c "exit {installer_code}""#), &system32("cmd.exe"), &app_args);
+        let status = watcher.unwrap().wait().unwrap();
         (started, status)
     }
 
