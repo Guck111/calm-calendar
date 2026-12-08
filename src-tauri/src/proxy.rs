@@ -21,7 +21,11 @@ struct Chosen {
 
 /// Every client of the app is built through here: the setting is read when the client is built
 pub(crate) fn system(client: ClientBuilder) -> ClientBuilder {
-    let chosen = chosen(|name| std::env::var(name).ok(), windows());
+    #[cfg(windows)]
+    let windows = windows();
+    #[cfg(not(windows))]
+    let windows = None;
+    let chosen = chosen(|name| std::env::var(name).ok(), windows);
     let direct = NoProxy::from_string(&chosen.direct);
     [chosen.http.map(Proxy::http), chosen.https.map(Proxy::https)]
         .into_iter()
@@ -38,11 +42,6 @@ fn windows() -> Option<Windows> {
         server: settings.get_string("ProxyServer").unwrap_or_default(),
         bypass: settings.get_string("ProxyOverride").unwrap_or_default(),
     })
-}
-
-#[cfg(not(windows))]
-fn windows() -> Option<Windows> {
-    None
 }
 
 /// The variable of a protocol comes first, then Windows, then `ALL_PROXY`, as reqwest read them
