@@ -19,6 +19,8 @@ pub(crate) fn client() -> reqwest::Client {
     crate::proxy::system(reqwest::Client::builder())
         .timeout(Duration::from_secs(20))
         .user_agent(concat!("CalmCalendar/", env!("CARGO_PKG_VERSION")))
+        // a connection for each request: it goes the way the proxy setting says at that moment
+        .pool_max_idle_per_host(0)
         .build()
         .unwrap_or_default()
 }

@@ -25,7 +25,7 @@ struct Chosen {
     direct: String,
 }
 
-/// Every client of the app is built through here. The setting is read again for each request: the app runs for days,
+/// Every client of the app is built through here. The setting is read again for each new connection: the app runs for days,
 /// and the person turns the proxy on at the office and off at home
 pub(crate) fn system(client: ClientBuilder) -> ClientBuilder {
     client.no_proxy().proxy(Proxy::custom(|url| through(url, &current())))

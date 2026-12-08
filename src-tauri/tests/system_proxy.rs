@@ -130,6 +130,27 @@ impl Server {
     }
 }
 
+/// A site that keeps its connections open, as Google does: the next request of a client may take the same one
+async fn keeping_connections_on(ip: &str, body: &'static str) -> u16 {
+    let listener = TcpListener::bind((ip, 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut request = vec![0; 4096];
+                while stream.read(&mut request).await.is_ok_and(|read| read > 0) {
+                    let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len());
+                    if stream.write_all((head + body).as_bytes()).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    port
+}
+
 fn latest() -> String {
     let platform = format!("windows-{}", std::env::consts::ARCH);
     format!(r#"{{"version":"99.0.0","platforms":{{"{platform}":{{"url":"http://calm-calendar.invalid/download","signature":"none"}}}}}}"#)
@@ -313,4 +334,25 @@ async fn an_address_not_understood_goes_direct_and_the_log_says_where_it_was_set
             "WARN The proxy address in HTTP_PROXY is not understood: requests go direct",
         ]
     );
+}
+
+/// Subscriptions and statistics open a connection for each request, so it takes the setting of the moment, and an
+/// open connection never carries the user name and password of a proxy to the site. Google keeps its open connection
+/// until it closes, after 90 seconds without requests at most, as the docs say
+#[tokio::test]
+async fn a_proxy_turned_on_takes_the_next_request_also_when_the_site_keeps_its_connections() {
+    let _alone = ONE_AT_A_TIME.lock().await;
+    without_proxy_variables();
+    let proxy = Server::on("127.0.0.1", "proxied").await;
+    let port = keeping_connections_on(NOT_LOCAL, "direct").await;
+    let copy = RegistryCopy::with_proxy_off(&proxy.address());
+    let mut ways = Vec::new();
+    for (name, client) in &calm_calendar_lib::http_clients() {
+        let before = text(client, format!("http://{NOT_LOCAL}:{port}/{name}")).await;
+        copy.turn(1);
+        let after = text(client, format!("http://{NOT_LOCAL}:{port}/{name}")).await;
+        copy.turn(0);
+        ways.push(format!("{name}: {before} -> {after}"));
+    }
+    assert_eq!(ways, ["google: direct -> direct", "feeds: direct -> proxied", "statistics: direct -> proxied"]);
 }
