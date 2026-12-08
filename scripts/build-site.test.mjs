@@ -28,9 +28,9 @@ describe("website home page", () => {
 
   it.each(LANGS)("%s: under the buttons, the winget command installs the same Store app, left to right in every language", (lang) => {
     const strings = JSON.parse(readFileSync(join(SITE, "i18n", `${lang}.json`), "utf8"));
-    expect(home(lang)).toContain(
-      `<p class="cta-terminal">${strings.cta_terminal} <code dir="ltr" translate="no">winget install ${STORE_URL.split("/").pop()}</code></p>`,
-    );
+    const line = `<p class="cta-terminal">${strings.cta_terminal} <code dir="ltr" translate="no">winget install ${STORE_URL.split("/").pop()}</code></p>`;
+    const buttonsEnd = home(lang).indexOf("</div>", home(lang).indexOf('<div class="cta">'));
+    expect(home(lang).slice(buttonsEnd + "</div>".length).trimStart().startsWith(line)).toBe(true);
   });
 
   it("the installers on GitHub stay as the download link", () => {

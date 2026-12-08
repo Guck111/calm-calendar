@@ -17,7 +17,7 @@
 
    From a terminal, the Store version installs with:
 
-   ```
+   ```powershell
    winget install 9N5HZ8P1QRMW
    ```
 2. Click "Sign in with Google" — sign-in happens in your browser, no setup needed. The two calendar permissions are required; Tasks, files in Google Drive and guests' availability are optional, each with its own checkbox.

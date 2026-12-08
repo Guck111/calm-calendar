@@ -8,7 +8,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **"Copy the sign-in link"** while the app waits for you to finish signing in: if the sign-in page did not open or opened somewhere you can't see, copy the link and paste it into any browser to go on.
 - **The version from GitHub updates itself**: if you installed Calm Calendar with the `.exe` or `.msi` file from GitHub, it now checks once a day whether a new version is out and offers it in a small card in the corner of the main window. "Update and restart" installs it in a few seconds, "Later" hides the card until the next version. An install made before this version has to be updated by hand once. The version from Microsoft Store keeps updating through the Store and never asks GitHub.
-- **Install from a terminal**: `winget install 9N5HZ8P1QRMW` installs the Microsoft Store version. The website and the README show the command next to the download buttons.
+- **Install from a terminal**: `winget install 9N5HZ8P1QRMW` installs the Microsoft Store version. The website shows the command under the download buttons, and the README in its install steps.
 
 ### Changed
 
