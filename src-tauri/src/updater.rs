@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::utils::{config::BundleType, platform::bundle_type};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_updater::{Update, Updater, UpdaterBuilder, UpdaterExt};
 use tauri_plugin_window_state::AppHandleExt;
 
@@ -382,11 +382,14 @@ pub struct CheckNow(tokio::sync::Notify);
 /// A start while this one runs hands its arguments over and ends. One started by the watcher of an MSI update that
 /// did not install brings msiexec's code, kept as at a start of its own
 pub fn started_again(app: &AppHandle, args: Vec<String>) {
-    if let (Some(running), Some(check_now), Some(checking)) =
-        (app.try_state::<NotInstalled>(), app.try_state::<CheckNow>(), app.try_state::<Checking>())
-    {
-        hand_over(&running, NotInstalled::from_args(args), app, &check_now.0, checking.0);
+    if let Some((running, check_now, checks)) = handed_over_to(app) {
+        hand_over(&running, NotInstalled::from_args(args), app, &check_now.0, checks);
     }
+}
+
+/// What a start handed over meets: the run's own failure, its check, and whether it checks, as decided at its start
+fn handed_over_to<R: Runtime>(app: &AppHandle<R>) -> Option<(State<'_, NotInstalled>, State<'_, CheckNow>, bool)> {
+    Some((app.try_state::<NotInstalled>()?, app.try_state::<CheckNow>()?, app.try_state::<Checking>()?.0))
 }
 
 fn hand_over(
@@ -743,6 +746,29 @@ mod tests {
         assert!(release_build(RELEASE_IDENTIFIER, false));
         assert!(!release_build(RELEASE_IDENTIFIER, true));
         assert!(!release_build("com.arseni.calmcalendar.check", false));
+    }
+
+    #[test]
+    fn a_run_that_does_not_check_starts_no_checks_and_keeps_that_for_the_starts_handed_over() {
+        let source = include_str!("updater.rs").replace("\r\n", "\n");
+        let start = &source[source.find("pub fn start(app: &AppHandle) {").unwrap()..];
+        let start = &start[..start.find("\n}\n").unwrap()];
+        let at = |line: &str| start.find(line).unwrap_or_else(|| panic!("{line}"));
+        assert!(start.contains("let checking = enabled(&app.config().identifier, crate::autostart::is_packaged(app));"));
+        assert!(at("app.manage(Checking(checking));") < at("if !checking {\n        log::info!(\"update checks are off in this build\");\n        return;\n    }"));
+        assert!(at("return;") < at("tauri::async_runtime::spawn"));
+    }
+
+    #[test]
+    fn a_start_handed_over_takes_whether_this_run_checks_from_its_start() {
+        assert!(handed_over_to(tauri::test::mock_app().handle()).is_none());
+        for checks in [true, false] {
+            let app = tauri::test::mock_app();
+            app.manage(NotInstalled::default());
+            app.manage(CheckNow::default());
+            app.manage(Checking(checks));
+            assert_eq!(handed_over_to(app.handle()).map(|(_, _, checking)| checking), Some(checks));
+        }
     }
 
     #[test]
