@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { $signInActionsFocused, type AccessBlock, blockKey, copySignInLinkFx, signInCancelClicked, signInReopenClicked } from "../model/auth";
 import { t } from "../shared/i18n";
 import s from "./SignInActions.module.css";
@@ -7,8 +7,17 @@ import s from "./SignInActions.module.css";
 /** While waiting for the browser with sign-in: the tab could have got lost or the person changed their mind — without a way out they'd wait 5 minutes.
  *  The button that started the sign-in is disabled or gone by now: the keyboard moves on to the first way out beside it,
  *  and back to that button once the sign-in ends, if it is still there and the keyboard did not move on meanwhile.
+ *  Started by "Try again", which is gone, the focus goes back to startButton, the button the sign-in screen replaced.
  *  block: the "Give access" block it stands in */
-export const SignInActions = ({ center = false, block }: { center?: boolean; block?: AccessBlock }) => {
+export const SignInActions = ({
+  center = false,
+  block,
+  startButton,
+}: {
+  center?: boolean;
+  block?: AccessBlock;
+  startButton?: RefObject<HTMLButtonElement | null>;
+}) => {
   const [reopen, copy, cancel, focusedAt] = useUnit([signInReopenClicked, copySignInLinkFx, signInCancelClicked, $signInActionsFocused]);
   const takesFocus = focusedAt === (block ? blockKey(block) : null);
   const [result, setResult] = useState<{ text: string } | null>(null);
@@ -20,7 +29,8 @@ export const SignInActions = ({ center = false, block }: { center?: boolean; blo
       // Stryker disable next-line OptionalChaining: the effect runs after mount, when the ref is always set
       first.current?.focus();
       return () => {
-        if (document.activeElement === document.body && before instanceof HTMLElement) before.focus();
+        const back = before === document.body ? startButton?.current : before;
+        if (document.activeElement === document.body && back instanceof HTMLElement) back.focus();
       };
     },
     // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one

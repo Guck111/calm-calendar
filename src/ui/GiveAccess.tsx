@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { $authError, $calendarAccessMissing, $signingIn, accessRequested, giveAccessHidden, giveAccessShown } from "../model/auth";
 import type { Feature } from "../shared/api/types";
 import { t } from "../shared/i18n";
@@ -23,17 +23,18 @@ export const GiveAccess = ({ account, feature }: { account: string; feature: Fea
     shown({ account, feature });
     return () => void hidden({ account, feature });
   }, [account, feature, shown, hidden]);
+  const give = useRef<HTMLButtonElement>(null);
   return (
     <div className={s.box} data-feature={feature}>
       <p className={s.text}>{t.access[feature]}</p>
       {missing?.account === account && missing.feature === feature ? (
-        <MissingCalendarAccess />
+        <MissingCalendarAccess startButton={give} />
       ) : (
-        <button type="button" className={s.give} onClick={() => request({ account, feature })} disabled={signingIn}>
+        <button ref={give} type="button" className={s.give} onClick={() => request({ account, feature })} disabled={signingIn}>
           {signingIn ? t.auth.finishInBrowser : t.access.give}
         </button>
       )}
-      {signingIn && <SignInActions block={{ account, feature }} />}
+      {signingIn && <SignInActions block={{ account, feature }} startButton={give} />}
       {!missing && error && <p className={s.error}>{error}</p>}
     </div>
   );

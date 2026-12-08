@@ -1,7 +1,7 @@
 import { formatDayNumber } from "../shared/lib/date";
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   $authError,
   $calendarAccessMissing,
@@ -119,6 +119,7 @@ const SignIn = () => {
     signInClicked,
     clientEditRequested,
   ]);
+  const start = useRef<HTMLButtonElement>(null);
   return (
     <div className={s.card}>
       <div className={s.logo} aria-hidden>
@@ -126,12 +127,12 @@ const SignIn = () => {
       </div>
       <h1 className={s.title}>Calm Calendar</h1>
       {accessMissing ? (
-        <MissingCalendarAccess />
+        <MissingCalendarAccess startButton={start} />
       ) : (
         <>
           <p className={s.text}>{t.auth.tagline}</p>
           {error && <p className={s.error}>{error}</p>}
-          <Button variant="primary" className={s.wide} onClick={() => signIn()} disabled={signingIn}>
+          <Button ref={start} variant="primary" className={s.wide} onClick={() => signIn()} disabled={signingIn}>
             {signingIn ? t.auth.finishInBrowser : t.auth.signIn}
           </Button>
         </>
@@ -139,7 +140,7 @@ const SignIn = () => {
       {signingIn && (
         <>
           <p className={s.hint}>{t.auth.tabHint}</p>
-          <SignInActions center />
+          <SignInActions center startButton={start} />
         </>
       )}
       {status?.clientSource === "file" && !signingIn && (

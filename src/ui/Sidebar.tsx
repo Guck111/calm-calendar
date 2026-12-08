@@ -208,18 +208,19 @@ const AddAccount = () => {
     $calendarAccessUnderAddAccount,
     $lastSynced,
   ]);
+  const add = useRef<HTMLButtonElement>(null);
   return (
     <div className={s.account}>
       {synced !== null && <p className={s.synced}>{syncedText(synced)}</p>}
       {!missing && error && <p className={s.error}>{error}</p>}
       {here ? (
-        <MissingCalendarAccess />
+        <MissingCalendarAccess startButton={add} />
       ) : (
-        <button type="button" className={s.add} onClick={() => signIn()} disabled={signingIn}>
+        <button ref={add} type="button" className={s.add} onClick={() => signIn()} disabled={signingIn}>
           <Plus size={12} /> {signingIn ? t.auth.finishInBrowser : t.accounts.add}
         </button>
       )}
-      {signingIn && <SignInActions />}
+      {signingIn && <SignInActions startButton={add} />}
     </div>
   );
 };
