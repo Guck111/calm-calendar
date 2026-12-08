@@ -19,7 +19,7 @@ import { $calendarsWithVisibility } from "../model/calendars";
 import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
-import { narrowChanged, sidebarToggled } from "../model/sidebar";
+import { $sidebarMode, narrowChanged, sidebarToggled } from "../model/sidebar";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Account, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -465,6 +465,20 @@ describe("adding an account", () => {
     const missing = { kind: "missing_scope", message: "Calendar access was not granted" };
     const { scope } = await show({ narrow: true, handlers: [[signInFx, async () => Promise.reject(missing)]] });
     await act(async () => void (await allSettled(signInClicked, { scope })));
+    expect(document.activeElement).toBe(document.body);
+    expect(scope.getState($calendarAccessFocused)).toBe(false);
+    await act(() => allSettled(sidebarToggled, { scope }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
+  });
+
+  it("the calendar access screen in a Tasks block of a hidden panel waits to take the focus until the panel shows", async () => {
+    const missing = { kind: "missing_scope", message: "Calendar access was not granted" };
+    const { scope } = await show({
+      narrow: true,
+      values: [[$sidebarMode, "tasks"]],
+      handlers: [[signInFx, async () => Promise.reject(missing)]],
+    });
+    await act(async () => void (await allSettled(accessRequested, { scope, params: { account: ME, feature: "tasks" } })));
     expect(document.activeElement).toBe(document.body);
     expect(scope.getState($calendarAccessFocused)).toBe(false);
     await act(() => allSettled(sidebarToggled, { scope }));

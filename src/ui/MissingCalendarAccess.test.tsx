@@ -6,7 +6,7 @@ import { $calendarAccessFocused, calendarAccessClosed, calendarAccessRetryClicke
 import { setLang } from "../shared/i18n";
 import { Provider } from "effector-react";
 import { renderIn } from "./app-scope.test-utils";
-import { MissingCalendarAccess } from "./MissingCalendarAccess";
+import { MissingCalendarAccess, PanelHidden } from "./MissingCalendarAccess";
 
 const scrolled = vi.fn();
 Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
@@ -59,11 +59,16 @@ describe("calendar access screen", () => {
 
   it("in a hidden side panel it neither scrolls nor takes the focus, and does both once shown", () => {
     const scope = fork();
-    const view = renderIn(scope, <MissingCalendarAccess hidden />);
+    const inPanel = (hidden: boolean) => (
+      <PanelHidden.Provider value={hidden}>
+        <MissingCalendarAccess />
+      </PanelHidden.Provider>
+    );
+    const view = renderIn(scope, inPanel(true));
     expect(scrolled).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
     expect(scope.getState($calendarAccessFocused)).toBe(false);
-    view.rerender(<Provider value={scope}><MissingCalendarAccess hidden={false} /></Provider>);
+    view.rerender(<Provider value={scope}>{inPanel(false)}</Provider>);
     expect(scrolled).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
   });

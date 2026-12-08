@@ -90,13 +90,20 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
     result
 }
 
-/// The HTTP clients of the app by what they reach, for tests/system_proxy.rs
+/// The HTTP clients of the app by what they reach, for tests/system_proxy.rs. The updater plugin builds its client
+/// from reqwest's defaults and hands it to `updater::giving_up_when_stalled`
 #[doc(hidden)]
-pub fn http_clients() -> [(&'static str, reqwest::Client); 3] {
+pub fn http_clients() -> [(&'static str, reqwest::Client); 4] {
     [
         ("google", Auth::new(String::new()).http().clone()),
         ("feeds", feeds::http().clone()),
         ("statistics", telemetry::http_client().expect("the statistics client")),
+        (
+            "updates",
+            updater::giving_up_when_stalled(reqwest::Client::builder(), updater::STALL_TIMEOUT)
+                .build()
+                .expect("the updater client"),
+        ),
     ]
 }
 

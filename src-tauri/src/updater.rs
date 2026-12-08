@@ -20,7 +20,7 @@ const FIRST_CHECK_AFTER_START: i64 = 60;
 const RETRY_AFTER_FAILURE: i64 = 60 * 60;
 const DAY: i64 = 24 * 60 * 60;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
-const STALL_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MAIN_THREAD_WAIT: Duration = Duration::from_secs(5);
 const STATE_FILE: &str = "updater.json";
 const RESTART_MARK: &str = "updated.json";
@@ -247,7 +247,7 @@ fn configured(builder: UpdaterBuilder, stall: Duration) -> UpdaterBuilder {
 
 /// A connection that stops sending gives up, a slow one that keeps sending goes on: a download stuck halfway would
 /// keep the button busy until a restart
-fn giving_up_when_stalled(client: reqwest::ClientBuilder, stall: Duration) -> reqwest::ClientBuilder {
+pub(crate) fn giving_up_when_stalled(client: reqwest::ClientBuilder, stall: Duration) -> reqwest::ClientBuilder {
     client.read_timeout(stall)
 }
 

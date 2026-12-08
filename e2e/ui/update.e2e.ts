@@ -41,6 +41,25 @@ test.describe("a newer version was found", () => {
     await expect(card).toBeVisible();
     await inWindow(page, card);
   });
+
+  test("on the sign-in screen of the smallest window the card stands under the sign-in button, not over it", async ({ page, t }) => {
+    await openApp(page);
+    for (const name of ["work@example.com", "me@example.com"]) {
+      const group = page.locator("aside").getByRole("group", { name });
+      await group.getByRole("button", { name: t.sidebar.signOut, exact: true }).click({ force: true });
+      await group.getByRole("button", { name: t.accounts.confirmSignOut }).click();
+    }
+    await page.setViewportSize({ width: 760, height: 540 });
+    const signIn = page.getByRole("button", { name: t.auth.signIn });
+    const card = page.getByRole("complementary", { name: t.update.title("0.20.0") });
+    await expect(card).toBeVisible();
+    await expect(signIn).toBeInViewport();
+    const button = (await signIn.boundingBox())!;
+    const below = (await card.boundingBox())!;
+    expect(below.y).toBeGreaterThan(button.y + button.height);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toBeInViewport({ ratio: 1 });
+  });
 });
 
 test.describe("a newer version and the first-start card left open", () => {

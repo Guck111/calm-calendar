@@ -218,11 +218,11 @@ export const App = () => {
   if (!status) return statusError ? <StatusFailed message={statusError} /> : <div className={s.splash} />;
   if (!signedIn)
     return (
-      <>
+      <div className={s.signIn}>
         <AuthScreen />
         <UpdateCard />
         <StatsNotice />
-      </>
+      </div>
     );
 
   return (

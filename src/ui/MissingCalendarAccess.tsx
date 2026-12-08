@@ -1,17 +1,21 @@
 import { useUnit } from "effector-react";
-import { useEffect, useId, useRef } from "react";
+import { createContext, useContext, useEffect, useId, useRef } from "react";
 import { $calendarAccessFocused, calendarAccessClosed, calendarAccessFocused, calendarAccessRetryClicked } from "../model/auth";
 import { t } from "../shared/i18n";
 import { Button } from "./Button";
 import { CalendarDays, Check, Close } from "./icons";
 import s from "./MissingCalendarAccess.module.css";
 
+/** true inside the side panel while the panel is hidden */
+export const PanelHidden = createContext(false);
+
 /** Google sign-in came back without the calendar permissions: shows which boxes to tick and signs in again.
  *  The first time it is on screen after a failed sign-in it scrolls into view, as it may appear below the edge of the
  *  side panel, and takes the focus when the keyboard has lost it: it replaces the button the keyboard was on.
- *  hidden: in the side panel while the panel is hidden, it waits until the panel shows. The picture is a scheme, not
+ *  Inside a hidden side panel (PanelHidden) it waits until the panel shows. The picture is a scheme, not
  *  Google's page: it holds no text and survives Google's redesigns */
-export const MissingCalendarAccess = ({ hidden = false }: { hidden?: boolean }) => {
+export const MissingCalendarAccess = () => {
+  const hidden = useContext(PanelHidden);
   const [retry, close, focused, wasFocused] = useUnit([
     calendarAccessRetryClicked,
     calendarAccessClosed,

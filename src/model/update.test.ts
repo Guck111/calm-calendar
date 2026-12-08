@@ -103,6 +103,17 @@ describe("update card", () => {
     expect(scope.getState($installFailed)).toBe(false);
   });
 
+  it("stays while the update installs: neither the Ctrl+K card nor a check that finds nothing takes it away", async () => {
+    let finish = () => {};
+    const { scope } = await setup({ found: "0.20.0", install: () => new Promise<void>((done) => (finish = done)) });
+    const installed = allSettled(updateInstallClicked, { scope });
+    void allSettled(welcomeRequested, { scope });
+    void allSettled(updateFound, { scope, params: null });
+    expect(scope.getState($offeredUpdate)).toBe("0.20.0");
+    finish();
+    await installed;
+  });
+
   it("a failed install says so and can be tried again", async () => {
     let fail = true;
     const { scope, installs, open } = await setup({

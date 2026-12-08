@@ -19,9 +19,11 @@ export const updateInstallClicked = createEvent();
 export const readUpdateFx = createEffect(foundUpdate);
 export const installUpdateFx = createEffect(installUpdate);
 
-export const $updateVersion = createStore<string | null>(null)
-  .on(readUpdateFx.doneData, (version, found) => found ?? version)
-  .on(updateFound, (_, found) => found);
+export const $installing = installUpdateFx.pending;
+
+export const $updateVersion = createStore<string | null>(null).on(readUpdateFx.doneData, (version, found) => found ?? version);
+// the card offering the update being installed stays until the app closes
+sample({ clock: updateFound, filter: $installing.map((installing) => !installing), target: $updateVersion });
 
 const $laterVersion = createStore(readJson<string | null>(KEY, null));
 $laterVersion.watch((version) => writeJson(KEY, version));
@@ -30,17 +32,17 @@ $laterVersion.watch((version) => writeJson(KEY, version));
  *  earlier run is not: it would hold the update back for good, so it gives way to the update card (src/ui/Welcome.tsx) */
 const $welcomeAsked = createStore(false).on(welcomeRequested, () => true).reset(welcomeClosed);
 
-/** the version the corner card offers; none while there is nothing new or another card is on screen */
+/** the version the corner card offers; none while there is nothing new or another card is on screen, unless it installs */
 export const $offeredUpdate = combine(
   $updateVersion,
   $laterVersion,
   $welcomeAsked,
   $statsNoticeOpen,
+  $installing,
   // one corner card at a time; the rating card is in the Store build only, which never finds an update
-  (version, later, welcomeAsked, noticeOpen) => (version !== later && !welcomeAsked && !noticeOpen ? version : null),
+  (version, later, welcomeAsked, noticeOpen, installing) =>
+    installing || (version !== later && !welcomeAsked && !noticeOpen) ? version : null,
 );
-
-export const $installing = installUpdateFx.pending;
 export const $installFailed = createStore(false).on(installUpdateFx.fail, () => true).reset(installUpdateFx);
 
 sample({ clock: updateWanted, target: readUpdateFx });
