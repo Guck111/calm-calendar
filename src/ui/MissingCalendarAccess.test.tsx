@@ -37,7 +37,7 @@ const QUOTES: Record<Lang, [string, string]> = {
   uk: ["«", "»"],
   be: ["«", "»"],
   es: ["«", "»"],
-  fr: ["« ", " »"],
+  fr: ["«\u00a0", "\u00a0»"],
   pt: ["“", "”"],
   de: ["„", "“"],
   ja: ["「", "」"],
