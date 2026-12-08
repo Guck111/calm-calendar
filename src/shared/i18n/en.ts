@@ -410,11 +410,12 @@ export const en: Dict = {
   },
   update: {
     title: (v: string) => `Version ${v} is out`,
-    text: "The app will close for a few seconds and reopen with the new version. If Windows asks for permission, allow it, or the app won't reopen.",
+    text: "The app will close for a few seconds and reopen with the new version. If Windows asks for permission, allow it, or the update won't install.",
     install: "Update and restart",
     installing: "Updating…",
     later: "Later",
     failed: "Couldn't update. Try again later.",
+    notInstalled: "The update wasn't installed. Try again, and if Windows asks for permission, allow it.",
   },
   rating: {
     title: "Enjoying Calm Calendar?",

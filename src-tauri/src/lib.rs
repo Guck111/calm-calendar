@@ -231,6 +231,12 @@ fn update_found(found: State<'_, updater::Found>) -> Option<String> {
     found.version()
 }
 
+/// The MSI update started before this run did not install: the window says so on the card
+#[tauri::command]
+fn update_not_installed(not_installed: State<'_, updater::NotInstalled>) -> bool {
+    not_installed.happened()
+}
+
 /// "Update and restart": downloads the found version and starts its installer, which reopens the app
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<()> {
@@ -615,6 +621,7 @@ pub fn run() {
             store_rating_available,
             request_store_rating,
             update_found,
+            update_not_installed,
             install_update,
             track,
             set_usage_stats,
@@ -643,7 +650,7 @@ mod tests {
     fn the_window_calls_the_updater_and_the_sign_in_link_by_their_rust_names() {
         let update = include_str!("../../src/shared/api/update.ts");
         let bridge = include_str!("../../src/shared/api/bridge.ts");
-        for (name, script) in [(command!(update_found), update), (command!(install_update), update), (command!(copy_sign_in_link), bridge)] {
+        for (name, script) in [(command!(update_found), update), (command!(update_not_installed), update), (command!(install_update), update), (command!(copy_sign_in_link), bridge)] {
             assert!(script.contains(&format!("(\"{name}\")")), "{name}");
         }
     }

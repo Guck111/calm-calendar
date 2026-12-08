@@ -397,11 +397,12 @@ export const zh: Dict = {
   },
   update: {
     title: (v: string) => `${v} 版本已发布`,
-    text: "应用将关闭几秒钟，更新后会重新打开。如果 Windows 请求权限，请允许，否则应用不会自动重新打开。",
+    text: "应用将关闭几秒钟，更新后会重新打开。如果 Windows 请求权限，请允许，否则更新将无法安装。",
     install: "更新并重启",
     installing: "正在更新…",
     later: "稍后",
     failed: "无法更新，请稍后再试。",
+    notInstalled: "更新未能安装。请再试一次，如果 Windows 请求权限，请允许。",
   },
   rating: {
     title: "喜欢 Calm Calendar 吗？",

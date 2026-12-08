@@ -65,6 +65,13 @@
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installerHooks": "nsis/hooks.nsh"
+      },
+      "wix": {
+        "fragmentPaths": ["wix/install-dir.wxs"],
+        "componentGroupRefs": ["MachineInstallDir"]
       }
     }
   },

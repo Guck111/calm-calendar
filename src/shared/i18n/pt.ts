@@ -418,11 +418,12 @@ export const pt: Dict = {
   },
   update: {
     title: (v: string) => `A versão ${v} está disponível`,
-    text: "O app vai fechar por alguns segundos e abrir de novo já atualizado. Se o Windows pedir permissão, permita; caso contrário, o app não vai abrir de novo sozinho.",
+    text: "O app vai fechar por alguns segundos e abrir de novo já atualizado. Se o Windows pedir permissão, permita; caso contrário, a atualização não será instalada.",
     install: "Atualizar e reiniciar",
     installing: "Atualizando…",
     later: "Mais tarde",
     failed: "Não foi possível atualizar. Tente de novo mais tarde.",
+    notInstalled: "A atualização não foi instalada. Tente de novo e, se o Windows pedir permissão, permita.",
   },
   rating: {
     title: "Gostando do Calm Calendar?",

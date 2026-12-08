@@ -412,11 +412,12 @@ export const fr: Dict = {
   },
   update: {
     title: (v: string) => `La version ${v} est disponible`,
-    text: "L’application se fermera quelques secondes et se rouvrira à jour. Si Windows demande une autorisation, acceptez-la, sinon l’application ne se rouvrira pas d’elle-même.",
+    text: "L’application se fermera quelques secondes et se rouvrira à jour. Si Windows demande une autorisation, acceptez-la, sinon la mise à jour ne sera pas installée.",
     install: "Mettre à jour et redémarrer",
     installing: "Mise à jour…",
     later: "Plus tard",
     failed: "Impossible de mettre à jour. Réessayez plus tard.",
+    notInstalled: "La mise à jour n’a pas été installée. Réessayez et, si Windows demande une autorisation, acceptez-la.",
   },
   rating: {
     title: "Vous aimez Calm Calendar ?",

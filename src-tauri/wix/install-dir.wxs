@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tauri's template takes the install folder from the registry, also the one an NSIS install left in the user's
+     own folder. A per-machine install there would be out of reach for the other people of the computer, and would
+     write over the files of an NSIS install still in place: it goes to Program Files instead. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <ComponentGroup Id="MachineInstallDir" />
+    <SetProperty Id="INSTALLDIR" Value="[ProgramFiles64Folder][ProductName]\" After="AppSearch" Sequence="both">INSTALLDIR ~&lt;&lt; LocalAppDataFolder</SetProperty>
+  </Fragment>
+</Wix>
