@@ -12,8 +12,12 @@ use tauri::{AppHandle, Manager};
 
 use crate::windowing::HIDDEN_ARG;
 
-/// The Run key entry of the regular build
-struct Launcher(AutoLaunch);
+/// How this process turns autostart on, decided once at the start from Windows' answer about a package
+enum Autostart {
+    StartupTask,
+    /// The Run key entry of the regular build
+    RunKey(AutoLaunch),
+}
 
 fn launcher(name: &str, exe: &str) -> Option<AutoLaunch> {
     AutoLaunchBuilder::new()
@@ -25,11 +29,17 @@ fn launcher(name: &str, exe: &str) -> Option<AutoLaunch> {
         .ok()
 }
 
+/// The StartupTask only when Windows said there is a package: the Run key works for any build, while the StartupTask
+/// of a build without a package can never be turned on
+fn autostart_for(answer: PackageAnswer, run_key: impl FnOnce() -> Option<AutoLaunch>) -> Option<Autostart> {
+    if starts_by_task(answer) { Some(Autostart::StartupTask) } else { run_key().map(Autostart::RunKey) }
+}
+
 pub fn setup(app: &AppHandle) {
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
-    match launcher(&app.package_info().name, &exe) {
-        Some(l) => {
-            app.manage(Launcher(l));
+    match autostart_for(packaged::answer(), || launcher(&app.package_info().name, &exe)) {
+        Some(autostart) => {
+            app.manage(autostart);
         }
         None => failed(app, &crate::error::Error::other(format!("no launcher for {exe}"))),
     }
@@ -37,27 +47,29 @@ pub fn setup(app: &AppHandle) {
 
 /// Whether autostart is on now
 pub fn is_enabled(app: &AppHandle) -> bool {
-    if packaged::by_startup_task() {
-        packaged::is_enabled()
-    } else {
-        app.try_state::<Launcher>().is_some_and(|l| l.0.is_enabled().unwrap_or(false))
+    match app.try_state::<Autostart>().as_deref() {
+        Some(Autostart::StartupTask) => packaged::is_enabled(),
+        Some(Autostart::RunKey(launcher)) => launcher.is_enabled().unwrap_or(false),
+        None => false,
     }
 }
 
 /// Turns autostart on or off. Returns the state after the attempt:
 /// the user can disable autostart in Task Manager, then it can't be turned on.
 pub fn set_enabled(app: &AppHandle, enabled: bool) -> bool {
-    if packaged::by_startup_task() {
-        return packaged::set_enabled(enabled).unwrap_or_else(|e| {
+    match app.try_state::<Autostart>().as_deref() {
+        Some(Autostart::StartupTask) => packaged::set_enabled(enabled).unwrap_or_else(|e| {
             failed(app, &e);
             false
-        });
+        }),
+        Some(Autostart::RunKey(launcher)) => {
+            if let Err(e) = if enabled { launcher.enable() } else { launcher.disable() } {
+                failed(app, &crate::error::Error::other(e.to_string()));
+            }
+            launcher.is_enabled().unwrap_or(false)
+        }
+        None => false,
     }
-    let Some(launcher) = app.try_state::<Launcher>() else { return false };
-    if let Err(e) = if enabled { launcher.0.enable() } else { launcher.0.disable() } {
-        failed(app, &crate::error::Error::other(e.to_string()));
-    }
-    launcher.0.is_enabled().unwrap_or(false)
 }
 
 /// Windows refused to change autostart. Turned off by the person in Task Manager is not a failure
@@ -74,8 +86,6 @@ pub fn is_packaged() -> bool {
 /// Windows' answer to "does this process run from a package"; None: it gave no clear one
 type PackageAnswer = Option<bool>;
 
-/// Autostart goes through the StartupTask only when Windows said there is a package: the Run key works for any
-/// build, while the StartupTask of a build without a package can never be turned on
 fn starts_by_task(answer: PackageAnswer) -> bool {
     answer == Some(true)
 }
@@ -124,16 +134,12 @@ mod packaged {
         }
     }
 
-    fn answer() -> PackageAnswer {
+    pub fn answer() -> PackageAnswer {
         off_ui_thread(|| packaged(Package::Current().map(drop))).flatten()
     }
 
     pub fn is_packaged() -> bool {
         super::packaged_for_updates(answer())
-    }
-
-    pub fn by_startup_task() -> bool {
-        super::starts_by_task(answer())
     }
 
     pub fn is_enabled() -> bool {
@@ -168,10 +174,10 @@ mod packaged {
 
 #[cfg(not(windows))]
 mod packaged {
-    pub fn is_packaged() -> bool {
-        false
+    pub fn answer() -> super::PackageAnswer {
+        Some(false)
     }
-    pub fn by_startup_task() -> bool {
+    pub fn is_packaged() -> bool {
         false
     }
     pub fn is_enabled() -> bool {
@@ -187,7 +193,7 @@ mod packaged {
 
 #[cfg(test)]
 mod tests {
-    use super::{launcher, packaged_for_updates, starts_by_task};
+    use super::{Autostart, autostart_for, launcher, packaged_for_updates, starts_by_task};
 
     #[cfg(windows)]
     #[test]
@@ -211,6 +217,23 @@ mod tests {
         assert!(starts_by_task(Some(true)));
         assert!(!packaged_for_updates(Some(false)));
         assert!(!starts_by_task(Some(false)));
+    }
+
+    fn way(answer: super::PackageAnswer, run_key: bool) -> Option<&'static str> {
+        let entry = || launcher("Calm Calendar", r"C:\Apps\calm-calendar.exe").filter(|_| run_key);
+        autostart_for(answer, entry).map(|autostart| match autostart {
+            Autostart::StartupTask => "startup task",
+            Autostart::RunKey(_) => "run key",
+        })
+    }
+
+    #[test]
+    fn autostart_goes_through_the_startup_task_only_when_windows_said_there_is_a_package() {
+        assert_eq!(way(Some(true), true), Some("startup task"));
+        assert_eq!(way(Some(true), false), Some("startup task"));
+        assert_eq!(way(Some(false), true), Some("run key"));
+        assert_eq!(way(None, true), Some("run key"));
+        assert_eq!(way(None, false), None);
     }
 
     #[test]
