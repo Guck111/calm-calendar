@@ -103,16 +103,18 @@ describe("website: visit counter", () => {
     expect(policy).toContain("Cloudflare Web Analytics");
   });
 
-  it.each(LANGS)("%s: the privacy policy links GitHub's privacy statement, as GitHub serves the installers and their updates", (lang) => {
-    const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
-    expect(policy).toContain('<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">');
-  });
-
   it("no page loads any other script from another site", () => {
     for (const page of pages) {
       const html = readFileSync(join(SITE, page), "utf8");
       const sources = [...html.matchAll(/<script[^>]*\ssrc=["']([^"']+)["']/g)].map((m) => m[1]);
       expect(sources, page).toEqual(["https://static.cloudflareinsights.com/beacon.min.js"]);
     }
+  });
+});
+
+describe("website: privacy policy", () => {
+  it.each(LANGS)("%s: the privacy policy links GitHub's privacy statement, as GitHub serves the installers and their updates", (lang) => {
+    const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
+    expect(policy).toContain('<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">');
   });
 });
