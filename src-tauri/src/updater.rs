@@ -948,15 +948,20 @@ mod tests {
         assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
     }
 
-    /// cmd.exe plays msiexec, ending with the code given, and the app, writing the arguments it got into a file
+    /// cmd.exe plays msiexec, writing the arguments it got into a file in UTF-16 and ending with the code given, and
+    /// the app, writing the arguments it got into another. Both get paths in the folder, as msiexec gets the MSI in the
+    /// profile
     #[cfg(windows)]
     fn watch(installer_code: &str) -> (std::path::PathBuf, std::process::ExitStatus) {
         let dir = temp_dir(&format!("watcher-o'brien-o’neil-{installer_code}"));
-        let started = dir.join("started again.txt");
-        let app_args = format!(r#"/c >"{}" echo --hidden "#, started.display());
-        let watcher = spawn_watcher(&system32("cmd.exe"), &format!(r#"/c "exit {installer_code}""#), &system32("cmd.exe"), &app_args);
-        let status = watcher.unwrap().wait().unwrap();
-        (started, status)
+        let installer_args = format!(
+            r#"/u /c >"{}" echo /i "{}" & exit {installer_code}"#,
+            dir.join("installer got.txt").display(),
+            dir.join("update.msi").display()
+        );
+        let app_args = format!(r#"/c >"{}" echo --hidden "#, dir.join("started again.txt").display());
+        let watcher = spawn_watcher(&system32("cmd.exe"), &installer_args, &system32("cmd.exe"), &app_args);
+        (dir, watcher.unwrap().wait().unwrap())
     }
 
     #[cfg(windows)]
@@ -974,19 +979,21 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn an_msi_update_that_did_not_install_starts_the_old_version_again_with_the_code() {
-        let (started, status) = watch("1602");
+        let (dir, status) = watch("1602");
         assert!(status.success());
-        assert_eq!(read_soon(&started).as_deref(), Some("--hidden 1602"));
+        assert_eq!(read_soon(&dir.join("started again.txt")).as_deref(), Some("--hidden 1602"));
+        let got: Vec<u16> = std::fs::read(dir.join("installer got.txt")).unwrap().chunks(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
+        assert_eq!(String::from_utf16(&got).unwrap().trim(), format!(r#"/i "{}""#, dir.join("update.msi").display()));
     }
 
     #[cfg(windows)]
     #[test]
     fn an_msi_update_that_installed_leaves_the_start_to_msiexec() {
         for code in ["0", "1641", "3010"] {
-            let (started, status) = watch(code);
+            let (dir, status) = watch(code);
             assert!(status.success());
             std::thread::sleep(Duration::from_secs(1));
-            assert!(!started.exists(), "{code}");
+            assert!(!dir.join("started again.txt").exists(), "{code}");
         }
     }
 
