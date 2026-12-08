@@ -52,7 +52,10 @@ export const $offeredUpdate = combine(
   (version, later, welcomeAsked, noticeOpen, installing) =>
     installing || (version !== later && !welcomeAsked && !noticeOpen) ? version : null,
 );
-export const $installFailed = createStore(false).on(installUpdateFx.fail, () => true).reset(installUpdateFx);
+/** the version whose install failed in this run: a newer one found since was never tried */
+const $failedVersion = createStore<string | null>(null).reset(installUpdateFx);
+sample({ clock: installUpdateFx.fail, source: $updateVersion, target: $failedVersion });
+export const $installFailed = combine($failedVersion, $updateVersion, (failed, version) => failed !== null && failed === version);
 /** tried again in this run: what Rust keeps about the update that did not install is no longer news */
 const $triedAgain = createStore(false).on(installUpdateFx, () => true);
 /** the update started before this run did not install: the old version was started again */

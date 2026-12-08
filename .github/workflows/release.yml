@@ -10,19 +10,23 @@ on:
 permissions:
   contents: read
 
+env:
+  INSTALLERS: |-
+    src-tauri/target/release/bundle/nsis/*.exe
+    src-tauri/target/release/bundle/msi/*.msi
+    src-tauri/target/msix/*.msix
+    src-tauri/target/msix/*.msixupload
+
+# The updater key makes an update every GitHub install runs, so it stays away from the code of the repository and of its
+# npm and cargo dependencies: `build` runs all of that without the key, `sign` signs what `build` made and runs nothing
+# from the repository but the dependency-free manifest script, and only `publish` may write to the repository
 jobs:
-  windows:
+  build:
     runs-on: windows-latest
-    permissions:
-      contents: write
-    env:
-      INSTALLERS: |-
-        src-tauri/target/release/bundle/nsis/*.exe
-        src-tauri/target/release/bundle/msi/*.msi
-        src-tauri/target/msix/*.msix
-        src-tauri/target/msix/*.msixupload
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -41,16 +45,14 @@ jobs:
       - run: npm test
 
       # the OAuth client can be baked into the build via repository secrets; without them the app asks for it on start.
-      # tauri.release.conf.json signs the installers for the updater of the GitHub builds: the build fails without the key
+      # Both end up inside the published app anyway, unlike the updater key, which `sign` alone gets
       - name: Build installers
-        run: npm run tauri build -- --config src-tauri/tauri.release.conf.json
+        run: npm run tauri build
         env:
           CALM_GOOGLE_CLIENT_ID: ${{ secrets.CALM_GOOGLE_CLIENT_ID }}
           CALM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALM_GOOGLE_CLIENT_SECRET }}
           # signs the batches of anonymous usage statistics; without it the build sends none
           CALM_STATS_KEY: ${{ secrets.CALM_STATS_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       # the source maps of the windows' scripts stay out of the app (vite.config.ts) and are kept with each version:
       # scripts/crash-source.mjs turns the positions of a window crash from the statistics into lines of src
@@ -78,13 +80,91 @@ jobs:
           $missing = $env:INSTALLERS -split "`n" | Where-Object { $_ -and -not (Test-Path $_) }
           if ($missing) { throw "not built: $($missing -join ', ')" }
 
-      # every run checks the signatures as the installed apps would and makes latest.json: a secret made with another key
-      # fails here, in a run without a tag, before any release does. A tag makes latest.json again with the release notes
-      - name: Check the updater signatures
+      # unsigned: `sign` takes it from here, under src-tauri/target as built
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: calm-calendar-unsigned
+          path: ${{ env.INSTALLERS }}
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: calm-calendar-sourcemaps
+          path: calm-calendar-sourcemaps-*.zip
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      # only what the manifest needs: its script, the updater's public key and the notes; and the pinned Tauri CLI
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/pinned-package.mjs
+            /scripts/updater-manifest.mjs
+            /scripts/release-notes.mjs
+            /CHANGELOG.md
+            /src-tauri/tauri.conf.json
+            /package-lock.json
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: calm-calendar-unsigned
+          path: src-tauri/target
+
+      - name: Version
+        id: version
         shell: bash
         run: |
-          echo "A run without a tag: no release notes" > check-notes.md
-          node scripts/updater-manifest.mjs "$(node -p "require('./src-tauri/tauri.conf.json').version")" check-notes.md > latest.json
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$(node -p "require('./src-tauri/tauri.conf.json').version")" >> "$GITHUB_OUTPUT"
+          fi
+
+      # the Tauri CLI that builds, alone, checked by npm against the hashes of our package-lock.json, running none of its scripts
+      - name: Tauri CLI
+        shell: bash
+        run: |
+          node scripts/pinned-package.mjs package-lock.json @tauri-apps/cli "$RUNNER_TEMP/tauri-cli"
+          npm ci --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/tauri-cli"
+
+      # the signature names the version, as the build of the Tauri CLI with updater artifacts would: the installed apps
+      # refuse an installer whose signature names another version than latest.json
+      - name: Sign the installers for the updater
+        shell: bash
+        env:
+          version: ${{ steps.version.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for installer in src-tauri/target/release/bundle/nsis/*.exe src-tauri/target/release/bundle/msi/*.msi; do
+            "$RUNNER_TEMP/tauri-cli/node_modules/.bin/tauri" signer sign --app-version "$version" "$installer"
+          done
+
+      # release notes are this version's section of CHANGELOG.md; without it we don't publish the release.
+      # latest.json is what the installed GitHub builds ask for once a day: the version, its notes and the signed installer
+      # of each kind. Every run checks the signatures as the installed apps would (made by the key in tauri.conf.json,
+      # naming the version): a secret made with another key fails here, in a run without a tag, before any release does.
+      # A run without a tag gets notes that say so, and its artifact holds the latest.json a tag would publish
+      - name: Release notes and latest.json
+        shell: bash
+        env:
+          version: ${{ steps.version.outputs.version }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            node scripts/release-notes.mjs "$version" > release-notes.md
+          else
+            echo "A run without a tag: no release notes" > release-notes.md
+          fi
+          node scripts/updater-manifest.mjs "$version" release-notes.md > latest.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -94,29 +174,29 @@ jobs:
             ${{ env.INSTALLERS }}
             src-tauri/target/release/bundle/*/*.sig
             latest.json
+            release-notes.md
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+  # for a tag, a draft GitHub release with the installers and the source maps of that version: the installs see
+  # latest.json only once the release is published by hand, after its installers were tried over the previous version
+  publish:
+    needs: [build, sign]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: calm-calendar-windows
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: calm-calendar-sourcemaps
-          path: calm-calendar-sourcemaps-*.zip
-          if-no-files-found: error
 
-      # release notes are this version's section of CHANGELOG.md; without it we don't publish the release
-      - if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: node scripts/release-notes.mjs "${{ github.ref_name }}" > release-notes.md
-
-      # what the installed GitHub builds ask for once a day: the version, its notes and the signed installer of each kind;
-      # fails when a signature is not one the installed apps accept (made by the key in tauri.conf.json, naming the version)
-      - if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: node scripts/updater-manifest.mjs "${{ github.ref_name }}" release-notes.md > latest.json
-
-      # for a tag, create a GitHub release with the installers and the source maps of that version
-      - if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
+          draft: true
           body_path: release-notes.md
           fail_on_unmatched_files: true
           files: |

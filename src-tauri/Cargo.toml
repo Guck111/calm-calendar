@@ -47,7 +47,7 @@ hmac = "0.13"
 # the sign-in token is stored in the system password store
 keyring = "4"
 # without its TLS of its own (ring): it uses the TLS of the app's reqwest (aws-lc-rs)
-tauri-plugin-updater = { version = "2", default-features = false, features = ["system-proxy", "zip"] }
+tauri-plugin-updater = { version = "2", default-features = false, features = ["system-proxy"] }
 
 [target.'cfg(windows)'.dependencies]
 # rounded corners and no border for the widget window (DWM)
@@ -55,6 +55,8 @@ windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Gra
 # autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog
 # the Windows version for the anonymous usage statistics
 windows-version = "0.101"
+# the Run key entry of autostart: which copy of the app it starts
+windows-registry = "0.6"
 # Media_*, Storage_Streams, Win32_Media_Audio: the reminder sound (sound.rs)
 windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Win32_Media_Audio"] }
 

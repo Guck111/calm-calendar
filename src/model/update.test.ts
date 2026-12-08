@@ -52,7 +52,9 @@ describe("update card", () => {
   });
 
   it("is not there while nothing was found", async () => {
-    expect((await setup()).open()).toBe(false);
+    const { scope, open } = await setup();
+    expect(open()).toBe(false);
+    expect(scope.getState($installFailed)).toBe(false);
   });
 
   it("shows a version found while the window is open", async () => {
@@ -224,6 +226,43 @@ describe("update card", () => {
     await allSettled(updateInstallClicked, { scope });
     expect(installs).toHaveLength(2);
     expect(scope.getState($installFailed)).toBe(false);
+  });
+});
+
+describe("a try that did not install, then a newer version", () => {
+  it("the card of the newer version does not say the install failed", async () => {
+    const { scope } = await setup({
+      found: "0.20.0",
+      install: async () => {
+        throw new Error("download failed");
+      },
+    });
+    await allSettled(updateInstallClicked, { scope });
+    expect(scope.getState($installFailed)).toBe(true);
+    await allSettled(updateLater, { scope });
+    await allSettled(updateFound, { scope, params: "0.20.1" });
+    expect(scope.getState($offeredUpdate)).toBe("0.20.1");
+    expect(scope.getState($installFailed)).toBe(false);
+  });
+
+  it("the card of the newer version does not say Windows was refused the rights for the older one", async () => {
+    // Rust names the problem only for the version it found (updater.rs, NotInstalled::problem)
+    let found: string | null = "0.20.0";
+    const scope = fork({
+      handlers: [
+        [readUpdateFx, async () => found],
+        [readNotInstalledFx, async () => (found === "0.20.0" ? "declined" : null)],
+        [checkNoticeFx, async () => true],
+      ],
+    });
+    await allSettled(welcomeClosed, { scope });
+    await allSettled(updateWanted, { scope });
+    expect(scope.getState($notInstalled)).toBe("declined");
+    await allSettled(updateLater, { scope });
+    found = "0.20.1";
+    await allSettled(updateFound, { scope, params: "0.20.1" });
+    expect(scope.getState($offeredUpdate)).toBe("0.20.1");
+    expect(scope.getState($notInstalled)).toBeNull();
   });
 });
 

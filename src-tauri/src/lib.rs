@@ -26,7 +26,7 @@ mod windowing;
 
 use config::ClientSource;
 use error::Result;
-pub(crate) use failure::{checked, counted, failed};
+pub(crate) use failure::{checked, counted, failed, failed_before_exit};
 use oauth::Auth;
 use serde::Serialize;
 use serde_json::Value;
@@ -231,10 +231,10 @@ fn update_found(found: State<'_, updater::Found>) -> Option<String> {
     found.version()
 }
 
-/// The MSI update started before this run did not install: the window says so on the card, declined or failed
+/// The MSI update of the version on offer did not install: the window says so on the card, declined or failed
 #[tauri::command]
-fn update_not_installed(not_installed: State<'_, updater::NotInstalled>) -> Option<&'static str> {
-    not_installed.problem()
+fn update_not_installed(not_installed: State<'_, updater::NotInstalled>, found: State<'_, updater::Found>) -> Option<&'static str> {
+    not_installed.problem(found.version().as_deref())
 }
 
 /// "Update and restart": downloads the found version and starts its installer, which reopens the app
@@ -539,8 +539,12 @@ pub fn run() {
             let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
             let restarted = updater::restarted_after_update(app.handle());
             let start = windowing::start(windowing::starts_hidden(std::env::args(), autostart::launched_at_startup()), restarted);
+            // statistics read the autostart switch of this run and count its failure once they are set up
+            let autostart = autostart::setup(app.handle());
             telemetry::setup(app.handle(), first_run, start.at_sign_in);
-            autostart::setup(app.handle());
+            if let Err(e) = autostart {
+                autostart::failed(app.handle(), &e);
+            }
             // the old version's sign-in (single account) moves into the account list
             oauth::migrate_legacy(app.handle());
             desktop::setup(app.handle(), start.hidden)?;
@@ -654,6 +658,31 @@ mod tests {
         for (name, script) in [(command!(update_found), update), (command!(update_not_installed), update), (command!(install_update), update), (command!(copy_sign_in_link), bridge)] {
             assert!(script.contains(&format!("(\"{name}\")")), "{name}");
         }
+    }
+
+    fn run_source() -> String {
+        let source = include_str!("lib.rs").replace("\r\n", "\n");
+        let run = &source[source.find("pub fn run()").unwrap()..];
+        run[..run.find("\n}\n").unwrap()].to_owned()
+    }
+
+    #[test]
+    fn a_start_handed_over_to_the_running_app_brings_the_update_that_did_not_install() {
+        let run = run_source();
+        let another_start = &run[run.find("tauri_plugin_single_instance::init(|app, args, _cwd| {").unwrap()..];
+        assert!(another_start[..another_start.find("}))").unwrap()].contains("updater::started_again(app, args);"));
+    }
+
+    #[test]
+    fn the_window_shows_after_an_update_and_the_updater_and_statistics_start_after_autostart_is_known() {
+        let run = run_source();
+        let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        assert!(run.contains("let restarted = updater::restarted_after_update(app.handle());"));
+        assert!(run.contains("autostart::launched_at_startup()), restarted);"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("telemetry::setup(app.handle()"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("updater::start(app.handle());"));
+        assert!(at("telemetry::setup(app.handle()") < at("if let Err(e) = autostart {"));
+        assert!(run.contains("if let Err(e) = autostart {\n                autostart::failed(app.handle(), &e);"));
     }
 
     /// The clients the app builds itself, outside the tests of each file; the updater plugin builds its own

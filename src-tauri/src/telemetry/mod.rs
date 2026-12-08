@@ -379,6 +379,19 @@ pub(crate) fn record(host: &impl Host, fact: Fact) {
     }
 }
 
+/// Counts a fact and writes the queue at once, on this thread: the app is about to end, and nothing waits for the worker
+pub(crate) fn record_before_exit(host: &impl Host, fact: Fact) {
+    let Some(telemetry) = host.telemetry() else { return };
+    if enabled(telemetry)
+        && let Some(counted) = counted_of(fact)
+    {
+        handle(host, Message { at: now_ms(), counted });
+    }
+    if let Ok(state) = telemetry.state.lock() {
+        save(telemetry, &state);
+    }
+}
+
 /// Errors and crashes come only from Rust: it sends each once a day, names the operation and checks the window
 fn sent_by_interface(name: &str) -> bool {
     name != "error" && name != "stats_off" && !CRASHES.contains(&name)

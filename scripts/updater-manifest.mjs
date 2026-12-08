@@ -6,7 +6,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const RELEASES = "https://github.com/Guck111/calm-calendar/releases/download";
+export const REPOSITORY = "https://github.com/Guck111/calm-calendar";
+/** the name the release workflow uploads the manifest under, which the installed apps ask for */
+export const MANIFEST = "latest.json";
+const RELEASES = `${REPOSITORY}/releases/download`;
 
 /** GitHub stores a release file with dots in place of spaces */
 const assetUrl = (version, name) => `${RELEASES}/v${version}/${name.replaceAll(" ", ".")}`;
