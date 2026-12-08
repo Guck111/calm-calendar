@@ -18,10 +18,13 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+const logUnhandled = vi.hoisted(() => vi.fn());
+vi.mock("../lib/log", () => ({ logUnhandled }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
   listeners.length = 0;
+  logUnhandled.mockReset();
 });
 
 describe("subscribe", () => {
@@ -80,6 +83,25 @@ describe("subscribe", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(late).not.toHaveBeenCalled();
+  });
+
+  it("a listener Tauri refused goes to the log and counts as a window crash, as an unhandled rejection did", async () => {
+    vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+    vi.resetModules();
+    const { subscribe } = await import("./bus");
+    const error = new Error("event.listen not allowed");
+    subscribe("update-found", vi.fn());
+    refused(error);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(logUnhandled).toHaveBeenCalledTimes(1);
+    expect(logUnhandled).toHaveBeenCalledWith("listening to update-found was refused", error);
+
+    subscribe("events-changed", vi.fn())();
+    refused(error);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(logUnhandled).toHaveBeenLastCalledWith("listening to events-changed was refused", error);
   });
 
   it("outside Tauri there is nothing to wait for", async () => {

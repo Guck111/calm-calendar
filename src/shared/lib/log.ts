@@ -49,6 +49,12 @@ export const logError = (message: string, error?: unknown) => log("error", messa
 export const logWarn = (message: string, error?: unknown) => log("warn", message, error);
 export const logInfo = (message: string) => log("info", message);
 
+/** A failure nothing in the window handles: logged and counted as a window crash, unless the interface expects it */
+export const logUnhandled = (message: string, error: unknown): void => {
+  logError(message, error);
+  if (!isExpected(error)) reportCrash(error);
+};
+
 /** Unhandled errors and rejected promises of the window go to the log and count as window crashes. A command that
  *  failed in Rust counts there by its codes and here as a CommandError: where the window did not handle it. A failure
  *  the interface expects (an expired sign-in, a cancel) is not a crash */
@@ -57,10 +63,7 @@ export const catchUnhandled = (): void => {
     logError("unhandled error", e.error ?? e.message);
     reportCrash(e.error);
   });
-  window.addEventListener("unhandledrejection", (e) => {
-    logError("unhandled promise rejection", e.reason);
-    if (!isExpected(e.reason)) reportCrash(e.reason);
-  });
+  window.addEventListener("unhandledrejection", (e) => logUnhandled("unhandled promise rejection", e.reason));
 };
 
 /** Log folder in Explorer */
