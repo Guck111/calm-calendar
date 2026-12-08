@@ -758,6 +758,13 @@ mod tests {
     }
 
     #[test]
+    fn the_card_hears_why_the_update_on_offer_did_not_install() {
+        let source = include_str!("lib.rs").replace("\r\n", "\n");
+        let command = &source[source.find("fn update_not_installed(").unwrap()..];
+        assert!(command[..command.find("\n}\n").unwrap()].contains("{\n    not_installed.problem(found.version().as_deref())"));
+    }
+
+    #[test]
     fn both_exits_take_the_sign_in_link_off_before_they_wait_for_the_statistics() {
         assert!(run_source().contains("if let tauri::RunEvent::Exit = event {\n                exit::prepare(app, &app.state::<Auth>());\n            }"));
         let updater = include_str!("updater.rs").replace("\r\n", "\n");

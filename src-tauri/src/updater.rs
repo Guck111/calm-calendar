@@ -800,6 +800,16 @@ mod tests {
     }
 
     #[test]
+    fn an_install_that_failed_is_counted_and_restarts_the_app_saying_which_version_did_not_install() {
+        let source = include_str!("updater.rs").replace("\r\n", "\n");
+        let install = &source[source.find("async fn install_found(app: &AppHandle) -> Result<()> {").unwrap()..];
+        let install = &install[..install.find("\n}\n").unwrap()];
+        let at = |line: &str| install.find(line).unwrap_or_else(|| panic!("{line}"));
+        assert!(at("let result = ") < at("if after_install(app, &app.state::<Closing>(), &app.state::<CheckNow>().0, &result) {"));
+        assert!(install.contains("env.args_os = restart_args(env.args_os, &update.version);\n        tauri::process::restart(&env);"));
+    }
+
+    #[test]
     fn a_run_that_does_not_check_starts_no_checks_and_keeps_that_for_the_starts_handed_over() {
         let source = include_str!("updater.rs").replace("\r\n", "\n");
         let start = &source[source.find("pub fn start(app: &AppHandle) {").unwrap()..];
