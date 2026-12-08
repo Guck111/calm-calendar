@@ -68,23 +68,28 @@ fn way_for(answer: PackageAnswer, run_key: impl FnOnce() -> Option<AutoLaunch>) 
     if starts_by_task(answer) { Some(Box::new(StartupTask)) } else { run_key().map(|key| Box::new(RunKey(key)) as Box<dyn Way>) }
 }
 
-pub fn setup(app: &AppHandle) {
+/// Err: what failed, counted by the caller once the statistics are set up
+pub fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
     let name = &app.package_info().name;
     let package = packaged::answer();
     let way = way_for(package, || launcher(name, &exe));
-    match &way {
+    let release = crate::updater::release_build(&app.config().identifier, cfg!(debug_assertions));
+    let settled = match &way {
         Some(way) => {
-            if way.is_on()
-                && starts_another_copy(run_key::registered(name).as_deref(), &exe)
-                && let Err(e) = way.turn(true)
-            {
-                failed(app, &e);
-            }
+            let run_key = (way.as_ref() as &dyn std::any::Any).is::<RunKey>();
+            if repoints(release, run_key, || way.is_on(), run_key::registered(name).as_deref(), &exe) { way.turn(true) } else { Ok(()) }
         }
-        None => failed(app, &Error::other(format!("no launcher for {exe}"))),
-    }
+        None => Err(Error::other(format!("no launcher for {exe}"))),
+    };
     app.manage(Autostart { way, package });
+    settled
+}
+
+/// The released app with autostart on in the Run key takes over an entry that starts another copy. Other builds share
+/// its name there and leave the entry alone until their own switch is used
+fn repoints(release: bool, run_key: bool, on: impl FnOnce() -> bool, registered: Option<&str>, exe: &str) -> bool {
+    release && run_key && on() && starts_another_copy(registered, exe)
 }
 
 /// The Run key entry of another copy of the app: the `.exe` install the `.msi` went next to, or the folder before a
@@ -114,7 +119,7 @@ fn switched<R: Runtime>(app: &AppHandle<R>, enabled: bool, refused: impl FnOnce(
 }
 
 /// Windows refused to change autostart. Turned off by the person in Task Manager is not a failure
-fn failed(app: &AppHandle, e: &Error) {
+pub(crate) fn failed(app: &AppHandle, e: &Error) {
     crate::failed(app, crate::telemetry::Op::Autostart, "autostart", e);
 }
 
@@ -308,6 +313,24 @@ mod tests {
         assert!(!starts_another_copy(Some(r#""C:\Program Files\Calm Calendar\calm-calendar.exe" --hidden"#), exe));
         assert!(!starts_another_copy(Some(r#""c:\program files\calm calendar\CALM-CALENDAR.EXE" --hidden"#), exe));
         assert!(!starts_another_copy(None, exe));
+    }
+
+    #[test]
+    fn only_an_installed_release_with_autostart_on_takes_the_run_key_entry_of_another_copy() {
+        let exe = r"C:\Program Files\Calm Calendar\calm-calendar.exe";
+        let other = Some(r#""C:\Users\me\AppData\Local\Calm Calendar\calm-calendar.exe" --hidden"#);
+        assert!(repoints(true, true, || true, other, exe));
+        assert!(!repoints(false, true, || true, other, exe), "a development, test or acceptance build");
+        assert!(!repoints(true, false, || true, other, exe), "the Store package starts by its StartupTask");
+        assert!(!repoints(true, true, || false, other, exe), "turned off, also in Task Manager");
+        assert!(!repoints(true, true, || true, Some(&format!("\"{exe}\" {HIDDEN_ARG}")), exe));
+    }
+
+    #[test]
+    fn the_start_keeps_the_way_it_chose_and_a_test_build_leaves_the_run_key_alone() {
+        let app = tauri::test::mock_app();
+        assert!(setup(app.handle()).is_ok());
+        assert!(app.handle().try_state::<Autostart>().is_some_and(|autostart| autostart.way.is_some()));
     }
 
     #[test]

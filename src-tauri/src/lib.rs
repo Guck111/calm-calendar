@@ -539,9 +539,12 @@ pub fn run() {
             let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
             let restarted = updater::restarted_after_update(app.handle());
             let start = windowing::start(windowing::starts_hidden(std::env::args(), autostart::launched_at_startup()), restarted);
-            // statistics read the autostart switch of this run
-            autostart::setup(app.handle());
+            // statistics read the autostart switch of this run and count its failure once they are set up
+            let autostart = autostart::setup(app.handle());
             telemetry::setup(app.handle(), first_run, start.at_sign_in);
+            if let Err(e) = autostart {
+                autostart::failed(app.handle(), &e);
+            }
             // the old version's sign-in (single account) moves into the account list
             oauth::migrate_legacy(app.handle());
             desktop::setup(app.handle(), start.hidden)?;
@@ -676,8 +679,10 @@ mod tests {
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
         assert!(run.contains("let restarted = updater::restarted_after_update(app.handle());"));
         assert!(run.contains("autostart::launched_at_startup()), restarted);"));
-        assert!(at("autostart::setup(app.handle());") < at("telemetry::setup(app.handle()"));
-        assert!(at("autostart::setup(app.handle());") < at("updater::start(app.handle());"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("telemetry::setup(app.handle()"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("updater::start(app.handle());"));
+        assert!(at("telemetry::setup(app.handle()") < at("if let Err(e) = autostart {"));
+        assert!(run.contains("if let Err(e) = autostart {\n                autostart::failed(app.handle(), &e);"));
     }
 
     /// The clients the app builds itself, outside the tests of each file; the updater plugin builds its own

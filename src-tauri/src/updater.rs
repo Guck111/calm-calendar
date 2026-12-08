@@ -224,8 +224,13 @@ impl Schedule {
     }
 }
 
+/// The app as released, not a development, test or acceptance build
+pub(crate) fn release_build(identifier: &str, debug_build: bool) -> bool {
+    identifier == RELEASE_IDENTIFIER && !debug_build
+}
+
 fn checks(identifier: &str, debug_build: bool, packaged: bool) -> bool {
-    identifier == RELEASE_IDENTIFIER && !debug_build && !packaged
+    release_build(identifier, debug_build) && !packaged
 }
 
 fn enabled(identifier: &str, packaged: bool) -> bool {
@@ -731,6 +736,13 @@ mod tests {
         found.record(Ok(Some(20)));
         assert!(found.record(Ok(None)));
         assert_eq!(found.get(), None);
+    }
+
+    #[test]
+    fn only_the_release_identifier_built_for_release_is_the_release() {
+        assert!(release_build(RELEASE_IDENTIFIER, false));
+        assert!(!release_build(RELEASE_IDENTIFIER, true));
+        assert!(!release_build("com.arseni.calmcalendar.check", false));
     }
 
     #[test]
