@@ -1,9 +1,9 @@
 // Events between windows (main window and widget). In a browser without Tauri — quietly do nothing.
 import { emit, listen } from "@tauri-apps/api/event";
 import { logUnhandled } from "../lib/log";
-import { invoke } from "./invoke";
+import { inTauri, invoke } from "./invoke";
 
-export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+export { inTauri };
 
 export type BusEvent = "events-changed" | "auth-changed" | "open-date" | "theme-changed" | "appearance-changed" | "glass-changed" | "open-draft" | "lang-changed" | "alerts-changed" | "agenda-shown" | "quick-shown" | "display-changed" | "stats-notice-answered" | "tasks-changed" | "open-tasks" | "update-found";
 

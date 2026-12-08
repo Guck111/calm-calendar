@@ -5,7 +5,7 @@ vi.mock(import("@tauri-apps/api/core"), async (importOriginal) => ({
   ...(await importOriginal()),
   invoke: (...args: unknown[]) => mocks.invoke(...args),
 }));
-vi.mock(import("../api/bus"), async (importOriginal) => ({
+vi.mock(import("../api/invoke"), async (importOriginal) => ({
   ...(await importOriginal()),
   get inTauri() {
     return mocks.tauri;
