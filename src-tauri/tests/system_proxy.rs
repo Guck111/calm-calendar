@@ -9,24 +9,35 @@ use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RegOverridePredefK
 
 const INTERNET_SETTINGS: &str = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
 
-/// A client built while Windows names `proxy` in the proxy settings
-fn client_with_windows_proxy(proxy: &str) -> reqwest::Client {
-    let copy = format!(r"Software\CalmCalendarTests-system-proxy-{}", std::process::id());
-    let user = CURRENT_USER.create(&copy).unwrap();
-    let settings = user.create(INTERNET_SETTINGS).unwrap();
-    settings.set_u32("ProxyEnable", 1).unwrap();
-    settings.set_string("ProxyServer", proxy).unwrap();
-    assert_eq!(unsafe { RegOverridePredefKey(HKEY_CURRENT_USER, user.as_raw()) }, 0);
-    let client = reqwest::Client::new();
-    assert_eq!(unsafe { RegOverridePredefKey(HKEY_CURRENT_USER, std::ptr::null_mut()) }, 0);
-    CURRENT_USER.remove_tree(&copy).unwrap();
-    client
+/// The current user's registry of this process is a copy until dropped, also when the test fails halfway
+struct RegistryCopy(String);
+
+impl RegistryCopy {
+    fn with_proxy(proxy: &str) -> Self {
+        let copy = Self(format!(r"Software\CalmCalendarTests-system-proxy-{}", std::process::id()));
+        let user = CURRENT_USER.create(&copy.0).unwrap();
+        let settings = user.create(INTERNET_SETTINGS).unwrap();
+        settings.set_u32("ProxyEnable", 1).unwrap();
+        settings.set_string("ProxyServer", proxy).unwrap();
+        assert_eq!(unsafe { RegOverridePredefKey(HKEY_CURRENT_USER, user.as_raw()) }, 0);
+        copy
+    }
+}
+
+impl Drop for RegistryCopy {
+    fn drop(&mut self) {
+        unsafe { RegOverridePredefKey(HKEY_CURRENT_USER, std::ptr::null_mut()) };
+        let _ = CURRENT_USER.remove_tree(&self.0);
+    }
 }
 
 #[tokio::test]
 async fn a_request_goes_through_the_proxy_set_in_windows() {
     let proxy = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let client = client_with_windows_proxy(&proxy.local_addr().unwrap().to_string());
+    let client = {
+        let _copy = RegistryCopy::with_proxy(&proxy.local_addr().unwrap().to_string());
+        reqwest::Client::new()
+    };
     let served = tokio::spawn(async move {
         let (mut stream, _) = proxy.accept().await.unwrap();
         let mut request = vec![0; 4096];

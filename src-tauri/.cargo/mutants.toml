@@ -27,7 +27,7 @@ exclude_re = [
   '^src/telemetry/sender\.rs:.*(replace|in) (stats_key|build_sends|deliver)( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
   # GitHub's latest.json, the installer and the main window: what the updater plugin does with the running app
-  '^src/updater\.rs:.*(replace|in) (Found::.*|now|start|updater|check|install|restarted_after_update|closing)( |$)',
+  '^src/updater\.rs:.*(replace|in) (Found::.*|now|start|updater|save_windows|check|install|restarted_after_update|closing)( |$)',
   # a test build is a debug build, so only the answer "off" can be seen in a test
   '^src/updater\.rs:.*replace enabled -> bool with false$',
 ]
