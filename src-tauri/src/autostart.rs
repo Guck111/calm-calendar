@@ -79,6 +79,7 @@ pub fn launched_at_startup() -> bool {
 mod packaged {
     use windows::ApplicationModel::Activation::ActivationKind;
     use windows::ApplicationModel::{AppInstance, Package, StartupTask, StartupTaskState};
+    use windows::Win32::Foundation::APPMODEL_ERROR_NO_PACKAGE;
     use windows::core::{HSTRING, Result};
 
     /// TaskId from AppxManifest.xml
@@ -98,8 +99,14 @@ mod packaged {
         state == StartupTaskState::Enabled || state == StartupTaskState::EnabledByPolicy
     }
 
+    /// Only Windows' own "no package" makes the app unpackaged: an unpackaged app asks GitHub for updates,
+    /// which a Store app must never do
+    pub fn packaged(current: Result<()>) -> bool {
+        current.err().is_none_or(|e| e.code() != APPMODEL_ERROR_NO_PACKAGE.to_hresult())
+    }
+
     pub fn is_packaged() -> bool {
-        off_ui_thread(|| Package::Current().is_ok()).unwrap_or(false)
+        off_ui_thread(|| packaged(Package::Current().map(drop))).unwrap_or(true)
     }
 
     pub fn is_enabled() -> bool {
@@ -151,6 +158,16 @@ mod packaged {
 #[cfg(test)]
 mod tests {
     use super::launcher;
+
+    #[cfg(windows)]
+    #[test]
+    fn only_windows_saying_there_is_no_package_counts_as_unpackaged() {
+        use windows::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, E_ACCESSDENIED};
+        use windows::core::Error;
+        assert!(super::packaged::packaged(Ok(())));
+        assert!(!super::packaged::packaged(Err(Error::from(APPMODEL_ERROR_NO_PACKAGE.to_hresult()))));
+        assert!(super::packaged::packaged(Err(Error::from(E_ACCESSDENIED))));
+    }
 
     #[test]
     fn the_launch_entry_starts_the_app_hidden() {

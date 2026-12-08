@@ -31,6 +31,11 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, State, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
+/// What is kept of the windows between runs. Visibility is the app's: the main one is hidden on autostart,
+/// the widget follows the setting
+pub(crate) const SAVED_WINDOW_STATE: StateFlags =
+    StateFlags::POSITION.union(StateFlags::SIZE).union(StateFlags::MAXIMIZED);
+
 #[derive(Serialize)]
 struct AuthStatus {
     client_source: ClientSource,
@@ -475,8 +480,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
-                // we decide window visibility ourselves: the main one is hidden on autostart, the widget follows the setting
-                .with_state_flags(StateFlags::POSITION | StateFlags::SIZE | StateFlags::MAXIMIZED)
+                .with_state_flags(SAVED_WINDOW_STATE)
                 // the reminder window always opens in the center of the screen
                 .with_denylist(&[desktop::ALERT, desktop::AGENDA, quick::QUICK, settings::SETTINGS])
                 .build(),

@@ -10,6 +10,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt};
+use tauri_plugin_window_state::AppHandleExt;
 
 use crate::error::{Error, Result};
 
@@ -18,6 +19,8 @@ const FIRST_CHECK_AFTER_START: i64 = 60;
 const RETRY_AFTER_FAILURE: i64 = 60 * 60;
 const DAY: i64 = 24 * 60 * 60;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
+const STALL_TIMEOUT: Duration = Duration::from_secs(60);
+const MAIN_THREAD_WAIT: Duration = Duration::from_secs(5);
 const STATE_FILE: &str = "updater.json";
 const RESTART_MARK: &str = "updated.json";
 pub const UPDATE_FOUND: &str = "update-found";
@@ -141,21 +144,45 @@ pub fn start(app: &AppHandle) {
     });
 }
 
-/// The installer closes the app: the statistics waiting to be sent are saved first, and the new version is told
-/// to show its window
+/// The installer closes the app without the exit event: the statistics waiting to be sent and the places of the
+/// windows are saved first, and the new version is told to show its window
 fn updater(app: &AppHandle) -> Result<Updater> {
     let quitting = app.clone();
     app.updater_builder()
         .timeout(REQUEST_TIMEOUT)
+        .configure_client(|client| giving_up_when_stalled(client, STALL_TIMEOUT))
         .on_before_exit(move || {
             crate::telemetry::save_waiting(&quitting);
             if let Err(e) = crate::config::config_dir(&quitting).and_then(|dir| mark_restart(&dir)) {
                 log::warn!("the window will not show after the update: {e}");
             }
+            save_windows(&quitting);
             quitting.cleanup_before_exit();
         })
         .build()
         .map_err(app_error)
+}
+
+/// A connection that stops sending gives up, a slow one that keeps sending goes on: a download stuck halfway would
+/// keep the button busy until a restart
+fn giving_up_when_stalled(client: reqwest::ClientBuilder, stall: Duration) -> reqwest::ClientBuilder {
+    client.read_timeout(stall)
+}
+
+/// The window-state plugin reads the windows under the lock its window events take on the main thread: done from
+/// here, a window moved meanwhile would lock both threads
+fn save_windows(app: &AppHandle) {
+    let (sent, saved) = std::sync::mpsc::channel();
+    let main = app.clone();
+    let result = app
+        .run_on_main_thread(move || {
+            let _ = sent.send(main.save_window_state(crate::SAVED_WINDOW_STATE).map_err(|e| e.to_string()));
+        })
+        .map_err(|e| e.to_string())
+        .and_then(|()| saved.recv_timeout(MAIN_THREAD_WAIT).map_err(|e| e.to_string())?);
+    if let Err(e) = result {
+        log::warn!("the places of the windows were not saved before the update: {e}");
+    }
 }
 
 /// false: GitHub could not be reached, try again soon
@@ -316,6 +343,37 @@ mod tests {
     fn any_other_failure_of_the_updater_counts_as_other() {
         let e = app_error(tauri_plugin_updater::Error::EmptyEndpoints);
         assert_eq!(e.kind(), "other");
+    }
+
+    /// The server sends each part of the six bytes after its delay in milliseconds
+    async fn download(stall: Duration, parts: &'static [(u64, &'static [u8])]) -> reqwest::Result<String> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/setup.exe", server.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut stream, _) = server.accept().await.unwrap();
+            let _ = stream.read(&mut [0; 4096]).await;
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n").await.unwrap();
+            for (delay, part) in parts {
+                tokio::time::sleep(Duration::from_millis(*delay)).await;
+                let _ = stream.write_all(part).await;
+            }
+        });
+        let client = giving_up_when_stalled(reqwest::Client::builder(), stall).build().unwrap();
+        client.get(url).send().await?.text().await
+    }
+
+    #[tokio::test]
+    async fn a_slow_download_that_keeps_sending_goes_on_past_the_stall_time() {
+        const DRIPPING: &[(u64, &[u8])] = &[(100, b"u"), (100, b"p"), (100, b"d"), (100, b"a"), (100, b"t"), (100, b"e")];
+        assert_eq!(download(Duration::from_millis(400), DRIPPING).await.unwrap(), "update");
+    }
+
+    #[tokio::test]
+    async fn a_download_that_stops_sending_gives_up_after_the_stall_time() {
+        let started = std::time::Instant::now();
+        assert!(download(Duration::from_millis(200), &[(0, b"up"), (5000, b"date")]).await.is_err());
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[test]

@@ -86,7 +86,8 @@ jobs:
         shell: bash
         run: node scripts/release-notes.mjs "${{ github.ref_name }}" > release-notes.md
 
-      # what the installed GitHub builds ask for once a day: the version, its notes and the signed installer of each kind
+      # what the installed GitHub builds ask for once a day: the version, its notes and the signed installer of each kind;
+      # fails when a signature is not one the installed apps accept (made by the key in tauri.conf.json, naming the version)
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: node scripts/updater-manifest.mjs "${{ github.ref_name }}" release-notes.md > latest.json

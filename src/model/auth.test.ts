@@ -19,6 +19,8 @@ import {
   signInClicked,
   signInFx,
   signInReopenClicked,
+  signOutClicked,
+  signOutFx,
   statusRetryClicked,
 } from "./auth";
 
@@ -173,6 +175,32 @@ describe("calendar access not ticked on the Google page", () => {
     const asked = allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
     fail(missingScope);
     await Promise.all([waiting, asked]);
+    expect(scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
+  });
+
+  it("signing out of the account leaves the ordinary sign-in screen, not the one about calendar access", async () => {
+    const scope = fork({
+      handlers: [
+        [signInFx, async () => Promise.reject(missingScope)],
+        [signOutFx, async () => {}],
+        [fetchStatusFx, () => null],
+      ],
+    });
+    await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
+    await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
+    expect(scope.getState($calendarAccessMissing)).toBeNull();
+  });
+
+  it("a sign-out that failed keeps the screen", async () => {
+    const scope = fork({
+      handlers: [
+        [signInFx, async () => Promise.reject(missingScope)],
+        [signOutFx, async () => Promise.reject({ kind: "other", message: "storage locked" })],
+        [fetchStatusFx, () => null],
+      ],
+    });
+    await allSettled(signInClicked, { scope });
+    await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
     expect(scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
   });
 

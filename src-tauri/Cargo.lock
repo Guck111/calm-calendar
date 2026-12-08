@@ -504,6 +504,7 @@ dependencies = [
  "url",
  "uuid",
  "windows 0.101.0",
+ "windows-registry",
  "windows-sys 0.101.0",
  "windows-version 0.101.0",
 ]

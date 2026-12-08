@@ -38,6 +38,18 @@ describe("updater manifest", () => {
   });
 });
 
+// signed with throwaway keys made for this test by `tauri signer generate`, the file being the text "installer"
+const TEST_KEY =
+  "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1NDYzRTYxQzIwNDkwMjUKUldRbGtBVENZVDVHOWV0MHdDRXVmSDB6c0J1MCtRNHhoQnhhZ29xUmJLVnRRNmNsaXdOMmRhdzYK";
+const SIGNED_0_20_0 =
+  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbGtBVENZVDVHOVVlYk1NK2pTR21XV1hRdzM3UkNLY1lOZklyWUFOalVWNlpldkJWY3AxTlZSRkpPdFdrSzdoeVJ4N0FBbEhCY2trZThBdWthbFJlYiswYkI4VHJ5cndRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Njg1NjMyCWZpbGU6Q2FsbSBDYWxlbmRhcl8wLjIwLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjAuMApCVFlFOWNGaEZDbEhnVTZid3VPVkFObHh0RkRSSDN4bStUZTR6bzd3aE1tREY0T0NTbGRWd2Y2Qk5HR3J5MVVKdjd5R2xDQlJ1ejRxQytyUFRyaVJEUT09Cg==";
+const SIGNED_0_19_2 =
+  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbGtBVENZVDVHOVNKc0xtRm5TSFFqMEJPaUhKcDQxSk4vdVJqa1RORUozTjNnNWN3T1RMaFFsT0x5NFFQQUN3cUMxaGMxWXk4SzdxV2xybTROamt2cEhHQnZzUndlb2dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Njg1NjUzCWZpbGU6Q2FsbSBDYWxlbmRhcl8wLjIwLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTkuMgpaalowTEt0OHVuTTZ0U1hEdjNISE8rYWlaeURuZW83eDA4K2Foa3dYcVJVSEVjZGxTOGFNb2RON2ZpVXYwL1FBd2hiWEhGTS9rSnhXOG1wSHViYVNDQT09Cg==";
+const SIGNED_WITHOUT_VERSION =
+  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbGtBVENZVDVHOWFTcUg4MGNJMjBWVFNBWTBXQXVaYUt3aGxBTzJYTk1qbEpnRWwzMmxqYnM2b0Y5NEFOUC9IdmRPY0dvQndldHhOU3RJbUNMcVdZUHpoMmphVlBxeFEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Njg1NjMzCWZpbGU6cGxhaW4uZXhlCnh5TWdLLzZtWnJXR2YyL1FwbUJoU3dOaWdhOERUN0ZSVEluMjdRMTlQaVRHNWRnNCt3dGFTdXo1aDViQm5yMGoyOXphOU1HVnh4OGJOR0NNTk9NMkN3PT0K";
+const SIGNED_BY_ANOTHER_KEY =
+  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTNTFYUlZaNWVZSVRoNzZIMFNLQk9Nek90bHpOZHJVOFJvUm9GQS9FNXA0WDZuMk1yU0pkcDVhTUVaYmVCRzRZa0hNTUpieDVYODZ2WStmbDBSWm5rZVd2dTRHU3NNc3d3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Njg1NjUyCWZpbGU6Q2FsbSBDYWxlbmRhcl8wLjIwLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMjAuMApXNHMrZFkyL0owUksxRUV1RDZET1BHdVRiVm1BclNtSWdDY2pCVkdyN0UxbzlhWmRzR3pyUThMUm42S0NoOWdJVGJkRHYrcE50eDI3MElrNlBzNzFBZz09Cg==";
+
 describe("installers of the build", () => {
   const bundle = (files) => {
     const dir = mkdtempSync(join(tmpdir(), "calm-bundle-"));
@@ -48,27 +60,56 @@ describe("installers of the build", () => {
     return dir;
   };
 
-  it("takes the installers of this version and their signatures", () => {
-    const dir = bundle({
-      "nsis/Calm Calendar_0.19.1_x64-setup.exe": "",
+  const signedBuild = ({ nsis = SIGNED_0_20_0, msi = SIGNED_0_20_0, nsisFile = "installer" } = {}) =>
+    bundle({
+      "nsis/Calm Calendar_0.19.1_x64-setup.exe": "old",
       "nsis/Calm Calendar_0.19.1_x64-setup.exe.sig": "old",
-      "nsis/Calm Calendar_0.20.0_x64-setup.exe": "",
-      "nsis/Calm Calendar_0.20.0_x64-setup.exe.sig": "nsis-sig\n",
-      "msi/Calm Calendar_0.20.0_x64_en-US.msi": "",
-      "msi/Calm Calendar_0.20.0_x64_en-US.msi.sig": "msi-sig",
+      "nsis/Calm Calendar_0.20.0_x64-setup.exe": nsisFile,
+      "nsis/Calm Calendar_0.20.0_x64-setup.exe.sig": `${nsis}\n`,
+      "msi/Calm Calendar_0.20.0_x64_en-US.msi": "installer",
+      "msi/Calm Calendar_0.20.0_x64_en-US.msi.sig": msi,
     });
-    expect(readBundles(dir, "0.20.0")).toEqual({
-      nsis: { name: "Calm Calendar_0.20.0_x64-setup.exe", signature: "nsis-sig" },
-      msi: { name: "Calm Calendar_0.20.0_x64_en-US.msi", signature: "msi-sig" },
+
+  it("takes the installers of this version and their signatures", () => {
+    expect(readBundles(signedBuild(), "0.20.0", TEST_KEY)).toEqual({
+      nsis: { name: "Calm Calendar_0.20.0_x64-setup.exe", signature: SIGNED_0_20_0 },
+      msi: { name: "Calm Calendar_0.20.0_x64_en-US.msi", signature: SIGNED_0_20_0 },
     });
   });
 
   it("refuses a build whose installer was not signed", () => {
     const dir = bundle({
-      "nsis/Calm Calendar_0.20.0_x64-setup.exe": "",
-      "msi/Calm Calendar_0.20.0_x64_en-US.msi": "",
-      "msi/Calm Calendar_0.20.0_x64_en-US.msi.sig": "msi-sig",
+      "nsis/Calm Calendar_0.20.0_x64-setup.exe": "installer",
+      "msi/Calm Calendar_0.20.0_x64_en-US.msi": "installer",
+      "msi/Calm Calendar_0.20.0_x64_en-US.msi.sig": SIGNED_0_20_0,
     });
-    expect(() => readBundles(dir, "0.20.0")).toThrow("no signed nsis installer of 0.20.0");
+    expect(() => readBundles(dir, "0.20.0", TEST_KEY)).toThrow("no signed nsis installer of 0.20.0");
+  });
+
+  it("refuses an installer signed by another key than the one the installed apps trust", () => {
+    expect(() => readBundles(signedBuild({ msi: SIGNED_BY_ANOTHER_KEY }), "0.20.0", TEST_KEY)).toThrow(
+      "the signature of Calm Calendar_0.20.0_x64_en-US.msi was not made by the updater key of tauri.conf.json",
+    );
+  });
+
+  it("refuses a signature that does not belong to the installer next to it", () => {
+    expect(() => readBundles(signedBuild({ nsisFile: "another installer" }), "0.20.0", TEST_KEY)).toThrow(
+      "the signature of Calm Calendar_0.20.0_x64-setup.exe was not made by the updater key of tauri.conf.json",
+    );
+  });
+
+  it("refuses a signature whose version was changed after signing", () => {
+    const text = Buffer.from(SIGNED_0_19_2, "base64").toString("utf8").replace("version:0.19.2", "version:0.20.0");
+    expect(() => readBundles(signedBuild({ nsis: Buffer.from(text).toString("base64") }), "0.20.0", TEST_KEY)).toThrow(
+      "the signature of Calm Calendar_0.20.0_x64-setup.exe was not made by the updater key of tauri.conf.json",
+    );
+  });
+
+  it("refuses a signature that names no version or another one, which the installed apps refuse", () => {
+    for (const nsis of [SIGNED_WITHOUT_VERSION, SIGNED_0_19_2]) {
+      expect(() => readBundles(signedBuild({ nsis }), "0.20.0", TEST_KEY)).toThrow(
+        "the signature of Calm Calendar_0.20.0_x64-setup.exe does not name version 0.20.0",
+      );
+    }
   });
 });
