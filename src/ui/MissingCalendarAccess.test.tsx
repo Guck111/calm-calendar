@@ -30,6 +30,23 @@ const GOOGLE_LABELS: Record<Lang, [string, string, string]> = {
   bn: ["আপনার সাবস্ক্রাইব করা Google ক্যালেন্ডারের তালিকা দেখতে", "আপনার ক্যালেন্ডার ইভেন্ট দেখে এবং এডিট করে", "সকল বেছে নিন"],
 };
 
+/** quotation marks of each language around a quoted label */
+const QUOTES: Record<Lang, [string, string]> = {
+  en: ["“", "”"],
+  ru: ["«", "»"],
+  uk: ["«", "»"],
+  be: ["«", "»"],
+  es: ["«", "»"],
+  fr: ["« ", " »"],
+  pt: ["“", "”"],
+  de: ["„", "“"],
+  ja: ["「", "」"],
+  zh: ["“", "”"],
+  hi: ["“", "”"],
+  ar: ["«", "»"],
+  bn: ["“", "”"],
+};
+
 const scrolled = vi.fn();
 Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
   scrolled(this, options);
@@ -107,12 +124,10 @@ describe("calendar access screen", () => {
   it.each(LANGS)("in %s it quotes both required Google checkboxes word for word, each ticked, and names Select all", (l) => {
     setLang(l);
     const [calendarList, events, selectAll] = GOOGLE_LABELS[l];
+    const [open, close] = QUOTES[l];
     renderIn(fork(), <MissingCalendarAccess />);
     const rows = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining(calendarList),
-      expect.stringContaining(events),
-    ]);
+    expect(rows.map((row) => row.textContent)).toEqual([open + calendarList + close, open + events + close]);
     for (const row of rows) expect(row.querySelectorAll("svg")).toHaveLength(2);
     expect(screen.getByText(new RegExp(selectAll))).toBeInstanceOf(HTMLParagraphElement);
   });
