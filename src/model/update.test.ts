@@ -169,6 +169,45 @@ describe("update card", () => {
     await installed;
   });
 
+  it("stays while the update installs when the window asks again and the release was taken back meanwhile", async () => {
+    let found: string | null = "0.20.0";
+    let finish = () => {};
+    const scope = fork({
+      handlers: [
+        [readUpdateFx, async () => found],
+        [readNotInstalledFx, async () => null],
+        [checkNoticeFx, async () => true],
+        [installUpdateFx, () => new Promise<void>((done) => (finish = done))],
+      ],
+    });
+    await allSettled(welcomeClosed, { scope });
+    await allSettled(updateWanted, { scope });
+    const installed = allSettled(updateInstallClicked, { scope });
+    found = null;
+    void allSettled(updateWanted, { scope });
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(scope.getState($offeredUpdate)).toBe("0.20.0");
+    finish();
+    await installed;
+  });
+
+  it("an update that did not install says nothing more once it was tried again in this run, also after that try fails", async () => {
+    let fail = () => {};
+    const { scope } = await setup({
+      found: "0.20.0",
+      notInstalled: "declined",
+      install: () => new Promise<void>((_, failed) => (fail = () => failed(new Error("download failed")))),
+    });
+    const tried = allSettled(updateInstallClicked, { scope });
+    void allSettled(updateFound, { scope, params: "0.20.0" });
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(scope.getState($notInstalled)).toBeNull();
+    fail();
+    await tried;
+    await allSettled(updateFound, { scope, params: "0.20.0" });
+    expect(scope.getState($notInstalled)).toBeNull();
+  });
+
   it("a failed install says so and can be tried again", async () => {
     let fail = true;
     const { scope, installs, open } = await setup({
