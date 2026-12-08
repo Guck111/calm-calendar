@@ -666,10 +666,33 @@ mod tests {
                     return clients_built_in(&path);
                 }
                 let source = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
-                let app = source.split("#[cfg(test)]\nmod tests").next().unwrap();
-                app.matches("reqwest::Client::builder()").count() + app.matches("reqwest::Client::new()").count()
+                clients_in(source.split("#[cfg(test)]\nmod tests").next().unwrap())
             })
             .sum()
+    }
+
+    fn clients_in(source: &str) -> usize {
+        ["Client::builder(", "Client::new(", "ClientBuilder::new(", "reqwest::get(", "blocking::get("]
+            .iter()
+            .map(|built| source.matches(built).count())
+            .sum()
+    }
+
+    #[test]
+    fn every_way_reqwest_builds_a_client_is_counted() {
+        for built in [
+            "reqwest::Client::builder()",
+            "reqwest::Client::new()",
+            "Client::builder()",
+            "Client::new()",
+            "reqwest::ClientBuilder::new()",
+            "ClientBuilder::new()",
+            "reqwest::get(url)",
+            "reqwest::blocking::get(url)",
+            "reqwest::blocking::Client::new()",
+        ] {
+            assert_eq!(clients_in(built), 1, "{built}");
+        }
     }
 
     #[test]
