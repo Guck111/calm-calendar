@@ -196,7 +196,9 @@ export const en: Dict = {
   },
   calendarAccess: {
     title: "Calendar access not granted",
-    text: "Without both calendar permissions, your events can't be shown or changed. Tick both calendar boxes on the Google page.",
+    text: "To show and change your events, the app needs access to your calendar list and events. On the Google page, tick these two boxes (the others are optional, “Select all” works too):",
+    calendarList: "“See the list of Google calendars you’re subscribed to”",
+    events: "“View and edit events on all your calendars”",
     retry: "Try again",
   },
   tasks: {

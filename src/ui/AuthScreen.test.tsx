@@ -214,7 +214,7 @@ describe("sign-in", () => {
     await show({ signIn });
     await act(async () => fireEvent.click(button("Sign in with Google")));
     expect(screen.getByRole("heading", { name: "Calendar access not granted" })).toBeTruthy();
-    expect(screen.getByText(/Tick both calendar boxes on the Google page/)).toBeTruthy();
+    expect(screen.getByText(/tick these two boxes/)).toBeTruthy();
     expect(screen.queryByText(/Calendar access was not granted/)).toBeNull();
     // the Sign in button the keyboard was on is gone: the focus goes to its replacement
     expect(document.activeElement).toBe(button("Try again"));

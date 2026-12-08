@@ -185,7 +185,9 @@ export const zh: Dict = {
   },
   calendarAccess: {
     title: "未授予日历访问权限",
-    text: "没有日历的两项权限，就既无法显示，也无法更改你的日程。请在 Google 页面上勾选日历的两个选项。",
+    text: "要显示和更改你的日程，应用需要访问日历列表和日程。请在 Google 页面上勾选下面这两项（其他可选，也可以勾选“全选”）：",
+    calendarList: "“查看您订阅的 Google 日历的列表”",
+    events: "“查看和修改您在所有日历上的活动”",
     retry: "再试一次",
   },
   tasks: {

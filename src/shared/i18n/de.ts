@@ -198,7 +198,9 @@ export const de: Dict = {
   },
   calendarAccess: {
     title: "Kein Zugriff auf den Kalender",
-    text: "Ohne beide Kalenderberechtigungen können deine Termine weder angezeigt noch geändert werden. Setze auf der Google-Seite beide Kalender-Häkchen.",
+    text: "Um deine Termine anzuzeigen und zu ändern, braucht die App Zugriff auf die Kalenderliste und die Termine. Setze auf der Google-Seite diese zwei Häkchen (die anderen sind optional, „Alle auswählen“ geht auch):",
+    calendarList: "„Liste der Google-Kalender, die Sie abonniert haben, abrufen“",
+    events: "„Termine in allen Kalendern abrufen und bearbeiten“",
     retry: "Erneut versuchen",
   },
   tasks: {

@@ -1,12 +1,51 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { createWatch, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $calendarAccessFocused, calendarAccessClosed, calendarAccessRetryClicked } from "../model/auth";
-import { setLang } from "../shared/i18n";
+import { LANGS, setLang, type Lang } from "../shared/i18n";
 import { Provider } from "effector-react";
 import { renderIn } from "./app-scope.test-utils";
 import { MissingCalendarAccess, PanelHidden } from "./MissingCalendarAccess";
+
+/** Google's consent page as it showed on 2026-12-08 in the language the app asks for:
+ *  the list of calendars, the events (both without the final period) and "Select all" */
+const GOOGLE_LABELS: Record<Lang, [string, string, string]> = {
+  en: ["See the list of Google calendars you’re subscribed to", "View and edit events on all your calendars", "Select all"],
+  ru: [
+    "Просмотр списка календарей, на которые вы подписаны в Google Календаре",
+    "Просмотр и изменение мероприятий во всех ваших календарях",
+    "Выбрать все",
+  ],
+  uk: ["Перегляд списку календарів Google, на які ви підписалися", "Перегляд і редагування подій у всіх календарях", "Вибрати все"],
+  be: ["Прагляд спіса календароў Google, на якія вы падпісаліся", "Прагляд і рэдагаванне падзей ува ўсіх вашых календарах", "Выбраць усе"],
+  es: ["Ver la lista de los calendarios de Google a los que te has suscrito", "Ver y editar eventos de todos tus calendarios", "Seleccionar todo"],
+  fr: ["Consulter la liste des agendas Google auxquels vous êtes abonné", "Afficher et modifier les événements de tous vos agendas", "Tout sélectionner"],
+  pt: ["Ver a lista de agendas do Google em que você se inscreveu", "Ver e editar eventos em todas as suas agendas", "Selecionar tudo"],
+  de: ["Liste der Google-Kalender, die Sie abonniert haben, abrufen", "Termine in allen Kalendern abrufen und bearbeiten", "Alle auswählen"],
+  ja: ["登録している Google カレンダーの一覧の参照", "すべてのカレンダーの予定の表示と編集", "すべて選択"],
+  zh: ["查看您订阅的 Google 日历的列表", "查看和修改您在所有日历上的活动", "全选"],
+  hi: ["आपने Google के जिन कैलेंडर की सदस्यता ली है उनकी सूची देखना", "अपने सभी कैलेंडर पर इवेंट देखें और उनमें बदलाव करें", "सभी चुनें"],
+  ar: ["الاطّلاع على قائمة تقاويم Google التي اشتركت فيها", "عرض الأحداث وتعديلها في جميع تقاويمك", "اختيار الكل"],
+  bn: ["আপনার সাবস্ক্রাইব করা Google ক্যালেন্ডারের তালিকা দেখতে", "আপনার ক্যালেন্ডার ইভেন্ট দেখে এবং এডিট করে", "সকল বেছে নিন"],
+};
+
+/** quotation marks of each language around a quoted label */
+const QUOTES: Record<Lang, [string, string]> = {
+  en: ["“", "”"],
+  ru: ["«", "»"],
+  uk: ["«", "»"],
+  be: ["«", "»"],
+  es: ["«", "»"],
+  fr: ["«\u00a0", "\u00a0»"],
+  pt: ["“", "”"],
+  de: ["„", "“"],
+  ja: ["「", "」"],
+  zh: ["“", "”"],
+  hi: ["“", "”"],
+  ar: ["«", "»"],
+  bn: ["“", "”"],
+};
 
 const scrolled = vi.fn();
 Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
@@ -82,11 +121,15 @@ describe("calendar access screen", () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it("the scheme shows two calendar permissions, each with a ticked box", () => {
-    const view = renderIn(fork(), <MissingCalendarAccess />);
-    const rows = [...(view.container.querySelector("div[aria-hidden]")?.children ?? [])];
-    expect(rows).toHaveLength(2);
+  it.each(LANGS)("in %s it quotes both required Google checkboxes word for word, each ticked, and names Select all", (l) => {
+    setLang(l);
+    const [calendarList, events, selectAll] = GOOGLE_LABELS[l];
+    const [open, close] = QUOTES[l];
+    renderIn(fork(), <MissingCalendarAccess />);
+    const rows = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([open + calendarList + close, open + events + close]);
     for (const row of rows) expect(row.querySelectorAll("svg")).toHaveLength(2);
+    expect(screen.getByText(new RegExp(selectAll))).toBeInstanceOf(HTMLParagraphElement);
   });
 
   it("Try again asks the model for the same sign-in", async () => {
