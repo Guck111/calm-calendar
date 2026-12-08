@@ -49,3 +49,27 @@ test("without the switch there is no notice", async ({ page, t }) => {
   await expect(page.getByRole("button", { name: t.common.settings })).toBeVisible();
   await expect(page.getByRole("complementary", { name: t.stats.title })).toBeHidden();
 });
+
+test.describe("notice about usage statistics on the sign-in screen", () => {
+  test.use({ storage: { mockStatsNotice: true } });
+
+  test("in the smallest window the notice stands under the sign-in button, not over it", async ({ page, t }) => {
+    await openApp(page);
+    for (const name of ["work@example.com", "me@example.com"]) {
+      const group = page.locator("aside").getByRole("group", { name });
+      await group.getByRole("button", { name: t.sidebar.signOut, exact: true }).click({ force: true });
+      await group.getByRole("button", { name: t.accounts.confirmSignOut }).click();
+    }
+    await page.setViewportSize({ width: 760, height: 540 });
+    const signIn = page.getByRole("button", { name: t.auth.signIn });
+    const card = page.getByRole("complementary", { name: t.stats.title });
+    await expect(card).toBeVisible();
+    await expect(signIn).toBeInViewport();
+    const button = (await signIn.boundingBox())!;
+    const below = (await card.boundingBox())!;
+    expect(below.y).toBeGreaterThan(button.y + button.height);
+    // to the end of the sign-in screen: scrollIntoViewIfNeeded stops a fraction of a pixel short of the card's edge
+    await card.evaluate((el) => el.parentElement!.scrollTo({ top: el.parentElement!.scrollHeight }));
+    await expect(card).toBeInViewport({ ratio: 1 });
+  });
+});
