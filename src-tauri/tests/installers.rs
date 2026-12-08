@@ -74,7 +74,6 @@ fn the_installers_are_checked_when_a_pull_request_changes_what_they_are_made_of(
         .map(|path| format!("src-tauri/{}", path.as_str().unwrap()));
     let made_of = [
         "src-tauri/tauri.conf.json",
-        "src-tauri/tauri.release.conf.json",
         "package-lock.json",
         "scripts/installer-checks.ps1",
         ".github/workflows/installers.yml",

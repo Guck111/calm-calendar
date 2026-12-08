@@ -1094,6 +1094,17 @@ mod tests {
     }
 
     #[test]
+    fn a_downloaded_msi_whose_request_for_administrator_rights_waited_overnight_is_still_kept() {
+        let temp = temp_dir("msi-night");
+        let msi = write_installer(&temp, "Calm Calendar", "0.20.0", b"msi").unwrap();
+        let file = std::fs::File::options().write(true).open(&msi).unwrap();
+        file.set_modified(std::time::SystemTime::now() - Duration::from_secs(23 * 60 * 60)).unwrap();
+        drop(file);
+        remove_downloaded_installers(&temp, "Calm Calendar", std::process::id() + 1);
+        assert_eq!(std::fs::read(&msi).unwrap(), b"msi");
+    }
+
+    #[test]
     fn a_downloaded_msi_left_by_a_watcher_that_never_ended_is_removed_a_day_later() {
         let temp = temp_dir("msi-old");
         let msi = write_installer(&temp, "Calm Calendar", "0.20.0", b"msi").unwrap();
