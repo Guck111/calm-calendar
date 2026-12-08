@@ -55,6 +55,12 @@ jobs:
         working-directory: src-tauri
         run: cargo test --lib clipboard -- --ignored --test-threads=1
 
+      # skipped in a plain cargo test: it adds a throwaway root to the computer's certificate store, which takes the
+      # administrator rights the runner has
+      - name: Roots in the Windows certificate store
+        working-directory: src-tauri
+        run: cargo test --test windows_roots -- --ignored
+
       # any clippy warning fails the check, so new ones are fixed right away
       - name: Rust lints
         working-directory: src-tauri
