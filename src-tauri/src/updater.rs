@@ -21,7 +21,7 @@ const FIRST_CHECK_AFTER_START: i64 = 60;
 const RETRY_AFTER_FAILURE: i64 = 60 * 60;
 const DAY: i64 = 24 * 60 * 60;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
-pub(crate) const STALL_TIMEOUT: Duration = Duration::from_secs(60);
+const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MAIN_THREAD_WAIT: Duration = Duration::from_secs(5);
 const STATE_FILE: &str = "updater.json";
 const RESTART_MARK: &str = "updated.json";
@@ -357,13 +357,18 @@ fn prepare_exit(app: &AppHandle) {
     });
 }
 
+/// The updater as the app sets it up, asking `latest` instead of GitHub: for the proxy and certificate tests
+pub(crate) fn asking<R: tauri::Runtime>(app: &tauri::AppHandle<R>, latest: url::Url) -> Updater {
+    configured(app.updater_builder(), STALL_TIMEOUT).endpoints(vec![latest]).and_then(UpdaterBuilder::build).expect("the updater")
+}
+
 fn configured(builder: UpdaterBuilder, stall: Duration) -> UpdaterBuilder {
     builder.timeout(REQUEST_TIMEOUT).configure_client(move |client| giving_up_when_stalled(client, stall))
 }
 
 /// A connection that stops sending gives up, a slow one that keeps sending goes on: a download stuck halfway would
 /// keep the button busy until a restart
-pub(crate) fn giving_up_when_stalled(client: reqwest::ClientBuilder, stall: Duration) -> reqwest::ClientBuilder {
+fn giving_up_when_stalled(client: reqwest::ClientBuilder, stall: Duration) -> reqwest::ClientBuilder {
     client.read_timeout(stall)
 }
 

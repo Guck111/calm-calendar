@@ -90,21 +90,21 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
     result
 }
 
-/// The HTTP clients of the app by what they reach, for tests/system_proxy.rs. The updater plugin builds its client
-/// from reqwest's defaults and hands it to `updater::giving_up_when_stalled`
+/// The HTTP clients of the app by what they reach, for tests/system_proxy.rs and tests/windows_roots.rs. The updater
+/// plugin builds its own for each check: `updater_asking`
 #[doc(hidden)]
-pub fn http_clients() -> [(&'static str, reqwest::Client); 4] {
+pub fn http_clients() -> [(&'static str, reqwest::Client); 3] {
     [
         ("google", Auth::new(String::new()).http().clone()),
         ("feeds", feeds::http().clone()),
         ("statistics", telemetry::http_client().expect("the statistics client")),
-        (
-            "updates",
-            updater::giving_up_when_stalled(reqwest::Client::builder(), updater::STALL_TIMEOUT)
-                .build()
-                .expect("the updater client"),
-        ),
     ]
+}
+
+/// The updater as the app sets it up, asking `latest` instead of GitHub
+#[doc(hidden)]
+pub fn updater_asking<R: tauri::Runtime>(app: &tauri::AppHandle<R>, latest: url::Url) -> tauri_plugin_updater::Updater {
+    updater::asking(app, latest)
 }
 
 #[tauri::command]
@@ -654,6 +654,28 @@ mod tests {
         for (name, script) in [(command!(update_found), update), (command!(update_not_installed), update), (command!(install_update), update), (command!(copy_sign_in_link), bridge)] {
             assert!(script.contains(&format!("(\"{name}\")")), "{name}");
         }
+    }
+
+    /// The clients the app builds itself, outside the tests of each file; the updater plugin builds its own
+    fn clients_built_in(dir: &std::path::Path) -> usize {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .map(|path| {
+                if path.is_dir() {
+                    return clients_built_in(&path);
+                }
+                let source = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+                let app = source.split("#[cfg(test)]\nmod tests").next().unwrap();
+                app.matches("reqwest::Client::builder()").count() + app.matches("reqwest::Client::new()").count()
+            })
+            .sum()
+    }
+
+    #[test]
+    fn every_http_client_the_app_builds_is_on_the_list_the_proxy_and_certificate_tests_check() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        assert_eq!(clients_built_in(&src), super::http_clients().len());
     }
 
     #[test]
