@@ -2,8 +2,8 @@ use std::ptr::{copy_nonoverlapping, null_mut};
 use std::thread::sleep;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::GlobalFree;
-use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
-use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
+use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 
 const KEEP_OUT_OF_HISTORY: [&str; 3] = ["ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"];
@@ -22,34 +22,58 @@ fn private_entries(text: &str) -> Vec<(Format, Vec<u8>)> {
 
 const TRIES: usize = 10;
 
-/// The link on the clipboard, as the clipboard was right after it was copied. Dropped, it takes the link off
+/// The link and the number Windows gave the clipboard right after it was copied. Dropped, it takes the link off
 /// again, unless something else was copied since
-pub struct Copied(u32);
+pub struct Copied(Option<(u32, String)>);
 
 impl Drop for Copied {
     fn drop(&mut self) {
-        let sequence = self.0;
-        // another app may hold the clipboard: its wait holds up no one
-        std::thread::spawn(move || take_off(sequence));
+        if let Some((sequence, link)) = self.0.take() {
+            // another app may hold the clipboard: its wait holds up no one
+            std::thread::spawn(move || take_off(sequence, &link));
+        }
+    }
+}
+
+impl crate::oauth::CopiedLink for Copied {
+    fn take_off_now(mut self: Box<Self>) {
+        if let Some((sequence, link)) = self.0.take() {
+            take_off(sequence, &link);
+        }
     }
 }
 
 pub fn copy_link(text: &str) -> Option<Copied> {
-    copy_privately(text).then(|| Copied(sequence()))
+    copy_privately(text).then(|| Copied(Some((sequence(), text.to_owned()))))
 }
 
 fn sequence() -> u32 {
     unsafe { GetClipboardSequenceNumber() }
 }
 
-/// Empties the clipboard if nothing changed it since `copied`
-fn take_off(copied: u32) -> bool {
+/// Empties the clipboard if nothing changed it since `copied` and it still holds the link: another app may have
+/// copied right after the link, before its number was read
+fn take_off(copied: u32, link: &str) -> bool {
     if sequence() != copied || !open() {
         return false;
     }
-    let taken = sequence() == copied && empty();
+    let taken = sequence() == copied && holds(link) && empty();
     unsafe { CloseClipboard() };
     taken
+}
+
+fn holds(text: &str) -> bool {
+    let expected = wide(text);
+    unsafe {
+        let memory = GetClipboardData(u32::from(CF_UNICODETEXT));
+        let source = GlobalLock(memory).cast::<u16>();
+        if source.is_null() {
+            return false;
+        }
+        let same = GlobalSize(memory) / 2 >= expected.len() && std::slice::from_raw_parts(source, expected.len()) == expected;
+        GlobalUnlock(memory);
+        same
+    }
 }
 
 fn copy_privately(text: &str) -> bool {
@@ -120,8 +144,7 @@ fn put(format: u32, data: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows_sys::Win32::System::DataExchange::{GetClipboardData, IsClipboardFormatAvailable};
-    use windows_sys::Win32::System::Memory::GlobalSize;
+    use windows_sys::Win32::System::DataExchange::IsClipboardFormatAvailable;
 
     fn utf16(text: &str) -> Vec<u8> {
         text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
@@ -317,9 +340,33 @@ mod tests {
     fn the_link_of_a_sign_in_that_ended_is_taken_off_the_clipboard() {
         let (taken, found) = keeping_the_text_on_the_clipboard(|| {
             assert!(copy_privately("https://accounts.google.com/?state=s"));
-            (take_off(sequence()), clipboard(&[u32::from(CF_UNICODETEXT)]))
+            (take_off(sequence(), "https://accounts.google.com/?state=s"), clipboard(&[u32::from(CF_UNICODETEXT)]))
         });
         assert!(taken);
+        assert_eq!(found, [None]);
+    }
+
+    #[test]
+    #[ignore = "replaces the text on the system clipboard"]
+    fn what_another_app_copied_before_the_number_of_the_link_was_read_stays_on_the_clipboard() {
+        let (taken, found) = keeping_the_text_on_the_clipboard(|| {
+            assert!(copy_privately("https://accounts.google.com/?state=s"));
+            assert!(copy_privately("copied right after"));
+            (take_off(sequence(), "https://accounts.google.com/?state=s"), clipboard(&[u32::from(CF_UNICODETEXT)]))
+        });
+        assert!(!taken);
+        assert_eq!(found, [Some(utf16("copied right after"))]);
+    }
+
+    #[test]
+    #[ignore = "replaces the text on the system clipboard"]
+    fn at_the_exit_the_link_leaves_the_clipboard_before_the_call_returns() {
+        use crate::oauth::CopiedLink;
+        let found = keeping_the_text_on_the_clipboard(|| {
+            let copied = copy_link("https://accounts.google.com/?state=s").unwrap();
+            Box::new(copied).take_off_now();
+            clipboard(&[u32::from(CF_UNICODETEXT)])
+        });
         assert_eq!(found, [None]);
     }
 
@@ -330,7 +377,7 @@ mod tests {
             assert!(copy_privately("https://accounts.google.com/?state=s"));
             let copied = sequence();
             assert!(copy_privately("copied since"));
-            (take_off(copied), clipboard(&[u32::from(CF_UNICODETEXT)]))
+            (take_off(copied, "https://accounts.google.com/?state=s"), clipboard(&[u32::from(CF_UNICODETEXT)]))
         });
         assert!(!taken);
         assert_eq!(found, [Some(utf16("copied since"))]);
