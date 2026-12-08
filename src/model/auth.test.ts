@@ -25,6 +25,7 @@ import {
   signInClicked,
   signInFx,
   signInReopenClicked,
+  saveClientFx,
   signOutClicked,
   signOutFx,
   statusRetryClicked,
@@ -210,8 +211,57 @@ describe("calendar access not ticked on the Google page", () => {
     await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
     await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
     expect(scope.getState($calendarAccessMissing)).toEqual({ account: "me@gmail.com", feature: "drive" });
+    expect(scope.getState($authError)).toBe(missingScope.message);
     await allSettled(signOutClicked, { scope, params: undefined });
     expect(scope.getState($calendarAccessMissing)).toBeNull();
+  });
+
+  it("signing out of another account keeps the error line of a sign-in to this one; signing out of this one takes it", async () => {
+    const scope = fork({
+      handlers: [
+        [signInFx, async () => Promise.reject({ kind: "timeout", message: "Sign-in timed out" })],
+        [signOutFx, async () => {}],
+        [fetchStatusFx, () => null],
+      ],
+    });
+    await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
+    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    expect(scope.getState($authError)).toBe("Sign-in timed out");
+    await allSettled(signOutClicked, { scope, params: "Me@gmail.com" });
+    expect(scope.getState($authError)).toBeNull();
+  });
+
+  it("signing out of all accounts takes the error line of a sign-in to one of them", async () => {
+    const scope = fork({
+      handlers: [
+        [signInFx, async () => Promise.reject({ kind: "denied", message: "Access denied" })],
+        [signOutFx, async () => {}],
+        [fetchStatusFx, () => null],
+      ],
+    });
+    await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
+    await allSettled(signOutClicked, { scope, params: undefined });
+    expect(scope.getState($authError)).toBeNull();
+  });
+
+  it("signing out of any account takes the error line of a sign-in that named none, and of a client that did not save", async () => {
+    const scope = fork({
+      handlers: [
+        [signInFx, async () => Promise.reject({ kind: "timeout", message: "Sign-in timed out" })],
+        [saveClientFx, async () => Promise.reject({ kind: "other", message: "Bad client" })],
+        [signOutFx, async () => {}],
+        [fetchStatusFx, () => null],
+      ],
+    });
+    await allSettled(signInClicked, { scope });
+    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    expect(scope.getState($authError)).toBeNull();
+
+    await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "drive" } });
+    await allSettled(saveClientFx, { scope, params: { clientId: "id", clientSecret: "secret" } });
+    expect(scope.getState($authError)).toBe("Bad client");
+    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
+    expect(scope.getState($authError)).toBeNull();
   });
 
   it("signing out of any account takes away the screen of a sign-in that named none", async () => {

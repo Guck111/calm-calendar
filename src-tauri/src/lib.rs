@@ -19,6 +19,8 @@ mod sound;
 mod store;
 mod telemetry;
 #[cfg(test)]
+mod test_log;
+#[cfg(test)]
 mod test_server;
 #[cfg(windows)]
 mod toast;
@@ -113,20 +115,27 @@ fn sign_in_reopen(app: AppHandle, auth: State<'_, Auth>) -> Result<()> {
     auth.reopen_sign_in(&app)
 }
 
-/// async: the clipboard another app holds is waited for, which would freeze the window on the main thread
-#[tauri::command(async)]
-fn copy_sign_in_link(auth: State<'_, Auth>) -> Option<bool> {
-    auth.sign_in_url().map(|url| copy_privately(&url))
+#[tauri::command]
+async fn copy_sign_in_link(app: AppHandle) -> Option<bool> {
+    copy_off_the_async_threads(app, copy_link).await
+}
+
+/// The clipboard another app holds is waited for: on the main thread it would freeze the window, on a thread of
+/// async work it would hold up the rest. A copy that panicked did not copy
+async fn copy_off_the_async_threads<R: tauri::Runtime>(app: AppHandle<R>, copy: fn(&str) -> Option<Box<dyn oauth::CopiedLink>>) -> Option<bool> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<Auth>().copy_sign_in_link(copy))
+        .await
+        .unwrap_or(Some(false))
 }
 
 #[cfg(windows)]
-fn copy_privately(text: &str) -> bool {
-    clipboard::copy_privately(text)
+fn copy_link(text: &str) -> Option<Box<dyn oauth::CopiedLink>> {
+    clipboard::copy_link(text).map(|copied| Box::new(copied) as Box<dyn oauth::CopiedLink>)
 }
 
 #[cfg(not(windows))]
-fn copy_privately(_: &str) -> bool {
-    false
+fn copy_link(_: &str) -> Option<Box<dyn oauth::CopiedLink>> {
+    None
 }
 
 #[tauri::command]
@@ -639,6 +648,7 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 telemetry::save_waiting(app);
+                app.state::<Auth>().take_off_copied_link();
             }
         });
 }
@@ -747,10 +757,33 @@ mod tests {
         }
     }
 
-    #[test]
-    fn copying_the_sign_in_link_waits_for_a_busy_clipboard_off_the_main_thread() {
-        let source: Vec<&str> = include_str!("lib.rs").lines().map(str::trim).collect();
-        let at = source.iter().position(|line| line.starts_with(&format!("fn {}(", command!(copy_sign_in_link)))).unwrap();
-        assert_eq!(source[at - 1], "#[tauri::command(async)]");
+    struct Copied;
+
+    impl super::oauth::CopiedLink for Copied {
+        fn take_off_now(self: Box<Self>) {}
+    }
+
+    /// Copies the waiting link once a busy clipboard is free; only a thread made for blocking work may wait like that
+    fn a_busy_clipboard(link: &str) -> Option<Box<dyn super::oauth::CopiedLink>> {
+        assert_eq!(link, "link");
+        tokio::runtime::Handle::current().block_on(async {});
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        Some(Box::new(Copied))
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn copying_the_sign_in_link_waits_for_a_busy_clipboard_without_holding_up_other_async_work() {
+        use tauri::Manager;
+        let app = tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
+        app.manage(super::Auth::new("test"));
+        let _waiting = app.state::<super::Auth>().inner().begin_pending("link".into(), std::sync::Arc::new(|_| {}));
+        let started = std::time::Instant::now();
+        let other = async {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            started.elapsed()
+        };
+        let (copied, other_done) = tokio::join!(super::copy_off_the_async_threads(app.handle().clone(), a_busy_clipboard), other);
+        assert_eq!(copied, Some(true));
+        assert!(other_done < std::time::Duration::from_millis(200), "{other_done:?}");
     }
 }

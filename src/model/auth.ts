@@ -76,8 +76,23 @@ export const $authError = createStore<string | null>(null)
   // cancelling sign-in is the person's decision, not an error
   .on(signInFx.failData, (prev, e) => (e.kind === "cancelled" ? prev : e.message))
   .on(saveClientFx.failData, (_, e) => e.message)
-  // after a sign-out the screen starts over: a missing permission of the account gone is no longer the matter
-  .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed, signOutFx.done]);
+  .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed]);
+/** the account of the sign-in whose error is shown; null when it named none or the error is the client's */
+const $authErrorAccount = createStore<string | null>(null)
+  .on(signInFx.fail, (_, { params }) => params || null)
+  .reset(saveClientFx);
+
+/** a sign-out of this account, of all accounts, or of any when there is no account */
+const signedOutOf = (account: string | null | undefined, signedOut: string | void) =>
+  !signedOut || !account || account.toLowerCase() === signedOut.toLowerCase();
+/** after a sign-out of its account the screen starts over: an error of the account gone is no longer the matter */
+sample({
+  clock: signOutFx.done,
+  source: $authErrorAccount,
+  filter: (account, { params }) => signedOutOf(account, params),
+  fn: () => null,
+  target: $authError,
+});
 
 const notSigningIn = signInFx.pending.map((pending) => !pending);
 const signInStarted = sample({ clock: signInClicked, filter: notSigningIn });
@@ -118,7 +133,7 @@ export const $calendarAccessUnderAddAccount = combine(
 sample({
   clock: signOutFx.done,
   source: $calendarAccessMissing,
-  filter: (missing, { params }) => !params || !missing?.account || missing.account.toLowerCase() === params.toLowerCase(),
+  filter: (missing, { params }) => signedOutOf(missing?.account, params),
   fn: () => null,
   target: $calendarAccessMissing,
 });

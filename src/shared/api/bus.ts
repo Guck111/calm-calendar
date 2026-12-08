@@ -1,5 +1,6 @@
 // Events between windows (main window and widget). In a browser without Tauri — quietly do nothing.
 import { emit, listen } from "@tauri-apps/api/event";
+import { logUnhandled } from "../lib/log";
 import { invoke } from "./invoke";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -23,7 +24,10 @@ export const subscribe = <T>(name: BusEvent, handler: (payload: T) => void, list
   const ask = () => {
     if (active) listening?.();
   };
-  unlisten.then(ask, ask);
+  unlisten.then(ask, (error: unknown) => {
+    logUnhandled(`listening to ${name} was refused`, error);
+    ask();
+  });
   return () => {
     active = false;
     unlisten.then((off) => off()).catch(() => {});

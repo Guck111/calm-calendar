@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { Fragment, type RefObject, useEffect, useRef, useState } from "react";
 import { $signInActionsFocused, type AccessBlock, blockKey, copySignInLinkFx, signInCancelClicked, signInReopenClicked } from "../model/auth";
 import { t } from "../shared/i18n";
 import s from "./SignInActions.module.css";
@@ -20,7 +20,7 @@ export const SignInActions = ({
 }) => {
   const [reopen, copy, cancel, focusedAt] = useUnit([signInReopenClicked, copySignInLinkFx, signInCancelClicked, $signInActionsFocused]);
   const takesFocus = focusedAt === (block ? blockKey(block) : null);
-  const [result, setResult] = useState<{ text: string } | null>(null);
+  const [result, setResult] = useState<{ text: string; flip: boolean } | null>(null);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(
     () => {
@@ -40,7 +40,8 @@ export const SignInActions = ({
     const shown = setTimeout(() => setResult(null), 2000);
     return () => clearTimeout(shown);
   }, [result]);
-  const copied = (ok: boolean) => setResult({ text: ok ? t.auth.linkCopied : t.auth.copyFailed });
+  // each click flips the key, so the live line gets new text even with the same words: kept text is not announced again
+  const copied = (ok: boolean) => setResult((last) => ({ text: ok ? t.auth.linkCopied : t.auth.copyFailed, flip: !last?.flip }));
   return (
     <>
       <div className={center ? `${s.row} ${s.center}` : s.row}>
@@ -55,7 +56,7 @@ export const SignInActions = ({
         </button>
       </div>
       <p className={center ? `${s.hint} ${s.center}` : s.hint}>
-        <span aria-live="polite">{result?.text}</span>
+        <span aria-live="polite">{result && <Fragment key={String(result.flip)}>{result.text}</Fragment>}</span>
         {!result && t.auth.pasteHint}
       </p>
     </>

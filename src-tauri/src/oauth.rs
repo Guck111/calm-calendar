@@ -139,6 +139,14 @@ struct PendingSignIn {
     url: String,
     cancel: Arc<Notify>,
     report: StepReporter,
+    copied: Option<Box<dyn CopiedLink>>,
+}
+
+/// The sign-in link put on the clipboard. Dropped with its sign-in, it takes the link off the clipboard again:
+/// a link pasted after the sign-in ended leads nowhere
+pub trait CopiedLink: Send {
+    /// At the app's exit, when nothing started now would get to run
+    fn take_off_now(self: Box<Self>);
 }
 
 /// How far a sign-in got. Reported as it happens, so a sign-in that never ends still shows where it stopped
@@ -162,7 +170,7 @@ impl SignInStep {
 pub type StepReporter = Arc<dyn Fn(SignInStep) + Send + Sync>;
 
 /// Removes the pending sign-in, however it ended
-struct PendingGuard<'a> {
+pub(crate) struct PendingGuard<'a> {
     pending: &'a std::sync::Mutex<Option<PendingSignIn>>,
     cancel: Arc<Notify>,
 }
@@ -407,10 +415,10 @@ impl Auth {
         }
     }
 
-    fn begin_pending(&self, url: String, report: StepReporter) -> PendingGuard<'_> {
+    pub(crate) fn begin_pending(&self, url: String, report: StepReporter) -> PendingGuard<'_> {
         let cancel = Arc::new(Notify::new());
         if let Ok(mut p) = self.pending.lock()
-            && let Some(waiting) = p.replace(PendingSignIn { url, cancel: cancel.clone(), report })
+            && let Some(waiting) = p.replace(PendingSignIn { url, cancel: cancel.clone(), report, copied: None })
         {
             waiting.cancel.notify_one();
         }
@@ -429,8 +437,29 @@ impl Auth {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn sign_in_url(&self) -> Option<String> {
         self.pending.lock().ok()?.as_ref().map(|p| p.url.clone())
+    }
+
+    /// Copies the link of the waiting sign-in: None when no sign-in waits, also when it ended or another one took
+    /// its place while the clipboard was busy; otherwise whether it was copied
+    pub fn copy_sign_in_link(&self, copy: impl FnOnce(&str) -> Option<Box<dyn CopiedLink>>) -> Option<bool> {
+        let (url, cancel) = self.pending.lock().ok()?.as_ref().map(|p| (p.url.clone(), p.cancel.clone()))?;
+        let copied = copy(&url);
+        let mut pending = self.pending.lock().ok()?;
+        let waiting = pending.as_mut().filter(|p| Arc::ptr_eq(&p.cancel, &cancel))?;
+        let done = copied.is_some();
+        waiting.copied = copied;
+        Some(done)
+    }
+
+    /// The app is closing: the link copied for the waiting sign-in leaves the clipboard now
+    pub fn take_off_copied_link(&self) {
+        let copied = self.pending.lock().ok().and_then(|mut p| p.as_mut().and_then(|p| p.copied.take()));
+        if let Some(copied) = copied {
+            copied.take_off_now();
+        }
     }
 
     /// The person changed their mind: sign_in stops waiting for the browser and returns Error::Cancelled
@@ -493,22 +522,15 @@ impl Auth {
         let state = random_string(32);
         let auth_url = auth_url(&client.client_id, &redirect_uri, &challenge, &state, i18n::current(app).hl(), hint)?;
 
-        let guard = self.begin_pending(auth_url.to_string(), report.clone());
-
-        app.opener()
-            .open_url(auth_url.as_str(), None::<&str>)
-            .map_err(|e| Error::other(format!("Could not open the browser: {e}")))
-            .inspect_err(|e| crate::counted(app, crate::telemetry::Op::BrowserOpen, e))?;
-        report(SignInStep::BrowserOpened);
-
-        let code = wait_or_cancel(
-            wait_for_code(&listener, &state, i18n::current(app)),
-            &guard.cancel,
-            SIGN_IN_TIMEOUT,
-        )
-        .await?;
-        // code received: from here there's nothing to cancel or reopen
-        drop(guard);
+        let open = |url: &str| {
+            app.opener()
+                .open_url(url, None::<&str>)
+                .map_err(|e| Error::other(format!("Could not open the browser: {e}")))
+                .inspect_err(|e| crate::counted(app, crate::telemetry::Op::BrowserOpen, e))
+        };
+        let code = self
+            .open_and_wait(auth_url.to_string(), open, wait_for_code(&listener, &state, i18n::current(app)), report.clone())
+            .await?;
         report(SignInStep::CodeReceived);
 
         let tokens = self
@@ -545,6 +567,23 @@ impl Auth {
             AccessToken::issued(tokens.access_token, tokens.expires_in, Instant::now()),
         );
         Ok(email)
+    }
+
+    /// Opens the sign-in page and waits for the code. A page that did not open does not end the sign-in: its link
+    /// can still be copied into a browser. Once the code is here, there is nothing to cancel, reopen or copy
+    async fn open_and_wait(
+        &self,
+        url: String,
+        open: impl FnOnce(&str) -> Result<()>,
+        wait: impl Future<Output = Result<String>>,
+        report: StepReporter,
+    ) -> Result<String> {
+        let guard = self.begin_pending(url.clone(), report.clone());
+        match open(&url) {
+            Ok(()) => report(SignInStep::BrowserOpened),
+            Err(e) => crate::logging::command_failed("open the sign-in page", &e),
+        }
+        wait_or_cancel(wait, &guard.cancel, SIGN_IN_TIMEOUT).await
     }
 
     async fn exchange_code(
@@ -984,6 +1023,211 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(1), second.cancel.notified()).await.unwrap();
 
         drop(second);
+        assert_eq!(auth.sign_in_url(), None);
+    }
+
+    type TakenOff = Arc<std::sync::Mutex<Option<&'static str>>>;
+
+    /// A copied link that tells how it left the clipboard: "later" when dropped, "now" at the app's exit
+    struct Copied(TakenOff);
+
+    impl Drop for Copied {
+        fn drop(&mut self) {
+            self.0.lock().unwrap().get_or_insert("later");
+        }
+    }
+
+    impl CopiedLink for Copied {
+        fn take_off_now(self: Box<Self>) {
+            *self.0.lock().unwrap() = Some("now");
+        }
+    }
+
+    fn copied() -> (TakenOff, impl FnOnce(&str) -> Option<Box<dyn CopiedLink>>) {
+        let taken_off = TakenOff::default();
+        let copy = {
+            let taken_off = taken_off.clone();
+            move |_: &str| Some(Box::new(Copied(taken_off)) as Box<dyn CopiedLink>)
+        };
+        (taken_off, copy)
+    }
+
+    fn taken(off: &TakenOff) -> bool {
+        off.lock().unwrap().is_some()
+    }
+
+    #[test]
+    fn at_the_exit_the_copied_link_of_a_waiting_sign_in_leaves_the_clipboard_at_once() {
+        let auth = Auth::new("test");
+        let _waiting = auth.begin_pending("link".into(), silent());
+        let (taken_off, copy) = copied();
+        auth.copy_sign_in_link(copy);
+        auth.take_off_copied_link();
+        assert_eq!(*taken_off.lock().unwrap(), Some("now"));
+        assert_eq!(auth.sign_in_url().as_deref(), Some("link"));
+    }
+
+    #[test]
+    fn at_the_exit_without_a_copied_link_nothing_happens() {
+        let auth = Auth::new("test");
+        auth.take_off_copied_link();
+        let _waiting = auth.begin_pending("link".into(), silent());
+        auth.take_off_copied_link();
+        assert_eq!(auth.sign_in_url().as_deref(), Some("link"));
+    }
+
+    #[test]
+    fn the_copied_link_is_taken_off_the_clipboard_once_its_sign_in_ends() {
+        let auth = Auth::new("test");
+        let guard = auth.begin_pending("link".into(), silent());
+        let (taken_off, copy) = copied();
+        let mut asked = None;
+        assert_eq!(
+            auth.copy_sign_in_link(|url| {
+                asked = Some(url.to_owned());
+                copy(url)
+            }),
+            Some(true)
+        );
+        assert_eq!(asked.as_deref(), Some("link"));
+        assert!(!taken(&taken_off));
+        drop(guard);
+        assert!(taken(&taken_off));
+    }
+
+    #[test]
+    fn a_new_sign_in_takes_the_link_of_the_one_it_replaces_off_the_clipboard() {
+        let auth = Auth::new("test");
+        let _first = auth.begin_pending("first".into(), silent());
+        let (taken_off, copy) = copied();
+        auth.copy_sign_in_link(copy);
+        let _second = auth.begin_pending("second".into(), silent());
+        assert!(taken(&taken_off));
+    }
+
+    #[test]
+    fn a_link_copied_while_its_sign_in_ended_is_taken_off_at_once() {
+        let auth = Auth::new("test");
+        let guard = auth.begin_pending("link".into(), silent());
+        let (taken_off, copy) = copied();
+        assert_eq!(
+            auth.copy_sign_in_link(move |url| {
+                drop(guard);
+                copy(url)
+            }),
+            None
+        );
+        assert!(taken(&taken_off));
+        assert_eq!(auth.sign_in_url(), None);
+    }
+
+    #[test]
+    fn a_link_copied_while_a_new_sign_in_took_over_is_taken_off_at_once() {
+        let auth = Auth::new("test");
+        let _first = auth.begin_pending("first".into(), silent());
+        let (taken_off, copy) = copied();
+        let mut second = None;
+        let result = auth.copy_sign_in_link(|url| {
+            second = Some(auth.begin_pending("second".into(), silent()));
+            copy(url)
+        });
+        assert_eq!(result, None);
+        assert!(taken(&taken_off));
+        assert_eq!(auth.sign_in_url().as_deref(), Some("second"));
+    }
+
+    #[test]
+    fn copying_again_keeps_the_new_link_on_the_clipboard_until_the_sign_in_ends() {
+        let auth = Auth::new("test");
+        let guard = auth.begin_pending("link".into(), silent());
+        let (first, copy) = copied();
+        auth.copy_sign_in_link(copy);
+        let (again, copy) = copied();
+        auth.copy_sign_in_link(copy);
+        assert!(!taken(&again));
+        drop(guard);
+        assert!(taken(&again));
+        assert!(taken(&first));
+    }
+
+    #[test]
+    fn without_a_waiting_sign_in_nothing_is_copied() {
+        let auth = Auth::new("test");
+        let mut asked = false;
+        assert_eq!(
+            auth.copy_sign_in_link(|_| {
+                asked = true;
+                None
+            }),
+            None
+        );
+        assert!(!asked);
+    }
+
+    #[test]
+    fn a_copy_that_failed_says_so_and_the_sign_in_keeps_waiting() {
+        let auth = Auth::new("test");
+        let _guard = auth.begin_pending("link".into(), silent());
+        assert_eq!(auth.copy_sign_in_link(|_| None), Some(false));
+        assert_eq!(auth.sign_in_url().as_deref(), Some("link"));
+    }
+
+    fn recording() -> (Arc<std::sync::Mutex<Vec<SignInStep>>>, StepReporter) {
+        let steps = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let report: StepReporter = {
+            let steps = steps.clone();
+            Arc::new(move |step| steps.lock().unwrap().push(step))
+        };
+        (steps, report)
+    }
+
+    /// Starts the sign-in with the opener given and, while it waits, notes its link to copy and cancels it
+    async fn opened_then_cancelled(open: impl FnOnce(&str) -> Result<()>) -> (Result<String>, Option<String>, Vec<SignInStep>) {
+        let auth = Auth::new("test");
+        let (steps, report) = recording();
+        let waiting = auth.open_and_wait("link".into(), open, std::future::pending(), report);
+        let check = async {
+            tokio::task::yield_now().await;
+            let link = auth.sign_in_url();
+            auth.cancel_sign_in();
+            link
+        };
+        let (result, link) = tokio::join!(waiting, check);
+        let steps = steps.lock().unwrap().clone();
+        (result, link, steps)
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_page_that_did_not_open_still_waits_with_its_link_to_copy() {
+        crate::test_log::capture();
+        let (result, link, steps) = opened_then_cancelled(|_| Err(Error::other("no default browser".into()))).await;
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert_eq!(link.as_deref(), Some("link"));
+        assert_eq!(steps, []);
+        let logged = crate::test_log::logged_here("no default browser");
+        assert_eq!(logged.len(), 1);
+        assert!(logged[0].2.starts_with("open the sign-in page: "), "{}", logged[0].2);
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_page_that_opened_is_reported_and_waits() {
+        let mut opened = None;
+        let (result, link, steps) = opened_then_cancelled(|url| {
+            opened = Some(url.to_owned());
+            Ok(())
+        })
+        .await;
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert_eq!(link.as_deref(), Some("link"));
+        assert_eq!(steps, [SignInStep::BrowserOpened]);
+        assert_eq!(opened.as_deref(), Some("link"));
+    }
+
+    #[tokio::test]
+    async fn the_code_ends_the_wait_and_the_link_to_copy_with_it() {
+        let auth = Auth::new("test");
+        let code = auth.open_and_wait("link".into(), |_| Ok(()), async { Ok("code".to_owned()) }, silent()).await;
+        assert_eq!(code.unwrap(), "code");
         assert_eq!(auth.sign_in_url(), None);
     }
 

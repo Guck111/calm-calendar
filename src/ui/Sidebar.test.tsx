@@ -323,6 +323,25 @@ describe("adding an account", () => {
     expect(announced()).toBe("Could not copy the link");
   });
 
+  it("a second click with the same outcome is announced again: the live line gets new text, not the same text kept", async () => {
+    let copied = true;
+    await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, async () => copied]] });
+    fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
+    const line = await screen.findByText("If the sign-in page did not open, paste the link into any browser on this computer.");
+    const live = line.querySelector("[aria-live=polite]")!;
+    const copy = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy the sign-in link" })));
+
+    for (const outcome of [true, false]) {
+      copied = outcome;
+      await copy();
+      const said = live.firstChild;
+      await copy();
+      expect(live.textContent).toBe(outcome ? "Link copied" : "Could not copy the link");
+      expect(live.firstChild).not.toBe(said);
+      expect(live.childNodes).toHaveLength(1);
+    }
+  });
+
   it("a copy that comes too late, when the sign-in already ended, says nothing", async () => {
     await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, async () => null]] });
     fireEvent.click(screen.getByRole("button", { name: /Add account/ }));

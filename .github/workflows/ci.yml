@@ -33,6 +33,20 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx tsc -p e2e
 
+      # pages.yml puts site/ online as committed: a text or a document changed without `node scripts/build-site.mjs`
+      # would go out stale. The built pages are removed first, so a page the sources no longer make shows as deleted
+      # and a new one as untracked. The home page's date in the sitemap is the day of the build: the check keeps the
+      # committed one
+      - name: Website built from its sources
+        shell: bash
+        run: |
+          today=$(grep -m1 -o '<lastmod>[0-9-]*' site/sitemap.xml | cut -d'>' -f2)
+          find site -name '*.html' -not -path 'site/i18n/*' -not -path 'site/templates/*' -delete
+          rm site/sitemap.xml
+          SITE_TODAY=$today node scripts/build-site.mjs
+          git diff --exit-code -- site
+          test -z "$(git ls-files --others --exclude-standard -- site)"
+
       # UI tests: Playwright against npm run dev on mock data, in the installed Chrome
       - name: Interface tests
         run: npm run test:ui
