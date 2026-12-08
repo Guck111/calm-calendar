@@ -7,8 +7,8 @@ use std::sync::Mutex;
 use hyper_util::client::proxy::matcher::Matcher;
 use reqwest::{ClientBuilder, Proxy, Url};
 
-/// A server on this computer is reached direct
-const LOCAL: &str = "localhost,127.0.0.1,::1";
+/// A server on this computer is reached direct: the names WinINet skips the proxy for by default
+const LOCAL: &str = "localhost,loopback,127.0.0.1,::1";
 
 const WINDOWS: &str = "Windows settings";
 
@@ -131,21 +131,20 @@ fn understood((from, proxy): (&'static str, String)) -> Option<String> {
     None
 }
 
-/// One proxy for every protocol, `host:port`, or one for each, `http=host:port;https=host:port;socks=host:port`. A
-/// protocol without one of its own goes direct, SOCKS too: reqwest is built without it. The name of a protocol is read in
-/// any case, as Microsoft's own example writes `HTTP=`
+/// One proxy for every protocol, `host:port`, or one for each, `http=host:port;https=host:port;socks=host:port`, the
+/// entries apart by `;` or spaces. An entry without a protocol serves the protocols without one of their own; with none,
+/// such a protocol goes direct, SOCKS too: reqwest is built without it. Microsoft's documentation does not say in which
+/// case the names are written, so any case is read
 fn per_protocol(server: &str) -> (Option<String>, Option<String>) {
-    let server = server.trim();
-    if !server.contains('=') {
-        let all = Some(server.to_owned()).filter(|all| !all.is_empty());
-        return (all.clone(), all);
-    }
+    let entries: Vec<&str> =
+        server.split(|separator: char| separator == ';' || separator.is_whitespace()).filter(|entry| !entry.is_empty()).collect();
+    let rest = entries.iter().find(|entry| !entry.contains('=')).copied();
     let of = |protocol: &str| {
-        server
-            .split(';')
+        entries
+            .iter()
             .filter_map(|entry| entry.split_once('='))
-            .find_map(|(name, proxy)| name.trim().eq_ignore_ascii_case(protocol).then_some(proxy))
-            .map(str::trim)
+            .find_map(|(name, proxy)| name.eq_ignore_ascii_case(protocol).then_some(proxy))
+            .or(rest)
             .filter(|proxy| !proxy.is_empty())
             .map(str::to_owned)
     };
@@ -189,8 +188,14 @@ mod tests {
         assert_eq!(proxies("http=web.corp:80;https=secure.corp:443"), (Some("web.corp:80".into()), Some("secure.corp:443".into())));
         assert_eq!(proxies("https=secure.corp:443"), (None, Some("secure.corp:443".into())));
         assert_eq!(proxies("http=web.corp:80"), (Some("web.corp:80".into()), None));
-        assert_eq!(proxies("ftp=files.corp:21;https= secure.corp:443"), (None, Some("secure.corp:443".into())));
+        assert_eq!(proxies("ftp=files.corp:21; https=secure.corp:443 "), (None, Some("secure.corp:443".into())));
         assert_eq!(proxies("HTTP=web.corp:80;Https=secure.corp:443"), (Some("web.corp:80".into()), Some("secure.corp:443".into())));
+    }
+
+    #[test]
+    fn entries_apart_by_spaces_and_one_without_a_protocol_for_the_rest() {
+        assert_eq!(proxies("ftp=ftp://ftp-gw HTTP=web.corp:99 proxy.corp:8080"), (Some("web.corp:99".into()), Some("proxy.corp:8080".into())));
+        assert_eq!(proxies("https=secure.corp:443;proxy.corp:8080"), (Some("proxy.corp:8080".into()), Some("secure.corp:443".into())));
     }
 
     #[test]
@@ -246,7 +251,7 @@ mod tests {
 
     #[test]
     fn a_server_on_this_computer_always_goes_direct() {
-        assert_eq!(LOCAL, "localhost,127.0.0.1,::1");
+        assert_eq!(LOCAL, "localhost,loopback,127.0.0.1,::1");
         assert_eq!(from_windows("proxy.corp:8080", "").direct, LOCAL);
         let only_local = chosen(|name| (name == "NO_PROXY").then(String::new), None);
         assert_eq!(only_local.direct, LOCAL);
