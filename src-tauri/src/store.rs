@@ -15,7 +15,9 @@ fn review_uri() -> String {
     format!("ms-windows-store://review/?ProductId={PRODUCT_ID}")
 }
 
-/// Installed from Microsoft Store
+/// Installed from Microsoft Store: where the install came from, also for the package the statistics name. Not whether
+/// the process runs from a package, which autostart and the updater ask (`autostart::is_packaged`): a package registered
+/// by hand has one but is no Store install
 pub fn is_store_build() -> bool {
     dialog::is_store_build()
 }

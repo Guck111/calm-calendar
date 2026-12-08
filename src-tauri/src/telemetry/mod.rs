@@ -85,6 +85,10 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 /// Messages the worker has not taken yet; beyond that new ones are dropped
 const MAILBOX: usize = 256;
 
+/// How long quitting waits for the worker to take what was posted before: Exit in the tray menu, or the exit hook of an
+/// update, which waits with the windows still open. The worker usually answers at once
+const QUIT_WAIT: Duration = Duration::from_secs(2);
+
 /// A count that went up is written at most this often: a window error that repeats fast does not keep the disk busy
 const SAVE_DELAY: Duration = Duration::from_secs(2);
 
@@ -307,7 +311,7 @@ pub(crate) enum Fact<'a> {
 }
 
 /// What the caller hands to the worker: codes and owned values only, so that it can return at once
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 enum Counted {
     Event { name: String, props: Vec<(String, String)> },
     Failure([(&'static str, String); 6]),
@@ -316,6 +320,8 @@ enum Counted {
     StartOfDay,
     /// the app started: the panics the last run wrote apart join the queue
     LastRun,
+    /// the app quits: the worker has taken all that was posted before this
+    Taken(std::sync::mpsc::Sender<()>),
 }
 
 /// What is counted and when it happened: the worker may take it a moment later
@@ -495,6 +501,9 @@ fn handle(host: &impl Host, Message { at, counted }: Message) {
         Counted::StartOfDay => start_of_day(host, telemetry, at),
         Counted::LastRun => last_run(telemetry),
         failure @ (Counted::Failure(_) | Counted::WindowError(_)) => counted_failure(host, telemetry, &failure, at),
+        Counted::Taken(quitting) => {
+            let _ = quitting.send(());
+        }
     }
 }
 
@@ -559,7 +568,7 @@ fn counted_event(counted: &Counted) -> Option<(&'static str, Props)> {
     let (name, props) = match counted {
         Counted::Failure(props) => ("error", borrowed(props)),
         Counted::WindowError(props) => ("window_error", borrowed(props)),
-        Counted::Event { .. } | Counted::StartOfDay | Counted::LastRun => return None,
+        Counted::Event { .. } | Counted::StartOfDay | Counted::LastRun | Counted::Taken(_) => return None,
     };
     first_count(name, &props).map(|props| (name, props))
 }
@@ -611,9 +620,18 @@ fn counted_failure(host: &impl Host, telemetry: &Telemetry, failure: &Counted, a
     }
 }
 
-/// The app quits: a write that waits for SAVE_DELAY is done now
+/// The app quits: the worker takes what was posted before, waited for at most QUIT_WAIT, and a write that waits for
+/// SAVE_DELAY is done now
 pub(crate) fn save_waiting(host: &impl Host) {
+    save_within(host, QUIT_WAIT);
+}
+
+/// A mailbox that is full or closed drops the mark, and nothing is waited for
+fn save_within(host: &impl Host, wait: Duration) {
     let Some(telemetry) = host.telemetry() else { return };
+    let (taken, all_taken) = std::sync::mpsc::channel();
+    post(&telemetry.mailbox, Message { at: now_ms(), counted: Counted::Taken(taken) });
+    let _ = all_taken.recv_timeout(wait);
     if telemetry.save_timer.waiting()
         && let Ok(state) = telemetry.state.lock()
     {
@@ -1011,7 +1029,7 @@ mod tests {
             ),
         ];
         for (fact, expected) in cases {
-            assert_eq!(counted_of(fact), expected);
+            assert_eq!(format!("{:?}", counted_of(fact)), format!("{expected:?}"));
         }
     }
 
