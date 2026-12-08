@@ -155,21 +155,60 @@ impl NotInstalled {
 pub struct Checking(bool);
 
 /// "Update and restart" runs once at a time: a window loaded again would let the person start a second download
-/// writing the same installer
+/// writing the same installer. The second gets the result of the first, so its card stays "Updating…" until then
 #[derive(Default)]
-pub struct Installing(AtomicBool);
+pub struct Installing(tokio::sync::watch::Sender<Attempt>);
+
+#[derive(Clone, Default, PartialEq)]
+enum Attempt {
+    #[default]
+    None,
+    Running,
+    Ended(std::result::Result<(), String>),
+}
 
 impl Installing {
+    /// Some: this call installs and tells the result through the guard
     fn begin(&self) -> Option<InstallingNow<'_>> {
-        (!self.0.swap(true, Ordering::SeqCst)).then_some(InstallingNow(&self.0))
+        let begun = self.0.send_if_modified(|attempt| {
+            let free = *attempt != Attempt::Running;
+            if free {
+                *attempt = Attempt::Running;
+            }
+            free
+        });
+        begun.then_some(InstallingNow(&self.0))
+    }
+
+    /// The result of the install that runs now, once it ends
+    async fn running(&self) -> Result<()> {
+        let mut attempt = self.0.subscribe();
+        let ended = attempt.wait_for(|attempt| *attempt != Attempt::Running).await.map(|attempt| attempt.clone());
+        match ended {
+            Ok(Attempt::Ended(Err(e))) => Err(Error::other(e)),
+            _ => Ok(()),
+        }
     }
 }
 
-struct InstallingNow<'a>(&'a AtomicBool);
+struct InstallingNow<'a>(&'a tokio::sync::watch::Sender<Attempt>);
 
+impl InstallingNow<'_> {
+    fn ended(self, result: &Result<()>) {
+        self.0.send_replace(Attempt::Ended(result.as_ref().map(drop).map_err(ToString::to_string)));
+    }
+}
+
+/// An install cut short, the window having gone or a panic: the next one may run
 impl Drop for InstallingNow<'_> {
     fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
+        self.0.send_if_modified(|attempt| {
+            let running = *attempt == Attempt::Running;
+            if running {
+                *attempt = Attempt::Ended(Err("the update was cut short".into()));
+            }
+            running
+        });
     }
 }
 
@@ -492,10 +531,16 @@ async fn check<R: Runtime>(app: &AppHandle<R>, updater: Result<Updater>) -> bool
 /// A second click while the first one installs, from a window loaded again, leaves it to the first
 pub async fn install(app: &AppHandle) -> Result<()> {
     let installing = app.state::<Installing>();
-    let Some(_installing) = installing.begin() else {
-        log::info!("an update is already being installed");
-        return Ok(());
+    let Some(now) = installing.begin() else {
+        log::info!("an update is already being installed: this call waits for its result");
+        return installing.running().await;
     };
+    let result = install_found(app).await;
+    now.ended(&result);
+    result
+}
+
+async fn install_found(app: &AppHandle) -> Result<()> {
     let Some(update) = app.state::<Found>().get() else {
         return Err(Error::other("no update was found".into()));
     };
@@ -1207,13 +1252,36 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_second_install_while_one_runs_does_not_start_another_download() {
+    #[tokio::test]
+    async fn a_second_install_while_one_runs_gets_the_result_of_the_first_instead_of_another_download() {
         let installing = Installing::default();
-        let first = installing.begin();
-        assert!(first.is_some());
+        let first = installing.begin().unwrap();
         assert!(installing.begin().is_none());
+        let second = installing.running();
+        first.ended(&Err(Error::other("Download request failed with status: 404 Not Found".into())));
+        assert_eq!(second.await.unwrap_err().to_string(), "Download request failed with status: 404 Not Found");
+        assert_eq!(installing.running().await.unwrap_err().to_string(), "Download request failed with status: 404 Not Found");
+
+        let again = installing.begin().unwrap();
+        let second = installing.running();
+        again.ended(&Ok(()));
+        assert!(second.await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_second_install_waits_while_the_first_runs() {
+        let installing = Installing::default();
+        let _first = installing.begin().unwrap();
+        assert!(tokio::time::timeout(Duration::from_millis(50), installing.running()).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn an_install_cut_short_lets_the_next_one_run_and_tells_the_one_waiting() {
+        let installing = Installing::default();
+        let first = installing.begin().unwrap();
+        let second = installing.running();
         drop(first);
+        assert!(second.await.is_err());
         assert!(installing.begin().is_some());
     }
 
