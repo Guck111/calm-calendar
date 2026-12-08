@@ -49,10 +49,29 @@ fn through(url: &Url, chosen: &Chosen) -> Option<String> {
     proxy.filter(|_| !listed(url, &chosen.direct)).cloned()
 }
 
-/// The list is read by reqwest's own rules: domains with their subdomains, addresses and ranges
+/// An entry with `*` is read as Windows reads it, the rest by reqwest's own rules: domains with their subdomains,
+/// addresses and ranges
 fn listed(url: &Url, direct: &str) -> bool {
+    let (patterns, rest): (Vec<&str>, Vec<&str>) = direct.split(',').map(str::trim).partition(|entry| entry.contains('*'));
+    let host = url.host_str().unwrap_or_default();
+    if patterns.iter().any(|pattern| fits(pattern, host)) {
+        return true;
+    }
     let Ok(uri) = url.as_str().parse::<http::Uri>() else { return false };
-    Matcher::builder().all("http://proxy.invalid").no(direct).build().intercept(&uri).is_none()
+    Matcher::builder().all("http://proxy.invalid").no(rest.join(",")).build().intercept(&uri).is_none()
+}
+
+/// `*` stands for any characters, none too, the case aside: the host of a URL is in lower case
+fn fits(pattern: &str, host: &str) -> bool {
+    let pattern = pattern.to_ascii_lowercase();
+    let mut parts: Vec<&str> = pattern.split('*').collect();
+    let last = parts.pop().unwrap_or_default();
+    let Some(mut rest) = host.strip_prefix(parts.remove(0)) else { return false };
+    for part in parts {
+        let Some(at) = rest.find(part) else { return false };
+        rest = &rest[at + part.len()..];
+    }
+    rest.ends_with(last)
 }
 
 #[cfg(windows)]
@@ -111,11 +130,11 @@ fn per_protocol(server: &str) -> (Option<String>, Option<String>) {
     (of("http"), of("https"))
 }
 
-/// Windows separates the addresses by `;` and writes `*.example.com` and `192.168.*`; `<local>` is not understood
+/// Windows separates the addresses by `;` or spaces and writes `*.example.com`, `192.168.*` and `*intranet*`; `<local>`
+/// is not understood
 fn bypass_list(windows: &str) -> String {
     windows
-        .split(';')
-        .map(str::trim)
+        .split(|separator: char| separator == ';' || separator.is_whitespace())
         .filter(|entry| !entry.is_empty())
         .map(|entry| ipv4_wildcard(entry).unwrap_or_else(|| entry.trim_start_matches("*.").to_owned()))
         .collect::<Vec<_>>()
@@ -229,6 +248,27 @@ mod tests {
     fn the_windows_list_is_read_as_windows_writes_it() {
         let read = from_windows("proxy.corp:8080", "*.intra.corp; 10.*;192.168.*.*;172.16.5.*;files.corp;<local>").direct;
         assert_eq!(read, format!("intra.corp,10.0.0.0/8,192.168.0.0/16,172.16.5.0/24,files.corp,<local>,{LOCAL}"));
+        assert_eq!(from_windows("proxy.corp:8080", "a.corp b.corp\t*int*").direct, format!("a.corp,b.corp,*int*,{LOCAL}"));
+    }
+
+    #[test]
+    fn a_wildcard_anywhere_in_the_windows_list_stands_for_any_characters() {
+        let chosen = from_windows("proxy.corp:8080", "*intranet*;MS*;www.*.com;10.1*.5.*");
+        let through = |url: &str| through(&url.parse().unwrap(), &chosen);
+        for direct in ["https://my-intranet.corp/", "http://intranet/", "https://msn.org/", "https://www.example.com/", "http://10.12.5.7/", "http://10.1.5.7/"] {
+            assert_eq!(through(direct), None, "{direct}");
+        }
+        for proxied in ["https://example.com/", "https://www.example.org/", "https://amsn.org/", "http://10.2.5.7/", "http://10.12.6.7/"] {
+            assert_eq!(through(proxied), Some("proxy.corp:8080".into()), "{proxied}");
+        }
+    }
+
+    #[test]
+    fn each_part_of_a_pattern_takes_characters_of_its_own() {
+        assert!(fits("*in*in", "xinyin"));
+        assert!(!fits("*in*in", "xin"));
+        assert!(!fits("in*in", "in"));
+        assert!(fits("*", "any.host"));
     }
 
     #[test]
