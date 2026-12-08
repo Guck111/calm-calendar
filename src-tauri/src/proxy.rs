@@ -7,7 +7,8 @@ use std::sync::Mutex;
 use hyper_util::client::proxy::matcher::Matcher;
 use reqwest::{ClientBuilder, Proxy, Url};
 
-/// A server on this computer is reached direct: the names WinINet skips the proxy for by default
+/// A server on this computer is reached direct: the names WinINet skips the proxy for by default, unless the list has
+/// `<-loopback>`
 const LOCAL: &str = "localhost,loopback,127.0.0.1,::1";
 
 const WINDOWS: &str = "Windows settings";
@@ -112,10 +113,11 @@ fn chosen(variable: impl Fn(&str) -> Option<String>, windows: Option<Windows>) -
     let (http, https) = windows.as_ref().map_or((None, None), |windows| per_protocol(&windows.server));
     let from_windows = |proxy: Option<String>| proxy.map(|proxy| (WINDOWS, proxy));
     let bypass = variable("NO_PROXY").map(|(_, list)| list).or_else(|| windows.map(|windows| bypass_list(&windows.bypass)));
+    let local = !bypass.as_deref().is_some_and(|list| list.split(',').any(|entry| entry.eq_ignore_ascii_case("<-loopback>")));
     Chosen {
         http: variable("HTTP_PROXY").or(from_windows(http)).or_else(|| variable("ALL_PROXY")).and_then(understood),
         https: variable("HTTPS_PROXY").or(from_windows(https)).or_else(|| variable("ALL_PROXY")).and_then(understood),
-        direct: bypass.into_iter().chain([LOCAL.to_owned()]).filter(|list| !list.is_empty()).collect::<Vec<_>>().join(","),
+        direct: bypass.into_iter().chain(local.then(|| LOCAL.to_owned())).filter(|list| !list.is_empty()).collect::<Vec<_>>().join(","),
     }
 }
 
@@ -250,8 +252,10 @@ mod tests {
     }
 
     #[test]
-    fn a_server_on_this_computer_always_goes_direct() {
-        assert_eq!(LOCAL, "localhost,loopback,127.0.0.1,::1");
+    fn a_server_on_this_computer_goes_direct_unless_windows_lists_minus_loopback() {
+        let local = ["http://loopback:5000/", "https://loopback/", "http://localhost/", "http://127.0.0.1/", "http://[::1]/"];
+        assert_ways("", &local, &["https://example.com/", "http://127.0.0.2/"]);
+        assert_ways("<-Loopback>;files.corp", &["https://files.corp/"], &local);
         assert_eq!(from_windows("proxy.corp:8080", "").direct, LOCAL);
         let only_local = chosen(|name| (name == "NO_PROXY").then(String::new), None);
         assert_eq!(only_local.direct, LOCAL);
