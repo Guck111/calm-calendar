@@ -1,0 +1,186 @@
+//! The proxy set by hand in Windows settings, read as Windows writes it. reqwest would take a proxy set per protocol for
+//! the address of one proxy, and would send a server on this computer through the proxy.
+
+use reqwest::{ClientBuilder, NoProxy, Proxy};
+
+/// A server on this computer is reached direct
+const LOCAL: &str = "localhost,127.0.0.1,::1";
+
+/// Windows' setting while its proxy is on
+struct Windows {
+    server: String,
+    bypass: String,
+}
+
+#[derive(Debug, PartialEq)]
+struct Chosen {
+    http: Option<String>,
+    https: Option<String>,
+    direct: String,
+}
+
+/// Every client of the app is built through here: the setting is read when the client is built
+pub(crate) fn system(client: ClientBuilder) -> ClientBuilder {
+    let chosen = chosen(|name| std::env::var(name).ok(), windows());
+    let direct = NoProxy::from_string(&chosen.direct);
+    [chosen.http.map(Proxy::http), chosen.https.map(Proxy::https)]
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .fold(client.no_proxy(), |client, proxy| client.proxy(proxy.no_proxy(direct.clone())))
+}
+
+#[cfg(windows)]
+fn windows() -> Option<Windows> {
+    let settings =
+        windows_registry::CURRENT_USER.open(r"Software\Microsoft\Windows\CurrentVersion\Internet Settings").ok()?;
+    (settings.get_u32("ProxyEnable").ok()? != 0).then(|| Windows {
+        server: settings.get_string("ProxyServer").unwrap_or_default(),
+        bypass: settings.get_string("ProxyOverride").unwrap_or_default(),
+    })
+}
+
+#[cfg(not(windows))]
+fn windows() -> Option<Windows> {
+    None
+}
+
+/// The variables come first, each on its own
+fn chosen(variable: impl Fn(&str) -> Option<String>, windows: Option<Windows>) -> Chosen {
+    let variable = |name| variable(name).filter(|value| !value.is_empty());
+    let (http, https) = windows.as_ref().map_or((None, None), |windows| per_protocol(&windows.server));
+    let bypass = variable("NO_PROXY").or_else(|| windows.map(|windows| bypass_list(&windows.bypass)));
+    Chosen {
+        http: variable("HTTP_PROXY").or(http),
+        https: variable("HTTPS_PROXY").or(https),
+        direct: bypass.into_iter().chain([LOCAL.to_owned()]).filter(|list| !list.is_empty()).collect::<Vec<_>>().join(","),
+    }
+}
+
+/// One proxy for every protocol, `host:port`, or one for each, `http=host:port;https=host:port;socks=host:port`. A
+/// protocol without one of its own goes direct, SOCKS too: reqwest is built without it
+fn per_protocol(server: &str) -> (Option<String>, Option<String>) {
+    let server = server.trim();
+    if !server.contains('=') {
+        let all = Some(server.to_owned()).filter(|all| !all.is_empty());
+        return (all.clone(), all);
+    }
+    let of = |protocol: &str| {
+        server
+            .split(';')
+            .find_map(|entry| entry.trim().strip_prefix(protocol)?.strip_prefix('='))
+            .map(str::trim)
+            .filter(|proxy| !proxy.is_empty())
+            .map(str::to_owned)
+    };
+    (of("http"), of("https"))
+}
+
+/// Windows separates the addresses by `;` and writes `*.example.com` and `192.168.*`; `<local>` is not understood
+fn bypass_list(windows: &str) -> String {
+    windows
+        .split(';')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| ipv4_wildcard(entry).unwrap_or_else(|| entry.trim_start_matches("*.").to_owned()))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// `192.168.*` as `192.168.0.0/16`
+fn ipv4_wildcard(entry: &str) -> Option<String> {
+    let parts: Vec<&str> = entry.split('.').collect();
+    let known = parts.iter().position(|part| *part == "*")?;
+    let octets = parts[..known].iter().map(|part| part.parse::<u8>()).collect::<Result<Vec<_>, _>>().ok()?;
+    if !(1..=3).contains(&known) || parts[known..].iter().any(|part| *part != "*") {
+        return None;
+    }
+    let address: Vec<String> = (0..4).map(|at| octets.get(at).copied().unwrap_or(0).to_string()).collect();
+    Some(format!("{}/{}", address.join("."), known * 8))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn from_windows(server: &str, bypass: &str) -> Chosen {
+        chosen(|_| None, Some(Windows { server: server.into(), bypass: bypass.into() }))
+    }
+
+    fn proxies(server: &str) -> (Option<String>, Option<String>) {
+        let chosen = from_windows(server, "");
+        (chosen.http, chosen.https)
+    }
+
+    fn both(proxy: &str) -> (Option<String>, Option<String>) {
+        (Some(proxy.into()), Some(proxy.into()))
+    }
+
+    #[test]
+    fn one_proxy_for_every_protocol_takes_both() {
+        assert_eq!(proxies("proxy.corp:8080"), both("proxy.corp:8080"));
+        assert_eq!(proxies(" http://proxy.corp:8080 "), both("http://proxy.corp:8080"));
+    }
+
+    #[test]
+    fn a_proxy_set_for_each_protocol_takes_only_its_own() {
+        assert_eq!(proxies("http=web.corp:80;https=secure.corp:443"), (Some("web.corp:80".into()), Some("secure.corp:443".into())));
+        assert_eq!(proxies("https=secure.corp:443"), (None, Some("secure.corp:443".into())));
+        assert_eq!(proxies("http=web.corp:80"), (Some("web.corp:80".into()), None));
+        assert_eq!(proxies("ftp=files.corp:21;https= secure.corp:443"), (None, Some("secure.corp:443".into())));
+    }
+
+    #[test]
+    fn socks_and_an_empty_setting_go_direct() {
+        assert_eq!(proxies("socks=127.0.0.1:1080"), (None, None));
+        assert_eq!(proxies("https=;socks=127.0.0.1:1080"), (None, None));
+        assert_eq!(proxies(""), (None, None));
+        assert_eq!(proxies("  "), (None, None));
+    }
+
+    #[test]
+    fn without_the_proxy_on_in_windows_nothing_is_proxied() {
+        assert_eq!(chosen(|_| None, None), Chosen { http: None, https: None, direct: LOCAL.into() });
+    }
+
+    #[test]
+    fn the_variables_come_first_each_on_its_own() {
+        let variables = |name: &str| (name == "HTTPS_PROXY").then(|| "env.corp:3128".to_owned());
+        let chosen = chosen(variables, Some(Windows { server: "proxy.corp:8080".into(), bypass: "intra.corp".into() }));
+        assert_eq!(chosen, Chosen { http: Some("proxy.corp:8080".into()), https: Some("env.corp:3128".into()), direct: format!("intra.corp,{LOCAL}") });
+    }
+
+    #[test]
+    fn the_list_of_the_variable_comes_first_and_an_empty_variable_is_unset() {
+        let variables = |name: &str| match name {
+            "NO_PROXY" => Some("env.corp".to_owned()),
+            _ => Some(String::new()),
+        };
+        let chosen = chosen(variables, Some(Windows { server: "proxy.corp:8080".into(), bypass: "intra.corp".into() }));
+        assert_eq!(chosen, Chosen { http: Some("proxy.corp:8080".into()), https: Some("proxy.corp:8080".into()), direct: format!("env.corp,{LOCAL}") });
+    }
+
+    #[test]
+    fn a_server_on_this_computer_always_goes_direct() {
+        assert_eq!(from_windows("proxy.corp:8080", "").direct, LOCAL);
+        let only_local = chosen(|name| (name == "NO_PROXY").then(String::new), None);
+        assert_eq!(only_local.direct, LOCAL);
+    }
+
+    #[test]
+    fn the_windows_list_is_read_as_windows_writes_it() {
+        let read = from_windows("proxy.corp:8080", "*.intra.corp; 10.*;192.168.*.*;172.16.5.*;files.corp;<local>").direct;
+        assert_eq!(read, format!("intra.corp,10.0.0.0/8,192.168.0.0/16,172.16.5.0/24,files.corp,<local>,{LOCAL}"));
+    }
+
+    #[test]
+    fn only_a_wildcard_at_the_end_of_an_ipv4_address_is_a_range() {
+        assert_eq!(ipv4_wildcard("10.1.2.3"), None);
+        assert_eq!(ipv4_wildcard("*"), None);
+        assert_eq!(ipv4_wildcard("10.*.3.*"), None);
+        assert_eq!(ipv4_wildcard("10.1.2.3.*"), None);
+        assert_eq!(ipv4_wildcard("intra.*"), None);
+        assert_eq!(ipv4_wildcard("300.*"), None);
+        assert_eq!(ipv4_wildcard("10.1.2.*"), Some("10.1.2.0/24".into()));
+    }
+}

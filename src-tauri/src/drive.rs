@@ -134,6 +134,11 @@ mod tests {
         path
     }
 
+    /// Past the proxy of the computer that runs the tests
+    fn direct() -> reqwest::Client {
+        reqwest::Client::builder().no_proxy().build().unwrap()
+    }
+
     async fn drive() -> (TcpListener, String) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
@@ -154,7 +159,7 @@ mod tests {
             ],
         );
 
-        let uploaded = upload_to(&reqwest::Client::new(), &base, "tok", &path, MAX_BYTES).await.unwrap();
+        let uploaded = upload_to(&direct(), &base, "tok", &path, MAX_BYTES).await.unwrap();
         let seen = server.await.unwrap();
 
         assert_eq!(seen[0].method, "POST");
@@ -188,14 +193,14 @@ mod tests {
     async fn a_file_over_the_limit_is_refused_before_anything_is_sent() {
         let (listener, base) = drive().await;
         let path = temp_file("big.bin", &[0u8; 11]);
-        let result = upload_to(&reqwest::Client::new(), &base, "tok", &path, 10).await;
+        let result = upload_to(&direct(), &base, "tok", &path, 10).await;
         assert!(matches!(result, Err(Error::FileTooLarge)), "{result:?}");
         // nobody knocked on Drive's door
         let knocked = tokio::time::timeout(Duration::from_millis(100), listener.accept()).await;
         assert!(knocked.is_err());
         // exactly at the limit is fine to start
         let server = serve(listener, vec![response("500 Internal Server Error", &[], r#"{"error":{"message":"Backend Error"}}"#)]);
-        let at_limit = upload_to(&reqwest::Client::new(), &base, "tok", &path, 11).await;
+        let at_limit = upload_to(&direct(), &base, "tok", &path, 11).await;
         assert!(matches!(at_limit, Err(Error::Google { status: 500, .. })), "{at_limit:?}");
         server.await.unwrap();
     }
@@ -206,7 +211,7 @@ mod tests {
         let path = temp_file("a.txt", b"hello");
         let body = r#"{"error":{"code":403,"message":"Insufficient Permission","errors":[{"reason":"insufficientPermissions"}]}}"#;
         let server = serve(listener, vec![response("403 Forbidden", &[], body)]);
-        let result = upload_to(&reqwest::Client::new(), &base, "tok", &path, MAX_BYTES).await;
+        let result = upload_to(&direct(), &base, "tok", &path, MAX_BYTES).await;
         assert!(matches!(result, Err(Error::NoAccess)), "{result:?}");
         assert_eq!(server.await.unwrap().len(), 1);
     }
@@ -216,7 +221,7 @@ mod tests {
         let (listener, base) = drive().await;
         let path = temp_file("a.txt", b"hello");
         let server = serve(listener, vec![response("200 OK", &[("Location", "http://evil.example/upload".into())], "")]);
-        let result = upload_to(&reqwest::Client::new(), &base, "tok", &path, MAX_BYTES).await;
+        let result = upload_to(&direct(), &base, "tok", &path, MAX_BYTES).await;
         assert!(matches!(result, Err(Error::Other { .. })), "{result:?}");
         assert_eq!(server.await.unwrap().len(), 1);
     }
@@ -232,7 +237,7 @@ mod tests {
                 response("403 Forbidden", &[], r#"{"error":{"message":"The user's Drive storage quota has been exceeded.","errors":[{"reason":"storageQuotaExceeded"}]}}"#),
             ],
         );
-        let result = upload_to(&reqwest::Client::new(), &base, "tok", &path, MAX_BYTES).await;
+        let result = upload_to(&direct(), &base, "tok", &path, MAX_BYTES).await;
         match result {
             Err(Error::Google { status: 403, message, reason }) => {
                 assert!(message.contains("quota"), "{message}");
@@ -248,8 +253,8 @@ mod tests {
         let (_listener, base) = drive().await;
         let file = temp_file("a.txt", b"hello");
         let folder = file.parent().unwrap().to_owned();
-        assert!(upload_to(&reqwest::Client::new(), &base, "tok", &folder, MAX_BYTES).await.is_err());
-        assert!(upload_to(&reqwest::Client::new(), &base, "tok", &folder.join("gone.txt"), MAX_BYTES).await.is_err());
+        assert!(upload_to(&direct(), &base, "tok", &folder, MAX_BYTES).await.is_err());
+        assert!(upload_to(&direct(), &base, "tok", &folder.join("gone.txt"), MAX_BYTES).await.is_err());
     }
 
     #[test]
