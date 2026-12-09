@@ -7,6 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### New
 
 - **A new style, Calm**: soft colors and the thin Jost font, with three palettes, yellow, scarlet and violet, each in a dark and a light version. Pick it in Settings (Appearance); the palette is chosen under the styles. A new install starts on Calm in yellow. After an update your style stays as it was, and a small card in the corner says once where to find Calm, with a button that opens the settings.
+- **The week and the day look deeper, in every style**: events stand out like soft keys with a glow of their color, lift under the mouse and sink when pressed; the event you opened keeps a ring in its color. The past is dimmed: past days and today up to now sit under a quiet veil, and finished events go flat but stay easy to read. The current time line now glows like a lamp over today and shows the time next to the hours. Short events (under 45 minutes) show the title and the start time on one line. With "reduce motion" turned on in Windows nothing pulses or moves.
 
 ## 0.19.2 — 2026-12-09
 

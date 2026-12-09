@@ -120,6 +120,26 @@ test.describe("event form", () => {
     await expect(form.getByLabel(t.editor.startTime)).toHaveValue("20:00");
   });
 
+  test("a click goes through the veil of the past and the glow of the now line", async ({ page, t }) => {
+    await openApp(page);
+    const form = page.getByRole("dialog", { name: t.common.newEvent });
+    const clickAt = async (column: number, minutes: number) => {
+      const day = page.locator('main [class*="column"]').nth(column);
+      const box = (await day.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + (box.height * minutes) / 1440);
+    };
+    // Monday is behind its veil: 15:10 → 15:00
+    await clickAt(0, 15 * 60 + 10);
+    await expect(form.getByLabel(t.editor.startDate)).toHaveValue("2026-11-09");
+    await expect(form.getByLabel(t.editor.startTime)).toHaveValue("15:00");
+    await page.keyboard.press("Escape");
+    await expect(form).toHaveCount(0);
+    // today, just under the now line (9:50), inside its halo: 9:58 → 9:30
+    await clickAt(2, 9 * 60 + 58);
+    await expect(form.getByLabel(t.editor.startDate)).toHaveValue("2026-11-11");
+    await expect(form.getByLabel(t.editor.startTime)).toHaveValue("09:30");
+  });
+
   test("an end before the start is refused", async ({ page, t }) => {
     await openApp(page);
     await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();

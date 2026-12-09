@@ -16,32 +16,47 @@
 .dayHead {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 0 6px;
+  align-items: var(--day-head-align);
+  gap: var(--day-head-gap);
+  margin: var(--day-head-margin);
+  padding: var(--day-head-padding);
   border: 0;
+  border-radius: var(--date-radius);
   background: transparent;
   color: var(--text-2);
+  transition: background 0.2s;
+}
+
+.dayHead:not(:disabled, .today):hover {
+  background: var(--day-head-hover);
 }
 
 .dayHead:not(:disabled):hover .date {
-  background: var(--surface-2);
+  background: var(--date-hover);
 }
 
 .dayHead:disabled {
   cursor: default;
 }
 
+.pastDay {
+  opacity: 0.55;
+}
+
+.weekend .date {
+  color: var(--weekend-date);
+}
+
 .weekday {
   font-size: 11.5px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--weekday-tracking);
 }
 
 .date {
-  min-width: 34px;
+  min-width: var(--date-min);
   height: 34px;
-  padding: 0 6px;
+  padding: var(--date-padding);
   border-radius: var(--date-radius);
   display: grid;
   place-items: center;
@@ -52,9 +67,9 @@
   color: var(--text);
 }
 
-/* today's header: in "Showcase" — a whole badge, in "Monochrome" — a line on top */
+/* today's header: in "Showcase" — a whole badge, in "Monochrome" — a line on top, in "Calm" — a lit chip */
 .today {
-  margin-inline: 3px;
+  margin: var(--today-head-margin);
   border-radius: var(--date-radius);
   background: var(--today-head-bg);
   color: var(--today-head-fg);
@@ -63,7 +78,7 @@
 
 .today .weekday {
   color: var(--today-weekday);
-  font-weight: 600;
+  font-weight: var(--today-weekday-weight);
 }
 
 .today .date,
@@ -71,7 +86,8 @@
   background: var(--today-date-bg);
   color: var(--today-date-fg);
   box-shadow: var(--today-glow);
-  font-weight: max(600, var(--date-weight));
+  text-shadow: var(--today-date-shadow);
+  font-weight: var(--today-date-weight);
 }
 
 .single .dayHead {
@@ -99,7 +115,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 3px 2px;
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--grid-line);
   min-width: 0;
 }
 
@@ -111,9 +127,15 @@
   --ink: color-mix(
     in srgb,
     oklch(from var(--tone) clamp(0.16, (0.58 - l) * 1000, 1) 0 0) var(--event-ink-auto),
-    var(--text)
+    var(--event-text)
   );
   color: var(--ink);
+  font-weight: var(--event-text-weight);
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.3s ease,
+    background 0.3s ease,
+    color 0.3s ease;
 }
 
 /* "Showcase": the solid fill is darker than Google's light colors so white text works on it */
@@ -123,12 +145,22 @@
 }
 
 .allDayEvent {
-  height: 22px;
-  padding: 0 8px;
+  flex: none;
+  height: var(--allday-height);
+  padding: 0 var(--allday-pad-inline);
   border: 0;
-  border-radius: min(var(--event-radius), 11px);
-  background: color-mix(in srgb, var(--tone) min(100%, var(--event-fill) + 2%), var(--event-fill-base));
-  font-size: 12px;
+  border-radius: min(var(--event-radius), 9px);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tone) min(100%, var(--event-fill-top) + var(--allday-fill-extra)), var(--allday-base)),
+    color-mix(in srgb, var(--tone) min(100%, var(--event-fill) + var(--allday-fill-extra)), var(--allday-base))
+  );
+  box-shadow:
+    var(--allday-shadow),
+    inset 0 0 0 1px color-mix(in srgb, var(--c) var(--allday-ring), transparent),
+    0 6px 16px -8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--allday-glow)), transparent);
+  font-size: var(--allday-size);
+  letter-spacing: var(--event-title-tracking);
   text-align: start;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -142,7 +174,15 @@
 }
 
 .allDayEvent:hover {
-  background: color-mix(in srgb, var(--tone) min(100%, var(--event-fill-hover) + 2%), var(--event-fill-base));
+  background: linear-gradient(
+    180deg,
+    color-mix(
+      in srgb,
+      var(--tone) min(100%, var(--event-fill-top) + var(--event-fill-hover) - var(--event-fill) + var(--allday-fill-extra)),
+      var(--allday-base)
+    ),
+    color-mix(in srgb, var(--tone) min(100%, var(--event-fill-hover) + var(--allday-fill-extra)), var(--allday-base))
+  );
 }
 
 .scroll {
@@ -157,15 +197,18 @@
   position: relative;
 }
 
+/* clipped top and bottom: hour labels and the time on the now line never add scroll past the day */
 .hours {
+  position: relative;
+  overflow: visible clip;
   display: grid;
   grid-template-rows: repeat(24, 1fr);
 }
 
 .hour {
   position: relative;
-  top: -8px;
-  padding-inline-end: 8px;
+  top: var(--hour-label-shift);
+  padding-inline-end: var(--hour-label-gap);
   font-family: var(--font-time);
   font-size: 11px;
   color: var(--text-3);
@@ -194,11 +237,11 @@
 
 .column {
   position: relative;
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--grid-line);
   background-image: repeating-linear-gradient(
     to bottom,
-    var(--border) 0,
-    var(--border) 1px,
+    var(--grid-line) 0,
+    var(--grid-line) 1px,
     transparent 1px,
     transparent var(--hour)
   );
@@ -207,6 +250,19 @@
 
 .todayColumn {
   background-color: var(--today-column);
+}
+
+/* past days under a veil, today up to now: under the events, clicks go through */
+.pastVeil {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  background: var(--past-veil);
+  pointer-events: none;
+}
+
+.veilToNow {
+  background: linear-gradient(180deg, var(--past-veil), var(--past-veil-end));
 }
 
 /* a dragged task is over this day of the all-day row */
@@ -230,57 +286,132 @@
   pointer-events: none;
 }
 
+/* an event is a key on a matte surface: a gradient fill, a ring and a glow in its color;
+   hover lifts it, a press sinks it and keeps the ring and the glow, only softer */
 .event {
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    margin-block-end 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    min-height 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.3s ease,
+    background 0.3s ease,
+    color 0.3s ease;
   /* border ("Obsidian", "Monochrome") and calendar color stripe along the edge ("Classic") */
   --edge: color-mix(in srgb, var(--c) var(--event-edge-mix), var(--event-edge-base));
+  --ring: color-mix(in srgb, var(--c) var(--event-ring), transparent);
   position: absolute;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
-  padding: 3px 6px;
+  gap: var(--event-gap);
+  min-height: 20px;
+  margin-block: 1px;
+  margin-inline: var(--event-inset);
+  padding: var(--event-pad-block) var(--event-pad-inline);
   border: var(--event-edge-width) solid var(--edge);
   border-inline-start: max(var(--event-bar-width), var(--event-edge-width)) solid
     color-mix(in srgb, var(--c) var(--event-bar-mix), var(--edge));
   border-radius: var(--event-radius);
-  background: color-mix(in srgb, var(--tone) var(--event-fill), var(--event-fill-base));
-  box-shadow: var(--event-shadow);
-  font-size: 12px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tone) var(--event-fill-top), var(--event-fill-base-top)),
+    color-mix(in srgb, var(--tone) var(--event-fill), var(--event-fill-base))
+  );
+  box-shadow:
+    var(--event-shadow),
+    inset 0 0 0 1px var(--ring),
+    0 14px 26px -14px color-mix(in srgb, var(--c) calc(var(--glow) * var(--event-glow)), transparent);
+  font-size: var(--event-title-size);
   text-align: start;
   overflow: hidden;
   z-index: 1;
 }
 
+/* the tile grows down by as much as it lifts: its bottom edge, where the resize handle is, holds still */
 .event:hover {
-  background: color-mix(in srgb, var(--tone) var(--event-fill-hover), var(--event-fill-base));
+  --ring: color-mix(in srgb, var(--c) var(--event-ring-hover), transparent);
+  transform: translateY(calc(-1 * var(--event-lift)));
+  margin-block-end: calc(1px - var(--event-lift));
+  min-height: calc(20px + var(--event-lift));
+  background: linear-gradient(
+    180deg,
+    color-mix(
+      in srgb,
+      var(--tone) calc(var(--event-fill-top) + var(--event-tile-fill-hover) - var(--event-fill)),
+      var(--event-fill-base-top)
+    ),
+    color-mix(in srgb, var(--tone) var(--event-tile-fill-hover), var(--event-fill-base))
+  );
+  box-shadow:
+    var(--event-shadow-hover),
+    inset 0 0 0 1px var(--ring),
+    0 20px 34px -14px color-mix(in srgb, var(--c) calc(var(--glow) * var(--event-glow-hover)), transparent);
   z-index: 2;
 }
 
+.event:active {
+  --ring: color-mix(in srgb, var(--c) var(--event-ring-hover), transparent);
+  transform: translateY(1px) scale(0.99);
+  margin-block-end: 1px;
+  min-height: 20px;
+  transition:
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    margin-block-end 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    min-height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.22s ease;
+  box-shadow:
+    var(--event-shadow-active),
+    inset 0 0 0 1px var(--ring),
+    0 12px 26px -14px color-mix(in srgb, var(--c) calc(var(--glow) * var(--event-glow-active)), transparent);
+}
+
+.event:focus-visible {
+  outline: 2px solid var(--event-focus);
+  outline-offset: 2px;
+}
+
+/* under 45 minutes: one row, the title and the start time */
 .short {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  padding-top: 0;
-  padding-bottom: 0;
+  gap: var(--event-short-gap);
+  padding-block: 0;
+  padding-inline: var(--event-short-pad-inline);
+  border-radius: min(var(--event-radius), 9px);
+}
+
+/* 45 to 59 minutes: two tight lines */
+.medium {
+  padding-block: min(3px, var(--event-pad-block));
+  gap: 1px;
+}
+
+.medium .eventTime {
+  line-height: 1.2;
 }
 
 .eventTitle {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-weight: 600;
+  font-size: var(--event-title-size);
+  font-weight: var(--event-title-weight);
+  letter-spacing: var(--event-title-tracking);
+  line-height: 1.25;
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+/* in a narrow tile the time gives way first, then the title */
 .short .eventTitle {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .short .eventTime {
-  flex: 1 1 0;
+  flex: 0 1000 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -309,32 +440,176 @@
     color-mix(in srgb, var(--c) var(--event-sub-tint), var(--event-sub-base))
   );
   font-family: var(--font-time);
-  font-size: 11px;
+  font-size: var(--event-time-size);
+  letter-spacing: var(--event-time-tracking);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.now {
+/* past is flat and quieter, still easy to read: the eye finds what's next right away */
+.past {
+  border-inline-start-color: color-mix(in srgb, var(--c) var(--event-past-bar), var(--edge, transparent));
+  background: color-mix(in srgb, var(--c) var(--event-past-fill), var(--event-past-base));
+  box-shadow: var(--event-past-shadow);
+  color: var(--event-past-title);
+}
+
+.event.past:hover {
+  transform: translateY(-1px);
+  margin-block-end: 0;
+  min-height: 21px;
+}
+
+.past:hover {
+  background: color-mix(in srgb, var(--c) var(--event-past-fill), var(--event-past-base));
+  box-shadow: var(--event-past-shadow-hover);
+}
+
+.past:active {
+  box-shadow: var(--event-past-shadow-active);
+}
+
+.past .eventTime {
+  color: var(--event-past-time);
+}
+
+/* the opened event keeps its ring and glow on hover and press too */
+.selected {
+  box-shadow:
+    var(--event-shadow-selected),
+    inset 0 0 0 1.5px var(--c),
+    0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent),
+    0 0 22px color-mix(in srgb, var(--c) calc(var(--glow) * var(--event-selected-glow)), transparent);
+}
+
+.selected:hover {
+  box-shadow:
+    var(--event-shadow-selected-hover),
+    inset 0 0 0 1.5px var(--c),
+    0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent),
+    0 0 28px color-mix(in srgb, var(--c) calc(var(--glow) * (var(--event-selected-glow) + 10%)), transparent);
+}
+
+.selected:active {
+  box-shadow:
+    var(--event-shadow-selected-active),
+    inset 0 0 0 1.5px var(--c),
+    0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent),
+    0 0 20px color-mix(in srgb, var(--c) calc(var(--glow) * (var(--event-selected-glow) - 5%)), transparent);
+}
+
+/* the now line as a lamp across the day columns, clipped so the halo never scrolls the grid:
+   a faint line under the events, bright over today, and a halo over them around today's segment */
+.lamp {
   position: absolute;
-  inset-inline-start: -1px;
+  inset-block: 0;
   inset-inline-end: 0;
-  height: 2px;
-  background: var(--now);
-  box-shadow: var(--now-glow);
-  z-index: 3;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lampGlow {
+  z-index: 4;
+}
+
+.nowLine {
+  --line-dir: to right;
+  position: absolute;
+  top: var(--now-top);
+  inset-inline: 0;
+  height: 1px;
+  background: linear-gradient(
+    var(--line-dir),
+    var(--now-faint),
+    var(--now-bright) var(--today-from),
+    var(--now-bright) var(--today-to),
+    var(--now-faint-end)
+  );
+}
+
+:global(:root[dir="rtl"]) .nowLine {
+  --line-dir: to left;
+}
+
+.nowHalo {
+  position: absolute;
+  top: calc(var(--now-top) - 30px);
+  inset-inline-start: calc(var(--today-from) - 24px);
+  width: calc(var(--today-to) - var(--today-from) + 48px);
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--now-halo), var(--now-halo-mid) 55%, transparent);
+  animation: breathe 3.8s ease-in-out infinite;
+}
+
+/* over today's column: a glowing segment with a dot at its start, breathing slowly */
+.nowSegment {
+  position: absolute;
+  inset-inline: 0;
+  height: var(--now-height);
+  margin-block-start: calc(var(--now-height) / -2 + 0.5px);
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--now-edge), var(--now-core) 50%, var(--now-edge));
+  box-shadow: var(--now-segment-shadow);
+  z-index: 5;
+  pointer-events: none;
+  animation: breathe 3.8s ease-in-out infinite;
+}
+
+.nowSegment::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -5.5px;
+  top: calc(50% - 5.5px);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--now-dot);
+  box-shadow: var(--now-dot-shadow);
+}
+
+/* the current time in the hours column, on the line */
+.nowBadge {
+  position: absolute;
+  inset-inline-end: 3px;
+  translate: 0 -50%;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-family: var(--font-time);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--now-badge-fg);
+  background: var(--now-badge-bg);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--now-badge-shadow);
+  z-index: 6;
   pointer-events: none;
 }
 
-.now::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: -5px;
-  top: -4px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--now);
-  box-shadow: var(--now-glow);
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nowSegment,
+  .nowHalo {
+    animation: none;
+  }
+
+  .event,
+  .event:active,
+  .allDayEvent {
+    transition: none;
+  }
 }
 
 .draggable {
@@ -384,27 +659,26 @@
   flex: none;
 }
 
-/* travel time: a hatched stripe of the calendar color above the event */
+/* travel time: a hatched stripe of the event color above the event */
 .travel {
   position: absolute;
   display: flex;
   align-items: flex-start;
-  padding: 2px 6px;
-  border-inline-start: 3px solid color-mix(in srgb, var(--c) 55%, transparent);
-  border-radius: var(--event-radius) var(--event-radius) 0 0;
+  margin-inline: var(--event-inset);
+  padding: var(--travel-pad);
+  border-start-start-radius: var(--event-radius);
+  border-start-end-radius: var(--event-radius);
+  border-end-start-radius: min(4px, var(--event-radius));
+  border-end-end-radius: min(4px, var(--event-radius));
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--c) 18%, transparent) 0 4px,
-    transparent 4px 8px
+    color-mix(in srgb, var(--c) 16%, transparent) 0 5px,
+    transparent 5px 10px
   );
-  font-size: 10.5px;
-  color: var(--text-3);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent);
+  font-size: 11px;
+  color: color-mix(in srgb, var(--c) 45%, var(--event-text));
   overflow: hidden;
   pointer-events: none;
   z-index: 1;
-}
-
-/* past is paler: the eye finds what's next right away */
-.past {
-  opacity: 0.55;
 }

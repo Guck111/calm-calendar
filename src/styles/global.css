@@ -16,6 +16,10 @@
   --radius: 10px;
   --radius-sm: 6px;
   --hour: 52px;
+  /* 1 in the dark theme: for values that are numbers, which light-dark() can't hold */
+  --dark: 0;
+  /* strength of colored glows: they show more on a light background, so they are weaker there */
+  --glow: calc(0.75 + 0.25 * var(--dark));
   /* panel and grid backgrounds; become translucent when glass is on */
   --app-bg: var(--bg);
   --chrome: var(--surface);
@@ -53,7 +57,6 @@
   --today-glow: none;
   --today-column: transparent;
   --mini-today-radius: 50%;
-  --now-glow: none;
 
   /* events: share of the calendar color in the fill, edge stripe, border, mark before the title.
      The event color (--c) exists only on the event itself, so here — percentages and widths */
@@ -74,7 +77,104 @@
   --event-marker: none;
   --event-marker-size: 7px;
   --event-marker-radius: 50%;
-  --event-shadow: none;
+  --event-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.05)),
+    0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.35));
+
+  /* tile volume: a gradient fill (the top share of the calendar color over its own base), a thin ring
+     and a glow in the calendar color, shadows that do not depend on it; hover lifts, a press sinks */
+  --event-fill-top: var(--event-fill);
+  /* the tile's fill on hover; all-day chips and month bars take --event-fill-hover */
+  --event-tile-fill-hover: var(--event-fill-hover);
+  /* titles and text on events */
+  --event-text: var(--text);
+  --event-fill-base-top: var(--event-fill-base);
+  --event-ring: 0%;
+  --event-ring-hover: var(--event-ring);
+  --event-glow: 18%;
+  --event-glow-hover: 32%;
+  --event-glow-active: 24%;
+  --event-shadow-hover: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07)),
+    0 3px 8px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.45));
+  --event-shadow-active: inset 0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.35));
+  --event-lift: 1px;
+  /* the opened event: a ring in its color and a glow; the shadows keep the volume */
+  --event-selected-glow: 25%;
+  --event-shadow-selected: var(--event-shadow-hover);
+  --event-shadow-selected-hover: var(--event-shadow-selected);
+  --event-shadow-selected-active: var(--event-shadow-selected);
+  --event-focus: var(--accent);
+  /* space between a tile and the column edges, inline start and end */
+  --event-inset: 1px 2px;
+  --event-pad-block: 3px;
+  --event-pad-inline: 6px;
+  --event-gap: 1px;
+  --event-short-gap: 6px;
+  --event-short-pad-inline: var(--event-pad-inline);
+  --event-title-size: 12px;
+  --event-title-weight: 600;
+  --event-title-tracking: normal;
+  --event-time-size: 11px;
+  --event-time-tracking: normal;
+  --event-text-weight: 400;
+  /* a past event is flat: a faint fill and quieter text that still reads well */
+  --event-past-fill: 10%;
+  --event-past-base: var(--surface);
+  --event-past-title: var(--text-2);
+  --event-past-time: var(--text-3);
+  --event-past-bar: calc(var(--event-bar-mix) * 0.45);
+  --event-past-shadow: 0 0 transparent;
+  --event-past-shadow-hover: 0 3px 8px rgba(0, 0, 0, calc(0.08 + 0.3 * var(--dark)));
+  --event-past-shadow-active: var(--event-past-shadow);
+  /* all-day chips: the tile fill over their own base, a ring and a glow */
+  --allday-base: var(--event-fill-base);
+  --allday-shadow: 0 0 transparent;
+  --allday-ring: var(--event-ring);
+  --allday-glow: 0%;
+  --allday-fill-extra: 2%;
+  --allday-pad-inline: 8px;
+  --allday-height: 22px;
+  --allday-size: 12px;
+
+  /* the veil over past days and over today until now: top and bottom */
+  --past-veil: rgba(0, 0, 0, calc(0.025 + 0.2 * var(--dark)));
+  --past-veil-end: rgba(0, 0, 0, calc(0.015 + 0.14 * var(--dark)));
+
+  /* the now line as a lamp: a faint line across the week that is bright over today, a segment over
+     today's column with a halo and a dot, the time in the hours column */
+  --now-height: 2px;
+  --now-core: var(--now);
+  --now-edge: var(--now);
+  --now-faint: color-mix(in srgb, var(--now) 12%, transparent);
+  --now-faint-end: var(--now-faint);
+  --now-bright: color-mix(in srgb, var(--now) 45%, transparent);
+  --now-segment-shadow: 0 0 8px color-mix(in srgb, var(--now) calc(var(--glow) * 55%), transparent);
+  --now-halo: color-mix(in srgb, var(--now) calc(var(--glow) * 16%), transparent);
+  --now-halo-mid: color-mix(in srgb, var(--now) calc(var(--glow) * 5%), transparent);
+  --now-dot: var(--now);
+  --now-dot-shadow: var(--now-segment-shadow);
+  --now-badge-bg: color-mix(in srgb, var(--now) 14%, var(--surface));
+  --now-badge-fg: var(--text);
+  --now-badge-shadow: inset 0 0 0 1px color-mix(in srgb, var(--now) 55%, transparent);
+
+  /* day heads, grid lines and hour labels */
+  --day-head-align: center;
+  --day-head-padding: 8px 0 6px;
+  --day-head-gap: 2px;
+  --weekday-tracking: 0.04em;
+  --day-head-hover: transparent;
+  --date-hover: var(--surface-2);
+  --weekend-date: var(--text);
+  --date-padding: 0 6px;
+  --date-min: 34px;
+  --day-head-margin: 0;
+  --today-head-margin: 0 3px;
+  --today-weekday-weight: 600;
+  --today-date-weight: max(600, var(--date-weight));
+  --today-date-shadow: none;
+  --grid-line: var(--border);
+  --hour-label-shift: -8px;
+  --hour-label-gap: 8px;
+  --travel-pad: 2px 8px;
 
   /* window: padding around panels, panel corner radii and shadows ("Showcase") */
   --shell-gap: 0px;
@@ -138,6 +238,7 @@
     --danger: #ff6b6b;
     --now: #ff5a5f;
     --shadow: 0 16px 48px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+    --dark: 1;
     color-scheme: dark;
   }
 }
@@ -157,6 +258,7 @@
   --danger: #ff6b6b;
   --now: #ff5a5f;
   --shadow: 0 16px 48px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --dark: 1;
   color-scheme: dark;
 }
 
