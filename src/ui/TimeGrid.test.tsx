@@ -477,6 +477,11 @@ describe("tiles, the dimmed past and the lamp", () => {
     expect(times[5]).toBe(`${formatTime(night.start)}–${formatTime(night.end)}`);
   });
 
+  it("a short event that starts right at midnight shows only its start, like any other short one", async () => {
+    await show({ events: [event({ key: "m", id: "m", title: "Midnight", start: new Date(2026, 10, 13), end: new Date(2026, 10, 13, 0, 15) })] });
+    expect(block("Midnight").querySelector("[class*=eventTime]")?.textContent).toBe(formatTime(new Date(2026, 10, 13)));
+  });
+
   it("the opened event is selected, the others are not", async () => {
     await show({ events: [event(), at("o", "Other", 12, [9, 0], [10, 0])] });
     expect(block("Dentist").className).not.toContain("selected");
