@@ -53,6 +53,19 @@ describe("the first start of a version with Calm", () => {
     expect(stored("calm.appearance")).toEqual(DEFAULT_APPEARANCE);
   });
 
+  it("a card already answered stays answered when only the style is missing", async () => {
+    store("calm.calmHint", false);
+    expect(await settleFirstStart(async () => false)).toBe(false);
+    expect(stored("calm.appearance")).toEqual({ ...DEFAULT_APPEARANCE, style: "classic" });
+    expect(stored("calm.calmHint")).toBe(false);
+  });
+
+  it("asks the app itself, played in the browser by the update switch", async () => {
+    store("calm.mockEarlierRun", true);
+    expect(await settleFx()).toBe(true);
+    expect(stored("calm.appearance")).toEqual({ ...DEFAULT_APPEARANCE, style: "classic" });
+  });
+
   it("decides nothing when the app cannot say, so the next start asks again", async () => {
     await expect(settleFirstStart(() => Promise.reject(new Error("no app")))).rejects.toThrow("no app");
     expect(localStorage.length).toBe(0);

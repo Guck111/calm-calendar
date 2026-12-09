@@ -238,6 +238,8 @@ describe("Appearance", () => {
     fireEvent.click(swatch("Violet"));
     expect(swatch("Violet").getAttribute("aria-checked")).toBe("true");
     expect(swatch("Yellow").getAttribute("aria-checked")).toBe("false");
+    expect(swatch("Violet").className).toContain("swatchActive");
+    expect(swatch("Yellow").className).not.toContain("swatchActive");
     expect(document.documentElement.dataset.accent).toBe("violet");
     expect(JSON.parse(localStorage.getItem("calm.appearance") ?? "{}")).toMatchObject({ style: "calm", accent: "violet" });
     // each swatch shows its own palette
