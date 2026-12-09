@@ -388,6 +388,17 @@ describe("drag sounds", () => {
     expect(sounds()).toEqual(["pick", "tick", "drop"]);
   });
 
+  it("two drags in a row: each lands once", async () => {
+    const { moves, sounds } = await show({ events: [event()] });
+    for (const y of [1020, 1080]) {
+      fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+      pointer("pointermove", 400, y);
+      pointer("pointerup", 400, y);
+    }
+    expect(sounds()).toEqual(["pick", "drop", "pick", "drop"]);
+    expect(moves).toHaveBeenCalledTimes(2);
+  });
+
   it("Esc puts the event back without a drop", async () => {
     const { sounds } = await show({ events: [event()] });
     fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });

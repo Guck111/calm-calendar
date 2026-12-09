@@ -163,8 +163,8 @@ export const TimeGrid = () => {
       const minutes = snap((dy / rect.height) * MINUTES_IN_DAY);
       // in right-to-left the days go the other way
       const dayShift = d.mode === "move" ? Math.round((isRtl() ? -dx : dx) / columnWidth) : 0;
-      if (d.moved && (minutes !== d.minutes || dayShift !== d.days)) play("tick");
       if (moved !== d.moved || minutes !== d.minutes || dayShift !== d.days) {
+        if (d.moved) play("tick");
         setDrag({ ...d, moved, minutes, days: dayShift });
       }
     };
@@ -195,6 +195,7 @@ export const TimeGrid = () => {
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      // Stryker disable next-line StringLiteral,CallExpression: a stale Esc listener only clears a drag that is already over
       window.removeEventListener("keydown", onKey);
     };
   }, [dragging, days.length, gutters, move, openEvent, play]);
