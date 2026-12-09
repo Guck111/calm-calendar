@@ -23,6 +23,7 @@ import { $draft } from "../model/editor";
 import { $tier } from "../model/license";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
 import { $sidebarMode, narrowChanged, sidebarToggled } from "../model/sidebar";
+import { $lastSynced } from "../model/sync";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Account, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -176,6 +177,13 @@ describe("the mini month", () => {
     expect(day(12).className).toMatch(/picked/);
     expect(day(12).className).not.toMatch(/inRange/);
     expect(day(11).className).not.toMatch(/picked/);
+    expect(day(13).className).not.toMatch(/picked/);
+  });
+
+  it("outside the day view no day is a ringed cell", async () => {
+    const { scope } = await show();
+    await act(() => allSettled(dateSelected, { scope, params: new Date(2026, 10, 12) }));
+    expect(day(12).className).not.toMatch(/picked/);
   });
 
   it("a range longer than a week is closed at the end of each row and opens again on the next", async () => {
@@ -624,6 +632,12 @@ describe("adding an account", () => {
   it("the dot before the last update is lit while the data is fresh", async () => {
     const { container } = await show();
     expect(container.querySelector("[class*=synced] [class*=fresh]")).not.toBeNull();
+  });
+
+  it("before the first update there is no update line", async () => {
+    const { scope, container } = await show();
+    await act(() => allSettled($lastSynced, { scope, params: null }));
+    expect(container.querySelector("[class*=synced]")).toBeNull();
   });
 
   it("offline the dot goes out", async () => {

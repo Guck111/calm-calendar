@@ -15,6 +15,7 @@ const Bar = ({ text }: { text: string }) => {
 const LONG = "x".repeat(40);
 let room = 1000;
 let barExtra = 0;
+let barFits = false;
 let observers: { refit: () => void; observed: Element[]; disconnected: boolean }[] = [];
 
 const title = () => screen.getByRole("heading");
@@ -25,6 +26,7 @@ const refit = () => act(() => observers.forEach((o) => o.refit()));
 beforeEach(() => {
   room = 1000;
   barExtra = 0;
+  barFits = false;
   observers = [];
   const sheet = document.createElement("style");
   sheet.textContent = "h2 { font-size: 28px; }";
@@ -48,7 +50,7 @@ beforeEach(() => {
   Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
   vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
     if (this.tagName === "H2") return widthAt(this);
-    return widthAt(this.querySelector("h2")!) + barExtra;
+    return barFits ? room : widthAt(this.querySelector("h2")!) + barExtra;
   });
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.tagName === "H2" ? Math.min(room, widthAt(this)) : room;
@@ -79,6 +81,13 @@ describe("a title that keeps whole by its size", () => {
     room = 10;
     render(<Bar text={LONG} />);
     expect(size()).toBe("12px");
+  });
+
+  it("gets smaller when the title is cut inside a bar that fits", () => {
+    room = 410;
+    barFits = true;
+    render(<Bar text={LONG} />);
+    expect(size()).toBe("20px");
   });
 
   it("also gets smaller when the title fits but its bar overflows", () => {

@@ -30,7 +30,7 @@ export const Toolbar = () => {
   const week =
     weekNumbers && (view === "week" || view === "day") ? t.time.week(formatWeekNumber(startOfWeek(cursor))) : null;
   const title = viewTitle(view, cursor);
-  const titleRef = useFitText<HTMLHeadingElement>(`${title} ${week ?? ""}`);
+  const titleRef = useFitText<HTMLHeadingElement>(`${title} ${week}`);
   const [onPrev, onNext, onToday, onView, onRefresh] = useUnit([
     prevClicked,
     nextClicked,
