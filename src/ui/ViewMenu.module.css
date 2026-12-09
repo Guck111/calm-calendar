@@ -8,13 +8,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: var(--toolbar-control-height);
   padding-block: 0;
   padding-inline: 12px 8px;
   border: 0;
   border-radius: var(--seg-radius);
-  background: var(--surface-2);
+  background: var(--seg-bg);
+  box-shadow: var(--seg-ring);
   color: var(--text);
+  font-size: var(--button-size);
+  letter-spacing: var(--button-tracking);
   white-space: nowrap;
 }
 

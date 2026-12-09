@@ -15,6 +15,9 @@ import { MissingCalendarAccess, PanelHidden } from "./MissingCalendarAccess";
 import { $cursor, $range, $today, $view, dateSelected } from "../model/view";
 import { $weekNumbers } from "../model/display";
 import { $lastSynced, syncedText } from "../model/sync";
+import { $offlineText } from "../model/connection";
+import { $loadError } from "../model/events";
+import { $tier, tierLabel } from "../model/license";
 import {
   formatDayNumber,
   formatWeekNumber,
@@ -28,6 +31,7 @@ import {
 } from "../shared/lib/date";
 import { Button, cx } from "./Button";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Tasks } from "./icons";
+import k from "./Key.module.css";
 import s from "./Sidebar.module.css";
 
 
@@ -44,6 +48,7 @@ const MiniMonth = () => {
   const [month, setMonth] = useState(() => startOfMonth(cursor));
   // the same month is kept as is: a new object would redraw the mini calendar once more on every date pick
   useEffect(() => setMonth((m) => (isSameMonth(m, cursor) ? m : startOfMonth(cursor))), [cursor]);
+  const inRange = (d: Date) => view !== "month" && d >= range.start && d < range.end;
 
   return (
     <section className={s.mini}>
@@ -65,7 +70,7 @@ const MiniMonth = () => {
             {d}
           </span>
         ))}
-        {monthGrid(month).flatMap((d, i) => [
+        {monthGrid(month).flatMap((d, i, days) => [
           ...(weekNumbers && i % 7 === 0
             ? [
                 <span key={`w${d.getTime()}`} className={s.weekNo} title={t.time.week(formatWeekNumber(d))}>
@@ -78,7 +83,9 @@ const MiniMonth = () => {
             className={cx(
               s.miniDay,
               !isSameMonth(d, month) && s.outside,
-              view !== "month" && d >= range.start && d < range.end && s.inRange,
+              inRange(d) && s.inRange,
+              inRange(d) && (i % 7 === 0 || !inRange(days[i - 1])) && s.rangeStart,
+              inRange(d) && (i % 7 === 6 || !inRange(days[i + 1])) && s.rangeEnd,
               isSameDay(d, today) && s.today,
             )}
             onClick={() => select(d)}
@@ -94,7 +101,10 @@ const MiniMonth = () => {
 const CalendarRow = ({ c, toggle }: { c: Calendar & { visible: boolean }; toggle: (id: string) => void }) => (
   <label className={s.calendar} title={c.name}>
     <input type="checkbox" checked={c.visible} onChange={() => toggle(c.id)} style={{ accentColor: c.color }} />
-    <span className={s.swatch} style={{ background: c.visible ? c.color : "transparent", borderColor: c.color }} />
+    <span
+      className={cx(s.swatch, c.visible && s.lit)}
+      style={{ background: c.visible ? c.color : "transparent", borderColor: c.color, color: c.color }}
+    />
     <span className={s.name}>{c.name}</span>
   </label>
 );
@@ -200,18 +210,25 @@ const CalendarList = () => {
 };
 
 const AddAccount = () => {
-  const [signIn, signingIn, error, missing, here, synced] = useUnit([
+  const [signIn, signingIn, error, missing, here, synced, offline, loadError] = useUnit([
     signInClicked,
     $signingIn,
     $authError,
     $calendarAccessMissing,
     $calendarAccessUnderAddAccount,
     $lastSynced,
+    $offlineText,
+    $loadError,
   ]);
   const add = useRef<HTMLButtonElement>(null);
   return (
     <div className={s.account}>
-      {synced !== null && <p className={s.synced}>{syncedText(synced)}</p>}
+      {synced !== null && (
+        <p className={s.synced}>
+          <span className={cx(s.dot, !offline && !loadError && s.fresh)} aria-hidden="true" />
+          {syncedText(synced)}
+        </p>
+      )}
       {!missing && error && <p className={s.error}>{error}</p>}
       {here ? (
         <MissingCalendarAccess startButton={add} />
@@ -221,6 +238,16 @@ const AddAccount = () => {
         </button>
       )}
       {signingIn && <SignInActions startButton={add} />}
+    </div>
+  );
+};
+
+const Brand = () => {
+  const tier = useUnit($tier);
+  return (
+    <div className={s.brand}>
+      <span className={s.brandName}>Calm Calendar</span>
+      <span className={s.badge}>{tierLabel(tier)}</span>
     </div>
   );
 };
@@ -258,9 +285,10 @@ export const Sidebar = () => {
       {pulledOut && <div className={s.scrim} onMouseDown={() => close()} />}
       <aside id="sidebar" className={cx(s.sidebar, !shown && s.hidden, over && s.over)}>
         <PanelHidden.Provider value={!shown}>
-          <Button variant="primary" className={s.create} onClick={() => create()} title={t.common.newEvent}>
+          <Brand />
+          <button type="button" className={cx(k.key, k.accentGlass, s.create)} onClick={() => create()} title={t.common.newEvent}>
             <Plus /> {t.sidebar.create}
-          </Button>
+          </button>
           <SidebarQuickAdd />
           <MiniMonth />
           <div className={s.lists}>

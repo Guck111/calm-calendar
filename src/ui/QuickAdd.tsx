@@ -3,6 +3,7 @@ import { t } from "../shared/i18n";
 import type { EventDraft } from "../shared/api/types";
 import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "../shared/lib/quick";
 import { cx } from "./Button";
+import { Sparkle } from "./icons";
 import s from "./QuickAdd.module.css";
 
 type Props = {
@@ -16,6 +17,9 @@ type Props = {
 };
 
 export type QuickAddHandle = { focus: () => void };
+
+/** the main window's key that puts the focus in the line (App.tsx) */
+const FOCUS_KEY = "N";
 
 
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
@@ -76,20 +80,25 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
 
   return (
     <div className={cx(s.quick, variant === "widget" && s.widget, variant === "popup" && s.popup)}>
-      <input
-        ref={input}
-        className={s.input}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setError(null);
-        }}
-        onKeyDown={onKeyDown}
-        placeholder={variant === "main" ? t.quick.placeholder(t.quick.example) : t.quick.widgetPlaceholder}
-        disabled={busy}
-        spellCheck={false}
-        aria-label={t.quick.label}
-      />
+      <label className={s.field}>
+        {variant === "main" && <Sparkle />}
+        <input
+          ref={input}
+          className={s.input}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setError(null);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder={variant === "main" ? t.quick.placeholder(t.quick.example) : t.quick.widgetPlaceholder}
+          disabled={busy}
+          spellCheck={false}
+          aria-label={t.quick.label}
+          aria-keyshortcuts={variant === "main" ? FOCUS_KEY : undefined}
+        />
+        {variant === "main" && <kbd className={s.cap}>{FOCUS_KEY}</kbd>}
+      </label>
       {result && (
         <div aria-live="polite">
           {error ? (

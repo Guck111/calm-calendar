@@ -46,3 +46,13 @@
   width: 32px;
   padding: 0;
 }
+
+.ghost.icon {
+  color: var(--icon-fg);
+  transition: background 0.2s, color 0.2s;
+}
+
+.ghost.icon:hover:not(:disabled) {
+  background: var(--icon-hover-bg);
+  color: var(--icon-hover-fg);
+}

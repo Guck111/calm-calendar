@@ -103,6 +103,13 @@ export const Plus = ({ size = 16 }: P) => (
   </svg>
 );
 
+/** quick add: an event from one line */
+export const Sparkle = ({ size = 15 }: P) => (
+  <svg {...base(size)}>
+    <path d="M8 3.3 9.2 6.8 12.7 8 9.2 9.2 8 12.7 6.8 9.2 3.3 8 6.8 6.8z" />
+  </svg>
+);
+
 export const Close = ({ size = 16 }: P) => (
   <svg {...base(size)}>
     <path d="m4 4 8 8M12 4l-8 8" />

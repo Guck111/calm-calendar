@@ -1,16 +1,68 @@
 .sidebar {
-  width: 248px;
+  position: relative;
+  isolation: isolate;
+  width: var(--sidebar-width);
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 14px 14px 12px;
+  gap: var(--sidebar-gap);
+  padding: var(--sidebar-pad);
   border-inline-end: var(--panel-divider) solid var(--border);
   border-radius: var(--panel-radius);
   box-shadow: var(--panel-shadow);
   background: var(--chrome);
+  backdrop-filter: var(--sidebar-blur);
   transition: background 0.2s;
   overflow-y: auto;
+}
+
+/* the glow behind the brand and Create */
+.sidebar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 40px;
+  inset-inline-start: 10px;
+  inline-size: 240px;
+  block-size: 120px;
+  border-radius: 50%;
+  background: var(--brand-glow);
+  pointer-events: none;
+}
+
+.brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline-start: 4px;
+}
+
+.brandName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-size: var(--brand-size);
+  font-weight: var(--brand-weight);
+  letter-spacing: var(--brand-tracking);
+  white-space: nowrap;
+}
+
+/* the license tier */
+.badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--badge-radius);
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  color: var(--badge-fg);
+  background: var(--badge-bg);
+  box-shadow: var(--badge-shadow);
+  text-shadow: var(--badge-text-shadow);
 }
 
 .hidden {
@@ -71,11 +123,20 @@
 .create {
   /* a low window scrolls the panel, it does not squeeze the button */
   flex: none;
-  margin-bottom: -6px;
-  height: 40px;
-  align-self: flex-start;
-  padding: 0 18px 0 14px;
+  margin-block-end: calc(var(--create-quick-gap) - var(--sidebar-gap));
+  height: var(--create-height);
+  align-self: var(--create-align);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 0;
+  padding-inline: 14px 18px;
   border-radius: var(--create-radius);
+  font-size: var(--create-size);
+  font-weight: var(--create-weight);
+  letter-spacing: var(--create-tracking);
+  white-space: nowrap;
 }
 
 .mini {
@@ -104,6 +165,7 @@
 .miniGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+  row-gap: var(--mini-row-gap);
 }
 
 .miniGrid.withWeeks {
@@ -128,13 +190,14 @@
 }
 
 .miniDay {
-  height: 28px;
+  height: var(--mini-row-height);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--mini-day-radius);
   background: transparent;
-  font-size: 12px;
+  font-size: var(--mini-day-size);
   color: var(--text);
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -144,11 +207,29 @@
 }
 
 .miniDay:hover {
-  background: var(--surface-2);
+  background: var(--mini-hover);
 }
 
-.inRange {
-  background: var(--accent-soft);
+/* the shown period: a strip with a thin ring, closed at its first and last day in each row */
+.inRange::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--mini-range-bg);
+  border-block: 1px solid var(--mini-range-ring);
+}
+
+.rangeStart::before {
+  border-inline-start: 1px solid var(--mini-range-ring);
+  border-start-start-radius: var(--mini-range-radius);
+  border-end-start-radius: var(--mini-range-radius);
+}
+
+.rangeEnd::before {
+  border-inline-end: 1px solid var(--mini-range-ring);
+  border-start-end-radius: var(--mini-range-radius);
+  border-end-end-radius: var(--mini-range-radius);
 }
 
 .outside {
@@ -158,20 +239,19 @@
 .today::after {
   content: "";
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 24px;
-  height: 24px;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  margin: auto;
+  width: var(--mini-today-size);
+  height: var(--mini-today-size);
   border-radius: var(--mini-today-radius);
-  background: var(--accent);
+  background: var(--mini-today-bg);
+  box-shadow: var(--mini-today-shadow);
   z-index: -1;
 }
 
 .today {
-  color: var(--accent-text);
-  font-weight: 600;
-  z-index: 0;
+  color: var(--mini-today-fg);
+  font-weight: var(--mini-today-weight);
 }
 
 .calendars {
@@ -262,11 +342,18 @@
 }
 
 .swatch {
-  width: 14px;
-  height: 14px;
+  width: var(--swatch-size);
+  height: var(--swatch-size);
   flex: none;
-  border-radius: 4px;
-  border: 2px solid;
+  margin-inline: calc((14px - var(--swatch-size)) / 2);
+  border-radius: var(--swatch-radius);
+  border: var(--swatch-border) solid;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+/* the dot of a shown calendar glows in its color */
+.lit {
+  box-shadow: 0 0 var(--swatch-glow-blur) color-mix(in srgb, currentColor calc(var(--glow) * var(--swatch-glow)), transparent);
 }
 
 .name {
@@ -365,18 +452,43 @@
   font-size: 11.5px;
 }
 
+.synced {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* lit while the data is fresh from Google, out while it is offline or failed to load */
+.dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.fresh {
+  background: var(--synced-ok);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--synced-ok) calc(var(--glow) * var(--swatch-glow) * 1.1), transparent);
+}
+
 .add {
   border: 0;
   background: none;
   padding: 2px 0;
-  color: var(--accent);
+  color: var(--add-fg);
   font: inherit;
   cursor: pointer;
+  transition: color 0.2s;
 }
 
-.link:hover,
-.add:hover {
+.link:hover {
   text-decoration: underline;
+}
+
+.add:hover {
+  color: var(--add-fg-hover);
+  text-decoration: var(--add-hover-line);
 }
 
 .add {

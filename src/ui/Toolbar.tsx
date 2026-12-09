@@ -12,6 +12,7 @@ import { FreeSlotsButton } from "./FreeSlots";
 import { SettingsButton } from "./SettingsButton";
 import { ViewMenu } from "./ViewMenu";
 import { ChevronLeft, ChevronRight, Panel, Plus, Refresh } from "./icons";
+import k from "./Key.module.css";
 import s from "./Toolbar.module.css";
 
 const VIEWS: { id: ViewMode; key: string }[] = [
@@ -54,9 +55,9 @@ export const Toolbar = () => {
           <Plus />
         </Button>
       )}
-      <Button onClick={() => onToday()} title={t.toolbar.todayTitle}>
+      <button type="button" className={cx(k.key, k.glass, s.today)} onClick={() => onToday()} title={t.toolbar.todayTitle}>
         {t.common.today}
-      </Button>
+      </button>
       <div className={s.nav}>
         <Button variant="ghost" icon onClick={() => onPrev()} title={`${t.toolbar.back} (←)`} aria-label={t.toolbar.back}>
           <ChevronLeft />
@@ -89,7 +90,7 @@ export const Toolbar = () => {
             key={v.id}
             role="tab"
             aria-selected={view === v.id}
-            className={cx(s.segment, view === v.id && s.active)}
+            className={cx(s.segment, view === v.id && cx(k.key, s.active))}
             onClick={() => onView(v.id)}
             title={`${t.toolbar.views[v.id]} (${v.key})`}
           >

@@ -1,15 +1,36 @@
 .bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 56px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--border);
+  gap: var(--bar-gap);
+  height: var(--bar-height);
+  padding-block: 0;
+  padding-inline: var(--bar-pad-inline);
+  border-block-end: 1px solid var(--border);
   /* top corners of the panel in "Showcase" */
   border-start-start-radius: var(--panel-radius);
   border-start-end-radius: var(--panel-radius);
-  background: var(--chrome);
+  background: var(--toolbar-bg);
   transition: background 0.2s;
+}
+
+/* icon buttons: the panel, Create, back and forward, free time, refresh, settings */
+.bar > button:not(.today),
+.nav > button {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  border-radius: var(--icon-radius);
+}
+
+.today {
+  flex: none;
+  height: var(--toolbar-control-height);
+  padding-block: 0;
+  padding-inline: 14px;
+  border-radius: var(--today-radius);
+  font-size: var(--button-size);
+  font-weight: var(--button-weight);
+  letter-spacing: var(--button-tracking);
+  white-space: nowrap;
 }
 
 .nav {
@@ -27,7 +48,7 @@
   margin-inline-start: 6px;
   font-family: var(--font-display);
   font-size: var(--title-size);
-  font-weight: var(--display-weight);
+  font-weight: var(--title-weight);
   letter-spacing: var(--display-tracking);
   font-variant-numeric: lining-nums;
   white-space: nowrap;
@@ -40,9 +61,10 @@
 /* "Week 46" after the dates */
 .week {
   margin-inline-start: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-3);
+  font-size: var(--title-sub-size);
+  font-weight: var(--title-sub-weight);
+  letter-spacing: normal;
+  color: var(--title-sub-color);
 }
 
 .spacer {
@@ -52,23 +74,35 @@
 .segmented {
   flex: none;
   display: flex;
+  gap: var(--seg-gap);
   padding: 3px;
   border-radius: var(--seg-radius);
-  background: var(--surface-2);
+  background: var(--seg-bg);
+  box-shadow: var(--seg-ring);
 }
 
 .segment {
   border: 0;
   background: transparent;
-  padding: 4px 12px;
+  height: var(--seg-item-height);
+  padding: var(--seg-item-pad);
   border-radius: var(--seg-item-radius);
-  color: var(--text-2);
+  color: var(--seg-fg);
+  font-size: var(--button-size);
+  font-weight: var(--seg-weight);
+  letter-spacing: var(--button-tracking);
+  transition: color 0.2s;
+}
+
+.segment:not(.active):hover {
+  color: var(--text);
 }
 
 .active {
   background: var(--seg-active-bg);
   color: var(--seg-active-fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  font-weight: var(--seg-active-weight);
+  box-shadow: var(--seg-active-shadow);
 }
 
 /* the views as one menu: only in a narrow window, instead of the four tabs */

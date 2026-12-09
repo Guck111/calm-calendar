@@ -1,9 +1,38 @@
 /* in "Showcase" panels are separated from the window edge and from each other */
 .app {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   height: 100%;
   display: flex;
   gap: var(--shell-gap);
   padding: var(--shell-gap);
+}
+
+/* two large soft glows of the window behind the panels: at the top and in the far bottom corner */
+.app::before,
+.app::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.app::before {
+  inset-block-start: -260px;
+  inset-inline-start: 18%;
+  inline-size: 760px;
+  block-size: 520px;
+  background: radial-gradient(closest-side, var(--ambient-1), transparent);
+}
+
+.app::after {
+  inset-block-end: -300px;
+  inset-inline-end: -120px;
+  inline-size: 820px;
+  block-size: 600px;
+  background: radial-gradient(closest-side, var(--ambient-2), transparent);
 }
 
 /* the corner cards stand under the sign-in card: in a small window one in the corner would cover the sign-in button */
