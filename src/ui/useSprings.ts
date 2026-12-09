@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { springFrom, stepSpring, type Spring } from "../shared/lib/spring";
 
 export type Offset = { x: number; y: number };
@@ -51,14 +51,11 @@ const createSprings = (changed: (keys: ReadonlySet<string>) => void, paint: Pain
   };
 };
 
-/** `paint` puts a springing event's offset on the page; `offset` gives the current one for a render */
+/** `paint` (taken once) puts a springing event's offset on the page; `offset` gives the current one for a render */
 export const useSprings = (paint: Painter) => {
   const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set());
-  const painter = useRef(paint);
-  useEffect(() => {
-    painter.current = paint;
-  });
-  const [springs] = useState(() => createSprings(setSettling, (key, offset) => painter.current(key, offset)));
+  const [springs] = useState(() => createSprings(setSettling, paint));
+  // Stryker disable next-line ArrayDeclaration: springs never changes, so any constant list cleans up only on unmount
   useEffect(() => springs.dispose, [springs]);
   return { settling, offset: springs.offset, release: springs.release, stop: springs.stop };
 };

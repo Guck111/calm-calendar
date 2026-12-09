@@ -94,6 +94,14 @@ describe("springs of dropped events", () => {
     expect(painted.at(-1)).toEqual(["a", { x: -10, y: 5 }]);
   });
 
+  it("an event dropped again while springing does not render the grid again", () => {
+    const { result, renders } = springsHook();
+    act(() => result.current.release("a", 40, 0));
+    const before = renders();
+    act(() => result.current.release("a", -10, 5));
+    expect(renders()).toBe(before);
+  });
+
   it("an event picked up again stops springing", () => {
     const { result } = springsHook();
     act(() => result.current.release("a", 40, 0));
@@ -122,7 +130,11 @@ describe("springs of dropped events", () => {
 describe("reduce motion", () => {
   const media = (matches: boolean) => {
     let listener: (() => void) | undefined;
-    const query = { matches, addEventListener: (_: string, f: () => void) => (listener = f), removeEventListener: vi.fn() };
+    const query = {
+      matches,
+      addEventListener: (type: string, f: () => void) => type === "change" && (listener = f),
+      removeEventListener: vi.fn(),
+    };
     window.matchMedia = vi.fn(() => query) as never;
     return {
       query,

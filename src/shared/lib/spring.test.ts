@@ -44,6 +44,8 @@ describe("spring back to the slot", () => {
     expect(stepSpring({ x: 0.2, y: 0.4, vx: 1, vy: 1 }, 0)).not.toBeNull();
     expect(stepSpring({ x: 0.2, y: 0.2, vx: 1, vy: 7 }, 0)).not.toBeNull();
     expect(stepSpring({ x: 0.2, y: 0.2, vx: -7, vy: 1 }, 0)).not.toBeNull();
+    expect(stepSpring({ x: 0.3, y: 0, vx: 0, vy: 0 }, 0)).not.toBeNull();
+    expect(stepSpring({ x: 0, y: 0, vx: 0, vy: -6 }, 0)).not.toBeNull();
   });
 
   it("swings past the slot and comes to rest within a second", () => {
