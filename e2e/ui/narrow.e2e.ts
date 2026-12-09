@@ -140,6 +140,22 @@ test.describe("narrow window at the turn of the year", () => {
   }
 });
 
+test.describe("narrow window in early December", () => {
+  test.use({ lang: "ru", now: { year: 2026, month: 11, day: 2, hour: 9, minute: 50 } });
+
+  test("760 px: a day picked in the pulled-out panel keeps the title whole after the panel folds", async ({ page, t }) => {
+    await page.setViewportSize({ width: 760, height: 600 });
+    await openApp(page);
+    await page.keyboard.press("a");
+    await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+    await page.locator("aside").getByRole("button", { name: "30", exact: true }).first().click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("aside")).toBeHidden();
+    expect(await overflow(page, "main header > h2")).toBeLessThanOrEqual(0);
+    expect(await overflow(page, "main header")).toBeLessThanOrEqual(0);
+  });
+});
+
 test("wide window: the button hides the side panel, the choice survives a restart, + creates", async ({ page, t }) => {
   await openApp(page);
   await expect(page.getByRole("tablist", { name: t.toolbar.view })).toBeVisible();

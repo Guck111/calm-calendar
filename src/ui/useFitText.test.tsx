@@ -115,6 +115,15 @@ describe("a title that keeps whole by its size", () => {
     expect(size()).toBe("20px");
   });
 
+  it("fits again when a neighbour joins its bar", async () => {
+    render(<Bar text={LONG} />);
+    room = 410;
+    await act(async () => {
+      title().parentElement!.append(document.createElement("button"));
+    });
+    expect(size()).toBe("20px");
+  });
+
   it("fits again when a font finishes loading", () => {
     render(<Bar text={LONG} />);
     room = 410;

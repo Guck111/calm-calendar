@@ -20,12 +20,13 @@ export const useFitText = <T extends HTMLElement>(text: string) => {
     fit();
     const resized = new ResizeObserver(fit);
     resized.observe(bar);
-    const restyled = new MutationObserver(fit);
-    restyled.observe(document.documentElement, { attributes: true });
+    const changed = new MutationObserver(fit);
+    changed.observe(document.documentElement, { attributes: true });
+    changed.observe(bar, { childList: true });
     document.fonts.addEventListener("loadingdone", fit);
     return () => {
       resized.disconnect();
-      restyled.disconnect();
+      changed.disconnect();
       document.fonts.removeEventListener("loadingdone", fit);
     };
   }, [text]);
