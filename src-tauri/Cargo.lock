@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "calm-calendar"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "auto-launch",
  "base64 0.23.1",

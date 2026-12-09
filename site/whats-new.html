@@ -49,6 +49,33 @@
         <p class="doc-meta">What changed in each version of the app, newest first.</p>
       </header>
 
+      <section class="release" id="v0.19.2">
+        <h2>0.19.2 <time datetime="2026-12-09">9 December 2026</time></h2>
+        <h3>New</h3>
+        <ul>
+          <li><strong>&quot;Copy the sign-in link&quot;</strong> while the app waits for you to finish signing in: if the sign-in page did not open or opened somewhere you can't see, copy the link and paste it into any browser on this computer to go on. This also works when Windows could not open a browser at all. Once the sign-in ends, the app takes the link off the clipboard again, unless you copied something else since.</li>
+          <li><strong>The version from GitHub updates itself</strong>: if you installed Calm Calendar with the <code>.exe</code> or <code>.msi</code> file from GitHub, it now checks once a day whether a new version is out and offers it in a small card in the corner of the main window, or under the sign-in card on the sign-in screen. &quot;Update and restart&quot; installs it in a few seconds (if Windows asks for permission, allow it; if you refuse, the app reopens and says why the update wasn't installed), &quot;Later&quot; hides the card until the next version. If an update fails to download or install, the usage statistics count it, like other failed operations. The privacy policy now links GitHub's privacy statement, since GitHub sees these requests, and names installing an update among those operations. An install made before this version has to be updated by hand once. The version from Microsoft Store keeps updating through the Store and never asks GitHub.</li>
+          <li><strong>Install from a terminal</strong>: <code>winget install 9N5HZ8P1QRMW</code> installs the Microsoft Store version. The website shows the command under the download buttons, and the README in its install steps.</li>
+        </ul>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>Signing in without calendar access explains what to do</strong>: if you leave the calendar boxes unticked on the Google page, the app no longer shows just an error line. It quotes the two boxes to tick as Google words them in your language (the others are optional, &quot;Select all&quot; works too) and shows a &quot;Try again&quot; button that opens the sign-in again; the cross closes it.</li>
+          <li><strong>Crashes of the Store version are easier to fix</strong>: the package sent to Microsoft Store now comes with the app's debug symbols, which should help us see where in the code the app failed in the crash reports Windows already sends to Microsoft. The app itself and what it sends stay the same.</li>
+          <li><strong>The proxy set in Windows is used</strong>: if you set a proxy by hand in Windows settings (Network &amp; internet → Proxy), Calm Calendar now goes through it, like your browser, for signing in, your calendars, subscriptions, updates and usage statistics. Before, it ignored that setting. A proxy set separately for each protocol works too. A SOCKS proxy is not supported: with only SOCKS set, the app connects directly, as before. A calendar served on this computer (<code>localhost</code>) is reached directly, unless the list of addresses that skip the proxy has <code>&lt;-loopback&gt;</code>. A proxy that asks for a user name and password is not supported yet: with it, the app can't connect at all, while before it connected directly. If the app stops reaching Google after the update, check that proxy setting. A change of it takes effect without restarting the app: for subscriptions and usage statistics with the next request, for Google once its open connection closes, at the latest after 90 seconds without requests. <code>&lt;local&gt;</code> in the list of addresses that skip the proxy is not understood yet.</li>
+          <li><strong>Certificates trusted by Windows are trusted by the app</strong>: Calm Calendar now checks the security certificates of Google, subscriptions, GitHub and the usage statistics server against the certificates Windows trusts, like your browser, instead of a list built into the app. A network at work or an antivirus that inspects secure connections with its own certificate installed in Windows no longer breaks signing in.</li>
+          <li><strong>Updated app framework</strong>: Calm Calendar now runs on Tauri 2.13, the latest version of the framework it is built on. It brings fixes for Windows, among them a rare crash while typing through an input method (IME) and a rare freeze of the app.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>The sign-in button stays uncovered in a small window</strong>: on the sign-in screen the usage statistics notice now stands under the sign-in card instead of in the corner, where it could cover the button.</li>
+          <li><strong>The keyboard focus comes back after signing in</strong>: when you cancel a sign-in or it ends, the focus returns to the button that started it, instead of the top of the window, also after &quot;Try again&quot; on the screen about the calendar boxes. Closing that screen with its cross puts the focus on the button that comes back.</li>
+          <li><strong>Google Drive attachments open in the event's account</strong>: with several Google accounts signed in to the browser, a Docs, Sheets, Slides or Drive file attached to an event now opens in the account the event comes from, like &quot;Join&quot; for Google Meet, instead of the browser's first account, also when the link was copied while another account was open.</li>
+          <li><strong>The <code>.msi</code> installs into Program Files after the <code>.exe</code></strong>: if Calm Calendar was installed with the <code>.exe</code> before, the <code>.msi</code> used to go into that install's folder, by default in your own user folder, out of reach for the other people of the computer. An <code>.msi</code> already installed there stays there. Uninstalling the <code>.exe</code> now also removes the record of its folder from the registry. With both installed, uninstalling the <code>.exe</code> no longer turns off starting with Windows for the <code>.msi</code> copy or deletes the settings they share, and starting with Windows opens the copy you started last, not the <code>.exe</code> one you installed first. If you tick &quot;Delete the application data&quot; there, a message says the data were kept for the <code>.msi</code> copy. The data are deleted as asked when the <code>.msi</code> copy is no longer there, also when another person of the computer removed it, and starting with Windows set by version 0.19.1 or earlier for the <code>.exe</code> copy goes away with it.</li>
+          <li><strong>Usage statistics counted right before you quit are kept</strong>: Exit in the tray menu now waits up to two seconds for the statistics to be written, so what happened just before is no longer lost.</li>
+          <li><strong>Usage statistics count changes and deletions more exactly</strong>: pressing &quot;Save&quot; in an event without changing anything is no longer counted as a change, since nothing goes to Google. Deleting a meeting is counted also when its copy in another of your accounts could not be deleted.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.19.1">
         <h2>0.19.1 <time datetime="2026-12-07">7 December 2026</time></h2>
         <h3>Changed</h3>
@@ -436,7 +463,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© 2026 Arseni</p>
+      <p>© 2026 Hushwhale™</p>
       <nav aria-label="Footer">
         <ul>
           <li><a href="privacy.html">Privacy Policy</a></li>

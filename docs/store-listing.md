@@ -129,11 +129,14 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - A click on a reminder notification opens the calendar on the day of the event, also when the window is hidden in the tray. “Join” works as before.
-> - Anonymous usage statistics count a few more actions: whether the main window was used that day, the first load of your events, whether the app starts with Windows, changed and deleted events, and clicks on reminder notifications. Nothing from your events is sent.
-> - The source code on GitHub is now under the PolyForm Shield 1.0.0 license.
+> - “Copy the sign-in link” while the app waits for you to sign in: if the sign-in page did not open or you can’t see it, paste the link into any browser on this computer.
+> - If you leave the calendar boxes unticked on the Google page, the app shows which two boxes to tick and a “Try again” button.
+> - The app uses the proxy set by hand in Windows settings and trusts the certificates Windows trusts, like your browser. A proxy that asks for a password is not supported yet. A work network or an antivirus that checks secure connections no longer breaks signing in.
+> - Google Drive files attached to an event open in the event’s Google account.
+> - In a small window, the usage statistics notice no longer covers the sign-in button.
+> - Updated app framework with fixes for Windows, among them a rare crash while typing with an input method editor (IME) and a rare freeze.
 
-**Copyright and trademark info:** © 2026 Hushwhale
+**Copyright and trademark info:** © 2026 Hushwhale™
 
 **Additional license terms:** https://calmcalendar.co.uk/terms.html
 
@@ -234,9 +237,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Нажатие на уведомление о напоминании открывает в календаре день события, даже когда окно свёрнуто в трей. «Подключиться» работает как раньше.
-> - Анонимная статистика использования учитывает ещё несколько действий: открывали ли главное окно в этот день, первую загрузку ваших событий, запускается ли приложение вместе с Windows, изменение и удаление событий, нажатия на уведомления о напоминаниях. Ничего из самих событий не отправляется.
-> - Исходный код на GitHub теперь распространяется по лицензии PolyForm Shield 1.0.0.
+> - «Скопировать ссылку для входа», пока приложение ждёт входа: если страница входа не открылась или её не видно, вставьте ссылку в любой браузер на этом компьютере.
+> - Если на странице Google не отметить пункты о календаре, приложение покажет, какие два пункта нужно отметить, и кнопку «Попробовать снова».
+> - Приложение использует прокси, заданный вручную в параметрах Windows, и доверяет сертификатам, которым доверяет Windows, как ваш браузер. Прокси, который запрашивает пароль, пока не поддерживается. Рабочая сеть или антивирус, который проверяет защищённые соединения, больше не мешает войти.
+> - Файлы Google Диска, прикреплённые к событию, открываются в аккаунте Google, к которому относится событие.
+> - В маленьком окне сообщение о статистике использования больше не закрывает кнопку входа.
+> - Обновлена платформа приложения: исправления для Windows, среди них редкий сбой при вводе текста через редактор метода ввода (IME) и редкое зависание.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/ru/terms.html
 
 ## Ukrainian (uk-ua)
 
@@ -335,9 +345,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Натискання на сповіщення про нагадування відкриває в календарі день події, навіть коли вікно згорнуто в трей. «Приєднатися» працює як раніше.
-> - Анонімна статистика використання враховує ще кілька дій: чи відкривали головне вікно цього дня, перше завантаження ваших подій, чи запускається застосунок разом із Windows, зміну й видалення подій, натискання на сповіщення про нагадування. Нічого із самих подій не надсилається.
-> - Вихідний код на GitHub тепер поширюється за ліцензією PolyForm Shield 1.0.0.
+> - «Скопіювати посилання для входу», поки застосунок чекає на вхід: якщо сторінка входу не відкрилася або її не видно, вставте посилання в будь-який браузер на цьому комп’ютері.
+> - Якщо на сторінці Google не позначити пункти про календар, застосунок покаже, які два пункти треба позначити, і кнопку «Спробувати знову».
+> - Застосунок використовує проксі, заданий вручну в параметрах Windows, і довіряє сертифікатам, яким довіряє Windows, як ваш браузер. Проксі, що запитує пароль, поки не підтримується. Робоча мережа чи антивірус, що перевіряє захищені з’єднання, більше не заважає увійти.
+> - Файли Google Диска, прикріплені до події, відкриваються в обліковому записі Google, до якого належить подія.
+> - У маленькому вікні повідомлення про статистику використання більше не закриває кнопку входу.
+> - Оновлено платформу застосунку: виправлення для Windows, серед них рідкісний збій під час введення тексту через редактор методу введення (IME) і рідкісне зависання.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/uk/terms.html
 
 ## Belarusian (be-by)
 
@@ -436,9 +453,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Націск на апавяшчэнне пра напамін адкрывае ў календары дзень падзеі, нават калі акно згорнута ў трэй. «Падключыцца» працуе як раней.
-> - Ананімная статыстыка выкарыстання ўлічвае яшчэ некалькі дзеянняў: ці адкрывалі галоўнае акно ў гэты дзень, першую загрузку вашых падзей, ці запускаецца праграма разам з Windows, змяненне і выдаленне падзей, націскі на апавяшчэнні пра напаміны. Нічога з саміх падзей не адпраўляецца.
-> - Зыходны код на GitHub цяпер распаўсюджваецца па ліцэнзіі PolyForm Shield 1.0.0.
+> - «Скапіяваць спасылку для ўваходу», пакуль праграма чакае ўваходу: калі старонка ўваходу не адкрылася або яе не відаць, устаўце спасылку ў любы браўзер на гэтым камп’ютары.
+> - Калі на старонцы Google не адзначыць пункты пра каляндар, праграма пакажа, якія два пункты трэба адзначыць, і кнопку «Паспрабаваць зноў».
+> - Праграма карыстаецца проксі, зададзеным уручную ў наладах Windows, і давярае сертыфікатам, якім давярае Windows, як ваш браўзер. Проксі, які запытвае пароль, пакуль не падтрымліваецца. Рабочая сетка або антывірус, які правярае абароненыя злучэнні, больш не перашкаджае ўвайсці.
+> - Файлы Google Дыска, прымацаваныя да падзеі, адкрываюцца ва ўліковым запісе Google, да якога належыць падзея.
+> - У маленькім акне паведамленне пра статыстыку выкарыстання больш не закрывае кнопку ўваходу.
+> - Абноўлена платформа праграмы: выпраўленні для Windows, сярод іх рэдкі збой пры ўводзе тэксту праз рэдактар метаду ўводу (IME) і рэдкае завісанне.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/be/terms.html
 
 ## Spanish (es-es)
 
@@ -537,9 +561,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Al hacer clic en una notificación de recordatorio, el calendario se abre en el día del evento, también con la ventana oculta en la bandeja del sistema. «Unirse» funciona como antes.
-> - Las estadísticas de uso anónimas cuentan algunas acciones más: si se usó la ventana principal ese día, la primera carga de tus eventos, si la app se inicia con Windows, los eventos cambiados y eliminados, y los clics en las notificaciones de recordatorio. No se envía nada de tus eventos.
-> - El código fuente en GitHub ahora está bajo la licencia PolyForm Shield 1.0.0.
+> - «Copiar el enlace de inicio de sesión» mientras la app espera a que inicies sesión: si la página de inicio de sesión no se abrió o no la ves, pega el enlace en cualquier navegador de este equipo.
+> - Si dejas sin marcar las casillas del calendario en la página de Google, la app te indica qué dos casillas marcar y muestra el botón «Volver a intentarlo».
+> - La app usa el proxy configurado manualmente en la Configuración de Windows y confía en los certificados en los que confía Windows, como tu navegador. Los proxies que piden contraseña aún no son compatibles. Una red de trabajo o un antivirus que inspeccione las conexiones seguras ya no impide iniciar sesión.
+> - Los archivos de Google Drive adjuntos a un evento se abren en la cuenta de Google del evento.
+> - En una ventana pequeña, el aviso de las estadísticas de uso ya no tapa el botón de inicio de sesión.
+> - Se ha actualizado la base de la app con correcciones para Windows, entre ellas un cierre inesperado poco frecuente al escribir con un editor de métodos de entrada (IME) y un bloqueo poco frecuente.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/es/terms.html
 
 ## French (fr-fr)
 
@@ -638,9 +669,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Un clic sur une notification de rappel ouvre l’agenda au jour de l’événement, même quand la fenêtre est réduite dans la zone de notification. « Rejoindre » fonctionne comme avant.
-> - Les statistiques d’utilisation anonymes comptent quelques actions de plus : si la fenêtre principale a servi ce jour-là, le premier chargement de vos événements, si l’application démarre avec Windows, les événements modifiés et supprimés, et les clics sur les notifications de rappel. Rien de vos événements n’est envoyé.
-> - Le code source sur GitHub est désormais sous licence PolyForm Shield 1.0.0.
+> - « Copier le lien de connexion » pendant que l’application attend votre connexion : si la page de connexion ne s’est pas ouverte ou si vous ne la voyez pas, collez le lien dans n’importe quel navigateur de cet ordinateur.
+> - Si vous laissez décochées les cases du calendrier sur la page Google, l’application indique les deux cases à cocher et affiche un bouton « Réessayer ».
+> - L’application utilise le proxy défini manuellement dans les Paramètres de Windows et fait confiance aux certificats approuvés par Windows, comme votre navigateur. Les proxys qui demandent un mot de passe ne sont pas encore pris en charge. Un réseau d’entreprise ou un antivirus qui inspecte les connexions sécurisées n’empêche plus de se connecter.
+> - Les fichiers Google Drive joints à un événement s’ouvrent dans le compte Google de l’événement.
+> - Dans une petite fenêtre, l’avis sur les statistiques d’utilisation ne masque plus le bouton de connexion.
+> - La base de l’application est mise à jour, avec des correctifs pour Windows, dont un plantage rare lors de la saisie avec un éditeur de méthode d’entrée (IME) et un blocage rare.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/fr/terms.html
 
 ## Portuguese, Brazil (pt-br)
 
@@ -739,9 +777,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Um clique em uma notificação de lembrete abre a agenda no dia do evento, mesmo com a janela na bandeja do sistema. “Participar” funciona como antes.
-> - As estatísticas de uso anônimas contam mais algumas ações: se a janela principal foi usada naquele dia, o primeiro carregamento dos seus eventos, se o app inicia com o Windows, eventos alterados e excluídos, e cliques nas notificações de lembrete. Nada dos seus eventos é enviado.
-> - O código-fonte no GitHub agora está sob a licença PolyForm Shield 1.0.0.
+> - “Copiar o link de login” enquanto o app espera você entrar: se a página de login não abriu ou você não a vê, cole o link em qualquer navegador deste computador.
+> - Se você deixar desmarcadas as caixas da agenda na página do Google, o app mostra quais duas caixas marcar e um botão “Tentar de novo”.
+> - O app usa o proxy definido manualmente nas Configurações do Windows e confia nos certificados em que o Windows confia, como o seu navegador. Proxies que pedem senha ainda não têm suporte. Uma rede de trabalho ou um antivírus que inspecione conexões seguras não impede mais o login.
+> - Arquivos do Google Drive anexados a um evento abrem na conta do Google do evento.
+> - Em uma janela pequena, o aviso das estatísticas de uso não cobre mais o botão de login.
+> - A base do app foi atualizada com correções para o Windows, entre elas um fechamento inesperado raro ao digitar com um editor de método de entrada (IME) e um travamento raro.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/pt/terms.html
 
 ## German (de-de)
 
@@ -840,9 +885,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Ein Klick auf eine Erinnerungsbenachrichtigung öffnet den Kalender am Tag des Termins, auch wenn das Fenster im Infobereich liegt. „Beitreten“ funktioniert wie bisher.
-> - Die anonyme Nutzungsstatistik zählt ein paar Aktionen mehr: ob das Hauptfenster an dem Tag benutzt wurde, das erste Laden deiner Termine, ob die App mit Windows startet, geänderte und gelöschte Termine sowie Klicks auf Erinnerungsbenachrichtigungen. Aus deinen Terminen selbst wird nichts gesendet.
-> - Der Quellcode auf GitHub steht jetzt unter der Lizenz PolyForm Shield 1.0.0.
+> - „Anmeldelink kopieren“, während die App auf deine Anmeldung wartet: Wenn sich die Anmeldeseite nicht geöffnet hat oder du sie nicht siehst, füge den Link in einen beliebigen Browser auf diesem Computer ein.
+> - Wenn du auf der Google-Seite die Häkchen für den Kalender nicht setzt, zeigt die App, welche zwei Häkchen nötig sind, und eine Schaltfläche „Erneut versuchen“.
+> - Die App nutzt den in den Windows-Einstellungen manuell eingerichteten Proxy und vertraut den Zertifikaten, denen Windows vertraut, wie dein Browser. Proxys, die ein Passwort verlangen, werden noch nicht unterstützt. Ein Firmennetzwerk oder ein Virenschutz, der sichere Verbindungen prüft, verhindert die Anmeldung nicht mehr.
+> - An einen Termin angehängte Google Drive-Dateien öffnen sich im Google-Konto des Termins.
+> - In einem kleinen Fenster verdeckt der Hinweis zur Nutzungsstatistik die Schaltfläche zum Anmelden nicht mehr.
+> - Die Grundlage der App ist aktualisiert, mit Korrekturen für Windows, darunter ein seltener Absturz beim Tippen mit einem Eingabemethoden-Editor (IME) und ein seltenes Einfrieren.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/de/terms.html
 
 ## Japanese (ja-jp)
 
@@ -941,9 +993,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - リマインダーの通知をクリックすると、ウィンドウがタスクトレイにあるときでも、その予定の日でカレンダーが開きます。「参加」はこれまでどおり使えます。
-> - 匿名の利用統計で、いくつかの操作も数えるようになりました：その日にメイン ウィンドウを使ったか、予定の最初の読み込み、Windows と一緒に起動する設定か、予定の変更と削除、リマインダー通知のクリック。予定の内容は送信されません。
-> - GitHub のソースコードは PolyForm Shield 1.0.0 ライセンスになりました。
+> - アプリがログインを待っている間に「ログインリンクをコピー」できます。ログインページが開かなかったときや見当たらないときは、このパソコンの任意のブラウザーにリンクを貼り付けてください。
+> - Google のページでカレンダーの項目にチェックを入れなかった場合、チェックが必要な 2 つの項目と「もう一度試す」ボタンが表示されます。
+> - Windows の設定で手動で指定したプロキシを使い、ブラウザーと同じように Windows が信頼する証明書を信頼するようになりました。パスワードが必要なプロキシにはまだ対応していません。安全な接続を検査する職場のネットワークやウイルス対策ソフトがあっても、ログインできます。
+> - 予定に添付された Google ドライブのファイルは、その予定の Google アカウントで開きます。
+> - ウィンドウが小さいときに、利用統計のお知らせがログインボタンを隠さなくなりました。
+> - アプリの基盤を更新し、Windows 向けの修正を取り込みました。IME で入力中にまれに起きるクラッシュと、まれに起きるフリーズも直っています。
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/ja/terms.html
 
 ## Chinese, Simplified (zh-cn)
 
@@ -1042,9 +1101,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 点击提醒通知会在活动当天打开日历，窗口隐藏在托盘中时也一样。“加入”照常使用。
-> - 匿名使用统计现在多统计几项操作：当天是否使用了主窗口、首次加载你的活动、应用是否随 Windows 启动、活动的修改和删除，以及对提醒通知的点击。不会发送活动本身的任何内容。
-> - GitHub 上的源代码现采用 PolyForm Shield 1.0.0 许可证。
+> - 应用等待你完成登录时，可以“复制登录链接”：如果登录页面没有打开或看不到，把链接粘贴到这台电脑上的任意浏览器即可。
+> - 如果你在 Google 页面上没有勾选日历相关的选项，应用会说明需要勾选哪两项，并显示“再试一次”按钮。
+> - 应用会使用在 Windows 设置中手动配置的代理，并像浏览器一样信任 Windows 信任的证书。暂不支持需要密码的代理。检查安全连接的公司网络或杀毒软件不再妨碍登录。
+> - 活动中附加的 Google 云端硬盘文件会在该活动所属的 Google 账号中打开。
+> - 窗口较小时，使用统计的提示不再遮挡登录按钮。
+> - 更新了应用的底层框架，带来 Windows 方面的修复，包括用输入法打字时偶尔崩溃的问题，以及偶尔卡死的问题。
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/zh/terms.html
 
 ## Hindi (hi-in)
 
@@ -1143,9 +1209,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - रिमाइंडर की सूचना पर क्लिक करने से कैलेंडर इवेंट वाले दिन पर खुलता है, तब भी जब विंडो ट्रे में छिपी हो। “जुड़ें” पहले की तरह काम करता है।
-> - अनाम उपयोग के आँकड़े अब कुछ और क्रियाएँ गिनते हैं: उस दिन मुख्य विंडो इस्तेमाल हुई या नहीं, आपके इवेंट का पहली बार लोड होना, ऐप Windows के साथ शुरू होता है या नहीं, बदले और हटाए गए इवेंट, और रिमाइंडर की सूचनाओं पर क्लिक। आपके इवेंट की कोई जानकारी नहीं भेजी जाती।
-> - GitHub पर सोर्स कोड अब PolyForm Shield 1.0.0 लाइसेंस के तहत है।
+> - जब ऐप साइन इन पूरा होने का इंतज़ार कर रहा हो, तब “साइन इन लिंक कॉपी करें”: अगर साइन इन पेज नहीं खुला या दिख नहीं रहा, तो लिंक को इस कंप्यूटर के किसी भी ब्राउज़र में पेस्ट करें।
+> - अगर आप Google के पेज पर कैलेंडर वाले बॉक्स नहीं चुनते, तो ऐप बताता है कि कौन-से दो बॉक्स चुनने हैं, और “फिर से कोशिश करें” बटन दिखाता है।
+> - ऐप अब Windows सेटिंग में मैन्युअल रूप से सेट की गई प्रॉक्सी इस्तेमाल करता है और आपके ब्राउज़र की तरह उन सर्टिफ़िकेट पर भरोसा करता है जिन पर Windows भरोसा करता है। पासवर्ड माँगने वाली प्रॉक्सी अभी समर्थित नहीं है। सुरक्षित कनेक्शन जाँचने वाला दफ़्तर का नेटवर्क या एंटीवायरस अब साइन इन में रुकावट नहीं डालता।
+> - इवेंट से जुड़ी Google Drive फ़ाइलें उसी Google खाते में खुलती हैं जिसका वह इवेंट है।
+> - छोटी विंडो में उपयोग के आँकड़ों की सूचना अब साइन इन बटन को नहीं ढकती।
+> - ऐप का आधार अपडेट हुआ है और उसके साथ Windows के लिए सुधार आए हैं, जैसे IME से टाइप करते समय कभी-कभार होने वाला क्रैश और कभी-कभार ऐप का अटक जाना।
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/hi/terms.html
 
 ## Arabic (ar-sa)
 
@@ -1244,9 +1317,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - النقر على إشعار التذكير يفتح التقويم على يوم الحدث، حتى والنافذة مخفية في علبة النظام. ويعمل زر «انضمام» كما كان.
-> - أصبحت إحصاءات الاستخدام مجهولة الهوية تحسب بعض الإجراءات الإضافية: هل استُخدمت النافذة الرئيسية في ذلك اليوم، وأول تحميل لأحداثك، وهل يبدأ التطبيق مع Windows، والأحداث المعدّلة والمحذوفة، والنقرات على إشعارات التذكير. لا يُرسَل أي شيء من أحداثك.
-> - أصبحت الشيفرة المصدرية على GitHub مرخّصة بموجب PolyForm Shield 1.0.0.
+> - «نسخ رابط تسجيل الدخول» أثناء انتظار التطبيق لإتمام تسجيل الدخول: إذا لم تُفتح صفحة تسجيل الدخول أو لم تكن ظاهرة، فالصق الرابط في أي متصفح على هذا الحاسوب.
+> - إذا تركت مربعات التقويم دون تحديد في صفحة Google، يوضّح التطبيق المربعين اللذين يجب تحديدهما ويعرض زر «حاول مرة أخرى».
+> - يستخدم التطبيق الخادم الوكيل (proxy) المضبوط يدويًا في إعدادات Windows، ويثق بالشهادات التي يثق بها Windows، مثل متصفحك. الخوادم الوكيلة التي تطلب كلمة مرور غير مدعومة بعد. لم تعد شبكة العمل أو برنامج مكافحة الفيروسات الذي يفحص الاتصالات الآمنة يمنع تسجيل الدخول.
+> - ملفات Google Drive المرفقة بحدث تُفتح في حساب Google الذي ينتمي إليه الحدث.
+> - في النافذة الصغيرة، لم يعد تنبيه إحصاءات الاستخدام يغطي زر تسجيل الدخول.
+> - تم تحديث أساس التطبيق، ومعه إصلاحات لنظام Windows، منها تعطّل نادر أثناء الكتابة بمحرر أسلوب الإدخال (IME) وتجمّد نادر.
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/ar/terms.html
 
 ## Bengali (bn-bd)
 
@@ -1345,9 +1425,16 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - রিমাইন্ডারের বিজ্ঞপ্তিতে ক্লিক করলে ক্যালেন্ডার ইভেন্টের দিনে খোলে, উইন্ডো ট্রেতে লুকানো থাকলেও। “যোগ দিন” আগের মতোই কাজ করে।
-> - বেনামি ব্যবহার-পরিসংখ্যান এখন আরও কয়েকটি কাজ গোনে: সেদিন মূল উইন্ডো ব্যবহার হয়েছে কি না, আপনার ইভেন্ট প্রথমবার লোড হওয়া, অ্যাপ Windows-এর সঙ্গে চালু হয় কি না, বদলানো ও মুছে ফেলা ইভেন্ট, আর রিমাইন্ডারের বিজ্ঞপ্তিতে ক্লিক। আপনার ইভেন্টের কোনো কিছুই পাঠানো হয় না।
-> - GitHub-এ সোর্স কোড এখন PolyForm Shield 1.0.0 লাইসেন্সের অধীনে।
+> - অ্যাপ সাইন ইন শেষ হওয়ার অপেক্ষায় থাকার সময় “সাইন ইন লিংক কপি করুন”: সাইন ইন পেজ না খুললে বা দেখা না গেলে লিংকটি এই কম্পিউটারের যেকোনো ব্রাউজারে পেস্ট করুন।
+> - Google-এর পেজে ক্যালেন্ডারের বাক্সে টিক না দিলে অ্যাপ জানায় কোন দুটি বাক্সে টিক দিতে হবে, আর “আবার চেষ্টা করুন” বোতাম দেখায়।
+> - অ্যাপ এখন Windows সেটিংসে নিজে সেট করা প্রক্সি ব্যবহার করে, আর আপনার ব্রাউজারের মতোই Windows যে সার্টিফিকেটে ভরসা করে সেগুলোতে ভরসা করে। পাসওয়ার্ড চায় এমন প্রক্সি এখনো সমর্থিত নয়। নিরাপদ সংযোগ পরীক্ষা করে এমন অফিসের নেটওয়ার্ক বা অ্যান্টিভাইরাস আর সাইন ইনে বাধা দেয় না।
+> - ইভেন্টে যুক্ত Google Drive ফাইল সেই ইভেন্টের Google অ্যাকাউন্টে খোলে।
+> - ছোট উইন্ডোতে ব্যবহার-পরিসংখ্যানের নোটিশ আর সাইন ইন বোতাম ঢেকে দেয় না।
+> - অ্যাপের ভিত্তি আপডেট হয়েছে, সঙ্গে এসেছে Windows-এর জন্য সংশোধন: IME দিয়ে টাইপ করার সময় কদাচিৎ ক্র্যাশ আর কদাচিৎ আটকে যাওয়া ঠিক হয়েছে।
+
+**Copyright and trademark info:** © 2026 Hushwhale™
+
+**Additional license terms:** https://calmcalendar.co.uk/bn/terms.html
 
 ## Screenshots
 

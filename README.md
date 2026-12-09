@@ -202,7 +202,7 @@ assets/
 
 ## License
 
-[PolyForm Shield 1.0.0](LICENSE) © 2026 Arseni
+[PolyForm Shield 1.0.0](LICENSE) © 2026 Hushwhale™
 
 You may use, change and build the code for any purpose except providing a product that competes with Calm Calendar or with another product the author makes with this code, for example a free copy in an app store. Providing includes a website or service, not only a published app.
 

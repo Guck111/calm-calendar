@@ -1,6 +1,6 @@
 [package]
 name = "calm-calendar"
-version = "0.19.1"
+version = "0.19.2"
 description = "Calendar for Windows without ads"
 authors = ["Arseni"]
 license = "LicenseRef-PolyForm-Shield-1.0.0"
