@@ -39,8 +39,12 @@ vi.mock("./shared/lib/theme", () => ({
   applyTheme: step("applyTheme"),
   followTheme: step("followTheme"),
 }));
+vi.mock("./shared/api/install", () => ({ readFirstRun: Object.assign(async () => false, { toString: () => "readFirstRun" }) }));
 vi.mock("./shared/lib/appearance", () => ({
-  readAppearance: step("readAppearance", "soft"),
+  startingAppearance: (...args: unknown[]) => {
+    step("startingAppearance")(...args);
+    return new Promise((answer) => setTimeout(() => answer(step("answered", "soft")()), 0));
+  },
   applyAppearance: step("applyAppearance"),
   followAppearance: step("followAppearance"),
 }));
@@ -103,7 +107,8 @@ describe("the page", () => {
       "readTheme",
       "applyTheme(dark)",
       "followTheme",
-      "readAppearance",
+      "startingAppearance(readFirstRun)",
+      "answered",
       "applyAppearance(soft)",
       "followAppearance",
       "initGlass",
