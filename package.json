@@ -50,7 +50,7 @@
     "typescript": "~6.0.3",
     "vite": "^8.4.1",
     "vitest": "5.1.2",
-    "webdriverio": "^10.1.0"
+    "webdriverio": "^10.2.0"
   },
   "description": "Calendar for Windows without ads"
 }
