@@ -352,6 +352,58 @@
   --calm-tick: light-dark(#ffffff, #07050d);
 }
 
+:root[data-accent="custom"] {
+  --calm-pick-safe: oklch(from var(--calm-pick) clamp(0.65, l, 0.89) c h);
+  --calm-a: light-dark(oklch(from var(--calm-pick-safe) calc(l - 0.07) c h), var(--calm-pick-safe));
+  --calm-a-deep: light-dark(
+    oklch(from var(--calm-pick-safe) calc(l - 0.19) c h),
+    oklch(from var(--calm-pick-safe) calc(l - 0.12) calc(c * 1.1) h)
+  );
+  --calm-a-hot: light-dark(
+    oklch(from var(--calm-pick-safe) calc(l - 0.02) c calc(h + 5)),
+    oklch(from var(--calm-pick-safe) calc(l + 0.035) c calc(h + 8))
+  );
+  --calm-a-neon: light-dark(
+    oklch(from var(--calm-pick-safe) calc(l - 0.08) calc(c + 0.02) h),
+    oklch(from var(--calm-pick-safe) calc(l - 0.035) calc(c + 0.05) h)
+  );
+  --calm-a-soft: light-dark(
+    oklch(from var(--calm-pick-safe) 0.55 min(c, 0.2) h),
+    oklch(from var(--calm-pick-safe) min(l + 0.1, 0.93) calc(c * 0.7) h)
+  );
+  --calm-a-soft2: light-dark(
+    oklch(from var(--calm-pick-safe) calc(l - 0.07) c h),
+    oklch(from var(--calm-pick-safe) min(l + 0.08, 0.91) calc(c * 0.65) h)
+  );
+  --calm-a-pale: light-dark(
+    oklch(from var(--calm-pick-safe) calc(l - 0.1) c h),
+    oklch(from var(--calm-pick-safe) min(l + 0.13, 0.95) calc(c * 0.5) h)
+  );
+  --calm-a-pale2: light-dark(
+    oklch(from var(--calm-pick-safe) 0.44 min(c, 0.2) h),
+    oklch(from var(--calm-pick-safe) 0.93 calc(c * 0.3) h)
+  );
+  --calm-a-glow2: oklch(from var(--calm-pick-safe) calc(l - 0.05) c calc(h + 16));
+  --calm-shade: light-dark(oklch(from var(--calm-pick) 0.265 0.045 h), oklch(from var(--calm-pick) 0.115 0.012 h));
+  --calm-bg: light-dark(oklch(from var(--calm-pick) 0.97 0.012 h), oklch(from var(--calm-pick) 0.136 0.009 h));
+  --calm-base1: light-dark(#ffffff, oklch(from var(--calm-pick) 0.212 0.017 h));
+  --calm-base2: light-dark(oklch(from var(--calm-pick) 0.982 0.009 h), oklch(from var(--calm-pick) 0.176 0.013 h));
+  --calm-base3: light-dark(oklch(from var(--calm-pick) 0.946 0.012 h), oklch(from var(--calm-pick) 0.17 0.011 h));
+  --calm-key1: light-dark(#ffffff, oklch(from var(--calm-pick) 0.235 0.022 h));
+  --calm-key2: light-dark(oklch(from var(--calm-pick) 0.928 0.018 h), oklch(from var(--calm-pick) 0.189 0.015 h));
+  --calm-text: light-dark(oklch(from var(--calm-pick) 0.202 0.028 h), oklch(from var(--calm-pick) 0.987 0.021 h));
+  --calm-muted: light-dark(oklch(from var(--calm-pick) 0.44 0.036 h), oklch(from var(--calm-pick) 0.831 0.044 h));
+  --calm-dim: light-dark(oklch(from var(--calm-pick) 0.473 0.038 h), oklch(from var(--calm-pick) 0.723 0.046 h));
+  --calm-light: light-dark(oklch(from var(--calm-pick) 0.343 0.027 h), oklch(from var(--calm-pick) 0.904 0.037 h));
+  --calm-pasttitle: light-dark(oklch(from var(--calm-pick) 0.327 0.025 h), oklch(from var(--calm-pick) 0.882 0.035 h));
+  --calm-pasttext: light-dark(oklch(from var(--calm-pick) 0.458 0.029 h), oklch(from var(--calm-pick) 0.805 0.041 h));
+  --calm-hi: light-dark(oklch(from var(--calm-pick) 0.202 0.028 h), #ffffff);
+  --calm-on-a: light-dark(oklch(from var(--calm-pick) 0.39 min(c, 0.16) h), #ffffff);
+  --calm-ink: light-dark(oklch(from var(--calm-pick) 0.265 0.045 h), #ffffff);
+  --calm-sh: light-dark(oklch(from var(--calm-pick) 0.337 0.062 h / 0.3), #000000);
+  --calm-tick: light-dark(oklch(from var(--calm-pick) 0.305 0.062 h), oklch(from var(--calm-pick) 0.136 0.009 h));
+}
+
 :root[data-style="calm"],
 [data-style-preview="calm"] {
   --bg: var(--calm-bg);

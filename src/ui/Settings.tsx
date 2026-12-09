@@ -15,7 +15,7 @@ import { looksLikeUrl, sameFeedUrl, type Feed } from "../shared/lib/feeds";
 import { createChangeTracker } from "../shared/lib/changes";
 import { sortedRegions } from "../shared/lib/holidays";
 import { TimeZoneSelect } from "./TimeZoneSelect";
-import { broadcast, inTauri } from "../shared/api/bus";
+import { broadcast, inTauri, subscribe } from "../shared/api/bus";
 import {
   glassSupported,
   initGlass,
@@ -462,6 +462,11 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     }
   };
 
+  useEffect(
+    () => subscribe<string>("settings-section", (id) => SECTIONS.includes(id as SectionId) && openSection(id as SectionId)),
+    // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+    [],
+  );
   useEffect(() => followTheme(setTheme), []);
   useEffect(() => followAppearance(setAppearance), []);
   useEffect(() => initGlass(setGlassState), []);

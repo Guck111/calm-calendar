@@ -49,6 +49,21 @@ test.describe("an update from a version without Calm", () => {
     await expect(html).toHaveAttribute("data-style", "calm");
   });
 
+  test("never draws Calm, not even before the app tells an update from a new install", async ({ page, t }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seenStyles: seen });
+      new MutationObserver((changes) =>
+        changes
+          .filter((change) => change.target === document.documentElement)
+          .forEach((change) => seen.push(change.oldValue ?? "", document.documentElement.dataset.style ?? "")),
+      ).observe(document, { subtree: true, attributeFilter: ["data-style"], attributeOldValue: true });
+    });
+    await openApp(page);
+    await expect(card(page, t)).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { seenStyles: string[] }).seenStyles)).not.toContain("calm");
+  });
+
   test("the cross closes the card for good and the style stays Classic", async ({ page, t }) => {
     await openApp(page);
     await card(page, t).getByRole("button", { name: t.common.close }).click();
@@ -58,4 +73,33 @@ test.describe("an update from a version without Calm", () => {
     await expect(card(page, t)).toBeHidden();
     await expect(page.locator("html")).not.toHaveAttribute("data-style", /./);
   });
+});
+
+test.describe("a color picked on the wheel later", () => {
+  const hueOf = (page: Page, variable: string, scheme: "light" | "dark") =>
+    page.evaluate(
+      ([name, colorScheme]) => {
+        const root = document.documentElement;
+        root.dataset.style = "calm";
+        root.dataset.accent = "custom";
+        root.style.setProperty("--calm-pick", "oklch(0.709 0.159 294)");
+        root.style.colorScheme = colorScheme;
+        const probe = document.createElement("i");
+        probe.style.color = `var(${name})`;
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      },
+      [variable, scheme] as const,
+    );
+
+  for (const scheme of ["dark", "light"] as const) {
+    test(`tints the accent and the neutrals of Calm with its hue in the ${scheme} theme`, async ({ page }) => {
+      await openApp(page);
+      for (const variable of ["--accent", "--now", "--bg", "--text"]) {
+        expect(await hueOf(page, variable, scheme), variable).toMatch(/^oklch\([\d.]+ [\d.]+ 29[0-9](\.\d+)?\)$/);
+      }
+    });
+  }
 });

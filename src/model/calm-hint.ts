@@ -1,4 +1,5 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { broadcast } from "../shared/api/bus";
 import { readFirstRun } from "../shared/api/install";
 import { firstAppearance, hasStoredAppearance, saveAppearance } from "../shared/lib/appearance";
 import { logError } from "../shared/lib/log";
@@ -25,6 +26,7 @@ export const calmHintClosed = createEvent();
 export const calmHintOpened = createEvent();
 
 export const settleFx = createEffect(() => settleFirstStart(readFirstRun));
+export const showLookFx = createEffect(() => broadcast("settings-section", "look"));
 
 export const $calmHintDue = createStore(false)
   .on(settleFx.doneData, (_, due) => due)
@@ -38,7 +40,7 @@ export const $calmHintOpen = combine(
 );
 
 sample({ clock: appStarted, target: settleFx });
-sample({ clock: calmHintOpened, target: settingsRequested });
+sample({ clock: calmHintOpened, target: [showLookFx, settingsRequested] });
 
 [calmHintClosed, calmHintOpened].forEach((answered) => answered.watch(() => writeJson(KEY, false)));
 settleFx.failData.watch((e) => logError("the first start of the Calm style was not settled", e));

@@ -692,7 +692,10 @@ mod tests {
         assert!(install.contains(&format!("(\"{}\")", command!(first_run))));
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
-        assert!(at("let first_run = ") < at("app.manage(FirstRun(first_run));"));
+        assert!(at("app.manage(FirstRun(first_run));") < at("oauth::migrate_legacy(app.handle());"));
+        let handlers = &run[at("tauri::generate_handler![")..];
+        let handlers = &handlers[..handlers.find("])").unwrap()];
+        assert!(handlers.lines().any(|line| line.trim() == format!("{},", command!(first_run))));
         use tauri::Manager;
         for first in [true, false] {
             let app = tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();

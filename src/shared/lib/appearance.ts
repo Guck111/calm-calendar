@@ -87,6 +87,10 @@ export const readAppearance = (): Appearance => parseAppearance(readJson<unknown
 
 export const hasStoredAppearance = (): boolean => readJson<unknown>(KEY, null) !== null;
 
+export const startingAppearance = async (firstRun: () => Promise<boolean>): Promise<Appearance> =>
+  // Stryker disable next-line ArrowFunction: an empty answer is as false as false, both start an update on Classic
+  hasStoredAppearance() ? readAppearance() : firstAppearance(await firstRun().catch(() => false));
+
 /** font-family value; fallback fonts (--font-fallback) depend on the UI language */
 export const fontStack = (id: FontId): string => `${FAMILIES[id]}, var(--font-fallback)`;
 
