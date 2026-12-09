@@ -18,9 +18,7 @@ type Props = {
 
 export type QuickAddHandle = { focus: () => void };
 
-/** the main window's key that puts the focus in the line (App.tsx) */
 const FOCUS_KEY = "N";
-
 
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
   const [text, setText] = useState("");

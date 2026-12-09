@@ -1,5 +1,3 @@
-/* A checkbox in forms as a small key: a press sinks it with a springy curve, checked it lights up
-   in the accent with a tick. Its look comes from the style (styles/styles.css) */
 .box {
   appearance: none;
   position: relative;
@@ -40,6 +38,16 @@
 .box:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+@media (forced-colors: active) {
+  .box {
+    appearance: auto;
+  }
+
+  .box:checked::after {
+    content: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

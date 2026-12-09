@@ -198,12 +198,10 @@
   --button-weight: inherit;
   --button-tracking: normal;
 
-  /* keys: a button lifts on hover and sinks on a press with a springy curve, in every style */
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --key-lift: -1px;
   --key-press: 1px;
   --key-press-scale: 0.98;
-  /* neutral glass ("Today") and accent glass ("Create", the chosen view): fill, edge, shadows, blur */
   --glass-bg: var(--surface);
   --glass-bg-hover: var(--surface-2);
   --glass-fg: var(--text);
@@ -218,14 +216,14 @@
   --accent-glass-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.24),
     0 6px 18px -6px color-mix(in srgb, var(--accent) calc(var(--glow) * 75%), transparent);
   --accent-glass-blur: none;
-  /* text fields of the panels: search, quick add; the key cap in them */
   --field-bg: var(--bg);
   --field-ring: inset 0 0 0 1px var(--border-strong);
   --field-focus-ring: inset 0 0 0 1px var(--accent);
   --field-radius: var(--radius-sm);
+  --quick-radius: var(--field-radius);
+  --search-width: 220px;
   --cap-bg: var(--surface-2);
   --cap-radius: 4px;
-  /* a checkbox in forms is a small key; checked, it lights up in the accent */
   --check-size: 15px;
   --check-radius: 4px;
   --check-bg: linear-gradient(180deg, var(--surface), var(--surface-2));
@@ -234,13 +232,11 @@
   --check-on-shadow: 0 0 6px color-mix(in srgb, var(--accent) calc(var(--glow) * 35%), transparent);
   --check-tick: var(--accent-text);
 
-  /* the window: two large soft glows behind the panels, a glow behind the brand; --amb is their strength */
   --amb: calc(0.55 + 0.45 * var(--dark));
   --ambient-1: color-mix(in srgb, var(--accent) calc(var(--amb) * 10%), transparent);
   --ambient-2: color-mix(in srgb, var(--accent) calc(var(--amb) * 6%), transparent);
   --brand-glow: radial-gradient(closest-side, color-mix(in srgb, var(--accent) calc(var(--amb) * 8%), transparent), transparent);
 
-  /* side panel: the brand with the license badge, Create, quick add, the mini month, calendar dots */
   --sidebar-width: 248px;
   --sidebar-pad: 14px 14px 12px;
   --sidebar-gap: 18px;
@@ -268,6 +264,11 @@
   --mini-range-bg: var(--accent-soft);
   --mini-range-ring: transparent;
   --mini-range-radius: 0px;
+  --mini-pick-bg: var(--mini-range-bg);
+  --mini-pick-ring: var(--mini-range-ring);
+  --mini-pick-radius: var(--mini-range-radius);
+  --sidebar-month-size: var(--mini-head-size);
+  --sidebar-today-radius: var(--mini-today-radius);
   --mini-today-size: 24px;
   --mini-today-bg: var(--accent);
   --mini-today-fg: var(--accent-text);
@@ -283,12 +284,12 @@
   --add-fg-hover: var(--accent);
   --add-hover-line: underline;
 
-  /* toolbar: height, the title, icon buttons, the view switcher */
   --toolbar-bg: var(--chrome);
   --bar-height: 56px;
   --bar-pad-inline: 16px;
   --bar-gap: 8px;
   --title-weight: var(--display-weight);
+  --title-size-narrow: calc(var(--title-size) - 2px);
   --title-sub-size: 13px;
   --title-sub-weight: 500;
   --title-sub-color: var(--text-3);
@@ -308,6 +309,8 @@
   --seg-weight: inherit;
   --seg-active-weight: inherit;
   --seg-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --tab-active-bg: var(--seg-active-bg);
+  --tab-active-fg: var(--seg-active-fg);
 
   color-scheme: light;
   font-family: var(--font-text);

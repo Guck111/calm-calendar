@@ -48,7 +48,8 @@ const MiniMonth = () => {
   const [month, setMonth] = useState(() => startOfMonth(cursor));
   // the same month is kept as is: a new object would redraw the mini calendar once more on every date pick
   useEffect(() => setMonth((m) => (isSameMonth(m, cursor) ? m : startOfMonth(cursor))), [cursor]);
-  const inRange = (d: Date) => view !== "month" && d >= range.start && d < range.end;
+  const inRange = (d: Date) => view !== "month" && view !== "day" && d >= range.start && d < range.end;
+  const picked = (d: Date) => view === "day" && isSameDay(d, cursor) && !isSameDay(d, today);
 
   return (
     <section className={s.mini}>
@@ -86,6 +87,7 @@ const MiniMonth = () => {
               inRange(d) && s.inRange,
               inRange(d) && (i % 7 === 0 || !inRange(days[i - 1])) && s.rangeStart,
               inRange(d) && (i % 7 === 6 || !inRange(days[i + 1])) && s.rangeEnd,
+              picked(d) && s.picked,
               isSameDay(d, today) && s.today,
             )}
             onClick={() => select(d)}

@@ -221,8 +221,8 @@
   --swatch-radius: 50%;
   --mini-range-radius: 8px;
   --mini-day-radius: 8px;
-  --seg-active-bg: var(--accent-glass-bg);
-  --seg-active-fg: var(--accent-glass-fg);
+  --tab-active-bg: var(--accent-glass-bg);
+  --tab-active-fg: var(--accent-glass-fg);
   --seg-active-shadow: var(--accent-glass-shadow);
   --seg-bg: var(--field-bg);
   --seg-ring: inset 0 0 0 1px var(--border);
@@ -588,8 +588,6 @@
   --shadow: 0 16px 48px color-mix(in srgb, var(--calm-sh) 55%, transparent),
     0 2px 8px color-mix(in srgb, var(--calm-sh) 30%, transparent);
   --app-bg: var(--bg);
-  --chrome: var(--bg);
-  --canvas: var(--bg);
   --canvas-dim: var(--calm-base3);
 
   --font-display: "Jost Variable", var(--font-fallback);
@@ -731,7 +729,6 @@
     inset 0 0 0 1px color-mix(in srgb, var(--calm-a-soft) 55%, transparent),
     0 0 16px color-mix(in srgb, var(--calm-a-neon) 60%, transparent);
 
-  /* the window: the panels are thin glass over two big accent glows */
   --chrome: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.025));
   --canvas: transparent;
   --toolbar-bg: var(--canvas);
@@ -789,6 +786,8 @@
   --field-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 8%, transparent);
   --field-focus-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-a-pale2) 55%, transparent);
   --field-radius: 11px;
+  --quick-radius: 12px;
+  --search-width: 160px;
   --cap-bg: color-mix(in srgb, var(--calm-ink) 7%, transparent);
   --cap-radius: 6px;
   --check-size: 18px;
@@ -814,13 +813,14 @@
     0 0 14px color-mix(in srgb, var(--calm-a-hot) 35%, transparent);
   --badge-text-shadow: 0 0 10px color-mix(in srgb, var(--calm-a-soft) 80%, transparent);
   --create-height: 46px;
+  --create-radius: 14px;
   --create-size: 15px;
   --create-weight: 400;
   --create-tracking: 0.03em;
   --create-align: stretch;
   --create-quick-gap: 10px;
   --quick-height: 42px;
-  --mini-head-size: 17px;
+  --sidebar-month-size: 17px;
   --mini-day-size: 13px;
   --mini-row-height: 30px;
   --mini-row-gap: 2px;
@@ -829,8 +829,11 @@
   --mini-range-bg: color-mix(in srgb, var(--calm-a) 8%, transparent);
   --mini-range-ring: color-mix(in srgb, var(--calm-a) 16%, transparent);
   --mini-range-radius: 10px;
+  --mini-pick-bg: color-mix(in srgb, var(--calm-a) 10%, transparent);
+  --mini-pick-ring: color-mix(in srgb, var(--calm-a) 32%, transparent);
+  --mini-pick-radius: 9px;
   --mini-today-size: 28px;
-  --mini-today-radius: 9px;
+  --sidebar-today-radius: 9px;
   --mini-today-bg: linear-gradient(
     180deg,
     color-mix(in srgb, var(--calm-a-soft2) 28%, transparent),
@@ -853,7 +856,11 @@
   --bar-height: 68px;
   --bar-pad-inline: 22px;
   --bar-gap: 6px;
+  --nav-gap: 4px;
+  --today-nav-gap: 4px;
+  --title-gap: 16px;
   --title-size: 28px;
+  --title-size-narrow: 16px;
   --title-weight: 200;
   --title-sub-size: 12px;
   --title-sub-weight: 300;
@@ -875,7 +882,7 @@
   --seg-fg: var(--calm-muted);
   --seg-weight: 300;
   --seg-active-weight: 400;
-  --seg-active-bg: var(--accent-glass-bg);
-  --seg-active-fg: var(--accent-glass-fg);
+  --tab-active-bg: var(--accent-glass-bg);
+  --tab-active-fg: var(--accent-glass-fg);
   --seg-active-shadow: var(--accent-glass-shadow);
 }

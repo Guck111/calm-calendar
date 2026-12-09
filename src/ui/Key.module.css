@@ -1,5 +1,3 @@
-/* Buttons as keys: hover lifts, a press sinks with a springy curve. Their glass, neutral or in the accent,
-   comes from the style (styles/styles.css) */
 .key {
   border: 0;
   cursor: pointer;
@@ -36,6 +34,13 @@
 .accentGlass:hover:not(:disabled) {
   background: var(--accent-glass-bg-hover);
   box-shadow: var(--accent-glass-shadow-hover);
+}
+
+@media (forced-colors: active) {
+  .glass,
+  .accentGlass {
+    border: 1px solid ButtonBorder;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

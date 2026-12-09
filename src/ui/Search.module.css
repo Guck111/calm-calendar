@@ -1,6 +1,6 @@
 .search {
   position: relative;
-  flex: 0 1 220px;
+  flex: 0 1 var(--search-width);
   min-width: 120px;
 }
 

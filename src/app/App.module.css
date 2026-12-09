@@ -2,14 +2,13 @@
 .app {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow: clip;
   height: 100%;
   display: flex;
   gap: var(--shell-gap);
   padding: var(--shell-gap);
 }
 
-/* two large soft glows of the window behind the panels: at the top and in the far bottom corner */
 .app::before,
 .app::after {
   content: "";
@@ -71,7 +70,7 @@
   min-height: 0;
   border-end-start-radius: var(--panel-radius);
   border-end-end-radius: var(--panel-radius);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .banner {

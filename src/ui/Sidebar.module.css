@@ -16,14 +16,12 @@
   overflow-y: auto;
 }
 
-/* the glow behind the brand and Create */
 .sidebar::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset-block-start: 40px;
-  inset-inline-start: 10px;
-  inline-size: 240px;
+  inset-inline: 10px 14px;
   block-size: 120px;
   border-radius: 50%;
   background: var(--brand-glow);
@@ -35,7 +33,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-inline-start: 4px;
 }
 
 .brandName {
@@ -49,7 +46,6 @@
   white-space: nowrap;
 }
 
-/* the license tier */
 .badge {
   flex: none;
   padding: 3px 9px;
@@ -152,7 +148,7 @@
   padding-inline-start: 4px;
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  font-size: var(--mini-head-size);
+  font-size: var(--sidebar-month-size);
   letter-spacing: var(--display-tracking);
   font-variant-numeric: lining-nums;
 }
@@ -210,7 +206,6 @@
   background: var(--mini-hover);
 }
 
-/* the shown period: a strip with a thin ring, closed at its first and last day in each row */
 .inRange::before {
   content: "";
   position: absolute;
@@ -232,6 +227,12 @@
   border-end-end-radius: var(--mini-range-radius);
 }
 
+.picked {
+  border-radius: var(--mini-pick-radius);
+  background: var(--mini-pick-bg);
+  box-shadow: inset 0 0 0 1px var(--mini-pick-ring);
+}
+
 .outside {
   color: var(--text-3);
 }
@@ -243,7 +244,7 @@
   margin: auto;
   width: var(--mini-today-size);
   height: var(--mini-today-size);
-  border-radius: var(--mini-today-radius);
+  border-radius: var(--sidebar-today-radius);
   background: var(--mini-today-bg);
   box-shadow: var(--mini-today-shadow);
   z-index: -1;
@@ -351,7 +352,6 @@
   transition: background 0.2s, box-shadow 0.2s;
 }
 
-/* the dot of a shown calendar glows in its color */
 .lit {
   box-shadow: 0 0 var(--swatch-glow-blur) color-mix(in srgb, currentColor calc(var(--glow) * var(--swatch-glow)), transparent);
 }
@@ -458,7 +458,6 @@
   gap: 7px;
 }
 
-/* lit while the data is fresh from Google, out while it is offline or failed to load */
 .dot {
   width: 6px;
   height: 6px;

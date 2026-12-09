@@ -283,6 +283,7 @@ const center = async (target: Locator) => {
 
 /** press on a task, move to a point in a few steps (as a hand does), and stay there with the button down */
 const dragTo = async (page: Page, from: Locator, to: { x: number; y: number }) => {
+  await from.scrollIntoViewIfNeeded();
   const start = await center(from);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();

@@ -13,7 +13,6 @@
   transition: background 0.2s;
 }
 
-/* icon buttons: the panel, Create, back and forward, free time, refresh, settings */
 .bar > button:not(.today),
 .nav > button {
   width: var(--icon-size);
@@ -35,6 +34,8 @@
 
 .nav {
   display: flex;
+  gap: var(--nav-gap, 0px);
+  margin-inline-start: calc(var(--today-nav-gap, var(--bar-gap)) - var(--bar-gap));
 }
 
 /* icon buttons don't shrink: when space runs out, search gives way first, then the title */
@@ -45,7 +46,7 @@
 
 .title {
   margin: 0;
-  margin-inline-start: 6px;
+  margin-inline-start: calc(var(--title-gap, var(--bar-gap) + 6px) - var(--bar-gap));
   font-family: var(--font-display);
   font-size: var(--title-size);
   font-weight: var(--title-weight);
@@ -91,7 +92,7 @@
   font-size: var(--button-size);
   font-weight: var(--seg-weight);
   letter-spacing: var(--button-tracking);
-  transition: color 0.2s;
+  transition: color 0.2s, transform 0.3s var(--spring), box-shadow 0.25s, background 0.25s;
 }
 
 .segment:not(.active):hover {
@@ -99,8 +100,8 @@
 }
 
 .active {
-  background: var(--seg-active-bg);
-  color: var(--seg-active-fg);
+  background: var(--tab-active-bg);
+  color: var(--tab-active-fg);
   font-weight: var(--seg-active-weight);
   box-shadow: var(--seg-active-shadow);
 }
@@ -123,13 +124,13 @@
 /* narrow panel (the sidebar is not counted): the views fold into a menu and the search into a magnifier, so the title keeps its room */
 @container main (max-width: 1160px) {
   .bar {
-    gap: 4px;
+    --bar-gap: 4px;
     padding-inline: 10px;
   }
 
   .title {
     min-width: 0;
-    font-size: calc(var(--title-size) - 2px);
+    font-size: var(--title-size-narrow);
     flex-shrink: 1;
   }
 

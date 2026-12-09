@@ -169,11 +169,13 @@ describe("the mini month", () => {
     expect(day(11).className).not.toMatch(/rangeStart|rangeEnd/);
   });
 
-  it("in the day view the strip is the one day", async () => {
-    await show({ view: "day" });
-    expect(day(11).className).toMatch(/rangeStart/);
-    expect(day(11).className).toMatch(/rangeEnd/);
+  it("in the day view the chosen day is a ringed cell, no strip; today keeps only its chip", async () => {
+    const { scope } = await show({ view: "day" });
+    expect(day(11).className).not.toMatch(/inRange|picked/);
+    await act(() => allSettled(dateSelected, { scope, params: new Date(2026, 10, 12) }));
+    expect(day(12).className).toMatch(/picked/);
     expect(day(12).className).not.toMatch(/inRange/);
+    expect(day(11).className).not.toMatch(/picked/);
   });
 
   it("a range longer than a week is closed at the end of each row and opens again on the next", async () => {
