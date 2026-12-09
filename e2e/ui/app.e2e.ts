@@ -17,7 +17,7 @@ test.describe("settings", () => {
   test("style and fonts: applied at once, remembered, back to the style's own font", async ({ page, t }) => {
     await openApp(page);
     const html = page.locator("html");
-    await expect(html).not.toHaveAttribute("data-style", /./);
+    await expect(html).toHaveAttribute("data-style", "calm");
     await page.getByRole("button", { name: t.common.settings }).click();
     const settings = page.getByRole("dialog", { name: t.common.settings });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACCENTS,
   DEFAULT_APPEARANCE,
   DISPLAY_FONTS,
   FONTS,
@@ -8,6 +9,7 @@ import {
   TEXT_FONTS,
   applyAppearance,
   effectiveFont,
+  firstAppearance,
   fontStack,
   parseAppearance,
 } from "./appearance";
@@ -30,19 +32,34 @@ const fakeRoot = () => {
 };
 
 describe("parseAppearance", () => {
+  it("the default is Calm in yellow with the style's fonts", () => {
+    expect(DEFAULT_APPEARANCE).toEqual({ style: "calm", accent: "yellow", display: "auto", text: "auto" });
+  });
+
   it("returns the default for nothing saved or garbage", () => {
     expect(parseAppearance(null)).toEqual(DEFAULT_APPEARANCE);
     expect(parseAppearance("paper")).toEqual(DEFAULT_APPEARANCE);
-    expect(parseAppearance({ style: "neon", display: "comic-sans", text: 5 })).toEqual(DEFAULT_APPEARANCE);
+    expect(parseAppearance({ style: "neon", accent: "teal", display: "comic-sans", text: 5 })).toEqual(DEFAULT_APPEARANCE);
   });
 
   it("keeps known values and drops unknown ones one by one", () => {
-    expect(parseAppearance({ style: "mono", display: "unbounded", text: "inter" })).toEqual({
+    expect(parseAppearance({ style: "mono", accent: "violet", display: "unbounded", text: "inter" })).toEqual({
       style: "mono",
+      accent: "violet",
       display: "unbounded",
       text: "inter",
     });
-    expect(parseAppearance({ style: "paper", display: "nope" })).toEqual({ style: "paper", display: "auto", text: "auto" });
+    expect(parseAppearance({ style: "paper", display: "nope" })).toEqual({
+      style: "paper",
+      accent: "yellow",
+      display: "auto",
+      text: "auto",
+    });
+  });
+
+  it("keeps every palette; one saved before palettes existed is yellow", () => {
+    for (const accent of ACCENTS) expect(parseAppearance({ style: "calm", accent }).accent).toBe(accent);
+    expect(parseAppearance({ style: "classic", display: "auto", text: "auto" }).accent).toBe("yellow");
   });
 
   it("does not take a display-only font for text", () => {
@@ -52,7 +69,19 @@ describe("parseAppearance", () => {
   });
 });
 
+describe("the first start of a version with Calm", () => {
+  it("a new install starts on Calm, an update keeps Classic, its default until then", () => {
+    expect(firstAppearance(true)).toEqual(DEFAULT_APPEARANCE);
+    expect(firstAppearance(false)).toEqual({ ...DEFAULT_APPEARANCE, style: "classic" });
+  });
+});
+
 describe("fonts", () => {
+  it("Calm is set in Jost, headings and text", () => {
+    expect(STYLE_FONTS.calm).toEqual({ display: "jost", text: "jost" });
+    expect(fontStack("jost")).toBe('"Jost Variable", var(--font-fallback)');
+  });
+
   it("every style names fonts from the lists", () => {
     for (const style of STYLES) {
       expect(DISPLAY_FONTS).toContain(STYLE_FONTS[style].display);
@@ -65,7 +94,7 @@ describe("fonts", () => {
   });
 
   it("the font on screen is the chosen one or the style's", () => {
-    const a = { style: "showcase", display: "auto", text: "geist" } as const;
+    const a = { style: "showcase", accent: "yellow", display: "auto", text: "geist" } as const;
     expect(effectiveFont(a, "display")).toBe("unbounded");
     expect(effectiveFont(a, "text")).toBe("geist");
   });
@@ -76,14 +105,22 @@ describe("applyAppearance", () => {
     const root = fakeRoot();
     root.dataset.style = "paper";
     root.props.set("--font-text", "x");
-    applyAppearance(DEFAULT_APPEARANCE, root);
+    applyAppearance({ ...DEFAULT_APPEARANCE, style: "classic" }, root);
     expect(root.dataset.style).toBeUndefined();
     expect(root.props.size).toBe(0);
   });
 
+  it("writes the palette next to the style", () => {
+    const root = fakeRoot();
+    applyAppearance({ ...DEFAULT_APPEARANCE, accent: "scarlet" }, root);
+    expect({ ...root.dataset }).toEqual({ style: "calm", accent: "scarlet" });
+    applyAppearance({ ...DEFAULT_APPEARANCE, accent: "violet" }, root);
+    expect(root.dataset.accent).toBe("violet");
+  });
+
   it("sets the style and the chosen fonts; the widget clock follows the heading font", () => {
     const root = fakeRoot();
-    applyAppearance({ style: "obsidian", display: "cormorant", text: "auto" }, root);
+    applyAppearance({ style: "obsidian", accent: "yellow", display: "cormorant", text: "auto" }, root);
     expect(root.dataset.style).toBe("obsidian");
     expect(root.props.get("--font-display")).toBe(fontStack("cormorant"));
     expect(root.props.get("--font-clock")).toBe(fontStack("cormorant"));
@@ -92,8 +129,8 @@ describe("applyAppearance", () => {
 
   it("going back to auto removes the override", () => {
     const root = fakeRoot();
-    applyAppearance({ style: "mono", display: "inter", text: "inter" }, root);
-    applyAppearance({ style: "mono", display: "auto", text: "auto" }, root);
+    applyAppearance({ style: "mono", accent: "yellow", display: "inter", text: "inter" }, root);
+    applyAppearance({ style: "mono", accent: "yellow", display: "auto", text: "auto" }, root);
     expect(root.props.size).toBe(0);
   });
 });

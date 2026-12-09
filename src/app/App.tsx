@@ -32,6 +32,7 @@ import { UndoToast } from "../ui/UndoToast";
 import { TaskDragLayer } from "../ui/TaskDragLayer";
 import { Welcome } from "../ui/Welcome";
 import { RateCard } from "../ui/RateCard";
+import { CalmHint } from "../ui/CalmHint";
 import { UpdateCard } from "../ui/UpdateCard";
 import { StatsNotice } from "../ui/StatsNotice";
 import { Shortcuts } from "../ui/Shortcuts";
@@ -239,6 +240,7 @@ export const App = () => {
       <TaskDragLayer />
       <Welcome />
       <RateCard />
+      <CalmHint />
       <UpdateCard />
       <StatsNotice />
       <CommandMenu />

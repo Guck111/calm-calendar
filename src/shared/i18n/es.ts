@@ -282,7 +282,9 @@ export const es: Dict = {
     theme: "Tema",
     themes: { system: "Del sistema", light: "Claro", dark: "Oscuro" },
     style: "Estilo",
-    styles: { classic: "Clásico", paper: "Papel", obsidian: "Obsidiana", showcase: "Escaparate", mono: "Monocromo" },
+    styles: { calm: "Calm", classic: "Clásico", paper: "Papel", obsidian: "Obsidiana", showcase: "Escaparate", mono: "Monocromo" },
+    palette: "Paleta",
+    palettes: { yellow: "Amarilla", scarlet: "Escarlata", violet: "Violeta" },
     displayFont: "Fuente de títulos y números",
     textFont: "Fuente del texto",
     fontAuto: (font: string) => `La del estilo (${font})`,
@@ -426,6 +428,11 @@ export const es: Dict = {
     text: "Una valoración en Microsoft Store ayuda a otras personas a encontrar la app. Solo lleva unos segundos.",
     rate: "Valorar en Store",
     later: "Ahora no",
+  },
+  calmHint: {
+    title: "Nuevo estilo: Calm",
+    text: (section: string) => `Luz suave y tres paletas: amarilla, escarlata y violeta. Tu estilo sigue igual. Para probar Calm, abre Ajustes (${section}).`,
+    open: "Abrir Ajustes",
   },
   shortcuts: {
     title: "Atajos de teclado",

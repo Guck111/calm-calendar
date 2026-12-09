@@ -2,6 +2,7 @@
    Variable fonts from @fontsource-variable packages, SIL Open Font License 1.1.
    The files are in the app build, no network needed. The browser loads only the fonts
    and only the character subsets (Latin, Cyrillic…) that are on screen */
+@import "@fontsource-variable/jost/wght.css";
 @import "@fontsource-variable/inter/wght.css";
 @import "@fontsource-variable/manrope/wght.css";
 @import "@fontsource-variable/onest/wght.css";

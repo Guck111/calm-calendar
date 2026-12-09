@@ -14,6 +14,7 @@
     "src/settings/SettingsWindow.tsx",
     "src/ui/AuthScreen.tsx",
     "src/ui/Button.tsx",
+    "src/ui/CalmHint.tsx",
     "src/ui/CommandMenu.tsx",
     "src/ui/ConfirmButton.tsx",
     "src/ui/ErrorBoundary.tsx",

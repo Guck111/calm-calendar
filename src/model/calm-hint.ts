@@ -1,0 +1,44 @@
+import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { readFirstRun } from "../shared/api/install";
+import { firstAppearance, hasStoredAppearance, saveAppearance } from "../shared/lib/appearance";
+import { logError } from "../shared/lib/log";
+import { readJson, writeJson } from "../shared/lib/storage";
+import { appStarted } from "./auth";
+import { settingsRequested } from "./settings-window";
+import { $statsNoticeOpen } from "./stats-notice";
+import { $welcomeOpen } from "./welcome";
+
+const KEY = "calm.calmHint";
+
+export const settleFirstStart = async (firstRun: () => Promise<boolean>): Promise<boolean> => {
+  const appearanceKept = hasStoredAppearance();
+  const stored = readJson<unknown>(KEY, null);
+  if (appearanceKept && typeof stored === "boolean") return stored;
+  const isFirstRun = await firstRun();
+  if (!appearanceKept) saveAppearance(firstAppearance(isFirstRun));
+  const due = typeof stored === "boolean" ? stored : !isFirstRun;
+  writeJson(KEY, due);
+  return due;
+};
+
+export const calmHintClosed = createEvent();
+export const calmHintOpened = createEvent();
+
+export const settleFx = createEffect(() => settleFirstStart(readFirstRun));
+
+export const $calmHintDue = createStore(false)
+  .on(settleFx.doneData, (_, due) => due)
+  .reset([calmHintClosed, calmHintOpened]);
+
+export const $calmHintOpen = combine(
+  $calmHintDue,
+  $welcomeOpen,
+  $statsNoticeOpen,
+  (due, welcomeOpen, noticeOpen) => due && !welcomeOpen && !noticeOpen,
+);
+
+sample({ clock: appStarted, target: settleFx });
+sample({ clock: calmHintOpened, target: settingsRequested });
+
+[calmHintClosed, calmHintOpened].forEach((answered) => answered.watch(() => writeJson(KEY, false)));
+settleFx.failData.watch((e) => logError("the first start of the Calm style was not settled", e));

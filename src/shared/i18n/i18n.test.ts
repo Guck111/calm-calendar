@@ -35,6 +35,9 @@ describe("dictionaries", () => {
   it.each(LANGS)("%s has the same keys and value kinds as Russian", (l) => {
     expect(keys(dictOf(l)).sort()).toEqual(keys(ru).sort());
   });
+  it.each(LANGS)("%s keeps the name Calm untranslated, like a brand", (l) => {
+    expect(dictOf(l).settings.styles.calm).toBe("Calm");
+  });
   it.each(LANGS)("%s names every account whose copy kept the old Do not disturb mark, and the error", (l) => {
     const text = dictOf(l).errors.markNotCopied(["a@x", "b@x"], "Offline", 2);
     expect(text).toContain("a@x, b@x");

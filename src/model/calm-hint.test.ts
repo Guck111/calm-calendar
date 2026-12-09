@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import { allSettled, fork } from "effector";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_APPEARANCE } from "../shared/lib/appearance";
+import { logError } from "../shared/lib/log";
+import { fetchStatusFx, appStarted } from "./auth";
+import { $calmHintOpen, calmHintClosed, calmHintOpened, settleFirstStart, settleFx } from "./calm-hint";
+import { $ratingOpen, $ratingState, checkStoreFx } from "./rating";
+import { $settingsDialogOpen, openSettingsFx } from "./settings-window";
+import { checkNoticeFx } from "./stats-notice";
+import { minuteTicked } from "./view";
+import { welcomeClosed } from "./welcome";
+
+vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
+
+const stored = (key: string): unknown => JSON.parse(localStorage.getItem(key) ?? "null");
+const store = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
+
+beforeEach(() => localStorage.clear());
+
+describe("the first start of a version with Calm", () => {
+  it("a new install starts on Calm and never gets the card", async () => {
+    expect(await settleFirstStart(async () => true)).toBe(false);
+    expect(stored("calm.appearance")).toEqual(DEFAULT_APPEARANCE);
+    expect(stored("calm.calmHint")).toBe(false);
+  });
+
+  it("an update that never chose a style stays on Classic and gets the card", async () => {
+    expect(await settleFirstStart(async () => false)).toBe(true);
+    expect(stored("calm.appearance")).toEqual({ ...DEFAULT_APPEARANCE, style: "classic" });
+    expect(stored("calm.calmHint")).toBe(true);
+  });
+
+  it("an update keeps the style it chose and gets the card too", async () => {
+    store("calm.appearance", { style: "paper", display: "auto", text: "inter" });
+    expect(await settleFirstStart(async () => false)).toBe(true);
+    expect(stored("calm.appearance")).toEqual({ style: "paper", display: "auto", text: "inter" });
+  });
+
+  it("later starts keep what the first one decided without asking the app", async () => {
+    const firstRun = vi.fn(async () => false);
+    store("calm.appearance", { style: "paper", display: "auto", text: "auto" });
+    store("calm.calmHint", true);
+    expect(await settleFirstStart(firstRun)).toBe(true);
+    store("calm.calmHint", false);
+    expect(await settleFirstStart(firstRun)).toBe(false);
+    expect(firstRun).not.toHaveBeenCalled();
+  });
+
+  it("a new install later counts as an earlier run, still without the card and on its own style", async () => {
+    await settleFirstStart(async () => true);
+    expect(await settleFirstStart(async () => false)).toBe(false);
+    expect(stored("calm.appearance")).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("decides nothing when the app cannot say, so the next start asks again", async () => {
+    await expect(settleFirstStart(() => Promise.reject(new Error("no app")))).rejects.toThrow("no app");
+    expect(localStorage.length).toBe(0);
+  });
+});
+
+const setup = async ({ due = true, welcome = false, notice = false } = {}) => {
+  const opened: number[] = [];
+  const scope = fork({
+    handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "build", accounts: [] })],
+      [settleFx, async () => due],
+      [checkNoticeFx, async () => notice],
+      [checkStoreFx, () => true],
+      [openSettingsFx, () => void opened.push(1)],
+    ] as never,
+    values: [[$ratingState, { since: "2026-11-01", answered: false }]] as never,
+  });
+  if (!welcome) await allSettled(welcomeClosed, { scope });
+  await allSettled(minuteTicked, { scope, params: new Date(2026, 11, 9, 12) });
+  await allSettled(appStarted, { scope });
+  return { scope, opened, open: () => scope.getState($calmHintOpen) };
+};
+
+describe("the card about Calm", () => {
+  it("shows at start when it is due and not otherwise", async () => {
+    expect((await setup()).open()).toBe(true);
+    expect((await setup({ due: false })).open()).toBe(false);
+  });
+
+  it("waits for the first-start card and the statistics notice, one corner card at a time", async () => {
+    expect((await setup({ welcome: true })).open()).toBe(false);
+    expect((await setup({ notice: true })).open()).toBe(false);
+  });
+
+  it("the rating card waits for it", async () => {
+    const { scope } = await setup();
+    expect(scope.getState($ratingOpen)).toBe(false);
+    await allSettled(calmHintClosed, { scope });
+    expect(scope.getState($ratingOpen)).toBe(true);
+  });
+
+  it("closing it hides it for good", async () => {
+    store("calm.calmHint", true);
+    const { scope, open, opened } = await setup();
+    await allSettled(calmHintClosed, { scope });
+    expect(open()).toBe(false);
+    expect(stored("calm.calmHint")).toBe(false);
+    expect(opened).toEqual([]);
+    expect(scope.getState($settingsDialogOpen)).toBe(false);
+  });
+
+  it("a start the app could not settle is logged and shows no card", async () => {
+    const scope = fork({
+      handlers: [
+        [fetchStatusFx, async () => ({ clientSource: "build", accounts: [] })],
+        [settleFx, () => Promise.reject(new Error("no app"))],
+      ] as never,
+    });
+    await allSettled(appStarted, { scope });
+    expect(scope.getState($calmHintOpen)).toBe(false);
+    expect(logError).toHaveBeenCalledWith("the first start of the Calm style was not settled", new Error("no app"));
+  });
+
+  it("“Open Settings” opens them and hides the card for good", async () => {
+    store("calm.calmHint", true);
+    const { scope, open, opened } = await setup();
+    await allSettled(calmHintOpened, { scope });
+    expect(open()).toBe(false);
+    expect(stored("calm.calmHint")).toBe(false);
+    expect(scope.getState($settingsDialogOpen)).toBe(true);
+    expect(opened).toEqual([]);
+  });
+});

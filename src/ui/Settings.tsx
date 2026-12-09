@@ -38,6 +38,7 @@ import { isAppError } from "../shared/api/bridge";
 import { DEFAULT_QUICK_HOTKEY, QUICK_HOTKEYS, hotkeyLabel } from "../shared/lib/hotkeys";
 import { followTheme, readTheme, saveTheme, type Theme } from "../shared/lib/theme";
 import {
+  ACCENTS,
   DISPLAY_FONTS,
   FONT_NAMES,
   STYLES,
@@ -591,6 +592,26 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 </button>
               ))}
             </div>
+            {appearance.style === "calm" && (
+              <div className={s.palettes} role="radiogroup" aria-label={t.settings.palette}>
+                <span className={s.palettesLabel} aria-hidden>
+                  {t.settings.palette}
+                </span>
+                {ACCENTS.map((id) => (
+                  <button
+                    key={id}
+                    role="radio"
+                    aria-checked={appearance.accent === id}
+                    aria-label={t.settings.palettes[id]}
+                    title={t.settings.palettes[id]}
+                    className={cx(s.swatch, appearance.accent === id && s.swatchActive)}
+                    onClick={() => changeAppearance({ accent: id })}
+                  >
+                    <span className={s.swatchColor} data-accent-preview={id} />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className={s.fonts}>
               <FontSelect
                 label={t.settings.displayFont}

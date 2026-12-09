@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- **A new style, Calm**: soft colors and the thin Jost font, with three palettes, yellow, scarlet and violet, each in a dark and a light version. Pick it in Settings (Appearance); the palette is chosen under the styles. A new install starts on Calm in yellow. After an update your style stays as it was, and a small card in the corner says once where to find Calm, with a button that opens the settings.
+
 ## 0.19.2 — 2026-12-09
 
 ### New

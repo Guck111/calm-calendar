@@ -217,7 +217,7 @@
 /* visual styles: samples in a row */
 .styles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -249,6 +249,47 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.palettes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 10px;
+}
+
+.palettesLabel {
+  margin-inline-end: 4px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.swatch:hover {
+  border-color: var(--border-strong);
+}
+
+.swatchActive,
+.swatchActive:hover {
+  border-color: var(--accent);
+}
+
+.swatchColor {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--calm-a-hot), var(--calm-a-deep));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--calm-a) 55%, transparent);
 }
 
 /* a sample takes its style's variables from styles.css, colors follow the current theme */

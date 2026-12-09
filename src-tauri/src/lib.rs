@@ -230,6 +230,13 @@ async fn store_rating_available() -> bool {
     store::is_store_build()
 }
 
+pub struct FirstRun(bool);
+
+#[tauri::command]
+fn first_run(first: State<'_, FirstRun>) -> bool {
+    first.0
+}
+
 /// The Store's "Rate and review" dialog over the main window
 #[tauri::command]
 fn request_store_rating(app: AppHandle) {
@@ -548,6 +555,7 @@ pub fn run() {
             // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
             // but kept its one account elsewhere: an update from it is not a first run
             let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
+            app.manage(FirstRun(first_run));
             let restarted = updater::restarted_after_update(app.handle());
             let start = windowing::start(windowing::starts_hidden(std::env::args(), autostart::launched_at_startup()), restarted);
             // statistics read the autostart switch of this run and count its failure once they are set up
@@ -635,6 +643,7 @@ pub fn run() {
             window_failed,
             open_logs,
             store_rating_available,
+            first_run,
             request_store_rating,
             update_found,
             update_not_installed,
@@ -675,6 +684,21 @@ mod tests {
         let source = include_str!("lib.rs").replace("\r\n", "\n");
         let run = &source[source.find("pub fn run()").unwrap()..];
         run[..run.find("\n}\n").unwrap()].to_owned()
+    }
+
+    #[test]
+    fn the_window_learns_whether_this_is_the_first_start_found_before_any_window_wrote_its_settings() {
+        let install = include_str!("../../src/shared/api/install.ts");
+        assert!(install.contains(&format!("(\"{}\")", command!(first_run))));
+        let run = run_source();
+        let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        assert!(at("let first_run = ") < at("app.manage(FirstRun(first_run));"));
+        use tauri::Manager;
+        for first in [true, false] {
+            let app = tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
+            app.manage(super::FirstRun(first));
+            assert_eq!(super::first_run(app.state()), first);
+        }
     }
 
     #[test]

@@ -6,6 +6,7 @@ import { daysBetween, fromDateKey, toDateKey } from "../shared/lib/date";
 import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { appStarted } from "./auth";
+import { $calmHintOpen } from "./calm-hint";
 import { $today } from "./view";
 import { $statsNoticeOpen } from "./stats-notice";
 import { $welcomeOpen } from "./welcome";
@@ -44,8 +45,10 @@ export const $ratingOpen = combine(
   $storeBuild,
   $welcomeOpen,
   $statsNoticeOpen,
+  $calmHintOpen,
   // one corner card at a time
-  (state, today, storeBuild, welcomeOpen, noticeOpen) => storeBuild && !welcomeOpen && !noticeOpen && ratingDue(state, today),
+  (state, today, storeBuild, welcomeOpen, noticeOpen, calmHintOpen) =>
+    storeBuild && !welcomeOpen && !noticeOpen && !calmHintOpen && ratingDue(state, today),
 );
 
 sample({ clock: appStarted, target: checkStoreFx });

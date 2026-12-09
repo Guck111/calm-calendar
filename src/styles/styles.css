@@ -258,3 +258,126 @@
   --widget-radius: 6px;
   --clock-weight: 500;
 }
+
+:root,
+[data-accent-preview="yellow"] {
+  --calm-a: light-dark(#f5b800, #ffd60a);
+  --calm-a-deep: light-dark(#d68c00, #e6a000);
+  --calm-a-hot: light-dark(#ffcc33, #ffe44d);
+  --calm-a-neon: light-dark(#ffa800, #ffc800);
+  --calm-a-soft: light-dark(#a87000, #ffea80);
+  --calm-a-soft2: light-dark(#ecaa0a, #ffe066);
+  --calm-a-pale: light-dark(#de9c00, #fff0aa);
+  --calm-a-pale2: light-dark(#785400, #fff6cc);
+  --calm-a-glow2: light-dark(#ff961e, #ff8c00);
+  --calm-shade: light-dark(#2e2408, #060502);
+  --calm-bg: light-dark(#f8f5ec, #0a0805);
+  --calm-base1: light-dark(#ffffff, #1d1810);
+  --calm-base2: light-dark(#fbf9f2, #14100a);
+  --calm-base3: light-dark(#f0ede4, #120f0a);
+  --calm-key1: light-dark(#ffffff, #241d12);
+  --calm-key2: light-dark(#ece7da, #17130c);
+  --calm-text: light-dark(#1b1607, #fffbeb);
+  --calm-muted: light-dark(#5a523c, #d2c7a8);
+  --calm-dim: light-dark(#645b43, #b0a585);
+  --calm-light: light-dark(#3f3829, #e8dfc4);
+  --calm-pasttitle: light-dark(#3a3426, #e0d8bf);
+  --calm-pasttext: light-dark(#5e5745, #c9bfa2);
+  --calm-hi: light-dark(#1b1607, #ffffff);
+  --calm-on-a: light-dark(#5c3f00, #ffffff);
+  --calm-ink: light-dark(#2e2408, #ffffff);
+  --calm-sh: light-dark(rgb(70 52 10 / 0.3), #000000);
+  --calm-tick: light-dark(#3d2c00, #0a0805);
+}
+
+:root[data-accent="scarlet"],
+[data-accent-preview="scarlet"] {
+  --calm-a: light-dark(#e8263c, #ff3b4d);
+  --calm-a-deep: light-dark(#c4102a, #d6122e);
+  --calm-a-hot: light-dark(#ff5262, #ff5c68);
+  --calm-a-neon: light-dark(#f01e34, #ff2438);
+  --calm-a-soft: light-dark(#c41c32, #ff9ea6);
+  --calm-a-soft2: light-dark(#e44052, #ffaab0);
+  --calm-a-pale: light-dark(#da485a, #ffb8be);
+  --calm-a-pale2: light-dark(#9c0e22, #ffd6da);
+  --calm-a-glow2: light-dark(#ff6e40, #ff6e40);
+  --calm-shade: light-dark(#3a1018, #080304);
+  --calm-bg: light-dark(#faf5f5, #0a0506);
+  --calm-base1: light-dark(#ffffff, #1e1214);
+  --calm-base2: light-dark(#fdf9f9, #140c0e);
+  --calm-base3: light-dark(#f2ecec, #130c0d);
+  --calm-key1: light-dark(#ffffff, #251719);
+  --calm-key2: light-dark(#eee5e6, #180f11);
+  --calm-text: light-dark(#1f0f12, #fff5f5);
+  --calm-muted: light-dark(#5f4549, #cdb9bc);
+  --calm-dim: light-dark(#725559, #ae999c);
+  --calm-light: light-dark(#463236, #e2d3d5);
+  --calm-pasttitle: light-dark(#3e2e31, #ded0d2);
+  --calm-pasttext: light-dark(#64504f, #c6b6b8);
+  --calm-hi: light-dark(#1f0f12, #ffffff);
+  --calm-on-a: light-dark(#8e0c22, #ffffff);
+  --calm-ink: light-dark(#3a1018, #ffffff);
+  --calm-sh: light-dark(rgb(90 20 30 / 0.3), #000000);
+  --calm-tick: light-dark(#ffffff, #0a0506);
+}
+
+:root[data-accent="violet"],
+[data-accent-preview="violet"] {
+  --calm-a: light-dark(#8b5cf6, #a78bfa);
+  --calm-a-deep: light-dark(#6d28d9, #8b5cf6);
+  --calm-a-hot: light-dark(#c060f0, #e879f9);
+  --calm-a-neon: light-dark(#a040f5, #d946ef);
+  --calm-a-soft: light-dark(#7038d6, #f0abfc);
+  --calm-a-soft2: light-dark(#966cf6, #c4b5fd);
+  --calm-a-pale: light-dark(#8a60f0, #d8b4fe);
+  --calm-a-pale2: light-dark(#5420b2, #e9d5ff);
+  --calm-a-glow2: light-dark(#ec4899, #ec4899);
+  --calm-shade: light-dark(#1a1242, #040308);
+  --calm-bg: light-dark(#f6f5fb, #07050d);
+  --calm-base1: light-dark(#ffffff, #1b1428);
+  --calm-base2: light-dark(#faf9fe, #120d1d);
+  --calm-base3: light-dark(#eeedf5, #110d1a);
+  --calm-key1: light-dark(#ffffff, #221a33);
+  --calm-key2: light-dark(#e9e7f3, #16101f);
+  --calm-text: light-dark(#15112a, #f4f1ff);
+  --calm-muted: light-dark(#4c4766, #b5aed0);
+  --calm-dim: light-dark(#5f597a, #9d96b9);
+  --calm-light: light-dark(#3a3554, #cfc8e4);
+  --calm-pasttitle: light-dark(#322d4a, #d2cce0);
+  --calm-pasttext: light-dark(#575170, #b3acc6);
+  --calm-hi: light-dark(#15112a, #ffffff);
+  --calm-on-a: light-dark(#4c1d95, #ffffff);
+  --calm-ink: light-dark(#1a1242, #ffffff);
+  --calm-sh: light-dark(rgb(30 20 90 / 0.3), #000000);
+  --calm-tick: light-dark(#ffffff, #07050d);
+}
+
+:root[data-style="calm"],
+[data-style-preview="calm"] {
+  --bg: var(--calm-bg);
+  --surface: var(--calm-base2);
+  --surface-2: var(--calm-base1);
+  --border: color-mix(in srgb, var(--calm-ink) 7%, transparent);
+  --border-strong: color-mix(in srgb, var(--calm-ink) 12%, transparent);
+  --text: var(--calm-text);
+  --text-2: var(--calm-muted);
+  --text-3: var(--calm-dim);
+  --accent: light-dark(var(--calm-a-pale2), var(--calm-a));
+  --accent-soft: color-mix(in srgb, var(--calm-a) 16%, transparent);
+  --accent-text: light-dark(#ffffff, var(--calm-bg));
+  --now: var(--calm-a-neon);
+  --shadow: 0 16px 48px color-mix(in srgb, var(--calm-sh) 55%, transparent),
+    0 2px 8px color-mix(in srgb, var(--calm-sh) 30%, transparent);
+  --app-bg: var(--bg);
+  --chrome: var(--bg);
+  --canvas: var(--bg);
+  --canvas-dim: var(--calm-base3);
+
+  --font-display: "Jost Variable", var(--font-fallback);
+  --font-clock: var(--font-display);
+  --font-text: "Jost Variable", var(--font-fallback);
+  --display-weight: 300;
+  --display-tracking: 0.02em;
+  --date-weight: 300;
+  --clock-weight: 200;
+}

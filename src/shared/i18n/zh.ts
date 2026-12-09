@@ -269,7 +269,9 @@ export const zh: Dict = {
     theme: "主题",
     themes: { system: "跟随系统", light: "浅色", dark: "深色" },
     style: "风格",
-    styles: { classic: "经典", paper: "纸张", obsidian: "黑曜石", showcase: "橱窗", mono: "黑白" },
+    styles: { calm: "Calm", classic: "经典", paper: "纸张", obsidian: "黑曜石", showcase: "橱窗", mono: "黑白" },
+    palette: "配色",
+    palettes: { yellow: "黄色", scarlet: "猩红", violet: "紫色" },
     displayFont: "标题和数字字体",
     textFont: "正文字体",
     fontAuto: (font: string) => `跟随风格（${font}）`,
@@ -411,6 +413,11 @@ export const zh: Dict = {
     text: "在 Microsoft Store 中评分可以帮助更多人发现这款应用，只需几秒钟。",
     rate: "去 Store 评分",
     later: "暂不",
+  },
+  calmHint: {
+    title: "新风格：Calm",
+    text: (section: string) => `柔和的光，三种配色：黄色、猩红和紫色。当前风格保持不变。可以在设置（${section}）中试用 Calm。`,
+    open: "打开设置",
   },
   shortcuts: {
     title: "键盘快捷键",
