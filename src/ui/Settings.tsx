@@ -10,6 +10,7 @@ import { LANGS, langName, readLangSetting, saveLangSetting, t, type LangSetting 
 import { useUnit } from "effector-react";
 import { $secondZoneSetting, secondZoneChanged } from "../model/zones";
 import { $feeds, $holidayRegion, $weekNumbers, feedAdded, feedRemoved, holidayRegionChanged, weekNumbersToggled } from "../model/display";
+import { $uiSound, uiSoundToggled } from "../model/ui-sound";
 import { downloadFeed, dropFeedCache } from "../shared/api/feeds";
 import { looksLikeUrl, sameFeedUrl, type Feed } from "../shared/lib/feeds";
 import { createChangeTracker } from "../shared/lib/changes";
@@ -280,6 +281,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
   const reschedule = onReschedule;
   const [secondZone, setSecondZone] = useUnit([$secondZoneSetting, secondZoneChanged]);
+  const [uiSound, setUiSound] = useUnit([$uiSound, uiSoundToggled]);
   const [weekNumbers, setWeekNumbers, holidayRegion, setHolidays] = useUnit([
     $weekNumbers,
     weekNumbersToggled,
@@ -650,6 +652,16 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 disabled={!glassSupported}
                 onChange={(e) => void toggleGlass(e.target.checked)}
               />
+            </label>
+          </section>
+
+          <section className={s.section}>
+            <label className={s.toggle}>
+              <span>
+                <b>{t.settings.uiSounds}</b>
+                <small>{t.settings.uiSoundsText}</small>
+              </span>
+              <input type="checkbox" role="switch" checked={uiSound} onChange={(e) => setUiSound(e.target.checked)} />
             </label>
           </section>
           </Pane>

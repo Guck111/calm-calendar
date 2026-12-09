@@ -6,13 +6,14 @@ import { formatWeekNumber, startOfWeek, viewTitle, type ViewMode } from "../shar
 import { $weekNumbers } from "../model/display";
 import { createClicked } from "../model/editor";
 import { $sidebar, sidebarToggled } from "../model/sidebar";
+import { $uiSound, uiSoundToggled } from "../model/ui-sound";
 import { Button, cx } from "./Button";
 import { Search } from "./Search";
 import { FreeSlotsButton } from "./FreeSlots";
 import { SettingsButton } from "./SettingsButton";
 import { ViewMenu } from "./ViewMenu";
 import { useFitText } from "./useFitText";
-import { ChevronLeft, ChevronRight, Panel, Plus, Refresh } from "./icons";
+import { ChevronLeft, ChevronRight, Panel, Plus, Refresh, Speaker, SpeakerOff } from "./icons";
 import k from "./Key.module.css";
 import s from "./Toolbar.module.css";
 
@@ -26,6 +27,7 @@ const VIEWS: { id: ViewMode; key: string }[] = [
 export const Toolbar = () => {
   const [view, cursor, loading, weekNumbers, sidebar] = useUnit([$view, $cursor, $loading, $weekNumbers, $sidebar]);
   const [onSidebar, onCreate] = useUnit([sidebarToggled, createClicked]);
+  const [sound, onSound] = useUnit([$uiSound, uiSoundToggled]);
   // in the "Week" and "Day" views the week number is in the title
   const week =
     weekNumbers && (view === "week" || view === "day") ? t.time.week(formatWeekNumber(startOfWeek(cursor))) : null;
@@ -75,6 +77,17 @@ export const Toolbar = () => {
       </h2>
       <div className={s.spacer} />
       <Search />
+      <Button
+        variant="ghost"
+        icon
+        onClick={() => onSound(!sound)}
+        title={t.toolbar.sounds}
+        aria-label={t.toolbar.sounds}
+        aria-pressed={sound}
+        className={cx(s.sound, sound && s.soundOn)}
+      >
+        {sound ? <Speaker /> : <SpeakerOff />}
+      </Button>
       <FreeSlotsButton />
       <Button
         variant="ghost"

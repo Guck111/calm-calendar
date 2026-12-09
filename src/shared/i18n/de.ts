@@ -292,6 +292,8 @@ export const de: Dict = {
     systemLanguage: "System",
     glass: "Glaseffekt",
     glassText: "Kalender und Widget werden durchscheinend und zeichnen den Hintergrund weich.",
+    uiSounds: "Leise Töne",
+    uiSoundsText: "Sanftes Klicken, wenn ein Termin verschoben, eine Aufgabe abgehakt oder die Seitenleiste umgeschaltet wird.",
     glassPower: "Im Energiesparmodus kann Windows die Unschärfe abschalten.",
     glassWindowsOnly: "Funktioniert nur unter Windows.",
     notifications: "Terminbenachrichtigungen",
@@ -363,6 +365,7 @@ export const de: Dict = {
     refresh: "Aktualisieren",
     view: "Ansicht",
     sidebar: "Seitenleiste",
+    sounds: "Töne",
   },
   widget: {
     openDay: "Tag im Kalender öffnen",

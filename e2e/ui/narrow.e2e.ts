@@ -25,6 +25,15 @@ test.describe("narrow window", () => {
     await expectToolbarFits(page);
   });
 
+  test("the sound speaker leaves a toolbar narrower than 800 px, its switch stays in the settings", async ({ page, t }) => {
+    await page.setViewportSize({ width: 760, height: 600 });
+    await openApp(page);
+    const speaker = page.getByRole("button", { name: t.toolbar.sounds });
+    await expect(speaker).toBeHidden();
+    await page.setViewportSize({ width: 820, height: 600 });
+    await expect(speaker).toBeVisible();
+  });
+
   test("760 px: the button pulls the side panel out over the calendar; Esc or a click outside folds it", async ({
     page,
     t,

@@ -279,6 +279,8 @@ export const zh: Dict = {
     systemLanguage: "跟随系统",
     glass: "玻璃效果",
     glassText: "日历和小组件变为半透明，并模糊后面的内容。",
+    uiSounds: "轻柔音效",
+    uiSoundsText: "移动活动、勾选任务或切换侧边栏时发出轻柔的咔嗒声。",
     glassPower: "在节能模式下，Windows 可能会关闭模糊效果。",
     glassWindowsOnly: "仅适用于 Windows。",
     notifications: "活动通知",
@@ -348,6 +350,7 @@ export const zh: Dict = {
     refresh: "刷新",
     view: "视图",
     sidebar: "侧边栏",
+    sounds: "音效",
   },
   widget: {
     openDay: "在日历中打开这一天",

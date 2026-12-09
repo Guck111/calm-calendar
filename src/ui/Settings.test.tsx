@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { fork, type Scope } from "effector";
+import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $feeds, $holidayRegion, $weekNumbers } from "../model/display";
+import { $uiSound, uiSoundToggled } from "../model/ui-sound";
 import { $secondZoneSetting } from "../model/zones";
 import { readLangSetting, setLang } from "../shared/i18n";
 import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
@@ -298,6 +299,20 @@ describe("Appearance", () => {
     await show();
     expect(toggle("Glass effect").disabled).toBe(true);
     expect(screen.getByText(/Works on Windows only/)).toBeTruthy();
+  });
+});
+
+describe("Quiet sounds", () => {
+  it("are off until turned on here, and the switch follows the toolbar speaker", async () => {
+    const { scope } = await show();
+    const sounds = toggle("Quiet sounds");
+    expect(sounds.checked).toBe(false);
+    expect(sounds.closest("label")?.textContent).toContain("Soft clicks when an event is moved");
+    fireEvent.click(sounds);
+    expect(scope.getState($uiSound)).toBe(true);
+    expect(mocks.broadcast).toHaveBeenCalledWith("ui-sound-changed", true);
+    await act(() => allSettled(uiSoundToggled, { scope, params: false }));
+    expect(toggle("Quiet sounds").checked).toBe(false);
   });
 });
 

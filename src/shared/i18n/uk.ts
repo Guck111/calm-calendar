@@ -312,6 +312,8 @@ export const uk: Dict = {
     systemLanguage: "Як у системі",
     glass: "Ефект скла",
     glassText: "Календар і віджет стають напівпрозорими, а те, що під ними, — розмитим.",
+    uiSounds: "Тихі звуки",
+    uiSoundsText: "М’які клацання, коли переноситься подія, позначається завдання або перемикається бічна панель.",
     glassPower: "Windows може вимкнути розмиття в режимі економії енергії.",
     glassWindowsOnly: "Працює лише у Windows.",
     notifications: "Сповіщення про події",
@@ -383,6 +385,7 @@ export const uk: Dict = {
     refresh: "Оновити",
     view: "Вигляд",
     sidebar: "Бічна панель",
+    sounds: "Звуки",
   },
   widget: {
     openDay: "Відкрити день у календарі",

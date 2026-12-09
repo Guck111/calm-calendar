@@ -287,6 +287,8 @@ export const hi: Dict = {
     systemLanguage: "सिस्टम जैसी",
     glass: "ग्लास इफ़ेक्ट",
     glassText: "कैलेंडर और विजेट पारदर्शी हो जाते हैं और पीछे की चीज़ें धुंधली दिखती हैं।",
+    uiSounds: "हल्की आवाज़ें",
+    uiSoundsText: "इवेंट खिसकाने, टास्क पूरा करने या साइड पैनल बदलने पर हल्की क्लिक की आवाज़।",
     glassPower: "बैटरी बचत मोड में Windows धुंधलापन बंद कर सकता है।",
     glassWindowsOnly: "सिर्फ़ Windows पर काम करता है।",
     notifications: "इवेंट की सूचनाएँ",
@@ -358,6 +360,7 @@ export const hi: Dict = {
     refresh: "रीफ़्रेश करें",
     view: "व्यू",
     sidebar: "साइड पैनल",
+    sounds: "आवाज़ें",
   },
   widget: {
     openDay: "कैलेंडर में यह दिन खोलें",

@@ -24,6 +24,7 @@ import { readJson, writeJson } from "../shared/lib/storage";
 import { isTemp, lastOpenSubtask, nesting } from "../shared/lib/tasks";
 import { $accounts, fetchStatusFx, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { actionFailed, actionStarted, refreshRequested } from "./events";
+import { soundPlayed } from "./ui-sound";
 
 /** read the lists and tasks again */
 export const tasksRequested = createEvent();
@@ -267,6 +268,7 @@ sample({
   target: changeRequested,
 });
 sample({ clock: taskChanged, target: changeRequested });
+sample({ clock: taskToggled, fn: () => "switch" as const, target: soundPlayed });
 
 const acceptedOf = (asked: Event<{ key: string; changes: TaskChanges }>) =>
   sample({

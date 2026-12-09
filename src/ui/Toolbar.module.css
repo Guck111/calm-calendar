@@ -147,3 +147,18 @@
     display: block;
   }
 }
+
+/* quiet sounds are on: the speaker glows in the accent */
+.bar > .soundOn,
+.bar > .soundOn:hover:not(:disabled) {
+  color: var(--sound-on-fg);
+  background: var(--sound-on-bg);
+  box-shadow: var(--sound-on-shadow);
+}
+
+/* the period title needs the room more: the sounds switch stays in the settings */
+@container main (max-width: 800px) {
+  .bar > .sound {
+    display: none;
+  }
+}

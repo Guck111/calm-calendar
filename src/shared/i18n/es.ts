@@ -292,6 +292,8 @@ export const es: Dict = {
     systemLanguage: "Del sistema",
     glass: "Efecto cristal",
     glassText: "El calendario y el widget se vuelven translúcidos y desenfocan lo que hay detrás.",
+    uiSounds: "Sonidos suaves",
+    uiSoundsText: "Clics suaves al mover un evento, marcar una tarea o cambiar el panel lateral.",
     glassPower: "Windows puede desactivar el desenfoque en el modo de ahorro de energía.",
     glassWindowsOnly: "Solo funciona en Windows.",
     notifications: "Notificaciones de eventos",
@@ -363,6 +365,7 @@ export const es: Dict = {
     refresh: "Actualizar",
     view: "Vista",
     sidebar: "Panel lateral",
+    sounds: "Sonidos",
   },
   widget: {
     openDay: "Abrir el día en el calendario",

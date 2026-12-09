@@ -8,6 +8,7 @@ import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
 import { fetchEventsFx, refreshRequested } from "../model/events";
 import { narrowChanged, sidebarToggled } from "../model/sidebar";
+import { $uiSound } from "../model/ui-sound";
 import { $cursor, $view, dateSelected, viewChanged } from "../model/view";
 import { setLang } from "../shared/i18n";
 import type { ViewMode } from "../shared/lib/date";
@@ -170,6 +171,25 @@ describe("toolbar", () => {
     await show();
     expect(screen.getByRole("textbox", { name: "Search events" })).toBeTruthy();
     expect(button("Free time")).toBeTruthy();
+  });
+
+  it("the speaker turns the quiet sounds on and off, glowing while they are on", async () => {
+    const scope = await show();
+    const speaker = button("Sounds");
+    expect(speaker.title).toBe("Sounds");
+    expect(speaker.getAttribute("aria-pressed")).toBe("false");
+    expect(speaker.className).not.toContain("soundOn");
+    const offIcon = speaker.innerHTML;
+    fireEvent.click(speaker);
+    expect(scope.getState($uiSound)).toBe(true);
+    expect(speaker.getAttribute("aria-pressed")).toBe("true");
+    expect(speaker.className).toContain("soundOn");
+    expect(speaker.innerHTML).not.toBe(offIcon);
+    expect(localStorage.getItem("calm.uiSound")).toBe("true");
+    fireEvent.click(speaker);
+    expect(scope.getState($uiSound)).toBe(false);
+    expect(speaker.getAttribute("aria-pressed")).toBe("false");
+    expect(speaker.innerHTML).toBe(offIcon);
   });
 });
 

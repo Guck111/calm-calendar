@@ -822,6 +822,10 @@
   --badge-shadow: inset 0 0 0 1px color-mix(in srgb, var(--calm-a-soft) 45%, transparent),
     0 0 14px color-mix(in srgb, var(--calm-a-hot) 35%, transparent);
   --badge-text-shadow: 0 0 10px color-mix(in srgb, var(--calm-a-soft) 80%, transparent);
+  --sound-on-fg: var(--calm-a-soft);
+  --sound-on-bg: color-mix(in srgb, var(--calm-a-hot) 12%, transparent);
+  --sound-on-shadow: inset 0 0 0 1px color-mix(in srgb, var(--calm-a-soft) 35%, transparent),
+    0 0 16px color-mix(in srgb, var(--calm-a-hot) 35%, transparent);
   --create-height: 46px;
   --create-radius: 14px;
   --create-size: 15px;
