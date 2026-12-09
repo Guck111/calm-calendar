@@ -501,6 +501,9 @@
   --weekday-tracking: 0.08em;
   --date-padding: 0;
   --date-min: 0;
+  --day-head-hover: color-mix(in srgb, var(--calm-ink) 4.5%, transparent);
+  --date-hover: transparent;
+  --weekend-date: var(--calm-light);
   --today-head-margin: 2px 4px;
   --today-head-bg: linear-gradient(
     180deg,
@@ -520,12 +523,14 @@
   --grid-line: color-mix(in srgb, var(--calm-ink) 5%, transparent);
   --hour-label-shift: 4px;
   --hour-label-gap: 10px;
+  --travel-pad: 4px 10px;
 
   /* the tile is a key on a matte surface; shares of the calendar color are larger in the dark */
   --event-radius: 12px;
   --event-fill-top: calc(18% + 12% * var(--dark));
   --event-fill: calc(11% + 6% * var(--dark));
-  --event-fill-hover: var(--event-fill);
+  --event-fill-hover: calc(var(--event-fill) + 8%);
+  --event-tile-fill-hover: var(--event-fill);
   --event-fill-base-top: var(--calm-base1);
   --event-fill-base: var(--calm-base2);
   --event-bar-width: 0px;
@@ -559,6 +564,9 @@
   --event-pad-block: 7px;
   --event-pad-inline: 10px;
   --event-gap: 3px;
+  --event-short-gap: 7px;
+  --event-short-pad-inline: 9px;
+  --event-text: var(--calm-hi);
   --event-title-size: 14px;
   --event-title-weight: 300;
   --event-title-tracking: 0.015em;
@@ -581,6 +589,8 @@
     inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 10%, transparent),
     0 2px 6px color-mix(in srgb, var(--calm-sh) 40%, transparent);
   --allday-base: transparent;
+  --allday-fill-extra: 0%;
+  --allday-pad-inline: 10px;
   --allday-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
   --allday-ring: 30%;
   --allday-glow: 70%;
@@ -594,7 +604,8 @@
   --now-height: 3px;
   --now-core: #ffffff;
   --now-edge: var(--calm-a-soft);
-  --now-faint: color-mix(in srgb, var(--calm-a-neon) 6%, transparent);
+  --now-faint: color-mix(in srgb, var(--calm-a-neon) 5%, transparent);
+  --now-faint-end: color-mix(in srgb, var(--calm-a-neon) 8%, transparent);
   --now-bright: color-mix(in srgb, var(--calm-a-neon) 35%, transparent);
   --now-segment-shadow: 0 0 4px var(--calm-a-pale2),
     0 0 12px color-mix(in srgb, var(--calm-a-hot) 90%, transparent),

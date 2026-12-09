@@ -83,6 +83,10 @@
   /* tile volume: a gradient fill (the top share of the calendar color over its own base), a thin ring
      and a glow in the calendar color, shadows that do not depend on it; hover lifts, a press sinks */
   --event-fill-top: var(--event-fill);
+  /* the tile's fill on hover; all-day chips and month bars take --event-fill-hover */
+  --event-tile-fill-hover: var(--event-fill-hover);
+  /* titles and text on events */
+  --event-text: var(--text);
   --event-fill-base-top: var(--event-fill-base);
   --event-ring: 0%;
   --event-ring-hover: var(--event-ring);
@@ -104,6 +108,8 @@
   --event-pad-block: 3px;
   --event-pad-inline: 6px;
   --event-gap: 1px;
+  --event-short-gap: 6px;
+  --event-short-pad-inline: var(--event-pad-inline);
   --event-title-size: 12px;
   --event-title-weight: 600;
   --event-title-tracking: normal;
@@ -124,6 +130,8 @@
   --allday-shadow: 0 0 transparent;
   --allday-ring: var(--event-ring);
   --allday-glow: 0%;
+  --allday-fill-extra: 2%;
+  --allday-pad-inline: 8px;
   --allday-height: 22px;
   --allday-size: 12px;
 
@@ -137,6 +145,7 @@
   --now-core: var(--now);
   --now-edge: var(--now);
   --now-faint: color-mix(in srgb, var(--now) 12%, transparent);
+  --now-faint-end: var(--now-faint);
   --now-bright: color-mix(in srgb, var(--now) 45%, transparent);
   --now-segment-shadow: 0 0 8px color-mix(in srgb, var(--now) calc(var(--glow) * 55%), transparent);
   --now-halo: color-mix(in srgb, var(--now) calc(var(--glow) * 16%), transparent);
@@ -152,6 +161,9 @@
   --day-head-padding: 8px 0 6px;
   --day-head-gap: 2px;
   --weekday-tracking: 0.04em;
+  --day-head-hover: transparent;
+  --date-hover: var(--surface-2);
+  --weekend-date: var(--text);
   --date-padding: 0 6px;
   --date-min: 34px;
   --day-head-margin: 0;
@@ -162,6 +174,7 @@
   --grid-line: var(--border);
   --hour-label-shift: -8px;
   --hour-label-gap: 8px;
+  --travel-pad: 2px 8px;
 
   /* window: padding around panels, panel corner radii and shadows ("Showcase") */
   --shell-gap: 0px;

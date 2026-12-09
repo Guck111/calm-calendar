@@ -1,5 +1,5 @@
 // Month and Schedule views, week numbers, holidays, search.
-import { test, expect, openApp, openSettings as openSection, eventBlock, dialog } from "./fixtures";
+import { test, expect, openApp, openSettings as openSection, eventBlock, dialog, NOW } from "./fixtures";
 import type { Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
 
@@ -127,10 +127,14 @@ test("hiding a calendar hides its events", async ({ page }) => {
 const opacity = (page: Page, selector: string, title: string) =>
   page.locator(selector).filter({ hasText: title }).first().evaluate((el) => Number(getComputedStyle(el).opacity));
 
-test("past events are dimmed in Week, Month and Schedule", async ({ page }) => {
+/** a tile with volume has a gradient fill; a past one is flat */
+const fill = (page: Page, title: string) =>
+  page.locator("main button[title]").filter({ hasText: title }).first().evaluate((el) => getComputedStyle(el).backgroundImage);
+
+test("past events are flat in Week and dimmed in Month and Schedule", async ({ page }) => {
   await openApp(page);
-  expect(await opacity(page, "main button[title]", "Brunch with Anna")).toBeLessThan(1);
-  expect(await opacity(page, "main button[title]", "Design sync")).toBe(1);
+  expect(await fill(page, "Brunch with Anna")).toBe("none");
+  expect(await fill(page, "Design sync")).toMatch(/^linear-gradient/);
 
   await page.keyboard.press("m");
   expect(await opacity(page, "main button[title]", "Brunch with Anna")).toBeLessThan(1);
@@ -139,6 +143,48 @@ test("past events are dimmed in Week, Month and Schedule", async ({ page }) => {
   await page.keyboard.press("a");
   expect(await opacity(page, "main li button", "Team standup")).toBeLessThan(1);
   expect(await opacity(page, "main li button", "Design sync")).toBe(1);
+});
+
+/** the glow around the now line stays inside the grid: no sideways scroll, no empty scroll past midnight */
+const expectNoOverflow = async (page: Page) => {
+  const grid = page.locator('main [class*="scroll"]').first();
+  await expect(grid.locator('[class*="nowSegment"]')).toBeAttached();
+  const size = await grid.evaluate((el) => ({
+    wide: el.scrollWidth - el.clientWidth,
+    tall: el.scrollHeight - (el.firstElementChild as HTMLElement).offsetHeight,
+  }));
+  expect(size).toEqual({ wide: 0, tall: 0 });
+};
+
+test("the now line's glow keeps the Day view from scrolling sideways", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("d");
+  await expectNoOverflow(page);
+});
+
+test.describe("today in the last column of the week, late at night", () => {
+  test.use({ now: { ...NOW, day: 15, hour: 23, minute: 50 } });
+
+  test("the now line's glow keeps the week from scrolling sideways or past midnight", async ({ page }) => {
+    await openApp(page);
+    await expectNoOverflow(page);
+  });
+});
+
+test("an event lifts under the mouse with its bottom edge in place, so the resize edge holds still", async ({ page }) => {
+  await openApp(page);
+  const tile = eventBlock(page, "Design sync");
+  const box = (await tile.boundingBox())!;
+  const bottom = box.y + box.height;
+  await page.mouse.move(box.x + box.width / 2, bottom - 1);
+  await page.waitForTimeout(600);
+  const bottoms: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const now = (await tile.boundingBox())!;
+    bottoms.push(Math.round((now.y + now.height) * 10) / 10);
+    await page.waitForTimeout(100);
+  }
+  expect(bottoms).toEqual(Array(4).fill(Math.round(bottom * 10) / 10));
 });
 
 test("Schedule: a call link in the place reads as the service", async ({ page }) => {

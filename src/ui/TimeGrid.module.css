@@ -21,12 +21,18 @@
   margin: var(--day-head-margin);
   padding: var(--day-head-padding);
   border: 0;
+  border-radius: var(--date-radius);
   background: transparent;
   color: var(--text-2);
+  transition: background 0.2s;
+}
+
+.dayHead:not(:disabled, .today):hover {
+  background: var(--day-head-hover);
 }
 
 .dayHead:not(:disabled):hover .date {
-  background: var(--surface-2);
+  background: var(--date-hover);
 }
 
 .dayHead:disabled {
@@ -35,6 +41,10 @@
 
 .pastDay {
   opacity: 0.55;
+}
+
+.weekend .date {
+  color: var(--weekend-date);
 }
 
 .weekday {
@@ -117,7 +127,7 @@
   --ink: color-mix(
     in srgb,
     oklch(from var(--tone) clamp(0.16, (0.58 - l) * 1000, 1) 0 0) var(--event-ink-auto),
-    var(--text)
+    var(--event-text)
   );
   color: var(--ink);
   font-weight: var(--event-text-weight);
@@ -137,13 +147,13 @@
 .allDayEvent {
   flex: none;
   height: var(--allday-height);
-  padding: 0 8px;
+  padding: 0 var(--allday-pad-inline);
   border: 0;
   border-radius: min(var(--event-radius), 9px);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--tone) min(100%, var(--event-fill-top) + 2%), var(--allday-base)),
-    color-mix(in srgb, var(--tone) min(100%, var(--event-fill) + 2%), var(--allday-base))
+    color-mix(in srgb, var(--tone) min(100%, var(--event-fill-top) + var(--allday-fill-extra)), var(--allday-base)),
+    color-mix(in srgb, var(--tone) min(100%, var(--event-fill) + var(--allday-fill-extra)), var(--allday-base))
   );
   box-shadow:
     var(--allday-shadow),
@@ -168,10 +178,10 @@
     180deg,
     color-mix(
       in srgb,
-      var(--tone) min(100%, var(--event-fill-top) + var(--event-fill-hover) - var(--event-fill) + 2%),
+      var(--tone) min(100%, var(--event-fill-top) + var(--event-fill-hover) - var(--event-fill) + var(--allday-fill-extra)),
       var(--allday-base)
     ),
-    color-mix(in srgb, var(--tone) min(100%, var(--event-fill-hover) + 2%), var(--allday-base))
+    color-mix(in srgb, var(--tone) min(100%, var(--event-fill-hover) + var(--allday-fill-extra)), var(--allday-base))
   );
 }
 
@@ -187,8 +197,10 @@
   position: relative;
 }
 
+/* clipped: hour labels and the time on the now line never add scroll past the day */
 .hours {
   position: relative;
+  overflow: clip;
   display: grid;
   grid-template-rows: repeat(24, 1fr);
 }
@@ -277,6 +289,12 @@
 /* an event is a key on a matte surface: a gradient fill, a ring and a glow in its color;
    hover lifts it, a press sinks it and keeps the ring and the glow, only softer */
 .event {
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    margin-block-end 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.3s ease,
+    background 0.3s ease,
+    color 0.3s ease;
   /* border ("Obsidian", "Monochrome") and calendar color stripe along the edge ("Classic") */
   --edge: color-mix(in srgb, var(--c) var(--event-edge-mix), var(--event-edge-base));
   --ring: color-mix(in srgb, var(--c) var(--event-ring), transparent);
@@ -308,17 +326,19 @@
   z-index: 1;
 }
 
+/* the tile grows down by as much as it lifts: its bottom edge, where the resize handle is, holds still */
 .event:hover {
   --ring: color-mix(in srgb, var(--c) var(--event-ring-hover), transparent);
   transform: translateY(calc(-1 * var(--event-lift)));
+  margin-block-end: calc(1px - var(--event-lift));
   background: linear-gradient(
     180deg,
     color-mix(
       in srgb,
-      var(--tone) calc(var(--event-fill-top) + var(--event-fill-hover) - var(--event-fill)),
+      var(--tone) calc(var(--event-fill-top) + var(--event-tile-fill-hover) - var(--event-fill)),
       var(--event-fill-base-top)
     ),
-    color-mix(in srgb, var(--tone) var(--event-fill-hover), var(--event-fill-base))
+    color-mix(in srgb, var(--tone) var(--event-tile-fill-hover), var(--event-fill-base))
   );
   box-shadow:
     var(--event-shadow-hover),
@@ -348,8 +368,9 @@
 .short {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
+  gap: var(--event-short-gap);
   padding-block: 0;
+  padding-inline: var(--event-short-pad-inline);
   border-radius: min(var(--event-radius), 9px);
 }
 
@@ -427,8 +448,12 @@
   color: var(--event-past-title);
 }
 
-.past:hover {
+.event.past:hover {
   transform: translateY(-1px);
+  margin-block-end: 0;
+}
+
+.past:hover {
   background: color-mix(in srgb, var(--c) var(--event-past-fill), var(--event-past-base));
   box-shadow: var(--event-past-shadow-hover);
 }
@@ -466,28 +491,48 @@
     0 0 20px color-mix(in srgb, var(--c) calc(var(--glow) * (var(--event-selected-glow) - 5%)), transparent);
 }
 
-/* the now line as a lamp: a faint line across the week, bright over today */
+/* the now line as a lamp over the day columns: a faint line across the week, bright over today,
+   and a halo around today's segment; clipped so the halo never scrolls the grid */
+.lamp {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 4;
+}
+
 .nowLine {
   --line-dir: to right;
   position: absolute;
-  inset-inline-end: 0;
+  top: var(--now-top);
+  inset-inline: 0;
   height: 1px;
   background: linear-gradient(
     var(--line-dir),
     var(--now-faint),
     var(--now-bright) var(--today-from),
     var(--now-bright) var(--today-to),
-    var(--now-faint)
+    var(--now-faint-end)
   );
-  z-index: 2;
-  pointer-events: none;
 }
 
 :global(:root[dir="rtl"]) .nowLine {
   --line-dir: to left;
 }
 
-/* over today's column: a glowing segment with a halo and a dot at its start, breathing slowly */
+.nowHalo {
+  position: absolute;
+  top: calc(var(--now-top) - 30px);
+  inset-inline-start: calc(var(--today-from) - 24px);
+  width: calc(var(--today-to) - var(--today-from) + 48px);
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--now-halo), var(--now-halo-mid) 55%, transparent);
+  animation: breathe 3.8s ease-in-out infinite;
+}
+
+/* over today's column: a glowing segment with a dot at its start, breathing slowly */
 .nowSegment {
   position: absolute;
   inset-inline: 0;
@@ -496,7 +541,7 @@
   border-radius: 2px;
   background: linear-gradient(90deg, var(--now-edge), var(--now-core) 50%, var(--now-edge));
   box-shadow: var(--now-segment-shadow);
-  z-index: 3;
+  z-index: 5;
   pointer-events: none;
   animation: breathe 3.8s ease-in-out infinite;
 }
@@ -511,17 +556,6 @@
   border-radius: 50%;
   background: var(--now-dot);
   box-shadow: var(--now-dot-shadow);
-}
-
-.nowSegment::after {
-  content: "";
-  position: absolute;
-  inset-inline: -24px;
-  top: calc(50% - 30px);
-  height: 60px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--now-halo), var(--now-halo-mid) 55%, transparent);
-  z-index: -1;
 }
 
 /* the current time in the hours column, on the line */
@@ -555,7 +589,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nowSegment {
+  .nowSegment,
+  .nowHalo {
     animation: none;
   }
 
@@ -619,7 +654,7 @@
   display: flex;
   align-items: flex-start;
   margin-inline: var(--event-inset);
-  padding: 2px 8px;
+  padding: var(--travel-pad);
   border-start-start-radius: var(--event-radius);
   border-start-end-radius: var(--event-radius);
   border-end-start-radius: min(4px, var(--event-radius));
@@ -631,7 +666,7 @@
   );
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent);
   font-size: 11px;
-  color: color-mix(in srgb, var(--c) 45%, var(--text));
+  color: color-mix(in srgb, var(--c) 45%, var(--event-text));
   overflow: hidden;
   pointer-events: none;
   z-index: 1;

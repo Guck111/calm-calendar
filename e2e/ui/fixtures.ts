@@ -24,6 +24,8 @@ export const NOW = { year: 2026, month: 10, day: 11, hour: 9, minute: 50 };
 type Options = {
   /** app language, written to localStorage before the first load */
   lang: Lang;
+  /** "now" of the test, NOW unless a test needs another moment */
+  now: typeof NOW;
   /** other localStorage keys (without the "calm." prefix), as JSON values */
   storage: Record<string, unknown>;
 };
@@ -56,10 +58,11 @@ const setup = ({ now, storage }: { now: typeof NOW; storage: Record<string, unkn
 
 export const test = base.extend<Options & { t: typeof en }>({
   lang: ["en", { option: true }],
+  now: [NOW, { option: true }],
   storage: [{}, { option: true }],
   t: async ({ lang }, use) => use(DICTS[lang]),
-  page: async ({ page, lang, storage }, use) => {
-    await page.addInitScript(setup, { now: NOW, storage: { lang, view: "week", welcome: true, ...storage } });
+  page: async ({ page, lang, now, storage }, use) => {
+    await page.addInitScript(setup, { now, storage: { lang, view: "week", welcome: true, ...storage } });
     await use(page);
   },
 });

@@ -24,6 +24,7 @@ import {
 } from "../shared/lib/date";
 import { eventsForDay, isAllDayLike, layoutDay } from "../shared/lib/layout";
 import { tasksForDay } from "../shared/lib/tasks";
+import { isWeekend } from "../shared/lib/free";
 import { $gridTasks } from "../model/tasks";
 import { $taskDragging, $taskDrop } from "../model/task-drag";
 import { TASK_EVENT_MINUTES } from "../shared/lib/task-drop";
@@ -149,7 +150,8 @@ export const TimeGrid = () => {
   }, [dragging, days.length, gutters, move, openEvent]);
 
   // on open scroll to 7 am, and if today is on screen and it's already evening — closer to the current hour
-  const showsToday = days.some((d) => isSameDay(d, today));
+  const todayIndex = days.findIndex((d) => isSameDay(d, today));
+  const showsToday = todayIndex >= 0;
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -176,7 +178,6 @@ export const TimeGrid = () => {
   // the second time zone offset is taken for today if it's on screen, otherwise for the first day
   const refDay = days.find((d) => isSameDay(d, today)) ?? days[0];
   const systemZone = localTimeZone();
-  const todayIndex = days.findIndex((d) => isSameDay(d, today));
   const nowTop = `${(minutesOfDay(now) / MINUTES_IN_DAY) * 100}%`;
   /** how much of a day is behind: a past day whole, today up to now, a later day nothing */
   const pastShare = (day: Date) => (day < today ? "100%" : isSameDay(day, today) ? nowTop : null);
@@ -195,7 +196,7 @@ export const TimeGrid = () => {
         {days.map((d) => (
           <button
             key={d.getTime()}
-            className={cx(s.dayHead, isSameDay(d, today) && s.today, d < today && s.pastDay)}
+            className={cx(s.dayHead, isSameDay(d, today) && s.today, d < today && s.pastDay, isWeekend(d) && s.weekend)}
             onClick={() => openDay(d)}
             disabled={view === "day"}
           >
@@ -259,24 +260,28 @@ export const TimeGrid = () => {
                 {h > 0 && formatHour(h)}
               </span>
             ))}
-            {todayIndex >= 0 && (
-              <span className={s.nowBadge} style={{ top: nowTop }}>
+            {showsToday && (
+              <span className={s.nowBadge} style={{ top: nowTop }} aria-hidden>
                 {formatTime(now)}
               </span>
             )}
           </div>
-          {todayIndex >= 0 && (
+          {showsToday && (
             <div
-              className={s.nowLine}
+              className={s.lamp}
               style={
                 {
-                  top: nowTop,
                   insetInlineStart: GUTTER * gutters,
+                  "--now-top": nowTop,
                   "--today-from": `${(todayIndex / days.length) * 100}%`,
                   "--today-to": `${((todayIndex + 1) / days.length) * 100}%`,
                 } as CSSProperties
               }
-            />
+              aria-hidden
+            >
+              <div className={s.nowLine} />
+              <div className={s.nowHalo} />
+            </div>
           )}
           {days.map((day) => {
             const isToday = isSameDay(day, today);
@@ -372,7 +377,9 @@ export const TimeGrid = () => {
                         {event.title}
                       </span>
                       <span className={s.eventTime}>
-                        {short ? formatTime(event.start) : `${formatTime(event.start)}–${formatTime(event.end)}`}
+                        {short && event.start >= day
+                          ? formatTime(event.start)
+                          : `${formatTime(event.start)}–${formatTime(event.end)}`}
                       </span>
                       {canDrag && (
                         <span

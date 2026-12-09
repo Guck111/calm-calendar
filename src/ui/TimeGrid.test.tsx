@@ -469,6 +469,14 @@ describe("tiles, the dimmed past and the lamp", () => {
     expect(block("Hour").className).not.toMatch(/short|medium/);
   });
 
+  it("a short piece of an event that began the day before shows the whole range, not the start of yesterday", async () => {
+    const night = event({ key: "n", id: "n", title: "Night", start: new Date(2026, 10, 12, 23, 30), end: new Date(2026, 10, 13, 0, 30) });
+    const { container } = await show({ events: [night] });
+    const times = columns(container).map((c) => c.querySelector("[class*=eventTime]")?.textContent ?? null);
+    expect(times[4]).toBe(formatTime(night.start));
+    expect(times[5]).toBe(`${formatTime(night.start)}–${formatTime(night.end)}`);
+  });
+
   it("the opened event is selected, the others are not", async () => {
     await show({ events: [event(), at("o", "Other", 12, [9, 0], [10, 0])] });
     expect(block("Dentist").className).not.toContain("selected");
@@ -481,6 +489,8 @@ describe("tiles, the dimmed past and the lamp", () => {
     const { container } = await show();
     const veils = columns(container).map((c) => veilOf(c)?.style.height ?? null);
     expect(veils).toEqual(["100%", "100%", "100%", pct(12 * 60), null, null, null]);
+    // only today's veil fades toward now
+    expect(columns(container).map((c) => veilOf(c)?.className.includes("veilToNow") ?? null)).toEqual([false, false, false, true, null, null, null]);
   });
 
   it("a week ahead has no veil, a week behind is veiled whole", async () => {
@@ -497,22 +507,41 @@ describe("tiles, the dimmed past and the lamp", () => {
     expect(heads.filter((h) => h.className.includes("pastDay")).map((h) => h.textContent)).toEqual(["Sun8", "Mon9", "Tue10"]);
   });
 
+  it("weekend days are marked by the language's weekend", async () => {
+    const weekendHeads = () =>
+      screen.getAllByRole("button").filter((b) => b.className.includes("dayHead")).map((h) => h.className.includes("weekend"));
+    await show();
+    expect(weekendHeads()).toEqual([true, false, false, false, false, false, true]);
+    cleanup();
+    setLang("ar");
+    await show();
+    // Saturday to Friday: the weekend is the first and the last day, not Saturday and Sunday
+    expect(weekendHeads()).toEqual([true, false, false, false, false, false, true]);
+  });
+
   it("the now line crosses the week at the current minute, bright over today; the hours column shows the time", async () => {
     const { container } = await show();
-    const line = container.querySelector<HTMLElement>("[class*=nowLine]") as HTMLElement;
-    expect(line.style.top).toBe(pct(12 * 60));
-    expect(line.style.getPropertyValue("--today-from")).toBe(`${(3 / 7) * 100}%`);
-    expect(line.style.getPropertyValue("--today-to")).toBe(`${(4 / 7) * 100}%`);
+    const lamp = container.querySelector<HTMLElement>("[class*=lamp]") as HTMLElement;
+    expect(lamp.querySelector("[class*=nowLine]")).not.toBeNull();
+    expect(lamp.querySelector("[class*=nowHalo]")).not.toBeNull();
+    expect(lamp.getAttribute("aria-hidden")).toBe("true");
+    expect(lamp.style.getPropertyValue("--now-top")).toBe(pct(12 * 60));
+    expect(lamp.style.getPropertyValue("--today-from")).toBe(`${(3 / 7) * 100}%`);
+    expect(lamp.style.getPropertyValue("--today-to")).toBe(`${(4 / 7) * 100}%`);
+    expect(lamp.style.insetInlineStart).toBe("56px");
     const badge = container.querySelector<HTMLElement>("[class*=nowBadge]") as HTMLElement;
     expect(badge.textContent).toBe(formatTime(NOW));
     expect(badge.style.top).toBe(pct(12 * 60));
     expect(badge.parentElement?.className).toContain("hours");
+    // the hours read out by a screen reader stay the hours
+    expect(badge.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("in the day view the bright part is the whole line; with a second zone the time stays by the system hours", async () => {
     const day = await show({ view: "day", secondZone: "Asia/Tokyo" });
-    const line = day.container.querySelector<HTMLElement>("[class*=nowLine]") as HTMLElement;
-    expect([line.style.getPropertyValue("--today-from"), line.style.getPropertyValue("--today-to")]).toEqual(["0%", "100%"]);
+    const lamp = day.container.querySelector<HTMLElement>("[class*=lamp]") as HTMLElement;
+    expect([lamp.style.getPropertyValue("--today-from"), lamp.style.getPropertyValue("--today-to")]).toEqual(["0%", "100%"]);
+    expect(lamp.style.insetInlineStart).toBe("112px");
     const badges = day.container.querySelectorAll("[class*=nowBadge]");
     expect(badges).toHaveLength(1);
     expect(badges[0].parentElement?.className).not.toContain("secondHours");
@@ -521,7 +550,7 @@ describe("tiles, the dimmed past and the lamp", () => {
   it("a week without today has no now line and no time in the hours column", async () => {
     const { scope, container } = await show();
     await allSettled(dateSelected, { scope, params: new Date(2026, 10, 18) });
-    expect(container.querySelector("[class*=nowLine]")).toBeNull();
+    expect(container.querySelector("[class*=lamp]")).toBeNull();
     expect(container.querySelector("[class*=nowBadge]")).toBeNull();
     expect(container.querySelector("[class*=nowSegment]")).toBeNull();
   });
