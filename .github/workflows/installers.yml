@@ -1,20 +1,23 @@
 name: installers
 
 # Builds the .exe and .msi installers without signing and checks on them, by installing and removing the app, the install
-# folders and what the .exe uninstaller leaves to an .msi copy (scripts/installer-checks.ps1). Runs on every pull request
-# and by hand (Actions → installers → Run workflow). A pull request that changes neither our installer additions nor the
-# Tauri CLI, whose templates they plug into, skips the "installers" job; a job skipped by its condition counts as passed,
-# so "installers" can be a required check
+# folders and what the .exe uninstaller leaves to an .msi copy (scripts/installer-checks.ps1). Runs on every pull request,
+# every Monday (it saves the Rust cache main gives pull requests and the release build), and by hand (Actions →
+# installers → Run workflow). A pull request that changes neither our installer additions nor the Tauri CLI, whose
+# templates they plug into, skips the "installers" job; a job skipped by its condition counts as passed, so "installers"
+# can be a required check
 on:
   pull_request:
+  schedule:
+    - cron: "0 5 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: installers-${{ github.ref }}
-  cancel-in-progress: true
+  group: installers-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -56,6 +59,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
+          shared-key: release-build
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: npm ci
 
