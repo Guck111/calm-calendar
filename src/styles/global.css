@@ -294,7 +294,6 @@
   --today-nav-gap: 8px;
   --title-gap: 14px;
   --title-weight: var(--display-weight);
-  --title-size-narrow: calc(var(--title-size) - 2px);
   --title-sub-size: 13px;
   --title-sub-weight: 500;
   --title-sub-color: var(--text-3);

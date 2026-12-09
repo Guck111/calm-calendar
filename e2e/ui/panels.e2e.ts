@@ -1,5 +1,3 @@
-// The side panel and the toolbar in every style: nothing scrolls sideways, checkboxes survive forced colors,
-// Calm takes the mockup values, and the knobs of the panels leave the widget and Settings alone.
 import type { Page } from "@playwright/test";
 import { test, expect, openApp, dialog } from "./fixtures";
 
@@ -94,16 +92,12 @@ test.describe("Calm takes the mockup values", () => {
     expect(title.x - (forward.x + forward.width)).toBe(16);
   });
 
-  test("the period title is large in a wide window and gives way only as the toolbar narrows", async ({ page }) => {
-    const titleSize = async (width: number) => {
-      await page.setViewportSize({ width, height: 800 });
-      return parseFloat(await css(page, "main header h2", "font-size"));
-    };
+  test("the period title keeps the style's size while it fits, at any window width", async ({ page }) => {
     await openApp(page);
-    expect(await titleSize(1440)).toBe(28);
-    const defaultWindow = await titleSize(1180);
-    expect(defaultWindow).toBeGreaterThan(20);
-    expect(await titleSize(1000)).toBeLessThan(defaultWindow);
+    for (const width of [1440, 1180]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(page.locator("main header h2")).toHaveCSS("font-size", "28px");
+    }
   });
 
   test("in Day the chosen day is a ringed cell, not a week strip", async ({ page }) => {

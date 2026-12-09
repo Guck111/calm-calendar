@@ -17,6 +17,11 @@ import { ViewMenu } from "./ViewMenu";
 
 vi.hoisted(() => {
   window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;
+  window.ResizeObserver ??= class {
+    observe() {}
+    disconnect() {}
+  } as never;
+  Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
 });
 
 const mocks = vi.hoisted(() => ({ tauri: false, invoke: vi.fn(async (_cmd: string) => undefined) }));

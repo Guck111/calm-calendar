@@ -860,7 +860,6 @@
   --today-nav-gap: 4px;
   --title-gap: 16px;
   --title-size: 28px;
-  --title-size-narrow: clamp(12px, 6cqi - 33.5px, 28px);
   --title-weight: 200;
   --title-sub-size: 12px;
   --title-sub-weight: 300;

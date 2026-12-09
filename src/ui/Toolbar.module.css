@@ -132,7 +132,6 @@
 
   .title {
     min-width: 0;
-    font-size: var(--title-size-narrow);
     flex-shrink: 1;
   }
 

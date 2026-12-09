@@ -128,11 +128,10 @@ test.describe("the toolbar follows the calendar panel, not the window", () => {
   });
 });
 
-// At the turn of the year the Week and Schedule titles name two years: the longest titles there are
 test.describe("narrow window at the turn of the year", () => {
   test.use({ lang: "ru", now: { year: 2026, month: 11, day: 30, hour: 9, minute: 50 } });
 
-  for (const width of [760, 1000]) {
+  for (const width of [760, 1000, 1440]) {
     test(`${width} px: the period title is whole`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
       await openApp(page);

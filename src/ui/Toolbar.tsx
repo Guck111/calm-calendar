@@ -11,6 +11,7 @@ import { Search } from "./Search";
 import { FreeSlotsButton } from "./FreeSlots";
 import { SettingsButton } from "./SettingsButton";
 import { ViewMenu } from "./ViewMenu";
+import { useFitText } from "./useFitText";
 import { ChevronLeft, ChevronRight, Panel, Plus, Refresh } from "./icons";
 import k from "./Key.module.css";
 import s from "./Toolbar.module.css";
@@ -28,6 +29,8 @@ export const Toolbar = () => {
   // in the "Week" and "Day" views the week number is in the title
   const week =
     weekNumbers && (view === "week" || view === "day") ? t.time.week(formatWeekNumber(startOfWeek(cursor))) : null;
+  const title = viewTitle(view, cursor);
+  const titleRef = useFitText<HTMLHeadingElement>(`${title} ${week ?? ""}`);
   const [onPrev, onNext, onToday, onView, onRefresh] = useUnit([
     prevClicked,
     nextClicked,
@@ -66,8 +69,8 @@ export const Toolbar = () => {
           <ChevronRight />
         </Button>
       </div>
-      <h2 className={s.title}>
-        {viewTitle(view, cursor)}
+      <h2 ref={titleRef} className={s.title}>
+        {title}
         {week && <span className={s.week}>{week}</span>}
       </h2>
       <div className={s.spacer} />
