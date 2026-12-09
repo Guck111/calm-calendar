@@ -70,6 +70,17 @@
   --event-marker: block;
   --event-marker-size: 6px;
   --event-marker-radius: 50%;
+  /* paper cards: soft warm shadows, a thin ring, no colored glow */
+  --event-ring: 16%;
+  --event-ring-hover: 26%;
+  --event-glow: 0%;
+  --event-shadow: 0 1px 2px light-dark(rgb(60 40 20 / 0.08), rgb(0 0 0 / 0.4));
+  --event-shadow-hover: 0 4px 12px light-dark(rgb(60 40 20 / 0.12), rgb(0 0 0 / 0.5));
+  --event-shadow-active: inset 0 1px 2px light-dark(rgb(60 40 20 / 0.1), rgb(0 0 0 / 0.4));
+  --event-selected-glow: 0%;
+  --past-veil: light-dark(rgb(60 40 20 / 0.04), rgb(0 0 0 / 0.26));
+  --past-veil-end: light-dark(rgb(60 40 20 / 0.025), rgb(0 0 0 / 0.18));
+  --now-halo: color-mix(in srgb, var(--now) calc(var(--glow) * 12%), transparent);
 
   --control-radius: 999px;
   --seg-radius: 999px;
@@ -113,7 +124,6 @@
 
   --today-glow: 0 0 22px color-mix(in srgb, var(--accent) 40%, transparent);
   --today-column: color-mix(in srgb, var(--accent) 6%, transparent);
-  --now-glow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent);
 
   --event-radius: 10px;
   --event-fill: 16%;
@@ -125,7 +135,27 @@
   --event-edge-base: transparent;
   --event-sub-tint: 35%;
   --event-sub-base: var(--text);
-  --event-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.05));
+  /* glass keys: a bright top edge, a soft glow in the event color */
+  --event-fill-top: calc(var(--event-fill) + 8%);
+  --event-glow: 40%;
+  --event-glow-hover: 60%;
+  --event-glow-active: 50%;
+  --event-lift: 2px;
+  --event-selected-glow: 50%;
+  --event-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.06)),
+    0 2px 6px light-dark(rgb(20 20 30 / 0.08), rgb(0 0 0 / 0.4));
+  --event-shadow-hover: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.1)),
+    0 8px 18px light-dark(rgb(20 20 30 / 0.12), rgb(0 0 0 / 0.5));
+  --event-shadow-active: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.05)),
+    inset 0 2px 6px light-dark(rgb(20 20 30 / 0.08), rgb(0 0 0 / 0.3));
+  --event-past-base: color-mix(in srgb, var(--surface) 80%, transparent);
+  --past-veil: light-dark(rgb(20 20 30 / 0.035), rgb(0 0 0 / 0.32));
+  --past-veil-end: light-dark(rgb(20 20 30 / 0.02), rgb(0 0 0 / 0.22));
+  --now-core: color-mix(in srgb, var(--accent) 35%, #ffffff);
+  --now-segment-shadow: 0 0 10px color-mix(in srgb, var(--accent) calc(var(--glow) * 70%), transparent),
+    0 0 24px color-mix(in srgb, var(--accent) calc(var(--glow) * 35%), transparent);
+  --now-halo: color-mix(in srgb, var(--now) calc(var(--glow) * 24%), transparent);
+  --now-halo-mid: color-mix(in srgb, var(--now) calc(var(--glow) * 8%), transparent);
 
   --control-radius: 10px;
   --seg-radius: 12px;
@@ -180,6 +210,22 @@
   --event-bar-width: 0px;
   --event-ink-auto: 100%;
   --event-sub-ink: 100%;
+  /* solid keys floating over the panel: a shine on top, a drop shadow and a glow in their color */
+  --event-glow: 45%;
+  --event-glow-hover: 65%;
+  --event-glow-active: 50%;
+  --event-lift: 2px;
+  --event-selected-glow: 50%;
+  --event-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 1px 2px light-dark(rgb(16 24 40 / 0.1), rgb(0 0 0 / 0.4));
+  --event-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.26),
+    0 6px 16px light-dark(rgb(16 24 40 / 0.14), rgb(0 0 0 / 0.5));
+  --event-shadow-active: inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 2px 6px rgb(0 0 0 / 0.2);
+  --event-past-fill: 14%;
+  --event-past-base: var(--surface-2);
+  --past-veil: light-dark(rgb(16 24 40 / 0.035), rgb(0 0 0 / 0.35));
+  --past-veil-end: light-dark(rgb(16 24 40 / 0.02), rgb(0 0 0 / 0.25));
 
   --shell-gap: 12px;
   --panel-radius: 22px;
@@ -248,6 +294,19 @@
   --event-marker: block;
   --event-marker-size: 7px;
   --event-marker-radius: 1px;
+  /* printed blocks: a hard step under the block instead of a soft shadow, no colored glow */
+  --event-glow: 0%;
+  --event-selected-glow: 0%;
+  --event-shadow: 0 1px 0 var(--border-strong);
+  --event-shadow-hover: 0 2px 0 var(--border-strong);
+  --event-shadow-active: 0 0 0 transparent;
+  --event-past-fill: 0%;
+  --event-past-base: var(--bg);
+  --event-past-shadow-hover: 0 1px 0 var(--border-strong);
+  --past-veil: light-dark(rgb(0 0 0 / 0.03), rgb(0 0 0 / 0.4));
+  --past-veil-end: light-dark(rgb(0 0 0 / 0.02), rgb(0 0 0 / 0.28));
+  --now-halo: color-mix(in srgb, var(--now) calc(var(--glow) * 10%), transparent);
+  --now-halo-mid: transparent;
 
   --control-radius: 4px;
   --seg-radius: 4px;
@@ -430,6 +489,126 @@
   --font-text: "Jost Variable", var(--font-fallback);
   --display-weight: 300;
   --display-tracking: 0.02em;
-  --date-weight: 300;
+  --date-size: 30px;
+  --date-weight: 200;
+  --date-radius: 14px;
   --clock-weight: 200;
+
+  --day-head-align: flex-start;
+  --day-head-padding: 12px 12px 8px;
+  --day-head-gap: 3px;
+  --day-head-margin: 2px 4px;
+  --weekday-tracking: 0.08em;
+  --date-padding: 0;
+  --date-min: 0;
+  --today-head-margin: 2px 4px;
+  --today-head-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--calm-a) 16%, transparent),
+    color-mix(in srgb, var(--calm-a) 4%, transparent)
+  );
+  --today-head-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 0 0 1px color-mix(in srgb, var(--calm-a-soft2) 30%, transparent),
+    0 0 24px color-mix(in srgb, var(--calm-a) calc(var(--glow) * 25%), transparent);
+  --today-weekday: var(--calm-a-pale2);
+  --today-weekday-weight: 300;
+  --today-date-bg: transparent;
+  --today-date-fg: var(--calm-hi);
+  --today-date-weight: 300;
+  --today-date-shadow: 0 0 18px color-mix(in srgb, var(--calm-a-pale) 80%, transparent);
+  --today-column: color-mix(in srgb, var(--calm-a) 4%, transparent);
+  --grid-line: color-mix(in srgb, var(--calm-ink) 5%, transparent);
+  --hour-label-shift: 4px;
+  --hour-label-gap: 10px;
+
+  /* the tile is a key on a matte surface; shares of the calendar color are larger in the dark */
+  --event-radius: 12px;
+  --event-fill-top: calc(18% + 12% * var(--dark));
+  --event-fill: calc(11% + 6% * var(--dark));
+  --event-fill-hover: var(--event-fill);
+  --event-fill-base-top: var(--calm-base1);
+  --event-fill-base: var(--calm-base2);
+  --event-bar-width: 0px;
+  --event-bar-mix: 0%;
+  --event-edge-width: 0px;
+  --event-ring: calc(38% - 12% * var(--dark));
+  --event-ring-hover: 42%;
+  --event-glow: 60%;
+  --event-glow-hover: 80%;
+  --event-glow-active: 75%;
+  --event-lift: 2px;
+  --event-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 1px 1px color-mix(in srgb, var(--calm-sh) 65%, transparent),
+    0 3px 8px color-mix(in srgb, var(--calm-sh) 45%, transparent);
+  --event-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.17),
+    0 2px 2px color-mix(in srgb, var(--calm-sh) 60%, transparent),
+    0 8px 18px color-mix(in srgb, var(--calm-sh) 50%, transparent);
+  --event-shadow-active: inset 0 1px 0 rgb(255 255 255 / 0.11),
+    inset 0 2px 8px color-mix(in srgb, var(--calm-sh) 28%, transparent),
+    0 1px 2px color-mix(in srgb, var(--calm-sh) 60%, transparent);
+  --event-selected-glow: 55%;
+  --event-shadow-selected: inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 8px 18px color-mix(in srgb, var(--calm-sh) 50%, transparent);
+  --event-shadow-selected-hover: inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 12px 24px color-mix(in srgb, var(--calm-sh) 50%, transparent);
+  --event-shadow-selected-active: inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 2px 8px color-mix(in srgb, var(--calm-sh) 28%, transparent),
+    0 4px 10px color-mix(in srgb, var(--calm-sh) 45%, transparent);
+  --event-focus: var(--calm-a-pale2);
+  --event-inset: 4px;
+  --event-pad-block: 7px;
+  --event-pad-inline: 10px;
+  --event-gap: 3px;
+  --event-title-size: 14px;
+  --event-title-weight: 300;
+  --event-title-tracking: 0.015em;
+  --event-time-size: 11.5px;
+  --event-time-tracking: 0.03em;
+  --event-text-weight: 300;
+  --event-sub-ink: 0%;
+  --event-sub-tint: calc(45% + 10% * var(--dark));
+  --event-sub-base: light-dark(#000000, #ffffff);
+  --event-past-fill: 9%;
+  --event-past-base: var(--calm-base3);
+  --event-past-title: var(--calm-pasttitle);
+  --event-past-time: var(--calm-dim);
+  --event-past-shadow: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 6%, transparent);
+  --event-past-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 10%, transparent),
+    0 4px 10px color-mix(in srgb, var(--calm-sh) 45%, transparent);
+  --event-past-shadow-active: inset 0 1px 0 rgb(255 255 255 / 0.06),
+    inset 0 2px 6px color-mix(in srgb, var(--calm-sh) 25%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 10%, transparent),
+    0 2px 6px color-mix(in srgb, var(--calm-sh) 40%, transparent);
+  --allday-base: transparent;
+  --allday-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --allday-ring: 30%;
+  --allday-glow: 70%;
+  --allday-height: 26px;
+  --allday-size: 13px;
+
+  --past-veil: color-mix(in srgb, var(--calm-shade) calc(4% + 38% * var(--dark)), transparent);
+  --past-veil-end: color-mix(in srgb, var(--calm-shade) calc(2.8% + 29.2% * var(--dark)), transparent);
+
+  /* the now line: a warm lamp of old audio gear */
+  --now-height: 3px;
+  --now-core: #ffffff;
+  --now-edge: var(--calm-a-soft);
+  --now-faint: color-mix(in srgb, var(--calm-a-neon) 6%, transparent);
+  --now-bright: color-mix(in srgb, var(--calm-a-neon) 35%, transparent);
+  --now-segment-shadow: 0 0 4px var(--calm-a-pale2),
+    0 0 12px color-mix(in srgb, var(--calm-a-hot) 90%, transparent),
+    0 0 28px color-mix(in srgb, var(--calm-a-neon) calc(var(--glow) * 70%), transparent),
+    0 0 56px color-mix(in srgb, var(--calm-a-deep) calc(var(--glow) * 50%), transparent);
+  --now-halo: color-mix(in srgb, var(--calm-a-hot) calc(var(--glow) * 34%), transparent);
+  --now-halo-mid: color-mix(in srgb, var(--calm-a) calc(var(--glow) * 12%), transparent);
+  --now-dot: #ffffff;
+  --now-dot-shadow: 0 0 6px var(--calm-a-pale2),
+    0 0 16px color-mix(in srgb, var(--calm-a-hot) 95%, transparent),
+    0 0 34px color-mix(in srgb, var(--calm-a-neon) calc(var(--glow) * 80%), transparent);
+  --now-badge-bg: color-mix(in srgb, var(--calm-a-neon) 22%, transparent);
+  --now-badge-fg: var(--calm-on-a);
+  --now-badge-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3),
+    inset 0 0 0 1px color-mix(in srgb, var(--calm-a-soft) 55%, transparent),
+    0 0 16px color-mix(in srgb, var(--calm-a-neon) 60%, transparent);
 }

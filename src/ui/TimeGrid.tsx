@@ -1,10 +1,10 @@
 import { useUnit } from "effector-react";
 import { isRtl, t } from "../shared/i18n";
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import type { CalendarEvent } from "../shared/api/types";
 import { shiftEvent, snap, type DragMode } from "../shared/lib/drag";
-import { eventMoved, eventOpened, slotClicked } from "../model/editor";
+import { $opened, eventMoved, eventOpened, slotClicked } from "../model/editor";
 import { $conflicts, $events } from "../model/events";
 import { $cursor, $now, $today, $view, dayOpened } from "../model/view";
 import {
@@ -37,6 +37,9 @@ import s from "./TimeGrid.module.css";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const SNAP_MINUTES = 30;
+/** shorter events are one row: the title and the start time */
+const SHORT_MINUTES = 45;
+const HOUR_MINUTES = 60;
 /** width of the hours column */
 const GUTTER = 56;
 
@@ -70,12 +73,13 @@ export const TimeGrid = () => {
     $calendarById,
     $conflicts,
   ]);
-  const [openEvent, createAt, openDay, move, writable] = useUnit([
+  const [openEvent, createAt, openDay, move, writable, opened] = useUnit([
     eventOpened,
     slotClicked,
     dayOpened,
     eventMoved,
     $writableCalendars,
+    $opened,
   ]);
   const days = viewDays(view, cursor);
   const tasks = useUnit($gridTasks);
@@ -172,6 +176,10 @@ export const TimeGrid = () => {
   // the second time zone offset is taken for today if it's on screen, otherwise for the first day
   const refDay = days.find((d) => isSameDay(d, today)) ?? days[0];
   const systemZone = localTimeZone();
+  const todayIndex = days.findIndex((d) => isSameDay(d, today));
+  const nowTop = `${(minutesOfDay(now) / MINUTES_IN_DAY) * 100}%`;
+  /** how much of a day is behind: a past day whole, today up to now, a later day nothing */
+  const pastShare = (day: Date) => (day < today ? "100%" : isSameDay(day, today) ? nowTop : null);
 
   return (
     <div className={cx(s.wrap, view === "day" && s.single)}>
@@ -187,7 +195,7 @@ export const TimeGrid = () => {
         {days.map((d) => (
           <button
             key={d.getTime()}
-            className={cx(s.dayHead, isSameDay(d, today) && s.today)}
+            className={cx(s.dayHead, isSameDay(d, today) && s.today, d < today && s.pastDay)}
             onClick={() => openDay(d)}
             disabled={view === "day"}
           >
@@ -251,9 +259,28 @@ export const TimeGrid = () => {
                 {h > 0 && formatHour(h)}
               </span>
             ))}
+            {todayIndex >= 0 && (
+              <span className={s.nowBadge} style={{ top: nowTop }}>
+                {formatTime(now)}
+              </span>
+            )}
           </div>
+          {todayIndex >= 0 && (
+            <div
+              className={s.nowLine}
+              style={
+                {
+                  top: nowTop,
+                  insetInlineStart: GUTTER * gutters,
+                  "--today-from": `${(todayIndex / days.length) * 100}%`,
+                  "--today-to": `${((todayIndex + 1) / days.length) * 100}%`,
+                } as CSSProperties
+              }
+            />
+          )}
           {days.map((day) => {
             const isToday = isSameDay(day, today);
+            const past = pastShare(day);
             return (
               <div
                 key={day.getTime()}
@@ -262,6 +289,7 @@ export const TimeGrid = () => {
                 // a dragged task dropped here becomes an event at that time
                 data-drop-time={toDateKey(day)}
               >
+                {past && <div className={cx(s.pastVeil, isToday && s.veilToNow)} style={{ height: past }} />}
                 {taskDrop?.kind === "time" && taskDrop.day === toDateKey(day) && (
                   <div
                     className={s.taskGhost}
@@ -276,13 +304,16 @@ export const TimeGrid = () => {
                   </div>
                 )}
                 {layoutDay(shown, day).map(({ event, startMin, endMin, column, columns: count }) => {
-                  const short = endMin - startMin < 45;
+                  const short = endMin - startMin < SHORT_MINUTES;
+                  const medium = !short && endMin - startMin < HOUR_MINUTES;
                   const canDrag = editable.has(event.calendarId);
                   const isDragged = drag?.moved && drag.event.key === event.key;
                   const clash = conflicts.get(event.key);
                   const clashText = clash ? t.accounts.conflict(clash.map((c) => c.title).join(", ")) : "";
-                  const left = `calc(${(column / count) * 100}% + 1px)`;
-                  const width = `calc(${100 / count}% - 3px)`;
+                  const sides = {
+                    insetInlineStart: `${(column / count) * 100}%`,
+                    insetInlineEnd: `${((count - column - 1) / count) * 100}%`,
+                  };
                   // travel to the event: a hatched stripe above it, within this day
                   const travelStart = event.travelMinutes && !isAllDayLike(event) ? Math.max(0, startMin - event.travelMinutes) : startMin;
                   const travelText = event.travelMinutes ? t.editor.travelLine(travelSpan(event.travelMinutes)) : "";
@@ -295,8 +326,7 @@ export const TimeGrid = () => {
                           ...eventStyle(calendars.get(event.calendarId), event),
                           top: `${(travelStart / MINUTES_IN_DAY) * 100}%`,
                           height: `${((startMin - travelStart) / MINUTES_IN_DAY) * 100}%`,
-                          insetInlineStart: left,
-                          width,
+                          ...sides,
                         }}
                         title={travelText}
                       >
@@ -308,6 +338,8 @@ export const TimeGrid = () => {
                       className={cx(
                         s.event,
                         short && s.short,
+                        medium && s.medium,
+                        opened?.key === event.key && s.selected,
                         canDrag && s.draggable,
                         isDragged && s.dragged,
                         clash && s.conflict,
@@ -316,9 +348,8 @@ export const TimeGrid = () => {
                       style={{
                         ...eventStyle(calendars.get(event.calendarId), event),
                         top: `${(startMin / MINUTES_IN_DAY) * 100}%`,
-                        height: `${((endMin - startMin) / MINUTES_IN_DAY) * 100}%`,
-                        insetInlineStart: left,
-                        width,
+                        bottom: `${((MINUTES_IN_DAY - endMin) / MINUTES_IN_DAY) * 100}%`,
+                        ...sides,
                       }}
                       onPointerDown={startDrag(event, "move")}
                       // a mouse click on our own event is handled by dragging; here — keyboard and other people's calendars
@@ -341,7 +372,7 @@ export const TimeGrid = () => {
                         {event.title}
                       </span>
                       <span className={s.eventTime}>
-                        {formatTime(event.start)}–{formatTime(event.end)}
+                        {short ? formatTime(event.start) : `${formatTime(event.start)}–${formatTime(event.end)}`}
                       </span>
                       {canDrag && (
                         <span
@@ -353,9 +384,7 @@ export const TimeGrid = () => {
                     </button>,
                   ];
                 })}
-                {isToday && (
-                  <div className={s.now} style={{ top: `${(minutesOfDay(now) / MINUTES_IN_DAY) * 100}%` }} />
-                )}
+                {isToday && <div className={s.nowSegment} style={{ top: nowTop }} />}
               </div>
             );
           })}
