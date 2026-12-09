@@ -97,6 +97,17 @@
     0 3px 8px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.45));
   --event-shadow-active: inset 0 1px 3px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.35));
   --event-lift: 1px;
+  /* a moved event lifts off the grid: its scale and tilt are the same in every style, its shadow,
+     ring and glow in its color are the style's, and so is the slot it will land in */
+  --drag-scale: 1.04;
+  --drag-tilt: -0.6deg;
+  --event-shadow-drag: 0 14px 30px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.55));
+  --event-ring-drag: var(--event-ring-hover);
+  --event-glow-drag: var(--event-glow-hover);
+  --drag-slot-border: 100%;
+  --drag-slot-fill: 10%;
+  --drag-slot-glow: calc(var(--event-glow-drag) * 0.75);
+  --drag-slot-inner-glow: calc(var(--event-glow-drag) / 3);
   /* the opened event: a ring in its color and a glow; the shadows keep the volume */
   --event-selected-glow: 25%;
   --event-shadow-selected: var(--event-shadow-hover);
@@ -328,6 +339,11 @@
 /* in right-to-left the "back" and "forward" arrows point the other way */
 :root[dir="rtl"] [data-rtl-flip] {
   transform: scaleX(-1);
+}
+
+/* a lifted event tilts towards where the week reads from */
+:root[dir="rtl"] {
+  --drag-tilt: 0.6deg;
 }
 
 /* Windows UI fonts for scripts missing from Segoe UI and the style fonts */

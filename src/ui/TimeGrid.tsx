@@ -34,6 +34,7 @@ import { $secondZone } from "../model/zones";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
 import { Bell, Repeat, Warning } from "./icons";
+import { useReducedMotion, useSprings } from "./useSprings";
 import s from "./TimeGrid.module.css";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -88,6 +89,8 @@ export const TimeGrid = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const springs = useSprings();
+  const reducedMotion = useReducedMotion();
   const editable = new Set(writable.map((c) => c.id));
   const secondZone = useUnit($secondZone);
   const gutters = secondZone ? 2 : 1;
@@ -110,19 +113,35 @@ export const TimeGrid = () => {
   const dragRef = useRef(drag);
   dragRef.current = drag;
   const dragging = drag !== null;
+  /** a moved event lifts and follows the mouse; reduce motion keeps it in its slot */
+  const lifting = drag?.moved === true && drag.mode === "move" && !reducedMotion;
+  const { release, stop } = springs;
   useEffect(() => {
     if (!dragging) return;
+    const body = bodyRef.current;
+    // what the 15-minute step leaves between the mouse and the slot; the lifted event reads it from the body
+    const lift = { x: 0, y: 0 };
+    const setLift = (x: number, y: number) => {
+      Object.assign(lift, { x, y });
+      body?.style.setProperty("--drag-x", `${x}px`);
+      body?.style.setProperty("--drag-y", `${y}px`);
+    };
     const onMove = (e: globalThis.PointerEvent) => {
       const d = dragRef.current;
-      if (!d || !bodyRef.current) return;
-      const rect = bodyRef.current.getBoundingClientRect();
+      if (!d || !body) return;
+      const rect = body.getBoundingClientRect();
       const dx = e.clientX - d.x0;
       const dy = e.clientY - d.y0;
       const moved = d.moved || Math.hypot(dx, dy) > DRAG_THRESHOLD;
       const columnWidth = (rect.width - GUTTER * gutters) / days.length;
       const minutes = snap((dy / rect.height) * MINUTES_IN_DAY);
       // in right-to-left the days go the other way
-      const dayShift = d.mode === "move" ? Math.round((isRtl() ? -dx : dx) / columnWidth) : 0;
+      const direction = isRtl() ? -1 : 1;
+      const dayShift = d.mode === "move" ? Math.round((direction * dx) / columnWidth) : 0;
+      if (moved && !d.moved) stop(d.event.key);
+      if (moved && d.mode === "move" && !reducedMotion) {
+        setLift(dx - dayShift * columnWidth * direction, dy - (minutes / MINUTES_IN_DAY) * rect.height);
+      }
       if (moved !== d.moved || minutes !== d.minutes || dayShift !== d.days) {
         setDrag({ ...d, moved, minutes, days: dayShift });
       }
@@ -135,6 +154,7 @@ export const TimeGrid = () => {
         openEvent(d.event);
         return;
       }
+      if (d.mode === "move" && !reducedMotion) release(d.event.key, lift.x, lift.y);
       if (d.minutes === 0 && d.days === 0) return;
       move({ event: d.event, ...shiftEvent(d.event, d.mode, d.minutes, d.days) });
     };
@@ -146,8 +166,10 @@ export const TimeGrid = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("keydown", onKey);
+      body?.style.removeProperty("--drag-x");
+      body?.style.removeProperty("--drag-y");
     };
-  }, [dragging, days.length, gutters, move, openEvent]);
+  }, [dragging, days.length, gutters, move, openEvent, reducedMotion, release, stop]);
 
   // on open scroll to 7 am, and if today is on screen and it's already evening — closer to the current hour
   const todayIndex = days.findIndex((d) => isSameDay(d, today));
@@ -312,6 +334,10 @@ export const TimeGrid = () => {
                   const medium = !short && endMin - startMin < HOUR_MINUTES;
                   const canDrag = editable.has(event.calendarId);
                   const isDragged = drag?.moved && drag.event.key === event.key;
+                  const lifted = isDragged && lifting;
+                  const settle = springs.offsets.get(event.key);
+                  const motion = settle && ({ "--drag-x": `${settle.x}px`, "--drag-y": `${settle.y}px` } as CSSProperties);
+                  const motionClass = cx(lifted && s.lifted, settle && s.settling);
                   const clash = conflicts.get(event.key);
                   const clashText = clash ? t.accounts.conflict(clash.map((c) => c.title).join(", ")) : "";
                   const sides = {
@@ -321,16 +347,31 @@ export const TimeGrid = () => {
                   // travel to the event: a hatched stripe above it, within this day
                   const travelStart = event.travelMinutes && !isAllDayLike(event) ? Math.max(0, startMin - event.travelMinutes) : startMin;
                   const travelText = event.travelMinutes ? t.editor.travelLine(travelSpan(event.travelMinutes)) : "";
+                  const place = {
+                    top: `${(startMin / MINUTES_IN_DAY) * 100}%`,
+                    bottom: `${((MINUTES_IN_DAY - endMin) / MINUTES_IN_DAY) * 100}%`,
+                    ...sides,
+                  };
                   return [
+                    lifted && (
+                      <div
+                        key={`${event.key}-slot`}
+                        className={s.slot}
+                        style={{ ...eventStyle(calendars.get(event.calendarId), event), ...place }}
+                        data-drag-slot=""
+                        aria-hidden
+                      />
+                    ),
                     travelStart < startMin && (
                       <div
                         key={`${event.key}-travel`}
-                        className={s.travel}
+                        className={cx(s.travel, motionClass)}
                         style={{
                           ...eventStyle(calendars.get(event.calendarId), event),
                           top: `${(travelStart / MINUTES_IN_DAY) * 100}%`,
                           height: `${((startMin - travelStart) / MINUTES_IN_DAY) * 100}%`,
                           ...sides,
+                          ...motion,
                         }}
                         title={travelText}
                       >
@@ -346,15 +387,11 @@ export const TimeGrid = () => {
                         opened?.key === event.key && s.selected,
                         canDrag && s.draggable,
                         isDragged && s.dragged,
+                        motionClass,
                         clash && s.conflict,
                         event.end <= now && s.past,
                       )}
-                      style={{
-                        ...eventStyle(calendars.get(event.calendarId), event),
-                        top: `${(startMin / MINUTES_IN_DAY) * 100}%`,
-                        bottom: `${((MINUTES_IN_DAY - endMin) / MINUTES_IN_DAY) * 100}%`,
-                        ...sides,
-                      }}
+                      style={{ ...eventStyle(calendars.get(event.calendarId), event), ...place, ...motion }}
                       onPointerDown={startDrag(event, "move")}
                       // a mouse click on our own event is handled by dragging; here — keyboard and other people's calendars
                       onClick={(e) => (e.detail === 0 || !canDrag) && openEvent(event)}

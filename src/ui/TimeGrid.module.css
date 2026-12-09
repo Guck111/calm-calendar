@@ -628,6 +628,55 @@
   opacity: 0.95;
 }
 
+/* a moved event is lifted off the grid and follows the mouse; --drag-x and --drag-y are what the
+   15-minute step leaves between the mouse and the slot, set on the grid body while dragging */
+.lifted,
+.event.lifted:hover,
+.event.lifted:active {
+  transform: translate(var(--drag-x, 0px), var(--drag-y, 0px)) scale(var(--drag-scale)) rotate(var(--drag-tilt));
+  margin-block-end: 1px;
+  min-height: 20px;
+  transition: none;
+  z-index: 6;
+}
+
+.event.lifted,
+.event.lifted:hover,
+.event.lifted:active {
+  --ring: color-mix(in srgb, var(--c) var(--event-ring-drag), transparent);
+  opacity: 1;
+  box-shadow:
+    var(--event-shadow-drag),
+    inset 0 0 0 1.5px var(--ring),
+    0 0 30px color-mix(in srgb, var(--c) calc(var(--glow) * var(--event-glow-drag)), transparent);
+}
+
+/* dropped: the event stands in its slot and springs in from where it was let go (--drag-x, --drag-y set on it) */
+.settling,
+.event.settling:hover,
+.event.settling:active {
+  transform: translate(var(--drag-x), var(--drag-y));
+  margin-block-end: 1px;
+  min-height: 20px;
+  transition: box-shadow 0.3s ease;
+  z-index: 5;
+}
+
+/* where the lifted event will land */
+.slot {
+  position: absolute;
+  margin-inline: var(--event-inset);
+  margin-block: 1px;
+  border: 1.5px dashed color-mix(in srgb, var(--c) var(--drag-slot-border), transparent);
+  border-radius: var(--event-radius);
+  background: color-mix(in srgb, var(--c) var(--drag-slot-fill), transparent);
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--c) var(--drag-slot-glow), transparent),
+    inset 0 0 18px color-mix(in srgb, var(--c) var(--drag-slot-inner-glow), transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+
 /* bottom edge: resize the event */
 .resize {
   position: absolute;
