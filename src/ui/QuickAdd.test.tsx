@@ -42,6 +42,25 @@ const show = ({
 const type = (input: HTMLInputElement, text: string) => fireEvent.change(input, { target: { value: text } });
 const preview = () => screen.queryByRole("button");
 
+describe("the key cap", () => {
+  it("the panel's line has a sparkle in front, shows its key, N, and tells it to screen readers", () => {
+    const { input } = show();
+    expect(input.closest("label")?.querySelector("svg")).not.toBeNull();
+    expect(input.getAttribute("aria-keyshortcuts")).toBe("N");
+    expect(screen.getByText("N").tagName).toBe("KBD");
+  });
+
+  it("the widget and the hotkey window have neither the sparkle nor the key", () => {
+    const { input } = show({ variant: "widget" });
+    expect(input.closest("label")?.querySelector("svg")).toBeNull();
+    expect(input.hasAttribute("aria-keyshortcuts")).toBe(false);
+    expect(screen.queryByText("N")).toBeNull();
+    cleanup();
+    show({ variant: "popup" });
+    expect(screen.queryByText("N")).toBeNull();
+  });
+});
+
 describe("quick add", () => {
   it("the main window shows an example, the widget and the popup a short hint", () => {
     show();
@@ -193,16 +212,16 @@ describe("quick add", () => {
 describe("quick add details", () => {
   it("the widget and the popup look of the line, no spell check", () => {
     const { input } = show({ variant: "widget" });
-    expect(input.parentElement?.className).toContain("widget");
-    expect(input.parentElement?.className).not.toContain("popup");
+    expect(input.closest("div")?.className).toContain("widget");
+    expect(input.closest("div")?.className).not.toContain("popup");
     expect(input.getAttribute("spellcheck")).toBe("false");
     cleanup();
     const popup = show({ variant: "popup" });
-    expect(popup.input.parentElement?.className).toContain("popup");
-    expect(popup.input.parentElement?.className).not.toContain("widget");
+    expect(popup.input.closest("div")?.className).toContain("popup");
+    expect(popup.input.closest("div")?.className).not.toContain("widget");
     cleanup();
     const main = show();
-    expect(main.input.parentElement?.className).not.toMatch(/widget|popup/);
+    expect(main.input.closest("div")?.className).not.toMatch(/widget|popup/);
   });
 
   it("only Enter adds; Enter is kept from the page, other keys are not", async () => {

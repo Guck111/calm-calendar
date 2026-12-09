@@ -57,6 +57,7 @@ import { splitRef } from "../shared/api/calendar";
 import { GiveAccess } from "./GiveAccess";
 import { FindTime, GuestBusy } from "./FindTime";
 import { COLOR_IDS, EVENT_COLORS, eventColor } from "../shared/lib/colors";
+import c from "./Check.module.css";
 import s from "./EventEditor.module.css";
 import { plainText } from "../shared/lib/plain-text";
 import { useBeside } from "./useBeside";
@@ -750,7 +751,7 @@ const EventForm = () => {
       </div>
 
       <label className={s.check}>
-        <input type="checkbox" checked={draft.allDay} onChange={(e) => change({ allDay: e.target.checked })} />
+        <input type="checkbox" className={c.box} checked={draft.allDay} onChange={(e) => change({ allDay: e.target.checked })} />
         {t.common.allDay}
       </label>
 
@@ -827,6 +828,7 @@ const EventForm = () => {
         <label className={s.check}>
           <input
             type="checkbox"
+            className={c.box}
             checked={draft.remindInQuiet ?? false}
             onChange={(e) => change(remindInQuietChange(draft, e.target.checked))}
           />
@@ -849,7 +851,7 @@ const EventForm = () => {
 
       {draft.addMeet !== undefined && (
         <label className={s.check}>
-          <input type="checkbox" checked={draft.addMeet} onChange={(e) => change({ addMeet: e.target.checked })} />
+          <input type="checkbox" className={c.box} checked={draft.addMeet} onChange={(e) => change({ addMeet: e.target.checked })} />
           {t.editor.addMeet}
         </label>
       )}

@@ -17,6 +17,11 @@ import { ViewMenu } from "./ViewMenu";
 
 vi.hoisted(() => {
   window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;
+  window.ResizeObserver ??= class {
+    observe() {}
+    disconnect() {}
+  } as never;
+  Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
 });
 
 const mocks = vi.hoisted(() => ({ tauri: false, invoke: vi.fn(async (_cmd: string) => undefined) }));
@@ -76,6 +81,23 @@ describe("toolbar", () => {
     cleanup();
     await show();
     expect(heading().querySelector("[class*=week]")).toBeNull();
+  });
+
+  it("the title is fitted again when the period changes", async () => {
+    const sheet = document.createElement("style");
+    sheet.textContent = "h2 { font-size: 28px; }";
+    document.head.append(sheet);
+    const width = (el: Element) => (parseFloat((el as HTMLElement).style.fontSize || "28") * (el.textContent?.length ?? 0)) / 2;
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return width(this.tagName === "H2" ? this : this.querySelector("h2") ?? this);
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    const scope = await show({ view: "month" });
+    expect(heading().style.fontSize).toBe("");
+    await act(() => allSettled(viewChanged, { scope, params: "agenda" }));
+    expect(parseFloat(heading().style.fontSize)).toBeLessThan(28);
+    sheet.remove();
+    vi.restoreAllMocks();
   });
 
   it("Today, Back and Forward move the period", async () => {

@@ -12,6 +12,7 @@ import { Button } from "./Button";
 import { Clock, Close } from "./icons";
 import s from "./Settings.module.css";
 import p from "./Popup.module.css";
+import c from "./Check.module.css";
 import f from "./FreeSlots.module.css";
 
 
@@ -92,7 +93,7 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
           </label>
         </div>
         <label className={f.check}>
-          <input type="checkbox" checked={options.weekends} onChange={(e) => change({ weekends: e.target.checked })} />
+          <input type="checkbox" className={c.box} checked={options.weekends} onChange={(e) => change({ weekends: e.target.checked })} />
           {t.free.weekends}
         </label>
         {/* empty is not a dead end: why, and where to go next */}

@@ -66,12 +66,6 @@
   width: fit-content;
 }
 
-.check input {
-  accent-color: var(--accent);
-  width: 15px;
-  height: 15px;
-}
-
 .times {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 120px;

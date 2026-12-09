@@ -88,6 +88,18 @@
   --create-radius: 999px;
   --widget-radius: 20px;
   --clock-weight: 500;
+
+  --accent-glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 6px light-dark(rgb(60 40 20 / 0.18), rgb(0 0 0 / 0.4));
+  --accent-glass-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 5px 12px light-dark(rgb(60 40 20 / 0.2), rgb(0 0 0 / 0.5));
+  --glass-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 2px light-dark(rgb(60 40 20 / 0.08), rgb(0 0 0 / 0.4));
+  --glass-shadow-hover: inset 0 0 0 1px var(--border-strong), 0 4px 12px light-dark(rgb(60 40 20 / 0.12), rgb(0 0 0 / 0.5));
+  --check-on-shadow: none;
+  --ambient-1: transparent;
+  --ambient-2: transparent;
+  --brand-glow: none;
+  --swatch-glow: 0%;
+  --swatch-radius: 50%;
+  --brand-size: 22px;
 }
 
 /* ── Obsidian: glass, champagne, soft colored blobs under the panels ───────────────── */
@@ -162,6 +174,58 @@
   --seg-item-radius: 9px;
   --create-radius: 12px;
   --widget-radius: 24px;
+
+  --glass-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) 75%, transparent),
+    color-mix(in srgb, var(--surface) 45%, transparent)
+  );
+  --glass-bg-hover: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) 90%, transparent),
+    color-mix(in srgb, var(--surface) 60%, transparent)
+  );
+  --glass-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.1)), inset 0 0 0 1px var(--border-strong),
+    0 6px 18px -10px light-dark(rgb(20 20 30 / 0.3), rgb(0 0 0 / 0.7));
+  --glass-shadow-hover: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.14)),
+    inset 0 0 0 1px var(--border-strong), 0 8px 22px -10px light-dark(rgb(20 20 30 / 0.35), rgb(0 0 0 / 0.75));
+  --glass-blur: blur(16px) saturate(150%);
+  --accent-glass-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 34%, transparent),
+    color-mix(in srgb, var(--accent) 14%, transparent)
+  );
+  --accent-glass-bg-hover: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 44%, transparent),
+    color-mix(in srgb, var(--accent) 20%, transparent)
+  );
+  --accent-glass-fg: var(--text);
+  --accent-glass-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.2)),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 0 22px -6px color-mix(in srgb, var(--accent) calc(var(--glow) * 55%), transparent);
+  --accent-glass-shadow-hover: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.28)),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+    0 0 28px -4px color-mix(in srgb, var(--accent) calc(var(--glow) * 70%), transparent);
+  --accent-glass-blur: blur(16px) saturate(160%);
+  --field-bg: color-mix(in srgb, var(--surface) 55%, transparent);
+  --cap-radius: 6px;
+  --check-radius: 5px;
+  --ambient-1: transparent;
+  --ambient-2: transparent;
+  --brand-glow: radial-gradient(closest-side, color-mix(in srgb, var(--accent) calc(var(--amb) * 22%), transparent), transparent);
+  --badge-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 0 12px color-mix(in srgb, var(--accent) calc(var(--glow) * 30%), transparent);
+  --swatch-glow: 60%;
+  --swatch-glow-blur: 8px;
+  --swatch-radius: 50%;
+  --mini-range-radius: 8px;
+  --mini-day-radius: 8px;
+  --tab-active-bg: var(--accent-glass-bg);
+  --tab-active-fg: var(--accent-glass-fg);
+  --seg-active-shadow: var(--accent-glass-shadow);
+  --seg-bg: var(--field-bg);
+  --seg-ring: inset 0 0 0 1px var(--border);
 }
 
 /* ── Showcase: floating panels, solid events, large wide font ──────────────────────── */
@@ -242,6 +306,30 @@
   --create-radius: 14px;
   --widget-radius: 28px;
   --clock-weight: 600;
+
+  --glass-bg: var(--surface-2);
+  --glass-bg-hover: color-mix(in srgb, var(--surface-2) 80%, var(--text) 6%);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / calc(0.6 - 0.54 * var(--dark))),
+    0 1px 2px light-dark(rgb(16 24 40 / 0.1), rgb(0 0 0 / 0.4));
+  --glass-shadow-hover: inset 0 1px 0 rgb(255 255 255 / calc(0.7 - 0.6 * var(--dark))),
+    0 6px 16px light-dark(rgb(16 24 40 / 0.14), rgb(0 0 0 / 0.5));
+  --accent-glass-bg-hover: color-mix(in srgb, var(--accent) 88%, var(--surface));
+  --field-bg: var(--surface-2);
+  --field-ring: inset 0 0 0 1px transparent;
+  --field-radius: 999px;
+  --cap-radius: 999px;
+  --check-radius: 6px;
+  --ambient-1: color-mix(in srgb, light-dark(#7d93d8, #3c4f8a) calc(var(--amb) * 22%), transparent);
+  --ambient-2: color-mix(in srgb, light-dark(#c49bd6, #5a3a78) calc(var(--amb) * 18%), transparent);
+  --brand-glow: none;
+  --brand-size: 14px;
+  --badge-fg: var(--accent-text);
+  --badge-bg: var(--accent);
+  --badge-shadow: none;
+  --swatch-glow: 50%;
+  --swatch-radius: 50%;
+  --mini-range-radius: 999px;
+  --mini-day-radius: 999px;
 }
 
 /* ── Monochrome: black and white, monospace digits, one signal color ───────────────── */
@@ -316,6 +404,26 @@
   --create-radius: 4px;
   --widget-radius: 6px;
   --clock-weight: 500;
+
+  --glass-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
+  --glass-shadow-hover: inset 0 0 0 1px var(--border-strong), 0 2px 0 var(--border-strong);
+  --accent-glass-bg-hover: var(--accent);
+  --accent-glass-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 60%, #000000);
+  --accent-glass-shadow-hover: 0 2px 0 color-mix(in srgb, var(--accent) 60%, #000000);
+  --field-radius: 4px;
+  --cap-radius: 2px;
+  --check-radius: 2px;
+  --check-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
+  --check-on-shadow: none;
+  --ambient-1: transparent;
+  --ambient-2: transparent;
+  --brand-glow: none;
+  --badge-radius: 2px;
+  --badge-shadow: inset 0 0 0 1px var(--accent);
+  --badge-bg: transparent;
+  --swatch-glow: 0%;
+  --swatch-radius: 1px;
+  --mini-day-radius: 2px;
 }
 
 :root,
@@ -480,8 +588,6 @@
   --shadow: 0 16px 48px color-mix(in srgb, var(--calm-sh) 55%, transparent),
     0 2px 8px color-mix(in srgb, var(--calm-sh) 30%, transparent);
   --app-bg: var(--bg);
-  --chrome: var(--bg);
-  --canvas: var(--bg);
   --canvas-dim: var(--calm-base3);
 
   --font-display: "Jost Variable", var(--font-fallback);
@@ -622,4 +728,160 @@
   --now-badge-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3),
     inset 0 0 0 1px color-mix(in srgb, var(--calm-a-soft) 55%, transparent),
     0 0 16px color-mix(in srgb, var(--calm-a-neon) 60%, transparent);
+
+  --chrome: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.025));
+  --canvas: transparent;
+  --toolbar-bg: var(--canvas);
+  --ambient-1: color-mix(in srgb, var(--calm-a-deep) calc(var(--amb) * 30%), transparent);
+  --ambient-2: color-mix(in srgb, var(--calm-a-glow2) calc(var(--amb) * 20%), transparent);
+  --brand-glow: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--calm-a-neon) calc(var(--amb) * 32%), transparent),
+    color-mix(in srgb, var(--calm-a-deep) calc(var(--amb) * 16%), transparent) 55%,
+    transparent
+  );
+
+  --button-size: 13.5px;
+  --button-weight: 400;
+  --button-tracking: 0.02em;
+  --glass-bg: linear-gradient(
+    180deg,
+    light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.09)),
+    light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.025))
+  );
+  --glass-bg-hover: linear-gradient(
+    180deg,
+    light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.13)),
+    light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.04))
+  );
+  --glass-fg: var(--calm-text);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 10%, transparent),
+    0 8px 22px -12px color-mix(in srgb, var(--calm-sh) 70%, transparent);
+  --glass-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.26), inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 16%, transparent),
+    0 10px 26px -12px color-mix(in srgb, var(--calm-sh) 70%, transparent);
+  --glass-blur: blur(18px) saturate(160%);
+  --accent-glass-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--calm-a-soft2) 20%, transparent),
+    color-mix(in srgb, var(--calm-a-deep) 7%, transparent)
+  );
+  --accent-glass-bg-hover: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--calm-a-soft2) 28%, transparent),
+    color-mix(in srgb, var(--calm-a-deep) 11%, transparent)
+  );
+  --accent-glass-fg: var(--calm-on-a);
+  --accent-glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32),
+    inset 0 0 0 1px color-mix(in srgb, var(--calm-a-pale) 34%, transparent),
+    inset 0 -10px 18px -12px color-mix(in srgb, var(--calm-a-hot) 45%, transparent),
+    0 0 24px -6px color-mix(in srgb, var(--calm-a) calc(var(--glow) * 60%), transparent),
+    0 12px 28px -14px color-mix(in srgb, var(--calm-a-deep) 80%, transparent);
+  --accent-glass-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 0 0 1px color-mix(in srgb, var(--calm-a-pale) 50%, transparent),
+    inset 0 -10px 18px -12px color-mix(in srgb, var(--calm-a-hot) 60%, transparent),
+    0 0 30px -4px color-mix(in srgb, var(--calm-a) calc(var(--glow) * 75%), transparent),
+    0 14px 30px -14px color-mix(in srgb, var(--calm-a-deep) 90%, transparent);
+  --accent-glass-blur: blur(18px) saturate(170%);
+  --field-bg: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.04));
+  --field-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 8%, transparent);
+  --field-focus-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-a-pale2) 55%, transparent);
+  --field-radius: 11px;
+  --quick-radius: 12px;
+  --search-width: 160px;
+  --cap-bg: color-mix(in srgb, var(--calm-ink) 7%, transparent);
+  --cap-radius: 6px;
+  --check-size: 18px;
+  --check-radius: 6px;
+  --check-bg: linear-gradient(180deg, var(--calm-key1), var(--calm-key2));
+  --check-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 12%, transparent),
+    0 1px 2px color-mix(in srgb, var(--calm-sh) 60%, transparent);
+  --check-on-bg: linear-gradient(180deg, var(--calm-a-hot), var(--calm-a-deep));
+  --check-on-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 12px color-mix(in srgb, var(--calm-a-hot) calc(var(--glow) * 55%), transparent);
+  --check-tick: var(--calm-tick);
+
+  --sidebar-width: 264px;
+  --sidebar-pad: 22px 20px 16px;
+  --sidebar-gap: 20px;
+  --sidebar-blur: blur(24px);
+  --brand-size: 19px;
+  --brand-weight: 200;
+  --brand-tracking: 0.03em;
+  --badge-fg: var(--calm-a-pale2);
+  --badge-bg: color-mix(in srgb, var(--calm-a-hot) 10%, transparent);
+  --badge-shadow: inset 0 0 0 1px color-mix(in srgb, var(--calm-a-soft) 45%, transparent),
+    0 0 14px color-mix(in srgb, var(--calm-a-hot) 35%, transparent);
+  --badge-text-shadow: 0 0 10px color-mix(in srgb, var(--calm-a-soft) 80%, transparent);
+  --create-height: 46px;
+  --create-radius: 14px;
+  --create-size: 15px;
+  --create-weight: 400;
+  --create-tracking: 0.03em;
+  --create-align: stretch;
+  --create-quick-gap: 10px;
+  --quick-height: 42px;
+  --sidebar-month-size: 17px;
+  --mini-day-size: 13px;
+  --mini-row-height: 30px;
+  --mini-row-gap: 2px;
+  --mini-day-radius: 9px;
+  --mini-hover: color-mix(in srgb, var(--calm-ink) 7%, transparent);
+  --mini-range-bg: color-mix(in srgb, var(--calm-a) 8%, transparent);
+  --mini-range-ring: color-mix(in srgb, var(--calm-a) 16%, transparent);
+  --mini-range-radius: 10px;
+  --mini-pick-bg: color-mix(in srgb, var(--calm-a) 10%, transparent);
+  --mini-pick-ring: color-mix(in srgb, var(--calm-a) 32%, transparent);
+  --mini-pick-radius: 9px;
+  --mini-today-size: 28px;
+  --sidebar-today-radius: 9px;
+  --mini-today-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--calm-a-soft2) 28%, transparent),
+    color-mix(in srgb, var(--calm-a-deep) 10%, transparent)
+  );
+  --mini-today-fg: var(--calm-on-a);
+  --mini-today-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 0 0 1px color-mix(in srgb, var(--calm-a-pale) 50%, transparent),
+    0 0 14px color-mix(in srgb, var(--calm-a) calc(var(--glow) * 55%), transparent);
+  --mini-today-weight: 400;
+  --swatch-size: 10px;
+  --swatch-radius: 50%;
+  --swatch-border: 1.5px;
+  --swatch-glow: 80%;
+  --swatch-glow-blur: 10px;
+  --add-fg: var(--calm-muted);
+  --add-fg-hover: var(--calm-hi);
+  --add-hover-line: none;
+
+  --bar-height: 68px;
+  --bar-pad-inline: 22px;
+  --bar-gap: 6px;
+  --nav-gap: 4px;
+  --today-nav-gap: 4px;
+  --title-gap: 16px;
+  --title-size: 28px;
+  --title-weight: 200;
+  --title-sub-size: 12px;
+  --title-sub-weight: 300;
+  --title-sub-color: var(--calm-muted);
+  --toolbar-control-height: 36px;
+  --today-radius: 11px;
+  --icon-size: 34px;
+  --icon-radius: 10px;
+  --icon-fg: var(--calm-light);
+  --icon-hover-bg: color-mix(in srgb, var(--calm-ink) 6%, transparent);
+  --icon-hover-fg: var(--calm-hi);
+  --seg-bg: var(--field-bg);
+  --seg-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 7%, transparent);
+  --tab-radius: 13px;
+  --tab-item-radius: 10px;
+  --seg-gap: 2px;
+  --seg-item-height: 30px;
+  --seg-item-pad: 0 10px;
+  --seg-fg: var(--calm-muted);
+  --seg-weight: 300;
+  --seg-active-weight: 400;
+  --tab-active-bg: var(--accent-glass-bg);
+  --tab-active-fg: var(--accent-glass-fg);
+  --seg-active-shadow: var(--accent-glass-shadow);
 }

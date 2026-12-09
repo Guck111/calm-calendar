@@ -4,14 +4,48 @@
   gap: 6px;
 }
 
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick:not(.widget, .popup) .field {
+  color: var(--text-2);
+  height: var(--quick-height);
+  padding-inline: 12px;
+  border-radius: var(--quick-radius);
+  background: var(--field-bg);
+  box-shadow: var(--field-ring);
+}
+
+.quick:not(.widget, .popup) .field:focus-within {
+  box-shadow: var(--field-focus-ring);
+}
+
+.field svg {
+  flex: none;
+}
+
 .input {
   width: 100%;
+  min-width: 0;
+  flex: 1;
   height: 34px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg);
   font-size: 13px;
+}
+
+.quick:not(.widget, .popup) .input {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
 }
 
 .input::placeholder {
@@ -21,6 +55,21 @@
 .input:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+.cap {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--cap-radius);
+  background: var(--cap-bg);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.field:focus-within .cap {
+  display: none;
 }
 
 .preview {

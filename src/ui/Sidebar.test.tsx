@@ -16,11 +16,14 @@ import {
   signInReopenClicked,
   signOutClicked,
 } from "../model/auth";
-import { $calendarsWithVisibility } from "../model/calendars";
+import { $calendarsWithVisibility, $failedAccounts } from "../model/calendars";
+import { connectionChanged } from "../model/connection";
 import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
+import { $tier } from "../model/license";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
 import { $sidebarMode, narrowChanged, sidebarToggled } from "../model/sidebar";
+import { $lastSynced } from "../model/sync";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Account, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -57,7 +60,7 @@ type Setup = {
   values?: [unknown, unknown][];
   handlers?: [unknown, unknown][];
   narrow?: boolean;
-  view?: "day" | "week" | "month";
+  view?: "day" | "week" | "month" | "agenda";
   ui?: ReactNode;
 };
 
@@ -91,6 +94,17 @@ const day = (n: number) =>
     .find((b) => !b.className.includes("outside")) as HTMLElement;
 
 describe("the panel", () => {
+  it("opens with the brand and the free license tier, EMBER", async () => {
+    await show();
+    const brand = screen.getByText("Calm Calendar");
+    expect(brand.nextElementSibling?.textContent).toBe("EMBER");
+  });
+
+  it("the badge shows the tier the license holds", async () => {
+    await show({ values: [[$tier, "pro"]] });
+    expect(screen.getByText("Calm Calendar").nextElementSibling?.textContent).toBe("PRO");
+  });
+
   it("Create opens a new event", async () => {
     const { scope } = await show();
     const create = screen.getByRole("button", { name: /Create/ });
@@ -145,6 +159,40 @@ describe("the mini month", () => {
     expect(day(7).className).not.toContain("inRange");
     const outside = within(mini()).getAllByRole("button", { name: "1" });
     expect(outside.map((b) => b.className.includes("outside"))).toEqual([false, true]);
+  });
+
+  it("the range is one strip per week row, closed at its first and last day", async () => {
+    await show();
+    expect(day(8).className).toMatch(/rangeStart/);
+    expect(day(8).className).not.toMatch(/rangeEnd/);
+    expect(day(14).className).toMatch(/rangeEnd/);
+    expect(day(14).className).not.toMatch(/rangeStart/);
+    expect(day(11).className).not.toMatch(/rangeStart|rangeEnd/);
+  });
+
+  it("in the day view the chosen day is a ringed cell, no strip; today keeps only its chip", async () => {
+    const { scope } = await show({ view: "day" });
+    expect(day(11).className).not.toMatch(/inRange|picked/);
+    await act(() => allSettled(dateSelected, { scope, params: new Date(2026, 10, 12) }));
+    expect(day(12).className).toMatch(/picked/);
+    expect(day(12).className).not.toMatch(/inRange/);
+    expect(day(11).className).not.toMatch(/picked/);
+    expect(day(13).className).not.toMatch(/picked/);
+  });
+
+  it("outside the day view no day is a ringed cell", async () => {
+    const { scope } = await show();
+    await act(() => allSettled(dateSelected, { scope, params: new Date(2026, 10, 12) }));
+    expect(day(12).className).not.toMatch(/picked/);
+  });
+
+  it("a range longer than a week is closed at the end of each row and opens again on the next", async () => {
+    await show({ view: "agenda" });
+    expect(day(11).className).toMatch(/rangeStart/);
+    expect(day(14).className).toMatch(/rangeEnd/);
+    expect(day(15).className).toMatch(/rangeStart/);
+    expect(day(15).className).not.toMatch(/rangeEnd/);
+    expect(day(18).className).not.toMatch(/rangeStart|rangeEnd/);
   });
 
   it("the month view marks no range", async () => {
@@ -203,18 +251,20 @@ describe("calendars", () => {
     expect(screen.queryByRole("group", { name: "Subscriptions" })).toBeNull();
   });
 
-  it("a calendar is hidden and shown again by its box; its color follows", async () => {
+  it("a calendar is hidden and shown again by its box; its color and glow follow", async () => {
     const { scope } = await show({ calendars: [calendar(MINE, { name: "Personal", color: "#ff0000" })] });
     const box = screen.getByRole("checkbox") as HTMLInputElement;
     const swatch = box.nextElementSibling as HTMLElement;
     expect(box.checked).toBe(true);
     expect(box.style.accentColor).toBe("rgb(255, 0, 0)");
     expect(swatch.style.backgroundColor).toBe("rgb(255, 0, 0)");
+    expect(swatch.className).toMatch(/lit/);
     fireEvent.click(box);
     expect(scope.getState($calendarsWithVisibility)[0].visible).toBe(false);
     expect(box.checked).toBe(false);
     expect(swatch.style.backgroundColor).toBe("transparent");
     expect(swatch.style.borderColor).toBe("rgb(255, 0, 0)");
+    expect(swatch.className).not.toMatch(/lit/);
   });
 
   it("an account whose sign-in Google no longer accepts offers to sign in again", async () => {
@@ -577,6 +627,31 @@ describe("adding an account", () => {
     await show({ values: [[$authError, "Sign-in timed out"]] });
     expect(screen.getByText("Sign-in timed out")).toBeTruthy();
     expect(screen.getByText(`Updated ${formatTime(new Date(2026, 10, 11, 12))}`)).toBeTruthy();
+  });
+
+  it("the dot before the last update is lit while the data is fresh", async () => {
+    const { container } = await show();
+    expect(container.querySelector("[class*=synced] [class*=fresh]")).not.toBeNull();
+  });
+
+  it("before the first update there is no update line", async () => {
+    const { scope, container } = await show();
+    await act(() => allSettled($lastSynced, { scope, params: null }));
+    expect(container.querySelector("[class*=synced]")).toBeNull();
+  });
+
+  it("offline the dot goes out", async () => {
+    const { scope, container } = await show();
+    await act(() => allSettled(connectionChanged, { scope, params: new Date(2026, 10, 11, 9).getTime() }));
+    expect(container.querySelector("[class*=synced] [class*=dot]")).not.toBeNull();
+    expect(container.querySelector("[class*=synced] [class*=fresh]")).toBeNull();
+  });
+
+  it("after a failed load the dot goes out", async () => {
+    const { scope, container } = await show();
+    await act(() => allSettled($failedAccounts, { scope, params: [WORK] }));
+    expect(container.querySelector("[class*=synced] [class*=dot]")).not.toBeNull();
+    expect(container.querySelector("[class*=synced] [class*=fresh]")).toBeNull();
   });
 
   it("no error, no error line", async () => {

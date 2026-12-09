@@ -1,0 +1,52 @@
+.key {
+  border: 0;
+  cursor: pointer;
+  transition: transform 0.3s var(--spring), box-shadow 0.25s, background 0.25s, color 0.25s;
+}
+
+.key:hover:not(:disabled) {
+  transform: translateY(var(--key-lift));
+}
+
+.key:active:not(:disabled) {
+  transform: translateY(var(--key-press)) scale(var(--key-press-scale));
+}
+
+.glass {
+  background: var(--glass-bg);
+  color: var(--glass-fg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+}
+
+.glass:hover:not(:disabled) {
+  background: var(--glass-bg-hover);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+.accentGlass {
+  background: var(--accent-glass-bg);
+  color: var(--accent-glass-fg);
+  box-shadow: var(--accent-glass-shadow);
+  backdrop-filter: var(--accent-glass-blur);
+}
+
+.accentGlass:hover:not(:disabled) {
+  background: var(--accent-glass-bg-hover);
+  box-shadow: var(--accent-glass-shadow-hover);
+}
+
+@media (forced-colors: active) {
+  .glass,
+  .accentGlass {
+    border: 1px solid ButtonBorder;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key,
+  .key:hover:not(:disabled),
+  .key:active:not(:disabled) {
+    transform: none;
+  }
+}

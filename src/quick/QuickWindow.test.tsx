@@ -122,7 +122,7 @@ describe("quick add window", () => {
     await show();
     expect(document.activeElement).toBe(line());
     expect(line().placeholder).toBe("+ New event");
-    expect(line().parentElement?.className).toContain("popup");
+    expect(line().closest("div")?.className).toContain("popup");
   });
 
   it("Enter creates in a writable calendar, tells the calendar window and hides", async () => {
