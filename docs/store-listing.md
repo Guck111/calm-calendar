@@ -135,6 +135,8 @@ Expected rating: 3+ / Everyone.
 > - Google Drive files attached to an event open in the event’s Google account.
 > - In a small window, the usage statistics notice no longer covers the sign-in button.
 > - Updated app framework with fixes for Windows, among them a rare crash while typing with an input method editor (IME) and a rare freeze.
+> - A click on a reminder notification opens the calendar on the day of the event, also when the window is hidden in the tray. “Join” works as before.
+> - Anonymous usage statistics count a few more actions. Nothing from your events is sent.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -243,6 +245,8 @@ Expected rating: 3+ / Everyone.
 > - Файлы Google Диска, прикреплённые к событию, открываются в аккаунте Google, к которому относится событие.
 > - В маленьком окне сообщение о статистике использования больше не закрывает кнопку входа.
 > - Обновлена платформа приложения: исправления для Windows, среди них редкий сбой при вводе текста через редактор метода ввода (IME) и редкое зависание.
+> - Нажатие на уведомление о напоминании открывает календарь на дне события, даже когда окно свёрнуто в трей. «Подключиться» работает как раньше.
+> - Анонимная статистика использования учитывает ещё несколько действий. Ничего из самих событий не отправляется.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -351,6 +355,8 @@ Expected rating: 3+ / Everyone.
 > - Файли Google Диска, прикріплені до події, відкриваються в обліковому записі Google, до якого належить подія.
 > - У маленькому вікні повідомлення про статистику використання більше не закриває кнопку входу.
 > - Оновлено платформу застосунку: виправлення для Windows, серед них рідкісний збій під час введення тексту через редактор методу введення (IME) і рідкісне зависання.
+> - Натискання на сповіщення про нагадування відкриває календар на дні події, навіть коли вікно згорнуто в трей. «Приєднатися» працює як раніше.
+> - Анонімна статистика використання враховує ще кілька дій. Нічого із самих подій не надсилається.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -459,6 +465,8 @@ Expected rating: 3+ / Everyone.
 > - Файлы Google Дыска, прымацаваныя да падзеі, адкрываюцца ва ўліковым запісе Google, да якога належыць падзея.
 > - У маленькім акне паведамленне пра статыстыку выкарыстання больш не закрывае кнопку ўваходу.
 > - Абноўлена платформа праграмы: выпраўленні для Windows, сярод іх рэдкі збой пры ўводзе тэксту праз рэдактар метаду ўводу (IME) і рэдкае завісанне.
+> - Націск на апавяшчэнне пра напамін адкрывае каляндар на дні падзеі, нават калі акно згорнута ў трэй. «Падключыцца» працуе як раней.
+> - Ананімная статыстыка выкарыстання ўлічвае яшчэ некалькі дзеянняў. Нічога з саміх падзей не адпраўляецца.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -567,6 +575,8 @@ Expected rating: 3+ / Everyone.
 > - Los archivos de Google Drive adjuntos a un evento se abren en la cuenta de Google del evento.
 > - En una ventana pequeña, el aviso de las estadísticas de uso ya no tapa el botón de inicio de sesión.
 > - Se ha actualizado la base de la app con correcciones para Windows, entre ellas un cierre inesperado poco frecuente al escribir con un editor de métodos de entrada (IME) y un bloqueo poco frecuente.
+> - Al hacer clic en una notificación de recordatorio, el calendario se abre en el día del evento, también con la ventana oculta en la bandeja del sistema. «Unirse» funciona como antes.
+> - Las estadísticas de uso anónimas cuentan algunas acciones más. No se envía nada de tus eventos.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -675,6 +685,8 @@ Expected rating: 3+ / Everyone.
 > - Les fichiers Google Drive joints à un événement s’ouvrent dans le compte Google de l’événement.
 > - Dans une petite fenêtre, l’avis sur les statistiques d’utilisation ne masque plus le bouton de connexion.
 > - La base de l’application est mise à jour, avec des correctifs pour Windows, dont un plantage rare lors de la saisie avec un éditeur de méthode d’entrée (IME) et un blocage rare.
+> - Un clic sur une notification de rappel ouvre l’agenda au jour de l’événement, même quand la fenêtre est réduite dans la zone de notification. « Rejoindre » fonctionne comme avant.
+> - Les statistiques d’utilisation anonymes comptent quelques actions de plus. Rien de vos événements n’est envoyé.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -783,6 +795,8 @@ Expected rating: 3+ / Everyone.
 > - Arquivos do Google Drive anexados a um evento abrem na conta do Google do evento.
 > - Em uma janela pequena, o aviso das estatísticas de uso não cobre mais o botão de login.
 > - A base do app foi atualizada com correções para o Windows, entre elas um fechamento inesperado raro ao digitar com um editor de método de entrada (IME) e um travamento raro.
+> - Um clique em uma notificação de lembrete abre a agenda no dia do evento, mesmo com a janela na bandeja do sistema. “Participar” funciona como antes.
+> - As estatísticas de uso anônimas contam mais algumas ações. Nada dos seus eventos é enviado.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -891,6 +905,8 @@ Expected rating: 3+ / Everyone.
 > - An einen Termin angehängte Google Drive-Dateien öffnen sich im Google-Konto des Termins.
 > - In einem kleinen Fenster verdeckt der Hinweis zur Nutzungsstatistik die Schaltfläche zum Anmelden nicht mehr.
 > - Die Grundlage der App ist aktualisiert, mit Korrekturen für Windows, darunter ein seltener Absturz beim Tippen mit einem Eingabemethoden-Editor (IME) und ein seltenes Einfrieren.
+> - Ein Klick auf eine Erinnerungsbenachrichtigung öffnet den Kalender am Tag des Termins, auch wenn das Fenster im Infobereich liegt. „Beitreten“ funktioniert wie bisher.
+> - Die anonyme Nutzungsstatistik zählt ein paar Aktionen mehr. Aus deinen Terminen selbst wird nichts gesendet.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -999,6 +1015,8 @@ Expected rating: 3+ / Everyone.
 > - 予定に添付された Google ドライブのファイルは、その予定の Google アカウントで開きます。
 > - ウィンドウが小さいときに、利用統計のお知らせがログインボタンを隠さなくなりました。
 > - アプリの基盤を更新し、Windows 向けの修正を取り込みました。IME で入力中にまれに起きるクラッシュと、まれに起きるフリーズも直っています。
+> - リマインダーの通知をクリックすると、ウィンドウがタスクトレイにあるときでも、その予定の日でカレンダーが開きます。「参加」はこれまでどおり使えます。
+> - 匿名の利用統計で、いくつかの操作も数えるようになりました。予定の内容は送信されません。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1107,6 +1125,8 @@ Expected rating: 3+ / Everyone.
 > - 活动中附加的 Google 云端硬盘文件会在该活动所属的 Google 账号中打开。
 > - 窗口较小时，使用统计的提示不再遮挡登录按钮。
 > - 更新了应用的底层框架，带来 Windows 方面的修复，包括用输入法打字时偶尔崩溃的问题，以及偶尔卡死的问题。
+> - 点击提醒通知会在活动当天打开日历，窗口隐藏在托盘中时也一样。“加入”照常使用。
+> - 匿名使用统计现在多统计几项操作。不会发送活动本身的任何内容。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1215,6 +1235,8 @@ Expected rating: 3+ / Everyone.
 > - इवेंट से जुड़ी Google Drive फ़ाइलें उसी Google खाते में खुलती हैं जिसका वह इवेंट है।
 > - छोटी विंडो में उपयोग के आँकड़ों की सूचना अब साइन इन बटन को नहीं ढकती।
 > - ऐप का आधार अपडेट हुआ है और उसके साथ Windows के लिए सुधार आए हैं, जैसे IME से टाइप करते समय कभी-कभार होने वाला क्रैश और कभी-कभार ऐप का अटक जाना।
+> - रिमाइंडर की सूचना पर क्लिक करने से कैलेंडर इवेंट वाले दिन पर खुलता है, तब भी जब विंडो ट्रे में छिपी हो। “जुड़ें” पहले की तरह काम करता है।
+> - अनाम उपयोग के आँकड़े अब कुछ और क्रियाएँ गिनते हैं। आपके इवेंट की कोई जानकारी नहीं भेजी जाती।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1323,6 +1345,8 @@ Expected rating: 3+ / Everyone.
 > - ملفات Google Drive المرفقة بحدث تُفتح في حساب Google الذي ينتمي إليه الحدث.
 > - في النافذة الصغيرة، لم يعد تنبيه إحصاءات الاستخدام يغطي زر تسجيل الدخول.
 > - تم تحديث أساس التطبيق، ومعه إصلاحات لنظام Windows، منها تعطّل نادر أثناء الكتابة بمحرر أسلوب الإدخال (IME) وتجمّد نادر.
+> - النقر على إشعار التذكير يفتح التقويم على يوم الحدث، حتى والنافذة مخفية في علبة النظام. ويعمل زر «انضمام» كما كان.
+> - أصبحت إحصاءات الاستخدام مجهولة الهوية تحسب بعض الإجراءات الإضافية. لا يُرسَل أي شيء من أحداثك.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1431,6 +1455,8 @@ Expected rating: 3+ / Everyone.
 > - ইভেন্টে যুক্ত Google Drive ফাইল সেই ইভেন্টের Google অ্যাকাউন্টে খোলে।
 > - ছোট উইন্ডোতে ব্যবহার-পরিসংখ্যানের নোটিশ আর সাইন ইন বোতাম ঢেকে দেয় না।
 > - অ্যাপের ভিত্তি আপডেট হয়েছে, সঙ্গে এসেছে Windows-এর জন্য সংশোধন: IME দিয়ে টাইপ করার সময় কদাচিৎ ক্র্যাশ আর কদাচিৎ আটকে যাওয়া ঠিক হয়েছে।
+> - রিমাইন্ডারের বিজ্ঞপ্তিতে ক্লিক করলে ক্যালেন্ডার ইভেন্টের দিনে খোলে, উইন্ডো ট্রেতে লুকানো থাকলেও। “যোগ দিন” আগের মতোই কাজ করে।
+> - বেনামি ব্যবহার-পরিসংখ্যান এখন আরও কয়েকটি কাজ গোনে। আপনার ইভেন্টের কোনো কিছুই পাঠানো হয় না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
