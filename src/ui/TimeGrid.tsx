@@ -34,7 +34,7 @@ import { $secondZone } from "../model/zones";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
 import { Bell, Repeat, Warning } from "./icons";
-import { useReducedMotion, useSprings } from "./useSprings";
+import { useReducedMotion, useSprings, type Offset } from "./useSprings";
 import s from "./TimeGrid.module.css";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -54,6 +54,29 @@ const ZoneHead = ({ zone, at }: { zone: string; at: Date }) => (
 
 /** mouse movement after which a click counts as a drag */
 const DRAG_THRESHOLD = 4;
+
+/** where a part of an event stands in its day column */
+const placeOf = (startMin: number, endMin: number, column: number, count: number) => ({
+  top: `${(startMin / MINUTES_IN_DAY) * 100}%`,
+  bottom: `${((MINUTES_IN_DAY - endMin) / MINUTES_IN_DAY) * 100}%`,
+  insetInlineStart: `${(column / count) * 100}%`,
+  insetInlineEnd: `${((count - column - 1) / count) * 100}%`,
+});
+
+/** the elements of a lifted or springing event: its tile and its travel stripe */
+const motionOf = (body: HTMLElement | null, key: string) =>
+  [...(body?.querySelectorAll<HTMLElement>("[data-motion-key]") ?? [])].filter((el) => el.dataset.motionKey === key);
+
+/** the offset a lifted event (read from the grid body) or a springing one is drawn at */
+const setOffset = (el: HTMLElement | null, { x, y }: Offset) => {
+  el?.style.setProperty("--drag-x", `${x}px`);
+  el?.style.setProperty("--drag-y", `${y}px`);
+};
+
+const centre = (el: Element | null | undefined) => {
+  const r = el?.getBoundingClientRect();
+  return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
 
 type Drag = {
   event: CalendarEvent;
@@ -89,18 +112,21 @@ export const TimeGrid = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const springs = useSprings();
+  const springs = useSprings((key, offset) => motionOf(bodyRef.current, key).forEach((el) => setOffset(el, offset)));
   const reducedMotion = useReducedMotion();
   const editable = new Set(writable.map((c) => c.id));
   const secondZone = useUnit($secondZone);
   const gutters = secondZone ? 2 : 1;
 
-  // while dragging, show the event in its new place
-  const shown = drag?.moved
+  /** a moved event lifts and follows the mouse; reduce motion keeps it in its slot */
+  const lifting = drag?.moved === true && drag.mode === "move" && !reducedMotion;
+  const landed = drag?.moved
     ? events.map((e) =>
         e.key === drag.event.key ? { ...e, ...shiftEvent(drag.event, drag.mode, drag.minutes, drag.days) } : e,
       )
     : events;
+  // a lifted event keeps its place and only its slot shows the new one; otherwise the event steps there itself
+  const shown = lifting ? events : landed;
 
   const startDrag = (event: CalendarEvent, mode: DragMode) => (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || !editable.has(event.calendarId)) return;
@@ -113,19 +139,10 @@ export const TimeGrid = () => {
   const dragRef = useRef(drag);
   dragRef.current = drag;
   const dragging = drag !== null;
-  /** a moved event lifts and follows the mouse; reduce motion keeps it in its slot */
-  const lifting = drag?.moved === true && drag.mode === "move" && !reducedMotion;
   const { release, stop } = springs;
   useEffect(() => {
     if (!dragging) return;
     const body = bodyRef.current;
-    // what the 15-minute step leaves between the mouse and the slot; the lifted event reads it from the body
-    const lift = { x: 0, y: 0 };
-    const setLift = (x: number, y: number) => {
-      Object.assign(lift, { x, y });
-      body?.style.setProperty("--drag-x", `${x}px`);
-      body?.style.setProperty("--drag-y", `${y}px`);
-    };
     const onMove = (e: globalThis.PointerEvent) => {
       const d = dragRef.current;
       if (!d || !body) return;
@@ -139,9 +156,8 @@ export const TimeGrid = () => {
       const direction = isRtl() ? -1 : 1;
       const dayShift = d.mode === "move" ? Math.round((direction * dx) / columnWidth) : 0;
       if (moved && !d.moved) stop(d.event.key);
-      if (moved && d.mode === "move" && !reducedMotion) {
-        setLift(dx - dayShift * columnWidth * direction, dy - (minutes / MINUTES_IN_DAY) * rect.height);
-      }
+      // the lifted event reads how far the mouse went from the body
+      if (moved && d.mode === "move" && !reducedMotion) setOffset(body, { x: dx, y: dy });
       if (moved !== d.moved || minutes !== d.minutes || dayShift !== d.days) {
         setDrag({ ...d, moved, minutes, days: dayShift });
       }
@@ -154,7 +170,9 @@ export const TimeGrid = () => {
         openEvent(d.event);
         return;
       }
-      if (d.mode === "move" && !reducedMotion) release(d.event.key, lift.x, lift.y);
+      const from = centre(motionOf(body, d.event.key).find((el) => el instanceof HTMLButtonElement));
+      const to = centre(body?.querySelector("[data-drag-slot]"));
+      if (d.mode === "move" && !reducedMotion && from && to) release(d.event.key, from.x - to.x, from.y - to.y);
       if (d.minutes === 0 && d.days === 0) return;
       move({ event: d.event, ...shiftEvent(d.event, d.mode, d.minutes, d.days) });
     };
@@ -329,39 +347,35 @@ export const TimeGrid = () => {
                     {formatTime(addMinutes(startOfDay(day), taskDrop.minutes + TASK_EVENT_MINUTES))}
                   </div>
                 )}
+                {lifting &&
+                  layoutDay(landed, day)
+                    .filter(({ event }) => event.key === drag.event.key)
+                    .map(({ event, startMin, endMin, column, columns: count }) => (
+                      <div
+                        key={`${event.key}-slot`}
+                        className={cx(s.slot, endMin - startMin < SHORT_MINUTES && s.short)}
+                        style={{ ...eventStyle(calendars.get(event.calendarId), event), ...placeOf(startMin, endMin, column, count) }}
+                        data-drag-slot=""
+                        aria-hidden
+                      />
+                    ))}
                 {layoutDay(shown, day).map(({ event, startMin, endMin, column, columns: count }) => {
                   const short = endMin - startMin < SHORT_MINUTES;
                   const medium = !short && endMin - startMin < HOUR_MINUTES;
                   const canDrag = editable.has(event.calendarId);
                   const isDragged = drag?.moved && drag.event.key === event.key;
                   const lifted = isDragged && lifting;
-                  const settle = springs.offsets.get(event.key);
+                  const settle = springs.settling.has(event.key) ? springs.offset(event.key) : undefined;
                   const motion = settle && ({ "--drag-x": `${settle.x}px`, "--drag-y": `${settle.y}px` } as CSSProperties);
                   const motionClass = cx(lifted && s.lifted, settle && s.settling);
+                  const motionKey = lifted || settle ? event.key : undefined;
                   const clash = conflicts.get(event.key);
                   const clashText = clash ? t.accounts.conflict(clash.map((c) => c.title).join(", ")) : "";
-                  const sides = {
-                    insetInlineStart: `${(column / count) * 100}%`,
-                    insetInlineEnd: `${((count - column - 1) / count) * 100}%`,
-                  };
+                  const place = placeOf(startMin, endMin, column, count);
                   // travel to the event: a hatched stripe above it, within this day
                   const travelStart = event.travelMinutes && !isAllDayLike(event) ? Math.max(0, startMin - event.travelMinutes) : startMin;
                   const travelText = event.travelMinutes ? t.editor.travelLine(travelSpan(event.travelMinutes)) : "";
-                  const place = {
-                    top: `${(startMin / MINUTES_IN_DAY) * 100}%`,
-                    bottom: `${((MINUTES_IN_DAY - endMin) / MINUTES_IN_DAY) * 100}%`,
-                    ...sides,
-                  };
                   return [
-                    lifted && (
-                      <div
-                        key={`${event.key}-slot`}
-                        className={s.slot}
-                        style={{ ...eventStyle(calendars.get(event.calendarId), event), ...place }}
-                        data-drag-slot=""
-                        aria-hidden
-                      />
-                    ),
                     travelStart < startMin && (
                       <div
                         key={`${event.key}-travel`}
@@ -370,9 +384,11 @@ export const TimeGrid = () => {
                           ...eventStyle(calendars.get(event.calendarId), event),
                           top: `${(travelStart / MINUTES_IN_DAY) * 100}%`,
                           height: `${((startMin - travelStart) / MINUTES_IN_DAY) * 100}%`,
-                          ...sides,
+                          insetInlineStart: place.insetInlineStart,
+                          insetInlineEnd: place.insetInlineEnd,
                           ...motion,
                         }}
+                        data-motion-key={motionKey}
                         title={travelText}
                       >
                         {startMin - travelStart >= 20 && <span>{t.editor.onTheWay}</span>}
@@ -396,6 +412,7 @@ export const TimeGrid = () => {
                       // a mouse click on our own event is handled by dragging; here — keyboard and other people's calendars
                       onClick={(e) => (e.detail === 0 || !canDrag) && openEvent(event)}
                       data-event-key={event.key}
+                      data-motion-key={motionKey}
                       title={`${formatTime(event.start)}–${formatTime(event.end)} ${event.title}${clash ? `\n${clashText}` : ""}`}
                     >
                       <span className={s.eventTitle}>

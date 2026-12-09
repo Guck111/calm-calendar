@@ -1,33 +1,45 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { springFrom, stepSpring, type Spring } from "../shared/lib/spring";
 
 export type Offset = { x: number; y: number };
 
-/** springs of dropped events by event key, stepped once a frame while any is moving */
-const createSprings = (changed: (offsets: ReadonlyMap<string, Offset>) => void) => {
+type Painter = (key: string, offset: Offset) => void;
+
+/** springs of dropped events by event key, stepped once a frame while any is moving;
+    each frame is painted straight onto the page, the grid hears only when a spring starts or ends */
+const createSprings = (changed: (keys: ReadonlySet<string>) => void, paint: Painter) => {
   const springs = new Map<string, Spring>();
   let frame = 0;
   let last = 0;
-  const publish = () => changed(new Map([...springs].map(([key, { x, y }]) => [key, { x, y }])));
+  const publish = () => changed(new Set(springs.keys()));
   const tick = (now: number) => {
     const seconds = (now - last) / 1000;
     last = now;
+    const count = springs.size;
     for (const [key, spring] of springs) {
       const next = stepSpring(spring, seconds);
-      if (next) springs.set(key, next);
-      else springs.delete(key);
+      if (next) {
+        springs.set(key, next);
+        paint(key, { x: next.x, y: next.y });
+      } else springs.delete(key);
     }
     frame = springs.size ? requestAnimationFrame(tick) : 0;
-    publish();
+    if (springs.size !== count) publish();
   };
   return {
+    offset: (key: string): Offset | undefined => {
+      const spring = springs.get(key);
+      return spring && { x: spring.x, y: spring.y };
+    },
     release: (key: string, x: number, y: number) => {
+      const fresh = !springs.has(key);
       springs.set(key, springFrom(x, y));
+      paint(key, { x, y });
       if (!frame) {
         last = performance.now();
         frame = requestAnimationFrame(tick);
       }
-      publish();
+      if (fresh) publish();
     },
     stop: (key: string) => {
       if (springs.delete(key)) publish();
@@ -39,11 +51,16 @@ const createSprings = (changed: (offsets: ReadonlyMap<string, Offset>) => void) 
   };
 };
 
-export const useSprings = () => {
-  const [offsets, setOffsets] = useState<ReadonlyMap<string, Offset>>(() => new Map());
-  const [springs] = useState(() => createSprings(setOffsets));
+/** `paint` puts a springing event's offset on the page; `offset` gives the current one for a render */
+export const useSprings = (paint: Painter) => {
+  const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set());
+  const painter = useRef(paint);
+  useEffect(() => {
+    painter.current = paint;
+  });
+  const [springs] = useState(() => createSprings(setSettling, (key, offset) => painter.current(key, offset)));
   useEffect(() => springs.dispose, [springs]);
-  return { offsets, release: springs.release, stop: springs.stop };
+  return { settling, offset: springs.offset, release: springs.release, stop: springs.stop };
 };
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";

@@ -46,7 +46,7 @@ describe("spring back to the slot", () => {
     expect(stepSpring({ x: 0.2, y: 0.2, vx: -7, vy: 1 }, 0)).not.toBeNull();
   });
 
-  it("swings past the slot once and comes to rest within a second", () => {
+  it("swings past the slot and comes to rest within a second", () => {
     const path = settle(springFrom(120, -80));
     expect(path.length * FRAME).toBeLessThan(1);
     expect(Math.min(...path.map((s) => s.x))).toBeLessThan(-1);

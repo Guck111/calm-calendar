@@ -628,16 +628,25 @@
   opacity: 0.95;
 }
 
-/* a moved event is lifted off the grid and follows the mouse; --drag-x and --drag-y are what the
-   15-minute step leaves between the mouse and the slot, set on the grid body while dragging */
+/* a moved event is lifted off the grid and follows the mouse from its own place; --drag-x and
+   --drag-y are how far the mouse went, set on the grid body while dragging */
 .lifted,
 .event.lifted:hover,
 .event.lifted:active {
   transform: translate(var(--drag-x, 0px), var(--drag-y, 0px)) scale(var(--drag-scale)) rotate(var(--drag-tilt));
-  margin-block-end: 1px;
-  min-height: 20px;
   transition: none;
   z-index: 6;
+}
+
+/* the tile does not grow by the hover lift while it is carried or springs */
+.event.lifted,
+.event.lifted:hover,
+.event.lifted:active,
+.event.settling,
+.event.settling:hover,
+.event.settling:active {
+  margin-block-end: 1px;
+  min-height: 20px;
 }
 
 .event.lifted,
@@ -656,15 +665,14 @@
 .event.settling:hover,
 .event.settling:active {
   transform: translate(var(--drag-x), var(--drag-y));
-  margin-block-end: 1px;
-  min-height: 20px;
   transition: box-shadow 0.3s ease;
   z-index: 5;
 }
 
-/* where the lifted event will land */
+/* where the lifted event will land, as tall as the tile will be */
 .slot {
   position: absolute;
+  min-height: 20px;
   margin-inline: var(--event-inset);
   margin-block: 1px;
   border: 1.5px dashed color-mix(in srgb, var(--c) var(--drag-slot-border), transparent);
@@ -675,6 +683,10 @@
     inset 0 0 18px color-mix(in srgb, var(--c) var(--drag-slot-inner-glow), transparent);
   pointer-events: none;
   z-index: 1;
+}
+
+.slot.short {
+  border-radius: min(var(--event-radius), 9px);
 }
 
 /* bottom edge: resize the event */
