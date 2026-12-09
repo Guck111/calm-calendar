@@ -11,7 +11,8 @@ import "./styles/global.css";
 import "./styles/styles.css";
 import { initGlass } from "./shared/lib/glass";
 import { applyTheme, followTheme, readTheme } from "./shared/lib/theme";
-import { applyAppearance, followAppearance, readAppearance } from "./shared/lib/appearance";
+import { applyAppearance, followAppearance, startingAppearance } from "./shared/lib/appearance";
+import { readFirstRun } from "./shared/api/install";
 import { followLang, syncLangToRust } from "./shared/i18n";
 import { catchUnhandled } from "./shared/lib/log";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
@@ -44,7 +45,7 @@ catchUnhandled();
 // apply theme, style and fonts before the first render to avoid flicker
 applyTheme(readTheme());
 followTheme();
-applyAppearance(readAppearance());
+applyAppearance(await startingAppearance(readFirstRun));
 followAppearance();
 initGlass();
 // language changed in another window — reload; the main window tells Rust the language (tray menu)

@@ -278,7 +278,9 @@ export const bn: Dict = {
     theme: "থিম",
     themes: { system: "সিস্টেমের মতো", light: "হালকা", dark: "গাঢ়" },
     style: "স্টাইল",
-    styles: { classic: "ক্লাসিক", paper: "কাগজ", obsidian: "অবসিডিয়ান", showcase: "শোকেস", mono: "মনোক্রোম" },
+    styles: { calm: "Calm", classic: "ক্লাসিক", paper: "কাগজ", obsidian: "অবসিডিয়ান", showcase: "শোকেস", mono: "মনোক্রোম" },
+    palette: "প্যালেট",
+    palettes: { yellow: "হলুদ", scarlet: "লাল", violet: "বেগুনি" },
     displayFont: "শিরোনাম ও সংখ্যার ফন্ট",
     textFont: "লেখার ফন্ট",
     fontAuto: (font: string) => `স্টাইল অনুযায়ী (${font})`,
@@ -422,6 +424,11 @@ export const bn: Dict = {
     text: "Microsoft Store-এ রেটিং অন্যদের অ্যাপটি খুঁজে পেতে সাহায্য করে। এতে কয়েক সেকেন্ড লাগে।",
     rate: "Store-এ রেটিং দিন",
     later: "এখন নয়",
+  },
+  calmHint: {
+    title: "নতুন স্টাইল: Calm",
+    text: (section: string) => `নরম আলো আর তিনটি প্যালেট: হলুদ, লাল আর বেগুনি। আপনার স্টাইল আগের মতোই আছে। Calm ব্যবহার করে দেখতে সেটিংস (${section}) খুলুন।`,
+    open: "সেটিংস খুলুন",
   },
   shortcuts: {
     title: "কিবোর্ড শর্টকাট",

@@ -302,7 +302,9 @@ export const be: Dict = {
     theme: "Тэма",
     themes: { system: "Як у сістэме", light: "Светлая", dark: "Цёмная" },
     style: "Стыль",
-    styles: { classic: "Класіка", paper: "Папера", obsidian: "Абсідыян", showcase: "Вітрына", mono: "Манахром" },
+    styles: { calm: "Calm", classic: "Класіка", paper: "Папера", obsidian: "Абсідыян", showcase: "Вітрына", mono: "Манахром" },
+    palette: "Палітра",
+    palettes: { yellow: "Жоўтая", scarlet: "Пунсовая", violet: "Фіялетавая" },
     displayFont: "Шрыфт загалоўкаў і лічбаў",
     textFont: "Шрыфт тэксту",
     fontAuto: (font: string) => `Як у стылі (${font})`,
@@ -446,6 +448,11 @@ export const be: Dict = {
     text: "Ацэнка ў Microsoft Store дапамагае іншым знайсці праграму. Гэта зойме некалькі секунд.",
     rate: "Ацаніць у Store",
     later: "Не цяпер",
+  },
+  calmHint: {
+    title: "Новы стыль: Calm",
+    text: (section: string) => `Мяккае святло і тры палітры: жоўтая, пунсовая і фіялетавая. Стыль застаўся ранейшым, а паспрабаваць Calm можна ў наладах (${section}).`,
+    open: "Адкрыць налады",
   },
   shortcuts: {
     title: "Спалучэнні клавіш",

@@ -269,7 +269,9 @@ export const ja: Dict = {
     theme: "テーマ",
     themes: { system: "システム", light: "ライト", dark: "ダーク" },
     style: "スタイル",
-    styles: { classic: "クラシック", paper: "ペーパー", obsidian: "オブシディアン", showcase: "ショーケース", mono: "モノクロ" },
+    styles: { calm: "Calm", classic: "クラシック", paper: "ペーパー", obsidian: "オブシディアン", showcase: "ショーケース", mono: "モノクロ" },
+    palette: "パレット",
+    palettes: { yellow: "イエロー", scarlet: "スカーレット", violet: "バイオレット" },
     displayFont: "見出しと数字のフォント",
     textFont: "本文のフォント",
     fontAuto: (font: string) => `スタイルの既定（${font}）`,
@@ -413,6 +415,11 @@ export const ja: Dict = {
     text: "Microsoft Store での評価は、ほかの人がこのアプリを見つける助けになります。数秒で終わります。",
     rate: "Store で評価する",
     later: "今はしない",
+  },
+  calmHint: {
+    title: "新しいスタイル Calm",
+    text: (section: string) => `やわらかな光と、イエロー、スカーレット、バイオレットの三つのパレット。今のスタイルはそのままです。Calm は設定（${section}）で試せます。`,
+    open: "設定を開く",
   },
   shortcuts: {
     title: "キーボードショートカット",

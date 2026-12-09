@@ -309,7 +309,9 @@ export const ru = {
     theme: "Тема",
     themes: { system: "Как в системе", light: "Светлая", dark: "Тёмная" },
     style: "Стиль",
-    styles: { classic: "Классика", paper: "Бумага", obsidian: "Обсидиан", showcase: "Витрина", mono: "Монохром" },
+    styles: { calm: "Calm", classic: "Классика", paper: "Бумага", obsidian: "Обсидиан", showcase: "Витрина", mono: "Монохром" },
+    palette: "Палитра",
+    palettes: { yellow: "Жёлтая", scarlet: "Алая", violet: "Фиолетовая" },
     displayFont: "Шрифт заголовков и цифр",
     textFont: "Шрифт текста",
     fontAuto: (font: string) => `Как в стиле (${font})`,
@@ -453,6 +455,11 @@ export const ru = {
     text: "Оценка в Microsoft Store помогает другим найти приложение. Это займёт несколько секунд.",
     rate: "Оценить в Store",
     later: "Не сейчас",
+  },
+  calmHint: {
+    title: "Новый стиль: Calm",
+    text: (section: string) => `Мягкий свет и три палитры: жёлтая, алая и фиолетовая. Стиль остался прежним, а попробовать Calm можно в настройках (${section}).`,
+    open: "Открыть настройки",
   },
   shortcuts: {
     title: "Сочетания клавиш",

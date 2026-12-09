@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Calendar, CalendarEvent } from "../api/types";
-import { FONTS, FONT_NAMES, followAppearance, parseAppearance, readAppearance, saveAppearance } from "./appearance";
+import { FONTS, FONT_NAMES, followAppearance, hasStoredAppearance, parseAppearance, readAppearance, saveAppearance, startingAppearance } from "./appearance";
 import { EVENT_COLORS, eventColor, isColorId } from "./colors";
 import { findConflicts } from "./conflicts";
 import { catchUnhandled, describeError, logInfo, logWarn, openLogsFolder } from "./log";
@@ -163,13 +163,16 @@ describe("appearance setting", () => {
   });
 
   it("'auto' is a font choice, a font too wide for text is not", () => {
-    expect(parseAppearance({ style: "paper", display: "auto", text: "unbounded" })).toEqual({ style: "paper", display: "auto", text: "auto" });
+    expect(parseAppearance({ style: "paper", display: "auto", text: "unbounded" })).toEqual({ style: "paper", accent: "yellow", display: "auto", text: "auto" });
   });
 
   it("is saved, read back and applied", () => {
-    saveAppearance({ style: "obsidian", display: "inter", text: "auto" });
-    expect(readAppearance()).toEqual({ style: "obsidian", display: "inter", text: "auto" });
+    expect(hasStoredAppearance()).toBe(false);
+    saveAppearance({ style: "obsidian", accent: "violet", display: "inter", text: "auto" });
+    expect(hasStoredAppearance()).toBe(true);
+    expect(readAppearance()).toEqual({ style: "obsidian", accent: "violet", display: "inter", text: "auto" });
     expect(html.dataset.style).toBe("obsidian");
+    expect(html.dataset.accent).toBe("violet");
   });
 
   it("follows a change from another window until stopped, ignoring other keys and broken values", () => {
@@ -181,7 +184,7 @@ describe("appearance setting", () => {
     changed?.({ key: "calm.appearance", newValue: "{broken" });
     expect(onChange).not.toHaveBeenCalled();
     changed?.({ key: "calm.appearance", newValue: JSON.stringify({ style: "paper" }) });
-    expect(onChange).toHaveBeenCalledWith({ style: "paper", display: "auto", text: "auto" });
+    expect(onChange).toHaveBeenCalledWith({ style: "paper", accent: "yellow", display: "auto", text: "auto" });
     expect(html.dataset.style).toBe("paper");
     stop();
     expect(listeners.has("storage")).toBe(false);
@@ -191,5 +194,22 @@ describe("appearance setting", () => {
     followAppearance();
     listeners.get("storage")?.({ key: "calm.appearance", newValue: JSON.stringify({ style: "mono" }) });
     expect(html.dataset.style).toBe("mono");
+  });
+
+  it("a window starting before any style is kept draws Calm only for a new install, Classic for an update", async () => {
+    expect(await startingAppearance(async () => true)).toEqual({ style: "calm", accent: "yellow", display: "auto", text: "auto" });
+    expect(await startingAppearance(async () => false)).toEqual({ style: "classic", accent: "yellow", display: "auto", text: "auto" });
+    expect(hasStoredAppearance()).toBe(false);
+  });
+
+  it("a window starting when the app cannot tell a new install stays on Classic", async () => {
+    expect((await startingAppearance(() => Promise.reject(new Error("no answer")))).style).toBe("classic");
+  });
+
+  it("a window starting with a kept style draws it without asking the app", async () => {
+    saveAppearance({ style: "paper", accent: "violet", display: "auto", text: "auto" });
+    const firstRun = vi.fn(async () => true);
+    expect(await startingAppearance(firstRun)).toEqual({ style: "paper", accent: "violet", display: "auto", text: "auto" });
+    expect(firstRun).not.toHaveBeenCalled();
   });
 });

@@ -277,7 +277,9 @@ export const hi: Dict = {
     theme: "थीम",
     themes: { system: "सिस्टम जैसी", light: "हल्की", dark: "गहरी" },
     style: "शैली",
-    styles: { classic: "क्लासिक", paper: "कागज़", obsidian: "ऑब्सीडियन", showcase: "शोकेस", mono: "मोनोक्रोम" },
+    styles: { calm: "Calm", classic: "क्लासिक", paper: "कागज़", obsidian: "ऑब्सीडियन", showcase: "शोकेस", mono: "मोनोक्रोम" },
+    palette: "पैलेट",
+    palettes: { yellow: "पीला", scarlet: "लाल", violet: "बैंगनी" },
     displayFont: "शीर्षक और अंकों का फ़ॉन्ट",
     textFont: "टेक्स्ट का फ़ॉन्ट",
     fontAuto: (font: string) => `शैली के अनुसार (${font})`,
@@ -421,6 +423,11 @@ export const hi: Dict = {
     text: "Microsoft Store में रेटिंग से दूसरों को यह ऐप ढूँढने में मदद मिलती है। इसमें कुछ ही सेकंड लगते हैं।",
     rate: "Store में रेटिंग दें",
     later: "अभी नहीं",
+  },
+  calmHint: {
+    title: "नई शैली: Calm",
+    text: (section: string) => `हल्की रोशनी और तीन पैलेट: पीला, लाल और बैंगनी। आपकी शैली पहले जैसी ही है। Calm आज़माने के लिए सेटिंग (${section}) खोलें।`,
+    open: "सेटिंग खोलें",
   },
   shortcuts: {
     title: "कीबोर्ड शॉर्टकट",

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   tauri: true,
   glassSupported: true,
   broadcast: vi.fn(),
+  heard: new Map<string, (payload: unknown) => void>(),
   openExternal: vi.fn(async (_href: string) => {}),
   openLogsFolder: vi.fn(async () => {}),
   downloadFeed: vi.fn(async (_url: string): Promise<{ name?: string }> => ({ name: "Matches" })),
@@ -57,6 +58,10 @@ vi.mock("../shared/api/bus", async (real) => ({
     return mocks.tauri;
   },
   broadcast: mocks.broadcast,
+  subscribe: (name: string, handler: (payload: unknown) => void) => {
+    mocks.heard.set(name, handler);
+    return () => mocks.heard.delete(name);
+  },
 }));
 vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track, setUsageStats: mocks.setUsageStats }));
@@ -135,6 +140,15 @@ describe("settings window", () => {
     expect(tab("Reminders").getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("tabpanel").id).toBe("settings-panel-reminders");
     expect(within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }).textContent).toBe("Reminders");
+  });
+
+  it("turns to Appearance when another window asks, and ignores an unknown section", async () => {
+    await show();
+    open("Calendar");
+    act(() => mocks.heard.get("settings-section")?.("nowhere"));
+    expect(tab("Calendar").getAttribute("aria-selected")).toBe("true");
+    act(() => mocks.heard.get("settings-section")?.("look"));
+    expect(tab("Appearance").getAttribute("aria-selected")).toBe("true");
   });
 
   it("arrows move along the sections and wrap around, focus follows; other keys do nothing", async () => {
@@ -220,6 +234,36 @@ describe("Appearance", () => {
     fireEvent.change(display, { target: { value: "geist" } });
     expect(JSON.parse(localStorage.getItem("calm.appearance") ?? "{}")).toMatchObject({ style: "paper", text: "manrope", display: "geist" });
     expect(display.style.fontFamily).toContain("Geist");
+  });
+
+  it("Calm comes first and is chosen when nothing is stored", async () => {
+    await show();
+    const styles = within(screen.getByRole("radiogroup", { name: "Style" })).getAllByRole("radio");
+    expect(styles.map((r) => r.textContent?.replace("Aa", ""))).toEqual(["Calm", "Classic", "Paper", "Obsidian", "Showcase", "Monochrome"]);
+    expect(styles[0].getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("Calm has three palettes: one is picked, applied and remembered; other styles have none", async () => {
+    await show();
+    const palettes = () => screen.getByRole("radiogroup", { name: "Palette" });
+    const swatch = (name: string) => within(palettes()).getByRole("radio", { name });
+    expect(within(palettes()).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual(["Yellow", "Scarlet", "Violet"]);
+    expect(swatch("Yellow").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(swatch("Violet"));
+    expect(swatch("Violet").getAttribute("aria-checked")).toBe("true");
+    expect(swatch("Yellow").getAttribute("aria-checked")).toBe("false");
+    expect(swatch("Violet").className).toContain("swatchActive");
+    expect(swatch("Yellow").className).not.toContain("swatchActive");
+    expect(document.documentElement.dataset.accent).toBe("violet");
+    expect(JSON.parse(localStorage.getItem("calm.appearance") ?? "{}")).toMatchObject({ style: "calm", accent: "violet" });
+    // each swatch shows its own palette
+    expect(within(palettes()).getAllByRole("radio").map((r) => r.querySelector("[data-accent-preview]")?.getAttribute("data-accent-preview"))).toEqual([
+      "yellow",
+      "scarlet",
+      "violet",
+    ]);
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Style" })).getByRole("radio", { name: /Paper/ }));
+    expect(screen.queryByRole("radiogroup", { name: "Palette" })).toBeNull();
   });
 
   it("usage statistics count a change of style once, not a font or the same style again", async () => {
@@ -750,8 +794,8 @@ describe("settings in detail", () => {
   it("each font is shown in itself; the style default in the style's font", async () => {
     await show();
     const display = screen.getByRole("combobox", { name: "Heading and number font" }) as HTMLSelectElement;
-    expect(display.style.fontFamily).toContain("Segoe");
-    expect(display.options[0].style.fontFamily).toContain("Segoe");
+    expect(display.style.fontFamily).toContain("Jost");
+    expect(display.options[0].style.fontFamily).toContain("Jost");
     const inter = [...display.options].find((o) => o.value === "inter") as HTMLOptionElement;
     expect(inter.style.fontFamily).toContain("Inter");
   });

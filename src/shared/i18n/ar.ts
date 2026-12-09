@@ -299,7 +299,9 @@ export const ar: Dict = {
     theme: "السمة",
     themes: { system: "حسب النظام", light: "فاتحة", dark: "داكنة" },
     style: "النمط",
-    styles: { classic: "كلاسيكي", paper: "ورق", obsidian: "أوبسيديان", showcase: "واجهة عرض", mono: "أحادي اللون" },
+    styles: { calm: "Calm", classic: "كلاسيكي", paper: "ورق", obsidian: "أوبسيديان", showcase: "واجهة عرض", mono: "أحادي اللون" },
+    palette: "لوحة الألوان",
+    palettes: { yellow: "أصفر", scarlet: "قرمزي", violet: "بنفسجي" },
     displayFont: "خط العناوين والأرقام",
     textFont: "خط النص",
     fontAuto: (font: string) => `حسب النمط (${font})`,
@@ -441,6 +443,11 @@ export const ar: Dict = {
     text: "تقييمك في Microsoft Store يساعد الآخرين في العثور على التطبيق. يستغرق ذلك بضع ثوانٍ.",
     rate: "تقييم في Store",
     later: "ليس الآن",
+  },
+  calmHint: {
+    title: "نمط جديد: Calm",
+    text: (section: string) => `ضوء هادئ وثلاث لوحات ألوان: الأصفر والقرمزي والبنفسجي. يبقى نمطك كما هو، ويمكنك تجربة Calm من الإعدادات (${section}).`,
+    open: "فتح الإعدادات",
   },
   shortcuts: {
     title: "اختصارات لوحة المفاتيح",
