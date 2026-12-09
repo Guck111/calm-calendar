@@ -521,14 +521,18 @@ describe("tiles, the dimmed past and the lamp", () => {
 
   it("the now line crosses the week at the current minute, bright over today; the hours column shows the time", async () => {
     const { container } = await show();
-    const lamp = container.querySelector<HTMLElement>("[class*=lamp]") as HTMLElement;
-    expect(lamp.querySelector("[class*=nowLine]")).not.toBeNull();
-    expect(lamp.querySelector("[class*=nowHalo]")).not.toBeNull();
-    expect(lamp.getAttribute("aria-hidden")).toBe("true");
-    expect(lamp.style.getPropertyValue("--now-top")).toBe(pct(12 * 60));
-    expect(lamp.style.getPropertyValue("--today-from")).toBe(`${(3 / 7) * 100}%`);
-    expect(lamp.style.getPropertyValue("--today-to")).toBe(`${(4 / 7) * 100}%`);
-    expect(lamp.style.insetInlineStart).toBe("56px");
+    // the faint line lies under the events, the halo over them: two layers
+    const [under, over] = container.querySelectorAll<HTMLElement>("[class*=lamp]");
+    expect([under.querySelector("[class*=nowLine]"), under.querySelector("[class*=nowHalo]")]).toEqual([expect.anything(), null]);
+    expect([over.querySelector("[class*=nowLine]"), over.querySelector("[class*=nowHalo]")]).toEqual([null, expect.anything()]);
+    expect(over.className).toContain("lampGlow");
+    for (const lamp of [under, over]) {
+      expect(lamp.getAttribute("aria-hidden")).toBe("true");
+      expect(lamp.style.getPropertyValue("--now-top")).toBe(pct(12 * 60));
+      expect(lamp.style.getPropertyValue("--today-from")).toBe(`${(3 / 7) * 100}%`);
+      expect(lamp.style.getPropertyValue("--today-to")).toBe(`${(4 / 7) * 100}%`);
+      expect(lamp.style.insetInlineStart).toBe("56px");
+    }
     const badge = container.querySelector<HTMLElement>("[class*=nowBadge]") as HTMLElement;
     expect(badge.textContent).toBe(formatTime(NOW));
     expect(badge.style.top).toBe(pct(12 * 60));

@@ -181,6 +181,12 @@ export const TimeGrid = () => {
   const nowTop = `${(minutesOfDay(now) / MINUTES_IN_DAY) * 100}%`;
   /** how much of a day is behind: a past day whole, today up to now, a later day nothing */
   const pastShare = (day: Date) => (day < today ? "100%" : isSameDay(day, today) ? nowTop : null);
+  const lampStyle = {
+    insetInlineStart: GUTTER * gutters,
+    "--now-top": nowTop,
+    "--today-from": `${(todayIndex / days.length) * 100}%`,
+    "--today-to": `${((todayIndex + 1) / days.length) * 100}%`,
+  } as CSSProperties;
 
   return (
     <div className={cx(s.wrap, view === "day" && s.single)}>
@@ -267,21 +273,14 @@ export const TimeGrid = () => {
             )}
           </div>
           {showsToday && (
-            <div
-              className={s.lamp}
-              style={
-                {
-                  insetInlineStart: GUTTER * gutters,
-                  "--now-top": nowTop,
-                  "--today-from": `${(todayIndex / days.length) * 100}%`,
-                  "--today-to": `${((todayIndex + 1) / days.length) * 100}%`,
-                } as CSSProperties
-              }
-              aria-hidden
-            >
-              <div className={s.nowLine} />
-              <div className={s.nowHalo} />
-            </div>
+            <>
+              <div className={s.lamp} style={lampStyle} aria-hidden>
+                <div className={s.nowLine} />
+              </div>
+              <div className={cx(s.lamp, s.lampGlow)} style={lampStyle} aria-hidden>
+                <div className={s.nowHalo} />
+              </div>
+            </>
           )}
           {days.map((day) => {
             const isToday = isSameDay(day, today);
