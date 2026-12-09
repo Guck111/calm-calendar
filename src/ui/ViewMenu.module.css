@@ -12,7 +12,7 @@
   padding-block: 0;
   padding-inline: 12px 8px;
   border: 0;
-  border-radius: var(--seg-radius);
+  border-radius: var(--tab-radius);
   background: var(--seg-bg);
   box-shadow: var(--seg-ring);
   color: var(--text);

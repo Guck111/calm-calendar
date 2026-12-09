@@ -186,6 +186,8 @@
   --control-radius: var(--radius-sm);
   --seg-radius: 8px;
   --seg-item-radius: 6px;
+  --tab-radius: var(--seg-radius);
+  --tab-item-radius: var(--seg-item-radius);
   --seg-active-bg: var(--surface);
   --seg-active-fg: var(--text);
   --create-radius: 20px;
@@ -288,6 +290,9 @@
   --bar-height: 56px;
   --bar-pad-inline: 16px;
   --bar-gap: 8px;
+  --nav-gap: 0px;
+  --today-nav-gap: 8px;
+  --title-gap: 14px;
   --title-weight: var(--display-weight);
   --title-size-narrow: calc(var(--title-size) - 2px);
   --title-sub-size: 13px;

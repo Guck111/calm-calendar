@@ -34,8 +34,8 @@
 
 .nav {
   display: flex;
-  gap: var(--nav-gap, 0px);
-  margin-inline-start: calc(var(--today-nav-gap, var(--bar-gap)) - var(--bar-gap));
+  gap: var(--nav-gap);
+  margin-inline-start: calc(var(--today-nav-gap) - var(--bar-gap));
 }
 
 /* icon buttons don't shrink: when space runs out, search gives way first, then the title */
@@ -46,7 +46,7 @@
 
 .title {
   margin: 0;
-  margin-inline-start: calc(var(--title-gap, var(--bar-gap) + 6px) - var(--bar-gap));
+  margin-inline-start: calc(var(--title-gap) - var(--bar-gap));
   font-family: var(--font-display);
   font-size: var(--title-size);
   font-weight: var(--title-weight);
@@ -77,7 +77,7 @@
   display: flex;
   gap: var(--seg-gap);
   padding: 3px;
-  border-radius: var(--seg-radius);
+  border-radius: var(--tab-radius);
   background: var(--seg-bg);
   box-shadow: var(--seg-ring);
 }
@@ -87,7 +87,7 @@
   background: transparent;
   height: var(--seg-item-height);
   padding: var(--seg-item-pad);
-  border-radius: var(--seg-item-radius);
+  border-radius: var(--tab-item-radius);
   color: var(--seg-fg);
   font-size: var(--button-size);
   font-weight: var(--seg-weight);
@@ -125,6 +125,8 @@
 @container main (max-width: 1160px) {
   .bar {
     --bar-gap: 4px;
+    --today-nav-gap: 4px;
+    --title-gap: 10px;
     padding-inline: 10px;
   }
 

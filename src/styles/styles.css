@@ -860,7 +860,7 @@
   --today-nav-gap: 4px;
   --title-gap: 16px;
   --title-size: 28px;
-  --title-size-narrow: 16px;
+  --title-size-narrow: clamp(12px, 6cqi - 33.5px, 28px);
   --title-weight: 200;
   --title-sub-size: 12px;
   --title-sub-weight: 300;
@@ -874,8 +874,8 @@
   --icon-hover-fg: var(--calm-hi);
   --seg-bg: var(--field-bg);
   --seg-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 7%, transparent);
-  --seg-radius: 13px;
-  --seg-item-radius: 10px;
+  --tab-radius: 13px;
+  --tab-item-radius: 10px;
   --seg-gap: 2px;
   --seg-item-height: 30px;
   --seg-item-pad: 0 10px;
