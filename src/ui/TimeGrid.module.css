@@ -669,7 +669,8 @@
   z-index: 5;
 }
 
-/* where the lifted event will land, as tall as the tile will be */
+/* where the lifted event will land, as tall as the tile will be; over a busy time it lies on the
+   neighbours it makes room beside, under the dragged and springing events */
 .slot {
   position: absolute;
   min-height: 20px;
@@ -682,7 +683,7 @@
     0 0 22px color-mix(in srgb, var(--c) var(--drag-slot-glow), transparent),
     inset 0 0 18px color-mix(in srgb, var(--c) var(--drag-slot-inner-glow), transparent);
   pointer-events: none;
-  z-index: 1;
+  z-index: 3;
 }
 
 .slot.short {
