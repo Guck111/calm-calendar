@@ -10,6 +10,7 @@ import { $cursor, $now, dateSelected, viewChanged } from "../model/view";
 import type { CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
+import { displayTime } from "../shared/lib/time-input";
 import { CALENDARS, ME, appScope, event, renderIn } from "./app-scope.test-utils";
 import { FreeSlotsButton } from "./FreeSlots";
 
@@ -45,6 +46,10 @@ const show = async (events: CalendarEvent[] = [], handlers: [unknown, unknown][]
 
 const open = () => fireEvent.click(screen.getByRole("button", { name: "Free time" }));
 const preview = () => screen.getByRole("textbox", { name: "Free time" }) as HTMLTextAreaElement;
+/** the hours fields, "from" and "to": text fields that show the time as the app does */
+const hourFields = () => screen.getAllByRole("textbox").filter((el) => el instanceof HTMLInputElement) as HTMLInputElement[];
+/** "HH:MM" as the hours fields show it: "9:00 AM" in the US region of these tests */
+const shown = (...keys: string[]) => keys.map(displayTime);
 const lines = () => preview().value.split("\n");
 const copy = () => screen.getByRole("button", { name: /^Cop/ }) as HTMLButtonElement;
 const range = (a: Date, b: Date) => `${formatTime(a)}–${formatTime(b)}`;
@@ -100,8 +105,8 @@ describe("free time", () => {
   it("hours, the shortest gap and weekends change the list and are remembered", async () => {
     await show([busy("call", at(12, 10), at(12, 11))]);
     open();
-    const [from, to] = screen.getAllByDisplayValue(/^\d\d:\d\d$/) as HTMLInputElement[];
-    expect([from.value, to.value]).toEqual(["09:00", "18:00"]);
+    const [from, to] = hourFields();
+    expect([from.value, to.value]).toEqual(shown("09:00", "18:00"));
     fireEvent.change(from, { target: { value: "10:00" } });
     fireEvent.change(to, { target: { value: "17:30" } });
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "120" } });
@@ -130,11 +135,13 @@ describe("free time", () => {
   it("an end before the start, or an emptied time, changes nothing", async () => {
     await show();
     open();
-    const [from, to] = screen.getAllByDisplayValue(/^\d\d:\d\d$/) as HTMLInputElement[];
+    const [from, to] = hourFields();
     fireEvent.change(from, { target: { value: "19:00" } });
+    fireEvent.blur(from);
     fireEvent.change(to, { target: { value: "09:00" } });
     fireEvent.change(to, { target: { value: "" } });
-    expect([from.value, to.value]).toEqual(["09:00", "18:00"]);
+    fireEvent.blur(to);
+    expect([from.value, to.value]).toEqual(shown("09:00", "18:00"));
     expect(localStorage.getItem("calm.freeSlots")).toBeNull();
   });
 
@@ -142,16 +149,16 @@ describe("free time", () => {
     localStorage.setItem("calm.freeSlots", JSON.stringify({ from: 1000, to: 500, minLength: 45, weekends: "yes" }));
     await show();
     open();
-    const [from, to] = screen.getAllByDisplayValue(/^\d\d:\d\d$/) as HTMLInputElement[];
-    expect([from.value, to.value]).toEqual(["09:00", "18:00"]);
+    const [from, to] = hourFields();
+    expect([from.value, to.value]).toEqual(shown("09:00", "18:00"));
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("30");
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
     cleanup();
     localStorage.setItem("calm.freeSlots", JSON.stringify({ from: -5, to: 2000, minLength: 15, weekends: true }));
     await show();
     open();
-    const [f2, t2] = screen.getAllByDisplayValue(/^\d\d:\d\d$/) as HTMLInputElement[];
-    expect([f2.value, t2.value]).toEqual(["09:00", "18:00"]);
+    const [f2, t2] = hourFields();
+    expect([f2.value, t2.value]).toEqual(shown("09:00", "18:00"));
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("15");
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
   });
@@ -171,7 +178,7 @@ describe("free time", () => {
     const scope = await show([busy("a", at(11, 12), at(11, 18)), busy("b", at(12, 9), at(12, 18)), busy("c", at(13, 9), at(13, 18))]);
     open();
     expect(screen.getByRole("status").textContent).toBe("No free time No free time left in these hours on the days on screen.");
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Free time" })).toBeNull();
     expect(copy().disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Show the next days" }));
     expect(scope.getState($cursor)).toEqual(at(18, 0));
@@ -213,18 +220,18 @@ describe("free time", () => {
 
 describe("saved choices", () => {
   const saved = (o: object) => localStorage.setItem("calm.freeSlots", JSON.stringify(o));
-  const times = () => (screen.getAllByDisplayValue(/^\d\d:\d\d$/) as HTMLInputElement[]).map((i) => i.value);
+  const times = () => hourFields().map((i) => i.value);
 
   it("valid hours are kept, from midnight to midnight included", async () => {
     saved({ from: 600, to: 1020, minLength: 60, weekends: false });
     await show();
     open();
-    expect(times()).toEqual(["10:00", "17:00"]);
+    expect(times()).toEqual(shown("10:00", "17:00"));
     cleanup();
     saved({ from: 0, to: 1440, minLength: 60, weekends: false });
     await show();
     open();
-    expect(times()).toEqual(["00:00", "00:00"]);
+    expect(times()).toEqual(shown("00:00", "00:00"));
     expect(lines()[1]).toMatch(/^Wed, November 11: 12:00 PM–12:00 AM/);
   });
 
@@ -232,11 +239,11 @@ describe("saved choices", () => {
     saved({ from: "600", to: 1020 });
     await show();
     open();
-    expect(times()).toEqual(["09:00", "17:00"]);
+    expect(times()).toEqual(shown("09:00", "17:00"));
     cleanup();
     saved({ from: 600, to: 600 });
     await show();
     open();
-    expect(times()).toEqual(["09:00", "18:00"]);
+    expect(times()).toEqual(shown("09:00", "18:00"));
   });
 });

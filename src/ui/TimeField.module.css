@@ -1,0 +1,6 @@
+/* A time typed by hand: wide enough for "12:45 PM", digits of one width so the time does not jump.
+   No weight of its own, so the width the form gives its fields wins */
+:where(.time) {
+  inline-size: 10ch;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,6 +1,6 @@
 // Working with dates on native Date and Intl, no libraries.
 // Language and region (first day of week, 12 or 24 hours) come from i18n.
-import { locale, t, uses12h, weekStart } from "../i18n";
+import { hourCycle, locale, t, uses12h, weekStart } from "../i18n";
 
 export type ViewMode = "month" | "week" | "day" | "agenda";
 
@@ -183,12 +183,20 @@ export const formatWeekdayLong = (d: Date): string => capitalize(fmt({ weekday: 
 export const formatDayMonth = fmt({ day: "numeric", month: "long" });
 export const formatFullDate = (d: Date): string =>
   capitalize(dropYearSuffix(fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" })(d)));
-/** "09:30" or "9:30 AM" by region */
-export const formatTime = (d: Date): string =>
-  fmt({ hour: uses12h() ? "numeric" : "2-digit", minute: "2-digit" })(d);
+/** hours and minutes: "09:30" or "9:30 AM", by region or as chosen in the settings */
+const timeOptions = (): Intl.DateTimeFormatOptions => ({
+  hour: uses12h() ? "numeric" : "2-digit",
+  minute: "2-digit",
+  ...hourCycle(),
+});
+/** "09:30" or "9:30 AM" by region or the chosen format */
+export const formatTime = (d: Date): string => fmt(timeOptions())(d);
+/** A time in the given format whatever is chosen: the examples in the settings, "1:00 PM" or "13:00" */
+export const formatTimeAs = (d: Date, twelveHours: boolean): string =>
+  fmt({ hour: twelveHours ? "numeric" : "2-digit", minute: "2-digit", hourCycle: twelveHours ? "h12" : "h23" })(d);
 /** Time for the big clock: digits apart from AM/PM so they can be set smaller */
 export const formatClock = (d: Date): { time: string; period: string } => {
-  const parts = formatter({ hour: uses12h() ? "numeric" : "2-digit", minute: "2-digit" }, d).formatToParts(d);
+  const parts = formatter(timeOptions(), d).formatToParts(d);
   const period = parts.find((p) => p.type === "dayPeriod")?.value ?? "";
   const time = parts
     .filter((p) => p.type !== "dayPeriod")
@@ -199,7 +207,7 @@ export const formatClock = (d: Date): { time: string; period: string } => {
 };
 /** hour label in the grid: "09:00" or "9 AM" */
 export const formatHour = (h: number): string =>
-  uses12h() ? fmt({ hour: "numeric" })(new Date(2000, 0, 1, h)) : `${pad(h)}:00`;
+  uses12h() ? fmt({ hour: "numeric", ...hourCycle() })(new Date(2000, 0, 1, h)) : `${pad(h)}:00`;
 /** «Чт, 5 нояб.» for dates of this year and «5 нояб. 2027 г.» for others */
 export const formatShortDate = (d: Date, now = new Date()): string =>
   dropYearSuffix(

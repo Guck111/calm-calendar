@@ -6,7 +6,25 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { LANGS, langName, readLangSetting, saveLangSetting, t, type LangSetting } from "../shared/i18n";
+import {
+  LANGS,
+  TIME_FORMATS,
+  WEEK_STARTS,
+  langName,
+  locale,
+  readLangSetting,
+  readTimeFormatSetting,
+  readWeekStartSetting,
+  regionUses12h,
+  regionWeekStart,
+  saveFormatSetting,
+  saveLangSetting,
+  t,
+  type LangSetting,
+  type TimeFormatSetting,
+  type WeekStartSetting,
+} from "../shared/i18n";
+import { formatTimeAs, formatWeekdayLong } from "../shared/lib/date";
 import { useUnit } from "effector-react";
 import { $secondZoneSetting, secondZoneChanged } from "../model/zones";
 import { $feeds, $holidayRegion, $weekNumbers, feedAdded, feedRemoved, holidayRegionChanged, weekNumbersToggled } from "../model/display";
@@ -244,6 +262,63 @@ const FeedsSection = () => {
       </form>
       {error && <p className={s.error}>{error}</p>}
     </section>
+  );
+};
+
+/** A day of the week by its number as Date.getDay() has it: 4 January 2026 is a Sunday */
+const weekday = (day: number): Date => new Date(2026, 0, 4 + day);
+const DAY_OF: Record<Exclude<WeekStartSetting, "system">, number> = { sunday: 0, monday: 1, saturday: 6 };
+/** 13:00, the hour that tells the formats apart */
+const ONE_PM = new Date(2000, 0, 1, 13, 0);
+
+/** First day of the week and 12 or 24 hours: the region's by default. Like the language, a change reloads the windows */
+const FormatSection = ({ section }: { section: SectionId }) => {
+  const [weekStart] = useState(readWeekStartSetting);
+  const [timeFormat] = useState(readTimeFormatSetting);
+  const reloadWith = (setting: Parameters<typeof saveFormatSetting>[0]) => {
+    sessionStorage.setItem(SECTION_AFTER_RELOAD, section);
+    saveFormatSetting(setting);
+  };
+  const regionDay = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(weekday(regionWeekStart()));
+  const timeLabel: Record<TimeFormatSetting, string> = {
+    system: t.settings.formatAuto(formatTimeAs(ONE_PM, regionUses12h())),
+    "12h": t.settings.hours12(formatTimeAs(ONE_PM, true)),
+    "24h": t.settings.hours24(formatTimeAs(ONE_PM, false)),
+  };
+  return (
+    <>
+      <section className={s.section}>
+        <h4>{t.settings.firstDay}</h4>
+        <select
+          className={s.select}
+          aria-label={t.settings.firstDay}
+          value={weekStart}
+          onChange={(e) => reloadWith({ weekStart: e.target.value as WeekStartSetting })}
+        >
+          {WEEK_STARTS.map((id) => (
+            <option key={id} value={id}>
+              {id === "system" ? t.settings.formatAuto(regionDay) : formatWeekdayLong(weekday(DAY_OF[id]))}
+            </option>
+          ))}
+        </select>
+      </section>
+
+      <section className={s.section}>
+        <h4>{t.settings.timeFormat}</h4>
+        <select
+          className={s.select}
+          aria-label={t.settings.timeFormat}
+          value={timeFormat}
+          onChange={(e) => reloadWith({ timeFormat: e.target.value as TimeFormatSetting })}
+        >
+          {TIME_FORMATS.map((id) => (
+            <option key={id} value={id}>
+              {timeLabel[id]}
+            </option>
+          ))}
+        </select>
+      </section>
+    </>
   );
 };
 
@@ -687,6 +762,8 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               ))}
             </select>
           </section>
+
+          <FormatSection section={section} />
 
           <section className={s.section}>
             <label className={s.toggle}>
