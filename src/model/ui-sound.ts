@@ -13,11 +13,11 @@ export const uiSoundToggled = createEvent<boolean>();
 const uiSoundFollowed = createEvent();
 export const soundPlayed = createEvent<Sound>();
 
-const stored = () => readJson<unknown>(KEY, false) === true;
+export const readUiSound = (): boolean => readJson<unknown>(KEY, false) === true;
 
-export const $uiSound = createStore(stored())
+export const $uiSound = createStore(readUiSound())
   .on(uiSoundToggled, (_, on) => on)
-  .on(uiSoundFollowed, stored);
+  .on(uiSoundFollowed, readUiSound);
 
 uiSoundToggled.watch((on) => {
   writeJson(KEY, on);

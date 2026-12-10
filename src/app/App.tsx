@@ -9,6 +9,7 @@ import { quickFocusRequested } from "../model/quick";
 import { tasksPanelRequested } from "../model/sidebar";
 import { taskOpened, tasksRequested } from "../model/tasks";
 import "../model/reminders";
+import "../model/look";
 import type { EventDraft } from "../shared/api/types";
 import { $actionError, $loadError, $loading, actionErrorClosed, refreshRequested, reloadRequested } from "../model/events";
 import { retryClicked } from "../model/sync";

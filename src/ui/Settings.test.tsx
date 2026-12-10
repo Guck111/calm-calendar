@@ -267,13 +267,13 @@ describe("Appearance", () => {
     expect(screen.queryByRole("radiogroup", { name: "Palette" })).toBeNull();
   });
 
-  it("usage statistics count a change of style once, not a font or the same style again", async () => {
+  it("usage statistics count a change of style once with where it went from and to, not a font or the same style again", async () => {
     await show();
     const styles = screen.getByRole("radiogroup", { name: "Style" });
     fireEvent.click(within(styles).getByRole("radio", { name: /Paper/ }));
     fireEvent.click(within(styles).getByRole("radio", { name: /Paper/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "Text font" }), { target: { value: "manrope" } });
-    expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "style" }]]);
+    expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "style", from: "calm", to: "paper" }]]);
   });
 
   it("glass: turned on and off, a failure turns the switch back", async () => {

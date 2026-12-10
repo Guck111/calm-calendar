@@ -484,7 +484,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
 
   const changeAppearance = (patch: Partial<Appearance>) => {
-    if (patch.style && patch.style !== appearance.style) track("settings_changed", { key: "style" });
+    if (patch.style && patch.style !== appearance.style) track("settings_changed", { key: "style", from: appearance.style, to: patch.style });
     const next = { ...appearance, ...patch };
     saveAppearance(next);
     setAppearance(next);

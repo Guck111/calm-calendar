@@ -93,7 +93,7 @@ export interface Overview {
 const MONDAY = (day: string) => `date(${day}, 'weekday 0', '-6 days')`;
 
 const afterMajor = "substr(version, instr(version, '.') + 1)";
-const VERSION_NUMBER = `(CAST(version AS INTEGER) * 1000000 + CAST(${afterMajor} AS INTEGER) * 1000 + CAST(substr(${afterMajor}, instr(${afterMajor}, '.') + 1) AS INTEGER))`;
+export const VERSION_NUMBER = `(CAST(version AS INTEGER) * 1000000 + CAST(${afterMajor} AS INTEGER) * 1000 + CAST(substr(${afterMajor}, instr(${afterMajor}, '.') + 1) AS INTEGER))`;
 
 export function versionNumber(version: string): number {
   const [major, minor, patch] = version.split(".").map(Number);

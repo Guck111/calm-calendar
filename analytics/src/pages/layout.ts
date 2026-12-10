@@ -268,7 +268,7 @@ export function layout(place: Place, span: Span, body: string): string {
   const other: Lang = place.lang === "ru" ? "en" : "ru";
   const link = (to: Partial<Place>, label: string, current: boolean) =>
     `<a href="${esc(href({ ...place, ...to }))}"${current ? ' aria-current="page"' : ""}>${esc(label)}</a>`;
-  const sections = (["overview", "errors", "service"] as const).map((section) =>
+  const sections = (["overview", "look", "errors", "service"] as const).map((section) =>
     link({ section, version: section === "errors" ? place.version : null }, t.menu[section], section === place.section),
   );
   const periods = PERIODS.map((period) => link({ period }, periodLabel(period, span, t), period === place.period));

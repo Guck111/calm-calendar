@@ -85,10 +85,10 @@ describe("the notice after an update", () => {
 describe("anonymous usage statistics from the interface", () => {
   it("hands the event name and its prop to Rust", () => {
     track("event_created", { via: "quick_add" });
-    track("settings_changed", { key: "style" });
+    track("settings_changed", { key: "style", from: "classic", to: "calm" });
     expect(mocks.invoke.mock.calls).toEqual([
       ["track", { name: "event_created", props: { via: "quick_add" } }],
-      ["track", { name: "settings_changed", props: { key: "style" } }],
+      ["track", { name: "settings_changed", props: { key: "style", from: "classic", to: "calm" } }],
     ]);
   });
 

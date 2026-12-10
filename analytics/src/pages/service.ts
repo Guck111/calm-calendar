@@ -4,7 +4,7 @@ import { reasonName, TEXTS, type Texts } from "../texts";
 import { card, counts, esc, eventNamer, layout, namer, type Place, table } from "./layout";
 
 const WINDOWS_11_BUILD = 22000;
-const OWN_PAGES = ["error", "panic", "window_error", "stats_off"];
+const OWN_PAGES = ["error", "panic", "window_error", "stats_off", "look"];
 
 function windows(version: string): string {
   const build = Number(version.split(".")[2]);
