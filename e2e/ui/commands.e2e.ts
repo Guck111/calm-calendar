@@ -1,5 +1,5 @@
 // The command menu on Ctrl+K: go to a date, create, search, switch the view.
-import { test, expect, openApp, dialog } from "./fixtures";
+import { test, expect, openApp, dialog, shownDate } from "./fixtures";
 import type { Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
 
@@ -38,7 +38,7 @@ test("create an event from the phrase", async ({ page, t }) => {
   await menu.getByRole("option", { name: t.commands.create("fri 1pm Lunch with Ola") }).click();
   const form = page.getByRole("dialog", { name: t.common.newEvent });
   await expect(form.getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Lunch with Ola");
-  await expect(form.getByLabel(t.editor.startDate)).toHaveValue("2026-11-13");
+  await expect(form.getByLabel(t.editor.startDate)).toHaveValue(await shownDate(page, "2026-11-13"));
   await expect(form.getByLabel(t.editor.startTime)).toHaveValue("13:00");
 });
 

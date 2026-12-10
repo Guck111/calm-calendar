@@ -8,6 +8,7 @@ const bnEvery: Record<Freq, string> = { DAILY: "দিনে", WEEKLY: "সপ�
 export const bn: Dict = {
   common: {
     chooseTime: "সময় বেছে নিন",
+    chooseDate: "তারিখ বেছে নিন",
     hours: "ঘণ্টা",
     minutes: "মিনিট",
     close: "বন্ধ করুন",

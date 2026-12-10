@@ -318,10 +318,12 @@ describe("event form", () => {
     await created();
     type(screen.getByLabelText("Start time"), "10:00");
     expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("11:00 AM");
-    type(screen.getByLabelText("Start date"), "2026-11-12");
-    expect((screen.getByLabelText("End date") as HTMLInputElement).value).toBe("2026-11-12");
+    type(screen.getByLabelText("Start date"), "11/12/2026");
+    fireEvent.blur(screen.getByLabelText("Start date"));
+    expect((screen.getByLabelText("End date") as HTMLInputElement).value).toBe("11/12/2026");
     type(screen.getByLabelText("End date"), "2026-11-13");
-    expect((screen.getByLabelText("End date") as HTMLInputElement).value).toBe("2026-11-13");
+    fireEvent.blur(screen.getByLabelText("End date"));
+    expect((screen.getByLabelText("End date") as HTMLInputElement).value).toBe("11/13/2026");
     type(screen.getByLabelText("End time"), "12:00");
     expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("12:00");
   });
@@ -1114,14 +1116,22 @@ describe("guest and attachment fields in detail", () => {
     expect(screen.getByText("Google Drive")).toBeTruthy();
   });
 
-  it("the time in my zone covers both dates when the event crosses midnight; no note for a broken date", async () => {
+  it("the time in my zone covers both dates when the event crosses midnight", async () => {
     await created();
     fireEvent.click(button(/More/));
     const zone = screen.getByText("Time zone").parentElement?.querySelector("select") as HTMLSelectElement;
     fireEvent.change(zone, { target: { value: OTHER_ZONE } });
-    type(screen.getByLabelText("End date"), "2026-11-13");
+    type(screen.getByLabelText("End date"), "11/13/2026");
     expect(screen.getByText(/^Your time:/).textContent).toContain(" — ");
-    type(screen.getByLabelText("Start date"), "");
-    expect(screen.queryByText(/^Your time:/)).toBeNull();
+  });
+
+  it("a cleared date is not a date: the form keeps the one it had and shows it again once the field is left", async () => {
+    await created();
+    const start = screen.getByLabelText("Start date") as HTMLInputElement;
+    const before = start.value;
+    type(start, "");
+    expect(start.value).toBe("");
+    fireEvent.blur(start);
+    expect(start.value).toBe(before);
   });
 });

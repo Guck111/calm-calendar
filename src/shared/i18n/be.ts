@@ -35,6 +35,7 @@ const beNth = (n: number, day: number): string => {
 export const be: Dict = {
   common: {
     chooseTime: "Выбраць час",
+    chooseDate: "Выбраць дату",
     hours: "Гадзіны",
     minutes: "Хвіліны",
     close: "Закрыць",

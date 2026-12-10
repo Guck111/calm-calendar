@@ -51,11 +51,17 @@ const wordsOf = (): Words => {
   return words;
 };
 
+/** The language's digits as 0–9: "٢١:٠٥" → "21:05" */
+export const latinDigits = (text: string): string => {
+  const { digits } = wordsOf();
+  return [...text].map((c) => digits.get(c) ?? c).join("");
+};
+
 /** What was typed → minutes from midnight; null when it is not a time.
  *  "9", "09", "905", "0905", "9:5", "9:05", "21.05", "21h05" and the same with AM or PM in English or in the language */
 export const parseTime = (typed: string): number | null => {
-  const { digits, am, pm } = wordsOf();
-  const text = [...typed.toLowerCase()].map((c) => digits.get(c) ?? c).join("");
+  const { am, pm } = wordsOf();
+  const text = latinDigits(typed.toLowerCase());
   const groups = text.match(/\d+/g) ?? [];
   const rest = text.replace(/\d+/g, "").replace(NOISE, "");
   // "h" between hours and minutes, as French writes them: "21 h 05", "9 h 05 p.m." in Canada

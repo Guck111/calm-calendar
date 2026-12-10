@@ -214,7 +214,7 @@ describe("editing a task", () => {
 
   it("opens in place of its line with what the task has, the cursor in the title", async () => {
     const { scope, title, notes, date } = await open();
-    expect([title.value, notes.value, date.value]).toEqual(["Call the bank", "Ask about the card", "2026-11-09"]);
+    expect([title.value, notes.value, date.value]).toEqual(["Call the bank", "Ask about the card", "11/09/2026"]);
     expect(document.activeElement).toBe(title);
     expect(scope.getState($openTask)).toBe(bank.key);
     expect(screen.queryByRole("button", { name: "Call the bank" })).toBeNull();
@@ -227,6 +227,25 @@ describe("editing a task", () => {
     await click(button("Save"));
     expect(sent.patches).toEqual([{ title: "Call the bank again", due: "2026-11-13" }]);
     expect(editor()).toBeNull();
+  });
+
+  it("the date's calendar keeps the task open: a day chosen there goes into the task, and leaving the editor saves it", async () => {
+    const { sent, date, title } = await open();
+    date.focus();
+    fireEvent.click(button("Choose a date"));
+    const calendar = screen.getByRole("dialog", { name: "Choose a date" });
+    // the focus goes to the chosen day in the calendar, outside the form in the page
+    fireEvent.blur(date, { relatedTarget: document.activeElement });
+    fireEvent.keyDown(calendar, { key: "ArrowRight" });
+    expect(editor()).not.toBeNull();
+    await click(within(calendar).getByRole("button", { name: /November 13, 2026/ }));
+    expect(editor()).not.toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Choose a date" })).toBeNull();
+    expect(date.value).toBe("11/13/2026");
+    expect(document.activeElement).toBe(date);
+    title.focus();
+    await click(button("Save"));
+    expect(sent.patches).toEqual([{ due: "2026-11-13" }]);
   });
 
   it("Enter saves", async () => {
