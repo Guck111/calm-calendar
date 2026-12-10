@@ -200,7 +200,7 @@ analytics/      the statistics service: a Cloudflare Worker with a D1 database a
 assets/
   icon.png        source for the app icons (npx tauri icon assets/icon.png)
   icon-small.svg  the mark for 16–32 px, where the thin ring of icon.png disappears: icon.ico takes its
-                  16, 24 and 32 px layers and 32x32.png from src-tauri/icons/tray/yellow-*.png,
+                  16, 24 and 32 px layers and 32x32.png from src-tauri/icons/tray/yellow-16/24/32.png,
                   Square30x30Logo and Square44x44Logo from npx tauri icon assets/icon-small.svg
 ```
 
