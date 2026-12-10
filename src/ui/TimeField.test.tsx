@@ -216,6 +216,18 @@ describe("the clock and its list", () => {
     expect(changes.mock.calls.map(([v]) => v)).toEqual(["10:05", "10:00"]);
   });
 
+  it("opening the list after typing that is not a time brings back the time from before the typing", () => {
+    const { field, changes } = show("10:00", 5);
+    fireEvent.focus(field);
+    for (const text of ["1", "11", "117", "1170"]) type(field, text);
+    fireEvent.keyDown(field, { key: "F4" });
+    expect(changes).toHaveBeenLastCalledWith("10:00");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.blur(field);
+    expect(changes).toHaveBeenLastCalledWith("10:00");
+    expect(plain(field.value)).toBe("10:00 AM");
+  });
+
   it("the focus leaving for another field closes the list", () => {
     render(<input aria-label="next" />);
     show("10:00", 5);

@@ -91,3 +91,8 @@
   background: var(--accent);
   color: var(--accent-text);
 }
+
+/* the focus ring stays visible on the chosen option, which has the accent's own color */
+.selected:focus-visible {
+  outline-color: var(--accent-text);
+}

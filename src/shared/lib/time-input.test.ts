@@ -57,7 +57,7 @@ describe("reading a typed time", () => {
   });
 
   it("the time as the field shows it reads back as the same time, in each format", () => {
-    for (const [l, region] of [["en", "en-US"], ["en", "en-GB"], ["ru", "ru-RU"], ["ja", "ja-JP"], ["ar", "ar-EG"], ["zh", "zh-CN"], ["hi", "hi-IN"], ["bn", "bn-BD"]] as const) {
+    for (const [l, region] of [["en", "en-US"], ["en", "en-GB"], ["ru", "ru-RU"], ["ja", "ja-JP"], ["ar", "ar-EG"], ["zh", "zh-CN"], ["hi", "hi-IN"], ["bn", "bn-BD"], ["fr", "fr-CA"], ["fr", "fr-FR"], ["de", "de-DE"], ["es", "es-MX"], ["pt", "pt-PT"], ["be", "be-BY"], ["uk", "uk-UA"]] as const) {
       setLang(l, region);
       for (const timeFormat of ["system", "12h", "24h"] as const) {
         setFormat({ timeFormat });

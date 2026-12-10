@@ -49,8 +49,11 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
   };
 
   const show = () => {
+    // typing that is not a time ends here as it does when the field is left: the time from before comes back
+    const back = typed !== null && parseTime(typed) === null;
+    if (back) commit(before.current);
     setTyped(null);
-    setOpenedWith(value);
+    setOpenedWith(back ? before.current : latest.current);
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {

@@ -58,7 +58,9 @@ export const parseTime = (typed: string): number | null => {
   const text = [...typed.toLowerCase()].map((c) => digits.get(c) ?? c).join("");
   const groups = text.match(/\d+/g) ?? [];
   const rest = text.replace(/\d+/g, "").replace(NOISE, "");
-  const period = am.has(rest) ? "am" : pm.has(rest) ? "pm" : rest === "" || rest === "h" ? null : undefined;
+  // "h" between hours and minutes, as French writes them: "21 h 05", "9 h 05 p.m." in Canada
+  const word = rest.startsWith("h") ? rest.slice(1) : rest;
+  const period = am.has(word) ? "am" : pm.has(word) ? "pm" : word === "" ? null : undefined;
   if (period === undefined) return null;
 
   let hours: number;
