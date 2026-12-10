@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import { $conflicts } from "../model/events";
 import {
@@ -58,6 +58,7 @@ import { GiveAccess } from "./GiveAccess";
 import { FindTime, GuestBusy } from "./FindTime";
 import { COLOR_IDS, EVENT_COLORS, eventColor } from "../shared/lib/colors";
 import c from "./Check.module.css";
+import k from "./Key.module.css";
 import s from "./EventEditor.module.css";
 import { plainText } from "../shared/lib/plain-text";
 import { useBeside } from "./useBeside";
@@ -88,6 +89,11 @@ const DeleteButton = ({ busy, onConfirm, armed = false }: DeleteProps) => (
   <Button danger variant="ghost" disabled={busy} autoFocus={armed} onClick={onConfirm}>
     {t.editor.delete}
   </Button>
+);
+
+/** A key of the card and the form: the main one glows in the event's color, the others are plain glass */
+const CardKey = ({ main, className, ...rest }: ComponentPropsWithRef<"button"> & { main: boolean }) => (
+  <button type="button" className={cx(k.key, main ? k.accentGlass : k.glass, s.key, className)} {...rest} />
 );
 
 const GoogleLink = ({ href }: { href?: string }) =>
@@ -121,28 +127,34 @@ const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
         <Button variant="ghost" onClick={() => cancel()} disabled={busy}>
           {t.common.cancel}
         </Button>
-        {!onlyFollowing && (
-          // for deletion both buttons are red, without fill: red text on a blue background is unreadable
-          <Button
-            variant={kind === "delete" ? "default" : "primary"}
-            danger={kind === "delete"}
-            onClick={() => choose("this")}
-            disabled={busy}
-            autoFocus
-          >
-            {t.scope.this}
-          </Button>
-        )}
-        {!onlyThis && (
-          <Button
-            variant={onlyFollowing ? "primary" : "default"}
-            danger={kind === "delete"}
-            onClick={() => choose("following")}
-            disabled={busy}
-            autoFocus={onlyFollowing}
-          >
-            {t.scope.following}
-          </Button>
+        {kind === "delete" ? (
+          // both choices of a deletion are red, without fill: red text on a colored key is unreadable
+          <>
+            <Button danger onClick={() => choose("this")} disabled={busy} autoFocus>
+              {t.scope.this}
+            </Button>
+            <Button danger onClick={() => choose("following")} disabled={busy}>
+              {t.scope.following}
+            </Button>
+          </>
+        ) : (
+          <>
+            {!onlyFollowing && (
+              <CardKey main onClick={() => choose("this")} disabled={busy} autoFocus>
+                {t.scope.this}
+              </CardKey>
+            )}
+            {!onlyThis && (
+              <CardKey
+                main={onlyFollowing}
+                onClick={() => choose("following")}
+                disabled={busy}
+                autoFocus={onlyFollowing}
+              >
+                {t.scope.following}
+              </CardKey>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -228,18 +240,20 @@ const RsvpButtons = ({
   return (
     <div className={s.rsvp} role="group" aria-label={t.editor.rsvpQuestion}>
       <span className={s.rsvpQuestion}>{t.editor.rsvpQuestion}</span>
-      {ANSWERS.map((status) => (
-        <button
-          key={status}
-          type="button"
-          aria-pressed={response === status}
-          className={cx(s.rsvpOption, response === status && s.rsvpOn)}
-          disabled={busy}
-          onClick={() => response !== status && onAnswer(status)}
-        >
-          {label[status]}
-        </button>
-      ))}
+      <div className={s.rsvpAnswers}>
+        {ANSWERS.map((status) => (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={response === status}
+            className={cx(s.rsvpOption, response === status && cx(k.key, k.accentGlass, s.rsvpOn))}
+            disabled={busy}
+            onClick={() => response !== status && onAnswer(status)}
+          >
+            {label[status]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 };
@@ -273,8 +287,8 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
       <p className={s.when}>{formatWhen(event)}</p>
       <ZoneNote event={event} />
       {event.meeting && (
-        <Button
-          variant="primary"
+        <CardKey
+          main
           className={s.join}
           onClick={() => event.meeting && void openExternal(event.meeting.url)}
           title={t.meeting.joinTitle(event.meeting.provider)}
@@ -282,7 +296,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
         >
           <Video /> {t.meeting.join}
           <span className={s.provider}>{event.meeting.provider}</span>
-        </Button>
+        </CardKey>
       )}
       {response && <RsvpButtons response={response} busy={busy} onAnswer={rsvp} />}
       <dl className={s.details}>
@@ -354,7 +368,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
       {error && <p className={s.error}>{error}</p>}
       {ask === "delete" ? (
         <ScopePrompt kind="delete" />
-      ) : (
+      ) : calendar?.holiday ? null : (
         <div className={s.actions}>
           <GoogleLink href={event.htmlLink} />
           <div className={s.spacer} />
@@ -368,13 +382,9 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
             <DeleteButton busy={busy} onConfirm={() => remove()} armed={armed} />
           )}
           {editable && (
-            <Button
-              variant={event.meeting ? "default" : "primary"}
-              onClick={() => edit()}
-              autoFocus={!event.meeting && !armed}
-            >
+            <CardKey main={!event.meeting} onClick={() => edit()} autoFocus={!event.meeting && !armed}>
               {t.editor.edit}
-            </Button>
+            </CardKey>
           )}
         </div>
       )}
@@ -492,7 +502,7 @@ const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (gues
     <div className={s.field}>
       <span>{t.editor.guests}</span>
       {guests.length > 0 && (
-        <ul className={s.guests}>
+        <ul className={cx(s.guests, s.chips)}>
           {guests.map((g) => (
             <li key={g.email} className={s.guest}>
               <span className={s.guestName} title={g.email}>
@@ -580,9 +590,9 @@ const SharePrompt = () => {
           {t.common.cancel}
         </Button>
         <Button onClick={() => answer(false)}>{t.editor.noShare}</Button>
-        <Button variant="primary" onClick={() => answer(true)} autoFocus>
+        <CardKey main onClick={() => answer(true)} autoFocus>
           {t.editor.share}
-        </Button>
+        </CardKey>
       </div>
     </div>
   );
@@ -914,9 +924,9 @@ const EventForm = () => {
                 {t.common.cancel}
               </Button>
             )}
-            <Button variant="primary" type="submit" disabled={busy || uploading}>
+            <CardKey main type="submit" className={s.save} disabled={busy || uploading}>
               {busy ? t.common.saving : t.common.save}
-            </Button>
+            </CardKey>
           </div>
         )}
       </div>
@@ -971,6 +981,7 @@ export const EventEditor = () => {
         className={cx(s.dialog, place !== null && s.beside)}
         role="dialog"
         aria-modal="true"
+        data-event-card
         aria-label={draft.id ? t.common.event : t.common.newEvent}
         style={{ "--c": eventColor(viewed ?? draft, calendar), ...place } as CSSProperties}
       >

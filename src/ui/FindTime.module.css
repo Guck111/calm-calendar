@@ -9,7 +9,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--link);
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
@@ -60,8 +60,8 @@
   color: var(--danger);
 }
 
-.free {
-  color: var(--text-2);
+.free.free {
+  color: color-mix(in srgb, #34d399 50%, var(--text));
 }
 
 .unknown {
