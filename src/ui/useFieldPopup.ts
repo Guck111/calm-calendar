@@ -3,6 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 
 const GAP = 4;
 
+/** The mark of a popup's root: it stands in document.body, outside the form of its field */
+export const FIELD_POPUP = "data-field-popup";
+
+/** Whether a node is inside the list or calendar of a field: a form that saves when the focus leaves it
+ *  should treat the focus there as still its own */
+export const inFieldPopup = (node: EventTarget | null): boolean =>
+  node instanceof Element && node.closest(`[${FIELD_POPUP}]`) !== null;
+
 /** Places the popup under its field, or over it when there is no room below; in right-to-left the end edges
  *  line up. A press or the focus elsewhere, a scroll of the page under it or a new window size close it,
  *  as the browser's own pickers close once the focus leaves their field. `placed` turns true once it stands

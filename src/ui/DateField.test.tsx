@@ -218,6 +218,20 @@ describe("date field", () => {
     expect(changes).not.toHaveBeenCalled();
   });
 
+  it("a date before the earliest one, left there by a moved start: the calendar and the arrows go to the earliest", () => {
+    const { field, changes } = show("2026-12-01", { min: "2026-12-10" });
+    const popup = open(field);
+    expect(document.activeElement).toBe(day("Thursday, December 10, 2026"));
+    fireEvent.keyDown(popup, { key: "ArrowRight" });
+    expect(changes).toHaveBeenLastCalledWith("2026-12-11");
+    fireEvent.keyDown(popup, { key: "Escape" });
+    expect(changes).toHaveBeenLastCalledWith("2026-12-01");
+    cleanup();
+    const again = show("2026-12-01", { min: "2026-12-10" });
+    fireEvent.keyDown(again.field, { key: "ArrowUp" });
+    expect(again.changes).toHaveBeenLastCalledWith("2026-12-10");
+  });
+
   it("a press or the focus outside closes the calendar", () => {
     const { field } = show();
     open(field);

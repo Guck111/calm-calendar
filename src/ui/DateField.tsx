@@ -20,7 +20,7 @@ import {
 import { displayDate, parseDate } from "../shared/lib/date-input";
 import { Button, cx } from "./Button";
 import { CalendarDays, ChevronLeft, ChevronRight } from "./icons";
-import { useFieldPopup } from "./useFieldPopup";
+import { FIELD_POPUP, useFieldPopup } from "./useFieldPopup";
 import f from "./FieldPopup.module.css";
 import s from "./DateField.module.css";
 
@@ -92,7 +92,8 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
     const current = (typed === null ? null : read(typed)) || value || toDateKey(today());
     const next = toDateKey(addDays(fromDateKey(current), (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 7 : 1)));
     setTyped(null);
-    if (allowed(next)) commit(next);
+    // a date before the earliest one, as after the start of a series moved past its end, steps up to it
+    commit(allowed(next) ? next : (min as string));
   };
 
   return (
@@ -170,9 +171,14 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
   const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
   const now = today();
   const chosen = value ? fromDateKey(value) : null;
-  /** the day that has the focus in the grid: the chosen one, or today */
-  const [focusDay, setFocusDay] = useState<Date>(() => chosen ?? now);
-  const [month, setMonth] = useState(() => startOfMonth(chosen ?? now));
+  const earliest = min ? fromDateKey(min) : null;
+  /** the day that has the focus in the grid: the chosen one, or today; never one that cannot be chosen,
+   *  as a disabled day cannot take the focus */
+  const [focusDay, setFocusDay] = useState<Date>(() => {
+    const day = chosen ?? now;
+    return earliest && day < earliest ? earliest : day;
+  });
+  const [month, setMonth] = useState(() => startOfMonth(focusDay));
   const allowed = (d: Date) => !min || toDateKey(d) >= min;
 
   const focusIn = (d: Date) => {
@@ -221,6 +227,7 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
   return createPortal(
     <div
       ref={root}
+      {...{ [FIELD_POPUP]: "" }}
       className={cx(f.popup, s.calendar)}
       role="dialog"
       aria-label={t.common.chooseDate}

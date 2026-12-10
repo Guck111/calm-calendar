@@ -1,7 +1,7 @@
 // Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
-import { test, expect, openApp, dayOfBlock, rangeText } from "./fixtures";
+import { test, expect, openApp, dayOfBlock, rangeText, shownDate } from "./fixtures";
 
 type Dict = typeof en;
 
@@ -101,6 +101,12 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await expect(title).toHaveValue("Renew passport");
   await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
   await title.fill("Renew the passport");
+  // the date's calendar stands over the panel and keeps the task open while a day is chosen in it
+  await mine.getByRole("button", { name: t.common.chooseDate }).click();
+  const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+  await calendar.locator('[data-day="2026-11-10"]').click();
+  await expect(calendar).toHaveCount(0);
+  await expect(mine.getByLabel(t.tasks.due, { exact: true })).toHaveValue(await shownDate(page, "2026-11-10"));
   await mine.getByLabel(t.tasks.due, { exact: true }).fill("2026-11-11");
   await title.press("Enter");
   const changed = row(mine, "Renew the passport");

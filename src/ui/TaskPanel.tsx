@@ -31,6 +31,7 @@ import { DateField } from "./DateField";
 import { GiveAccess } from "./GiveAccess";
 import { ChevronRight, Close, Plus } from "./icons";
 import { TaskCheck } from "./TaskCheck";
+import { inFieldPopup } from "./useFieldPopup";
 import { useTaskDrag } from "./useTaskDrag";
 import side from "./Sidebar.module.css";
 import s from "./TaskPanel.module.css";
@@ -79,8 +80,8 @@ const TaskEditor = ({ task }: { task: Task }) => {
     open(null);
   };
   const onBlur = (e: FocusEvent<HTMLFormElement>) => {
-    // the focus went to another window or stays inside the editor: nothing to save yet
-    if (!e.relatedTarget || e.currentTarget.contains(e.relatedTarget)) return;
+    // the focus went to another window or stays inside the editor, its date's calendar included: nothing to save yet
+    if (!e.relatedTarget || e.currentTarget.contains(e.relatedTarget) || inFieldPopup(e.relatedTarget)) return;
     save();
   };
 

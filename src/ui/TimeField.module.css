@@ -48,3 +48,13 @@
 .selected:focus-visible {
   outline-color: var(--accent-text);
 }
+
+/* High contrast: the system's own colors mark the choice, as the browser's picker does */
+@media (forced-colors: active) {
+  .selected,
+  .selected:hover {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

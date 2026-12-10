@@ -123,3 +123,18 @@
   cursor: default;
   background: transparent;
 }
+
+/* High contrast: the system's own colors mark the choice and today, as the browser's picker does */
+@media (forced-colors: active) {
+  .chosen,
+  .chosen:hover {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .today:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
