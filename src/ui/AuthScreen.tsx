@@ -1,4 +1,3 @@
-import { formatDayNumber } from "../shared/lib/date";
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -21,6 +20,7 @@ import { Button } from "./Button";
 import { MissingCalendarAccess } from "./MissingCalendarAccess";
 import { SignInActions } from "./SignInActions";
 import s from "./AuthScreen.module.css";
+import mark from "../assets/mark.svg";
 
 const ClientForm = () => {
   const [clientId, setClientId] = useState("");
@@ -122,9 +122,7 @@ const SignIn = () => {
   const start = useRef<HTMLButtonElement>(null);
   return (
     <div className={s.card}>
-      <div className={s.logo} aria-hidden>
-        <span>{formatDayNumber(new Date())}</span>
-      </div>
+      <img className={s.logo} src={mark} alt="" />
       <h1 className={s.title}>Calm Calendar</h1>
       {accessMissing ? (
         <MissingCalendarAccess startButton={start} />

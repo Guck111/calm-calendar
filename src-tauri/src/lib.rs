@@ -25,6 +25,7 @@ mod test_log;
 mod test_server;
 #[cfg(windows)]
 mod toast;
+mod tray_mark;
 mod updater;
 mod windowing;
 
@@ -496,6 +497,17 @@ fn set_language(app: AppHandle, language: String) -> Result<()> {
     Ok(())
 }
 
+/// The tray icon in the palette of the chosen style (trayPalette in appearance.ts)
+#[tauri::command]
+fn set_tray_icon(app: AppHandle, palette: tray_mark::Palette) -> Result<()> {
+    save_settings(&app, |s| {
+        s.tray_palette = palette;
+        Ok(())
+    })?;
+    desktop::set_tray_palette(&app, palette);
+    Ok(())
+}
+
 #[tauri::command]
 fn set_private_notifications(app: AppHandle, enabled: bool) -> Result<()> {
     save_settings(&app, |s| {
@@ -626,6 +638,7 @@ pub fn run() {
             set_notifications,
             set_private_notifications,
             set_language,
+            set_tray_icon,
             schedule_reminders,
             set_alerts,
             set_reminder_sound,

@@ -157,10 +157,10 @@ describe("usage statistics on the sign-in screen", () => {
 });
 
 describe("sign-in", () => {
-  it("the app's name, today's date on the logo and the button", async () => {
+  it("the app's name, its logo and the button", async () => {
     const { view } = await show();
     expect(screen.getByRole("heading", { name: "Calm Calendar" })).toBeTruthy();
-    expect(view.container.querySelector("[aria-hidden]")?.textContent).toBe("11");
+    expect(view.container.querySelector("img")?.getAttribute("src")).toMatch(/mark\.svg$/);
     expect(screen.getByText("An ad-free calendar. Sign in to Google to see your events.")).toBeTruthy();
     expect(button("Sign in with Google").className).toContain("primary");
     expect(view.container.querySelector("[class*=error]")).toBeNull();

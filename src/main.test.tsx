@@ -47,6 +47,7 @@ vi.mock("./shared/lib/appearance", () => ({
   },
   applyAppearance: step("applyAppearance"),
   followAppearance: step("followAppearance"),
+  syncTrayIcon: step("syncTrayIcon", Promise.resolve()),
 }));
 vi.mock("./shared/i18n", async (real) => ({
   ...(await real<object>()),
@@ -99,7 +100,7 @@ describe("the page", () => {
     expect(document.documentElement.dataset.window).toBe(kind);
   });
 
-  it("sets up the looks and the language before the first render; only the main window tells Rust the language", async () => {
+  it("sets up the looks and the language before the first render; only the main window tells Rust the language and the tray palette", async () => {
     mocks.render.mockImplementation(() => mocks.setup.push("render"));
     await open("");
     expect(mocks.setup).toEqual([
@@ -114,11 +115,13 @@ describe("the page", () => {
       "initGlass",
       "followLang",
       "syncLangToRust",
+      "syncTrayIcon(soft)",
       "render",
     ]);
     mocks.setup.length = 0;
     await open("?window=widget");
     expect(mocks.setup).not.toContain("syncLangToRust");
+    expect(mocks.setup).not.toContain("syncTrayIcon(soft)");
     expect(mocks.setup).toContain("followLang");
   });
 

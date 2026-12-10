@@ -11,7 +11,7 @@ import "./styles/global.css";
 import "./styles/styles.css";
 import { initGlass } from "./shared/lib/glass";
 import { applyTheme, followTheme, readTheme } from "./shared/lib/theme";
-import { applyAppearance, followAppearance, startingAppearance } from "./shared/lib/appearance";
+import { applyAppearance, followAppearance, startingAppearance, syncTrayIcon } from "./shared/lib/appearance";
 import { readFirstRun } from "./shared/api/install";
 import { followLang, syncLangToRust } from "./shared/i18n";
 import { catchUnhandled } from "./shared/lib/log";
@@ -45,12 +45,15 @@ catchUnhandled();
 // apply theme, style and fonts before the first render to avoid flicker
 applyTheme(readTheme());
 followTheme();
-applyAppearance(await startingAppearance(readFirstRun));
+const appearance = await startingAppearance(readFirstRun);
+applyAppearance(appearance);
 followAppearance();
 initGlass();
 // language changed in another window — reload; the main window tells Rust the language (tray menu)
 followLang();
 if (!isSmall) void syncLangToRust();
+// the main window tells Rust the tray icon's palette: the setting lives in this page's storage
+if (!isSmall) void syncTrayIcon(appearance);
 
 const Window = isWidget ? Widget : isAlert ? AlertWindow : isAgenda ? AgendaWindow : isQuick ? QuickWindow : isSettings ? SettingsWindow : App;
 

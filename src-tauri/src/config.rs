@@ -11,6 +11,7 @@
 use crate::error::{Error, Result};
 use crate::oauth::Feature;
 use crate::sound::Sound;
+use crate::tray_mark::Palette;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -256,6 +257,8 @@ pub struct Settings {
     pub sound: Sound,
     /// name of the user's own sound file, as it was when chosen; its copy lies in the settings folder
     pub custom_sound: Option<String>,
+    /// palette of the tray icon; the main window sends it, and it is kept so the icon is right from the start
+    pub tray_palette: Palette,
 }
 
 /// Hotkeys to choose from in settings; the list is the same as in src/shared/lib/hotkeys.ts
@@ -302,6 +305,7 @@ impl Default for Settings {
             usage_stats: true,
             sound: Sound::Windows,
             custom_sound: None,
+            tray_palette: Palette::Yellow,
         }
     }
 }
@@ -378,6 +382,16 @@ mod tests {
         assert!(saved.contains(r#""sound":"chime""#) && saved.contains(r#""custom_sound":"Bell tower.mp3""#));
         let first_run = Settings::default();
         assert_eq!((first_run.sound, first_run.custom_sound), (Sound::Windows, None));
+    }
+
+    #[test]
+    fn the_tray_icon_is_yellow_until_a_palette_is_sent_and_keeps_it() {
+        let s: Settings = serde_json::from_str(r#"{"glass":true}"#).unwrap();
+        assert_eq!(s.tray_palette, Palette::Yellow);
+        assert_eq!(Settings::default().tray_palette, Palette::Yellow);
+        let saved = serde_json::to_string(&Settings { tray_palette: Palette::Violet, ..s }).unwrap();
+        let s: Settings = serde_json::from_str(&saved).unwrap();
+        assert_eq!(s.tray_palette, Palette::Violet);
     }
 
     #[test]

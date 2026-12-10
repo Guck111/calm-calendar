@@ -3,6 +3,7 @@
 // style has a light and a dark variant. Default fonts come from the style; a manually chosen
 // font is set by the --font-display or --font-text variable directly on <html>.
 import { broadcast, subscribe } from "../api/bus";
+import { inTauri, invoke } from "../api/invoke";
 import { readJson, writeJson } from "./storage";
 
 export const STYLES = ["calm", "classic", "paper", "obsidian", "showcase", "mono"] as const;
@@ -120,10 +121,18 @@ export const applyAppearance = (a: Appearance, root: Root = document.documentEle
   }
 };
 
+/** the tray icon takes the palette only in Calm: the other styles have no palette */
+export const trayPalette = (a: Appearance): AccentId => (a.style === "calm" ? a.accent : "yellow");
+
+export const syncTrayIcon = async (a: Appearance): Promise<void> => {
+  if (inTauri) await invoke("set_tray_icon", { palette: trayPalette(a) }).catch(() => {});
+};
+
 export const saveAppearance = (a: Appearance): void => {
   writeJson(KEY, a);
   applyAppearance(a);
   broadcast("appearance-changed", a);
+  void syncTrayIcon(a);
 };
 
 /** style or font chosen in another window */

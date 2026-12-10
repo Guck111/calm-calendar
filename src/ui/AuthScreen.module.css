@@ -20,13 +20,6 @@
   align-self: center;
   width: 64px;
   height: 64px;
-  border-radius: 16px;
-  background: var(--accent);
-  color: var(--accent-text);
-  display: grid;
-  place-items: center;
-  font-size: 28px;
-  font-weight: 600;
 }
 
 .title {
