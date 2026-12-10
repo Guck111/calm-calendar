@@ -6,6 +6,9 @@ const jaUnits: Record<Freq, string> = { DAILY: "日", WEEKLY: "週間", MONTHLY:
 
 export const ja: Dict = {
   common: {
+    chooseTime: "時刻を選択",
+    hours: "時",
+    minutes: "分",
     close: "閉じる",
     cancel: "キャンセル",
     save: "保存",

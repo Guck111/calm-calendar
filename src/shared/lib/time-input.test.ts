@@ -1,7 +1,7 @@
 // Time typed by hand into the time fields
 import { afterEach, describe, expect, it } from "vitest";
 import { setFormat, setLang } from "../i18n";
-import { displayTime, keyOfMinutes, minutesOfKey, parseTime, stepTime } from "./time-input";
+import { displayTime, keyOfMinutes, minutesOfKey, parseTime, pickerColumns, stepTime, withPart } from "./time-input";
 
 const plain = (s: string) => s.replace(/\s/g, " ");
 const hm = (h: number, m = 0) => h * 60 + m;
@@ -50,6 +50,7 @@ describe("reading a typed time", () => {
     expect(parseTime("午前12:05")).toBe(hm(0, 5));
     setLang("ar", "ar-EG");
     expect(parseTime("٩:٠٥ م")).toBe(hm(21, 5));
+    expect(parseTime("٢١٫٠٥")).toBe(hm(21, 5));
     expect(parseTime("٢١:٠٥")).toBe(hm(21, 5));
     setLang("bn", "bn-BD");
     expect(parseTime("২১:০৫")).toBe(hm(21, 5));
@@ -104,3 +105,28 @@ describe("keys and steps", () => {
     expect(displayTime("")).toBe("");
   });
 });
+
+describe("the picker's parts", () => {
+  it("in 12 hours an hour keeps its half of the day, AM and PM move the hour across", () => {
+    setLang("en", "en-US");
+    expect(withPart(hm(21, 5), "hour", 0)).toBe(hm(12, 5));
+    expect(withPart(hm(9, 5), "hour", 0)).toBe(hm(0, 5));
+    expect(withPart(hm(9, 5), "period", 1)).toBe(hm(21, 5));
+    expect(withPart(hm(12, 5), "period", 0)).toBe(hm(0, 5));
+    expect(withPart(hm(21, 5), "minute", 40)).toBe(hm(21, 40));
+  });
+
+  it("in 24 hours an hour is the hour", () => {
+    setLang("en", "en-GB");
+    expect(withPart(hm(9, 5), "hour", 23)).toBe(hm(23, 5));
+    expect(pickerColumns(hm(23, 5), 15).map((c) => [c.id, c.selected])).toEqual([["hour", 23], ["minute", 5]]);
+    expect(pickerColumns(hm(23, 5), 15)[1].options.map((o) => o.value)).toEqual([0, 5, 15, 30, 45]);
+  });
+
+  it("the language's digits in the list", () => {
+    setLang("ar", "ar-EG");
+    const [hour] = pickerColumns(hm(21, 5), 5).filter((c) => c.id === "hour");
+    expect(hour.options[9].label).toBe("٩");
+  });
+});
+

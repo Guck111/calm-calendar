@@ -79,6 +79,16 @@ describe("time field", () => {
     expect(plain(field.value)).toBe("10:00 AM");
   });
 
+  it("typing that ends in something that is not a time brings back the time from before the typing", () => {
+    const { field, changes } = show("10:00");
+    fireEvent.focus(field);
+    for (const text of ["1", "11", "117", "1170"]) type(field, text);
+    expect(changes.mock.calls.map(([v]) => v)).toEqual(["01:00", "11:00", "01:17"]);
+    fireEvent.blur(field);
+    expect(changes).toHaveBeenLastCalledWith("10:00");
+    expect(plain(field.value)).toBe("10:00 AM");
+  });
+
   it("the same time as before is not a change", () => {
     const { field, changes } = show("10:00");
     type(field, "10");
@@ -109,3 +119,93 @@ describe("time field", () => {
     expect(enter).toBe(true);
   });
 });
+
+describe("the clock and its list", () => {
+  const clock = () => screen.getByRole("button", { name: "Choose a time" });
+  const list = (name: string) => screen.getByRole("listbox", { name });
+  const options = (name: string) => [...list(name).querySelectorAll('[role="option"]')].map((o) => plain(o.textContent ?? ""));
+  const chosen = (name: string) => plain(list(name).querySelector('[aria-selected="true"]')?.textContent ?? "");
+  const option = (name: string, text: string) =>
+    [...list(name).querySelectorAll<HTMLElement>('[role="option"]')].find((o) => plain(o.textContent ?? "") === text)!;
+
+  it("the clock opens hours, minutes by the step and AM and PM, with the time chosen in each", () => {
+    show("21:05", 5);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.click(clock());
+    expect(clock().getAttribute("aria-expanded")).toBe("true");
+    expect(options("Hours")).toEqual(["12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]);
+    expect(options("Minutes")).toEqual(["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"]);
+    expect(options("AM / PM")).toEqual(["AM", "PM"]);
+    expect([chosen("Hours"), chosen("Minutes"), chosen("AM / PM")]).toEqual(["9", "05", "PM"]);
+    fireEvent.click(clock());
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("24 hours: no AM and PM, a minute off the step is still in the list", () => {
+    setFormat({ timeFormat: "24h" });
+    show("21:07", 5);
+    fireEvent.click(clock());
+    expect(options("Hours")).toHaveLength(24);
+    expect(options("Hours").slice(0, 3)).toEqual(["00", "01", "02"]);
+    expect(options("Minutes").slice(0, 3)).toEqual(["00", "05", "07"]);
+    expect(screen.queryByRole("listbox", { name: "AM / PM" })).toBeNull();
+  });
+
+  it("a click chooses that part at once and the list stays open; a press elsewhere closes it", () => {
+    const { field, changes } = show("09:00", 5);
+    fireEvent.click(clock());
+    fireEvent.click(option("Hours", "2"));
+    expect(changes).toHaveBeenLastCalledWith("02:00");
+    fireEvent.click(option("AM / PM", "PM"));
+    expect(changes).toHaveBeenLastCalledWith("14:00");
+    fireEvent.click(option("Minutes", "45"));
+    expect(changes).toHaveBeenLastCalledWith("14:45");
+    expect(plain(field.value)).toBe("2:45 PM");
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("from the keyboard: Alt+Down opens, arrows choose and move between columns, Enter closes into the field", () => {
+    const { field, changes } = show("09:00", 5);
+    field.focus();
+    fireEvent.keyDown(field, { key: "ArrowDown", altKey: true });
+    expect(document.activeElement?.textContent).toBe("9");
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(changes).toHaveBeenLastCalledWith("10:00");
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect(document.activeElement?.textContent).toBe("00");
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(changes).toHaveBeenLastCalledWith("10:55");
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("Esc brings back the time the list opened with and goes no further than the list", () => {
+    const outside = vi.fn();
+    window.addEventListener("keydown", outside);
+    const { field, changes } = show("09:00", 5);
+    fireEvent.keyDown(field, { key: "F4" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(changes.mock.calls.map(([v]) => v)).toEqual(["10:00", "09:00"]);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(field);
+    expect(outside.mock.calls.filter(([e]) => (e as KeyboardEvent).key === "Escape")).toHaveLength(0);
+    window.removeEventListener("keydown", outside);
+  });
+
+  it("in a language that writes AM and PM first, that column comes first", () => {
+    setLang("ja", "ja-JP");
+    setFormat({ timeFormat: "12h" });
+    render(<TimeField aria-label="t" value="21:05" onChange={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "時刻を選択" }));
+    expect(screen.getAllByRole("listbox").map((l) => l.getAttribute("aria-label"))).toEqual(["AM / PM", "時", "分"]);
+  });
+
+  it("a disabled field has a disabled clock", () => {
+    render(<TimeField aria-label="t" value="09:00" disabled onChange={() => {}} />);
+    expect((clock() as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+

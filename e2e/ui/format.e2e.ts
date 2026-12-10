@@ -20,6 +20,13 @@ test.describe("Sunday first and 12 hours", () => {
     await expect(start).toHaveValue(/^9:05\spm$/);
     await start.press("ArrowUp");
     await expect(start).toHaveValue(/^9:10\spm$/);
+    // the clock opens the list of hours, minutes and am/pm, as the browser's time field does
+    await form.getByRole("button", { name: t.common.chooseTime }).first().click();
+    await page.getByRole("listbox", { name: t.common.hours }).getByRole("option", { name: "10", exact: true }).click();
+    await expect(start).toHaveValue(/^10:10\spm$/);
+    await page.keyboard.press("Escape");
+    await expect(start).toHaveValue(/^9:10\spm$/);
+    await expect(form).toBeVisible();
   });
 });
 

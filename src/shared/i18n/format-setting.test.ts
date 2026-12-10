@@ -94,6 +94,17 @@ describe("12 or 24 hours", () => {
     expect(formatClock(at(21, 5)).period).toBe("pm");
   });
 
+  it("the grid's hours are written as the times of events: the language's digits, no leading zero", () => {
+    setLang("ar", "ar-EG");
+    setFormat({ timeFormat: "24h" });
+    expect(formatHour(13)).toBe(formatTime(at(13, 0)));
+    expect(formatHour(13)).toBe("١٣:٠٠");
+    setLang("be", "be-BY");
+    setFormat({ timeFormat: "12h" });
+    expect(plain(formatHour(13))).toBe("1 PM");
+    expect(plain(formatHour(0))).toBe("12 AM");
+  });
+
   it("the examples of each format do not depend on the chosen one", () => {
     setLang("en", "en-US");
     setFormat({ timeFormat: "24h" });

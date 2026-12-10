@@ -34,6 +34,9 @@ const ruNth = (n: number, day: number): string => {
 
 export const ru = {
   common: {
+    chooseTime: "Выбрать время",
+    hours: "Часы",
+    minutes: "Минуты",
     close: "Закрыть",
     cancel: "Отмена",
     save: "Сохранить",

@@ -9,6 +9,9 @@ const hiObliqueCase = (span: string) => span.replace("घंटा", "घंट�
 
 export const hi: Dict = {
   common: {
+    chooseTime: "समय चुनें",
+    hours: "घंटे",
+    minutes: "मिनट",
     close: "बंद करें",
     cancel: "रद्द करें",
     save: "सहेजें",

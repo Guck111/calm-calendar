@@ -11,6 +11,9 @@ const deUnits: Record<Freq, [string, string]> = {
 
 export const de: Dict = {
   common: {
+    chooseTime: "Uhrzeit wählen",
+    hours: "Stunden",
+    minutes: "Minuten",
     close: "Schließen",
     cancel: "Abbrechen",
     save: "Speichern",

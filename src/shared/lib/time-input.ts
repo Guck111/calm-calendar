@@ -1,7 +1,7 @@
 // Time typed by hand: "21:05", "2105", "9:05 pm", "9p", "午後9:05", in the language's digits too.
 // The field shows the time in the format of the region or of the settings; the value is "HH:MM", as <input type="time"> has it.
-import { locale } from "../i18n";
-import { formatTime } from "./date";
+import { locale, uses12h } from "../i18n";
+import { formatTime, timeParts } from "./date";
 
 const DAY = 24 * 60;
 
@@ -27,8 +27,8 @@ export const displayTime = (key: string): string => {
   return m === null ? key : formatTime(new Date(2000, 0, 1, Math.floor(m / 60), m % 60));
 };
 
-/** Everything that is not part of the time itself: spaces, separators, direction marks */
-const NOISE = /[\s.:：,\-‎‏؜]/gu;
+/** Everything that is not part of the time itself: spaces, separators (the Arabic "٫" and "،" too), direction marks */
+const NOISE = /[\s.:：,\-\u066b\u060c\u200e\u200f\u061c]/gu;
 
 type Words = { locale: string; digits: Map<string, string>; am: Set<string>; pm: Set<string> };
 let words: Words | null = null;
@@ -82,4 +82,52 @@ export const parseTime = (typed: string): number | null => {
 export const stepTime = (minutes: number, step: number, direction: 1 | -1): number => {
   const next = direction > 0 ? Math.floor(minutes / step) * step + step : Math.ceil(minutes / step) * step - step;
   return ((next % DAY) + DAY) % DAY;
+};
+
+export type PartId = "hour" | "minute" | "period";
+export type PickerColumn = { id: PartId; options: { value: number; label: string }[]; selected: number };
+
+const at = (minutes: number): Date => new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60);
+
+/** The columns of the time picker for a time, in the order the format writes them: hours (12, 1–11 or 00–23),
+ *  minutes by the step with the time's own minute among them, and AM and PM in 12 hours */
+export const pickerColumns = (minutes: number, step: number): PickerColumn[] => {
+  const twelve = uses12h();
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  const steps = Array.from({ length: Math.ceil(60 / step) }, (_, i) => i * step);
+  const minuteValues = steps.includes(minute) ? steps : [...steps, minute].sort((a, b) => a - b);
+  const columns: Record<PartId, PickerColumn> = {
+    hour: {
+      id: "hour",
+      // in 12 hours a value is the hour within its half of the day: 0 is 12
+      options: Array.from({ length: twelve ? 12 : 24 }, (_, h) => ({ value: h, label: timeParts(at(h * 60)).hour })),
+      selected: twelve ? hour % 12 : hour,
+    },
+    minute: {
+      id: "minute",
+      options: minuteValues.map((m) => ({ value: m, label: timeParts(at(m)).minute })),
+      selected: minute,
+    },
+    period: {
+      id: "period",
+      options: [
+        { value: 0, label: timeParts(at(9 * 60)).period },
+        { value: 1, label: timeParts(at(21 * 60)).period },
+      ],
+      selected: hour < 12 ? 0 : 1,
+    },
+  };
+  const order = timeParts(at(21 * 60 + 5)).order.filter((id) => twelve || id !== "period");
+  return order.map((id) => columns[id]);
+};
+
+/** The time with one part chosen in the picker */
+export const withPart = (minutes: number, part: PartId, value: number): number => {
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  const pm = hour >= 12;
+  if (part === "minute") return hour * 60 + value;
+  if (part === "period") return ((hour % 12) + (value ? 12 : 0)) * 60 + minute;
+  return (uses12h() ? value + (pm ? 12 : 0) : value) * 60 + minute;
 };

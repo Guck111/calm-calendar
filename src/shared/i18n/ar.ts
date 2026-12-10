@@ -26,6 +26,9 @@ const arTimes = ["مرة", "مرتين", "مرات", "مرة"];
 
 export const ar: Dict = {
   common: {
+    chooseTime: "اختيار الوقت",
+    hours: "الساعات",
+    minutes: "الدقائق",
     close: "إغلاق",
     cancel: "إلغاء",
     save: "حفظ",

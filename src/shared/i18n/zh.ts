@@ -6,6 +6,9 @@ const zhUnits: Record<Freq, string> = { DAILY: "天", WEEKLY: "周", MONTHLY: "�
 
 export const zh: Dict = {
   common: {
+    chooseTime: "选择时间",
+    hours: "时",
+    minutes: "分",
     close: "关闭",
     cancel: "取消",
     save: "保存",
