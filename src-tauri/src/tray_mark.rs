@@ -13,7 +13,7 @@ pub enum Palette {
     Violet,
 }
 
-/// The mark drawn for the size the tray shows (tray_px), or the next larger one
+/// The mark drawn for the size the tray shows (tray_px), or the next larger one, up to 48 px
 pub fn image(palette: Palette, tray_px: i32) -> Image<'static> {
     use tauri::include_image;
     match (palette, tray_px) {
@@ -39,7 +39,7 @@ mod tests {
     const PALETTES: [Palette; 3] = [Palette::Yellow, Palette::Scarlet, Palette::Violet];
 
     #[test]
-    fn the_drawn_size_is_the_one_the_tray_shows_or_the_next_larger() {
+    fn the_drawn_size_is_the_one_the_tray_shows_or_the_next_larger_up_to_48() {
         for (tray_px, drawn) in [(12, 16), (16, 16), (17, 24), (20, 24), (24, 24), (25, 32), (32, 32), (33, 48), (40, 48), (48, 48), (64, 48)] {
             for palette in PALETTES {
                 let mark = image(palette, tray_px);
