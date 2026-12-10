@@ -231,6 +231,11 @@
   --widget-field-radius: var(--radius-sm);
   --widget-field-bg: color-mix(in srgb, currentColor 6%, transparent);
   --widget-field-border: color-mix(in srgb, currentColor 20%, transparent);
+  --widget-clock-line: 1.15;
+  --widget-date-margin: -4px 16px;
+  --widget-countdown-margin: -10px;
+  --widget-join-size: 12px;
+  --widget-join-tracking: normal;
   --clock-weight: 300;
   --button-size: inherit;
   --button-weight: inherit;

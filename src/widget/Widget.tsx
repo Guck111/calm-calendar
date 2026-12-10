@@ -60,8 +60,12 @@ const MAX_TASKS = 3;
 const REFRESH_MS = 5 * 60_000;
 const WIDTH = 300;
 
+/** the day an event is listed under: one that started earlier is today's */
+// Stryker disable next-line EqualityOperator: an event that starts at midnight today is today's either way
+const shownDay = (e: CalendarEvent, today: Date): Date => (e.start < today ? today : e.start);
+
 const whenLabel = (e: CalendarEvent, today: Date): string => {
-  const day = e.start < today ? today : e.start;
+  const day = shownDay(e, today);
   const dayLabel = isSameDay(day, today)
     ? t.common.today
     : isSameDay(day, addDays(today, 1))
@@ -102,17 +106,20 @@ const useWidgetEffects = (cardRef: RefObject<HTMLDivElement | null>) => {
       const { getCurrentWindow, currentMonitor, LogicalSize, PhysicalPosition } = await import("@tauri-apps/api/window");
       const win = getCurrentWindow();
       const height = Math.ceil(card.offsetHeight);
-      const [position, size, scale, monitor] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor(), currentMonitor()]);
-      if (cancelled) return;
-      if (monitor) {
+      const keepNearEdge = async () => {
+        const [position, size, scale, monitor] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor(), currentMonitor()]);
+        if (!monitor || cancelled) return;
         const area = monitor.workArea;
         const top = resizedTop({ top: position.y, height: size.height }, Math.round(height * scale), { top: area.position.y, height: area.size.height });
         if (top !== position.y) await win.setPosition(new PhysicalPosition(position.x, top));
-      }
+      };
+      // the height matters more than the place: a window that won't move still grows
+      await keepNearEdge().catch(() => undefined);
+      if (cancelled) return;
       await win.setSize(new LogicalSize(WIDTH, height));
     };
     const observer = new ResizeObserver(() => {
-      queue = queue.then(resize, resize);
+      queue = queue.then(resize).catch(() => undefined);
     });
     observer.observe(card);
     return () => {
@@ -193,28 +200,6 @@ export const Widget = () => {
     </button>
   );
 
-  if (compact) {
-    return (
-      <div className={cx(s.card, s.compact)} ref={cardRef} onMouseDown={startDrag}>
-        {cornerButton}
-        <div className={s.clockRow}>
-          <Clock now={now} />
-          <span className={s.shortDate}>
-            {formatWeekdayShort(now)}, {formatDayMonth(now)}
-          </span>
-        </div>
-        <NextEvent events={allUpcoming} now={now} />
-        {status && !signedIn && signInHint}
-        {signedIn && dueTasks.length > 0 && (
-          <button className={s.taskCount} onClick={toggleCompact}>
-            <Tasks size={14} /> {t.widget.tasksToday(dueTasks.length)}
-          </button>
-        )}
-        {offline && <div className={s.offline}>{offline}</div>}
-      </div>
-    );
-  }
-
   const days = monthGrid(month);
   const eventDays = new Set(
     days.filter((d) => monthEvents.some((e) => overlapsDay(e, d))).map((d) => d.getTime()),
@@ -227,117 +212,140 @@ export const Widget = () => {
   const color = (e: CalendarEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
 
+  const notice = !status ? null : !signedIn ? (
+    signInHint
+  ) : error && !upcoming.length ? (
+    <button className={s.note} onClick={() => refresh()}>
+      {t.widget.loadFailed}
+    </button>
+  ) : null;
+
   return (
-    <div className={s.card} ref={cardRef} onMouseDown={startDrag}>
+    <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={startDrag}>
       {cornerButton}
-      <Clock now={now} />
-      <div className={s.date}>
-        {formatWeekdayLong(now)}, {formatDayMonth(now)}
-      </div>
-      <NextEvent events={allUpcoming} now={now} />
-
-      <div className={s.monthBar}>
-        <button
-          className={cx(s.month, !isCurrent && s.monthOther)}
-          onClick={() => reset()}
-          title={isCurrent ? undefined : t.widget.backToCurrentMonth}
-          disabled={isCurrent}
-        >
-          {formatMonthYear(month)}
-        </button>
-        <button className={s.arrow} onClick={() => shift(-1)} aria-label={t.common.prevMonth}>
-          <ChevronLeft size={14} />
-        </button>
-        <button className={s.arrow} onClick={() => shift(1)} aria-label={t.common.nextMonth}>
-          <ChevronRight size={14} />
-        </button>
-      </div>
-      <div className={s.grid}>
-        {weekdayLabels("narrow").map((d, i) => (
-          <span key={i} className={s.weekday}>
-            {d}
-          </span>
-        ))}
-        {days.map((d) => (
-          <button
-            key={d.getTime()}
-            className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, today) && s.today)}
-            onClick={() => openMain(toDateKey(d))}
-            title={t.widget.openDay}
-          >
-            <span className={s.num}>{formatDayNumber(d)}</span>
-            {eventDays.has(d.getTime()) && <i className={s.dot} />}
-          </button>
-        ))}
-      </div>
-
-      <div className={s.separator} />
-
-      {!status ? null : !signedIn ? (
-        signInHint
-      ) : error && !upcoming.length ? (
-        <button className={s.note} onClick={() => refresh()}>
-          {t.widget.loadFailed}
-        </button>
-      ) : !upcoming.length ? (
-        <div className={s.note}>{loading ? t.common.loading : t.widget.noUpcoming}</div>
+      {compact ? (
+        <>
+          <div className={s.clockRow}>
+            <Clock now={now} />
+            <span className={s.shortDate}>
+              {formatWeekdayShort(now)}, {formatDayMonth(now)}
+            </span>
+          </div>
+          <NextEvent events={allUpcoming} now={now} />
+          {notice}
+          {signedIn && dueTasks.length > 0 && (
+            <button className={s.taskCount} onClick={toggleCompact}>
+              <Tasks size={14} /> {t.widget.tasksToday(dueTasks.length)}
+            </button>
+          )}
+          {offline && <div className={s.offline}>{offline}</div>}
+        </>
       ) : (
-        <ul className={s.events}>
-          {upcoming.map((e) => {
-            // 15 minutes before a meeting and while it's in progress — the "Join" button right in the row
-            const join = e.meeting && isJoinable(e.start, e.end, now) ? e.meeting : undefined;
-            return (
-              <li key={e.key}>
-                <button
-                  className={cx(s.event, join && s.withJoin)}
-                  style={color(e)}
-                  onClick={() => openMain(toDateKey(e.start < today ? today : e.start))}
-                >
-                  <span className={s.when}>{whenLabel(e, today)}</span>
-                  <span className={s.title}>{e.title}</span>
-                </button>
-                {join && (
-                  <button
-                    className={s.joinIcon}
-                    onClick={() => void openExternal(join.url)}
-                    title={t.meeting.joinTitle(join.provider)}
-                    aria-label={t.meeting.joinTitle(join.provider)}
-                  >
-                    <Video size={13} />
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+        <>
+          <Clock now={now} />
+          <div className={s.date}>
+            {formatWeekdayLong(now)}, {formatDayMonth(now)}
+          </div>
+          <NextEvent events={allUpcoming} now={now} />
 
-      {signedIn && (
-        <div className={s.tasks}>
-          <DueTasks tasks={dueTasks} today={today} max={MAX_TASKS} />
-          <TaskError />
-        </div>
-      )}
+          <div className={s.monthBar}>
+            <button
+              className={cx(s.month, !isCurrent && s.monthOther)}
+              onClick={() => reset()}
+              title={isCurrent ? undefined : t.widget.backToCurrentMonth}
+              disabled={isCurrent}
+            >
+              {formatMonthYear(month)}
+            </button>
+            <button className={s.arrow} onClick={() => shift(-1)} aria-label={t.common.prevMonth}>
+              <ChevronLeft size={14} />
+            </button>
+            <button className={s.arrow} onClick={() => shift(1)} aria-label={t.common.nextMonth}>
+              <ChevronRight size={14} />
+            </button>
+          </div>
+          <div className={s.grid}>
+            {weekdayLabels("narrow").map((d, i) => (
+              <span key={i} className={s.weekday}>
+                {d}
+              </span>
+            ))}
+            {days.map((d) => (
+              <button
+                key={d.getTime()}
+                className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, today) && s.today)}
+                onClick={() => openMain(toDateKey(d))}
+                title={t.widget.openDay}
+              >
+                <span className={s.num}>{formatDayNumber(d)}</span>
+                {eventDays.has(d.getTime()) && <i className={s.dot} />}
+              </button>
+            ))}
+          </div>
 
-      {offline && <div className={s.offline}>{offline}</div>}
+          <div className={s.separator} />
 
-      {signedIn && (
-        <div className={s.quick}>
-          <QuickAdd
-            variant="widget"
-            calendars={writable}
-            onCreate={async (draft) => {
-              await saveEvent(draft);
-              track("event_created", { via: "quick_add" });
-              refresh();
-              broadcast("events-changed", { from: "widget" });
-            }}
-            onExpand={(draft) => {
-              openMain(draft.startDate);
-              broadcast("open-draft", draft);
-            }}
-          />
-        </div>
+          {!status ? null : (notice ?? (!upcoming.length ? (
+            <div className={s.note}>{loading ? t.common.loading : t.widget.noUpcoming}</div>
+          ) : (
+            <ul className={s.events}>
+              {upcoming.map((e) => {
+                // 15 minutes before a meeting and while it's in progress — the "Join" button right in the row
+                const join = e.meeting && isJoinable(e.start, e.end, now) ? e.meeting : undefined;
+                return (
+                  <li key={e.key}>
+                    <button
+                      className={cx(s.event, join && s.withJoin)}
+                      style={color(e)}
+                      onClick={() => openMain(toDateKey(shownDay(e, today)))}
+                    >
+                      <span className={s.when}>{whenLabel(e, today)}</span>
+                      <span className={s.title}>{e.title}</span>
+                    </button>
+                    {join && (
+                      <button
+                        className={s.joinIcon}
+                        onClick={() => void openExternal(join.url)}
+                        title={t.meeting.joinTitle(join.provider)}
+                        aria-label={t.meeting.joinTitle(join.provider)}
+                      >
+                        <Video size={13} />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )))}
+
+          {signedIn && (
+            <div className={s.tasks}>
+              <DueTasks tasks={dueTasks} today={today} max={MAX_TASKS} />
+              <TaskError />
+            </div>
+          )}
+
+          {offline && <div className={s.offline}>{offline}</div>}
+
+          {signedIn && (
+            <div className={s.quick}>
+              <QuickAdd
+                variant="widget"
+                calendars={writable}
+                onCreate={async (draft) => {
+                  await saveEvent(draft);
+                  track("event_created", { via: "quick_add" });
+                  refresh();
+                  broadcast("events-changed", { from: "widget" });
+                }}
+                onExpand={(draft) => {
+                  openMain(draft.startDate);
+                  broadcast("open-draft", draft);
+                }}
+              />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

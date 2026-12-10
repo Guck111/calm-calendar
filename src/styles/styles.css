@@ -606,6 +606,11 @@
   --widget-field-radius: 11px;
   --widget-field-bg: var(--field-bg);
   --widget-field-border: color-mix(in srgb, var(--calm-ink) 10%, transparent);
+  --widget-clock-line: 1.1;
+  --widget-date-margin: -2px 14px;
+  --widget-countdown-margin: -4px;
+  --widget-join-size: 12.5px;
+  --widget-join-tracking: 0.02em;
 }
 
 :root[data-style="calm"],
