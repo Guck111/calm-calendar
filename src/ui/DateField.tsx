@@ -75,7 +75,8 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
 
   const close = (refocus: boolean) => {
     setOpenedWith(null);
-    if (refocus) input.current?.focus();
+    // without a scroll: a scroll of the page may be what closed it
+    if (refocus) input.current?.focus({ preventScroll: true });
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -108,6 +109,8 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
         spellCheck={false}
         disabled={disabled}
         className={cx(f.field, s.date, className)}
+        // the order of the parts, as the browser's field shows it: a day past 12 tells it from the month
+        placeholder={displayDate(`${today().getFullYear()}-12-31`)}
         value={typed ?? displayDate(value)}
         onChange={(e) => {
           setTyped(e.target.value);
@@ -236,6 +239,8 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
       ref={root}
       {...{ [FIELD_POPUP]: "" }}
       className={cx(f.popup, s.calendar)}
+      // a press on its gaps, headings or disabled parts keeps the focus where it is, so the keys keep working
+      onMouseDown={(e) => e.preventDefault()}
       role="dialog"
       aria-label={t.common.chooseDate}
       dir={rtl ? "rtl" : undefined}

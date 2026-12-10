@@ -77,7 +77,8 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
   /** the list closed; after a key the focus goes back to the field */
   const close = (refocus: boolean) => {
     setOpenedWith(null);
-    if (refocus) input.current?.focus();
+    // without a scroll: a scroll of the page may be what closed it
+    if (refocus) input.current?.focus({ preventScroll: true });
   };
 
   return (
@@ -219,6 +220,8 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
       ref={root}
       {...{ [FIELD_POPUP]: "" }}
       className={cx(f.popup, s.picker)}
+      // a press on its gaps, headings or disabled parts keeps the focus where it is, so the keys keep working
+      onMouseDown={(e) => e.preventDefault()}
       role="dialog"
       aria-label={t.common.chooseTime}
       dir={rtl ? "rtl" : undefined}

@@ -255,6 +255,23 @@ describe("date field", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it("a press on a part of the calendar that takes no focus keeps the focus on its day", () => {
+    const { field } = show("2026-12-10", { min: "2026-12-10" });
+    const popup = open(field);
+    const focused = document.activeElement;
+    // fireEvent returns false when the default, which would move the focus to the page, was prevented
+    expect(fireEvent.mouseDown(within(popup).getByText("December 2026"))).toBe(false);
+    expect(fireEvent.mouseDown(day("Wednesday, December 9, 2026"))).toBe(false);
+    expect(document.activeElement).toBe(focused);
+  });
+
+  it("an empty field shows the order of the parts with a day past 12", () => {
+    expect(show("", { optional: true }).field.placeholder).toBe("12/31/2026");
+    cleanup();
+    setLang("en", "en-GB");
+    expect(show("", { optional: true }).field.placeholder).toBe("31/12/2026");
+  });
+
   it("a press or the focus outside closes the calendar", () => {
     const { field } = show();
     open(field);
