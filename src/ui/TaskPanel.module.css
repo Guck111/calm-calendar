@@ -23,16 +23,19 @@
 }
 
 .listName {
-  font-weight: 600;
+  font-weight: var(--strong-weight);
 }
 
 /* the list's switch looks like a calendar's, in the accent color: a task list has no color of its own */
 .swatch {
-  border-color: var(--accent);
+  border-color: var(--list-swatch-ring);
+  border-radius: var(--list-swatch-radius);
 }
 
 .swatch.on {
-  background: var(--accent);
+  border-color: var(--list-swatch-on);
+  background: var(--list-swatch-on);
+  box-shadow: 0 0 var(--swatch-glow-blur) color-mix(in srgb, var(--list-swatch-on) calc(var(--glow) * var(--list-swatch-glow)), transparent);
 }
 
 .list {
@@ -47,19 +50,24 @@
 .row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 3px 6px;
-  border-radius: var(--radius-sm);
+  gap: var(--task-row-gap);
+  padding: var(--task-row-pad);
+  border-radius: var(--row-radius);
   min-width: 0;
+  transition: background 0.2s;
 }
 
 .row:hover,
 .row.editing {
-  background: var(--surface-2);
+  background: var(--row-hover);
+}
+
+.row.editing {
+  box-shadow: var(--task-editing-ring);
 }
 
 .sub {
-  padding-inline-start: 28px;
+  padding-inline-start: var(--subtask-indent);
 }
 
 .title {
@@ -70,7 +78,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--task-title-size);
   line-height: 20px;
   text-align: start;
   overflow: hidden;
@@ -106,7 +114,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 2px 8px;
+  padding: 3px 8px;
   color: var(--text-3);
   cursor: text;
 }
@@ -120,7 +128,7 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--task-title-size);
 }
 
 .addInput::placeholder {
@@ -132,7 +140,7 @@
 }
 
 .add:focus-within {
-  color: var(--accent);
+  color: var(--task-add-focus);
 }
 
 .completed {
@@ -140,11 +148,39 @@
 }
 
 .summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  inline-size: fit-content;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
   font-size: 12px;
   color: var(--text-3);
   cursor: pointer;
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary svg {
+  flex: none;
+  transition: rotate 0.2s;
+}
+
+.completed[open] .summary svg {
+  rotate: 90deg;
+}
+
+:root[dir="rtl"] .completed[open] .summary svg {
+  rotate: -90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summary svg {
+    transition: none;
+  }
 }
 
 .summary:hover {
@@ -192,18 +228,31 @@
 .field {
   width: 100%;
   min-width: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  min-height: var(--task-field-height);
+  padding: 5px 9px;
+  border: 0;
+  border-radius: var(--task-field-radius);
+  background: var(--field-bg);
+  box-shadow: var(--task-field-ring);
   color: var(--text);
   font: inherit;
   font-size: 13px;
+  transition: box-shadow 0.15s;
 }
 
 .field:focus {
   outline: none;
-  border-color: var(--accent);
+  box-shadow: var(--task-field-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .field {
+    border: 1px solid CanvasText;
+  }
+
+  .field:focus {
+    outline: 2px solid Highlight;
+  }
 }
 
 .notes {
@@ -220,7 +269,7 @@
 .editorRow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--task-editor-row-gap);
   min-width: 0;
 }
 
@@ -229,29 +278,32 @@
 }
 
 .textButton {
-  padding: 0;
+  padding: var(--text-button-pad);
   border: 0;
+  border-radius: calc(var(--row-radius) - 2px);
   background: none;
   color: var(--text-2);
   font: inherit;
   font-size: 12.5px;
   white-space: nowrap;
   cursor: pointer;
+  transition: background 0.2s, color 0.2s;
 }
 
 .textButton:hover {
-  color: var(--text);
-  text-decoration: underline;
+  background: var(--text-button-hover-bg);
+  color: var(--hover-fg);
+  text-decoration: var(--text-button-hover-line);
 }
 
 .textButton.danger {
   color: var(--danger);
-  font-weight: 600;
+  font-weight: var(--strong-weight);
 }
 
 .save {
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--link);
+  font-weight: var(--strong-weight);
 }
 
 /* adding a subtask and moving under another task or out: one under the other, as long as the task names */
@@ -259,7 +311,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--task-nest-gap);
 }
 
 .nesting .textButton {

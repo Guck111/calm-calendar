@@ -102,7 +102,7 @@ const MiniMonth = () => {
 };
 
 const CalendarRow = ({ c, toggle }: { c: Calendar & { visible: boolean }; toggle: (id: string) => void }) => (
-  <label className={s.calendar} title={c.name}>
+  <label className={cx(s.calendar, !c.visible && s.off)} title={c.name}>
     <input type="checkbox" checked={c.visible} onChange={() => toggle(c.id)} style={{ accentColor: c.color }} />
     <span
       className={cx(s.swatch, c.visible && s.lit)}
@@ -140,7 +140,7 @@ const ModeSwitch = () => {
       aria-selected={mode === id}
       aria-label={label}
       title={label}
-      className={cx(s.modeTab, mode === id && s.modeOn)}
+      className={cx(s.modeTab, mode === id && cx(k.key, s.modeOn))}
       onClick={() => pick(id)}
     >
       {icon}

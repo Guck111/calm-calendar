@@ -3,16 +3,17 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  /* as high as an event line in Month, so four lines fit a cell */
-  height: 20px;
+  height: var(--task-chip-height);
   flex: none;
   padding: 0 4px;
-  border-radius: var(--radius-sm);
-  font-size: 12px;
+  border-radius: var(--chip-radius);
+  font-size: var(--task-chip-size);
+  font-weight: var(--text-weight);
+  transition: background 0.2s;
 }
 
 .chip:hover {
-  background: var(--surface-2);
+  background: var(--task-chip-hover);
 }
 
 /* the tick is the same as in the panel, a little smaller and without its offset for multi-line rows */
