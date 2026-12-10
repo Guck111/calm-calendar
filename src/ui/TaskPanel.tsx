@@ -28,7 +28,7 @@ import { isOverdue, nesting, orderTasks } from "../shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
 import { GiveAccess } from "./GiveAccess";
-import { Close, Plus } from "./icons";
+import { ChevronRight, Close, Plus } from "./icons";
 import { TaskCheck } from "./TaskCheck";
 import { useTaskDrag } from "./useTaskDrag";
 import side from "./Sidebar.module.css";
@@ -247,7 +247,10 @@ const Completed = ({ list, tasks }: { list: TaskList; tasks: Task[] }) => {
   const [toggle, remove, clear] = useUnit([taskToggled, taskDeleted, completedCleared]);
   return (
     <details className={s.completed}>
-      <summary className={s.summary}>{t.tasks.completed(tasks.length)}</summary>
+      <summary className={s.summary}>
+        <ChevronRight size={12} />
+        {t.tasks.completed(tasks.length)}
+      </summary>
       <ConfirmButton
         label={t.tasks.clearCompleted}
         question={t.tasks.confirmClear}

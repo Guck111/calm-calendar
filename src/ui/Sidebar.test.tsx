@@ -252,11 +252,13 @@ describe("calendars", () => {
     expect(screen.queryByRole("group", { name: "Subscriptions" })).toBeNull();
   });
 
-  it("a calendar is hidden and shown again by its box; its color and glow follow", async () => {
+  it("a calendar is hidden and shown again by its box; its color, glow and name follow", async () => {
     const { scope } = await show({ calendars: [calendar(MINE, { name: "Personal", color: "#ff0000" })] });
     const box = screen.getByRole("checkbox") as HTMLInputElement;
     const swatch = box.nextElementSibling as HTMLElement;
+    const row = box.closest("label") as HTMLElement;
     expect(box.checked).toBe(true);
+    expect(row.className).not.toMatch(/off/);
     expect(box.style.accentColor).toBe("rgb(255, 0, 0)");
     expect(swatch.style.backgroundColor).toBe("rgb(255, 0, 0)");
     expect(swatch.className).toMatch(/lit/);
@@ -266,6 +268,7 @@ describe("calendars", () => {
     expect(swatch.style.backgroundColor).toBe("transparent");
     expect(swatch.style.borderColor).toBe("rgb(255, 0, 0)");
     expect(swatch.className).not.toMatch(/lit/);
+    expect(row.className).toMatch(/off/);
   });
 
   it("an account whose sign-in Google no longer accepts offers to sign in again", async () => {
@@ -745,6 +748,10 @@ describe("calendars or tasks", () => {
     expect([tab("Calendars").className, tab("Tasks").className]).toEqual([
       expect.not.stringContaining("modeOn"),
       expect.stringContaining("modeOn"),
+    ]);
+    expect([tab("Calendars").className, tab("Tasks").className]).toEqual([
+      expect.not.stringMatching(/_key_/),
+      expect.stringMatching(/_key_/),
     ]);
     await act(async () => void fireEvent.click(tab("Tasks")));
     await act(async () => void fireEvent.click(tab("Calendars")));

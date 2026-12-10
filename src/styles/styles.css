@@ -898,4 +898,53 @@
   --tab-active-bg: var(--accent-glass-bg);
   --tab-active-fg: var(--accent-glass-fg);
   --seg-active-shadow: var(--accent-glass-shadow);
+
+  --danger: light-dark(#c42335, #ff7a85);
+  --link: light-dark(var(--calm-on-a), var(--calm-a-soft2));
+  --strong-weight: 400;
+  --text-weight: 300;
+  --hover-fg: var(--calm-hi);
+  --row-hover: color-mix(in srgb, var(--calm-ink) 4.5%, transparent);
+  --row-radius: 9px;
+  --row-gap: 1px;
+  --section-label-size: 11.5px;
+  --section-label-weight: 400;
+  --section-label-tracking: 0.08em;
+  --group-head-size: 11.5px;
+  --group-head-tracking: 0.04em;
+  --group-gap: 12px;
+  --calendar-gap: 12px;
+  --modes-radius: 10px;
+  --mode-tab-width: 30px;
+  --mode-tab-height: 24px;
+  --mode-tab-radius: 8px;
+  --list-swatch-on: var(--calm-a);
+  --list-swatch-ring: var(--calm-a-deep);
+  --list-swatch-radius: 3px;
+  --list-swatch-glow: 70%;
+  --task-row-pad: 4px 6px;
+  --task-row-gap: 9px;
+  --task-editing-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 8%, transparent);
+  --subtask-indent: 31px;
+  --task-title-size: 13.5px;
+  --task-add-focus: var(--calm-a-soft);
+  --text-button-pad: 3px 6px;
+  --text-button-hover-bg: color-mix(in srgb, var(--calm-ink) 6%, transparent);
+  --text-button-hover-line: none;
+  --task-field-ring: inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 10%, transparent);
+  --task-field-focus-ring: inset 0 0 0 1px var(--calm-a-soft),
+    0 0 0 3px color-mix(in srgb, var(--calm-a) 16%, transparent);
+  --task-field-radius: 8px;
+  --task-field-height: 30px;
+  --task-notes-pad-block: 6px;
+  --task-editor-row-gap: 6px;
+  --task-nest-gap: 1px;
+  --task-check-hover: var(--calm-a);
+  --task-check-on-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 10px color-mix(in srgb, var(--calm-a-hot) calc(var(--glow) * 50%), transparent);
+  --task-chip-height: 22px;
+  --task-chip-size: 12.5px;
+  --task-chip-radius: 7px;
+  --task-summary-radius: 7px;
+  --task-chip-hover: color-mix(in srgb, var(--calm-ink) 5%, transparent);
 }

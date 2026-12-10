@@ -430,9 +430,10 @@ describe("subtasks", () => {
 describe("completed tasks", () => {
   const done = () => list("My Tasks").querySelector("details") as HTMLDetailsElement;
 
-  it("are folded under their count; a list without them has no section", async () => {
+  it("are folded under their count behind an arrow that follows the reading direction; a list without them has no section", async () => {
     await show();
     expect(done().querySelector("summary")?.textContent).toBe("Completed (1)");
+    expect(done().querySelector("summary > svg")?.hasAttribute("data-rtl-flip")).toBe(true);
     expect(done().open).toBe(false);
     expect(list("Home").querySelector("details")).toBeNull();
   });
