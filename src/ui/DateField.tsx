@@ -82,6 +82,13 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
     if (e.defaultPrevented) return;
+    // Enter sends the form with the field still in focus: typing that is not a date ends here as on leaving
+    // the field, or the form would take a step on the way to it, "13/11/20" on the way to "13/11/2026"
+    if (e.key === "Enter" && typed !== null && read(typed) === null) {
+      commit(before.current);
+      setTyped(null);
+      return;
+    }
     // Alt+↓ and F4 open the calendar, as in the browser's field
     if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") {
       e.preventDefault();

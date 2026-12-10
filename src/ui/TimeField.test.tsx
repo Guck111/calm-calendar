@@ -47,6 +47,16 @@ describe("time field", () => {
     expect(show("21:05").field.value).toBe("21:05");
   });
 
+  it("Enter on typing that is not a time brings back the time from before", () => {
+    const { field, changes } = show();
+    field.focus();
+    type(field, "11");
+    type(field, "11x");
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(changes).toHaveBeenLastCalledWith("09:00");
+    expect(plain(field.value)).toBe("9:00 AM");
+  });
+
   it("each typed text that reads as a time goes to the form; the field keeps what was typed until it is left", () => {
     const { field, changes } = show();
     type(field, "2");

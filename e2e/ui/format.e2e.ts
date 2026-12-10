@@ -78,3 +78,19 @@ test("a calendar opened while the form is still rising stands under its field on
     })
     .toEqual([0, 4]);
 });
+
+test("Enter on a date typed halfway saves the event on the date from before, not on a step on the way", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = dialog(page);
+  await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Typed halfway");
+  const date = form.getByLabel(t.editor.startDate);
+  const before = await date.inputValue();
+  await date.selectText();
+  // "13/11/20" on the way reads as 13 November 2020
+  await date.pressSequentially("13/11/202");
+  await date.press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(eventBlock(page, "Typed halfway")).toBeVisible();
+  expect(before).toMatch(/^\d\d\/11\/2026$/);
+});

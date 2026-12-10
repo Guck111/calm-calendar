@@ -41,14 +41,11 @@ import { ScheduleView } from "../ui/ScheduleView";
 import { Sidebar } from "../ui/Sidebar";
 import { TimeGrid } from "../ui/TimeGrid";
 import { Toolbar } from "../ui/Toolbar";
-import { inFieldPopup } from "../ui/useFieldPopup";
+import { isTyping } from "../ui/isTyping";
 import s from "./App.module.css";
 
 const AUTO_REFRESH_MS = 5 * 60_000;
 
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || inFieldPopup(target));
 
 /** Timers, refresh on returning to the window, and hotkeys */
 const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {

@@ -61,6 +61,12 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
     if (e.defaultPrevented) return;
+    // Enter sends the form with the field still in focus: typing that is not a time ends here as on leaving it
+    if (e.key === "Enter" && typed !== null && parseTime(typed) === null) {
+      commit(before.current);
+      setTyped(null);
+      return;
+    }
     // Alt+↓ and F4 open the list, as in the browser's field
     if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") {
       e.preventDefault();

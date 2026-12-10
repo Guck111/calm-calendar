@@ -84,6 +84,17 @@ describe("date field", () => {
     expect(field.value).toBe("12/10/2026");
   });
 
+  it("Enter on typing that is not a date brings back the date from before, so the form is not sent with a step on the way", () => {
+    const { field, changes } = show();
+    field.focus();
+    type(field, "11/13/20");
+    expect(changes).toHaveBeenLastCalledWith("2020-11-13");
+    type(field, "11/13/202");
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(changes).toHaveBeenLastCalledWith("2026-12-10");
+    expect(field.value).toBe("12/10/2026");
+  });
+
   it("a date before the earliest one is not taken", () => {
     const { field, changes } = show("2026-12-10", { min: "2026-12-10" });
     field.focus();
