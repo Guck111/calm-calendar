@@ -58,6 +58,10 @@ test("a choice in the settings reloads the calendar with it", async ({ page, t }
 
 test("a calendar opened while the form is still rising stands under its field once the form is in place", async ({ page, t }) => {
   await openApp(page);
+  // animations ten times slower, so the form is surely still rising when the calendar opens
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 });
   await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
   const date = dialog(page).getByLabel(t.editor.startDate);
   // F4 right away, within the form's opening animation

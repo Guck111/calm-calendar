@@ -39,7 +39,12 @@ export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) =
       // where "fixed" counts from: the window, or a window around the field that moves as it opens
       const at = node.getBoundingClientRect();
       const origin = { top: at.top - (parseFloat(node.style.top) || 0), left: at.left - (parseFloat(node.style.left) || 0) };
-      setPlace({ top: top - origin.top, left: left - origin.left });
+      const next = { top: top - origin.top, left: left - origin.left };
+      // straight onto the node as well: after an animation React would apply it a frame late, and for that
+      // frame the popup would stand where the old origin put it
+      node.style.top = `${next.top}px`;
+      node.style.left = `${next.left}px`;
+      setPlace(next);
     };
     placeIt();
     // a window that was still rising when the popup opened counts differently once it stands still
