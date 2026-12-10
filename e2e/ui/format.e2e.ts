@@ -27,6 +27,24 @@ test.describe("Sunday first and 12 hours", () => {
     await page.keyboard.press("Escape");
     await expect(start).toHaveValue(/^9:10\spm$/);
     await expect(form).toBeVisible();
+
+    // the date is written as the region writes it, and its calendar starts the week on Sunday too
+    const date = form.getByLabel(t.editor.startDate);
+    await expect(date).toHaveValue(/^\d\d\/11\/2026$/);
+    await date.fill("13/11/2026");
+    await date.blur();
+    await expect(date).toHaveValue("13/11/2026");
+    await form.getByRole("button", { name: t.common.chooseDate }).first().click();
+    const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+    await expect(calendar.locator("[data-day]").first()).toHaveAttribute("data-day", "2026-11-01");
+    await expect(calendar.getByRole("button", { pressed: true })).toHaveAttribute("data-day", "2026-11-13");
+    await page.keyboard.press("ArrowRight");
+    await expect(date).toHaveValue("14/11/2026");
+    await calendar.getByRole("button", { name: /20 November 2026/ }).click();
+    await expect(calendar).toHaveCount(0);
+    await expect(date).toHaveValue("20/11/2026");
+    await expect(date).toBeFocused();
+    await expect(form).toBeVisible();
   });
 });
 

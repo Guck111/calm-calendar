@@ -169,6 +169,14 @@ export const dayNumber = (page: Page, day: number): Promise<string> =>
     return formatDayNumber(new Date(2026, 10, d)) as string;
   }, day);
 
+/** A date as the date fields show it ("11/12/2026", "12.11.2026", "2026/11/12"), from "YYYY-MM-DD" */
+export const shownDate = (page: Page, key: string): Promise<string> =>
+  page.evaluate(async (k) => {
+    const path = "/src/shared/lib/date-input.ts";
+    const { displayDate } = await import(/* @vite-ignore */ path);
+    return displayDate(k) as string;
+  }, key);
+
 type SettingsSection = "groupLook" | "groupCalendar" | "groupReminders" | "groupQuick" | "groupHelp";
 
 /** Opens Settings (the gear) on one of its sections; without a section it is the first one, Appearance */

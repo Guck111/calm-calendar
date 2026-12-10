@@ -101,7 +101,7 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await expect(title).toHaveValue("Renew passport");
   await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
   await title.fill("Renew the passport");
-  await mine.getByLabel(t.tasks.due).fill("2026-11-11");
+  await mine.getByLabel(t.tasks.due, { exact: true }).fill("2026-11-11");
   await title.press("Enter");
   const changed = row(mine, "Renew the passport");
   await expect(changed.locator("[data-task-due]")).toHaveText(t.common.today);

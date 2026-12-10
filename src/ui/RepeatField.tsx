@@ -23,6 +23,7 @@ import {
 } from "../shared/lib/rrule";
 import { draftStart } from "../model/editor";
 import { cx } from "./Button";
+import { DateField } from "./DateField";
 import s from "./EventEditor.module.css";
 
 const clamp = (value: string, max: number) => Math.min(max, Math.max(1, Math.round(Number(value)) || 1));
@@ -105,11 +106,10 @@ const CustomRule = ({ rule, start, locked, onChange }: CustomProps) => {
             onChange={() => patch({ end: { kind: "until", date: untilDate } })}
           />
           {r.until}
-          <input
-            type="date"
+          <DateField
             value={untilDate}
             min={toDateKey(start)}
-            onChange={(e) => e.target.value && patch({ end: { kind: "until", date: e.target.value } })}
+            onChange={(date) => patch({ end: { kind: "until", date } })}
             aria-label={r.until}
           />
         </label>

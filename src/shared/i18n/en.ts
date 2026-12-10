@@ -9,6 +9,7 @@ const enUnits: Record<Freq, string> = { DAILY: "day", WEEKLY: "week", MONTHLY: "
 export const en: Dict = {
   common: {
     chooseTime: "Choose a time",
+    chooseDate: "Choose a date",
     hours: "Hours",
     minutes: "Minutes",
     close: "Close",

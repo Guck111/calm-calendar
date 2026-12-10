@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../shared/i18n";
 import {
@@ -13,7 +13,9 @@ import {
 } from "../shared/lib/time-input";
 import { cx } from "./Button";
 import { Clock } from "./icons";
+import { useFieldPopup } from "./useFieldPopup";
 import s from "./TimeField.module.css";
+import f from "./FieldPopup.module.css";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "step"> & {
   /** "HH:MM", as <input type="time"> has it */
@@ -79,7 +81,7 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
   };
 
   return (
-    <span ref={wrap} className={s.wrap}>
+    <span ref={wrap} className={f.wrap}>
       <input
         {...rest}
         ref={input}
@@ -89,7 +91,7 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
-        className={cx(s.time, className)}
+        className={cx(f.field, s.time, className)}
         value={typed ?? displayTime(value)}
         onChange={(e) => {
           setTyped(e.target.value);
@@ -110,7 +112,7 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
       />
       <button
         type="button"
-        className={s.clock}
+        className={f.trigger}
         tabIndex={-1}
         disabled={disabled}
         aria-label={t.common.chooseTime}
@@ -149,7 +151,6 @@ type PickerProps = {
   onClose: (refocus: boolean) => void;
 };
 
-const GAP = 4;
 
 
 
@@ -157,52 +158,16 @@ const GAP = 4;
  *  chooses at once; Enter, Tab or a click elsewhere close it, Esc closes it with the time it opened with.
  *  It stands over the page, so a form that scrolls does not cut it */
 const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: PickerProps) => {
-  const root = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
   const columns = pickerColumns(minutes, step);
-  const rtl = document.documentElement.dir === "rtl";
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  // under the field, or over it when there is no room below; in right-to-left the end edges line up
-  useLayoutEffect(() => {
-    const node = root.current;
-    if (!node) return;
-    const r = anchor.getBoundingClientRect();
-    const below = r.bottom + GAP + node.offsetHeight <= window.innerHeight;
-    const top = below ? r.bottom + GAP : Math.max(GAP, r.top - GAP - node.offsetHeight);
-    const start = rtl ? r.right - node.offsetWidth : r.left;
-    setPlace({ top, left: Math.max(GAP, Math.min(start, window.innerWidth - node.offsetWidth - GAP)) });
-  }, [anchor, rtl]);
 
   // once in place each column shows its choice, and the first column's choice takes the focus
-  const placed = place !== null;
   useEffect(() => {
     const node = root.current;
     if (!node || !placed) return;
     node.querySelectorAll<HTMLElement>('[aria-selected="true"]').forEach((el) => el.scrollIntoView?.({ block: "center" }));
     node.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
-  }, [placed]);
-
-  // a press or the focus elsewhere, a scroll of the page under it or a new window size close the list,
-  // as the browser's list closes once the focus leaves its field
-  useEffect(() => {
-    const outside = (e: Event) => {
-      const target = e.target as Node;
-      if (!root.current?.contains(target) && !anchor.contains(target)) closeRef.current(false);
-    };
-    const resized = () => closeRef.current(false);
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("focusin", outside, true);
-    document.addEventListener("scroll", outside, true);
-    window.addEventListener("resize", resized);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("focusin", outside, true);
-      document.removeEventListener("scroll", outside, true);
-      window.removeEventListener("resize", resized);
-    };
-  }, [anchor]);
+  }, [placed, root]);
 
   /** the column's name for screen readers; AM and PM as the language writes them: "午前 / 午後" */
   const partName = (col: PickerColumn): string =>
@@ -252,11 +217,11 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
   return createPortal(
     <div
       ref={root}
-      className={s.picker}
+      className={cx(f.popup, s.picker)}
       role="dialog"
       aria-label={t.common.chooseTime}
       dir={rtl ? "rtl" : undefined}
-      style={place ?? { visibility: "hidden" }}
+      style={style}
     >
       {columns.map((col, i) => (
         <div key={col.id} role="listbox" aria-label={partName(col)} className={s.column} onKeyDown={(e) => onKey(e, i)}>

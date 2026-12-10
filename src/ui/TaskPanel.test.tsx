@@ -214,7 +214,7 @@ describe("editing a task", () => {
 
   it("opens in place of its line with what the task has, the cursor in the title", async () => {
     const { scope, title, notes, date } = await open();
-    expect([title.value, notes.value, date.value]).toEqual(["Call the bank", "Ask about the card", "2026-11-09"]);
+    expect([title.value, notes.value, date.value]).toEqual(["Call the bank", "Ask about the card", "11/09/2026"]);
     expect(document.activeElement).toBe(title);
     expect(scope.getState($openTask)).toBe(bank.key);
     expect(screen.queryByRole("button", { name: "Call the bank" })).toBeNull();

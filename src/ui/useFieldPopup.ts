@@ -1,0 +1,47 @@
+// The list of a time field and the calendar of a date field: a small window under its field, over everything.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+
+const GAP = 4;
+
+/** Places the popup under its field, or over it when there is no room below; in right-to-left the end edges
+ *  line up. A press or the focus elsewhere, a scroll of the page under it or a new window size close it,
+ *  as the browser's own pickers close once the focus leaves their field. `placed` turns true once it stands
+ *  where it belongs: until then it is hidden */
+export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) => void) => {
+  const root = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const rtl = document.documentElement.dir === "rtl";
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const r = anchor.getBoundingClientRect();
+    const below = r.bottom + GAP + node.offsetHeight <= window.innerHeight;
+    const top = below ? r.bottom + GAP : Math.max(GAP, r.top - GAP - node.offsetHeight);
+    const start = rtl ? r.right - node.offsetWidth : r.left;
+    setPlace({ top, left: Math.max(GAP, Math.min(start, window.innerWidth - node.offsetWidth - GAP)) });
+  }, [anchor, rtl]);
+
+  useEffect(() => {
+    const outside = (e: Event) => {
+      const target = e.target as Node;
+      if (!root.current?.contains(target) && !anchor.contains(target)) closeRef.current(false);
+    };
+    const resized = () => closeRef.current(false);
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside, true);
+    document.addEventListener("scroll", outside, true);
+    window.addEventListener("resize", resized);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside, true);
+      document.removeEventListener("scroll", outside, true);
+      window.removeEventListener("resize", resized);
+    };
+  }, [anchor]);
+
+  const style: CSSProperties = place ?? { visibility: "hidden" };
+  return { root, rtl, placed: place !== null, style };
+};

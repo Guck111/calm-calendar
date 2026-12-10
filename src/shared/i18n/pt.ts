@@ -12,6 +12,7 @@ const ptUnits: Record<Freq, [string, string]> = {
 export const pt: Dict = {
   common: {
     chooseTime: "Escolher o horário",
+    chooseDate: "Escolher a data",
     hours: "Horas",
     minutes: "Minutos",
     close: "Fechar",

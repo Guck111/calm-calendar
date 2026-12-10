@@ -35,6 +35,7 @@ const ukNth = (n: number, day: number): string => {
 export const uk: Dict = {
   common: {
     chooseTime: "Вибрати час",
+    chooseDate: "Вибрати дату",
     hours: "Години",
     minutes: "Хвилини",
     close: "Закрити",

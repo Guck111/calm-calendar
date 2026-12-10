@@ -267,6 +267,11 @@
   flex: 1;
 }
 
+/* the date field stands in a box with its calendar button: the box takes the row */
+.editorRow > :has(> .date) {
+  flex: 1;
+}
+
 .editorRow {
   display: flex;
   align-items: center;

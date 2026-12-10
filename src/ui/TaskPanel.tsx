@@ -27,6 +27,7 @@ import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/
 import { isOverdue, nesting, orderTasks } from "../shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
+import { DateField } from "./DateField";
 import { GiveAccess } from "./GiveAccess";
 import { ChevronRight, Close, Plus } from "./icons";
 import { TaskCheck } from "./TaskCheck";
@@ -102,11 +103,11 @@ const TaskEditor = ({ task }: { task: Task }) => {
         rows={2}
       />
       <div className={s.editorRow}>
-        <input
-          type="date"
+        <DateField
           className={cx(s.field, s.date)}
           value={due}
-          onChange={(e) => setDue(e.target.value)}
+          optional
+          onChange={setDue}
           aria-label={t.tasks.due}
         />
         {due && (

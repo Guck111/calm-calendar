@@ -1,7 +1,7 @@
 // Quick add in every language: the phrase from docs/features.md, the preview, Enter creates the event
 // tomorrow (Thursday 12 November) at 19:00 for 50 minutes.
 import type { Lang } from "../../src/shared/i18n";
-import { test, expect, openApp, eventBlock, rangeText, dayOfBlock, dayNumber, escapeRe } from "./fixtures";
+import { test, expect, openApp, eventBlock, rangeText, dayOfBlock, dayNumber, escapeRe, shownDate } from "./fixtures";
 
 const EXAMPLES: Record<Lang, { text: string; title: string }> = {
   en: { text: "tomorrow 7pm English class 50 min", title: "English class" },
@@ -46,7 +46,7 @@ test("quick add: Ctrl+Enter opens the full form filled in", async ({ page, t }) 
   await input.press("Control+Enter");
   const form = page.getByRole("dialog", { name: t.common.newEvent });
   await expect(form.getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Call with Ola");
-  await expect(form.getByLabel(t.editor.startDate)).toHaveValue("2026-11-13");
+  await expect(form.getByLabel(t.editor.startDate)).toHaveValue(await shownDate(page, "2026-11-13"));
   await expect(form.getByLabel(t.editor.startTime)).toHaveValue("18:00");
   await expect(form.getByLabel(t.common.location)).toHaveValue("Gdynia");
 });
