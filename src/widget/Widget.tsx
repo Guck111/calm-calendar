@@ -114,12 +114,12 @@ const useWidgetEffects = (cardRef: RefObject<HTMLDivElement | null>) => {
         if (top !== position.y) await win.setPosition(new PhysicalPosition(position.x, top));
       };
       // the height matters more than the place: a window that won't move still grows
-      await keepNearEdge().catch(() => undefined);
+      await keepNearEdge().catch((e) => console.warn("widget: the window refused to move", e));
       if (cancelled) return;
       await win.setSize(new LogicalSize(WIDTH, height));
     };
     const observer = new ResizeObserver(() => {
-      queue = queue.then(resize).catch(() => undefined);
+      queue = queue.then(resize).catch((e) => console.warn("widget: the window refused the new height", e));
     });
     observer.observe(card);
     return () => {

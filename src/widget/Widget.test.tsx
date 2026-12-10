@@ -537,7 +537,10 @@ describe("the widget window", () => {
     it("a window that refuses to move still takes the new height", async () => {
       mocks.frame = { x: 40, y: 900, height: 300, scale: 1 };
       mocks.setPosition.mockRejectedValueOnce(new Error("not allowed"));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       await resizeTo(412);
+      expect(warn).toHaveBeenCalledWith("widget: the window refused to move", expect.any(Error));
+      warn.mockRestore();
       expect(mocks.setPosition).toHaveBeenCalled();
       expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: 412 }));
     });
@@ -588,12 +591,15 @@ describe("the widget window", () => {
         },
       );
       mocks.setSize.mockRejectedValueOnce(new Error("refused"));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       await show();
       observers.at(-1)!();
       await flush();
       observers.at(-1)!();
       await flush();
       expect(mocks.setSize).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledWith("widget: the window refused the new height", expect.any(Error));
+      warn.mockRestore();
       vi.unstubAllGlobals();
     });
 
