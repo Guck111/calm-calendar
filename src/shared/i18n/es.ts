@@ -11,6 +11,9 @@ const esUnits: Record<Freq, [string, string]> = {
 
 export const es: Dict = {
   common: {
+    chooseTime: "Elegir la hora",
+    hours: "Horas",
+    minutes: "Minutos",
     close: "Cerrar",
     cancel: "Cancelar",
     save: "Guardar",
@@ -290,6 +293,11 @@ export const es: Dict = {
     fontAuto: (font: string) => `La del estilo (${font})`,
     language: "Idioma",
     systemLanguage: "Del sistema",
+    firstDay: "Primer día de la semana",
+    timeFormat: "Formato de hora",
+    formatAuto: (value: string) => `Automático (${value})`,
+    hours12: (example: string) => `Formato de 12 horas (${example})`,
+    hours24: (example: string) => `Formato de 24 horas (${example})`,
     glass: "Efecto cristal",
     glassText: "El calendario y el widget se vuelven translúcidos y desenfocan lo que hay detrás.",
     uiSounds: "Sonidos suaves",

@@ -8,6 +8,9 @@ const enUnits: Record<Freq, string> = { DAILY: "day", WEEKLY: "week", MONTHLY: "
 
 export const en: Dict = {
   common: {
+    chooseTime: "Choose a time",
+    hours: "Hours",
+    minutes: "Minutes",
     close: "Close",
     cancel: "Cancel",
     save: "Save",
@@ -288,6 +291,11 @@ export const en: Dict = {
     fontAuto: (font: string) => `Style default (${font})`,
     language: "Language",
     systemLanguage: "System",
+    firstDay: "First day of the week",
+    timeFormat: "Time format",
+    formatAuto: (value: string) => `Automatic (${value})`,
+    hours12: (example: string) => `12-hour (${example})`,
+    hours24: (example: string) => `24-hour (${example})`,
     glass: "Glass effect",
     glassText: "The calendar and the widget become translucent and blur what is behind them.",
     uiSounds: "Quiet sounds",

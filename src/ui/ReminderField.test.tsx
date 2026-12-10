@@ -243,7 +243,7 @@ describe("reminder of an all-day event", () => {
   it("the fields are a number of days from 1 to 28 and a clock time", () => {
     show({ value: [3 * 1440 - 450], allDay: true });
     expect([days().type, days().min, days().max]).toEqual(["number", "1", "28"]);
-    expect(time().type).toBe("time");
+    expect(time().value).toBe("07:30");
     expect(days().checkValidity()).toBe(true);
   });
 

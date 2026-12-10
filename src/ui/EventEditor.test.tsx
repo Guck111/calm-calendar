@@ -317,7 +317,7 @@ describe("event form", () => {
   it("moving the start moves the end; dates change too", async () => {
     await created();
     type(screen.getByLabelText("Start time"), "10:00");
-    expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("11:00");
+    expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("11:00 AM");
     type(screen.getByLabelText("Start date"), "2026-11-12");
     expect((screen.getByLabelText("End date") as HTMLInputElement).value).toBe("2026-11-12");
     type(screen.getByLabelText("End date"), "2026-11-13");

@@ -7,6 +7,9 @@ const bnEvery: Record<Freq, string> = { DAILY: "দিনে", WEEKLY: "সপ�
 
 export const bn: Dict = {
   common: {
+    chooseTime: "সময় বেছে নিন",
+    hours: "ঘণ্টা",
+    minutes: "মিনিট",
     close: "বন্ধ করুন",
     cancel: "বাতিল",
     save: "সংরক্ষণ করুন",
@@ -286,6 +289,11 @@ export const bn: Dict = {
     fontAuto: (font: string) => `স্টাইল অনুযায়ী (${font})`,
     language: "ভাষা",
     systemLanguage: "সিস্টেমের মতো",
+    firstDay: "সপ্তাহের প্রথম দিন",
+    timeFormat: "সময়ের ধরন",
+    formatAuto: (value: string) => `স্বয়ংক্রিয় (${value})`,
+    hours12: (example: string) => `১২ ঘণ্টা (${example})`,
+    hours24: (example: string) => `২৪ ঘণ্টা (${example})`,
     glass: "গ্লাস ইফেক্ট",
     glassText: "ক্যালেন্ডার ও উইজেট আধা-স্বচ্ছ হয়ে যায় এবং পেছনের জিনিস ঝাপসা দেখায়।",
     uiSounds: "মৃদু শব্দ",

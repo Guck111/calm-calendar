@@ -34,6 +34,9 @@ const ukNth = (n: number, day: number): string => {
 
 export const uk: Dict = {
   common: {
+    chooseTime: "Вибрати час",
+    hours: "Години",
+    minutes: "Хвилини",
     close: "Закрити",
     cancel: "Скасувати",
     save: "Зберегти",
@@ -310,6 +313,11 @@ export const uk: Dict = {
     fontAuto: (font: string) => `Як у стилі (${font})`,
     language: "Мова",
     systemLanguage: "Як у системі",
+    firstDay: "Перший день тижня",
+    timeFormat: "Формат часу",
+    formatAuto: (value: string) => `Автоматично (${value})`,
+    hours12: (example: string) => `12-годинний (${example})`,
+    hours24: (example: string) => `24-годинний (${example})`,
     glass: "Ефект скла",
     glassText: "Календар і віджет стають напівпрозорими, а те, що під ними, — розмитим.",
     uiSounds: "Тихі звуки",

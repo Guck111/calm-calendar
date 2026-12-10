@@ -6,6 +6,9 @@ const jaUnits: Record<Freq, string> = { DAILY: "日", WEEKLY: "週間", MONTHLY:
 
 export const ja: Dict = {
   common: {
+    chooseTime: "時刻を選択",
+    hours: "時",
+    minutes: "分",
     close: "閉じる",
     cancel: "キャンセル",
     save: "保存",
@@ -277,6 +280,11 @@ export const ja: Dict = {
     fontAuto: (font: string) => `スタイルの既定（${font}）`,
     language: "言語",
     systemLanguage: "システム",
+    firstDay: "週の始まり",
+    timeFormat: "時刻の形式",
+    formatAuto: (value: string) => `自動（${value}）`,
+    hours12: (example: string) => `12時間制（${example}）`,
+    hours24: (example: string) => `24時間制（${example}）`,
     glass: "ガラス効果",
     glassText: "カレンダーとウィジェットが半透明になり、背後がぼかされます。",
     uiSounds: "控えめなサウンド",

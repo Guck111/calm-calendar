@@ -34,6 +34,9 @@ const beNth = (n: number, day: number): string => {
 
 export const be: Dict = {
   common: {
+    chooseTime: "Выбраць час",
+    hours: "Гадзіны",
+    minutes: "Хвіліны",
     close: "Закрыць",
     cancel: "Скасаваць",
     save: "Захаваць",
@@ -310,6 +313,11 @@ export const be: Dict = {
     fontAuto: (font: string) => `Як у стылі (${font})`,
     language: "Мова",
     systemLanguage: "Як у сістэме",
+    firstDay: "Першы дзень тыдня",
+    timeFormat: "Фармат часу",
+    formatAuto: (value: string) => `Аўтаматычна (${value})`,
+    hours12: (example: string) => `12-гадзінны (${example})`,
+    hours24: (example: string) => `24-гадзінны (${example})`,
     glass: "Эфект шкла",
     glassText: "Каляндар і віджэт становяцца паўпразрыстымі, а тое, што пад імі, — размытым.",
     uiSounds: "Ціхія гукі",

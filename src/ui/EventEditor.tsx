@@ -61,6 +61,7 @@ import c from "./Check.module.css";
 import s from "./EventEditor.module.css";
 import { plainText } from "../shared/lib/plain-text";
 import { useBeside } from "./useBeside";
+import { TimeField } from "./TimeField";
 
 const formatWhen = (e: CalendarEvent): string => {
   if (e.allDay) {
@@ -764,11 +765,11 @@ const EventForm = () => {
           aria-label={t.editor.startDate}
         />
         {!draft.allDay && (
-          <input
-            type="time"
+          <TimeField
+            className={s.timeInput}
             value={draft.startTime}
-            step={300}
-            onChange={(e) => change({ startTime: e.target.value })}
+            step={5}
+            onChange={(startTime) => change({ startTime })}
             aria-label={t.editor.startTime}
           />
         )}
@@ -780,11 +781,11 @@ const EventForm = () => {
           aria-label={t.editor.endDate}
         />
         {!draft.allDay && (
-          <input
-            type="time"
+          <TimeField
+            className={s.timeInput}
             value={draft.endTime}
-            step={300}
-            onChange={(e) => change({ endTime: e.target.value })}
+            step={5}
+            onChange={(endTime) => change({ endTime })}
             aria-label={t.editor.endTime}
           />
         )}

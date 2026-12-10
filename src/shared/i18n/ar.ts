@@ -26,6 +26,9 @@ const arTimes = ["مرة", "مرتين", "مرات", "مرة"];
 
 export const ar: Dict = {
   common: {
+    chooseTime: "اختيار الوقت",
+    hours: "الساعات",
+    minutes: "الدقائق",
     close: "إغلاق",
     cancel: "إلغاء",
     save: "حفظ",
@@ -307,6 +310,11 @@ export const ar: Dict = {
     fontAuto: (font: string) => `حسب النمط (${font})`,
     language: "اللغة",
     systemLanguage: "حسب النظام",
+    firstDay: "أول يوم في الأسبوع",
+    timeFormat: "تنسيق الوقت",
+    formatAuto: (value: string) => `تلقائي (${value})`,
+    hours12: (example: string) => `12 ساعة (${example})`,
+    hours24: (example: string) => `24 ساعة (${example})`,
     glass: "تأثير الزجاج",
     glassText: "يصبح التقويم والأداة شبه شفافين، ويظهر ما خلفهما ضبابيًا.",
     uiSounds: "أصوات هادئة",

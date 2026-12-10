@@ -34,6 +34,9 @@ const ruNth = (n: number, day: number): string => {
 
 export const ru = {
   common: {
+    chooseTime: "Выбрать время",
+    hours: "Часы",
+    minutes: "Минуты",
     close: "Закрыть",
     cancel: "Отмена",
     save: "Сохранить",
@@ -317,6 +320,11 @@ export const ru = {
     fontAuto: (font: string) => `Как в стиле (${font})`,
     language: "Язык",
     systemLanguage: "Как в системе",
+    firstDay: "Первый день недели",
+    timeFormat: "Формат времени",
+    formatAuto: (value: string) => `Автоматически (${value})`,
+    hours12: (example: string) => `12-часовой (${example})`,
+    hours24: (example: string) => `24-часовой (${example})`,
     glass: "Эффект стекла",
     glassText: "Календарь и виджет становятся полупрозрачными, а то, что под ними, — размытым.",
     uiSounds: "Тихие звуки",
