@@ -162,6 +162,18 @@ describe("week grid", () => {
     expect(byKey("k1").className).toContain("conflict");
   });
 
+  it("an overlap with two events of another account names both", async () => {
+    await show({
+      accounts: [ME, WORK],
+      events: [
+        event(),
+        event({ key: "w", id: "w", calendarId: WORK_CAL, account: WORK, title: "Call" }),
+        event({ key: "v", id: "v", calendarId: WORK_CAL, account: WORK, title: "Review" }),
+      ],
+    });
+    expect(within(byKey("k1")).getByRole("img").getAttribute("aria-label")).toBe("Overlaps with: Call, Review");
+  });
+
   it("travel time is a stripe above the event, named when it is long enough", async () => {
     const { container } = await show({
       events: [
@@ -319,6 +331,265 @@ describe("dragging", () => {
   });
 });
 
+describe("lift and spring", () => {
+  let frames: FrameRequestCallback[] = [];
+  let clock = 0;
+  const frame = () =>
+    act(() => {
+      clock += 16;
+      const due = frames;
+      frames = [];
+      for (const f of due) f(clock);
+    });
+  const settleAll = () => {
+    for (let i = 0; i < 200 && frames.length; i++) frame();
+  };
+  beforeEach(() => {
+    frames = [];
+    clock = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((fn) => (frames.push(fn), frames.length));
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+  });
+  afterEach(() => Reflect.deleteProperty(window, "matchMedia"));
+
+  const bodyOf = (container: HTMLElement) => container.querySelector<HTMLElement>("[class*=body]") as HTMLElement;
+  const lift = (container: HTMLElement) => ({
+    x: bodyOf(container).style.getPropertyValue("--drag-x"),
+    y: bodyOf(container).style.getPropertyValue("--drag-y"),
+  });
+  const offset = (el: HTMLElement) => ({ x: el.style.getPropertyValue("--drag-x"), y: el.style.getPropertyValue("--drag-y") });
+  const slot = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-drag-slot]");
+  const reduceMotion = () => {
+    window.matchMedia = ((media: string) => ({ matches: media === "(prefers-reduced-motion: reduce)", addEventListener() {}, removeEventListener() {} })) as never;
+  };
+  /** where the lifted tile (104 × 47 px, scaled up) and the slot (100 × 45 px) stand on screen at the release,
+      by their top-left corners; the spring starts from the tile's centre to the slot's */
+  const onScreen = (tile: { x: number; y: number }, place: { x: number; y: number }) => {
+    const rect = ({ x, y }: { x: number; y: number }, width: number, height: number) =>
+      ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => ({}) }) as DOMRect;
+    const whole = { ...BODY, x: 0, y: 0, right: BODY.width, bottom: BODY.height, toJSON: () => ({}) } as DOMRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.matches("[data-drag-slot]")) return rect(place, 100, 45);
+      if (this.matches('button[data-motion="lifted"]')) return rect(tile, 104, 47);
+      return whole;
+    });
+  };
+
+  it("the event lifts and follows the mouse as it moves, keeping its own place and width", async () => {
+    const { container } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 430, 1027);
+    expect(block("Dentist").dataset.motion).toBe("lifted");
+    expect(block("Dentist").style.top).toBe(pct(16 * 60));
+    expect(columns(container)[3].contains(block("Dentist"))).toBe(true);
+    expect(lift(container)).toEqual({ x: "30px", y: "67px" });
+    pointer("pointermove", 480, 1020);
+    expect(lift(container)).toEqual({ x: "80px", y: "60px" });
+  });
+
+  it("over a busy time only the slot makes room: the lifted event and its new neighbour keep their width", async () => {
+    const lunch = event({ key: "k2", id: "e2", title: "Lunch", start: new Date(2026, 10, 12, 17, 0), end: new Date(2026, 10, 12, 18, 0) });
+    const { container } = await show({ events: [event(), lunch] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 500, 1020);
+    for (const tile of [block("Dentist"), block("Lunch")]) {
+      expect(tile.style.insetInlineStart).toBe("0%");
+      expect(tile.style.insetInlineEnd).toBe("0%");
+    }
+    const place = slot(container) as HTMLElement;
+    expect(columns(container)[4].contains(place)).toBe(true);
+    expect([place.style.insetInlineStart, place.style.insetInlineEnd]).toEqual(["50%", "0%"]);
+  });
+
+  it("the slot between two events stands in the middle third, down to the event's end", async () => {
+    const at = (h: number, m: number) => new Date(2026, 10, 12, h, m);
+    const long = event({ key: "k2", id: "e2", title: "Planning", start: at(17, 0), end: at(18, 0) });
+    const quick = event({ key: "k3", id: "e3", title: "Call", start: at(17, 0), end: at(17, 30) });
+    const { container } = await show({ events: [event(), long, quick] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 500, 1020);
+    const place = slot(container) as HTMLElement;
+    expect([place.style.insetInlineStart, place.style.insetInlineEnd]).toEqual(["33.3333%", "33.3333%"]);
+    expect(place.style.bottom).toBe(pct(1440 - (17 * 60 + 45)));
+  });
+
+  it("the slot is where the event will land, in its color", async () => {
+    const breakfast = event({ key: "k2", id: "e2", title: "Breakfast", start: new Date(2026, 10, 12, 8, 0), end: new Date(2026, 10, 12, 9, 0) });
+    const { container } = await show({ events: [event(), breakfast] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    expect(slot(container)).toBeNull();
+    pointer("pointermove", 500, 1027);
+    const place = slot(container) as HTMLElement;
+    expect(place.style.top).toBe(pct(17 * 60));
+    expect(place.style.getPropertyValue("--c")).toBe(block("Dentist").style.getPropertyValue("--c"));
+    expect(columns(container)[4].contains(place)).toBe(true);
+    expect(container.querySelectorAll("[data-drag-slot]")).toHaveLength(1);
+    // 45 minutes is a two-line tile, and so is its slot
+    expect(place.className).not.toContain("short");
+    pointer("pointerup", 500, 1027);
+    expect(slot(container)).toBeNull();
+  });
+
+  it("the slot of a short event has the short tile's shape", async () => {
+    const quick = event({ end: new Date(2026, 10, 11, 16, 15) });
+    const { container } = await show({ events: [quick] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    expect(slot(container)?.className).toContain("short");
+  });
+
+  it("in right-to-left the event follows the mouse as it moves too", async () => {
+    setLang("ar");
+    const { container } = await show({ events: [event()] });
+    fireEvent.pointerDown(byKey("k1"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 520, 960);
+    expect(lift(container).x).toBe("120px");
+  });
+
+  it("on release the event takes its slot at once and springs in from where the lifted event was", async () => {
+    const { moves } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 430, 1027);
+    onScreen({ x: 328, y: 1026 }, { x: 300, y: 1020 });
+    pointer("pointerup", 430, 1027);
+    expect(moves).toHaveBeenCalledWith(expect.objectContaining({ start: new Date(2026, 10, 11, 17, 0) }));
+    const tile = block("Dentist");
+    expect(tile.style.top).toBe(pct(17 * 60));
+    expect(tile.dataset.motion).not.toBe("lifted");
+    expect(tile.dataset.motion).toBe("settling");
+    expect(offset(tile)).toEqual({ x: "30px", y: "7px" });
+    frame();
+    expect(parseFloat(offset(block("Dentist")).x)).toBeLessThan(30);
+    settleAll();
+    expect(block("Dentist").dataset.motion).not.toBe("settling");
+  });
+
+  it("let go where it was picked up: it springs back to its own place and nothing is saved", async () => {
+    const { moves } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    pointer("pointermove", 410, 965);
+    onScreen({ x: 308, y: 964 }, { x: 300, y: 960 });
+    pointer("pointerup", 410, 965);
+    expect(moves).not.toHaveBeenCalled();
+    expect(block("Dentist").style.top).toBe(pct(16 * 60));
+    expect(offset(block("Dentist"))).toEqual({ x: "10px", y: "5px" });
+  });
+
+  it("travel time moves along with its event", async () => {
+    const { container } = await show({ events: [event({ travelMinutes: 30 })] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 430, 1027);
+    const travel = () => container.querySelector<HTMLElement>("[class*=travel]") as HTMLElement;
+    expect(travel().dataset.motion).toBe("lifted");
+    onScreen({ x: 328, y: 1026 }, { x: 300, y: 1020 });
+    pointer("pointerup", 430, 1027);
+    expect(travel().dataset.motion).toBe("settling");
+    expect(offset(travel())).toEqual({ x: "30px", y: "7px" });
+    frame();
+    expect(offset(travel())).toEqual(offset(block("Dentist")));
+  });
+
+  it("an event picked up while it springs stops springing", async () => {
+    await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 430, 1027);
+    onScreen({ x: 328, y: 1026 }, { x: 300, y: 1020 });
+    pointer("pointerup", 430, 1027);
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 1020 });
+    pointer("pointermove", 400, 1080);
+    expect(block("Dentist").dataset.motion).not.toBe("settling");
+    expect(block("Dentist").dataset.motion).toBe("lifted");
+    frame();
+    expect(offset(block("Dentist"))).toEqual({ x: "", y: "" });
+  });
+
+  it("dropped on another day it springs in from the first frame", async () => {
+    await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 530, 1027);
+    onScreen({ x: 428, y: 1026 }, { x: 400, y: 1020 });
+    pointer("pointerup", 530, 1027);
+    expect(offset(block("Dentist"))).toEqual({ x: "30px", y: "7px" });
+  });
+
+  it("two events dropped one after another each spring from their own place", async () => {
+    const lunch = event({ key: "k2", id: "e2", title: "Lunch", start: new Date(2026, 10, 11, 12, 0), end: new Date(2026, 10, 11, 13, 0) });
+    await show({ events: [lunch, event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 430, 1027);
+    onScreen({ x: 328, y: 1026 }, { x: 300, y: 1020 });
+    pointer("pointerup", 430, 1027);
+    fireEvent.pointerDown(block("Lunch"), { button: 0, clientX: 400, clientY: 720 });
+    pointer("pointermove", 410, 785);
+    onScreen({ x: 308, y: 784 }, { x: 300, y: 780 });
+    pointer("pointerup", 410, 785);
+    expect(offset(block("Lunch"))).toEqual({ x: "10px", y: "5px" });
+    expect(offset(block("Dentist"))).toEqual({ x: "30px", y: "7px" });
+  });
+
+  it("a click on a springing event lets it spring on, without lifting it", async () => {
+    await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 430, 1027);
+    onScreen({ x: 328, y: 1026 }, { x: 300, y: 1020 });
+    pointer("pointerup", 430, 1027);
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 1020 });
+    pointer("pointermove", 402, 1022);
+    expect(block("Dentist").dataset.motion).toBe("settling");
+    pointer("pointerup", 402, 1022);
+    expect(block("Dentist").dataset.motion).toBe("settling");
+  });
+
+  it("dropped past the last day on screen it moves without a spring", async () => {
+    const { moves } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 800, 960);
+    pointer("pointerup", 800, 960);
+    expect(moves).toHaveBeenCalledWith(expect.objectContaining({ start: new Date(2026, 10, 15, 16, 0) }));
+    expect(frames).toHaveLength(0);
+  });
+
+  it("Esc puts the event back without a spring", async () => {
+    await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 430, 1027);
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    expect(block("Dentist").dataset.motion).not.toBe("settling");
+    expect(block("Dentist").dataset.motion).not.toBe("lifted");
+  });
+
+  it("the bottom edge stretches the event without lifting it", async () => {
+    const { container } = await show({ events: [event()] });
+    const handle = block("Dentist").querySelector("[class*=resize]") as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 400, clientY: 1005 });
+    pointer("pointermove", 400, 1040);
+    expect(block("Dentist").className).toContain("dragged");
+    expect(block("Dentist").dataset.motion).not.toBe("lifted");
+    expect(slot(container)).toBeNull();
+    pointer("pointerup", 400, 1040);
+    expect(block("Dentist").dataset.motion).not.toBe("settling");
+  });
+
+  it("with reduce motion the event steps from slot to slot: no lift, no slot, no spring", async () => {
+    reduceMotion();
+    const lunch = event({ key: "k2", id: "e2", title: "Lunch", start: new Date(2026, 10, 11, 12, 0), end: new Date(2026, 10, 11, 13, 0) });
+    const { container, moves } = await show({ events: [event(), lunch] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 430, 1027);
+    expect(block("Dentist").className).toContain("dragged");
+    expect(block("Dentist").dataset.motion).not.toBe("lifted");
+    expect(block("Dentist").style.top).toBe(pct(17 * 60));
+    expect(block("Lunch").style.top).toBe(pct(12 * 60));
+    expect(slot(container)).toBeNull();
+    pointer("pointerup", 430, 1027);
+    expect(moves).toHaveBeenCalledTimes(1);
+    expect(block("Dentist").dataset.motion).not.toBe("settling");
+    expect(frames).toHaveLength(0);
+  });
+});
+
 describe("grid details", () => {
   const cls = (el: Element | null | undefined) => el?.className ?? "";
 
@@ -378,8 +649,10 @@ describe("grid details", () => {
     expect(cls(container.querySelector("[class*=body]"))).not.toContain("dragging");
     pointer("pointermove", 400, 1020);
     expect(cls(container.querySelector("[class*=body]"))).toContain("dragging");
-    expect(block("Dentist").style.top).toBe(pct(17 * 60));
+    expect(block("Dentist").style.top).toBe(pct(16 * 60));
+    expect(container.querySelector<HTMLElement>("[data-drag-slot]")?.style.top).toBe(pct(17 * 60));
     expect(cls(block("Other"))).not.toContain("dragged");
+    expect(block("Other").dataset.motion).toBeUndefined();
     expect(block("Other").style.top).toBe(pct(9 * 60));
     pointer("pointerup", 400, 1020);
   });
