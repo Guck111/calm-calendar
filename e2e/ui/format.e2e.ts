@@ -55,3 +55,22 @@ test("a choice in the settings reloads the calendar with it", async ({ page, t }
   await settings.getByLabel(t.settings.timeFormat).selectOption("12h");
   await expect(page.getByText("9 am", { exact: true }).first()).toBeVisible();
 });
+
+test("a calendar opened while the form is still rising stands under its field once the form is in place", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const date = dialog(page).getByLabel(t.editor.startDate);
+  // F4 right away, within the form's opening animation
+  await date.evaluate((field) => {
+    (field as HTMLInputElement).focus();
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "F4", bubbles: true }));
+  });
+  const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+  await expect(calendar).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [field, popup] = [(await date.boundingBox())!, (await calendar.boundingBox())!];
+      return [Math.round(popup.x - field.x), Math.round(popup.y - (field.y + field.height))];
+    })
+    .toEqual([0, 4]);
+});

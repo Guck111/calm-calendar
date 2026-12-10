@@ -28,16 +28,26 @@ export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) =
   closeRef.current = onClose;
 
   useLayoutEffect(() => {
-    const node = root.current;
-    if (!node) return;
-    const r = anchor.getBoundingClientRect();
-    const below = r.bottom + GAP + node.offsetHeight <= window.innerHeight;
-    const top = below ? r.bottom + GAP : Math.max(GAP, r.top - GAP - node.offsetHeight);
-    const start = rtl ? r.right - node.offsetWidth : r.left;
-    const left = Math.max(GAP, Math.min(start, window.innerWidth - node.offsetWidth - GAP));
-    // hidden at 0, 0 it shows where "fixed" counts from: the window, or a window that moves as it opens
-    const origin = node.getBoundingClientRect();
-    setPlace({ top: top - origin.top, left: left - origin.left });
+    const placeIt = () => {
+      const node = root.current;
+      if (!node) return;
+      const r = anchor.getBoundingClientRect();
+      const below = r.bottom + GAP + node.offsetHeight <= window.innerHeight;
+      const top = below ? r.bottom + GAP : Math.max(GAP, r.top - GAP - node.offsetHeight);
+      const start = rtl ? r.right - node.offsetWidth : r.left;
+      const left = Math.max(GAP, Math.min(start, window.innerWidth - node.offsetWidth - GAP));
+      // where "fixed" counts from: the window, or a window around the field that moves as it opens
+      const at = node.getBoundingClientRect();
+      const origin = { top: at.top - (parseFloat(node.style.top) || 0), left: at.left - (parseFloat(node.style.left) || 0) };
+      setPlace({ top: top - origin.top, left: left - origin.left });
+    };
+    placeIt();
+    // a window that was still rising when the popup opened counts differently once it stands still
+    const settled = (e: AnimationEvent) => {
+      if (e.target instanceof Node && e.target.contains(anchor)) placeIt();
+    };
+    document.addEventListener("animationend", settled, true);
+    return () => document.removeEventListener("animationend", settled, true);
   }, [anchor, rtl]);
 
   useEffect(() => {
