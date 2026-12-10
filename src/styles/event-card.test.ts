@@ -81,12 +81,26 @@ const highContrast = (raw: string): string => {
   return start < 0 ? "" : css.slice(start, css.indexOf("} }", start) + 3);
 };
 
+const selectorsWith = (raw: string, declaration: string): string[] => {
+  const css = flat(raw);
+  const end = css.indexOf(declaration);
+  if (end < 0) return [];
+  const open = css.lastIndexOf("{", end);
+  const head = css.slice(Math.max(css.lastIndexOf("}", open), css.lastIndexOf("{", open - 1)) + 1, open);
+  return head.split(",").map((s) => s.trim());
+};
+
+const FIELDS = [".times input", ".field input", ".field select", ".field textarea", '.custom input:not([type="radio"])', ".custom select"];
+
 describe("the event form", () => {
-  it("keeps the fields' borders, the focus and the chosen color in Windows high contrast, where shadows are dropped", () => {
+  it("keeps the fields' borders, the focus, the chosen color and the strip in Windows high contrast, where shadows are dropped", () => {
     const block = highContrast(formRaw);
-    expect(rule(block, ".field textarea")).toContain("border: 1px solid CanvasText");
-    expect(rule(block, ".field textarea:focus")).toContain("outline: 2px solid Highlight");
+    expect(selectorsWith(block, "border: 1px solid CanvasText")).toEqual(expect.arrayContaining(FIELDS));
+    expect(selectorsWith(block, "outline: 2px solid Highlight")).toEqual(
+      expect.arrayContaining(FIELDS.map((field) => `${field}:focus`)),
+    );
     expect(rule(block, ".colorOn")).toContain("outline: 2px solid CanvasText");
+    expect(rule(block, ".dialog::before")).toContain("background: CanvasText");
   });
 
   it("rounds a description and guest chips no more than a small field, even in a pill-shaped style", () => {
