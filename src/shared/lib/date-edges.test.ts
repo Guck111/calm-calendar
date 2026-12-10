@@ -20,6 +20,7 @@ import {
   toDateKey,
   viewDays,
   viewTitle,
+  viewYear,
   weekdayLabels,
 } from "./date";
 
@@ -49,9 +50,19 @@ describe("views", () => {
       .toEqual(["2026-10-04", "2026-10-28", "2026-11-03", "2026-10-07"]);
   });
 
-  it("month and day titles name the month or the whole date", () => {
-    expect(viewTitle("month", wed)).toBe("Ноябрь 2026");
-    expect(viewTitle("day", wed)).toBe("Среда, 4 ноября 2026");
+  it("month and day titles name the month or the date, the year goes apart", () => {
+    expect(viewTitle("month", wed)).toBe("Ноябрь");
+    expect(viewTitle("day", wed)).toBe("Среда, 4 ноября");
+    expect([viewYear("month", wed), viewYear("day", wed)]).toEqual(["2026", "2026"]);
+    setLang("ar");
+    expect(viewYear("month", wed)).toBe("٢٠٢٦");
+    setLang("en", "en-US");
+    expect([viewTitle("month", wed), viewTitle("day", wed)]).toEqual(["November", "Wednesday, November 4"]);
+  });
+
+  it("the week and the schedule keep the year in their range", () => {
+    expect(viewYear("week", wed)).toBeNull();
+    expect(viewYear("agenda", wed)).toBeNull();
   });
 });
 

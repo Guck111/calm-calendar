@@ -64,8 +64,8 @@ describe("week grid", () => {
   it("seven day heads from Sunday, today marked; a head opens its day", async () => {
     const { scope } = await show();
     const heads = screen.getAllByRole("button").filter((b) => b.className.includes("dayHead"));
-    expect(heads.map((h) => h.textContent)).toEqual(["Sun8", "Mon9", "Tue10", "Wed11", "Thu12", "Fri13", "Sat14"]);
-    expect(heads.filter((h) => h.className.includes("today")).map((h) => h.textContent)).toEqual(["Wed11"]);
+    expect(heads.map((h) => h.textContent)).toEqual(["Sun8", "Mon9", "Tue10", "Wed · Today11", "Thu12", "Fri13", "Sat14"]);
+    expect(heads.filter((h) => h.className.includes("today")).map((h) => h.textContent)).toEqual(["Wed · Today11"]);
     fireEvent.click(heads[5]);
     expect(scope.getState($view)).toBe("day");
     expect(scope.getState($cursor)).toEqual(new Date(2026, 10, 13));

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $weekNumbers } from "../model/display";
 import { $draft, $opened } from "../model/editor";
 import { $cursor, $now, $today, $view, dateSelected } from "../model/view";
@@ -88,7 +88,7 @@ describe("month view", () => {
   it("a timed event shows its time and a dot, an all-day one is a plain block", async () => {
     const allDay = event({ key: "a", id: "a", title: "Holiday", allDay: true, start: new Date(2026, 10, 18), end: new Date(2026, 10, 19) });
     await show([timed(18, 0), allDay]);
-    const meeting = screen.getByRole("button", { name: /Meeting 0/ });
+    const meeting = screen.getByRole("button", { name: `${formatTime(new Date(2026, 10, 18, 9))}Meeting 0` });
     expect(meeting.textContent).toBe(`${formatTime(new Date(2026, 10, 18, 9))}Meeting 0`);
     expect(meeting.title).toBe("Meeting 0");
     expect(meeting.querySelector("[class*=dot]")).not.toBeNull();
@@ -99,27 +99,69 @@ describe("month view", () => {
     expect(holiday.getAttribute("data-event-key")).toBe("a");
   });
 
-  it("an event over several days continues from the second day, and starts again on a new week row", async () => {
+  it("an event over several days is one bar: the title at its start and at each week row's start, joined in between", async () => {
     // Saturday the 14th to Tuesday the 17th
     const trip = event({ key: "trip", id: "trip", title: "Trip", allDay: true, start: new Date(2026, 10, 14), end: new Date(2026, 10, 18) });
     await show([trip]);
-    const chip = (day: number) => within(dayCell(day)).getByRole("button", { name: "Trip" }).className;
-    expect(chip(14)).not.toContain("continues");
-    // Sunday the 15th starts an English week row
-    expect(chip(15)).not.toContain("continues");
-    expect(chip(16)).toContain("continues");
-    expect(chip(17)).toContain("continues");
+    const piece = (day: number) => {
+      const bar = within(dayCell(day)).getByRole("button", { name: "Trip" });
+      const joins = ["joinsBefore", "joinsAfter"].filter((c) => bar.className.includes(c));
+      return [bar.textContent, ...joins].join(" ");
+    };
+    // Saturday the 14th ends an English week row, Sunday the 15th starts the next one
+    expect([14, 15, 16, 17].map(piece)).toEqual(["Trip", "Trip joinsAfter", " joinsBefore joinsAfter", " joinsBefore"]);
     cleanup();
-    // a Russian week row starts on Monday the 16th
+    // a Russian week row ends on Sunday the 15th
     setLang("ru");
     await show([trip]);
-    expect(chip(15)).toContain("continues");
-    expect(chip(16)).not.toContain("continues");
+    expect([14, 15, 16, 17].map(piece)).toEqual(["Trip joinsAfter", " joinsBefore", "Trip joinsAfter", " joinsBefore"]);
+  });
+
+  it("a bar stays on its line over its days: a day without it above keeps the line empty", async () => {
+    // Tuesday the 17th to Thursday the 19th; a one-day event on the 18th; another from the 19th to the 20th
+    const allDay = (id: string, from: number, to: number) =>
+      event({ key: id, id, title: id, allDay: true, start: new Date(2026, 10, from), end: new Date(2026, 10, to + 1) });
+    await show([allDay("Long", 17, 19), allDay("One", 18, 18), allDay("Next", 19, 20)]);
+    const lines = (day: number) =>
+      [...dayCell(day).children].slice(1).map((l) => (l.className.includes("gap") ? "_" : l.getAttribute("aria-label") ?? l.textContent));
+    expect(lines(18)).toEqual(["Long", "One"]);
+    expect(lines(19)).toEqual(["Long", "Next"]);
+    expect(lines(20)).toEqual(["_", "Next"]);
+  });
+
+  it("'N more' counts the hidden events, not the empty lines", async () => {
+    const allDay = (id: string, from: number, to: number) =>
+      event({ key: id, id, title: id, allDay: true, start: new Date(2026, 10, from), end: new Date(2026, 10, to + 1) });
+    const warnings = vi.spyOn(console, "error").mockImplementation(() => {});
+    // on the 18th: A on the first line, three empty ones under B, C and D of the 17th, E on the fifth
+    await show([allDay("A", 16, 18), allDay("B", 16, 17), allDay("C", 16, 17), allDay("D", 16, 17), allDay("E", 17, 18)]);
+    expect(within(dayCell(18)).getByRole("button", { name: "1 more" })).toBeTruthy();
+    expect(within(dayCell(17)).getByRole("button", { name: "2 more" })).toBeTruthy();
+    // the empty lines are told apart, React has nothing to warn about
+    expect(warnings).not.toHaveBeenCalled();
+    warnings.mockRestore();
+  });
+
+  it("the opened event is marked in the month", async () => {
+    const { scope } = await show([timed(20, 0), timed(20, 1)]);
+    fireEvent.click(screen.getByRole("button", { name: /Meeting 0/ }));
+    expect(scope.getState($opened)?.key).toBe("t20-0");
+    expect(screen.getByRole("button", { name: /Meeting 0/ }).className).toContain("selected");
+    expect(screen.getByRole("button", { name: /Meeting 1/ }).className).not.toContain("selected");
+  });
+
+  it("the weekend names in the weekday row are set apart", async () => {
+    const { view } = await show();
+    const names = [...(view.container.querySelector("[class*=weekdays]")?.children ?? [])];
+    // in English the row starts on Sunday
+    expect(names.map((n) => n.className.includes("weekend"))).toEqual([true, false, false, false, false, false, true]);
   });
 
   it("events that ended are dimmed", async () => {
-    await show([timed(11, 0), timed(11, 5)]);
+    // Meeting 2 ends right now, at 12:00
+    await show([timed(11, 0), timed(11, 2), timed(11, 5)]);
     expect(screen.getByRole("button", { name: /Meeting 0/ }).className).toContain("past");
+    expect(screen.getByRole("button", { name: /Meeting 2/ }).className).toContain("past");
     expect(screen.getByRole("button", { name: /Meeting 5/ }).className).not.toContain("past");
   });
 

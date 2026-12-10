@@ -220,14 +220,18 @@ export const weekdayLabels = (style: "short" | "narrow" = "short"): string[] => 
 };
 
 export const viewTitle = (view: ViewMode, cursor: Date): string => {
-  if (view === "month") return formatMonthYear(cursor);
-  if (view === "day") return formatFullDate(cursor);
+  if (view === "month") return capitalize(fmt({ month: "long" })(cursor));
+  if (view === "day") return capitalize(fmt({ weekday: "long", day: "numeric", month: "long" })(cursor));
   const days = viewDays(view, cursor);
   // «2–8 ноября 2026», «November 2 – 8, 2026»: a range by the language's rules
   return dropYearSuffix(
     formatter({ day: "numeric", month: "long", year: "numeric" }).formatRange(days[0], days[days.length - 1]),
   );
 };
+
+/** The month and the day put the year next to the title, the week and the schedule keep it in the range */
+export const viewYear = (view: ViewMode, cursor: Date): string | null =>
+  view === "month" || view === "day" ? dropYearSuffix(fmt({ year: "numeric" })(cursor)) : null;
 
 /** «30 мин», «1 ч 30 мин» */
 export const formatSpan = (minutes: number): string => t.time.span(Math.floor(minutes / 60), minutes % 60);

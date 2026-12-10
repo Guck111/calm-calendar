@@ -146,6 +146,43 @@
   --allday-height: 22px;
   --allday-size: 12px;
 
+  /* the month: weekday row, cells, the day number pill, event lines and all-day bars.
+     An event's color exists only on the event, so lines take shares of it, not colors */
+  --month-head-height: auto;
+  --month-head-pad: 8px 10px;
+  --month-head-size: 12px;
+  --month-head-tracking: normal;
+  --month-head-case: none;
+  --month-head-fg: var(--text-3);
+  --month-head-weekend: var(--month-head-fg);
+  --month-cell-line: var(--border);
+  --month-cell-pad-top: 4px;
+  --month-cell-pad-inline: 4px;
+  --month-cell-pad-bottom: 2px;
+  --month-cell-hover: transparent;
+  --month-outside-bg: var(--canvas-dim);
+  --month-num-height: 24px;
+  --month-num-pad: 0 5px;
+  --month-num-size: 12.5px;
+  --month-num-weight: 500;
+  --month-num-hover: var(--surface-2);
+  --month-today-bg: var(--accent);
+  --month-today-fg: var(--accent-text);
+  --month-today-weight: 600;
+  --month-today-shadow: none;
+  --month-line-gap: 5px;
+  --month-line-radius: 4px;
+  --month-line-size: 12px;
+  --month-line-weight: inherit;
+  --month-line-hover-base: var(--surface-2);
+  --month-line-hover-mix: 0%;
+  --month-time-size: inherit;
+  --month-dot-glow: 0%;
+  --month-selected-glow: var(--event-selected-glow);
+  --month-bar-radius: min(var(--event-radius), 10px);
+  --month-bar-base-top: var(--allday-base);
+  --month-bar-base: var(--allday-base);
+
   /* the veil over past days and over today until now: top and bottom */
   --past-veil: rgba(0, 0, 0, calc(0.025 + 0.2 * var(--dark)));
   --past-veil-end: rgba(0, 0, 0, calc(0.015 + 0.14 * var(--dark)));

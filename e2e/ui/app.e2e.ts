@@ -52,7 +52,7 @@ test.describe("settings", () => {
     await openApp(page);
     const settings = await openSettings(page, t, "groupCalendar");
     await settings.getByLabel(t.settings.language, { exact: true }).selectOption("de");
-    await expect(page.getByRole("button", { name: DICTS.de.common.today })).toBeVisible();
+    await expect(page.getByRole("button", { name: DICTS.de.common.today, exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", /^de/);
   });
 

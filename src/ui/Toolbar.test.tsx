@@ -68,20 +68,25 @@ describe("toolbar", () => {
     cleanup();
     await show({ view: "month" });
     expect(heading().textContent).toBe("November 2026");
+    expect(heading().querySelector("[class*=sub]")?.textContent).toBe("2026");
+    cleanup();
+    await show({ view: "day" });
+    expect(heading().textContent).toBe("Wednesday, November 11 2026");
+    expect(heading().querySelector("[class*=sub]")?.textContent).toBe("2026");
   });
 
   it("the week number joins the title of the week and day views when turned on", async () => {
     await show({ weekNumbers: true });
-    expect(heading().querySelector("[class*=week]")?.textContent).toBe("Week 46");
+    expect(heading().querySelector("[class*=sub]")?.textContent).toBe("Week 46");
     cleanup();
     await show({ view: "day", weekNumbers: true });
-    expect(heading().textContent).toMatch(/Week 46$/);
+    expect(heading().querySelector("[class*=sub]")?.textContent).toBe("2026 · Week 46");
     cleanup();
     await show({ view: "month", weekNumbers: true });
     expect(heading().textContent).toBe("November 2026");
     cleanup();
     await show();
-    expect(heading().querySelector("[class*=week]")).toBeNull();
+    expect(heading().querySelector("[class*=sub]")).toBeNull();
   });
 
   it("the title is fitted again when the period changes", async () => {
