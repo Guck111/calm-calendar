@@ -6,7 +6,7 @@
   height: var(--task-chip-height);
   flex: none;
   padding: 0 4px;
-  border-radius: var(--chip-radius);
+  border-radius: var(--task-chip-radius);
   font-size: var(--task-chip-size);
   font-weight: var(--text-weight);
   transition: background 0.2s;

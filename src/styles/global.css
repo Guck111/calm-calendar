@@ -305,6 +305,7 @@
   --hover-fg: var(--text);
   --row-hover: var(--surface-2);
   --row-radius: var(--radius-sm);
+  --row-gap: 2px;
   --section-label-size: 12px;
   --section-label-weight: 600;
   --section-label-tracking: 0.04em;
@@ -333,13 +334,15 @@
   --task-field-focus-ring: var(--field-focus-ring);
   --task-field-radius: var(--radius-sm);
   --task-field-height: 0;
+  --task-notes-pad-block: 5px;
   --task-editor-row-gap: 10px;
   --task-nest-gap: 4px;
   --task-check-hover: var(--accent);
   --task-check-on-shadow: var(--check-on-shadow);
   --task-chip-height: 20px;
+  --month-line: 20px;
   --task-chip-size: 12px;
-  --chip-radius: var(--radius-sm);
+  --task-chip-radius: var(--radius-sm);
   --task-chip-hover: var(--surface-2);
 
   --toolbar-bg: var(--chrome);

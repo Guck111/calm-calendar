@@ -24,6 +24,7 @@ const CALM: Record<string, string> = {
   "--hover-fg": "var(--calm-hi)",
   "--row-hover": ink("4.5%"),
   "--row-radius": "9px",
+  "--row-gap": "1px",
   "--section-label-size": "11.5px",
   "--section-label-weight": "400",
   "--section-label-tracking": "0.08em",
@@ -53,6 +54,7 @@ const CALM: Record<string, string> = {
     "inset 0 0 0 1px var(--calm-a-soft), 0 0 0 3px color-mix(in srgb, var(--calm-a) 16%, transparent)",
   "--task-field-radius": "8px",
   "--task-field-height": "30px",
+  "--task-notes-pad-block": "6px",
   "--task-editor-row-gap": "6px",
   "--task-nest-gap": "1px",
   "--task-check-hover": "var(--calm-a)",
@@ -60,7 +62,7 @@ const CALM: Record<string, string> = {
     "inset 0 1px 0 rgb(255 255 255 / 0.35), 0 0 10px color-mix(in srgb, var(--calm-a-hot) calc(var(--glow) * 50%), transparent)",
   "--task-chip-height": "22px",
   "--task-chip-size": "12.5px",
-  "--chip-radius": "7px",
+  "--task-chip-radius": "7px",
   "--task-chip-hover": ink("5%"),
 };
 

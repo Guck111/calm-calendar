@@ -153,7 +153,7 @@
   gap: 6px;
   inline-size: fit-content;
   padding: 3px 6px;
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--row-radius) - 2px);
   font-size: 12px;
   color: var(--text-3);
   cursor: pointer;
@@ -256,6 +256,7 @@
 }
 
 .notes {
+  padding-block: var(--task-notes-pad-block);
   resize: vertical;
   min-height: 44px;
   line-height: 1.4;
