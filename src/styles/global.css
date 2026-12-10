@@ -244,6 +244,57 @@
   --check-on-bg: var(--accent);
   --check-on-shadow: 0 0 6px color-mix(in srgb, var(--accent) calc(var(--glow) * 35%), transparent);
   --check-tick: var(--accent-text);
+  --check-label-size: inherit;
+  --link: var(--accent);
+  --ghost-fg: currentcolor;
+  --ghost-fg-hover: currentcolor;
+  --ghost-hover-bg: var(--surface-2);
+  --ghost-danger-hover-bg: var(--surface-2);
+  --button-height: 32px;
+
+  /* the event card and form: a sheet with a strip in the event's color on top; the colors that depend on the
+     event are in [data-event-card] below */
+  --card-radius: 14px;
+  --card-pad: 22px 20px 16px;
+  --card-bg: var(--surface);
+  --card-blur: none;
+  --card-shadow: var(--shadow);
+  --card-rise: 0.14s ease-out;
+  --card-strip-height: 4px;
+  --card-strip-inset: 0px;
+  --card-strip-radius: 0;
+  --card-footer-bg: var(--surface);
+  --card-title-size: 19px;
+  --card-title-weight: 600;
+  --card-title-tracking: normal;
+  --card-title-line: var(--border);
+  --card-when-size: inherit;
+  --card-label-width: 0px;
+  --card-label-size: 12.5px;
+  --card-value-size: inherit;
+  --card-rows-gap: 8px 16px;
+  --join-height: var(--button-height);
+  --provider-weight: 400;
+  --backdrop-bg: rgb(0 0 0 / 0.28);
+  --backdrop-blur: none;
+  --form-field-height: 34px;
+  --form-field-pad: 10px;
+  --field-label-size: 12.5px;
+  --field-label-tracking: normal;
+  --color-dot-size: 20px;
+  --color-dot-gap: 6px;
+  /* the "Deleted: … · Undo" bar */
+  --toast-bg: var(--text);
+  --toast-fg: var(--surface);
+  --toast-blur: none;
+  --toast-radius: var(--radius);
+  --toast-shadow: var(--shadow);
+  --toast-size: 13px;
+  --toast-bottom: 20px;
+  --toast-undo-fg: currentcolor;
+  --toast-undo-weight: 600;
+  --toast-hover-bg: color-mix(in srgb, var(--surface) 16%, transparent);
+  --toast-focus: var(--surface);
 
   --amb: calc(0.55 + 0.45 * var(--dark));
   --ambient-1: color-mix(in srgb, var(--accent) calc(var(--amb) * 10%), transparent);
@@ -299,7 +350,6 @@
   --add-fg: var(--accent);
   --add-fg-hover: var(--accent);
   --add-hover-line: underline;
-  --link: var(--accent);
   --strong-weight: 600;
   --text-weight: 400;
   --hover-fg: var(--text);
@@ -383,6 +433,36 @@
   color: var(--text);
   background: var(--app-bg);
   -webkit-font-smoothing: antialiased;
+}
+
+/* In the event card and form the accent is the event's own color --c, which is set on the card itself: so are these.
+   Text on a solid fill of it is white or dark by its lightness; links mix it with the text color to stay readable.
+   A style that glows (--swatch-glow) gives the main key a glow in the event's color */
+[data-event-card] {
+  --accent: var(--c);
+  --accent-soft: color-mix(in srgb, var(--c) 16%, transparent);
+  --accent-text: oklch(from var(--c) clamp(0.16, (0.58 - l) * 1000, 1) 0 0);
+  --link: color-mix(in srgb, var(--c) 45%, var(--event-text));
+  --event-focus: var(--c);
+  --field-focus-ring: inset 0 0 0 1px color-mix(in srgb, var(--c) 85%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent);
+  --title-focus-glow: none;
+  --check-on-bg: var(--c);
+  --check-on-shadow: 0 0 6px color-mix(in srgb, var(--c) calc(var(--glow) * var(--swatch-glow)), transparent);
+  --check-tick: var(--accent-text);
+  --accent-glass-bg: var(--c);
+  --accent-glass-bg-hover: color-mix(in srgb, var(--c) 90%, #ffffff);
+  --accent-glass-fg: var(--accent-text);
+  --accent-glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 4px 14px -6px color-mix(in srgb, var(--c) calc(var(--glow) * var(--swatch-glow) * 1.7), transparent);
+  --accent-glass-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 6px 18px -6px color-mix(in srgb, var(--c) calc(var(--glow) * var(--swatch-glow) * 2.1), transparent);
+  --accent-glass-blur: none;
+  --ghost-hover-bg: color-mix(in srgb, var(--c) 12%, transparent);
+  --ghost-danger-hover-bg: color-mix(in srgb, var(--danger) 12%, transparent);
+  --card-strip-bg: var(--c);
+  --card-strip-shadow: none;
+  --card-spill: none;
 }
 
 /* in right-to-left the "back" and "forward" arrows point the other way */
