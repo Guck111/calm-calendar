@@ -272,6 +272,24 @@ describe("date field", () => {
     expect(show("", { optional: true }).field.placeholder).toBe("31/12/2026");
   });
 
+  it("a press in the field's text closes the calendar, as the browser's does", () => {
+    const { field } = show();
+    open(field);
+    fireEvent.pointerDown(field);
+    expect(calendar()).toBeNull();
+  });
+
+  it("in a modal window the calendar stands inside it, where a screen reader still reads it", () => {
+    const changes = vi.fn();
+    render(
+      <div role="dialog" aria-modal="true" aria-label="Event">
+        <Form start="2026-12-10" onChange={changes} />
+      </div>,
+    );
+    const popup = open(screen.getByRole("textbox", { name: "Start date" }));
+    expect(popup.parentElement).toBe(screen.getByRole("dialog", { name: "Event" }));
+  });
+
   it("a press or the focus outside closes the calendar", () => {
     const { field } = show();
     open(field);

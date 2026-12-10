@@ -20,7 +20,7 @@ import {
 import { displayDate, parseDate } from "../shared/lib/date-input";
 import { Button, cx } from "./Button";
 import { CalendarDays, ChevronLeft, ChevronRight } from "./icons";
-import { FIELD_POPUP, useFieldPopup } from "./useFieldPopup";
+import { FIELD_POPUP, popupHost, useFieldPopup } from "./useFieldPopup";
 import f from "./FieldPopup.module.css";
 import s from "./DateField.module.css";
 
@@ -300,6 +300,6 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
         </button>
       </div>
     </div>,
-    document.body,
+    popupHost(anchor),
   );
 };

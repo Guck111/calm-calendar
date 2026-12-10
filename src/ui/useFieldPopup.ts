@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 
 const GAP = 4;
 
-/** The mark of a popup's root: it stands in document.body, outside the form of its field */
+/** The mark of a popup's root: it stands outside the form of its field, in the page or in the modal window */
 export const FIELD_POPUP = "data-field-popup";
 
 /** Whether a node is inside the list or calendar of a field: a form that saves when the focus leaves it
@@ -11,10 +11,15 @@ export const FIELD_POPUP = "data-field-popup";
 export const inFieldPopup = (node: EventTarget | null): boolean =>
   node instanceof Element && node.closest(`[${FIELD_POPUP}]`) !== null;
 
+/** Where the popup goes: into the modal window of its field, so that a screen reader, which hides all outside
+ *  such a window, still reads it; into the page otherwise */
+export const popupHost = (anchor: HTMLElement): HTMLElement =>
+  anchor.closest<HTMLElement>('[aria-modal="true"]') ?? document.body;
+
 /** Places the popup under its field, or over it when there is no room below; in right-to-left the end edges
- *  line up. A press or the focus elsewhere, a scroll of the page under it or a new window size close it,
- *  as the browser's own pickers close once the focus leaves their field. `placed` turns true once it stands
- *  where it belongs: until then it is hidden */
+ *  line up. A press or the focus elsewhere (the field's own button aside), a scroll of the page under it or
+ *  a new window size close it, as the browser's own pickers close once the focus leaves them. `placed` turns
+ *  true once it stands where it belongs: until then it is hidden */
 export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) => void) => {
   const root = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
@@ -29,7 +34,10 @@ export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) =
     const below = r.bottom + GAP + node.offsetHeight <= window.innerHeight;
     const top = below ? r.bottom + GAP : Math.max(GAP, r.top - GAP - node.offsetHeight);
     const start = rtl ? r.right - node.offsetWidth : r.left;
-    setPlace({ top, left: Math.max(GAP, Math.min(start, window.innerWidth - node.offsetWidth - GAP)) });
+    const left = Math.max(GAP, Math.min(start, window.innerWidth - node.offsetWidth - GAP));
+    // hidden at 0, 0 it shows where "fixed" counts from: the window, or a window that moves as it opens
+    const origin = node.getBoundingClientRect();
+    setPlace({ top: top - origin.top, left: left - origin.left });
   }, [anchor, rtl]);
 
   useEffect(() => {
@@ -38,7 +46,9 @@ export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) =
     const shut = () => closeRef.current(!!root.current?.contains(document.activeElement));
     const outside = (e: Event) => {
       const target = e.target as Node;
-      if (root.current?.contains(target) || anchor.contains(target)) return;
+      // the field's button opens and closes it itself; a press in the field's text closes it, as in the browser
+      const button = target instanceof Element && target.closest("button") !== null && anchor.contains(target);
+      if (root.current?.contains(target) || button) return;
       // the focus has already left for another node: it stays there
       if (e.type === "focusin") closeRef.current(false);
       else shut();
@@ -56,6 +66,6 @@ export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) =
     };
   }, [anchor]);
 
-  const style: CSSProperties = place ?? { visibility: "hidden" };
+  const style: CSSProperties = place ?? { visibility: "hidden", top: 0, left: 0 };
   return { root, rtl, placed: place !== null, style };
 };

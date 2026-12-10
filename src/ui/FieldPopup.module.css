@@ -7,8 +7,9 @@
   min-inline-size: 0;
 }
 
-/* room for the button, whatever padding the form gives its fields */
-.wrap > .field {
+/* room for the button, whatever padding the form gives its fields: doubled to outweigh a form's
+   ".form input" rules */
+.wrap > .field.field {
   padding-inline-end: 30px;
 }
 

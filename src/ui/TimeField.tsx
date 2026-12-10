@@ -13,7 +13,7 @@ import {
 } from "../shared/lib/time-input";
 import { cx } from "./Button";
 import { Clock } from "./icons";
-import { FIELD_POPUP, useFieldPopup } from "./useFieldPopup";
+import { FIELD_POPUP, popupHost, useFieldPopup } from "./useFieldPopup";
 import s from "./TimeField.module.css";
 import f from "./FieldPopup.module.css";
 
@@ -248,6 +248,6 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
         </div>
       ))}
     </div>,
-    document.body,
+    popupHost(anchor),
   );
 };
