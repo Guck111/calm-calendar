@@ -208,13 +208,12 @@ describe("date field", () => {
     expect((day("Wednesday, December 9, 2026") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(popup, { key: "ArrowLeft" });
     expect(changes).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: "Previous month" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(popup.textContent).toContain("January 2027");
-    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
-    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
-    expect(popup.textContent).toContain("November 2026");
     fireEvent.click(within(popup).getByRole("button", { name: "Today" }));
     expect(calendar()).toBeNull();
+    // today is the date the field has: nothing new for the form
     expect(changes).not.toHaveBeenCalled();
   });
 
@@ -230,6 +229,30 @@ describe("date field", () => {
     const again = show("2026-12-01", { min: "2026-12-10" });
     fireEvent.keyDown(again.field, { key: "ArrowUp" });
     expect(again.changes).toHaveBeenLastCalledWith("2026-12-10");
+  });
+
+  it("‹ and › turn the month and take the focused day with them, without choosing it; no month before the earliest", () => {
+    const { field, changes } = show("2026-12-10", { min: "2026-12-01" });
+    const popup = open(field);
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(popup.textContent).toContain("January 2027");
+    expect(document.activeElement).toBe(day("Sunday, January 10, 2027"));
+    expect(changes).not.toHaveBeenCalled();
+    fireEvent.keyDown(popup, { key: "ArrowRight" });
+    expect(changes).toHaveBeenLastCalledWith("2027-01-11");
+    expect(popup.textContent).toContain("January 2027");
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    expect(popup.textContent).toContain("December 2026");
+    expect((screen.getByRole("button", { name: "Previous month" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a press outside while a day has the focus gives the focus back to the field", () => {
+    const { field } = show();
+    open(field);
+    expect(field).not.toBe(document.activeElement);
+    fireEvent.pointerDown(document.body);
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(field);
   });
 
   it("a press or the focus outside closes the calendar", () => {

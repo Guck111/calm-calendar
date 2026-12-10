@@ -124,6 +124,24 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await expect(row(mine, "Renew the passport").locator("[data-task-due]")).toHaveCount(0);
 });
 
+test("with the date's calendar open, keys stay in it and a click elsewhere in the panel saves the task", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+  await mine.getByRole("textbox", { name: t.tasks.name }).fill("Renew the passport");
+  await mine.getByRole("button", { name: t.common.chooseDate }).click();
+  const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+  await expect(calendar).toBeVisible();
+  // M is the Month view's key everywhere else
+  await page.keyboard.press("m");
+  await expect(page.locator("main header > h2")).not.toHaveText(/^November 2026$/);
+  await expect(calendar).toBeVisible();
+  await mine.getByRole("button", { name: "Call the bank", exact: true }).click();
+  await expect(calendar).toHaveCount(0);
+  await expect(row(mine, "Renew the passport")).toBeVisible();
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
+});
+
 test("Delete asks a second time", async ({ page, t }) => {
   await openTasks(page, t);
   const home = list(page, "Home");

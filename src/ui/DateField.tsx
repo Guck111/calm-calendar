@@ -181,6 +181,13 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
   const [month, setMonth] = useState(() => startOfMonth(focusDay));
   const allowed = (d: Date) => !min || toDateKey(d) >= min;
 
+  /** ‹ and › turn the month and take the focused day with them, without choosing it */
+  const turn = (months: number) => {
+    const d = addMonths(focusDay, months);
+    focusIn(earliest && d < earliest ? earliest : d);
+  };
+  const firstMonth = earliest !== null && month <= startOfMonth(earliest);
+
   const focusIn = (d: Date) => {
     setFocusDay(d);
     if (!isSameMonth(d, month)) setMonth(startOfMonth(d));
@@ -237,10 +244,10 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
     >
       <div className={s.head}>
         <span className={s.month}>{formatMonthYear(month)}</span>
-        <Button variant="ghost" icon tabIndex={-1} onClick={() => setMonth(addMonths(month, -1))} aria-label={t.common.prevMonth}>
+        <Button variant="ghost" icon tabIndex={-1} disabled={firstMonth} onClick={() => turn(-1)} aria-label={t.common.prevMonth}>
           <ChevronLeft size={14} />
         </Button>
-        <Button variant="ghost" icon tabIndex={-1} onClick={() => setMonth(addMonths(month, 1))} aria-label={t.common.nextMonth}>
+        <Button variant="ghost" icon tabIndex={-1} onClick={() => turn(1)} aria-label={t.common.nextMonth}>
           <ChevronRight size={14} />
         </Button>
       </div>

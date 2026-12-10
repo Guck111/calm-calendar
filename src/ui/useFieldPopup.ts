@@ -33,11 +33,17 @@ export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) =
   }, [anchor, rtl]);
 
   useEffect(() => {
+    // the focus in the popup goes back to the field first: a focused node that is taken away leaves the focus
+    // nowhere, and a form that saves when the focus leaves it would never hear where it went
+    const shut = () => closeRef.current(!!root.current?.contains(document.activeElement));
     const outside = (e: Event) => {
       const target = e.target as Node;
-      if (!root.current?.contains(target) && !anchor.contains(target)) closeRef.current(false);
+      if (root.current?.contains(target) || anchor.contains(target)) return;
+      // the focus has already left for another node: it stays there
+      if (e.type === "focusin") closeRef.current(false);
+      else shut();
     };
-    const resized = () => closeRef.current(false);
+    const resized = shut;
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", outside, true);
     document.addEventListener("scroll", outside, true);
