@@ -350,7 +350,6 @@ export const zh: Dict = {
     refresh: "刷新",
     view: "视图",
     sidebar: "侧边栏",
-    sounds: "音效",
   },
   widget: {
     openDay: "在日历中打开这一天",

@@ -58,13 +58,26 @@ describe("the sound setting", () => {
     expect(mocks.sent).toHaveBeenLastCalledWith("ui-sound-changed", false);
   });
 
-  it("follows a change made in another window without sending it back", async () => {
+  it("follows what another window stored, silently and without sending it back", async () => {
     const { $uiSound } = await load();
-    mocks.listeners.get("ui-sound-changed")?.(true);
+    const changed = mocks.listeners.get("ui-sound-changed");
+    localStorage.setItem(KEY, "true");
+    changed?.(true);
     expect($uiSound.getState()).toBe(true);
-    mocks.listeners.get("ui-sound-changed")?.("yes");
+    localStorage.setItem(KEY, JSON.stringify("yes"));
+    changed?.("yes");
     expect($uiSound.getState()).toBe(false);
     expect(mocks.sent).not.toHaveBeenCalled();
+    expect(mocks.played).not.toHaveBeenCalled();
+  });
+
+  it("a late echo of an earlier change does not undo a later one", async () => {
+    const { $uiSound } = await load();
+    const changed = mocks.listeners.get("ui-sound-changed");
+    // turned on and off quickly: the echo of "on" comes after "off" was stored
+    localStorage.setItem(KEY, "false");
+    changed?.(true);
+    expect($uiSound.getState()).toBe(false);
   });
 
   it("turning sounds on plays a switch, so the choice is heard; turning them off is silent", async () => {

@@ -385,7 +385,6 @@ export const be: Dict = {
     refresh: "Абнавіць",
     view: "Выгляд",
     sidebar: "Бакавая панэль",
-    sounds: "Гукі",
   },
   widget: {
     openDay: "Адкрыць дзень у календары",

@@ -380,7 +380,6 @@ export const ar: Dict = {
     refresh: "تحديث",
     view: "العرض",
     sidebar: "اللوحة الجانبية",
-    sounds: "الأصوات",
   },
   widget: {
     openDay: "فتح اليوم في التقويم",

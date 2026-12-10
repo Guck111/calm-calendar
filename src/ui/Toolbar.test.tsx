@@ -175,8 +175,8 @@ describe("toolbar", () => {
 
   it("the speaker turns the quiet sounds on and off, glowing while they are on", async () => {
     const scope = await show();
-    const speaker = button("Sounds");
-    expect(speaker.title).toBe("Sounds");
+    const speaker = button("Quiet sounds");
+    expect(speaker.title).toBe("Quiet sounds");
     expect(speaker.getAttribute("aria-pressed")).toBe("false");
     expect(speaker.className).not.toContain("soundOn");
     const offIcon = speaker.innerHTML;

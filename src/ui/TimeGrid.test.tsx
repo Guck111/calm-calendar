@@ -388,6 +388,25 @@ describe("drag sounds", () => {
     expect(sounds()).toEqual(["pick", "tick", "drop"]);
   });
 
+  it("the bottom edge pushed past the shortest length stays in its slot: no more ticks", async () => {
+    const { sounds } = await show({ events: [event()] });
+    const handle = block("Dentist").querySelector("[class*=resize]") as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 400, clientY: 1005 });
+    for (const y of [990, 975, 960, 945, 930]) pointer("pointermove", 400, y);
+    pointer("pointerup", 400, 930);
+    expect(sounds()).toEqual(["pick", "tick", "drop"]);
+  });
+
+  it("the bottom edge moved only sideways changes nothing and saves nothing", async () => {
+    const { moves, sounds } = await show({ events: [event()] });
+    const handle = block("Dentist").querySelector("[class*=resize]") as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 400, clientY: 1005 });
+    pointer("pointermove", 520, 1005);
+    pointer("pointerup", 520, 1005);
+    expect(sounds()).toEqual(["pick", "drop"]);
+    expect(moves).not.toHaveBeenCalled();
+  });
+
   it("two drags in a row: each lands once", async () => {
     const { moves, sounds } = await show({ events: [event()] });
     for (const y of [1020, 1080]) {

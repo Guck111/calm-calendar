@@ -385,7 +385,6 @@ export const uk: Dict = {
     refresh: "Оновити",
     view: "Вигляд",
     sidebar: "Бічна панель",
-    sounds: "Звуки",
   },
   widget: {
     openDay: "Відкрити день у календарі",

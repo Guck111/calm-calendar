@@ -365,7 +365,6 @@ export const de: Dict = {
     refresh: "Aktualisieren",
     view: "Ansicht",
     sidebar: "Seitenleiste",
-    sounds: "Töne",
   },
   widget: {
     openDay: "Tag im Kalender öffnen",

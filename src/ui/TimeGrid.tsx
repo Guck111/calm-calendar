@@ -163,8 +163,11 @@ export const TimeGrid = () => {
       const minutes = snap((dy / rect.height) * MINUTES_IN_DAY);
       // in right-to-left the days go the other way
       const dayShift = d.mode === "move" ? Math.round((isRtl() ? -dx : dx) / columnWidth) : 0;
+      // Stryker disable next-line ConditionalExpression: drawing the same drag again changes nothing on screen
       if (moved !== d.moved || minutes !== d.minutes || dayShift !== d.days) {
-        if (d.moved) play("tick");
+        // the end moves with every new slot, whether the event is moved or stretched
+        const slotEnd = (m: number, days: number) => shiftEvent(d.event, d.mode, m, days).end.getTime();
+        if (d.moved && slotEnd(minutes, dayShift) !== slotEnd(d.minutes, d.days)) play("tick");
         setDrag({ ...d, moved, minutes, days: dayShift });
       }
     };

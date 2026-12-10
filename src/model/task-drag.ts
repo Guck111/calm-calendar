@@ -11,6 +11,7 @@ import { sessionLost, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
 import { actionFailed, actionStarted, reloadRequested } from "./events";
 import { taskChanged, taskScheduled } from "./tasks";
+import { soundPlayed } from "./ui-sound";
 
 /** the pointer moved far enough with a task under it */
 export const taskDragStarted = createEvent<Task>();
@@ -40,6 +41,11 @@ export const scheduleTaskFx = createEffect<Scheduling, void, AppError>(({ draft 
 const released = sample({ clock: taskDropped, source: $taskDrag });
 $taskDrag.reset(released);
 const dropped = released.filterMap((drag) => (drag?.drop ? { task: drag.task, drop: drag.drop } : undefined));
+
+// the same sounds as dragging an event: picked up, over a new place to drop on, dropped there
+sample({ clock: taskDragStarted, fn: () => "pick" as const, target: soundPlayed });
+sample({ clock: $taskDrop.updates, filter: Boolean, fn: () => "tick" as const, target: soundPlayed });
+sample({ clock: dropped, fn: () => "drop" as const, target: soundPlayed });
 
 sample({
   clock: dropped,

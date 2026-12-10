@@ -9,19 +9,21 @@ const KEY = "calm.uiSound";
 
 /** turned on or off in this window */
 export const uiSoundToggled = createEvent<boolean>();
-/** turned on or off in another window */
-const uiSoundFollowed = createEvent<unknown>();
+/** turned on or off in another window: what it stored counts, not the message, which may be a late echo */
+const uiSoundFollowed = createEvent();
 export const soundPlayed = createEvent<Sound>();
 
-export const $uiSound = createStore(readJson<unknown>(KEY, false) === true)
+const stored = () => readJson<unknown>(KEY, false) === true;
+
+export const $uiSound = createStore(stored())
   .on(uiSoundToggled, (_, on) => on)
-  .on(uiSoundFollowed, (_, on) => on === true);
+  .on(uiSoundFollowed, stored);
 
 uiSoundToggled.watch((on) => {
   writeJson(KEY, on);
   broadcast("ui-sound-changed", on);
 });
-subscribe<unknown>("ui-sound-changed", uiSoundFollowed);
+subscribe("ui-sound-changed", () => uiSoundFollowed());
 
 const sfx = createSfx();
 const playFx = createEffect((sound: Sound) => sfx(sound));

@@ -352,7 +352,6 @@ export const ja: Dict = {
     refresh: "更新",
     view: "表示",
     sidebar: "サイドパネル",
-    sounds: "サウンド",
   },
   widget: {
     openDay: "カレンダーでこの日を開く",

@@ -392,7 +392,6 @@ export const ru = {
     refresh: "Обновить",
     view: "Вид",
     sidebar: "Боковая панель",
-    sounds: "Звуки",
   },
   widget: {
     openDay: "Открыть день в календаре",

@@ -179,14 +179,25 @@ describe("the audio context", () => {
     expect(running.ac.resume).not.toHaveBeenCalled();
   });
 
-  it("a refused resume is handled, so it is no unhandled rejection", () => {
+  it("a refused resume is no unhandled rejection", async () => {
+    // the project has no Node types: only this much of process is needed
+    const { process } = globalThis as unknown as {
+      process: { on: (e: string, f: (reason: unknown) => void) => void; off: (e: string, f: (reason: unknown) => void) => void };
+    };
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
     const fake = fakeContext({ state: "suspended" });
-    const refused = Promise.reject(new Error("not allowed to start"));
-    const then = vi.spyOn(refused, "then");
-    fake.ac.resume.mockReturnValue(refused);
-    createSfx(() => asAudio(fake.ac))("pick");
-    expect(then).toHaveBeenCalledWith(undefined, expect.any(Function));
-    refused.catch(() => {});
+    let asked = 0;
+    // a plain function: a vi.fn would itself handle the promise it returns, to record how it settled
+    const refusing = async () => {
+      asked++;
+      throw new Error("not allowed to start");
+    };
+    createSfx(() => asAudio({ ...fake.ac, resume: refusing }))("pick");
+    await new Promise((r) => setTimeout(r, 10));
+    process.off("unhandledRejection", unhandled);
+    expect(asked).toBe(1);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });
 

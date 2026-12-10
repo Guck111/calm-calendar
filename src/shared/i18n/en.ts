@@ -363,7 +363,6 @@ export const en: Dict = {
     refresh: "Refresh",
     view: "View",
     sidebar: "Side panel",
-    sounds: "Sounds",
   },
   widget: {
     openDay: "Open the day in the calendar",

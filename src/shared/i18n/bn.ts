@@ -361,7 +361,6 @@ export const bn: Dict = {
     refresh: "রিফ্রেশ",
     view: "ভিউ",
     sidebar: "সাইড প্যানেল",
-    sounds: "শব্দ",
   },
   widget: {
     openDay: "ক্যালেন্ডারে দিনটি খুলুন",

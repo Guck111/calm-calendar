@@ -360,7 +360,6 @@ export const hi: Dict = {
     refresh: "रीफ़्रेश करें",
     view: "व्यू",
     sidebar: "साइड पैनल",
-    sounds: "आवाज़ें",
   },
   widget: {
     openDay: "कैलेंडर में यह दिन खोलें",

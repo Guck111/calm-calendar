@@ -81,8 +81,8 @@ export const Toolbar = () => {
         variant="ghost"
         icon
         onClick={() => onSound(!sound)}
-        title={t.toolbar.sounds}
-        aria-label={t.toolbar.sounds}
+        title={t.settings.uiSounds}
+        aria-label={t.settings.uiSounds}
         aria-pressed={sound}
         className={cx(s.sound, sound && s.soundOn)}
       >
