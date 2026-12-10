@@ -9,7 +9,7 @@ import {
   pickerColumns,
   stepTime,
   withPart,
-  type PartId,
+  type PickerColumn,
 } from "../shared/lib/time-input";
 import { cx } from "./Button";
 import { Clock } from "./icons";
@@ -33,6 +33,9 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
   const [typed, setTyped] = useState<string | null>(null);
   /** the time when the field took the focus: typing that ends in something that is not a time brings it back */
   const before = useRef(value);
+  /** the last time given to the form: the props may not have caught up yet when the focus comes back from the list */
+  const latest = useRef(value);
+  latest.current = value;
   /** the value the list opened with, null while it is closed */
   const [openedWith, setOpenedWith] = useState<string | null>(null);
   const open = openedWith !== null;
@@ -40,7 +43,9 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
   const input = useRef<HTMLInputElement>(null);
 
   const commit = (key: string) => {
-    if (key !== value) onChange(key);
+    if (key === latest.current) return;
+    latest.current = key;
+    onChange(key);
   };
 
   const show = () => {
@@ -90,7 +95,7 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
         }}
         onKeyDown={onKey}
         onFocus={(e) => {
-          before.current = value;
+          before.current = latest.current;
           onFocus?.(e);
         }}
         onBlur={(e) => {
@@ -110,7 +115,7 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
         aria-haspopup="dialog"
         // a press does not take the focus from the field, as the browser's clock does not
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => (open ? setOpenedWith(null) : show())}
+        onClick={() => (open ? close(true) : show())}
       >
         <Clock size={14} />
       </button>
@@ -143,7 +148,7 @@ type PickerProps = {
 
 const GAP = 4;
 
-const partName = (id: PartId): string => (id === "hour" ? t.common.hours : id === "minute" ? t.common.minutes : "AM / PM");
+
 
 /** The list under the field: a column of hours, of minutes and, in 12 hours, of AM and PM. A click or an arrow key
  *  chooses at once; Enter, Tab or a click elsewhere close it, Esc closes it with the time it opened with.
@@ -176,7 +181,8 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
     node.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
   }, [placed]);
 
-  // a press elsewhere, a scroll of the page under it or a new window size close the list
+  // a press or the focus elsewhere, a scroll of the page under it or a new window size close the list,
+  // as the browser's list closes once the focus leaves its field
   useEffect(() => {
     const outside = (e: Event) => {
       const target = e.target as Node;
@@ -184,14 +190,20 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
     };
     const resized = () => closeRef.current(false);
     document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside, true);
     document.addEventListener("scroll", outside, true);
     window.addEventListener("resize", resized);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside, true);
       document.removeEventListener("scroll", outside, true);
       window.removeEventListener("resize", resized);
     };
   }, [anchor]);
+
+  /** the column's name for screen readers; AM and PM as the language writes them: "午前 / 午後" */
+  const partName = (col: PickerColumn): string =>
+    col.id === "hour" ? t.common.hours : col.id === "minute" ? t.common.minutes : col.options.map((o) => o.label).join(" / ");
 
   const focusOption = (column: number, value: number) => {
     const option = root.current?.querySelectorAll('[role="listbox"]')[column]?.querySelector<HTMLElement>(`[data-value="${value}"]`);
@@ -244,7 +256,7 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
       style={place ?? { visibility: "hidden" }}
     >
       {columns.map((col, i) => (
-        <div key={col.id} role="listbox" aria-label={partName(col.id)} className={s.column} onKeyDown={(e) => onKey(e, i)}>
+        <div key={col.id} role="listbox" aria-label={partName(col)} className={s.column} onKeyDown={(e) => onKey(e, i)}>
           {col.options.map((o) => {
             const selected = o.value === col.selected;
             return (

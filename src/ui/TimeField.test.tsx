@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The time field: shows the app's format, takes a time typed in any of them, arrows step through the day
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setFormat, setLang } from "../shared/i18n";
@@ -200,7 +200,38 @@ describe("the clock and its list", () => {
     setFormat({ timeFormat: "12h" });
     render(<TimeField aria-label="t" value="21:05" onChange={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "時刻を選択" }));
-    expect(screen.getAllByRole("listbox").map((l) => l.getAttribute("aria-label"))).toEqual(["AM / PM", "時", "分"]);
+    expect(screen.getAllByRole("listbox").map((l) => l.getAttribute("aria-label"))).toEqual(["午前 / 午後", "時", "分"]);
+  });
+
+  it("after Esc the time it brought back is the one typing that is not a time returns to", () => {
+    const { field, changes } = show("10:00", 5);
+    field.focus();
+    fireEvent.keyDown(field, { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(document.activeElement).toBe(field);
+    type(field, "zz");
+    fireEvent.blur(field);
+    expect(changes.mock.calls.map(([v]) => v)).toEqual(["10:05", "10:00"]);
+  });
+
+  it("the focus leaving for another field closes the list", () => {
+    render(<input aria-label="next" />);
+    show("10:00", 5);
+    fireEvent.click(clock());
+    expect(screen.getAllByRole("listbox")).toHaveLength(3);
+    act(() => screen.getByRole("textbox", { name: "next" }).focus());
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("the clock closes its open list and gives the focus back to the field", () => {
+    const { field } = show("10:00", 5);
+    fireEvent.click(clock());
+    expect(document.activeElement?.getAttribute("role")).toBe("option");
+    fireEvent.click(clock());
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(field);
   });
 
   it("a disabled field has a disabled clock", () => {
