@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { openMain, inTauri } from "../shared/api/bus";
 import type { CalendarEvent } from "../shared/api/types";
 import {
@@ -21,7 +21,6 @@ import {
 import { overlapsDay } from "../shared/lib/layout";
 import { cx } from "../ui/Button";
 import { ChevronLeft, ChevronRight, Grow, Shrink, Tasks, Video } from "../ui/icons";
-import { readJson, writeJson } from "../shared/lib/storage";
 import { openExternal } from "../shared/api/open";
 import { isJoinable } from "../shared/lib/meeting";
 import { QuickAdd } from "../ui/QuickAdd";
@@ -30,6 +29,7 @@ import { saveEvent } from "../shared/api/calendar";
 import { track } from "../shared/telemetry";
 import { countdown } from "./countdown";
 import { resizedTop } from "./placement";
+import { useCompact } from "./useCompact";
 import { EVENT_COLORS } from "../shared/lib/colors";
 import { $offlineText } from "../model/connection";
 import {
@@ -59,17 +59,6 @@ const MAX_EVENTS = 5;
 const MAX_TASKS = 3;
 const REFRESH_MS = 5 * 60_000;
 const WIDTH = 300;
-const COMPACT_KEY = "calm.widgetCompact";
-
-/** compact or full: the corner button switches them, the choice is kept for the next start */
-const useCompact = (): [boolean, () => void] => {
-  const [compact, setCompact] = useState(() => readJson<unknown>(COMPACT_KEY, false) === true);
-  const toggle = () => {
-    writeJson(COMPACT_KEY, !compact);
-    setCompact(!compact);
-  };
-  return [compact, toggle];
-};
 
 const whenLabel = (e: CalendarEvent, today: Date): string => {
   const day = e.start < today ? today : e.start;

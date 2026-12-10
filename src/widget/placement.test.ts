@@ -32,6 +32,10 @@ describe("resizedTop: the widget grows away from the screen edge it sits at", ()
     expect(resizedTop({ top: 1250, height: 200 }, 300, { top: 1000, height: 500 })).toBe(1150);
   });
 
+  it("near the top of a screen that starts lower down it keeps the top edge", () => {
+    expect(resizedTop({ top: 1010, height: 200 }, 300, { top: 1000, height: 500 })).toBe(1010);
+  });
+
   it("moves up a widget that would go past the bottom edge", () => {
     expect(resizedTop({ top: 350, height: 200 }, 700, AREA)).toBe(300);
   });

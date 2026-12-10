@@ -496,7 +496,7 @@ describe("the widget window", () => {
   });
 
   describe("the window grows away from the screen edge it sits at", () => {
-    const resizeTo = async (height: number) => {
+    const resizeTo = async (height: number, { closedAtOnce = false } = {}) => {
       mocks.tauri = true;
       let changed = () => {};
       vi.stubGlobal(
@@ -512,6 +512,7 @@ describe("the widget window", () => {
       Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => height });
       await show();
       changed();
+      if (closedAtOnce) cleanup();
       await flush();
       delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
       vi.unstubAllGlobals();
@@ -523,6 +524,13 @@ describe("the widget window", () => {
       await resizeTo(412.2);
       expect(mocks.setPosition).toHaveBeenCalledWith(expect.objectContaining({ x: 40, y: 880 }));
       expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: 413 }));
+    });
+
+    it("a widget closed before the window answers is left as it is", async () => {
+      mocks.frame = { x: 40, y: 900, height: 300, scale: 1 };
+      await resizeTo(412, { closedAtOnce: true });
+      expect(mocks.setPosition).not.toHaveBeenCalled();
+      expect(mocks.setSize).not.toHaveBeenCalled();
     });
 
     it("on a screen the window manager does not know it only takes the height", async () => {
@@ -668,6 +676,16 @@ describe("the compact view", () => {
     expect(screen.queryByRole("button", { name: "Join with Google Meet" })).toBeNull();
     expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Quick add an event" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign in to Google in the calendar window" })).toBeNull();
+  });
+
+  it("offline: says since when; online: says nothing", async () => {
+    await show({ offlineSince: new Date(2026, 10, 11, 11).getTime() });
+    fireEvent.click(corner("Collapse"));
+    expect(document.querySelector("[class*=offline]")?.textContent).toMatch(/^Offline/);
+    cleanup();
+    await show();
+    expect(document.querySelector("[class*=offline]")).toBeNull();
   });
 
   it("counts today's and overdue tasks; the count expands the widget", async () => {
