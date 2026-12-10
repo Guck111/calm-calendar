@@ -27,7 +27,7 @@ describe("NOTICE", () => {
   });
 
   it("names every picture of the repository", () => {
-    const pictures = tracked.filter((file) => /\.(png|ico)$/.test(file));
+    const pictures = tracked.filter((file) => /\.(png|ico|svg)$/.test(file));
     expect(pictures.length).toBeGreaterThan(10);
     expect(pictures.filter((file) => !named.some((path) => covers(path, file)))).toEqual([]);
   });

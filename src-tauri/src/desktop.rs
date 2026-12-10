@@ -4,6 +4,7 @@
 use crate::autostart;
 use crate::config::{self, WidgetSettings};
 use crate::i18n;
+use crate::tray_mark;
 use crate::windowing::{self, AGENDA_SIZE};
 use std::sync::Mutex;
 use serde::Serialize;
@@ -455,7 +456,7 @@ fn on_menu(app: &AppHandle, id: &str) {
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = build_menu(app)?;
-    let mut tray = TrayIconBuilder::with_id(TRAY)
+    let tray = TrayIconBuilder::with_id(TRAY)
         .tooltip(app_title(app))
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -471,12 +472,28 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             {
                 toggle_agenda(tray.app_handle(), position.x, position.y);
             }
-        });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
+        })
+        .icon(tray_mark::image(config::load_settings(app).tray_palette, tray_px()));
     tray.build(app)?;
     Ok(())
+}
+
+pub fn set_tray_palette(app: &AppHandle, palette: tray_mark::Palette) {
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let _ = tray.set_icon(Some(tray_mark::image(palette, tray_px())));
+    }
+}
+
+/// The size of a tray icon in pixels at the screen scale
+#[cfg(windows)]
+fn tray_px() -> i32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+    unsafe { GetSystemMetrics(SM_CXSMICON) }
+}
+
+#[cfg(not(windows))]
+fn tray_px() -> i32 {
+    32
 }
 
 #[cfg(test)]
