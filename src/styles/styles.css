@@ -945,5 +945,6 @@
   --task-chip-height: 22px;
   --task-chip-size: 12.5px;
   --task-chip-radius: 7px;
+  --task-summary-radius: 7px;
   --task-chip-hover: color-mix(in srgb, var(--calm-ink) 5%, transparent);
 }

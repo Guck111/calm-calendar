@@ -63,6 +63,7 @@ const CALM: Record<string, string> = {
   "--task-chip-height": "22px",
   "--task-chip-size": "12.5px",
   "--task-chip-radius": "7px",
+  "--task-summary-radius": "7px",
   "--task-chip-hover": ink("5%"),
 };
 
@@ -77,9 +78,9 @@ describe("the side panel lists and the grid tasks", () => {
 
   it("Classic keeps the look the panel had before", () => {
     expect(
-      ["--link", "--strong-weight", "--row-hover", "--row-radius", "--task-field-ring", "--task-check-on-shadow"].map((name) =>
+      ["--link", "--strong-weight", "--row-hover", "--row-radius", "--task-field-ring", "--task-check-on-shadow", "--task-summary-radius"].map((name) =>
         classic.get(name),
       ),
-    ).toEqual(["var(--accent)", "600", "var(--surface-2)", "var(--radius-sm)", "var(--field-ring)", "var(--check-on-shadow)"]);
+    ).toEqual(["var(--accent)", "600", "var(--surface-2)", "var(--radius-sm)", "var(--field-ring)", "var(--check-on-shadow)", "var(--radius-sm)"]);
   });
 });
