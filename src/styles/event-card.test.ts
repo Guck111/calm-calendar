@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import globalRaw from "./global.css?raw";
 import stylesRaw from "./styles.css?raw";
+import formRaw from "../ui/EventEditor.module.css?raw";
+import findTimeRaw from "../ui/FindTime.module.css?raw";
 
 const declarations = (raw: string, selector: string): Map<string, string> => {
   const css = raw.replace(/\r\n/g, "\n");
@@ -62,5 +64,39 @@ describe("the event card's accent", () => {
       "radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--c) calc(var(--glow) * 20%), transparent), transparent 75%)",
     );
     expect(calm.get("--accent-glass-fg")).toBe("color-mix(in srgb, var(--c) 30%, var(--calm-hi))");
+  });
+});
+
+const flat = (raw: string) => raw.replace(/\s+/g, " ");
+
+const rule = (raw: string, selector: string): string => {
+  const css = flat(raw);
+  const start = css.indexOf(`${selector} {`);
+  return start < 0 ? "" : css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start)).trim();
+};
+
+const highContrast = (raw: string): string => {
+  const css = flat(raw);
+  const start = css.indexOf("@media (forced-colors: active) {");
+  return start < 0 ? "" : css.slice(start, css.indexOf("} }", start) + 3);
+};
+
+describe("the event form", () => {
+  it("keeps the fields' borders, the focus and the chosen color in Windows high contrast, where shadows are dropped", () => {
+    const block = highContrast(formRaw);
+    expect(rule(block, ".field textarea")).toContain("border: 1px solid CanvasText");
+    expect(rule(block, ".field textarea:focus")).toContain("outline: 2px solid Highlight");
+    expect(rule(block, ".colorOn")).toContain("outline: 2px solid CanvasText");
+  });
+
+  it("rounds a description and guest chips no more than a small field, even in a pill-shaped style", () => {
+    const form = flat(formRaw).replace(highContrast(formRaw), "");
+    expect(rule(form, ".field textarea")).toContain("border-radius: min(var(--field-radius), 12px)");
+    expect(rule(form, ".chips .guest")).toContain("border-radius: min(var(--field-radius), 10px)");
+    expect(rule(form, ".chips .removeGuest")).toContain("border-radius: min(var(--field-radius), 8px)");
+  });
+
+  it("tints a free guest's note with the event text color, as the design does", () => {
+    expect(rule(findTimeRaw, ".free.free")).toBe("color: color-mix(in srgb, #34d399 50%, var(--event-text));");
   });
 });

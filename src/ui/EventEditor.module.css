@@ -145,6 +145,36 @@
   box-shadow: var(--field-focus-ring);
 }
 
+@media (forced-colors: active) {
+  .dialog::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .times input,
+  .field input,
+  .field select,
+  .custom input:not([type="radio"]),
+  .custom select,
+  .field textarea {
+    border: 1px solid CanvasText;
+  }
+
+  .times input:focus,
+  .field input:focus,
+  .field select:focus,
+  .custom input:not([type="radio"]):focus,
+  .custom select:focus,
+  .field textarea:focus {
+    outline: 2px solid Highlight;
+  }
+
+  .colorOn {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
+
 .field input::placeholder,
 .field textarea::placeholder {
   color: var(--text-3);
@@ -153,6 +183,7 @@
 .field textarea {
   height: auto;
   padding-block: 9px;
+  border-radius: min(var(--field-radius), 12px);
   resize: vertical;
   line-height: 1.45;
 }
@@ -595,7 +626,7 @@
 .chips .guest {
   min-height: 32px;
   padding-inline: 12px 4px;
-  border-radius: 10px;
+  border-radius: min(var(--field-radius), 10px);
   background: color-mix(in srgb, var(--text) 4%, transparent);
   color: var(--text);
   font-size: 14px;
@@ -609,7 +640,7 @@
 .chips .removeGuest {
   inline-size: 26px;
   block-size: 26px;
-  border-radius: 8px;
+  border-radius: min(var(--field-radius), 8px);
 }
 
 .guestName {

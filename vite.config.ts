@@ -34,7 +34,7 @@ export default defineConfig(() => ({
   build: { sourcemap: "hidden" as const },
 
   // the statistics Worker has its own tests that run inside the Workers runtime: cd analytics && npm test
-  test: { exclude: [...configDefaults.exclude, "analytics/**"], css: { include: [/(styles|global)\.css/] } },
+  test: { exclude: [...configDefaults.exclude, "analytics/**"], css: { include: [/(styles|global|EventEditor\.module|FindTime\.module)\.css/] } },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

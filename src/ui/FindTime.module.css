@@ -61,7 +61,7 @@
 }
 
 .free.free {
-  color: color-mix(in srgb, #34d399 50%, var(--text));
+  color: color-mix(in srgb, #34d399 50%, var(--event-text));
 }
 
 .unknown {
