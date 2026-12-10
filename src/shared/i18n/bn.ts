@@ -368,6 +368,9 @@ export const bn: Dict = {
     signInHint: "ক্যালেন্ডারের উইন্ডোতে Google-এ সাইন ইন করুন",
     loadFailed: "ইভেন্ট লোড হয়নি। আবার চেষ্টা করুন",
     noUpcoming: "সামনে কোনো ইভেন্ট নেই",
+    collapse: "সংকুচিত করুন",
+    expand: "প্রসারিত করুন",
+    tasksToday: (n: number) => `আজকের জন্য ${n}টি টাস্ক`,
   },
   sync: {
     updated: (when: string) => `${when}-এ হালনাগাদ`,

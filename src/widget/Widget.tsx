@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { openMain, inTauri } from "../shared/api/bus";
 import type { CalendarEvent } from "../shared/api/types";
 import {
@@ -20,7 +20,8 @@ import {
 } from "../shared/lib/date";
 import { overlapsDay } from "../shared/lib/layout";
 import { cx } from "../ui/Button";
-import { ChevronLeft, ChevronRight, Video } from "../ui/icons";
+import { ChevronLeft, ChevronRight, Grow, Shrink, Tasks, Video } from "../ui/icons";
+import { readJson, writeJson } from "../shared/lib/storage";
 import { openExternal } from "../shared/api/open";
 import { isJoinable } from "../shared/lib/meeting";
 import { QuickAdd } from "../ui/QuickAdd";
@@ -28,6 +29,7 @@ import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
 import { track } from "../shared/telemetry";
 import { countdown } from "./countdown";
+import { resizedTop } from "./placement";
 import { EVENT_COLORS } from "../shared/lib/colors";
 import { $offlineText } from "../model/connection";
 import {
@@ -57,6 +59,17 @@ const MAX_EVENTS = 5;
 const MAX_TASKS = 3;
 const REFRESH_MS = 5 * 60_000;
 const WIDTH = 300;
+const COMPACT_KEY = "calm.widgetCompact";
+
+/** compact or full: the corner button switches them, the choice is kept for the next start */
+const useCompact = (): [boolean, () => void] => {
+  const [compact, setCompact] = useState(() => readJson<unknown>(COMPACT_KEY, false) === true);
+  const toggle = () => {
+    writeJson(COMPACT_KEY, !compact);
+    setCompact(!compact);
+  };
+  return [compact, toggle];
+};
 
 const whenLabel = (e: CalendarEvent, today: Date): string => {
   const day = e.start < today ? today : e.start;
@@ -94,11 +107,24 @@ const useWidgetEffects = (cardRef: RefObject<HTMLDivElement | null>) => {
     const card = cardRef.current;
     if (!card || !inTauri) return;
     let cancelled = false;
+    // one at a time: each one reads where the window is after the previous one moved it
+    let queue = Promise.resolve();
     const resize = async () => {
-      const { getCurrentWindow, LogicalSize } = await import("@tauri-apps/api/window");
-      if (!cancelled) await getCurrentWindow().setSize(new LogicalSize(WIDTH, Math.ceil(card.offsetHeight)));
+      const { getCurrentWindow, currentMonitor, LogicalSize, PhysicalPosition } = await import("@tauri-apps/api/window");
+      const win = getCurrentWindow();
+      const height = Math.ceil(card.offsetHeight);
+      const [position, size, scale, monitor] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor(), currentMonitor()]);
+      if (cancelled) return;
+      if (monitor) {
+        const area = monitor.workArea;
+        const top = resizedTop({ top: position.y, height: size.height }, Math.round(height * scale), { top: area.position.y, height: area.size.height });
+        if (top !== position.y) await win.setPosition(new PhysicalPosition(position.x, top));
+      }
+      await win.setSize(new LogicalSize(WIDTH, height));
     };
-    const observer = new ResizeObserver(() => void resize());
+    const observer = new ResizeObserver(() => {
+      queue = queue.then(resize, resize);
+    });
     observer.observe(card);
     return () => {
       cancelled = true;
@@ -114,9 +140,39 @@ const startDrag = async (e: MouseEvent) => {
   await getCurrentWindow().startDragging();
 };
 
+const Clock = ({ now }: { now: Date }) => {
+  const clock = formatClock(now);
+  return (
+    <button className={s.clock} onClick={() => openMain()} title={t.common.openCalendar}>
+      {clock.time}
+      {clock.period && <span className={s.period}>{clock.period}</span>}
+    </button>
+  );
+};
+
+/** the next or current event with its countdown; "Join" goes under it, so the title keeps the width */
+const NextEvent = ({ events, now }: { events: CalendarEvent[]; now: Date }) => {
+  const soon = countdown(events, now);
+  if (!soon) return null;
+  const join = soon.event.meeting && isJoinable(soon.event.start, soon.event.end, now) ? soon.event.meeting : undefined;
+  return (
+    <div className={s.countdown}>
+      <span className={s.countdownLine}>
+        <b>{soon.title}</b> <span className={s.countdownText}>{soon.text}</span>
+      </span>
+      {join && (
+        <button className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>
+          <Video size={13} /> {t.meeting.join}
+        </button>
+      )}
+    </div>
+  );
+};
+
 export const Widget = () => {
   const cardRef = useRef<HTMLDivElement>(null);
   useWidgetEffects(cardRef);
+  const [compact, toggleCompact] = useCompact();
   const [refresh, shift, reset] = useUnit([refreshRequested, monthShifted, monthReset]);
   const offline = useUnit($offlineText);
   const [status, signedIn, now, today, month, isCurrent, monthEvents, allUpcoming, colors, error, loading, calendars, tasks] = useUnit([
@@ -135,9 +191,40 @@ export const Widget = () => {
     $tasks,
   ]);
   const writable = calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer");
-  const soon = countdown(allUpcoming, now);
-  const soonJoin = soon?.event.meeting && isJoinable(soon.event.start, soon.event.end, now) ? soon.event.meeting : undefined;
-  const clock = formatClock(now);
+  const dueTasks = tasks.filter((x) => x.due! <= toDateKey(today));
+  const signInHint = (
+    <button className={s.note} onClick={() => openMain()}>
+      {t.widget.signInHint}
+    </button>
+  );
+  const corner = compact ? t.widget.expand : t.widget.collapse;
+  const cornerButton = (
+    <button className={s.corner} onClick={toggleCompact} title={corner} aria-label={corner}>
+      {compact ? <Grow size={14} /> : <Shrink size={14} />}
+    </button>
+  );
+
+  if (compact) {
+    return (
+      <div className={cx(s.card, s.compact)} ref={cardRef} onMouseDown={startDrag}>
+        {cornerButton}
+        <div className={s.clockRow}>
+          <Clock now={now} />
+          <span className={s.shortDate}>
+            {formatWeekdayShort(now)}, {formatDayMonth(now)}
+          </span>
+        </div>
+        <NextEvent events={allUpcoming} now={now} />
+        {status && !signedIn && signInHint}
+        {signedIn && dueTasks.length > 0 && (
+          <button className={s.taskCount} onClick={toggleCompact}>
+            <Tasks size={14} /> {t.widget.tasksToday(dueTasks.length)}
+          </button>
+        )}
+        {offline && <div className={s.offline}>{offline}</div>}
+      </div>
+    );
+  }
 
   const days = monthGrid(month);
   const eventDays = new Set(
@@ -153,25 +240,12 @@ export const Widget = () => {
 
   return (
     <div className={s.card} ref={cardRef} onMouseDown={startDrag}>
-      <button className={s.clock} onClick={() => openMain()} title={t.common.openCalendar}>
-        {clock.time}
-        {clock.period && <span className={s.period}>{clock.period}</span>}
-      </button>
+      {cornerButton}
+      <Clock now={now} />
       <div className={s.date}>
         {formatWeekdayLong(now)}, {formatDayMonth(now)}
       </div>
-      {soon && (
-        <div className={s.countdown}>
-          <span className={s.countdownLine}>
-            <b>{soon.title}</b> <span className={s.countdownText}>{soon.text}</span>
-          </span>
-          {soonJoin && (
-            <button className={s.join} onClick={() => void openExternal(soonJoin.url)} title={t.meeting.joinTitle(soonJoin.provider)}>
-              <Video size={13} /> {t.meeting.join}
-            </button>
-          )}
-        </div>
-      )}
+      <NextEvent events={allUpcoming} now={now} />
 
       <div className={s.monthBar}>
         <button
@@ -211,9 +285,7 @@ export const Widget = () => {
       <div className={s.separator} />
 
       {!status ? null : !signedIn ? (
-        <button className={s.note} onClick={() => openMain()}>
-          {t.widget.signInHint}
-        </button>
+        signInHint
       ) : error && !upcoming.length ? (
         <button className={s.note} onClick={() => refresh()}>
           {t.widget.loadFailed}
@@ -253,7 +325,7 @@ export const Widget = () => {
 
       {signedIn && (
         <div className={s.tasks}>
-          <DueTasks tasks={tasks.filter((x) => x.due! <= toDateKey(today))} today={today} max={MAX_TASKS} />
+          <DueTasks tasks={dueTasks} today={today} max={MAX_TASKS} />
           <TaskError />
         </div>
       )}

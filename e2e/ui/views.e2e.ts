@@ -297,4 +297,23 @@ test.describe("nothing important is cut off", () => {
     const line = await page.locator('[class*="countdownLine"]').boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(line!.x + line!.width + 0.5);
   });
+
+  test("the widget puts Join under the countdown, in the full and the compact view", async ({ page, t }) => {
+    await page.setViewportSize({ width: 300, height: 600 });
+    await page.goto("/?window=widget");
+    const line = page.locator('[class*="countdownLine"]');
+    const join = page.getByRole("button", { name: t.meeting.join, exact: true });
+    const joinUnderLine = async (view: string) => {
+      await expect(join, view).toBeVisible();
+      const [lineBox, joinBox] = [(await line.boundingBox())!, (await join.boundingBox())!];
+      expect(joinBox.y, view).toBeGreaterThanOrEqual(lineBox.y + lineBox.height);
+      expect(lineBox.width, view).toBeGreaterThan(200);
+    };
+    await joinUnderLine("full");
+    await page.getByRole("button", { name: t.widget.collapse }).click();
+    await joinUnderLine("compact");
+    const corner = (await page.getByRole("button", { name: t.widget.expand }).boundingBox())!;
+    const date = (await page.locator('[class*="shortDate"]').boundingBox())!;
+    expect(date.x + date.width).toBeLessThanOrEqual(corner.x);
+  });
 });

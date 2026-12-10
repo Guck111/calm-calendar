@@ -45,6 +45,23 @@ describe("dictionaries", () => {
   });
 });
 
+describe("the count of tasks in the compact widget", () => {
+  it.each([
+    ["ru", [1, 2, 5, 11, 21, 22, 25], ["1 задача", "2 задачи", "5 задач", "11 задач", "21 задача", "22 задачи", "25 задач"]],
+    ["uk", [1, 2, 5, 12, 21], ["1 завдання", "2 завдання", "5 завдань", "12 завдань", "21 завдання"]],
+    ["be", [1, 3, 5, 14, 21], ["1 задача", "3 задачы", "5 задач", "14 задач", "21 задача"]],
+    ["en", [1, 2], ["1 task", "2 tasks"]],
+    ["fr", [1, 2], ["1 tâche", "2 tâches"]],
+    ["ar", [1, 2, 3, 11, 100], ["مهمة واحدة", "مهمتان", "3 مهام", "11 مهمة", "100 مهمة"]],
+  ] as const)("%s puts the noun in the right form", (l, counts, forms) => {
+    counts.forEach((n, i) => expect(dictOf(l).widget.tasksToday(n)).toContain(forms[i]));
+  });
+
+  it.each(LANGS)("%s writes the number", (l) => {
+    expect(dictOf(l).widget.tasksToday(7)).toContain("7");
+  });
+});
+
 describe("a Do not disturb mark that did not reach a copy", () => {
   it.each(LANGS.filter((l) => l !== "ja" && l !== "zh"))("%s speaks of several copies differently from one, also in one account", (l) => {
     const { markNotCopied } = dictOf(l).errors;

@@ -1,40 +1,45 @@
+/* Colors are the card's own in "Classic" and come from the style in the others (the end of the file);
+   sizes, glows and the field are the style's knobs (--widget-* in styles/global.css and styles/styles.css) */
 .card {
+  position: relative;
+  isolation: isolate;
   width: 300px;
   padding: 14px 22px 18px;
   border-radius: 18px;
-  background: rgba(28, 28, 30, 0.86);
-  color: #ededed;
+  background: var(--w-bg);
+  color: var(--w-fg);
+  box-shadow: inset 0 0 0 1px var(--w-ring), var(--widget-shadow);
   overflow: hidden;
   cursor: default;
-  --accent: #8ab4f8;
-  --muted: #9a9a9f;
-  --dim: #5e5e63;
-  --today-bg: #ededed;
-  --today-fg: #1c1c1e;
+  --w-bg: light-dark(rgba(250, 250, 248, 0.9), rgba(28, 28, 30, 0.86));
+  --w-fg: light-dark(#1d1d1f, #ededed);
+  --w-ring: light-dark(rgba(0, 0, 0, 0.06), transparent);
+  --w-hi: currentColor;
+  --accent: light-dark(#3b6fe0, #8ab4f8);
+  --muted: light-dark(#6a6a72, #9a9a9f);
+  --dim: light-dark(#b0b0b6, #5e5e63);
+  --w-dot: var(--accent);
+  --today-bg: light-dark(#1d1d1f, #ededed);
+  --today-fg: light-dark(#ffffff, #1c1c1e);
+  --today-shadow: none;
+  --today-weight: 600;
+  --join-bg: var(--accent);
+  --join-fg: #fff;
+  --join-shadow: none;
 }
 
-@media (prefers-color-scheme: light) {
-  :global(:root:not([data-theme="dark"])) .card {
-    background: rgba(250, 250, 248, 0.9);
-    color: #1d1d1f;
-    --accent: #3b6fe0;
-    --muted: #6a6a72;
-    --dim: #b0b0b6;
-    --today-bg: #1d1d1f;
-    --today-fg: #ffffff;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
-  }
-}
-
-:global(:root[data-theme="light"]) .card {
-  background: rgba(250, 250, 248, 0.9);
-  color: #1d1d1f;
-  --accent: #3b6fe0;
-  --muted: #6a6a72;
-  --dim: #b0b0b6;
-  --today-bg: #1d1d1f;
-  --today-fg: #ffffff;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+/* the accent spot in the top corner, under the content */
+.card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -80px;
+  inset-inline-start: -40px;
+  width: 300px;
+  height: 220px;
+  border-radius: 50%;
+  background: var(--widget-spot);
+  pointer-events: none;
 }
 
 .card button {
@@ -45,15 +50,38 @@
   font: inherit;
 }
 
+/* compact or full: in the top corner, out of the clock's way */
+.corner {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--dim) !important;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.corner:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent) !important;
+  color: var(--w-hi) !important;
+}
+
 .clock {
   display: block;
   /* !important — like the size: .card button { font: inherit } is stronger */
   font-family: var(--font-clock) !important;
-  font-size: 58px !important;
+  font-size: var(--widget-clock-size) !important;
   font-weight: var(--clock-weight) !important;
   letter-spacing: var(--display-tracking);
   line-height: 1.15 !important;
   font-variant-numeric: lining-nums tabular-nums !important;
+  color: var(--w-hi) !important;
+  text-shadow: var(--widget-clock-shadow);
 }
 
 /* "Offline. Showing data from 16:40" */
@@ -83,18 +111,20 @@
   margin: 0 -4px 6px 2px;
 }
 
+/* the title and "in 13 min" take the whole line, "Join" goes under them */
 .countdown {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 7px 8px;
   margin-block: -10px 14px;
   margin-inline: 2px 0;
-  font-size: 13px;
+  font-size: var(--widget-text-size);
 }
 
 /* the title shortens, while "in 11 min" is always visible */
 .countdownLine {
-  flex: 0 1 auto;
+  flex: 1 1 100%;
   min-width: 0;
   display: flex;
   align-items: baseline;
@@ -106,10 +136,8 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.countdown b {
-  font-weight: 600;
+  font-weight: var(--widget-title-weight);
+  color: var(--w-hi);
 }
 
 .countdownText {
@@ -128,8 +156,8 @@
 .month {
   flex: 1;
   text-align: start;
-  font-size: var(--mini-head-size) !important;
-  font-weight: 600 !important;
+  font-size: var(--widget-month-size) !important;
+  font-weight: var(--widget-month-weight) !important;
   font-family: var(--font-display) !important;
   font-variant-numeric: lining-nums !important;
 }
@@ -203,7 +231,8 @@
 .today .num {
   background: var(--today-bg);
   color: var(--today-fg);
-  font-weight: 600;
+  font-weight: var(--today-weight);
+  box-shadow: var(--today-shadow);
 }
 
 .dot {
@@ -214,7 +243,8 @@
   height: 4px;
   margin-inline-start: -2px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--w-dot);
+  box-shadow: var(--widget-dot-shadow);
 }
 
 .outside .dot {
@@ -224,7 +254,7 @@
 .separator {
   height: 1px;
   margin: 12px 0 10px;
-  background: color-mix(in srgb, currentColor 15%, transparent);
+  background: color-mix(in srgb, currentColor var(--widget-line), transparent);
 }
 
 /* the "when" column is as wide as the longest label: «Завтра 19:00» or "Tomorrow 7:00 AM" */
@@ -250,7 +280,7 @@
   padding: 3px 6px !important;
   margin-inline-start: -6px;
   border-radius: 6px;
-  font-size: 13px !important;
+  font-size: var(--widget-text-size) !important;
   text-align: start;
 }
 
@@ -258,18 +288,20 @@
   grid-column: 1 / 3;
 }
 
-/* "Join" in the countdown row: the meeting is soon or in progress */
+/* "Join" under the countdown: the meeting is soon or in progress */
 .join {
   flex: none;
+  height: var(--widget-join-height);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px !important;
-  border-radius: 999px;
-  background: var(--accent) !important;
-  color: #fff !important;
+  padding: var(--widget-join-pad) !important;
+  border-radius: var(--widget-join-radius);
+  background: var(--join-bg) !important;
+  color: var(--join-fg) !important;
+  box-shadow: var(--join-shadow);
   font-size: 12px !important;
-  font-weight: 600;
+  font-weight: var(--widget-title-weight) !important;
   white-space: nowrap;
 }
 
@@ -279,12 +311,13 @@
   align-self: center;
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: var(--widget-join-icon);
+  height: var(--widget-join-icon);
   margin-inline-start: 4px;
   border-radius: 50%;
-  background: var(--accent) !important;
-  color: #fff !important;
+  background: var(--join-bg) !important;
+  color: var(--join-fg) !important;
+  box-shadow: var(--join-shadow);
 }
 
 .join:hover,
@@ -303,15 +336,27 @@
   white-space: nowrap;
 }
 
+/* the bar in the event's color */
 .title {
   /* in rows without a button the title also takes the button column */
   grid-column: 2 / -1;
+  position: relative;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-inline-start: 2px solid var(--c);
-  padding-inline-start: 7px;
+  padding-inline-start: calc(var(--widget-bar-width) + 7px);
+}
+
+.title::before {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 0;
+  width: var(--widget-bar-width);
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--widget-bar-glow)), transparent);
 }
 
 .note {
@@ -324,51 +369,92 @@ button.note:hover {
   text-decoration: underline;
 }
 
+/* compact: the clock with a short date on one line, the next event, the count of tasks */
+.compact {
+  padding-block: 14px;
+  padding-inline: 20px 18px;
+}
+
+.clockRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-inline-end: 28px;
+}
+
+.compact .clock {
+  font-size: 40px !important;
+  line-height: 1.05 !important;
+}
+
+.compact .period {
+  font-size: 14px;
+}
+
+.shortDate {
+  font-size: 13.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.compact .countdown {
+  margin-block: 6px 0;
+  margin-inline: 1px 0;
+}
+
+.compact .note {
+  margin-top: 8px;
+}
+
+.taskCount {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  font-size: 12.5px !important;
+  color: var(--muted) !important;
+}
+
+.taskCount:hover {
+  color: var(--w-hi) !important;
+}
+
 /* glass: Windows blurs the desktop, here only a light tint for readability.
    Windows 11 rounds the window corners (8px), the card follows them */
 :global(html[data-glass]) .card {
   border-radius: 8px;
-  background: rgba(20, 20, 22, 0.42);
-  box-shadow: none;
-}
-
-@media (prefers-color-scheme: light) {
-  :global(html[data-glass]:not([data-theme="dark"])) .card {
-    background: rgba(255, 255, 255, 0.5);
-  }
-}
-
-:global(html[data-glass][data-theme="light"]) .card {
-  background: rgba(255, 255, 255, 0.5);
+  --w-bg: light-dark(rgba(255, 255, 255, 0.5), rgba(20, 20, 22, 0.42));
+  --w-ring: transparent;
 }
 
 /* visual styles other than "Classic": the card's colors, radius and fonts come from the style
    (styles/styles.css). :root[…] is stronger than the rules above, so it's at the end of the file */
 :global(:root[data-style]) .card {
   border-radius: var(--widget-radius);
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
+  --w-bg: var(--widget-bg);
+  --w-fg: var(--text);
+  --w-ring: var(--widget-ring);
+  --w-hi: var(--widget-hi);
   --accent: inherit;
   --muted: var(--text-2);
   --dim: var(--text-3);
-  --today-bg: var(--accent);
-  --today-fg: var(--accent-text);
+  --w-dot: var(--widget-dot);
+  --today-bg: var(--mini-today-bg);
+  --today-fg: var(--mini-today-fg);
+  --today-shadow: var(--mini-today-shadow);
+  --today-weight: var(--mini-today-weight);
+  --join-bg: var(--accent-glass-bg);
+  --join-fg: var(--accent-glass-fg);
+  --join-shadow: var(--accent-glass-shadow);
 }
 
 :global(:root[data-style]) .num {
   border-radius: var(--mini-today-radius);
 }
 
-/* on the "Join" button — the text color matches the style accent (in dark "Showcase" it's light) */
-:global(:root[data-style]) .join,
-:global(:root[data-style]) .joinIcon {
-  color: var(--accent-text) !important;
-}
-
 /* glass: Windows 11 rounds the window corners */
 :global(:root[data-style][data-glass]) .card {
   border-radius: 8px;
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
-  box-shadow: none;
+  --w-bg: color-mix(in srgb, var(--surface) 55%, transparent);
+  --w-ring: transparent;
 }
