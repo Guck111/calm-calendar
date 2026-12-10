@@ -372,6 +372,9 @@ export const fr: Dict = {
     signInHint: "Connectez-vous à Google dans la fenêtre de l’agenda",
     loadFailed: "Impossible de charger les événements. Réessayer",
     noUpcoming: "Aucun événement à venir",
+    collapse: "Réduire",
+    expand: "Développer",
+    tasksToday: (n: number) => `${n} ${n < 2 ? "tâche" : "tâches"} pour aujourd’hui`,
   },
   sync: {
     updated: (when: string) => `Mis à jour : ${when}`,

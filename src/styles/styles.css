@@ -575,6 +575,44 @@
   --calm-tick: light-dark(oklch(from var(--calm-pick) 0.305 0.062 h), oklch(from var(--calm-pick) 0.136 0.009 h));
 }
 
+/* the desktop widget in Calm: glass over the wallpaper, a lamp-like clock, keys of the accent glass */
+:root[data-style="calm"] {
+  --widget-radius: 22px;
+  --widget-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--calm-base1) 78%, transparent),
+    color-mix(in srgb, var(--calm-base2) 86%, transparent)
+  );
+  --widget-ring: color-mix(in srgb, var(--calm-ink) 9%, transparent);
+  --widget-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+  --widget-spot: radial-gradient(closest-side, color-mix(in srgb, var(--calm-a-neon) calc(var(--amb) * 22%), transparent), transparent);
+  --widget-hi: var(--calm-hi);
+  --widget-dot: var(--calm-a);
+  --widget-clock-size: 62px;
+  --widget-clock-shadow: 0 0 28px color-mix(in srgb, var(--calm-a-pale) calc(var(--glow) * 35%), transparent);
+  --widget-text-size: 13.5px;
+  --widget-title-weight: 400;
+  --widget-month-size: 16px;
+  --widget-month-weight: 300;
+  --widget-line: 10%;
+  --widget-dot-shadow: 0 0 6px color-mix(in srgb, var(--calm-a-hot) calc(var(--glow) * 90%), transparent);
+  --widget-bar-width: 3px;
+  --widget-bar-glow: 80%;
+  --widget-join-height: 28px;
+  --widget-join-pad: 0 9px;
+  --widget-join-radius: 10px;
+  --widget-join-icon: 26px;
+  --widget-field-height: 36px;
+  --widget-field-radius: 11px;
+  --widget-field-bg: var(--field-bg);
+  --widget-field-border: color-mix(in srgb, var(--calm-ink) 10%, transparent);
+  --widget-clock-line: 1.1;
+  --widget-date-margin: -2px 14px;
+  --widget-countdown-margin: -4px;
+  --widget-join-size: 12.5px;
+  --widget-join-tracking: 0.02em;
+}
+
 :root[data-style="calm"],
 [data-style-preview="calm"] {
   --bg: var(--calm-bg);

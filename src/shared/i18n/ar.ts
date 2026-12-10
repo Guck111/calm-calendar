@@ -387,6 +387,9 @@ export const ar: Dict = {
     signInHint: "سجّل الدخول إلى Google في نافذة التقويم",
     loadFailed: "تعذّر تحميل الأحداث. إعادة المحاولة",
     noUpcoming: "لا توجد أحداث قادمة",
+    collapse: "طي",
+    expand: "توسيع",
+    tasksToday: (n: number) => `${n === 1 ? "مهمة واحدة" : n === 2 ? "مهمتان" : `${n} ${arForm(n) === 2 ? "مهام" : "مهمة"}`} لليوم`,
   },
   sync: {
     updated: (when: string) => `آخر تحديث ${when}`,

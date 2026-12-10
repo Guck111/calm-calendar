@@ -370,6 +370,9 @@ export const en: Dict = {
     signInHint: "Sign in to Google in the calendar window",
     loadFailed: "Couldn't load events. Retry",
     noUpcoming: "No upcoming events",
+    collapse: "Collapse",
+    expand: "Expand",
+    tasksToday: (n: number) => `${n} ${n === 1 ? "task" : "tasks"} for today`,
   },
   sync: {
     updated: (when: string) => `Updated ${when}`,
