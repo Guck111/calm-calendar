@@ -25,6 +25,22 @@ test.describe("narrow window", () => {
     await expectToolbarFits(page);
   });
 
+  test("the sound speaker leaves a toolbar narrower than 800 px, its switch stays in the settings", async ({ page, t }) => {
+    await page.setViewportSize({ width: 760, height: 600 });
+    await openApp(page);
+    const speaker = page.getByRole("button", { name: t.settings.uiSounds });
+    await expect(speaker).toBeHidden();
+    await page.getByRole("button", { name: t.common.settings }).click();
+    const settings = page.getByRole("dialog", { name: t.common.settings });
+    await expect(settings.getByRole("switch", { name: new RegExp(`^${t.settings.uiSounds}`) })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+
+    await page.setViewportSize({ width: 820, height: 600 });
+    await expect(speaker).toBeVisible();
+    await expectToolbarFits(page);
+  });
+
   test("760 px: the button pulls the side panel out over the calendar; Esc or a click outside folds it", async ({
     page,
     t,
@@ -131,7 +147,7 @@ test.describe("the toolbar follows the calendar panel, not the window", () => {
 test.describe("narrow window at the turn of the year", () => {
   test.use({ lang: "ru", now: { year: 2026, month: 11, day: 30, hour: 9, minute: 50 } });
 
-  for (const width of [760, 1000, 1440]) {
+  for (const width of [760, 820, 1000, 1440]) {
     test(`${width} px: the period title is whole`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
       await openApp(page);

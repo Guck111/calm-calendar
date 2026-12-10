@@ -15,6 +15,7 @@ import { MissingCalendarAccess, PanelHidden } from "./MissingCalendarAccess";
 import { $cursor, $range, $today, $view, dateSelected } from "../model/view";
 import { $weekNumbers } from "../model/display";
 import { $lastSynced, syncedText } from "../model/sync";
+import { soundPlayed } from "../model/ui-sound";
 import { $offlineText } from "../model/connection";
 import { $loadError } from "../model/events";
 import { $tier, tierLabel } from "../model/license";
@@ -126,7 +127,12 @@ const SignOutButton = ({ email, onConfirm }: { email: string; onConfirm: () => v
 
 /** Calendars or tasks under the mini month: two icons, as in the macOS calendar */
 const ModeSwitch = () => {
-  const [mode, change] = useUnit([$sidebarMode, sidebarModeChanged]);
+  const [mode, change, play] = useUnit([$sidebarMode, sidebarModeChanged, soundPlayed]);
+  const pick = (id: SidebarMode) => {
+    if (id === mode) return;
+    change(id);
+    play("switch");
+  };
   const tab = (id: SidebarMode, label: string, icon: React.ReactNode) => (
     <button
       type="button"
@@ -135,7 +141,7 @@ const ModeSwitch = () => {
       aria-label={label}
       title={label}
       className={cx(s.modeTab, mode === id && s.modeOn)}
-      onClick={() => change(id)}
+      onClick={() => pick(id)}
     >
       {icon}
     </button>

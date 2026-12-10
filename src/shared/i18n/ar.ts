@@ -309,6 +309,8 @@ export const ar: Dict = {
     systemLanguage: "حسب النظام",
     glass: "تأثير الزجاج",
     glassText: "يصبح التقويم والأداة شبه شفافين، ويظهر ما خلفهما ضبابيًا.",
+    uiSounds: "أصوات هادئة",
+    uiSoundsText: "نقرات خفيفة عند نقل حدث أو تحديد مهمة كمكتملة أو تبديل اللوحة الجانبية.",
     glassPower: "قد يوقف Windows الضبابية في وضع توفير الطاقة.",
     glassWindowsOnly: "يعمل على Windows فقط.",
     notifications: "إشعارات الأحداث",

@@ -4,6 +4,7 @@ import { allSettled, createWatch, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $draft, $opened, eventMoved } from "../model/editor";
 import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "../model/view";
+import { soundPlayed } from "../model/ui-sound";
 import { $secondZoneSetting } from "../model/zones";
 import type { CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -45,8 +46,10 @@ const show = async ({
   await allSettled(dateSelected, { scope, params: new Date(2026, 10, 11) });
   const moves = vi.fn();
   createWatch({ unit: eventMoved, scope, fn: moves });
+  const sounds = vi.fn();
+  createWatch({ unit: soundPlayed, scope, fn: sounds });
   const rendered = renderIn(scope, <TimeGrid />);
-  return { scope, moves, container: rendered.container };
+  return { scope, moves, sounds: () => sounds.mock.calls.map(([sound]) => sound), container: rendered.container };
 };
 
 const block = (title: string) => screen.getByRole("button", { name: new RegExp(title) });
@@ -328,6 +331,100 @@ describe("dragging", () => {
     pointer("pointermove", 400, 1200);
     pointer("pointerup", 400, 1200);
     expect(moves).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("drag sounds", () => {
+  it("a press and release without moving is silent", async () => {
+    const { sounds } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 402, 962);
+    pointer("pointerup", 402, 962);
+    expect(sounds()).toEqual([]);
+  });
+
+  it("picked up, a tick for each new slot and none within one, then the drop", async () => {
+    const { sounds } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    expect(sounds()).toEqual(["pick"]);
+    pointer("pointermove", 400, 1022);
+    expect(sounds()).toEqual(["pick"]);
+    pointer("pointermove", 400, 1050);
+    pointer("pointermove", 500, 1050);
+    expect(sounds()).toEqual(["pick", "tick", "tick"]);
+    pointer("pointerup", 500, 1050);
+    expect(sounds()).toEqual(["pick", "tick", "tick", "drop"]);
+  });
+
+  it("moved a little within its own slot: picked up and dropped, not opened", async () => {
+    const { scope, sounds } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 420, 963);
+    pointer("pointermove", 425, 964);
+    pointer("pointerup", 425, 964);
+    expect(sounds()).toEqual(["pick", "drop"]);
+    expect(scope.getState($opened)).toBeNull();
+  });
+
+  it("brought back to its own place it still lands with a drop", async () => {
+    const { sounds } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    pointer("pointermove", 400, 961);
+    pointer("pointerup", 400, 961);
+    expect(sounds()).toEqual(["pick", "tick", "drop"]);
+  });
+
+  it("the bottom edge sounds the same as it stretches", async () => {
+    const { sounds } = await show({ events: [event()] });
+    const handle = block("Dentist").querySelector("[class*=resize]") as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 400, clientY: 1005 });
+    pointer("pointermove", 400, 1035);
+    pointer("pointermove", 400, 1065);
+    // sideways the length stays: no new slot
+    pointer("pointermove", 520, 1065);
+    pointer("pointerup", 520, 1065);
+    expect(sounds()).toEqual(["pick", "tick", "drop"]);
+  });
+
+  it("the bottom edge pushed past the shortest length stays in its slot: no more ticks", async () => {
+    const { sounds } = await show({ events: [event()] });
+    const handle = block("Dentist").querySelector("[class*=resize]") as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 400, clientY: 1005 });
+    for (const y of [990, 975, 960, 945, 930]) pointer("pointermove", 400, y);
+    pointer("pointerup", 400, 930);
+    expect(sounds()).toEqual(["pick", "tick", "drop"]);
+  });
+
+  it("the bottom edge moved only sideways changes nothing and saves nothing", async () => {
+    const { moves, sounds } = await show({ events: [event()] });
+    const handle = block("Dentist").querySelector("[class*=resize]") as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 400, clientY: 1005 });
+    pointer("pointermove", 520, 1005);
+    pointer("pointerup", 520, 1005);
+    expect(sounds()).toEqual(["pick", "drop"]);
+    expect(moves).not.toHaveBeenCalled();
+  });
+
+  it("two drags in a row: each lands once", async () => {
+    const { moves, sounds } = await show({ events: [event()] });
+    for (const y of [1020, 1080]) {
+      fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+      pointer("pointermove", 400, y);
+      pointer("pointerup", 400, y);
+    }
+    expect(sounds()).toEqual(["pick", "drop", "pick", "drop"]);
+    expect(moves).toHaveBeenCalledTimes(2);
+  });
+
+  it("Esc puts the event back without a drop", async () => {
+    const { sounds } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    pointer("pointerup", 400, 1020);
+    expect(sounds()).toEqual(["pick"]);
   });
 });
 

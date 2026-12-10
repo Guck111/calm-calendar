@@ -189,3 +189,19 @@ export const Clock = ({ size = 16 }: P) => (
     <path d="M8 4.75V8l2.25 1.5" />
   </svg>
 );
+
+/** quiet sounds on: a speaker with two waves */
+export const Speaker = ({ size = 16 }: P) => (
+  <svg {...base(size)}>
+    <path d="M7.3 3.3 4 6H2v4h2l3.3 2.7z" />
+    <path d="M10.3 5.7a3.3 3.3 0 0 1 0 4.6M12.3 3.7a6 6 0 0 1 0 8.6" />
+  </svg>
+);
+
+/** quiet sounds off: a speaker with a cross */
+export const SpeakerOff = ({ size = 16 }: P) => (
+  <svg {...base(size)}>
+    <path d="M7.3 3.3 4 6H2v4h2l3.3 2.7z" />
+    <path d="m10.7 6 3.3 4M14 6l-3.3 4" />
+  </svg>
+);

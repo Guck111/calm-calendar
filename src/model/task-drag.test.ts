@@ -1,5 +1,5 @@
-import { allSettled, fork, type Scope } from "effector";
-import { describe, expect, it } from "vitest";
+import { allSettled, createWatch, fork, type Scope } from "effector";
+import { describe, expect, it, vi } from "vitest";
 import type { Task, TaskList } from "../shared/api/tasks";
 import type { Account, Calendar, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
@@ -9,6 +9,7 @@ import { fetchCalendarsFx } from "./calendars";
 import { $actionError, actionFailed, fetchEventsFx } from "./events";
 import { $taskDrag, scheduleTaskFx, taskDragCancelled, taskDragMoved, taskDragStarted, taskDropped } from "./task-drag";
 import { $tasks, fetchTasksFx, patchTaskFx } from "./tasks";
+import { soundPlayed } from "./ui-sound";
 
 const ME = "me@gmail.com";
 const me: Account = { email: ME, signedIn: true, features: ["tasks"] };
@@ -122,5 +123,50 @@ describe("dragging a task", () => {
     expect(sent.drafts).toEqual([]);
     expect(sent.patches).toEqual([]);
     expect(scope.getState($actionError)).toBe(t.tasks.noCalendar);
+  });
+});
+
+describe("the sounds of a task drag", () => {
+  const listen = (scope: Scope) => {
+    const fn = vi.fn();
+    createWatch({ unit: soundPlayed, scope, fn });
+    return () => fn.mock.calls.map(([sound]) => sound);
+  };
+  const tuesday = { kind: "day", day: "2026-11-10" } as const;
+  const tenOclock = { kind: "time", day: "2026-11-10", minutes: 600 } as Drop;
+
+  it("picked up, a tick for each new place to drop on and none for the same one, the drop", async () => {
+    const { scope } = await started();
+    const sounds = listen(scope);
+    await allSettled(taskDragStarted, { scope, params: tap });
+    await allSettled(taskDragMoved, { scope, params: { x: 1, y: 1, drop: null } });
+    await allSettled(taskDragMoved, { scope, params: { x: 2, y: 2, drop: tuesday } });
+    await allSettled(taskDragMoved, { scope, params: { x: 3, y: 3, drop: { ...tuesday } } });
+    await allSettled(taskDragMoved, { scope, params: { x: 4, y: 4, drop: tenOclock } });
+    expect(sounds()).toEqual(["pick", "tick", "tick"]);
+    await allSettled(taskDropped, { scope });
+    expect(sounds()).toEqual(["pick", "tick", "tick", "drop"]);
+  });
+
+  it("a drop with no task dragged is silent and breaks nothing", async () => {
+    const { scope, sent } = await started();
+    const sounds = listen(scope);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    await allSettled(taskDropped, { scope });
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    expect(sounds()).toEqual([]);
+    expect(sent.patches).toEqual([]);
+  });
+
+  it("let go over nothing to drop on, or cancelled, it is silent", async () => {
+    const { scope } = await started();
+    const sounds = listen(scope);
+    await drag(scope, tap, tuesday);
+    await allSettled(taskDragMoved, { scope, params: { x: 5, y: 5, drop: null } });
+    await allSettled(taskDropped, { scope });
+    await drag(scope, tap, tuesday);
+    await allSettled(taskDragCancelled, { scope });
+    expect(sounds()).toEqual(["pick", "tick", "pick", "tick"]);
   });
 });

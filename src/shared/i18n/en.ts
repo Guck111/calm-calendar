@@ -290,6 +290,8 @@ export const en: Dict = {
     systemLanguage: "System",
     glass: "Glass effect",
     glassText: "The calendar and the widget become translucent and blur what is behind them.",
+    uiSounds: "Quiet sounds",
+    uiSoundsText: "Soft clicks when an event is moved, a task is ticked off or the side panel is switched.",
     glassPower: "Windows may turn the blur off in energy saver mode.",
     glassWindowsOnly: "Works on Windows only.",
     notifications: "Event notifications",

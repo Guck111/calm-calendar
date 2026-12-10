@@ -298,6 +298,8 @@ export const pt: Dict = {
     systemLanguage: "Do sistema",
     glass: "Efeito de vidro",
     glassText: "A agenda e o widget ficam translúcidos e desfocam o que está atrás deles.",
+    uiSounds: "Sons discretos",
+    uiSoundsText: "Cliques suaves ao mover um evento, marcar uma tarefa ou alternar o painel lateral.",
     glassPower: "O Windows pode desativar o desfoque no modo de economia de energia.",
     glassWindowsOnly: "Funciona só no Windows.",
     notifications: "Notificações de eventos",

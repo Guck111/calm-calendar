@@ -24,6 +24,7 @@ import { $tier } from "../model/license";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
 import { $sidebarMode, narrowChanged, sidebarToggled } from "../model/sidebar";
 import { $lastSynced } from "../model/sync";
+import { soundPlayed } from "../model/ui-sound";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Account, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -733,5 +734,20 @@ describe("calendars or tasks", () => {
     expect(localStorage.getItem("calm.sidebarMode")).toBe(JSON.stringify("tasks"));
     await act(async () => void fireEvent.click(tab("Calendars")));
     expect(screen.getByRole("region", { name: "Calendars" })).toBeTruthy();
+  });
+
+  it("switching to the other list plays a switch; the shown one is silent", async () => {
+    const { scope } = await show();
+    const sounds = watch(scope, soundPlayed);
+    await act(async () => void fireEvent.click(tab("Calendars")));
+    expect(sounds).not.toHaveBeenCalled();
+    await act(async () => void fireEvent.click(tab("Tasks")));
+    expect([tab("Calendars").className, tab("Tasks").className]).toEqual([
+      expect.not.stringContaining("modeOn"),
+      expect.stringContaining("modeOn"),
+    ]);
+    await act(async () => void fireEvent.click(tab("Tasks")));
+    await act(async () => void fireEvent.click(tab("Calendars")));
+    expect(sounds.mock.calls).toEqual([["switch"], ["switch"]]);
   });
 });

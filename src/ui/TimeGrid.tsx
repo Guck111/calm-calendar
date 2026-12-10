@@ -27,6 +27,7 @@ import { tasksForDay } from "../shared/lib/tasks";
 import { isWeekend } from "../shared/lib/free";
 import { $gridTasks } from "../model/tasks";
 import { $taskDragging, $taskDrop } from "../model/task-drag";
+import { soundPlayed } from "../model/ui-sound";
 import { TASK_EVENT_MINUTES } from "../shared/lib/task-drop";
 import { TaskChip, byDone } from "./TaskChip";
 import { zoneHours, zoneLabel, zoneShort } from "../shared/lib/tz";
@@ -109,6 +110,7 @@ export const TimeGrid = () => {
   const days = viewDays(view, cursor);
   const tasks = useUnit($gridTasks);
   const [taskDragging, taskDrop] = useUnit([$taskDragging, $taskDrop]);
+  const play = useUnit(soundPlayed);
   const scrollRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -151,14 +153,21 @@ export const TimeGrid = () => {
       const dx = e.clientX - d.x0;
       const dy = e.clientY - d.y0;
       const moved = d.moved || Math.hypot(dx, dy) > DRAG_THRESHOLD;
-      if (moved && !d.moved) stop(d.event.key);
+      if (moved && !d.moved) {
+        stop(d.event.key);
+        play("pick");
+      }
       // a lifted event reads from the grid body how far the mouse went
       setOffset(bodyRef.current, { x: dx, y: dy });
       const columnWidth = (rect.width - GUTTER * gutters) / days.length;
       const minutes = snap((dy / rect.height) * MINUTES_IN_DAY);
       // in right-to-left the days go the other way
       const dayShift = d.mode === "move" ? Math.round((isRtl() ? -dx : dx) / columnWidth) : 0;
+      // Stryker disable next-line ConditionalExpression: drawing the same drag again changes nothing on screen
       if (moved !== d.moved || minutes !== d.minutes || dayShift !== d.days) {
+        // the end moves with every new slot, whether the event is moved or stretched
+        const slotEnd = (m: number, days: number) => shiftEvent(d.event, d.mode, m, days).end.getTime();
+        if (d.moved && slotEnd(minutes, dayShift) !== slotEnd(d.minutes, d.days)) play("tick");
         setDrag({ ...d, moved, minutes, days: dayShift });
       }
     };
@@ -170,6 +179,7 @@ export const TimeGrid = () => {
         openEvent(d.event);
         return;
       }
+      play("drop");
       // a lifted event springs from where it was into its slot, if the slot is on screen
       const grid = bodyRef.current as HTMLDivElement;
       const tile = motionOf(grid, d.event.key).find((el) => el instanceof HTMLButtonElement);
@@ -188,9 +198,10 @@ export const TimeGrid = () => {
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      // Stryker disable next-line StringLiteral,CallExpression: a stale Esc listener only clears a drag that is already over
       window.removeEventListener("keydown", onKey);
     };
-  }, [dragging, days.length, gutters, move, openEvent]);
+  }, [dragging, days.length, gutters, move, openEvent, play]);
 
   // on open scroll to 7 am, and if today is on screen and it's already evening — closer to the current hour
   const todayIndex = days.findIndex((d) => isSameDay(d, today));

@@ -262,6 +262,9 @@
   --badge-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
   --badge-text-shadow: none;
   --badge-radius: 999px;
+  --sound-on-fg: var(--accent);
+  --sound-on-bg: var(--accent-soft);
+  --sound-on-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
   --create-height: 40px;
   --create-size: inherit;
   --create-weight: 600;
