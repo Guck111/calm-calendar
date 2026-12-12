@@ -69,6 +69,13 @@ describe("views", () => {
     expect([yearFirst(), viewYear("day", wed), viewTitle("month", wed)]).toEqual([true, "2026年", "11月"]);
   });
 
+  it("the month title keeps no word that joins it to the year", () => {
+    setLang("es");
+    expect(viewTitle("month", wed)).toBe("Noviembre");
+    setLang("pt");
+    expect(viewTitle("month", wed)).toBe("Novembro");
+  });
+
   it("the week and the schedule keep the year in their range", () => {
     expect(viewYear("week", wed)).toBeNull();
     expect(viewYear("agenda", wed)).toBeNull();

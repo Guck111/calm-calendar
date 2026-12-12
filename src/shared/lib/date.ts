@@ -231,11 +231,11 @@ export const yearFirst = (): boolean => monthAndYear(new Date(2026, 0, 1)).year 
 /** The month as it reads next to the year: «November», but «11月» in Chinese, not «十一月» */
 const monthName = (cursor: Date): string => {
   const { parts, month, year } = monthAndYear(cursor);
+  // after the year the month keeps its sign («11» + «月»); before it, a joining word stays out («noviembre de»)
   return parts
-    .slice(month, year === 0 ? undefined : year)
+    .slice(month, year === 0 ? undefined : month + 1)
     .map((part) => part.value)
-    .join("")
-    .trim();
+    .join("");
 };
 
 export const viewTitle = (view: ViewMode, cursor: Date): string => {

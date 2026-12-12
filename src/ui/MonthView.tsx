@@ -44,10 +44,13 @@ export const MonthView = () => {
   const drop = useUnit($taskDrop);
   const opened = useUnit($opened);
   const days = monthGrid(cursor);
-  const timedOf = (day: Date) => eventsForDay(events, day).filter((e) => !isAllDayLike(e));
   // timed events and tasks of each day share the lines with the bars
-  const others = days.map((day) => timedOf(day).length + tasksForDay(tasks, day).length);
-  const rows = Array.from({ length: 6 }, (_, r) => weekBars(events, days.slice(r * 7, r * 7 + 7), others.slice(r * 7, r * 7 + 7)));
+  const others = days.map((day) => ({
+    timed: eventsForDay(events, day).filter((e) => !isAllDayLike(e)),
+    tasks: tasksForDay(tasks, day).sort(byDone),
+  }));
+  const counts = others.map((day) => day.timed.length + day.tasks.length);
+  const rows = Array.from({ length: 6 }, (_, r) => weekBars(events, days.slice(r * 7, r * 7 + 7), counts.slice(r * 7, r * 7 + 7)));
 
   const onCellClick = (day: Date) => (e: MouseEvent) => {
     if (e.target !== e.currentTarget) return;
@@ -95,10 +98,8 @@ export const MonthView = () => {
           // an empty line keeps a bar from an earlier day level with the rest of it
           const list = [
             ...rows[Math.floor(i / 7)][i % 7].map((bar) => bar && chip(bar.event, bar)),
-            ...timedOf(day).map((e) => chip(e)),
-            ...tasksForDay(tasks, day)
-              .sort(byDone)
-              .map((task) => <TaskChip key={task.key} task={task} />),
+            ...others[i].timed.map((e) => chip(e)),
+            ...others[i].tasks.map((task) => <TaskChip key={task.key} task={task} />),
           ];
           const visible = list.slice(0, shownLines(list.length));
           const hidden = list.slice(visible.length).filter(Boolean).length;
