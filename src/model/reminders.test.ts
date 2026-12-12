@@ -71,7 +71,7 @@ describe("reminders", () => {
     expect(buildReminders([tomorrow], calendars, now)[0].day).toBe("2026-11-05");
     const allDay = ev({ allDay: true, start: new Date(2026, 10, 5), end: new Date(2026, 10, 6), reminders: [5 * 60] });
     expect(buildReminders([allDay], calendars, now)[0].day).toBe("2026-11-05");
-    expect(buildAlerts([ev({})], now)[0].day).toBe("2026-11-04");
+    expect(buildAlerts([ev({})], [], now)[0].day).toBe("2026-11-04");
   });
 
   it("occurrences have different keys so each one is shown", () => {
@@ -180,7 +180,7 @@ describe("one meeting two accounts were invited to", () => {
   const cal = (id: string, defaultReminders: number[], accessRole: Calendar["accessRole"] = "owner") => ({ id, defaultReminders, accessRole });
   const own = [cal("home", [10]), cal("work", [30])];
   const remind = (events: CalendarEvent[], cals = own) => buildReminders(remindedOnce(events, cals), cals, now);
-  const alerts = (events: CalendarEvent[], cals = own) => buildAlerts(remindedOnce(events, cals), now);
+  const alerts = (events: CalendarEvent[], cals = own) => buildAlerts(remindedOnce(events, cals), [], now);
   const at = (h: number, m: number) => new Date(2026, 10, 4, h, m).getTime();
   const eventOf = (key: string) => key.slice(0, key.lastIndexOf("\u0000"));
   const meetingIn = (calendarId: string) => `${calendarId}\u0000e\u0000${at(19, 0)}`;

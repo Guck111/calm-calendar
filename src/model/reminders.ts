@@ -6,6 +6,7 @@ import { inTauri } from "../shared/api/bus";
 import { listEvents } from "../shared/api/calendar";
 import { canWrite } from "../shared/api/load";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
+import { eventColor } from "../shared/lib/colors";
 import { daysBetween, formatTime, toDateKey } from "../shared/lib/date";
 import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
 import { $signedIn, signOutFx } from "./auth";
@@ -110,16 +111,19 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
  *  by Rust from a setting (off, video meetings only, all events), so build them for all */
 export const ALERT_BEFORE_MS = 60_000;
 
-/** The text is for the notification it becomes while Windows keeps notifications quiet */
-export type Alert = Omit<Reminder, "joinLabel">;
+/** The text is for the notification it becomes while Windows keeps notifications quiet;
+ *  the event's color lights the window's entry, as it lights the event card */
+export type Alert = Omit<Reminder, "joinLabel"> & { color: string };
 
-export const buildAlerts = (events: CalendarEvent[], now: Date): Alert[] =>
-  events.flatMap((e) => {
+export const buildAlerts = (events: CalendarEvent[], calendars: Calendar[], now: Date): Alert[] => {
+  const byId = new Map(calendars.map((c) => [c.id, c]));
+  return events.flatMap((e) => {
     const at = e.start.getTime() - ALERT_BEFORE_MS;
     if (e.allDay || at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
     const { joinLabel: _, ...alert } = reminder(e, ALERT_BEFORE_MS / 60_000, `${e.key}\u0000${e.start.getTime()}\u0000alert`);
-    return [alert];
+    return [{ ...alert, color: eventColor(e, byId.get(e.calendarId)) }];
   });
+};
 
 /** in Rust the fields are named differently (snake_case) */
 const forRust = ({ privateTitle, privateBody, privateDetail, joinLabel, remindInQuiet, ...r }: Reminder) => ({
@@ -151,7 +155,7 @@ export const sendRemindersFx = createEffect(async ({ events, calendars }: { even
   const once = remindedOnce(events, calendars);
   const items = buildReminders(once, calendars, now);
   const payload = items.map(forRust);
-  const alerts = buildAlerts(once, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
+  const alerts = buildAlerts(once, calendars, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
   if (inTauri) await invoke("schedule_reminders", { items: [...payload, ...alerts] });
   return items.length;
 });

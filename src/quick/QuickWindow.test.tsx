@@ -121,7 +121,7 @@ describe("quick add window", () => {
   it("the line is ready with the cursor in it", async () => {
     await show();
     expect(document.activeElement).toBe(line());
-    expect(line().placeholder).toBe("+ New event");
+    expect(line().placeholder).toBe("e.g. tomorrow 7pm English class 50 min");
     expect(line().closest("div")?.className).toContain("popup");
   });
 

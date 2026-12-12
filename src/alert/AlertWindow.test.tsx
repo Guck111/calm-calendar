@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../shared/i18n";
+import { eventColor } from "../shared/lib/colors";
 import { formatTime } from "../shared/lib/date";
 import { AlertWindow, alertStatus, type AlertItem } from "./AlertWindow";
 
@@ -127,6 +128,13 @@ describe("in the app", () => {
     expect(screen.getAllByRole("button", { name: "Snooze 5 min" })).toHaveLength(2);
   });
 
+  it("each reminder is lit by its event's color, as the event card is; one without a color by the default one", async () => {
+    await inApp([{ ...call, color: "#d50000" }, lunch]);
+    const [first, second] = titles().map((title) => screen.getByRole("heading", { name: title! }).closest("[data-event-card]") as HTMLElement);
+    expect(first.style.getPropertyValue("--c")).toBe("#d50000");
+    expect(second.style.getPropertyValue("--c")).toBe(eventColor(undefined, undefined));
+  });
+
   it("the first one's main button has the focus: Join for a call, Dismiss otherwise", async () => {
     await inApp([call, lunch]);
     expect(document.activeElement).toBe(button("Join"));
@@ -205,10 +213,11 @@ describe("in the app", () => {
     expect(mocks.startDragging).toHaveBeenCalledTimes(1);
   });
 
-  it("the window takes the card's height whenever it changes", async () => {
+  it("the window takes the card's height whenever it changes, and not after it closed", async () => {
     mocks.tauri = true;
     mocks.alerts = [call];
     let changed = () => {};
+    const observed: Element[] = [];
     const disconnect = vi.fn();
     vi.stubGlobal(
       "ResizeObserver",
@@ -216,24 +225,48 @@ describe("in the app", () => {
         constructor(callback: () => void) {
           changed = callback;
         }
-        observe() {}
+        observe = (el: Element) => observed.push(el);
         disconnect = disconnect;
       },
     );
-    Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 180.4 });
-    render(<AlertWindow />);
+    let height = 120;
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => height });
+    const { container } = render(<AlertWindow />);
+    await act(async () => {});
+    expect(observed).toEqual([container.firstElementChild]);
+    height = 180.4;
     changed();
     await act(async () => {});
-    expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 460, height: 181 }));
+    expect(mocks.setSize).toHaveBeenLastCalledWith(expect.objectContaining({ width: 460, height: 181 }));
     cleanup();
     expect(disconnect).toHaveBeenCalled();
+    const calls = mocks.setSize.mock.calls.length;
+    changed();
+    await act(async () => {});
+    expect(mocks.setSize).toHaveBeenCalledTimes(calls);
+    delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+  });
+
+  it("the window takes the card's height as soon as the reminders are there, even while the page is not drawn", async () => {
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.querySelector("section") ? 161.6 : 0;
+      },
+    });
+    // the reminders come from Rust a moment after the page has loaded
+    mocks.invoke.mockImplementation((cmd) => (cmd === "get_alerts" ? new Promise((done) => setTimeout(() => done([call]), 20)) : Promise.resolve()));
+    await inApp([]);
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(mocks.setSize.mock.calls.map(([size]) => size)).toEqual([expect.objectContaining({ width: 460, height: 162 })]);
     delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
   });
 });
 
 describe("the browser sample", () => {
-  it("is a half-hour Google Meet call a minute from now", () => {
+  it("is a half-hour Google Meet call a minute from now, in a color of its own", () => {
     render(<AlertWindow />);
+    expect((screen.getByRole("heading").closest("[data-event-card]") as HTMLElement).style.getPropertyValue("--c")).toBe("#039be5");
     const start = new Date(NOW + 60_000);
     const end = new Date(NOW + 31 * 60_000);
     expect(screen.getByText(`${formatTime(start)}–${formatTime(end)}`, { exact: false })).toBeTruthy();

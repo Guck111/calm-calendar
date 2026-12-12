@@ -1,16 +1,15 @@
-/* Prominent reminder window: calm but large — it should be visible out of the corner of your eye */
+/* Prominent reminder window: the widget's glass (ui/WindowGlass.module.css), large enough to catch the eye.
+   Each reminder is lit by its event's color as the event card is ([data-event-card] in styles/global.css) */
 :global(html[data-window="alert"]),
 :global(html[data-window="alert"] body) {
   margin: 0;
-  background: var(--surface);
+  background: var(--bg);
   overflow: hidden;
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  padding: 6px 0;
-  border-top: 4px solid var(--accent);
   user-select: none;
   cursor: default;
 }
@@ -19,78 +18,52 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 20px 16px;
+  padding: 18px 22px;
 }
 
 .item + .item {
-  border-top: 1px solid var(--border);
+  border-block-start: 1px solid color-mix(in srgb, currentColor var(--widget-line), transparent);
 }
 
 .status {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--accent);
+  font-size: var(--section-label-size);
+  font-weight: var(--section-label-weight);
+  letter-spacing: var(--section-label-tracking);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--link);
 }
 
 .title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--card-title-size);
+  font-weight: var(--card-title-weight);
+  letter-spacing: var(--card-title-tracking);
   line-height: 1.25;
+  color: var(--widget-hi);
   overflow-wrap: anywhere;
 }
 
 .when {
+  font-size: var(--card-when-size);
   color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .provider {
-  color: var(--text-3);
+  font-weight: var(--provider-weight);
+  opacity: 0.75;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.actions button {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
+  gap: 8px;
+  margin-block-start: 12px;
 }
 
-.actions button:hover {
-  background: var(--surface-2);
-}
-
-.actions .primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-/* "Close" is quieter than the rest and pressed to the edge */
-.actions .quiet {
+/* "Dismiss" is pressed to the far edge */
+.dismiss {
   margin-inline-start: auto;
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-2);
-}
-
-.actions .primary:hover {
-  background: var(--accent);
-  filter: brightness(1.08);
 }

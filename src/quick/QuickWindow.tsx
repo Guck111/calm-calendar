@@ -7,7 +7,9 @@ import { broadcast, inTauri, openMain, subscribe } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
 import { track } from "../shared/telemetry";
 import { t } from "../shared/i18n";
+import { cx } from "../ui/Button";
 import { QuickAdd, type QuickAddHandle } from "../ui/QuickAdd";
+import g from "../ui/WindowGlass.module.css";
 import { $calendars, $signedIn, $status, $calendarsTried, refreshRequested } from "../widget/model";
 import { useSmallWindow } from "../widget/useSmallWindow";
 import s from "./Quick.module.css";
@@ -47,7 +49,7 @@ export const QuickWindow = () => {
   }, [ready]);
 
   return (
-    <div className={s.panel}>
+    <div className={cx(g.glass, s.panel)}>
       {!status ? null : !signedIn ? (
         <p className={s.note}>{t.widget.signInHint}</p>
       ) : !ready ? (

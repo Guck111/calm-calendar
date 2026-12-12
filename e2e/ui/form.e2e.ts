@@ -52,3 +52,10 @@ test("notes come right after the place, with a hint", async ({ page, t }) => {
   expect(notesBox!.y).toBeGreaterThan(place!.y);
   expect(notesBox!.y).toBeLessThan(guests!.y);
 });
+
+test("Save is the wider main key of the form", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const save = dialog(page).getByRole("button", { name: t.common.save });
+  expect(await save.evaluate((el) => getComputedStyle(el).paddingInlineStart)).toBe("18px");
+});

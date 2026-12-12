@@ -11,6 +11,7 @@ import { formatTime, formatWeekdayDayMonth, toDateKey } from "../shared/lib/date
 import { isJoinable } from "../shared/lib/meeting";
 import { cx } from "../ui/Button";
 import { Video } from "../ui/icons";
+import g from "../ui/WindowGlass.module.css";
 import { EVENT_COLORS } from "../shared/lib/colors";
 import { $colors, $loading, $now, $signedIn, $status, $tasks, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
 import { DueTasks, TaskError } from "../widget/DueTasks";
@@ -59,7 +60,7 @@ export const AgendaWindow = () => {
   const days = agendaDays(events, now, tasks);
 
   return (
-    <div className={s.panel}>
+    <div className={cx(g.glass, s.panel)}>
       <div className={s.scroll}>
         {!status ? null : !signedIn ? (
           <p className={s.note}>{t.widget.signInHint}</p>

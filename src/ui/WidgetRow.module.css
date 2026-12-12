@@ -1,0 +1,45 @@
+/* pieces of the widget's event rows, shared by the widget and the tray agenda */
+
+/* the title after a bar in the event's color, glowing in the styles that glow */
+.bar {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline-start: calc(var(--widget-bar-width) + 7px);
+}
+
+.bar::before {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 0;
+  width: var(--widget-bar-width);
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--widget-bar-glow)), transparent);
+}
+
+/* "Join" in --join-bg, --join-fg and --join-shadow; !important beats the widget card's button reset */
+.join {
+  flex: none;
+  height: var(--widget-join-height);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: var(--widget-join-pad) !important;
+  border: 0;
+  border-radius: var(--widget-join-radius);
+  background: var(--join-bg) !important;
+  color: var(--join-fg) !important;
+  box-shadow: var(--join-shadow);
+  font-size: var(--widget-join-size) !important;
+  font-weight: var(--widget-title-weight) !important;
+  letter-spacing: var(--widget-join-tracking);
+  white-space: nowrap;
+}
+
+.join:hover {
+  filter: brightness(1.08);
+}

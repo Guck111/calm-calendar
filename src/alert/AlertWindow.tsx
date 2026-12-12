@@ -1,16 +1,20 @@
 // Prominent reminder window: Rust opens it on top of all windows a minute before the event starts.
 // The list of open reminders lives in Rust (get_alerts); the window only shows it and responds
 // with buttons: "Join", "Snooze 5 min", "Close".
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { invoke } from "../shared/api/invoke";
 import { inTauri, subscribe } from "../shared/api/bus";
 import { openExternal } from "../shared/api/open";
 import { t } from "../shared/i18n";
+import { eventColor } from "../shared/lib/colors";
 import { formatTime } from "../shared/lib/date";
+import { Button, cx } from "../ui/Button";
 import { Video } from "../ui/icons";
+import { CardKey } from "../ui/CardKey";
+import g from "../ui/WindowGlass.module.css";
 import s from "./Alert.module.css";
 
-export type AlertItem = { key: string; title: string; start: number; end: number; url?: string; provider?: string };
+export type AlertItem = { key: string; title: string; start: number; end: number; url?: string; provider?: string; color?: string };
 
 const WIDTH = 460;
 const SNOOZE_MINUTES = 5;
@@ -26,6 +30,7 @@ const demo = (): AlertItem[] => {
       end: start + 30 * 60_000,
       url: "https://meet.google.com/abc-defg-hij",
       provider: "Google Meet",
+      color: "#039be5",
     },
   ];
 };
@@ -67,22 +72,25 @@ export const AlertWindow = () => {
     };
   }, [load]);
 
-  // window height follows content, like the widget
+  // window height follows content, like the widget. Fitted right away too: a window that opens while
+  // the page is not drawn (a locked screen) gets no observer call until something draws it
+  const shown = items.length > 0;
   useLayoutEffect(() => {
     const card = cardRef.current;
-    if (!card || !inTauri) return;
+    if (!card || !inTauri || !shown) return;
     let cancelled = false;
     const resize = async () => {
       const { getCurrentWindow, LogicalSize } = await import("@tauri-apps/api/window");
       if (!cancelled) await getCurrentWindow().setSize(new LogicalSize(WIDTH, Math.ceil(card.offsetHeight)));
     };
+    void resize();
     const observer = new ResizeObserver(() => void resize());
     observer.observe(card);
     return () => {
       cancelled = true;
       observer.disconnect();
     };
-  }, []);
+  }, [shown]);
 
   const drop = (key: string) => setItems((list) => list.filter((a) => a.key !== key));
   const dismiss = (key: string) => (inTauri ? void invoke("dismiss_alert", { key }) : drop(key));
@@ -105,9 +113,9 @@ export const AlertWindow = () => {
   });
 
   return (
-    <div className={s.card} ref={cardRef} onMouseDown={(e) => void startDrag(e)}>
+    <div className={cx(g.glass, s.card)} ref={cardRef} onMouseDown={(e) => void startDrag(e)}>
       {items.map((a, i) => (
-        <section key={a.key} className={s.item}>
+        <section key={a.key} className={s.item} data-event-card style={{ "--c": a.color ?? eventColor(undefined, undefined) } as CSSProperties}>
           <div className={s.status}>{alertStatus(a, now)}</div>
           <h1 className={s.title}>{a.title}</h1>
           <div className={s.when}>
@@ -116,14 +124,16 @@ export const AlertWindow = () => {
           </div>
           <div className={s.actions}>
             {a.url && (
-              <button className={s.primary} onClick={() => join(a)} autoFocus={i === 0}>
+              <CardKey main join onClick={() => join(a)} autoFocus={i === 0}>
                 <Video size={15} /> {t.meeting.join}
-              </button>
+              </CardKey>
             )}
-            <button onClick={() => snooze(a.key)}>{t.alert.snooze}</button>
-            <button className={s.quiet} onClick={() => dismiss(a.key)} autoFocus={i === 0 && !a.url}>
+            <Button variant="ghost" onClick={() => snooze(a.key)}>
+              {t.alert.snooze}
+            </Button>
+            <Button variant="ghost" className={s.dismiss} onClick={() => dismiss(a.key)} autoFocus={i === 0 && !a.url}>
               {t.alert.dismiss}
-            </button>
+            </Button>
           </div>
         </section>
       ))}

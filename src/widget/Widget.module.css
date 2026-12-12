@@ -291,20 +291,7 @@
 
 /* "Join" under the countdown: the meeting is soon or in progress */
 .join {
-  flex: none;
-  height: var(--widget-join-height);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--widget-join-pad) !important;
-  border-radius: var(--widget-join-radius);
-  background: var(--join-bg) !important;
-  color: var(--join-fg) !important;
-  box-shadow: var(--join-shadow);
-  font-size: var(--widget-join-size) !important;
-  font-weight: var(--widget-title-weight) !important;
-  letter-spacing: var(--widget-join-tracking);
-  white-space: nowrap;
+  composes: join from "../ui/WidgetRow.module.css";
 }
 
 /* in the list — only a camera icon, so it doesn't take space from the title */
@@ -322,7 +309,6 @@
   box-shadow: var(--join-shadow);
 }
 
-.join:hover,
 .joinIcon:hover {
   filter: brightness(1.08);
 }
@@ -338,27 +324,10 @@
   white-space: nowrap;
 }
 
-/* the bar in the event's color */
+/* the bar in the event's color; in rows without a button the title also takes the button column */
 .title {
-  /* in rows without a button the title also takes the button column */
+  composes: bar from "../ui/WidgetRow.module.css";
   grid-column: 2 / -1;
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding-inline-start: calc(var(--widget-bar-width) + 7px);
-}
-
-.title::before {
-  content: "";
-  position: absolute;
-  inset-block: 2px;
-  inset-inline-start: 0;
-  width: var(--widget-bar-width);
-  border-radius: 2px;
-  background: var(--c);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--widget-bar-glow)), transparent);
 }
 
 .note {

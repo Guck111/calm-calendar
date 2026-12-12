@@ -50,19 +50,21 @@ describe("the key cap", () => {
     expect(screen.getByText("N").tagName).toBe("KBD");
   });
 
-  it("the widget and the hotkey window have neither the sparkle nor the key", () => {
+  it("the widget has neither the sparkle nor the key; the hotkey window has the panel's sparkle but not its key", () => {
     const { input } = show({ variant: "widget" });
     expect(input.closest("label")?.querySelector("svg")).toBeNull();
     expect(input.hasAttribute("aria-keyshortcuts")).toBe(false);
     expect(screen.queryByText("N")).toBeNull();
     cleanup();
-    show({ variant: "popup" });
+    const popup = show({ variant: "popup" });
+    expect(popup.input.closest("label")?.querySelector("svg")).not.toBeNull();
+    expect(popup.input.hasAttribute("aria-keyshortcuts")).toBe(false);
     expect(screen.queryByText("N")).toBeNull();
   });
 });
 
 describe("quick add", () => {
-  it("the main window shows an example, the widget and the popup a short hint", () => {
+  it("the side panel and the hotkey window show an example, the widget a short hint", () => {
     show();
     expect(screen.getByPlaceholderText("e.g. tomorrow 7pm English class 50 min")).toBeTruthy();
     cleanup();
@@ -70,7 +72,7 @@ describe("quick add", () => {
     expect(screen.getByPlaceholderText("+ New event")).toBeTruthy();
     cleanup();
     show({ variant: "popup" });
-    expect(screen.getByPlaceholderText("+ New event")).toBeTruthy();
+    expect(screen.getByPlaceholderText("e.g. tomorrow 7pm English class 50 min")).toBeTruthy();
   });
 
   it("an empty line shows no preview and Enter does nothing", () => {

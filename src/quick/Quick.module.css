@@ -1,9 +1,9 @@
-/* Quick add window on top of all windows: one input and a hint below it */
+/* Quick add window on top of all windows: the side panel's line in the widget's glass (ui/WindowGlass.module.css) */
 :global(html[data-window="quick"]),
 :global(html[data-window="quick"] body) {
   margin: 0;
   height: 100%;
-  background: var(--surface);
+  background: var(--bg);
   overflow: hidden;
 }
 
@@ -12,11 +12,13 @@
 }
 
 .panel {
-  padding: 14px;
+  height: 100%;
+  padding-block: 16px;
+  padding-inline: 18px;
 }
 
 .note {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--text-2);
 }
