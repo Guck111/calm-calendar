@@ -42,8 +42,8 @@ describe("reminder texts and window", () => {
   it("the window includes a minute ago and exactly two days ahead", () => {
     expect(buildReminders([ev(-1), ev(48 * 60)], [cal], now)).toHaveLength(2);
     expect(buildReminders([ev(-2), ev(48 * 60 + 1)], [cal], now)).toHaveLength(0);
-    expect(buildAlerts([ev(0), ev(48 * 60 + 1)], now)).toHaveLength(2);
-    expect(buildAlerts([ev(-1), ev(48 * 60 + 2)], now)).toHaveLength(0);
+    expect(buildAlerts([ev(0), ev(48 * 60 + 1)], now, [])).toHaveLength(2);
+    expect(buildAlerts([ev(-1), ev(48 * 60 + 2)], now, [])).toHaveLength(0);
   });
 
   it("the private text has no place, the full one has", () => {
@@ -117,8 +117,19 @@ describe("schedule sent to the app", () => {
     expect(items[0]).not.toHaveProperty("privateDetail");
   });
 
+  it("an alert carries its event's color to Rust, for the window's Join key: its own color, else its calendar's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const calendars = [{ ...cal, color: "#123456" }, { ...cal, id: "d", color: "#abcdef" }] as Calendar[];
+    const events = [ev(30, { colorId: "11" }), ev(40, { key: "b", calendarId: "d" })];
+    await allSettled(sendRemindersFx, { scope: fork(), params: { events, calendars } });
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: Record<string, unknown>[] };
+    expect(items.filter((i) => i.alert).map((i) => i.color)).toEqual(["#d50000", "#abcdef"]);
+    expect(items.filter((i) => !i.alert).map((i) => i.color)).toEqual([undefined, undefined]);
+  });
+
   it("an alert carries a notification text: while Windows is quiet it goes to the notification center instead", () => {
-    const [alert] = buildAlerts([ev(30, { location: "Room 4" })], now);
+    const [alert] = buildAlerts([ev(30, { location: "Room 4" })], now, []);
     const [reminder] = buildReminders([ev(30, { location: "Room 4", reminders: [1] })], [cal], now);
     expect(alert).toMatchObject({ body: reminder.body, privateTitle: reminder.privateTitle, privateBody: reminder.privateBody });
   });

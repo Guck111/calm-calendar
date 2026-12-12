@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../shared/i18n";
+import { eventColor } from "../shared/lib/colors";
 import { formatTime } from "../shared/lib/date";
 import { AlertWindow, alertStatus, type AlertItem } from "./AlertWindow";
 
@@ -127,6 +128,13 @@ describe("in the app", () => {
     expect(screen.getAllByRole("button", { name: "Snooze 5 min" })).toHaveLength(2);
   });
 
+  it("each reminder is lit by its event's color, as the event card is; one without a color by the default one", async () => {
+    await inApp([{ ...call, color: "#d50000" }, lunch]);
+    const [first, second] = titles().map((title) => screen.getByRole("heading", { name: title! }).closest("[data-event-card]") as HTMLElement);
+    expect(first.style.getPropertyValue("--c")).toBe("#d50000");
+    expect(second.style.getPropertyValue("--c")).toBe(eventColor(undefined, undefined));
+  });
+
   it("the first one's main button has the focus: Join for a call, Dismiss otherwise", async () => {
     await inApp([call, lunch]);
     expect(document.activeElement).toBe(button("Join"));
@@ -232,8 +240,9 @@ describe("in the app", () => {
 });
 
 describe("the browser sample", () => {
-  it("is a half-hour Google Meet call a minute from now", () => {
+  it("is a half-hour Google Meet call a minute from now, in a color of its own", () => {
     render(<AlertWindow />);
+    expect((screen.getByRole("heading").closest("[data-event-card]") as HTMLElement).style.getPropertyValue("--c")).toBe("#039be5");
     const start = new Date(NOW + 60_000);
     const end = new Date(NOW + 31 * 60_000);
     expect(screen.getByText(`${formatTime(start)}–${formatTime(end)}`, { exact: false })).toBeTruthy();

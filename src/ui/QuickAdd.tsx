@@ -79,7 +79,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
   return (
     <div className={cx(s.quick, variant === "widget" && s.widget, variant === "popup" && s.popup)}>
       <label className={s.field}>
-        {variant === "main" && <Sparkle />}
+        {variant !== "widget" && <Sparkle />}
         <input
           ref={input}
           className={s.input}
@@ -89,7 +89,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
             setError(null);
           }}
           onKeyDown={onKeyDown}
-          placeholder={variant === "main" ? t.quick.placeholder(t.quick.example) : t.quick.widgetPlaceholder}
+          placeholder={variant === "widget" ? t.quick.widgetPlaceholder : t.quick.placeholder(t.quick.example)}
           disabled={busy}
           spellCheck={false}
           aria-label={t.quick.label}

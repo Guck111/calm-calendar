@@ -1,16 +1,20 @@
 // Prominent reminder window: Rust opens it on top of all windows a minute before the event starts.
 // The list of open reminders lives in Rust (get_alerts); the window only shows it and responds
 // with buttons: "Join", "Snooze 5 min", "Close".
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { invoke } from "../shared/api/invoke";
 import { inTauri, subscribe } from "../shared/api/bus";
 import { openExternal } from "../shared/api/open";
 import { t } from "../shared/i18n";
+import { eventColor } from "../shared/lib/colors";
 import { formatTime } from "../shared/lib/date";
+import { Button, cx } from "../ui/Button";
 import { Video } from "../ui/icons";
+import k from "../ui/Key.module.css";
+import g from "../ui/WindowGlass.module.css";
 import s from "./Alert.module.css";
 
-export type AlertItem = { key: string; title: string; start: number; end: number; url?: string; provider?: string };
+export type AlertItem = { key: string; title: string; start: number; end: number; url?: string; provider?: string; color?: string };
 
 const WIDTH = 460;
 const SNOOZE_MINUTES = 5;
@@ -26,6 +30,7 @@ const demo = (): AlertItem[] => {
       end: start + 30 * 60_000,
       url: "https://meet.google.com/abc-defg-hij",
       provider: "Google Meet",
+      color: "#039be5",
     },
   ];
 };
@@ -105,9 +110,9 @@ export const AlertWindow = () => {
   });
 
   return (
-    <div className={s.card} ref={cardRef} onMouseDown={(e) => void startDrag(e)}>
+    <div className={cx(g.glass, s.card)} ref={cardRef} onMouseDown={(e) => void startDrag(e)}>
       {items.map((a, i) => (
-        <section key={a.key} className={s.item}>
+        <section key={a.key} className={s.item} data-event-card style={{ "--c": a.color ?? eventColor(undefined, undefined) } as CSSProperties}>
           <div className={s.status}>{alertStatus(a, now)}</div>
           <h1 className={s.title}>{a.title}</h1>
           <div className={s.when}>
@@ -116,14 +121,16 @@ export const AlertWindow = () => {
           </div>
           <div className={s.actions}>
             {a.url && (
-              <button className={s.primary} onClick={() => join(a)} autoFocus={i === 0}>
+              <button type="button" className={cx(k.key, k.accentGlass, s.join)} onClick={() => join(a)} autoFocus={i === 0}>
                 <Video size={15} /> {t.meeting.join}
               </button>
             )}
-            <button onClick={() => snooze(a.key)}>{t.alert.snooze}</button>
-            <button className={s.quiet} onClick={() => dismiss(a.key)} autoFocus={i === 0 && !a.url}>
+            <Button variant="ghost" onClick={() => snooze(a.key)}>
+              {t.alert.snooze}
+            </Button>
+            <Button variant="ghost" className={s.dismiss} onClick={() => dismiss(a.key)} autoFocus={i === 0 && !a.url}>
               {t.alert.dismiss}
-            </button>
+            </Button>
           </div>
         </section>
       ))}

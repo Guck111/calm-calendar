@@ -1,9 +1,9 @@
-/* Agenda at the tray icon: like Windows system flyouts — calm, dense */
+/* Agenda at the tray icon: the widget's glass (ui/WindowGlass.module.css), its event list and task rows */
 :global(html[data-window="agenda"]),
 :global(html[data-window="agenda"] body) {
   margin: 0;
   height: 100%;
-  background: var(--surface);
+  background: var(--bg);
   overflow: hidden;
 }
 
@@ -22,11 +22,12 @@
 .scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 6px 0 4px;
+  padding-block: 6px 4px;
 }
 
 .day {
-  padding: 10px 14px 4px;
+  padding-block: 10px 4px;
+  padding-inline: 16px;
 }
 
 .dayTitle {
@@ -34,14 +35,17 @@
   align-items: baseline;
   gap: 8px;
   margin: 0 0 6px;
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--widget-month-size);
+  font-weight: var(--widget-month-weight);
+  color: var(--widget-hi);
 }
 
 .date {
-  font-weight: 400;
-  color: var(--text-3);
+  font-family: var(--font-text);
   font-size: 12.5px;
+  font-weight: var(--text-weight);
+  color: var(--text-2);
 }
 
 .note {
@@ -72,19 +76,21 @@
   grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
   align-items: baseline;
   gap: 8px;
-  padding: 5px 6px;
+  padding-block: 3px;
+  padding-inline: 6px;
+  margin-inline-start: -6px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--widget-text-size);
   text-align: start;
   cursor: pointer;
 }
 
 .event:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
 .when {
@@ -94,12 +100,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* the bar in the event's color, glowing in the styles that glow */
 .title {
+  position: relative;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-inline-start: 3px solid var(--c);
-  padding-inline-start: 8px;
+  padding-inline-start: calc(var(--widget-bar-width) + 7px);
+}
+
+.title::before {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 0;
+  width: var(--widget-bar-width);
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--widget-bar-glow)), transparent);
 }
 
 .past {
@@ -107,22 +125,28 @@
 }
 
 .now .title {
-  font-weight: 600;
+  font-weight: var(--widget-title-weight);
+  color: var(--widget-hi);
 }
 
+/* "Join" as under the widget's countdown: the accent's glass */
 .join {
   flex: none;
+  height: var(--widget-join-height);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
+  gap: 5px;
+  padding: var(--widget-join-pad);
   border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
+  border-radius: var(--widget-join-radius);
+  background: var(--accent-glass-bg);
+  color: var(--accent-glass-fg);
+  box-shadow: var(--accent-glass-shadow);
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--widget-join-size);
+  font-weight: var(--widget-title-weight);
+  letter-spacing: var(--widget-join-tracking);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -132,17 +156,18 @@
 
 .footer {
   flex: none;
-  padding: 11px 14px;
+  padding-block: 12px;
+  padding-inline: 16px;
   border: 0;
-  border-top: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--accent);
+  border-block-start: 1px solid color-mix(in srgb, currentColor var(--widget-line), transparent);
+  background: transparent;
+  color: var(--link);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--strong-weight);
   text-align: start;
   cursor: pointer;
 }
 
 .footer:hover {
-  background: var(--border);
+  background: var(--row-hover);
 }

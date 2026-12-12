@@ -47,6 +47,9 @@ pub struct Reminder {
     /// video meeting service: Google Meet, Zoom…
     #[serde(default)]
     pub provider: Option<String>,
+    /// the event's color: the reminder window lights its "Join" key with it
+    #[serde(default)]
+    pub color: Option<String>,
     /// the event is marked to remind even while Windows keeps notifications quiet: the window opens instead
     #[serde(default)]
     pub remind_in_quiet: bool,
@@ -343,6 +346,7 @@ async fn demo_alert(app: &AppHandle) {
         end: start + 30 * 60_000,
         provider: Some("Google Meet".into()),
         day: None,
+        color: Some("#039be5".into()),
         remind_in_quiet: false,
         snoozed: false,
     };
@@ -389,6 +393,7 @@ mod tests {
             end: 0,
             provider: None,
             day: None,
+            color: None,
             remind_in_quiet: false,
             snoozed: false,
         }
@@ -401,6 +406,13 @@ mod tests {
         assert_eq!(v[0].at, 1_700_000_000_000);
         assert_eq!(v[0].url, None);
         let _ = r("x", 0);
+    }
+
+    #[test]
+    fn an_alert_window_gets_back_its_event_color() {
+        let v: Vec<Reminder> =
+            serde_json::from_str(r##"[{"key":"a","title":"t","body":"b","at":0,"color":"#d50000"}]"##).unwrap();
+        assert_eq!(serde_json::to_value(&v[0]).unwrap()["color"], "#d50000");
     }
 
     #[test]

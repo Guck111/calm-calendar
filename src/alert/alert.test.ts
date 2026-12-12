@@ -19,7 +19,7 @@ const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
 describe("buildAlerts", () => {
   it("a minute before the start, with the call link when there is one", () => {
     const meeting = { url: "https://meet.google.com/abc-defg-hij", provider: "Google Meet" };
-    const [a] = buildAlerts([ev({ meeting })], now);
+    const [a] = buildAlerts([ev({ meeting })], now, []);
     expect(a).toMatchObject({
       title: "Созвон",
       at: new Date(2026, 10, 4, 18, 59).getTime(),
@@ -27,17 +27,17 @@ describe("buildAlerts", () => {
       url: meeting.url,
       provider: "Google Meet",
     });
-    expect(buildAlerts([ev({})], now)[0].url).toBeUndefined();
+    expect(buildAlerts([ev({})], now, [])[0].url).toBeUndefined();
   });
 
   it("skips all-day, past and far-away events", () => {
-    expect(buildAlerts([ev({ allDay: true })], now)).toEqual([]);
-    expect(buildAlerts([ev({ start: new Date(2026, 10, 4, 17, 0) })], now)).toEqual([]);
-    expect(buildAlerts([ev({ start: new Date(2026, 10, 8, 19, 0) })], now)).toEqual([]);
+    expect(buildAlerts([ev({ allDay: true })], now, [])).toEqual([]);
+    expect(buildAlerts([ev({ start: new Date(2026, 10, 4, 17, 0) })], now, [])).toEqual([]);
+    expect(buildAlerts([ev({ start: new Date(2026, 10, 8, 19, 0) })], now, [])).toEqual([]);
   });
 
   it("gives every occurrence its own key", () => {
-    const keys = buildAlerts([ev({}), ev({ start: new Date(2026, 10, 5, 19, 0) })], now).map((a) => a.key);
+    const keys = buildAlerts([ev({}), ev({ start: new Date(2026, 10, 5, 19, 0) })], now, []).map((a) => a.key);
     expect(new Set(keys).size).toBe(2);
   });
 });

@@ -10,7 +10,7 @@
   gap: 8px;
 }
 
-.quick:not(.widget, .popup) .field {
+.quick:not(.widget) .field {
   color: var(--text-2);
   height: var(--quick-height);
   padding-inline: 12px;
@@ -19,7 +19,7 @@
   box-shadow: var(--field-ring);
 }
 
-.quick:not(.widget, .popup) .field:focus-within {
+.quick:not(.widget) .field:focus-within {
   box-shadow: var(--field-focus-ring);
 }
 
@@ -39,7 +39,7 @@
   font-size: 13px;
 }
 
-.quick:not(.widget, .popup) .input {
+.quick:not(.widget) .input {
   height: 100%;
   padding: 0;
   border: 0;
@@ -121,15 +121,43 @@
   color: var(--danger);
 }
 
-/* hotkey window: a larger input, like Windows search */
+/* hotkey window: the side panel's line, larger, like Windows search; the preview reads as the event card's date line */
+.popup .field {
+  height: var(--quick-popup-height);
+  gap: 12px;
+  padding-inline: 16px;
+}
+
+.popup .field svg {
+  width: 18px;
+  height: 18px;
+}
+
 .popup .input {
-  height: 42px;
-  padding: 0 14px;
   font-size: 16px;
 }
 
 .popup .preview {
+  gap: 3px;
+  padding-block: 8px;
+  padding-inline: 16px;
+  border-radius: var(--quick-radius);
+  background: transparent;
   font-size: 13px;
+}
+
+.popup .preview > span:not(.title, .keys) {
+  font-size: var(--card-when-size);
+}
+
+.popup .action:hover {
+  background: var(--row-hover);
+}
+
+.popup .title {
+  font-size: 15px;
+  font-weight: var(--strong-weight);
+  color: var(--widget-hi);
 }
 
 /* in the widget — its own colors, without the main window tokens; the size and fill are the style's knobs */
