@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
-import { fork, type Scope } from "effector";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $calmHintDue } from "../model/calm-hint";
 import { openSettingsFx } from "../model/settings-window";
 import { $statsNoticeOpen } from "../model/stats-notice";
-import { $welcomeOpen } from "../model/welcome";
+import { $welcomeOpen, welcomeClosed } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { CalmHint } from "./CalmHint";
@@ -30,14 +30,14 @@ afterEach(() => {
   setLang("ru");
 });
 
-const show = (due = true) => {
+const show = (due = true, welcome = false) => {
   const openSettings = vi.fn(async () => {});
   const scope: Scope = fork({
-    values: [[$calmHintDue, due], [$welcomeOpen, false], [$statsNoticeOpen, false]] as never,
+    values: [[$calmHintDue, due], [$welcomeOpen, welcome], [$statsNoticeOpen, false]] as never,
     handlers: [[openSettingsFx, openSettings]] as never,
   });
   renderIn(scope, <CalmHint />);
-  return { openSettings };
+  return { openSettings, scope };
 };
 
 const card = () => screen.queryByRole("complementary", { name: "A new style: Calm" });
@@ -62,9 +62,25 @@ describe("card about the Calm style", () => {
     expect(track.mock.calls).toEqual([["calm_hint", { action: "shown" }]]);
   });
 
-  it("usage statistics count no showing while it is not on the screen", () => {
-    show(false);
+  it("usage statistics count it as shown at once when the window is visible", () => {
+    show();
+    expect(track.mock.calls).toEqual([["calm_hint", { action: "shown" }]]);
+  });
+
+  it("usage statistics count it as shown when it comes up after another card", async () => {
+    const { scope } = show(true, true);
     expect(track).not.toHaveBeenCalled();
+    await act(() => allSettled(welcomeClosed, { scope }));
+    expect(track.mock.calls).toEqual([["calm_hint", { action: "shown" }]]);
+  });
+
+  it("usage statistics count no showing while it is not on the screen, nor once it was closed on a hidden window", () => {
+    show(false);
+    visibility("hidden");
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    visibility("visible");
+    expect(track.mock.calls.filter(([, props]) => props.action === "shown")).toEqual([]);
   });
 
   it("is not there when it is not due", () => {
