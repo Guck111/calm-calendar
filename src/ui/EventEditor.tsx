@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import { $conflicts } from "../model/events";
 import {
@@ -39,6 +39,7 @@ import { RepeatField } from "./RepeatField";
 import { ReminderField } from "./ReminderField";
 import { MAX_REMINDERS } from "../shared/lib/reminder-options";
 import { Button, cx } from "./Button";
+import { CardKey } from "./CardKey";
 import { ChevronRight, Close, External, MapPin, Paperclip, Video, Warning } from "./icons";
 import { MAX_ATTACHMENTS, parseDriveLink } from "../shared/lib/attachments";
 import { fileInAccount } from "../shared/lib/meeting";
@@ -89,11 +90,6 @@ const DeleteButton = ({ busy, onConfirm, armed = false }: DeleteProps) => (
   <Button danger variant="ghost" disabled={busy} autoFocus={armed} onClick={onConfirm}>
     {t.editor.delete}
   </Button>
-);
-
-/** A key of the card and the form: the main one glows in the event's color, the others are plain glass */
-const CardKey = ({ main, className, ...rest }: ComponentPropsWithRef<"button"> & { main: boolean }) => (
-  <button type="button" className={cx(k.key, main ? k.accentGlass : k.glass, s.key, className)} {...rest} />
 );
 
 const GoogleLink = ({ href }: { href?: string }) =>
@@ -289,6 +285,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
       {event.meeting && (
         <CardKey
           main
+          join
           className={s.join}
           onClick={() => event.meeting && void openExternal(event.meeting.url)}
           title={t.meeting.joinTitle(event.meeting.provider)}

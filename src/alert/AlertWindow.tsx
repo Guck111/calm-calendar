@@ -10,7 +10,7 @@ import { eventColor } from "../shared/lib/colors";
 import { formatTime } from "../shared/lib/date";
 import { Button, cx } from "../ui/Button";
 import { Video } from "../ui/icons";
-import k from "../ui/Key.module.css";
+import { CardKey } from "../ui/CardKey";
 import g from "../ui/WindowGlass.module.css";
 import s from "./Alert.module.css";
 
@@ -121,9 +121,9 @@ export const AlertWindow = () => {
           </div>
           <div className={s.actions}>
             {a.url && (
-              <button type="button" className={cx(k.key, k.accentGlass, s.join)} onClick={() => join(a)} autoFocus={i === 0}>
+              <CardKey main join onClick={() => join(a)} autoFocus={i === 0}>
                 <Video size={15} /> {t.meeting.join}
-              </button>
+              </CardKey>
             )}
             <Button variant="ghost" onClick={() => snooze(a.key)}>
               {t.alert.snooze}

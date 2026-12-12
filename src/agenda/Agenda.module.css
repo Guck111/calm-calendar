@@ -100,24 +100,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* the bar in the event's color, glowing in the styles that glow */
 .title {
-  position: relative;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding-inline-start: calc(var(--widget-bar-width) + 7px);
-}
-
-.title::before {
-  content: "";
-  position: absolute;
-  inset-block: 2px;
-  inset-inline-start: 0;
-  width: var(--widget-bar-width);
-  border-radius: 2px;
-  background: var(--c);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--widget-bar-glow)), transparent);
+  composes: bar from "../ui/WidgetRow.module.css";
 }
 
 .past {
@@ -131,27 +115,10 @@
 
 /* "Join" as under the widget's countdown: the accent's glass */
 .join {
-  flex: none;
-  height: var(--widget-join-height);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--widget-join-pad);
-  border: 0;
-  border-radius: var(--widget-join-radius);
-  background: var(--accent-glass-bg);
-  color: var(--accent-glass-fg);
-  box-shadow: var(--accent-glass-shadow);
-  font: inherit;
-  font-size: var(--widget-join-size);
-  font-weight: var(--widget-title-weight);
-  letter-spacing: var(--widget-join-tracking);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.join:hover {
-  filter: brightness(1.08);
+  composes: join from "../ui/WidgetRow.module.css";
+  --join-bg: var(--accent-glass-bg);
+  --join-fg: var(--accent-glass-fg);
+  --join-shadow: var(--accent-glass-shadow);
 }
 
 .footer {

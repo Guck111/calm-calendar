@@ -360,27 +360,6 @@
   }
 }
 
-/* keys of the card and the form: the main one in the event's color (Key.module.css), sized like the buttons */
-.key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: var(--button-height);
-  padding-block: 0;
-  padding-inline: 14px;
-  border-radius: var(--control-radius);
-  font-size: var(--button-size);
-  font-weight: var(--button-weight);
-  letter-spacing: var(--button-tracking);
-  white-space: nowrap;
-}
-
-.key:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 .save {
   padding-inline: 18px;
 }
@@ -415,9 +394,6 @@
 
 .join {
   align-self: flex-start;
-  gap: 8px;
-  height: var(--join-height);
-  padding-inline: 16px;
 }
 
 .provider {

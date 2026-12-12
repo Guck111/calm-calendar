@@ -63,27 +63,6 @@
   margin-block-start: 12px;
 }
 
-/* "Join" is the card's main key: glass in the event's color */
-.join {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: var(--join-height);
-  padding-inline: 16px;
-  border-radius: var(--control-radius);
-  font: inherit;
-  font-size: var(--button-size);
-  font-weight: var(--button-weight);
-  letter-spacing: var(--button-tracking);
-  white-space: nowrap;
-}
-
-.join:focus-visible {
-  outline: 2px solid var(--event-focus);
-  outline-offset: 2px;
-}
-
 /* "Dismiss" is pressed to the far edge */
 .dismiss {
   margin-inline-start: auto;
