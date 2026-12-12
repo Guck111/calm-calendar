@@ -47,7 +47,7 @@ pub struct Reminder {
     /// video meeting service: Google Meet, Zoom…
     #[serde(default)]
     pub provider: Option<String>,
-    /// the event's color: the reminder window lights its "Join" key with it
+    /// the event's color: it lights the reminder window's entry, as it lights the event card
     #[serde(default)]
     pub color: Option<String>,
     /// the event is marked to remind even while Windows keeps notifications quiet: the window opens instead

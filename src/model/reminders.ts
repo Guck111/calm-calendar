@@ -112,10 +112,10 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
 export const ALERT_BEFORE_MS = 60_000;
 
 /** The text is for the notification it becomes while Windows keeps notifications quiet;
- *  the color is the event's, for the window's "Join" key */
+ *  the event's color lights the window's entry, as it lights the event card */
 export type Alert = Omit<Reminder, "joinLabel"> & { color: string };
 
-export const buildAlerts = (events: CalendarEvent[], now: Date, calendars: Calendar[]): Alert[] => {
+export const buildAlerts = (events: CalendarEvent[], calendars: Calendar[], now: Date): Alert[] => {
   const byId = new Map(calendars.map((c) => [c.id, c]));
   return events.flatMap((e) => {
     const at = e.start.getTime() - ALERT_BEFORE_MS;
@@ -155,7 +155,7 @@ export const sendRemindersFx = createEffect(async ({ events, calendars }: { even
   const once = remindedOnce(events, calendars);
   const items = buildReminders(once, calendars, now);
   const payload = items.map(forRust);
-  const alerts = buildAlerts(once, now, calendars).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
+  const alerts = buildAlerts(once, calendars, now).map((a) => ({ ...forRust({ ...a, joinLabel: t.meeting.join }), alert: true }));
   if (inTauri) await invoke("schedule_reminders", { items: [...payload, ...alerts] });
   return items.length;
 });
