@@ -21,7 +21,7 @@ import {
 } from "../shared/lib/date";
 import { eventsForDay, isAllDayLike } from "../shared/lib/layout";
 import { isWeekend } from "../shared/lib/free";
-import { weekBars, type MonthBar } from "../shared/lib/month";
+import { shownLines, weekBars, type MonthBar } from "../shared/lib/month";
 import { tasksForDay } from "../shared/lib/tasks";
 import { $gridTasks } from "../model/tasks";
 import { $taskDrop } from "../model/task-drag";
@@ -29,8 +29,6 @@ import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
 import s from "./MonthView.module.css";
-
-const MAX_VISIBLE = 4;
 
 export const MonthView = () => {
   const [cursor, today, now, events, calendars, weekNumbers] = useUnit([
@@ -46,7 +44,10 @@ export const MonthView = () => {
   const drop = useUnit($taskDrop);
   const opened = useUnit($opened);
   const days = monthGrid(cursor);
-  const rows = Array.from({ length: 6 }, (_, r) => weekBars(events, days.slice(r * 7, r * 7 + 7)));
+  const timedOf = (day: Date) => eventsForDay(events, day).filter((e) => !isAllDayLike(e));
+  // timed events and tasks of each day share the lines with the bars
+  const others = days.map((day) => timedOf(day).length + tasksForDay(tasks, day).length);
+  const rows = Array.from({ length: 6 }, (_, r) => weekBars(events, days.slice(r * 7, r * 7 + 7), others.slice(r * 7, r * 7 + 7)));
 
   const onCellClick = (day: Date) => (e: MouseEvent) => {
     if (e.target !== e.currentTarget) return;
@@ -90,19 +91,16 @@ export const MonthView = () => {
       </div>
       <div className={s.grid}>
         {days.map((day, i) => {
-          // bars of all-day events first, then timed events, then the tasks of the day: they share the lines
+          // bars of all-day events first, then timed events, then the tasks of the day
           // an empty line keeps a bar from an earlier day level with the rest of it
           const list = [
             ...rows[Math.floor(i / 7)][i % 7].map((bar) => bar && chip(bar.event, bar)),
-            ...eventsForDay(events, day)
-              .filter((e) => !isAllDayLike(e))
-              .map((e) => chip(e)),
+            ...timedOf(day).map((e) => chip(e)),
             ...tasksForDay(tasks, day)
               .sort(byDone)
               .map((task) => <TaskChip key={task.key} task={task} />),
           ];
-          const overflows = list.length > MAX_VISIBLE;
-          const visible = overflows ? list.slice(0, MAX_VISIBLE - 1) : list;
+          const visible = list.slice(0, shownLines(list.length));
           const hidden = list.slice(visible.length).filter(Boolean).length;
           return (
             <div
@@ -126,7 +124,7 @@ export const MonthView = () => {
                 {day.getDate() === 1 ? `${formatDayNumber(day)} ${formatMonthShort(day)}` : formatDayNumber(day)}
               </button>
               {visible.map((line, n) => line ?? <span key={`gap${n}`} className={s.gap} aria-hidden />)}
-              {overflows && (
+              {visible.length < list.length && (
                 <button className={s.more} onClick={() => openDay(day)}>
                   {t.month.more(hidden)}
                 </button>

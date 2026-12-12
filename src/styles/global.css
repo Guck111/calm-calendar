@@ -182,6 +182,8 @@
   --month-bar-radius: min(var(--event-radius), 10px);
   --month-bar-base-top: var(--allday-base);
   --month-bar-base: var(--allday-base);
+  --month-bar-hover-top: calc(var(--event-fill-top) + var(--event-fill-hover) - var(--event-fill) + var(--allday-fill-extra));
+  --month-bar-hover: calc(var(--event-fill-hover) + var(--allday-fill-extra));
 
   /* the veil over past days and over today until now: top and bottom */
   --past-veil: rgba(0, 0, 0, calc(0.025 + 0.2 * var(--dark)));

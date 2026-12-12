@@ -68,6 +68,11 @@
   color: var(--title-sub-color);
 }
 
+/* Chinese and Japanese: «2026年» before «11月» */
+.lead {
+  margin-inline: 0 4px;
+}
+
 .spacer {
   flex: 1;
 }

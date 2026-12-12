@@ -117,6 +117,21 @@ describe("month view", () => {
     expect([14, 15, 16, 17].map(piece)).toEqual(["Trip joinsAfter", " joinsBefore", "Trip joinsAfter", " joinsBefore"]);
   });
 
+  it("in Arabic a week row starts on Saturday: a bar from Friday starts again there; Friday and Saturday are the weekend", async () => {
+    setLang("ar");
+    // Friday the 13th to Sunday the 15th
+    const trip = event({ key: "trip", id: "trip", title: "Trip", allDay: true, start: new Date(2026, 10, 13), end: new Date(2026, 10, 16) });
+    const { view } = await show([trip]);
+    const piece = (day: number) => {
+      const bar = within(view.container.querySelector(`[data-drop-day="2026-11-${day}"]`) as HTMLElement).getByRole("button", { name: "Trip" });
+      return [bar.textContent, ...["joinsBefore", "joinsAfter"].filter((c) => bar.className.includes(c))].join(" ");
+    };
+    expect([13, 14, 15].map(piece)).toEqual(["Trip", "Trip joinsAfter", " joinsBefore"]);
+    const names = [...(view.container.querySelector("[class*=weekdays]")?.children ?? [])];
+    expect(names.map((n) => n.className.includes("weekend"))).toEqual([true, false, false, false, false, false, true]);
+    expect(names[6].textContent).toBe(new Intl.DateTimeFormat("ar", { weekday: "short" }).format(new Date(2026, 10, 13)));
+  });
+
   it("a bar stays on its line over its days: a day without it above keeps the line empty", async () => {
     // Tuesday the 17th to Thursday the 19th; a one-day event on the 18th; another from the 19th to the 20th
     const allDay = (id: string, from: number, to: number) =>
@@ -127,6 +142,17 @@ describe("month view", () => {
     expect(lines(18)).toEqual(["Long", "One"]);
     expect(lines(19)).toEqual(["Long", "Next"]);
     expect(lines(20)).toEqual(["_", "Next"]);
+  });
+
+  it("a bar hidden under 'N more' starts again, title and round corners, on the next day it shows", async () => {
+    const allDay = (id: string, from: number, to: number) =>
+      event({ key: id, id, title: id, allDay: true, start: new Date(2026, 10, from), end: new Date(2026, 10, to + 1) });
+    // Monday the 16th: A, B and C from Sunday, D on the fourth line and a meeting: three lines show
+    await show([allDay("A", 15, 16), allDay("B", 15, 16), allDay("C", 15, 16), allDay("D", 16, 17), timed(16, 1)]);
+    expect(within(dayCell(16)).getByRole("button", { name: "2 more" })).toBeTruthy();
+    const d = within(dayCell(17)).getByRole("button", { name: "D" });
+    expect(d.textContent).toBe("D");
+    expect(d.className).not.toContain("joinsBefore");
   });
 
   it("'N more' counts the hidden events, not the empty lines", async () => {

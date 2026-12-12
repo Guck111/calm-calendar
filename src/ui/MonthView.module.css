@@ -53,11 +53,6 @@
   background: var(--month-cell-hover);
 }
 
-/* a dragged task is over this day */
-.dropOver {
-  background: var(--accent-soft);
-}
-
 /* week number in the corner of the row's first cell */
 .cell {
   position: relative;
@@ -80,6 +75,12 @@
 .outside,
 .outside:hover {
   background: var(--month-outside-bg);
+}
+
+/* a dragged task is over this day: the mark wins over hover and over the shade of another month */
+.dropOver,
+.dropOver:hover {
+  background: var(--accent-soft);
 }
 
 .outside .dayNumber {
@@ -184,12 +185,8 @@
 .block:hover {
   background: linear-gradient(
     180deg,
-    color-mix(
-      in srgb,
-      var(--tone) min(100%, var(--event-fill-top) + var(--event-fill-hover) - var(--event-fill) + var(--allday-fill-extra)),
-      var(--month-bar-base-top)
-    ),
-    color-mix(in srgb, var(--tone) min(100%, var(--event-fill-hover) + var(--allday-fill-extra)), var(--month-bar-base))
+    color-mix(in srgb, var(--tone) min(100%, var(--month-bar-hover-top)), var(--month-bar-base-top)),
+    color-mix(in srgb, var(--tone) min(100%, var(--month-bar-hover)), var(--month-bar-base))
   );
 }
 

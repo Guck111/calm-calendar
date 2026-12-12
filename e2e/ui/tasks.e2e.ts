@@ -293,6 +293,17 @@ const dragTo = async (page: Page, from: Locator, to: { x: number; y: number }) =
 
 const dayCell = (page: Page, day: string) => page.locator(`main [data-drop-day="${day}"]`);
 
+/** the cell's fill is the accent tint that marks the drop target */
+const lit = (cell: Locator) =>
+  cell.evaluate((el) => {
+    const probe = document.createElement("div");
+    probe.style.background = "var(--accent-soft)";
+    el.append(probe);
+    const tint = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return getComputedStyle(el).backgroundColor === tint;
+  });
+
 test("a task from the panel dropped on a day of the all-day row gets that day", async ({ page, t }) => {
   await openTasks(page, t);
   const mine = list(page, "My Tasks");
@@ -329,7 +340,12 @@ test("the all-day row is there to drop on even when the week has nothing in it",
 test("Month: a task moves from its day to another", async ({ page, t }) => {
   await openApp(page);
   await page.keyboard.press("m");
-  await dragTo(page, chip(page, "Call the bank").getByRole("button", { name: "Call the bank", exact: true }), await center(dayCell(page, "2026-11-18")));
+  // the day under the pointer is lit, also a day of the next month and also while the mouse hovers it
+  await dragTo(page, chip(page, "Call the bank").getByRole("button", { name: "Call the bank", exact: true }), await center(dayCell(page, "2026-12-05")));
+  await expect.poll(() => lit(dayCell(page, "2026-12-05"))).toBe(true);
+  const target = await center(dayCell(page, "2026-11-18"));
+  await page.mouse.move(target.x, target.y, { steps: 4 });
+  await expect.poll(() => lit(dayCell(page, "2026-11-18"))).toBe(true);
   await page.mouse.up();
   await expect(dayCell(page, "2026-11-18").locator("[data-task-key]")).toHaveText(/Call the bank/);
   await expect(dayCell(page, "2026-11-09").locator("[data-task-key]").filter({ hasText: "Call the bank" })).toHaveCount(0);

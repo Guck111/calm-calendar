@@ -21,6 +21,7 @@ import {
   viewDays,
   viewTitle,
   viewYear,
+  yearFirst,
   weekdayLabels,
 } from "./date";
 
@@ -58,6 +59,14 @@ describe("views", () => {
     expect(viewYear("month", wed)).toBe("٢٠٢٦");
     setLang("en", "en-US");
     expect([viewTitle("month", wed), viewTitle("day", wed)]).toEqual(["November", "Wednesday, November 4"]);
+  });
+
+  it("Chinese and Japanese put the year before the month, the month in digits as with a year", () => {
+    expect(yearFirst()).toBe(false);
+    setLang("zh");
+    expect([yearFirst(), viewYear("month", wed), viewTitle("month", wed)]).toEqual([true, "2026年", "11月"]);
+    setLang("ja");
+    expect([yearFirst(), viewYear("day", wed), viewTitle("month", wed)]).toEqual([true, "2026年", "11月"]);
   });
 
   it("the week and the schedule keep the year in their range", () => {

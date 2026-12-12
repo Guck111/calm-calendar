@@ -128,6 +128,24 @@ describe("month", () => {
     expect(within(cell(container, 20)).getByText("Gym")).toBeTruthy();
   });
 
+  it("tasks count among the lines of a day: a bar that still shows goes on the next day without its title", async () => {
+    const allDay = (id: string, from: number, to: number) =>
+      event({ key: id, id, title: id, allDay: true, start: new Date(2026, 10, from), end: new Date(2026, 10, to + 1) });
+    // the 20th: A and B from the 19th, Trip on the third line, a meeting and two tasks: three lines and "3 more"
+    const { container } = await show(<MonthView />, {
+      view: "month",
+      events: [
+        allDay("A", 19, 20),
+        allDay("B", 19, 20),
+        allDay("Trip", 20, 21),
+        event({ key: "m", id: "m", title: "Meeting", start: new Date(2026, 10, 20, 10), end: new Date(2026, 10, 20, 11) }),
+      ],
+      tasks: [task("tap", 20), task("gift", 20)],
+    });
+    expect(within(cell(container, 20)).getByRole("button", { name: "Trip" }).textContent).toBe("Trip");
+    expect(within(cell(container, 21)).getByRole("button", { name: "Trip" }).textContent).toBe("");
+  });
+
   it("a day with room shows all its tasks, open ones first", async () => {
     const { container } = await show(<MonthView />, { view: "month", tasks: [task("paid", 20, { completed: true }), task("tap", 20)] });
     expect(chips(cell(container, 20))).toEqual(["tap", "paid"]);

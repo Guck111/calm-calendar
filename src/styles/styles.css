@@ -792,6 +792,8 @@
   --month-bar-radius: 7px;
   --month-bar-base-top: var(--calm-base1);
   --month-bar-base: var(--calm-base2);
+  --month-bar-hover-top: 36%;
+  --month-bar-hover: 22%;
 
   --past-veil: color-mix(in srgb, var(--calm-shade) calc(4% + 38% * var(--dark)), transparent);
   --past-veil-end: color-mix(in srgb, var(--calm-shade) calc(2.8% + 29.2% * var(--dark)), transparent);
