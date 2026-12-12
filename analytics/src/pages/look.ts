@@ -1,7 +1,7 @@
 import type { Count } from "../queries/common";
 import type { Look } from "../queries/look";
 import { TEXTS, type Texts } from "../texts";
-import { card, esc, layout, type Place, table, tile } from "./layout";
+import { card, esc, layout, type Place, shareValue, table, tile } from "./layout";
 
 function counts(t: Texts, title: string, column: string, rows: Count[], note = ""): string {
   return card(title, table(t, [column, t.installs], rows.map((r) => [t.details.look[r.value] ?? r.value, r.installs])), note);
@@ -13,17 +13,19 @@ function page(l: Look, t: Texts): string {
   const switches = table(t, [look.switches.column, t.installs], [
     [look.switches.fresh, l.fresh.installs],
     [look.switches.leftCalm, l.fresh.leftCalm],
-    [look.switches.answered, l.updated.answered],
+    [look.switches.shown, l.updated.shown],
     [look.switches.toCalm, l.updated.toCalm],
-    [look.switches.afterHint, l.updated.afterHint],
+    [look.switches.viaCard, l.updated.viaCard],
   ]);
   return [
-    `<div class="tiles">${tile({ label: look.installs, value: l.installs })}</div><p class="note">${esc(look.note)}</p>`,
+    `<div class="tiles">${[
+      tile({ label: look.installs, value: l.installs }),
+      tile({ label: look.soundsOn, ...shareValue({ part: l.soundsOn, whole: l.installs }, t) }),
+    ].join("")}</div><p class="note">${esc(look.note)}</p>`,
     `<div class="grid">${[
       counts(t, look.styles, look.style, told(l.styles)),
       counts(t, look.palettes, look.palette, told(l.palettes), look.palettesNote),
       counts(t, look.themes, look.theme, told(l.themes)),
-      counts(t, look.sounds, look.sound, told(l.sounds)),
     ].join("")}</div>`,
     card(look.switches.title, switches, look.switches.note),
   ].join("\n");

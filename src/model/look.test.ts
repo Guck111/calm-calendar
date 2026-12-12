@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { allSettled, fork } from "effector";
+import { allSettled, fork, type Effect } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -17,14 +17,16 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
 }));
 
-const { settleFx } = await import("./calm-hint");
-await import("./look");
-
 const store = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
+const changes = ["appearance-changed", "theme-changed", "ui-sound-changed"];
+let settleFx: Effect<void, boolean>;
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear();
   mocks.track.mockClear();
+  vi.resetModules();
+  ({ settleFx } = await import("./calm-hint"));
+  await import("./look");
 });
 
 describe("usage statistics: the look", () => {
@@ -41,14 +43,33 @@ describe("usage statistics: the look", () => {
     expect(mocks.track.mock.calls).toEqual([["look", { style: "calm", palette: "yellow", theme: "system", sounds: "off" }]]);
   });
 
+  it("an update that never chose a style tells Classic, the style its first start keeps", async () => {
+    store("calm.mockEarlierRun", true);
+    await settleFx();
+    expect(mocks.track.mock.calls).toEqual([["look", { style: "classic", palette: "yellow", theme: "system", sounds: "off" }]]);
+  });
+
+  it("a new install tells Calm, the style its first start sets", async () => {
+    await settleFx();
+    expect(mocks.track.mock.calls).toEqual([["look", { style: "calm", palette: "yellow", theme: "system", sounds: "off" }]]);
+  });
+
   it("is not told when the first start could not be settled: the style on screen is not stored", async () => {
     await allSettled(settleFx, { scope: fork({ handlers: [[settleFx, () => Promise.reject(new Error("no app"))]] }) });
     expect(mocks.track).not.toHaveBeenCalled();
   });
 
+  it("is not told for a change before the first start is settled: the style on screen may not be stored yet", async () => {
+    for (const changed of changes) mocks.listeners.get(changed)?.(null);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(mocks.track).not.toHaveBeenCalled();
+  });
+
   it("is told again when a window changes the style, the theme or the sounds", async () => {
+    await settleFx();
+    mocks.track.mockClear();
     store("calm.appearance", { style: "paper", accent: "scarlet", display: "auto", text: "auto" });
-    for (const changed of ["appearance-changed", "theme-changed", "ui-sound-changed"]) mocks.listeners.get(changed)?.(null);
+    for (const changed of changes) mocks.listeners.get(changed)?.(null);
     await vi.waitFor(() => expect(mocks.track).toHaveBeenCalledTimes(3));
     expect(new Set(mocks.track.mock.calls.map((call) => JSON.stringify(call)))).toEqual(
       new Set([JSON.stringify(["look", { style: "paper", palette: "scarlet", theme: "system", sounds: "off" }])]),

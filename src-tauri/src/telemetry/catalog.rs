@@ -90,11 +90,9 @@ pub(super) const WINDOW_ERROR_TYPES: &[&str] =
     &["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError", "CommandError", "other"];
 pub(super) const WINDOWS: &[&str] = &[desktop::MAIN, desktop::WIDGET, desktop::ALERT, desktop::AGENDA, quick::QUICK, settings::SETTINGS, "other"];
 
-/// The look of the app, as the window keeps it: src/shared/lib/appearance.ts and theme.ts
 const STYLES: &[&str] = &["calm", "classic", "paper", "obsidian", "showcase", "mono"];
 const PALETTES: &[&str] = &["yellow", "scarlet", "violet"];
 const THEMES: &[&str] = &["system", "light", "dark"];
-/// The style, palette, theme and sounds the window last told: it goes once a UTC day
 pub(super) const LOOK: &str = "look";
 
 /// Every event the app sends, with the props it must carry and their values.
@@ -119,7 +117,7 @@ static EVENTS: [(&str, &[Prop]); 21] = [
         LOOK,
         &[("style", Listed(STYLES)), ("palette", Listed(PALETTES)), ("theme", Listed(THEMES)), ("sounds", Listed(&["on", "off"]))],
     ),
-    ("calm_hint", &[("action", Listed(&["open", "close"]))]),
+    ("calm_hint", &[("action", Listed(&["shown", "open", "close"]))]),
     (
         "error",
         &[
@@ -237,7 +235,6 @@ mod tests {
         assert_eq!(entries.len(), OPTIONAL.len(), "the server has other optional props");
     }
 
-    /// The values a type of the window's list stands for: quoted words, or the name of a list the app shares with it
     fn values_of(union: &str) -> Vec<&str> {
         match union {
             "StyleId" => STYLES.to_vec(),
@@ -399,9 +396,10 @@ mod tests {
     }
 
     #[test]
-    fn the_card_about_calm_says_only_how_it_was_answered() {
-        assert_eq!(clean("calm_hint", &[("action", "open")]).map(|props| props.len()), Some(1));
-        assert_eq!(clean("calm_hint", &[("action", "close")]).map(|props| props.len()), Some(1));
+    fn the_card_about_calm_says_only_that_it_was_shown_and_how_it_was_answered() {
+        for action in ["shown", "open", "close"] {
+            assert_eq!(clean("calm_hint", &[("action", action)]).map(|props| props.len()), Some(1), "{action}");
+        }
         assert_eq!(clean("calm_hint", &[("action", "later")]), None);
     }
 

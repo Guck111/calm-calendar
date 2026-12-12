@@ -58,7 +58,6 @@ pub(super) struct State {
     started_day: Option<i64>,
     #[serde(default)]
     opened_day: Option<i64>,
-    /// the UTC day the look was last sent
     #[serde(default)]
     look_day: Option<i64>,
     #[serde(default)]
@@ -223,6 +222,15 @@ impl State {
     /// true once per UTC day
     pub(super) fn starts_day(&mut self, now_ms: i64) -> bool {
         fresh_day(&mut self.started_day, now_ms)
+    }
+
+    pub(super) fn renew_waiting(&mut self, event: Event) -> bool {
+        let day = event.at.div_euclid(DAY_MS);
+        let Some(waiting) = self.queue.iter_mut().find(|waiting| waiting.name == event.name && waiting.at.div_euclid(DAY_MS) == day) else {
+            return false;
+        };
+        *waiting = event;
+        true
     }
 
     pub(super) fn first_of(&mut self, name: &str, now_ms: i64) -> bool {

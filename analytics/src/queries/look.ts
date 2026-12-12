@@ -3,24 +3,21 @@ import type { Period, Span } from "../period";
 import { bound, type Count, IN_WINDOW, loadSpan, results, type Row } from "./common";
 import { VERSION_NUMBER, versionNumber } from "./overview";
 
-/** The version that brought Calm: its new installs start on it and its updates see the card about it */
 const CALM_SINCE = "0.20.0";
 
 export interface Look {
   span: Span;
   installs: number;
   styles: Count[];
-  /** of the installs on Calm */
   palettes: Count[];
   themes: Count[];
-  sounds: Count[];
+  soundsOn: number;
   fresh: { installs: number; leftCalm: number };
-  updated: { answered: number; toCalm: number; afterHint: number };
+  updated: { shown: number; toCalm: number; viaCard: number };
 }
 
 const LATEST = `
   WITH latest AS (
-    -- next to MAX(at), SQLite takes the props from the row of the last time
     SELECT props_json, MAX(at) FROM events WHERE name = 'look' AND ${IN_WINDOW} GROUP BY install_id
   )
   SELECT json_extract(props_json, '$.style') AS style, json_extract(props_json, '$.palette') AS palette,
@@ -38,20 +35,20 @@ const FRESH = `
     )), 0) AS left_calm
   FROM fresh f`;
 
-const UPDATED = `
+export const UPDATED = `
   WITH hinted AS (
-    SELECT install_id, MIN(at) AS hinted_at FROM events WHERE name = 'calm_hint' AND ${IN_WINDOW} GROUP BY install_id
+    SELECT install_id, MIN(CASE WHEN json_extract(props_json, '$.action') = 'open' THEN at END) AS opened_at
+    FROM events WHERE name = 'calm_hint' AND ${IN_WINDOW} GROUP BY install_id
   ), moved AS (
-    SELECT e.install_id, MAX(e.at >= h.hinted_at) AS after_hint FROM events e JOIN hinted h ON h.install_id = e.install_id
+    SELECT e.install_id, MAX(e.at >= h.opened_at) AS via_card FROM hinted h CROSS JOIN events e ON e.install_id = h.install_id
     WHERE e.name = 'settings_changed' AND json_extract(e.props_json, '$.to') = 'calm' GROUP BY e.install_id
   )
-  SELECT (SELECT COUNT(*) FROM hinted) AS answered, COUNT(*) AS to_calm, COALESCE(SUM(after_hint), 0) AS after_hint FROM moved`;
+  SELECT (SELECT COUNT(*) FROM hinted) AS shown, COUNT(*) AS to_calm, COALESCE(SUM(via_card), 0) AS via_card FROM moved`;
+
+const installsOf = (rows: Row[]) => rows.reduce((total, row) => total + Number(row.installs), 0);
 
 function tally(rows: Row[], prop: string, values: readonly string[], counted = (_: Row) => true): Count[] {
-  return values.map((value) => ({
-    value,
-    installs: rows.filter((row) => row[prop] === value && counted(row)).reduce((total, row) => total + Number(row.installs), 0),
-  }));
+  return values.map((value) => ({ value, installs: installsOf(rows.filter((row) => row[prop] === value && counted(row))) }));
 }
 
 export async function loadLook(db: D1Database, today: string, period: Period): Promise<Look> {
@@ -63,12 +60,12 @@ export async function loadLook(db: D1Database, today: string, period: Period): P
   const lists = EVENTS.look as Record<string, readonly string[]>;
   return {
     span,
-    installs: latest.reduce((total, row) => total + Number(row.installs), 0),
+    installs: installsOf(latest),
     styles: tally(latest, "style", lists.style),
     palettes: tally(latest, "palette", lists.palette, (row) => row.style === "calm"),
     themes: tally(latest, "theme", lists.theme),
-    sounds: tally(latest, "sounds", lists.sounds),
+    soundsOn: installsOf(latest.filter((row) => row.sounds === "on")),
     fresh: { installs: Number(fresh.installs), leftCalm: Number(fresh.left_calm) },
-    updated: { answered: Number(updated.answered), toCalm: Number(updated.to_calm), afterHint: Number(updated.after_hint) },
+    updated: { shown: Number(updated.shown), toCalm: Number(updated.to_calm), viaCard: Number(updated.via_card) },
   };
 }

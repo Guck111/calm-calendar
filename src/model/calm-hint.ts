@@ -44,6 +44,7 @@ sample({ clock: appStarted, target: settleFx });
 sample({ clock: calmHintOpened, target: [showLookFx, settingsRequested] });
 
 [calmHintClosed, calmHintOpened].forEach((answered) => answered.watch(() => writeJson(KEY, false)));
+$calmHintOpen.updates.filter({ fn: Boolean }).watch(() => track("calm_hint", { action: "shown" }));
 calmHintOpened.watch(() => track("calm_hint", { action: "open" }));
 calmHintClosed.watch(() => track("calm_hint", { action: "close" }));
 settleFx.failData.watch((e) => logError("the first start of the Calm style was not settled", e));

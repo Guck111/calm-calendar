@@ -107,10 +107,10 @@ describe("parseBatch", () => {
     expect(batch?.rejected).toEqual({ props: 2 });
   });
 
-  it("takes how the card about Calm was answered", () => {
-    const answers = ["open", "close", "later"].map((action) => event({ name: "calm_hint", props: { action } }));
+  it("takes that the card about Calm was shown and how it was answered", () => {
+    const answers = ["shown", "open", "close", "later"].map((action) => event({ name: "calm_hint", props: { action } }));
     const batch = parseBatch({ installId: INSTALL, events: answers }, NOW);
-    expect(batch?.events.map((e) => e.propsJson)).toEqual(['{"action":"open"}', '{"action":"close"}']);
+    expect(batch?.events.map((e) => e.propsJson)).toEqual(['{"action":"shown"}', '{"action":"open"}', '{"action":"close"}']);
     expect(batch?.rejected).toEqual({ props: 1 });
   });
 

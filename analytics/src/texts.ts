@@ -103,9 +103,8 @@ export interface Texts {
     palettesNote: string;
     themes: string;
     theme: string;
-    sounds: string;
-    sound: string;
-    switches: { title: string; note: string; column: string; fresh: string; leftCalm: string; answered: string; toCalm: string; afterHint: string };
+    soundsOn: string;
+    switches: { title: string; note: string; column: string; fresh: string; leftCalm: string; shown: string; toCalm: string; viaCard: string };
   };
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
   digest: {
@@ -321,17 +320,16 @@ const ru: Texts = {
     palettesNote: "Только установки на стиле Calm.",
     themes: "Тема",
     theme: "Тема",
-    sounds: "Тихие звуки",
-    sound: "Звуки",
+    soundsOn: "Тихие звуки включены",
     switches: {
       title: "Смена стиля",
-      note: "Новые установки впервые запущены за период и начинают с Calm. Обновившиеся ответили за период на карточку о Calm. Смена стиля считается, когда бы она ни произошла; «после карточки» значит не раньше ответа на неё.",
+      note: "Новые установки впервые запущены за период и начинают с Calm. Обновившимся за период показали карточку о Calm. Смена стиля считается, когда бы она ни произошла; «через карточку» значит после нажатия «Открыть настройки» в ней.",
       column: "Группа",
       fresh: "Новые установки на 0.20.0 и новее",
       leftCalm: "из них ушли с Calm",
-      answered: "Обновившиеся, ответили на карточку о Calm",
+      shown: "Обновившиеся, увидели карточку о Calm",
       toCalm: "из них перешли на Calm",
-      afterHint: "из них после карточки",
+      viaCard: "из них через карточку",
     },
   },
   limits: {
@@ -382,7 +380,7 @@ const ru: Texts = {
     alert_shown: "Показано заметное напоминание",
     settings_changed: "Изменена настройка",
     look: "Внешний вид (раз в день)",
-    calm_hint: "Ответ на карточку о Calm",
+    calm_hint: "Карточка о Calm",
     error: "Ошибка",
     panic: "Падение Rust",
     window_error: "Ошибка окна",
@@ -418,7 +416,7 @@ const ru: Texts = {
       on: "Звуки включены",
       off: "Звуки выключены",
     },
-    calm_hint: { open: "открыты настройки", close: "закрыта" },
+    calm_hint: { shown: "показана", open: "открыты настройки", close: "закрыта" },
     stats_off: { settings: "в настройках", notice: "в карточке после обновления", sign_in: "на экране входа" },
     window_error: {
       main: "Главное окно",
@@ -652,17 +650,16 @@ const en: Texts = {
     palettesNote: "Only the installs on the Calm style.",
     themes: "Theme",
     theme: "Theme",
-    sounds: "Quiet sounds",
-    sound: "Sounds",
+    soundsOn: "Quiet sounds on",
     switches: {
       title: "Style switches",
-      note: "New installs were first launched in the period and start on Calm. Updated installs answered the card about Calm in the period. A switch counts whenever it happened; “after the card” means not before the card was answered.",
+      note: "New installs were first launched in the period and start on Calm. Updated installs were shown the card about Calm in the period. A switch counts whenever it happened; “through the card” means after “Open Settings” was pressed in it.",
       column: "Group",
       fresh: "New installs on 0.20.0 or later",
       leftCalm: "of them left Calm",
-      answered: "Updated installs that answered the card about Calm",
+      shown: "Updated installs shown the card about Calm",
       toCalm: "of them moved to Calm",
-      afterHint: "of them after the card",
+      viaCard: "of them through the card",
     },
   },
   limits: {
@@ -713,7 +710,7 @@ const en: Texts = {
     alert_shown: "Hard-to-miss alert shown",
     settings_changed: "Setting changed",
     look: "Appearance (once a day)",
-    calm_hint: "Card about Calm answered",
+    calm_hint: "Card about Calm",
     error: "Error",
     panic: "Rust panic",
     window_error: "Window error",
@@ -749,7 +746,7 @@ const en: Texts = {
       on: "Sounds on",
       off: "Sounds off",
     },
-    calm_hint: { open: "Settings opened", close: "closed" },
+    calm_hint: { shown: "shown", open: "Settings opened", close: "closed" },
     stats_off: { settings: "in Settings", notice: "in the notice after an update", sign_in: "on the sign-in screen" },
     window_error: {
       main: "Main window",

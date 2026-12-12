@@ -630,7 +630,7 @@ describe("service", () => {
     const html = text(await page());
     expect(html).not.toContain("Appearance (once a day)");
     expect(html).toContain("Setting changed: style, Classic, Calm 1 1");
-    expect(html).toContain("Card about Calm answered: Settings opened 1 1");
+    expect(html).toContain("Card about Calm: Settings opened 1 1");
   });
 
   it("names languages and Windows releases", async () => {

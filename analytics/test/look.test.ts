@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Place } from "../src/pages/layout";
 import { renderLook } from "../src/pages/look";
-import { loadLook } from "../src/queries/look";
+import { loadLook, UPDATED } from "../src/queries/look";
 import type { Lang } from "../src/texts";
 import { seed, TODAY } from "./seed";
 
@@ -44,8 +44,9 @@ describe("the look of the installs", () => {
   );
 
   it("counts each install of the period once, by the look it told last, with every value of the lists in their order", async () => {
-    const { installs, styles, themes, sounds } = await loadLook(env.DB, TODAY, "30");
+    const { installs, styles, themes, soundsOn } = await loadLook(env.DB, TODAY, "30");
     expect(installs).toBe(3);
+    expect(soundsOn).toBe(1);
     expect(styles).toEqual([
       { value: "calm", installs: 2 },
       { value: "classic", installs: 1 },
@@ -58,10 +59,6 @@ describe("the look of the installs", () => {
       { value: "system", installs: 1 },
       { value: "light", installs: 1 },
       { value: "dark", installs: 1 },
-    ]);
-    expect(sounds).toEqual([
-      { value: "on", installs: 1 },
-      { value: "off", installs: 2 },
     ]);
   });
 
@@ -82,13 +79,18 @@ describe("the look of the installs", () => {
   it("names the styles, palettes, themes and sounds on its page in both languages", async () => {
     const data = await loadLook(env.DB, TODAY, "30");
     const en = text(renderLook(data, place("en")));
-    for (const row of ["Calm 2", "Classic 1", "Monochrome 0", "Scarlet 1", "Violet 0", "Dark theme 1", "Sounds on 1", "Sounds off 2"]) {
+    for (const row of ["Calm 2", "Classic 1", "Monochrome 0", "Scarlet 1", "Violet 0", "Dark theme 1", "Quiet sounds on 1 of 3"]) {
       expect(en).toContain(row);
     }
     const ru = text(renderLook(data, place("ru")));
-    for (const row of ["Классика 1", "Алая 1", "Тёмная тема 1", "Звуки выключены 2"]) expect(ru).toContain(row);
+    for (const row of ["Классика 1", "Алая 1", "Тёмная тема 1", "Тихие звуки включены 1 из 3"]) expect(ru).toContain(row);
     expect(ru.slice(ru.indexOf("Установки, сообщившие вид"))).not.toMatch(/scarlet|dark|classic/);
   });
+});
+
+it("shows the share of installs with the quiet sounds on once there are enough of them", async () => {
+  const data = await loadLook(env.DB, TODAY, "30");
+  expect(text(renderLook({ ...data, installs: 8, soundsOn: 2 }, place("en")))).toContain("Quiet sounds on 25% 2 of 8");
 });
 
 describe("switches of style", () => {
@@ -98,33 +100,45 @@ describe("switches of style", () => {
       styleChange("left", "calm", "classic", NOON + 1000),
       styleChange("left", "classic", "calm", NOON + 2000),
       firstLaunch("stayed", "0.21.3"),
-      // "0.9.0" is after "0.20.0" as text and before it as a version
-      firstLaunch("old", "0.9.0"),
-      styleChange("old", "calm", "paper", NOON + 1000),
+      firstLaunch("older-by-version-not-by-text", "0.9.0"),
+      styleChange("older-by-version-not-by-text", "calm", "paper", NOON + 1000),
       firstLaunch("before", "0.20.0", "2026-10-15"),
       styleChange("before", "calm", "mono", NOON + 1000),
     ]);
     expect((await loadLook(env.DB, TODAY, "30")).fresh).toEqual({ installs: 2, leftCalm: 1 });
   });
 
-  it("count the installs that answered the card about Calm, those of them that moved to Calm and those that did after the card", async () => {
+  it("count the installs that were shown the card about Calm, those of them that moved to Calm and those that did after opening Settings from it", async () => {
     await seed([
-      hint("after", "open", NOON),
-      styleChange("after", "classic", "calm", NOON + 1000),
-      styleChange("before", "paper", "calm", NOON - 1000),
-      hint("before", "close", NOON),
-      hint("stayed", "close", NOON),
+      hint("via-card", "shown", NOON - 2000),
+      hint("via-card", "open", NOON),
+      styleChange("via-card", "classic", "calm", NOON + 1000),
+      hint("before-open", "shown", NOON - 2000),
+      styleChange("before-open", "paper", "calm", NOON - 1000),
+      hint("before-open", "open", NOON),
+      hint("closed", "shown", NOON - 2000),
+      hint("closed", "close", NOON),
+      styleChange("closed", "classic", "calm", NOON + 1000),
+      hint("stayed", "shown", NOON - 2000),
+      hint("stayed", "shown", NOON + 5000),
       styleChange("stayed", "classic", "mono", NOON + 1000),
       styleChange("no-card", "classic", "calm", NOON),
-      hint("earlier", "open", Date.parse("2026-10-15T12:00:00Z"), "2026-10-15"),
+      hint("earlier", "shown", Date.parse("2026-10-15T12:00:00Z"), "2026-10-15"),
       styleChange("earlier", "classic", "calm", NOON),
     ]);
-    expect((await loadLook(env.DB, TODAY, "30")).updated).toEqual({ answered: 3, toCalm: 2, afterHint: 1 });
+    expect((await loadLook(env.DB, TODAY, "30")).updated).toEqual({ shown: 4, toCalm: 3, viaCard: 1 });
+  });
+
+  it("read the style changes of the installs shown the card only, not those of every install", async () => {
+    const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${UPDATED}`).bind(TODAY, "2026-11-01").all<{ detail: string }>();
+    const plan = results.map((row) => row.detail).join("\n");
+    expect(plan).not.toMatch(/events_name_day \(name=\?\)$/m);
+    expect(plan).toMatch(/SEARCH e USING INDEX sqlite_autoindex_events_1 \(install_id=\? AND name=\?\)/);
   });
 
   it("are zero on an empty database, and the page says there is no look yet", async () => {
     const data = await loadLook(env.DB, TODAY, "30");
-    expect(data).toMatchObject({ installs: 0, fresh: { installs: 0, leftCalm: 0 }, updated: { answered: 0, toCalm: 0, afterHint: 0 } });
+    expect(data).toMatchObject({ installs: 0, fresh: { installs: 0, leftCalm: 0 }, updated: { shown: 0, toCalm: 0, viaCard: 0 } });
     expect(text(renderLook(data, place("en")))).toContain("No data yet");
   });
 

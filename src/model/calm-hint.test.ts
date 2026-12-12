@@ -151,14 +151,21 @@ describe("the card about Calm", () => {
     expect(looked).toEqual([1]);
   });
 
-  it("usage statistics count how it was answered", async () => {
+  it("usage statistics count that it was shown and how it was answered", async () => {
     const { scope } = await setup();
     await allSettled(calmHintOpened, { scope });
     await allSettled(calmHintClosed, { scope });
     expect(track.mock.calls).toEqual([
+      ["calm_hint", { action: "shown" }],
       ["calm_hint", { action: "open" }],
       ["calm_hint", { action: "close" }],
     ]);
+  });
+
+  it("usage statistics count no showing while it waits for another card or is not due", async () => {
+    await setup({ welcome: true });
+    await setup({ due: false });
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("an open settings window is told to turn to Appearance", async () => {

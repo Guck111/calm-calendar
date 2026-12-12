@@ -369,12 +369,30 @@ fn props_of(look: &[(&str, &str)]) -> Props {
 }
 
 #[test]
-fn the_look_the_window_tells_goes_once_a_utc_day() {
+fn the_look_the_window_tells_goes_once_a_utc_day_as_last_told_before_it_leaves() {
     let app = FakeApp::new("look-once-a-day");
     let today = now_ms();
     look_told(&app, &DARK_CALM, today);
-    look_told(&app, &LIGHT_PAPER, today);
-    assert_eq!(looks_queued(&app), [props_of(&DARK_CALM)]);
+    look_told(&app, &LIGHT_PAPER, today + 1);
+    assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER)]);
+    assert_eq!(app.saved(), [LOOK]);
+    assert_eq!(saved_state(&app).batch()[0].props, props_of(&LIGHT_PAPER));
+}
+
+#[test]
+fn a_look_told_after_the_day_s_look_left_waits_for_the_next_day() {
+    let app = FakeApp::new("look-after-sent");
+    let today = now_ms();
+    look_told(&app, &DARK_CALM, today);
+    {
+        let mut state = app.stats().state.lock().unwrap();
+        let batch = state.batch().to_vec();
+        state.sent(&batch, today);
+    }
+    look_told(&app, &LIGHT_PAPER, today + 1);
+    assert_eq!(looks_queued(&app), Vec::<Props>::new());
+    handle(&app, Message { at: today + DAY, counted: Counted::StartOfDay });
+    assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER)]);
 }
 
 #[test]
@@ -385,7 +403,7 @@ fn a_new_day_of_a_long_run_sends_the_look_the_window_told_last() {
     look_told(&app, &LIGHT_PAPER, today);
     handle(&app, Message { at: today + DAY, counted: Counted::StartOfDay });
     handle(&app, Message { at: today + 2 * DAY, counted: Counted::StartOfDay });
-    assert_eq!(looks_queued(&app), [props_of(&DARK_CALM), props_of(&LIGHT_PAPER), props_of(&LIGHT_PAPER)]);
+    assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER), props_of(&LIGHT_PAPER), props_of(&LIGHT_PAPER)]);
 }
 
 #[test]

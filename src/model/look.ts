@@ -1,4 +1,4 @@
-import { createEffect, sample } from "effector";
+import { createEffect, createEvent, createStore, sample } from "effector";
 import { subscribe } from "../shared/api/bus";
 import { readAppearance } from "../shared/lib/appearance";
 import { readTheme } from "../shared/lib/theme";
@@ -11,5 +11,9 @@ const tellLookFx = createEffect(() => {
   track("look", { style, palette: accent, theme: readTheme(), sounds: readUiSound() ? "on" : "off" });
 });
 
+const lookChanged = createEvent();
+const $settled = createStore(false).on(settleFx.done, () => true);
+
 sample({ clock: settleFx.done, target: tellLookFx });
-for (const changed of ["appearance-changed", "theme-changed", "ui-sound-changed"] as const) subscribe(changed, () => tellLookFx());
+sample({ clock: lookChanged, filter: $settled, target: tellLookFx });
+for (const changed of ["appearance-changed", "theme-changed", "ui-sound-changed"] as const) subscribe(changed, () => lookChanged());

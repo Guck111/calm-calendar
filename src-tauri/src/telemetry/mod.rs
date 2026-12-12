@@ -167,7 +167,6 @@ pub(crate) struct Telemetry {
     /// a build that sends at all, worked out once at start
     sends: bool,
     launch: Mutex<Option<&'static str>>,
-    /// the look the window told last, empty until it does: a new day of a long run sends it again
     look: Mutex<Props>,
     /// the switch in Settings and state.terms_seen, read without waiting
     switch_on: AtomicBool,
@@ -532,10 +531,14 @@ fn track(host: &impl Host, telemetry: &Telemetry, name: &str, props: &[(&str, &s
     };
     let event = new_event(host, telemetry, name, props, at);
     if let Ok(mut state) = telemetry.state.lock() {
-        if !enabled(telemetry) || !state.first_of(name, at) {
+        if !enabled(telemetry) {
             return;
         }
-        state.push(event);
+        if state.first_of(name, at) {
+            state.push(event);
+        } else if name != LOOK || !state.renew_waiting(event) {
+            return;
+        }
         save(telemetry, &state);
     }
 }

@@ -38,7 +38,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
     theme: ["system", "light", "dark"],
     sounds: ["on", "off"],
   },
-  calm_hint: { action: ["open", "close"] },
+  calm_hint: { action: ["shown", "open", "close"] },
   error: {
     op: [
       "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",
