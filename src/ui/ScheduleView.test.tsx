@@ -128,6 +128,14 @@ describe("schedule", () => {
     expect(mocks.openExternal).toHaveBeenCalledWith("https://meet.google.com/x");
   });
 
+  it("Join is the app's accent key, like the other main buttons", async () => {
+    const meeting = { provider: "Google Meet", url: "https://meet.google.com/x" } as CalendarEvent["meeting"];
+    await show([event({ start: at(11, 12, 10), end: at(11, 13), meeting })]);
+    const join = screen.getByRole("button", { name: "Join" });
+    expect(join.className).toContain("_key_");
+    expect(join.className).toContain("accentGlass");
+  });
+
   it("each page starts from the top", async () => {
     const { scope, container } = await show([event()]);
     const list = container.firstElementChild as HTMLElement;

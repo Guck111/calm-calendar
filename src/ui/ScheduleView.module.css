@@ -15,7 +15,7 @@
 /* day: date on the left, events on the right; in a narrow window — date on top */
 .day {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-columns: 164px minmax(0, 1fr);
   gap: 12px;
   padding-block: 10px;
   border-block-end: 1px solid var(--month-cell-line);
@@ -27,6 +27,8 @@
   justify-self: start;
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  overflow: hidden;
   height: var(--schedule-date-height);
   padding: var(--schedule-date-pad);
   border: 0;
@@ -182,19 +184,8 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border: 0;
   border-radius: var(--control-radius, 6px);
-  background: var(--accent-glass-bg);
-  color: var(--accent-glass-fg);
-  box-shadow: var(--accent-glass-shadow);
-  backdrop-filter: var(--accent-glass-blur);
   font: inherit;
   font-size: 12.5px;
   font-weight: var(--strong-weight);
-  cursor: pointer;
-}
-
-.join:hover {
-  background: var(--accent-glass-bg-hover);
-  box-shadow: var(--accent-glass-shadow-hover);
 }

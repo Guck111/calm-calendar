@@ -15,6 +15,7 @@ import { eventStyle } from "./eventColor";
 import { Bell, Repeat, Video, Warning } from "./icons";
 import { isJoinable, shortPlace } from "../shared/lib/meeting";
 import { openExternal } from "../shared/api/open";
+import k from "./Key.module.css";
 import s from "./ScheduleView.module.css";
 
 /** "Schedule": events of four weeks as a list by day, days without events are skipped */
@@ -92,7 +93,7 @@ export const ScheduleView = () => {
                   {/* like in the widget: from 15 minutes before the start until the end — straight into the call */}
                   {join && (
                     <button
-                      className={s.join}
+                      className={cx(k.key, k.accentGlass, s.join)}
                       onClick={() => void openExternal(join.url)}
                       title={t.meeting.joinTitle(join.provider)}
                     >

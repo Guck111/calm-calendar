@@ -5,11 +5,11 @@ import scheduleRaw from "../ui/ScheduleView.module.css?raw";
 import taskChipRaw from "../ui/TaskChip.module.css?raw";
 
 const declarations = (raw: string, selector: string): Map<string, string> => {
-  const css = raw.replace(/\r\n/g, "\n");
+  const css = raw.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
   const start = css.indexOf(`${selector} {`);
   const body = css.slice(css.indexOf("{", start) + 1, css.indexOf("\n}", start));
   return new Map(
-    [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.replace(/\s+/g, " ")]),
+    [...body.matchAll(/([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.replace(/\s+/g, " ")]),
   );
 };
 
@@ -74,5 +74,12 @@ describe("the schedule look", () => {
     const used = new Set([...css.matchAll(/var\((--schedule-[\w-]+)\)/g)].map(([, name]) => name));
     expect([...used].filter((name) => !classic.has(name))).toEqual([]);
     expect([...used].sort()).toEqual(Object.keys(CLASSIC).sort());
+  });
+
+  it("the day label keeps inside its column even in the widest language and font", () => {
+    expect(declarations(scheduleRaw, ".day").get("grid-template-columns")).toBe("164px minmax(0, 1fr)");
+    const date = declarations(scheduleRaw, ".date");
+    expect(date.get("max-width")).toBe("100%");
+    expect(date.get("overflow")).toBe("hidden");
   });
 });

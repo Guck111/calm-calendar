@@ -2,7 +2,7 @@
 
 Everything the app can do today, by area. Keep this file up to date with every feature: it is the reference for the README, the Store listing, the website and the release notes. Code paths point to where each feature lives.
 
-Last updated: 2026-12-10 (the event card and form lit by the event's color in every style; the calendars and tasks of the side panel and the tasks in the grid in every style; quiet sounds, off by default, with a speaker in the toolbar; a dragged event lifts and springs into its slot in every style; the side panel and the toolbar in every style, the EMBER badge; 0.19.2: copy the sign-in link, updates of the GitHub installers, install with winget, an explanation when calendar access is not granted, the Windows proxy and certificates, Drive attachments in the event's account, the .msi into Program Files after the .exe).
+Last updated: 2026-12-12 (the month, the day view and the schedule in every style, the schedule built from the month; the event card and form lit by the event's color in every style; the calendars and tasks of the side panel and the tasks in the grid in every style; quiet sounds, off by default, with a speaker in the toolbar; a dragged event lifts and springs into its slot in every style; the side panel and the toolbar in every style, the EMBER badge; 0.19.2: copy the sign-in link, updates of the GitHub installers, install with winget, an explanation when calendar access is not granted, the Windows proxy and certificates, Drive attachments in the event's account, the .msi into Program Files after the .exe).
 
 ## Contents
 
