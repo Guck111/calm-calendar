@@ -18,7 +18,7 @@ vi.mock("../shared/api/bus", async (real) => ({
 }));
 
 const store = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
-const changes = ["appearance-changed", "theme-changed", "ui-sound-changed"];
+const changes = ["appearance-changed", "theme-changed", "ui-sound-changed", "widget-view-changed"];
 let settleFx: Effect<void, boolean>;
 
 beforeEach(async () => {
@@ -34,24 +34,25 @@ describe("usage statistics: the look", () => {
     store("calm.appearance", { style: "calm", accent: "violet", display: "auto", text: "auto" });
     store("calm.theme", "dark");
     store("calm.uiSound", true);
+    store("calm.widgetCompact", true);
     await allSettled(settleFx, { scope: fork({ handlers: [[settleFx, async () => false]] }) });
-    expect(mocks.track.mock.calls).toEqual([["look", { style: "calm", palette: "violet", theme: "dark", sounds: "on" }]]);
+    expect(mocks.track.mock.calls).toEqual([["look", { style: "calm", palette: "violet", theme: "dark", sounds: "on", widget: "compact" }]]);
   });
 
   it("a fresh install tells the defaults: Calm in yellow, the theme of the system, no sounds", async () => {
     await allSettled(settleFx, { scope: fork({ handlers: [[settleFx, async () => false]] }) });
-    expect(mocks.track.mock.calls).toEqual([["look", { style: "calm", palette: "yellow", theme: "system", sounds: "off" }]]);
+    expect(mocks.track.mock.calls).toEqual([["look", { style: "calm", palette: "yellow", theme: "system", sounds: "off", widget: "full" }]]);
   });
 
   it("an update that never chose a style tells Classic, the style its first start keeps", async () => {
     store("calm.mockEarlierRun", true);
     await settleFx();
-    expect(mocks.track.mock.calls).toEqual([["look", { style: "classic", palette: "yellow", theme: "system", sounds: "off" }]]);
+    expect(mocks.track.mock.calls).toEqual([["look", { style: "classic", palette: "yellow", theme: "system", sounds: "off", widget: "full" }]]);
   });
 
   it("a new install tells Calm, the style its first start sets", async () => {
     await settleFx();
-    expect(mocks.track.mock.calls).toEqual([["look", { style: "calm", palette: "yellow", theme: "system", sounds: "off" }]]);
+    expect(mocks.track.mock.calls).toEqual([["look", { style: "calm", palette: "yellow", theme: "system", sounds: "off", widget: "full" }]]);
   });
 
   it("is not told when the first start could not be settled: the style on screen is not stored", async () => {
@@ -65,14 +66,14 @@ describe("usage statistics: the look", () => {
     expect(mocks.track).not.toHaveBeenCalled();
   });
 
-  it("is told again when a window changes the style, the theme or the sounds", async () => {
+  it("is told again when a window changes the style, the theme, the sounds or the view of the widget", async () => {
     await settleFx();
     mocks.track.mockClear();
     store("calm.appearance", { style: "paper", accent: "scarlet", display: "auto", text: "auto" });
     for (const changed of changes) mocks.listeners.get(changed)?.(null);
-    await vi.waitFor(() => expect(mocks.track).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(mocks.track).toHaveBeenCalledTimes(4));
     expect(new Set(mocks.track.mock.calls.map((call) => JSON.stringify(call)))).toEqual(
-      new Set([JSON.stringify(["look", { style: "paper", palette: "scarlet", theme: "system", sounds: "off" }])]),
+      new Set([JSON.stringify(["look", { style: "paper", palette: "scarlet", theme: "system", sounds: "off", widget: "full" }])]),
     );
   });
 });

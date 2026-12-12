@@ -26,6 +26,7 @@ function page(l: Look, t: Texts): string {
       counts(t, look.styles, look.style, told(l.styles)),
       counts(t, look.palettes, look.palette, told(l.palettes), look.palettesNote),
       counts(t, look.themes, look.theme, told(l.themes)),
+      counts(t, look.widgets, look.widget, told(l.widgets)),
     ].join("")}</div>`,
     card(look.switches.title, switches, look.switches.note),
   ].join("\n");

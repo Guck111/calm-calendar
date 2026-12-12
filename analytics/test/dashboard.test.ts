@@ -623,7 +623,7 @@ describe("service", () => {
 
   it("leaves the look out of all events, as it has a page of its own, and names a style change and the card about Calm", async () => {
     await seed([
-      { install: "A", name: "look", day: TODAY, props: { style: "calm", palette: "violet", theme: "dark", sounds: "on" } },
+      { install: "A", name: "look", day: TODAY, props: { style: "calm", palette: "violet", theme: "dark", sounds: "on", widget: "full" } },
       { install: "A", name: "settings_changed", day: TODAY, props: { key: "style", from: "classic", to: "calm" } },
       { install: "A", name: "calm_hint", day: TODAY, props: { action: "open" } },
     ]);

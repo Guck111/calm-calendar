@@ -353,8 +353,8 @@ fn the_first_wake_of_a_day_counts_a_start_and_the_shown_widget_once() {
 }
 
 const DAY: i64 = 24 * 60 * 60 * 1000;
-const DARK_CALM: [(&str, &str); 4] = [("style", "calm"), ("palette", "violet"), ("theme", "dark"), ("sounds", "on")];
-const LIGHT_PAPER: [(&str, &str); 4] = [("style", "paper"), ("palette", "yellow"), ("theme", "light"), ("sounds", "off")];
+const DARK_CALM: [(&str, &str); 5] = [("style", "calm"), ("palette", "violet"), ("theme", "dark"), ("sounds", "on"), ("widget", "compact")];
+const LIGHT_PAPER: [(&str, &str); 5] = [("style", "paper"), ("palette", "yellow"), ("theme", "light"), ("sounds", "off"), ("widget", "full")];
 
 fn look_told(app: &FakeApp, look: &[(&str, &str)], at: i64) {
     handle(app, Message { at, counted: event_of(LOOK, look) });
@@ -407,13 +407,16 @@ fn a_new_day_of_a_long_run_sends_the_look_the_window_told_last() {
 }
 
 #[test]
-fn a_day_that_starts_before_the_window_tells_the_look_sends_it_when_told() {
+fn a_day_that_starts_before_the_window_tells_the_look_sends_it_when_told_and_a_new_look_replaces_only_it() {
     let app = FakeApp::new("look-after-start");
     let today = now_ms();
     handle(&app, Message { at: today, counted: Counted::StartOfDay });
     assert_eq!(app.queued(), ["app_started"]);
     look_told(&app, &DARK_CALM, today);
     assert_eq!(app.queued(), ["app_started", LOOK]);
+    look_told(&app, &LIGHT_PAPER, today + 1);
+    assert_eq!(app.queued(), ["app_started", LOOK]);
+    assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER)]);
 }
 
 #[test]

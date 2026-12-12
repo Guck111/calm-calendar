@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { readJson, writeJson } from "../shared/lib/storage";
-
-const COMPACT_KEY = "calm.widgetCompact";
+import { readWidgetView, saveWidgetView } from "../shared/lib/widget-view";
 
 /** compact or full: the corner button switches them, the choice is kept for the next start */
 export const useCompact = (): [boolean, () => void] => {
-  const [compact, setCompact] = useState(() => readJson<unknown>(COMPACT_KEY, false) === true);
+  const [compact, setCompact] = useState(() => readWidgetView() === "compact");
   const toggle = () => {
-    writeJson(COMPACT_KEY, !compact);
+    saveWidgetView(compact ? "full" : "compact");
     setCompact(!compact);
   };
   return [compact, toggle];

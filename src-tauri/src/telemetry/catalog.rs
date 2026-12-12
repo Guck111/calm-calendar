@@ -115,7 +115,7 @@ static EVENTS: [(&str, &[Prop]); 21] = [
     ("settings_changed", &[("key", Listed(&["style", "language", "widget"])), ("from", Listed(STYLES)), ("to", Listed(STYLES))]),
     (
         LOOK,
-        &[("style", Listed(STYLES)), ("palette", Listed(PALETTES)), ("theme", Listed(THEMES)), ("sounds", Listed(&["on", "off"]))],
+        &[("style", Listed(STYLES)), ("palette", Listed(PALETTES)), ("theme", Listed(THEMES)), ("sounds", Listed(&["on", "off"])), ("widget", Listed(&["full", "compact"]))],
     ),
     ("calm_hint", &[("action", Listed(&["shown", "open", "close"]))]),
     (
@@ -376,9 +376,10 @@ mod tests {
 
     #[test]
     fn the_look_goes_only_whole_with_every_part_from_its_list() {
-        let look = [("style", "calm"), ("palette", "violet"), ("theme", "dark"), ("sounds", "on")];
-        assert_eq!(clean("look", &look).map(|props| props.len()), Some(4));
-        for (key, bad) in [("style", "neon"), ("palette", "green"), ("theme", "auto"), ("sounds", "loud")] {
+        let look = [("style", "calm"), ("palette", "violet"), ("theme", "dark"), ("sounds", "on"), ("widget", "compact")];
+        assert_eq!(clean("look", &look).map(|props| props.len()), Some(5));
+        assert!(clean("look", &[("style", "calm"), ("palette", "violet"), ("theme", "dark"), ("sounds", "on"), ("widget", "full")]).is_some());
+        for (key, bad) in [("style", "neon"), ("palette", "green"), ("theme", "auto"), ("sounds", "loud"), ("widget", "tiny")] {
             let mut broken = look;
             broken.iter_mut().find(|(k, _)| *k == key).unwrap().1 = bad;
             assert_eq!(clean("look", &broken), None, "{key}");

@@ -11,6 +11,7 @@ export interface Look {
   styles: Count[];
   palettes: Count[];
   themes: Count[];
+  widgets: Count[];
   soundsOn: number;
   fresh: { installs: number; leftCalm: number };
   updated: { shown: number; toCalm: number; viaCard: number };
@@ -21,8 +22,9 @@ const LATEST = `
     SELECT props_json, MAX(at) FROM events WHERE name = 'look' AND ${IN_WINDOW} GROUP BY install_id
   )
   SELECT json_extract(props_json, '$.style') AS style, json_extract(props_json, '$.palette') AS palette,
-    json_extract(props_json, '$.theme') AS theme, json_extract(props_json, '$.sounds') AS sounds, COUNT(*) AS installs
-  FROM latest GROUP BY style, palette, theme, sounds`;
+    json_extract(props_json, '$.theme') AS theme, json_extract(props_json, '$.sounds') AS sounds,
+    json_extract(props_json, '$.widget') AS widget, COUNT(*) AS installs
+  FROM latest GROUP BY style, palette, theme, sounds, widget`;
 
 const FRESH = `
   WITH fresh AS (
@@ -64,6 +66,7 @@ export async function loadLook(db: D1Database, today: string, period: Period): P
     styles: tally(latest, "style", lists.style),
     palettes: tally(latest, "palette", lists.palette, (row) => row.style === "calm"),
     themes: tally(latest, "theme", lists.theme),
+    widgets: tally(latest, "widget", lists.widget),
     soundsOn: installsOf(latest.filter((row) => row.sounds === "on")),
     fresh: { installs: Number(fresh.installs), leftCalm: Number(fresh.left_calm) },
     updated: { shown: Number(updated.shown), toCalm: Number(updated.to_calm), viaCard: Number(updated.via_card) },

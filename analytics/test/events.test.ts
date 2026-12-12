@@ -71,7 +71,7 @@ describe("parseBatch", () => {
   });
 
   it("takes the look of an install, every part of it from its list", () => {
-    const look = { style: "calm", palette: "violet", theme: "dark", sounds: "on" };
+    const look = { style: "calm", palette: "violet", theme: "dark", sounds: "on", widget: "compact" };
     const batch = parseBatch(
       {
         installId: INSTALL,
@@ -81,13 +81,14 @@ describe("parseBatch", () => {
           event({ name: "look", props: { ...look, palette: "green" } }),
           event({ name: "look", props: { ...look, theme: "auto" } }),
           event({ name: "look", props: { ...look, sounds: "loud" } }),
-          event({ name: "look", props: { style: "calm", palette: "violet", theme: "dark" } }),
+          event({ name: "look", props: { ...look, widget: "tiny" } }),
+          event({ name: "look", props: { style: "calm", palette: "violet", theme: "dark", sounds: "on" } }),
         ],
       },
       NOW,
     );
     expect(batch?.events.map((e) => JSON.parse(e.propsJson))).toEqual([look]);
-    expect(batch?.rejected).toEqual({ props: 5 });
+    expect(batch?.rejected).toEqual({ props: 6 });
   });
 
   it("takes a style change with where it went from and to, and without them from older versions", () => {

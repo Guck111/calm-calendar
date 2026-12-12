@@ -103,6 +103,8 @@ export interface Texts {
     palettesNote: string;
     themes: string;
     theme: string;
+    widgets: string;
+    widget: string;
     soundsOn: string;
     switches: { title: string; note: string; column: string; fresh: string; leftCalm: string; shown: string; toCalm: string; viaCard: string };
   };
@@ -320,6 +322,8 @@ const ru: Texts = {
     palettesNote: "Только установки на стиле Calm.",
     themes: "Тема",
     theme: "Тема",
+    widgets: "Виджет на рабочем столе",
+    widget: "Вид",
     soundsOn: "Тихие звуки включены",
     switches: {
       title: "Смена стиля",
@@ -415,6 +419,8 @@ const ru: Texts = {
       dark: "Тёмная тема",
       on: "Звуки включены",
       off: "Звуки выключены",
+      full: "Полный виджет",
+      compact: "Компактный виджет",
     },
     calm_hint: { shown: "показана", open: "открыты настройки", close: "закрыта" },
     stats_off: { settings: "в настройках", notice: "в карточке после обновления", sign_in: "на экране входа" },
@@ -650,6 +656,8 @@ const en: Texts = {
     palettesNote: "Only the installs on the Calm style.",
     themes: "Theme",
     theme: "Theme",
+    widgets: "Desktop widget",
+    widget: "View",
     soundsOn: "Quiet sounds on",
     switches: {
       title: "Style switches",
@@ -745,6 +753,8 @@ const en: Texts = {
       dark: "Dark theme",
       on: "Sounds on",
       off: "Sounds off",
+      full: "Full widget",
+      compact: "Compact widget",
     },
     calm_hint: { shown: "shown", open: "Settings opened", close: "closed" },
     stats_off: { settings: "in Settings", notice: "in the notice after an update", sign_in: "on the sign-in screen" },

@@ -37,6 +37,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
     palette: ["yellow", "scarlet", "violet"],
     theme: ["system", "light", "dark"],
     sounds: ["on", "off"],
+    widget: ["full", "compact"],
   },
   calm_hint: { action: ["shown", "open", "close"] },
   error: {

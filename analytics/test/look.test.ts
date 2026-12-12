@@ -6,12 +6,12 @@ import { loadLook, UPDATED } from "../src/queries/look";
 import type { Lang } from "../src/texts";
 import { seed, TODAY } from "./seed";
 
-const look = (install: string, day: string, style: string, palette: string, theme: string, sounds: string) => ({
+const look = (install: string, day: string, style: string, palette: string, theme: string, sounds: string, widget = "full") => ({
   install,
   name: "look",
   day,
   version: "0.20.0",
-  props: { style, palette, theme, sounds },
+  props: { style, palette, theme, sounds, widget },
 });
 const styleChange = (install: string, from: string, to: string, at: number) => ({
   install,
@@ -37,16 +37,20 @@ describe("the look of the installs", () => {
       look("a", "2026-11-28", "calm", "violet", "dark", "on"),
       look("a", TODAY, "calm", "scarlet", "dark", "on"),
       look("b", TODAY, "classic", "yellow", "light", "off"),
-      look("c", "2026-11-02", "calm", "yellow", "system", "off"),
+      look("c", "2026-11-02", "calm", "yellow", "system", "off", "compact"),
       look("d", "2026-10-31", "paper", "violet", "dark", "on"),
       { install: "e", name: "app_started", day: TODAY },
     ]),
   );
 
   it("counts each install of the period once, by the look it told last, with every value of the lists in their order", async () => {
-    const { installs, styles, themes, soundsOn } = await loadLook(env.DB, TODAY, "30");
+    const { installs, styles, themes, soundsOn, widgets } = await loadLook(env.DB, TODAY, "30");
     expect(installs).toBe(3);
     expect(soundsOn).toBe(1);
+    expect(widgets).toEqual([
+      { value: "full", installs: 2 },
+      { value: "compact", installs: 1 },
+    ]);
     expect(styles).toEqual([
       { value: "calm", installs: 2 },
       { value: "classic", installs: 1 },
@@ -79,12 +83,12 @@ describe("the look of the installs", () => {
   it("names the styles, palettes, themes and sounds on its page in both languages", async () => {
     const data = await loadLook(env.DB, TODAY, "30");
     const en = text(renderLook(data, place("en")));
-    for (const row of ["Calm 2", "Classic 1", "Monochrome 0", "Scarlet 1", "Violet 0", "Dark theme 1", "Quiet sounds on 1 of 3"]) {
+    for (const row of ["Calm 2", "Classic 1", "Monochrome 0", "Scarlet 1", "Violet 0", "Dark theme 1", "Compact widget 1", "Quiet sounds on 1 of 3"]) {
       expect(en).toContain(row);
     }
     const ru = text(renderLook(data, place("ru")));
-    for (const row of ["Классика 1", "Алая 1", "Тёмная тема 1", "Тихие звуки включены 1 из 3"]) expect(ru).toContain(row);
-    expect(ru.slice(ru.indexOf("Установки, сообщившие вид"))).not.toMatch(/scarlet|dark|classic/);
+    for (const row of ["Классика 1", "Алая 1", "Тёмная тема 1", "Компактный виджет 1", "Тихие звуки включены 1 из 3"]) expect(ru).toContain(row);
+    expect(ru.slice(ru.indexOf("Установки, сообщившие вид"))).not.toMatch(/scarlet|dark|classic|compact/);
   });
 });
 

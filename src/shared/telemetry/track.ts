@@ -17,7 +17,7 @@ type Tracked = {
   event_deleted: NoProps;
   calendar_loaded: NoProps;
   settings_changed: { key: "language" } | { key: "style"; from: StyleId; to: StyleId };
-  look: { style: StyleId; palette: AccentId; theme: Theme; sounds: "on" | "off" };
+  look: { style: StyleId; palette: AccentId; theme: Theme; sounds: "on" | "off"; widget: "full" | "compact" };
   calm_hint: { action: "shown" | "open" | "close" };
 };
 
