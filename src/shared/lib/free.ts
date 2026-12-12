@@ -87,13 +87,15 @@ export const freeSlots = (events: CalendarEvent[], days: Date[], o: FreeOptions,
     .filter((d) => d.slots.length);
 };
 
-/** "When I'm free (Warsaw, GMT+1):" and a line per day: "Mon, November 9: 09:00–11:00 and 15:00–18:00" */
+/** "When I'm free (Warsaw, GMT+1):" */
+export const freeIntro = (now = new Date(), zone = localTimeZone()): string => t.free.intro(`${zoneCity(zone)}, ${zoneShort(zone, now)}`);
+
+/** "09:00–11:00 and 15:00–18:00" */
+export const freeTimes = (slots: Slot[]): string =>
+  new Intl.ListFormat(locale).format(slots.map((s) => `${formatTime(s.start)}–${formatTime(s.end)}`));
+
+/** the intro and a line per day: "Mon, November 9: 09:00–11:00 and 15:00–18:00" */
 export const formatFreeSlots = (days: FreeDay[], now = new Date(), zone = localTimeZone()): string => {
   if (!days.length) return t.free.none;
-  const list = new Intl.ListFormat(locale, { type: "conjunction" });
-  const lines = days.map(
-    ({ day, slots }) =>
-      `${formatWeekdayDayMonth(day)}: ${list.format(slots.map((s) => `${formatTime(s.start)}–${formatTime(s.end)}`))}`,
-  );
-  return [t.free.intro(`${zoneCity(zone)}, ${zoneShort(zone, now)}`), ...lines].join("\n");
+  return [freeIntro(now, zone), ...days.map(({ day, slots }) => `${formatWeekdayDayMonth(day)}: ${freeTimes(slots)}`)].join("\n");
 };

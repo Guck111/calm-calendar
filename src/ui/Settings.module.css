@@ -5,7 +5,8 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.28);
+  background: var(--backdrop-bg);
+  backdrop-filter: var(--backdrop-blur);
 }
 
 /* the header, then the list of sections and the open section side by side */
@@ -15,9 +16,11 @@
   height: min(560px, calc(100vh - 48px));
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  border-radius: var(--card-radius);
+  font-weight: var(--text-weight);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-blur);
+  box-shadow: var(--sheet-shadow);
   overflow: hidden;
 }
 
@@ -40,6 +43,7 @@
   height: 100%;
   border-radius: 0;
   box-shadow: none;
+  backdrop-filter: none;
 }
 
 /* settings are dragged by the header; it stays in place while a section scrolls */
@@ -101,7 +105,7 @@
   border: 0;
   background: none;
   font-size: 12px;
-  color: var(--accent);
+  color: var(--link);
   cursor: pointer;
 }
 
@@ -115,10 +119,11 @@
   gap: 10px;
   padding: 8px 10px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--row-radius);
   background: transparent;
   color: var(--text-2);
   text-align: start;
+  transition: background 0.15s, color 0.15s;
 }
 
 .navItem svg {
@@ -126,14 +131,15 @@
 }
 
 .navItem:hover {
-  background: var(--surface-2);
+  background: var(--row-hover);
+  color: var(--hover-fg);
 }
 
 .navActive,
 .navActive:hover {
-  background: var(--surface-2);
-  color: var(--text);
-  font-weight: 600;
+  background: var(--row-hover);
+  color: var(--hover-fg);
+  font-weight: var(--strong-weight);
 }
 
 .content {
@@ -168,9 +174,11 @@
 
 .section h4 {
   margin: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-2);
+  font-size: var(--section-label-size);
+  font-weight: var(--section-label-weight);
+  letter-spacing: var(--section-label-tracking);
+  text-transform: uppercase;
+  color: var(--text-3);
 }
 
 /* the options of one section */
@@ -188,30 +196,40 @@
 .groupTitle {
   margin: 0;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--pane-title-weight);
   color: var(--text);
 }
 
+/* the theme switch is the toolbar's view switcher */
 .segmented {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  gap: var(--seg-gap);
   padding: 3px;
-  border-radius: var(--seg-radius);
-  background: var(--surface-2);
+  border-radius: var(--tab-radius);
+  background: var(--seg-bg);
+  box-shadow: var(--seg-ring);
 }
 
 .segment {
+  min-height: var(--seg-item-height);
   border: 0;
   background: transparent;
   padding: 6px 8px;
-  border-radius: var(--seg-item-radius);
-  color: var(--text-2);
+  border-radius: var(--tab-item-radius);
+  color: var(--seg-fg);
+  font-weight: var(--seg-weight);
+}
+
+.segment:not(.active):hover {
+  color: var(--hover-fg);
 }
 
 .active {
-  background: var(--seg-active-bg);
-  color: var(--seg-active-fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  background: var(--tab-active-bg);
+  color: var(--tab-active-fg);
+  font-weight: var(--seg-active-weight);
+  box-shadow: var(--seg-active-shadow);
 }
 
 /* visual styles: samples in a row */
@@ -235,14 +253,14 @@
 }
 
 .styleCard:hover {
-  background: var(--surface-2);
+  background: var(--row-hover);
 }
 
 .styleActive,
 .styleActive:hover {
   border-color: var(--accent);
-  color: var(--text);
-  font-weight: 600;
+  color: var(--hover-fg);
+  font-weight: var(--strong-weight);
 }
 
 .styleName {
@@ -261,7 +279,15 @@
 .palettesLabel {
   margin-inline-end: 4px;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--field-label-size);
+  letter-spacing: var(--field-label-tracking);
+}
+
+/* the presets in a row; the Pro color wheel will stand after them, in this row */
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .swatch {
@@ -351,13 +377,15 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: var(--field-label-size);
+  letter-spacing: var(--field-label-tracking);
   color: var(--text-2);
 }
 
 .field .select {
   min-width: 0;
   font-size: 14px;
+  letter-spacing: normal;
   color: var(--text);
 }
 
@@ -376,7 +404,7 @@
 }
 
 .toggle b {
-  font-weight: 600;
+  font-weight: var(--strong-weight);
 }
 
 .toggle small {
@@ -393,10 +421,11 @@
   height: 22px;
   margin: 2px 0 0;
   border-radius: 11px;
-  background: var(--border-strong);
+  background: var(--switch-bg);
+  box-shadow: var(--switch-shadow);
   position: relative;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, box-shadow 0.15s;
 }
 
 .toggle input::after {
@@ -413,7 +442,8 @@
 }
 
 .toggle input:checked {
-  background: var(--accent);
+  background: var(--switch-on-bg);
+  box-shadow: var(--switch-on-shadow);
 }
 
 .toggle input:checked::after {
@@ -442,13 +472,35 @@
   color: var(--text-3);
 }
 
-.select {
-  height: 34px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
+/* fields are the event form's */
+.select,
+.message {
+  height: var(--form-field-height);
+  padding: 0 var(--form-field-pad);
+  border: 0;
+  border-radius: var(--field-radius);
+  background: var(--field-bg);
+  box-shadow: var(--field-ring);
   color: var(--text);
+  transition: box-shadow 0.15s;
+}
+
+.select:focus,
+.message:focus {
+  outline: none;
+  box-shadow: var(--field-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .select,
+  .message {
+    border: 1px solid CanvasText;
+  }
+
+  .select:focus,
+  .message:focus {
+    outline: 2px solid Highlight;
+  }
 }
 
 .sectionText {
@@ -459,20 +511,13 @@
 
 /* feedback: a letter to support */
 .message {
+  height: auto;
   min-height: 96px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
-  color: var(--text);
+  padding-block: 8px;
+  border-radius: min(var(--field-radius), 12px);
   font: inherit;
   line-height: 1.4;
   resize: vertical;
-}
-
-.message:focus {
-  outline: none;
-  border-color: var(--accent);
 }
 
 .feedbackActions {

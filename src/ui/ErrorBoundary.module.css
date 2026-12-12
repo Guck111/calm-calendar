@@ -13,14 +13,16 @@
 
 .crash h2 {
   margin: 0;
+  color: var(--danger);
   font-size: 17px;
-  font-weight: 600;
+  font-weight: var(--strong-weight);
 }
 
 .crash p {
   max-width: 420px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--state-size);
+  font-weight: var(--text-weight);
   color: var(--text-2);
   line-height: 1.45;
 }
@@ -43,20 +45,42 @@
   margin-block-start: 6px;
 }
 
+/* the toolbar's keys: plain glass and the accent glass */
 .actions button {
-  height: 32px;
+  height: var(--button-height);
   padding-inline: 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--glass-bg);
+  color: var(--glass-fg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--button-size);
+  font-weight: var(--button-weight);
+  letter-spacing: var(--button-tracking);
   cursor: pointer;
 }
 
+.actions button:hover {
+  background: var(--glass-bg-hover);
+  box-shadow: var(--glass-shadow-hover);
+}
+
 .actions .primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--accent-glass-bg);
+  color: var(--accent-glass-fg);
+  box-shadow: var(--accent-glass-shadow);
+  backdrop-filter: var(--accent-glass-blur);
+}
+
+.actions .primary:hover {
+  background: var(--accent-glass-bg-hover);
+  box-shadow: var(--accent-glass-shadow-hover);
+}
+
+@media (forced-colors: active) {
+  .actions button {
+    border: 1px solid ButtonBorder;
+  }
 }

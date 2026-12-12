@@ -8,7 +8,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--field-label-size);
+  letter-spacing: var(--field-label-tracking);
   color: var(--text-2);
 }
 
@@ -31,17 +32,39 @@
   cursor: pointer;
 }
 
-.preview {
-  width: 100%;
-  resize: vertical;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
+/* the found times: a task row per day, the times in the free green */
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.intro {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-gap);
+}
+
+.day {
+  padding: var(--task-row-pad);
+  border-radius: var(--row-radius);
+  color: var(--text-2);
   font-size: 13px;
   line-height: 1.45;
+}
+
+.times {
+  color: var(--free-fg);
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {
@@ -53,14 +76,15 @@
 .empty {
   margin: 0;
   padding: 12px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--text-2);
+  color: var(--text-3);
+  font-size: var(--state-size);
   line-height: 1.45;
+  text-align: center;
 }
 
 .empty b {
   display: block;
   margin-bottom: 2px;
-  color: var(--text);
+  color: var(--text-2);
+  font-weight: var(--strong-weight);
 }

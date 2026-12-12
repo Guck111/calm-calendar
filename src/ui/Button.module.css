@@ -12,7 +12,7 @@
   font-weight: var(--button-weight);
   letter-spacing: var(--button-tracking);
   white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  transition: background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
 }
 
 .button:hover:not(:disabled) {
@@ -24,16 +24,25 @@
   cursor: default;
 }
 
+/* the accent key is the accent glass of the toolbar and the card */
 .primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
+  border-color: transparent;
+  background: var(--accent-glass-bg);
+  color: var(--accent-glass-fg);
+  box-shadow: var(--accent-glass-shadow);
+  backdrop-filter: var(--accent-glass-blur);
+  font-weight: var(--create-weight);
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.08);
+  background: var(--accent-glass-bg-hover);
+  box-shadow: var(--accent-glass-shadow-hover);
+}
+
+@media (forced-colors: active) {
+  .primary {
+    border-color: ButtonBorder;
+  }
 }
 
 .ghost {

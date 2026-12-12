@@ -600,23 +600,25 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               ))}
             </div>
             {appearance.style === "calm" && (
-              <div className={s.palettes} role="radiogroup" aria-label={t.settings.palette}>
+              <div className={s.palettes}>
                 <span className={s.palettesLabel} aria-hidden>
                   {t.settings.palette}
                 </span>
-                {ACCENTS.map((id) => (
-                  <button
-                    key={id}
-                    role="radio"
-                    aria-checked={appearance.accent === id}
-                    aria-label={t.settings.palettes[id]}
-                    title={t.settings.palettes[id]}
-                    className={cx(s.swatch, appearance.accent === id && s.swatchActive)}
-                    onClick={() => changeAppearance({ accent: id })}
-                  >
-                    <span className={s.swatchColor} data-accent-preview={id} />
-                  </button>
-                ))}
+                <div className={s.swatches} role="radiogroup" aria-label={t.settings.palette}>
+                  {ACCENTS.map((id) => (
+                    <button
+                      key={id}
+                      role="radio"
+                      aria-checked={appearance.accent === id}
+                      aria-label={t.settings.palettes[id]}
+                      title={t.settings.palettes[id]}
+                      className={cx(s.swatch, appearance.accent === id && s.swatchActive)}
+                      onClick={() => changeAppearance({ accent: id })}
+                    >
+                      <span className={s.swatchColor} data-accent-preview={id} />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             <div className={s.fonts}>

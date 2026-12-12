@@ -1,19 +1,29 @@
 import { useUnit } from "effector-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { locale, t } from "../shared/i18n";
 import { $events, $loadError, $loading } from "../model/events";
 import { freeSlotsRequested } from "../model/free";
 import { $cursor, $now, $view, nextClicked } from "../model/view";
-import { toTimeKey, viewDays } from "../shared/lib/date";
-import { FREE_KEY as KEY, FREE_LENGTHS as LENGTHS, formatFreeSlots, freeSlots, readFreeOptions as readOptions, type FreeOptions } from "../shared/lib/free";
+import { formatWeekdayDayMonth, toTimeKey, viewDays } from "../shared/lib/date";
+import {
+  FREE_KEY as KEY,
+  FREE_LENGTHS as LENGTHS,
+  formatFreeSlots,
+  freeIntro,
+  freeSlots,
+  freeTimes,
+  readFreeOptions as readOptions,
+  type FreeOptions,
+} from "../shared/lib/free";
 import { writeJson } from "../shared/lib/storage";
 import { copyText } from "../shared/lib/clipboard";
-import { Button } from "./Button";
+import { Button, cx } from "./Button";
 import { Clock, Close } from "./icons";
 import s from "./Settings.module.css";
 import p from "./Popup.module.css";
 import c from "./Check.module.css";
 import f from "./FreeSlots.module.css";
+import { useUnder } from "./useBeside";
 
 
 /** «09:30» → 570 */
@@ -23,7 +33,8 @@ const minutesOf = (key: string): number => {
 };
 const timeKeyOf = (minutes: number): string => toTimeKey(new Date(2000, 0, 1, 0, minutes));
 
-const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
+const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: RefObject<HTMLButtonElement | null> }) => {
+  const { popup, place } = useUnder(button);
   const [events, view, cursor, now, next, loading] = useUnit([$events, $view, $cursor, $now, nextClicked, $loading]);
   const loadError = useUnit($loadError);
   const [options, setOptions] = useState(readOptions);
@@ -49,8 +60,18 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
   }, [onClose]);
 
   return (
-    <div className={p.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={p.dialog} role="dialog" aria-modal="true" aria-label={t.free.title}>
+    <div
+      className={cx(p.backdrop, !!place && p.clear)}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={popup}
+        className={cx(p.dialog, !!place && p.beside)}
+        style={place ?? undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.free.title}
+      >
         <div className={p.head}>
           <h2>{t.free.title}</h2>
           <Button variant="ghost" icon onClick={onClose} aria-label={t.common.close}>
@@ -106,7 +127,16 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
             <b>{t.free.none}</b> {t.free.noneReason}
           </p>
         ) : (
-          <textarea className={f.preview} readOnly value={text} rows={8} aria-label={t.free.title} />
+          <div className={f.found}>
+            <p className={f.intro}>{freeIntro(now)}</p>
+            <ul className={f.days} aria-label={t.free.title}>
+              {found.map(({ day, slots }) => (
+                <li key={day.getTime()} className={f.day}>
+                  {formatWeekdayDayMonth(day)}: <span className={f.times}>{freeTimes(slots)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <div className={f.actions}>
           {nothing && !waiting && <Button onClick={() => next()}>{t.free.showLater}</Button>}
@@ -121,11 +151,13 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
 
 export const FreeSlotsButton = () => {
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   // Ctrl+K → "Free time"
   useEffect(() => freeSlotsRequested.watch(() => setOpen(true)), []);
   return (
     <>
       <Button
+        ref={button}
         variant="ghost"
         icon
         onClick={() => setOpen(true)}
@@ -134,7 +166,7 @@ export const FreeSlotsButton = () => {
       >
         <Clock />
       </Button>
-      {open && <FreeSlotsDialog onClose={() => setOpen(false)} />}
+      {open && <FreeSlotsDialog onClose={() => setOpen(false)} button={button} />}
     </>
   );
 };

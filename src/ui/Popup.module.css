@@ -1,5 +1,6 @@
-/* A small window over the calendar: a title with a cross, then its content in one column.
-   "Free time" and the list of shortcuts. The settings have their own frame (two panes, a fixed size). */
+/* A small window over the calendar in the card's glass: a title with a cross, then its content in one column.
+   "Free time" (under its button when there is room) and the list of shortcuts. The settings have their own frame
+   (two panes, a fixed size). */
 .backdrop {
   position: fixed;
   inset: 0;
@@ -7,10 +8,22 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.28);
+  background: var(--backdrop-bg);
+  backdrop-filter: var(--backdrop-blur);
+}
+
+/* next to its button the calendar around it stays in view, as around the event card */
+.clear {
+  background: none;
+  backdrop-filter: none;
+}
+
+.beside {
+  position: fixed;
 }
 
 .dialog {
+  composes: rise from "./Rise.module.css";
   width: min(440px, 100%);
   /* in a short window the content scrolls instead of going past the edge */
   max-height: calc(100vh - 48px);
@@ -19,9 +32,11 @@
   flex-direction: column;
   gap: 18px;
   padding: 18px 20px 20px;
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  border-radius: var(--card-radius);
+  font-weight: var(--text-weight);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-blur);
+  box-shadow: var(--sheet-shadow);
 }
 
 .head {
@@ -45,3 +60,4 @@
   font-size: 12.5px;
   color: var(--text-3);
 }
+

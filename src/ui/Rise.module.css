@@ -1,0 +1,17 @@
+/* a sheet rises into place as it opens, like the event card */
+.rise {
+  animation: rise var(--card-rise);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+}

@@ -1,4 +1,5 @@
-/* Bottom side, above the grid but below the form and menu; the calendar next to it stays usable */
+/* Bottom side, above the grid but below the form and menu; the calendar next to it stays usable.
+   The card's glass without a color, like the "Deleted" line */
 .card {
   position: fixed;
   inset-block-end: 20px;
@@ -11,10 +12,12 @@
   flex-direction: column;
   gap: 14px;
   padding: 16px 18px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  border-radius: var(--card-radius);
+  border: 1px solid var(--sheet-edge);
+  font-weight: var(--text-weight);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-blur);
+  box-shadow: var(--sheet-shadow);
   animation: rise 0.18s ease-out;
 }
 
@@ -28,13 +31,13 @@
   flex: 1;
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--strong-weight);
 }
 
 .intro {
   margin: -6px 0 0;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--state-size);
 }
 
 .error {
@@ -69,7 +72,7 @@
 
 .toggle b,
 .tip b {
-  font-weight: 600;
+  font-weight: var(--strong-weight);
   font-size: 13px;
 }
 
@@ -88,10 +91,11 @@
   height: 22px;
   margin: 2px 0 0;
   border-radius: 11px;
-  background: var(--border-strong);
+  background: var(--switch-bg);
+  box-shadow: var(--switch-shadow);
   position: relative;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, box-shadow 0.15s;
 }
 
 .toggle input::after {
@@ -108,7 +112,8 @@
 }
 
 .toggle input:checked {
-  background: var(--accent);
+  background: var(--switch-on-bg);
+  box-shadow: var(--switch-on-shadow);
 }
 
 .toggle input:checked::after {

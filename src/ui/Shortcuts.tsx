@@ -44,7 +44,9 @@ const ShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
                       {item.keys.map((combo, i) => (
                         <span key={i} className={k.combo}>
                           {combo.map((key) => (
-                            <kbd key={key}>{key}</kbd>
+                            <kbd key={key} className={k.key}>
+                              {key}
+                            </kbd>
                           ))}
                         </span>
                       ))}

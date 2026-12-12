@@ -10,10 +10,10 @@
 
 .group h3 {
   margin: 0 0 8px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--section-label-size);
+  font-weight: var(--section-label-weight);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--section-label-tracking);
   color: var(--text-3);
 }
 
@@ -27,6 +27,7 @@
 
 .list dt {
   color: var(--text-2);
+  font-weight: var(--text-weight);
 }
 
 .list dd {
@@ -39,22 +40,22 @@
   margin: 0;
 }
 
-/* hotkey keys read left to right in the Arabic UI too: Ctrl, then K */
+/* hotkey keys read left to right in the Arabic UI too: Ctrl, then K. Each key is the quick add's key cap */
 .combo {
   display: inline-flex;
   gap: 3px;
   direction: ltr;
 }
 
-.combo kbd {
+.key {
+  composes: cap from "./QuickAdd.module.css";
   min-inline-size: 20px;
-  padding: 1px 6px;
-  border: 1px solid var(--border-strong);
-  border-block-end-width: 2px;
-  border-radius: 5px;
-  background: var(--bg);
-  font: inherit;
-  font-size: 12px;
+  box-shadow: var(--kbd-shadow);
   text-align: center;
-  color: var(--text);
+}
+
+@media (forced-colors: active) {
+  .key {
+    border: 1px solid CanvasText;
+  }
 }
