@@ -146,7 +146,7 @@
   font-size: 13px;
 }
 
-.popup .preview > span {
+.popup .preview > span:not(.error) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

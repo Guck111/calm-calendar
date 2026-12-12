@@ -53,4 +53,18 @@ test.describe("the quick add window at its own size", () => {
     const box = await keys.boundingBox();
     expect((box?.y ?? Infinity) + (box?.height ?? 0)).toBeLessThanOrEqual(200);
   });
+
+  test("an error is shown whole, not cut to one line", async ({ page, t }) => {
+    await page.goto("/?window=quick");
+    const input = page.getByRole("textbox", { name: t.quick.label });
+    await expect(input).toBeFocused();
+    await page.evaluate(() => {
+      (window as unknown as { calmMock: { outage: string | null } }).calmMock.outage = "network";
+    });
+    await input.fill("tomorrow 7pm Gym");
+    await input.press("Enter");
+    const error = page.getByText(t.errors.network);
+    await expect(error).toBeVisible();
+    expect(await error.evaluate((el) => getComputedStyle(el).whiteSpace)).not.toBe("nowrap");
+  });
 });

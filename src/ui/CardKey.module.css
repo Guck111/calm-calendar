@@ -19,6 +19,11 @@
   cursor: default;
 }
 
+/* "Save": the wider main key */
+.wide {
+  padding-inline: 18px;
+}
+
 /* "Join": the taller main key */
 .join {
   gap: 8px;

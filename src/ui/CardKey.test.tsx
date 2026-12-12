@@ -4,16 +4,23 @@ import { describe, expect, it } from "vitest";
 import { CardKey } from "./CardKey";
 
 describe("CardKey", () => {
-  it("only Join is the taller key", () => {
+  it("only Save is the wider key and only Join the taller one", () => {
     render(
       <>
         <CardKey main>Edit</CardKey>
+        <CardKey main wide>
+          Save
+        </CardKey>
         <CardKey main join>
           Join
         </CardKey>
       </>,
     );
-    expect(screen.getByRole("button", { name: "Edit" }).className).not.toMatch(/join/);
-    expect(screen.getByRole("button", { name: "Join" }).className).toMatch(/join/);
+    const classes = (name: string) => screen.getByRole("button", { name }).className;
+    expect(classes("Edit")).not.toMatch(/wide|join/);
+    expect(classes("Save")).toMatch(/wide/);
+    expect(classes("Save")).not.toMatch(/join/);
+    expect(classes("Join")).toMatch(/join/);
+    expect(classes("Join")).not.toMatch(/wide/);
   });
 });

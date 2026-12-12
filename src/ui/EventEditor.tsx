@@ -921,7 +921,7 @@ const EventForm = () => {
                 {t.common.cancel}
               </Button>
             )}
-            <CardKey main type="submit" className={s.save} disabled={busy || uploading}>
+            <CardKey main wide type="submit" disabled={busy || uploading}>
               {busy ? t.common.saving : t.common.save}
             </CardKey>
           </div>

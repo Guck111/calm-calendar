@@ -360,10 +360,6 @@
   }
 }
 
-.save {
-  padding-inline: 18px;
-}
-
 .form {
   display: flex;
   flex-direction: column;
