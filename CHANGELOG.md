@@ -21,6 +21,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **The reminder window, the tray agenda and the quick add window in the new look, in every style**: all three are the widget's glass. The hard-to-miss alert wears the event's color, as the event card does: Join glows in it, Snooze and Dismiss are quiet buttons, the title is larger. The tray agenda has the widget's event rows with their colored bars. The quick add window has the side panel's line with its sparkle and example, only larger, and its preview reads like the date line of the event card.
 - **Usage statistics count the look**: once a day the app tells which style, palette and theme are chosen, whether the quiet sounds are on and whether the desktop widget is full or compact. A change of style says which style it replaced, and the card about Calm says that it was shown and whether it was opened or closed. Nothing else is added. The privacy policy lists these too.
 
+### Fixed
+
+- **A reminder that pops up while the screen is locked fits its window**: it no longer keeps an empty band at the bottom, and its buttons answer the first click once you are back.
+
 ## 0.19.2 — 2026-12-09
 
 ### New

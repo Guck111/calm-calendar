@@ -72,22 +72,25 @@ export const AlertWindow = () => {
     };
   }, [load]);
 
-  // window height follows content, like the widget
+  // window height follows content, like the widget. Fitted right away too: a window that opens while
+  // the page is not drawn (a locked screen) gets no observer call until something draws it
+  const shown = items.length > 0;
   useLayoutEffect(() => {
     const card = cardRef.current;
-    if (!card || !inTauri) return;
+    if (!card || !inTauri || !shown) return;
     let cancelled = false;
     const resize = async () => {
       const { getCurrentWindow, LogicalSize } = await import("@tauri-apps/api/window");
       if (!cancelled) await getCurrentWindow().setSize(new LogicalSize(WIDTH, Math.ceil(card.offsetHeight)));
     };
+    void resize();
     const observer = new ResizeObserver(() => void resize());
     observer.observe(card);
     return () => {
       cancelled = true;
       observer.disconnect();
     };
-  }, []);
+  }, [shown]);
 
   const drop = (key: string) => setItems((list) => list.filter((a) => a.key !== key));
   const dismiss = (key: string) => (inTauri ? void invoke("dismiss_alert", { key }) : drop(key));
