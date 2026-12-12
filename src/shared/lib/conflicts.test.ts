@@ -42,4 +42,18 @@ describe("overlaps between accounts", () => {
     const found = findConflicts([ev("trip", "me", 8, 18), ev("a", "work", 9, 10), ev("b", "work", 15, 16)]);
     expect(keys(found).trip).toEqual(["a", "b"]);
   });
+
+  it("a meeting I declined is not counted, one I haven't answered or answered maybe is", () => {
+    const invite = (responseStatus?: "declined" | "tentative") => ({
+      organizerSelf: false,
+      attendees: [{ email: "boss@work.com" }, { email: "me@work.com", self: true, responseStatus }],
+    });
+    const found = findConflicts([
+      ev("gym", "me", 9, 12),
+      ev("declined", "work", 9, 10, invite("declined")),
+      ev("maybe", "work", 10, 11, invite("tentative")),
+      ev("unanswered", "work", 11, 12, invite()),
+    ]);
+    expect(keys(found)).toEqual({ gym: ["maybe", "unanswered"], maybe: ["gym"], unanswered: ["gym"] });
+  });
 });
