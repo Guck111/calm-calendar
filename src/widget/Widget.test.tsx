@@ -32,7 +32,11 @@ const mocks = vi.hoisted(() => ({
   openExternal: vi.fn(async (_url: string) => {}),
   saveEvent: vi.fn(async (_draft: object) => {}),
   setSize: vi.fn(async (_size: unknown) => {}),
+  setPosition: vi.fn(async (_position: unknown) => {}),
   startDragging: vi.fn(async () => {}),
+  /** the window's place in physical pixels and the work area of its screen */
+  frame: { x: 40, y: 40, height: 400, scale: 1 },
+  monitor: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1000 } } as object | null,
 }));
 const track = vi.hoisted(() => vi.fn());
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
@@ -51,11 +55,25 @@ vi.mock("../shared/api/bus", async (real) => ({
 vi.mock("../shared/api/open", () => ({ openExternal: mocks.openExternal }));
 vi.mock("../shared/api/calendar", async (real) => ({ ...(await real<object>()), saveEvent: mocks.saveEvent }));
 vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({ setSize: mocks.setSize, startDragging: mocks.startDragging }),
+  getCurrentWindow: () => ({
+    setSize: mocks.setSize,
+    setPosition: mocks.setPosition,
+    startDragging: mocks.startDragging,
+    outerPosition: async () => ({ x: mocks.frame.x, y: mocks.frame.y }),
+    outerSize: async () => ({ width: 300 * mocks.frame.scale, height: mocks.frame.height }),
+    scaleFactor: async () => mocks.frame.scale,
+  }),
+  currentMonitor: async () => (mocks.monitor ? { workArea: mocks.monitor } : null),
   LogicalSize: class {
     constructor(
       public width: number,
       public height: number,
+    ) {}
+  },
+  PhysicalPosition: class {
+    constructor(
+      public x: number,
+      public y: number,
     ) {}
   },
 }));
@@ -69,6 +87,8 @@ beforeEach(() => {
   setLang("en");
   localStorage.clear();
   mocks.tauri = false;
+  mocks.frame = { x: 40, y: 40, height: 400, scale: 1 };
+  mocks.monitor = { position: { x: 0, y: 0 }, size: { width: 1920, height: 1000 } };
 });
 afterEach(() => {
   cleanup();
@@ -169,6 +189,7 @@ describe("the month", () => {
     await show({ month: [timed("a", "Gym", new Date(2026, 10, 20, 18), new Date(2026, 10, 20, 19))] });
     expect(screen.getByText("November 2026")).toBeTruthy();
     expect(days()).toHaveLength(42);
+    expect([...document.querySelectorAll("[class*=weekday]")].map((x) => x.textContent).join("")).toMatch(/^[SMTWF]{7}$/);
     expect(dayOf(11).className).toContain("today");
     expect(dayOf(12).className).not.toContain("today");
     expect(dayOf(20).querySelector("[class*=dot]")).not.toBeNull();
@@ -468,10 +489,127 @@ describe("the widget window", () => {
     changed();
     await flush();
     expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: 413 }));
+    expect(mocks.setPosition).not.toHaveBeenCalled();
     cleanup();
     expect(disconnect).toHaveBeenCalled();
     delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
     vi.unstubAllGlobals();
+  });
+
+  describe("the window grows away from the screen edge it sits at", () => {
+    const resizeTo = async (height: number, { closedAtOnce = false } = {}) => {
+      mocks.tauri = true;
+      let changed = () => {};
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            changed = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => height });
+      await show();
+      changed();
+      if (closedAtOnce) cleanup();
+      await flush();
+      delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+      vi.unstubAllGlobals();
+    };
+
+    it("at the bottom it keeps its bottom edge, in physical pixels of a scaled screen", async () => {
+      mocks.frame = { x: 40, y: 1200, height: 300, scale: 1.5 };
+      mocks.monitor = { position: { x: 0, y: 0 }, size: { width: 2880, height: 1560 } };
+      await resizeTo(412.2);
+      expect(mocks.setPosition).toHaveBeenCalledWith(expect.objectContaining({ x: 40, y: 880 }));
+      expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: 413 }));
+    });
+
+    it("a widget closed before the window answers is left as it is", async () => {
+      mocks.frame = { x: 40, y: 900, height: 300, scale: 1 };
+      await resizeTo(412, { closedAtOnce: true });
+      expect(mocks.setPosition).not.toHaveBeenCalled();
+      expect(mocks.setSize).not.toHaveBeenCalled();
+    });
+
+    it("a window that refuses to move still takes the new height", async () => {
+      mocks.frame = { x: 40, y: 900, height: 300, scale: 1 };
+      mocks.setPosition.mockRejectedValueOnce(new Error("not allowed"));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await resizeTo(412);
+      expect(warn).toHaveBeenCalledWith("widget: the window refused to move", expect.any(Error));
+      warn.mockRestore();
+      expect(mocks.setPosition).toHaveBeenCalled();
+      expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: 412 }));
+    });
+
+    it("changes follow one another: the next waits until the window has taken the previous one", async () => {
+      mocks.tauri = true;
+      const observers: (() => void)[] = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            observers.push(callback);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      let height = 420;
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => height });
+      let taken = () => {};
+      mocks.setSize.mockImplementationOnce(() => new Promise<void>((resolve) => (taken = resolve)));
+      mocks.frame = { x: 40, y: 700, height: 300, scale: 1 };
+      await show();
+      observers.at(-1)!();
+      await flush();
+      height = 480;
+      observers.at(-1)!();
+      await flush();
+      expect(mocks.setSize).toHaveBeenCalledTimes(1);
+      taken();
+      await flush();
+      expect(mocks.setSize).toHaveBeenLastCalledWith(expect.objectContaining({ height: 480 }));
+      delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+      vi.unstubAllGlobals();
+    });
+
+    it("a change the window refused does not stop the next one", async () => {
+      mocks.tauri = true;
+      const observers: (() => void)[] = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            observers.push(callback);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      mocks.setSize.mockRejectedValueOnce(new Error("refused"));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await show();
+      observers.at(-1)!();
+      await flush();
+      observers.at(-1)!();
+      await flush();
+      expect(mocks.setSize).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledWith("widget: the window refused the new height", expect.any(Error));
+      warn.mockRestore();
+      vi.unstubAllGlobals();
+    });
+
+    it("on a screen the window manager does not know it only takes the height", async () => {
+      mocks.frame = { x: 40, y: 900, height: 300, scale: 1 };
+      mocks.monitor = null;
+      await resizeTo(412);
+      expect(mocks.setPosition).not.toHaveBeenCalled();
+      expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: 412 }));
+    });
   });
 
   it("a month already paged away isn't reset by a refresh", async () => {
@@ -583,5 +721,130 @@ describe("tasks in the widget", () => {
   it("no tasks due, no task list", async () => {
     await show({ status: withTasks, tasks: [task("Tomorrow's", "2026-11-12")] });
     expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
+  });
+});
+
+describe("the compact view", () => {
+  const COMPACT_KEY = "calm.widgetCompact";
+  const corner = (name: "Collapse" | "Expand") => screen.getByRole("button", { name });
+  const call = timed("m", "Standup", new Date(2026, 10, 11, 12, 10), new Date(2026, 10, 11, 12, 30), {
+    meeting: { provider: "Google Meet", url: "https://meet.google.com/x" } as CalendarEvent["meeting"],
+  });
+  const due = [task("Overdue", "2026-11-02"), task("Call the bank", "2026-11-11"), task("Tomorrow's", "2026-11-12")];
+
+  it("the corner button collapses the widget to the clock, the short date and the next meeting", async () => {
+    await show({ status: withTasks, upcoming: [call], tasks: due });
+    expect(corner("Collapse").title).toBe("Collapse");
+    expect(corner("Collapse").parentElement!.className).not.toMatch(/compact/);
+    fireEvent.click(corner("Collapse"));
+    expect(corner("Expand").parentElement!.className).toMatch(/compact/);
+    expect(screen.getByRole("button", { name: /12:00/ })).toBeTruthy();
+    expect(screen.getByText("Wed, November 11")).toBeTruthy();
+    expect(screen.queryByText("Wednesday, November 11")).toBeNull();
+    expect((document.querySelector("[class*=countdownLine]") as HTMLElement).textContent).toBe("Standup in 10 min");
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+    expect(mocks.openExternal).toHaveBeenCalledWith("https://meet.google.com/x");
+    expect(screen.queryByRole("button", { name: "Next month" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Join with Google Meet" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Quick add an event" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign in to Google in the calendar window" })).toBeNull();
+  });
+
+  it("a load error offers to retry", async () => {
+    const { loads } = await show({ upcoming: new Error("offline") });
+    fireEvent.click(corner("Collapse"));
+    const before = loads.upcoming.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Couldn't load events. Retry" }));
+    await flush();
+    expect(loads.upcoming.mock.calls.length).toBe(before + 1);
+  });
+
+  it("the window keeps watching the card it shows after switching views", async () => {
+    mocks.tauri = true;
+    const watched: Element[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(el: Element) {
+          watched.push(el);
+        }
+        disconnect() {}
+      },
+    );
+    await show();
+    fireEvent.click(corner("Collapse"));
+    await flush();
+    expect(watched.at(-1)).toBe(corner("Expand").parentElement);
+    fireEvent.click(corner("Expand"));
+    await flush();
+    expect(watched.at(-1)).toBe(corner("Collapse").parentElement);
+    vi.unstubAllGlobals();
+  });
+
+  it("offline: says since when; online: says nothing", async () => {
+    await show({ offlineSince: new Date(2026, 10, 11, 11).getTime() });
+    fireEvent.click(corner("Collapse"));
+    expect(document.querySelector("[class*=offline]")?.textContent).toMatch(/^Offline/);
+    cleanup();
+    await show();
+    expect(document.querySelector("[class*=offline]")).toBeNull();
+  });
+
+  it("counts today's and overdue tasks; the count expands the widget", async () => {
+    await show({ status: withTasks, tasks: due });
+    fireEvent.click(corner("Collapse"));
+    fireEvent.click(screen.getByRole("button", { name: "2 tasks for today" }));
+    expect(screen.getByRole("list", { name: "Tasks" })).toBeTruthy();
+    expect(corner("Collapse")).toBeTruthy();
+  });
+
+  it("no tasks due: no count", async () => {
+    await show({ status: withTasks, tasks: [task("Tomorrow's", "2026-11-12")] });
+    fireEvent.click(corner("Collapse"));
+    expect(screen.queryByRole("button", { name: /for today/ })).toBeNull();
+  });
+
+  it("not signed in: the hint stays", async () => {
+    await show({ status: { clientSource: "build", accounts: [] } });
+    fireEvent.click(corner("Collapse"));
+    expect(screen.getByRole("button", { name: "Sign in to Google in the calendar window" })).toBeTruthy();
+  });
+
+  it("the choice is remembered for the next start, both ways", async () => {
+    await show();
+    fireEvent.click(corner("Collapse"));
+    expect(JSON.parse(localStorage.getItem(COMPACT_KEY)!)).toBe(true);
+    cleanup();
+    await show();
+    expect(screen.queryByRole("button", { name: "Next month" })).toBeNull();
+    fireEvent.click(corner("Expand"));
+    expect(corner("Collapse").title).toBe("Collapse");
+    expect(JSON.parse(localStorage.getItem(COMPACT_KEY)!)).toBe(false);
+    cleanup();
+    await show();
+    expect(screen.getByRole("button", { name: "Next month" })).toBeTruthy();
+  });
+
+  it("a stored value that is not a choice opens the full widget", async () => {
+    localStorage.setItem(COMPACT_KEY, '"yes"');
+    await show();
+    expect(screen.getByRole("button", { name: "Next month" })).toBeTruthy();
+  });
+
+  it("the corner button does not drag the window", async () => {
+    mocks.tauri = true;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    await show();
+    fireEvent.mouseDown(corner("Collapse"), { button: 0 });
+    await flush();
+    expect(mocks.startDragging).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });

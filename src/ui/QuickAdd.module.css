@@ -132,11 +132,13 @@
   font-size: 13px;
 }
 
-/* in the widget — its own colors, without the main window tokens */
+/* in the widget — its own colors, without the main window tokens; the size and fill are the style's knobs */
 .widget .input {
-  height: 30px;
-  border-color: color-mix(in srgb, currentColor 20%, transparent);
-  background: color-mix(in srgb, currentColor 6%, transparent);
+  height: var(--widget-field-height);
+  border-radius: var(--widget-field-radius);
+  border-color: var(--widget-field-border);
+  background: var(--widget-field-bg);
+  font-size: var(--widget-text-size);
   color: inherit;
 }
 

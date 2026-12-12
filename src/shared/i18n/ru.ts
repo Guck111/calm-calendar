@@ -399,6 +399,9 @@ export const ru = {
     signInHint: "Войдите в Google в окне календаря",
     loadFailed: "Не удалось загрузить события. Повторить",
     noUpcoming: "Ближайших событий нет",
+    collapse: "Свернуть",
+    expand: "Развернуть",
+    tasksToday: (n: number) => `${n} ${ruPlural(n, ["задача", "задачи", "задач"])} на сегодня`,
   },
   sync: {
     updated: (when: string) => `Обновлено ${when}`,

@@ -205,3 +205,17 @@ export const SpeakerOff = ({ size = 16 }: P) => (
     <path d="m10.7 6 3.3 4M14 6l-3.3 4" />
   </svg>
 );
+
+/** the widget to its compact view: arrows pointing in */
+export const Shrink = ({ size = 16 }: P) => (
+  <svg {...base(size)}>
+    <path d="M2.7 9.3h4v4M13.3 6.7h-4v-4M9.3 6.7 14 2M2 14l4.7-4.7" />
+  </svg>
+);
+
+/** the widget to its full view: arrows pointing out */
+export const Grow = ({ size = 16 }: P) => (
+  <svg {...base(size)}>
+    <path d="M9.3 2.7h4v4M6.7 13.3h-4v-4M13.3 2.7 8.7 7.3M2.7 13.3l4.6-4.6" />
+  </svg>
+);

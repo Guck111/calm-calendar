@@ -297,4 +297,56 @@ test.describe("nothing important is cut off", () => {
     const line = await page.locator('[class*="countdownLine"]').boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(line!.x + line!.width + 0.5);
   });
+
+  test("the widget puts Join under the countdown, in the full and the compact view", async ({ page, t }) => {
+    await page.setViewportSize({ width: 300, height: 600 });
+    await page.goto("/?window=widget");
+    const line = page.locator('[class*="countdownLine"]');
+    const join = page.getByRole("button", { name: t.meeting.join, exact: true });
+    const joinUnderLine = async (view: string) => {
+      await expect(join, view).toBeVisible();
+      const [lineBox, joinBox] = [(await line.boundingBox())!, (await join.boundingBox())!];
+      expect(joinBox.y, view).toBeGreaterThanOrEqual(lineBox.y + lineBox.height);
+      expect(lineBox.width, view).toBeGreaterThan(200);
+    };
+    await joinUnderLine("full");
+    await page.getByRole("button", { name: t.widget.collapse }).click();
+    await joinUnderLine("compact");
+    const corner = (await page.getByRole("button", { name: t.widget.expand }).boundingBox())!;
+    const date = (await page.locator('[class*="shortDate"]').boundingBox())!;
+    expect(date.x + date.width).toBeLessThanOrEqual(corner.x);
+  });
+});
+
+const shortDateClearOfCorner = async (page: Page, t: typeof en) => {
+  await page.setViewportSize({ width: 300, height: 600 });
+  await page.goto("/?window=widget");
+  await page.getByRole("button", { name: t.widget.collapse }).click();
+  const corner = (await page.getByRole("button", { name: t.widget.expand }).boundingBox())!;
+  const date = (await page.locator('[class*="shortDate"]').boundingBox())!;
+  const card = (await page.locator('[class*="card"]').first().boundingBox())!;
+  const apart =
+    date.x >= corner.x + corner.width || date.x + date.width <= corner.x || date.y >= corner.y + corner.height || date.y + date.height <= corner.y;
+  expect(apart, "the date is clear of the corner button").toBe(true);
+  expect(date.x).toBeGreaterThanOrEqual(card.x);
+  expect(date.x + date.width).toBeLessThanOrEqual(card.x + card.width);
+};
+
+test.describe("the compact widget at 12:58 on 30 September, the longest clock and date", () => {
+  test.use({ now: { year: 2026, month: 8, day: 30, hour: 12, minute: 58 } });
+
+  test.describe("in English with a 12-hour clock", () => {
+    test.use({ locale: "en-US" });
+    test("keeps the date clear of the corner button", async ({ page, t }) => shortDateClearOfCorner(page, t));
+  });
+
+  test.describe("in Spanish", () => {
+    test.use({ lang: "es", locale: "es-ES" });
+    test("keeps the date clear of the corner button", async ({ page, t }) => shortDateClearOfCorner(page, t));
+  });
+
+  test.describe("in Arabic, right to left", () => {
+    test.use({ lang: "ar", locale: "ar-EG" });
+    test("keeps the date clear of the corner button", async ({ page, t }) => shortDateClearOfCorner(page, t));
+  });
 });
