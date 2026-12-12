@@ -92,7 +92,7 @@ export const freeIntro = (now = new Date(), zone = localTimeZone()): string => t
 
 /** "09:00–11:00 and 15:00–18:00" */
 export const freeTimes = (slots: Slot[]): string =>
-  new Intl.ListFormat(locale, { type: "conjunction" }).format(slots.map((s) => `${formatTime(s.start)}–${formatTime(s.end)}`));
+  new Intl.ListFormat(locale).format(slots.map((s) => `${formatTime(s.start)}–${formatTime(s.end)}`));
 
 /** the intro and a line per day: "Mon, November 9: 09:00–11:00 and 15:00–18:00" */
 export const formatFreeSlots = (days: FreeDay[], now = new Date(), zone = localTimeZone()): string => {
