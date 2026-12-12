@@ -50,13 +50,11 @@ export const event = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
   ...over,
 });
 
-/** Fields of a meeting someone else organizes, with our answer to it */
 export const invited = (responseStatus?: Attendee["responseStatus"]): Partial<CalendarEvent> => ({
   organizerSelf: false,
   attendees: [{ email: "boss@example.com" }, { email: ME, self: true, responseStatus }],
 });
 
-/** Titles drawn struck through */
 export const struckOut = (container: HTMLElement) => [...container.querySelectorAll("s")].map((el) => el.textContent);
 
 export type AppSetup = {

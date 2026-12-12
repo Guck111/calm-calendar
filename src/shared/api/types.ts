@@ -40,6 +40,7 @@ export type MeetingCopy = {
   recurringEventId?: string;
   readOnly?: true;
   own?: true;
+  going?: true;
   notifiesGuests?: true;
 };
 

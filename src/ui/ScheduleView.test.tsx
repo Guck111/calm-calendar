@@ -198,6 +198,7 @@ describe("schedule edges", () => {
       event({ key: "d", id: "d", title: "Declined", ...invited("declined") }),
       event({ key: "m", id: "m", title: "Maybe", ...invited("tentative") }),
       event({ key: "u", id: "u", title: "Unanswered", ...invited() }),
+      event({ key: "w", id: "w", title: "Going from work", ...invited("declined"), alsoIn: [{ calendarId: WORK_CAL, id: "w", own: true, going: true }] }),
     ]);
     expect(struckOut(container)).toEqual(["Declined"]);
   });
