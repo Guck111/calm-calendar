@@ -6,7 +6,8 @@
   justify-content: center;
   align-items: flex-start;
   padding: 12vh 24px 24px;
-  background: rgba(0, 0, 0, 0.28);
+  background: var(--backdrop-bg);
+  backdrop-filter: var(--backdrop-blur);
 }
 
 .dialog {
@@ -15,20 +16,37 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  border-radius: var(--card-radius);
+  font-weight: var(--text-weight);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-blur);
+  box-shadow: var(--sheet-shadow);
+  animation: rise var(--card-rise);
 }
 
+/* the input is the event form's field, inset in the glass */
 .input {
-  padding: 14px 16px;
+  flex: none;
+  height: 44px;
+  margin: 10px 10px 0;
+  padding-inline: 14px;
   border: 0;
-  border-block-end: 1px solid var(--border);
-  background: transparent;
+  border-radius: var(--field-radius);
+  background: var(--field-bg);
+  box-shadow: var(--field-ring);
   color: var(--text);
   font: inherit;
   font-size: 15px;
   outline: none;
+}
+
+.input:focus {
+  outline: none;
+  box-shadow: var(--field-focus-ring);
+}
+
+.input::placeholder {
+  color: var(--text-3);
 }
 
 /* selected event: the first commands apply to it */
@@ -36,7 +54,7 @@
   margin: 0;
   padding: 8px 16px 0;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--strong-weight);
   color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -50,9 +68,10 @@
   list-style: none;
 }
 
+/* a command is a task row; the chosen one has the row's hover fill and a ring in the accent */
 .item {
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--row-radius);
   color: var(--text);
   cursor: pointer;
   overflow: hidden;
@@ -61,10 +80,38 @@
 }
 
 .active {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: var(--option-active-bg);
+  box-shadow: var(--option-active-ring);
+  color: var(--hover-fg);
 }
 
 .empty {
-  padding: 8px 10px;
+  padding: 14px 10px;
   color: var(--text-3);
+  font-size: var(--state-size);
+  text-align: center;
+}
+
+@media (forced-colors: active) {
+  .input {
+    border: 1px solid CanvasText;
+  }
+
+  .active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
+  }
 }

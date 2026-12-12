@@ -48,10 +48,12 @@
   overflow-y: auto;
   z-index: 15;
   padding: 6px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  border-radius: var(--card-radius);
+  font-weight: var(--text-weight);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-blur);
+  border: 1px solid var(--sheet-edge);
+  box-shadow: var(--sheet-shadow);
 }
 
 .item {
@@ -61,7 +63,7 @@
   gap: 10px;
   padding: 7px 8px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--row-radius);
   background: transparent;
   text-align: start;
   font-size: 13px;
@@ -69,7 +71,8 @@
 
 .item:hover,
 .item:focus-visible {
-  background: var(--surface-2);
+  background: var(--row-hover);
+  color: var(--hover-fg);
 }
 
 .when {
@@ -90,9 +93,10 @@
 }
 
 .empty {
-  padding: 10px;
+  padding: 12px 10px;
   color: var(--text-3);
-  font-size: 13px;
+  font-size: var(--state-size);
+  text-align: center;
 }
 
 /* narrow panel: the field is a magnifier icon, expands when focused (Ctrl+F, /, click) */

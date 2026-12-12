@@ -11,9 +11,12 @@
   align-items: stretch;
   gap: 14px;
   padding: 32px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  border-radius: max(var(--card-radius), 16px);
+  font-weight: var(--text-weight);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-blur);
+  border: 1px solid var(--sheet-edge);
+  box-shadow: var(--auth-card-shadow);
 }
 
 .logo {
@@ -24,14 +27,17 @@
 
 .title {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 22px;
-  font-weight: 600;
+  font-weight: var(--card-title-weight);
+  letter-spacing: var(--card-title-tracking);
   text-align: center;
 }
 
 .text {
   margin: 0;
   color: var(--text-2);
+  font-size: var(--state-size);
   text-align: center;
 }
 
@@ -40,18 +46,39 @@
   flex-direction: column;
   gap: 6px;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--field-label-size);
+  letter-spacing: var(--field-label-tracking);
 }
 
 .field input,
 .field textarea {
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
+  padding: 8px var(--form-field-pad);
+  border: 0;
+  border-radius: min(var(--field-radius), 12px);
+  background: var(--field-bg);
+  box-shadow: var(--field-ring);
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 12.5px;
+  letter-spacing: normal;
   resize: vertical;
+}
+
+.field input:focus,
+.field textarea:focus {
+  outline: none;
+  box-shadow: var(--field-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .field input,
+  .field textarea {
+    border: 1px solid CanvasText;
+  }
+
+  .field input:focus,
+  .field textarea:focus {
+    outline: 2px solid Highlight;
+  }
 }
 
 .actions {
@@ -67,9 +94,10 @@
 .error {
   margin: 0;
   padding: 8px 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--field-radius);
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
+  font-size: var(--state-size);
 }
 
 .hint {

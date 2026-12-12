@@ -383,6 +383,19 @@
   --toast-undo-weight: 600;
   --toast-hover-bg: color-mix(in srgb, var(--surface) 16%, transparent);
   --toast-focus: var(--surface);
+  /* sheets that belong to no event: settings, Ctrl+K, search results, popups, corner cards, sign-in */
+  --sheet-shadow: var(--shadow);
+  --sheet-edge: var(--border);
+  --auth-card-shadow: none;
+  --pane-title-weight: 700;
+  --option-active-bg: color-mix(in srgb, var(--accent) 14%, transparent);
+  --option-active-ring: none;
+  --switch-bg: var(--border-strong);
+  --switch-shadow: none;
+  --switch-on-bg: var(--accent);
+  --switch-on-shadow: none;
+  --state-size: 13px;
+  --kbd-shadow: inset 0 0 0 1px var(--border-strong), inset 0 -1px 0 var(--border-strong);
 
   --amb: calc(0.55 + 0.45 * var(--dark));
   --ambient-1: color-mix(in srgb, var(--accent) calc(var(--amb) * 10%), transparent);

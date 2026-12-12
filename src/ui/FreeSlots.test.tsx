@@ -13,6 +13,13 @@ import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, appScope, event, renderIn } from "./app-scope.test-utils";
 import { FreeSlotsButton } from "./FreeSlots";
 
+vi.hoisted(() => {
+  window.ResizeObserver ??= class {
+    observe() {}
+    disconnect() {}
+  } as never;
+});
+
 const mocks = vi.hoisted(() => ({ copyText: vi.fn(async (_text: string) => true) }));
 vi.mock("../shared/lib/clipboard", () => ({ copyText: mocks.copyText }));
 
@@ -238,5 +245,44 @@ describe("saved choices", () => {
     await show();
     open();
     expect(times()).toEqual(["09:00", "18:00"]);
+  });
+});
+
+describe("the free time popup", () => {
+  const dialog = () => screen.getByRole("dialog", { name: "Free time" });
+
+  const placeButton = (x: number, y: number) => {
+    const button = screen.getByRole("button", { name: "Free time" });
+    button.getBoundingClientRect = () => ({ x, y, width: 34, height: 34, top: y, left: x, right: x + 34, bottom: y + 34, toJSON: () => ({}) });
+  };
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(440);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(500);
+    Object.assign(window, { innerWidth: 1280, innerHeight: 800 });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("hangs under its button over a calendar that is not dimmed", async () => {
+    await show();
+    placeButton(900, 16);
+    open();
+    expect([dialog().style.left, dialog().style.top]).toEqual(["494px", "58px"]);
+    expect(dialog().parentElement?.dataset.beside).toBe("");
+  });
+
+  it("stays in the middle over a dimmed calendar when there is no room under the button", async () => {
+    await show();
+    placeButton(900, 400);
+    open();
+    expect(dialog().style.top).toBe("");
+    expect(dialog().parentElement?.dataset.beside).toBeUndefined();
+  });
+
+  it("opened from Ctrl+K hangs under its button too", async () => {
+    const scope = await show();
+    placeButton(900, 16);
+    await act(() => allSettled(freeSlotsRequested, { scope }));
+    expect(dialog().style.top).toBe("58px");
   });
 });

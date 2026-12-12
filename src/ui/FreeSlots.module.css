@@ -31,13 +31,15 @@
   cursor: pointer;
 }
 
+/* the text to copy is a field of the event form */
 .preview {
   width: 100%;
   resize: vertical;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
+  padding: 10px var(--form-field-pad);
+  border: 0;
+  border-radius: min(var(--field-radius), 12px);
+  background: var(--field-bg);
+  box-shadow: var(--field-ring);
   color: var(--text);
   font: inherit;
   font-size: 13px;
@@ -53,14 +55,26 @@
 .empty {
   margin: 0;
   padding: 12px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--text-2);
+  color: var(--text-3);
+  font-size: var(--state-size);
   line-height: 1.45;
+  text-align: center;
 }
 
 .empty b {
   display: block;
   margin-bottom: 2px;
-  color: var(--text);
+  color: var(--text-2);
+  font-weight: var(--strong-weight);
+}
+
+.preview:focus {
+  outline: none;
+  box-shadow: var(--field-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .preview {
+    border: 1px solid CanvasText;
+  }
 }

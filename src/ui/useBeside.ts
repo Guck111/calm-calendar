@@ -1,6 +1,6 @@
 // Keeps the event card next to the block of its event while the card, the window or the block change size.
-import { useLayoutEffect, useRef, useState } from "react";
-import { placeBeside, type Place } from "../shared/lib/beside";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { placeBeside, placeUnder, type Place } from "../shared/lib/beside";
 
 const onScreen = (el: HTMLElement) => {
   const r = el.getBoundingClientRect();
@@ -49,4 +49,37 @@ export const useBeside = (eventKey: string | null) => {
   }, [block]);
 
   return { card, place: block ? place : null };
+};
+
+/** Keeps a popup under the toolbar button that opens it; null: the button is not on screen or there is no room */
+export const useUnder = (button: RefObject<HTMLElement | null>) => {
+  const popup = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+
+  useLayoutEffect(() => {
+    const anchor = button.current;
+    const node = popup.current;
+    if (!anchor || !node) return;
+    const update = () =>
+      setPlace(
+        onScreen(anchor)
+          ? placeUnder(
+              anchor.getBoundingClientRect(),
+              { width: node.offsetWidth, height: node.offsetHeight },
+              { width: window.innerWidth, height: window.innerHeight },
+              document.documentElement.dir === "rtl",
+            )
+          : null,
+      );
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [button]);
+
+  return { popup, place };
 };
