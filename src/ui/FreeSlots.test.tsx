@@ -12,6 +12,7 @@ import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, appScope, event, renderIn } from "./app-scope.test-utils";
 import { FreeSlotsButton } from "./FreeSlots";
+import popupCss from "./Popup.module.css";
 
 vi.hoisted(() => {
   window.ResizeObserver ??= class {
@@ -268,7 +269,7 @@ describe("the free time popup", () => {
     placeButton(900, 16);
     open();
     expect([dialog().style.left, dialog().style.top]).toEqual(["494px", "58px"]);
-    expect(dialog().parentElement?.dataset.beside).toBe("");
+    expect([dialog().classList.contains(popupCss.beside), dialog().parentElement?.classList.contains(popupCss.clear)]).toEqual([true, true]);
   });
 
   it("stays in the middle over a dimmed calendar when there is no room under the button", async () => {
@@ -276,7 +277,7 @@ describe("the free time popup", () => {
     placeButton(900, 400);
     open();
     expect(dialog().style.top).toBe("");
-    expect(dialog().parentElement?.dataset.beside).toBeUndefined();
+    expect([dialog().classList.contains(popupCss.beside), dialog().parentElement?.classList.contains(popupCss.clear)]).toEqual([false, false]);
   });
 
   it("opened from Ctrl+K hangs under its button too", async () => {

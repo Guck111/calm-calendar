@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The event card stands next to the block it was opened from and follows it when sizes change
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { placeBeside } from "../shared/lib/beside";
-import { useBeside } from "./useBeside";
+import { placeBeside, placeUnder } from "../shared/lib/beside";
+import { useBeside, useUnder } from "./useBeside";
 
 const CARD = { width: 320, height: 240 };
 const VIEWPORT = { width: 1200, height: 800 };
@@ -155,6 +156,78 @@ describe("the card beside its event", () => {
     block("a", { x: 200, y: 300 });
     const removed = vi.spyOn(window, "removeEventListener");
     render(<Card eventKey="a" />);
+    cleanup();
+    expect(observers[0].disconnected).toBe(true);
+    expect(removed).toHaveBeenCalledWith("resize", expect.any(Function));
+  });
+});
+
+const Popup = ({ withButton = true }: { withButton?: boolean }) => {
+  const button = useRef<HTMLButtonElement>(null);
+  const { popup, place } = useUnder(button);
+  return (
+    <>
+      {withButton && <button ref={button} data-testid="button" />}
+      <div ref={popup} data-testid="card" data-place={place ? `${place.left},${place.top}` : "none"} />
+    </>
+  );
+};
+
+/** where the popup should hang under this button */
+const under = (rect: Rect, rtl = false) => {
+  const { x, y, width = 100, height = 40 } = rect;
+  const place = placeUnder({ x, y, width, height }, CARD, VIEWPORT, rtl)!;
+  return `${place.left},${place.top}`;
+};
+
+describe("the popup under its toolbar button", () => {
+  const button = (rect: Rect) => setRect(screen.getByTestId("button"), rect);
+
+  it("stands nowhere in particular without a button", () => {
+    expect(() => render(<Popup withButton={false} />)).not.toThrow();
+    expect(placed()).toBe("none");
+  });
+
+  it("hangs under the button, on the other side in right-to-left languages", () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      return this.dataset.testid === "button"
+        ? ({ x: 900, y: 16, width: 34, height: 34, left: 900, top: 16, right: 934, bottom: 50, toJSON: () => ({}) } as DOMRect)
+        : original.call(this);
+    };
+    try {
+      render(<Popup />);
+      expect(placed()).toBe(under({ x: 900, y: 16, width: 34, height: 34 }));
+      cleanup();
+      document.documentElement.dir = "rtl";
+      render(<Popup />);
+      expect(placed()).toBe(under({ x: 900, y: 16, width: 34, height: 34 }, true));
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = original;
+    }
+  });
+
+  it("follows the button when the popup or the window change size, and lets go when it is hidden", () => {
+    render(<Popup />);
+    const [observer] = observers;
+    expect(observer.observed).toEqual([screen.getByTestId("card")]);
+
+    button({ x: 700, y: 16, width: 34, height: 34 });
+    act(() => observer.update());
+    expect(placed()).toBe(under({ x: 700, y: 16, width: 34, height: 34 }));
+
+    button({ x: 500, y: 16, width: 34, height: 34 });
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(placed()).toBe(under({ x: 500, y: 16, width: 34, height: 34 }));
+
+    button({ x: 500, y: 16, width: 0, height: 34 });
+    act(() => observer.update());
+    expect(placed()).toBe("none");
+  });
+
+  it("stops following once the popup closes", () => {
+    const removed = vi.spyOn(window, "removeEventListener");
+    render(<Popup />);
     cleanup();
     expect(observers[0].disconnected).toBe(true);
     expect(removed).toHaveBeenCalledWith("resize", expect.any(Function));

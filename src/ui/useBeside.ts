@@ -79,6 +79,7 @@ export const useUnder = (button: RefObject<HTMLElement | null>) => {
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
+    // Stryker disable next-line ArrayDeclaration: a ref object never changes, so the effect runs once either way
   }, [button]);
 
   return { popup, place };

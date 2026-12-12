@@ -53,7 +53,6 @@ const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: Ref
   return (
     <div
       className={cx(p.backdrop, !!place && p.clear)}
-      data-beside={place ? "" : undefined}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div

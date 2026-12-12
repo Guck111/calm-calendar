@@ -64,6 +64,7 @@ describe("a popup under the toolbar button that opened it", () => {
 
   it("keeps to the middle of the window when there is no room under the button", () => {
     expect(placeUnder(button(900, 400), popup, viewport)).toBeNull();
+    expect(placeUnder(button(900, 260), popup, viewport)).toBeNull();
     expect(placeUnder(button(900), { width: 1300, height: 300 }, viewport)).toBeNull();
   });
 });
