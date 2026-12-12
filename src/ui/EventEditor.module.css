@@ -5,11 +5,15 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.28);
+  background: var(--backdrop-bg);
+  backdrop-filter: var(--backdrop-blur);
   animation: fade 0.12s ease-out;
 }
 
+/* the card and the form: a sheet lit by the event's color --c (a strip on top, its light spilling in, the accent) */
 .dialog {
+  position: relative;
+  isolation: isolate;
   width: min(480px, 100%);
   max-height: 100%;
   overflow-x: hidden;
@@ -17,17 +21,44 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 18px 20px 16px;
-  border-radius: 14px;
-  border-top: 4px solid var(--c);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  animation: rise 0.14s ease-out;
+  padding: var(--card-pad);
+  border-radius: var(--card-radius);
+  font-weight: var(--text-weight);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-blur);
+  box-shadow: var(--card-shadow);
+  animation: rise var(--card-rise);
+}
+
+/* the strip glows like the lamp of the now line and breathes with it */
+.dialog::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--card-strip-inset);
+  block-size: var(--card-strip-height);
+  border-radius: var(--card-strip-radius);
+  background: var(--card-strip-bg);
+  box-shadow: var(--card-strip-shadow);
+  pointer-events: none;
+  animation: breathe 3.8s ease-in-out infinite;
+}
+
+.dialog::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 90px;
+  background: var(--card-spill);
+  pointer-events: none;
 }
 
 /* the card next to its event: the calendar around it stays in view */
 .clear {
   background: none;
+  backdrop-filter: none;
   animation: none;
 }
 
@@ -37,7 +68,7 @@
 
 .head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -45,23 +76,28 @@
   flex: 1;
   min-width: 0;
   border: 0;
-  border-bottom: 1px solid var(--border);
+  border-block-end: 1px solid var(--card-title-line);
   background: transparent;
   padding: 6px 2px;
-  font-size: 19px;
-  font-weight: 600;
+  font-size: var(--card-title-size);
+  font-weight: var(--card-title-weight);
+  letter-spacing: var(--card-title-tracking);
+  color: var(--event-text);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .title:focus {
   outline: none;
-  border-bottom-color: var(--accent);
+  border-block-end-color: var(--accent);
+  box-shadow: var(--title-focus-glow);
 }
 
 .check {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   color: var(--text-2);
+  font-size: var(--check-label-size);
   cursor: pointer;
   width: fit-content;
 }
@@ -86,18 +122,70 @@
 .times input,
 .field input,
 .field select,
-.field textarea {
-  height: 34px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
+.field textarea,
+.custom input:not([type="radio"]),
+.custom select {
+  height: var(--form-field-height);
+  padding-block: 0;
+  padding-inline: var(--form-field-pad);
+  border: 0;
+  border-radius: var(--field-radius);
+  background: var(--field-bg);
+  box-shadow: var(--field-ring);
+  transition: box-shadow 0.15s;
+}
+
+.times input:focus,
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+.custom input:not([type="radio"]):focus,
+.custom select:focus {
+  outline: none;
+  box-shadow: var(--field-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .dialog::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .times input,
+  .field input,
+  .field select,
+  .custom input:not([type="radio"]),
+  .custom select,
+  .field textarea {
+    border: 1px solid CanvasText;
+  }
+
+  .times input:focus,
+  .field input:focus,
+  .field select:focus,
+  .custom input:not([type="radio"]):focus,
+  .custom select:focus,
+  .field textarea:focus {
+    outline: 2px solid Highlight;
+  }
+
+  .colorOn {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--text-3);
 }
 
 .field textarea {
   height: auto;
-  padding: 8px 10px;
+  padding-block: 9px;
+  border-radius: min(var(--field-radius), 12px);
   resize: vertical;
+  line-height: 1.45;
 }
 
 .times input:disabled {
@@ -107,13 +195,15 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font-size: 12.5px;
+  gap: 6px;
+  font-size: var(--field-label-size);
+  letter-spacing: var(--field-label-tracking);
   color: var(--text-2);
 }
 
 .field > :last-child {
   font-size: 14px;
+  letter-spacing: normal;
   color: var(--text);
 }
 
@@ -124,11 +214,14 @@
   height: 34px;
 }
 
+/* the calendar's dot, as in the side panel */
 .swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
+  flex: none;
+  width: var(--swatch-size);
+  height: var(--swatch-size);
+  border-radius: var(--swatch-radius);
   background: var(--c);
+  box-shadow: 0 0 var(--swatch-glow-blur) color-mix(in srgb, var(--c) calc(var(--glow) * var(--swatch-glow)), transparent);
 }
 
 .note {
@@ -156,8 +249,8 @@
   gap: 10px;
   margin-inline: -20px;
   margin-block-end: -16px;
-  padding: 10px 20px 16px;
-  background: var(--surface);
+  padding: 12px 20px 16px;
+  background: var(--card-footer-bg);
   border-block-start: 1px solid var(--border);
 }
 
@@ -176,12 +269,13 @@
   background: none;
   color: var(--text-2);
   font: inherit;
+  font-size: var(--check-label-size);
   text-align: start;
   cursor: pointer;
 }
 
 .more:hover {
-  color: var(--text);
+  color: var(--event-text);
 }
 
 .moreArrow {
@@ -220,6 +314,12 @@
   .moreArrow {
     transition: none;
   }
+
+  .backdrop,
+  .dialog,
+  .dialog::before {
+    animation: none;
+  }
 }
 
 /* buttons that do not fit move to the next line, pressed to the end: long translations and the
@@ -250,6 +350,41 @@
   }
 }
 
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* keys of the card and the form: the main one in the event's color (Key.module.css), sized like the buttons */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--button-height);
+  padding-block: 0;
+  padding-inline: 14px;
+  border-radius: var(--control-radius);
+  font-size: var(--button-size);
+  font-weight: var(--button-weight);
+  letter-spacing: var(--button-tracking);
+  white-space: nowrap;
+}
+
+.key:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.save {
+  padding-inline: 18px;
+}
+
 .form {
   display: flex;
   flex-direction: column;
@@ -260,39 +395,47 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding: 6px 2px;
-  font-size: 19px;
-  font-weight: 600;
+  padding-block: 4px 0;
+  padding-inline: 2px;
+  font-size: var(--card-title-size);
+  font-weight: var(--card-title-weight);
+  letter-spacing: var(--card-title-tracking);
+  line-height: 1.25;
+  color: var(--event-text);
   overflow-wrap: anywhere;
   user-select: text;
 }
 
 .when {
-  margin-block: -6px 0;
-  margin-inline: 2px 0;
+  margin-block: -8px 0;
+  margin-inline: 2px;
+  font-size: var(--card-when-size);
   color: var(--text-2);
 }
 
 .join {
   align-self: flex-start;
   gap: 8px;
+  height: var(--join-height);
+  padding-inline: 16px;
 }
 
 .provider {
-  font-weight: 400;
-  opacity: 0.8;
+  font-weight: var(--provider-weight);
+  opacity: 0.75;
 }
 
 .details {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px 16px;
+  grid-template-columns: minmax(var(--card-label-width), auto) 1fr;
+  gap: var(--card-rows-gap);
   margin: 0 2px;
 }
 
 .details dt {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: var(--card-label-size);
+  letter-spacing: 0.02em;
   padding-top: 1px;
 }
 
@@ -302,6 +445,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  font-size: var(--card-value-size);
   user-select: text;
 }
 
@@ -329,10 +473,7 @@
 .custom input:not([type="radio"]),
 .custom select {
   height: 32px;
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
+  padding-inline: 8px;
 }
 
 .custom > select {
@@ -467,7 +608,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
 .guest {
@@ -475,7 +616,31 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 13px;
+}
+
+/* in the form each guest is a chip */
+.chips {
+  gap: 4px;
+}
+
+.chips .guest {
+  min-height: 32px;
+  padding-inline: 12px 4px;
+  border-radius: min(var(--field-radius), 10px);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+  font-size: 14px;
+  letter-spacing: normal;
+}
+
+.chips .guestName {
+  flex: 1;
+}
+
+.chips .removeGuest {
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: min(var(--field-radius), 8px);
 }
 
 .guestName {
@@ -509,8 +674,8 @@
 }
 
 .removeGuest:hover {
-  background: var(--surface-2);
-  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--event-text);
 }
 
 .hintText {
@@ -532,28 +697,33 @@
 .colors {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--color-dot-gap);
 }
 
+/* a style that glows (--swatch-glow) lights each color with itself */
 .color {
-  inline-size: 20px;
-  block-size: 20px;
+  --dot-glow: color-mix(in srgb, var(--swatch) calc(var(--glow) * var(--swatch-glow) * 1.25), transparent);
+  --dot-fill: 0 0 transparent;
+  inline-size: var(--color-dot-size);
+  block-size: var(--color-dot-size);
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--swatch);
+  box-shadow: var(--dot-fill), inset 0 1px 0 rgb(255 255 255 / 0.35), 0 0 10px -3px var(--dot-glow);
   cursor: pointer;
+  transition: box-shadow 0.2s;
 }
 
 /* calendar color as a ring, to differ from the own colors */
 .calendarColor {
+  --dot-fill: inset 0 0 0 5px var(--swatch);
   background: transparent;
-  box-shadow: inset 0 0 0 5px var(--swatch);
 }
 
+/* the chosen one: a gap in the background, a ring of its color */
 .colorOn {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
+  box-shadow: var(--dot-fill), 0 0 0 2px var(--bg), 0 0 0 4px var(--swatch), 0 0 14px var(--dot-glow);
 }
 
 .color:focus-visible {
@@ -561,38 +731,52 @@
   outline-offset: 2px;
 }
 
-/* invitation response: "Going? Yes · No · Maybe" */
+/* invitation response: "Going? Yes · No · Maybe", a switch like the view switch, the answer in the event's color */
 .rsvp {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
 }
 
 .rsvpQuestion {
-  margin-inline-end: 4px;
   color: var(--text-2);
+  font-size: var(--check-label-size);
+}
+
+.rsvpAnswers {
+  display: flex;
+  gap: var(--seg-gap);
+  padding: 3px;
+  border-radius: var(--tab-radius);
+  background: var(--seg-bg);
+  box-shadow: var(--seg-ring);
 }
 
 .rsvpOption {
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text);
+  height: var(--seg-item-height);
+  padding: var(--seg-item-pad);
+  border: 0;
+  border-radius: var(--tab-item-radius);
   font: inherit;
+  font-size: var(--button-size);
+  font-weight: var(--seg-weight);
+  letter-spacing: var(--button-tracking);
   cursor: pointer;
 }
 
-.rsvpOption:hover:not(:disabled) {
-  background: var(--surface-2);
+/* the chosen answer takes its fill and color from the key in the event's color */
+.rsvpOption:not(.rsvpOn) {
+  background: transparent;
+  color: var(--seg-fg);
 }
 
-.rsvpOn,
-.rsvpOn:hover:not(:disabled) {
-  border-color: var(--c);
-  background: color-mix(in srgb, var(--c) 18%, transparent);
-  font-weight: 600;
+.rsvpOption:hover:not(:disabled, .rsvpOn) {
+  color: var(--event-text);
+}
+
+.rsvpOn {
+  font-weight: var(--seg-active-weight);
 }
 
 .rsvpOption:disabled {
@@ -610,7 +794,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--link);
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
@@ -642,7 +826,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--link);
   font: inherit;
   text-align: start;
   cursor: pointer;

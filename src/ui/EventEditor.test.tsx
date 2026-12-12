@@ -196,6 +196,25 @@ describe("event card", () => {
     expect(button("Duplicate")).toBeTruthy();
   });
 
+  it("a holiday is only read: nothing to open, copy, change or delete", async () => {
+    const HOLIDAYS = `${ME}\u0000holidays`;
+    await opened(
+      { calendarId: HOLIDAYS, htmlLink: "https://calendar.google.com/event?eid=2" },
+      { calendars: [...CALENDARS, calendar(HOLIDAYS, { name: "Holidays", accessRole: "reader", holiday: true })] },
+    );
+    expect(screen.getByText("Holidays")).toBeTruthy();
+    noButton(/In Google/);
+    noButton("Duplicate");
+    noButton("Edit");
+    noButton("Delete");
+  });
+
+  it("the card is lit by the event's color, an own color over the calendar's", async () => {
+    await opened({ colorId: "11" });
+    expect(dialog()?.hasAttribute("data-event-card")).toBe(true);
+    expect(dialog()?.style.getPropertyValue("--c")).toBe("#d50000");
+  });
+
   it("without writable calendars there is nothing to copy into", async () => {
     await opened({ calendarId: SHARED }, { calendars: [calendar(SHARED, { accessRole: "reader" })] });
     noButton("Duplicate");
@@ -230,6 +249,13 @@ describe("event card", () => {
     fireEvent.click(button("Delete"));
     fireEvent.click(button("This and following events"));
     await waitFor(() => expect(deletes).toHaveBeenCalledWith(expect.objectContaining({ scope: "following" })));
+  });
+
+  it("This event deletes only the occurrence of a series", async () => {
+    const { deletes } = await opened({ recurring: true, recurringEventId: "master" });
+    fireEvent.click(button("Delete"));
+    fireEvent.click(button("This event"));
+    await waitFor(() => expect(deletes).toHaveBeenCalledWith(expect.objectContaining({ scope: "this" })));
   });
 
   it("a series occurrence describes its repeat once the rule has loaded", async () => {
@@ -295,6 +321,7 @@ describe("event form", () => {
     expect(dialog()?.getAttribute("aria-label")).toBe("New event");
     noButton("Delete");
     noButton("Cancel");
+    expect(button("Save").className).toContain("accentGlass");
     type(screen.getByPlaceholderText("Title"), "Gym");
     type(input("Location"), "Club");
     type(screen.getByPlaceholderText("Agenda, links, notes"), "Bring shoes");
@@ -466,6 +493,14 @@ describe("event form", () => {
     expect(within(ask).queryByText(/repeat has changed/)).toBeNull();
     fireEvent.click(within(ask).getByRole("button", { name: "This event" }));
     await waitFor(() => expect(saves).toHaveBeenCalledWith(expect.objectContaining({ scope: "this" })));
+  });
+
+  it("This and following events saves the rest of the series", async () => {
+    const { saves } = await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"] });
+    fireEvent.click(button("Edit"));
+    fireEvent.click(button("Save"));
+    fireEvent.click(button("This and following events"));
+    await waitFor(() => expect(saves).toHaveBeenCalledWith(expect.objectContaining({ scope: "following" })));
   });
 
   it("a changed repeat rule leaves only this and following", async () => {
@@ -709,6 +744,7 @@ describe("More in the form", () => {
     expect(screen.getByRole("radio", { name: "Calendar color" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Tomato" }));
     expect(screen.getByRole("radio", { name: "Tomato" }).getAttribute("aria-checked")).toBe("true");
+    expect(dialog()?.style.getPropertyValue("--c")).toBe("#d50000");
     expect(screen.getAllByRole("radio")).toHaveLength(12);
     fireEvent.click(button("Save"));
     await waitFor(() => expect(saves.mock.calls[0][0].draft.colorId).toBe("11"));
@@ -807,15 +843,15 @@ describe("details of the card and the form", () => {
     await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=DAILY"] });
     fireEvent.click(button("Delete"));
     expect(cls(button("This event"))).toContain("danger");
-    expect(cls(button("This event"))).not.toContain("primary");
+    expect(cls(button("This event"))).not.toContain("accentGlass");
     expect(cls(button("This and following events"))).toContain("danger");
     expect(document.activeElement).toBe(button("This event"));
     fireEvent.click(button("Cancel"));
     fireEvent.click(button("Edit"));
     fireEvent.click(button("Save"));
-    expect(cls(button("This event"))).toContain("primary");
+    expect(cls(button("This event"))).toContain("accentGlass");
     expect(cls(button("This event"))).not.toContain("danger");
-    expect(cls(button("This and following events"))).not.toContain("primary");
+    expect(cls(button("This and following events"))).not.toContain("accentGlass");
     expect(cls(button("This and following events"))).not.toContain("danger");
   });
 
@@ -826,7 +862,7 @@ describe("details of the card and the form", () => {
     const other = [...repeat.options].find((o) => !["none", repeat.value, "special", "custom", "loading"].includes(o.value));
     fireEvent.change(repeat, { target: { value: other?.value } });
     fireEvent.click(button("Save"));
-    expect(cls(button("This and following events"))).toContain("primary");
+    expect(cls(button("This and following events"))).toContain("accentGlass");
     expect(document.activeElement).toBe(button("This and following events"));
     fireEvent.click(button("Cancel"));
     fireEvent.click(button("Delete"));
@@ -856,20 +892,22 @@ describe("details of the card and the form", () => {
     await waitFor(() => expect(screen.getByText("No internet")).toBeTruthy());
   });
 
-  it("the current answer is highlighted", async () => {
+  it("the current answer is the key in the event's color", async () => {
     await opened({ organizerSelf: false, attendees: [{ email: ME, self: true, responseStatus: "accepted" }] });
-    expect(cls(button("Yes"))).toContain("rsvpOn");
-    expect(cls(button("No"))).not.toContain("rsvpOn");
+    expect(cls(button("Yes"))).toContain("accentGlass");
+    expect(cls(button("No"))).not.toContain("accentGlass");
   });
 
-  it("the card focuses Join for a call, Edit otherwise, Delete when opened by the Delete key", async () => {
+  it("Join is the key in the event's color for a call and gets the focus, Edit otherwise; Delete when opened by the Delete key", async () => {
     await opened({ meeting: { provider: "Zoom", url: "https://zoom.us/j/1" } as CalendarEvent["meeting"] });
     expect(document.activeElement).toBe(button(/Join/));
-    expect(cls(button("Edit"))).not.toContain("primary");
+    expect(cls(button(/Join/))).toContain("accentGlass");
+    expect(cls(button("Edit"))).toContain("glass");
+    expect(cls(button("Edit"))).not.toContain("accentGlass");
     cleanup();
     await opened();
     expect(document.activeElement).toBe(button("Edit"));
-    expect(cls(button("Edit"))).toContain("primary");
+    expect(cls(button("Edit"))).toContain("accentGlass");
     cleanup();
     const scope = await appScope();
     await allSettled(eventOpened, { scope, params: event() });

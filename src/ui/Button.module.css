@@ -3,13 +3,16 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
+  height: var(--button-height);
   padding: 0 14px;
   border-radius: var(--control-radius);
   border: 1px solid var(--border-strong);
   background: var(--surface);
+  font-size: var(--button-size);
+  font-weight: var(--button-weight);
+  letter-spacing: var(--button-tracking);
   white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
 
 .button:hover:not(:disabled) {
@@ -36,14 +39,26 @@
 .ghost {
   border-color: transparent;
   background: transparent;
+  color: var(--ghost-fg);
 }
 
-.danger {
+.ghost:hover:not(:disabled) {
+  background: var(--ghost-hover-bg);
+  color: var(--ghost-fg-hover);
+}
+
+.danger,
+.ghost.danger:hover:not(:disabled) {
   color: var(--danger);
+}
+
+.ghost.danger:hover:not(:disabled) {
+  background: var(--ghost-danger-hover-bg);
 }
 
 .icon {
   width: 32px;
+  height: 32px;
   padding: 0;
 }
 

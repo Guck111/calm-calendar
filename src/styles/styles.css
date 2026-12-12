@@ -947,4 +947,119 @@
   --task-chip-radius: 7px;
   --task-summary-radius: 7px;
   --task-chip-hover: color-mix(in srgb, var(--calm-ink) 5%, transparent);
+  --check-label-size: 13.5px;
+
+  /* the event card and form: glass, a glowing strip in the event's color, its light spilling in */
+  --card-radius: 18px;
+  --card-pad: 20px 20px 16px;
+  --card-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--calm-base1) 90%, transparent),
+    color-mix(in srgb, var(--calm-base2) 95%, transparent)
+  );
+  --card-blur: blur(28px) saturate(150%);
+  --card-rise: 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --card-strip-height: 3px;
+  --card-strip-inset: 18px;
+  --card-strip-radius: 0 0 3px 3px;
+  --card-footer-bg: linear-gradient(180deg, color-mix(in srgb, var(--calm-base2) 94%, transparent), var(--calm-base2));
+  --card-title-size: 22px;
+  --card-title-weight: 300;
+  --card-title-tracking: 0.01em;
+  --card-title-line: color-mix(in srgb, var(--calm-ink) 14%, transparent);
+  --card-when-size: 13.5px;
+  --card-label-width: 96px;
+  --card-label-size: 12px;
+  --card-value-size: 14px;
+  --card-rows-gap: 10px 16px;
+  --provider-weight: 300;
+  --backdrop-bg: color-mix(in srgb, var(--calm-sh) 42%, transparent);
+  --backdrop-blur: blur(6px);
+  --form-field-height: 36px;
+  --form-field-pad: 12px;
+  --field-label-size: 12px;
+  --field-label-tracking: 0.02em;
+  --color-dot-size: 24px;
+  --color-dot-gap: 8px;
+
+  /* the undo bar: the card's glass without a color */
+  --toast-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--calm-base1) 88%, transparent),
+    color-mix(in srgb, var(--calm-base2) 94%, transparent)
+  );
+  --toast-fg: var(--calm-text);
+  --toast-blur: blur(24px);
+  --toast-radius: 14px;
+  --toast-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px color-mix(in srgb, var(--calm-ink) 10%, transparent),
+    0 18px 40px -14px color-mix(in srgb, var(--calm-sh) 80%, transparent);
+  --toast-size: 13.5px;
+  --toast-bottom: 22px;
+  --toast-undo-fg: var(--link);
+  --toast-undo-weight: 400;
+  --toast-hover-bg: color-mix(in srgb, var(--calm-ink) 6%, transparent);
+  --toast-focus: var(--calm-a-pale2);
+}
+
+/* Calm's event card: the shadow stack, the strip and the keys are tinted with the event's color --c */
+:root[data-style="calm"] [data-event-card] {
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 0 0 1px color-mix(in srgb, var(--c) calc(var(--glow) * 22%), color-mix(in srgb, var(--calm-ink) 9%, transparent)),
+    inset 0 26px 36px -28px color-mix(in srgb, var(--c) calc(var(--glow) * 40%), transparent),
+    0 2px 4px color-mix(in srgb, var(--calm-sh) 40%, transparent),
+    0 28px 60px -18px color-mix(in srgb, var(--calm-sh) 75%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--c) calc(var(--glow) * 12%), transparent),
+    0 0 48px -12px color-mix(in srgb, var(--c) calc(var(--glow) * 42%), transparent),
+    0 -12px 32px -20px color-mix(in srgb, var(--c) calc(var(--glow) * 85%), transparent),
+    0 30px 70px -40px color-mix(in srgb, var(--c) calc(var(--glow) * 55%), transparent);
+  --card-strip-bg: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--c) 40%, transparent),
+    var(--c) 18%,
+    color-mix(in srgb, var(--c) 55%, #ffffff) 50%,
+    var(--c) 82%,
+    color-mix(in srgb, var(--c) 40%, transparent)
+  );
+  --card-strip-shadow: 0 0 4px color-mix(in srgb, var(--c) 90%, #ffffff),
+    0 0 12px color-mix(in srgb, var(--c) calc(var(--glow) * 90%), transparent),
+    0 0 30px color-mix(in srgb, var(--c) calc(var(--glow) * 55%), transparent);
+  --card-spill: radial-gradient(
+    60% 100% at 50% 0%,
+    color-mix(in srgb, var(--c) calc(var(--glow) * 20%), transparent),
+    transparent 75%
+  );
+  --accent-glass-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c) 26%, transparent),
+    color-mix(in srgb, var(--c) 9%, transparent)
+  );
+  --accent-glass-bg-hover: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c) 34%, transparent),
+    color-mix(in srgb, var(--c) 13%, transparent)
+  );
+  --accent-glass-fg: color-mix(in srgb, var(--c) 30%, var(--calm-hi));
+  --accent-glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32),
+    inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent),
+    inset 0 -10px 18px -12px color-mix(in srgb, var(--c) 50%, transparent),
+    0 0 24px -6px color-mix(in srgb, var(--c) calc(var(--glow) * 60%), transparent),
+    0 12px 28px -14px color-mix(in srgb, var(--c) 70%, transparent);
+  --accent-glass-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent),
+    inset 0 -10px 18px -12px color-mix(in srgb, var(--c) 65%, transparent),
+    0 0 30px -4px color-mix(in srgb, var(--c) calc(var(--glow) * 75%), transparent),
+    0 14px 30px -14px color-mix(in srgb, var(--c) 80%, transparent);
+  --accent-glass-blur: blur(18px) saturate(170%);
+  --field-focus-ring: inset 0 0 0 1px color-mix(in srgb, var(--c) 85%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent),
+    0 0 18px -4px color-mix(in srgb, var(--c) calc(var(--glow) * 45%), transparent);
+  --title-focus-glow: 0 10px 14px -12px color-mix(in srgb, var(--c) calc(var(--glow) * 70%), transparent);
+  --check-on-bg: linear-gradient(180deg, color-mix(in srgb, var(--c) 65%, #ffffff), var(--c));
+  --check-on-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 12px color-mix(in srgb, var(--c) calc(var(--glow) * 60%), transparent);
+  --button-height: 36px;
+  --join-height: 40px;
+  --control-radius: 11px;
+  --ghost-fg: var(--calm-light);
+  --ghost-fg-hover: var(--calm-hi);
 }

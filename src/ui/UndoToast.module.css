@@ -1,8 +1,9 @@
-/* Bottom center, above the calendar but below the card and menu. Inverted colors (like the "Undo" bars
-   in Google and Outlook): the bar is visible on any grid, the text contrasts in light and dark themes */
+/* Bottom center, above the calendar but below the card and menu. By default inverted colors (like the "Undo" bars
+   in Google and Outlook): the bar is visible on any grid, the text contrasts in light and dark themes.
+   A style may give it its own glass instead (--toast-*) */
 .region {
   position: fixed;
-  inset-block-end: 20px;
+  inset-block-end: var(--toast-bottom);
   inset-inline: 0;
   z-index: 9;
   display: flex;
@@ -18,11 +19,12 @@
   max-width: min(520px, calc(100vw - 32px));
   padding-block: 6px;
   padding-inline: 16px 6px;
-  border-radius: var(--radius);
-  background: var(--text);
-  color: var(--surface);
-  box-shadow: var(--shadow);
-  font-size: 13px;
+  border-radius: var(--toast-radius);
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  backdrop-filter: var(--toast-blur);
+  box-shadow: var(--toast-shadow);
+  font-size: var(--toast-size);
   animation: rise 160ms ease-out;
 }
 
@@ -48,7 +50,8 @@
 .undo {
   padding: 6px 10px;
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--toast-undo-weight);
+  color: var(--toast-undo-fg);
 }
 
 .close {
@@ -61,13 +64,13 @@
 
 .undo:hover,
 .close:hover {
-  background: color-mix(in srgb, var(--surface) 16%, transparent);
+  background: var(--toast-hover-bg);
   opacity: 1;
 }
 
 .undo:focus-visible,
 .close:focus-visible {
-  outline: 2px solid var(--surface);
+  outline: 2px solid var(--toast-focus);
   outline-offset: 1px;
 }
 

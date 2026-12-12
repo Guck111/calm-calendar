@@ -133,6 +133,8 @@ describe("the guests' access to uploaded files", () => {
 
   it("Give access saves the event and shares the files with the guests", async () => {
     const { sent } = await asked();
+    expect(button("Give access").className).toContain("accentGlass");
+    expect(button("Don't share").className).not.toContain("accentGlass");
     await click(button("Give access"));
     await waitFor(() => expect(sent.shared).toHaveLength(1));
     expect(sent.saved).toHaveLength(1);
