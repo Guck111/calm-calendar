@@ -149,19 +149,21 @@ test.describe("free time", () => {
     await openApp(page);
     await page.getByRole("button", { name: t.toolbar.freeSlots }).click();
     const free = page.getByRole("dialog", { name: t.free.title });
-    const text = free.getByRole("textbox", { name: t.free.title });
-    await expect(text).toHaveValue(/^When I'm free \(/);
-    const weekdays = await text.inputValue();
+    const intro = free.getByText(/^When I'm free \(/);
+    const days = free.getByRole("list", { name: t.free.title });
+    await expect(intro).toBeVisible();
+    const weekdays = (await days.getByRole("listitem").allInnerTexts()).join("\n");
     // today from 9:50: the design sync 11–12, the hiring panel and the dentist 15:30–16:45
     expect(weekdays).toMatch(/Wed[^\n]*: 10:00–11:00, 12:00–15:30 and 16:45–18:00/);
     expect(weekdays).not.toMatch(/Mon|Tue|Sat|Sun/);
     await free.getByLabel(t.free.weekends).check();
-    await expect(text).toHaveValue(/Sun/);
+    await expect(days).toContainText("Sun");
     await free.getByRole("button", { name: t.free.copy }).click();
     await expect(free.getByRole("button", { name: t.free.copied })).toBeVisible();
     // Windows gives the text back with CR LF line ends
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied.replace(/\r\n/g, "\n")).toBe(await text.inputValue());
+    const shown = [await intro.innerText(), ...(await days.getByRole("listitem").allInnerTexts())].join("\n");
+    expect(copied.replace(/\r\n/g, "\n")).toBe(shown);
   });
 
   test("nothing free: says why, no Copy, a way to the next days", async ({ page, t }) => {
@@ -197,9 +199,9 @@ test("free time: the window keeps its content off its edges and is no taller tha
     const i = (await inner.boundingBox())!;
     return { left: i.x - box.x, right: box.x + box.width - (i.x + i.width), top: i.y - box.y, bottom: box.y + box.height - (i.y + i.height) };
   };
-  const text = await inset(free.getByRole("textbox", { name: t.free.title }));
-  expect(text.left).toBeGreaterThanOrEqual(16);
-  expect(text.right).toBeGreaterThanOrEqual(16);
+  const days = await inset(free.getByRole("list", { name: t.free.title }));
+  expect(days.left).toBeGreaterThanOrEqual(16);
+  expect(days.right).toBeGreaterThanOrEqual(16);
   expect((await inset(free.getByText(t.free.hint))).left).toBeGreaterThanOrEqual(16);
   expect((await inset(free.getByRole("heading", { name: t.free.title }))).top).toBeGreaterThanOrEqual(12);
   // "Copy" is the last thing in the window: a margin under it, not half a window of nothing

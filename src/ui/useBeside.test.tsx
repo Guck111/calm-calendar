@@ -173,6 +173,19 @@ const Popup = ({ withButton = true }: { withButton?: boolean }) => {
   );
 };
 
+const TwoButtons = ({ under: chosen }: { under: "first" | "second" }) => {
+  const first = useRef<HTMLButtonElement>(null);
+  const second = useRef<HTMLButtonElement>(null);
+  const { popup, place } = useUnder(chosen === "first" ? first : second);
+  return (
+    <>
+      <button ref={first} data-testid="first" />
+      <button ref={second} data-testid="second" />
+      <div ref={popup} data-testid="card" data-place={place ? `${place.left},${place.top}` : "none"} />
+    </>
+  );
+};
+
 /** where the popup should hang under this button */
 const under = (rect: Rect, rtl = false) => {
   const { x, y, width = 100, height = 40 } = rect;
@@ -223,6 +236,14 @@ describe("the popup under its toolbar button", () => {
     button({ x: 500, y: 16, width: 0, height: 34 });
     act(() => observer.update());
     expect(placed()).toBe("none");
+  });
+
+  it("moves under another button when it is given one", () => {
+    const { rerender } = render(<TwoButtons under="first" />);
+    setRect(screen.getByTestId("first"), { x: 700, y: 16, width: 34, height: 34 });
+    setRect(screen.getByTestId("second"), { x: 300, y: 16, width: 34, height: 34 });
+    rerender(<TwoButtons under="second" />);
+    expect(placed()).toBe(under({ x: 300, y: 16, width: 34, height: 34 }));
   });
 
   it("stops following once the popup closes", () => {
