@@ -260,7 +260,9 @@ export const TimeGrid = () => {
             onClick={() => openDay(d)}
             disabled={view === "day"}
           >
-            <span className={s.weekday}>{formatWeekdayShort(d)}</span>
+            <span className={s.weekday}>
+              {isSameDay(d, today) ? `${formatWeekdayShort(d)} · ${t.common.today}` : formatWeekdayShort(d)}
+            </span>
             <span className={s.date}>{formatDayNumber(d)}</span>
           </button>
         ))}

@@ -9,13 +9,22 @@
 .weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  border-bottom: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
 }
 
 .weekdays span {
-  padding: 8px 10px;
-  font-size: 12px;
-  color: var(--text-3);
+  display: flex;
+  align-items: center;
+  min-height: var(--month-head-height);
+  padding: var(--month-head-pad);
+  font-size: var(--month-head-size);
+  letter-spacing: var(--month-head-tracking);
+  text-transform: var(--month-head-case);
+  color: var(--month-head-fg);
+}
+
+.weekdays .weekend {
+  color: var(--month-head-weekend);
 }
 
 .grid {
@@ -32,16 +41,16 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px 4px 2px;
+  padding: var(--month-cell-pad-top) var(--month-cell-pad-inline) var(--month-cell-pad-bottom);
   --task-chip-height: var(--month-line);
-  border-inline-end: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  border-inline-end: 1px solid var(--month-cell-line);
+  border-block-end: 1px solid var(--month-cell-line);
   cursor: default;
+  transition: background 0.2s;
 }
 
-/* a dragged task is over this day */
-.dropOver {
-  background: var(--accent-soft);
+.cell:hover {
+  background: var(--month-cell-hover);
 }
 
 /* week number in the corner of the row's first cell */
@@ -63,8 +72,15 @@
   border-inline-end: 0;
 }
 
-.outside {
-  background: var(--canvas-dim);
+.outside,
+.outside:hover {
+  background: var(--month-outside-bg);
+}
+
+/* a dragged task is over this day: the mark wins over hover and over the shade of another month */
+.dropOver,
+.dropOver:hover {
+  background: var(--accent-soft);
 }
 
 .outside .dayNumber {
@@ -76,59 +92,89 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 5px;
+  min-width: var(--month-num-height);
+  height: var(--month-num-height);
+  margin-block-end: 1px;
+  padding: var(--month-num-pad);
   border: 0;
-  border-radius: 12px;
+  border-radius: calc(var(--month-num-height) / 2);
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   background: transparent;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: var(--month-num-size);
+  font-weight: var(--month-num-weight);
   flex: none;
+  transition: background 0.2s;
 }
 
 .dayNumber:hover {
-  background: var(--surface-2);
+  background: var(--month-num-hover);
 }
 
 .today,
 .today:hover {
-  background: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
+  background: var(--month-today-bg);
+  color: var(--month-today-fg);
+  font-weight: var(--month-today-weight);
+  box-shadow: var(--month-today-shadow);
 }
 
 .event {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--month-line-gap);
   min-width: 0;
   height: var(--month-line);
   padding: 0 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--month-line-radius);
   background: transparent;
-  font-size: 12px;
+  font-size: var(--month-line-size);
+  font-weight: var(--month-line-weight);
   text-align: start;
   flex: none;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
 }
 
 .event:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--c) var(--month-line-hover-mix), var(--month-line-hover-base));
 }
 
-/* fill and text color as for events in the week grid (TimeGrid.module.css) */
+/* the opened event: a ring and a glow in its color */
+.selected {
+  box-shadow:
+    inset 0 0 0 1.5px var(--c),
+    0 0 14px color-mix(in srgb, var(--c) calc(var(--glow) * var(--month-selected-glow)), transparent);
+}
+
+/* an empty line under which a bar of an earlier day stays level */
+.gap {
+  height: var(--month-line);
+  flex: none;
+  pointer-events: none;
+}
+
+/* all-day bars: fill, ring and text color as for all-day chips in the week (TimeGrid.module.css) */
 .block {
   --tone: var(--c);
   --ink: color-mix(
     in srgb,
     oklch(from var(--tone) clamp(0.16, (0.58 - l) * 1000, 1) 0 0) var(--event-ink-auto),
-    var(--text)
+    var(--event-text)
   );
-  border-radius: min(var(--event-radius), 10px);
-  background: color-mix(in srgb, var(--tone) min(100%, var(--event-fill) + 2%), var(--event-fill-base));
+  border-radius: var(--month-bar-radius);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tone) min(100%, var(--event-fill-top) + var(--allday-fill-extra)), var(--month-bar-base-top)),
+    color-mix(in srgb, var(--tone) min(100%, var(--event-fill) + var(--allday-fill-extra)), var(--month-bar-base))
+  );
+  box-shadow:
+    var(--allday-shadow),
+    inset 0 0 0 1px color-mix(in srgb, var(--c) var(--event-ring), transparent),
+    0 6px 14px -8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--allday-glow)), transparent);
   color: var(--ink);
 }
 
@@ -137,12 +183,31 @@
 }
 
 .block:hover {
-  background: color-mix(in srgb, var(--tone) min(100%, var(--event-fill-hover) + 2%), var(--event-fill-base));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tone) min(100%, var(--month-bar-hover-top)), var(--month-bar-base-top)),
+    color-mix(in srgb, var(--tone) min(100%, var(--month-bar-hover)), var(--month-bar-base))
+  );
 }
 
-.continues {
+.block.selected {
+  box-shadow:
+    var(--allday-shadow),
+    inset 0 0 0 1.5px var(--c),
+    0 0 14px color-mix(in srgb, var(--c) calc(var(--glow) * var(--month-selected-glow)), transparent);
+}
+
+/* a bar that goes on runs through the cell padding to the line between days, with square corners */
+.joinsBefore {
+  margin-inline-start: calc(-1 * var(--month-cell-pad-inline));
   border-start-start-radius: 0;
   border-end-start-radius: 0;
+}
+
+.joinsAfter {
+  margin-inline-end: calc(-1 * var(--month-cell-pad-inline));
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .dot {
@@ -150,6 +215,7 @@
   height: 7px;
   border-radius: 50%;
   background: var(--c);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--month-dot-glow)), transparent);
   flex: none;
 }
 
@@ -157,6 +223,7 @@
   color: var(--text-2);
   flex: none;
   font-family: var(--font-time);
+  font-size: var(--month-time-size);
   font-variant-numeric: tabular-nums;
 }
 

@@ -2,7 +2,7 @@ import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { $loading, refreshRequested } from "../model/events";
 import { $cursor, $view, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
-import { formatWeekNumber, startOfWeek, viewTitle, type ViewMode } from "../shared/lib/date";
+import { formatWeekNumber, startOfWeek, viewTitle, viewYear, yearFirst, type ViewMode } from "../shared/lib/date";
 import { $weekNumbers } from "../model/display";
 import { createClicked } from "../model/editor";
 import { $sidebar, sidebarToggled } from "../model/sidebar";
@@ -32,7 +32,9 @@ export const Toolbar = () => {
   const week =
     weekNumbers && (view === "week" || view === "day") ? t.time.week(formatWeekNumber(startOfWeek(cursor))) : null;
   const title = viewTitle(view, cursor);
-  const titleRef = useFitText<HTMLHeadingElement>(`${title} ${week}`);
+  const year = viewYear(view, cursor);
+  const [yearBefore, yearAfter] = yearFirst() ? [year, null] : [null, year];
+  const titleRef = useFitText<HTMLHeadingElement>(`${title} ${year} ${week}`);
   const [onPrev, onNext, onToday, onView, onRefresh] = useUnit([
     prevClicked,
     nextClicked,
@@ -72,8 +74,17 @@ export const Toolbar = () => {
         </Button>
       </div>
       <h2 ref={titleRef} className={s.title}>
+        {yearBefore && <span className={cx(s.sub, s.lead)}>{yearBefore}</span>}
         {title}
-        {week && <span className={s.week}>{week}</span>}
+        {(yearAfter || week) && (
+          <>
+            {" "}
+            <span className={s.sub}>
+              {yearAfter}
+              {week && <span className={s.week}>{yearAfter ? ` · ${week}` : week}</span>}
+            </span>
+          </>
+        )}
       </h2>
       <div className={s.spacer} />
       <Search />

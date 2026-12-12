@@ -59,13 +59,18 @@
   flex-shrink: 0;
 }
 
-/* "Week 46" after the dates */
-.week {
-  margin-inline-start: 10px;
+/* the year and "Week 46" after the period, set smaller */
+.sub {
+  margin-inline-start: 4px;
   font-size: var(--title-sub-size);
   font-weight: var(--title-sub-weight);
   letter-spacing: normal;
   color: var(--title-sub-color);
+}
+
+/* Chinese and Japanese: «2026年» before «11月» */
+.lead {
+  margin-inline: 0 4px;
 }
 
 .spacer {

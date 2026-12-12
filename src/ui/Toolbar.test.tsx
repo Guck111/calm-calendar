@@ -10,7 +10,7 @@ import { fetchEventsFx, refreshRequested } from "../model/events";
 import { narrowChanged, sidebarToggled } from "../model/sidebar";
 import { $uiSound } from "../model/ui-sound";
 import { $cursor, $view, dateSelected, viewChanged } from "../model/view";
-import { setLang } from "../shared/i18n";
+import { setLang, t } from "../shared/i18n";
 import type { ViewMode } from "../shared/lib/date";
 import { CALENDARS, ME, appScope, renderIn } from "./app-scope.test-utils";
 import { Toolbar } from "./Toolbar";
@@ -68,20 +68,36 @@ describe("toolbar", () => {
     cleanup();
     await show({ view: "month" });
     expect(heading().textContent).toBe("November 2026");
+    expect(heading().querySelector("[class*=sub]")?.textContent).toBe("2026");
+    cleanup();
+    await show({ view: "day" });
+    expect(heading().textContent).toBe("Wednesday, November 11 2026");
+    expect(heading().querySelector("[class*=sub]")?.textContent).toBe("2026");
+  });
+
+  it("in Chinese the year comes before the month, the week number still after", async () => {
+    setLang("zh");
+    await show({ view: "month" });
+    expect(heading().textContent).toBe("2026年11月");
+    expect(heading().firstElementChild?.textContent).toBe("2026年");
+    cleanup();
+    await show({ view: "day", weekNumbers: true });
+    expect(heading().firstElementChild?.textContent).toBe("2026年");
+    expect(heading().lastElementChild?.textContent).toBe(t.time.week("46"));
   });
 
   it("the week number joins the title of the week and day views when turned on", async () => {
     await show({ weekNumbers: true });
-    expect(heading().querySelector("[class*=week]")?.textContent).toBe("Week 46");
+    expect(heading().querySelector("[class*=sub]")?.textContent).toBe("Week 46");
     cleanup();
     await show({ view: "day", weekNumbers: true });
-    expect(heading().textContent).toMatch(/Week 46$/);
+    expect(heading().querySelector("[class*=sub]")?.textContent).toBe("2026 · Week 46");
     cleanup();
     await show({ view: "month", weekNumbers: true });
     expect(heading().textContent).toBe("November 2026");
     cleanup();
     await show();
-    expect(heading().querySelector("[class*=week]")).toBeNull();
+    expect(heading().querySelector("[class*=sub]")).toBeNull();
   });
 
   it("the title is fitted again when the period changes", async () => {

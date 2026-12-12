@@ -751,6 +751,50 @@
   --allday-height: 26px;
   --allday-size: 13px;
 
+  --month-head-height: 30px;
+  --month-head-pad: 0 11px;
+  --month-head-size: 11.5px;
+  --month-head-tracking: 0.08em;
+  --month-head-case: uppercase;
+  --month-head-fg: var(--calm-muted);
+  --month-head-weekend: var(--calm-dim);
+  --month-cell-line: color-mix(in srgb, var(--calm-ink) 6%, transparent);
+  --month-cell-pad-top: 5px;
+  --month-cell-pad-inline: 5px;
+  --month-cell-pad-bottom: 3px;
+  --month-cell-hover: color-mix(in srgb, var(--calm-ink) 1.8%, transparent);
+  --month-outside-bg: color-mix(in srgb, var(--calm-shade) calc(2.4% + 22.8% * var(--dark)), transparent);
+  --month-num-height: 26px;
+  --month-num-pad: 0 7px;
+  --month-num-size: 13px;
+  --month-num-weight: 400;
+  --month-num-hover: color-mix(in srgb, var(--calm-ink) 7%, transparent);
+  --month-today-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--calm-a-soft2) 30%, transparent),
+    color-mix(in srgb, var(--calm-a-deep) 12%, transparent)
+  );
+  --month-today-fg: var(--calm-on-a);
+  --month-today-weight: 400;
+  --month-today-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 0 0 1px color-mix(in srgb, var(--calm-a-pale) 50%, transparent),
+    0 0 16px color-mix(in srgb, var(--calm-a) calc(var(--glow) * 55%), transparent);
+  --month-line: 21px;
+  --month-line-gap: 6px;
+  --month-line-radius: 7px;
+  --month-line-size: 12.5px;
+  --month-line-weight: 300;
+  --month-line-hover-base: transparent;
+  --month-line-hover-mix: 12%;
+  --month-time-size: 11.5px;
+  --month-dot-glow: 85%;
+  --month-selected-glow: 50%;
+  --month-bar-radius: 7px;
+  --month-bar-base-top: var(--calm-base1);
+  --month-bar-base: var(--calm-base2);
+  --month-bar-hover-top: 36%;
+  --month-bar-hover: 22%;
+
   --past-veil: color-mix(in srgb, var(--calm-shade) calc(4% + 38% * var(--dark)), transparent);
   --past-veil-end: color-mix(in srgb, var(--calm-shade) calc(2.8% + 29.2% * var(--dark)), transparent);
 
