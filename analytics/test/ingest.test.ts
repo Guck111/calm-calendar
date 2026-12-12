@@ -371,6 +371,19 @@ describe("POST /v1/events", () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  it("takes the look sent again with the same time and other parts, and keeps any other event as it came first", async () => {
+    const look = { style: "calm", palette: "violet", theme: "dark", sounds: "on", widget: "full" };
+    await send({ installId: INSTALL, events: [event({ name: "look", props: look }), event({ name: "settings_changed", props: { key: "language" } })] });
+    await send({
+      installId: INSTALL,
+      events: [event({ name: "look", props: { ...look, style: "paper" } }), event({ name: "settings_changed", props: { key: "widget" } })],
+    });
+    expect((await rows()).map((r) => [r.name, JSON.parse(String(r.props_json))])).toEqual([
+      ["look", { ...look, style: "paper" }],
+      ["settings_changed", { key: "language" }],
+    ]);
+  });
+
   it("accepts a batch of 50 events and refuses 51", async () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => event({ at: NOW - i - 1 }));
     expect((await send({ installId: INSTALL, events: many(50) })).status).toBe(200);

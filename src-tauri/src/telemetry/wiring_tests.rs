@@ -352,6 +352,112 @@ fn the_first_wake_of_a_day_counts_a_start_and_the_shown_widget_once() {
     assert_eq!(app.queued(), ["app_started", "widget_on"]);
 }
 
+const DAY: i64 = 24 * 60 * 60 * 1000;
+const DARK_CALM: [(&str, &str); 5] = [("style", "calm"), ("palette", "violet"), ("theme", "dark"), ("sounds", "on"), ("widget", "compact")];
+const LIGHT_PAPER: [(&str, &str); 5] = [("style", "paper"), ("palette", "yellow"), ("theme", "light"), ("sounds", "off"), ("widget", "full")];
+
+fn look_told(app: &FakeApp, look: &[(&str, &str)], at: i64) {
+    handle(app, Message { at, counted: event_of(LOOK, look) });
+}
+
+fn looks_queued(app: &FakeApp) -> Vec<Props> {
+    app.stats().state.lock().unwrap().batch().iter().filter(|event| event.name == LOOK).map(|event| event.props.clone()).collect()
+}
+
+fn props_of(look: &[(&str, &str)]) -> Props {
+    look.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())).collect()
+}
+
+#[test]
+fn the_look_the_window_tells_goes_once_a_utc_day_as_last_told_before_it_leaves() {
+    let app = FakeApp::new("look-once-a-day");
+    let today = now_ms();
+    look_told(&app, &DARK_CALM, today);
+    look_told(&app, &LIGHT_PAPER, today + 1);
+    assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER)]);
+    assert_eq!(app.saved(), [LOOK]);
+    assert_eq!(saved_state(&app).batch()[0].props, props_of(&LIGHT_PAPER));
+}
+
+#[test]
+fn a_look_told_while_its_batch_is_on_the_way_keeps_its_time_so_the_rest_of_the_batch_leaves() {
+    let app = FakeApp::new("look-on-the-way");
+    let today = now_ms();
+    look_told(&app, &DARK_CALM, today);
+    handle(&app, Message { at: today + 1, counted: Counted::StartOfDay });
+    let batch = app.stats().state.lock().unwrap().batch().to_vec();
+    assert!(batch.iter().any(|event| event.name == "app_started"));
+    look_told(&app, &LIGHT_PAPER, today + 2);
+    app.stats().state.lock().unwrap().sent(&batch, today + 3);
+    let left: Vec<_> = app.stats().state.lock().unwrap().batch().iter().map(|event| (event.name.clone(), event.at, event.props.clone())).collect();
+    assert_eq!(left, [(LOOK.to_owned(), today, props_of(&LIGHT_PAPER))]);
+}
+
+#[test]
+fn a_look_told_after_the_day_s_look_left_waits_for_the_next_day() {
+    let app = FakeApp::new("look-after-sent");
+    let today = now_ms();
+    look_told(&app, &DARK_CALM, today);
+    {
+        let mut state = app.stats().state.lock().unwrap();
+        let batch = state.batch().to_vec();
+        state.sent(&batch, today);
+    }
+    look_told(&app, &LIGHT_PAPER, today + 1);
+    assert_eq!(looks_queued(&app), Vec::<Props>::new());
+    handle(&app, Message { at: today + DAY, counted: Counted::StartOfDay });
+    assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER)]);
+}
+
+#[test]
+fn a_new_day_of_a_long_run_sends_the_look_the_window_told_last() {
+    let app = FakeApp::new("look-next-day");
+    let today = now_ms();
+    look_told(&app, &DARK_CALM, today);
+    look_told(&app, &LIGHT_PAPER, today);
+    handle(&app, Message { at: today + DAY, counted: Counted::StartOfDay });
+    handle(&app, Message { at: today + 2 * DAY, counted: Counted::StartOfDay });
+    assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER), props_of(&LIGHT_PAPER), props_of(&LIGHT_PAPER)]);
+}
+
+#[test]
+fn a_day_that_starts_before_the_window_tells_the_look_sends_it_when_told_and_a_new_look_replaces_only_it() {
+    let app = FakeApp::new("look-after-start");
+    let today = now_ms();
+    handle(&app, Message { at: today, counted: Counted::StartOfDay });
+    assert_eq!(app.queued(), ["app_started"]);
+    look_told(&app, &DARK_CALM, today);
+    assert_eq!(app.queued(), ["app_started", LOOK]);
+    look_told(&app, &LIGHT_PAPER, today + 1);
+    assert_eq!(app.queued(), ["app_started", LOOK]);
+    assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER)]);
+}
+
+#[test]
+fn a_look_off_the_list_is_neither_sent_nor_kept_for_the_next_day() {
+    let app = FakeApp::new("look-off-list");
+    let today = now_ms();
+    look_told(&app, &DARK_CALM, today);
+    let mut neon = LIGHT_PAPER;
+    neon[0].1 = "neon";
+    look_told(&app, &neon, today + DAY);
+    assert_eq!(looks_queued(&app), [props_of(&DARK_CALM)]);
+    handle(&app, Message { at: today + DAY, counted: Counted::StartOfDay });
+    assert_eq!(looks_queued(&app), [props_of(&DARK_CALM), props_of(&DARK_CALM)]);
+}
+
+#[test]
+fn a_look_told_while_statistics_are_off_goes_on_the_first_day_they_are_on() {
+    let app = FakeApp::new("look-while-off");
+    let today = now_ms();
+    app.stats().switch_on.store(false, Ordering::Relaxed);
+    look_told(&app, &DARK_CALM, today);
+    assert!(looks_queued(&app).is_empty());
+    app.stats().switch_on.store(true, Ordering::Relaxed);
+    handle(&app, Message { at: today, counted: Counted::StartOfDay });
+    assert_eq!(looks_queued(&app), [props_of(&DARK_CALM)]);
+}
+
 #[test]
 fn the_start_of_a_day_is_sent_at_once_and_a_later_wake_waits() {
     let app = FakeApp::new("start-sent-at-once");

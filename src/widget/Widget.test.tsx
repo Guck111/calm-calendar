@@ -751,6 +751,14 @@ describe("the compact view", () => {
     expect(screen.queryByRole("button", { name: "Sign in to Google in the calendar window" })).toBeNull();
   });
 
+  it("tells the other windows which view it switched to", async () => {
+    await show();
+    fireEvent.click(corner("Collapse"));
+    expect(mocks.broadcast).toHaveBeenLastCalledWith("widget-view-changed", "compact");
+    fireEvent.click(corner("Expand"));
+    expect(mocks.broadcast).toHaveBeenLastCalledWith("widget-view-changed", "full");
+  });
+
   it("a load error offers to retry", async () => {
     const { loads } = await show({ upcoming: new Error("offline") });
     fireEvent.click(corner("Collapse"));

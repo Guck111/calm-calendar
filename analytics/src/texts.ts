@@ -16,7 +16,7 @@ export interface Texts {
   times: string;
   of: (part: number | string, whole: number | string) => string;
   none: string;
-  menu: { label: string; overview: string; errors: string; service: string };
+  menu: { label: string; overview: string; errors: string; service: string; look: string };
   periods: {
     label: string;
     days: (days: number) => string;
@@ -93,6 +93,22 @@ export interface Texts {
   statsOff: { title: string; note: string; where: string; step: string; nothing: string };
   losses: { title: string; note: string; reason: string; days: string; reasons: Record<Rejection | Refusal, string> };
   allEvents: { title: string; column: string };
+  look: {
+    installs: string;
+    note: string;
+    styles: string;
+    style: string;
+    palettes: string;
+    palette: string;
+    palettesNote: string;
+    themes: string;
+    theme: string;
+    widgets: string;
+    widget: string;
+    widgetsNote: string;
+    soundsOn: string;
+    switches: { title: string; note: string; column: string; fresh: string; leftCalm: string; shown: string; toCalm: string; viaCard: string };
+  };
   limits: { title: string; note: string; column: string; used: string; events: string; installs: string; reached: string };
   digest: {
     subject: (day: string) => string;
@@ -126,6 +142,9 @@ export interface Texts {
 
 const dmy = (day: string) => day.split("-").reverse().join(".");
 
+const ruStyles = { calm: "Calm", classic: "Классика", paper: "Бумага", obsidian: "Обсидиан", showcase: "Витрина", mono: "Монохром" };
+const enStyles = { calm: "Calm", classic: "Classic", paper: "Paper", obsidian: "Obsidian", showcase: "Showcase", mono: "Monochrome" };
+
 const ru: Texts = {
   title: "Статистика Calm Calendar",
   name: "Русский",
@@ -136,7 +155,7 @@ const ru: Texts = {
   times: "Раз",
   of: (part, whole) => `${part} из ${whole}`,
   none: "нет данных",
-  menu: { label: "Разделы", overview: "Обзор", errors: "Ошибки", service: "Служебное" },
+  menu: { label: "Разделы", overview: "Обзор", errors: "Ошибки", service: "Служебное", look: "Внешний вид" },
   periods: {
     label: "Период",
     days: (days) => `${days} дней`,
@@ -294,6 +313,31 @@ const ru: Texts = {
     },
   },
   allEvents: { title: "Все события", column: "Событие" },
+  look: {
+    installs: "Установки, сообщившие вид",
+    note: "Вид сообщают версии 0.20.0 и новее, раз в день. Каждая установка считается один раз, по последнему сообщению за период.",
+    styles: "Стиль",
+    style: "Стиль",
+    palettes: "Палитра Calm",
+    palette: "Палитра",
+    palettesNote: "Только установки на стиле Calm.",
+    themes: "Тема",
+    theme: "Тема",
+    widgets: "Виджет на рабочем столе",
+    widget: "Вид",
+    widgetsNote: "Только установки, у которых виджет был на рабочем столе за период.",
+    soundsOn: "Тихие звуки включены",
+    switches: {
+      title: "Смена стиля",
+      note: "Новые установки впервые запущены за период и начинают с Calm. Обновившимся за период показали карточку о Calm. Смена стиля считается, когда бы она ни произошла; «через карточку» значит после нажатия «Открыть настройки» в ней.",
+      column: "Группа",
+      fresh: "Новые установки на 0.20.0 и новее",
+      leftCalm: "из них ушли с Calm",
+      shown: "Обновившиеся, увидели карточку о Calm",
+      toCalm: "из них перешли на Calm",
+      viaCard: "из них через карточку",
+    },
+  },
   limits: {
     title: "Суточные потолки",
     note: "Сутки по UTC. Сверх потолка сервис не записывает событий, только отметку за сутки: так базу не переполнить и поддельных установок за день не больше потолка.",
@@ -341,6 +385,8 @@ const ru: Texts = {
     widget_on: "Виджет на рабочем столе включён (раз в день)",
     alert_shown: "Показано заметное напоминание",
     settings_changed: "Изменена настройка",
+    look: "Внешний вид (раз в день)",
+    calm_hint: "Карточка о Calm",
     error: "Ошибка",
     panic: "Падение Rust",
     window_error: "Ошибка окна",
@@ -364,7 +410,21 @@ const ru: Texts = {
     event_created: { form: "в форме", quick_add: "быстрым созданием" },
     app_started: { on: "автозапуск включён", off: "автозапуск выключен", startup: "запущено с Windows", manual: "запущено вручную" },
     notification_clicked: { open: "открыто событие", join: "кнопка «Подключиться»" },
-    settings_changed: { style: "стиль", language: "язык", widget: "виджет" },
+    settings_changed: { style: "стиль", language: "язык", widget: "виджет", ...ruStyles },
+    look: {
+      ...ruStyles,
+      yellow: "Жёлтая",
+      scarlet: "Алая",
+      violet: "Фиолетовая",
+      system: "Тема как в системе",
+      light: "Светлая тема",
+      dark: "Тёмная тема",
+      on: "Звуки включены",
+      off: "Звуки выключены",
+      full: "Полный виджет",
+      compact: "Компактный виджет",
+    },
+    calm_hint: { shown: "показана", open: "открыты настройки", close: "закрыта" },
     stats_off: { settings: "в настройках", notice: "в карточке после обновления", sign_in: "на экране входа" },
     window_error: {
       main: "Главное окно",
@@ -430,7 +490,7 @@ const en: Texts = {
   times: "Times",
   of: (part, whole) => `${part} of ${whole}`,
   none: "no data",
-  menu: { label: "Sections", overview: "Overview", errors: "Errors", service: "Service" },
+  menu: { label: "Sections", overview: "Overview", errors: "Errors", service: "Service", look: "Appearance" },
   periods: {
     label: "Period",
     days: (days) => `${days} days`,
@@ -588,6 +648,31 @@ const en: Texts = {
     },
   },
   allEvents: { title: "All events", column: "Event" },
+  look: {
+    installs: "Installs that told their look",
+    note: "Versions 0.20.0 and later tell their look once a day. Each install counts once, by the last look it told in the period.",
+    styles: "Style",
+    style: "Style",
+    palettes: "Calm palette",
+    palette: "Palette",
+    palettesNote: "Only the installs on the Calm style.",
+    themes: "Theme",
+    theme: "Theme",
+    widgets: "Desktop widget",
+    widget: "View",
+    widgetsNote: "Only the installs that showed the desktop widget in the period.",
+    soundsOn: "Quiet sounds on",
+    switches: {
+      title: "Style switches",
+      note: "New installs were first launched in the period and start on Calm. Updated installs were shown the card about Calm in the period. A switch counts whenever it happened; “through the card” means after “Open Settings” was pressed in it.",
+      column: "Group",
+      fresh: "New installs on 0.20.0 or later",
+      leftCalm: "of them left Calm",
+      shown: "Updated installs shown the card about Calm",
+      toCalm: "of them moved to Calm",
+      viaCard: "of them through the card",
+    },
+  },
   limits: {
     title: "Daily limits",
     note: "UTC day. Above a limit the service writes no events, only a mark for the day: the database cannot be filled up, and a day never gets more made-up installs than the limit.",
@@ -635,6 +720,8 @@ const en: Texts = {
     widget_on: "Desktop widget is on (once a day)",
     alert_shown: "Hard-to-miss alert shown",
     settings_changed: "Setting changed",
+    look: "Appearance (once a day)",
+    calm_hint: "Card about Calm",
     error: "Error",
     panic: "Rust panic",
     window_error: "Window error",
@@ -658,7 +745,21 @@ const en: Texts = {
     event_created: { form: "in the form", quick_add: "by quick add" },
     app_started: { on: "autostart on", off: "autostart off", startup: "started with Windows", manual: "started by hand" },
     notification_clicked: { open: "event opened", join: "Join button" },
-    settings_changed: { style: "style", language: "language", widget: "widget" },
+    settings_changed: { style: "style", language: "language", widget: "widget", ...enStyles },
+    look: {
+      ...enStyles,
+      yellow: "Yellow",
+      scarlet: "Scarlet",
+      violet: "Violet",
+      system: "System theme",
+      light: "Light theme",
+      dark: "Dark theme",
+      on: "Sounds on",
+      off: "Sounds off",
+      full: "Full widget",
+      compact: "Compact widget",
+    },
+    calm_hint: { shown: "shown", open: "Settings opened", close: "closed" },
     stats_off: { settings: "in Settings", notice: "in the notice after an update", sign_in: "on the sign-in screen" },
     window_error: {
       main: "Main window",

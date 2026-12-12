@@ -70,6 +70,51 @@ describe("parseBatch", () => {
     expect(batch?.rejected).toEqual({ props: 3 });
   });
 
+  it("takes the look of an install, every part of it from its list", () => {
+    const look = { style: "calm", palette: "violet", theme: "dark", sounds: "on", widget: "compact" };
+    const batch = parseBatch(
+      {
+        installId: INSTALL,
+        events: [
+          event({ name: "look", props: look }),
+          event({ name: "look", props: { ...look, style: "neon" } }),
+          event({ name: "look", props: { ...look, palette: "green" } }),
+          event({ name: "look", props: { ...look, theme: "auto" } }),
+          event({ name: "look", props: { ...look, sounds: "loud" } }),
+          event({ name: "look", props: { ...look, widget: "tiny" } }),
+          event({ name: "look", props: { style: "calm", palette: "violet", theme: "dark", sounds: "on" } }),
+        ],
+      },
+      NOW,
+    );
+    expect(batch?.events.map((e) => JSON.parse(e.propsJson))).toEqual([look]);
+    expect(batch?.rejected).toEqual({ props: 6 });
+  });
+
+  it("takes a style change with where it went from and to, and without them from older versions", () => {
+    const batch = parseBatch(
+      {
+        installId: INSTALL,
+        events: [
+          event({ name: "settings_changed", props: { key: "style", from: "classic", to: "calm" } }),
+          event({ name: "settings_changed", props: { key: "style" } }),
+          event({ name: "settings_changed", props: { key: "style", from: "neon", to: "calm" } }),
+          event({ name: "settings_changed", props: { key: "style", from: "calm", to: "neon" } }),
+        ],
+      },
+      NOW,
+    );
+    expect(batch?.events.map((e) => JSON.parse(e.propsJson))).toEqual([{ key: "style", from: "classic", to: "calm" }, { key: "style" }]);
+    expect(batch?.rejected).toEqual({ props: 2 });
+  });
+
+  it("takes that the card about Calm was shown and how it was answered", () => {
+    const answers = ["shown", "open", "close", "later"].map((action) => event({ name: "calm_hint", props: { action } }));
+    const batch = parseBatch({ installId: INSTALL, events: answers }, NOW);
+    expect(batch?.events.map((e) => e.propsJson)).toEqual(['{"action":"shown"}', '{"action":"open"}', '{"action":"close"}']);
+    expect(batch?.rejected).toEqual({ props: 1 });
+  });
+
   it("has nothing to count when every event passes", () => {
     expect(parseBatch({ installId: INSTALL, events: [event()] }, NOW)?.rejected).toEqual({});
   });

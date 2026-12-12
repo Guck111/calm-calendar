@@ -7,10 +7,12 @@ import { LIMITS } from "../src/limits";
 import { renderErrors } from "../src/pages/errors";
 import { countChange, type Place, shareChange } from "../src/pages/layout";
 import { renderOverview } from "../src/pages/overview";
+import { renderLook } from "../src/pages/look";
 import { renderService } from "../src/pages/service";
 import type { Period } from "../src/period";
 import { loadErrors } from "../src/queries/errors";
 import { loadOverview } from "../src/queries/overview";
+import { loadLook } from "../src/queries/look";
 import { loadService } from "../src/queries/service";
 import type { Section } from "../src/sections";
 import { type Lang, TEXTS } from "../src/texts";
@@ -78,6 +80,7 @@ describe("the dashboard pages", () => {
     ["/dashboard", "Обзор"],
     ["/dashboard/errors", "Ошибки"],
     ["/dashboard/service", "Служебное"],
+    ["/dashboard/look", "Внешний вид"],
   ])("show %s to a visitor that Cloudflare Access let in", async (path, name) => {
     await seedFiveInstalls();
     const response = await open({ jwt: await token(access), path });
@@ -89,7 +92,7 @@ describe("the dashboard pages", () => {
     expect(html).toContain(TODAY);
   });
 
-  it.each(["/dashboard/errors", "/dashboard/service"])("keep %s closed without a token", async (path) => {
+  it.each(["/dashboard/errors", "/dashboard/service", "/dashboard/look"])("keep %s closed without a token", async (path) => {
     expect((await open({ path })).status).toBe(403);
     expect((await open({ path: `${path}?lang=en&period=all` })).status).toBe(403);
   });
@@ -164,16 +167,18 @@ describe("the frame of every page", () => {
       overview: renderOverview(await loadOverview(env.DB, TODAY, period), at("overview", lang, period)),
       errors: renderErrors(await loadErrors(env.DB, TODAY, period, version), at("errors", lang, period, version)),
       service: renderService(await loadService(env.DB, TODAY, period), at("service", lang, period)),
+      look: renderLook(await loadLook(env.DB, TODAY, period), at("look", lang, period)),
     };
   }
 
-  it("has a menu of the three pages that keeps the period and the language, and marks the page open", async () => {
+  it("has a menu of the four pages that keeps the period and the language, and marks the page open", async () => {
     const all = await pages("en", "7");
     for (const [section, html] of Object.entries(all)) {
       expect(html).toContain('<a href="/dashboard?period=7&amp;lang=en"');
       expect(html).toContain('<a href="/dashboard/errors?period=7&amp;lang=en"');
       expect(html).toContain('<a href="/dashboard/service?period=7&amp;lang=en"');
-      const name = { overview: "Overview", errors: "Errors", service: "Service" }[section];
+      expect(html).toContain('<a href="/dashboard/look?period=7&amp;lang=en"');
+      const name = { overview: "Overview", errors: "Errors", service: "Service", look: "Appearance" }[section];
       expect(html).toMatch(new RegExp(`aria-current="page">${name}</a>`));
     }
   });
@@ -614,6 +619,18 @@ describe("service", () => {
       expect(list.indexOf(row)).toBeGreaterThan(i === 0 ? -1 : list.indexOf(rows[i - 1]));
     }
     expect(html).not.toMatch(/app_started|sign_in|event_created|first_launch/);
+  });
+
+  it("leaves the look out of all events, as it has a page of its own, and names a style change and the card about Calm", async () => {
+    await seed([
+      { install: "A", name: "look", day: TODAY, props: { style: "calm", palette: "violet", theme: "dark", sounds: "on", widget: "full" } },
+      { install: "A", name: "settings_changed", day: TODAY, props: { key: "style", from: "classic", to: "calm" } },
+      { install: "A", name: "calm_hint", day: TODAY, props: { action: "open" } },
+    ]);
+    const html = text(await page());
+    expect(html).not.toContain("Appearance (once a day)");
+    expect(html).toContain("Setting changed: style, Classic, Calm 1 1");
+    expect(html).toContain("Card about Calm: Settings opened 1 1");
   });
 
   it("names languages and Windows releases", async () => {

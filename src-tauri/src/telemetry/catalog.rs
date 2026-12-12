@@ -90,9 +90,14 @@ pub(super) const WINDOW_ERROR_TYPES: &[&str] =
     &["Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "AggregateError", "CommandError", "other"];
 pub(super) const WINDOWS: &[&str] = &[desktop::MAIN, desktop::WIDGET, desktop::ALERT, desktop::AGENDA, quick::QUICK, settings::SETTINGS, "other"];
 
+const STYLES: &[&str] = &["calm", "classic", "paper", "obsidian", "showcase", "mono"];
+const PALETTES: &[&str] = &["yellow", "scarlet", "violet"];
+const THEMES: &[&str] = &["system", "light", "dark"];
+pub(super) const LOOK: &str = "look";
+
 /// Every event the app sends, with the props it must carry and their values.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-static EVENTS: [(&str, &[Prop]); 19] = [
+static EVENTS: [(&str, &[Prop]); 21] = [
     ("app_started", &[("autostart", Listed(&["on", "off"])), ("launch", Listed(&["startup", "manual"]))]),
     ("first_launch", &[]),
     ("window_opened", &[]),
@@ -107,7 +112,12 @@ static EVENTS: [(&str, &[Prop]); 19] = [
     ("notification_clicked", &[("action", Listed(&["open", "join"]))]),
     ("widget_on", &[]),
     ("alert_shown", &[]),
-    ("settings_changed", &[("key", Listed(&["style", "language", "widget"]))]),
+    ("settings_changed", &[("key", Listed(&["style", "language", "widget"])), ("from", Listed(STYLES)), ("to", Listed(STYLES))]),
+    (
+        LOOK,
+        &[("style", Listed(STYLES)), ("palette", Listed(PALETTES)), ("theme", Listed(THEMES)), ("sounds", Listed(&["on", "off"])), ("widget", Listed(&["full", "compact"]))],
+    ),
+    ("calm_hint", &[("action", Listed(&["shown", "open", "close"]))]),
     (
         "error",
         &[
@@ -129,7 +139,8 @@ static EVENTS: [(&str, &[Prop]); 19] = [
 ];
 /// Props an event may go without: older versions of the app sent the event without them.
 /// The same list is in analytics/src/events.ts
-static OPTIONAL: [(&str, &[&str]); 2] = [("app_started", &["autostart", "launch"]), ("error", &["count", "cause", "place"])];
+static OPTIONAL: [(&str, &[&str]); 3] =
+    [("app_started", &["autostart", "launch"]), ("error", &["count", "cause", "place"]), ("settings_changed", &["from", "to"])];
 /// Events that go once a UTC day with the number of times they happened
 pub(super) const CRASHES: [&str; 2] = ["panic", "window_error"];
 
@@ -224,22 +235,42 @@ mod tests {
         assert_eq!(entries.len(), OPTIONAL.len(), "the server has other optional props");
     }
 
+    fn values_of(union: &str) -> Vec<&str> {
+        match union {
+            "StyleId" => STYLES.to_vec(),
+            "AccentId" => PALETTES.to_vec(),
+            "Theme" => THEMES.to_vec(),
+            _ => union.split(" | ").map(|value| value.trim_matches('"')).collect(),
+        }
+    }
+
     #[test]
-    fn every_event_the_window_tracks_is_on_the_list_with_every_value_of_its_prop() {
+    fn every_event_the_window_tracks_is_on_the_list_with_every_value_of_its_props() {
         let window = include_str!("../../../src/shared/telemetry/track.ts");
-        let tracked = window.split("type Tracked = {").nth(1).unwrap().split("
-};").next().unwrap();
+        let tracked = window.split("type Tracked = {").nth(1).unwrap().split("\n};").next().unwrap();
         let entries: Vec<&str> = tracked.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
-        assert!(entries.len() >= 5, "{entries:?}");
+        assert!(entries.len() >= 7, "{entries:?}");
         for entry in entries {
-            let (name, props) = entry.trim_end_matches(';').split_once(": ").unwrap();
-            if props == "NoProps" {
+            let (name, shapes) = entry.trim_end_matches(';').split_once(": ").unwrap();
+            if shapes == "NoProps" {
                 assert_eq!(clean(name, &[]), Some(Props::new()), "{name}");
                 continue;
             }
-            let (key, values) = props.trim_matches(['{', '}', ' ']).split_once(": ").unwrap();
-            for value in values.split(" | ").map(|value| value.trim_matches('"')) {
-                assert_eq!(clean(name, &[(key, value)]).map(|kept| kept.len()), Some(1), "{name}.{key} = {value}");
+            for shape in shapes.split("} | {") {
+                let props: Vec<(&str, Vec<&str>)> = shape
+                    .trim_matches(['{', '}', ' '])
+                    .split("; ")
+                    .map(|prop| prop.split_once(": ").unwrap())
+                    .map(|(key, union)| (key, values_of(union)))
+                    .collect();
+                let first: Vec<(&str, &str)> = props.iter().map(|(key, values)| (*key, values[0])).collect();
+                for (at, (key, values)) in props.iter().enumerate() {
+                    for value in values {
+                        let mut sent = first.clone();
+                        sent[at].1 = value;
+                        assert_eq!(clean(name, &sent).map(|kept| kept.len()), Some(props.len()), "{name}.{key} = {value}");
+                    }
+                }
             }
         }
     }
@@ -341,6 +372,45 @@ mod tests {
         assert_eq!(ERROR_PLACE.text, format!("none|{}", PLACE.text));
         assert!(ERROR_PLACE.is_match("none"));
         assert!(!PLACE.is_match("none"));
+    }
+
+    #[test]
+    fn the_look_goes_only_whole_with_every_part_from_its_list() {
+        let look = [("style", "calm"), ("palette", "violet"), ("theme", "dark"), ("sounds", "on"), ("widget", "compact")];
+        assert_eq!(clean("look", &look).map(|props| props.len()), Some(5));
+        assert!(clean("look", &[("style", "calm"), ("palette", "violet"), ("theme", "dark"), ("sounds", "on"), ("widget", "full")]).is_some());
+        for (key, bad) in [("style", "neon"), ("palette", "green"), ("theme", "auto"), ("sounds", "loud"), ("widget", "tiny")] {
+            let mut broken = look;
+            broken.iter_mut().find(|(k, _)| *k == key).unwrap().1 = bad;
+            assert_eq!(clean("look", &broken), None, "{key}");
+            let missing: Vec<_> = look.into_iter().filter(|(k, _)| *k != key).collect();
+            assert_eq!(clean("look", &missing), None, "without {key}");
+        }
+    }
+
+    #[test]
+    fn a_style_change_goes_with_or_without_where_it_went_from_and_to() {
+        assert_eq!(clean("settings_changed", &[("key", "style"), ("from", "classic"), ("to", "calm")]).map(|props| props.len()), Some(3));
+        assert_eq!(clean("settings_changed", &[("key", "style")]).map(|props| props.len()), Some(1));
+        assert_eq!(clean("settings_changed", &[("key", "style"), ("from", "neon"), ("to", "calm")]), None);
+        assert_eq!(clean("settings_changed", &[("key", "style"), ("from", "calm"), ("to", "neon")]), None);
+    }
+
+    #[test]
+    fn the_card_about_calm_says_only_that_it_was_shown_and_how_it_was_answered() {
+        for action in ["shown", "open", "close"] {
+            assert_eq!(clean("calm_hint", &[("action", action)]).map(|props| props.len()), Some(1), "{action}");
+        }
+        assert_eq!(clean("calm_hint", &[("action", "later")]), None);
+    }
+
+    #[test]
+    fn the_look_takes_the_styles_palettes_and_themes_of_the_interface() {
+        let appearance = include_str!("../../../src/shared/lib/appearance.ts");
+        let theme = include_str!("../../../src/shared/lib/theme.ts");
+        assert_eq!(quoted_on(appearance, "export const STYLES = "), STYLES);
+        assert_eq!(quoted_on(appearance, "export const ACCENTS = "), PALETTES);
+        assert_eq!(quoted_on(theme, "export type Theme = "), THEMES);
     }
 
     #[test]

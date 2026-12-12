@@ -27,7 +27,19 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
   notification_clicked: { action: ["open", "join"] },
   widget_on: {},
   alert_shown: {},
-  settings_changed: { key: ["style", "language", "widget"] },
+  settings_changed: {
+    key: ["style", "language", "widget"],
+    from: ["calm", "classic", "paper", "obsidian", "showcase", "mono"],
+    to: ["calm", "classic", "paper", "obsidian", "showcase", "mono"],
+  },
+  look: {
+    style: ["calm", "classic", "paper", "obsidian", "showcase", "mono"],
+    palette: ["yellow", "scarlet", "violet"],
+    theme: ["system", "light", "dark"],
+    sounds: ["on", "off"],
+    widget: ["full", "compact"],
+  },
+  calm_hint: { action: ["shown", "open", "close"] },
   error: {
     op: [
       "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",
@@ -76,6 +88,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
 export const OPTIONAL: Record<string, readonly string[]> = {
   app_started: ["autostart", "launch"],
   error: ["count", "cause", "place"],
+  settings_changed: ["from", "to"],
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

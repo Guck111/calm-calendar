@@ -41,7 +41,7 @@ use crate::config;
 use crate::error::{Error, Result};
 use crate::oauth::SignInStep;
 use crate::{i18n, store};
-use catalog::{CRASHES, Props, clean};
+use catalog::{CRASHES, LOOK, Props, clean};
 use failures::{error_props, google_op, source_place, sign_in_failure, window_error_props};
 use sender::{FIRST_SEND, Outcome, build_sends, deliver, next_send};
 use state::{Event, NEVER_TOLD, State, TERMS, load, take_crashes, write_crash};
@@ -167,6 +167,7 @@ pub(crate) struct Telemetry {
     /// a build that sends at all, worked out once at start
     sends: bool,
     launch: Mutex<Option<&'static str>>,
+    look: Mutex<Props>,
     /// the switch in Settings and state.terms_seen, read without waiting
     switch_on: AtomicBool,
     /// statistics that were on were turned off in memory only, as the switch could not be saved: saved off later, they
@@ -201,6 +202,7 @@ impl Telemetry {
     fn new(start: Start, mailbox: mpsc::Sender<Message>) -> Self {
         Self {
             launch: Mutex::new(Some(launch_of(start.at_sign_in))),
+            look: Mutex::new(Props::new()),
             terms_seen: AtomicU32::new(start.state.terms_seen()),
             state: Mutex::new(start.state),
             mailbox,
@@ -493,6 +495,9 @@ fn handle(host: &impl Host, Message { at, counted }: Message) {
     let Some(telemetry) = host.telemetry() else { return };
     match counted {
         Counted::Event { name, props } => {
+            if name == LOOK {
+                remember_look(telemetry, &props);
+            }
             track(host, telemetry, &name, &borrowed(&props), at);
             if sent_at_once(&name) {
                 send_now(telemetry);
@@ -504,6 +509,12 @@ fn handle(host: &impl Host, Message { at, counted }: Message) {
         Counted::Taken(quitting) => {
             let _ = quitting.send(());
         }
+    }
+}
+
+fn remember_look(telemetry: &Telemetry, props: &[(String, String)]) {
+    if let (Some(look), Ok(mut kept)) = (clean(LOOK, &borrowed(props)), telemetry.look.lock()) {
+        *kept = look;
     }
 }
 
@@ -520,10 +531,14 @@ fn track(host: &impl Host, telemetry: &Telemetry, name: &str, props: &[(&str, &s
     };
     let event = new_event(host, telemetry, name, props, at);
     if let Ok(mut state) = telemetry.state.lock() {
-        if !enabled(telemetry) || !state.first_of(name, at) {
+        if !enabled(telemetry) {
             return;
         }
-        state.push(event);
+        if state.first_of(name, at) {
+            state.push(event);
+        } else if name != LOOK || !state.renew_waiting(event) {
+            return;
+        }
         save(telemetry, &state);
     }
 }
@@ -683,6 +698,10 @@ fn start_of_day(host: &impl Host, telemetry: &Telemetry, at: i64) {
         track(host, telemetry, "app_started", &start_props(host.autostart_on(), launch), at);
         if host.widget_shown() {
             track(host, telemetry, "widget_on", &[], at);
+        }
+        let look: Vec<(String, String)> = telemetry.look.lock().map(|look| look.clone().into_iter().collect()).unwrap_or_default();
+        if !look.is_empty() {
+            track(host, telemetry, LOOK, &borrowed(&look), at);
         }
     }
     if released || fresh {

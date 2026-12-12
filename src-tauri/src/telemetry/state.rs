@@ -59,6 +59,8 @@ pub(super) struct State {
     #[serde(default)]
     opened_day: Option<i64>,
     #[serde(default)]
+    look_day: Option<i64>,
+    #[serde(default)]
     calendar_loaded: bool,
     #[serde(default)]
     queue: Vec<Event>,
@@ -108,6 +110,7 @@ impl State {
             install_id: install_id(random_bytes())?,
             started_day: None,
             opened_day: None,
+            look_day: None,
             calendar_loaded: false,
             queue: Vec::new(),
             terms_seen: TERMS,
@@ -221,9 +224,19 @@ impl State {
         fresh_day(&mut self.started_day, now_ms)
     }
 
+    pub(super) fn renew_waiting(&mut self, event: Event) -> bool {
+        let day = event.at.div_euclid(DAY_MS);
+        let Some(waiting) = self.queue.iter_mut().find(|waiting| waiting.name == event.name && waiting.at.div_euclid(DAY_MS) == day) else {
+            return false;
+        };
+        waiting.props = event.props;
+        true
+    }
+
     pub(super) fn first_of(&mut self, name: &str, now_ms: i64) -> bool {
         match name {
             "window_opened" => fresh_day(&mut self.opened_day, now_ms),
+            "look" => fresh_day(&mut self.look_day, now_ms),
             "calendar_loaded" => !std::mem::replace(&mut self.calendar_loaded, true),
             _ => true,
         }
@@ -1080,6 +1093,20 @@ mod tests {
     }
 
     #[test]
+    fn the_look_is_counted_once_a_utc_day_apart_from_the_window_and_the_day_survives_a_restart() {
+        let dir = temp_dir("look-day");
+        let mut state = fresh();
+        let midnight = 1_728_000_000_000;
+        assert!(state.first_of("window_opened", midnight + 5));
+        assert!(state.first_of("look", midnight + 5));
+        assert!(!state.first_of("look", midnight + 86_399_999));
+        config::write_json(&dir, FILE, &state).unwrap();
+        let (mut again, _) = load(&dir).unwrap();
+        assert!(!again.first_of("look", midnight + 60_000));
+        assert!(again.first_of("look", midnight + DAY_MS));
+    }
+
+    #[test]
     fn the_first_load_of_the_calendar_is_counted_once_ever_also_after_a_restart() {
         let dir = temp_dir("calendar-loaded");
         let mut state = fresh();
@@ -1106,6 +1133,7 @@ mod tests {
         let (mut state, _) = load(&dir).unwrap();
         assert!(state.first_of("window_opened", 20_000 * DAY_MS));
         assert!(state.first_of("calendar_loaded", 20_000 * DAY_MS));
+        assert!(state.first_of("look", 20_000 * DAY_MS));
     }
 
     #[test]

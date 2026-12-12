@@ -2,7 +2,9 @@
 // adds the app version and language, queues and sends it (src-tauri/src/telemetry/).
 // Nothing from an event or an account goes here: only the names and values below.
 import { inTauri, invoke } from "../api/invoke";
+import type { AccentId, StyleId } from "../lib/appearance";
 import { readJson, removeJson } from "../lib/storage";
+import type { Theme } from "../lib/theme";
 
 /** in the browser (npm run dev, interface tests) the notice after an update is played by this localStorage switch */
 const MOCK_NOTICE_KEY = "calm.mockStatsNotice";
@@ -14,7 +16,9 @@ type Tracked = {
   event_changed: NoProps;
   event_deleted: NoProps;
   calendar_loaded: NoProps;
-  settings_changed: { key: "style" | "language" };
+  settings_changed: { key: "language" } | { key: "style"; from: StyleId; to: StyleId };
+  look: { style: StyleId; palette: AccentId; theme: Theme; sounds: "on" | "off"; widget: "full" | "compact" };
+  calm_hint: { action: "shown" | "open" | "close" };
 };
 
 /** Where statistics can be turned on or off */

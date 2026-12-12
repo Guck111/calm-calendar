@@ -4,6 +4,7 @@ import { readFirstRun } from "../shared/api/install";
 import { firstAppearance, hasStoredAppearance, saveAppearance } from "../shared/lib/appearance";
 import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
+import { track } from "../shared/telemetry";
 import { appStarted } from "./auth";
 import { settingsRequested } from "./settings-window";
 import { $statsNoticeOpen } from "./stats-notice";
@@ -24,6 +25,7 @@ export const settleFirstStart = async (firstRun: () => Promise<boolean>): Promis
 
 export const calmHintClosed = createEvent();
 export const calmHintOpened = createEvent();
+export const calmHintSeen = createEvent();
 
 export const settleFx = createEffect(() => settleFirstStart(readFirstRun));
 export const showLookFx = createEffect(() => broadcast("settings-section", "look"));
@@ -43,4 +45,10 @@ sample({ clock: appStarted, target: settleFx });
 sample({ clock: calmHintOpened, target: [showLookFx, settingsRequested] });
 
 [calmHintClosed, calmHintOpened].forEach((answered) => answered.watch(() => writeJson(KEY, false)));
+const $seenTold = createStore(false);
+const seenFirst = sample({ clock: calmHintSeen, source: $seenTold, filter: (told) => !told });
+$seenTold.on(seenFirst, () => true);
+seenFirst.watch(() => track("calm_hint", { action: "shown" }));
+calmHintOpened.watch(() => track("calm_hint", { action: "open" }));
+calmHintClosed.watch(() => track("calm_hint", { action: "close" }));
 settleFx.failData.watch((e) => logError("the first start of the Calm style was not settled", e));

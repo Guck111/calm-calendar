@@ -5,20 +5,25 @@ import { DEFAULT_APPEARANCE } from "../shared/lib/appearance";
 import { broadcast } from "../shared/api/bus";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, appStarted } from "./auth";
-import { $calmHintOpen, calmHintClosed, calmHintOpened, settleFirstStart, settleFx, showLookFx } from "./calm-hint";
+import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx } from "./calm-hint";
 import { $ratingOpen, $ratingState, checkStoreFx } from "./rating";
 import { $settingsDialogOpen, openSettingsFx } from "./settings-window";
 import { checkNoticeFx } from "./stats-notice";
 import { minuteTicked } from "./view";
 import { welcomeClosed } from "./welcome";
 
+const track = vi.hoisted(() => vi.fn());
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
 const stored = (key: string): unknown => JSON.parse(localStorage.getItem(key) ?? "null");
 const store = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  track.mockClear();
+});
 
 describe("the first start of a version with Calm", () => {
   it("a new install starts on Calm and never gets the card", async () => {
@@ -144,6 +149,20 @@ describe("the card about Calm", () => {
     expect(scope.getState($settingsDialogOpen)).toBe(true);
     expect(opened).toEqual([]);
     expect(looked).toEqual([1]);
+  });
+
+  it("usage statistics count that it was seen, once a run, and how it was answered", async () => {
+    const { scope } = await setup();
+    expect(track).not.toHaveBeenCalled();
+    await allSettled(calmHintSeen, { scope });
+    await allSettled(calmHintSeen, { scope });
+    await allSettled(calmHintOpened, { scope });
+    await allSettled(calmHintClosed, { scope });
+    expect(track.mock.calls).toEqual([
+      ["calm_hint", { action: "shown" }],
+      ["calm_hint", { action: "open" }],
+      ["calm_hint", { action: "close" }],
+    ]);
   });
 
   it("an open settings window is told to turn to Appearance", async () => {

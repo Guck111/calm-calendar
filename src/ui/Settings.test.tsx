@@ -267,13 +267,13 @@ describe("Appearance", () => {
     expect(screen.queryByRole("radiogroup", { name: "Palette" })).toBeNull();
   });
 
-  it("usage statistics count a change of style once, not a font or the same style again", async () => {
+  it("usage statistics count a change of style once with where it went from and to, not a font or the same style again", async () => {
     await show();
     const styles = screen.getByRole("radiogroup", { name: "Style" });
     fireEvent.click(within(styles).getByRole("radio", { name: /Paper/ }));
     fireEvent.click(within(styles).getByRole("radio", { name: /Paper/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "Text font" }), { target: { value: "manrope" } });
-    expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "style" }]]);
+    expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "style", from: "calm", to: "paper" }]]);
   });
 
   it("glass: turned on and off, a failure turns the switch back", async () => {
@@ -609,7 +609,7 @@ describe("Help: anonymous usage statistics", () => {
     await show();
     open("Help");
     expect(stats().checked).toBe(true);
-    expect(screen.getByText(/a random number for this install, the app version, language, Windows version, country, a few actions from a fixed list \(the app was running, sign-in worked or failed, an event was created\), the codes of failed operations and the place in the code where something failed or crashed\. Never the error text and nothing from your calendar or account\. Turning this off sends one last message that says so\./)).toBeTruthy();
+    expect(screen.getByText(/a random number for this install, the app version, language, Windows version, country, a few actions from a fixed list \(the app was running, sign-in worked or failed, an event was created\), the look you chose \(style, palette, theme, quiet sounds, desktop widget: full or compact\), the codes of failed operations and the place in the code where something failed or crashed\. Never the error text and nothing from your calendar or account\. Turning this off sends one last message that says so\./)).toBeTruthy();
     fireEvent.click(stats());
     expect(mocks.setUsageStats).toHaveBeenLastCalledWith(false, "settings");
     expect(stats().checked).toBe(false);
