@@ -80,6 +80,17 @@ describe("schedule", () => {
     expect(scope.getState($opened)?.key).toBe("d");
   });
 
+  it("the opened event is marked as selected, the others are not", async () => {
+    await show([
+      event({ key: "a", id: "a", title: "Dentist", start: at(11, 16), end: at(11, 17) }),
+      event({ key: "b", id: "b", title: "Gym", start: at(13, 18), end: at(13, 19) }),
+    ]);
+    expect(screen.getByRole("button", { name: /Dentist/ }).className).not.toContain("selected");
+    fireEvent.click(screen.getByRole("button", { name: /Gym/ }));
+    expect(screen.getByRole("button", { name: /Gym/ }).className).toContain("selected");
+    expect(screen.getByRole("button", { name: /Dentist/ }).className).not.toContain("selected");
+  });
+
   it("an event marked to remind in Do not disturb carries a named bell", async () => {
     await show([event({ key: "a", id: "a", remindInQuiet: true, start: at(11, 16), end: at(11, 17) })], [ME]);
     const bell = within(document.querySelector('[data-event-key="a"]') as HTMLElement).getByRole("img", { name: "Remind even in Do not disturb" });
