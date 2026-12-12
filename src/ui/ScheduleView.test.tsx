@@ -9,7 +9,7 @@ import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "../mode
 import type { CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
-import { ME, WORK, WORK_CAL, appScope, event, renderIn } from "./app-scope.test-utils";
+import { ME, WORK, WORK_CAL, appScope, event, invited, renderIn, struckOut } from "./app-scope.test-utils";
 import { Button } from "./Button";
 import { RateCard } from "./RateCard";
 import { ScheduleView } from "./ScheduleView";
@@ -193,6 +193,15 @@ describe("button", () => {
 });
 
 describe("schedule edges", () => {
+  it("a meeting I declined is struck out, other answers are not", async () => {
+    const { container } = await show([
+      event({ key: "d", id: "d", title: "Declined", ...invited("declined") }),
+      event({ key: "m", id: "m", title: "Maybe", ...invited("tentative") }),
+      event({ key: "u", id: "u", title: "Unanswered", ...invited() }),
+    ]);
+    expect(struckOut(container)).toEqual(["Declined"]);
+  });
+
   it("an event ending right now counts as over", async () => {
     await show([event({ key: "e", id: "e", title: "Ended", start: at(11, 11), end: NOW })]);
     expect(screen.getByRole("button", { name: /Ended/ }).className).toContain("past");

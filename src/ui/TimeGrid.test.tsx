@@ -8,7 +8,7 @@ import { $secondZoneSetting } from "../model/zones";
 import type { CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
-import { ME, SHARED, WORK, WORK_CAL, appScope, event, renderIn } from "./app-scope.test-utils";
+import { ME, SHARED, WORK, WORK_CAL, appScope, event, invited, renderIn, struckOut } from "./app-scope.test-utils";
 import { TimeGrid } from "./TimeGrid";
 
 // Wednesday, November 11, 2026, 12:00; in English the week is Sunday 8 – Saturday 14
@@ -319,6 +319,19 @@ describe("dragging", () => {
 });
 
 describe("grid details", () => {
+  it.each(["week", "day"] as const)("%s: a meeting I declined is struck out, all-day ones too; other answers are not", async (view) => {
+    const { container } = await show({
+      view,
+      events: [
+        event({ key: "off", id: "off", title: "Offsite", allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), ...invited("declined") }),
+        event({ key: "d", id: "d", title: "Declined", ...invited("declined") }),
+        event({ key: "m", id: "m", title: "Maybe", ...invited("tentative") }),
+        event({ key: "u", id: "u", title: "Unanswered", ...invited() }),
+      ],
+    });
+    expect(struckOut(container)).toEqual(["Offsite", "Declined"]);
+  });
+
   const cls = (el: Element | null | undefined) => el?.className ?? "";
 
   it("the layout has one hours column, or two with a second zone", async () => {
