@@ -105,6 +105,7 @@ export interface Texts {
     theme: string;
     widgets: string;
     widget: string;
+    widgetsNote: string;
     soundsOn: string;
     switches: { title: string; note: string; column: string; fresh: string; leftCalm: string; shown: string; toCalm: string; viaCard: string };
   };
@@ -324,6 +325,7 @@ const ru: Texts = {
     theme: "Тема",
     widgets: "Виджет на рабочем столе",
     widget: "Вид",
+    widgetsNote: "Только установки, у которых виджет был на рабочем столе за период.",
     soundsOn: "Тихие звуки включены",
     switches: {
       title: "Смена стиля",
@@ -658,6 +660,7 @@ const en: Texts = {
     theme: "Theme",
     widgets: "Desktop widget",
     widget: "View",
+    widgetsNote: "Only the installs that showed the desktop widget in the period.",
     soundsOn: "Quiet sounds on",
     switches: {
       title: "Style switches",

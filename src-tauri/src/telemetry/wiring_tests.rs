@@ -380,6 +380,20 @@ fn the_look_the_window_tells_goes_once_a_utc_day_as_last_told_before_it_leaves()
 }
 
 #[test]
+fn a_look_told_while_its_batch_is_on_the_way_keeps_its_time_so_the_rest_of_the_batch_leaves() {
+    let app = FakeApp::new("look-on-the-way");
+    let today = now_ms();
+    look_told(&app, &DARK_CALM, today);
+    handle(&app, Message { at: today + 1, counted: Counted::StartOfDay });
+    let batch = app.stats().state.lock().unwrap().batch().to_vec();
+    assert!(batch.iter().any(|event| event.name == "app_started"));
+    look_told(&app, &LIGHT_PAPER, today + 2);
+    app.stats().state.lock().unwrap().sent(&batch, today + 3);
+    let left: Vec<_> = app.stats().state.lock().unwrap().batch().iter().map(|event| (event.name.clone(), event.at, event.props.clone())).collect();
+    assert_eq!(left, [(LOOK.to_owned(), today, props_of(&LIGHT_PAPER))]);
+}
+
+#[test]
 fn a_look_told_after_the_day_s_look_left_waits_for_the_next_day() {
     let app = FakeApp::new("look-after-sent");
     let today = now_ms();

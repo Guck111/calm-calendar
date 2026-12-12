@@ -10,11 +10,20 @@ import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { CalmHint } from "./CalmHint";
 
+const track = vi.hoisted(() => vi.fn());
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), inTauri: true }));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
+
+const visibility = (state: DocumentVisibilityState) => {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+};
 
 beforeEach(() => {
   setLang("en");
   localStorage.clear();
+  track.mockClear();
+  visibility("visible");
 });
 afterEach(() => {
   cleanup();
@@ -41,6 +50,21 @@ describe("card about the Calm style", () => {
       screen.getByText("Soft light and three palettes: yellow, scarlet and violet. Your style stays as it was. To try Calm, open Settings (Appearance)."),
     ).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("usage statistics count it as shown once it is on a visible window, once a run", () => {
+    visibility("hidden");
+    show();
+    expect(track).not.toHaveBeenCalled();
+    visibility("visible");
+    visibility("hidden");
+    visibility("visible");
+    expect(track.mock.calls).toEqual([["calm_hint", { action: "shown" }]]);
+  });
+
+  it("usage statistics count no showing while it is not on the screen", () => {
+    show(false);
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("is not there when it is not due", () => {

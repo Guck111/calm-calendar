@@ -5,7 +5,7 @@ import { DEFAULT_APPEARANCE } from "../shared/lib/appearance";
 import { broadcast } from "../shared/api/bus";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, appStarted } from "./auth";
-import { $calmHintOpen, calmHintClosed, calmHintOpened, settleFirstStart, settleFx, showLookFx } from "./calm-hint";
+import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx } from "./calm-hint";
 import { $ratingOpen, $ratingState, checkStoreFx } from "./rating";
 import { $settingsDialogOpen, openSettingsFx } from "./settings-window";
 import { checkNoticeFx } from "./stats-notice";
@@ -151,8 +151,11 @@ describe("the card about Calm", () => {
     expect(looked).toEqual([1]);
   });
 
-  it("usage statistics count that it was shown and how it was answered", async () => {
+  it("usage statistics count that it was seen, once a run, and how it was answered", async () => {
     const { scope } = await setup();
+    expect(track).not.toHaveBeenCalled();
+    await allSettled(calmHintSeen, { scope });
+    await allSettled(calmHintSeen, { scope });
     await allSettled(calmHintOpened, { scope });
     await allSettled(calmHintClosed, { scope });
     expect(track.mock.calls).toEqual([
@@ -160,12 +163,6 @@ describe("the card about Calm", () => {
       ["calm_hint", { action: "open" }],
       ["calm_hint", { action: "close" }],
     ]);
-  });
-
-  it("usage statistics count no showing while it waits for another card or is not due", async () => {
-    await setup({ welcome: true });
-    await setup({ due: false });
-    expect(track).not.toHaveBeenCalled();
   });
 
   it("an open settings window is told to turn to Appearance", async () => {

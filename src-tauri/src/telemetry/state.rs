@@ -229,7 +229,7 @@ impl State {
         let Some(waiting) = self.queue.iter_mut().find(|waiting| waiting.name == event.name && waiting.at.div_euclid(DAY_MS) == day) else {
             return false;
         };
-        *waiting = event;
+        waiting.props = event.props;
         true
     }
 

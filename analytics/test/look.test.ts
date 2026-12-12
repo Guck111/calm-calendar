@@ -40,15 +40,18 @@ describe("the look of the installs", () => {
       look("c", "2026-11-02", "calm", "yellow", "system", "off", "compact"),
       look("d", "2026-10-31", "paper", "violet", "dark", "on"),
       { install: "e", name: "app_started", day: TODAY },
+      { install: "a", name: "widget_on", day: TODAY },
+      { install: "c", name: "widget_on", day: "2026-11-20" },
+      { install: "b", name: "widget_on", day: "2026-10-20" },
     ]),
   );
 
-  it("counts each install of the period once, by the look it told last, with every value of the lists in their order", async () => {
+  it("counts each install of the period once, by the look it told last, with every value of the lists in their order, the widget view only where the widget was shown", async () => {
     const { installs, styles, themes, soundsOn, widgets } = await loadLook(env.DB, TODAY, "30");
     expect(installs).toBe(3);
     expect(soundsOn).toBe(1);
     expect(widgets).toEqual([
-      { value: "full", installs: 2 },
+      { value: "full", installs: 1 },
       { value: "compact", installs: 1 },
     ]);
     expect(styles).toEqual([
@@ -83,7 +86,7 @@ describe("the look of the installs", () => {
   it("names the styles, palettes, themes and sounds on its page in both languages", async () => {
     const data = await loadLook(env.DB, TODAY, "30");
     const en = text(renderLook(data, place("en")));
-    for (const row of ["Calm 2", "Classic 1", "Monochrome 0", "Scarlet 1", "Violet 0", "Dark theme 1", "Compact widget 1", "Quiet sounds on 1 of 3"]) {
+    for (const row of ["Calm 2", "Classic 1", "Monochrome 0", "Scarlet 1", "Violet 0", "Dark theme 1", "Compact widget 1", "Only the installs that showed the desktop widget in the period.", "Quiet sounds on 1 of 3"]) {
       expect(en).toContain(row);
     }
     const ru = text(renderLook(data, place("ru")));
