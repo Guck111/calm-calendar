@@ -111,6 +111,7 @@ describe("the event form", () => {
   });
 
   it("tints a free guest's note with the event text color, as the design does", () => {
-    expect(rule(findTimeRaw, ".free.free")).toBe("color: color-mix(in srgb, #34d399 50%, var(--event-text));");
+    expect(rule(findTimeRaw, ".free.free")).toBe("color: var(--free-fg);");
+    expect(rule(globalRaw, ":root")).toContain("--free-fg: color-mix(in srgb, #34d399 50%, var(--event-text));");
   });
 });

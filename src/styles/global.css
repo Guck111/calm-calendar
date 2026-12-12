@@ -396,6 +396,8 @@
   --switch-on-shadow: none;
   --state-size: 13px;
   --kbd-shadow: inset 0 0 0 1px var(--border-strong), inset 0 -1px 0 var(--border-strong);
+  /* free time: in the event form's "Find a time" and in the Free time window */
+  --free-fg: color-mix(in srgb, #34d399 50%, var(--event-text));
 
   --amb: calc(0.55 + 0.45 * var(--dark));
   --ambient-1: color-mix(in srgb, var(--accent) calc(var(--amb) * 10%), transparent);

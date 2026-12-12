@@ -16,6 +16,7 @@ import freeRaw from "../ui/FreeSlots.module.css?raw";
 import findTimeRaw from "../ui/FindTime.module.css?raw";
 import buttonRaw from "../ui/Button.module.css?raw";
 import signInRaw from "../ui/SignInActions.module.css?raw";
+import riseRaw from "../ui/Rise.module.css?raw";
 
 const flat = (raw: string) => raw.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -30,6 +31,12 @@ const declarations = (raw: string, selector: string): Map<string, string> => {
 };
 
 const rule = (raw: string, selector: string) => declarations(raw, selector);
+
+const highContrast = (raw: string) => {
+  const css = flat(raw);
+  const start = css.indexOf("@media (forced-colors: active) {");
+  return start < 0 ? "" : css.slice(start).replace(/\n {2}/g, "\n");
+};
 
 const classic = declarations(globalRaw, ":root");
 const calm = declarations(stylesRaw, ':root[data-style="calm"],\n[data-style-preview="calm"]');
@@ -49,6 +56,8 @@ const CALM: Record<string, string> = {
   "--switch-on-shadow": "var(--check-on-shadow)",
   "--state-size": "13.5px",
   "--kbd-shadow": "none",
+  "--switch-knob": "var(--calm-dim)",
+  "--switch-knob-on": "var(--check-tick)",
 };
 
 describe("screens built from the designed parts", () => {
@@ -87,9 +96,18 @@ describe("screens built from the designed parts", () => {
     }
   });
 
-  it("a popup next to its button leaves the calendar undimmed", () => {
+  it("a popup next to its button leaves the calendar undimmed and scrolls when it grows past the room under it", () => {
     expect(Object.fromEntries(rule(popupRaw, ".clear"))).toEqual({ background: "none", "backdrop-filter": "none" });
     expect(rule(popupRaw, ".beside").get("position")).toBe("fixed");
+    expect(rule(popupRaw, ".dialog").get("overflow-y")).toBe("auto");
+  });
+
+  it("the popups and Ctrl+K rise like the event card from one shared animation", () => {
+    for (const raw of [popupRaw, commandsRaw]) {
+      expect(rule(raw, ".dialog").get("composes")).toBe('rise from "./Rise.module.css"');
+      expect(raw).not.toContain("@keyframes");
+    }
+    expect(rule(riseRaw, ".rise").get("animation")).toBe("rise var(--card-rise)");
   });
 
   it("the search results, the corner cards and sign-in are the same glass", () => {
@@ -133,6 +151,16 @@ describe("screens built from the designed parts", () => {
       "var(--row-radius)",
       "var(--row-hover)",
     ]);
+    expect([rule(freeRaw, ".day").get("padding"), rule(freeRaw, ".day").get("border-radius")]).toEqual(["var(--task-row-pad)", "var(--row-radius)"]);
+  });
+
+  it("free time is one green in the event form and in the Free time window", () => {
+    expect(classic.get("--free-fg")).toBe("color-mix(in srgb, #34d399 50%, var(--event-text))");
+    expect([rule(findTimeRaw, ".slot").get("color"), rule(findTimeRaw, ".free.free").get("color"), rule(freeRaw, ".times").get("color")]).toEqual([
+      "var(--free-fg)",
+      "var(--free-fg)",
+      "var(--free-fg)",
+    ]);
   });
 
   it("settings: section headings are section labels, fields are the form's, switches are its checkboxes", () => {
@@ -150,6 +178,10 @@ describe("screens built from the designed parts", () => {
       "box-shadow": "var(--field-ring)",
     });
     expect(rule(settingsRaw, ".select:focus,\n.message:focus").get("box-shadow")).toBe("var(--field-focus-ring)");
+    expect([rule(freeRaw, ".field").get("font-size"), rule(freeRaw, ".field").get("letter-spacing")]).toEqual([
+      "var(--field-label-size)",
+      "var(--field-label-tracking)",
+    ]);
     for (const raw of [settingsRaw, cornerRaw]) {
       expect([rule(raw, ".toggle input").get("background"), rule(raw, ".toggle input").get("box-shadow")]).toEqual([
         "var(--switch-bg)",
@@ -182,15 +214,31 @@ describe("screens built from the designed parts", () => {
     ]);
     expect(rule(crashRaw, ".actions button").get("background")).toBe("var(--glass-bg)");
     expect(rule(crashRaw, ".actions .primary").get("background")).toBe("var(--accent-glass-bg)");
+    expect(rule(buttonRaw, ".button").get("transition")).toContain("box-shadow 0.12s");
   });
 
   it("shortcuts: group names are section labels, keys are the quick add's key caps", () => {
     expect(rule(shortcutsRaw, ".group h3").get("letter-spacing")).toBe("var(--section-label-tracking)");
-    expect(Object.fromEntries(rule(shortcutsRaw, ".combo kbd"))).toMatchObject({
-      background: "var(--cap-bg)",
-      "border-radius": "var(--cap-radius)",
+    expect(Object.fromEntries(rule(shortcutsRaw, ".key"))).toMatchObject({
+      composes: 'cap from "./QuickAdd.module.css"',
       "box-shadow": "var(--kbd-shadow)",
     });
+  });
+
+  it("fields, the chosen command, keys and accent keys keep their edges in Windows high contrast, where shadows are dropped", () => {
+    const edges: [string, string, string, string][] = [
+      [settingsRaw, ".select,\n.message", "border", "1px solid CanvasText"],
+      [settingsRaw, ".select:focus,\n.message:focus", "outline", "2px solid Highlight"],
+      [commandsRaw, ".input", "border", "1px solid CanvasText"],
+      [commandsRaw, ".input:focus", "outline", "2px solid Highlight"],
+      [commandsRaw, ".active", "outline", "2px solid Highlight"],
+      [authRaw, ".field input,\n.field textarea", "border", "1px solid CanvasText"],
+      [authRaw, ".field input:focus,\n.field textarea:focus", "outline", "2px solid Highlight"],
+      [shortcutsRaw, ".key", "border", "1px solid CanvasText"],
+      [buttonRaw, ".primary", "border-color", "ButtonBorder"],
+      [crashRaw, ".actions button", "border", "1px solid ButtonBorder"],
+    ];
+    expect(edges.map(([raw, selector, name]) => rule(highContrast(raw), selector).get(name))).toEqual(edges.map(([, , , value]) => value));
   });
 
   it("nothing in these screens is left with a fixed backdrop", () => {

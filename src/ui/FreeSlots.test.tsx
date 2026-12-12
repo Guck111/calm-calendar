@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $status, fetchStatusFx } from "../model/auth";
@@ -13,6 +13,7 @@ import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, appScope, event, renderIn } from "./app-scope.test-utils";
 import { FreeSlotsButton } from "./FreeSlots";
 import popupCss from "./Popup.module.css";
+import freeCss from "./FreeSlots.module.css";
 
 vi.hoisted(() => {
   window.ResizeObserver ??= class {
@@ -52,8 +53,8 @@ const show = async (events: CalendarEvent[] = [], handlers: [unknown, unknown][]
 };
 
 const open = () => fireEvent.click(screen.getByRole("button", { name: "Free time" }));
-const preview = () => screen.getByRole("textbox", { name: "Free time" }) as HTMLTextAreaElement;
-const lines = () => preview().value.split("\n");
+const days = () => within(screen.getByRole("list", { name: "Free time" })).getAllByRole("listitem");
+const lines = () => [screen.getByText(/^When I'm free \(/).textContent, ...days().map((day) => day.textContent)];
 const copy = () => screen.getByRole("button", { name: /^Cop/ }) as HTMLButtonElement;
 const range = (a: Date, b: Date) => `${formatTime(a)}–${formatTime(b)}`;
 
@@ -102,6 +103,17 @@ describe("free time", () => {
       `Wed, November 11: ${range(at(11, 12), at(11, 18))}`,
       `Thu, November 12: ${range(at(12, 9), at(12, 10))} and ${range(at(12, 11), at(12, 18))}`,
       `Fri, November 13: ${range(at(13, 9), at(13, 18))}`,
+    ]);
+  });
+
+  it("shows each day as a row with its times in the free green", async () => {
+    await show([busy("call", at(12, 10), at(12, 11))]);
+    open();
+    const times = days().map((day) => day.querySelector(`.${freeCss.times}`)?.textContent);
+    expect(times).toEqual([
+      range(at(11, 12), at(11, 18)),
+      `${range(at(12, 9), at(12, 10))} and ${range(at(12, 11), at(12, 18))}`,
+      range(at(13, 9), at(13, 18)),
     ]);
   });
 
@@ -169,7 +181,7 @@ describe("free time", () => {
     open();
     expect(copy().textContent).toBe("Copy");
     await act(async () => void fireEvent.click(copy()));
-    expect(mocks.copyText).toHaveBeenCalledWith(preview().value);
+    expect(mocks.copyText).toHaveBeenCalledWith(lines().join("\n"));
     expect(copy().textContent).toBe("Copied");
     fireEvent.click(screen.getByRole("checkbox", { name: "Include weekends" }));
     expect(copy().textContent).toBe("Copy");
@@ -179,7 +191,7 @@ describe("free time", () => {
     const scope = await show([busy("a", at(11, 12), at(11, 18)), busy("b", at(12, 9), at(12, 18)), busy("c", at(13, 9), at(13, 18))]);
     open();
     expect(screen.getByRole("status").textContent).toBe("No free time No free time left in these hours on the days on screen.");
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
     expect(copy().disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Show the next days" }));
     expect(scope.getState($cursor)).toEqual(at(18, 0));
@@ -268,7 +280,7 @@ describe("the free time popup", () => {
     await show();
     placeButton(900, 16);
     open();
-    expect([dialog().style.left, dialog().style.top]).toEqual(["494px", "58px"]);
+    expect([dialog().style.left, dialog().style.top, dialog().style.maxHeight]).toEqual(["494px", "58px", "730px"]);
     expect([dialog().classList.contains(popupCss.beside), dialog().parentElement?.classList.contains(popupCss.clear)]).toEqual([true, true]);
   });
 
@@ -276,7 +288,7 @@ describe("the free time popup", () => {
     await show();
     placeButton(900, 400);
     open();
-    expect(dialog().style.top).toBe("");
+    expect([dialog().style.top, dialog().style.maxHeight]).toEqual(["", ""]);
     expect([dialog().classList.contains(popupCss.beside), dialog().parentElement?.classList.contains(popupCss.clear)]).toEqual([false, false]);
   });
 

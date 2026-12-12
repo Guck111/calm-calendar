@@ -23,6 +23,7 @@
 }
 
 .dialog {
+  composes: rise from "./Rise.module.css";
   width: min(440px, 100%);
   /* in a short window the content scrolls instead of going past the edge */
   max-height: calc(100vh - 48px);
@@ -36,7 +37,6 @@
   background: var(--card-bg);
   backdrop-filter: var(--card-blur);
   box-shadow: var(--sheet-shadow);
-  animation: rise var(--card-rise);
 }
 
 .head {
@@ -61,15 +61,3 @@
   color: var(--text-3);
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.99);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dialog {
-    animation: none;
-  }
-}

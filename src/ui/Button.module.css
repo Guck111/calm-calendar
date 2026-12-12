@@ -12,7 +12,7 @@
   font-weight: var(--button-weight);
   letter-spacing: var(--button-tracking);
   white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  transition: background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
 }
 
 .button:hover:not(:disabled) {

@@ -29,12 +29,15 @@ export const placeBeside = (block: Box, card: Size, viewport: Size, rtl = false)
   return { left: clamp(sameEdge, MARGIN, maxLeft), top };
 };
 
-/** Under a toolbar button, the far edge in reading direction level with the button's.
+export type UnderPlace = Place & { maxHeight: number };
+
+/** Under a toolbar button, the far edge in reading direction level with the button's; it may grow down to the window's margin.
  *  null: no room under it, the popup stays in the middle of the window */
-export const placeUnder = (button: Box, popup: Size, viewport: Size, rtl = false): Place | null => {
+export const placeUnder = (button: Box, popup: Size, viewport: Size, rtl = false): UnderPlace | null => {
   const maxLeft = viewport.width - MARGIN - popup.width;
   const top = button.y + button.height + GAP;
-  if (maxLeft < MARGIN || top > viewport.height - MARGIN - popup.height) return null;
+  const maxHeight = viewport.height - MARGIN - top;
+  if (maxLeft < MARGIN || popup.height > maxHeight) return null;
   const left = rtl ? button.x : button.x + button.width - popup.width;
-  return { left: clamp(left, MARGIN, maxLeft), top };
+  return { left: clamp(left, MARGIN, maxLeft), top, maxHeight };
 };

@@ -11,6 +11,7 @@
 }
 
 .dialog {
+  composes: rise from "./Rise.module.css";
   inline-size: min(520px, 100%);
   max-block-size: calc(100vh - 12vh - 24px);
   display: flex;
@@ -21,7 +22,6 @@
   background: var(--card-bg);
   backdrop-filter: var(--card-blur);
   box-shadow: var(--sheet-shadow);
-  animation: rise var(--card-rise);
 }
 
 /* the input is the event form's field, inset in the glass */
@@ -97,21 +97,13 @@
     border: 1px solid CanvasText;
   }
 
+  .input:focus {
+    outline: 2px solid Highlight;
+  }
+
   .active {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.99);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dialog {
-    animation: none;
-  }
-}

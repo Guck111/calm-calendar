@@ -1116,6 +1116,8 @@
   --switch-on-shadow: var(--check-on-shadow);
   --state-size: 13.5px;
   --kbd-shadow: none;
+  --switch-knob: var(--calm-dim);
+  --switch-knob-on: var(--check-tick);
 }
 
 /* Calm's event card: the shadow stack, the strip and the keys are tinted with the event's color --c */

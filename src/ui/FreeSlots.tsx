@@ -4,8 +4,17 @@ import { locale, t } from "../shared/i18n";
 import { $events, $loadError, $loading } from "../model/events";
 import { freeSlotsRequested } from "../model/free";
 import { $cursor, $now, $view, nextClicked } from "../model/view";
-import { toTimeKey, viewDays } from "../shared/lib/date";
-import { FREE_KEY as KEY, FREE_LENGTHS as LENGTHS, formatFreeSlots, freeSlots, readFreeOptions as readOptions, type FreeOptions } from "../shared/lib/free";
+import { formatWeekdayDayMonth, toTimeKey, viewDays } from "../shared/lib/date";
+import {
+  FREE_KEY as KEY,
+  FREE_LENGTHS as LENGTHS,
+  formatFreeSlots,
+  freeIntro,
+  freeSlots,
+  freeTimes,
+  readFreeOptions as readOptions,
+  type FreeOptions,
+} from "../shared/lib/free";
 import { writeJson } from "../shared/lib/storage";
 import { copyText } from "../shared/lib/clipboard";
 import { Button, cx } from "./Button";
@@ -118,7 +127,16 @@ const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: Ref
             <b>{t.free.none}</b> {t.free.noneReason}
           </p>
         ) : (
-          <textarea className={f.preview} readOnly value={text} rows={8} aria-label={t.free.title} />
+          <div className={f.found}>
+            <p className={f.intro}>{freeIntro(now)}</p>
+            <ul className={f.days} aria-label={t.free.title}>
+              {found.map(({ day, slots }) => (
+                <li key={day.getTime()} className={f.day}>
+                  {formatWeekdayDayMonth(day)}: <span className={f.times}>{freeTimes(slots)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <div className={f.actions}>
           {nothing && !waiting && <Button onClick={() => next()}>{t.free.showLater}</Button>}
