@@ -1,5 +1,6 @@
 // Overlaps of events from different Google accounts: a work meeting at the same time as a personal one.
 // Within one account we don't look for overlaps: such events already sit side by side in one calendar.
+import { myResponse } from "../api/calendar";
 import type { CalendarEvent } from "../api/types";
 
 /** Start of busy time: including travel to the event */
@@ -9,14 +10,14 @@ export const busyStart = (e: CalendarEvent): Date =>
 /** event key → events of other accounts it overlaps */
 export type Conflicts = Map<string, CalendarEvent[]>;
 
-/** All-day events and those marked "free" don't take time; the same meeting
+/** All-day events, those marked "free" and meetings we declined don't take time; the same meeting
  *  both accounts were invited to (shared iCalUID) is not an overlap */
 const clash = (a: CalendarEvent, b: CalendarEvent): boolean =>
   a.account !== b.account && !(a.iCalUID && a.iCalUID === b.iCalUID) && busyStart(a) < b.end && busyStart(b) < a.end;
 
 export const findConflicts = (events: CalendarEvent[]): Conflicts => {
   const timed = events
-    .filter((e) => !e.allDay && !e.free)
+    .filter((e) => !e.allDay && !e.free && myResponse(e) !== "declined")
     .sort((a, b) => busyStart(a).getTime() - busyStart(b).getTime());
   const out: Conflicts = new Map();
   const add = (key: string, other: CalendarEvent) => out.set(key, [...(out.get(key) ?? []), other]);

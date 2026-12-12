@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **A meeting you declined no longer counts as an overlap**: it used to get the red edge and warning sign when it fell at the same time as an event of your other account, and the other event got them too. Now a declined meeting is left out of overlaps, the same as an event marked "free". A meeting you answered "maybe" or haven't answered yet still counts.
+
 ## 0.19.2 — 2026-12-09
 
 ### New
