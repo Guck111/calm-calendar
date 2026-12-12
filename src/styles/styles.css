@@ -795,6 +795,24 @@
   --month-bar-hover-top: 36%;
   --month-bar-hover: 22%;
 
+  --schedule-date-height: var(--month-num-height);
+  --schedule-date-pad: var(--month-num-pad);
+  --schedule-date-size: var(--month-num-size);
+  --schedule-date-weight: var(--month-num-weight);
+  --schedule-date-fg: var(--text);
+  --schedule-date-hover: var(--month-num-hover);
+  --schedule-line-height: var(--month-line);
+  --schedule-line-pad: 0 6px;
+  --schedule-line-gap: var(--month-line-gap);
+  --schedule-line-radius: var(--month-line-radius);
+  --schedule-line-size: var(--month-line-size);
+  --schedule-title-weight: var(--month-line-weight);
+  --schedule-mark-col: 14px;
+  --schedule-dot: 7px;
+  --schedule-tick: 14px;
+  --schedule-hover-mix: var(--month-line-hover-mix);
+  --schedule-hover-base: var(--month-line-hover-base);
+
   --past-veil: color-mix(in srgb, var(--calm-shade) calc(4% + 38% * var(--dark)), transparent);
   --past-veil-end: color-mix(in srgb, var(--calm-shade) calc(2.8% + 29.2% * var(--dark)), transparent);
 

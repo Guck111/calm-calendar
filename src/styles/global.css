@@ -185,6 +185,25 @@
   --month-bar-hover-top: calc(var(--event-fill-top) + var(--event-fill-hover) - var(--event-fill) + var(--allday-fill-extra));
   --month-bar-hover: calc(var(--event-fill-hover) + var(--allday-fill-extra));
 
+  /* Schedule: the day label and the event and task lines; Calm builds them from the month */
+  --schedule-date-height: auto;
+  --schedule-date-pad: 4px 8px;
+  --schedule-date-size: 13px;
+  --schedule-date-weight: inherit;
+  --schedule-date-fg: var(--text-2);
+  --schedule-date-hover: var(--surface-2);
+  --schedule-line-height: auto;
+  --schedule-line-pad: 5px 8px;
+  --schedule-line-gap: 10px;
+  --schedule-line-radius: 6px;
+  --schedule-line-size: 13px;
+  --schedule-title-weight: 500;
+  --schedule-mark-col: 10px;
+  --schedule-dot: 10px;
+  --schedule-tick: 12px;
+  --schedule-hover-mix: 18%;
+  --schedule-hover-base: var(--surface);
+
   /* the veil over past days and over today until now: top and bottom */
   --past-veil: rgba(0, 0, 0, calc(0.025 + 0.2 * var(--dark)));
   --past-veil-end: rgba(0, 0, 0, calc(0.015 + 0.14 * var(--dark)));

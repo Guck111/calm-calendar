@@ -2,7 +2,7 @@ import { useUnit } from "effector-react";
 import { useLayoutEffect, useRef } from "react";
 import { t } from "../shared/i18n";
 import { $calendarById } from "../model/calendars";
-import { eventOpened } from "../model/editor";
+import { $opened, eventOpened } from "../model/editor";
 import { $conflicts, $events } from "../model/events";
 import { $cursor, $now, $today, $view, dayOpened } from "../model/view";
 import { formatTime, formatWeekdayDayMonth, isSameDay, viewDays } from "../shared/lib/date";
@@ -15,6 +15,7 @@ import { eventStyle } from "./eventColor";
 import { Bell, Repeat, Video, Warning } from "./icons";
 import { isJoinable, shortPlace } from "../shared/lib/meeting";
 import { openExternal } from "../shared/api/open";
+import k from "./Key.module.css";
 import s from "./ScheduleView.module.css";
 
 /** "Schedule": events of four weeks as a list by day, days without events are skipped */
@@ -29,7 +30,7 @@ export const ScheduleView = () => {
     $conflicts,
   ]);
   const [openEvent, openDay] = useUnit([eventOpened, dayOpened]);
-  const tasks = useUnit($gridTasks);
+  const [tasks, opened] = useUnit([$gridTasks, $opened]);
   const days = viewDays(view, cursor)
     .map((day) => ({ day, list: eventsForDay(events, day), todo: tasksForDay(tasks, day).sort(byDone) }))
     .filter((d) => d.list.length || d.todo.length);
@@ -60,7 +61,7 @@ export const ScheduleView = () => {
               return (
                 <li key={e.key} className={s.row}>
                   <button
-                    className={cx(s.event, e.end <= now && s.past)}
+                    className={cx(s.event, e.end <= now && s.past, opened?.key === e.key && s.selected)}
                     style={eventStyle(calendars.get(e.calendarId), e)}
                     onClick={() => openEvent(e)}
                     data-event-key={e.key}
@@ -92,7 +93,7 @@ export const ScheduleView = () => {
                   {/* like in the widget: from 15 minutes before the start until the end — straight into the call */}
                   {join && (
                     <button
-                      className={s.join}
+                      className={cx(k.key, k.accentGlass, s.join)}
                       onClick={() => void openExternal(join.url)}
                       title={t.meeting.joinTitle(join.provider)}
                     >

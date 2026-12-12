@@ -80,6 +80,17 @@ describe("schedule", () => {
     expect(scope.getState($opened)?.key).toBe("d");
   });
 
+  it("the opened event is marked as selected, the others are not", async () => {
+    await show([
+      event({ key: "a", id: "a", title: "Dentist", start: at(11, 16), end: at(11, 17) }),
+      event({ key: "b", id: "b", title: "Gym", start: at(13, 18), end: at(13, 19) }),
+    ]);
+    expect(screen.getByRole("button", { name: /Dentist/ }).className).not.toContain("selected");
+    fireEvent.click(screen.getByRole("button", { name: /Gym/ }));
+    expect(screen.getByRole("button", { name: /Gym/ }).className).toContain("selected");
+    expect(screen.getByRole("button", { name: /Dentist/ }).className).not.toContain("selected");
+  });
+
   it("an event marked to remind in Do not disturb carries a named bell", async () => {
     await show([event({ key: "a", id: "a", remindInQuiet: true, start: at(11, 16), end: at(11, 17) })], [ME]);
     const bell = within(document.querySelector('[data-event-key="a"]') as HTMLElement).getByRole("img", { name: "Remind even in Do not disturb" });
@@ -115,6 +126,14 @@ describe("schedule", () => {
     expect(screen.getAllByRole("button", { name: "Join" })).toHaveLength(1);
     fireEvent.click(join);
     expect(mocks.openExternal).toHaveBeenCalledWith("https://meet.google.com/x");
+  });
+
+  it("Join is the app's accent key, like the other main buttons", async () => {
+    const meeting = { provider: "Google Meet", url: "https://meet.google.com/x" } as CalendarEvent["meeting"];
+    await show([event({ start: at(11, 12, 10), end: at(11, 13), meeting })]);
+    const join = screen.getByRole("button", { name: "Join" });
+    expect(join.className).toContain("_key_");
+    expect(join.className).toContain("accentGlass");
   });
 
   it("each page starts from the top", async () => {
