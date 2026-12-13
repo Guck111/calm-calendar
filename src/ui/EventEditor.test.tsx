@@ -961,6 +961,19 @@ describe("details of the card and the form", () => {
     expect((screen.getAllByRole("combobox", { name: "Repeat" })[0] as HTMLSelectElement).selectedOptions[0].text).toMatch(/^Monthly, on the second (Wednesday|Thursday)$/);
   });
 
+  it.each([
+    ["America/Los_Angeles", "2026-11-12T01:00:00Z"],
+    ["Asia/Tokyo", "2026-11-10T22:00:00Z"],
+    [undefined, new Date(2026, 10, 11, 9).toISOString()],
+  ])("the card of an event whose place in the series is not known takes the day of the rule from its start: %s", async (timeZone, at) => {
+    const start = new Date(at);
+    await opened(
+      { recurring: true, recurringEventId: "master", timeZone, start, end: new Date(start.getTime() + 3_600_000), originalStart: undefined },
+      { series: ["RRULE:FREQ=WEEKLY"] },
+    );
+    expect(screen.getByText("Weekly, on Wed")).toBeTruthy();
+  });
+
   it("while the series rule loads, the repeat list waits", async () => {
     const pending = new Promise<never>(() => {});
     const scope = await appScope({ handlers: [[loadSeriesFx, () => pending]] });
