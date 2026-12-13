@@ -736,10 +736,8 @@ export const myResponse = (e: CalendarEvent): ResponseStatus | undefined => {
   return me ? (me.responseStatus ?? "needsAction") : undefined;
 };
 
-export const isGoing = (e: CalendarEvent): boolean =>
-  e.organizerSelf !== false || ["accepted", "tentative"].includes(myResponse(e) ?? "");
-
-export const isDeclined = (e: CalendarEvent): boolean => myResponse(e) === "declined" && !e.alsoIn?.some((copy) => copy.going);
+export const isDeclined = (e: CalendarEvent): boolean =>
+  myResponse(e) === "declined" && !e.alsoIn?.some((copy) => copy.own && !copy.declined);
 
 /** Respond to an invitation. attendeesOmitted: only our own response goes to Google, the other guests' list
  *  is left alone (Google may send it incomplete). For a series occurrence — the response to this occurrence */

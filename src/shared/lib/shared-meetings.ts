@@ -1,6 +1,6 @@
 // One meeting both accounts were invited to: copies in different accounts share an iCalUID.
 // Show it once; the remaining copy has the other calendars in alsoIn.
-import { isGoing } from "../api/calendar";
+import { myResponse } from "../api/calendar";
 import type { CalendarEvent, MeetingCopy } from "../api/types";
 
 /** series occurrences share an iCalUID, so they are also told apart by start */
@@ -43,7 +43,7 @@ const copyOf =
       ...(recurringEventId ? { recurringEventId } : {}),
       ...(writable.has(calendarId) ? {} : { readOnly: true }),
       ...(own.has(calendarId) ? { own: true } : {}),
-      ...(own.has(calendarId) && isGoing(copy) ? { going: true } : {}),
+      ...(myResponse(copy) === "declined" ? { declined: true } : {}),
       ...(organizerSelf !== false && attendees?.some((a) => !a.self) ? { notifiesGuests: true } : {}),
     };
   };
