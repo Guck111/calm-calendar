@@ -737,10 +737,12 @@ export const myResponse = (e: CalendarEvent): ResponseStatus | undefined => {
   return me ? (me.responseStatus ?? "needsAction") : undefined;
 };
 
+const attendanceOf = (response: ResponseStatus): Attendance => (response === "declined" ? "declined" : "possible");
+
 export const myAttendance = (e: CalendarEvent): Attendance | undefined => {
   if (e.organizerSelf !== false) return "possible";
   const response = myResponse(e);
-  return response && (response === "declined" ? "declined" : "possible");
+  return response && attendanceOf(response);
 };
 
 export const isDeclined = (e: CalendarEvent): boolean => {
@@ -760,10 +762,14 @@ export const respondToEvent = async (e: CalendarEvent, status: ResponseStatus): 
   });
 };
 
+const sameGoogleEvent = (copy: MeetingCopy, e: CalendarEvent): boolean =>
+  copy.id === e.id && splitRef(copy.calendarId).googleId === splitRef(e.calendarId).googleId;
+
 /** the same event with our new response */
 export const withResponse = (e: CalendarEvent, status: ResponseStatus): CalendarEvent => ({
   ...e,
   attendees: e.attendees?.map((a) => (a.self ? { ...a, responseStatus: status } : a)),
+  alsoIn: e.alsoIn?.map((copy) => (copy.attendance && sameGoogleEvent(copy, e) ? { ...copy, attendance: attendanceOf(status) } : copy)),
 });
 
 export const deleteEvent = (calendarId: string, eventId: string, query?: Record<string, string>): Promise<void> =>
