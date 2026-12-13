@@ -237,14 +237,13 @@ export const draftStart = (d: EventDraft): Date =>
 /** A regular event's rule follows its start: "every Wednesday" → "every Thursday".
  *  An unedited rule of a series occurrence is left alone: moving one occurrence doesn't change it */
 const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
-  const ofSeries = next.recurringEventId !== undefined;
-  if (ofSeries && !recurrenceEdited(prev)) return next;
+  if (next.recurringEventId && !recurrenceEdited(prev)) return next;
   const { rule, extra } = parseRecurrence(next.recurrence, draftStart(prev), draftZone(prev));
   if (!rule) return next;
   const start = draftStart(next);
   return {
     ...next,
-    recurrence: buildRecurrence(ofSeries ? rule : followStart(rule, draftStart(prev), start), extra, start, next.allDay, draftZone(next)),
+    recurrence: buildRecurrence(followStart(rule, draftStart(prev), start), extra, start, next.allDay, draftZone(next)),
   };
 };
 
