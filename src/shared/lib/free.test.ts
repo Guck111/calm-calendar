@@ -93,6 +93,13 @@ describe("free time gaps", () => {
       expect(bothOrders(copy("me", "accepted", going), copy("work", answer, other))).toEqual(same(free));
     });
 
+    it("declined in my calendar, a copy without me among the guests in another calendar of the same account keeps the time", () => {
+      const second = copy("me", undefined, { key: "second", calendarId: "me\u0000second", attendees: [{ email: "boss@work.com" }] });
+      const own = new Set([...mine, "me\u0000second"]);
+      const orders = [[copy("me", "declined"), second], [second, copy("me", "declined")]];
+      expect(orders.map((copies) => hours(mergeSharedMeetings(copies, own, own), workday))).toEqual([["9:0-10:0", "11:0-18:0"], ["9:0-10:0", "11:0-18:0"]]);
+    });
+
     it("none of my accounts is a guest: my calendars decide, not a colleague's, whichever copy is shown", () => {
       const seen = (account: string, over: Partial<CalendarEvent> = {}) => copy(account, undefined, { attendees: [{ email: "boss@work.com" }], ...over });
       expect(bothOrders(seen("me", { free: true }), seen("work"))).toEqual(same(["9:0-10:0", "11:0-18:0"]));
