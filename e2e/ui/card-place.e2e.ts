@@ -63,7 +63,7 @@ const guestsOnScreen = (guests: Locator) =>
     const rows = [...list.children].map((row) => row.getBoundingClientRect());
     const onScreen = rows.filter((row) => row.top < end);
     const last = onScreen.at(-1)!;
-    return { shownOfLast: (end - last.top) / last.height, below: rows.length - onScreen.length };
+    return { shownOfLast: (end - last.top) / last.height, count: onScreen.length, below: rows.length - onScreen.length };
   });
 
 const expectButtonsInView = (page: Page, edit: string) =>
@@ -208,7 +208,7 @@ test("a guest is cut in the middle only when more guests follow", async ({ page,
     const call = invitationToCall(count);
     await changeDentist(page, t.toolbar.refresh, call);
     await openCard(page, call.summary);
-    for (const height of [540, 640, 641, 800, 1100]) {
+    for (const height of [540, 680, 681, 800, 1100]) {
       await page.setViewportSize({ width: 1440, height });
       const { shownOfLast, below } = await guestsOnScreen(guests);
       const where = `${count} guests, window ${height} px high`;
@@ -222,6 +222,23 @@ test("a guest is cut in the middle only when more guests follow", async ({ page,
       await expectButtonsInView(page, t.editor.edit);
     }
     await page.keyboard.press("Escape");
+  }
+});
+
+test("a low window shows fewer guests, so the buttons of a meeting with a description stay in view", async ({ page, t }) => {
+  await openApp(page);
+  const call = { ...invitationToCall(200), description: "Agenda in the doc" };
+  await changeDentist(page, t.toolbar.refresh, call);
+  await openCard(page, call.summary);
+  const guests = dialog(page).getByRole("list", { name: t.editor.guests });
+  for (const [height, count] of [
+    [680, 7],
+    [681, 11],
+  ]) {
+    await page.setViewportSize({ width: 1440, height });
+    expect((await guestsOnScreen(guests)).count, `window ${height} px high`).toBe(count);
+    expect(await dialog(page).evaluate((card) => card.scrollHeight - card.clientHeight), `window ${height} px high`).toBe(0);
+    await expectButtonsInView(page, t.editor.edit);
   }
 });
 

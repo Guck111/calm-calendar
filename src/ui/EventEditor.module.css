@@ -490,7 +490,7 @@
   max-height: calc(10.5 * var(--row));
 }
 
-@media (max-height: 640px) {
+@media (max-height: 680px) {
   .details .guests:has(> :nth-child(8)) {
     max-height: calc(6.5 * var(--row));
   }
