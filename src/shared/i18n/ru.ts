@@ -214,6 +214,8 @@ export const ru = {
     signInAgain: "Войти снова",
     confirmSignOut: "Точно выйти?",
     alsoIn: (list: string) => `Также в: ${list}`,
+    notDeclinedIn: (list: string) => `Не отклонено в: ${list}`,
+    declined: "Отклонено",
     /** an event from another account at the same time */
     conflict: (list: string) => `Пересекается с: ${list}`,
   },

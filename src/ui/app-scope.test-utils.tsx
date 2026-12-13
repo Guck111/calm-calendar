@@ -1,7 +1,7 @@
 // A model scope for component tests: accounts, calendars and events as given, nothing from the demo data.
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
-import { render } from "@testing-library/react";
+import { render, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { $status, fetchStatusFx } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
@@ -55,7 +55,10 @@ export const invited = (responseStatus?: Attendee["responseStatus"]): Partial<Ca
   attendees: [{ email: "boss@example.com" }, { email: ME, self: true, responseStatus }],
 });
 
-export const struckOut = (container: HTMLElement) => [...container.querySelectorAll("s")].map((el) => el.textContent);
+export const struckOut = (container: HTMLElement) => [...container.querySelectorAll("s")].map((el) => el.textContent?.trim());
+
+export const heardDeclined = (container: HTMLElement) =>
+  within(container).queryAllByRole("button", { name: /Declined/ }).map((el) => el.dataset.eventKey);
 
 export type AppSetup = {
   accounts?: string[];

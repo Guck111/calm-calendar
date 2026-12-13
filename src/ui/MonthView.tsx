@@ -28,7 +28,7 @@ import { $taskDrop } from "../model/task-drag";
 import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
-import { EventTitle } from "./EventTitle";
+import { EventTitle, spokenTitle } from "./EventTitle";
 import s from "./MonthView.module.css";
 
 export const MonthView = () => {
@@ -75,7 +75,7 @@ export const MonthView = () => {
       onClick={() => openEvent(event)}
       title={event.title}
       // a piece of a bar without its title still names the event
-      aria-label={bar && !bar.first ? event.title : undefined}
+      aria-label={bar && !bar.first ? spokenTitle(event) : undefined}
       data-event-key={event.key}
     >
       {!bar && <span className={s.dot} />}

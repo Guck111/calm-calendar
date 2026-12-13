@@ -197,6 +197,8 @@ export const pt: Dict = {
     signInAgain: "Entrar de novo",
     confirmSignOut: "Sair da conta?",
     alsoIn: (list: string) => `Também em: ${list}`,
+    notDeclinedIn: (list: string) => `Não recusado em: ${list}`,
+    declined: "Recusado",
     /** an event from another account at the same time */
     conflict: (list: string) => `Coincide com: ${list}`,
   },

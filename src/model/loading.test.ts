@@ -121,6 +121,27 @@ describe("loading events from several calendars", () => {
   });
 });
 
+describe("a meeting declined in one account and accepted in another", () => {
+  it("is declined while the calendar of the other account is hidden", async () => {
+    const calendars = [cal("personal", "me@x", { owned: true }), cal("work", "work@x", { owned: true })];
+    listEvents.mockImplementation(async (id) => [
+      ev(id, id, id === "work" ? "work@x" : "me@x", 9, {
+        iCalUID: "meeting",
+        organizerSelf: false,
+        attendees: [{ email: "me", self: true, responseStatus: id === "work" ? "accepted" : "declined" }],
+      }),
+    ]);
+    const scope = fork({
+      handlers: [noRetry, [fetchStatusFx, async () => signedIn], [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    const declined = () => scope.getState($events).map((e) => [e.key, api.isDeclined(e)]);
+    expect(declined()).toEqual([["personal", false]]);
+    await allSettled(calendarToggled, { scope, params: "work" });
+    expect(declined()).toEqual([["personal", true]]);
+  });
+});
+
 describe("what the events store shows", () => {
   const load = (scope: Scope, id = 1) =>
     allSettled(fetchEventsFx, { scope, params: { calendars: [], range, id } });

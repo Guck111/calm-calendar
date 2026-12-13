@@ -189,6 +189,8 @@ export const en: Dict = {
     signInAgain: "Sign in again",
     confirmSignOut: "Sign out?",
     alsoIn: (list: string) => `Also in: ${list}`,
+    notDeclinedIn: (list: string) => `Not declined in: ${list}`,
+    declined: "Declined",
     /** an event from another account at the same time */
     conflict: (list: string) => `Overlaps with: ${list}`,
   },
