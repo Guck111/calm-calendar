@@ -158,7 +158,7 @@ Google Tasks of every account that gave the optional `tasks` permission (`src/mo
 - Clock button in the toolbar: the gaps between events in working hours for the days on screen, from now on, as text for a messenger:
   "When I'm free (Warsaw, GMT+1): Tue, November 10: 11:00–12:00 and 15:00–18:00".
 - Working hours, the shortest gap (15 minutes to 2 hours) and weekends on or off; the weekend follows the region (Friday and Saturday in Saudi Arabia).
-- All-day events and events marked "free" don't block time; travel time does.
+- All-day events, events marked "free" and meetings you declined don't block time; travel time does. A meeting several of your accounts are invited to blocks it, and counts in overlaps, until all of them declined it (`isDeclined`, as for the strike-through).
 - The panel shows the found time as a row per day, the times in the green of "free" (`--free-fg`, the same as "Find a time"), under the intro line with the time zone. Copy puts the same text on the clipboard. The options are remembered. With nothing free the panel says why ("No free time left in these hours on the days on screen"), Copy is off and "Show the next days" moves the calendar on.
 - The panel hangs under the clock button, its far edge level with the button's, over a calendar that is not dimmed, also when Ctrl+K opens it; it grows down to the window's margin and then scrolls, so it does not jump while the list loads. When there is no room under the button (a short window) it stands in the middle over the dimmed calendar (`placeUnder` in `src/shared/lib/beside.ts`, `useUnder` in `src/ui/useBeside.ts`).
 

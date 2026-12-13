@@ -474,7 +474,7 @@ export const en: Dict = {
     showLater: "Show the next days",
     none: "No free time",
     intro: (zone: string) => `When I'm free (${zone}):`,
-    hint: "Days on screen from today on. Events marked free and all-day events don't count.",
+    hint: "Days on screen from today on. Events marked free, meetings you declined and all-day events don't count.",
   },
   time: {
     week: (n: string) => `Week ${n}`,
