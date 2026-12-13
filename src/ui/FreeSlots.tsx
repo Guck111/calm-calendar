@@ -12,7 +12,6 @@ import { Button } from "./Button";
 import { Clock, Close } from "./icons";
 import { TimeField } from "./TimeField";
 import { inFieldPopup } from "./useFieldPopup";
-import { useHoldReload } from "./useHoldReload";
 import s from "./Settings.module.css";
 import p from "./Popup.module.css";
 import f from "./FreeSlots.module.css";
@@ -30,8 +29,6 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
   const loadError = useUnit($loadError);
   const [options, setOptions] = useState(readOptions);
   const [copied, setCopied] = useState(false);
-  const [typed, setTyped] = useState(false);
-  useHoldReload(typed);
   const [fromUnread, setFromUnread] = useState<boolean>();
   const [toUnread, setToUnread] = useState<boolean>();
   const wrongHours = fromUnread || toUnread || options.from >= options.to;
@@ -70,7 +67,6 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
             <span>{t.free.hours}</span>
             <span
               className={f.range}
-              onInput={() => setTyped(true)}
               onFocus={(e) => {
                 if (!wrongHours && !inFieldPopup(e.target)) hoursBeforeTyping.current = { from: options.from, to: options.to };
               }}

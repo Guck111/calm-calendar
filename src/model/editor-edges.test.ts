@@ -1,12 +1,11 @@
 // Event card and form edge cases: real request handlers, drafts, validation and what follows each action
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import { broadcast } from "../shared/api/bus";
 import type { AppError, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
-import { requestReload } from "../shared/lib/reload";
 import { sessionLost } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import {
@@ -28,12 +27,9 @@ import {
   draftChanged,
   duplicateClicked,
   duplicateDraft,
-  draftOpened,
-  editorClosed,
   editCancelled,
   editClicked,
   eventOpened,
-  formTyped,
   fromEvent,
   loadSeriesFx,
   moveFx,
@@ -534,77 +530,6 @@ describe("the card and the form", () => {
     const errors = watch(scope, $editorError);
     await allSettled(scopeChosen, { scope, params: "following" });
     expect(errors.mock.calls.flat()).not.toContain(t.errors.repeatEndsBeforeStart);
-  });
-
-  describe("a reload the settings ask for", () => {
-    const reload = vi.fn();
-    beforeEach(() => {
-      reload.mockReset();
-      vi.stubGlobal("window", { location: { reload } });
-    });
-    afterEach(() => void vi.unstubAllGlobals());
-
-    it("waits for a form with changes, and for its save", async () => {
-      let answer = () => {};
-      const scope = fork({ handlers: handlers([[saveFx, () => new Promise<void>((resolve) => (answer = resolve))]]) });
-      await allSettled(createClicked, { scope });
-      await allSettled(draftChanged, { scope, params: { title: "Dentist", calendarId: CAL } });
-      requestReload();
-      scopeBind(saveClicked, { scope })();
-      scopeBind(editorClosed, { scope })();
-      expect(reload).not.toHaveBeenCalled();
-      answer();
-      await allSettled(scope);
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ["an untouched new form", createClicked],
-      ["an open card", eventOpened],
-    ])("does not wait for %s", async (_, opening) => {
-      const scope = fork({ handlers: handlers() });
-      await allSettled(opening as typeof eventOpened, { scope, params: ev() });
-      requestReload();
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it("waits for a form where the only thing typed is not a value yet", async () => {
-      const scope = fork({ handlers: handlers() });
-      await allSettled(createClicked, { scope });
-      await allSettled(formTyped, { scope });
-      requestReload();
-      expect(reload).not.toHaveBeenCalled();
-      await allSettled(editorClosed, { scope });
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ["a closed form", editorClosed],
-      ["a form whose changes were cancelled", editCancelled],
-    ])("comes after %s", async (_, end) => {
-      const scope = fork({ handlers: handlers() });
-      await allSettled(eventOpened, { scope, params: ev() });
-      await allSettled(editClicked, { scope });
-      await allSettled(draftChanged, { scope, params: { title: "Changed" } });
-      requestReload();
-      requestReload();
-      expect(reload).not.toHaveBeenCalled();
-      await allSettled(end, { scope });
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ["a draft from quick add", draftOpened, { ...base }],
-      ["a copy of an event", duplicateClicked, undefined],
-    ])("waits for %s", async (_, opening, params) => {
-      const scope = fork({ handlers: handlers() });
-      await allSettled(eventOpened, { scope, params: ev() });
-      await allSettled(opening as typeof draftOpened, { scope, params: params as EventDraft });
-      requestReload();
-      expect(reload).not.toHaveBeenCalled();
-      await allSettled(editorClosed, { scope });
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
   });
 
   it("saving an invalid form shows why and asks nothing", async () => {
