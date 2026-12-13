@@ -3,6 +3,8 @@ import { t } from "../shared/i18n";
 import type { EventDraft } from "../shared/api/types";
 import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "../shared/lib/quick";
 import { cx } from "./Button";
+import { useHoldReload } from "./useHoldReload";
+import { useTextOverReload } from "./useTextOverReload";
 import s from "./QuickAdd.module.css";
 
 type Props = {
@@ -19,8 +21,10 @@ export type QuickAddHandle = { focus: () => void };
 
 
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
-  const [text, setText] = useState("");
+  // Stryker disable next-line StringLiteral: any name serves, only the lines of new tasks have others
+  const [text, setText] = useTextOverReload("quick");
   const [busy, setBusy] = useState(false);
+  useHoldReload(busy);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));

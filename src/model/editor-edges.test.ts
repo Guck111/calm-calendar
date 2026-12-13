@@ -33,6 +33,7 @@ import {
   editCancelled,
   editClicked,
   eventOpened,
+  formTyped,
   fromEvent,
   loadSeriesFx,
   moveFx,
@@ -510,6 +511,16 @@ describe("the card and the form", () => {
       const scope = fork({ handlers: handlers() });
       await allSettled(opening as typeof eventOpened, { scope, params: ev() });
       requestReload();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for a form where the only thing typed is not a value yet", async () => {
+      const scope = fork({ handlers: handlers() });
+      await allSettled(createClicked, { scope });
+      await allSettled(formTyped, { scope });
+      requestReload();
+      expect(reload).not.toHaveBeenCalled();
+      await allSettled(editorClosed, { scope });
       expect(reload).toHaveBeenCalledTimes(1);
     });
 

@@ -46,6 +46,7 @@ export const eventOpened = createEvent<CalendarEvent>();
 export const slotClicked = createEvent<{ start: Date; allDay?: boolean }>();
 export const createClicked = createEvent();
 export const draftChanged = createEvent<Partial<EventDraft>>();
+export const formTyped = createEvent();
 export const editorClosed = createEvent();
 export const editClicked = createEvent();
 /** open the form with a ready draft (from quick add) */
@@ -383,7 +384,7 @@ export const $draft = createStore<EventDraft | null>(null)
   .reset([editorClosed, saved, deleteRequested]);
 
 const $unsaved = createStore(false)
-  .on([draftChanged, draftOpened], () => true)
+  .on([draftChanged, draftOpened, formTyped], () => true)
   .reset([eventOpened, slotClicked, createClicked, editClicked, editCancelled, editorClosed, saved, deleteRequested]);
 const holdReloadFx = createEffect(reloadHolder());
 sample({ clock: combine($unsaved, saveFx.pending, (unsaved, saving) => unsaved || saving), target: holdReloadFx });

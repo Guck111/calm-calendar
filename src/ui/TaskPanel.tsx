@@ -25,7 +25,6 @@ import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
 import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/date";
-import { holdReload } from "../shared/lib/reload";
 import { isOverdue, nesting, orderTasks } from "../shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
@@ -35,6 +34,8 @@ import { Close, Plus } from "./icons";
 import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskCheck } from "./TaskCheck";
 import { inFieldPopup } from "./useFieldPopup";
+import { useHoldReload } from "./useHoldReload";
+import { useTextOverReload } from "./useTextOverReload";
 import { useTaskDrag } from "./useTaskDrag";
 import side from "./Sidebar.module.css";
 import s from "./TaskPanel.module.css";
@@ -71,7 +72,8 @@ const TaskEditor = ({ task }: { task: Task }) => {
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
   const edited = title !== task.title || notes !== (task.notes ?? "") || due !== (task.due ?? "");
-  useEffect(() => (edited ? holdReload() : undefined), [edited]);
+  const [typed, setTyped] = useState(false);
+  useHoldReload(typed || edited);
 
   const store = () => change({ key: task.key, changes: { title, notes, due: due || null } });
   const save = () => {
@@ -101,7 +103,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   };
 
   return (
-    <form ref={form} className={s.editor} data-task-editor="" onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
+    <form ref={form} className={s.editor} data-task-editor="" onSubmit={onSubmit} onInput={() => setTyped(true)} onKeyDown={onKeyDown} onBlur={onBlur}>
       <input
         ref={input}
         className={s.field}
@@ -213,6 +215,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
 const NewSubtask = ({ task }: { task: Task }) => {
   const [create, close] = useUnit([taskCreated, subtaskStarted]);
   const [title, setTitle] = useState("");
+  useHoldReload(title !== "");
   const add = () => {
     if (title.trim()) create({ listId: task.listId, title, parent: task.id });
     setTitle("");
@@ -247,7 +250,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
 
 const NewTask = ({ list }: { list: TaskList }) => {
   const create = useUnit(taskCreated);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useTextOverReload(`task.${list.id}`);
   return (
     <label className={s.add}>
       <Plus size={12} />

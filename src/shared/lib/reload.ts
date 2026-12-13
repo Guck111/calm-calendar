@@ -1,9 +1,19 @@
 let holders = 0;
 let waiting = false;
+const savers = new Set<() => void>();
+
+export const beforeReload = (save: () => void): (() => void) => {
+  savers.add(save);
+  return () => void savers.delete(save);
+};
 
 export const requestReload = (): void => {
-  if (holders) waiting = true;
-  else window.location.reload();
+  if (holders) {
+    waiting = true;
+    return;
+  }
+  savers.forEach((save) => save());
+  window.location.reload();
 };
 
 export const holdReload = (): (() => void) => {
