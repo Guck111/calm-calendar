@@ -80,23 +80,105 @@ test("a calendar opened while the form is still rising stands under its field on
     .toEqual([0, 4]);
 });
 
-test("Enter on a date typed halfway saves the event on the date from before, not on a step on the way", async ({ page, t }) => {
+const STYLES = ["classic", "paper", "obsidian", "showcase", "mono"];
+
+for (const way of ["Save", "Enter"]) {
+  test(`${way} does not save a wrong date or time: the form stays open and says why`, async ({ page, t }) => {
+    await openApp(page);
+    await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+    const form = dialog(page);
+    await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Typed wrong");
+    for (const [label, wrong] of [[t.editor.startDate, "31/11/2026"], [t.editor.startDate, "13/11/202"], [t.editor.startTime, "24:30"]]) {
+      const field = form.getByLabel(label);
+      const before = await field.inputValue();
+      await field.selectText();
+      await field.pressSequentially(wrong);
+      if (way === "Save") await form.getByRole("button", { name: t.common.save }).click();
+      else await field.press("Enter");
+      await expect(form).toBeVisible();
+      await expect(field).toHaveValue(wrong);
+      await expect(field).toBeFocused();
+      expect(await field.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(t.errors.checkDateTime);
+      await field.fill(before);
+    }
+    await expect(eventBlock(page, "Typed wrong")).toHaveCount(0);
+    await form.getByRole("button", { name: t.common.save }).click();
+    await expect(form).toHaveCount(0);
+    await expect(eventBlock(page, "Typed wrong")).toBeVisible();
+  });
+}
+
+test("a date erased with Backspace and typed without a year keeps the year of the event", async ({ page, t }) => {
   await openApp(page);
   await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
   const form = dialog(page);
-  await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Typed halfway");
-  const date = form.getByLabel(t.editor.startDate);
-  const before = await date.inputValue();
-  await date.selectText();
-  // "13/11/20" on the way reads as 13 November 2020
-  await date.pressSequentially("13/11/202");
-  await date.press("Enter");
-  await expect(form).toHaveCount(0);
-  await expect(eventBlock(page, "Typed halfway")).toBeVisible();
-  expect(before).toMatch(/^\d\d\/11\/2026$/);
+  for (const label of [t.editor.startDate, t.editor.endDate]) {
+    const date = form.getByLabel(label);
+    await date.press("End");
+    for (let i = 0; i < 10; i++) await date.press("Backspace");
+    await expect(date).toHaveValue("");
+    await date.pressSequentially("14/12");
+    await date.blur();
+    await expect(date).toHaveValue("14/12/2026");
+    for (let i = 0; i < 5; i++) await date.press("Backspace");
+    await date.blur();
+    await expect(date).toHaveValue("14/12/2026");
+  }
 });
 
-const STYLES = ["classic", "paper", "obsidian", "showcase", "mono"];
+test("a series that ends before its start is not saved and the form says why", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = dialog(page);
+  await form.getByRole("combobox", { name: t.repeat.label, exact: true }).selectOption("custom");
+  await form.locator("[data-date-field]").last().fill("20/11/2026");
+  await form.getByLabel(t.editor.startDate).fill("01/12/2026");
+  await form.getByRole("button", { name: t.common.save }).click();
+  await expect(form).toContainText(t.errors.repeatEndsBeforeStart);
+});
+
+test("a format chosen in another window waits for the form that is being filled in", async ({ page, t, context }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = dialog(page);
+  const title = form.getByPlaceholder(t.editor.titlePlaceholder);
+  await title.fill("Not saved yet");
+  const settings = await context.newPage();
+  await settings.goto("/?window=agenda");
+  await settings.evaluate(() => localStorage.setItem("calm.timeFormat", JSON.stringify("12h")));
+  await page.waitForTimeout(500);
+  await expect(title).toHaveValue("Not saved yet");
+  await form.getByRole("button", { name: t.common.close }).click();
+  await expect(page.getByText("9 am", { exact: true }).first()).toBeVisible();
+});
+
+for (const lang of ["es", "ja", "zh", "bn", "en"] as const) {
+  test.describe(`a second time zone in ${lang} and 12 hours`, () => {
+    test.use({ lang, storage: { timeFormat: "12h", secondZone: { enabled: true, zone: "Asia/Kolkata" } } });
+
+    test("has each hour on one line inside its column in every style", async ({ page }) => {
+      await openApp(page);
+      const hours = page.locator('main [class*="hours"] > [class*="hour"]').filter({ hasText: /\S/ });
+      await expect(hours).toHaveCount(46);
+      const breakingOut = await hours.evaluateAll(async (labels, styles) => {
+        const found: string[] = [];
+        for (const style of styles) {
+          document.documentElement.dataset.style = style;
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          await document.fonts.ready;
+          for (const label of labels) {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const [text, column] = [range.getBoundingClientRect(), label.getBoundingClientRect()];
+            if (text.height > 24 || text.left < column.left - 0.5) found.push(`${style}: ${label.textContent}`);
+          }
+        }
+        return found;
+      }, STYLES);
+      expect(breakingOut).toEqual([]);
+    });
+  });
+}
 
 const cutInStyles = (fields: Locator) =>
   fields.evaluateAll(async (list, styles) => {

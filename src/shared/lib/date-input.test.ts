@@ -104,6 +104,11 @@ describe("reading a typed date", () => {
     expect(parseDate("12/10/9999", ref)).toBe("9999-12-10");
   });
 
+  it.each(["２０２６／１２／１０", "２０２６－１２－１０", "２０２６年１２月１０日", "２０２６１２１０"])("full-width, as a Japanese keyboard types it: %s", (typed) => {
+    setLang("ja", "ja-JP");
+    expect(parseDate(typed, ref)).toBe("2026-12-10");
+  });
+
   it("a date written from the year is read with spaces around it, whatever order the region has", () => {
     setLang("en", "en-GB");
     expect(parseDate(" 2027-1-5 ", ref)).toBe("2027-01-05");

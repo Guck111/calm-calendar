@@ -141,7 +141,7 @@ describe("free time", () => {
     fireEvent.change(to, { target: { value: "09:00" } });
     fireEvent.change(to, { target: { value: "" } });
     fireEvent.blur(to);
-    expect([from.value, to.value]).toEqual(shown("09:00", "18:00"));
+    expect([from.value, to.value]).toEqual([...shown("09:00"), ""]);
     expect(localStorage.getItem("calm.freeSlots")).toBeNull();
   });
 

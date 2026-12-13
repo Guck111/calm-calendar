@@ -61,6 +61,7 @@ export const en: Dict = {
     noWritableCalendar: "No calendar you can add events to",
     checkDateTime: "Check the date and time",
     endBeforeStart: "The event ends before it starts",
+    repeatEndsBeforeStart: "The repeat ends before the event starts",
     createFailed: "Couldn't create the event",
     titleRequired: "Add a title",
     settingFailed: "Couldn't save the setting",

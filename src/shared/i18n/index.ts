@@ -3,6 +3,7 @@
 // The language is chosen once on page load: after the setting changes, windows reload.
 // New language: dictionary in ./xx.ts, a line in LANGUAGES below, phrase parsing in lib/quick-xx.ts.
 import { broadcast, inTauri, subscribe } from "../api/bus";
+import { requestReload } from "../lib/reload";
 import { readJson, writeJson } from "../lib/storage";
 import { en } from "./en";
 import { ru, type Dict } from "./ru";
@@ -123,13 +124,13 @@ export const saveLangSetting = (setting: LangSetting): void => {
   setLang(resolve(setting));
   void syncLangToRust().finally(() => {
     broadcast("lang-changed", setting);
-    window.location.reload();
+    requestReload();
   });
 };
 
 /** The language was changed in another window — reload with the new one */
 export const followLang = (): (() => void) => {
-  const reloadIfChanged = () => resolve(readLangSetting()) !== lang && window.location.reload();
+  const reloadIfChanged = () => resolve(readLangSetting()) !== lang && requestReload();
   const onStorage = (e: StorageEvent) => e.key === KEY && reloadIfChanged();
   window.addEventListener("storage", onStorage);
   const off = subscribe("lang-changed", reloadIfChanged);
@@ -179,14 +180,14 @@ export const saveFormatSetting = (s: { weekStart?: WeekStartSetting; timeFormat?
   if (s.timeFormat) writeJson(TIME_FORMAT_KEY, s.timeFormat);
   setFormat(s);
   broadcast("format-changed");
-  window.location.reload();
+  requestReload();
 };
 
 /** A format setting was changed in another window — reload with the new one */
 export const followFormat = (): (() => void) => {
   const reloadIfChanged = () =>
     (readWeekStartSetting() !== weekStartSetting || readTimeFormatSetting() !== timeFormatSetting) &&
-    window.location.reload();
+    requestReload();
   const onStorage = (e: StorageEvent) => (e.key === WEEK_START_KEY || e.key === TIME_FORMAT_KEY) && reloadIfChanged();
   window.addEventListener("storage", onStorage);
   const off = subscribe("format-changed", reloadIfChanged);

@@ -51,14 +51,14 @@ describe("time field", () => {
     expect(show("21:05").field.value).toBe("21:05");
   });
 
-  it("Enter on typing that is not a time brings back the time from before", () => {
+  it("Enter on typing that is not a time leaves it there, and the form keeps the time from before", () => {
     const { field, changes } = show();
     field.focus();
     type(field, "11");
     type(field, "11x");
     fireEvent.keyDown(field, { key: "Enter" });
     expect(changes).toHaveBeenLastCalledWith("09:00");
-    expect(plain(field.value)).toBe("9:00 AM");
+    expect([field.value, field.checkValidity()]).toEqual(["11x", false]);
   });
 
   it("each typed text that reads as a time goes to the form; the field keeps what was typed until it is left", () => {
@@ -83,24 +83,27 @@ describe("time field", () => {
     expect(field.value).toBe("21:15");
   });
 
-  it("what is not a time goes nowhere and gives way to the last time once the field is left", () => {
+  it("what is not a time goes nowhere and stays in the field, wrong", () => {
     const { field, changes } = show("10:00");
     type(field, "");
     type(field, "25:00");
     type(field, "noon");
     expect(changes).not.toHaveBeenCalled();
     fireEvent.blur(field);
-    expect(plain(field.value)).toBe("10:00 AM");
+    expect([field.value, field.validationMessage, field.getAttribute("aria-invalid")]).toEqual(["noon", "Check the date and time", "true"]);
+    type(field, "noo");
+    type(field, "11");
+    expect([field.validationMessage, field.getAttribute("aria-invalid")]).toEqual(["", null]);
   });
 
-  it("typing that ends in something that is not a time brings back the time from before the typing", () => {
+  it("typing that ends in something that is not a time gives the form the time from before the typing", () => {
     const { field, changes } = show("10:00");
     fireEvent.focus(field);
     for (const text of ["1", "11", "117", "1170"]) type(field, text);
-    expect(changes.mock.calls.map(([v]) => v)).toEqual(["01:00", "11:00", "01:17"]);
+    expect(changes.mock.calls.map(([v]) => v)).toEqual(["01:00", "11:00", "01:17", "10:00"]);
     fireEvent.blur(field);
-    expect(changes).toHaveBeenLastCalledWith("10:00");
-    expect(plain(field.value)).toBe("10:00 AM");
+    expect(changes).toHaveBeenCalledTimes(4);
+    expect(field.value).toBe("1170");
   });
 
   it("the same time as before is not a change", () => {
@@ -118,9 +121,12 @@ describe("time field", () => {
     expect(changes).toHaveBeenLastCalledWith("00:00");
     fireEvent.keyDown(field, { key: "ArrowDown" });
     expect(changes).toHaveBeenLastCalledWith("23:55");
+    fireEvent.keyDown(field, { key: "ArrowUp", shiftKey: true });
+    expect(changes).toHaveBeenLastCalledWith("00:55");
     fireEvent.keyDown(field, { key: "ArrowDown", shiftKey: true });
-    expect(changes).toHaveBeenLastCalledWith("23:00");
-    expect(plain(field.value)).toBe("11:00 PM");
+    fireEvent.keyDown(field, { key: "ArrowDown", shiftKey: true });
+    expect(changes).toHaveBeenLastCalledWith("22:55");
+    expect(plain(field.value)).toBe("10:55 PM");
   });
 
   it("the arrows start from what is typed, and other keys are left to the browser", () => {
@@ -279,7 +285,7 @@ describe("typing in the time field", () => {
     expect(clock().getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("what is not a time gives way to the time from the last time the field took the focus", () => {
+  it("what is not a time gives the form the time from before this typing, not from an earlier one", () => {
     const { field, changes } = show("09:00");
     field.focus();
     type(field, "14:30");
@@ -289,7 +295,18 @@ describe("typing in the time field", () => {
     type(field, "x");
     act(() => field.blur());
     expect(changes).toHaveBeenLastCalledWith("14:30");
-    expect(plain(field.value)).toBe("2:30 PM");
+    expect(field.value).toBe("x");
+  });
+
+  it("a time the form changes itself takes the place of what was typed", () => {
+    const time = (value: string) => <TimeField aria-label="Start time" value={value} onChange={() => {}} />;
+    const { rerender } = render(time("09:00"));
+    const field = screen.getByRole("textbox", { name: "Start time" }) as HTMLInputElement;
+    type(field, "x");
+    rerender(time("09:00"));
+    expect(field.value).toBe("x");
+    rerender(time("10:00"));
+    expect([plain(field.value), field.checkValidity()]).toEqual(["10:00 AM", true]);
   });
 
   it("the arrows start from the typed time even in a form that has not taken it yet", () => {

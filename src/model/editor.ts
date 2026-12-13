@@ -37,6 +37,7 @@ import {
 } from "../shared/lib/date";
 import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rrule";
 import { broadcast } from "../shared/api/bus";
+import { reloadHolder } from "../shared/lib/reload";
 import { sessionLost } from "./auth";
 import { $writableCalendars } from "./calendars";
 import { actionFailed, actionStarted, eventShifted, reloadRequested } from "./events";
@@ -305,6 +306,11 @@ const skippedTime = (d: EventDraft, bound: "start" | "end"): boolean => {
   return toDateKey(wall) !== d[`${bound}Date`] || toTimeKey(wall) !== d[`${bound}Time`];
 };
 
+const seriesEndsBeforeStart = (d: EventDraft): boolean => {
+  const { rule } = parseRecurrence(d.recurrence, draftStart(d), draftZone(d));
+  return rule?.end.kind === "until" && rule.end.date < d.startDate;
+};
+
 export const validate = (d: EventDraft): string | null => {
   if (!d.calendarId) return t.errors.noWritableCalendar;
   if (!validDate(d.startDate) || !validDate(d.endDate)) return t.errors.checkDateTime;
@@ -314,6 +320,7 @@ export const validate = (d: EventDraft): string | null => {
   const end = d.allDay ? fromDateKey(d.endDate) : draftInstant(d, "end");
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return t.errors.checkDateTime;
   if (d.allDay ? end < start : end <= start) return t.errors.endBeforeStart;
+  if ((!d.recurringEventId || recurrenceEdited(d)) && seriesEndsBeforeStart(d)) return t.errors.repeatEndsBeforeStart;
   return null;
 };
 
@@ -375,6 +382,12 @@ export const $draft = createStore<EventDraft | null>(null)
   )
   .reset([editorClosed, saved, deleteRequested]);
 
+const $unsaved = createStore(false)
+  .on([draftChanged, draftOpened], () => true)
+  .reset([eventOpened, slotClicked, createClicked, editClicked, editCancelled, editorClosed, saved, deleteRequested]);
+const holdReloadFx = createEffect(reloadHolder());
+sample({ clock: combine($unsaved, saveFx.pending, (unsaved, saving) => unsaved || saving), target: holdReloadFx });
+
 /** The card or form is open. Components that only need this subscribe to it, not to the whole draft:
  *  every typed letter changes the draft */
 export const $editorOpen = $draft.map(Boolean);
@@ -392,6 +405,7 @@ const duplicated = sample({
   fn: ({ opened, writable }) => duplicateDraft(opened as CalendarEvent, writable.map((c) => c.id)),
 });
 $draft.on(duplicated, (_, d) => d);
+$unsaved.on(duplicated, () => true);
 $editorSession.on(duplicated, (n) => n + 1);
 
 sample({
@@ -522,11 +536,22 @@ sample({
   target: deleteRequested,
 });
 
+const $followingEndsBeforeStart = $draft.map((d) => Boolean(d && seriesEndsBeforeStart(d)));
+
+sample({
+  clock: scopeChosen,
+  source: { ask: $askScope, late: $followingEndsBeforeStart },
+  filter: ({ ask, late }, scope) => ask === "save" && scope === "following" && late,
+  fn: () => t.errors.repeatEndsBeforeStart,
+  target: $editorError,
+});
+
 // the draft is checked again: the question doesn't let an invalid form through
 sample({
   clock: scopeChosen,
-  source: { ask: $askScope, draft: $draft, ok: $canSave, onlyThis: $onlyThisOccurrence },
-  filter: ({ ask, draft, ok, onlyThis }, scope) => ask === "save" && Boolean(draft) && ok && !(onlyThis && scope === "following"),
+  source: { ask: $askScope, draft: $draft, ok: $canSave, onlyThis: $onlyThisOccurrence, late: $followingEndsBeforeStart },
+  filter: ({ ask, draft, ok, onlyThis, late }, scope) =>
+    ask === "save" && Boolean(draft) && ok && !(scope === "following" && (onlyThis || late)),
   fn: ({ draft }, scope) => ({ draft: draft as EventDraft, scope }),
   target: saveFx,
 });

@@ -53,6 +53,7 @@ export const zh: Dict = {
     noWritableCalendar: "没有可以添加活动的日历",
     checkDateTime: "请检查日期和时间",
     endBeforeStart: "结束时间早于开始时间",
+    repeatEndsBeforeStart: "重复的结束日期早于日程的开始日期",
     createFailed: "无法创建活动",
     titleRequired: "请输入标题",
     settingFailed: "无法保存设置",

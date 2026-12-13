@@ -53,6 +53,7 @@ export const ja: Dict = {
     noWritableCalendar: "予定を追加できるカレンダーがありません",
     checkDateTime: "日付と時刻を確認してください",
     endBeforeStart: "終了が開始より前になっています",
+    repeatEndsBeforeStart: "繰り返しの終了日が開始日より前になっています",
     createFailed: "予定を作成できませんでした",
     titleRequired: "タイトルを入力してください",
     settingFailed: "設定を保存できませんでした",

@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import { $conflicts } from "../model/events";
 import {
@@ -100,6 +100,8 @@ const GoogleLink = ({ event: { htmlLink, account } }: { event: CalendarEvent }) 
   ) : null;
 
 /** Question before saving or deleting a series occurrence */
+const fieldsAreValid = (e: MouseEvent<HTMLButtonElement>) => (e.currentTarget.form as HTMLFormElement).reportValidity();
+
 const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
   const [busy, edited, onlyThisShared, shared, choose, cancel] = useUnit([
     $busy,
@@ -128,7 +130,7 @@ const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
           <Button
             variant={kind === "delete" ? "default" : "primary"}
             danger={kind === "delete"}
-            onClick={() => choose("this")}
+            onClick={(e) => (kind === "delete" || fieldsAreValid(e)) && choose("this")}
             disabled={busy}
             autoFocus
           >
@@ -139,7 +141,7 @@ const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
           <Button
             variant={onlyFollowing ? "primary" : "default"}
             danger={kind === "delete"}
-            onClick={() => choose("following")}
+            onClick={(e) => (kind === "delete" || fieldsAreValid(e)) && choose("following")}
             disabled={busy}
             autoFocus={onlyFollowing}
           >
@@ -583,8 +585,8 @@ const SharePrompt = () => {
         <Button variant="ghost" onClick={() => cancel()}>
           {t.common.cancel}
         </Button>
-        <Button onClick={() => answer(false)}>{t.editor.noShare}</Button>
-        <Button variant="primary" onClick={() => answer(true)} autoFocus>
+        <Button onClick={(e) => fieldsAreValid(e) && answer(false)}>{t.editor.noShare}</Button>
+        <Button variant="primary" onClick={(e) => fieldsAreValid(e) && answer(true)} autoFocus>
           {t.editor.share}
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../shared/i18n";
 import {
@@ -31,6 +31,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
   onChange: (value: string) => void;
   /** the earliest date that can be chosen, "YYYY-MM-DD" */
   min?: string;
+  /** Esc in the calendar calls it as it was when the calendar opened, instead of giving back the date */
+  onRevert?: () => void;
   /** the field may stay empty: a task without a due date */
   optional?: boolean;
 };
@@ -39,9 +41,9 @@ const today = () => startOfDay(new Date());
 
 /** A date field that shows the date as the region writes it in numbers and opens a calendar that starts the week
  *  on the day chosen in the settings, which the browser's own date field cannot follow. Typing works as in the
- *  time field: each text that reads as a date goes to the form, and typing that ends in something that is not
- *  a date brings back the date the field had when it took the focus */
-export const DateField = ({ value, onChange, min, optional, className, onBlur, onFocus, onKeyDown, disabled, ...rest }: Props) => {
+ *  time field: each text that reads as a date goes to the form; any other text stays in the field, the form
+ *  keeps the date from before the typing and cannot be saved */
+export const DateField = ({ value, onChange, min, onRevert, optional, className, onBlur, onKeyDown, disabled, ...rest }: Props) => {
   const [typed, setTyped] = useState<string | null>(null);
   const [openedWith, setOpenedWith] = useState<string | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
@@ -50,24 +52,37 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
   /** the last date given to the form: the props may not have caught up yet when the focus comes back */
   const latest = useRef(value);
   latest.current = value;
+  const given = useRef(value);
+  const revert = useRef(onRevert);
 
   const allowed = (key: string) => !min || key >= min;
   /** what was typed → a date the form takes, "" for a cleared optional field, null for anything else */
   const read = (text: string): string | null => {
     if (optional && !text.trim()) return "";
-    const key = parseDate(text, value ? fromDateKey(value) : today());
+    const key = parseDate(text, before.current ? fromDateKey(before.current) : today());
     return key && allowed(key) ? key : null;
   };
+  const invalid = typed !== null && read(typed) === null;
+
+  useLayoutEffect(() => {
+    (input.current as HTMLInputElement).setCustomValidity(invalid ? t.errors.checkDateTime : "");
+  }, [invalid]);
+
+  useEffect(() => {
+    if (value === given.current) return;
+    given.current = value;
+    setTyped(null);
+  }, [value]);
 
   const commit = (key: string) => {
     if (key === latest.current) return;
     latest.current = key;
+    given.current = key;
     onChange(key);
   };
 
   const show = () => {
-    // typing that is not a date ends here as it does when the field is left
-    if (typed !== null && read(typed) === null) commit(before.current);
+    revert.current = onRevert;
     setTyped(null);
     setOpenedWith(latest.current);
   };
@@ -82,13 +97,6 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
     if (e.defaultPrevented) return;
-    // Enter sends the form with the field still in focus: typing that is not a date ends here as on leaving
-    // the field, or the form would take a step on the way to it, "13/11/20" on the way to "13/11/2026"
-    if (e.key === "Enter" && typed !== null && read(typed) === null) {
-      commit(before.current);
-      setTyped(null);
-      return;
-    }
     // Alt+↓ and F4 open the calendar, as in the browser's field
     if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") {
       e.preventDefault();
@@ -119,19 +127,15 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
         // the order of the parts, as the browser's field shows it: a day past 12 tells it from the month
         placeholder={displayDate(`${today().getFullYear()}-12-31`)}
         value={typed ?? displayDate(value)}
+        aria-invalid={invalid || undefined}
         onChange={(e) => {
+          if (typed === null) before.current = latest.current;
           setTyped(e.target.value);
-          const key = read(e.target.value);
-          if (key !== null) commit(key);
+          commit(read(e.target.value) ?? before.current);
         }}
         onKeyDown={onKey}
-        onFocus={(e) => {
-          before.current = latest.current;
-          onFocus?.(e);
-        }}
         onBlur={(e) => {
-          if (typed !== null && read(typed) === null) commit(before.current);
-          setTyped(null);
+          if (!invalid) setTyped(null);
           onBlur?.(e);
         }}
       />
@@ -153,7 +157,7 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
         <Calendar
           anchor={wrap.current}
           value={value}
-          initial={openedWith}
+          onRevert={() => (revert.current ? revert.current() : commit(openedWith))}
           min={min}
           onPick={commit}
           onClose={close}
@@ -167,17 +171,16 @@ type CalendarProps = {
   /** the field with its button: the calendar stands under it */
   anchor: HTMLElement;
   value: string;
-  /** the value when the calendar opened: Esc brings it back */
-  initial: string;
   min?: string;
   onPick: (key: string) => void;
+  onRevert: () => void;
   onClose: (refocus: boolean) => void;
 };
 
 /** The calendar under the field: a month that starts the week on the chosen day, as the mini month does.
  *  A click on a day chooses it and closes; the arrows choose at once, Page Up and Page Down go a month,
  *  Enter or Tab close, Esc closes with the date it opened with. "Today" chooses today */
-const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProps) => {
+const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarProps) => {
   const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
   const now = today();
   const chosen = value ? fromDateKey(value) : null;
@@ -226,7 +229,7 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
       PageUp: () => choose(addMonths(focusDay, -1)),
       Enter: () => onClose(true),
       Escape: () => {
-        onPick(initial);
+        onRevert();
         onClose(true);
       },
     };

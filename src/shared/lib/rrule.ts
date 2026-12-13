@@ -192,6 +192,11 @@ export const presetRule = (id: PresetId, start: Date): Rule => {
   }
 };
 
+export const withWeekStart = (rule: Rule): Rule => {
+  const first = WEEKDAYS[weekStart()];
+  return { ...rule, weekStartsOn: rule.freq === "WEEKLY" && rule.interval > 1 && first !== "MO" ? first : undefined };
+};
+
 const sameRule = (a: Rule, b: Rule): boolean =>
   a.freq === b.freq &&
   a.interval === b.interval &&

@@ -78,6 +78,7 @@ export const ar: Dict = {
     noWritableCalendar: "لا يوجد تقويم يمكن إضافة أحداث إليه",
     checkDateTime: "تحقّق من التاريخ والوقت",
     endBeforeStart: "ينتهي الحدث قبل أن يبدأ",
+    repeatEndsBeforeStart: "ينتهي التكرار قبل أن يبدأ الحدث",
     createFailed: "تعذّر إنشاء الحدث",
     titleRequired: "أضف عنوانًا",
     settingFailed: "تعذّر حفظ الإعداد",
