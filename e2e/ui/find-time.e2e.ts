@@ -31,7 +31,7 @@ test("each guest shows whether they are busy at the time of the event", async ({
   await expect(guest(form, "bob@unknown.test")).toContainText(t.findTime.noData);
 
   // the event moves onto Anna's busy hour: no new question to Google is needed for that
-  await form.locator('input[type="time"]').first().fill("14:30");
+  await form.getByLabel(t.editor.startTime).fill("14:30");
   await expect(guest(form, "anna@example.com")).toContainText(t.findTime.busy(await rangeText(page, 11, [14, 0], [15, 0])));
   await expect(guest(form, "bob@unknown.test")).toContainText(t.findTime.noData);
 });
@@ -40,7 +40,7 @@ test("\"Find a time\" lists the nearest times when everyone is free, and a click
   const form = await openForm(page, t);
   await addGuest(form, t, "anna@example.com");
   await addGuest(form, t, "bob@unknown.test");
-  await form.locator('input[type="time"]').first().fill("14:00");
+  await form.getByLabel(t.editor.startTime).fill("14:00");
   await expect(guest(form, "anna@example.com")).toContainText(t.findTime.busy(await rangeText(page, 11, [14, 0], [15, 0])));
 
   await form.getByRole("button", { name: t.findTime.find }).click();
@@ -55,8 +55,8 @@ test("\"Find a time\" lists the nearest times when everyone is free, and a click
   await expect(form.locator("[data-find-time]")).toContainText(t.findTime.unknown("bob@unknown.test"));
 
   await options.first().click();
-  await expect(form.locator('input[type="time"]').first()).toHaveValue("10:00");
-  await expect(form.locator('input[type="time"]').nth(1)).toHaveValue("11:00");
+  await expect(form.getByLabel(t.editor.startTime)).toHaveValue("10:00");
+  await expect(form.getByLabel(t.editor.endTime)).toHaveValue("11:00");
   await expect(guest(form, "anna@example.com")).toContainText(t.findTime.free);
 });
 

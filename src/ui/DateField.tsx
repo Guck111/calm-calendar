@@ -1,0 +1,312 @@
+import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
+import { t } from "../shared/i18n";
+import {
+  addDays,
+  addMonths,
+  formatDayNumber,
+  formatFullDate,
+  formatMonthYear,
+  fromDateKey,
+  isSameDay,
+  isSameMonth,
+  monthGrid,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  toDateKey,
+  weekdayLabels,
+} from "../shared/lib/date";
+import { displayDate, parseDate } from "../shared/lib/date-input";
+import { Button, cx } from "./Button";
+import { CalendarDays, ChevronLeft, ChevronRight } from "./icons";
+import { FIELD_POPUP, popupHost, useFieldPopup } from "./useFieldPopup";
+import f from "./FieldPopup.module.css";
+import s from "./DateField.module.css";
+
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "min" | "max"> & {
+  /** "YYYY-MM-DD", as <input type="date"> has it; "" — no date, only with `optional` */
+  value: string;
+  /** only a date goes here, or "" for an `optional` field that was cleared */
+  onChange: (value: string) => void;
+  /** the earliest date that can be chosen, "YYYY-MM-DD" */
+  min?: string;
+  /** the field may stay empty: a task without a due date */
+  optional?: boolean;
+};
+
+const today = () => startOfDay(new Date());
+
+/** A date field that shows the date as the region writes it in numbers and opens a calendar that starts the week
+ *  on the day chosen in the settings, which the browser's own date field cannot follow. Typing works as in the
+ *  time field: each text that reads as a date goes to the form, and typing that ends in something that is not
+ *  a date brings back the date the field had when it took the focus */
+export const DateField = ({ value, onChange, min, optional, className, onBlur, onFocus, onKeyDown, disabled, ...rest }: Props) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  const [openedWith, setOpenedWith] = useState<string | null>(null);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const before = useRef(value);
+  /** the last date given to the form: the props may not have caught up yet when the focus comes back */
+  const latest = useRef(value);
+  latest.current = value;
+
+  const allowed = (key: string) => !min || key >= min;
+  /** what was typed → a date the form takes, "" for a cleared optional field, null for anything else */
+  const read = (text: string): string | null => {
+    if (optional && !text.trim()) return "";
+    const key = parseDate(text, value ? fromDateKey(value) : today());
+    return key && allowed(key) ? key : null;
+  };
+
+  const commit = (key: string) => {
+    if (key === latest.current) return;
+    latest.current = key;
+    onChange(key);
+  };
+
+  const show = () => {
+    // typing that is not a date ends here as it does when the field is left
+    const back = typed !== null && read(typed) === null;
+    if (back) commit(before.current);
+    setTyped(null);
+    setOpenedWith(back ? before.current : latest.current);
+  };
+
+  const close = (refocus: boolean) => {
+    setOpenedWith(null);
+    // without a scroll: a scroll of the page may be what closed it
+    if (refocus) input.current?.focus({ preventScroll: true });
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
+    // Enter sends the form with the field still in focus: typing that is not a date ends here as on leaving
+    // the field, or the form would take a step on the way to it, "13/11/20" on the way to "13/11/2026"
+    if (e.key === "Enter" && typed !== null && read(typed) === null) {
+      commit(before.current);
+      setTyped(null);
+      return;
+    }
+    // Alt+↓ and F4 open the calendar, as in the browser's field
+    if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") {
+      e.preventDefault();
+      return show();
+    }
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    // ↑ and ↓ move the date by a day, with Shift by a week
+    e.preventDefault();
+    const current = (typed === null ? null : read(typed)) || value || toDateKey(today());
+    const next = toDateKey(addDays(fromDateKey(current), (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 7 : 1)));
+    setTyped(null);
+    // a date before the earliest one, as after the start of a series moved past its end, steps up to it
+    commit(allowed(next) ? next : (min as string));
+  };
+
+  return (
+    <span ref={wrap} className={f.wrap}>
+      <input
+        {...rest}
+        ref={input}
+        type="text"
+        data-date-field
+        inputMode="numeric"
+        autoComplete="off"
+        spellCheck={false}
+        disabled={disabled}
+        className={cx(f.field, s.date, className)}
+        // the order of the parts, as the browser's field shows it: a day past 12 tells it from the month
+        placeholder={displayDate(`${today().getFullYear()}-12-31`)}
+        value={typed ?? displayDate(value)}
+        onChange={(e) => {
+          setTyped(e.target.value);
+          const key = read(e.target.value);
+          if (key !== null) commit(key);
+        }}
+        onKeyDown={onKey}
+        onFocus={(e) => {
+          before.current = latest.current;
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          if (typed !== null && read(typed) === null) commit(before.current);
+          setTyped(null);
+          onBlur?.(e);
+        }}
+      />
+      <button
+        type="button"
+        className={f.trigger}
+        tabIndex={-1}
+        disabled={disabled}
+        aria-label={t.common.chooseDate}
+        aria-expanded={openedWith !== null}
+        aria-haspopup="dialog"
+        // a press does not take the focus from the field, as the browser's calendar button does not
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => (openedWith !== null ? close(true) : show())}
+      >
+        <CalendarDays size={14} />
+      </button>
+      {openedWith !== null && wrap.current && (
+        <Calendar
+          anchor={wrap.current}
+          value={value}
+          initial={openedWith}
+          min={min}
+          onPick={commit}
+          onClose={close}
+        />
+      )}
+    </span>
+  );
+};
+
+type CalendarProps = {
+  /** the field with its button: the calendar stands under it */
+  anchor: HTMLElement;
+  value: string;
+  /** the value when the calendar opened: Esc brings it back */
+  initial: string;
+  min?: string;
+  onPick: (key: string) => void;
+  onClose: (refocus: boolean) => void;
+};
+
+/** The calendar under the field: a month that starts the week on the chosen day, as the mini month does.
+ *  A click on a day chooses it and closes; the arrows choose at once, Page Up and Page Down go a month,
+ *  Enter or Tab close, Esc closes with the date it opened with. "Today" chooses today */
+const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProps) => {
+  const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
+  const now = today();
+  const chosen = value ? fromDateKey(value) : null;
+  const earliest = min ? fromDateKey(min) : null;
+  /** the day that has the focus in the grid: the chosen one, or today; never one that cannot be chosen,
+   *  as a disabled day cannot take the focus */
+  const [focusDay, setFocusDay] = useState<Date>(() => {
+    const day = chosen ?? now;
+    return earliest && day < earliest ? earliest : day;
+  });
+  const [month, setMonth] = useState(() => startOfMonth(focusDay));
+  const allowed = (d: Date) => !min || toDateKey(d) >= min;
+
+  /** ‹ and › turn the month and take the focused day with them, without choosing it */
+  const turn = (months: number) => {
+    const d = addMonths(focusDay, months);
+    focusIn(earliest && d < earliest ? earliest : d);
+  };
+  const firstMonth = earliest !== null && month <= startOfMonth(earliest);
+
+  const focusIn = (d: Date) => {
+    setFocusDay(d);
+    if (!isSameMonth(d, month)) setMonth(startOfMonth(d));
+  };
+
+  // the focused day takes the focus once the calendar is in place and after each move
+  useEffect(() => {
+    if (!placed) return;
+    root.current?.querySelector<HTMLElement>(`[data-day="${toDateKey(focusDay)}"]`)?.focus({ preventScroll: true });
+  }, [placed, focusDay, month, root]);
+
+  const choose = (d: Date) => {
+    if (!allowed(d)) return;
+    onPick(toDateKey(d));
+    focusIn(d);
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const by = (days: number) => choose(addDays(focusDay, days));
+    const side = rtl ? -1 : 1;
+    if (e.key === "Tab") return onClose(true);
+    const action: Record<string, () => void> = {
+      ArrowRight: () => by(side),
+      ArrowLeft: () => by(-side),
+      ArrowDown: () => by(7),
+      ArrowUp: () => by(-7),
+      Home: () => choose(startOfWeek(focusDay)),
+      End: () => choose(addDays(startOfWeek(focusDay), 6)),
+      PageDown: () => choose(addMonths(focusDay, 1)),
+      PageUp: () => choose(addMonths(focusDay, -1)),
+      Enter: () => onClose(true),
+      Escape: () => {
+        onPick(initial);
+        onClose(true);
+      },
+    };
+    if (!action[e.key]) return;
+    e.preventDefault();
+    // Esc and Enter belong to the calendar here, not to the form under it
+    e.stopPropagation();
+    action[e.key]();
+  };
+
+  return createPortal(
+    <div
+      ref={root}
+      {...{ [FIELD_POPUP]: "" }}
+      className={cx(f.popup, s.calendar)}
+      // a press on its gaps, headings or disabled parts keeps the focus where it is, so the keys keep working
+      onMouseDown={(e) => e.preventDefault()}
+      role="dialog"
+      aria-label={t.common.chooseDate}
+      dir={rtl ? "rtl" : undefined}
+      style={style}
+      onKeyDown={onKey}
+    >
+      <div className={s.head}>
+        <span className={s.month}>{formatMonthYear(month)}</span>
+        <Button variant="ghost" icon tabIndex={-1} disabled={firstMonth} onClick={() => turn(-1)} aria-label={t.common.prevMonth}>
+          <ChevronLeft size={14} />
+        </Button>
+        <Button variant="ghost" icon tabIndex={-1} onClick={() => turn(1)} aria-label={t.common.nextMonth}>
+          <ChevronRight size={14} />
+        </Button>
+      </div>
+      <div className={s.grid}>
+        {weekdayLabels("narrow").map((d, i) => (
+          <span key={i} className={s.weekday} aria-hidden>
+            {d}
+          </span>
+        ))}
+        {monthGrid(month).map((d) => {
+          const isChosen = chosen !== null && isSameDay(d, chosen);
+          return (
+            <button
+              key={d.getTime()}
+              type="button"
+              data-day={toDateKey(d)}
+              tabIndex={isSameDay(d, focusDay) ? 0 : -1}
+              disabled={!allowed(d)}
+              aria-label={formatFullDate(d)}
+              aria-pressed={isChosen}
+              aria-current={isSameDay(d, now) ? "date" : undefined}
+              className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, now) && s.today, isChosen && s.chosen)}
+              onClick={() => {
+                choose(d);
+                onClose(true);
+              }}
+            >
+              {formatDayNumber(d)}
+            </button>
+          );
+        })}
+      </div>
+      <div className={s.foot}>
+        <button
+          type="button"
+          className={s.todayButton}
+          tabIndex={-1}
+          disabled={!allowed(now)}
+          onClick={() => {
+            choose(now);
+            onClose(true);
+          }}
+        >
+          {t.common.today}
+        </button>
+      </div>
+    </div>,
+    popupHost(anchor),
+  );
+};

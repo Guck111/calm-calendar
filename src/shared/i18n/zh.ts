@@ -6,6 +6,10 @@ const zhUnits: Record<Freq, string> = { DAILY: "天", WEEKLY: "周", MONTHLY: "�
 
 export const zh: Dict = {
   common: {
+    chooseTime: "选择时间",
+    chooseDate: "选择日期",
+    hours: "时",
+    minutes: "分",
     close: "关闭",
     cancel: "取消",
     save: "保存",
@@ -275,6 +279,11 @@ export const zh: Dict = {
     fontAuto: (font: string) => `跟随风格（${font}）`,
     language: "语言",
     systemLanguage: "跟随系统",
+    firstDay: "每周第一天",
+    timeFormat: "时间格式",
+    formatAuto: (value: string) => `自动（${value}）`,
+    hours12: (example: string) => `12小时制（${example}）`,
+    hours24: (example: string) => `24小时制（${example}）`,
     glass: "玻璃效果",
     glassText: "日历和小组件变为半透明，并模糊后面的内容。",
     glassPower: "在节能模式下，Windows 可能会关闭模糊效果。",

@@ -12,7 +12,7 @@ import "./styles/styles.css";
 import { initGlass } from "./shared/lib/glass";
 import { applyTheme, followTheme, readTheme } from "./shared/lib/theme";
 import { applyAppearance, followAppearance, readAppearance } from "./shared/lib/appearance";
-import { followLang, syncLangToRust } from "./shared/i18n";
+import { followFormat, followLang, syncLangToRust } from "./shared/i18n";
 import { catchUnhandled } from "./shared/lib/log";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
@@ -49,6 +49,8 @@ followAppearance();
 initGlass();
 // language changed in another window — reload; the main window tells Rust the language (tray menu)
 followLang();
+// the first day of the week or the time format changed in another window — reload
+followFormat();
 if (!isSmall) void syncLangToRust();
 
 const Window = isWidget ? Widget : isAlert ? AlertWindow : isAgenda ? AgendaWindow : isQuick ? QuickWindow : isSettings ? SettingsWindow : App;

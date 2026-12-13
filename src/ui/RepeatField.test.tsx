@@ -137,11 +137,11 @@ describe("custom repeat", () => {
     cleanup();
     custom(`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=${untilOf(2026, 11, 30)}`);
     expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([false, true, false]);
-    expect((document.querySelector("input[type=date]") as HTMLInputElement).value).toBe("2026-12-30");
+    expect((document.querySelector("input[data-date-field]") as HTMLInputElement).value).toBe("12/30/2026");
     cleanup();
     custom();
     expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([true, false, false]);
-    expect((document.querySelector("input[type=date]") as HTMLInputElement).value).toBe("2027-02-04");
+    expect((document.querySelector("input[data-date-field]") as HTMLInputElement).value).toBe("02/04/2027");
   });
 
   it("the custom option names the rule while it's open", () => {

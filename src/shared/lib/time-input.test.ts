@@ -1,0 +1,132 @@
+// Time typed by hand into the time fields
+import { afterEach, describe, expect, it } from "vitest";
+import { setFormat, setLang } from "../i18n";
+import { displayTime, keyOfMinutes, minutesOfKey, parseTime, pickerColumns, stepTime, withPart } from "./time-input";
+
+const plain = (s: string) => s.replace(/\s/g, " ");
+const hm = (h: number, m = 0) => h * 60 + m;
+
+afterEach(() => {
+  setLang("ru");
+  setFormat({ weekStart: "system", timeFormat: "system" });
+});
+
+describe("reading a typed time", () => {
+  it.each([
+    ["9", hm(9)],
+    ["09", hm(9)],
+    ["21", hm(21)],
+    ["905", hm(9, 5)],
+    ["0905", hm(9, 5)],
+    ["2105", hm(21, 5)],
+    ["9:5", hm(9, 5)],
+    ["21:05", hm(21, 5)],
+    [" 21.05 ", hm(21, 5)],
+    ["21h05", hm(21, 5)],
+    ["0:00", 0],
+    ["23:59", hm(23, 59)],
+  ])("24 hours: %s", (typed, minutes) => {
+    expect(parseTime(typed)).toBe(minutes);
+  });
+
+  it.each([
+    ["9 pm", hm(21)],
+    ["9pm", hm(21)],
+    ["9p", hm(21)],
+    ["9:05 PM", hm(21, 5)],
+    ["9:05 p.m.", hm(21, 5)],
+    ["12 am", 0],
+    ["12:30a", hm(0, 30)],
+    ["12 pm", hm(12)],
+    ["11:59 PM", hm(23, 59)],
+  ])("AM and PM in English: %s", (typed, minutes) => {
+    setLang("en", "en-US");
+    expect(parseTime(typed)).toBe(minutes);
+  });
+
+  it("the language's words for AM and PM and its digits", () => {
+    setLang("ja", "ja-JP");
+    expect(parseTime("午後9:05")).toBe(hm(21, 5));
+    expect(parseTime("午前12:05")).toBe(hm(0, 5));
+    setLang("ar", "ar-EG");
+    expect(parseTime("٩:٠٥ م")).toBe(hm(21, 5));
+    expect(parseTime("٢١٫٠٥")).toBe(hm(21, 5));
+    expect(parseTime("٢١:٠٥")).toBe(hm(21, 5));
+    setLang("bn", "bn-BD");
+    expect(parseTime("২১:০৫")).toBe(hm(21, 5));
+  });
+
+  it("the time as the field shows it reads back as the same time, in each format", () => {
+    for (const [l, region] of [["en", "en-US"], ["en", "en-GB"], ["ru", "ru-RU"], ["ja", "ja-JP"], ["ar", "ar-EG"], ["zh", "zh-CN"], ["hi", "hi-IN"], ["bn", "bn-BD"], ["fr", "fr-CA"], ["fr", "fr-FR"], ["de", "de-DE"], ["es", "es-MX"], ["pt", "pt-PT"], ["be", "be-BY"], ["uk", "uk-UA"]] as const) {
+      setLang(l, region);
+      for (const timeFormat of ["system", "12h", "24h"] as const) {
+        setFormat({ timeFormat });
+        for (const key of ["00:00", "00:30", "09:05", "12:00", "12:45", "21:05", "23:59"]) {
+          expect(parseTime(displayTime(key)), `${region} ${timeFormat} ${displayTime(key)}`).toBe(minutesOfKey(key));
+        }
+      }
+    }
+  });
+
+  it.each([[""], ["  "], ["abc"], ["24:00"], ["9:60"], ["12345"], ["1:2:3"], ["13 pm"], ["0 am"], ["9 xm"], ["9:05 pmx"]])(
+    "not a time: %j",
+    (typed) => {
+      setLang("en", "en-US");
+      expect(parseTime(typed)).toBeNull();
+    },
+  );
+});
+
+describe("keys and steps", () => {
+  it("minutes and HH:MM both ways, wrapped around midnight", () => {
+    expect(minutesOfKey("09:05")).toBe(hm(9, 5));
+    expect(minutesOfKey("24:00")).toBeNull();
+    expect(minutesOfKey("9:05")).toBeNull();
+    expect(keyOfMinutes(hm(9, 5))).toBe("09:05");
+    expect(keyOfMinutes(hm(24, 10))).toBe("00:10");
+    expect(keyOfMinutes(-5)).toBe("23:55");
+  });
+
+  it("a step goes to the next multiple of it, around midnight too", () => {
+    expect(stepTime(hm(9, 0), 5, 1)).toBe(hm(9, 5));
+    expect(stepTime(hm(9, 2), 5, 1)).toBe(hm(9, 5));
+    expect(stepTime(hm(9, 2), 5, -1)).toBe(hm(9, 0));
+    expect(stepTime(hm(9, 0), 5, -1)).toBe(hm(8, 55));
+    expect(stepTime(hm(23, 55), 5, 1)).toBe(0);
+    expect(stepTime(0, 5, -1)).toBe(hm(23, 55));
+    expect(stepTime(hm(9, 30), 60, 1)).toBe(hm(10));
+  });
+
+  it("the field shows HH:MM in the app's format and leaves anything else as it is", () => {
+    setLang("en", "en-US");
+    expect(plain(displayTime("21:05"))).toBe("9:05 PM");
+    setFormat({ timeFormat: "24h" });
+    expect(displayTime("21:05")).toBe("21:05");
+    expect(displayTime("")).toBe("");
+  });
+});
+
+describe("the picker's parts", () => {
+  it("in 12 hours an hour keeps its half of the day, AM and PM move the hour across", () => {
+    setLang("en", "en-US");
+    expect(withPart(hm(21, 5), "hour", 0)).toBe(hm(12, 5));
+    expect(withPart(hm(9, 5), "hour", 0)).toBe(hm(0, 5));
+    expect(withPart(hm(9, 5), "period", 1)).toBe(hm(21, 5));
+    expect(withPart(hm(12, 5), "period", 0)).toBe(hm(0, 5));
+    expect(withPart(hm(21, 5), "minute", 40)).toBe(hm(21, 40));
+  });
+
+  it("in 24 hours an hour is the hour", () => {
+    setLang("en", "en-GB");
+    expect(withPart(hm(9, 5), "hour", 23)).toBe(hm(23, 5));
+    expect(pickerColumns(hm(23, 5), 15).map((c) => [c.id, c.selected])).toEqual([["hour", 23], ["minute", 5]]);
+    expect(pickerColumns(hm(23, 5), 15)[1].options.map((o) => o.value)).toEqual([0, 5, 15, 30, 45]);
+  });
+
+  it("the language's digits in the list", () => {
+    setLang("ar", "ar-EG");
+    const [hour] = pickerColumns(hm(21, 5), 5).filter((c) => c.id === "hour");
+    expect(hour.options[9].label).toBe("٩");
+  });
+});
+
