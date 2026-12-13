@@ -49,7 +49,7 @@ export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) =
     placeIt();
     // a window that was still rising when the popup opened counts differently once it stands still
     const settled = (e: AnimationEvent) => {
-      if (e.target instanceof Node && e.target.contains(anchor)) placeIt();
+      if ((e.target as Node).contains(anchor)) placeIt();
     };
     document.addEventListener("animationend", settled, true);
     return () => document.removeEventListener("animationend", settled, true);

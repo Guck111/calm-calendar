@@ -29,24 +29,25 @@ export const displayTime = (key: string): string => {
 
 /** Everything that is not part of the time itself: spaces, separators (the Arabic "٫" and "،" too), direction marks */
 const NOISE = /[\s.:：,\-\u066b\u060c\u200e\u200f\u061c]/gu;
+const withoutNoise = (text: string): string => text.replace(NOISE, "");
 
 type Words = { locale: string; digits: Map<string, string>; am: Set<string>; pm: Set<string> };
 let words: Words | null = null;
 
 /** The language's digits and its words for AM and PM, as the date format writes them */
 const wordsOf = (): Words => {
+  // Stryker disable next-line ConditionalExpression: without the cache the result is the same, only slower
   if (words?.locale === locale) return words;
   const digits = new Map<string, string>();
-  const numbers = new Intl.NumberFormat(locale, { useGrouping: false });
+  const numbers = new Intl.NumberFormat(locale);
   for (let d = 0; d <= 9; d++) digits.set(numbers.format(d), String(d));
-  const period = (h: number): string => {
-    const parts = new Intl.DateTimeFormat(locale, { hour: "numeric", hourCycle: "h12" }).formatToParts(
-      new Date(2000, 0, 1, h),
-    );
-    return (parts.find((p) => p.type === "dayPeriod")?.value ?? "").toLowerCase().replace(NOISE, "");
-  };
-  const am = new Set(["a", "am", period(9)].filter(Boolean));
-  const pm = new Set(["p", "pm", period(21)].filter(Boolean));
+  const period = (h: number): string[] =>
+    new Intl.DateTimeFormat(locale, { hour: "numeric", hourCycle: "h12" })
+      .formatToParts(new Date(2000, 0, 1, h))
+      .filter((p) => p.type === "dayPeriod")
+      .map((p) => withoutNoise(p.value.toLowerCase()));
+  const am = new Set(["a", "am", ...period(9)]);
+  const pm = new Set(["p", "pm", ...period(21)]);
   words = { locale, digits, am, pm };
   return words;
 };
@@ -62,12 +63,13 @@ export const latinDigits = (text: string): string => {
 export const parseTime = (typed: string): number | null => {
   const { am, pm } = wordsOf();
   const text = latinDigits(typed.toLowerCase());
-  const groups = text.match(/\d+/g) ?? [];
-  const rest = text.replace(/\d+/g, "").replace(NOISE, "");
+  const groups = text.split(/\D/).filter(Boolean);
+  const rest = withoutNoise(text.replace(/\d/g, ""));
   // "h" between hours and minutes, as French writes them: "21 h 05", "9 h 05 p.m." in Canada
   const word = rest.startsWith("h") ? rest.slice(1) : rest;
-  const period = am.has(word) ? "am" : pm.has(word) ? "pm" : word === "" ? null : undefined;
-  if (period === undefined) return null;
+  // the hours AM or PM adds; null without either
+  const half = am.has(word) ? 0 : pm.has(word) ? 12 : word === "" ? null : undefined;
+  if (half === undefined) return null;
 
   let hours: number;
   let minutes: number;
@@ -81,14 +83,14 @@ export const parseTime = (typed: string): number | null => {
     return null;
   }
   if (minutes > 59) return null;
-  if (period === null) return hours < 24 ? hours * 60 + minutes : null;
+  if (half === null) return hours < 24 ? hours * 60 + minutes : null;
   if (hours < 1 || hours > 12) return null;
-  return ((hours % 12) + (period === "pm" ? 12 : 0)) * 60 + minutes;
+  return ((hours % 12) + half) * 60 + minutes;
 };
 
 /** One step up or down from a time: to the next multiple of the step, wrapped around midnight */
 export const stepTime = (minutes: number, step: number, direction: 1 | -1): number => {
-  const next = direction > 0 ? Math.floor(minutes / step) * step + step : Math.ceil(minutes / step) * step - step;
+  const next = direction === 1 ? Math.floor(minutes / step) * step + step : Math.ceil(minutes / step) * step - step;
   return ((next % DAY) + DAY) % DAY;
 };
 
@@ -120,14 +122,13 @@ export const pickerColumns = (minutes: number, step: number): PickerColumn[] => 
     period: {
       id: "period",
       options: [
-        { value: 0, label: timeParts(at(9 * 60)).period },
-        { value: 1, label: timeParts(at(21 * 60)).period },
+        { value: 0, label: timeParts(new Date(2000, 0, 1, 9)).period },
+        { value: 1, label: timeParts(new Date(2000, 0, 1, 21)).period },
       ],
       selected: hour < 12 ? 0 : 1,
     },
   };
-  const order = timeParts(at(21 * 60 + 5)).order.filter((id) => twelve || id !== "period");
-  return order.map((id) => columns[id]);
+  return timeParts(at(minutes)).order.map((id) => columns[id]);
 };
 
 /** The time with one part chosen in the picker */

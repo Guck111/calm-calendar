@@ -33,6 +33,8 @@ describe("showing a date", () => {
     setLang("en", "en-US");
     expect(displayDate("")).toBe("");
     expect(displayDate("2026-02-31")).toBe("2026-02-31");
+    expect(displayDate("12026-12-10")).toBe("12026-12-10");
+    expect(displayDate("2026-12-10x")).toBe("2026-12-10x");
   });
 });
 
@@ -87,6 +89,32 @@ describe("reading a typed date", () => {
       expect(parseDate(typed, ref)).toBeNull();
     },
   );
+
+  it.each(["0/10/2026", "12/0/2026", "012/10/2026", "12/010/2026", "12/10/0999", "12/10/02026", "12026-12-10", "2026-12-100", "2026-13-10"])(
+    "not a date, though its parts look like one: %s",
+    (typed) => {
+      setLang("en", "en-US");
+      expect(parseDate(typed, ref)).toBeNull();
+    },
+  );
+
+  it("the first and the last year with four digits are read", () => {
+    setLang("en", "en-US");
+    expect(parseDate("12/10/1000", ref)).toBe("1000-12-10");
+    expect(parseDate("12/10/9999", ref)).toBe("9999-12-10");
+  });
+
+  it("a date written from the year is read with spaces around it, whatever order the region has", () => {
+    setLang("en", "en-GB");
+    expect(parseDate(" 2027-1-5 ", ref)).toBe("2027-01-05");
+  });
+
+  it.each(["1", "10", "101", "1012", "10122", "1012202", "101220260"])("digits in a row of another length than a date has: %s", (typed) => {
+    for (const region of ["en-GB", "ja-JP"]) {
+      setLang("en", region);
+      expect(parseDate(typed, ref)).toBeNull();
+    }
+  });
 
   it("each region reads back the date it shows", () => {
     const regions = [

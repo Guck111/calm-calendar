@@ -185,6 +185,12 @@ describe("custom repeat", () => {
     expect(onChange.mock.lastCall?.[0][0]).toBe(`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=${untilOf(2027, 1, 4)}`);
   });
 
+  it("a date typed as the end makes the rule end on that day", () => {
+    const { onChange } = custom();
+    fireEvent.change(document.querySelector("input[data-date-field]") as HTMLInputElement, { target: { value: "12/30/2026" } });
+    expect(onChange).toHaveBeenLastCalledWith([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=${untilOf(2026, 11, 30)}`]);
+  });
+
   it("switching to monthly can repeat on the nth weekday", () => {
     const { onChange, rerender } = custom();
     const freq = screen.getByRole("combobox", { name: "Repeat period" });

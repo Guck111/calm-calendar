@@ -32,6 +32,7 @@ beforeEach(() => vi.stubGlobal("location", { ...window.location, reload }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   reload.mockReset();
   mocks.broadcast.mockReset();
   mocks.listeners.clear();
@@ -135,6 +136,35 @@ describe("the stored settings", () => {
     expect(mocks.broadcast).toHaveBeenCalledWith("format-changed");
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it("a change of one leaves the other as it was stored", () => {
+    saveFormatSetting({ weekStart: "sunday" });
+    expect(localStorage.getItem("calm.timeFormat")).toBeNull();
+    saveFormatSetting({ timeFormat: "12h" });
+    saveFormatSetting({ weekStart: "saturday" });
+    expect([readWeekStartSetting(), readTimeFormatSetting()]).toEqual(["saturday", "12h"]);
+  });
+
+  it("are applied when the app starts", async () => {
+    store("calm.lang", "ru");
+    store("calm.weekStart", "saturday");
+    store("calm.timeFormat", "12h");
+    vi.stubEnv("MODE", "production");
+    vi.resetModules();
+    const started = await import("./index");
+    expect(started.weekStart()).toBe(6);
+    expect(started.uses12h()).toBe(true);
+  });
+
+  it("are not applied on their own in tests", async () => {
+    store("calm.weekStart", "saturday");
+    store("calm.timeFormat", "12h");
+    vi.resetModules();
+    const started = await import("./index");
+    started.setLang("en", "en-GB");
+    expect(started.weekStart()).toBe(1);
+    expect(started.uses12h()).toBe(false);
+  });
 });
 
 describe("following another window", () => {
@@ -154,6 +184,14 @@ describe("following another window", () => {
     expect(reload).toHaveBeenCalledTimes(1);
     mocks.listeners.get("format-changed")?.();
     expect(reload).toHaveBeenCalledTimes(2);
+    off();
+  });
+
+  it("a first day of the week chosen in another window reloads this one", () => {
+    const off = followFormat();
+    localStorage.setItem("calm.weekStart", JSON.stringify("monday"));
+    storageEvent("calm.weekStart");
+    expect(reload).toHaveBeenCalledTimes(1);
     off();
   });
 

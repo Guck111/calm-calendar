@@ -1,6 +1,7 @@
 // Time typed by hand into the time fields
 import { afterEach, describe, expect, it } from "vitest";
 import { setFormat, setLang } from "../i18n";
+import { timeParts } from "./date";
 import { displayTime, keyOfMinutes, minutesOfKey, parseTime, pickerColumns, stepTime, withPart } from "./time-input";
 
 const plain = (s: string) => s.replace(/\s/g, " ");
@@ -56,6 +57,24 @@ describe("reading a typed time", () => {
     expect(parseTime("২১:০৫")).toBe(hm(21, 5));
   });
 
+  it("AM and PM typed in English are read in every language", () => {
+    for (const [l, region] of [["ja", "ja-JP"], ["uk", "uk-UA"], ["ar", "ar-EG"]] as const) {
+      for (const [typed, minutes] of [["9:05 am", hm(9, 5)], ["9:05 a", hm(9, 5)], ["9:05 pm", hm(21, 5)], ["9:05 p", hm(21, 5)], ["9:05 p.m.", hm(21, 5)]] as const) {
+        setLang("en", "en-GB");
+        parseTime("9");
+        setLang(l, region);
+        expect(parseTime(typed), `${region} ${typed}`).toBe(minutes);
+      }
+    }
+  });
+
+  it("the first and the last hour of each half of the day", () => {
+    setLang("en", "en-US");
+    expect(parseTime("1 am")).toBe(hm(1));
+    expect(parseTime("1 pm")).toBe(hm(13));
+    expect(parseTime("12:59 pm")).toBe(hm(12, 59));
+  });
+
   it("the time as the field shows it reads back as the same time, in each format", () => {
     for (const [l, region] of [["en", "en-US"], ["en", "en-GB"], ["ru", "ru-RU"], ["ja", "ja-JP"], ["ar", "ar-EG"], ["zh", "zh-CN"], ["hi", "hi-IN"], ["bn", "bn-BD"], ["fr", "fr-CA"], ["fr", "fr-FR"], ["de", "de-DE"], ["es", "es-MX"], ["pt", "pt-PT"], ["be", "be-BY"], ["uk", "uk-UA"]] as const) {
       setLang(l, region);
@@ -68,7 +87,7 @@ describe("reading a typed time", () => {
     }
   });
 
-  it.each([[""], ["  "], ["abc"], ["24:00"], ["9:60"], ["12345"], ["1:2:3"], ["13 pm"], ["0 am"], ["9 xm"], ["9:05 pmx"]])(
+  it.each([[""], ["  "], ["abc"], ["24:00"], ["9:60"], ["12345"], ["1:2:3"], ["13 pm"], ["0 am"], ["9 xm"], ["9:05 pmx"], ["pm"], ["00905"], ["009:05"], ["9:005"], ["1:2:3 pm"]])(
     "not a time: %j",
     (typed) => {
       setLang("en", "en-US");
@@ -82,6 +101,9 @@ describe("keys and steps", () => {
     expect(minutesOfKey("09:05")).toBe(hm(9, 5));
     expect(minutesOfKey("24:00")).toBeNull();
     expect(minutesOfKey("9:05")).toBeNull();
+    expect(minutesOfKey("09:60")).toBeNull();
+    expect(minutesOfKey("109:05")).toBeNull();
+    expect(minutesOfKey("09:051")).toBeNull();
     expect(keyOfMinutes(hm(9, 5))).toBe("09:05");
     expect(keyOfMinutes(hm(24, 10))).toBe("00:10");
     expect(keyOfMinutes(-5)).toBe("23:55");
@@ -114,6 +136,7 @@ describe("the picker's parts", () => {
     expect(withPart(hm(9, 5), "period", 1)).toBe(hm(21, 5));
     expect(withPart(hm(12, 5), "period", 0)).toBe(hm(0, 5));
     expect(withPart(hm(21, 5), "minute", 40)).toBe(hm(21, 40));
+    expect(withPart(hm(12, 5), "hour", 3)).toBe(hm(15, 5));
   });
 
   it("in 24 hours an hour is the hour", () => {
@@ -121,6 +144,18 @@ describe("the picker's parts", () => {
     expect(withPart(hm(9, 5), "hour", 23)).toBe(hm(23, 5));
     expect(pickerColumns(hm(23, 5), 15).map((c) => [c.id, c.selected])).toEqual([["hour", 23], ["minute", 5]]);
     expect(pickerColumns(hm(23, 5), 15)[1].options.map((o) => o.value)).toEqual([0, 5, 15, 30, 45]);
+  });
+
+  it("in 12 hours AM is chosen until noon and PM from noon", () => {
+    setLang("en", "en-US");
+    const period = (minutes: number) => pickerColumns(minutes, 5)[2];
+    expect(period(hm(9)).options).toEqual([{ value: 0, label: "AM" }, { value: 1, label: "PM" }]);
+    expect([0, hm(11, 59), hm(12), hm(23, 59)].map((m) => period(m).selected)).toEqual([0, 0, 1, 1]);
+  });
+
+  it("the parts of a time have no AM or PM in 24 hours", () => {
+    setLang("en", "en-GB");
+    expect(timeParts(new Date(2026, 0, 1, 21, 5))).toEqual({ hour: "21", minute: "05", period: "", order: ["hour", "minute"] });
   });
 
   it("the language's digits in the list", () => {

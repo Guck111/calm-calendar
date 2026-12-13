@@ -10,16 +10,17 @@ let numeric: { locale: string; f: Intl.DateTimeFormat; order: Part[] } | null = 
 
 /** The region's numeric date: 10/12/2026, 12/10/2026, 10.12.2026, 2026/12/10, and the order of its parts */
 const numericFormat = () => {
+  // Stryker disable next-line ConditionalExpression: without the cache the result is the same, only slower
   if (numeric?.locale === locale) return numeric;
   const f = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
   const order = f
     .formatToParts(new Date(2026, 11, 10))
     .flatMap((p) => (p.type === "day" || p.type === "month" || p.type === "year" ? [p.type as Part] : []));
-  numeric = { locale, f, order: order.length === 3 ? order : ["day", "month", "year"] };
+  numeric = { locale, f, order };
   return numeric;
 };
 
-const isKey = (key: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(key) && toDateKey(fromDateKey(key)) === key;
+const isKey = (key: string): boolean => /^\d{4}-/.test(key) && toDateKey(fromDateKey(key)) === key;
 
 /** "YYYY-MM-DD" as the field shows it: "10/12/2026" in Britain, "12/10/2026" in the US; anything else stays as it is */
 export const displayDate = (key: string): string => (isKey(key) ? numericFormat().f.format(fromDateKey(key)) : key);
@@ -28,7 +29,6 @@ const pad = (n: number): string => String(n).padStart(2, "0");
 
 /** A real day → "YYYY-MM-DD"; null for 31 February and the like */
 const keyOf = (year: number, month: number, day: number): string | null => {
-  if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1) return null;
   const key = `${year}-${pad(month)}-${pad(day)}`;
   return isKey(key) ? key : null;
 };
@@ -43,9 +43,9 @@ export const parseDate = (typed: string, reference: Date): string | null => {
   if (!/^[\d\s./\-,‎‏؜٫،年月日]*$/u.test(text)) return null;
 
   const { order } = numericFormat();
-  let groups: string[] = text.match(/\d+/g) ?? [];
-  // "10122026" or "101226": two digits for the day and the month, the rest for the year
-  if (groups.length === 1 && (groups[0].length === 8 || groups[0].length === 6)) {
+  let groups = text.split(/\D/).filter(Boolean);
+  // "10122026" or "101226": two digits for the day and the month, the rest for the year, which is checked below
+  if (groups.length === 1) {
     const all = groups[0];
     const yearLength = all.length - 4;
     let at = 0;
@@ -58,8 +58,8 @@ export const parseDate = (typed: string, reference: Date): string | null => {
   }
   const parts = groups.length === 3 ? order : groups.length === 2 ? order.filter((p) => p !== "year") : null;
   if (!parts) return null;
-  const value = Object.fromEntries(parts.map((p, i) => [p, groups[i]])) as Partial<Record<Part, string>>;
-  if ((value.day?.length ?? 0) > 2 || (value.month?.length ?? 0) > 2) return null;
+  const value = Object.fromEntries(parts.map((p, i) => [p, groups[i]])) as Record<"day" | "month", string> & { year?: string };
+  if (value.day.length > 2 || value.month.length > 2) return null;
   const yearText = value.year;
   const year =
     yearText === undefined
