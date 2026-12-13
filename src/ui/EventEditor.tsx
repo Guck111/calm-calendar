@@ -666,7 +666,7 @@ const AttachmentsField = ({
 
 /** Guests in the card: "Anna — going", the organizer is marked */
 const GuestList = ({ guests }: { guests: Attendee[] }) => (
-  <ul className={s.guests}>
+  <ul className={s.guests} aria-label={t.editor.guests}>
     {guests.map((g) => (
       <li key={g.email} className={cx(s.guest, g.responseStatus === "declined" && s.declined)}>
         <span className={s.guestName} title={g.email}>
