@@ -117,6 +117,7 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
             type="radio"
             checked={rule.end.kind === "until"}
             onChange={endOnDate}
+            aria-label={r.until}
           />
           {r.until}
           <DateField
@@ -133,6 +134,7 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
             type="radio"
             checked={rule.end.kind === "count"}
             onChange={() => endWithoutDate({ kind: "count", count })}
+            aria-label={r.count}
           />
           {r.count}
           <input
