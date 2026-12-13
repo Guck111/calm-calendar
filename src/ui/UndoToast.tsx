@@ -3,10 +3,8 @@ import { useEffect, useRef } from "react";
 import { $undo, undoClicked, undoDismissed, undoPaused, undoResumed } from "../model/undo";
 import { t } from "../shared/i18n";
 import { Close } from "./icons";
+import { isTyping } from "./isTyping";
 import s from "./UndoToast.module.css";
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
 /** The "Moved: … · Undo" bar at the bottom of the window. Ctrl+Z undoes too; while the mouse or focus is on the bar,
  *  it doesn't disappear. When the window is closed, the deletion goes to Google right away */

@@ -1,7 +1,7 @@
 // Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
-import { test, expect, openApp, dayOfBlock, rangeText } from "./fixtures";
+import { test, expect, openApp, dayOfBlock, rangeText, shownDate } from "./fixtures";
 
 type Dict = typeof en;
 
@@ -101,7 +101,13 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await expect(title).toHaveValue("Renew passport");
   await expect(mine.getByRole("textbox", { name: t.tasks.notes })).toHaveValue("Photos are in the top drawer");
   await title.fill("Renew the passport");
-  await mine.getByLabel(t.tasks.due).fill("2026-11-11");
+  // the date's calendar stands over the panel and keeps the task open while a day is chosen in it
+  await mine.getByRole("button", { name: t.common.chooseDate }).click();
+  const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+  await calendar.locator('[data-day="2026-11-10"]').click();
+  await expect(calendar).toHaveCount(0);
+  await expect(mine.getByLabel(t.tasks.due, { exact: true })).toHaveValue(await shownDate(page, "2026-11-10"));
+  await mine.getByLabel(t.tasks.due, { exact: true }).fill("2026-11-11");
   await title.press("Enter");
   const changed = row(mine, "Renew the passport");
   await expect(changed.locator("[data-task-due]")).toHaveText(t.common.today);
@@ -116,6 +122,24 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await mine.getByRole("button", { name: t.tasks.noDue }).click();
   await mine.getByRole("button", { name: t.common.save }).click();
   await expect(row(mine, "Renew the passport").locator("[data-task-due]")).toHaveCount(0);
+});
+
+test("with the date's calendar open, keys stay in it and a click elsewhere in the panel saves the task", async ({ page, t }) => {
+  await openTasks(page, t);
+  const mine = list(page, "My Tasks");
+  await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
+  await mine.getByRole("textbox", { name: t.tasks.name }).fill("Renew the passport");
+  await mine.getByRole("button", { name: t.common.chooseDate }).click();
+  const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+  await expect(calendar).toBeVisible();
+  // M is the Month view's key everywhere else
+  await page.keyboard.press("m");
+  await expect(page.locator("main header > h2")).not.toHaveText(/^November 2026$/);
+  await expect(calendar).toBeVisible();
+  await mine.getByRole("button", { name: "Call the bank", exact: true }).click();
+  await expect(calendar).toHaveCount(0);
+  await expect(row(mine, "Renew the passport")).toBeVisible();
+  await expect(mine.getByRole("textbox", { name: t.tasks.name })).toHaveCount(0);
 });
 
 test("Delete asks a second time", async ({ page, t }) => {

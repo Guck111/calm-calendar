@@ -171,8 +171,8 @@ test.describe("free time", () => {
     const free = page.getByRole("dialog", { name: t.free.title });
     // two hours at least, but only one hour a day to look in
     await free.getByLabel(t.free.minLength).selectOption("120");
-    await free.locator('input[type="time"]').first().fill("10:00");
-    await free.locator('input[type="time"]').last().fill("11:00");
+    await free.locator("input[data-time-field]").first().fill("10:00");
+    await free.locator("input[data-time-field]").last().fill("11:00");
     await expect(free).toContainText(t.free.noneReason);
     await expect(free.getByRole("button", { name: t.free.copy })).toBeDisabled();
     // the next week is not loaded yet: no answer from the old week's events, Copy stays off

@@ -1,5 +1,5 @@
 // The event card and the form, drag and resize in Week.
-import { test, expect, openApp, eventBlock, dialog, rangeText, dayOfBlock, dayNumber, escapeRe, undoLine } from "./fixtures";
+import { test, expect, openApp, eventBlock, dialog, rangeText, dayOfBlock, dayNumber, escapeRe, undoLine, shownDate } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const startsAt = async (page: Page, title: string, day: number, from: [number, number], to: [number, number]) => {
@@ -116,7 +116,7 @@ test.describe("event form", () => {
     // 20:10 in the day column → the form starts at 20:00
     await thursday.click({ position: { x: box.width / 2, y: (box.height * (20 * 60 + 10)) / 1440 } });
     const form = page.getByRole("dialog", { name: t.common.newEvent });
-    await expect(form.getByLabel(t.editor.startDate)).toHaveValue("2026-11-12");
+    await expect(form.getByLabel(t.editor.startDate)).toHaveValue(await shownDate(page, "2026-11-12"));
     await expect(form.getByLabel(t.editor.startTime)).toHaveValue("20:00");
   });
 

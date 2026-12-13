@@ -17,6 +17,7 @@ import { dayOpened } from "../model/view";
 import type { CalendarEvent } from "../shared/api/types";
 import { formatShortDate, formatTime } from "../shared/lib/date";
 import { eventStyle } from "./eventColor";
+import { isTyping } from "./isTyping";
 import s from "./Search.module.css";
 
 const DEBOUNCE_MS = 350;
@@ -42,8 +43,7 @@ export const Search = () => {
   // Ctrl+F or / — to the search input
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
-      if ((e.ctrlKey && e.code === "KeyF") || (!typing && e.key === "/")) {
+      if ((e.ctrlKey && e.code === "KeyF") || (!isTyping(e.target) && e.key === "/")) {
         e.preventDefault();
         input.current?.focus();
         input.current?.select();

@@ -13,6 +13,7 @@ import {
   type Unit,
 } from "../shared/lib/reminder-options";
 import { Close } from "./icons";
+import { TimeField } from "./TimeField";
 import s from "./EventEditor.module.css";
 
 /** popup reminders, minutes before the start; "default" — as set on the calendar */
@@ -105,7 +106,7 @@ const AllDayCustom = ({ minutes, onChange }: Edit) => {
         onChange={(typed) => onChange(joinAllDay(typed, time))}
       />
       <span>{unitName("day", days)}</span>
-      <input type="time" value={time} aria-label={t.remind.time} onChange={(e) => onChange(joinAllDay(days, e.target.value))} />
+      <TimeField value={time} aria-label={t.remind.time} onChange={(typed) => onChange(joinAllDay(days, typed))} />
     </>
   );
 };

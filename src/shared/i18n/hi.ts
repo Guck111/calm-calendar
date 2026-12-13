@@ -9,6 +9,10 @@ const hiObliqueCase = (span: string) => span.replace("घंटा", "घंट�
 
 export const hi: Dict = {
   common: {
+    chooseTime: "समय चुनें",
+    chooseDate: "तारीख़ चुनें",
+    hours: "घंटे",
+    minutes: "मिनट",
     close: "बंद करें",
     cancel: "रद्द करें",
     save: "सहेजें",
@@ -283,6 +287,11 @@ export const hi: Dict = {
     fontAuto: (font: string) => `शैली के अनुसार (${font})`,
     language: "भाषा",
     systemLanguage: "सिस्टम जैसी",
+    firstDay: "हफ़्ते का पहला दिन",
+    timeFormat: "समय का प्रारूप",
+    formatAuto: (value: string) => `अपने-आप (${value})`,
+    hours12: (example: string) => `12 घंटे (${example})`,
+    hours24: (example: string) => `24 घंटे (${example})`,
     glass: "ग्लास इफ़ेक्ट",
     glassText: "कैलेंडर और विजेट पारदर्शी हो जाते हैं और पीछे की चीज़ें धुंधली दिखती हैं।",
     glassPower: "बैटरी बचत मोड में Windows धुंधलापन बंद कर सकता है।",

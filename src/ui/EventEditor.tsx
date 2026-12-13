@@ -60,6 +60,8 @@ import { COLOR_IDS, EVENT_COLORS, eventColor } from "../shared/lib/colors";
 import s from "./EventEditor.module.css";
 import { plainText } from "../shared/lib/plain-text";
 import { useBeside } from "./useBeside";
+import { DateField } from "./DateField";
+import { TimeField } from "./TimeField";
 
 const formatWhen = (e: CalendarEvent): string => {
   if (e.allDay) {
@@ -756,34 +758,34 @@ const EventForm = () => {
 
       <div className={cx(s.times, draft.allDay && s.datesOnly)}>
         <span className={s.timeLabel}>{t.editor.start}</span>
-        <input
-          type="date"
+        <DateField
+          className={s.dateInput}
           value={draft.startDate}
-          onChange={(e) => change({ startDate: e.target.value })}
+          onChange={(startDate) => change({ startDate })}
           aria-label={t.editor.startDate}
         />
         {!draft.allDay && (
-          <input
-            type="time"
+          <TimeField
+            className={s.timeInput}
             value={draft.startTime}
-            step={300}
-            onChange={(e) => change({ startTime: e.target.value })}
+            step={5}
+            onChange={(startTime) => change({ startTime })}
             aria-label={t.editor.startTime}
           />
         )}
         <span className={s.timeLabel}>{t.editor.end}</span>
-        <input
-          type="date"
+        <DateField
+          className={s.dateInput}
           value={draft.endDate}
-          onChange={(e) => change({ endDate: e.target.value })}
+          onChange={(endDate) => change({ endDate })}
           aria-label={t.editor.endDate}
         />
         {!draft.allDay && (
-          <input
-            type="time"
+          <TimeField
+            className={s.timeInput}
             value={draft.endTime}
-            step={300}
-            onChange={(e) => change({ endTime: e.target.value })}
+            step={5}
+            onChange={(endTime) => change({ endTime })}
             aria-label={t.editor.endTime}
           />
         )}

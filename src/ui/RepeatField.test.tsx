@@ -137,11 +137,11 @@ describe("custom repeat", () => {
     cleanup();
     custom(`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=${untilOf(2026, 11, 30)}`);
     expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([false, true, false]);
-    expect((document.querySelector("input[type=date]") as HTMLInputElement).value).toBe("2026-12-30");
+    expect((document.querySelector("input[data-date-field]") as HTMLInputElement).value).toBe("12/30/2026");
     cleanup();
     custom();
     expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([true, false, false]);
-    expect((document.querySelector("input[type=date]") as HTMLInputElement).value).toBe("2027-02-04");
+    expect((document.querySelector("input[data-date-field]") as HTMLInputElement).value).toBe("02/04/2027");
   });
 
   it("the custom option names the rule while it's open", () => {
@@ -183,6 +183,12 @@ describe("custom repeat", () => {
     expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=999"]);
     fireEvent.click(screen.getAllByRole("radio")[1]);
     expect(onChange.mock.lastCall?.[0][0]).toBe(`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=${untilOf(2027, 1, 4)}`);
+  });
+
+  it("a date typed as the end makes the rule end on that day", () => {
+    const { onChange } = custom();
+    fireEvent.change(document.querySelector("input[data-date-field]") as HTMLInputElement, { target: { value: "12/30/2026" } });
+    expect(onChange).toHaveBeenLastCalledWith([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=${untilOf(2026, 11, 30)}`]);
   });
 
   it("switching to monthly can repeat on the nth weekday", () => {
