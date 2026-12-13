@@ -19,6 +19,7 @@ import { writeJson } from "../shared/lib/storage";
 import { copyText } from "../shared/lib/clipboard";
 import { Button, cx } from "./Button";
 import { Clock, Close } from "./icons";
+import { TimeField } from "./TimeField";
 import s from "./Settings.module.css";
 import p from "./Popup.module.css";
 import c from "./Check.module.css";
@@ -83,18 +84,16 @@ const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: Ref
           <label className={f.field}>
             <span>{t.free.hours}</span>
             <span className={f.range}>
-              <input
-                type="time"
+              <TimeField
                 className={s.select}
                 value={timeKeyOf(options.from)}
-                onChange={(e) => e.target.value && change({ from: minutesOf(e.target.value) })}
+                onChange={(from) => change({ from: minutesOf(from) })}
               />
               –
-              <input
-                type="time"
+              <TimeField
                 className={s.select}
                 value={timeKeyOf(options.to)}
-                onChange={(e) => e.target.value && change({ to: minutesOf(e.target.value) })}
+                onChange={(to) => change({ to: minutesOf(to) })}
               />
             </span>
           </label>

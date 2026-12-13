@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $feeds, $holidayRegion, $weekNumbers } from "../model/display";
 import { $uiSound, uiSoundToggled } from "../model/ui-sound";
 import { $secondZoneSetting } from "../model/zones";
-import { readLangSetting, setLang } from "../shared/i18n";
+import { readLangSetting, readTimeFormatSetting, readWeekStartSetting, setFormat, setLang } from "../shared/i18n";
 import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
 import { SettingsDialog } from "./Settings";
 
@@ -97,7 +97,9 @@ afterEach(() => {
   cleanup();
   // also drops one-off answers a test queued but did not use
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
   setLang("ru");
+  setFormat({ weekStart: "system", timeFormat: "system" });
 });
 
 type Settings = Awaited<ReturnType<typeof mocks.readSettings>>;
@@ -371,6 +373,40 @@ describe("Calendar", () => {
     cleanup();
     await show();
     expect(tab("Appearance").getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("first day of the week and time format", () => {
+  const texts = (el: HTMLSelectElement) => [...el.options].map((o) => o.text.replace(/\s/g, " "));
+
+  it("start on the region's, which the first choice names", async () => {
+    await show();
+    open("Calendar");
+    // English in the US region of the tests: Sunday and AM/PM
+    expect(select("First day of the week").value).toBe("system");
+    expect(texts(select("First day of the week"))).toEqual(["Automatic (Sunday)", "Monday", "Sunday", "Saturday"]);
+    expect(select("Time format").value).toBe("system");
+    expect(texts(select("Time format"))).toEqual(["Automatic (1:00 PM)", "12-hour (1:00 PM)", "24-hour (13:00)"]);
+  });
+
+  it("a choice is remembered, told to the other windows and reloads into the same section", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    await show();
+    open("Calendar");
+    fireEvent.change(select("First day of the week"), { target: { value: "monday" } });
+    expect(readWeekStartSetting()).toBe("monday");
+    expect(mocks.broadcast).toHaveBeenCalledWith("format-changed");
+    expect(reload).toHaveBeenCalledTimes(1);
+    fireEvent.change(select("Time format"), { target: { value: "24h" } });
+    expect(readTimeFormatSetting()).toBe("24h");
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    cleanup();
+    await show();
+    expect(tab("Calendar").getAttribute("aria-selected")).toBe("true");
+    expect(select("First day of the week").value).toBe("monday");
+    expect(select("Time format").value).toBe("24h");
   });
 });
 

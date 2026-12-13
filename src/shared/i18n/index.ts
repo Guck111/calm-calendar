@@ -139,8 +139,65 @@ export const followLang = (): (() => void) => {
   };
 };
 
+// First day of the week and 12 or 24 hours: the region's own by default, or chosen in the settings.
+// Like the language, they are read once on page load: after a change, windows reload.
+
+const WEEK_START_KEY = "calm.weekStart";
+const TIME_FORMAT_KEY = "calm.timeFormat";
+
+export const WEEK_STARTS = ["system", "monday", "sunday", "saturday"] as const;
+export type WeekStartSetting = (typeof WEEK_STARTS)[number];
+export const TIME_FORMATS = ["system", "12h", "24h"] as const;
+export type TimeFormatSetting = (typeof TIME_FORMATS)[number];
+
+/** Day numbers as Date.getDay() has them */
+const FIRST_DAYS: Record<Exclude<WeekStartSetting, "system">, number> = { monday: 1, sunday: 0, saturday: 6 };
+
+const readOneOf = <T extends string>(key: string, values: readonly T[]): T => {
+  const v = readJson<unknown>(key, values[0]);
+  return values.find((x) => x === v) ?? values[0];
+};
+
+export const readWeekStartSetting = (): WeekStartSetting => readOneOf(WEEK_START_KEY, WEEK_STARTS);
+export const readTimeFormatSetting = (): TimeFormatSetting => readOneOf(TIME_FORMAT_KEY, TIME_FORMATS);
+
+let weekStartSetting: WeekStartSetting = "system";
+let timeFormatSetting: TimeFormatSetting = "system";
+
+/** Applies the format settings without storing them; the ones not given stay as they are */
+export const setFormat = (s: { weekStart?: WeekStartSetting; timeFormat?: TimeFormatSetting }): void => {
+  weekStartSetting = s.weekStart ?? weekStartSetting;
+  timeFormatSetting = s.timeFormat ?? timeFormatSetting;
+};
+
+// tests check the region's formats unless a test chooses otherwise
+if (import.meta.env.MODE !== "test") setFormat({ weekStart: readWeekStartSetting(), timeFormat: readTimeFormatSetting() });
+
+/** A format setting changed: remember it, apply it, tell the other windows and reload */
+export const saveFormatSetting = (s: { weekStart?: WeekStartSetting; timeFormat?: TimeFormatSetting }): void => {
+  if (s.weekStart) writeJson(WEEK_START_KEY, s.weekStart);
+  if (s.timeFormat) writeJson(TIME_FORMAT_KEY, s.timeFormat);
+  setFormat(s);
+  broadcast("format-changed");
+  window.location.reload();
+};
+
+/** A format setting was changed in another window — reload with the new one */
+export const followFormat = (): (() => void) => {
+  const reloadIfChanged = () =>
+    (readWeekStartSetting() !== weekStartSetting || readTimeFormatSetting() !== timeFormatSetting) &&
+    window.location.reload();
+  const onStorage = (e: StorageEvent) => (e.key === WEEK_START_KEY || e.key === TIME_FORMAT_KEY) && reloadIfChanged();
+  window.addEventListener("storage", onStorage);
+  const off = subscribe("format-changed", reloadIfChanged);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    off();
+  };
+};
+
 /** First day of week by region: 1 — Monday, 0 — Sunday, 6 — Saturday */
-export const weekStart = (): number => {
+export const regionWeekStart = (): number => {
   try {
     const l = new Intl.Locale(locale) as Intl.Locale & {
       getWeekInfo?: () => { firstDay: number };
@@ -154,8 +211,19 @@ export const weekStart = (): number => {
   return 1;
 };
 
+/** First day of week: the chosen one, otherwise the region's */
+export const weekStart = (): number => (weekStartSetting === "system" ? regionWeekStart() : FIRST_DAYS[weekStartSetting]);
+
 /** 12-hour time format in this region (en-US) */
-export const uses12h = (): boolean => {
+export const regionUses12h = (): boolean => {
   const cycle = new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hourCycle;
   return cycle === "h11" || cycle === "h12";
 };
+
+/** 12-hour time: the chosen format, otherwise the region's */
+export const uses12h = (): boolean => (timeFormatSetting === "system" ? regionUses12h() : timeFormatSetting === "12h");
+
+/** The hour cycle to give a date format: none for the region's own, so its usual style stays
+ *  (午前0:05 in Japanese); a chosen one overrides the region */
+export const hourCycle = (): Pick<Intl.DateTimeFormatOptions, "hourCycle"> =>
+  timeFormatSetting === "system" ? {} : { hourCycle: timeFormatSetting === "12h" ? "h12" : "h23" };

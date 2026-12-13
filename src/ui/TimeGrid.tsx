@@ -11,6 +11,7 @@ import {
   formatDayNumber,
   formatHour,
   formatSpan as travelSpan,
+  formatClock,
   formatTime,
   formatWeekdayShort,
   isSameDay,
@@ -325,7 +326,7 @@ export const TimeGrid = () => {
             ))}
             {showsToday && (
               <span className={s.nowBadge} style={{ top: nowTop }} aria-hidden>
-                {formatTime(now)}
+                {formatClock(now).time}
               </span>
             )}
           </div>

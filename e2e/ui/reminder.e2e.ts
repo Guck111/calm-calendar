@@ -80,7 +80,7 @@ test("an all-day event is reminded the day before at a time", async ({ page, t }
   expect(await chosen(form, t)).toEqual(["1 day before, at 09:00"]);
   await rows(form, t).selectOption({ label: t.repeat.custom });
   await form.getByRole("spinbutton", { name: t.remind.daysBefore }).fill("3");
-  await form.getByLabel(t.remind.time).fill("07:30");
+  await form.getByLabel(t.remind.time, { exact: true }).fill("07:30");
   expect(await chosen(form, t)).toEqual(["3 days before, at 07:30"]);
 });
 
