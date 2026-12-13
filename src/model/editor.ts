@@ -235,15 +235,16 @@ export const draftStart = (d: EventDraft): Date =>
   d.allDay ? fromDateKey(d.startDate) : combineDateTime(d.startDate, d.startTime);
 
 /** A regular event's rule follows its start: "every Wednesday" → "every Thursday".
- *  A series occurrence's rule is left alone: moving one occurrence doesn't change it */
+ *  An unedited rule of a series occurrence is left alone: moving one occurrence doesn't change it */
 const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
-  if (next.recurringEventId || !next.recurrence.length) return next;
+  const ofSeries = next.recurringEventId !== undefined;
+  if ((ofSeries && !recurrenceEdited(prev)) || !next.recurrence.length) return next;
   const { rule, extra } = parseRecurrence(next.recurrence, draftStart(prev), draftZone(prev));
   if (!rule) return next;
   const start = draftStart(next);
   return {
     ...next,
-    recurrence: buildRecurrence(followStart(rule, draftStart(prev), start), extra, start, next.allDay, draftZone(next)),
+    recurrence: buildRecurrence(ofSeries ? rule : followStart(rule, draftStart(prev), start), extra, start, next.allDay, draftZone(next)),
   };
 };
 

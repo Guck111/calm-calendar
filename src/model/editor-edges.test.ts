@@ -492,6 +492,26 @@ describe("the card and the form", () => {
     expect(saves).toHaveBeenCalledTimes(1);
   });
 
+  it.each<[string, Partial<EventDraft>, string]>([
+    ["another time zone", { timeZone: "America/Los_Angeles" }, "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261121T075959Z"],
+    ["all day", { allDay: true }, "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261120"],
+    ["another day", { startDate: "2026-11-05" }, "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261120T225959Z"],
+  ])("the end of a series set in the form of its event stays the same day after %s", async (_, change, rule) => {
+    const saves = vi.fn(async (_: { draft: EventDraft }) => undefined);
+    const start = new Date("2026-11-04T15:00:00Z");
+    const one = ev({
+      key: "o", id: "s_1", recurringEventId: "s", recurring: true, start, end: new Date("2026-11-04T16:00:00Z"),
+      timeZone: "Europe/Berlin", originalStart: { dateTime: start.toISOString(), timeZone: "Europe/Berlin" },
+    });
+    const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, async () => ({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"], start: null })]]) });
+    await allSettled(eventOpened, { scope, params: one });
+    await allSettled(draftChanged, { scope, params: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261120T225959Z"] } });
+    await allSettled(draftChanged, { scope, params: change });
+    await allSettled(saveClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "following" });
+    expect(saves.mock.calls[0][0].draft.recurrence).toEqual([rule]);
+  });
+
   it("a choice of this event alone while another answer is on the way says nothing about the end of the series", async () => {
     const rule = ["RRULE:FREQ=DAILY;UNTIL=20261130T225959Z"];
     const scope = fork({ handlers: handlers([[loadSeriesFx, async () => ({ recurrence: rule, start: null })], [rsvpFx, () => new Promise(() => {})]]) });

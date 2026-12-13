@@ -466,7 +466,7 @@ export const occurrenceStart = (e: Pick<CalendarEvent, "start" | "originalStart"
   instant(e.originalStart, e.timeZone) ?? e.start;
 
 /** the same time in the event's time zone clock: the recurrence rule counts weekdays and dates by it */
-const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
+export const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
   const date = instant(time, zone);
   return date && time?.dateTime ? wallClock(date, zone) : date;
 };
