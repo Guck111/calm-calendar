@@ -8,7 +8,7 @@ import { $cursor, $now, $today, $view, dateSelected } from "../model/view";
 import type { CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
-import { appScope, event, invited, renderIn, struckOut } from "./app-scope.test-utils";
+import { appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { MonthView } from "./MonthView";
 
 beforeEach(() => setLang("en"));
@@ -193,12 +193,13 @@ describe("month view", () => {
 
   it("a meeting I declined is struck out, all-day ones too; other answers are not", async () => {
     const { view } = await show([
-      timed(18, 0, { title: "Declined", ...invited("declined") }),
+      timed(18, 0, { title: "Retro", ...invited("declined") }),
       timed(18, 1, { title: "Maybe", ...invited("tentative") }),
       timed(18, 2, { title: "Unanswered", ...invited() }),
       event({ key: "off", id: "off", title: "Offsite", allDay: true, start: new Date(2026, 10, 19), end: new Date(2026, 10, 20), ...invited("declined") }),
     ]);
-    expect(struckOut(view.container)).toEqual(["Declined", "Offsite"]);
+    expect(struckOut(view.container)).toEqual(["Retro", "Offsite"]);
+    expect(heardDeclined(view.container)).toEqual(["t18-0", "off"]);
   });
 
   it("up to four events fit; with more, three and 'N more' that opens the day", async () => {

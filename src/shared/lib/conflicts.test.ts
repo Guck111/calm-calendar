@@ -113,6 +113,21 @@ describe("overlaps between accounts", () => {
       expect(hidden.standup).toEqual([["meeting-me", "home"]]);
     });
 
+    it("marked free in the account on screen, busy in the other: counts for the busy one", () => {
+      const found = overlaps([copy("me", "accepted", { free: true }), copy("work", "accepted"), ev("gym", "me", 9, 10)]);
+      expect(found).toEqual({ "meeting-me": [["gym", "me"]], gym: [["meeting-me", "work"]] });
+    });
+
+    it("travel set in the other account counts", () => {
+      const found = overlaps([copy("me", "accepted"), copy("work", "accepted", { travelMinutes: 60 }), ev("call", "home", 8, 9)]);
+      expect(found.call).toEqual([["meeting-me", "me"]]);
+    });
+
+    it("declined, but a colleague's calendar in the same account has it: no overlap", () => {
+      const found = overlaps([copy("me", "declined"), copy("me", "accepted", { key: "kate", calendarId: "me\u0000kate@x.com" }), ev("standup", "work", 9, 10)]);
+      expect(found).toEqual({});
+    });
+
     it("a copy in someone else's calendar is not taken for mine", () => {
       const found = overlaps([copy("me", "declined"), copy("work", "accepted", kate), copy("home", "accepted"), ev("gym", "me", 9, 10)]);
       expect(found.gym).toEqual([["meeting-me", "home"]]);
