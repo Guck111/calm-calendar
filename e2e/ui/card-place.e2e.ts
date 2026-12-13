@@ -147,6 +147,16 @@ for (const height of [540, 800, 1100]) {
     const card = await boxOf(dialog(page));
     expectInsideWindow(page, card);
     expect(bottom(await boxOf(dialog(page).getByRole("button", { name: t.editor.edit })))).toBeLessThanOrEqual(bottom(card));
+    const shownOfLastRow = await dialog(page)
+      .getByRole("list", { name: t.editor.guests })
+      .evaluate((list) => {
+        const end = list.getBoundingClientRect().bottom;
+        const rows = [...list.children].map((row) => row.getBoundingClientRect());
+        const last = rows.filter((row) => row.top < end).at(-1)!;
+        return (end - last.top) / last.height;
+      });
+    expect(shownOfLastRow, "a row cut in the middle says that the list goes on").toBeGreaterThan(0.3);
+    expect(shownOfLastRow).toBeLessThan(0.7);
   });
 }
 
