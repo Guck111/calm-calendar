@@ -159,7 +159,7 @@ const SeriesNote = ({ event }: { event: CalendarEvent }) => {
   const own = series && event.recurringEventId && sameSeries(series, { calendarId: event.calendarId, id: event.recurringEventId });
   const lines = own ? series.lines : null;
   // weekdays in the rule follow the event's time zone clock
-  const zone = event.allDay ? undefined : (knownZone(event.originalStart?.timeZone) ?? event.timeZone);
+  const zone = knownZone(event.originalStart?.timeZone) ?? (event.allDay ? undefined : event.timeZone);
   const start = wallInstant(event.originalStart, zone ?? localTimeZone()) ?? (zone ? wallClock(event.start, zone) : event.start);
   const text = lines?.length ? describeRule(parseRecurrence(lines, start, zone).rule, start) : t.editor.recurring;
   return <p className={s.note}>{text}</p>;

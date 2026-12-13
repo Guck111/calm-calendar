@@ -961,6 +961,17 @@ describe("details of the card and the form", () => {
     expect((screen.getAllByRole("combobox", { name: "Repeat" })[0] as HTMLSelectElement).selectedOptions[0].text).toMatch(/^Monthly, on the second (Wednesday|Thursday)$/);
   });
 
+  it("the card of an event made all day reads the rule by the zone of its series", async () => {
+    await opened(
+      {
+        recurring: true, recurringEventId: "master", allDay: true, start: new Date(2026, 10, 12), end: new Date(2026, 10, 13),
+        originalStart: { dateTime: "2026-11-11T22:30:00Z", timeZone: "Asia/Tokyo" },
+      },
+      { series: ["RRULE:FREQ=MONTHLY;BYDAY=2TH"] },
+    );
+    expect(screen.getByText("Monthly, on the second Thursday")).toBeTruthy();
+  });
+
   it.each([
     ["America/Los_Angeles", "2026-11-12T01:00:00Z"],
     ["Asia/Tokyo", "2026-11-10T22:00:00Z"],
