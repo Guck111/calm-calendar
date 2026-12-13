@@ -589,6 +589,24 @@ describe("event form", () => {
       expect(within(deleting).queryByText(NOTE)).toBeNull();
     });
 
+    it.each([
+      ["FREQ=WEEKLY", "Weekly, on Wed"],
+      ["FREQ=WEEKLY;BYDAY=WE", "Weekly, on Wed"],
+      ["FREQ=MONTHLY;BYDAY=2WE", "Monthly, on the second Wednesday"],
+      ["FREQ=MONTHLY;BYMONTHDAY=11", "Monthly, on day 11"],
+      ["FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=11;UNTIL=20281120T225959Z", "Annually, on November 11, until November 20, 2028"],
+    ])("the locked repeat %s stays the one of the series on another day of this event", async (rule, shown) => {
+      const thursday = { start: new Date(2026, 10, 12, 16), end: new Date(2026, 10, 12, 17) };
+      const { scope, saves } = await opened({ ...occurrence(11), ...thursday }, { ...withSeries, series: [`RRULE:${rule}`] });
+      fireEvent.click(button("Edit"));
+      expect(repeat().selectedOptions[0].text).toBe(shown);
+      await act(() => allSettled(draftChanged, { scope, params: { startDate: "2026-11-13" } }));
+      expect([repeat().disabled, repeat().selectedOptions[0].text]).toEqual([true, shown]);
+      fireEvent.click(button("Save"));
+      await act(async () => fireEvent.click(button("This event")));
+      expect(saves.mock.calls[0][0]).toMatchObject({ scope: "this", draft: { startDate: "2026-11-13", recurrence: [`RRULE:${rule}`] } });
+    });
+
     it("the note under the repeat goes with it while the start date is not a date", async () => {
       const { scope } = await opened(occurrence(11), withSeries);
       fireEvent.click(button("Edit"));

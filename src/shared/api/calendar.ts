@@ -498,12 +498,18 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   return Boolean(at && first && at > first);
 };
 
-export const draftRule = (d: EventDraft): Recurrence => {
+export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
   const zone = seriesZone(d, {});
-  const from = recurrenceEdited(d) ? null : wallInstant(d.originalStart, zone);
-  if (!from) return parseRecurrence(d.recurrence, draftStart(d), draftZone(d));
-  const { rule, extra } = parseRecurrence(d.recurrence, from, zone);
-  return { rule: rule && followStart(rule, from, draftStart(d)), extra };
+  const start = recurrenceEdited(d) ? null : wallInstant(d.originalStart, zone);
+  return start
+    ? { ...parseRecurrence(d.recurrence, start, zone), start }
+    : { ...parseRecurrence(d.recurrence, draftStart(d), draftZone(d)), start: draftStart(d) };
+};
+
+export const draftRule = (d: EventDraft): ReturnType<typeof seriesRule> => {
+  const { rule, extra, start: from } = seriesRule(d);
+  const start = draftStart(d);
+  return { rule: rule && followStart(rule, from, start), extra, start };
 };
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
