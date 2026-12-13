@@ -28,9 +28,10 @@ import {
   scopeChosen,
 } from "../model/editor";
 import { openExternal } from "../shared/api/open";
+import { travelOf } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
 import { draftZone, hasGuests, myResponse, type ResponseStatus } from "../shared/api/calendar";
-import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
+import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
 import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
 import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
 import { TimeZoneSelect } from "./TimeZoneSelect";
@@ -263,6 +264,9 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
     $deleteArmed,
   ]);
   const calendar = byId.get(event.calendarId);
+  const travel = travelOf(event);
+  const accountsOf = (copies: MeetingCopy[]) => copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId).join(", ");
+  const notDeclined = response === "declined" ? event.alsoIn?.filter((copy) => copy.attendance === "possible") : undefined;
   return (
     <>
       <div className={s.head}>
@@ -294,14 +298,13 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
           {accounts.length > 1 && !calendar?.feed && <span className={s.accountName}>{event.account}</span>}
         </dd>
         {event.alsoIn?.length ? (
-          <dd className={s.alsoIn}>
-            {t.accounts.alsoIn(event.alsoIn.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId).join(", "))}
-          </dd>
+          <dd className={s.alsoIn}>{t.accounts.alsoIn(accountsOf(event.alsoIn))}</dd>
         ) : null}
-        {event.travelMinutes && !event.allDay ? (
+        {notDeclined?.length ? <dd className={s.alsoIn}>{t.accounts.notDeclinedIn(accountsOf(notDeclined))}</dd> : null}
+        {travel && !event.allDay ? (
           <>
             <dt>{t.editor.travel}</dt>
-            <dd>{travelSpan(event.travelMinutes)}</dd>
+            <dd>{travelSpan(travel)}</dd>
           </>
         ) : null}
         {event.remindInQuiet && !event.allDay && (

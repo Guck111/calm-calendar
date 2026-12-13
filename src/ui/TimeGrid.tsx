@@ -22,6 +22,7 @@ import {
   toDateKey,
   addMinutes,
 } from "../shared/lib/date";
+import { travelOf } from "../shared/lib/conflicts";
 import { eventsForDay, isAllDayLike, layoutDay } from "../shared/lib/layout";
 import { tasksForDay } from "../shared/lib/tasks";
 import { $gridTasks } from "../model/tasks";
@@ -285,8 +286,8 @@ export const TimeGrid = () => {
                   const left = `calc(${(column / count) * 100}% + 1px)`;
                   const width = `calc(${100 / count}% - 3px)`;
                   // travel to the event: a hatched stripe above it, within this day
-                  const travelStart = event.travelMinutes && !isAllDayLike(event) ? Math.max(0, startMin - event.travelMinutes) : startMin;
-                  const travelText = event.travelMinutes ? t.editor.travelLine(travelSpan(event.travelMinutes)) : "";
+                  const travel = travelOf(event);
+                  const travelStart = Math.max(0, startMin - travel);
                   return [
                     travelStart < startMin && (
                       <div
@@ -299,7 +300,7 @@ export const TimeGrid = () => {
                           insetInlineStart: left,
                           width,
                         }}
-                        title={travelText}
+                        title={t.editor.travelLine(travelSpan(travel))}
                       >
                         {startMin - travelStart >= 20 && <span>{t.editor.onTheWay}</span>}
                       </div>

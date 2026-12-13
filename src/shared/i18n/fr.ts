@@ -191,6 +191,8 @@ export const fr: Dict = {
     signInAgain: "Se reconnecter",
     confirmSignOut: "Se déconnecter ?",
     alsoIn: (list: string) => `Aussi dans : ${list}`,
+    notDeclinedIn: (list: string) => `Non refusé dans : ${list}`,
+    declined: "Refusé",
     /** an event from another account at the same time */
     conflict: (list: string) => `Chevauche : ${list}`,
   },

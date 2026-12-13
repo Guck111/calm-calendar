@@ -59,6 +59,8 @@ describe("free time gaps", () => {
     });
     const mine = new Set(["me\u0000primary", "work\u0000primary"]);
     const merged = (...copies: CalendarEvent[]) => hours(mergeSharedMeetings(copies, mine, mine), workday);
+    const bothOrders = (a: CalendarEvent, b: CalendarEvent) => [merged(a, b), merged(b, a)];
+    const same = (free: string[]) => [free, free];
 
     it.each<[Answer, string[]]>([
       ["accepted", ["9:0-10:0", "11:0-18:0"]],
@@ -77,6 +79,48 @@ describe("free time gaps", () => {
       const [me, work] = [copy("me", answer), copy("work", undefined, { attendees: [{ email: "boss@work.com" }] })];
       expect(merged(me, work)).toEqual(free);
       expect(merged(work, me)).toEqual(free);
+    });
+
+    it.each<[string, Partial<CalendarEvent>, Answer, Partial<CalendarEvent>, string[]]>([
+      ["marked free in one, busy in the other", { free: true }, "accepted", {}, ["9:0-10:0", "11:0-18:0"]],
+      ["marked free in both", { free: true }, "accepted", { free: true }, ["9:0-18:0"]],
+      ["marked free where I go, busy where I declined", { free: true }, "declined", {}, ["9:0-18:0"]],
+      ["travel set in the other one", {}, "accepted", { travelMinutes: 30 }, ["9:0-9:30", "11:0-18:0"]],
+      ["travel set in both: the longer one", { travelMinutes: 15 }, "accepted", { travelMinutes: 30 }, ["9:0-9:30", "11:0-18:0"]],
+      ["travel set where I declined", {}, "declined", { travelMinutes: 30 }, ["9:0-10:0", "11:0-18:0"]],
+      ["travel set where it is marked free", {}, "accepted", { free: true, travelMinutes: 30 }, ["9:0-10:0", "11:0-18:0"]],
+    ])("%s: the same whichever copy is shown", (_, going, answer, other, free) => {
+      expect(bothOrders(copy("me", "accepted", going), copy("work", answer, other))).toEqual(same(free));
+    });
+
+    it("none of my accounts is a guest: my calendars decide, not a colleague's, whichever copy is shown", () => {
+      const seen = (account: string, over: Partial<CalendarEvent> = {}) => copy(account, undefined, { attendees: [{ email: "boss@work.com" }], ...over });
+      expect(bothOrders(seen("me", { free: true }), seen("work"))).toEqual(same(["9:0-10:0", "11:0-18:0"]));
+      const kate = copy("work", "accepted", { calendarId: "work\u0000kate@x.com" });
+      const writable = new Set([...mine, kate.calendarId]);
+      const shown = [[seen("me", { free: true }), kate], [kate, seen("me", { free: true })]];
+      expect(shown.map((copies) => hours(mergeSharedMeetings(copies, writable, mine), workday))).toEqual(same(["9:0-18:0"]));
+    });
+
+    it.each<[Answer, string[]]>([
+      ["declined", ["9:0-18:0"]],
+      ["accepted", ["9:0-10:0", "11:0-18:0"]],
+    ])("%s, a colleague's calendar has it too: my answer decides whichever account of mine shows that calendar", (answer, free) => {
+      const mineCopy = copy("me", answer);
+      for (const account of ["me", "work"]) {
+        const kate = copy(account, "accepted", { key: "kate", calendarId: `${account}\u0000kate@x.com`, travelMinutes: 30 });
+        expect(bothOrders(mineCopy, kate)).toEqual(same(free));
+      }
+    });
+
+    it("a colleague's meeting marked free leaves its time free", () => {
+      expect(merged(copy("me", undefined, { calendarId: "me\u0000kate@x.com", attendees: undefined, free: true }))).toEqual(["9:0-18:0"]);
+    });
+
+    it("a colleague's calendar with a meeting I am not invited to keeps its time, also next to other events without a shared id", () => {
+      const kate = copy("me", "accepted", { calendarId: "me\u0000kate@x.com" });
+      expect(merged(kate)).toEqual(["9:0-10:0", "11:0-18:0"]);
+      expect(merged({ ...kate, iCalUID: undefined }, { ...event("own", at(10), at(11)), free: true })).toEqual(["9:0-10:0", "11:0-18:0"]);
     });
 
     it("leaves its time free when the other copy is in someone else's calendar", () => {

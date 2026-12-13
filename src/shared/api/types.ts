@@ -43,6 +43,8 @@ export type MeetingCopy = {
   readOnly?: true;
   own?: true;
   attendance?: Attendance;
+  free?: true;
+  travelMinutes?: number;
   notifiesGuests?: true;
 };
 
@@ -59,6 +61,7 @@ export type CalendarEvent = {
   /** the same meeting (shared iCalUID) in calendars of other accounts: it's one on screen, here are the other copies */
   alsoIn?: MeetingCopy[];
   ownCopyHidden?: true;
+  ownCopyOnScreen?: true;
   /** marked "free" in Google: such an event overlaps nothing */
   free?: boolean;
   title: string;

@@ -98,6 +98,13 @@ describe("one meeting in several accounts", () => {
       expect(shown.map((events) => events.map((e) => [e.key, isDeclined(e)]))).toEqual([[["me", declined]], [["kate", declined]]]);
     });
 
+    it("a colleague's calendar in the same account listed first: my copy still knows the answer of the other account", () => {
+      const kate = asked("me", "accepted", { key: "kate", calendarId: "me\u0000kate@x" });
+      const all = new Set([primary("me"), primary("work"), kate.calendarId]);
+      const merged = mergeSharedMeetings([kate, asked("me", "declined"), asked("work", "accepted")], all, new Set([primary("me"), primary("work")]));
+      expect(merged.map((e) => [e.key, isDeclined(e)])).toEqual([["kate", false], ["me", false]]);
+    });
+
     it("none of my accounts is among the guests: not declined, also next to someone else's copy that is", () => {
       const me = asked("me", undefined, outside);
       const work = asked("work", undefined, outside);

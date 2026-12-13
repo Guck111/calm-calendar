@@ -212,6 +212,8 @@ export const be: Dict = {
     signInAgain: "Увайсці зноў",
     confirmSignOut: "Сапраўды выйсці?",
     alsoIn: (list: string) => `Таксама ў: ${list}`,
+    notDeclinedIn: (list: string) => `Не адхілена ў: ${list}`,
+    declined: "Адхілена",
     conflict: (list: string) => `Перасякаецца з: ${list}`,
   },
   access: {

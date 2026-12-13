@@ -8,7 +8,7 @@ import { $secondZoneSetting } from "../model/zones";
 import type { CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
-import { ME, SHARED, WORK, WORK_CAL, appScope, event, invited, renderIn, struckOut } from "./app-scope.test-utils";
+import { ME, SHARED, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { TimeGrid } from "./TimeGrid";
 
 // Wednesday, November 11, 2026, 12:00; in English the week is Sunday 8 – Saturday 14
@@ -324,12 +324,13 @@ describe("grid details", () => {
       view,
       events: [
         event({ key: "off", id: "off", title: "Offsite", allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12), ...invited("declined") }),
-        event({ key: "d", id: "d", title: "Declined", ...invited("declined") }),
+        event({ key: "d", id: "d", title: "Retro", ...invited("declined") }),
         event({ key: "m", id: "m", title: "Maybe", ...invited("tentative") }),
         event({ key: "u", id: "u", title: "Unanswered", ...invited() }),
       ],
     });
-    expect(struckOut(container)).toEqual(["Offsite", "Declined"]);
+    expect(struckOut(container)).toEqual(["Offsite", "Retro"]);
+    expect(heardDeclined(container)).toEqual(["off", "d"]);
   });
 
   const cls = (el: Element | null | undefined) => el?.className ?? "";
@@ -363,6 +364,20 @@ describe("grid details", () => {
     });
     expect(cls(block("Standup"))).toContain("past");
     expect(cls(block("Day off"))).toContain("past");
+  });
+
+  it("travel of a meeting in two accounts: as long as it keeps the time busy, not the one set where I declined", async () => {
+    const alsoIn = [{ calendarId: WORK_CAL, id: "w", own: true as const, attendance: "possible" as const, travelMinutes: 30 }];
+    const { container } = await show({ events: [event({ alsoIn })] });
+    expect(container.querySelector<HTMLElement>("[class*=travel]")?.title).toContain("30 min");
+    cleanup();
+    const declinedHere = await show({ events: [event({ ...invited("declined"), travelMinutes: 45, alsoIn: [{ ...alsoIn[0], travelMinutes: undefined }] })] });
+    expect(declinedHere.container.querySelector("[class*=travel]")).toBeNull();
+  });
+
+  it("travel of an event marked free is still shown", async () => {
+    const { container } = await show({ events: [event({ free: true, travelMinutes: 30 })] });
+    expect(container.querySelector("[class*=travel]")).not.toBeNull();
   });
 
   it("travel: none for an all-day event or one at midnight; twenty minutes is named", async () => {

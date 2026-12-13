@@ -178,6 +178,8 @@ export const zh: Dict = {
     signInAgain: "重新登录",
     confirmSignOut: "确定退出？",
     alsoIn: (list: string) => `也在：${list}`,
+    notDeclinedIn: (list: string) => `未拒绝的账号：${list}`,
+    declined: "已拒绝",
     /** an event from another account at the same time */
     conflict: (list: string) => `时间冲突：${list}`,
   },
