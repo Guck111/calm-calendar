@@ -30,7 +30,7 @@ import {
 import { openExternal } from "../shared/api/open";
 import { longestTravel } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
-import { draftZone, hasGuests, isDeclined, myResponse, wallInstant, type ResponseStatus } from "../shared/api/calendar";
+import { draftZone, hasGuests, isDeclined, knownZone, myResponse, wallInstant, type ResponseStatus } from "../shared/api/calendar";
 import type { Attachment, Attendance, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
 import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
 import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
@@ -168,10 +168,9 @@ const SeriesNote = ({ event }: { event: CalendarEvent }) => {
   const own = series && event.recurringEventId && sameSeries(series, { calendarId: event.calendarId, id: event.recurringEventId });
   const lines = own ? series.lines : null;
   // weekdays in the rule follow the event's time zone clock
-  const zone = event.allDay ? undefined : event.timeZone;
-  const start = zone ? wallClock(event.start, zone) : event.start;
-  const untilClock = wallInstant(event.originalStart, zone ?? localTimeZone()) ?? undefined;
-  const text = lines?.length ? describeRule(parseRecurrence(lines, start, zone, untilClock).rule, start) : t.editor.recurring;
+  const zone = knownZone(event.originalStart?.timeZone) ?? (event.allDay ? undefined : event.timeZone);
+  const start = wallInstant(event.originalStart, zone ?? localTimeZone()) ?? (zone ? wallClock(event.start, zone) : event.start);
+  const text = lines?.length ? describeRule(parseRecurrence(lines, start, zone).rule, start) : t.editor.recurring;
   return <p className={s.note}>{text}</p>;
 };
 

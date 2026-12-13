@@ -239,7 +239,7 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
 const OFFSET_FREE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/i;
 
 /** a zone name the system doesn't know (newer than its time zone data) is treated as absent */
-const knownZone = (zone: string | undefined): string | undefined => (isTimeZone(zone) ? zone : undefined);
+export const knownZone = (zone: string | undefined): string | undefined => (isTimeZone(zone) ? zone : undefined);
 
 const parseTime = (t: RawTime | undefined, fallbackZone?: string): { date: Date; allDay: boolean } | null => {
   if (t?.dateTime) {
@@ -487,7 +487,7 @@ const hasCount = (lines: string[]) => {
 };
 
 const seriesZone = (draft: EventDraft, master: Pick<RawEvent, "start">): string =>
-  master.start?.timeZone ?? draft.originalStart?.timeZone ?? draft.originalTimes?.zone ?? draftZone(draft);
+  knownZone(master.start?.timeZone) ?? knownZone(draft.originalStart?.timeZone) ?? draft.originalTimes?.zone ?? draftZone(draft);
 
 /** The occurrence comes after the series' first one by its place in the series, wherever it was moved, as
  *  planFollowing tells them: "This and following" from it starts a new series */
@@ -498,11 +498,18 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   return Boolean(at && first && at > first);
 };
 
-export const draftRule = (d: EventDraft): Recurrence => {
-  const ofSeries = !recurrenceEdited(d) && d.originalStart !== undefined;
-  const zone = ofSeries ? seriesZone(d, {}) : draftZone(d);
-  const untilClock = ofSeries ? wallInstant(d.originalStart, zone) : null;
-  return parseRecurrence(d.recurrence, draftStart(d), zone, untilClock ?? undefined);
+export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
+  const zone = seriesZone(d, {});
+  const start = recurrenceEdited(d) ? null : wallInstant(d.originalStart, zone);
+  return start
+    ? { ...parseRecurrence(d.recurrence, start, zone), start }
+    : { ...parseRecurrence(d.recurrence, draftStart(d), draftZone(d)), start: draftStart(d) };
+};
+
+export const draftRule = (d: EventDraft): ReturnType<typeof seriesRule> => {
+  const { rule, extra, start: from } = seriesRule(d);
+  const start = draftStart(d);
+  return { rule: rule && followStart(rule, from, start), extra, start };
 };
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
