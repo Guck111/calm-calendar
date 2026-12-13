@@ -38,10 +38,10 @@ test.describe("Sunday first and 12 hours", () => {
     await form.getByRole("button", { name: t.common.chooseDate }).first().click();
     const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
     await expect(calendar.locator("[data-day]").first()).toHaveAttribute("data-day", "2026-11-01");
-    await expect(calendar.getByRole("button", { pressed: true })).toHaveAttribute("data-day", "2026-11-13");
+    await expect(calendar.getByRole("gridcell", { selected: true })).toHaveAttribute("data-day", "2026-11-13");
     await page.keyboard.press("ArrowRight");
     await expect(date).toHaveValue("14/11/2026");
-    await calendar.getByRole("button", { name: /20 November 2026/ }).click();
+    await calendar.getByRole("gridcell", { name: /20 November 2026/ }).click();
     await expect(calendar).toHaveCount(0);
     await expect(date).toHaveValue("20/11/2026");
     await expect(date).toBeFocused();
@@ -359,4 +359,35 @@ test("a long text pasted into a date field keeps the form and the side panel fro
   await panel.locator("li button").filter({ hasText: /\p{L}/u }).first().click();
   await panel.getByRole("textbox", { name: t.tasks.due, exact: true }).fill(link);
   expect(await overflow(panel)).toBe(0);
+});
+
+test("the calendar is a grid: the arrows go to it from the opening, the focus stays on the chosen day", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const date = dialog(page).getByLabel(t.editor.startDate);
+  await date.fill("11/11/2026");
+  await date.press("F4");
+  const grid = page.getByRole("dialog", { name: t.common.chooseDate }).getByRole("grid");
+  const focused = grid.locator(":focus");
+  for (const [key, day, month] of [
+    ["", "2026-11-11", "November 2026"],
+    ["ArrowRight", "2026-11-12", "November 2026"],
+    ["ArrowLeft", "2026-11-11", "November 2026"],
+    ["ArrowDown", "2026-11-18", "November 2026"],
+    ["ArrowUp", "2026-11-11", "November 2026"],
+    ["Home", "2026-11-09", "November 2026"],
+    ["End", "2026-11-15", "November 2026"],
+    ["PageDown", "2026-12-15", "December 2026"],
+    ["PageUp", "2026-11-15", "November 2026"],
+  ]) {
+    if (key) await page.keyboard.press(key);
+    await expect(focused).toHaveAttribute("data-day", day);
+    await expect(focused).toHaveAttribute("aria-selected", "true");
+    await expect(grid).toHaveAccessibleName(month);
+    await expect(grid.getByRole("gridcell", { selected: true })).toHaveCount(1);
+  }
+  await page.keyboard.press("Space");
+  await expect(grid).toHaveCount(0);
+  await expect(date).toBeFocused();
+  await expect(date).toHaveValue("15/11/2026");
 });

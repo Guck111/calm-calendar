@@ -38,6 +38,11 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
 
 const today = () => startOfDay(new Date());
 
+const weeksOf = (month: Date): Date[][] => {
+  const days = monthGrid(month);
+  return Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7));
+};
+
 /** A date field that shows the date as the region writes it in numbers and opens a calendar that starts the week
  *  on the day chosen in the settings, which the browser's own date field cannot follow. Typing works as in the
  *  time field: each text that reads as a date goes to the form; any other text stays in the field, the form
@@ -118,6 +123,8 @@ export const DateField = ({ value, onChange, min, onRevert, optional, className,
     commit(allowed(next) ? next : (min as string));
   };
 
+  const shown = typed ?? displayDate(value);
+
   return (
     <span ref={wrap} className={f.wrap}>
       <input
@@ -130,9 +137,7 @@ export const DateField = ({ value, onChange, min, onRevert, optional, className,
         spellCheck={false}
         disabled={disabled}
         className={cx(f.field, s.date, className)}
-        // the order of the parts, as the browser's field shows it: a day past 12 tells it from the month
-        placeholder={displayDate(`${today().getFullYear()}-12-31`)}
-        value={typed ?? displayDate(value)}
+        value={shown}
         aria-invalid={invalid || undefined}
         onChange={(e) => {
           if (typed === null) before.current = latest.current;
@@ -145,6 +150,11 @@ export const DateField = ({ value, onChange, min, onRevert, optional, className,
           onBlur?.(e);
         }}
       />
+      {shown === "" && (
+        <span aria-hidden className={s.example}>
+          {displayDate(`${today().getFullYear()}-12-31`)}
+        </span>
+      )}
       <button
         type="button"
         className={f.trigger}
@@ -220,6 +230,12 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
     focusIn(d);
   };
 
+  const chooseAndClose = (d: Date) => {
+    if (!allowed(d)) return;
+    choose(d);
+    onClose(true);
+  };
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const by = (days: number) => choose(addDays(focusDay, days));
     const side = rtl ? -1 : 1;
@@ -233,10 +249,7 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
       End: () => choose(addDays(startOfWeek(focusDay), 6)),
       PageDown: () => choose(addMonths(focusDay, 1)),
       PageUp: () => choose(addMonths(focusDay, -1)),
-      Enter: () => {
-        choose(focusDay);
-        onClose(true);
-      },
+      Enter: () => chooseAndClose(focusDay),
       Escape: () => {
         onRevert();
         onClose(true);
@@ -272,34 +285,46 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
           <ChevronRight size={14} />
         </Button>
       </div>
-      <div className={s.grid}>
-        {weekdayLabels("narrow").map((d, i) => (
-          <span key={i} className={s.weekday} aria-hidden>
-            {d}
-          </span>
+      <div
+        role="grid"
+        aria-label={formatMonthYear(month)}
+        className={s.grid}
+        onKeyDown={(e) => {
+          if (e.key !== " ") return;
+          e.preventDefault();
+          chooseAndClose(focusDay);
+        }}
+      >
+        <div className={s.week} aria-hidden>
+          {weekdayLabels("narrow").map((d, i) => (
+            <span key={i} className={s.weekday}>
+              {d}
+            </span>
+          ))}
+        </div>
+        {weeksOf(month).map((week) => (
+          <div key={week[0].getTime()} role="row" className={s.week}>
+            {week.map((d) => {
+              const isChosen = chosen !== null && isSameDay(d, chosen);
+              return (
+                <div
+                  key={d.getTime()}
+                  role="gridcell"
+                  data-day={toDateKey(d)}
+                  tabIndex={isSameDay(d, focusDay) ? 0 : -1}
+                  aria-disabled={!allowed(d) || undefined}
+                  aria-label={formatFullDate(d)}
+                  aria-selected={isChosen || undefined}
+                  aria-current={isSameDay(d, now) ? "date" : undefined}
+                  className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, now) && s.today, isChosen && s.chosen)}
+                  onClick={() => chooseAndClose(d)}
+                >
+                  {formatDayNumber(d)}
+                </div>
+              );
+            })}
+          </div>
         ))}
-        {monthGrid(month).map((d) => {
-          const isChosen = chosen !== null && isSameDay(d, chosen);
-          return (
-            <button
-              key={d.getTime()}
-              type="button"
-              data-day={toDateKey(d)}
-              tabIndex={isSameDay(d, focusDay) ? 0 : -1}
-              disabled={!allowed(d)}
-              aria-label={formatFullDate(d)}
-              aria-pressed={isChosen}
-              aria-current={isSameDay(d, now) ? "date" : undefined}
-              className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, now) && s.today, isChosen && s.chosen)}
-              onClick={() => {
-                choose(d);
-                onClose(true);
-              }}
-            >
-              {formatDayNumber(d)}
-            </button>
-          );
-        })}
       </div>
       <div className={s.foot}>
         <button
@@ -307,10 +332,7 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
           className={s.todayButton}
           tabIndex={-1}
           disabled={!allowed(now)}
-          onClick={() => {
-            choose(now);
-            onClose(true);
-          }}
+          onClick={() => chooseAndClose(now)}
         >
           {t.common.today}
         </button>

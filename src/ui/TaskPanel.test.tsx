@@ -241,7 +241,7 @@ describe("editing a task", () => {
     fireEvent.blur(date, { relatedTarget: document.activeElement });
     fireEvent.keyDown(calendar, { key: "ArrowRight" });
     expect(editor()).not.toBeNull();
-    await click(within(calendar).getByRole("button", { name: /November 13, 2026/ }));
+    await click(within(calendar).getByRole("gridcell", { name: /November 13, 2026/ }));
     expect(editor()).not.toBeNull();
     expect(screen.queryByRole("dialog", { name: "Choose a date" })).toBeNull();
     expect(date.value).toBe("11/13/2026");
