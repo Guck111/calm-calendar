@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { $status, fetchStatusFx } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
 import { fetchEventsFx } from "../model/events";
-import type { Calendar, CalendarEvent, Feature } from "../shared/api/types";
+import type { Attendee, Calendar, CalendarEvent, Feature } from "../shared/api/types";
 
 export const ME = "me@example.com";
 export const WORK = "me@work.com";
@@ -49,6 +49,13 @@ export const event = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
   recurring: false,
   ...over,
 });
+
+export const invited = (responseStatus?: Attendee["responseStatus"]): Partial<CalendarEvent> => ({
+  organizerSelf: false,
+  attendees: [{ email: "boss@example.com" }, { email: ME, self: true, responseStatus }],
+});
+
+export const struckOut = (container: HTMLElement) => [...container.querySelectorAll("s")].map((el) => el.textContent);
 
 export type AppSetup = {
   accounts?: string[];
