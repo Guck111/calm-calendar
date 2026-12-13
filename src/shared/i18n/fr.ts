@@ -464,7 +464,7 @@ export const fr: Dict = {
     showLater: "Voir les jours suivants",
     none: "Aucun créneau libre",
     intro: (zone: string) => `Mes disponibilités (${zone}) :`,
-    hint: "Jours à l’écran à partir d’aujourd’hui. Les événements marqués « disponible » et ceux sur toute la journée ne comptent pas.",
+    hint: "Jours à l’écran à partir d’aujourd’hui. Les événements marqués « disponible », ceux que vous avez refusés et ceux sur toute la journée ne comptent pas.",
   },
   time: {
     week: (n: string) => `Semaine ${n}`,

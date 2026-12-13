@@ -8,6 +8,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **A meeting you declined no longer counts as an overlap**: it used to get the red edge and warning sign when it fell at the same time as an event of your other account, and the other event got them too. Now a declined meeting is left out of overlaps, the same as an event marked "free". A meeting you answered "maybe" or haven't answered yet still counts.
 - **A meeting you declined is struck through** in Day, Week, Month and Schedule, so you can tell it from the ones you are going to. It used to look like any other event. A meeting two of your accounts are invited to is struck through only once you declined it in both.
+- **A meeting you declined leaves its time free in Free time**: it used to block its time, so the text you copy for a messenger left that time out. "Maybe" and unanswered invitations still count as busy. A meeting two of your accounts are invited to counts as busy, and as an overlap, until you declined it in both.
 
 ## 0.19.2 — 2026-12-09
 
