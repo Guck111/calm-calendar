@@ -28,7 +28,7 @@ import {
   scopeChosen,
 } from "../model/editor";
 import { openExternal } from "../shared/api/open";
-import { travelOf } from "../shared/lib/conflicts";
+import { longestTravel } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
 import { draftZone, hasGuests, myResponse, type ResponseStatus } from "../shared/api/calendar";
 import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
@@ -277,7 +277,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
     $deleteArmed,
   ]);
   const calendar = byId.get(event.calendarId);
-  const travel = travelOf(event);
+  const travel = longestTravel(event);
   const accountsOf = (copies: MeetingCopy[]) => copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId).join(", ");
   const notDeclined = response === "declined" ? event.alsoIn?.filter((copy) => copy.attendance === "possible") : undefined;
   return (
@@ -315,10 +315,13 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
           <dd className={s.alsoIn}>{t.accounts.alsoIn(accountsOf(event.alsoIn))}</dd>
         ) : null}
         {notDeclined?.length ? <dd className={s.alsoIn}>{t.accounts.notDeclinedIn(accountsOf(notDeclined))}</dd> : null}
-        {travel && !event.allDay ? (
+        {travel.travelMinutes && !event.allDay ? (
           <>
             <dt>{t.editor.travel}</dt>
-            <dd>{travelSpan(travel)}</dd>
+            <dd>
+              <span className={s.travelTime}>{travelSpan(travel.travelMinutes)}</span>
+              {travel.account !== event.account && <span className={s.accountName}>{travel.account}</span>}
+            </dd>
           </>
         ) : null}
         {event.remindInQuiet && !event.allDay && (

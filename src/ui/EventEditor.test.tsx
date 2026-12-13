@@ -195,9 +195,15 @@ describe("event card", () => {
       expect(screen.getByText(line)).toBeTruthy();
     });
 
-    it("travel set in the other account: the card shows it", async () => {
-      await opened({ alsoIn: [{ ...inWork("possible").alsoIn[0], travelMinutes: 30 }] }, { accounts: [ME, WORK] });
-      expect(screen.getByText("Travel time").nextElementSibling?.textContent).toBe("30 min");
+    it.each([
+      ["only in the other account", undefined, 30, `30 min${WORK}`],
+      ["longer in the other account", 15, 30, `30 min${WORK}`],
+      ["longer here", 45, 30, "45 min"],
+      ["the same in both", 30, 30, "30 min"],
+      ["only here", 30, undefined, "30 min"],
+    ])("travel set %s: the card names the account it comes from unless it is this one", async (_, here, there, shown) => {
+      await opened({ travelMinutes: here, alsoIn: [{ ...inWork("possible").alsoIn[0], travelMinutes: there }] }, { accounts: [ME, WORK] });
+      expect(screen.getByText("Travel time").nextElementSibling?.textContent).toBe(shown);
     });
 
     it.each([
