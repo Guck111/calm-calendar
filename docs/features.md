@@ -131,7 +131,7 @@ Google Tasks of every account that gave the optional `tasks` permission (`src/mo
 ## Travel time
 
 - "Travel time" in the form: none, 5, 10, 15, 30, 45 minutes, 1, 1.5 or 2 hours.
-- Shown as a hatched "On the way" strip before the event in Week and Day, and in the card. For a meeting several of your accounts are invited to it is the travel that keeps the time busy: the longest one set in the accounts that have not declined it and have it busy (`travelOf` in `src/shared/lib/conflicts.ts`). The form shows and changes only the travel time of the copy on screen.
+- Shown as a hatched "On the way" strip before the event in Week and Day, and in the card. For a meeting several of your accounts are invited to it is the travel that keeps the time busy: the longest one set in the accounts that have not declined it and have it busy (`travelOf` in `src/shared/lib/conflicts.ts`). When it comes from another account, the card names that account next to it. The form shows and changes only the travel time of the copy on screen.
 - Counts as busy in Free time and in overlaps between accounts.
 - Google Calendar has no such field, so it is stored in the event's private fields in Google: it follows the event to every computer with Calm Calendar, but Google's own apps don't show it.
 
