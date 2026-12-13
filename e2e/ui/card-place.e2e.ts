@@ -133,10 +133,15 @@ test.describe("right to left", () => {
 });
 
 for (const height of [540, 800, 1100]) {
-  test(`a meeting with 200 guests in a window ${height} px high: the card stands still, its buttons in view`, async ({ page, t }) => {
+  test(`an invitation to a call with 200 guests in a window ${height} px high: the card stands still, its buttons in view`, async ({ page, t }) => {
     await page.setViewportSize({ width: 1280, height });
     await openApp(page);
-    await changeDentist(page, t.toolbar.refresh, { summary: "All hands", attendees: guestList(200) });
+    await changeDentist(page, t.toolbar.refresh, {
+      summary: "All hands",
+      organizer: { email: "boss@example.com" },
+      hangoutLink: "https://meet.google.com/abc-defg-hij",
+      attendees: [{ email: "me@example.com", self: true, responseStatus: "needsAction" }, ...guestList(200)],
+    });
     await openCard(page, "All hands");
     expect(await placesOverTime(page)).toHaveLength(1);
     const card = await boxOf(dialog(page));
