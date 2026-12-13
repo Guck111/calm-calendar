@@ -464,7 +464,7 @@ export const de: Dict = {
     showLater: "Nächste Tage zeigen",
     none: "Keine freie Zeit",
     intro: (zone: string) => `Wann ich Zeit habe (${zone}):`,
-    hint: "Tage auf dem Bildschirm ab heute. Als „Verfügbar“ markierte und ganztägige Termine zählen nicht.",
+    hint: "Tage auf dem Bildschirm ab heute. Als „Verfügbar“ markierte, von dir abgelehnte und ganztägige Termine zählen nicht.",
   },
   time: {
     week: (n: string) => `KW ${n}`,

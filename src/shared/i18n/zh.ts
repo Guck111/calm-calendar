@@ -449,7 +449,7 @@ export const zh: Dict = {
     showLater: "查看接下来几天",
     none: "没有空闲时间",
     intro: (zone: string) => `我的空闲时间（${zone}）：`,
-    hint: "从今天起屏幕上显示的日期。标记为“空闲”的活动和全天活动不占用时间。",
+    hint: "从今天起屏幕上显示的日期。标记为“空闲”的活动、你已拒绝的活动和全天活动不占用时间。",
   },
   time: {
     week: (n: string) => `第 ${n} 周`,

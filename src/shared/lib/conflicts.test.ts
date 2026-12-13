@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../api/types";
+import type { Attendee, CalendarEvent } from "../api/types";
 import { findConflicts } from "./conflicts";
+import { mergeSharedMeetings } from "./shared-meetings";
 
 const ev = (key: string, account: string, from: number, to: number, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
   key,
@@ -55,5 +56,75 @@ describe("overlaps between accounts", () => {
       ev("unanswered", "work", 11, 12, invite()),
     ]);
     expect(keys(found)).toEqual({ gym: ["maybe", "unanswered"], maybe: ["gym"], unanswered: ["gym"] });
+  });
+
+  describe("one meeting in several of my accounts", () => {
+    type Answer = Attendee["responseStatus"];
+    const copy = (account: string, responseStatus: Answer, over: Partial<CalendarEvent> = {}) =>
+      ev(`meeting-${account}`, account, 9, 10, {
+        iCalUID: "meeting",
+        organizerSelf: false,
+        attendees: [{ email: "boss@work.com" }, { email: `${account}@x.com`, self: true, responseStatus }],
+        ...over,
+      });
+    const mine = new Set(["me", "work", "home"].map((account) => `${account}\u0000primary`));
+    const kate = { calendarId: "work\u0000kate@x.com" };
+    const onlySees = { attendees: [{ email: "boss@work.com" }] };
+    const overlaps = (events: CalendarEvent[], writable = mine) =>
+      Object.fromEntries(
+        [...findConflicts(mergeSharedMeetings(events, writable, mine))].map(([key, list]) => [key, list.map((e) => [e.key, e.account])]),
+      );
+
+    it.each<Answer>(["accepted", "tentative", "needsAction"])("declined in one and %s in another: counts for the other one", (answer) => {
+      const found = overlaps([copy("me", "declined"), copy("work", answer), ev("gym", "me", 9, 10), ev("standup", "work", 9, 10)]);
+      expect(found).toEqual({
+        "meeting-me": [["gym", "me"]],
+        gym: [["meeting-me", "work"], ["standup", "work"]],
+        standup: [["gym", "me"]],
+      });
+    });
+
+    it("accepted in both: counts for the account on screen", () => {
+      expect(overlaps([copy("me", "accepted"), copy("work", "accepted"), ev("gym", "me", 9, 10)])).toEqual({});
+    });
+
+    it("declined in two of three: counts for the third", () => {
+      const found = overlaps([copy("me", "declined"), copy("work", "declined"), copy("home", "accepted"), ev("standup", "work", 9, 10)]);
+      expect(found.standup).toEqual([["meeting-me", "home"]]);
+    });
+
+    it("declined in one, the other only sees it: no overlap whichever copy is shown", () => {
+      const [me, work, gym, standup] = [copy("me", "declined"), copy("work", undefined, onlySees), ev("gym", "me", 9, 10), ev("standup", "work", 9, 10)];
+      for (const events of [[me, work], [work, me]]) {
+        expect(overlaps([...events, gym, standup])).toEqual({ gym: [["standup", "work"]], standup: [["gym", "me"]] });
+      }
+    });
+
+    it("a colleague's meeting in one calendar, I am not a guest: counts for the account it is in", () => {
+      const found = overlaps([copy("work", undefined, { ...kate, ...onlySees }), ev("gym", "me", 9, 10)]);
+      expect(found).toEqual({ "meeting-work": [["gym", "me"]], gym: [["meeting-work", "work"]] });
+    });
+
+    it("an account that only sees it: counts for the one that may go", () => {
+      const standup = ev("standup", "work", 9, 10);
+      const shown = overlaps([copy("work", undefined, onlySees), copy("home", "accepted"), standup]);
+      expect(shown.standup).toEqual([["meeting-work", "home"]]);
+      const hidden = overlaps([copy("me", "declined"), copy("work", undefined, onlySees), copy("home", "accepted"), standup]);
+      expect(hidden.standup).toEqual([["meeting-me", "home"]]);
+    });
+
+    it("a copy in someone else's calendar is not taken for mine", () => {
+      const found = overlaps([copy("me", "declined"), copy("work", "accepted", kate), copy("home", "accepted"), ev("gym", "me", 9, 10)]);
+      expect(found.gym).toEqual([["meeting-me", "home"]]);
+    });
+
+    it("someone else's copy on screen: counts for my account", () => {
+      const found = overlaps(
+        [copy("work", "accepted", kate), copy("me", "accepted"), ev("gym", "me", 9, 10), ev("standup", "work", 9, 10)],
+        new Set([...mine, kate.calendarId]),
+      );
+      expect(found["meeting-work"]).toEqual([["standup", "work"]]);
+      expect(found.standup).toEqual([["meeting-work", "me"], ["gym", "me"]]);
+    });
   });
 });
