@@ -77,6 +77,17 @@ describe("Google recurrence boundaries", () => {
     expect(laterOccurrence(edited, master.start ?? null)).toBe(true);
   });
 
+  it("1c. an original date that cannot be read: this event is saved, \"This and following\" with the repeat unchanged sends nothing", async () => {
+    const master = series();
+    const unreadable = draft(master, "2026-11-11", { originalStart: { dateTime: "2026-13-45T99:00:00Z" } });
+    googleRequest.mockImplementation(async (_account, method) => (method === "GET" ? master : {}));
+    await saveEvent(unreadable, "this");
+    expect(googleRequest.mock.calls.map(([, method, path]) => [method, path.split("/").pop()])).toEqual([["PATCH", "occurrence"]]);
+    googleRequest.mockClear();
+    await expect(saveEvent(unreadable, "following")).rejects.toThrow(RangeError);
+    expect(googleRequest.mock.calls.map(([, method]) => method)).toEqual(["GET"]);
+  });
+
   it("2. assigns each RDATE to its side of a split and removes future RDATEs on deletion", async () => {
     const master = series({
       recurrence: [
