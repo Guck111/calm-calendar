@@ -1,5 +1,6 @@
 // The first day of the week and 12 or 24 hours chosen in the settings, over the region's (en-GB: Monday, 24 hours).
-import { test, expect, openApp, openSettings, eventBlock, dialog } from "./fixtures";
+import type { Locator } from "@playwright/test";
+import { test, expect, openApp, openSettings, eventBlock, dialog, timeText } from "./fixtures";
 
 test.describe("Sunday first and 12 hours", () => {
   test.use({ storage: { weekStart: "sunday", timeFormat: "12h" } });
@@ -93,4 +94,72 @@ test("Enter on a date typed halfway saves the event on the date from before, not
   await expect(form).toHaveCount(0);
   await expect(eventBlock(page, "Typed halfway")).toBeVisible();
   expect(before).toMatch(/^\d\d\/11\/2026$/);
+});
+
+const STYLES = ["classic", "paper", "obsidian", "showcase", "mono"];
+
+const cutInStyles = (fields: Locator) =>
+  fields.evaluateAll(async (list, styles) => {
+    const cut: string[] = [];
+    for (const style of styles) {
+      document.documentElement.dataset.style = style;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await document.fonts.ready;
+      for (const field of list as HTMLInputElement[]) if (field.scrollWidth > field.clientWidth) cut.push(`${style}: ${field.value}`);
+    }
+    return cut;
+  }, STYLES);
+
+for (const lang of ["es", "hi", "bn", "ja", "ru"] as const) {
+  test.describe(`fields in ${lang} and 12 hours`, () => {
+    test.use({ lang, storage: { timeFormat: "12h" } });
+
+    test("show the whole reminder time, end of a repeat and task date in every style", async ({ page, t }) => {
+      await openApp(page);
+      await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+      const form = dialog(page);
+      await form.getByRole("combobox", { name: t.repeat.label, exact: true }).selectOption("custom");
+      await form.getByRole("checkbox", { name: t.common.allDay }).check();
+      await form.getByRole("combobox", { name: t.remind.label, exact: true }).first().selectOption({ label: t.repeat.custom });
+      const time = form.getByRole("textbox", { name: t.remind.time, exact: true });
+      await time.fill("10:45");
+      await time.blur();
+      await expect(time).toHaveValue((await timeText(page, [11, 10, 45]))[0]);
+      const formFields = form.locator("[data-time-field], [data-date-field]");
+      await expect(formFields).toHaveCount(4);
+      expect(await cutInStyles(formFields)).toEqual([]);
+
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+      await page.locator("aside").getByRole("tab", { name: t.tasks.title }).click();
+      await page.locator("aside li button").filter({ hasText: /\p{L}/u }).first().click();
+      const due = page.getByRole("textbox", { name: t.tasks.due, exact: true });
+      await due.fill("2026-11-12");
+      await due.blur();
+      expect(await cutInStyles(due)).toEqual([]);
+    });
+  });
+}
+
+test("a long text pasted into a date field keeps the form and the side panel from scrolling sideways", async ({ page, t }) => {
+  const link = `https://example.com/${"notes".repeat(20)}`;
+  const overflow = (box: Locator) => box.evaluate((el) => el.scrollWidth - el.clientWidth);
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = dialog(page);
+  await form.getByRole("combobox", { name: t.repeat.label, exact: true }).selectOption("custom");
+  await form.locator("[data-date-field]").last().fill(link);
+  expect(await overflow(form)).toBe(0);
+  await form.getByRole("checkbox", { name: t.common.allDay }).check();
+  await form.getByRole("combobox", { name: t.remind.label, exact: true }).first().selectOption({ label: t.repeat.custom });
+  await form.getByRole("textbox", { name: t.remind.time, exact: true }).fill(link);
+  expect(await overflow(form)).toBe(0);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  const panel = page.locator("aside");
+  await panel.getByRole("tab", { name: t.tasks.title }).click();
+  await panel.locator("li button").filter({ hasText: /\p{L}/u }).first().click();
+  await panel.getByRole("textbox", { name: t.tasks.due, exact: true }).fill(link);
+  expect(await overflow(panel)).toBe(0);
 });

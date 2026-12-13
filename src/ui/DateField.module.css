@@ -1,7 +1,8 @@
 /* A date typed by hand: wide enough for "2026/12/10" and the calendar button, digits of one width.
    No weight of its own, so the width the form gives its fields wins */
 :where(.date) {
-  inline-size: 15ch;
+  field-sizing: content;
+  min-inline-size: 15ch;
   font-variant-numeric: tabular-nums;
 }
 
