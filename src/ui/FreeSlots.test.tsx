@@ -150,12 +150,48 @@ describe("free time", () => {
       expect(screen.queryByRole("textbox", { name: "Free time" })).toBeNull();
       expect(copy().disabled).toBe(true);
       expect(screen.queryByRole("button", { name: "Show the next days" })).toBeNull();
-      expect(localStorage.getItem("calm.freeSlots")).toBeNull();
+      expect(JSON.parse(localStorage.getItem("calm.freeSlots") ?? '{"from":540,"to":1080}')).toMatchObject({ from: 540, to: 1080 });
       fireEvent.change(field, { target: { value: before } });
       expect(screen.queryByText("Check the date and time")).toBeNull();
       cleanup();
       localStorage.clear();
     }
+  });
+
+  it("hours typed to a wrong end are not remembered in part; the hours before and the other choices are", async () => {
+    await show();
+    open();
+    const [from, to] = hourFields();
+    const typeIn = (field: HTMLInputElement, ...texts: string[]) => {
+      act(() => field.focus());
+      for (const text of texts) fireEvent.change(field, { target: { value: text } });
+    };
+    const remembered = () => JSON.parse(localStorage.getItem("calm.freeSlots") ?? "null");
+    typeIn(from, "1", "10", "10:00");
+    expect(remembered()).toMatchObject({ from: 600, to: 1080 });
+    typeIn(to, "1", "17", "17:00");
+    expect(remembered()).toMatchObject({ from: 600, to: 1020 });
+    typeIn(from, "1", "19", "19:00");
+    expect(remembered()).toMatchObject({ from: 600, to: 1020 });
+    typeIn(to, "1", "18", "18:30");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include weekends" }));
+    expect(remembered()).toMatchObject({ from: 600, to: 1020, weekends: true });
+    typeIn(to, "2", "20", "20:00");
+    expect(remembered()).toMatchObject({ from: 1140, to: 1200 });
+  });
+
+  it("hours chosen in the list on the way to a wrong one are not remembered either", async () => {
+    await show();
+    open();
+    fireEvent.click(screen.getAllByRole("button", { name: "Choose a time" })[0]);
+    const chosen = () => (document.activeElement as HTMLElement).textContent;
+    expect(chosen()).toBe("9");
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowUp" });
+    expect(chosen()).toBe("8");
+    fireEvent.click(screen.getByRole("option", { name: "PM" }));
+    expect(screen.getByRole("status").textContent).toBe("Check the date and time");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include weekends" }));
+    expect(JSON.parse(localStorage.getItem("calm.freeSlots") ?? "{}")).toMatchObject({ from: 540, to: 1080, weekends: true });
   });
 
   it("broken saved choices fall back to the usual ones", async () => {

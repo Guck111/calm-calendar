@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { locale, t } from "../shared/i18n";
 import { $events, $loadError, $loading } from "../model/events";
 import { freeSlotsRequested } from "../model/free";
@@ -11,6 +11,7 @@ import { copyText } from "../shared/lib/clipboard";
 import { Button } from "./Button";
 import { Clock, Close } from "./icons";
 import { TimeField } from "./TimeField";
+import { inFieldPopup } from "./useFieldPopup";
 import s from "./Settings.module.css";
 import p from "./Popup.module.css";
 import f from "./FreeSlots.module.css";
@@ -31,10 +32,11 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
   const [fromUnread, setFromUnread] = useState<boolean>();
   const [toUnread, setToUnread] = useState<boolean>();
   const wrongHours = fromUnread || toUnread || options.from >= options.to;
+  const hoursBeforeTyping = useRef({ from: options.from, to: options.to });
   const change = (patch: Partial<FreeOptions>) => {
     const next = { ...options, ...patch };
     setOptions(next);
-    if (next.from < next.to) writeJson(KEY, next);
+    writeJson(KEY, next.from < next.to ? next : { ...next, ...hoursBeforeTyping.current });
     setCopied(false);
   };
   const found = freeSlots(events, viewDays(view, cursor), options, now);
@@ -63,7 +65,12 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
         <div className={f.row}>
           <label className={f.field}>
             <span>{t.free.hours}</span>
-            <span className={f.range}>
+            <span
+              className={f.range}
+              onFocus={(e) => {
+                if (!wrongHours && !inFieldPopup(e.target)) hoursBeforeTyping.current = { from: options.from, to: options.to };
+              }}
+            >
               <TimeField
                 className={s.select}
                 value={timeKeyOf(options.from)}
