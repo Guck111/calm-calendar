@@ -30,8 +30,8 @@ import {
 import { openExternal } from "../shared/api/open";
 import { longestTravel } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
-import { draftZone, hasGuests, myResponse, type ResponseStatus } from "../shared/api/calendar";
-import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
+import { draftZone, hasGuests, isDeclined, myResponse, type ResponseStatus } from "../shared/api/calendar";
+import type { Attachment, Attendance, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
 import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
 import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
 import { TimeZoneSelect } from "./TimeZoneSelect";
@@ -278,8 +278,11 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
   ]);
   const calendar = byId.get(event.calendarId);
   const travel = longestTravel(event);
-  const accountsOf = (copies: MeetingCopy[]) => copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId).join(", ");
-  const notDeclined = response === "declined" ? event.alsoIn?.filter((copy) => copy.attendance === "possible") : undefined;
+  const accountsOf = (copies: MeetingCopy[]) =>
+    [...new Set(copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId))].join(", ");
+  const othersWith = (attendance: Attendance) => event.alsoIn?.filter((copy) => copy.attendance === attendance);
+  const notDeclined = response === "declined" ? othersWith("possible") : undefined;
+  const declined = response !== "declined" && isDeclined(event) && othersWith("declined");
   return (
     <>
       <div className={s.head}>
@@ -315,6 +318,14 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
           <dd className={s.alsoIn}>{t.accounts.alsoIn(accountsOf(event.alsoIn))}</dd>
         ) : null}
         {notDeclined?.length ? <dd className={s.alsoIn}>{t.accounts.notDeclinedIn(accountsOf(notDeclined))}</dd> : null}
+        {declined && (
+          <>
+            <dt>{t.accounts.declined}</dt>
+            <dd>
+              <span className={s.accountName}>{accountsOf(declined)}</span>
+            </dd>
+          </>
+        )}
         {travel.travelMinutes && !event.allDay ? (
           <>
             <dt>{t.editor.travel}</dt>
