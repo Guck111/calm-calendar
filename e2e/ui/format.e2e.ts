@@ -80,7 +80,7 @@ test("a calendar opened while the form is still rising stands under its field on
     .toEqual([0, 4]);
 });
 
-const STYLES = ["classic", "paper", "obsidian", "showcase", "mono"];
+const STYLES = ["classic", "paper", "obsidian", "showcase", "mono", "calm"];
 
 for (const way of ["Save", "Enter"]) {
   test(`${way} does not save a wrong date or time: the form stays open and says why`, async ({ page, t }) => {
