@@ -141,6 +141,13 @@ describe("the guests' access to uploaded files", () => {
     expect(sent.shared).toEqual([{ account: ME, fileIds: ["f1"], emails: ["anna@example.com"] }]);
   });
 
+  it("a wrong time typed while the question about sharing is open is not saved", async () => {
+    const { sent } = await asked();
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "24:30" } });
+    for (const name of ["Don't share", "Give access"]) await click(button(name));
+    expect(sent.saved).toEqual([]);
+  });
+
   it("Don't share saves the event only", async () => {
     const { sent } = await asked();
     await click(button("Don't share"));

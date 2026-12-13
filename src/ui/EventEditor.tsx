@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import { $conflicts } from "../model/events";
 import {
@@ -102,6 +102,8 @@ const GoogleLink = ({ event: { htmlLink, account } }: { event: CalendarEvent }) 
     </Button>
   ) : null;
 
+const fieldsAreValid = (e: MouseEvent<HTMLButtonElement>) => (e.currentTarget.form as HTMLFormElement).reportValidity();
+
 /** Question before saving or deleting a series occurrence */
 const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
   const [busy, edited, onlyThisShared, shared, choose, cancel] = useUnit([
@@ -139,14 +141,14 @@ const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
         ) : (
           <>
             {!onlyFollowing && (
-              <CardKey main onClick={() => choose("this")} disabled={busy} autoFocus>
+              <CardKey main onClick={(e) => fieldsAreValid(e) && choose("this")} disabled={busy} autoFocus>
                 {t.scope.this}
               </CardKey>
             )}
             {!onlyThis && (
               <CardKey
                 main={onlyFollowing}
-                onClick={() => choose("following")}
+                onClick={(e) => fieldsAreValid(e) && choose("following")}
                 disabled={busy}
                 autoFocus={onlyFollowing}
               >
@@ -591,8 +593,8 @@ const SharePrompt = () => {
         <Button variant="ghost" onClick={() => cancel()}>
           {t.common.cancel}
         </Button>
-        <Button onClick={() => answer(false)}>{t.editor.noShare}</Button>
-        <CardKey main onClick={() => answer(true)} autoFocus>
+        <Button onClick={(e) => fieldsAreValid(e) && answer(false)}>{t.editor.noShare}</Button>
+        <CardKey main onClick={(e) => fieldsAreValid(e) && answer(true)} autoFocus>
           {t.editor.share}
         </CardKey>
       </div>

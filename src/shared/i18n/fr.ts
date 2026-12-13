@@ -63,6 +63,7 @@ export const fr: Dict = {
     noWritableCalendar: "Aucun agenda dans lequel ajouter des événements",
     checkDateTime: "Vérifiez la date et l’heure",
     endBeforeStart: "L’événement se termine avant de commencer",
+    repeatEndsBeforeStart: "La répétition se termine avant le début de l’événement",
     createFailed: "Impossible de créer l’événement",
     titleRequired: "Ajoutez un titre",
     settingFailed: "Impossible d’enregistrer le paramètre",

@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
+import { useState } from "react";
+import { setFormat, setLang } from "../shared/i18n";
 import { RepeatField } from "./RepeatField";
 
 /** RRULE UNTIL of the end of this local day: "20261230T225959Z" in Warsaw */
@@ -12,6 +13,7 @@ beforeEach(() => setLang("en"));
 afterEach(() => {
   cleanup();
   setLang("ru");
+  setFormat({ weekStart: "system" });
 });
 
 // Wednesday, November 4, 2026, 10:00
@@ -104,7 +106,7 @@ describe("custom repeat", () => {
   it("weekdays toggle, but the last one stays", () => {
     const { onChange, rerender } = custom("RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE");
     fireEvent.click(screen.getByRole("button", { name: "Fri", pressed: false }));
-    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE,FR"]);
+    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE,FR;WKST=SU"]);
     onChange.mockClear();
     rerender(<RepeatField draft={draft(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE"])} loading={false} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: "Wed", pressed: true }));
@@ -114,7 +116,7 @@ describe("custom repeat", () => {
   it("a weekday can be taken off the list", () => {
     const { onChange } = custom();
     fireEvent.click(screen.getByRole("button", { name: "Mon", pressed: true }));
-    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE"]);
+    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;WKST=SU"]);
   });
 
   it("days are only for weekly; going back to weekly starts from the event's day", () => {
@@ -124,7 +126,7 @@ describe("custom repeat", () => {
     rerender(<RepeatField draft={draft(["RRULE:FREQ=DAILY;INTERVAL=2"])} loading={false} onChange={onChange} />);
     expect(screen.queryByRole("group", { name: "Days of the week" })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Repeat period" }), { target: { value: "WEEKLY" } });
-    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE"]);
+    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;WKST=SU"]);
   });
 
   it("the end fields show the rule's own count and date", () => {
@@ -172,7 +174,7 @@ describe("custom repeat", () => {
     fireEvent.change(interval, { target: { value: "0" } });
     expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;BYDAY=MO,WE"]);
     fireEvent.change(interval, { target: { value: "500" } });
-    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=99;BYDAY=MO,WE"]);
+    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=99;BYDAY=MO,WE;WKST=SU"]);
   });
 
   it("the end can be a count of up to 999 or a date", () => {
@@ -189,6 +191,65 @@ describe("custom repeat", () => {
     const { onChange } = custom();
     fireEvent.change(document.querySelector("input[data-date-field]") as HTMLInputElement, { target: { value: "12/30/2026" } });
     expect(onChange).toHaveBeenLastCalledWith([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=${untilOf(2026, 11, 30)}`]);
+  });
+
+  it("a rule every two weeks says where the week starts when it is not Monday; another part of an old rule leaves that alone", () => {
+    const old = "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE";
+    const { onChange } = custom(old);
+    fireEvent.change(document.querySelector("input[data-date-field]") as HTMLInputElement, { target: { value: "12/30/2026" } });
+    expect(onChange).toHaveBeenLastCalledWith([`${old};UNTIL=${untilOf(2026, 11, 30)}`]);
+    const interval = screen.getByRole("spinbutton", { name: "Repeat every" });
+    fireEvent.change(interval, { target: { value: "3" } });
+    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,WE;WKST=SU"]);
+    setFormat({ weekStart: "saturday" });
+    fireEvent.change(interval, { target: { value: "4" } });
+    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=4;BYDAY=MO,WE;WKST=SA"]);
+    setFormat({ weekStart: "monday" });
+    fireEvent.change(interval, { target: { value: "5" } });
+    expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=5;BYDAY=MO,WE"]);
+  });
+
+  it.each([
+    ["never", 0, ""],
+    ["after a number of events", 2, ";COUNT=10"],
+  ])("a wrong date of the end does not stay when the series ends %s instead", async (_, radio, end) => {
+    const changes = vi.fn();
+    const Form = () => {
+      const [recurrence, setRecurrence] = useState(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE"]);
+      return <RepeatField draft={draft(recurrence)} loading={false} onChange={(r) => (changes(r), setRecurrence(r))} />;
+    };
+    render(<Form />);
+    const radios = () => screen.getAllByRole("radio") as HTMLInputElement[];
+    const date = () => document.querySelector("input[data-date-field]") as HTMLInputElement;
+    for (const wrong of ["11/31/2026", ""]) {
+      fireEvent.input(date(), { target: { value: wrong } });
+      expect(radios().map((r) => r.checked)).toEqual([false, true, false]);
+      expect([date().value, date().checkValidity()]).toEqual([wrong, false]);
+      fireEvent.click(radios()[radio]);
+      expect([date().value, date().checkValidity()]).toEqual(["02/04/2027", true]);
+      expect(changes).toHaveBeenLastCalledWith([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE${end}`]);
+    }
+    fireEvent.input(date(), { target: { value: "12/30/2026" } });
+    expect(changes).toHaveBeenLastCalledWith([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=${untilOf(2026, 11, 30)}`]);
+    fireEvent.input(date(), { target: { value: "12/3" } });
+    expect(date().value).toBe("12/3");
+  });
+
+  it("Esc in the calendar of the end brings back a series without an end, with its rule as it was", () => {
+    const changes = vi.fn();
+    const rule = "RRULE:WKST=MO;FREQ=WEEKLY;INTERVAL=2;BYDAY=WE";
+    const Form = () => {
+      const [recurrence, setRecurrence] = useState([rule]);
+      return <RepeatField draft={draft(recurrence)} loading={false} onChange={(r) => (changes(r), setRecurrence(r))} />;
+    };
+    render(<Form />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose a date" }));
+    const calendar = screen.getByRole("dialog", { name: "Choose a date" });
+    fireEvent.keyDown(calendar, { key: "ArrowRight" });
+    expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([false, true, false]);
+    fireEvent.keyDown(calendar, { key: "Escape" });
+    expect(changes).toHaveBeenLastCalledWith([rule]);
+    expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([true, false, false]);
   });
 
   it("switching to monthly can repeat on the nth weekday", () => {

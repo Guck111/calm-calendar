@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { isRtl, t } from "../shared/i18n";
+import { isRtl, t, uses12h } from "../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import type { CalendarEvent } from "../shared/api/types";
@@ -48,6 +48,7 @@ const SHORT_MINUTES = 45;
 const HOUR_MINUTES = 60;
 /** width of the hours column */
 const GUTTER = 56;
+const WIDE_GUTTER = 88;
 
 /** short time zone name above its hours column, full name in the tooltip */
 const ZoneHead = ({ zone, at }: { zone: string; at: Date }) => (
@@ -124,7 +125,11 @@ export const TimeGrid = () => {
   const reducedMotion = useReducedMotion();
   const editable = new Set(writable.map((c) => c.id));
   const secondZone = useUnit($secondZone);
+  const refDay = days.find((d) => isSameDay(d, today)) ?? days[0];
   const gutters = secondZone ? 2 : 1;
+  const secondHours = secondZone ? zoneHours(refDay, secondZone) : null;
+  const secondGutter = uses12h() && secondHours?.some(({ minute }) => minute) ? WIDE_GUTTER : GUTTER;
+  const gutterWidth = GUTTER + (secondZone ? secondGutter : 0);
 
   /** a moved event lifts and follows the mouse; reduce motion keeps it in its slot */
   const lifting = drag?.moved === true && drag.mode === "move" && !reducedMotion;
@@ -162,7 +167,7 @@ export const TimeGrid = () => {
       }
       // a lifted event reads from the grid body how far the mouse went
       setOffset(bodyRef.current, { x: dx, y: dy });
-      const columnWidth = (rect.width - GUTTER * gutters) / days.length;
+      const columnWidth = (rect.width - gutterWidth) / days.length;
       const minutes = snap((dy / rect.height) * MINUTES_IN_DAY);
       // in right-to-left the days go the other way
       const dayShift = d.mode === "move" ? Math.round((isRtl() ? -dx : dx) / columnWidth) : 0;
@@ -204,7 +209,7 @@ export const TimeGrid = () => {
       // Stryker disable next-line StringLiteral,CallExpression: a stale Esc listener only clears a drag that is already over
       window.removeEventListener("keydown", onKey);
     };
-  }, [dragging, days.length, gutters, move, openEvent, play]);
+  }, [dragging, days.length, gutterWidth, move, openEvent, play]);
 
   // on open scroll to 7 am, and if today is on screen and it's already evening — closer to the current hour
   const todayIndex = days.findIndex((d) => isSameDay(d, today));
@@ -231,15 +236,14 @@ export const TimeGrid = () => {
   const taskRows = days.map((d) => tasksForDay(tasks, d).sort(byDone));
   // a task being dragged needs the row to land on, also in a week that has nothing in it
   const hasAllDay = taskDragging || allDayRows.some((r) => r.length) || taskRows.some((r) => r.length);
-  const columns = { gridTemplateColumns: `repeat(${gutters}, ${GUTTER}px) repeat(${days.length}, minmax(0, 1fr))` };
+  const columns = { gridTemplateColumns: `${secondZone ? `${secondGutter}px ` : ""}${GUTTER}px repeat(${days.length}, minmax(0, 1fr))` };
   // the second time zone offset is taken for today if it's on screen, otherwise for the first day
-  const refDay = days.find((d) => isSameDay(d, today)) ?? days[0];
   const systemZone = localTimeZone();
   const nowTop = `${(minutesOfDay(now) / MINUTES_IN_DAY) * 100}%`;
   /** how much of a day is behind: a past day whole, today up to now, a later day nothing */
   const pastShare = (day: Date) => (day < today ? "100%" : isSameDay(day, today) ? nowTop : null);
   const lampStyle = {
-    insetInlineStart: GUTTER * gutters,
+    insetInlineStart: gutterWidth,
     "--now-top": nowTop,
     "--today-from": `${(todayIndex / days.length) * 100}%`,
     "--today-to": `${((todayIndex + 1) / days.length) * 100}%`,
@@ -310,9 +314,9 @@ export const TimeGrid = () => {
 
       <div className={s.scroll} ref={scrollRef}>
         <div className={cx(s.body, drag?.moved && s.dragging)} style={columns} ref={bodyRef}>
-          {secondZone && (
-            <div className={cx(s.hours, s.secondHours)} aria-label={zoneLabel(secondZone, refDay)}>
-              {zoneHours(refDay, secondZone).map(({ hour, minute }, h) => (
+          {secondHours && (
+            <div className={cx(s.hours, s.secondHours)} aria-label={zoneLabel(secondZone as string, refDay)}>
+              {secondHours.map(({ hour, minute }, h) => (
                 <span key={h} className={s.hour}>
                   {h > 0 && (minute === 0 ? formatHour(hour) : formatTime(new Date(2000, 0, 1, hour, minute)))}
                 </span>

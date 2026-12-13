@@ -55,7 +55,7 @@ const wordsOf = (): Words => {
 /** The language's digits as 0–9: "٢١:٠٥" → "21:05" */
 export const latinDigits = (text: string): string => {
   const { digits } = wordsOf();
-  return [...text].map((c) => digits.get(c) ?? c).join("");
+  return [...text.normalize("NFKC")].map((c) => digits.get(c) ?? c).join("");
 };
 
 /** What was typed → minutes from midnight; null when it is not a time.

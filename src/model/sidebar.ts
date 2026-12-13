@@ -1,9 +1,9 @@
 // The side panel (create, quick add, mini month, calendars). In a wide window its button hides it and the choice
 // is remembered; in a narrow one it is hidden and the button pulls it out over the calendar.
-import { createEvent, createStore } from "effector";
+import { createEvent, createStore, sample } from "effector";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { quickFocusRequested } from "./quick";
-import { taskOpened } from "./tasks";
+import { openTaskRequested, taskOpened } from "./tasks";
 
 const PINNED_KEY = "calm.sidebar";
 const MODE_KEY = "calm.sidebarMode";
@@ -36,6 +36,7 @@ export type SidebarMode = "calendars" | "tasks";
 export const sidebarModeChanged = createEvent<SidebarMode>();
 /** show the tasks, bringing the panel on screen if it is hidden (Ctrl+K, a task opened from the calendar) */
 export const tasksPanelRequested = createEvent();
+sample({ clock: openTaskRequested, target: tasksPanelRequested });
 
 export const $sidebarMode = createStore<SidebarMode>(readJson<unknown>(MODE_KEY, "calendars") === "tasks" ? "tasks" : "calendars")
   .on(sidebarModeChanged, (_, mode) => mode)

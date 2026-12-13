@@ -16,9 +16,11 @@ import {
   weekdayLabel,
   weekdayLongName,
   weekdayOf,
+  withWeekStart,
   type Freq,
   type PresetId,
   type Rule,
+  type RuleEnd,
   type Weekday,
 } from "../shared/lib/rrule";
 import { draftStart } from "../model/editor";
@@ -29,19 +31,26 @@ import s from "./EventEditor.module.css";
 const clamp = (value: string, max: number) => Math.min(max, Math.max(1, Math.round(Number(value)) || 1));
 
 /** Custom rule: interval, weekdays, monthly variant and end */
-type CustomProps = { rule: Rule; start: Date; locked: boolean; onChange: (r: Rule) => void };
+type CustomProps = { rule: Rule; start: Date; locked: boolean; onChange: (r: Rule) => void; onRevert: () => void };
 
-const CustomRule = ({ rule, start, locked, onChange }: CustomProps) => {
+const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) => {
   const r = t.repeat;
   const patch = (p: Partial<Rule>) => onChange({ ...rule, ...p });
+  const patchPattern = (p: Partial<Rule>) => onChange(withWeekStart({ ...rule, ...p }));
   const toggle = (d: Weekday) => {
     const days = rule.days.includes(d) ? rule.days.filter((x) => x !== d) : [...rule.days, d];
-    if (days.length) patch({ days });
+    if (days.length) patchPattern({ days });
   };
-  const setFreq = (freq: Freq) =>
-    patch({ freq, days: freq === "WEEKLY" ? (rule.days.length ? rule.days : [weekdayOf(start)]) : [], nth: undefined });
+  const setFreq = (freq: Freq) => patchPattern({ freq, nth: undefined });
   const untilDate = rule.end.kind === "until" ? rule.end.date : toDateKey(addMonths(start, 3));
   const count = rule.end.kind === "count" ? rule.end.count : 10;
+  // Stryker disable next-line BooleanLiteral: only a change of the key matters, not where it starts
+  const [dateFieldReset, setDateFieldReset] = useState(false);
+  const endOnDate = () => patch({ end: { kind: "until", date: untilDate } });
+  const endWithoutDate = (end: RuleEnd) => {
+    setDateFieldReset((reset) => !reset);
+    patch({ end });
+  };
 
   return (
     <fieldset className={s.custom} disabled={locked}>
@@ -53,7 +62,7 @@ const CustomRule = ({ rule, start, locked, onChange }: CustomProps) => {
           min={1}
           max={99}
           value={rule.interval}
-          onChange={(e) => patch({ interval: clamp(e.target.value, 99) })}
+          onChange={(e) => patchPattern({ interval: clamp(e.target.value, 99) })}
           aria-label={r.interval}
         />
         <select value={rule.freq} onChange={(e) => setFreq(e.target.value as Freq)} aria-label={r.period}>
@@ -96,20 +105,27 @@ const CustomRule = ({ rule, start, locked, onChange }: CustomProps) => {
       <fieldset className={s.ends}>
         <legend>{r.ends}</legend>
         <label className={s.end}>
-          <input type="radio" checked={rule.end.kind === "never"} onChange={() => patch({ end: { kind: "never" } })} />
+          <input
+            type="radio"
+            checked={rule.end.kind === "never"}
+            // Stryker disable next-line ObjectLiteral,StringLiteral: a rule is written the same for any end that is neither a date nor a number
+            onChange={() => endWithoutDate({ kind: "never" })}
+          />
           {r.never}
         </label>
-        <label className={s.end}>
+        <label className={s.end} onInput={endOnDate}>
           <input
             type="radio"
             checked={rule.end.kind === "until"}
-            onChange={() => patch({ end: { kind: "until", date: untilDate } })}
+            onChange={endOnDate}
           />
           {r.until}
           <DateField
+            key={String(dateFieldReset)}
             value={untilDate}
             min={toDateKey(start)}
             onChange={(date) => patch({ end: { kind: "until", date } })}
+            onRevert={onRevert}
             aria-label={r.until}
           />
         </label>
@@ -117,7 +133,7 @@ const CustomRule = ({ rule, start, locked, onChange }: CustomProps) => {
           <input
             type="radio"
             checked={rule.end.kind === "count"}
-            onChange={() => patch({ end: { kind: "count", count } })}
+            onChange={() => endWithoutDate({ kind: "count", count })}
           />
           {r.count}
           <input
@@ -126,7 +142,7 @@ const CustomRule = ({ rule, start, locked, onChange }: CustomProps) => {
             min={1}
             max={999}
             value={count}
-            onChange={(e) => patch({ end: { kind: "count", count: clamp(e.target.value, 999) } })}
+            onChange={(e) => endWithoutDate({ kind: "count", count: clamp(e.target.value, 999) })}
             aria-label={r.count}
           />
           {r.countUnit(count)}
@@ -190,7 +206,9 @@ export const RepeatField = ({ draft, loading, locked = false, note, onChange }: 
           <option value="custom">{value === "custom" && rule ? describeRule(rule, start) : r.custom}</option>
         </select>
       </label>
-      {value === "custom" && rule && <CustomRule rule={rule} start={start} locked={locked} onChange={set} />}
+      {value === "custom" && rule && (
+        <CustomRule rule={rule} start={start} locked={locked} onChange={set} onRevert={() => onChange(draft.recurrence)} />
+      )}
       {note && <p className={s.note}>{note}</p>}
     </>
   );

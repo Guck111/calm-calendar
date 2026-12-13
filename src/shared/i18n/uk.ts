@@ -86,6 +86,7 @@ export const uk: Dict = {
     noWritableCalendar: "Немає календаря, в який можна записати подію",
     checkDateTime: "Перевірте дату й час",
     endBeforeStart: "Кінець події раніше за початок",
+    repeatEndsBeforeStart: "Повтор закінчується раніше, ніж починається подія",
     createFailed: "Не вдалося створити подію",
     titleRequired: "Додайте назву",
     settingFailed: "Не вдалося зберегти налаштування",

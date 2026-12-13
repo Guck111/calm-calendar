@@ -68,6 +68,13 @@ describe("reading a typed time", () => {
     }
   });
 
+  it("full-width digits and marks of a Japanese keyboard", () => {
+    setLang("ja", "ja-JP");
+    expect(parseTime("１０：３０")).toBe(hm(10, 30));
+    expect(parseTime("午後９：０５")).toBe(hm(21, 5));
+    expect(parseTime("９：０５ ＰＭ")).toBe(hm(21, 5));
+  });
+
   it("the first and the last hour of each half of the day", () => {
     setLang("en", "en-US");
     expect(parseTime("1 am")).toBe(hm(1));

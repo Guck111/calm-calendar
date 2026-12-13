@@ -72,23 +72,27 @@ describe("date field", () => {
     type(field, "1/5");
     type(field, "1/5/2");
     type(field, "1/5/2027");
-    expect(changes.mock.calls.map(([v]) => v)).toEqual(["2026-01-05", "2027-01-05"]);
+    expect(changes.mock.calls.map(([v]) => v)).toEqual(["2026-01-05", "2026-12-10", "2027-01-05"]);
     expect(field.value).toBe("1/5/2027");
     fireEvent.blur(field);
     expect(field.value).toBe("01/05/2027");
   });
 
-  it("typing that ends in something that is not a date brings back the date the field had when it took the focus", () => {
+  it("typing that is not a date stays in the field, wrong, and the form gets back the date from before the typing", () => {
     const { field, changes } = show();
     field.focus();
     type(field, "1/5");
     type(field, "1/5/x");
-    fireEvent.blur(field);
     expect(changes).toHaveBeenLastCalledWith("2026-12-10");
-    expect(field.value).toBe("12/10/2026");
+    fireEvent.blur(field);
+    expect([field.value, field.validationMessage, field.getAttribute("aria-invalid")]).toEqual(["1/5/x", "Check the date and time", "true"]);
+    type(field, "1/6");
+    expect([field.validationMessage, field.getAttribute("aria-invalid")]).toEqual(["", null]);
+    fireEvent.blur(field);
+    expect(field.value).toBe("01/06/2026");
   });
 
-  it("Enter on typing that is not a date brings back the date from before, so the form is not sent with a step on the way", () => {
+  it("Enter on typing that is not a date leaves it there, and the form keeps the date from before, not a step on the way", () => {
     const { field, changes } = show();
     field.focus();
     type(field, "11/13/20");
@@ -96,7 +100,7 @@ describe("date field", () => {
     type(field, "11/13/202");
     fireEvent.keyDown(field, { key: "Enter" });
     expect(changes).toHaveBeenLastCalledWith("2026-12-10");
-    expect(field.value).toBe("12/10/2026");
+    expect([field.value, field.checkValidity()]).toEqual(["11/13/202", false]);
   });
 
   it("a date before the earliest one is not taken", () => {
@@ -104,6 +108,7 @@ describe("date field", () => {
     field.focus();
     type(field, "12/9/2026");
     expect(changes).not.toHaveBeenCalled();
+    expect(field.checkValidity()).toBe(false);
     fireEvent.keyDown(field, { key: "ArrowDown" });
     expect(changes).not.toHaveBeenCalled();
     fireEvent.blur(field);
@@ -122,7 +127,7 @@ describe("date field", () => {
     type(required.field, "");
     expect(required.changes).not.toHaveBeenCalled();
     fireEvent.blur(required.field);
-    expect(required.field.value).toBe("12/10/2026");
+    expect([required.field.value, required.field.checkValidity()]).toEqual(["", false]);
   });
 
   it("↑ and ↓ move the date by a day, with Shift by a week; an empty field starts from today", () => {
@@ -338,7 +343,7 @@ describe("typing in the date field", () => {
     expect(field.value).toBe("01/05/2027");
   });
 
-  it("what is not a date gives way to the date from the last time the field took the focus", () => {
+  it("what is not a date gives the form the date from before this typing, not from an earlier one", () => {
     const { field, changes } = show();
     field.focus();
     type(field, "1/5/2027");
@@ -348,7 +353,56 @@ describe("typing in the date field", () => {
     type(field, "x");
     act(() => field.blur());
     expect(changes).toHaveBeenLastCalledWith("2027-01-05");
-    expect(field.value).toBe("01/05/2027");
+    expect(field.value).toBe("x");
+  });
+
+  it.each([
+    ["erased to the end and typed anew", ["12/10/202", "12/10/20", "12/10/2", "12/10/", "12/10", "12/1", "12/", "12", "1", "", "1", "11", "11/", "11/1", "11/14"], "2026-11-14"],
+    ["with only the year erased", ["12/10/202", "12/10/20", "12/10/2", "12/10/", "12/10"], "2026-12-10"],
+  ])("a date %s keeps the year from before the typing", (_, texts, date) => {
+    for (const optional of [false, true]) {
+      const { field, changes } = show("2026-12-10", { optional });
+      for (const text of texts) type(field, text);
+      fireEvent.blur(field);
+      expect(changes).toHaveBeenLastCalledWith(date);
+      cleanup();
+    }
+  });
+
+  it("a date without a year takes the one the arrows brought", () => {
+    const { field, changes } = show("2026-12-30");
+    fireEvent.keyDown(field, { key: "ArrowUp", shiftKey: true });
+    type(field, "3/4");
+    expect(changes).toHaveBeenLastCalledWith("2027-03-04");
+  });
+
+  it("a date the form changes itself takes the place of what was typed", () => {
+    const date = (value: string) => <DateField aria-label="Start date" value={value} onChange={() => {}} />;
+    const { rerender } = render(date("2026-12-10"));
+    const field = screen.getByRole("textbox", { name: "Start date" }) as HTMLInputElement;
+    type(field, "x");
+    rerender(date("2026-12-10"));
+    expect(field.value).toBe("x");
+    rerender(date("2026-12-11"));
+    expect([field.value, field.checkValidity()]).toEqual(["12/11/2026", true]);
+  });
+
+  it("opening the calendar ends typing that is not a date", () => {
+    const { field } = show();
+    type(field, "x");
+    open(field);
+    expect([field.value, field.checkValidity()]).toEqual(["12/10/2026", true]);
+  });
+
+  it("Esc in the calendar takes back through the form when the form asks for it, as it was when the calendar opened", () => {
+    const [first, second, changes] = [vi.fn(), vi.fn(), vi.fn()];
+    const date = (value: string, onRevert: () => void) => <DateField aria-label="Start date" value={value} onChange={changes} onRevert={onRevert} />;
+    const { rerender } = render(date("2026-12-10", first));
+    fireEvent.keyDown(open(screen.getByRole("textbox", { name: "Start date" })), { key: "ArrowRight" });
+    rerender(date("2026-12-11", second));
+    fireEvent.keyDown(calendar() as HTMLElement, { key: "Escape" });
+    expect([first.mock.calls.length, second.mock.calls.length]).toEqual([1, 0]);
+    expect(changes.mock.calls).toEqual([["2026-12-11"]]);
   });
 
   it("the earliest date itself can be typed", () => {
