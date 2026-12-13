@@ -922,7 +922,7 @@ describe("tiles, the dimmed past and the lamp", () => {
       expect(lamp.style.insetInlineStart).toBe("56px");
     }
     const badge = container.querySelector<HTMLElement>("[class*=nowBadge]") as HTMLElement;
-    expect(badge.textContent).toBe(formatTime(NOW));
+    expect(badge.textContent).toBe("12:00");
     expect(badge.style.top).toBe(pct(12 * 60));
     expect(badge.parentElement?.className).toContain("hours");
     // the hours read out by a screen reader stay the hours

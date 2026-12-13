@@ -507,6 +507,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -839,4 +840,10 @@
 
 .reminder .num {
   inline-size: 72px;
+}
+
+/* the start and end times fill their column, as the dates next to them do */
+.timeInput,
+.dateInput {
+  inline-size: 100%;
 }

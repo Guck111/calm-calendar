@@ -17,6 +17,9 @@ import findTimeRaw from "../ui/FindTime.module.css?raw";
 import buttonRaw from "../ui/Button.module.css?raw";
 import signInRaw from "../ui/SignInActions.module.css?raw";
 import riseRaw from "../ui/Rise.module.css?raw";
+import fieldPopupRaw from "../ui/FieldPopup.module.css?raw";
+import timeFieldRaw from "../ui/TimeField.module.css?raw";
+import dateFieldRaw from "../ui/DateField.module.css?raw";
 
 const flat = (raw: string) => raw.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -108,6 +111,23 @@ describe("screens built from the designed parts", () => {
       expect(raw).not.toContain("@keyframes");
     }
     expect(rule(riseRaw, ".rise").get("animation")).toBe("rise var(--card-rise)");
+  });
+
+  it("the time list and the calendar of a field are the same glass, with the chosen part lit like the accent buttons", () => {
+    expect(Object.fromEntries(rule(fieldPopupRaw, ".popup"))).toMatchObject({
+      background: "var(--card-bg)",
+      "backdrop-filter": "var(--card-blur)",
+      border: "1px solid var(--sheet-edge)",
+      "border-radius": "var(--card-radius)",
+      "box-shadow": "var(--sheet-shadow)",
+    });
+    const lit = { background: "var(--accent-glass-bg)", color: "var(--accent-glass-fg)", "box-shadow": "var(--accent-glass-shadow)" };
+    expect(Object.fromEntries(rule(timeFieldRaw, ".selected,\n.selected:hover"))).toMatchObject(lit);
+    expect(Object.fromEntries(rule(dateFieldRaw, ".chosen,\n.chosen:hover"))).toMatchObject(lit);
+    for (const [raw, selector] of [[timeFieldRaw, ".option"], [dateFieldRaw, ".day"]]) {
+      expect(rule(raw, selector).get("border-radius")).toBe("var(--row-radius)");
+      expect(rule(raw, `${selector}:hover`).get("background")).toBe("var(--row-hover)");
+    }
   });
 
   it("the search results, the corner cards and sign-in are the same glass", () => {

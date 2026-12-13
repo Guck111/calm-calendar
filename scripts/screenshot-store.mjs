@@ -207,9 +207,11 @@ const findTimeForm = async () => {
     await browser.cdp("Input.insertText", { text: email });
     await press("Enter", "Enter", 13);
   }
-  await browser.evaluate(`(() => { const input = document.querySelector('[role=dialog] input[type="time"]');
+  await browser.evaluate(`(() => { const input = document.querySelector('[role=dialog] input[data-time-field]');
+    input.focus();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "14:00");
-    input.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.blur(); })()`);
   await sleep(1200);
   await clickButton("Find a time");
   await sleep(800);

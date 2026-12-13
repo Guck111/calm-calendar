@@ -1,5 +1,5 @@
 // The event card and the form, drag and resize in Week.
-import { test, expect, openApp, eventBlock, dialog, rangeText, dayOfBlock, dayNumber, escapeRe, undoLine } from "./fixtures";
+import { test, expect, openApp, eventBlock, dialog, rangeText, dayOfBlock, dayNumber, escapeRe, undoLine, shownDate } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const startsAt = async (page: Page, title: string, day: number, from: [number, number], to: [number, number]) => {
@@ -116,7 +116,7 @@ test.describe("event form", () => {
     // 20:10 in the day column → the form starts at 20:00
     await thursday.click({ position: { x: box.width / 2, y: (box.height * (20 * 60 + 10)) / 1440 } });
     const form = page.getByRole("dialog", { name: t.common.newEvent });
-    await expect(form.getByLabel(t.editor.startDate)).toHaveValue("2026-11-12");
+    await expect(form.getByLabel(t.editor.startDate)).toHaveValue(await shownDate(page, "2026-11-12"));
     await expect(form.getByLabel(t.editor.startTime)).toHaveValue("20:00");
   });
 
@@ -130,13 +130,13 @@ test.describe("event form", () => {
     };
     // Monday is behind its veil: 15:10 → 15:00
     await clickAt(0, 15 * 60 + 10);
-    await expect(form.getByLabel(t.editor.startDate)).toHaveValue("2026-11-09");
+    await expect(form.getByLabel(t.editor.startDate)).toHaveValue(await shownDate(page, "2026-11-09"));
     await expect(form.getByLabel(t.editor.startTime)).toHaveValue("15:00");
     await page.keyboard.press("Escape");
     await expect(form).toHaveCount(0);
     // today, just under the now line (9:50), inside its halo: 9:58 → 9:30
     await clickAt(2, 9 * 60 + 58);
-    await expect(form.getByLabel(t.editor.startDate)).toHaveValue("2026-11-11");
+    await expect(form.getByLabel(t.editor.startDate)).toHaveValue(await shownDate(page, "2026-11-11"));
     await expect(form.getByLabel(t.editor.startTime)).toHaveValue("09:30");
   });
 

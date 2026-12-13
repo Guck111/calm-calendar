@@ -1,0 +1,61 @@
+/* A field with a button at its end that opens a popup under it: the clock of a time field,
+   the calendar of a date field, as in the browser's own fields */
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* room for the button, whatever padding the form gives its fields: doubled to outweigh a form's
+   ".form input" rules */
+.wrap > .field.field {
+  padding-inline-end: 30px;
+}
+
+.trigger {
+  position: absolute;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: min(var(--field-radius), 8px);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.trigger:hover:not(:disabled),
+.trigger[aria-expanded="true"] {
+  background: var(--ghost-hover-bg);
+  color: var(--hover-fg);
+}
+
+.trigger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The popup: over everything, placed by useFieldPopup */
+.popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: visible;
+  padding: 6px;
+  border: 1px solid var(--sheet-edge);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-blur);
+  box-shadow: var(--sheet-shadow);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: var(--text-weight);
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+}
