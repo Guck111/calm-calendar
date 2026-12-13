@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { occurrences, parseRecurrence } from "../lib/rrule";
 import { toDateKey } from "../lib/date";
-import { deleteOccurrence, occurrenceStart, planFollowing, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
+import { deleteOccurrence, laterOccurrence, occurrenceStart, planFollowing, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
 import type { EventDraft } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -61,6 +61,20 @@ describe("Google recurrence boundaries", () => {
     expect.soft(occurrenceStart(event).toISOString()).toBe("2026-11-11T00:00:00.000Z");
     expect.soft(planFollowing(draft(master, "2026-11-12", { originalStart: originalStartTime }), master, 0))
       .toMatchObject({ kind: "split", truncate: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] } });
+  });
+
+  it("1b. splits a series whose zone the system does not know by the zone of its event", () => {
+    const timeZone = "Custom Zone";
+    const master = series({ start: { dateTime: "2026-11-04T09:00:00+01:00", timeZone }, end: { dateTime: "2026-11-04T10:00:00+01:00", timeZone } });
+    const edited = draft(master, "2026-11-11", {
+      timeZone: "Europe/Warsaw", startTime: "09:00", endTime: "10:00", originalStart: { dateTime: "2026-11-11T09:00:00+01:00", timeZone },
+    });
+    expect(planFollowing(edited, master, 0)).toMatchObject({
+      kind: "split",
+      create: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] },
+      truncate: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261111T075959Z"] },
+    });
+    expect(laterOccurrence(edited, master.start ?? null)).toBe(true);
   });
 
   it("2. assigns each RDATE to its side of a split and removes future RDATEs on deletion", async () => {
