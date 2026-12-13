@@ -56,6 +56,7 @@ export type CalendarEvent = {
   iCalUID?: string;
   /** the same meeting (shared iCalUID) in calendars of other accounts: it's one on screen, here are the other copies */
   alsoIn?: MeetingCopy[];
+  ownCopyHidden?: true;
   /** marked "free" in Google: such an event overlaps nothing */
   free?: boolean;
   title: string;

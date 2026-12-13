@@ -59,6 +59,7 @@ export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<strin
     const others = kept.get(e);
     if (!others) return [e];
     const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};
-    return [{ ...e, ...marked, alsoIn: others.map(copyOf(writable, own)) }];
+    const ownCopyHidden = !own.has(e.calendarId) && others.some((c) => own.has(c.calendarId));
+    return [{ ...e, ...marked, ...(ownCopyHidden ? { ownCopyHidden } : {}), alsoIn: others.map(copyOf(writable, own)) }];
   });
 };
