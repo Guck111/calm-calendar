@@ -381,7 +381,8 @@ describe("grid details", () => {
 
   it("the layout has one hours column, or two with a second zone", async () => {
     const holiday = event({ key: "h", id: "h", title: "Holiday", allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12) });
-    const { container } = await show({ secondZone: "Asia/Tokyo", events: [holiday] });
+    const onTheHour = new Date().getTimezoneOffset() % 60 === 0 ? "Asia/Tokyo" : "Asia/Kolkata";
+    const { container } = await show({ secondZone: onTheHour, events: [holiday] });
     const body = container.querySelector<HTMLElement>("[class*=body]") as HTMLElement;
     expect(body.style.gridTemplateColumns).toBe("56px 56px repeat(7, minmax(0px, 1fr))");
     expect(container.querySelector<HTMLElement>("[class*=allDayLabel]")?.style.gridColumn).toBe("span 2");
