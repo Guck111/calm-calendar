@@ -41,7 +41,7 @@ import { MAX_REMINDERS } from "../shared/lib/reminder-options";
 import { Button, cx } from "./Button";
 import { ChevronRight, Close, External, MapPin, Paperclip, Video, Warning } from "./icons";
 import { MAX_ATTACHMENTS, parseDriveLink } from "../shared/lib/attachments";
-import { fileInAccount } from "../shared/lib/meeting";
+import { eventPageInAccount, fileInAccount } from "../shared/lib/meeting";
 import { $accounts, hasFeature } from "../model/auth";
 import {
   $askShare,
@@ -91,9 +91,9 @@ const DeleteButton = ({ busy, onConfirm, armed = false }: DeleteProps) => (
   </Button>
 );
 
-const GoogleLink = ({ href }: { href?: string }) =>
-  href ? (
-    <Button variant="ghost" onClick={() => void openExternal(href)} title={t.editor.openInGoogle}>
+const GoogleLink = ({ event: { htmlLink, account } }: { event: CalendarEvent }) =>
+  htmlLink ? (
+    <Button variant="ghost" onClick={() => void openExternal(eventPageInAccount(htmlLink, account))} title={t.editor.openInGoogle}>
       <External /> {t.editor.inGoogle}
     </Button>
   ) : null;
@@ -357,7 +357,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
         <ScopePrompt kind="delete" />
       ) : (
         <div className={s.actions}>
-          <GoogleLink href={event.htmlLink} />
+          <GoogleLink event={event} />
           <div className={s.spacer} />
           {/* a copy can be made from someone else's calendar too: it goes into our own */}
           {writable.length > 0 && (

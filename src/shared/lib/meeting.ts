@@ -83,6 +83,14 @@ export const fileInAccount = (fileUrl: string, account: string): string => {
 /** "/drive/u/1/…": the number of the account in the browser of whoever copied the link, which may not be the email's */
 const withoutAccountNumber = (path: string): string => path.replace(/^(\/[a-z]+)?\/u\/\d+\//, "$1/");
 
+const isCalendarPage = ({ hostname, pathname }: URL): boolean =>
+  hostname === "calendar.google.com" || (hostname === "www.google.com" && pathname.startsWith("/calendar/"));
+
+export const eventPageInAccount = (htmlLink: string, account: string): string => {
+  const url = parsed(htmlLink);
+  return url !== null && isCalendarPage(url) ? withAuthUser(url, account) : htmlLink;
+};
+
 const withAuthUser = (url: URL, account: string): string => {
   url.searchParams.set("authuser", account);
   return url.toString();

@@ -116,7 +116,14 @@ describe("event card", () => {
     fireEvent.click(join);
     expect(mocks.openExternal).toHaveBeenLastCalledWith("https://meet.google.com/abc");
     fireEvent.click(button(/In Google/));
-    expect(mocks.openExternal).toHaveBeenLastCalledWith("https://calendar.google.com/event?eid=1");
+    expect(mocks.openExternal).toHaveBeenLastCalledWith(`https://calendar.google.com/event?eid=1&authuser=${encodeURIComponent(ME)}`);
+  });
+
+  it("In Google opens the event page in the account of the event, not in the first signed-in one", async () => {
+    const htmlLink = "https://www.google.com/calendar/event?eid=d29yaw";
+    await opened({ calendarId: WORK_CAL, account: WORK, htmlLink }, { accounts: [ME, WORK] });
+    fireEvent.click(button(/In Google/));
+    expect(mocks.openExternal).toHaveBeenCalledWith(`${htmlLink}&authuser=${encodeURIComponent(WORK)}`);
   });
 
   it("no link to Google for an event without one", async () => {
