@@ -146,6 +146,16 @@ describe("custom repeat", () => {
     expect((document.querySelector("input[data-date-field]") as HTMLInputElement).value).toBe("02/04/2027");
   });
 
+  it.each<[string, Partial<EventDraft>]>([
+    ["of an event of a series", { recurringEventId: "s", originalStart: { dateTime: "2026-11-04T06:00:00Z", timeZone: "Europe/Berlin" }, originalRecurrence: ["RRULE:FREQ=DAILY"] }],
+    ["of a copy", {}],
+  ])("the end set after another time zone was chosen is shown as it was set: the form %s", (_, over) => {
+    const original = { zone: "Europe/Berlin", start: new Date("2026-11-04T06:00:00Z"), end: new Date("2026-11-04T07:00:00Z") };
+    const endOfDayThere = "20261111T075959Z";
+    show(draft([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=${endOfDayThere}`], { startTime: "07:00", timeZone: "America/Los_Angeles", originalTimes: original, ...over }));
+    expect((document.querySelector("input[data-date-field]") as HTMLInputElement).value).toBe("11/10/2026");
+  });
+
   it("a series that ends exactly with its last event shows that day, also when the event is moved to a later hour", () => {
     const at = new Date(2026, 10, 4, 10);
     const exact = at.toISOString().replace(/[-:]|\.\d+/g, "");
