@@ -305,7 +305,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
           <>
             <dt>{t.editor.travel}</dt>
             <dd>
-              {travelSpan(travel.travelMinutes)}
+              <span className={s.travelTime}>{travelSpan(travel.travelMinutes)}</span>
               {travel.account !== event.account && <span className={s.accountName}>{travel.account}</span>}
             </dd>
           </>
