@@ -744,8 +744,9 @@ export const myAttendance = (e: CalendarEvent): Attendance | undefined => {
 };
 
 export const isDeclined = (e: CalendarEvent): boolean => {
-  const own = [e.ownCopyHidden ? undefined : myAttendance(e), ...(e.alsoIn ?? []).map((copy) => copy.attendance)];
-  return own.includes("declined") && !own.includes("possible");
+  const onScreen = e.ownCopyHidden ? undefined : myAttendance(e);
+  const some = (a: Attendance) => onScreen === a || e.alsoIn?.some((copy) => copy.attendance === a);
+  return Boolean(some("declined") && !some("possible"));
 };
 
 /** Respond to an invitation. attendeesOmitted: only our own response goes to Google, the other guests' list

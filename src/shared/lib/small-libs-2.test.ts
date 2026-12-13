@@ -121,6 +121,12 @@ describe("one meeting in several accounts", () => {
       expect(orders.map((copies) => mergeSharedMeetings(copies, all, all).map(isDeclined))).toEqual([[declined], [declined], [declined]]);
     });
 
+    it("someone else's copy on screen doesn't count, though another hidden copy is not mine either", () => {
+      const copies = [asked("kate", "accepted"), asked("me", "declined"), asked("ann", "accepted")];
+      const all = new Set([primary("kate"), primary("me"), primary("ann")]);
+      expect(mergeSharedMeetings(copies, all, new Set([primary("me")])).map((e) => [e.key, isDeclined(e)])).toEqual([["kate", true]]);
+    });
+
     it("no copy in a calendar of mine: the one on screen decides", () => {
       const copies = [asked("kate", "declined"), asked("ann", "accepted")];
       const isShownDeclined = (events: CalendarEvent[]) => mergeSharedMeetings(events, new Set()).map(isDeclined);
