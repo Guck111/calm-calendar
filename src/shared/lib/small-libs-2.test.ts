@@ -69,12 +69,13 @@ describe("one meeting in several accounts", () => {
       ...over,
     });
 
+    const outside: Partial<CalendarEvent> = { attendees: [{ email: "boss@x" }] };
     it.each<[string, Answer, Partial<CalendarEvent>, boolean]>([
       ["accepted", "accepted", {}, false],
       ["maybe", "tentative", {}, false],
       ["no answer yet", "needsAction", {}, false],
       ["organizes it", "accepted", { organizerSelf: true }, false],
-      ["not among the guests", undefined, { attendees: [{ email: "boss@x" }] }, false],
+      ["not among the guests", undefined, outside, true],
       ["declined too", "declined", {}, true],
     ])("the other account: %s; the same whichever copy is on screen", (_, answer, over, declined) => {
       const me = asked("me", "declined");
@@ -95,6 +96,29 @@ describe("one meeting in several accounts", () => {
       const both = new Set([primary("me"), primary("kate")]);
       const shown = [[me, kate], [kate, me]].map((copies) => mergeSharedMeetings(copies, both, new Set([primary("me")])));
       expect(shown.map((events) => events.map((e) => [e.key, isDeclined(e)]))).toEqual([[["me", declined]], [["kate", declined]]]);
+    });
+
+    it("none of my accounts is among the guests: not declined, also next to someone else's copy that is", () => {
+      const me = asked("me", undefined, outside);
+      const work = asked("work", undefined, outside);
+      const kate = asked("kate", "declined");
+      const all = new Set([primary("me"), primary("work"), primary("kate")]);
+      const mine = new Set([primary("me"), primary("work")]);
+      const shown = [[me, work], [work, me], [me, kate], [kate, me]].map((copies) => mergeSharedMeetings(copies, all, mine).map(isDeclined));
+      expect(shown).toEqual([[false], [false], [false], [false]]);
+    });
+
+    it.each<[Answer, boolean]>([
+      ["declined", true],
+      ["needsAction", false],
+      ["accepted", false],
+    ])("three accounts, one outside the guests, one declined, one %s: declined is %s in any order", (answer, declined) => {
+      const me = asked("me", undefined, outside);
+      const work = asked("work", "declined");
+      const team = asked("team", answer);
+      const all = new Set([primary("me"), primary("work"), primary("team")]);
+      const orders = [[me, work, team], [work, team, me], [team, me, work]];
+      expect(orders.map((copies) => mergeSharedMeetings(copies, all, all).map(isDeclined))).toEqual([[declined], [declined], [declined]]);
     });
 
     it("no copy in a calendar of mine: the one on screen decides", () => {

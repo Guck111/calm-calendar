@@ -9,6 +9,7 @@ import type {
   AccessRole,
   AppError,
   Attachment,
+  Attendance,
   Attendee,
   Calendar,
   CalendarEvent,
@@ -736,8 +737,16 @@ export const myResponse = (e: CalendarEvent): ResponseStatus | undefined => {
   return me ? (me.responseStatus ?? "needsAction") : undefined;
 };
 
-export const isDeclined = (e: CalendarEvent): boolean =>
-  (e.ownCopyHidden || myResponse(e) === "declined") && !e.alsoIn?.some((copy) => copy.own && !copy.declined);
+export const myAttendance = (e: CalendarEvent): Attendance | undefined => {
+  if (e.organizerSelf !== false) return "possible";
+  const response = myResponse(e);
+  return response && (response === "declined" ? "declined" : "possible");
+};
+
+export const isDeclined = (e: CalendarEvent): boolean => {
+  const own = [e.ownCopyHidden ? undefined : myAttendance(e), ...(e.alsoIn ?? []).map((copy) => copy.attendance)];
+  return own.includes("declined") && !own.includes("possible");
+};
 
 /** Respond to an invitation. attendeesOmitted: only our own response goes to Google, the other guests' list
  *  is left alone (Google may send it incomplete). For a series occurrence — the response to this occurrence */

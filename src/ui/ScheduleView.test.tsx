@@ -198,9 +198,10 @@ describe("schedule edges", () => {
       event({ key: "d", id: "d", title: "Declined", ...invited("declined") }),
       event({ key: "m", id: "m", title: "Maybe", ...invited("tentative") }),
       event({ key: "u", id: "u", title: "Unanswered", ...invited() }),
-      event({ key: "w", id: "w", title: "Open at work", ...invited("declined"), alsoIn: [{ calendarId: WORK_CAL, id: "w", own: true }] }),
+      event({ key: "w", id: "w", title: "Open at work", ...invited("declined"), alsoIn: [{ calendarId: WORK_CAL, id: "w", own: true, attendance: "possible" }] }),
+      event({ key: "o", id: "o", title: "Not a guest here", organizerSelf: false, alsoIn: [{ calendarId: WORK_CAL, id: "o", own: true, attendance: "declined" }] }),
     ]);
-    expect(struckOut(container)).toEqual(["Declined"]);
+    expect(struckOut(container)).toEqual(["Declined", "Not a guest here"]);
   });
 
   it("an event ending right now counts as over", async () => {
