@@ -482,7 +482,7 @@ export const pt: Dict = {
     showLater: "Ver os próximos dias",
     none: "Sem tempo livre",
     intro: (zone: string) => `Quando estou livre (${zone}):`,
-    hint: "Dias na tela a partir de hoje. Eventos marcados como “Livre” e os de dia inteiro não contam.",
+    hint: "Dias na tela a partir de hoje. Eventos marcados como “Livre”, os que você recusou e os de dia inteiro não contam.",
   },
   time: {
     week: (n: string) => `Semana ${n}`,

@@ -2,7 +2,7 @@
 import type { CalendarEvent } from "../api/types";
 import { locale, t } from "../i18n";
 import { formatTime, formatWeekdayDayMonth, localTimeZone, startOfDay } from "./date";
-import { busyStart } from "./conflicts";
+import { busyStart, takesTime } from "./conflicts";
 import { isAllDayLike } from "./layout";
 import { zoneCity, zoneShort } from "./tz";
 import { readJson } from "./storage";
@@ -58,8 +58,8 @@ export const isWeekend = (d: Date): boolean => {
   return d.getDay() === 0 || d.getDay() === 6;
 };
 
-/** Everything counts as busy except all-day events and those marked "free"; travel to an event is busy too */
-const busy = (e: CalendarEvent) => !isAllDayLike(e) && !e.free;
+/** All-day events don't count as busy; travel to an event does */
+const busy = (e: CalendarEvent) => !isAllDayLike(e) && takesTime(e);
 
 export const freeSlots = (events: CalendarEvent[], days: Date[], o: FreeOptions, now = new Date()): FreeDay[] => {
   const blocks = events
