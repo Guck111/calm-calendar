@@ -15,6 +15,7 @@
   max-height: calc(100vh - 2 * var(--window-margin));
   overflow-x: hidden;
   overflow-y: auto;
+  scroll-padding-block-end: 80px;
   display: flex;
   flex-direction: column;
   gap: 14px;

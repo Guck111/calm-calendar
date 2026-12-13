@@ -41,6 +41,7 @@ import { Sidebar } from "../ui/Sidebar";
 import { TimeGrid } from "../ui/TimeGrid";
 import { Toolbar } from "../ui/Toolbar";
 import { isTyping } from "../ui/isTyping";
+import { openTaskIsValid } from "../ui/openTaskIsValid";
 import s from "./App.module.css";
 
 const AUTO_REFRESH_MS = 5 * 60_000;
@@ -76,7 +77,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
     const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
     // a task was ticked off in the widget or the tray agenda, or one of them asks to show a task
     const offTasks = subscribe<{ from?: string }>("tasks-changed", (p) => p?.from !== "main" && rereadTasks());
-    const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (key ? openTask(key) : openTasks()));
+    const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (key && openTaskIsValid() ? openTask(key) : openTasks()));
     // second time zone, week numbers, holidays changed in the settings window
     const offDisplay = subscribe("display-changed", () => {
       secondZoneReloaded();

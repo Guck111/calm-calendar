@@ -31,7 +31,6 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
   onChange: (value: string) => void;
   /** the earliest date that can be chosen, "YYYY-MM-DD" */
   min?: string;
-  /** Esc in the calendar calls it as it was when the calendar opened, instead of giving back the date */
   onRevert?: () => void;
   /** the field may stay empty: a task without a due date */
   optional?: boolean;

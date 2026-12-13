@@ -20,6 +20,7 @@ import {
   type Freq,
   type PresetId,
   type Rule,
+  type RuleEnd,
   type Weekday,
 } from "../shared/lib/rrule";
 import { draftStart } from "../model/editor";
@@ -43,6 +44,13 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
   const setFreq = (freq: Freq) => patchPattern({ freq, nth: undefined });
   const untilDate = rule.end.kind === "until" ? rule.end.date : toDateKey(addMonths(start, 3));
   const count = rule.end.kind === "count" ? rule.end.count : 10;
+  // Stryker disable next-line BooleanLiteral: only a change of the key matters, not where it starts
+  const [dateFieldReset, setDateFieldReset] = useState(false);
+  const endOnDate = () => patch({ end: { kind: "until", date: untilDate } });
+  const endWithoutDate = (end: RuleEnd) => {
+    setDateFieldReset((reset) => !reset);
+    patch({ end });
+  };
 
   return (
     <fieldset className={s.custom} disabled={locked}>
@@ -97,17 +105,23 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
       <fieldset className={s.ends}>
         <legend>{r.ends}</legend>
         <label className={s.end}>
-          <input type="radio" checked={rule.end.kind === "never"} onChange={() => patch({ end: { kind: "never" } })} />
+          <input
+            type="radio"
+            checked={rule.end.kind === "never"}
+            // Stryker disable next-line ObjectLiteral,StringLiteral: a rule is written the same for any end that is neither a date nor a number
+            onChange={() => endWithoutDate({ kind: "never" })}
+          />
           {r.never}
         </label>
-        <label className={s.end}>
+        <label className={s.end} onInput={endOnDate}>
           <input
             type="radio"
             checked={rule.end.kind === "until"}
-            onChange={() => patch({ end: { kind: "until", date: untilDate } })}
+            onChange={endOnDate}
           />
           {r.until}
           <DateField
+            key={String(dateFieldReset)}
             value={untilDate}
             min={toDateKey(start)}
             onChange={(date) => patch({ end: { kind: "until", date } })}
@@ -119,7 +133,7 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
           <input
             type="radio"
             checked={rule.end.kind === "count"}
-            onChange={() => patch({ end: { kind: "count", count } })}
+            onChange={() => endWithoutDate({ kind: "count", count })}
           />
           {r.count}
           <input
@@ -128,7 +142,7 @@ const CustomRule = ({ rule, start, locked, onChange, onRevert }: CustomProps) =>
             min={1}
             max={999}
             value={count}
-            onChange={(e) => patch({ end: { kind: "count", count: clamp(e.target.value, 999) } })}
+            onChange={(e) => endWithoutDate({ kind: "count", count: clamp(e.target.value, 999) })}
             aria-label={r.count}
           />
           {r.countUnit(count)}

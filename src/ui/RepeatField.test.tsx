@@ -209,6 +209,32 @@ describe("custom repeat", () => {
     expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=5;BYDAY=MO,WE"]);
   });
 
+  it.each([
+    ["never", 0, ""],
+    ["after a number of events", 2, ";COUNT=10"],
+  ])("a wrong date of the end does not stay when the series ends %s instead", async (_, radio, end) => {
+    const changes = vi.fn();
+    const Form = () => {
+      const [recurrence, setRecurrence] = useState(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE"]);
+      return <RepeatField draft={draft(recurrence)} loading={false} onChange={(r) => (changes(r), setRecurrence(r))} />;
+    };
+    render(<Form />);
+    const radios = () => screen.getAllByRole("radio") as HTMLInputElement[];
+    const date = () => document.querySelector("input[data-date-field]") as HTMLInputElement;
+    for (const wrong of ["11/31/2026", ""]) {
+      fireEvent.input(date(), { target: { value: wrong } });
+      expect(radios().map((r) => r.checked)).toEqual([false, true, false]);
+      expect([date().value, date().checkValidity()]).toEqual([wrong, false]);
+      fireEvent.click(radios()[radio]);
+      expect([date().value, date().checkValidity()]).toEqual(["02/04/2027", true]);
+      expect(changes).toHaveBeenLastCalledWith([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE${end}`]);
+    }
+    fireEvent.input(date(), { target: { value: "12/30/2026" } });
+    expect(changes).toHaveBeenLastCalledWith([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=${untilOf(2026, 11, 30)}`]);
+    fireEvent.input(date(), { target: { value: "12/3" } });
+    expect(date().value).toBe("12/3");
+  });
+
   it("Esc in the calendar of the end brings back a series without an end, with its rule as it was", () => {
     const changes = vi.fn();
     const rule = "RRULE:WKST=MO;FREQ=WEEKLY;INTERVAL=2;BYDAY=WE";

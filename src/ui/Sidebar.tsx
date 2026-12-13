@@ -8,6 +8,7 @@ import { createClicked, draftOpened } from "../model/editor";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
 import { $sidebar, $sidebarMode, sidebarClosed, sidebarModeChanged, type SidebarMode } from "../model/sidebar";
 import { ConfirmButton } from "./ConfirmButton";
+import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskPanel } from "./TaskPanel";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { SignInActions } from "./SignInActions";
@@ -123,7 +124,7 @@ const ModeSwitch = () => {
       aria-label={label}
       title={label}
       className={cx(s.modeTab, mode === id && s.modeOn)}
-      onClick={() => change(id)}
+      onClick={() => openTaskIsValid() && change(id)}
     >
       {icon}
     </button>

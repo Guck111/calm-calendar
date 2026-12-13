@@ -659,4 +659,18 @@ describe("calendars or tasks", () => {
     await act(async () => void fireEvent.click(tab("Calendars")));
     expect(screen.getByRole("region", { name: "Calendars" })).toBeTruthy();
   });
+
+  it("the tasks stay while the open one has a wrong date", async () => {
+    await show();
+    await act(async () => void fireEvent.click(tab("Tasks")));
+    const editor = document.createElement("form");
+    editor.dataset.taskEditor = "";
+    editor.appendChild(document.createElement("input")).setCustomValidity("wrong");
+    document.body.append(editor);
+    await act(async () => void fireEvent.click(tab("Calendars")));
+    expect(selected()).toEqual(["false", "true"]);
+    editor.remove();
+    await act(async () => void fireEvent.click(tab("Calendars")));
+    expect(selected()).toEqual(["true", "false"]);
+  });
 });

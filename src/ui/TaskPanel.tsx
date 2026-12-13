@@ -31,6 +31,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { DateField } from "./DateField";
 import { GiveAccess } from "./GiveAccess";
 import { Close, Plus } from "./icons";
+import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskCheck } from "./TaskCheck";
 import { inFieldPopup } from "./useFieldPopup";
 import { useTaskDrag } from "./useTaskDrag";
@@ -96,7 +97,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   };
 
   return (
-    <form className={s.editor} onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
+    <form className={s.editor} data-task-editor="" onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
       <input
         ref={input}
         className={s.field}
@@ -178,7 +179,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             className={s.title}
             data-task-title=""
             disabled={moving}
-            onClick={() => open(task.key)}
+            onClick={() => openTaskIsValid() && open(task.key)}
             onPointerDown={moving ? undefined : startDrag(task)}
             title={titleOf(task)}
           >

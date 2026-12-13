@@ -307,6 +307,18 @@ describe("editing a task", () => {
     expect(sent.patches).toEqual([]);
   });
 
+  it("a click on another task does not take away a wrong date: the first task stays open and says why", async () => {
+    const { scope, date } = await open("Fix the tap");
+    type(date, "11/31/2026");
+    const report = vi.spyOn(HTMLFormElement.prototype, "reportValidity");
+    await click(button("Buy a gift"));
+    expect(scope.getState($openTask)).toBe(tap.key);
+    expect([date.value, report.mock.results.map((r) => r.value)]).toEqual(["11/31/2026", [false]]);
+    type(date, "11/30/2026");
+    await click(button("Buy a gift"));
+    expect(scope.getState($openTask)).toBe(gift.key);
+  });
+
   it("leaving the editor with a wrong date keeps it open with that date and saves the rest", async () => {
     const { sent, title, date } = await open();
     type(title, "Call the bank today");

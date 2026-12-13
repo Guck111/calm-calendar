@@ -137,6 +137,82 @@ test("a series that ends before its start is not saved and the form says why", a
   await expect(form).toContainText(t.errors.repeatEndsBeforeStart);
 });
 
+test("a date typed for the end of a repeat chooses it, and Never or a number takes a wrong one away", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = dialog(page);
+  await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Ends on");
+  await form.getByRole("combobox", { name: t.repeat.label, exact: true }).selectOption("custom");
+  const until = form.locator("[data-date-field]").last();
+  const [never, on, after] = await form.getByRole("radio").all();
+  const typeEnd = async (text: string) => {
+    await until.selectText();
+    await until.pressSequentially(text);
+    await expect(until).toHaveValue(text);
+    await expect(on).toBeChecked();
+  };
+  for (const other of [never, after]) {
+    await typeEnd("31/11/2026");
+    await other.click();
+    await expect(until).toHaveValue("11/02/2027");
+  }
+  await never.click();
+  await typeEnd("20/12/2026");
+  await until.blur();
+  await expect(until).toHaveValue("20/12/2026");
+  await typeEnd("31/11/2026");
+  await form.getByRole("button", { name: t.common.save }).click();
+  await expect(until).toBeFocused();
+  await never.click();
+  await form.getByRole("button", { name: t.common.save }).click();
+  await expect(form).toHaveCount(0);
+});
+
+test("a task with a wrong date stays open when another task or the calendars are asked for", async ({ page, t }) => {
+  await openApp(page);
+  const panel = page.locator("aside");
+  await panel.getByRole("tab", { name: t.tasks.title }).click();
+  await panel.getByRole("button", { name: "Book flights to Lisbon" }).click();
+  const due = panel.getByRole("textbox", { name: t.tasks.due, exact: true });
+  await due.selectText();
+  await due.pressSequentially("31/11/2026");
+  const others = [
+    panel.getByRole("button", { name: "Renew passport" }),
+    page.locator("main [data-task-key]").getByRole("button", { name: "Buy groceries" }),
+    panel.getByRole("tab", { name: t.tasks.calendarsTab }),
+  ];
+  for (const other of others) {
+    await other.click();
+    await expect(due).toHaveValue("31/11/2026");
+    await expect(due).toBeFocused();
+  }
+  await due.fill("13/11/2026");
+  await others[0].click();
+  await expect(panel.getByRole("button", { name: "Book flights to Lisbon" })).toBeVisible();
+});
+
+test.describe("a low window", () => {
+  test.use({ viewport: { width: 1440, height: 520 } });
+
+  test("shows the field that does not let the event be saved above the bar with Save", async ({ page, t }) => {
+    await openApp(page);
+    await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+    const form = dialog(page);
+    await form.getByRole("combobox", { name: t.repeat.label, exact: true }).selectOption("custom");
+    const until = form.locator("[data-date-field]").last();
+    await until.fill("31/11/2026");
+    await form.evaluate((el) => el.scrollTo(0, 0));
+    await form.getByRole("button", { name: t.common.save }).click();
+    await expect(until).toBeFocused();
+    const seen = () =>
+      until.evaluate((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return [top + 2, bottom - 2].every((y) => document.elementFromPoint((left + right) / 2 - 10, y) === el);
+      });
+    await expect.poll(seen).toBe(true);
+  });
+});
+
 test("a format chosen in another window waits for the form that is being filled in", async ({ page, t, context }) => {
   await openApp(page);
   await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();

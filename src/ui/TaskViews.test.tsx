@@ -5,7 +5,7 @@ import { allSettled, type Scope } from "effector";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { taskDragCancelled, taskDragMoved, taskDragStarted } from "../model/task-drag";
-import { $taskListVisibility, $tasks } from "../model/tasks";
+import { $openTask, $taskListVisibility, $tasks } from "../model/tasks";
 import { $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Task } from "../shared/api/tasks";
 import type { CalendarEvent } from "../shared/api/types";
@@ -158,5 +158,23 @@ describe("schedule", () => {
     expect(within(days[0]).getByRole("button", { name: /Dentist/ })).toBeTruthy();
     expect(chips(days[1])).toEqual(["tap"]);
     expect(within(days[1]).getByText("task")).toBeTruthy();
+  });
+});
+
+describe("a task opened while another one has a wrong date", () => {
+  it.each([
+    [true, null],
+    [false, "milk"],
+  ])("wrong: %s", async (wrong, opened) => {
+    const editor = document.createElement("form");
+    editor.dataset.taskEditor = "";
+    const date = editor.appendChild(document.createElement("input"));
+    date.setCustomValidity(wrong ? "wrong" : "");
+    document.body.append(editor);
+    const milk = task("milk", 11);
+    const { scope } = await show(<TimeGrid />, { tasks: [milk] });
+    await act(async () => screen.getByRole("button", { name: milk.title }).click());
+    expect(scope.getState($openTask)).toBe(opened && milk.key);
+    editor.remove();
   });
 });

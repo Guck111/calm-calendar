@@ -3,6 +3,7 @@ import { $movingTasks, taskOpened, taskToggled } from "../model/tasks";
 import type { Task } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
 import { cx } from "./Button";
+import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskCheck } from "./TaskCheck";
 import { useTaskDrag } from "./useTaskDrag";
 import s from "./TaskChip.module.css";
@@ -29,7 +30,7 @@ export const TaskChip = ({ task, line }: Props) => {
         type="button"
         className={s.title}
         disabled={moving}
-        onClick={() => open(task.key)}
+        onClick={() => openTaskIsValid() && open(task.key)}
         onPointerDown={moving ? undefined : startDrag(task)}
         title={title}
       >

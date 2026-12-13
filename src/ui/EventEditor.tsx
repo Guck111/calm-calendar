@@ -99,9 +99,9 @@ const GoogleLink = ({ event: { htmlLink, account } }: { event: CalendarEvent }) 
     </Button>
   ) : null;
 
-/** Question before saving or deleting a series occurrence */
 const fieldsAreValid = (e: MouseEvent<HTMLButtonElement>) => (e.currentTarget.form as HTMLFormElement).reportValidity();
 
+/** Question before saving or deleting a series occurrence */
 const ScopePrompt = ({ kind }: { kind: "save" | "delete" }) => {
   const [busy, edited, onlyThisShared, shared, choose, cancel] = useUnit([
     $busy,
