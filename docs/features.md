@@ -141,7 +141,7 @@ Google Tasks of every account that gave the optional `tasks` permission (`src/mo
   "When I'm free (Warsaw, GMT+1): Tue, November 10: 11:00–12:00 and 15:00–18:00".
 - Working hours, the shortest gap (15 minutes to 2 hours) and weekends on or off; the weekend follows the region (Friday and Saturday in Saudi Arabia).
 - All-day events, events marked "free" and meetings you declined don't block time; travel time does. A meeting several of your accounts are invited to blocks it, and counts in overlaps, while at least one of them has not declined it and does not have it marked "free", whichever copy is on screen; of the travel times set in such accounts the longest counts (`takesTime` in `src/shared/lib/conflicts.ts`). A copy of a meeting in a colleague's calendar takes no time while your own copy is shown: your answer decides, whichever of your accounts shows that calendar.
-- Copy puts the text on the clipboard. The options are remembered. With nothing free the panel says why ("No free time left in these hours on the days on screen"), Copy is off and "Show the next days" moves the calendar on.
+- Copy puts the text on the clipboard. The options are remembered. With nothing free the panel says why ("No free time left in these hours on the days on screen"), Copy is off and "Show the next days" moves the calendar on. While an hour cannot be read, or the hours end before they start, "Check the date and time" stands in place of the text, Copy is off and the hours are not remembered.
 
 ## Holidays and week numbers
 

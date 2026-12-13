@@ -132,17 +132,30 @@ describe("free time", () => {
     ]);
   });
 
-  it("an end before the start, or an emptied time, changes nothing", async () => {
-    await show();
-    open();
-    const [from, to] = hourFields();
-    fireEvent.change(from, { target: { value: "19:00" } });
-    fireEvent.blur(from);
-    fireEvent.change(to, { target: { value: "09:00" } });
-    fireEvent.change(to, { target: { value: "" } });
-    fireEvent.blur(to);
-    expect([from.value, to.value]).toEqual([...shown("09:00"), ""]);
-    expect(localStorage.getItem("calm.freeSlots")).toBeNull();
+  it.each([
+    ["from", "25:00", "25:00"],
+    ["to", "", ""],
+    ["from", "19:00", "7:00 PM"],
+    ["to", "09:00", "9:00 AM"],
+  ])("a wrong hour %s %j stays in the field with an explanation in place of the list, and is not remembered", async (name, text, left) => {
+    for (const events of [[], [busy("a", at(11, 9), at(11, 18)), busy("b", at(12, 9), at(12, 18)), busy("c", at(13, 9), at(13, 18))]]) {
+      await show(events);
+      open();
+      const field = hourFields()[name === "from" ? 0 : 1];
+      const before = field.value;
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.blur(field);
+      expect(field.value.replace(/\s/g, " ")).toBe(left);
+      expect(screen.getByRole("status").textContent).toBe("Check the date and time");
+      expect(screen.queryByRole("textbox", { name: "Free time" })).toBeNull();
+      expect(copy().disabled).toBe(true);
+      expect(screen.queryByRole("button", { name: "Show the next days" })).toBeNull();
+      expect(localStorage.getItem("calm.freeSlots")).toBeNull();
+      fireEvent.change(field, { target: { value: before } });
+      expect(screen.queryByText("Check the date and time")).toBeNull();
+      cleanup();
+      localStorage.clear();
+    }
   });
 
   it("broken saved choices fall back to the usual ones", async () => {

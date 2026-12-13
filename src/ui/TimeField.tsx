@@ -24,6 +24,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
   onChange: (value: string) => void;
   /** minutes the arrow keys and the list's minutes move by; Shift moves the time by an hour */
   step?: number;
+  onInvalidChange?: (invalid: boolean) => void;
 };
 
 /** A time field in the app's format, 12 or 24 hours as in the settings, which the browser's own field
@@ -31,7 +32,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
  *  What is typed stays as typed until the field is left; each time it reads as a time, the time goes to
  *  the form, as the browser's field does while its parts are typed. Any other text stays in the field, the form
  *  keeps the time from before the typing and cannot be saved */
-export const TimeField = ({ value, onChange, step = 1, className, onBlur, onKeyDown, disabled, ...rest }: Props) => {
+export const TimeField = ({ value, onChange, step = 1, onInvalidChange, className, onBlur, onKeyDown, disabled, ...rest }: Props) => {
   const [typed, setTyped] = useState<string | null>(null);
   /** the time from before the typing */
   const before = useRef(value);
@@ -48,6 +49,7 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onKeyD
 
   useLayoutEffect(() => {
     (input.current as HTMLInputElement).setCustomValidity(invalid ? t.errors.checkDateTime : "");
+    onInvalidChange?.(invalid);
   }, [invalid]);
 
   useEffect(() => {

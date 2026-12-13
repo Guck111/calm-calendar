@@ -28,11 +28,13 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
   const loadError = useUnit($loadError);
   const [options, setOptions] = useState(readOptions);
   const [copied, setCopied] = useState(false);
+  const [fromUnread, setFromUnread] = useState<boolean>();
+  const [toUnread, setToUnread] = useState<boolean>();
+  const wrongHours = fromUnread || toUnread || options.from >= options.to;
   const change = (patch: Partial<FreeOptions>) => {
     const next = { ...options, ...patch };
-    if (next.from >= next.to) return;
     setOptions(next);
-    writeJson(KEY, next);
+    if (next.from < next.to) writeJson(KEY, next);
     setCopied(false);
   };
   const found = freeSlots(events, viewDays(view, cursor), options, now);
@@ -66,12 +68,14 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
                 className={s.select}
                 value={timeKeyOf(options.from)}
                 onChange={(from) => change({ from: minutesOf(from) })}
+                onInvalidChange={setFromUnread}
               />
               –
               <TimeField
                 className={s.select}
                 value={timeKeyOf(options.to)}
                 onChange={(to) => change({ to: minutesOf(to) })}
+                onInvalidChange={setToUnread}
               />
             </span>
           </label>
@@ -95,7 +99,11 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
           {t.free.weekends}
         </label>
         {/* empty is not a dead end: why, and where to go next */}
-        {waiting ? (
+        {wrongHours ? (
+          <p className={f.empty} role="status">
+            {t.errors.checkDateTime}
+          </p>
+        ) : waiting ? (
           <p className={f.empty} role="status">
             {loading ? t.common.loading : loadError}
           </p>
@@ -107,8 +115,8 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
           <textarea className={f.preview} readOnly value={text} rows={8} aria-label={t.free.title} />
         )}
         <div className={f.actions}>
-          {nothing && !waiting && <Button onClick={() => next()}>{t.free.showLater}</Button>}
-          <Button variant="primary" disabled={nothing || waiting} onClick={() => void copyText(text).then(setCopied)}>
+          {nothing && !waiting && !wrongHours && <Button onClick={() => next()}>{t.free.showLater}</Button>}
+          <Button variant="primary" disabled={nothing || waiting || wrongHours} onClick={() => void copyText(text).then(setCopied)}>
             {copied ? t.free.copied : t.free.copy}
           </Button>
         </div>
