@@ -546,6 +546,10 @@
   font-weight: 600;
 }
 
+.travelTime {
+  flex: none;
+}
+
 .accountName {
   color: var(--text-3);
   font-size: 12.5px;

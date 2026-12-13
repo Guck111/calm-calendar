@@ -261,3 +261,26 @@ test("a short guest list is shown whole and is not a stop for Tab", async ({ pag
   await guests.evaluate((el) => el.focus());
   await expect(guests).not.toBeFocused();
 });
+
+test("the travel time from another account stays on one line next to a long address", async ({ page, t }) => {
+  await openApp(page);
+  await page.evaluate(async () => {
+    const path = "/src/shared/api/mock.ts";
+    const { mockInvoke } = await import(/* @vite-ignore */ path);
+    const at = (hour: number) => ({ dateTime: new Date(2026, 10, 12, hour).toISOString() });
+    const meeting = { summary: "Budget review", iCalUID: "both", start: at(13), end: at(14) };
+    const patch = (account: string, calendar: string, id: string, body: object) =>
+      mockInvoke("google_request", { account, method: "PATCH", path: `/calendar/v3/calendars/${calendar}/events/${id}`, body });
+    await patch("me@example.com", "me@example.com", "p1", meeting);
+    await patch("work@example.com", "work", "w0", { ...meeting, extendedProperties: { private: { calmTravelMinutes: "90" } } });
+  });
+  await page.getByRole("button", { name: t.toolbar.refresh }).click();
+  await eventBlock(page, "Budget review").click();
+  const travel = dialog(page).getByText("1 h 30 min");
+  const height = () => travel.evaluate((el) => (el as HTMLElement).offsetHeight);
+  const oneLine = await height();
+  await dialog(page)
+    .getByText("work@example.com", { exact: true })
+    .evaluate((address) => (address.textContent = "maximiliane.mustermann-schmidt@very-long-company-name.example.com"));
+  expect(await height()).toBe(oneLine);
+});

@@ -16,8 +16,10 @@ const busyCopies = (e: CalendarEvent): MyCopy[] => {
 /** Events marked "free" and meetings we declined don't take time */
 export const takesTime = (e: CalendarEvent): boolean => !e.ownCopyOnScreen && !isDeclined(e) && busyCopies(e).length > 0;
 
-export const travelOf = (e: CalendarEvent): number =>
-  takesTime(e) ? Math.max(...busyCopies(e).map((c) => c.travelMinutes ?? 0)) : (e.travelMinutes ?? 0);
+export const longestTravel = (e: CalendarEvent): Pick<CalendarEvent, "account" | "travelMinutes"> =>
+  takesTime(e) ? busyCopies(e).reduce((a, b) => ((b.travelMinutes ?? 0) > (a.travelMinutes ?? 0) ? b : a)) : e;
+
+export const travelOf = (e: CalendarEvent): number => longestTravel(e).travelMinutes ?? 0;
 
 /** Start of busy time: including travel to the event */
 export const busyStart = (e: CalendarEvent): Date => new Date(e.start.getTime() - travelOf(e) * 60_000);
