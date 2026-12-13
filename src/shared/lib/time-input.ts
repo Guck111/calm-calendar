@@ -28,19 +28,16 @@ export const displayTime = (key: string): string => {
 };
 
 /** Everything that is not part of the time itself: spaces, separators (the Arabic "٫" and "،" too), direction marks */
-const NOISE = /[\s.:：,\-\u066b\u060c\u200e\u200f\u061c]/gu;
+const NOISE = /[\s.:：,\-\u066b\u060c\u200e\u200f\u061c時时點点分]/gu;
 const withoutNoise = (text: string): string => text.replace(NOISE, "");
 
-type Words = { locale: string; digits: Map<string, string>; am: Set<string>; pm: Set<string> };
+type Words = { locale: string; am: Set<string>; pm: Set<string> };
 let words: Words | null = null;
 
-/** The language's digits and its words for AM and PM, as the date format writes them */
+/** The language's words for AM and PM, as the date format writes them */
 const wordsOf = (): Words => {
   // Stryker disable next-line ConditionalExpression: without the cache the result is the same, only slower
   if (words?.locale === locale) return words;
-  const digits = new Map<string, string>();
-  const numbers = new Intl.NumberFormat(locale);
-  for (let d = 0; d <= 9; d++) digits.set(numbers.format(d), String(d));
   const period = (h: number): string[] =>
     new Intl.DateTimeFormat(locale, { hour: "numeric", hourCycle: "h12" })
       .formatToParts(new Date(2000, 0, 1, h))
@@ -48,15 +45,15 @@ const wordsOf = (): Words => {
       .map((p) => withoutNoise(p.value.toLowerCase()));
   const am = new Set(["a", "am", ...period(9)]);
   const pm = new Set(["p", "pm", ...period(21)]);
-  words = { locale, digits, am, pm };
+  words = { locale, am, pm };
   return words;
 };
 
-/** The language's digits as 0–9: "٢١:٠٥" → "21:05" */
-export const latinDigits = (text: string): string => {
-  const { digits } = wordsOf();
-  return [...text.normalize("NFKC")].map((c) => digits.get(c) ?? c).join("");
-};
+const DIGITS = "٠١٢٣٤٥٦٧٨٩" + "०१२३४५६७८९" + "০১২৩৪৫৬৭৮৯";
+
+/** The digits of Arabic, Hindi and Bengali as 0–9: "٢١:٠٥" → "21:05" */
+export const latinDigits = (text: string): string =>
+  [...text.normalize("NFKC")].map((c) => (DIGITS.includes(c) ? DIGITS.indexOf(c) % 10 : c)).join("");
 
 /** What was typed → minutes from midnight; null when it is not a time.
  *  "9", "09", "905", "0905", "9:5", "9:05", "21.05", "21h05" and the same with AM or PM in English or in the language */

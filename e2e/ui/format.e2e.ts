@@ -137,6 +137,29 @@ test("a series that ends before its start is not saved and the form says why", a
   await expect(form).toContainText(t.errors.repeatEndsBeforeStart);
 });
 
+test("an end typed before the start of a series is the one saved once the start moves before it", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = dialog(page);
+  await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Early end");
+  await form.getByRole("combobox", { name: t.repeat.label, exact: true }).selectOption("custom");
+  const until = form.locator("[data-date-field]").last();
+  const start = form.getByLabel(t.editor.startDate);
+  await until.selectText();
+  await until.pressSequentially("10/11/2026");
+  await start.selectText();
+  expect(await until.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(false);
+  await start.pressSequentially("02/11/2026");
+  await expect(start).toHaveValue("02/11/2026");
+  await start.blur();
+  await expect(until).toHaveValue("10/11/2026");
+  await form.getByRole("button", { name: t.common.save }).click();
+  await expect(form).toHaveCount(0);
+  await page.keyboard.press("ArrowLeft");
+  await eventBlock(page, "Early end").first().click();
+  await expect(dialog(page)).toContainText("until 10 November 2026");
+});
+
 test("a date typed for the end of a repeat chooses it, and Never or a number takes a wrong one away", async ({ page, t }) => {
   await openApp(page);
   await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
