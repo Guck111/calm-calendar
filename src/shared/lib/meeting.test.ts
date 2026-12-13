@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fileInAccount, findMeeting, inAccount, isJoinable, shortPlace } from "./meeting";
+import { eventPageInAccount, fileInAccount, findMeeting, inAccount, isJoinable, shortPlace } from "./meeting";
 
 describe("findMeeting", () => {
   it("takes the video entry point of conferenceData first", () => {
@@ -164,5 +164,35 @@ describe("a Google Drive attachment in the event's account", () => {
     expect(fileInAccount("https://www.dropbox.com/s/abc/plan.pdf", "me@gmail.com")).toBe("https://www.dropbox.com/s/abc/plan.pdf");
     expect(fileInAccount("https://docs.google.com.evil.example/d/1", "me@gmail.com")).toBe("https://docs.google.com.evil.example/d/1");
     expect(fileInAccount("drive/1", "me@gmail.com")).toBe("drive/1");
+  });
+});
+
+describe("the Google Calendar page of an event in the event's account", () => {
+  it("opens in the account named by its email, at both addresses Google gives", () => {
+    expect(eventPageInAccount("https://www.google.com/calendar/event?eid=YWJj", "work@company.com")).toBe(
+      "https://www.google.com/calendar/event?eid=YWJj&authuser=work%40company.com",
+    );
+    expect(eventPageInAccount("https://calendar.google.com/calendar/event?eid=YWJj&ctz=Europe/Warsaw", "me+work@gmail.com")).toBe(
+      "https://calendar.google.com/calendar/event?eid=YWJj&ctz=Europe%2FWarsaw&authuser=me%2Bwork%40gmail.com",
+    );
+  });
+
+  it("replaces the account the link already named", () => {
+    expect(eventPageInAccount("https://www.google.com/calendar/event?authuser=1&eid=YWJj", "me@gmail.com")).toBe(
+      "https://www.google.com/calendar/event?authuser=me%40gmail.com&eid=YWJj",
+    );
+  });
+
+  it("leaves a page of another site or service, and an address that is not a link, as they are", () => {
+    for (const link of [
+      "https://calendar.google.com.evil.example/calendar/event?eid=YWJj",
+      "https://example.com/calendar/event?eid=YWJj",
+      "https://www.google.com/maps/search/?api=1&query=a%20b",
+      "https://www.google.com/url?q=/calendar/event",
+      "calendar/event?eid=YWJj",
+      "",
+    ]) {
+      expect(eventPageInAccount(link, "me@gmail.com")).toBe(link);
+    }
   });
 });
