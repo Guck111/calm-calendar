@@ -80,7 +80,7 @@ test("a calendar opened while the form is still rising stands under its field on
     .toEqual([0, 4]);
 });
 
-const STYLES = ["classic", "paper", "obsidian", "showcase", "mono"];
+const STYLES = ["classic", "paper", "obsidian", "showcase", "mono", "calm"];
 
 for (const way of ["Save", "Enter"]) {
   test(`${way} does not save a wrong date or time: the form stays open and says why`, async ({ page, t }) => {
@@ -135,6 +135,29 @@ test("a series that ends before its start is not saved and the form says why", a
   await form.getByLabel(t.editor.startDate).fill("01/12/2026");
   await form.getByRole("button", { name: t.common.save }).click();
   await expect(form).toContainText(t.errors.repeatEndsBeforeStart);
+});
+
+test("an end typed before the start of a series is the one saved once the start moves before it", async ({ page, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = dialog(page);
+  await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Early end");
+  await form.getByRole("combobox", { name: t.repeat.label, exact: true }).selectOption("custom");
+  const until = form.locator("[data-date-field]").last();
+  const start = form.getByLabel(t.editor.startDate);
+  await until.selectText();
+  await until.pressSequentially("10/11/2026");
+  await start.selectText();
+  expect(await until.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(false);
+  await start.pressSequentially("02/11/2026");
+  await expect(start).toHaveValue("02/11/2026");
+  await start.blur();
+  await expect(until).toHaveValue("10/11/2026");
+  await form.getByRole("button", { name: t.common.save }).click();
+  await expect(form).toHaveCount(0);
+  await page.keyboard.press("ArrowLeft");
+  await eventBlock(page, "Early end").first().click();
+  await expect(dialog(page)).toContainText("until 10 November 2026");
 });
 
 test("a date typed for the end of a repeat chooses it, and Never or a number takes a wrong one away", async ({ page, t }) => {
@@ -272,19 +295,30 @@ test.describe("a low window", () => {
   });
 });
 
-test("a format chosen in another window waits for the form that is being filled in", async ({ page, t, context }) => {
+test("a format chosen in this window or in another one reloads the window at once, also with an open form", async ({ page, t, context }) => {
+  const loads: string[] = [];
   await openApp(page);
-  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
-  const form = dialog(page);
-  const title = form.getByPlaceholder(t.editor.titlePlaceholder);
-  await title.fill("Not saved yet");
-  const settings = await context.newPage();
-  await settings.goto("/?window=agenda");
-  await settings.evaluate(() => localStorage.setItem("calm.timeFormat", JSON.stringify("12h")));
-  await page.waitForTimeout(500);
-  await expect(title).toHaveValue("Not saved yet");
-  await form.getByRole("button", { name: t.common.close }).click();
+  page.on("load", () => loads.push(page.url()));
+  const panel = page.locator("aside");
+  await panel.getByRole("tab", { name: t.tasks.title }).click();
+  await panel.getByRole("button", { name: "Book flights to Lisbon" }).click();
+  const due = panel.getByRole("textbox", { name: t.tasks.due, exact: true });
+  await due.fill("31/11/2026");
+  const settings = await openSettings(page, t, "groupCalendar");
+  await expect(due).toHaveValue("31/11/2026");
+  await settings.getByLabel(t.settings.timeFormat).selectOption("12h");
+  await expect.poll(() => loads.length).toBe(1);
+  await expect(due).toHaveCount(0);
   await expect(page.getByText("9 am", { exact: true }).first()).toBeVisible();
+
+  await panel.getByRole("button", { name: t.sidebar.create }).click();
+  await dialog(page).getByPlaceholder(t.editor.titlePlaceholder).fill("Not saved yet");
+  const other = await context.newPage();
+  await other.goto("/?window=agenda");
+  await other.evaluate(() => localStorage.setItem("calm.timeFormat", JSON.stringify("24h")));
+  await expect.poll(() => loads.length).toBe(2);
+  await expect(page.getByText("09:00", { exact: true }).first()).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
 });
 
 for (const lang of ["es", "ja", "zh", "bn", "en"] as const) {

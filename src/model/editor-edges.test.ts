@@ -1,12 +1,11 @@
 // Event card and form edge cases: real request handlers, drafts, validation and what follows each action
 import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import { broadcast } from "../shared/api/bus";
 import type { AppError, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
-import { requestReload } from "../shared/lib/reload";
 import { sessionLost } from "./auth";
 import { fetchCalendarsFx } from "./calendars";
 import {
@@ -28,8 +27,6 @@ import {
   draftChanged,
   duplicateClicked,
   duplicateDraft,
-  draftOpened,
-  editorClosed,
   editCancelled,
   editClicked,
   eventOpened,
@@ -459,6 +456,60 @@ describe("the card and the form", () => {
     expect(errors.mock.calls.flat()).not.toContain(t.errors.repeatEndsBeforeStart);
   });
 
+  it("the last event of a series that ends exactly with it can be moved to a later hour with the events after it", async () => {
+    const saves = vi.fn(async () => undefined);
+    const last = { ...occurrence, originalStart: { dateTime: occurrence.start.toISOString() } };
+    const rule = [`RRULE:FREQ=DAILY;UNTIL=${occurrence.start.toISOString().replace(/[-:]|\.\d+/g, "")}`];
+    const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, async () => ({ recurrence: rule, start: null })]]) });
+    await allSettled(eventOpened, { scope, params: last });
+    await allSettled(draftChanged, { scope, params: { startTime: "22:30" } });
+    await allSettled(saveClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "following" });
+    expect(scope.getState($editorError)).toBeNull();
+    expect(saves).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["to the end of the day", "20261104T225959Z"],
+    ["exactly with it", "20261104T060000Z"],
+  ])("the last event of a series that ends %s can get another time zone with the events after it", async (_, until) => {
+    const saves = vi.fn(async () => undefined);
+    const start = new Date("2026-11-04T06:00:00Z");
+    const last = ev({
+      key: "o", id: "s_1", recurringEventId: "s", recurring: true, start, end: new Date("2026-11-04T07:00:00Z"),
+      timeZone: "Europe/Berlin", originalStart: { dateTime: start.toISOString(), timeZone: "Europe/Berlin" },
+    });
+    const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, async () => ({ recurrence: [`RRULE:FREQ=DAILY;UNTIL=${until}`], start: null })]]) });
+    await allSettled(eventOpened, { scope, params: last });
+    await allSettled(draftChanged, { scope, params: { timeZone: "America/Los_Angeles" } });
+    expect(scope.getState($recurrenceEdited)).toBe(false);
+    await allSettled(saveClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "following" });
+    expect(scope.getState($editorError)).toBeNull();
+    expect(saves).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, string, Partial<EventDraft>[], string]>([
+    ["another time zone", "FREQ=WEEKLY;BYDAY=WE", [{ timeZone: "America/Los_Angeles" }], "FREQ=WEEKLY;BYDAY=WE;UNTIL=20261121T075959Z"],
+    ["all day", "FREQ=WEEKLY;BYDAY=WE", [{ allDay: true }], "FREQ=WEEKLY;BYDAY=WE;UNTIL=20261120"],
+    ["another day, which the rule follows", "FREQ=WEEKLY;BYDAY=WE", [{ startDate: "2026-11-05" }], "FREQ=WEEKLY;BYDAY=TH;UNTIL=20261120T225959Z"],
+    ["12/11 typed over the first Wednesday, read as 12 January on the way", "FREQ=MONTHLY;BYDAY=1WE", [{ startDate: "2026-01-12" }, { startDate: "2026-11-12" }], "FREQ=MONTHLY;BYDAY=2TH;UNTIL=20261120T225959Z"],
+  ])("the end of a series set in the form of its event stays the same day after %s", async (_, rule, changes, saved) => {
+    const saves = vi.fn(async (_: { draft: EventDraft }) => undefined);
+    const start = new Date("2026-11-04T15:00:00Z");
+    const one = ev({
+      key: "o", id: "s_1", recurringEventId: "s", recurring: true, start, end: new Date("2026-11-04T16:00:00Z"),
+      timeZone: "Europe/Berlin", originalStart: { dateTime: start.toISOString(), timeZone: "Europe/Berlin" },
+    });
+    const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, async () => ({ recurrence: [`RRULE:${rule}`], start: null })]]) });
+    await allSettled(eventOpened, { scope, params: one });
+    await allSettled(draftChanged, { scope, params: { recurrence: [`RRULE:${rule};UNTIL=20261120T225959Z`] } });
+    for (const change of changes) await allSettled(draftChanged, { scope, params: change });
+    await allSettled(saveClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "following" });
+    expect(saves.mock.calls[0][0].draft.recurrence).toEqual([`RRULE:${saved}`]);
+  });
+
   it("a choice of this event alone while another answer is on the way says nothing about the end of the series", async () => {
     const rule = ["RRULE:FREQ=DAILY;UNTIL=20261130T225959Z"];
     const scope = fork({ handlers: handlers([[loadSeriesFx, async () => ({ recurrence: rule, start: null })], [rsvpFx, () => new Promise(() => {})]]) });
@@ -479,67 +530,6 @@ describe("the card and the form", () => {
     const errors = watch(scope, $editorError);
     await allSettled(scopeChosen, { scope, params: "following" });
     expect(errors.mock.calls.flat()).not.toContain(t.errors.repeatEndsBeforeStart);
-  });
-
-  describe("a reload the settings ask for", () => {
-    const reload = vi.fn();
-    beforeEach(() => {
-      reload.mockReset();
-      vi.stubGlobal("window", { location: { reload } });
-    });
-    afterEach(() => void vi.unstubAllGlobals());
-
-    it("waits for a form with changes, and for its save", async () => {
-      let answer = () => {};
-      const scope = fork({ handlers: handlers([[saveFx, () => new Promise<void>((resolve) => (answer = resolve))]]) });
-      await allSettled(createClicked, { scope });
-      await allSettled(draftChanged, { scope, params: { title: "Dentist", calendarId: CAL } });
-      requestReload();
-      scopeBind(saveClicked, { scope })();
-      scopeBind(editorClosed, { scope })();
-      expect(reload).not.toHaveBeenCalled();
-      answer();
-      await allSettled(scope);
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ["an untouched new form", createClicked],
-      ["an open card", eventOpened],
-    ])("does not wait for %s", async (_, opening) => {
-      const scope = fork({ handlers: handlers() });
-      await allSettled(opening as typeof eventOpened, { scope, params: ev() });
-      requestReload();
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ["a closed form", editorClosed],
-      ["a form whose changes were cancelled", editCancelled],
-    ])("comes after %s", async (_, end) => {
-      const scope = fork({ handlers: handlers() });
-      await allSettled(eventOpened, { scope, params: ev() });
-      await allSettled(editClicked, { scope });
-      await allSettled(draftChanged, { scope, params: { title: "Changed" } });
-      requestReload();
-      requestReload();
-      expect(reload).not.toHaveBeenCalled();
-      await allSettled(end, { scope });
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ["a draft from quick add", draftOpened, { ...base }],
-      ["a copy of an event", duplicateClicked, undefined],
-    ])("waits for %s", async (_, opening, params) => {
-      const scope = fork({ handlers: handlers() });
-      await allSettled(eventOpened, { scope, params: ev() });
-      await allSettled(opening as typeof draftOpened, { scope, params: params as EventDraft });
-      requestReload();
-      expect(reload).not.toHaveBeenCalled();
-      await allSettled(editorClosed, { scope });
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
   });
 
   it("saving an invalid form shows why and asks nothing", async () => {

@@ -25,7 +25,6 @@ import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
 import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/date";
-import { holdReload } from "../shared/lib/reload";
 import { isOverdue, nesting, orderTasks } from "../shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
@@ -70,8 +69,6 @@ const TaskEditor = ({ task }: { task: Task }) => {
   useEffect(() => input.current?.focus(), []);
   // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
   useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
-  const edited = title !== task.title || notes !== (task.notes ?? "") || due !== (task.due ?? "");
-  useEffect(() => (edited ? holdReload() : undefined), [edited]);
 
   const store = () => change({ key: task.key, changes: { title, notes, due: due || null } });
   const save = () => {

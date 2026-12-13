@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setFormat, setLang } from "../i18n";
 import { timeParts } from "./date";
-import { displayTime, keyOfMinutes, minutesOfKey, parseTime, pickerColumns, stepTime, withPart } from "./time-input";
+import { displayTime, keyOfMinutes, latinDigits, minutesOfKey, parseTime, pickerColumns, stepTime, withPart } from "./time-input";
 
 const plain = (s: string) => s.replace(/\s/g, " ");
 const hm = (h: number, m = 0) => h * 60 + m;
@@ -73,6 +73,24 @@ describe("reading a typed time", () => {
     expect(parseTime("１０：３０")).toBe(hm(10, 30));
     expect(parseTime("午後９：０５")).toBe(hm(21, 5));
     expect(parseTime("９：０５ ＰＭ")).toBe(hm(21, 5));
+  });
+
+  it.each([
+    ["hi", "hi-IN", "२१:०५"],
+    ["ar", "ar-AE", "٢١:٠٥"],
+    ["bn", "en-US", "২১:০৫"],
+    ["ja", "ja-JP", "21時05分"],
+    ["ja", "ja-JP", "午後9時5分"],
+    ["zh", "zh-CN", "21时05分"],
+    ["zh", "zh-CN", "下午9点5分"],
+    ["zh", "zh-TW", "下午9點5分"],
+  ] as const)("the language's digits and signs also where the region writes others: %s in %s, %s", (lang, region, typed) => {
+    setLang(lang, region);
+    expect(parseTime(typed)).toBe(hm(21, 5));
+  });
+
+  it("every digit of Arabic, Hindi and Bengali", () => {
+    for (const digits of ["٠١٢٣٤٥٦٧٨٩", "०१२३४५६७८९", "০১২৩৪৫৬৭৮৯"]) expect(latinDigits(`a${digits}z`)).toBe("a0123456789z");
   });
 
   it("the first and the last hour of each half of the day", () => {

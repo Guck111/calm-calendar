@@ -162,9 +162,6 @@ type PickerProps = {
   onClose: (refocus: boolean) => void;
 };
 
-
-
-
 /** The list under the field: a column of hours, of minutes and, in 12 hours, of AM and PM. A click or an arrow key
  *  chooses at once; Enter, Tab or a click elsewhere close it, Esc closes it with the time it opened with.
  *  It stands over the page, so a form that scrolls does not cut it */

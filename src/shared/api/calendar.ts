@@ -25,7 +25,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore } from "../lib/rrule";
+import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore, type Recurrence } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -239,7 +239,7 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
 const OFFSET_FREE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/i;
 
 /** a zone name the system doesn't know (newer than its time zone data) is treated as absent */
-const knownZone = (zone: string | undefined): string | undefined => (isTimeZone(zone) ? zone : undefined);
+export const knownZone = (zone: string | undefined): string | undefined => (isTimeZone(zone) ? zone : undefined);
 
 const parseTime = (t: RawTime | undefined, fallbackZone?: string): { date: Date; allDay: boolean } | null => {
   if (t?.dateTime) {
@@ -466,7 +466,7 @@ export const occurrenceStart = (e: Pick<CalendarEvent, "start" | "originalStart"
   instant(e.originalStart, e.timeZone) ?? e.start;
 
 /** the same time in the event's time zone clock: the recurrence rule counts weekdays and dates by it */
-const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
+export const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
   const date = instant(time, zone);
   return date && time?.dateTime ? wallClock(date, zone) : date;
 };
@@ -487,7 +487,7 @@ const hasCount = (lines: string[]) => {
 };
 
 const seriesZone = (draft: EventDraft, master: Pick<RawEvent, "start">): string =>
-  master.start?.timeZone ?? draft.originalStart?.timeZone ?? draft.originalTimes?.zone ?? draftZone(draft);
+  knownZone(master.start?.timeZone) ?? knownZone(draft.originalStart?.timeZone) ?? draft.originalTimes?.zone ?? draftZone(draft);
 
 /** The occurrence comes after the series' first one by its place in the series, wherever it was moved, as
  *  planFollowing tells them: "This and following" from it starts a new series */
@@ -496,6 +496,20 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   const at = instant(draft.originalStart, zone);
   const first = instant(seriesStart ?? undefined, zone);
   return Boolean(at && first && at > first);
+};
+
+export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
+  const zone = seriesZone(d, {});
+  const start = recurrenceEdited(d) ? null : wallInstant(d.originalStart, zone);
+  return start
+    ? { ...parseRecurrence(d.recurrence, start, zone), start }
+    : { ...parseRecurrence(d.recurrence, draftStart(d), draftZone(d)), start: draftStart(d) };
+};
+
+export const draftRule = (d: EventDraft): ReturnType<typeof seriesRule> => {
+  const { rule, extra, start: from } = seriesRule(d);
+  const start = draftStart(d);
+  return { rule: rule && followStart(rule, from, start), extra, start };
 };
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
