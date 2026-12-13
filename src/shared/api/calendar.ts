@@ -466,10 +466,13 @@ export const occurrenceStart = (e: Pick<CalendarEvent, "start" | "originalStart"
   instant(e.originalStart, e.timeZone) ?? e.start;
 
 /** the same time in the event's time zone clock: the recurrence rule counts weekdays and dates by it */
-export const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
+const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
   const date = instant(time, zone);
   return date && time?.dateTime ? wallClock(date, zone) : date;
 };
+
+export const readableWallInstant = (time: EventTime | undefined, zone: string): Date | null =>
+  Number.isNaN(instant(time, zone)?.getTime()) ? null : wallInstant(time, zone);
 
 /** event start by its time zone clock (not an instant) */
 const draftStart = (d: EventDraft): Date =>
@@ -500,7 +503,7 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
 
 export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
   const zone = seriesZone(d, {});
-  const start = recurrenceEdited(d) ? null : wallInstant(d.originalStart, zone);
+  const start = recurrenceEdited(d) ? null : readableWallInstant(d.originalStart, zone);
   return start
     ? { ...parseRecurrence(d.recurrence, start, zone), start }
     : { ...parseRecurrence(d.recurrence, draftStart(d), draftZone(d)), start: draftStart(d) };

@@ -997,6 +997,19 @@ describe("details of the card and the form", () => {
     expect((screen.getAllByRole("combobox", { name: "Repeat" })[0] as HTMLSelectElement).selectedOptions[0].text).toMatch(/^Monthly, on the second (Wednesday|Thursday)$/);
   });
 
+  it("an event whose original date cannot be read opens in the card and in the form, and is saved alone", async () => {
+    const { saves } = await opened(
+      { recurring: true, recurringEventId: "master", timeZone: "Europe/Warsaw", originalStart: { dateTime: "2026-13-45T99:00:00Z" } },
+      { series: ["RRULE:FREQ=DAILY"] },
+    );
+    expect(screen.getByText("Daily")).toBeTruthy();
+    fireEvent.click(button("Edit"));
+    expect((screen.getAllByRole("combobox", { name: "Repeat" })[0] as HTMLSelectElement).selectedOptions[0].text).toBe("Daily");
+    fireEvent.click(button("Save"));
+    await act(async () => fireEvent.click(button("This event")));
+    expect(saves.mock.calls[0][0].scope).toBe("this");
+  });
+
   it("the card of an event made all day reads the rule by the zone of its series", async () => {
     await opened(
       {
