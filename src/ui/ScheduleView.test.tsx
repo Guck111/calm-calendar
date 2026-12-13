@@ -9,7 +9,7 @@ import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "../mode
 import type { CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
-import { ME, WORK, WORK_CAL, appScope, event, invited, renderIn, struckOut } from "./app-scope.test-utils";
+import { ME, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { Button } from "./Button";
 import { RateCard } from "./RateCard";
 import { ScheduleView } from "./ScheduleView";
@@ -195,13 +195,14 @@ describe("button", () => {
 describe("schedule edges", () => {
   it("a meeting I declined is struck out, other answers are not", async () => {
     const { container } = await show([
-      event({ key: "d", id: "d", title: "Declined", ...invited("declined") }),
+      event({ key: "d", id: "d", title: "Demo", ...invited("declined") }),
       event({ key: "m", id: "m", title: "Maybe", ...invited("tentative") }),
       event({ key: "u", id: "u", title: "Unanswered", ...invited() }),
       event({ key: "w", id: "w", title: "Open at work", ...invited("declined"), alsoIn: [{ calendarId: WORK_CAL, id: "w", own: true, attendance: "possible" }] }),
       event({ key: "o", id: "o", title: "Not a guest here", organizerSelf: false, alsoIn: [{ calendarId: WORK_CAL, id: "o", own: true, attendance: "declined" }] }),
     ]);
-    expect(struckOut(container)).toEqual(["Declined", "Not a guest here"]);
+    expect(struckOut(container)).toEqual(["Demo", "Not a guest here"]);
+    expect(heardDeclined(container)).toEqual(["d", "o"]);
   });
 
   it("an event ending right now counts as over", async () => {

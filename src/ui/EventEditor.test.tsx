@@ -7,7 +7,7 @@ import type { Calendar, CalendarEvent, EventDraft, EventTime } from "../shared/a
 import { setLang } from "../shared/i18n";
 import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "../shared/lib/date";
 import { fromZoned } from "../shared/lib/tz";
-import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, renderIn } from "./app-scope.test-utils";
+import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, invited, renderIn } from "./app-scope.test-utils";
 import { EventEditor } from "./EventEditor";
 
 const mocks = vi.hoisted(() => ({ openExternal: vi.fn(async (_href: string) => {}) }));
@@ -184,6 +184,25 @@ describe("event card", () => {
     cleanup();
     await opened({}, { accounts: [ME, WORK], events: [event(), call] });
     expect(screen.getByText(/^Overlaps with: Call/)).toBeTruthy();
+  });
+
+  describe("a meeting two of my accounts are invited to", () => {
+    const inWork = (attendance: "declined" | "possible") => ({ alsoIn: [{ calendarId: WORK_CAL, id: "w1", own: true as const, attendance }] });
+    const line = `Not declined in: ${WORK}`;
+
+    it("declined here, not in the other account: the card names that account", async () => {
+      await opened({ ...invited("declined"), ...inWork("possible") }, { accounts: [ME, WORK] });
+      expect(screen.getByText(line)).toBeTruthy();
+    });
+
+    it.each([
+      ["declined in both", invited("declined"), inWork("declined")],
+      ["accepted here", invited("accepted"), inWork("possible")],
+      ["declined, no other account", invited("declined"), {}],
+    ])("%s: no such line", async (_, answer, others) => {
+      await opened({ ...answer, ...others }, { accounts: [ME, WORK] });
+      expect(screen.queryByText(/Not declined/)).toBeNull();
+    });
   });
 
   it("an event in another time zone shows its own clock and zone", async () => {

@@ -12,7 +12,7 @@ const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
  * @param events events of all calendars in account order
  * @param writable calendars where the event can be edited: keep such a copy if there is one
  */
-export const sharedCopies = (events: CalendarEvent[], writable: Set<string>): Map<CalendarEvent, CalendarEvent[]> => {
+export const sharedCopies = (events: CalendarEvent[], writable: Set<string>, own = new Set<string>()): Map<CalendarEvent, CalendarEvent[]> => {
   const groups = new Map<string, CalendarEvent[]>();
   for (const e of events) {
     if (!e.iCalUID) continue;
@@ -22,7 +22,8 @@ export const sharedCopies = (events: CalendarEvent[], writable: Set<string>): Ma
   const kept = new Map<CalendarEvent, CalendarEvent[]>();
   for (const copies of groups.values()) {
     if (new Set(copies.map((c) => c.account)).size < 2) continue;
-    const main = copies.find((c) => writable.has(c.calendarId)) ?? copies[0];
+    const first = copies.find((c) => writable.has(c.calendarId)) ?? copies[0];
+    const main = copies.find((c) => c.account === first.account && own.has(c.calendarId)) ?? first;
     kept.set(main, copies.filter((c) => c.account !== main.account));
   }
   return kept;
@@ -36,7 +37,7 @@ export const markedInQuiet = (e: CalendarEvent, others: CalendarEvent[], writabl
 const copyOf =
   (writable: Set<string>, own: Set<string>) =>
   (copy: CalendarEvent): MeetingCopy => {
-    const { calendarId, id, recurringEventId, organizerSelf, attendees } = copy;
+    const { calendarId, id, recurringEventId, organizerSelf, attendees, free, travelMinutes } = copy;
     const attendance = own.has(calendarId) ? myAttendance(copy) : undefined;
     return {
       calendarId,
@@ -45,6 +46,8 @@ const copyOf =
       ...(writable.has(calendarId) ? {} : { readOnly: true }),
       ...(own.has(calendarId) ? { own: true } : {}),
       ...(attendance ? { attendance } : {}),
+      ...(free ? { free } : {}),
+      ...(travelMinutes ? { travelMinutes } : {}),
       ...(organizerSelf !== false && attendees?.some((a) => !a.self) ? { notifiesGuests: true } : {}),
     };
   };
@@ -52,13 +55,14 @@ const copyOf =
 /** The copies of other accounts are left out, the one that stays names them in alsoIn and shows their mark
  *  @param own the accounts' own calendars: a copy there is deleted together with the meeting */
 export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>, own = new Set<string>()): CalendarEvent[] => {
-  const kept = sharedCopies(events, writable);
-  if (!kept.size) return events;
+  const kept = sharedCopies(events, writable, own);
+  const mine = new Set(events.filter((e) => e.iCalUID && own.has(e.calendarId)).map(meetingKey));
+  if (!kept.size && !mine.size) return events;
   const hidden = new Set([...kept.values()].flat());
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];
     const others = kept.get(e);
-    if (!others) return [e];
+    if (!others) return [!own.has(e.calendarId) && mine.has(meetingKey(e)) ? { ...e, ownCopyOnScreen: true as const } : e];
     const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};
     const ownCopyHidden = !own.has(e.calendarId) && others.some((c) => own.has(c.calendarId));
     return [{ ...e, ...marked, ...(ownCopyHidden ? { ownCopyHidden } : {}), alsoIn: others.map(copyOf(writable, own)) }];

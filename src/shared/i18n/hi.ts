@@ -186,6 +186,8 @@ export const hi: Dict = {
     signInAgain: "फिर से साइन इन करें",
     confirmSignOut: "साइन आउट करें?",
     alsoIn: (list: string) => `इनमें भी: ${list}`,
+    notDeclinedIn: (list: string) => `इनमें अस्वीकार नहीं किया गया: ${list}`,
+    declined: "अस्वीकार किया गया",
     /** an event from another account at the same time */
     conflict: (list: string) => `इससे टकराता है: ${list}`,
   },

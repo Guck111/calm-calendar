@@ -208,6 +208,8 @@ export const ar: Dict = {
     signInAgain: "تسجيل الدخول مجددًا",
     confirmSignOut: "تسجيل الخروج؟",
     alsoIn: (list: string) => `موجود أيضًا في: ${list}`,
+    notDeclinedIn: (list: string) => `لم يُرفض في: ${list}`,
+    declined: "مرفوض",
     /** an event from another account at the same time */
     conflict: (list: string) => `يتعارض مع: ${list}`,
   },

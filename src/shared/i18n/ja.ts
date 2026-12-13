@@ -178,6 +178,8 @@ export const ja: Dict = {
     signInAgain: "再ログイン",
     confirmSignOut: "ログアウトしますか？",
     alsoIn: (list: string) => `次のアカウントにもあります: ${list}`,
+    notDeclinedIn: (list: string) => `次のアカウントでは辞退していません: ${list}`,
+    declined: "辞退済み",
     /** an event from another account at the same time */
     conflict: (list: string) => `時間が重複: ${list}`,
   },

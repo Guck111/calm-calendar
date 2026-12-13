@@ -3,22 +3,25 @@
 import { isDeclined, myAttendance, splitRef } from "../api/calendar";
 import type { CalendarEvent } from "../api/types";
 
+type BusyTime = Pick<CalendarEvent, "account" | "free" | "travelMinutes">;
+
+const busyCopies = (e: CalendarEvent): BusyTime[] => {
+  const others = (e.alsoIn ?? [])
+    .filter((c) => c.attendance === "possible")
+    .map(({ calendarId, free, travelMinutes }) => ({ account: splitRef(calendarId).account, free, travelMinutes }));
+  const going: BusyTime[] = !e.ownCopyHidden && myAttendance(e) === "possible" ? [e, ...others] : others;
+  return (going.length ? going : [e]).filter((c) => !c.free);
+};
+
 /** Start of busy time: including travel to the event */
 export const busyStart = (e: CalendarEvent): Date =>
-  e.travelMinutes ? new Date(e.start.getTime() - e.travelMinutes * 60_000) : e.start;
+  new Date(e.start.getTime() - Math.max(0, ...busyCopies(e).map((c) => c.travelMinutes ?? 0)) * 60_000);
 
 /** Events marked "free" and meetings we declined don't take time */
-export const takesTime = (e: CalendarEvent): boolean => !e.free && !isDeclined(e);
+export const takesTime = (e: CalendarEvent): boolean => !e.ownCopyOnScreen && !isDeclined(e) && busyCopies(e).length > 0;
 
 /** event key → events of other accounts it overlaps */
 export type Conflicts = Map<string, CalendarEvent[]>;
-
-/** A meeting I can go to only from another account than the one on screen belongs to that other account */
-const inAttendingAccount = (e: CalendarEvent): CalendarEvent => {
-  if (!e.ownCopyHidden && myAttendance(e) === "possible") return e;
-  const copy = e.alsoIn?.find((c) => c.attendance === "possible");
-  return copy ? { ...e, account: splitRef(copy.calendarId).account } : e;
-};
 
 /** The same meeting both accounts were invited to (shared iCalUID) is not an overlap */
 const clash = (a: CalendarEvent, b: CalendarEvent): boolean =>
@@ -27,7 +30,7 @@ const clash = (a: CalendarEvent, b: CalendarEvent): boolean =>
 export const findConflicts = (events: CalendarEvent[]): Conflicts => {
   const timed = events
     .filter((e) => !e.allDay && takesTime(e))
-    .map(inAttendingAccount)
+    .map((e) => ({ ...e, account: busyCopies(e)[0].account }))
     .sort((a, b) => busyStart(a).getTime() - busyStart(b).getTime());
   const out: Conflicts = new Map();
   const add = (key: string, other: CalendarEvent) => out.set(key, [...(out.get(key) ?? []), other]);

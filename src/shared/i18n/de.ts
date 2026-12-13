@@ -191,6 +191,8 @@ export const de: Dict = {
     signInAgain: "Erneut anmelden",
     confirmSignOut: "Wirklich abmelden?",
     alsoIn: (list: string) => `Auch in: ${list}`,
+    notDeclinedIn: (list: string) => `Nicht abgelehnt in: ${list}`,
+    declined: "Abgelehnt",
     /** an event from another account at the same time */
     conflict: (list: string) => `Überschneidet sich mit: ${list}`,
   },

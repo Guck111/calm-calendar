@@ -212,6 +212,8 @@ export const uk: Dict = {
     signInAgain: "Увійти знову",
     confirmSignOut: "Точно вийти?",
     alsoIn: (list: string) => `Також у: ${list}`,
+    notDeclinedIn: (list: string) => `Не відхилено в: ${list}`,
+    declined: "Відхилено",
     conflict: (list: string) => `Перетинається з: ${list}`,
   },
   access: {
