@@ -35,6 +35,7 @@ import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskCheck } from "./TaskCheck";
 import { inFieldPopup } from "./useFieldPopup";
 import { useHoldReload } from "./useHoldReload";
+import { useTextOverReload } from "./useTextOverReload";
 import { useTaskDrag } from "./useTaskDrag";
 import side from "./Sidebar.module.css";
 import s from "./TaskPanel.module.css";
@@ -249,8 +250,7 @@ const NewSubtask = ({ task }: { task: Task }) => {
 
 const NewTask = ({ list }: { list: TaskList }) => {
   const create = useUnit(taskCreated);
-  const [title, setTitle] = useState("");
-  useHoldReload(title !== "");
+  const [title, setTitle] = useTextOverReload(`task.${list.id}`);
   return (
     <label className={s.add}>
       <Plus size={12} />

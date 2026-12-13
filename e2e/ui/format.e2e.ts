@@ -269,6 +269,24 @@ for (const [key, value] of [["timeFormat", "12h"], ["weekStart", "sunday"], ["la
   });
 }
 
+test("lines typed for a new event and a new task do not hold a new format back and come over with it", async ({ page, t, context }) => {
+  await openApp(page);
+  const panel = page.locator("aside");
+  const [quick, task] = [panel.getByLabel(t.quick.label), panel.getByLabel(t.tasks.add).first()];
+  await panel.getByRole("tab", { name: t.tasks.title }).click();
+  await quick.fill("Dentist tomorrow");
+  await task.fill("Buy milk");
+  await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+  await expect(panel).toBeHidden();
+  const settings = await context.newPage();
+  await settings.goto("/?window=agenda");
+  await settings.evaluate(() => localStorage.setItem("calm.timeFormat", JSON.stringify("12h")));
+  await expect(page.getByText("9 am", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+  await expect(quick).toHaveValue("Dentist tomorrow");
+  await expect(task).toHaveValue("Buy milk");
+});
+
 for (const lang of ["es", "ja", "zh", "bn", "en"] as const) {
   test.describe(`a second time zone in ${lang} and 12 hours`, () => {
     test.use({ lang, storage: { timeFormat: "12h", secondZone: { enabled: true, zone: "Asia/Kolkata" } } });
