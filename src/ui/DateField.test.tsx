@@ -359,6 +359,7 @@ describe("typing in the date field", () => {
   it.each([
     ["erased to the end and typed anew", ["12/10/202", "12/10/20", "12/10/2", "12/10/", "12/10", "12/1", "12/", "12", "1", "", "1", "11", "11/", "11/1", "11/14"], "2026-11-14"],
     ["with only the year erased", ["12/10/202", "12/10/20", "12/10/2", "12/10/", "12/10"], "2026-12-10"],
+    ["with the year selected and deleted at once", ["12/14/20", "12/14"], "2026-12-14"],
   ])("a date %s keeps the year from before the typing", (_, texts, date) => {
     for (const optional of [false, true]) {
       const { field, changes } = show("2026-12-10", { optional });
