@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { oneCopyPerMeeting } from "../shared/api/load";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { buildAlerts, buildReminders, loadReminderEventsFx, remindedOnce, sendRemindersFx } from "./reminders";
+import { setFormat } from "../shared/i18n";
 
 const now = new Date(2026, 10, 4, 18, 0);
 const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
@@ -30,6 +31,16 @@ describe("reminders", () => {
     ]);
     expect(list[0]).toMatchObject({ title: "Урок", body: "Через 10 мин · 19:00–19:50" });
     expect(list[0].privateBody).not.toContain("Урок");
+  });
+
+  it("notifications and the reminder window show the time in the chosen format", () => {
+    setFormat({ timeFormat: "12h" });
+    const [r] = buildReminders([ev({})], calendars, now);
+    const [a] = buildAlerts([ev({})], [], now);
+    setFormat({ timeFormat: "system" });
+    const twelve = /7:00.PM–7:50.PM/;
+    for (const text of [r.body, r.privateBody, a.detail, a.privateDetail]) expect(text).toMatch(twelve);
+    expect(buildReminders([ev({})], calendars, now)[0].body).toContain("19:00–19:50");
   });
 
   it("a video meeting reminder has a link and a button label", () => {

@@ -7,7 +7,9 @@ import { $calendarsWithVisibility, $writableCalendars, calendarToggled } from ".
 import { createClicked, draftOpened } from "../model/editor";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
 import { $sidebar, $sidebarMode, sidebarClosed, sidebarModeChanged, type SidebarMode } from "../model/sidebar";
+import { openTaskRequested } from "../model/tasks";
 import { ConfirmButton } from "./ConfirmButton";
+import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskPanel } from "./TaskPanel";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { SignInActions } from "./SignInActions";
@@ -127,9 +129,10 @@ const SignOutButton = ({ email, onConfirm }: { email: string; onConfirm: () => v
 
 /** Calendars or tasks under the mini month: two icons, as in the macOS calendar */
 const ModeSwitch = () => {
-  const [mode, change, play] = useUnit([$sidebarMode, sidebarModeChanged, soundPlayed]);
+  const [mode, change, play, showOpenTask] = useUnit([$sidebarMode, sidebarModeChanged, soundPlayed, openTaskRequested]);
   const pick = (id: SidebarMode) => {
     if (id === mode) return;
+    if (!openTaskIsValid()) return showOpenTask();
     change(id);
     play("switch");
   };

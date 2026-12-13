@@ -326,26 +326,25 @@ export const Widget = () => {
           )}
 
           {offline && <div className={s.offline}>{offline}</div>}
-
-          {signedIn && (
-            <div className={s.quick}>
-              <QuickAdd
-                variant="widget"
-                calendars={writable}
-                onCreate={async (draft) => {
-                  await saveEvent(draft);
-                  track("event_created", { via: "quick_add" });
-                  refresh();
-                  broadcast("events-changed", { from: "widget" });
-                }}
-                onExpand={(draft) => {
-                  openMain(draft.startDate);
-                  broadcast("open-draft", draft);
-                }}
-              />
-            </div>
-          )}
         </>
+      )}
+      {signedIn && (
+        <div className={s.quick} hidden={compact}>
+          <QuickAdd
+            variant="widget"
+            calendars={writable}
+            onCreate={async (draft) => {
+              await saveEvent(draft);
+              track("event_created", { via: "quick_add" });
+              refresh();
+              broadcast("events-changed", { from: "widget" });
+            }}
+            onExpand={(draft) => {
+              openMain(draft.startDate);
+              broadcast("open-draft", draft);
+            }}
+          />
+        </div>
       )}
     </div>
   );

@@ -22,7 +22,7 @@ import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
 import { $tier } from "../model/license";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
-import { $sidebarMode, narrowChanged, sidebarToggled } from "../model/sidebar";
+import { $sidebarMode, narrowChanged, sidebarToggled, tasksPanelRequested } from "../model/sidebar";
 import { $lastSynced } from "../model/sync";
 import { soundPlayed } from "../model/ui-sound";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
@@ -756,5 +756,23 @@ describe("calendars or tasks", () => {
     await act(async () => void fireEvent.click(tab("Tasks")));
     await act(async () => void fireEvent.click(tab("Calendars")));
     expect(sounds.mock.calls).toEqual([["switch"], ["switch"]]);
+  });
+
+  it("the tasks stay while the open one has a wrong date", async () => {
+    await show();
+    await act(async () => void fireEvent.click(tab("Tasks")));
+    const editor = document.createElement("form");
+    editor.dataset.taskEditor = "";
+    editor.appendChild(document.createElement("input")).setCustomValidity("wrong");
+    document.body.append(editor);
+    const asked = vi.fn();
+    const off = tasksPanelRequested.watch(asked);
+    await act(async () => void fireEvent.click(tab("Calendars")));
+    off();
+    expect(selected()).toEqual(["false", "true"]);
+    expect(asked).toHaveBeenCalledTimes(1);
+    editor.remove();
+    await act(async () => void fireEvent.click(tab("Calendars")));
+    expect(selected()).toEqual(["true", "false"]);
   });
 });

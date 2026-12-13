@@ -86,6 +86,7 @@ export const be: Dict = {
     noWritableCalendar: "Няма календара, у які можна запісаць падзею",
     checkDateTime: "Праверце дату і час",
     endBeforeStart: "Канец падзеі раней за пачатак",
+    repeatEndsBeforeStart: "Паўтор заканчваецца раней, чым пачынаецца падзея",
     createFailed: "Не ўдалося стварыць падзею",
     titleRequired: "Дадайце назву",
     settingFailed: "Не ўдалося захаваць наладу",

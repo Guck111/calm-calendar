@@ -14,6 +14,10 @@
   padding-inline-end: 30px;
 }
 
+.wrap > .field[aria-invalid="true"]:not(:focus) {
+  color: var(--danger);
+}
+
 .trigger {
   position: absolute;
   inset-inline-end: 4px;

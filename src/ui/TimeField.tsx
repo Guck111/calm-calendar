@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../shared/i18n";
 import {
@@ -24,35 +24,48 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
   onChange: (value: string) => void;
   /** minutes the arrow keys and the list's minutes move by; Shift moves the time by an hour */
   step?: number;
+  onInvalidChange?: (invalid: boolean) => void;
 };
 
 /** A time field in the app's format, 12 or 24 hours as in the settings, which the browser's own field
  *  cannot follow. Like the browser's field it has a clock that opens a list of hours and minutes.
  *  What is typed stays as typed until the field is left; each time it reads as a time, the time goes to
- *  the form, as the browser's field does while its parts are typed. Typing that ends in something that is not
- *  a time brings back the time the field had when it took the focus */
-export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocus, onKeyDown, disabled, ...rest }: Props) => {
+ *  the form, as the browser's field does while its parts are typed. Any other text stays in the field, the form
+ *  keeps the time from before the typing and cannot be saved */
+export const TimeField = ({ value, onChange, step = 1, onInvalidChange, className, onBlur, onKeyDown, disabled, ...rest }: Props) => {
   const [typed, setTyped] = useState<string | null>(null);
-  /** the time when the field took the focus: typing that ends in something that is not a time brings it back */
+  /** the time from before the typing */
   const before = useRef(value);
   /** the last time given to the form: the props may not have caught up yet when the focus comes back from the list */
   const latest = useRef(value);
   latest.current = value;
+  const given = useRef(value);
   /** the value the list opened with, null while it is closed */
   const [openedWith, setOpenedWith] = useState<string | null>(null);
   const open = openedWith !== null;
   const wrap = useRef<HTMLSpanElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const invalid = typed !== null && parseTime(typed) === null;
+
+  useLayoutEffect(() => {
+    (input.current as HTMLInputElement).setCustomValidity(invalid ? t.errors.checkDateTime : "");
+    onInvalidChange?.(invalid);
+  }, [invalid]);
+
+  useEffect(() => {
+    if (value === given.current) return;
+    given.current = value;
+    setTyped(null);
+  }, [value]);
 
   const commit = (key: string) => {
     if (key === latest.current) return;
     latest.current = key;
+    given.current = key;
     onChange(key);
   };
 
   const show = () => {
-    // typing that is not a time ends here as it does when the field is left: the time from before comes back
-    if (typed !== null && parseTime(typed) === null) commit(before.current);
     setTyped(null);
     setOpenedWith(latest.current);
   };
@@ -60,12 +73,6 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
     if (e.defaultPrevented) return;
-    // Enter sends the form with the field still in focus: typing that is not a time ends here as on leaving it
-    if (e.key === "Enter" && typed !== null && parseTime(typed) === null) {
-      commit(before.current);
-      setTyped(null);
-      return;
-    }
     // Alt+↓ and F4 open the list, as in the browser's field
     if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") {
       e.preventDefault();
@@ -74,7 +81,8 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
     const current = (typed === null ? null : parseTime(typed)) ?? minutesOfKey(value) ?? 0;
-    const next = keyOfMinutes(stepTime(current, e.shiftKey ? 60 : step, e.key === "ArrowUp" ? 1 : -1));
+    const direction = e.key === "ArrowUp" ? 1 : -1;
+    const next = keyOfMinutes(e.shiftKey ? current + direction * 60 : stepTime(current, step, direction));
     setTyped(null);
     commit(next);
   };
@@ -100,20 +108,16 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
         disabled={disabled}
         className={cx(f.field, s.time, className)}
         value={typed ?? displayTime(value)}
+        aria-invalid={invalid || undefined}
         onChange={(e) => {
+          if (typed === null) before.current = latest.current;
           setTyped(e.target.value);
           const minutes = parseTime(e.target.value);
-          if (minutes !== null) commit(keyOfMinutes(minutes));
+          commit(minutes === null ? before.current : keyOfMinutes(minutes));
         }}
         onKeyDown={onKey}
-        onFocus={(e) => {
-          before.current = latest.current;
-          onFocus?.(e);
-        }}
         onBlur={(e) => {
-          // "1170" typed: 01:00, 11:00 and 01:17 went to the form on the way, the time from before comes back
-          if (typed !== null && parseTime(typed) === null) commit(before.current);
-          setTyped(null);
+          if (!invalid) setTyped(null);
           onBlur?.(e);
         }}
       />

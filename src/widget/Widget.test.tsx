@@ -732,6 +732,16 @@ describe("the compact view", () => {
   });
   const due = [task("Overdue", "2026-11-02"), task("Call the bank", "2026-11-11"), task("Tomorrow's", "2026-11-12")];
 
+  it("hides the line for a new event with what is typed there, and brings both back", async () => {
+    await show();
+    const line = screen.getByRole("textbox") as HTMLInputElement;
+    fireEvent.change(line, { target: { value: "Dentist tomorrow 5pm" } });
+    fireEvent.click(corner("Collapse"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(corner("Expand"));
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Dentist tomorrow 5pm");
+  });
+
   it("the corner button collapses the widget to the clock, the short date and the next meeting", async () => {
     await show({ status: withTasks, upcoming: [call], tasks: due });
     expect(corner("Collapse").title).toBe("Collapse");

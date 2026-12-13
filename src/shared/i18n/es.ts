@@ -63,6 +63,7 @@ export const es: Dict = {
     noWritableCalendar: "No hay ningún calendario donde se puedan añadir eventos",
     checkDateTime: "Revisa la fecha y la hora",
     endBeforeStart: "El evento termina antes de empezar",
+    repeatEndsBeforeStart: "La repetición termina antes de que empiece el evento",
     createFailed: "No se pudo crear el evento",
     titleRequired: "Añade un título",
     settingFailed: "No se pudo guardar el ajuste",

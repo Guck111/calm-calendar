@@ -312,6 +312,19 @@ describe("messages from other windows", () => {
     ]);
   });
 
+  it("a task asked for elsewhere does not open over a task with a wrong date: the panel comes on screen with that one", async () => {
+    const scope = await signedInApp();
+    const calls = watch(scope, { taskOpened, tasksPanelRequested });
+    show(scope);
+    const editor = document.createElement("form");
+    editor.dataset.taskEditor = "";
+    editor.appendChild(document.createElement("input")).setCustomValidity("wrong");
+    document.body.append(editor);
+    send("open-tasks", { key: "list\u0000task" });
+    expect(calls).toEqual([["tasksPanelRequested", undefined]]);
+    editor.remove();
+  });
+
   it("rereads the display settings changed in the settings window", async () => {
     show(await signedInApp());
     send("display-changed");

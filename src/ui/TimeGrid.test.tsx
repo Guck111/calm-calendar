@@ -7,8 +7,9 @@ import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "../mode
 import { soundPlayed } from "../model/ui-sound";
 import { $secondZoneSetting } from "../model/zones";
 import type { CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
-import { formatTime } from "../shared/lib/date";
+import { setFormat, setLang } from "../shared/i18n";
+import { formatHour, formatTime } from "../shared/lib/date";
+import { zoneHours } from "../shared/lib/tz";
 import { ME, SHARED, WORK, WORK_CAL, appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
 import { TimeGrid } from "./TimeGrid";
 
@@ -26,6 +27,10 @@ afterEach(() => {
   vi.restoreAllMocks();
   setLang("ru");
 });
+
+const wholeHours = new Date().getTimezoneOffset() % 60 === 0;
+const onTheHour = wholeHours ? "Asia/Tokyo" : "Asia/Kolkata";
+const offTheHour = wholeHours ? "Asia/Kolkata" : "UTC";
 
 const show = async ({
   events = [],
@@ -269,6 +274,47 @@ describe("dragging", () => {
     expect(moves).toHaveBeenCalledWith(expect.objectContaining({ start: at(17, 0, 12), end: at(17, 45, 12) }));
     expect(block("Dentist").className).not.toContain("dragged");
     expect(start).toEqual(at(16));
+  });
+
+  it("hours with minutes and AM or PM have a wider column, and a drag counts the days without it", async () => {
+    const { container, moves } = await show({ events: [event()], secondZone: offTheHour });
+    const body = container.querySelector<HTMLElement>("[class*=body]") as HTMLElement;
+    expect(body.style.gridTemplateColumns).toBe("88px 56px repeat(7, minmax(0px, 1fr))");
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 445, 960);
+    pointer("pointerup", 445, 960);
+    expect(moves).toHaveBeenCalledWith(expect.objectContaining({ start: at(16, 0, 12) }));
+  });
+
+  it("a second zone shows the hours of today, or of the first day in a week without it", async () => {
+    const zone = "America/New_York";
+    const labels = (container: HTMLElement) => [...container.querySelectorAll("[class*=secondHours] [class*=hour]")].map((h) => h.textContent).slice(1);
+    const hoursOf = (day: Date) => zoneHours(day, zone).map(({ hour, minute }) => (minute ? formatTime(new Date(2000, 0, 1, hour, minute)) : formatHour(hour))).slice(1);
+    const { scope, container } = await show({ secondZone: zone });
+    await allSettled($today, { scope, params: new Date(2026, 10, 4) });
+    await allSettled(dateSelected, { scope, params: new Date(2026, 10, 4) });
+    expect(labels(container)).toEqual(hoursOf(new Date(2026, 10, 4)));
+    await allSettled($today, { scope, params: new Date(2026, 10, 11) });
+    expect(labels(container)).toEqual(hoursOf(new Date(2026, 10, 1)));
+  });
+
+  it("the column is wide on a day when the second zone leaves the half hour", async () => {
+    const zone = "Australia/Lord_Howe";
+    const { scope, container } = await show({ secondZone: zone, view: "day" });
+    for (const day of [2, 3, 4]) {
+      const date = new Date(2026, 9, day);
+      await allSettled(dateSelected, { scope, params: date });
+      const offTheHour = zoneHours(date, zone).some(({ minute }) => minute);
+      const body = container.querySelector<HTMLElement>("[class*=body]") as HTMLElement;
+      expect(body.style.gridTemplateColumns).toBe(`${offTheHour ? 88 : 56}px 56px repeat(1, minmax(0px, 1fr))`);
+    }
+  });
+
+  it("in 24 hours a second zone off the hour keeps the usual column", async () => {
+    setFormat({ timeFormat: "24h" });
+    const { container } = await show({ secondZone: offTheHour });
+    setFormat({ timeFormat: "system" });
+    expect((container.querySelector("[class*=body]") as HTMLElement).style.gridTemplateColumns).toBe("56px 56px repeat(7, minmax(0px, 1fr))");
   });
 
   it("in right-to-left the days go the other way", async () => {
@@ -706,14 +752,14 @@ describe("grid details", () => {
 
   it("the layout has one hours column, or two with a second zone", async () => {
     const holiday = event({ key: "h", id: "h", title: "Holiday", allDay: true, start: new Date(2026, 10, 11), end: new Date(2026, 10, 12) });
-    const { container } = await show({ secondZone: "Asia/Tokyo", events: [holiday] });
+    const { container } = await show({ secondZone: onTheHour, events: [holiday] });
     const body = container.querySelector<HTMLElement>("[class*=body]") as HTMLElement;
-    expect(body.style.gridTemplateColumns).toBe("repeat(2, 56px) repeat(7, minmax(0px, 1fr))");
+    expect(body.style.gridTemplateColumns).toBe("56px 56px repeat(7, minmax(0px, 1fr))");
     expect(container.querySelector<HTMLElement>("[class*=allDayLabel]")?.style.gridColumn).toBe("span 2");
     expect(cls(container.firstElementChild)).not.toContain("single");
     cleanup();
     const one = await show();
-    expect((one.container.querySelector("[class*=body]") as HTMLElement).style.gridTemplateColumns).toBe("repeat(1, 56px) repeat(7, minmax(0px, 1fr))");
+    expect((one.container.querySelector("[class*=body]") as HTMLElement).style.gridTemplateColumns).toBe("56px repeat(7, minmax(0px, 1fr))");
   });
 
   it("a second zone with a half-hour offset labels its hours with minutes, midnight row empty", async () => {
@@ -945,13 +991,16 @@ describe("tiles, the dimmed past and the lamp", () => {
   });
 
   it("in the day view the bright part is the whole line; with a second zone the time stays by the system hours", async () => {
-    const day = await show({ view: "day", secondZone: "Asia/Tokyo" });
+    const day = await show({ view: "day", secondZone: onTheHour });
     const lamp = day.container.querySelector<HTMLElement>("[class*=lamp]") as HTMLElement;
     expect([lamp.style.getPropertyValue("--today-from"), lamp.style.getPropertyValue("--today-to")]).toEqual(["0%", "100%"]);
     expect(lamp.style.insetInlineStart).toBe("112px");
     const badges = day.container.querySelectorAll("[class*=nowBadge]");
     expect(badges).toHaveLength(1);
     expect(badges[0].parentElement?.className).not.toContain("secondHours");
+    cleanup();
+    const wide = await show({ view: "day", secondZone: offTheHour });
+    expect(wide.container.querySelector<HTMLElement>("[class*=lamp]")?.style.insetInlineStart).toBe("144px");
   });
 
   it("a week without today has no now line and no time in the hours column", async () => {
