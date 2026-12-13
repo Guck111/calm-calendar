@@ -19,7 +19,7 @@ import {
   withResponse,
   type RawEvent,
 } from "./calendar";
-import type { AppError, CalendarEvent, EventDraft, Scope } from "./types";
+import type { AppError, CalendarEvent, EventDraft, MeetingCopy, Scope } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
@@ -734,6 +734,18 @@ describe("invitations", () => {
     await expect(respondToEvent(invite([GUEST]), "accepted")).rejects.toEqual({ kind: "other", message: "not invited" });
     expect(googleRequest).not.toHaveBeenCalled();
     expect(withResponse(invite(), "accepted").attendees).toBeUndefined();
+  });
+
+  it.each([
+    ["declined", "declined"],
+    ["accepted", "possible"],
+    ["tentative", "possible"],
+  ] as const)("%s in a calendar open to two accounts is the answer of its other copy, not of other calendars, events and colleagues", (status, attendance) => {
+    const copy = (googleId: string, id: string, over: Partial<MeetingCopy> = {}): MeetingCopy =>
+      ({ calendarId: calendarRef("work@x", googleId), id, own: true, attendance: "possible", ...over });
+    const event = { ...invite([{ email: ME, self: true }]), calendarId: calendarRef(ME, "work@x") };
+    const others = [copy("other@x", "e", { attendance: "declined" }), copy("work@x", "e2", { attendance: "declined" }), copy("work@x", "e", { own: undefined, attendance: undefined })];
+    expect(withResponse({ ...event, alsoIn: [copy("work@x", "e"), ...others] }, status).alsoIn).toEqual([copy("work@x", "e", { attendance }), ...others]);
   });
 });
 

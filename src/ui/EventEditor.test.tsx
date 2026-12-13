@@ -214,6 +214,48 @@ describe("event card", () => {
       await opened({ ...answer, ...others }, { accounts: [ME, WORK] });
       expect(screen.queryByText(/Not declined/)).toBeNull();
     });
+
+    describe("the card shows a colleague's copy", () => {
+      const anotherColleagues = { calendarId: "third@example.com\u0000kate", id: "t1" };
+      const colleagues = (attendance: "declined" | "possible", answer: Partial<CalendarEvent>) =>
+        opened({ ...answer, alsoIn: [...inWork(attendance).alsoIn, anotherColleagues], ownCopyHidden: true }, { accounts: [ME, WORK] });
+
+      it.each([
+        ["going", invited("accepted")],
+        ["the organizer", {}],
+      ])("declined in my account, the colleague is %s: the card names my account", async (_, answer) => {
+        await colleagues("declined", answer);
+        expect(screen.getByText("Declined").nextElementSibling?.textContent).toBe(WORK);
+      });
+
+      it.each([
+        ["I have not declined", "possible", invited("accepted")],
+        ["the card already says No", "declined", invited("declined")],
+      ] as const)("%s: no such line", async (_, attendance, answer) => {
+        await colleagues(attendance, answer);
+        expect(screen.queryByText("Declined")).toBeNull();
+      });
+    });
+
+    it("No on the same calendar open to both accounts: the card does not call the account not declined", async () => {
+      const [here, there] = [ME, WORK].map((account) => `${account}\u0000${WORK}`);
+      const alsoIn = [{ calendarId: there, id: "e1", own: true as const, attendance: "possible" as const }];
+      await opened(
+        { ...invited("accepted"), calendarId: here, alsoIn, ownCopyHidden: true },
+        { accounts: [ME, WORK], calendars: [calendar(here), calendar(there)] },
+      );
+      fireEvent.click(button("No"));
+      await waitFor(() => expect(button("No").getAttribute("aria-pressed")).toBe("true"));
+      expect(screen.queryByText(/Not declined/)).toBeNull();
+    });
+
+    it("an account with two copies of the meeting is named once", async () => {
+      const copies = ["primary", "team"].map((id) => ({ calendarId: `${WORK}\u0000${id}`, id, own: true as const, attendance: "possible" as const }));
+      const calendars = [...CALENDARS, calendar(`${WORK}\u0000team`)];
+      await opened({ ...invited("declined"), alsoIn: copies }, { accounts: [ME, WORK], calendars });
+      expect(screen.getByText(`Also in: ${WORK}`)).toBeTruthy();
+      expect(screen.getByText(line)).toBeTruthy();
+    });
   });
 
   it("an event in another time zone shows its own clock and zone", async () => {
