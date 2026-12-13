@@ -4,20 +4,19 @@
   z-index: 10;
   display: grid;
   place-items: center;
-  padding: 24px;
+  --window-margin: 24px;
+  padding: var(--window-margin);
   background: var(--backdrop-bg);
   backdrop-filter: var(--backdrop-blur);
   animation: fade 0.12s ease-out;
 }
 
-/* the card and the form: a sheet lit by the event's color --c (a strip on top, its light spilling in, the accent).
-   The size must be the same in the middle of the window and next to the event: useBeside places the card by it,
-   and a size that depends on the place sends the card back and forth. 48px is the padding of the backdrop */
+/* the card and the form: a sheet lit by the event's color --c (a strip on top, its light spilling in, the accent) */
 .dialog {
   position: relative;
   isolation: isolate;
-  width: min(480px, calc(100vw - 48px));
-  max-height: calc(100vh - 48px);
+  width: min(480px, calc(100vw - 2 * var(--window-margin)));
+  max-height: calc(100vh - 2 * var(--window-margin));
   overflow-x: hidden;
   overflow-y: auto;
   display: flex;
@@ -583,15 +582,24 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  --row-gap: 6px;
+  gap: var(--row-gap);
 }
 
-/* about eight guests at once, five in the lowest window. The last one is cut in the middle at any height of the window,
-   to show that the list goes on; 6px is the gap of the rows */
 .details .guests {
+  --row: calc(1lh + var(--row-gap));
   flex: 1;
-  max-height: calc(round(down, min(210px, 28vh), 1lh + 6px) + 0.5lh);
   overflow-y: auto;
+}
+
+.details .guests:has(> :nth-child(10)) {
+  max-height: calc(8.5 * var(--row));
+}
+
+@media (max-height: 680px) {
+  .details .guests:has(> :nth-child(7)) {
+    max-height: calc(5.5 * var(--row));
+  }
 }
 
 .guest {

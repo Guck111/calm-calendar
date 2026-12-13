@@ -50,6 +50,31 @@ const changeDentist = async (page: Page, refresh: string, change: Record<string,
   await expect(eventBlock(page, String(change.summary))).toBeVisible();
 };
 
+const invitationToCall = (guests: number) => ({
+  summary: `Call of ${guests}`,
+  organizer: { email: "boss@example.com" },
+  hangoutLink: "https://meet.google.com/abc-defg-hij",
+  attendees: [{ email: "me@example.com", self: true, responseStatus: "needsAction" }, ...guestList(guests - 1)],
+});
+
+const guestsOnScreen = (guests: Locator) =>
+  guests.evaluate((list) => {
+    const end = list.getBoundingClientRect().bottom;
+    const rows = [...list.children].map((row) => row.getBoundingClientRect());
+    const onScreen = rows.filter((row) => row.top < end);
+    const last = onScreen.at(-1)!;
+    return { shownOfLast: (end - last.top) / last.height, count: onScreen.length, below: rows.length - onScreen.length };
+  });
+
+const expectButtonsInView = (page: Page, edit: string) =>
+  expect
+    .poll(() =>
+      dialog(page)
+        .getByRole("button", { name: edit })
+        .evaluate((button) => button.closest("[role=dialog]")!.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom),
+    )
+    .toBeGreaterThanOrEqual(0);
+
 /** every place and size the open card takes over half a second, frame by frame, without the opening animation */
 const placesOverTime = (page: Page) =>
   dialog(page).evaluate(async (card: HTMLElement) => {
@@ -136,27 +161,12 @@ for (const height of [540, 800, 1100]) {
   test(`an invitation to a call with 200 guests in a window ${height} px high: the card stands still, its buttons in view`, async ({ page, t }) => {
     await page.setViewportSize({ width: 1280, height });
     await openApp(page);
-    await changeDentist(page, t.toolbar.refresh, {
-      summary: "All hands",
-      organizer: { email: "boss@example.com" },
-      hangoutLink: "https://meet.google.com/abc-defg-hij",
-      attendees: [{ email: "me@example.com", self: true, responseStatus: "needsAction" }, ...guestList(200)],
-    });
-    await openCard(page, "All hands");
+    const call = invitationToCall(200);
+    await changeDentist(page, t.toolbar.refresh, call);
+    await openCard(page, call.summary);
     expect(await placesOverTime(page)).toHaveLength(1);
-    const card = await boxOf(dialog(page));
-    expectInsideWindow(page, card);
-    expect(bottom(await boxOf(dialog(page).getByRole("button", { name: t.editor.edit })))).toBeLessThanOrEqual(bottom(card));
-    const shownOfLastRow = await dialog(page)
-      .getByRole("list", { name: t.editor.guests })
-      .evaluate((list) => {
-        const end = list.getBoundingClientRect().bottom;
-        const rows = [...list.children].map((row) => row.getBoundingClientRect());
-        const last = rows.filter((row) => row.top < end).at(-1)!;
-        return (end - last.top) / last.height;
-      });
-    expect(shownOfLastRow, "a row cut in the middle says that the list goes on").toBeGreaterThan(0.3);
-    expect(shownOfLastRow).toBeLessThan(0.7);
+    expectInsideWindow(page, await boxOf(dialog(page)));
+    await expectButtonsInView(page, t.editor.edit);
   });
 }
 
@@ -188,6 +198,58 @@ test("a long guest list scrolls inside the card, also from the keyboard", async 
   await expect(guests).toBeFocused();
   await page.keyboard.press("End");
   await expect(last).toBeInViewport();
+});
+
+test("a guest is cut in the middle only when more guests follow", async ({ page, t }) => {
+  test.setTimeout(60_000);
+  await openApp(page);
+  const guests = dialog(page).getByRole("list", { name: t.editor.guests });
+  for (let count = 5; count <= 13; count++) {
+    const call = invitationToCall(count);
+    await changeDentist(page, t.toolbar.refresh, call);
+    await openCard(page, call.summary);
+    for (const height of [540, 680, 681, 800, 1100]) {
+      await page.setViewportSize({ width: 1440, height });
+      const { shownOfLast, below } = await guestsOnScreen(guests);
+      const where = `${count} guests, window ${height} px high`;
+      if (below > 0) {
+        expect(shownOfLast, where).toBeGreaterThan(0.3);
+        expect(shownOfLast, where).toBeLessThan(0.7);
+      } else {
+        expect(shownOfLast, where).toBeCloseTo(1, 1);
+      }
+      expect(await dialog(page).evaluate((card) => card.scrollHeight - card.clientHeight), `${where}: the card itself does not scroll`).toBe(0);
+      await expectButtonsInView(page, t.editor.edit);
+    }
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("a low window shows fewer guests, so the buttons of a meeting with a description stay in view", async ({ page, t }) => {
+  await openApp(page);
+  const call = { ...invitationToCall(200), description: "Agenda in the doc" };
+  await changeDentist(page, t.toolbar.refresh, call);
+  await openCard(page, call.summary);
+  const guests = dialog(page).getByRole("list", { name: t.editor.guests });
+  for (const [height, count] of [
+    [680, 6],
+    [681, 9],
+  ]) {
+    await page.setViewportSize({ width: 1440, height });
+    expect((await guestsOnScreen(guests)).count, `window ${height} px high`).toBe(count);
+    expect(await dialog(page).evaluate((card) => card.scrollHeight - card.clientHeight), `window ${height} px high`).toBe(0);
+    await expectButtonsInView(page, t.editor.edit);
+  }
+});
+
+test("a long guest list is as wide as the card's details: the scrollbar stands away from the names", async ({ page, t }) => {
+  await openApp(page);
+  const call = invitationToCall(200);
+  await changeDentist(page, t.toolbar.refresh, call);
+  await openCard(page, call.summary);
+  const list = await boxOf(dialog(page).getByRole("list", { name: t.editor.guests }));
+  const details = await boxOf(dialog(page).locator("dl"));
+  expect(right(list)).toBeCloseTo(right(details), 0);
 });
 
 test("a short guest list is shown whole and is not a stop for Tab", async ({ page, t }) => {
