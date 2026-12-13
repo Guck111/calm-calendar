@@ -460,6 +460,38 @@ describe("the card and the form", () => {
     expect(errors.mock.calls.flat()).not.toContain(t.errors.repeatEndsBeforeStart);
   });
 
+  it("the last event of a series that ends exactly with it can be moved to a later hour with the events after it", async () => {
+    const saves = vi.fn(async () => undefined);
+    const last = { ...occurrence, originalStart: { dateTime: occurrence.start.toISOString() } };
+    const rule = [`RRULE:FREQ=DAILY;UNTIL=${occurrence.start.toISOString().replace(/[-:]|\.\d+/g, "")}`];
+    const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, async () => ({ recurrence: rule, start: null })]]) });
+    await allSettled(eventOpened, { scope, params: last });
+    await allSettled(draftChanged, { scope, params: { startTime: "22:30" } });
+    await allSettled(saveClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "following" });
+    expect(scope.getState($editorError)).toBeNull();
+    expect(saves).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["to the end of the day", "20261104T225959Z"],
+    ["exactly with it", "20261104T060000Z"],
+  ])("the last event of a series that ends %s can get another time zone with the events after it", async (_, until) => {
+    const saves = vi.fn(async () => undefined);
+    const start = new Date("2026-11-04T06:00:00Z");
+    const last = ev({
+      key: "o", id: "s_1", recurringEventId: "s", recurring: true, start, end: new Date("2026-11-04T07:00:00Z"),
+      timeZone: "Europe/Berlin", originalStart: { dateTime: start.toISOString(), timeZone: "Europe/Berlin" },
+    });
+    const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, async () => ({ recurrence: [`RRULE:FREQ=DAILY;UNTIL=${until}`], start: null })]]) });
+    await allSettled(eventOpened, { scope, params: last });
+    await allSettled(draftChanged, { scope, params: { timeZone: "America/Los_Angeles" } });
+    await allSettled(saveClicked, { scope });
+    await allSettled(scopeChosen, { scope, params: "following" });
+    expect(scope.getState($editorError)).toBeNull();
+    expect(saves).toHaveBeenCalledTimes(1);
+  });
+
   it("a choice of this event alone while another answer is on the way says nothing about the end of the series", async () => {
     const rule = ["RRULE:FREQ=DAILY;UNTIL=20261130T225959Z"];
     const scope = fork({ handlers: handlers([[loadSeriesFx, async () => ({ recurrence: rule, start: null })], [rsvpFx, () => new Promise(() => {})]]) });

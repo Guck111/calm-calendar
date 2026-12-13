@@ -68,16 +68,15 @@ export const useFieldPopup = (anchor: HTMLElement, onClose: (refocus: boolean) =
       if (e.type === "focusin") closeRef.current(false);
       else shut();
     };
-    const resized = shut;
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", outside, true);
     document.addEventListener("scroll", outside, true);
-    window.addEventListener("resize", resized);
+    window.addEventListener("resize", shut);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("focusin", outside, true);
       document.removeEventListener("scroll", outside, true);
-      window.removeEventListener("resize", resized);
+      window.removeEventListener("resize", shut);
     };
   }, [anchor]);
 

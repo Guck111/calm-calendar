@@ -82,7 +82,7 @@ const endsBefore = (line: string, split: Date, allDay: boolean): boolean => {
     : until.endsWith("Z") && until < utcStamp(split);
 };
 
-const parseRule = (line: string, start: Date, zone?: string): Rule | null => {
+const parseRule = (line: string, start: Date, zone: string | undefined, untilClock: Date): Rule | null => {
   const parts = new Map<string, string>();
   for (const part of line.slice(6).split(";")) {
     const [k, v] = part.split("=");
@@ -107,7 +107,7 @@ const parseRule = (line: string, start: Date, zone?: string): Rule | null => {
     end = { kind: "count", count: n };
   }
   if (until) {
-    const date = parseUntil(until, start, zone);
+    const date = parseUntil(until, untilClock, zone);
     if (!date) return null;
     end = { kind: "until", date };
   }
@@ -143,12 +143,12 @@ const parseRule = (line: string, start: Date, zone?: string): Rule | null => {
 };
 
 /** start — event start by its clock (see wallClock), zone — event time zone */
-export const parseRecurrence = (lines: string[], start: Date, zone?: string): Recurrence => {
+export const parseRecurrence = (lines: string[], start: Date, zone?: string, untilClock = start): Recurrence => {
   const rules = lines.filter(isRRule);
   const extra = lines.filter((l) => !isRRule(l));
   // EXRULE is deprecated, but if it shows up, the rule isn't ours
   if (rules.length !== 1 || extra.some((l) => /^EXRULE:/i.test(l))) return { rule: null, extra };
-  return { rule: parseRule(rules[0], start, zone), extra };
+  return { rule: parseRule(rules[0], start, zone, untilClock), extra };
 };
 
 const dayOrder = (d: Weekday) => (WEEKDAYS.indexOf(d) + 6) % 7;

@@ -7,6 +7,7 @@ import {
   deleteOccurrence,
   deletedCopies,
   draftInstant,
+  draftRule,
   draftZone,
   laterOccurrence,
   loadSeries,
@@ -308,7 +309,7 @@ const skippedTime = (d: EventDraft, bound: "start" | "end"): boolean => {
 };
 
 const seriesEndsBeforeStart = (d: EventDraft): boolean => {
-  const { rule } = parseRecurrence(d.recurrence, draftStart(d), draftZone(d));
+  const { rule } = draftRule(d);
   return rule?.end.kind === "until" && rule.end.date < d.startDate;
 };
 

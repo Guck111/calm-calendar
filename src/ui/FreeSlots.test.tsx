@@ -180,6 +180,28 @@ describe("free time", () => {
     expect(remembered()).toMatchObject({ from: 1140, to: 1200 });
   });
 
+  it.each([
+    ["the start past the end, then a later end", [[0, "19:00"], [1, "21:00"]], "7:00 PM 9:00 PM", [1140, 1260]],
+    ["the end before the start, then an earlier start", [[1, "08:00"], [0, "07:00"]], "7:00 AM 8:00 AM", [420, 480]],
+    ["a wrong start, then an end", [[0, "25:00"], [1, "17:00"]], "25:00 5:00 PM", null],
+    ["a wrong end, then a start", [[1, "25:00"], [0, "10:00"]], "10:00 AM 25:00", null],
+    ["a wrong start, then an end, then a right start", [[0, "x"], [1, "17:00"], [0, "10:00"]], "10:00 AM 5:00 PM", [600, 1020]],
+  ] as [string, [number, string][], string, [number, number] | null][])("%s: the list and what is remembered follow the hours on screen", async (_, typed, onScreen, remembered) => {
+    await show();
+    open();
+    for (const [index, text] of typed) {
+      const field = hourFields()[index];
+      act(() => field.focus());
+      fireEvent.input(field, { target: { value: text } });
+      act(() => field.blur());
+    }
+    expect(hourFields().map((el) => el.value.replace(/\s/g, " ")).join(" ")).toBe(onScreen);
+    expect(screen.queryByText("Check the date and time") === null).toBe(remembered !== null);
+    if (!remembered) return;
+    expect(JSON.parse(localStorage.getItem("calm.freeSlots") ?? "{}")).toMatchObject({ from: remembered[0], to: remembered[1] });
+    expect(lines().at(-1)).toContain(range(new Date(2026, 10, 13, 0, remembered[0]), new Date(2026, 10, 13, 0, remembered[1])));
+  });
+
   it("hours chosen in the list on the way to a wrong one are not remembered either", async () => {
     await show();
     open();

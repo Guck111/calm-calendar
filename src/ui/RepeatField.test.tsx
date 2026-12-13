@@ -146,6 +146,13 @@ describe("custom repeat", () => {
     expect((document.querySelector("input[data-date-field]") as HTMLInputElement).value).toBe("02/04/2027");
   });
 
+  it("a series that ends exactly with its last event shows that day, also when the event is moved to a later hour", () => {
+    const at = new Date(2026, 10, 4, 10);
+    const exact = at.toISOString().replace(/[-:]|\.\d+/g, "");
+    show(draft([`RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;UNTIL=${exact}`], { startTime: "15:00", recurringEventId: "s", originalStart: { dateTime: at.toISOString() } }));
+    expect((document.querySelector("input[data-date-field]") as HTMLInputElement).value).toBe("11/04/2026");
+  });
+
   it("the custom option names the rule while it's open", () => {
     const { select } = custom();
     expect(select.value).toBe("custom");
