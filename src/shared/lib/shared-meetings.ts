@@ -1,5 +1,6 @@
 // One meeting both accounts were invited to: copies in different accounts share an iCalUID.
 // Show it once; the remaining copy has the other calendars in alsoIn.
+import { myAttendance } from "../api/calendar";
 import type { CalendarEvent, MeetingCopy } from "../api/types";
 
 /** series occurrences share an iCalUID, so they are also told apart by start */
@@ -34,14 +35,19 @@ export const markedInQuiet = (e: CalendarEvent, others: CalendarEvent[], writabl
 
 const copyOf =
   (writable: Set<string>, own: Set<string>) =>
-  ({ calendarId, id, recurringEventId, organizerSelf, attendees }: CalendarEvent): MeetingCopy => ({
-    calendarId,
-    id,
-    ...(recurringEventId ? { recurringEventId } : {}),
-    ...(writable.has(calendarId) ? {} : { readOnly: true }),
-    ...(own.has(calendarId) ? { own: true } : {}),
-    ...(organizerSelf !== false && attendees?.some((a) => !a.self) ? { notifiesGuests: true } : {}),
-  });
+  (copy: CalendarEvent): MeetingCopy => {
+    const { calendarId, id, recurringEventId, organizerSelf, attendees } = copy;
+    const attendance = own.has(calendarId) ? myAttendance(copy) : undefined;
+    return {
+      calendarId,
+      id,
+      ...(recurringEventId ? { recurringEventId } : {}),
+      ...(writable.has(calendarId) ? {} : { readOnly: true }),
+      ...(own.has(calendarId) ? { own: true } : {}),
+      ...(attendance ? { attendance } : {}),
+      ...(organizerSelf !== false && attendees?.some((a) => !a.self) ? { notifiesGuests: true } : {}),
+    };
+  };
 
 /** The copies of other accounts are left out, the one that stays names them in alsoIn and shows their mark
  *  @param own the accounts' own calendars: a copy there is deleted together with the meeting */
@@ -54,6 +60,7 @@ export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<strin
     const others = kept.get(e);
     if (!others) return [e];
     const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};
-    return [{ ...e, ...marked, alsoIn: others.map(copyOf(writable, own)) }];
+    const ownCopyHidden = !own.has(e.calendarId) && others.some((c) => own.has(c.calendarId));
+    return [{ ...e, ...marked, ...(ownCopyHidden ? { ownCopyHidden } : {}), alsoIn: others.map(copyOf(writable, own)) }];
   });
 };

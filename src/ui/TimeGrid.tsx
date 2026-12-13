@@ -34,6 +34,7 @@ import { zoneHours, zoneLabel, zoneShort } from "../shared/lib/tz";
 import { $secondZone } from "../model/zones";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
+import { EventTitle } from "./EventTitle";
 import { Bell, Repeat, Warning } from "./icons";
 import { useReducedMotion, useSprings, type Offset } from "./useSprings";
 import s from "./TimeGrid.module.css";
@@ -294,7 +295,7 @@ export const TimeGrid = () => {
                       <Bell size={11} />
                     </span>
                   )}
-                  {e.title}
+                  <EventTitle event={e} />
                 </button>
               ))}
               {taskRows[i].map((task) => (
@@ -451,7 +452,7 @@ export const TimeGrid = () => {
                             <Bell size={11} />
                           </span>
                         )}
-                        {event.title}
+                        <EventTitle event={event} />
                       </span>
                       <span className={s.eventTime}>
                         {short && event.start >= day

@@ -25,6 +25,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **A reminder that pops up while the screen is locked fits its window**: it no longer keeps an empty band at the bottom, and its buttons answer the first click once you are back.
+- **A meeting you declined is struck through** in Day, Week, Month and Schedule, so you can tell it from the ones you are going to. It used to look like any other event. A meeting two of your accounts are invited to is struck through only once you declined it in both.
 
 ## 0.19.2 — 2026-12-09
 
