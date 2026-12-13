@@ -6,7 +6,6 @@ import { $authError, $status, calendarAccessClosed, saveClientFx, signInFx } fro
 import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "../model/stats-notice";
 import type { AuthStatus } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
-import { requestReload } from "../shared/lib/reload";
 import { renderIn } from "./app-scope.test-utils";
 import { AuthScreen } from "./AuthScreen";
 
@@ -272,23 +271,6 @@ describe("sign-in", () => {
 });
 
 describe("OAuth client form", () => {
-  it("what is typed there delays the reload of the window", async () => {
-    const reload = vi.fn();
-    vi.stubGlobal("location", { ...window.location, reload });
-    for (const typedIn of [clientId, () => secret() as HTMLInputElement]) {
-      reload.mockReset();
-      await show({ source: "none" });
-      requestReload();
-      expect(reload).toHaveBeenCalledTimes(1);
-      fireEvent.change(typedIn(), { target: { value: "abc" } });
-      requestReload();
-      expect(reload).toHaveBeenCalledTimes(1);
-      cleanup();
-      expect(reload).toHaveBeenCalledTimes(2);
-    }
-    vi.unstubAllGlobals();
-  });
-
   it("without a client it asks for one: the ID line has the focus, Save waits for text", async () => {
     await show({ source: "none" });
     expect(screen.getByRole("heading", { name: "Connect to Google" })).toBeTruthy();

@@ -23,7 +23,6 @@ import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
 import { setLang } from "../shared/i18n";
 import { formatShortDate } from "../shared/lib/date";
-import { requestReload } from "../shared/lib/reload";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskPanel, dueText } from "./TaskPanel";
 
@@ -346,37 +345,6 @@ describe("editing a task", () => {
     expect(date.value).toBe("11/31/2026");
     await click(button("No date"));
     expect([date.value, date.checkValidity()]).toEqual(["", true]);
-  });
-
-  it("a changed task delays the reload of the window, an untouched one does not", async () => {
-    const { title } = await open();
-    const reload = vi.fn();
-    vi.stubGlobal("location", { ...window.location, reload });
-    requestReload();
-    expect(reload).toHaveBeenCalledTimes(1);
-    type(title, "Call the bank today");
-    requestReload();
-    expect(reload).toHaveBeenCalledTimes(1);
-    type(title, "Call the bank");
-    expect(reload).toHaveBeenCalledTimes(2);
-    vi.unstubAllGlobals();
-  });
-
-  it.each(["notes", "date"] as const)("changed %s delay the reload too, also of a task that had none", async (part) => {
-    const reload = vi.fn();
-    vi.stubGlobal("location", { ...window.location, reload });
-    const shown = await show({ tasks: [task("plain", { title: "Plain task" })] });
-    await click(button("Plain task"));
-    requestReload();
-    expect(reload).toHaveBeenCalledTimes(1);
-    const field = screen.getByLabelText(part === "notes" ? "Notes" : "Date");
-    type(field, part === "notes" ? "Card number" : "11/13/2026");
-    requestReload();
-    expect(reload).toHaveBeenCalledTimes(1);
-    await act(async () => void shown.scope);
-    cleanup();
-    expect(reload).toHaveBeenCalledTimes(2);
-    vi.unstubAllGlobals();
   });
 
   it("Delete asks once more; Esc takes the question back without closing the task", async () => {

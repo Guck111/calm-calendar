@@ -241,73 +241,30 @@ test.describe("a low window", () => {
   });
 });
 
-test("a format chosen in another window waits for the form that is being filled in", async ({ page, t, context }) => {
+test("a format chosen in this window or in another one reloads the window at once, also with an open form", async ({ page, t, context }) => {
+  const loads: string[] = [];
   await openApp(page);
-  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
-  const form = dialog(page);
-  const title = form.getByPlaceholder(t.editor.titlePlaceholder);
-  await title.fill("Not saved yet");
-  const settings = await context.newPage();
-  await settings.goto("/?window=agenda");
-  await settings.evaluate(() => localStorage.setItem("calm.timeFormat", JSON.stringify("12h")));
-  await page.waitForTimeout(500);
-  await expect(title).toHaveValue("Not saved yet");
-  await form.getByRole("button", { name: t.common.close }).click();
-  await expect(page.getByText("9 am", { exact: true }).first()).toBeVisible();
-});
-
-for (const [key, value] of [["timeFormat", "12h"], ["weekStart", "sunday"], ["lang", "de"]]) {
-  test(`a wrong date alone, in an event or a task, is not lost when another window changes ${key}`, async ({ page, t, context }) => {
-    const loads: string[] = [];
-    const settings = await context.newPage();
-    const choose = async (chosen: string) => {
-      await settings.evaluate(([k, v]) => localStorage.setItem(`calm.${k}`, JSON.stringify(v)), [key, chosen]);
-      await page.waitForTimeout(500);
-    };
-    await openApp(page);
-    await settings.goto("/?window=agenda");
-    page.on("load", () => loads.push(key));
-    const panel = page.locator("aside");
-    await panel.getByRole("tab", { name: t.tasks.title }).click();
-    await panel.getByRole("button", { name: "Book flights to Lisbon" }).click();
-    const due = panel.getByRole("textbox", { name: t.tasks.due, exact: true });
-    await due.press("End");
-    await due.pressSequentially("x");
-    await choose(value);
-    await expect(due).toHaveValue("12/11/2026x");
-    await due.press("Escape");
-    await expect.poll(() => loads.length).toBe(1);
-    await choose("system");
-    await expect.poll(() => loads.length).toBe(2);
-
-    await panel.getByRole("button", { name: t.sidebar.create }).click();
-    const date = dialog(page).getByLabel(t.editor.startDate);
-    await date.press("End");
-    await date.pressSequentially("x");
-    await choose(value);
-    await expect(date).toHaveValue("11/11/2026x");
-    expect(loads).toHaveLength(2);
-    await dialog(page).getByRole("button", { name: t.common.close }).click();
-    await expect.poll(() => loads.length).toBe(3);
-  });
-}
-
-test("lines typed for a new event and a new task do not hold a new format back and come over with it", async ({ page, t, context }) => {
-  await openApp(page);
+  page.on("load", () => loads.push(page.url()));
   const panel = page.locator("aside");
-  const [quick, task] = [panel.getByLabel(t.quick.label), panel.getByLabel(t.tasks.add).first()];
   await panel.getByRole("tab", { name: t.tasks.title }).click();
-  await quick.fill("Dentist tomorrow");
-  await task.fill("Buy milk");
-  await page.getByRole("button", { name: t.toolbar.sidebar }).click();
-  await expect(panel).toBeHidden();
-  const settings = await context.newPage();
-  await settings.goto("/?window=agenda");
-  await settings.evaluate(() => localStorage.setItem("calm.timeFormat", JSON.stringify("12h")));
+  await panel.getByRole("button", { name: "Book flights to Lisbon" }).click();
+  const due = panel.getByRole("textbox", { name: t.tasks.due, exact: true });
+  await due.fill("31/11/2026");
+  const settings = await openSettings(page, t, "groupCalendar");
+  await expect(due).toHaveValue("31/11/2026");
+  await settings.getByLabel(t.settings.timeFormat).selectOption("12h");
+  await expect.poll(() => loads.length).toBe(1);
+  await expect(due).toHaveCount(0);
   await expect(page.getByText("9 am", { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: t.toolbar.sidebar }).click();
-  await expect(quick).toHaveValue("Dentist tomorrow");
-  await expect(task).toHaveValue("Buy milk");
+
+  await panel.getByRole("button", { name: t.sidebar.create }).click();
+  await dialog(page).getByPlaceholder(t.editor.titlePlaceholder).fill("Not saved yet");
+  const other = await context.newPage();
+  await other.goto("/?window=agenda");
+  await other.evaluate(() => localStorage.setItem("calm.timeFormat", JSON.stringify("24h")));
+  await expect.poll(() => loads.length).toBe(2);
+  await expect(page.getByText("09:00", { exact: true }).first()).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
 });
 
 for (const lang of ["es", "ja", "zh", "bn", "en"] as const) {

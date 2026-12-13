@@ -22,7 +22,6 @@ import {
   rsvpClicked,
   editClicked,
   editorClosed,
-  formTyped,
   scopeCancelled,
   remindInQuietChange,
   sameSeries,
@@ -723,9 +722,8 @@ const EventForm = () => {
     $onlyThisOccurrence,
     $sharedOccurrence,
   ]);
-  const [change, typed, close, save, cancel, remove] = useUnit([
+  const [change, close, save, cancel, remove] = useUnit([
     draftChanged,
-    formTyped,
     editorClosed,
     // asks about the guests' access to uploaded files first, then saves
     saveRequested,
@@ -759,7 +757,7 @@ const EventForm = () => {
   };
 
   return (
-    <form className={s.form} onSubmit={onSubmit} onInput={() => typed()}>
+    <form className={s.form} onSubmit={onSubmit}>
       <div className={s.head}>
         <input
           className={s.title}
