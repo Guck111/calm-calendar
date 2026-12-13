@@ -61,7 +61,8 @@ export const DateField = ({ value, onChange, min, onRevert, optional, className,
     const key = parseDate(text, before.current ? fromDateKey(before.current) : today());
     return key && allowed(key) ? key : null;
   };
-  const invalid = typed !== null && read(typed) === null;
+  const readable = typed === null ? null : read(typed);
+  const invalid = typed !== null && readable === null;
 
   useLayoutEffect(() => {
     (input.current as HTMLInputElement).setCustomValidity(invalid ? t.errors.checkDateTime : "");
@@ -79,6 +80,12 @@ export const DateField = ({ value, onChange, min, onRevert, optional, className,
     given.current = key;
     onChange(key);
   };
+
+  useLayoutEffect(() => {
+    if (readable === null || readable === given.current) return;
+    commit(readable);
+    setTyped(null);
+  }, [readable]);
 
   const show = () => {
     revert.current = onRevert;
@@ -178,7 +185,7 @@ type CalendarProps = {
 
 /** The calendar under the field: a month that starts the week on the chosen day, as the mini month does.
  *  A click on a day chooses it and closes; the arrows choose at once, Page Up and Page Down go a month,
- *  Enter or Tab close, Esc closes with the date it opened with. "Today" chooses today */
+ *  Enter chooses the focused day and closes, Tab closes, Esc closes with the date it opened with. "Today" chooses today */
 const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarProps) => {
   const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
   const now = today();
@@ -226,7 +233,10 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
       End: () => choose(addDays(startOfWeek(focusDay), 6)),
       PageDown: () => choose(addMonths(focusDay, 1)),
       PageUp: () => choose(addMonths(focusDay, -1)),
-      Enter: () => onClose(true),
+      Enter: () => {
+        choose(focusDay);
+        onClose(true);
+      },
       Escape: () => {
         onRevert();
         onClose(true);

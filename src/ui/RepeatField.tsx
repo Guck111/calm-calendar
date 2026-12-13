@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { t } from "../shared/i18n";
-import { draftZone } from "../shared/api/calendar";
+import { draftRule, draftZone } from "../shared/api/calendar";
 import type { EventDraft } from "../shared/api/types";
 import { addMonths, toDateKey } from "../shared/lib/date";
 import {
@@ -10,7 +10,6 @@ import {
   describeRule,
   monthlyNth,
   orderedWeekdays,
-  parseRecurrence,
   presetOf,
   presetRule,
   weekdayLabel,
@@ -171,7 +170,7 @@ export const RepeatField = ({ draft, loading, locked = false, note, onChange }: 
   if (Number.isNaN(start.getTime())) return null;
 
   const zone = draftZone(draft);
-  const { rule, extra } = parseRecurrence(draft.recurrence, start, zone);
+  const { rule, extra } = draftRule(draft);
   const repeating = draft.recurrence.length > 0;
   const preset = rule ? presetOf(rule, start) : null;
   const value = loading ? "loading" : !repeating ? "none" : !rule ? "special" : customOpen || !preset ? "custom" : preset;

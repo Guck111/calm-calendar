@@ -25,7 +25,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore } from "../lib/rrule";
+import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore, type Recurrence } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -466,7 +466,7 @@ export const occurrenceStart = (e: Pick<CalendarEvent, "start" | "originalStart"
   instant(e.originalStart, e.timeZone) ?? e.start;
 
 /** the same time in the event's time zone clock: the recurrence rule counts weekdays and dates by it */
-const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
+export const wallInstant = (time: EventTime | undefined, zone: string): Date | null => {
   const date = instant(time, zone);
   return date && time?.dateTime ? wallClock(date, zone) : date;
 };
@@ -496,6 +496,13 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   const at = instant(draft.originalStart, zone);
   const first = instant(seriesStart ?? undefined, zone);
   return Boolean(at && first && at > first);
+};
+
+export const draftRule = (d: EventDraft): Recurrence => {
+  const ofSeries = !recurrenceEdited(d) && d.originalStart !== undefined;
+  const zone = ofSeries ? seriesZone(d, {}) : draftZone(d);
+  const untilClock = ofSeries ? wallInstant(d.originalStart, zone) : null;
+  return parseRecurrence(d.recurrence, draftStart(d), zone, untilClock ?? undefined);
 };
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start

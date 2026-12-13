@@ -951,6 +951,19 @@ describe("details of the card and the form", () => {
     expect(button("This event")).toBeTruthy();
   });
 
+  it.each([
+    ["America/Los_Angeles", new Date("2026-11-12T17:00:00Z")],
+    [undefined, new Date(2026, 10, 12, 9)],
+  ])("the card of the last event, moved to a later hour, names the day of a series that ends exactly with it: %s", async (timeZone, start) => {
+    const until = start.toISOString().replace(/[-:]|\.\d+/g, "");
+    const later = (hours: number) => new Date(start.getTime() + hours * 3_600_000);
+    await opened(
+      { recurring: true, recurringEventId: "master", timeZone, start: later(1), end: later(2), originalStart: { dateTime: start.toISOString() } },
+      { series: [`RRULE:FREQ=DAILY;UNTIL=${until}`] },
+    );
+    expect(screen.getByText(/until November 12, 2026/)).toBeTruthy();
+  });
+
   it("while the series rule loads, the repeat list waits", async () => {
     const pending = new Promise<never>(() => {});
     const scope = await appScope({ handlers: [[loadSeriesFx, () => pending]] });

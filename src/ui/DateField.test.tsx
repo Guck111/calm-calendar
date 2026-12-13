@@ -388,6 +388,40 @@ describe("typing in the date field", () => {
     expect([field.value, field.checkValidity()]).toEqual(["12/11/2026", true]);
   });
 
+  it("a date that was before the earliest one goes to the form once the earliest one moves before it", () => {
+    const changes = vi.fn();
+    const date = (value: string, min: string) => <DateField aria-label="Start date" value={value} min={min} onChange={changes} />;
+    const { rerender } = render(date("2026-12-20", "2026-12-10"));
+    const field = screen.getByRole("textbox", { name: "Start date" }) as HTMLInputElement;
+    type(field, "12/5");
+    expect(changes).not.toHaveBeenCalled();
+    rerender(date("2026-12-20", "2026-12-06"));
+    expect([field.value, field.checkValidity()]).toEqual(["12/5", false]);
+    rerender(date("2026-12-20", "2026-12-05"));
+    expect(changes.mock.calls).toEqual([["2026-12-05"]]);
+    rerender(date("2026-12-05", "2026-12-05"));
+    expect([field.value, field.checkValidity()]).toEqual(["12/05/2026", true]);
+  });
+
+  it.each([
+    ["an empty field: today", "", [], "2026-12-10"],
+    ["after the next month is shown", "2026-12-22", ["Next month"], "2027-01-22"],
+  ])("Enter in the calendar chooses the day under the cursor: %s", (_, start, buttons, chosen) => {
+    const { field, changes } = show(start, { optional: true });
+    open(field);
+    for (const name of buttons) fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Enter" });
+    expect(changes.mock.calls).toEqual([[chosen]]);
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("Enter in the calendar of a date before the earliest one chooses the earliest", () => {
+    const { field, changes } = show("2026-12-01", { min: "2026-12-10" });
+    fireEvent.keyDown(open(field), { key: "Enter" });
+    expect(changes.mock.calls).toEqual([["2026-12-10"]]);
+  });
+
   it("opening the calendar ends typing that is not a date", () => {
     const { field } = show();
     type(field, "x");
