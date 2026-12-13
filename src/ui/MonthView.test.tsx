@@ -202,6 +202,13 @@ describe("month view", () => {
     expect(heardDeclined(view.container)).toEqual(["t18-0", "off"]);
   });
 
+  it("a declined event over several days is heard as declined on every day of its bar", async () => {
+    const { view } = await show([
+      event({ key: "trip", id: "trip", title: "Trip", allDay: true, start: new Date(2026, 10, 17), end: new Date(2026, 10, 19), ...invited("declined") }),
+    ]);
+    expect(within(view.container).getAllByRole("button", { name: "Declined Trip" })).toHaveLength(2);
+  });
+
   it("up to four events fit; with more, three and 'N more' that opens the day", async () => {
     const { scope } = await show([...[0, 1, 2, 3].map((i) => timed(18, i)), ...[0, 1, 2, 3, 4].map((i) => timed(19, i))]);
     expect(within(dayCell(18)).getAllByRole("button", { name: /Meeting/ })).toHaveLength(4);
