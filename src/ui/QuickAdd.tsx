@@ -3,6 +3,7 @@ import { t } from "../shared/i18n";
 import type { EventDraft } from "../shared/api/types";
 import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "../shared/lib/quick";
 import { cx } from "./Button";
+import { useHoldReload } from "./useHoldReload";
 import s from "./QuickAdd.module.css";
 
 type Props = {
@@ -20,6 +21,7 @@ export type QuickAddHandle = { focus: () => void };
 
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
   const [text, setText] = useState("");
+  useHoldReload(text !== "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);

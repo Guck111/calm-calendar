@@ -233,6 +233,42 @@ test("a format chosen in another window waits for the form that is being filled 
   await expect(page.getByText("9 am", { exact: true }).first()).toBeVisible();
 });
 
+for (const [key, value] of [["timeFormat", "12h"], ["weekStart", "sunday"], ["lang", "de"]]) {
+  test(`a wrong date alone, in an event or a task, is not lost when another window changes ${key}`, async ({ page, t, context }) => {
+    const loads: string[] = [];
+    const settings = await context.newPage();
+    const choose = async (chosen: string) => {
+      await settings.evaluate(([k, v]) => localStorage.setItem(`calm.${k}`, JSON.stringify(v)), [key, chosen]);
+      await page.waitForTimeout(500);
+    };
+    await openApp(page);
+    await settings.goto("/?window=agenda");
+    page.on("load", () => loads.push(key));
+    const panel = page.locator("aside");
+    await panel.getByRole("tab", { name: t.tasks.title }).click();
+    await panel.getByRole("button", { name: "Book flights to Lisbon" }).click();
+    const due = panel.getByRole("textbox", { name: t.tasks.due, exact: true });
+    await due.press("End");
+    await due.pressSequentially("x");
+    await choose(value);
+    await expect(due).toHaveValue("12/11/2026x");
+    await due.press("Escape");
+    await expect.poll(() => loads.length).toBe(1);
+    await choose("system");
+    await expect.poll(() => loads.length).toBe(2);
+
+    await panel.getByRole("button", { name: t.sidebar.create }).click();
+    const date = dialog(page).getByLabel(t.editor.startDate);
+    await date.press("End");
+    await date.pressSequentially("x");
+    await choose(value);
+    await expect(date).toHaveValue("11/11/2026x");
+    expect(loads).toHaveLength(2);
+    await dialog(page).getByRole("button", { name: t.common.close }).click();
+    await expect.poll(() => loads.length).toBe(3);
+  });
+}
+
 for (const lang of ["es", "ja", "zh", "bn", "en"] as const) {
   test.describe(`a second time zone in ${lang} and 12 hours`, () => {
     test.use({ lang, storage: { timeFormat: "12h", secondZone: { enabled: true, zone: "Asia/Kolkata" } } });

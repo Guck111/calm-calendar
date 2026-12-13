@@ -20,11 +20,13 @@ import { setUsageStats } from "../shared/telemetry";
 import { Button } from "./Button";
 import { MissingCalendarAccess } from "./MissingCalendarAccess";
 import { SignInActions } from "./SignInActions";
+import { useHoldReload } from "./useHoldReload";
 import s from "./AuthScreen.module.css";
 
 const ClientForm = () => {
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
+  useHoldReload(clientId !== "" || clientSecret !== "");
   const [status, saving, error, submit, cancel] = useUnit([
     $status,
     saveClientFx.pending,
