@@ -12,6 +12,7 @@ import { $gridTasks } from "../model/tasks";
 import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
+import { EventTitle } from "./EventTitle";
 import { Bell, Repeat, Video, Warning } from "./icons";
 import { isJoinable, shortPlace } from "../shared/lib/meeting";
 import { openExternal } from "../shared/api/open";
@@ -82,7 +83,7 @@ export const ScheduleView = () => {
                           <Bell size={11} />
                         </span>
                       )}
-                      {e.title}
+                      <EventTitle event={e} />
                     </span>
                     {e.location && (
                       <span className={s.location} title={e.location}>

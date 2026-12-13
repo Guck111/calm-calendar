@@ -31,6 +31,8 @@ export type Calendar = {
 /** event time in Google: date for all-day events, dateTime for the rest */
 export type EventTime = { date?: string; dateTime?: string; timeZone?: string };
 
+export type Attendance = "declined" | "possible";
+
 /** the same meeting in a calendar of another account: its own event there, its series for a series occurrence,
  *  whether that calendar can only be read, whether the account owns it (its invitation or its own meeting, so deleting
  *  the meeting deletes this copy too) and whether deleting it emails guests (the account organizes it, with guests) */
@@ -40,6 +42,7 @@ export type MeetingCopy = {
   recurringEventId?: string;
   readOnly?: true;
   own?: true;
+  attendance?: Attendance;
   notifiesGuests?: true;
 };
 
@@ -55,6 +58,7 @@ export type CalendarEvent = {
   iCalUID?: string;
   /** the same meeting (shared iCalUID) in calendars of other accounts: it's one on screen, here are the other copies */
   alsoIn?: MeetingCopy[];
+  ownCopyHidden?: true;
   /** marked "free" in Google: such an event overlaps nothing */
   free?: boolean;
   title: string;

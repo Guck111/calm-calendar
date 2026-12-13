@@ -46,7 +46,7 @@ describe("events of several calendars", () => {
   it("mark the copy in a calendar its account owns", async () => {
     events.mockImplementation(async (id) => [ev(`${id} copy`, id, id === "shown" ? "a@x" : "b@x", { iCalUID: "meeting" })]);
     const loaded = await loadEvents([cal("shown", "a@x"), cal("own", "b@x", { owned: true })], range);
-    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "own", id: "own copy", own: true }]);
+    expect(loaded.events[0].alsoIn).toEqual([{ calendarId: "own", id: "own copy", own: true, attendance: "possible" }]);
   });
 
   it("leave out the copy of a calendar that did not answer: deleting the meeting does not reach it", async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../api/types";
+import { isDeclined } from "../api/calendar";
+import type { Attendee, CalendarEvent } from "../api/types";
 import { t } from "../i18n";
 import { parseDriveLink } from "./attachments";
 import { placeBeside } from "./beside";
@@ -56,6 +57,81 @@ describe("one meeting in several accounts", () => {
       { id: "solo", own: true, notifiesGuests: undefined },
       { id: "kate", own: undefined, notifiesGuests: undefined },
     ]);
+  });
+
+  describe("a meeting one account declined", () => {
+    type Answer = Attendee["responseStatus"];
+    const primary = (account: string) => `${account}\u0000primary`;
+    const asked = (account: string, responseStatus: Answer, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
+      ...ev(account, account, "primary", at(4, 9), "x"),
+      organizerSelf: false,
+      attendees: [{ email: "boss@x" }, { email: account, self: true, responseStatus }],
+      ...over,
+    });
+
+    const outside: Partial<CalendarEvent> = { attendees: [{ email: "boss@x" }] };
+    it.each<[string, Answer, Partial<CalendarEvent>, boolean]>([
+      ["accepted", "accepted", {}, false],
+      ["maybe", "tentative", {}, false],
+      ["no answer yet", "needsAction", {}, false],
+      ["organizes it", "accepted", { organizerSelf: true }, false],
+      ["not among the guests", undefined, outside, true],
+      ["declined too", "declined", {}, true],
+    ])("the other account: %s; the same whichever copy is on screen", (_, answer, over, declined) => {
+      const me = asked("me", "declined");
+      const work = asked("work", answer, over);
+      const both = new Set([primary("me"), primary("work")]);
+      const shown = [[me, work], [work, me]].map((copies) => mergeSharedMeetings(copies, both, both));
+      expect(shown.map((events) => events.map((e) => [e.key, isDeclined(e)]))).toEqual([[["me", declined]], [["work", declined]]]);
+    });
+
+    it.each<[Answer, Answer, boolean]>([
+      ["declined", "accepted", true],
+      ["accepted", "declined", false],
+      ["needsAction", "declined", false],
+      ["declined", "declined", true],
+    ])("my answer %s, %s in someone else's calendar I can edit: mine decides whichever copy is on screen", (mine, theirs, declined) => {
+      const me = asked("me", mine);
+      const kate = asked("kate", theirs);
+      const both = new Set([primary("me"), primary("kate")]);
+      const shown = [[me, kate], [kate, me]].map((copies) => mergeSharedMeetings(copies, both, new Set([primary("me")])));
+      expect(shown.map((events) => events.map((e) => [e.key, isDeclined(e)]))).toEqual([[["me", declined]], [["kate", declined]]]);
+    });
+
+    it("none of my accounts is among the guests: not declined, also next to someone else's copy that is", () => {
+      const me = asked("me", undefined, outside);
+      const work = asked("work", undefined, outside);
+      const kate = asked("kate", "declined");
+      const all = new Set([primary("me"), primary("work"), primary("kate")]);
+      const mine = new Set([primary("me"), primary("work")]);
+      const shown = [[me, work], [work, me], [me, kate], [kate, me]].map((copies) => mergeSharedMeetings(copies, all, mine).map(isDeclined));
+      expect(shown).toEqual([[false], [false], [false], [false]]);
+    });
+
+    it.each<[Answer, boolean]>([
+      ["declined", true],
+      ["needsAction", false],
+      ["accepted", false],
+    ])("three accounts, one outside the guests, one declined, one %s: declined is %s in any order", (answer, declined) => {
+      const me = asked("me", undefined, outside);
+      const work = asked("work", "declined");
+      const team = asked("team", answer);
+      const all = new Set([primary("me"), primary("work"), primary("team")]);
+      const orders = [[me, work, team], [work, team, me], [team, me, work]];
+      expect(orders.map((copies) => mergeSharedMeetings(copies, all, all).map(isDeclined))).toEqual([[declined], [declined], [declined]]);
+    });
+
+    it("someone else's copy on screen doesn't count, though another hidden copy is not mine either", () => {
+      const copies = [asked("kate", "accepted"), asked("me", "declined"), asked("ann", "accepted")];
+      const all = new Set([primary("kate"), primary("me"), primary("ann")]);
+      expect(mergeSharedMeetings(copies, all, new Set([primary("me")])).map((e) => [e.key, isDeclined(e)])).toEqual([["kate", true]]);
+    });
+
+    it("no copy in a calendar of mine: the one on screen decides", () => {
+      const copies = [asked("kate", "declined"), asked("ann", "accepted")];
+      const isShownDeclined = (events: CalendarEvent[]) => mergeSharedMeetings(events, new Set()).map(isDeclined);
+      expect([isShownDeclined(copies), isShownDeclined([...copies].reverse())]).toEqual([[true], [false]]);
+    });
   });
 
   it("one marked copy among several marks the copy that stays", () => {

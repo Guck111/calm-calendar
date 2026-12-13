@@ -28,6 +28,7 @@ import { $taskDrop } from "../model/task-drag";
 import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
+import { EventTitle } from "./EventTitle";
 import s from "./MonthView.module.css";
 
 export const MonthView = () => {
@@ -79,7 +80,11 @@ export const MonthView = () => {
     >
       {!bar && <span className={s.dot} />}
       {!bar && <span className={s.time}>{formatTime(event.start)}</span>}
-      {(!bar || bar.first) && <span className={s.label}>{event.title}</span>}
+      {(!bar || bar.first) && (
+        <span className={s.label}>
+          <EventTitle event={event} />
+        </span>
+      )}
     </button>
   );
 
