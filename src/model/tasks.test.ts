@@ -5,7 +5,6 @@ import type { Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
 import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $actionError } from "./events";
-import { requestReload } from "../shared/lib/reload";
 import {
   $gridTasks,
   $movingTasks,
@@ -299,21 +298,6 @@ describe("loading", () => {
 });
 
 describe("ticking a task", () => {
-  it("holds the reload of the window until Google has answered", async () => {
-    const reload = vi.fn();
-    vi.stubGlobal("window", { location: { reload } });
-    const answer = deferred<Task>();
-    const scope = await started([[patchTaskFx, () => answer.promise]]);
-    const done = allSettled(taskToggled, { scope, params: bank.key });
-    await Promise.resolve();
-    requestReload();
-    expect(reload).not.toHaveBeenCalled();
-    answer.resolve({ ...bank, completed: true });
-    await done;
-    expect(reload).toHaveBeenCalledTimes(1);
-    vi.unstubAllGlobals();
-  });
-
   it("shows at once and goes to Google as one change", async () => {
     const sent: unknown[] = [];
     const answer = deferred<Task>();

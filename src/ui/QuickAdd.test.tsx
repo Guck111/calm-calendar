@@ -77,6 +77,7 @@ describe("quick add", () => {
 
   it("an empty line shows no preview and Enter does nothing", () => {
     const { input, onCreate } = show();
+    expect(input.value).toBe("");
     type(input, "   ");
     expect(preview()).toBeNull();
     fireEvent.keyDown(input, { key: "Enter" });

@@ -38,7 +38,6 @@ import {
 } from "../shared/lib/date";
 import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rrule";
 import { broadcast } from "../shared/api/bus";
-import { reloadHolder } from "../shared/lib/reload";
 import { sessionLost } from "./auth";
 import { $writableCalendars } from "./calendars";
 import { actionFailed, actionStarted, eventShifted, reloadRequested } from "./events";
@@ -383,12 +382,6 @@ export const $draft = createStore<EventDraft | null>(null)
   )
   .reset([editorClosed, saved, deleteRequested]);
 
-const $unsaved = createStore(false)
-  .on([draftChanged, draftOpened], () => true)
-  .reset([eventOpened, slotClicked, createClicked, editClicked, editCancelled, editorClosed, saved, deleteRequested]);
-const holdReloadFx = createEffect(reloadHolder());
-sample({ clock: combine($unsaved, saveFx.pending, (unsaved, saving) => unsaved || saving), target: holdReloadFx });
-
 /** The card or form is open. Components that only need this subscribe to it, not to the whole draft:
  *  every typed letter changes the draft */
 export const $editorOpen = $draft.map(Boolean);
@@ -406,7 +399,6 @@ const duplicated = sample({
   fn: ({ opened, writable }) => duplicateDraft(opened as CalendarEvent, writable.map((c) => c.id)),
 });
 $draft.on(duplicated, (_, d) => d);
-$unsaved.on(duplicated, () => true);
 $editorSession.on(duplicated, (n) => n + 1);
 
 sample({
