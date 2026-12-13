@@ -182,6 +182,7 @@ describe("ticking and adding", () => {
   it("Enter adds a task to its list and empties the field", async () => {
     const { sent } = await show();
     const field = within(list("Home")).getByRole("textbox", { name: "New task" }) as HTMLInputElement;
+    expect(field.value).toBe("");
     fireEvent.change(field, { target: { value: "Water the plants" } });
     fireEvent.keyDown(field, { key: "a" });
     expect(field.value).toBe("Water the plants");
