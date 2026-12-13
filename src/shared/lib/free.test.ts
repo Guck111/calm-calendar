@@ -113,6 +113,10 @@ describe("free time gaps", () => {
       }
     });
 
+    it("a colleague's meeting marked free leaves its time free", () => {
+      expect(merged(copy("me", undefined, { calendarId: "me\u0000kate@x.com", attendees: undefined, free: true }))).toEqual(["9:0-18:0"]);
+    });
+
     it("a colleague's calendar with a meeting I am not invited to keeps its time, also next to other events without a shared id", () => {
       const kate = copy("me", "accepted", { calendarId: "me\u0000kate@x.com" });
       expect(merged(kate)).toEqual(["9:0-10:0", "11:0-18:0"]);

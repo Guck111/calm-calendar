@@ -287,8 +287,7 @@ export const TimeGrid = () => {
                   const width = `calc(${100 / count}% - 3px)`;
                   // travel to the event: a hatched stripe above it, within this day
                   const travel = travelOf(event);
-                  const travelStart = travel && !isAllDayLike(event) ? Math.max(0, startMin - travel) : startMin;
-                  const travelText = travel ? t.editor.travelLine(travelSpan(travel)) : "";
+                  const travelStart = Math.max(0, startMin - travel);
                   return [
                     travelStart < startMin && (
                       <div
@@ -301,7 +300,7 @@ export const TimeGrid = () => {
                           insetInlineStart: left,
                           width,
                         }}
-                        title={travelText}
+                        title={t.editor.travelLine(travelSpan(travel))}
                       >
                         {startMin - travelStart >= 20 && <span>{t.editor.onTheWay}</span>}
                       </div>

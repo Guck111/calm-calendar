@@ -7,7 +7,7 @@ type MyCopy = Pick<CalendarEvent, "account" | "free" | "travelMinutes"> & Pick<M
 
 const busyCopies = (e: CalendarEvent): MyCopy[] => {
   const onScreen = { ...e, attendance: myAttendance(e) };
-  const others = (e.alsoIn ?? []).filter((c) => c.own).map((c) => ({ ...c, account: splitRef(c.calendarId).account }));
+  const others = e.alsoIn?.filter((c) => c.own).map((c) => ({ ...c, account: splitRef(c.calendarId).account })) ?? [];
   const mine: MyCopy[] = e.ownCopyHidden ? others : [onScreen, ...others];
   const going = mine.filter((c) => c.attendance === "possible");
   return (going.length ? going : mine).filter((c) => !c.free);

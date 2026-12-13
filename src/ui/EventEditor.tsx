@@ -265,8 +265,8 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
   ]);
   const calendar = byId.get(event.calendarId);
   const travel = travelOf(event);
-  const accountsOf = (copies: MeetingCopy[] = []) => copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId).join(", ");
-  const notDeclinedIn = response === "declined" && accountsOf(event.alsoIn?.filter((copy) => copy.attendance === "possible"));
+  const accountsOf = (copies: MeetingCopy[]) => copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId).join(", ");
+  const notDeclined = response === "declined" ? event.alsoIn?.filter((copy) => copy.attendance === "possible") : undefined;
   return (
     <>
       <div className={s.head}>
@@ -300,7 +300,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
         {event.alsoIn?.length ? (
           <dd className={s.alsoIn}>{t.accounts.alsoIn(accountsOf(event.alsoIn))}</dd>
         ) : null}
-        {notDeclinedIn && <dd className={s.alsoIn}>{t.accounts.notDeclinedIn(notDeclinedIn)}</dd>}
+        {notDeclined?.length ? <dd className={s.alsoIn}>{t.accounts.notDeclinedIn(accountsOf(notDeclined))}</dd> : null}
         {travel && !event.allDay ? (
           <>
             <dt>{t.editor.travel}</dt>
