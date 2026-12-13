@@ -6,6 +6,8 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setFormat, setLang } from "../shared/i18n";
 import { DateField } from "./DateField";
+import s from "./DateField.module.css";
+import { inFieldPopup } from "./useFieldPopup";
 
 /** A form that keeps what the field gives it, as the event form does */
 const Form = ({ start, min, optional, onChange }: { start: string; min?: string; optional?: boolean; onChange: (v: string) => void }) => {
@@ -50,6 +52,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  document.documentElement.dir = "ltr";
+  vi.restoreAllMocks();
   vi.useRealTimers();
   setLang("ru");
   setFormat({ weekStart: "system", timeFormat: "system" });
@@ -320,5 +324,185 @@ describe("date field", () => {
     fireEvent.click(screen.getByRole("button", { name: "Choose a date" }));
     expect(calendar()).toBeNull();
     expect(document.activeElement).toBe(field);
+  });
+});
+
+describe("typing in the date field", () => {
+  it("a date that was read stays when the calendar opens or Enter sends the form", () => {
+    const { field, changes } = show();
+    type(field, "1/5/2027");
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.keyDown(field, { key: "F4" });
+    expect(changes.mock.calls).toEqual([["2027-01-05"]]);
+    expect(pressed()).toEqual(["Tuesday, January 5, 2027"]);
+    expect(field.value).toBe("01/05/2027");
+  });
+
+  it("what is not a date gives way to the date from the last time the field took the focus", () => {
+    const { field, changes } = show();
+    field.focus();
+    type(field, "1/5/2027");
+    act(() => field.blur());
+    field.focus();
+    type(field, "2/6/2028");
+    type(field, "x");
+    act(() => field.blur());
+    expect(changes).toHaveBeenLastCalledWith("2027-01-05");
+    expect(field.value).toBe("01/05/2027");
+  });
+
+  it("the earliest date itself can be typed", () => {
+    const { field, changes } = show("2026-12-20", { min: "2026-12-10" });
+    type(field, "12/10/2026");
+    expect(changes).toHaveBeenLastCalledWith("2026-12-10");
+  });
+
+  it("the arrows start from the typed date even in a form that has not taken it yet, and show the new one", () => {
+    const changes = vi.fn();
+    render(<DateField aria-label="Start date" value="2026-12-10" onChange={changes} />);
+    const field = screen.getByRole("textbox", { name: "Start date" }) as HTMLInputElement;
+    type(field, "1/5/2027");
+    fireEvent.keyDown(field, { key: "ArrowUp" });
+    expect(changes).toHaveBeenLastCalledWith("2027-01-06");
+    expect(field.value).toBe("12/10/2026");
+  });
+
+  it("the keys it answers do nothing else on the page; the others are left to the page", () => {
+    const { field, changes } = show();
+    for (const key of ["ArrowUp", "ArrowDown", "F4"]) expect([key, fireEvent.keyDown(field, { key })]).toEqual([key, false]);
+    fireEvent.keyDown(calendar() as HTMLElement, { key: "Enter" });
+    changes.mockClear();
+    for (const event of [{ key: "5" }, { key: "Enter" }, { key: "x", altKey: true }]) expect(fireEvent.keyDown(field, event)).toBe(true);
+    expect(changes).not.toHaveBeenCalled();
+    expect(calendar()).toBeNull();
+  });
+
+  it("a key the form has already answered is not for the field", () => {
+    const changes = vi.fn();
+    render(<DateField aria-label="Start date" value="2026-12-10" onChange={changes} onKeyDown={(e) => e.preventDefault()} />);
+    const field = screen.getByRole("textbox", { name: "Start date" });
+    fireEvent.keyDown(field, { key: "ArrowUp" });
+    fireEvent.keyDown(field, { key: "F4" });
+    expect(changes).not.toHaveBeenCalled();
+    expect(calendar()).toBeNull();
+  });
+
+  it("has no spelling marks", () => {
+    expect(show().field.getAttribute("spellcheck")).toBe("false");
+  });
+});
+
+describe("the button and the calendar of the date field", () => {
+  const button = () => screen.getByRole("button", { name: "Choose a date" });
+
+  it("the button tells whether the calendar is open, is not a Tab stop and takes no focus from the field", () => {
+    const { field } = show();
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+    expect(button().tabIndex).toBe(-1);
+    expect(fireEvent.mouseDown(button())).toBe(false);
+    open(field);
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it.each([
+    ["ArrowLeft", "2026-12-09"],
+    ["ArrowRight", "2026-12-11"],
+    ["ArrowUp", "2026-12-03"],
+    ["ArrowDown", "2026-12-17"],
+    ["Home", "2026-12-06"],
+    ["End", "2026-12-12"],
+    ["PageUp", "2026-11-10"],
+    ["PageDown", "2027-01-10"],
+  ])("%s chooses %s and does nothing else on the page", (key, date) => {
+    const { field, changes } = show();
+    expect(fireEvent.keyDown(open(field), { key })).toBe(false);
+    expect(changes.mock.calls).toEqual([[date]]);
+  });
+
+  it.each(["Tab", "Escape", "Enter"])("%s closes it and gives the focus back to the field", (key) => {
+    const { field, changes } = show();
+    // Tab goes on to move the focus from the field to the next one
+    expect(fireEvent.keyDown(open(field), { key })).toBe(key === "Tab");
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    expect(changes).not.toHaveBeenCalled();
+  });
+
+  it("another key is left to the page", () => {
+    const outer = vi.fn();
+    window.addEventListener("keydown", outer);
+    const { field } = show();
+    expect(fireEvent.keyDown(open(field), { key: "x" })).toBe(true);
+    expect(outer).toHaveBeenCalledTimes(1);
+    expect(calendar()).not.toBeNull();
+    window.removeEventListener("keydown", outer);
+  });
+
+  it("Today chooses today, closes it and gives the focus back to the field", () => {
+    const { field, changes } = show("2027-03-04");
+    fireEvent.click(within(open(field)).getByRole("button", { name: "Today" }));
+    expect(changes.mock.calls).toEqual([["2026-12-10"]]);
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("without a date it opens on today with no day chosen", () => {
+    open(show("", { optional: true }).field);
+    expect(within(calendar() as HTMLElement).queryAllByRole("button", { pressed: true })).toEqual([]);
+    expect(document.activeElement).toBe(day("Thursday, December 10, 2026"));
+  });
+
+  it("only the focused day is a Tab stop", () => {
+    const popup = open(show("2026-12-22").field);
+    const stops = [...popup.querySelectorAll("button")].filter((b) => b.tabIndex >= 0);
+    expect(stops).toEqual([day("Tuesday, December 22, 2026")]);
+  });
+
+  it("today, the chosen day and the days of other months stand out", () => {
+    const popup = open(show("2026-12-22").field);
+    const with_ = (name: string) => [...popup.querySelectorAll("[data-day]")].filter((d) => d.classList.contains(name)).map((d) => d.getAttribute("data-day"));
+    expect(with_(s.today)).toEqual(["2026-12-10"]);
+    expect(with_(s.chosen)).toEqual(["2026-12-22"]);
+    expect(with_(s.outside).filter((d) => d?.startsWith("2026-12"))).toEqual([]);
+    expect(with_(s.outside).slice(0, 2)).toEqual(["2026-11-29", "2026-11-30"]);
+    expect([...popup.querySelectorAll('[aria-current="date"]')]).toEqual([day("Thursday, December 10, 2026")]);
+  });
+
+  it("‹ to the month of the earliest date stops at that date", () => {
+    open(show("2027-01-10", { min: "2026-12-20" }).field);
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    expect(document.activeElement).toBe(day("Sunday, December 20, 2026"));
+  });
+
+  it("takes the focus only once it stands in place, and no focus scrolls the page", () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    const hidden: boolean[] = [];
+    focus.mockImplementation(function (this: HTMLElement) {
+      hidden.push(this.closest<HTMLElement>('[role="dialog"]')?.style.visibility === "hidden");
+    });
+    show();
+    fireEvent.click(button());
+    fireEvent.click(button());
+    expect(hidden).toEqual([false, false]);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }], [{ preventScroll: true }]]);
+  });
+
+  it("the focus that went to another field stays there", () => {
+    render(<input aria-label="next" />);
+    open(show().field);
+    const next = screen.getByRole("textbox", { name: "next" });
+    act(() => next.focus());
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("is marked as a part of its field and follows the direction of the language", () => {
+    const popup = open(show().field);
+    expect(inFieldPopup(popup)).toBe(true);
+    expect(popup.getAttribute("dir")).toBeNull();
+    cleanup();
+    document.documentElement.dir = "rtl";
+    const rtl = open(show().field);
+    expect(rtl.getAttribute("dir")).toBe("rtl");
   });
 });

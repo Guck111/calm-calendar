@@ -52,10 +52,9 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
 
   const show = () => {
     // typing that is not a time ends here as it does when the field is left: the time from before comes back
-    const back = typed !== null && parseTime(typed) === null;
-    if (back) commit(before.current);
+    if (typed !== null && parseTime(typed) === null) commit(before.current);
     setTyped(null);
-    setOpenedWith(back ? before.current : latest.current);
+    setOpenedWith(latest.current);
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -84,6 +83,7 @@ export const TimeField = ({ value, onChange, step = 1, className, onBlur, onFocu
   const close = (refocus: boolean) => {
     setOpenedWith(null);
     // without a scroll: a scroll of the page may be what closed it
+    // Stryker disable next-line OptionalChaining: what calls it is only there next to the mounted field
     if (refocus) input.current?.focus({ preventScroll: true });
   };
 
@@ -173,6 +173,7 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
     const node = root.current;
     if (!node || !placed) return;
     node.querySelectorAll<HTMLElement>('[aria-selected="true"]').forEach((el) => el.scrollIntoView?.({ block: "center" }));
+    // Stryker disable next-line OptionalChaining: the time's own hour is always in the list
     node.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
   }, [placed, root]);
 
@@ -181,9 +182,10 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
     col.id === "hour" ? t.common.hours : col.id === "minute" ? t.common.minutes : col.options.map((o) => o.label).join(" / ");
 
   const focusOption = (column: number, value: number) => {
-    const option = root.current?.querySelectorAll('[role="listbox"]')[column]?.querySelector<HTMLElement>(`[data-value="${value}"]`);
-    option?.focus({ preventScroll: true });
-    option?.scrollIntoView?.({ block: "nearest" });
+    const list = (root.current as HTMLDivElement).querySelectorAll('[role="listbox"]')[column];
+    const option = list.querySelector(`[data-value="${value}"]`) as HTMLElement;
+    option.focus({ preventScroll: true });
+    option.scrollIntoView?.({ block: "nearest" });
   };
 
   const choose = (column: number, value: number) => {
@@ -205,7 +207,7 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
       ArrowDown: () => pick(at + 1),
       ArrowUp: () => pick(at - 1),
       Home: () => pick(0),
-      End: () => pick(col.options.length - 1),
+      End: () => pick(Infinity),
       ArrowRight: () => side(1),
       ArrowLeft: () => side(-1),
       Enter: () => onClose(true),
@@ -224,6 +226,7 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
   return createPortal(
     <div
       ref={root}
+      // Stryker disable next-line StringLiteral: the mark is looked up by its name, whatever its value
       {...{ [FIELD_POPUP]: "" }}
       className={cx(f.popup, s.picker)}
       // a press on its gaps, headings or disabled parts keeps the focus where it is, so the keys keep working

@@ -67,15 +67,15 @@ export const DateField = ({ value, onChange, min, optional, className, onBlur, o
 
   const show = () => {
     // typing that is not a date ends here as it does when the field is left
-    const back = typed !== null && read(typed) === null;
-    if (back) commit(before.current);
+    if (typed !== null && read(typed) === null) commit(before.current);
     setTyped(null);
-    setOpenedWith(back ? before.current : latest.current);
+    setOpenedWith(latest.current);
   };
 
   const close = (refocus: boolean) => {
     setOpenedWith(null);
     // without a scroll: a scroll of the page may be what closed it
+    // Stryker disable next-line OptionalChaining: what calls it is only there next to the mounted field
     if (refocus) input.current?.focus({ preventScroll: true });
   };
 
@@ -182,30 +182,26 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
   const now = today();
   const chosen = value ? fromDateKey(value) : null;
   const earliest = min ? fromDateKey(min) : null;
+  const notBeforeEarliest = (d: Date): Date => new Date(Math.max(d.getTime(), (earliest ?? d).getTime()));
   /** the day that has the focus in the grid: the chosen one, or today; never one that cannot be chosen,
    *  as a disabled day cannot take the focus */
-  const [focusDay, setFocusDay] = useState<Date>(() => {
-    const day = chosen ?? now;
-    return earliest && day < earliest ? earliest : day;
-  });
+  const [focusDay, setFocusDay] = useState<Date>(() => notBeforeEarliest(chosen ?? now));
   const [month, setMonth] = useState(() => startOfMonth(focusDay));
   const allowed = (d: Date) => !min || toDateKey(d) >= min;
 
   /** ‹ and › turn the month and take the focused day with them, without choosing it */
-  const turn = (months: number) => {
-    const d = addMonths(focusDay, months);
-    focusIn(earliest && d < earliest ? earliest : d);
-  };
+  const turn = (months: number) => focusIn(notBeforeEarliest(addMonths(focusDay, months)));
   const firstMonth = earliest !== null && month <= startOfMonth(earliest);
 
   const focusIn = (d: Date) => {
     setFocusDay(d);
-    if (!isSameMonth(d, month)) setMonth(startOfMonth(d));
+    setMonth(startOfMonth(d));
   };
 
   // the focused day takes the focus once the calendar is in place and after each move
   useEffect(() => {
     if (!placed) return;
+    // Stryker disable next-line OptionalChaining: the effect runs after mount, and the focused day is always in its month
     root.current?.querySelector<HTMLElement>(`[data-day="${toDateKey(focusDay)}"]`)?.focus({ preventScroll: true });
   }, [placed, focusDay, month, root]);
 
@@ -244,6 +240,7 @@ const Calendar = ({ anchor, value, initial, min, onPick, onClose }: CalendarProp
   return createPortal(
     <div
       ref={root}
+      // Stryker disable next-line StringLiteral: the mark is looked up by its name, whatever its value
       {...{ [FIELD_POPUP]: "" }}
       className={cx(f.popup, s.calendar)}
       // a press on its gaps, headings or disabled parts keeps the focus where it is, so the keys keep working

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setFormat, setLang } from "../shared/i18n";
 import { TimeField } from "./TimeField";
+import s from "./TimeField.module.css";
+import { inFieldPopup } from "./useFieldPopup";
 
 const plain = (s: string) => s.replace(/\s/g, " ");
 
@@ -35,6 +37,8 @@ const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: 
 beforeEach(() => setLang("en", "en-US"));
 afterEach(() => {
   cleanup();
+  document.documentElement.dir = "ltr";
+  vi.restoreAllMocks();
   setLang("ru");
   setFormat({ weekStart: "system", timeFormat: "system" });
 });
@@ -262,3 +266,192 @@ describe("the clock and its list", () => {
   });
 });
 
+describe("typing in the time field", () => {
+  const clock = () => screen.getByRole("button", { name: "Choose a time" });
+
+  it("a time that was read stays when the list opens or Enter sends the form", () => {
+    const { field, changes } = show("09:00", 5);
+    type(field, "14:30");
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.keyDown(field, { key: "F4" });
+    expect(changes.mock.calls).toEqual([["14:30"]]);
+    expect(plain(field.value)).toBe("2:30 PM");
+    expect(clock().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("what is not a time gives way to the time from the last time the field took the focus", () => {
+    const { field, changes } = show("09:00");
+    field.focus();
+    type(field, "14:30");
+    act(() => field.blur());
+    field.focus();
+    type(field, "16:45");
+    type(field, "x");
+    act(() => field.blur());
+    expect(changes).toHaveBeenLastCalledWith("14:30");
+    expect(plain(field.value)).toBe("2:30 PM");
+  });
+
+  it("the arrows start from the typed time even in a form that has not taken it yet", () => {
+    const changes = vi.fn();
+    render(<TimeField aria-label="Start time" value="09:00" step={5} onChange={changes} />);
+    const field = screen.getByRole("textbox", { name: "Start time" });
+    type(field, "14:30");
+    fireEvent.keyDown(field, { key: "ArrowUp" });
+    expect(changes).toHaveBeenLastCalledWith("14:35");
+  });
+
+  it("the keys it answers do nothing else on the page; the others are left to the page and to the typing", () => {
+    const { field, changes } = show("09:00", 5);
+    for (const key of ["ArrowUp", "ArrowDown", "F4"]) expect([key, fireEvent.keyDown(field, { key })]).toEqual([key, false]);
+    fireEvent.click(clock());
+    changes.mockClear();
+    type(field, "11x");
+    for (const event of [{ key: "5" }, { key: "x", altKey: true }]) expect(fireEvent.keyDown(field, event)).toBe(true);
+    expect(field.value).toBe("11x");
+    expect(changes).not.toHaveBeenCalled();
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("a key the form has already answered is not for the field", () => {
+    const changes = vi.fn();
+    render(<TimeField aria-label="Start time" value="09:00" onChange={changes} onKeyDown={(e) => e.preventDefault()} />);
+    const field = screen.getByRole("textbox", { name: "Start time" });
+    fireEvent.keyDown(field, { key: "ArrowUp" });
+    fireEvent.keyDown(field, { key: "F4" });
+    expect(changes).not.toHaveBeenCalled();
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("has no spelling marks", () => {
+    expect(show().field.getAttribute("spellcheck")).toBe("false");
+  });
+});
+
+describe("the keys and the focus in the list of the time field", () => {
+  const clock = () => screen.getByRole("button", { name: "Choose a time" });
+  const focused = () => {
+    const option = document.activeElement as HTMLElement;
+    return [option.closest('[role="listbox"]')?.getAttribute("aria-label"), plain(option.textContent ?? "")];
+  };
+  const press = (key: string) => fireEvent.keyDown(document.activeElement as HTMLElement, { key });
+  const popup = () => screen.getByRole("dialog", { name: "Choose a time" });
+
+  it("the clock is not a Tab stop and takes no focus from the field", () => {
+    show();
+    expect(clock().tabIndex).toBe(-1);
+    expect(fireEvent.mouseDown(clock())).toBe(false);
+  });
+
+  it("up, down, Home and End choose within the column and stop at its ends", () => {
+    const { changes } = show("09:00", 5);
+    fireEvent.click(clock());
+    for (const key of ["ArrowUp", "ArrowDown", "Home", "ArrowUp", "End", "ArrowDown"]) expect([key, press(key)]).toEqual([key, false]);
+    expect(changes.mock.calls.map(([v]) => v)).toEqual(["08:00", "09:00", "00:00", "11:00"]);
+    expect(focused()).toEqual(["Hours", "11"]);
+  });
+
+  it("left and right go through the columns and stop at the outer ones", () => {
+    show("21:05", 5);
+    fireEvent.click(clock());
+    const walk = ["ArrowLeft", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft"].map((key) => {
+      press(key);
+      return focused()[0];
+    });
+    expect(walk).toEqual(["Hours", "Minutes", "AM / PM", "AM / PM", "Minutes", "Hours"]);
+  });
+
+  it("in right-to-left the side arrows swap", () => {
+    document.documentElement.dir = "rtl";
+    show("21:05", 5);
+    fireEvent.click(clock());
+    expect(popup().getAttribute("dir")).toBe("rtl");
+    press("ArrowLeft");
+    expect(focused()).toEqual(["Minutes", "05"]);
+    press("ArrowRight");
+    expect(focused()).toEqual(["Hours", "9"]);
+  });
+
+  it("Tab closes it into the field and goes on from there", () => {
+    const { field } = show();
+    fireEvent.click(clock());
+    expect(press("Tab")).toBe(true);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("another key is left to the page", () => {
+    const outer = vi.fn();
+    window.addEventListener("keydown", outer);
+    show();
+    fireEvent.click(clock());
+    expect(press("x")).toBe(true);
+    expect(outer).toHaveBeenCalledTimes(1);
+    window.removeEventListener("keydown", outer);
+  });
+
+  it("a click on an option takes the focus there, a press on the list's gaps does not move it", () => {
+    show("09:00", 5);
+    fireEvent.click(clock());
+    fireEvent.click(popup().querySelectorAll('[role="listbox"]')[1].querySelector('[data-value="45"]') as HTMLElement);
+    expect(focused()).toEqual(["Minutes", "45"]);
+    expect(fireEvent.mouseDown(popup())).toBe(false);
+  });
+
+  it("the chosen option of each column stands out and is its only Tab stop", () => {
+    show("21:05", 5);
+    fireEvent.click(clock());
+    const options = [...popup().querySelectorAll<HTMLElement>('[role="option"]')];
+    const chosen = options.filter((o) => o.getAttribute("aria-selected") === "true");
+    expect(chosen.map((o) => o.textContent)).toEqual(["9", "05", "PM"]);
+    expect(options.filter((o) => o.classList.contains(s.selected))).toEqual(chosen);
+    expect(options.filter((o) => o.tabIndex >= 0)).toEqual(chosen);
+  });
+
+  it("is marked as a part of its field", () => {
+    show();
+    fireEvent.click(clock());
+    expect(inFieldPopup(popup())).toBe(true);
+    expect(popup().getAttribute("dir")).toBeNull();
+  });
+
+  it("the focus that went to another field stays there", () => {
+    render(<input aria-label="next" />);
+    show();
+    fireEvent.click(clock());
+    const next = screen.getByRole("textbox", { name: "next" });
+    act(() => next.focus());
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("takes the focus only once it stands in place, and no focus scrolls the page", () => {
+    const hidden: boolean[] = [];
+    const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement) {
+      hidden.push(this.closest<HTMLElement>('[role="dialog"]')?.style.visibility === "hidden");
+    });
+    show("09:00", 5);
+    fireEvent.click(clock());
+    fireEvent.keyDown(popup().querySelector('[aria-selected="true"]') as HTMLElement, { key: "ArrowDown" });
+    fireEvent.click(clock());
+    expect(hidden).toEqual([false, false, false]);
+    expect(focus.mock.calls).toEqual(Array(3).fill([{ preventScroll: true }]));
+  });
+
+  it("each column shows its choice in the middle when the list opens, and the next choice wherever it is nearest", () => {
+    const scrolled: [string | null, unknown][] = [];
+    const scrollIntoView = function (this: Element, where: unknown) {
+      scrolled.push([this.textContent, where]);
+    };
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { value: scrollIntoView, configurable: true });
+    try {
+      show("21:05", 5);
+      fireEvent.click(clock());
+      expect(scrolled).toEqual([["9", { block: "center" }], ["05", { block: "center" }], ["PM", { block: "center" }]]);
+      press("ArrowDown");
+      expect(scrolled.at(-1)).toEqual(["10", { block: "nearest" }]);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+});

@@ -44,7 +44,8 @@ export const parseDate = (typed: string, reference: Date): string | null => {
 
   const { order } = numericFormat();
   let groups = text.split(/\D/).filter(Boolean);
-  // "10122026" or "101226": two digits for the day and the month, the rest for the year, which is checked below
+  // "10122026" or "101226": two digits for the day and the month, the rest for the year.
+  // Digits in a row of another length make no date: the year comes out too long or too short, or a part stays empty
   if (groups.length === 1) {
     const all = groups[0];
     const yearLength = all.length - 4;
