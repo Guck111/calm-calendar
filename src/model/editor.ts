@@ -238,7 +238,7 @@ export const draftStart = (d: EventDraft): Date =>
  *  An unedited rule of a series occurrence is left alone: moving one occurrence doesn't change it */
 const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
   const ofSeries = next.recurringEventId !== undefined;
-  if ((ofSeries && !recurrenceEdited(prev)) || !next.recurrence.length) return next;
+  if (ofSeries && !recurrenceEdited(prev)) return next;
   const { rule, extra } = parseRecurrence(next.recurrence, draftStart(prev), draftZone(prev));
   if (!rule) return next;
   const start = draftStart(next);

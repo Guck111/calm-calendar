@@ -486,6 +486,7 @@ describe("the card and the form", () => {
     const scope = fork({ handlers: handlers([[saveFx, saves], [loadSeriesFx, async () => ({ recurrence: [`RRULE:FREQ=DAILY;UNTIL=${until}`], start: null })]]) });
     await allSettled(eventOpened, { scope, params: last });
     await allSettled(draftChanged, { scope, params: { timeZone: "America/Los_Angeles" } });
+    expect(scope.getState($recurrenceEdited)).toBe(false);
     await allSettled(saveClicked, { scope });
     await allSettled(scopeChosen, { scope, params: "following" });
     expect(scope.getState($editorError)).toBeNull();
