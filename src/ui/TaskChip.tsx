@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { $movingTasks, taskOpened, taskToggled } from "../model/tasks";
+import { $movingTasks, openTaskRequested, taskOpened, taskToggled } from "../model/tasks";
 import type { Task } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
 import { cx } from "./Button";
@@ -17,7 +17,7 @@ type Props = {
 /** A task on its day in Week, Day, Month and Schedule: the tick completes it, a click on the title opens it
  *  in the side panel. Unlike an event it has no fill: it is something to do, not time that is taken */
 export const TaskChip = ({ task, line }: Props) => {
-  const [toggle, open, movingTasks] = useUnit([taskToggled, taskOpened, $movingTasks]);
+  const [toggle, open, showOpenTask, movingTasks] = useUnit([taskToggled, taskOpened, openTaskRequested, $movingTasks]);
   // until Google answers a move the task is not changed: the answer would undo the change
   const moving = movingTasks.includes(task.key);
   const startDrag = useTaskDrag();
@@ -30,7 +30,7 @@ export const TaskChip = ({ task, line }: Props) => {
         type="button"
         className={s.title}
         disabled={moving}
-        onClick={() => openTaskIsValid() && open(task.key)}
+        onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
         onPointerDown={moving ? undefined : startDrag(task)}
         title={title}
       >

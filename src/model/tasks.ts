@@ -46,6 +46,7 @@ export const taskListToggled = createEvent<string>();
 export const subtaskStarted = createEvent<string | null>();
 /** the task open for editing in the side panel; null closes it */
 export const taskOpened = createEvent<string | null>();
+export const openTaskRequested = createEvent();
 
 type Request = { accounts: string[]; id: number };
 type Loaded = { lists: TaskList[]; tasks: Task[]; failed: string[]; id: number };

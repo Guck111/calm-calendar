@@ -186,6 +186,11 @@ test("a task with a wrong date stays open when another task or the calendars are
     await expect(due).toHaveValue("31/11/2026");
     await expect(due).toBeFocused();
   }
+  await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+  await expect(panel).toBeHidden();
+  await others[1].click();
+  await expect(due).toHaveValue("31/11/2026");
+  await expect(due).toBeFocused();
   await due.fill("13/11/2026");
   await others[0].click();
   await expect(panel.getByRole("button", { name: "Book flights to Lisbon" })).toBeVisible();

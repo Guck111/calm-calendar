@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -13,6 +13,7 @@ import {
   deleteTaskFx,
   fetchTasksFx,
   moveTaskFx,
+  openTaskRequested,
   patchTaskFx,
   taskOpened,
 } from "../model/tasks";
@@ -35,6 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   setLang("ru");
 });
 
@@ -313,10 +315,25 @@ describe("editing a task", () => {
     const report = vi.spyOn(HTMLFormElement.prototype, "reportValidity");
     await click(button("Buy a gift"));
     expect(scope.getState($openTask)).toBe(tap.key);
-    expect([date.value, report.mock.results.map((r) => r.value)]).toEqual(["11/31/2026", [false]]);
+    expect(date.value).toBe("11/31/2026");
+    await waitFor(() => expect(report.mock.results.map((r) => r.value)).toEqual([false]));
     type(date, "11/30/2026");
     await click(button("Buy a gift"));
     expect(scope.getState($openTask)).toBe(gift.key);
+  });
+
+  it("a task closed before its wrong date could be shown asks for nothing", async () => {
+    const { date, view } = await open("Fix the tap");
+    type(date, "11/31/2026");
+    const report = vi.spyOn(HTMLFormElement.prototype, "reportValidity");
+    const errors = vi.fn();
+    window.addEventListener("error", errors);
+    act(() => openTaskRequested());
+    view.unmount();
+    act(() => openTaskRequested());
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    window.removeEventListener("error", errors);
+    expect([report.mock.calls.length, errors.mock.calls.length]).toEqual([0, 0]);
   });
 
   it("leaving the editor with a wrong date keeps it open with that date and saves the rest", async () => {

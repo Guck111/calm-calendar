@@ -17,6 +17,7 @@ import {
   taskDeleted,
   taskListToggled,
   taskMoved,
+  openTaskRequested,
   taskOpened,
   taskToggled,
 } from "../model/tasks";
@@ -64,8 +65,11 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? "");
   const [due, setDue] = useState(task.due ?? "");
+  const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+  useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
   const edited = title !== task.title || notes !== (task.notes ?? "") || due !== (task.due ?? "");
   useEffect(() => (edited ? holdReload() : undefined), [edited]);
 
@@ -97,7 +101,7 @@ const TaskEditor = ({ task }: { task: Task }) => {
   };
 
   return (
-    <form className={s.editor} data-task-editor="" onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
+    <form ref={form} className={s.editor} data-task-editor="" onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
       <input
         ref={input}
         className={s.field}
@@ -162,7 +166,14 @@ const TaskEditor = ({ task }: { task: Task }) => {
 };
 
 const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
-  const [toggle, open, openKey, today, movingTasks] = useUnit([taskToggled, taskOpened, $openTask, $today, $movingTasks]);
+  const [toggle, open, showOpenTask, openKey, today, movingTasks] = useUnit([
+    taskToggled,
+    taskOpened,
+    openTaskRequested,
+    $openTask,
+    $today,
+    $movingTasks,
+  ]);
   const moving = movingTasks.includes(task.key);
   // opened from the widget or its day while it moves: the editor waits for Google's answer
   const editing = openKey === task.key && !moving;
@@ -179,7 +190,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             className={s.title}
             data-task-title=""
             disabled={moving}
-            onClick={() => openTaskIsValid() && open(task.key)}
+            onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
             onPointerDown={moving ? undefined : startDrag(task)}
             title={titleOf(task)}
           >
