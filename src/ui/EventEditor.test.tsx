@@ -195,6 +195,11 @@ describe("event card", () => {
       expect(screen.getByText(line)).toBeTruthy();
     });
 
+    it("travel set in the other account: the card shows it", async () => {
+      await opened({ alsoIn: [{ ...inWork("possible").alsoIn[0], travelMinutes: 30 }] }, { accounts: [ME, WORK] });
+      expect(screen.getByText("Travel time").nextElementSibling?.textContent).toBe("30 min");
+    });
+
     it.each([
       ["declined in both", invited("declined"), inWork("declined")],
       ["accepted here", invited("accepted"), inWork("possible")],

@@ -1,5 +1,6 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
+import { oneCopyPerMeeting } from "../shared/api/load";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { buildAlerts, buildReminders, loadReminderEventsFx, remindedOnce, sendRemindersFx } from "./reminders";
 
@@ -207,6 +208,14 @@ describe("one meeting two accounts were invited to", () => {
     expect(remind(copies, cals).map((r) => r.remindInQuiet ?? false)).toEqual([false, false]);
     expect(alerts(copies, cals).map((a) => a.remindInQuiet ?? false)).toEqual([false]);
     expect(alerts([copy("home", "A", { remindInQuiet: true }), copy("work", "B")], cals).map((a) => a.remindInQuiet)).toEqual([true]);
+  });
+
+  it("my copy next to a colleague's one listed first: the mark is on the copy the calendar shows it on", () => {
+    const cals = [cal("kate", []), { ...cal("mine", []), owned: true as const }, { ...cal("work", []), owned: true as const }];
+    const copies = [copy("kate", "A"), copy("mine", "A"), copy("work", "B", { remindInQuiet: true })];
+    const marks = (events: CalendarEvent[]) => events.map((e) => [e.calendarId, e.remindInQuiet ?? false]);
+    expect(marks(remindedOnce(copies, cals))).toEqual([["kate", false], ["mine", true]]);
+    expect(marks(oneCopyPerMeeting(copies, cals as unknown as Calendar[]))).toEqual([["kate", false], ["mine", true]]);
   });
 
   it("shows one alert, of the same event as the reminders", () => {

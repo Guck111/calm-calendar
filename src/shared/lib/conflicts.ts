@@ -1,24 +1,26 @@
 // Overlaps of events from different Google accounts: a work meeting at the same time as a personal one.
 // Within one account we don't look for overlaps: such events already sit side by side in one calendar.
 import { isDeclined, myAttendance, splitRef } from "../api/calendar";
-import type { CalendarEvent } from "../api/types";
+import type { CalendarEvent, MeetingCopy } from "../api/types";
 
-type BusyTime = Pick<CalendarEvent, "account" | "free" | "travelMinutes">;
+type MyCopy = Pick<CalendarEvent, "account" | "free" | "travelMinutes"> & Pick<MeetingCopy, "attendance">;
 
-const busyCopies = (e: CalendarEvent): BusyTime[] => {
-  const others = (e.alsoIn ?? [])
-    .filter((c) => c.attendance === "possible")
-    .map(({ calendarId, free, travelMinutes }) => ({ account: splitRef(calendarId).account, free, travelMinutes }));
-  const going: BusyTime[] = !e.ownCopyHidden && myAttendance(e) === "possible" ? [e, ...others] : others;
-  return (going.length ? going : [e]).filter((c) => !c.free);
+const busyCopies = (e: CalendarEvent): MyCopy[] => {
+  const onScreen = { ...e, attendance: myAttendance(e) };
+  const others = (e.alsoIn ?? []).filter((c) => c.own).map((c) => ({ ...c, account: splitRef(c.calendarId).account }));
+  const mine: MyCopy[] = e.ownCopyHidden ? others : [onScreen, ...others];
+  const going = mine.filter((c) => c.attendance === "possible");
+  return (going.length ? going : mine).filter((c) => !c.free);
 };
-
-/** Start of busy time: including travel to the event */
-export const busyStart = (e: CalendarEvent): Date =>
-  new Date(e.start.getTime() - Math.max(0, ...busyCopies(e).map((c) => c.travelMinutes ?? 0)) * 60_000);
 
 /** Events marked "free" and meetings we declined don't take time */
 export const takesTime = (e: CalendarEvent): boolean => !e.ownCopyOnScreen && !isDeclined(e) && busyCopies(e).length > 0;
+
+export const travelOf = (e: CalendarEvent): number =>
+  takesTime(e) ? Math.max(...busyCopies(e).map((c) => c.travelMinutes ?? 0)) : (e.travelMinutes ?? 0);
+
+/** Start of busy time: including travel to the event */
+export const busyStart = (e: CalendarEvent): Date => new Date(e.start.getTime() - travelOf(e) * 60_000);
 
 /** event key → events of other accounts it overlaps */
 export type Conflicts = Map<string, CalendarEvent[]>;

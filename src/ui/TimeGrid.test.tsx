@@ -366,6 +366,20 @@ describe("grid details", () => {
     expect(cls(block("Day off"))).toContain("past");
   });
 
+  it("travel of a meeting in two accounts: as long as it keeps the time busy, not the one set where I declined", async () => {
+    const alsoIn = [{ calendarId: WORK_CAL, id: "w", own: true as const, attendance: "possible" as const, travelMinutes: 30 }];
+    const { container } = await show({ events: [event({ alsoIn })] });
+    expect(container.querySelector<HTMLElement>("[class*=travel]")?.title).toContain("30 min");
+    cleanup();
+    const declinedHere = await show({ events: [event({ ...invited("declined"), travelMinutes: 45, alsoIn: [{ ...alsoIn[0], travelMinutes: undefined }] })] });
+    expect(declinedHere.container.querySelector("[class*=travel]")).toBeNull();
+  });
+
+  it("travel of an event marked free is still shown", async () => {
+    const { container } = await show({ events: [event({ free: true, travelMinutes: 30 })] });
+    expect(container.querySelector("[class*=travel]")).not.toBeNull();
+  });
+
   it("travel: none for an all-day event or one at midnight; twenty minutes is named", async () => {
     const { container } = await show({
       events: [

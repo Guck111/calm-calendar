@@ -70,11 +70,12 @@ const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] 
  *  shows, at every time any copy asks for, and while Windows is quiet if it is marked so (markedInQuiet) */
 export const remindedOnce = (
   events: CalendarEvent[],
-  calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole">[],
+  calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole" | "owned">[],
 ): CalendarEvent[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
   const writable = new Set(calendars.filter(canWrite).map((c) => c.id));
-  const kept = sharedCopies(events, writable);
+  const own = new Set(calendars.filter((c) => c.owned).map((c) => c.id));
+  const kept = sharedCopies(events, writable, own);
   const hidden = new Set([...kept.values()].flat());
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];

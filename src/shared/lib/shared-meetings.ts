@@ -8,11 +8,12 @@ const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
 
 /**
  * Meetings in calendars of two or more accounts: the copy that stays and the copies of other accounts it stands for.
- * Copies in the account of the one that stays (two of its calendars) stay too: Google shows them the same way
+ * Copies in the account of the one that stays (two of its calendars) stay too: Google shows them the same way,
+ * and the one in the account's own calendar stands for the others
  * @param events events of all calendars in account order
  * @param writable calendars where the event can be edited: keep such a copy if there is one
  */
-export const sharedCopies = (events: CalendarEvent[], writable: Set<string>, own = new Set<string>()): Map<CalendarEvent, CalendarEvent[]> => {
+export const sharedCopies = (events: CalendarEvent[], writable: Set<string>, own: Set<string>): Map<CalendarEvent, CalendarEvent[]> => {
   const groups = new Map<string, CalendarEvent[]>();
   for (const e of events) {
     if (!e.iCalUID) continue;
@@ -53,7 +54,7 @@ const copyOf =
   };
 
 /** The copies of other accounts are left out, the one that stays names them in alsoIn and shows their mark
- *  @param own the accounts' own calendars: a copy there is deleted together with the meeting */
+ *  @param own the accounts' own calendars: a copy there decides whether the meeting takes time and is deleted with it */
 export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<string>, own = new Set<string>()): CalendarEvent[] => {
   const kept = sharedCopies(events, writable, own);
   const mine = new Set(events.filter((e) => e.iCalUID && own.has(e.calendarId)).map(meetingKey));
