@@ -594,7 +594,7 @@ describe("event form", () => {
       ["FREQ=WEEKLY;BYDAY=WE", "Weekly, on Wed"],
       ["FREQ=MONTHLY;BYDAY=2WE", "Monthly, on the second Wednesday"],
       ["FREQ=MONTHLY;BYMONTHDAY=11", "Monthly, on day 11"],
-      ["FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=11;UNTIL=20281120T225959Z", "Annually, on November 11, until November 20, 2028"],
+      ["FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=11;UNTIL=20281120", "Annually, on November 11, until November 20, 2028"],
     ])("the locked repeat %s stays the one of the series on another day of this event", async (rule, shown) => {
       const thursday = { start: new Date(2026, 10, 12, 16), end: new Date(2026, 10, 12, 17) };
       const { scope, saves } = await opened({ ...occurrence(11), ...thursday }, { ...withSeries, series: [`RRULE:${rule}`] });
@@ -944,6 +944,21 @@ describe("details of the card and the form", () => {
       { series: [`RRULE:FREQ=DAILY;UNTIL=${until}`] },
     );
     expect(screen.getByText(/until November 12, 2026/)).toBeTruthy();
+  });
+
+  it.each([
+    ["Europe/Warsaw", "Asia/Tokyo", "2026-11-11T22:30:00Z"],
+    ["Custom Zone", "Europe/Warsaw", "2026-11-11T22:30:00Z"],
+    ["Custom Zone", undefined, new Date(2026, 10, 11, 9).toISOString()],
+  ])("the card and the form know the rule of a series in %s whose event is in %s", async (seriesZone, timeZone, at) => {
+    const start = new Date(at);
+    await opened(
+      { recurring: true, recurringEventId: "master", timeZone, start, end: new Date(start.getTime() + 3_600_000), originalStart: { dateTime: at, timeZone: seriesZone } },
+      { series: ["RRULE:FREQ=MONTHLY;BYDAY=2WE"] },
+    );
+    expect(screen.getByText("Monthly, on the second Wednesday")).toBeTruthy();
+    fireEvent.click(button("Edit"));
+    expect((screen.getAllByRole("combobox", { name: "Repeat" })[0] as HTMLSelectElement).selectedOptions[0].text).toMatch(/^Monthly, on the second (Wednesday|Thursday)$/);
   });
 
   it("while the series rule loads, the repeat list waits", async () => {

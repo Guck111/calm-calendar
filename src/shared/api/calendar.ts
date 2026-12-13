@@ -239,7 +239,7 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
 const OFFSET_FREE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/i;
 
 /** a zone name the system doesn't know (newer than its time zone data) is treated as absent */
-const knownZone = (zone: string | undefined): string | undefined => (isTimeZone(zone) ? zone : undefined);
+export const knownZone = (zone: string | undefined): string | undefined => (isTimeZone(zone) ? zone : undefined);
 
 const parseTime = (t: RawTime | undefined, fallbackZone?: string): { date: Date; allDay: boolean } | null => {
   if (t?.dateTime) {
@@ -487,7 +487,7 @@ const hasCount = (lines: string[]) => {
 };
 
 const seriesZone = (draft: EventDraft, master: Pick<RawEvent, "start">): string =>
-  master.start?.timeZone ?? draft.originalStart?.timeZone ?? draft.originalTimes?.zone ?? draftZone(draft);
+  knownZone(master.start?.timeZone) ?? knownZone(draft.originalStart?.timeZone) ?? draft.originalTimes?.zone ?? draftZone(draft);
 
 /** The occurrence comes after the series' first one by its place in the series, wherever it was moved, as
  *  planFollowing tells them: "This and following" from it starts a new series */
