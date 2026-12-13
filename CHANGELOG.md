@@ -11,6 +11,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
+- **The card of an event with many guests no longer flickers**: when the card was as high as the window, it jumped between the middle of the window and its place next to the event on every frame, and you could hardly see it. Now it stays still, also with a long description or many attachments. A long guest list scrolls inside the card, so the buttons under it are easy to reach.
 - **A meeting you declined no longer counts as an overlap**: it used to get the red edge and warning sign when it fell at the same time as an event of your other account, and the other event got them too. Now a declined meeting is left out of overlaps, the same as an event marked "free". A meeting you answered "maybe" or haven't answered yet still counts.
 - **A meeting you declined is struck through** in Day, Week, Month and Schedule, so you can tell it from the ones you are going to. It used to look like any other event. A meeting two of your accounts are invited to is struck through only once you declined it in both.
 - **A meeting you declined leaves its time free in Free time**: it used to block its time, so the text you copy for a messenger left that time out. "Maybe" and unanswered invitations still count as busy. A meeting two of your accounts are invited to counts as busy, and as an overlap, until you declined it in both.

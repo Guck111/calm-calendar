@@ -136,6 +136,7 @@ describe("event card", () => {
       travelMinutes: 30,
     });
     const card = dialog() as HTMLElement;
+    expect(within(within(card).getByRole("list", { name: "Guests" })).getAllByRole("listitem")).toHaveLength(3);
     expect(within(card).getByText("organizer")).toBeTruthy();
     expect(within(card).getByText("Anna").getAttribute("title")).toBe("anna@example.com");
     expect(within(card).getByText("not going")).toBeTruthy();
