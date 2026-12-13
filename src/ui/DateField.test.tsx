@@ -357,7 +357,7 @@ describe("typing in the date field", () => {
     expect(changes).toHaveBeenLastCalledWith("2026-12-10");
   });
 
-  it("the arrows start from the typed date even in a form that has not taken it yet, and show the new one", () => {
+  it("the arrows start from the typed date even in a form that has not taken it yet, and the field shows the date of the form", () => {
     const changes = vi.fn();
     render(<DateField aria-label="Start date" value="2026-12-10" onChange={changes} />);
     const field = screen.getByRole("textbox", { name: "Start date" }) as HTMLInputElement;
