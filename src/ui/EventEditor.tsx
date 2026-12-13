@@ -32,7 +32,7 @@ import { openExternal } from "../shared/api/open";
 import { longestTravel } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
 import { draftZone, hasGuests, isDeclined, myResponse, type ResponseStatus } from "../shared/api/calendar";
-import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
+import type { Attachment, Attendance, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
 import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
 import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
 import { TimeZoneSelect } from "./TimeZoneSelect";
@@ -270,8 +270,9 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
   const travel = longestTravel(event);
   const accountsOf = (copies: MeetingCopy[]) =>
     [...new Set(copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId))].join(", ");
-  const notDeclined = response === "declined" ? event.alsoIn?.filter((copy) => copy.attendance === "possible") : undefined;
-  const declined = response !== "declined" && isDeclined(event) && event.alsoIn?.filter((copy) => copy.attendance === "declined");
+  const othersWith = (attendance: Attendance) => event.alsoIn?.filter((copy) => copy.attendance === attendance);
+  const notDeclined = response === "declined" ? othersWith("possible") : undefined;
+  const declined = response !== "declined" && isDeclined(event) && othersWith("declined");
   return (
     <>
       <div className={s.head}>

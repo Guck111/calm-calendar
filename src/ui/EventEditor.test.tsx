@@ -216,8 +216,9 @@ describe("event card", () => {
     });
 
     describe("the card shows a colleague's copy", () => {
+      const anotherColleagues = { calendarId: "third@example.com\u0000kate", id: "t1" };
       const colleagues = (attendance: "declined" | "possible", answer: Partial<CalendarEvent>) =>
-        opened({ ...answer, ...inWork(attendance), ownCopyHidden: true }, { accounts: [ME, WORK] });
+        opened({ ...answer, alsoIn: [...inWork(attendance).alsoIn, anotherColleagues], ownCopyHidden: true }, { accounts: [ME, WORK] });
 
       it.each([
         ["going", invited("accepted")],
