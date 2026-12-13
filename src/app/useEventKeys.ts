@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { $draft, $opened } from "../model/editor";
 import { eventKeyPressed, type EventKeyAction } from "../model/keyboard";
 import { nearest, type Direction } from "../shared/lib/spatial";
+import { isTyping } from "../ui/isTyping";
 
 const ARROWS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 
@@ -19,9 +20,6 @@ const blocks = (): HTMLElement[] =>
     const r = b.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   });
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
 export const useEventKeys = (signedIn: boolean) => {
   const [press, opened, draft] = useUnit([eventKeyPressed, $opened, $draft]);

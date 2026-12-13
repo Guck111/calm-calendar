@@ -61,6 +61,7 @@ export const hi: Dict = {
     noWritableCalendar: "ऐसा कोई कैलेंडर नहीं है जिसमें इवेंट जोड़े जा सकें",
     checkDateTime: "तारीख और समय जाँचें",
     endBeforeStart: "इवेंट शुरू होने से पहले खत्म हो रहा है",
+    repeatEndsBeforeStart: "इवेंट शुरू होने से पहले ही दोहराना खत्म हो रहा है",
     createFailed: "इवेंट नहीं बनाया जा सका",
     titleRequired: "शीर्षक लिखें",
     settingFailed: "सेटिंग सहेजी नहीं जा सकी",

@@ -86,6 +86,7 @@ export const ru = {
     noWritableCalendar: "Нет календаря, в который можно записать событие",
     checkDateTime: "Проверьте дату и время",
     endBeforeStart: "Конец события раньше начала",
+    repeatEndsBeforeStart: "Повтор заканчивается раньше, чем начинается событие",
     createFailed: "Не удалось создать событие",
     titleRequired: "Добавьте название",
     settingFailed: "Не удалось сохранить настройку",

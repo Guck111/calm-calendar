@@ -132,17 +132,66 @@ describe("free time", () => {
     ]);
   });
 
-  it("an end before the start, or an emptied time, changes nothing", async () => {
+  it.each([
+    ["from", "25:00", "25:00"],
+    ["to", "", ""],
+    ["from", "19:00", "7:00 PM"],
+    ["to", "09:00", "9:00 AM"],
+  ])("a wrong hour %s %j stays in the field with an explanation in place of the list, and is not remembered", async (name, text, left) => {
+    for (const events of [[], [busy("a", at(11, 9), at(11, 18)), busy("b", at(12, 9), at(12, 18)), busy("c", at(13, 9), at(13, 18))]]) {
+      await show(events);
+      open();
+      const field = hourFields()[name === "from" ? 0 : 1];
+      const before = field.value;
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.blur(field);
+      expect(field.value.replace(/\s/g, " ")).toBe(left);
+      expect(screen.getByRole("status").textContent).toBe("Check the date and time");
+      expect(screen.queryByRole("textbox", { name: "Free time" })).toBeNull();
+      expect(copy().disabled).toBe(true);
+      expect(screen.queryByRole("button", { name: "Show the next days" })).toBeNull();
+      expect(JSON.parse(localStorage.getItem("calm.freeSlots") ?? '{"from":540,"to":1080}')).toMatchObject({ from: 540, to: 1080 });
+      fireEvent.change(field, { target: { value: before } });
+      expect(screen.queryByText("Check the date and time")).toBeNull();
+      cleanup();
+      localStorage.clear();
+    }
+  });
+
+  it("hours typed to a wrong end are not remembered in part; the hours before and the other choices are", async () => {
     await show();
     open();
     const [from, to] = hourFields();
-    fireEvent.change(from, { target: { value: "19:00" } });
-    fireEvent.blur(from);
-    fireEvent.change(to, { target: { value: "09:00" } });
-    fireEvent.change(to, { target: { value: "" } });
-    fireEvent.blur(to);
-    expect([from.value, to.value]).toEqual(shown("09:00", "18:00"));
-    expect(localStorage.getItem("calm.freeSlots")).toBeNull();
+    const typeIn = (field: HTMLInputElement, ...texts: string[]) => {
+      act(() => field.focus());
+      for (const text of texts) fireEvent.change(field, { target: { value: text } });
+    };
+    const remembered = () => JSON.parse(localStorage.getItem("calm.freeSlots") ?? "null");
+    typeIn(from, "1", "10", "10:00");
+    expect(remembered()).toMatchObject({ from: 600, to: 1080 });
+    typeIn(to, "1", "17", "17:00");
+    expect(remembered()).toMatchObject({ from: 600, to: 1020 });
+    typeIn(from, "1", "19", "19:00");
+    expect(remembered()).toMatchObject({ from: 600, to: 1020 });
+    typeIn(to, "1", "18", "18:30");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include weekends" }));
+    expect(remembered()).toMatchObject({ from: 600, to: 1020, weekends: true });
+    typeIn(to, "2", "20", "20:00");
+    expect(remembered()).toMatchObject({ from: 1140, to: 1200 });
+  });
+
+  it("hours chosen in the list on the way to a wrong one are not remembered either", async () => {
+    await show();
+    open();
+    fireEvent.click(screen.getAllByRole("button", { name: "Choose a time" })[0]);
+    const chosen = () => (document.activeElement as HTMLElement).textContent;
+    expect(chosen()).toBe("9");
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowUp" });
+    expect(chosen()).toBe("8");
+    fireEvent.click(screen.getByRole("option", { name: "PM" }));
+    expect(screen.getByRole("status").textContent).toBe("Check the date and time");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include weekends" }));
+    expect(JSON.parse(localStorage.getItem("calm.freeSlots") ?? "{}")).toMatchObject({ from: 540, to: 1080, weekends: true });
   });
 
   it("broken saved choices fall back to the usual ones", async () => {

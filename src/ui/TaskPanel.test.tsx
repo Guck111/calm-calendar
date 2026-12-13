@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -13,6 +13,7 @@ import {
   deleteTaskFx,
   fetchTasksFx,
   moveTaskFx,
+  openTaskRequested,
   patchTaskFx,
   taskOpened,
 } from "../model/tasks";
@@ -22,6 +23,7 @@ import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
 import { setLang } from "../shared/i18n";
 import { formatShortDate } from "../shared/lib/date";
+import { requestReload } from "../shared/lib/reload";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskPanel, dueText } from "./TaskPanel";
 
@@ -34,6 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   setLang("ru");
 });
 
@@ -293,6 +296,87 @@ describe("editing a task", () => {
     await settle();
     expect(sent.patches).toEqual([{ title: "Call the bank today" }]);
     expect(editor()).toBeNull();
+  });
+
+  it("a wrong date is not saved: Save and the other buttons leave the task open and say why", async () => {
+    const { sent, title, date } = await open("Fix the tap");
+    type(title, "Fix both taps");
+    type(date, "11/31/2026");
+    for (const name of ["Save", "Add a subtask"]) {
+      await click(button(name));
+      expect([date.value, date.validationMessage]).toEqual(["11/31/2026", "Check the date and time"]);
+    }
+    expect(sent.patches).toEqual([]);
+  });
+
+  it("a click on another task does not take away a wrong date: the first task stays open and says why", async () => {
+    const { scope, date } = await open("Fix the tap");
+    type(date, "11/31/2026");
+    const report = vi.spyOn(HTMLFormElement.prototype, "reportValidity");
+    await click(button("Buy a gift"));
+    expect(scope.getState($openTask)).toBe(tap.key);
+    expect(date.value).toBe("11/31/2026");
+    await waitFor(() => expect(report.mock.results.map((r) => r.value)).toEqual([false]));
+    type(date, "11/30/2026");
+    await click(button("Buy a gift"));
+    expect(scope.getState($openTask)).toBe(gift.key);
+  });
+
+  it("a task closed before its wrong date could be shown asks for nothing", async () => {
+    const { date, view } = await open("Fix the tap");
+    type(date, "11/31/2026");
+    const report = vi.spyOn(HTMLFormElement.prototype, "reportValidity");
+    const errors = vi.fn();
+    window.addEventListener("error", errors);
+    act(() => openTaskRequested());
+    view.unmount();
+    act(() => openTaskRequested());
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    window.removeEventListener("error", errors);
+    expect([report.mock.calls.length, errors.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it("leaving the editor with a wrong date keeps it open with that date and saves the rest", async () => {
+    const { sent, title, date } = await open();
+    type(title, "Call the bank today");
+    type(date, "11/31/2026");
+    fireEvent.blur(date, { relatedTarget: document.body });
+    await settle();
+    expect(sent.patches).toEqual([{ title: "Call the bank today" }]);
+    expect(date.value).toBe("11/31/2026");
+    await click(button("No date"));
+    expect([date.value, date.checkValidity()]).toEqual(["", true]);
+  });
+
+  it("a changed task delays the reload of the window, an untouched one does not", async () => {
+    const { title } = await open();
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    requestReload();
+    expect(reload).toHaveBeenCalledTimes(1);
+    type(title, "Call the bank today");
+    requestReload();
+    expect(reload).toHaveBeenCalledTimes(1);
+    type(title, "Call the bank");
+    expect(reload).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["notes", "date"] as const)("changed %s delay the reload too, also of a task that had none", async (part) => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    const shown = await show({ tasks: [task("plain", { title: "Plain task" })] });
+    await click(button("Plain task"));
+    requestReload();
+    expect(reload).toHaveBeenCalledTimes(1);
+    const field = screen.getByLabelText(part === "notes" ? "Notes" : "Date");
+    type(field, part === "notes" ? "Card number" : "11/13/2026");
+    requestReload();
+    expect(reload).toHaveBeenCalledTimes(1);
+    await act(async () => void shown.scope);
+    cleanup();
+    expect(reload).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 
   it("Delete asks once more; Esc takes the question back without closing the task", async () => {

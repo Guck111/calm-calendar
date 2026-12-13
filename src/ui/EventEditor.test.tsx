@@ -1157,13 +1157,62 @@ describe("guest and attachment fields in detail", () => {
     expect(screen.getByText(/^Your time:/).textContent).toContain(" — ");
   });
 
-  it("a cleared date is not a date: the form keeps the one it had and shows it again once the field is left", async () => {
-    await created();
-    const start = screen.getByLabelText("Start date") as HTMLInputElement;
-    const before = start.value;
-    type(start, "");
-    expect(start.value).toBe("");
-    fireEvent.blur(start);
-    expect(start.value).toBe(before);
+  it.each([
+    ["Start date", ""],
+    ["Start date", "11/31/2026"],
+    ["End date", "13/1/2026"],
+    ["Start time", "24:30"],
+    ["End time", "10:70"],
+  ])("%s %j is not saved: Save leaves the form open and says why", async (name, text) => {
+    const { saves } = await created();
+    const field = screen.getByLabelText(name) as HTMLInputElement;
+    const before = field.value;
+    type(field, text);
+    fireEvent.blur(field);
+    fireEvent.click(button("Save"));
+    await act(async () => {});
+    expect(saves).not.toHaveBeenCalled();
+    expect([field.value, field.validationMessage]).toEqual([text, "Check the date and time"]);
+    type(field, before);
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(saves).toHaveBeenCalled());
+  });
+
+  it("a series that ends before its start is not saved and says why", async () => {
+    const { saves } = await created();
+    const repeat = screen.getByRole("combobox", { name: "Repeat" });
+    fireEvent.change(repeat, { target: { value: "weekly" } });
+    fireEvent.change(repeat, { target: { value: "custom" } });
+    const until = document.querySelectorAll<HTMLInputElement>("[data-date-field]")[2];
+    type(until, "11/20/2026");
+    fireEvent.blur(until);
+    type(screen.getByLabelText("Start date"), "12/1/2026");
+    fireEvent.click(button("Save"));
+    expect(await screen.findByText("The repeat ends before the event starts")).toBeTruthy();
+    expect(saves).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["This event", "this"],
+    ["This and following events", "following"],
+  ])("a wrong time does not stand in the way of deleting: %s", async (name, scope) => {
+    const { deletes } = await opened({ recurringEventId: "s" });
+    fireEvent.click(button("Edit"));
+    type(screen.getByLabelText("Start time"), "24:30");
+    fireEvent.click(button("Delete"));
+    fireEvent.click(await screen.findByRole("button", { name }));
+    await waitFor(() => expect(deletes).toHaveBeenCalledWith(expect.objectContaining({ scope })));
+  });
+
+  it("the question about the series does not save a wrong time typed while it is open", async () => {
+    const { saves } = await opened({ recurringEventId: "s" });
+    fireEvent.click(button("Edit"));
+    type(input("Location"), "Room 5");
+    fireEvent.click(button("Save"));
+    const answers = [await screen.findByRole("button", { name: "This event" }), button("This and following events")];
+    type(screen.getByLabelText("Start time"), "24:30");
+    for (const answer of answers) fireEvent.click(answer);
+    await act(async () => {});
+    expect(saves).not.toHaveBeenCalled();
   });
 });

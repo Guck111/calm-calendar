@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { locale, t } from "../shared/i18n";
 import { $events, $loadError, $loading } from "../model/events";
 import { freeSlotsRequested } from "../model/free";
@@ -11,6 +11,7 @@ import { copyText } from "../shared/lib/clipboard";
 import { Button } from "./Button";
 import { Clock, Close } from "./icons";
 import { TimeField } from "./TimeField";
+import { inFieldPopup } from "./useFieldPopup";
 import s from "./Settings.module.css";
 import p from "./Popup.module.css";
 import f from "./FreeSlots.module.css";
@@ -28,11 +29,14 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
   const loadError = useUnit($loadError);
   const [options, setOptions] = useState(readOptions);
   const [copied, setCopied] = useState(false);
+  const [fromUnread, setFromUnread] = useState<boolean>();
+  const [toUnread, setToUnread] = useState<boolean>();
+  const wrongHours = fromUnread || toUnread || options.from >= options.to;
+  const hoursBeforeTyping = useRef({ from: options.from, to: options.to });
   const change = (patch: Partial<FreeOptions>) => {
     const next = { ...options, ...patch };
-    if (next.from >= next.to) return;
     setOptions(next);
-    writeJson(KEY, next);
+    writeJson(KEY, next.from < next.to ? next : { ...next, ...hoursBeforeTyping.current });
     setCopied(false);
   };
   const found = freeSlots(events, viewDays(view, cursor), options, now);
@@ -61,17 +65,24 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
         <div className={f.row}>
           <label className={f.field}>
             <span>{t.free.hours}</span>
-            <span className={f.range}>
+            <span
+              className={f.range}
+              onFocus={(e) => {
+                if (!wrongHours && !inFieldPopup(e.target)) hoursBeforeTyping.current = { from: options.from, to: options.to };
+              }}
+            >
               <TimeField
                 className={s.select}
                 value={timeKeyOf(options.from)}
                 onChange={(from) => change({ from: minutesOf(from) })}
+                onInvalidChange={setFromUnread}
               />
               –
               <TimeField
                 className={s.select}
                 value={timeKeyOf(options.to)}
                 onChange={(to) => change({ to: minutesOf(to) })}
+                onInvalidChange={setToUnread}
               />
             </span>
           </label>
@@ -95,7 +106,11 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
           {t.free.weekends}
         </label>
         {/* empty is not a dead end: why, and where to go next */}
-        {waiting ? (
+        {wrongHours ? (
+          <p className={f.empty} role="status">
+            {t.errors.checkDateTime}
+          </p>
+        ) : waiting ? (
           <p className={f.empty} role="status">
             {loading ? t.common.loading : loadError}
           </p>
@@ -107,8 +122,8 @@ const FreeSlotsDialog = ({ onClose }: { onClose: () => void }) => {
           <textarea className={f.preview} readOnly value={text} rows={8} aria-label={t.free.title} />
         )}
         <div className={f.actions}>
-          {nothing && !waiting && <Button onClick={() => next()}>{t.free.showLater}</Button>}
-          <Button variant="primary" disabled={nothing || waiting} onClick={() => void copyText(text).then(setCopied)}>
+          {nothing && !waiting && !wrongHours && <Button onClick={() => next()}>{t.free.showLater}</Button>}
+          <Button variant="primary" disabled={nothing || waiting || wrongHours} onClick={() => void copyText(text).then(setCopied)}>
             {copied ? t.free.copied : t.free.copy}
           </Button>
         </div>

@@ -7,7 +7,7 @@ import { $signedIn, $status, $statusError, appStarted, statusRetryClicked } from
 import { $editorOpen, draftOpened } from "../model/editor";
 import { quickFocusRequested } from "../model/quick";
 import { tasksPanelRequested } from "../model/sidebar";
-import { taskOpened, tasksRequested } from "../model/tasks";
+import { openTaskRequested, taskOpened, tasksRequested } from "../model/tasks";
 import "../model/reminders";
 import type { EventDraft } from "../shared/api/types";
 import { $actionError, $loadError, $loading, actionErrorClosed, refreshRequested, reloadRequested } from "../model/events";
@@ -41,6 +41,7 @@ import { Sidebar } from "../ui/Sidebar";
 import { TimeGrid } from "../ui/TimeGrid";
 import { Toolbar } from "../ui/Toolbar";
 import { isTyping } from "../ui/isTyping";
+import { openTaskIsValid } from "../ui/openTaskIsValid";
 import s from "./App.module.css";
 
 const AUTO_REFRESH_MS = 5 * 60_000;
@@ -58,7 +59,12 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
   ]);
 
   const [openDay, openDraft, reload] = useUnit([dayOpened, draftOpened, reloadRequested]);
-  const [rereadTasks, openTask, openTasks] = useUnit([tasksRequested, taskOpened, tasksPanelRequested]);
+  const [rereadTasks, openTask, openTasks, showOpenTask] = useUnit([
+    tasksRequested,
+    taskOpened,
+    tasksPanelRequested,
+    openTaskRequested,
+  ]);
 
   useEffect(() => start(), [start]);
 
@@ -76,7 +82,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
     const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
     // a task was ticked off in the widget or the tray agenda, or one of them asks to show a task
     const offTasks = subscribe<{ from?: string }>("tasks-changed", (p) => p?.from !== "main" && rereadTasks());
-    const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (key ? openTask(key) : openTasks()));
+    const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()));
     // second time zone, week numbers, holidays changed in the settings window
     const offDisplay = subscribe("display-changed", () => {
       secondZoneReloaded();

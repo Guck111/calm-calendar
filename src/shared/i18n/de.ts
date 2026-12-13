@@ -63,6 +63,7 @@ export const de: Dict = {
     noWritableCalendar: "Kein Kalender, in den Termine eingetragen werden können",
     checkDateTime: "Prüfe Datum und Uhrzeit",
     endBeforeStart: "Der Termin endet, bevor er beginnt",
+    repeatEndsBeforeStart: "Die Wiederholung endet, bevor der Termin beginnt",
     createFailed: "Termin konnte nicht erstellt werden",
     titleRequired: "Titel eingeben",
     settingFailed: "Einstellung konnte nicht gespeichert werden",

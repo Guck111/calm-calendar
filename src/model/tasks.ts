@@ -20,6 +20,7 @@ import {
 } from "../shared/api/tasks";
 import type { AppError } from "../shared/api/types";
 import { t } from "../shared/i18n";
+import { reloadHolder } from "../shared/lib/reload";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { isTemp, lastOpenSubtask, nesting } from "../shared/lib/tasks";
 import { $accounts, fetchStatusFx, sessionLost, signedInAgain, signOutFx } from "./auth";
@@ -45,6 +46,7 @@ export const taskListToggled = createEvent<string>();
 export const subtaskStarted = createEvent<string | null>();
 /** the task open for editing in the side panel; null closes it */
 export const taskOpened = createEvent<string | null>();
+export const openTaskRequested = createEvent();
 
 type Request = { accounts: string[]; id: number };
 type Loaded = { lists: TaskList[]; tasks: Task[]; failed: string[]; id: number };
@@ -402,6 +404,8 @@ const $changing = combine(
   changeFxs.map((fx) => fx.inFlight),
   (counts) => counts.reduce((sum, n) => sum + n, 0),
 );
+const holdReloadFx = createEffect(reloadHolder());
+sample({ clock: $changing.map((n) => n > 0), target: holdReloadFx });
 /** a read now could bring the list before a change, or ask for an account that has just signed out */
 const $readHeld = combine(
   $changing,

@@ -59,6 +59,7 @@ export const bn: Dict = {
     noWritableCalendar: "ইভেন্ট যোগ করা যায় এমন কোনো ক্যালেন্ডার নেই",
     checkDateTime: "তারিখ ও সময় যাচাই করুন",
     endBeforeStart: "ইভেন্টটি শুরুর আগেই শেষ হচ্ছে",
+    repeatEndsBeforeStart: "ইভেন্ট শুরুর আগেই পুনরাবৃত্তি শেষ হচ্ছে",
     createFailed: "ইভেন্ট তৈরি করা যায়নি",
     titleRequired: "একটি শিরোনাম লিখুন",
     settingFailed: "সেটিং সংরক্ষণ করা যায়নি",

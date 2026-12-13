@@ -8,11 +8,9 @@ import { readSettings } from "../shared/lib/glass";
 import { shortcutGroups } from "../shared/lib/shortcuts";
 import { Button } from "./Button";
 import { Close } from "./icons";
+import { isTyping } from "./isTyping";
 import p from "./Popup.module.css";
 import k from "./Shortcuts.module.css";
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
 const ShortcutsDialog = ({ onClose }: { onClose: () => void }) => {
   const [hotkey, setHotkey] = useState<string | null>(DEFAULT_QUICK_HOTKEY);

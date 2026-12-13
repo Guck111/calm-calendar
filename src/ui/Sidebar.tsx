@@ -7,7 +7,9 @@ import { $calendarsWithVisibility, $writableCalendars, calendarToggled } from ".
 import { createClicked, draftOpened } from "../model/editor";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
 import { $sidebar, $sidebarMode, sidebarClosed, sidebarModeChanged, type SidebarMode } from "../model/sidebar";
+import { openTaskRequested } from "../model/tasks";
 import { ConfirmButton } from "./ConfirmButton";
+import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskPanel } from "./TaskPanel";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
 import { SignInActions } from "./SignInActions";
@@ -114,7 +116,7 @@ const SignOutButton = ({ email, onConfirm }: { email: string; onConfirm: () => v
 
 /** Calendars or tasks under the mini month: two icons, as in the macOS calendar */
 const ModeSwitch = () => {
-  const [mode, change] = useUnit([$sidebarMode, sidebarModeChanged]);
+  const [mode, change, showOpenTask] = useUnit([$sidebarMode, sidebarModeChanged, openTaskRequested]);
   const tab = (id: SidebarMode, label: string, icon: React.ReactNode) => (
     <button
       type="button"
@@ -123,7 +125,7 @@ const ModeSwitch = () => {
       aria-label={label}
       title={label}
       className={cx(s.modeTab, mode === id && s.modeOn)}
-      onClick={() => change(id)}
+      onClick={() => (openTaskIsValid() ? change(id) : showOpenTask())}
     >
       {icon}
     </button>

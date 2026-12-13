@@ -170,6 +170,7 @@
   font-size: 11px;
   color: var(--text-3);
   text-align: end;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

@@ -1,6 +1,6 @@
 // Google Tasks in the side panel: the lists of every account, with their tasks.
 import { useUnit } from "effector-react";
-import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { $accounts } from "../model/auth";
 import {
   $movingTasks,
@@ -17,6 +17,7 @@ import {
   taskDeleted,
   taskListToggled,
   taskMoved,
+  openTaskRequested,
   taskOpened,
   taskToggled,
 } from "../model/tasks";
@@ -24,12 +25,14 @@ import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
 import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/date";
+import { holdReload } from "../shared/lib/reload";
 import { isOverdue, nesting, orderTasks } from "../shared/lib/tasks";
 import { cx } from "./Button";
 import { ConfirmButton } from "./ConfirmButton";
 import { DateField } from "./DateField";
 import { GiveAccess } from "./GiveAccess";
 import { Close, Plus } from "./icons";
+import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskCheck } from "./TaskCheck";
 import { inFieldPopup } from "./useFieldPopup";
 import { useTaskDrag } from "./useTaskDrag";
@@ -62,12 +65,23 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? "");
   const [due, setDue] = useState(task.due ?? "");
+  const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
+  // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+  useEffect(() => openTaskRequested.watch(() => requestAnimationFrame(() => form.current?.reportValidity())), []);
+  const edited = title !== task.title || notes !== (task.notes ?? "") || due !== (task.due ?? "");
+  useEffect(() => (edited ? holdReload() : undefined), [edited]);
 
+  const store = () => change({ key: task.key, changes: { title, notes, due: due || null } });
   const save = () => {
-    change({ key: task.key, changes: { title, notes, due: due || null } });
+    store();
     open(null);
+  };
+  const saveAnd = (next: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
+    if (!(e.currentTarget.form as HTMLFormElement).reportValidity()) return;
+    save();
+    next();
   };
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -82,11 +96,12 @@ const TaskEditor = ({ task }: { task: Task }) => {
   const onBlur = (e: FocusEvent<HTMLFormElement>) => {
     // the focus went to another window or stays inside the editor, its date's calendar included: nothing to save yet
     if (!e.relatedTarget || e.currentTarget.contains(e.relatedTarget) || inFieldPopup(e.relatedTarget)) return;
-    save();
+    if (e.currentTarget.checkValidity()) save();
+    else store();
   };
 
   return (
-    <form className={s.editor} onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
+    <form ref={form} className={s.editor} data-task-editor="" onSubmit={onSubmit} onKeyDown={onKeyDown} onBlur={onBlur}>
       <input
         ref={input}
         className={s.field}
@@ -119,17 +134,17 @@ const TaskEditor = ({ task }: { task: Task }) => {
       </div>
       <div className={s.nesting}>
         {canHaveSubtasks && (
-          <button type="button" className={s.textButton} onClick={() => (save(), startSubtask(task.key))}>
+          <button type="button" className={s.textButton} onClick={saveAnd(() => startSubtask(task.key))}>
             {t.tasks.addSubtask}
           </button>
         )}
         {into && (
-          <button type="button" className={s.textButton} onClick={() => (save(), move({ key: task.key, to: "in" }))} title={t.tasks.moveUnder(titleOf(into))}>
+          <button type="button" className={s.textButton} onClick={saveAnd(() => move({ key: task.key, to: "in" }))} title={t.tasks.moveUnder(titleOf(into))}>
             {t.tasks.moveUnder(titleOf(into))}
           </button>
         )}
         {outOf && (
-          <button type="button" className={s.textButton} onClick={() => (save(), move({ key: task.key, to: "out" }))} title={t.tasks.moveOut(titleOf(outOf))}>
+          <button type="button" className={s.textButton} onClick={saveAnd(() => move({ key: task.key, to: "out" }))} title={t.tasks.moveOut(titleOf(outOf))}>
             {t.tasks.moveOut(titleOf(outOf))}
           </button>
         )}
@@ -151,7 +166,14 @@ const TaskEditor = ({ task }: { task: Task }) => {
 };
 
 const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
-  const [toggle, open, openKey, today, movingTasks] = useUnit([taskToggled, taskOpened, $openTask, $today, $movingTasks]);
+  const [toggle, open, showOpenTask, openKey, today, movingTasks] = useUnit([
+    taskToggled,
+    taskOpened,
+    openTaskRequested,
+    $openTask,
+    $today,
+    $movingTasks,
+  ]);
   const moving = movingTasks.includes(task.key);
   // opened from the widget or its day while it moves: the editor waits for Google's answer
   const editing = openKey === task.key && !moving;
@@ -168,7 +190,7 @@ const OpenTask = ({ task, depth }: { task: Task; depth: 0 | 1 }) => {
             className={s.title}
             data-task-title=""
             disabled={moving}
-            onClick={() => open(task.key)}
+            onClick={() => (openTaskIsValid() ? open(task.key) : showOpenTask())}
             onPointerDown={moving ? undefined : startDrag(task)}
             title={titleOf(task)}
           >
