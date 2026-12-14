@@ -720,10 +720,30 @@ mod tests {
         }
     }
 
+    fn function_source(file: &str, signature: &str) -> String {
+        let source = file.replace("\r\n", "\n");
+        let function = &source[source.find(signature).unwrap_or_else(|| panic!("{signature}"))..];
+        function[..function.find("\n}\n").unwrap()].to_owned()
+    }
+
     fn run_source() -> String {
-        let source = include_str!("lib.rs").replace("\r\n", "\n");
-        let run = &source[source.find("pub fn run()").unwrap()..];
-        run[..run.find("\n}\n").unwrap()].to_owned()
+        function_source(include_str!("lib.rs"), "pub fn run()")
+    }
+
+    #[test]
+    fn a_chosen_style_and_the_glass_switch_reach_the_window_the_widget_and_the_tray_at_once() {
+        let (lib, desktop) = (include_str!("lib.rs"), include_str!("desktop.rs"));
+        for (file, function, call) in [
+            (lib, "\nfn set_solid_main(", "\n    if changed {\n        desktop::apply_main_glass(&app, &settings);\n"),
+            (lib, "\nfn set_glass(", "\n    desktop::apply_glass(&app, &settings);\n"),
+            (lib, "\nfn set_tray_icon(", "\n    desktop::set_tray_palette(&app, palette);\n"),
+            (desktop, "\npub fn apply_glass(", "\n    apply_main_glass(app, settings);\n"),
+            (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.glass);\n"),
+            (desktop, "\npub fn apply_main_glass(", " if settings.main_glass() {\n"),
+            (desktop, "\npub fn set_tray_palette(", " tray.set_icon(Some(tray_mark::image(palette, tray_px())));\n"),
+        ] {
+            assert!(function_source(file, function).contains(call), "{call}");
+        }
     }
 
     #[test]
