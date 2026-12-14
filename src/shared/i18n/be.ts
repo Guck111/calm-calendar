@@ -1,5 +1,7 @@
 // Belarusian UI strings. Same keys as in ru.ts, checked by the compiler.
 import type { DateNames } from "../lib/date-format";
+import type { OwnWords } from "../lib/own-words";
+import type { Unit } from "../lib/reminder-options";
 import type { Dict } from "./ru";
 import type { Freq } from "../lib/rrule";
 
@@ -34,7 +36,7 @@ const beNth = (n: number, day: number): string => {
 };
 
 /** as in the Unicode CLDR */
-export const beDates: DateNames = {
+const beDates: DateNames = {
   pattern: "ru-BY-u-ca-gregory",
   yearSign: /\s*г\./,
   month: {
@@ -48,6 +50,33 @@ export const beDates: DateNames = {
   weekday: {
     long: ["нядзеля", "панядзелак", "аўторак", "серада", "чацвер", "пятніца", "субота"],
     short: ["нд", "пн", "аў", "ср", "чц", "пт", "сб"],
+  },
+};
+
+const beReminderUnits: Record<Unit, string[]> = {
+  minute: ["хвіліна", "хвіліны", "хвілін"],
+  hour: ["гадзіна", "гадзіны", "гадзін"],
+  day: beUnits.DAILY,
+  week: beUnits.WEEKLY,
+};
+
+export const beWords: OwnWords = {
+  dates: beDates,
+  unit: (unit, amount) => bePlural(amount, beReminderUnits[unit]),
+  and: "і",
+  /** as in the Unicode CLDR */
+  regions: {
+    AE: "Аб’яднаныя Арабскія Эміраты", AM: "Арменія", AR: "Аргенціна", AT: "Аўстрыя", AU: "Аўстралія", BD: "Бангладэш",
+    BE: "Бельгія", BG: "Балгарыя", BR: "Бразілія", BY: "Беларусь", CA: "Канада", CH: "Швейцарыя", CL: "Чылі", CN: "Кітай",
+    CO: "Калумбія", CY: "Кіпр", CZ: "Чэхія", DE: "Германія", DK: "Данія", EC: "Эквадор", EE: "Эстонія", EG: "Егіпет",
+    ES: "Іспанія", FI: "Фінляндыя", FR: "Францыя", GB: "Вялікабрытанія", GE: "Грузія", GR: "Грэцыя",
+    HK: "Ганконг, САР (Кітай)", HR: "Харватыя", HU: "Венгрыя", ID: "Інданезія", IE: "Ірландыя", IL: "Ізраіль", IN: "Індыя",
+    IS: "Ісландыя", IT: "Італія", JP: "Японія", KE: "Кенія", KR: "Паўднёвая Карэя", KZ: "Казахстан", LT: "Літва",
+    LU: "Люксембург", LV: "Латвія", MA: "Марока", MD: "Малдова", MX: "Мексіка", MY: "Малайзія", NG: "Нігерыя",
+    NL: "Нідэрланды", NO: "Нарвегія", NZ: "Новая Зеландыя", PE: "Перу", PH: "Філіпіны", PK: "Пакістан", PL: "Польшча",
+    PT: "Партугалія", RO: "Румынія", RS: "Сербія", RU: "Расія", SA: "Саудаўская Аравія", SE: "Швецыя", SG: "Сінгапур",
+    SI: "Славенія", SK: "Славакія", TH: "Тайланд", TR: "Турцыя", TW: "Тайвань", UA: "Украіна", US: "Злучаныя Штаты Амерыкі",
+    UY: "Уругвай", UZ: "Узбекістан", VE: "Венесуэла", VN: "В’етнам", ZA: "Паўднёва-Афрыканская Рэспубліка",
   },
 };
 

@@ -1,6 +1,6 @@
 // Dates in the app language. A language the window has no dates for (Belarusian in WebView2) brings its own names:
 // the order and the separators come from `pattern`, a language that writes dates the same way, the names from the dictionary.
-import { dateNames, locale } from "../i18n";
+import { locale, ownWords } from "../i18n";
 
 type Twelve = readonly [string, string, string, string, string, string, string, string, string, string, string, string];
 type Seven = readonly [string, string, string, string, string, string, string];
@@ -35,10 +35,11 @@ const ownNames = (options: Intl.DateTimeFormatOptions, names: DateNames): Map<st
 
 /** `Intl.DateTimeFormat` in the app language */
 export const dateFormat = (options: Intl.DateTimeFormatOptions): DateFormat => {
-  if (!dateNames) return new Intl.DateTimeFormat(locale, options);
-  const base = new Intl.DateTimeFormat(dateNames.pattern, options);
-  const own = ownNames(options, dateNames);
-  const { yearSign } = dateNames;
+  if (!ownWords) return new Intl.DateTimeFormat(locale, options);
+  const { dates } = ownWords;
+  const base = new Intl.DateTimeFormat(dates.pattern, options);
+  const own = ownNames(options, dates);
+  const { yearSign } = dates;
   const named = <P extends Intl.DateTimeFormatPart>(parts: P[]): P[] =>
     parts.map((p) => ({ ...p, value: p.type === "literal" ? p.value.replace(yearSign, "") : (own.get(p.value) ?? p.value) }));
   const text = (parts: Intl.DateTimeFormatPart[]) => named(parts).map((p) => p.value).join("");

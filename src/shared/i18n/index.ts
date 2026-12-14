@@ -4,11 +4,12 @@
 // New language: dictionary in ./xx.ts, a line in LANGUAGES below, phrase parsing in lib/quick-xx.ts.
 import { broadcast, inTauri, subscribe } from "../api/bus";
 import { readJson, writeJson } from "../lib/storage";
-import { dateFormat, type DateNames } from "../lib/date-format";
+import { dateFormat } from "../lib/date-format";
+import type { OwnWords } from "../lib/own-words";
 import { en } from "./en";
 import { ru, type Dict } from "./ru";
 import { uk } from "./uk";
-import { be, beDates } from "./be";
+import { be, beWords } from "./be";
 import { bn } from "./bn";
 import { ar } from "./ar";
 import { hi } from "./hi";
@@ -26,15 +27,15 @@ type LangInfo = {
   /** region for dates if the system doesn't have this language with a region */
   region: string;
   rtl?: boolean;
-  /** names for dates, for a language the window has no dates for */
-  dateNames?: DateNames;
+  /** for a language the window has no data for */
+  ownWords?: OwnWords;
 };
 
 const LANGUAGES = {
   en: { name: "English", dict: en, region: "en-GB" },
   ru: { name: "Русский", dict: ru, region: "ru-RU" },
   uk: { name: "Українська", dict: uk, region: "uk-UA" },
-  be: { name: "Беларуская", dict: be, region: "be-BY", dateNames: beDates },
+  be: { name: "Беларуская", dict: be, region: "be-BY", ownWords: beWords },
   es: { name: "Español", dict: es, region: "es-ES" },
   fr: { name: "Français", dict: fr, region: "fr-FR" },
   pt: { name: "Português", dict: pt, region: "pt-BR" },
@@ -95,7 +96,7 @@ const localeFor = (l: Lang): string => gregorian(systemLanguages().find((x) => b
 export let lang: Lang = "ru";
 export let locale = "ru-RU";
 export let t: Dict = ru;
-export let dateNames: DateNames | undefined;
+export let ownWords: OwnWords | undefined;
 
 /** Right-to-left script (Arabic) */
 export const isRtl = (l: Lang = lang): boolean => info(l).rtl === true;
@@ -105,7 +106,7 @@ export const setLang = (l: Lang, regionLocale?: string): void => {
   lang = l;
   locale = regionLocale ?? localeFor(l);
   t = info(l).dict;
-  dateNames = info(l).dateNames;
+  ownWords = info(l).ownWords;
   if (typeof document !== "undefined") {
     document.documentElement.lang = l;
     document.documentElement.dir = isRtl(l) ? "rtl" : "ltr";

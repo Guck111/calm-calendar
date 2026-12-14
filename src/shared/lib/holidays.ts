@@ -3,7 +3,7 @@
 // so the chosen country is stored only in the app. The first part of the id is the language of holiday names.
 import { calendarRef, splitRef } from "../api/calendar";
 import type { Calendar } from "../api/types";
-import { lang, locale } from "../i18n";
+import { lang, locale, ownWords } from "../i18n";
 
 /** chosen country in localStorage: read by both the main window and the widget */
 export const HOLIDAYS_KEY = "calm.holidays";
@@ -50,6 +50,7 @@ export const withHolidayChoice = (visibility: Record<string, boolean>): Record<s
 
 /** «Польша», "Poland" — in the app language */
 export const regionName = (region: string): string => {
+  if (ownWords) return ownWords.regions[region] ?? region;
   try {
     return new Intl.DisplayNames([locale], { type: "region" }).of(region) ?? region;
   } catch {

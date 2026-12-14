@@ -4,6 +4,7 @@ import { locale, t } from "../i18n";
 import { formatTime, formatWeekdayDayMonth, localTimeZone, startOfDay } from "./date";
 import { busyStart, takesTime } from "./conflicts";
 import { isAllDayLike } from "./layout";
+import { formatList } from "./own-words";
 import { zoneCity, zoneShort } from "./tz";
 import { readJson } from "./storage";
 
@@ -92,7 +93,7 @@ export const freeIntro = (now = new Date(), zone = localTimeZone()): string => t
 
 /** "09:00–11:00 and 15:00–18:00" */
 export const freeTimes = (slots: Slot[]): string =>
-  new Intl.ListFormat(locale).format(slots.map((s) => `${formatTime(s.start)}–${formatTime(s.end)}`));
+  formatList(slots.map((s) => `${formatTime(s.start)}–${formatTime(s.end)}`));
 
 /** the intro and a line per day: "Mon, November 9: 09:00–11:00 and 15:00–18:00" */
 export const formatFreeSlots = (days: FreeDay[], now = new Date(), zone = localTimeZone()): string => {
