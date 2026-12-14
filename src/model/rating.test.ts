@@ -1,6 +1,7 @@
 // "Enjoying Calm Calendar?": a card asking for a rating in Microsoft Store, two weeks after the first start
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
+import { checkNoticeFx } from "./stats-notice";
 import { minuteTicked } from "./view";
 import { welcomeClosed, welcomeRequested } from "./welcome";
 import {
@@ -35,6 +36,7 @@ const setup = async ({ store = true, since = "2026-11-01", today = 20 } = {}) =>
     values: [[$ratingState, { since, answered: false }]],
     handlers: [
       [checkStoreFx, () => store],
+      [checkNoticeFx, () => false],
       [readNotInstalledFx, () => null],
       [requestRatingFx, () => void requests.push(1)],
     ],
@@ -42,6 +44,7 @@ const setup = async ({ store = true, since = "2026-11-01", today = 20 } = {}) =>
   // the first-start card was closed long ago
   await allSettled(welcomeClosed, { scope });
   await allSettled(minuteTicked, { scope, params: day(today) });
+  await allSettled(checkNoticeFx, { scope });
   await allSettled(checkStoreFx, { scope });
   return { scope, requests, open: () => scope.getState($ratingOpen) };
 };

@@ -4,7 +4,7 @@ import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $calmHintDue } from "../model/calm-hint";
 import { openSettingsFx } from "../model/settings-window";
-import { $statsNoticeOpen } from "../model/stats-notice";
+import { $statsNoticeKnown } from "../model/stats-notice";
 import { $welcomeOpen, welcomeClosed } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
@@ -41,7 +41,7 @@ afterEach(() => {
 const show = (due = true, welcome = false) => {
   const openSettings = vi.fn(async () => {});
   const scope: Scope = fork({
-    values: [[$calmHintDue, due], [$welcomeOpen, welcome], [$statsNoticeOpen, false]] as never,
+    values: [[$calmHintDue, due], [$welcomeOpen, welcome], [$statsNoticeKnown, true]] as never,
     handlers: [[openSettingsFx, openSettings]] as never,
   });
   renderIn(scope, <CalmHint />);

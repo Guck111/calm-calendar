@@ -7,7 +7,7 @@ import { readJson, writeJson } from "../shared/lib/storage";
 import { track } from "../shared/telemetry";
 import { appStarted } from "./auth";
 import { settingsRequested } from "./settings-window";
-import { $statsNoticeOpen } from "./stats-notice";
+import { $statsNoticeKnown, $statsNoticeOpen } from "./stats-notice";
 import { $offeredUpdate } from "./update";
 import { $welcomeOpen } from "./welcome";
 
@@ -40,9 +40,10 @@ export const $calmHintDue = createStore(false)
 export const $calmHintOpen = combine(
   $calmHintDue,
   $welcomeOpen,
+  $statsNoticeKnown,
   $statsNoticeOpen,
   $offeredUpdate,
-  (due, welcomeOpen, noticeOpen, update) => due && !welcomeOpen && !noticeOpen && update === null,
+  (due, welcomeOpen, noticeKnown, noticeOpen, update) => due && !welcomeOpen && noticeKnown && !noticeOpen && update === null,
 );
 
 sample({ clock: appStarted, target: settleFx });

@@ -4,6 +4,7 @@ import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $opened } from "../model/editor";
 import { $ratingState, rateClicked, rateDeclined } from "../model/rating";
+import { $statsNoticeKnown } from "../model/stats-notice";
 import { checkStoreFx } from "../model/store-build";
 import { $welcomeOpen } from "../model/welcome";
 import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "../model/view";
@@ -151,7 +152,7 @@ describe("rating card", () => {
   // two weeks of use in the Store build, the feature card closed
   const due = async (storeBuild: boolean) => {
     const scope = fork({
-      values: [[$ratingState, { since: "2026-10-01", answered: false }], [$welcomeOpen, false], [$today, NOW]] as never,
+      values: [[$ratingState, { since: "2026-10-01", answered: false }], [$welcomeOpen, false], [$statsNoticeKnown, true], [$today, NOW]] as never,
       handlers: [[checkStoreFx, async () => storeBuild]] as never,
     });
     await allSettled(checkStoreFx, { scope });

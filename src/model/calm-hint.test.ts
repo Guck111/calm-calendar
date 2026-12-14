@@ -5,7 +5,7 @@ import { DEFAULT_APPEARANCE } from "../shared/lib/appearance";
 import { broadcast } from "../shared/api/bus";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, appStarted } from "./auth";
-import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx, styleChanged } from "./calm-hint";
+import { $calmHintDue, $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx, styleChanged } from "./calm-hint";
 import { $ratingOpen, $ratingState } from "./rating";
 import { checkStoreFx } from "./store-build";
 import { updateFound, updateLater } from "./update";
@@ -117,6 +117,22 @@ describe("the card about Calm", () => {
   it("waits for the first-start card and the statistics notice, one corner card at a time", async () => {
     expect((await setup({ welcome: true })).open()).toBe(false);
     expect((await setup({ notice: true })).open()).toBe(false);
+  });
+
+  it.each([
+    ["has no notice", (answer: (due: boolean) => void) => answer(false)],
+    ["cannot say", (_: unknown, refuse: (e: Error) => void) => refuse(new Error("no app"))],
+  ])("no corner card comes until the app says about the statistics notice; this one comes when it %s", async (_, settle) => {
+    let settleNotice = () => {};
+    const notice = new Promise<boolean>((resolve, reject) => (settleNotice = () => settle(resolve, reject)));
+    const { scope, open } = await prepare({ notice });
+    void allSettled(appStarted, { scope });
+    await vi.waitFor(() => expect(scope.getState($calmHintDue)).toBe(true));
+    expect(open()).toBe(false);
+    expect(scope.getState($ratingOpen)).toBe(false);
+    settleNotice();
+    await allSettled(scope);
+    expect(open()).toBe(true);
   });
 
   it("waits while the corner offers an update, and shows after Later", async () => {
