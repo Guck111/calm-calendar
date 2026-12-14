@@ -72,6 +72,20 @@ for (const style of ["calm", "classic"]) {
   });
 }
 
+test.describe("the preview of quick add in Arabic", () => {
+  test.use({ lang: "ar" });
+
+  test("cuts a long title, calendar and place at their end, and keeps short ones at the edge", async ({ page }) => {
+    await page.setViewportSize({ width: 520, height: 200 });
+    await page.goto("/?window=quick");
+    await page.getByRole("textbox").fill("Hike 12.11 19:00 @Lisbon");
+    const lines = page.locator("[aria-live=polite] button span");
+    await expect(lines).toHaveCount(5);
+    for (const [i, name] of [[0, "the title"], [2, "the calendar"], [3, "the place"]] as const)
+      await expectReadsFromStart(lines.nth(i), name);
+  });
+});
+
 test("an Arabic title in an English calendar is cut at its end too", async ({ page }) => {
   await openApp(page);
   const title = page.locator('main [class*="column"] button [class*="ellipsis"]');
