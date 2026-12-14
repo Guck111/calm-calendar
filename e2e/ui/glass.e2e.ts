@@ -31,3 +31,26 @@ for (const style of STYLES) {
     });
   });
 }
+
+test("in Calm the glass reaches the widget: its card lets the desktop through more", async ({ page }) => {
+  await page.goto("/?window=widget");
+  await expect(page.locator("html")).toHaveAttribute("data-style", "calm");
+  const card = page.locator("#root > *").first();
+  await expect(card).toBeVisible();
+  const opacity = async (marks: Record<string, string>) => {
+    await look(page, marks);
+    const png = (await card.screenshot({ omitBackground: true })).toString("base64");
+    return page.evaluate(async (data) => {
+      const image = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
+      await image.decode();
+      const { width, height } = image;
+      const canvas = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d") as CanvasRenderingContext2D;
+      canvas.drawImage(image, 0, 0);
+      const alpha = canvas.getImageData(0, 0, width, height).data.filter((_, i) => i % 4 === 3);
+      return alpha.reduce((sum, a) => sum + a, 0) / alpha.length / 255;
+    }, png);
+  };
+  const plain = await opacity({});
+  const glass = await opacity({ glass: "" });
+  expect(glass).toBeLessThan(plain - 0.1);
+});
