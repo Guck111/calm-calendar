@@ -138,7 +138,7 @@ Expected rating: 3+ / Everyone.
 > - A new app icon.
 > - A card tells you when Microsoft Store has an update.
 > - Anonymous statistics now also count the chosen look. You can turn them off in Settings.
-> - Fixed: F10 froze the app; changing the language while an event was being saved could save it twice; a setting switched quickly could ignore your last choice.
+> - Fixed: F10 froze the app; changing the language while an event was being saved could save it twice; a setting switched quickly could ignore your last choice; holidays you had hidden came back after a change of language; in a low window the month could cut off the last line of a day; in a Windows contrast theme the switches in Settings could not be seen.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -250,7 +250,7 @@ Expected rating: 3+ / Everyone.
 > - Новый значок приложения.
 > - Карточка подскажет, когда в Microsoft Store выйдет обновление.
 > - Анонимная статистика теперь учитывает и выбранное оформление. Её можно выключить в настройках.
-> - Исправлено: приложение замирало после F10; если сменить язык во время сохранения события, оно могло сохраниться дважды; при быстром переключении настройки мог потеряться последний выбор.
+> - Исправлено: приложение замирало после F10; если сменить язык во время сохранения события, оно могло сохраниться дважды; при быстром переключении настройки мог потеряться последний выбор; скрытые праздники возвращались после смены языка; в невысоком окне «Месяц» мог обрезать последнюю строку дня; в контрастной теме Windows не были видны переключатели в настройках.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -295,7 +295,7 @@ Expected rating: 3+ / Everyone.
 > • Якщо вас питають, коли ви вільні, скопіюйте свій вільний час текстом і вставте в чат.
 >
 > НА СВІЙ СМАК
-> • Шість стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір. У нового стилю Calm три палітри: жовта, червона та фіолетова.
+> • Шість стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір. У нового стилю Calm три палітри: жовта, яскраво-червона та фіолетова.
 > • Більшість дій доступна з клавіатури: Ctrl+K відкриває меню команд, клавіша ? показує всі сполучення.
 >
 > ІНШІ МОЖЛИВОСТІ
@@ -345,7 +345,7 @@ Expected rating: 3+ / Everyone.
 2. Пишіть, як кажете: натисніть сполучення клавіш поверх будь-якого вікна, введіть один рядок і натисніть Enter. Працює 13 мовами.
 3. Не пропустіть жодного дзвінка: за хвилину до початку поверх усіх вікон з’явиться невелике вікно з кнопкою «Приєднатися». Нагадування приходять, навіть коли календар згорнуто в трей.
 4. Робота й особисте в одному вікні: усі ваші облікові записи Google, а перетини між ними позначено.
-5. На свій смак: шість стилів, у кожного світлий і темний варіант, і три палітри у Calm: жовта, червона та фіолетова.
+5. На свій смак: шість стилів, у кожного світлий і темний варіант, і три палітри у Calm: жовта, яскраво-червона та фіолетова.
 6. Усе з клавіатури: Ctrl+K відкриває меню команд, клавіша ? показує всі сполучення.
 7. Час, який підійде всім: видно, хто зайнятий, і можна вибрати найближчий час, коли вільні всі. Свій вільний час можна надіслати текстом.
 8. Ваш календар залишається вашим: події передаються лише між вашим комп’ютером і Google. Без реклами, вихідний код на GitHub, статистику можна вимкнути.
@@ -354,7 +354,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Новий стиль Calm: м’які кольори, тонкий шрифт і три палітри, жовта, червона та фіолетова, у світлому й темному варіантах. Ваш стиль залишився таким, як був; щоб спробувати Calm, відкрийте налаштування (розділ «Вигляд»).
+> - Новий стиль Calm: м’які кольори, тонкий шрифт і три палітри, жовта, яскраво-червона та фіолетова, у світлому й темному варіантах. Ваш стиль залишився таким, як був; щоб спробувати Calm, відкрийте налаштування (розділ «Вигляд»).
 > - Усі стилі стали об’ємнішими: події натискаються, як м’які клавіші, минуле приглушене, лінія поточного часу світиться, а подія після перенесення пружинить на місце.
 > - У вигляді «Місяць» подія на кілька днів показана однією смугою.
 > - Віджет на робочому столі можна зробити компактним: годинник, найближча подія та кількість завдань на сьогодні.
@@ -362,7 +362,7 @@ Expected rating: 3+ / Everyone.
 > - Новий значок застосунку.
 > - Картка підкаже, коли в Microsoft Store вийде оновлення.
 > - Анонімна статистика тепер враховує і вибране оформлення. Її можна вимкнути в налаштуваннях.
-> - Виправлено: застосунок завмирав після F10; якщо змінити мову під час збереження події, вона могла зберегтися двічі; при швидкому перемиканні налаштування міг загубитися останній вибір.
+> - Виправлено: застосунок завмирав після F10; якщо змінити мову під час збереження події, вона могла зберегтися двічі; при швидкому перемиканні налаштування міг загубитися останній вибір; приховані свята поверталися після зміни мови; у невисокому вікні «Місяць» міг обрізати останній рядок дня; у контрастній темі Windows не було видно перемикачів у налаштуваннях.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -474,7 +474,7 @@ Expected rating: 3+ / Everyone.
 > - Новы значок праграмы.
 > - Картка падкажа, калі ў Microsoft Store выйдзе абнаўленне.
 > - Ананімная статыстыка цяпер улічвае і выбранае афармленне. Яе можна выключыць у наладах.
-> - Выпраўлена: праграма замірала пасля F10; калі змяніць мову падчас захавання падзеі, яна магла захавацца двойчы; пры хуткім пераключэнні налады мог згубіцца апошні выбар.
+> - Выпраўлена: праграма замірала пасля F10; калі змяніць мову падчас захавання падзеі, яна магла захавацца двойчы; пры хуткім пераключэнні налады мог згубіцца апошні выбар; схаваныя святы вярталіся пасля змены мовы; у невысокім акне «Месяц» мог абразаць апошні радок дня; у кантраснай тэме Windows не былі бачныя пераключальнікі ў наладах.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -586,7 +586,7 @@ Expected rating: 3+ / Everyone.
 > - Un icono nuevo.
 > - Una tarjeta avisa cuando hay una actualización en Microsoft Store.
 > - Las estadísticas anónimas cuentan ahora también el aspecto elegido. Puedes desactivarlas en los ajustes.
-> - Corregido: F10 bloqueaba la app; cambiar el idioma mientras se guardaba un evento podía guardarlo dos veces; un ajuste cambiado muy rápido podía perder tu última elección.
+> - Corregido: F10 bloqueaba la app; cambiar el idioma mientras se guardaba un evento podía guardarlo dos veces; un ajuste cambiado muy rápido podía perder tu última elección; los festivos ocultos volvían al cambiar de idioma; en una ventana baja, el mes podía cortar la última línea de un día; con un tema de contraste de Windows no se veían los interruptores de los ajustes.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -698,7 +698,7 @@ Expected rating: 3+ / Everyone.
 > - Une nouvelle icône.
 > - Une carte vous prévient quand le Microsoft Store a une mise à jour.
 > - Les statistiques anonymes comptent désormais aussi l’apparence choisie. Vous pouvez les désactiver dans les paramètres.
-> - Corrigé : F10 figeait l’application ; changer de langue pendant l’enregistrement d’un événement pouvait l’enregistrer deux fois ; un réglage changé très vite pouvait perdre votre dernier choix.
+> - Corrigé : F10 figeait l’application ; changer de langue pendant l’enregistrement d’un événement pouvait l’enregistrer deux fois ; un réglage changé très vite pouvait perdre votre dernier choix ; les jours fériés masqués revenaient après un changement de langue ; dans une fenêtre basse, le mois pouvait couper la dernière ligne d’un jour ; avec un thème à contraste de Windows, les interrupteurs des paramètres étaient invisibles.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -810,7 +810,7 @@ Expected rating: 3+ / Everyone.
 > - Um ícone novo.
 > - Um cartão avisa quando há uma atualização na Microsoft Store.
 > - As estatísticas anônimas agora contam também a aparência escolhida. Você pode desativá-las nas configurações.
-> - Corrigido: F10 travava o app; mudar o idioma enquanto um evento era salvo podia salvá-lo duas vezes; uma configuração alterada muito rápido podia perder sua última escolha.
+> - Corrigido: F10 travava o app; mudar o idioma enquanto um evento era salvo podia salvá-lo duas vezes; uma configuração alterada muito rápido podia perder sua última escolha; os feriados ocultos voltavam ao mudar o idioma; em uma janela baixa, o mês podia cortar a última linha de um dia; em um tema de contraste do Windows, os botões das configurações não apareciam.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -922,7 +922,7 @@ Expected rating: 3+ / Everyone.
 > - Ein neues App-Symbol.
 > - Eine Karte sagt dir, wenn es im Microsoft Store ein Update gibt.
 > - Die anonyme Statistik zählt jetzt auch das gewählte Aussehen. Du kannst sie in den Einstellungen ausschalten.
-> - Behoben: F10 ließ die App einfrieren; ein Sprachwechsel beim Speichern konnte einen Termin doppelt anlegen; bei schnellem Umschalten konnte deine letzte Wahl verloren gehen.
+> - Behoben: F10 ließ die App einfrieren; ein Sprachwechsel beim Speichern konnte einen Termin doppelt anlegen; bei schnellem Umschalten konnte deine letzte Wahl verloren gehen; ausgeblendete Feiertage kamen nach einem Sprachwechsel zurück; in einem niedrigen Fenster konnte der Monat die letzte Zeile eines Tages abschneiden; in einem Windows-Kontrastdesign waren die Schalter in den Einstellungen nicht zu sehen.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1034,7 +1034,7 @@ Expected rating: 3+ / Everyone.
 > - アプリのアイコンが新しくなりました。
 > - Microsoft Store に更新があると、カードでお知らせします。
 > - 匿名の統計に、選んだ外観も含まれるようになりました。設定でオフにできます。
-> - 修正：F10 でアプリが固まる問題、予定の保存中に言語を変えると二重に保存されることがある問題、設定をすばやく切り替えると最後の選択が反映されないことがある問題。
+> - 修正：F10 でアプリが固まる問題、予定の保存中に言語を変えると二重に保存されることがある問題、設定をすばやく切り替えると最後の選択が反映されないことがある問題、非表示にした祝日が言語の変更後に再び表示される問題、ウィンドウの高さが低いと月表示で日の最後の行が切れることがある問題、Windows のコントラスト テーマで設定のスイッチが見えない問題。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1146,7 +1146,7 @@ Expected rating: 3+ / Everyone.
 > - 全新的应用图标。
 > - Microsoft Store 有更新时，会有一张卡片提醒你。
 > - 匿名统计现在也会记录所选的外观。你可以在设置中关闭统计。
-> - 修复：按 F10 后应用卡住；保存活动时切换语言可能会保存两次；快速切换设置时可能丢失最后一次选择。
+> - 修复：按 F10 后应用卡住；保存活动时切换语言可能会保存两次；快速切换设置时可能丢失最后一次选择；切换语言后，已隐藏的节假日会重新出现；窗口较矮时，月视图可能截断某天的最后一行；在 Windows 对比度主题下看不到设置中的开关。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1191,7 +1191,7 @@ Expected rating: 3+ / Everyone.
 > • जब कोई पूछे कि आप कब खाली हैं, तो अपना खाली समय टेक्स्ट के रूप में कॉपी करके चैट में चिपका दें।
 >
 > अपने ढंग से सजाएँ
-> • छह शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट। सबसे नई शैली Calm में तीन पैलेट हैं: पीला, लाल और बैंगनी।
+> • छह शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट। सबसे नई शैली Calm में तीन पैलेट हैं: पीला, चटक लाल और बैंगनी।
 > • ज़्यादातर काम कीबोर्ड से हो जाते हैं: Ctrl+K कमांड मेन्यू खोलता है, ? दबाने पर सभी शॉर्टकट की सूची दिखती है।
 >
 > और सुविधाएँ
@@ -1241,7 +1241,7 @@ Expected rating: 3+ / Everyone.
 2. जैसे बोलते हैं, वैसे लिखें: किसी भी विंडो के ऊपर शॉर्टकट दबाएँ, एक लाइन लिखें और Enter दबाएँ। 13 भाषाओं में काम करता है।
 3. कोई कॉल न छूटे: कॉल से एक मिनट पहले “जुड़ें” बटन वाली छोटी विंडो सबसे ऊपर आ जाती है। कैलेंडर ट्रे में हो, तब भी रिमाइंडर आते हैं।
 4. काम और निजी, एक ही विंडो में: आपके सभी Google खाते, और उनके बीच टकराने वाले इवेंट पर निशान।
-5. अपने ढंग से सजाएँ: छह शैलियाँ, हर एक का हल्का और गहरा रूप, और Calm के तीन पैलेट: पीला, लाल और बैंगनी।
+5. अपने ढंग से सजाएँ: छह शैलियाँ, हर एक का हल्का और गहरा रूप, और Calm के तीन पैलेट: पीला, चटक लाल और बैंगनी।
 6. सब कुछ कीबोर्ड से: Ctrl+K कमांड मेन्यू खोलता है, ? सभी शॉर्टकट की सूची दिखाता है।
 7. सबके लिए सही समय खोजें: देखें कि कौन व्यस्त है और वह नज़दीकी समय चुनें जब सब खाली हों। अपना खाली समय टेक्स्ट के रूप में भेजें।
 8. आपका कैलेंडर, सिर्फ़ आपका: इवेंट सिर्फ़ आपके PC और Google के बीच जाते हैं। कोई विज्ञापन नहीं, सोर्स कोड GitHub पर, और आँकड़े जिन्हें बंद किया जा सकता है।
@@ -1250,7 +1250,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - नई शैली Calm: कोमल रंग, पतला फ़ॉन्ट और तीन पैलेट, पीला, लाल और बैंगनी, हल्के और गहरे रूप में। आपकी शैली पहले जैसी ही है; Calm आज़माने के लिए सेटिंग में “रूप” खोलें।
+> - नई शैली Calm: कोमल रंग, पतला फ़ॉन्ट और तीन पैलेट, पीला, चटक लाल और बैंगनी, हल्के और गहरे रूप में। आपकी शैली पहले जैसी ही है; Calm आज़माने के लिए सेटिंग में “रूप” खोलें।
 > - हर शैली में ज़्यादा गहराई: इवेंट मुलायम बटनों की तरह दबते हैं, बीता समय धुंधला दिखता है, मौजूदा समय की रेखा चमकती है और खींचा हुआ इवेंट हल्की उछाल के साथ अपनी जगह बैठता है।
 > - कई दिनों का इवेंट महीने में एक ही पट्टी के रूप में दिखता है।
 > - डेस्कटॉप विजेट को छोटा कर सकते हैं: घड़ी, अगला इवेंट और आज के टास्क की संख्या।
@@ -1258,7 +1258,7 @@ Expected rating: 3+ / Everyone.
 > - ऐप का नया आइकन।
 > - Microsoft Store में अपडेट आने पर एक कार्ड बताता है।
 > - अनाम उपयोग के आँकड़ों में अब चुना हुआ रूप भी गिना जाता है। इन्हें सेटिंग में बंद कर सकते हैं।
-> - ठीक किया गया: F10 से ऐप अटक जाता था; इवेंट सेव होते समय भाषा बदलने पर वह दो बार सेव हो सकता था; सेटिंग जल्दी-जल्दी बदलने पर आपकी आखिरी पसंद छूट सकती थी।
+> - ठीक किया गया: F10 से ऐप अटक जाता था; इवेंट सेव होते समय भाषा बदलने पर वह दो बार सेव हो सकता था; सेटिंग जल्दी-जल्दी बदलने पर आपकी आखिरी पसंद छूट सकती थी; छिपाई हुई छुट्टियाँ भाषा बदलने पर वापस आ जाती थीं; कम ऊँची विंडो में महीने के दृश्य में दिन की आखिरी पंक्ति कट सकती थी; Windows की कंट्रास्ट थीम में सेटिंग के स्विच दिखाई नहीं देते थे।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1370,7 +1370,7 @@ Expected rating: 3+ / Everyone.
 > - أيقونة جديدة للتطبيق.
 > - بطاقة تخبرك عند صدور تحديث في Microsoft Store.
 > - تشمل إحصاءات الاستخدام مجهولة الهوية الآن المظهر الذي اخترته أيضًا. يمكنك إيقافها من الإعدادات.
-> - إصلاحات: كان التطبيق يتجمد بعد F10؛ وكان تغيير اللغة أثناء حفظ حدث قد يحفظه مرتين؛ وكان تبديل إعداد بسرعة قد يُضيّع اختيارك الأخير.
+> - إصلاحات: كان التطبيق يتجمد بعد F10؛ وكان تغيير اللغة أثناء حفظ حدث قد يحفظه مرتين؛ وكان تبديل إعداد بسرعة قد يُضيّع اختيارك الأخير؛ وكانت العطلات المخفية تعود بعد تغيير اللغة؛ وفي النافذة القصيرة كان عرض الشهر قد يقص آخر سطر في اليوم؛ ولم تكن مفاتيح التبديل في الإعدادات ظاهرة في سمات التباين في Windows.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1415,7 +1415,7 @@ Expected rating: 3+ / Everyone.
 > • আপনি কখন ফাঁকা, কেউ জানতে চাইলে ফাঁকা সময় টেক্সট হিসেবে কপি করে চ্যাটে পেস্ট করে দিন।
 >
 > নিজের মতো করে সাজান
-> • ছয়টি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট। সবচেয়ে নতুন Calm-এ আছে তিনটি প্যালেট: হলুদ, লাল ও বেগুনি।
+> • ছয়টি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট। সবচেয়ে নতুন Calm-এ আছে তিনটি প্যালেট: হলুদ, উজ্জ্বল লাল ও বেগুনি।
 > • বেশিরভাগ কাজ কিবোর্ড দিয়েই করা যায়: Ctrl+K কমান্ড মেনু খোলে, ? চাপলে সব শর্টকাটের তালিকা দেখা যায়।
 >
 > আরও সুবিধা
@@ -1465,7 +1465,7 @@ Expected rating: 3+ / Everyone.
 2. যেভাবে বলেন, সেভাবে লিখুন: যেকোনো উইন্ডোর ওপরে শর্টকাট চাপুন, এক লাইন লিখে Enter চাপুন। ১৩টি ভাষায় কাজ করে।
 3. কোনো কল আর মিস হবে না: কলের এক মিনিট আগে “যোগ দিন” বোতামসহ একটি ছোট উইন্ডো সবকিছুর ওপরে আসে। ক্যালেন্ডার ট্রেতে থাকলেও রিমাইন্ডার আসে।
 4. কাজ আর ব্যক্তিগত, এক উইন্ডোতে: আপনার সব Google অ্যাকাউন্ট, আর তাদের মধ্যে সময়ের সংঘাত চিহ্নিত।
-5. নিজের মতো করে সাজান: ছয়টি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর Calm-এর তিনটি প্যালেট: হলুদ, লাল ও বেগুনি।
+5. নিজের মতো করে সাজান: ছয়টি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর Calm-এর তিনটি প্যালেট: হলুদ, উজ্জ্বল লাল ও বেগুনি।
 6. সবকিছু কিবোর্ড দিয়ে: Ctrl+K কমান্ড মেনু খোলে, ? চাপলে সব শর্টকাটের তালিকা দেখা যায়।
 7. সবার সুবিধামতো সময় খুঁজুন: কে ব্যস্ত দেখুন, আর সবচেয়ে কাছের সেই সময় বেছে নিন যখন সবাই ফাঁকা। নিজের ফাঁকা সময় টেক্সট হিসেবে পাঠান।
 8. আপনার ক্যালেন্ডার আপনারই থাকে: ইভেন্ট শুধু আপনার PC আর Google-এর মধ্যে যায়। বিজ্ঞাপন নেই, সোর্স কোড GitHub-এ, পরিসংখ্যান বন্ধ করা যায়।
@@ -1474,7 +1474,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - নতুন স্টাইল Calm: কোমল রং, সরু ফন্ট আর তিনটি প্যালেট, হলুদ, লাল ও বেগুনি, হালকা ও গাঢ় রূপে। আপনার স্টাইল আগের মতোই আছে; Calm ব্যবহার করে দেখতে সেটিংসে “চেহারা” খুলুন।
+> - নতুন স্টাইল Calm: কোমল রং, সরু ফন্ট আর তিনটি প্যালেট, হলুদ, উজ্জ্বল লাল ও বেগুনি, হালকা ও গাঢ় রূপে। আপনার স্টাইল আগের মতোই আছে; Calm ব্যবহার করে দেখতে সেটিংসে “চেহারা” খুলুন।
 > - সব স্টাইলে আরও গভীরতা: ইভেন্ট নরম বোতামের মতো চাপা যায়, পেরিয়ে যাওয়া সময় ম্লান দেখায়, বর্তমান সময়ের রেখা জ্বলে, আর টেনে আনা ইভেন্ট হালকা দুলে জায়গায় বসে।
 > - মাসের ভিউতে কয়েক দিনের ইভেন্ট একটিই বার হিসেবে দেখায়।
 > - ডেস্কটপ উইজেট ছোট করা যায়: ঘড়ি, পরের ইভেন্ট আর আজকের টাস্কের সংখ্যা।
@@ -1482,7 +1482,7 @@ Expected rating: 3+ / Everyone.
 > - অ্যাপের নতুন আইকন।
 > - Microsoft Store-এ আপডেট এলে একটি কার্ড জানিয়ে দেয়।
 > - বেনামি পরিসংখ্যানে এখন বেছে নেওয়া চেহারাও গোনা হয়। সেটিংসে এটি বন্ধ করা যায়।
-> - ঠিক করা হয়েছে: F10 চাপলে অ্যাপ আটকে যেত; ইভেন্ট সেভ হওয়ার সময় ভাষা বদলালে সেটি দুবার সেভ হতে পারত; সেটিং দ্রুত বদলালে আপনার শেষ পছন্দ হারিয়ে যেতে পারত।
+> - ঠিক করা হয়েছে: F10 চাপলে অ্যাপ আটকে যেত; ইভেন্ট সেভ হওয়ার সময় ভাষা বদলালে সেটি দুবার সেভ হতে পারত; সেটিং দ্রুত বদলালে আপনার শেষ পছন্দ হারিয়ে যেতে পারত; ভাষা বদলালে লুকানো ছুটির দিনগুলো ফিরে আসত; কম উচ্চতার উইন্ডোতে মাসের ভিউয়ে দিনের শেষ লাইন কেটে যেতে পারত; Windows-এর কনট্রাস্ট থিমে সেটিংসের সুইচগুলো দেখা যেত না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
