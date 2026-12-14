@@ -14,6 +14,7 @@
   color: var(--text-2);
   height: var(--quick-height);
   padding-inline: 12px;
+  border: var(--contrast-line);
   border-radius: var(--quick-radius);
   background: var(--field-bg);
   box-shadow: var(--field-ring);
@@ -191,4 +192,15 @@
 
 .widget .keys {
   color: var(--muted);
+}
+
+/* the line of the side panel and the hotkey window shows the focus on its whole field */
+@media (forced-colors: active) {
+  .quick:not(.widget) .field:focus-within {
+    outline: 2px solid Highlight;
+  }
+
+  .quick:not(.widget) .input:focus {
+    outline: none !important;
+  }
 }

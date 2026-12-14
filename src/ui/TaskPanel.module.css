@@ -230,7 +230,7 @@
   min-width: 0;
   min-height: var(--task-field-height);
   padding: 5px 9px;
-  border: 0;
+  border: var(--contrast-line);
   border-radius: var(--task-field-radius);
   background: var(--field-bg);
   box-shadow: var(--task-field-ring);
@@ -243,16 +243,6 @@
 .field:focus {
   outline: none;
   box-shadow: var(--task-field-focus-ring);
-}
-
-@media (forced-colors: active) {
-  .field {
-    border: 1px solid CanvasText;
-  }
-
-  .field:focus {
-    outline: 2px solid Highlight;
-  }
 }
 
 .notes {

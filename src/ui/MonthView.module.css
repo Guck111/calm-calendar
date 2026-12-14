@@ -252,11 +252,21 @@
   text-decoration: underline;
 }
 
-/* a contrast theme drops fills and shadows: a bar gets an edge, open where it goes on to the next day,
-   and the dots keep the calendar color */
+/* a contrast theme drops fills and shadows: a bar gets an edge, open where it goes on to the next day, and
+   a dot as the lines have; the dots keep the calendar color */
 @media (forced-colors: active) {
   .block {
     border: 1px solid;
+  }
+
+  .block::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c);
+    forced-color-adjust: none;
   }
 
   .joinsBefore {

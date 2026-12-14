@@ -11,7 +11,7 @@
   height: var(--toolbar-control-height);
   padding-block: 0;
   padding-inline: 12px 8px;
-  border: 0;
+  border: var(--contrast-line);
   border-radius: var(--tab-radius);
   background: var(--seg-bg);
   box-shadow: var(--seg-ring);
@@ -73,4 +73,11 @@
   font-weight: 400;
   text-align: center;
   color: var(--text-2);
+}
+
+@media (forced-colors: active) {
+  .current .key {
+    background: none;
+    color: inherit;
+  }
 }

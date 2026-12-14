@@ -19,6 +19,7 @@
   max-width: min(520px, calc(100% - 32px));
   padding-block: 6px;
   padding-inline: 16px 6px;
+  border: var(--contrast-line);
   border-radius: var(--toast-radius);
   background: var(--toast-bg);
   color: var(--toast-fg);

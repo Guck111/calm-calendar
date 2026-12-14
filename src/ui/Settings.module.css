@@ -20,6 +20,7 @@
   font-weight: var(--text-weight);
   background: var(--card-bg);
   backdrop-filter: var(--card-blur);
+  border: var(--contrast-line);
   box-shadow: var(--sheet-shadow);
   overflow: hidden;
 }
@@ -41,6 +42,7 @@
 .window .dialog {
   width: 100%;
   height: 100%;
+  border: 0;
   border-radius: 0;
   box-shadow: none;
   backdrop-filter: none;
@@ -206,6 +208,7 @@
   grid-template-columns: repeat(3, 1fr);
   gap: var(--seg-gap);
   padding: 3px;
+  border: var(--contrast-line);
   border-radius: var(--tab-radius);
   background: var(--seg-bg);
   box-shadow: var(--seg-ring);
@@ -477,7 +480,7 @@
 .message {
   height: var(--form-field-height);
   padding: 0 var(--form-field-pad);
-  border: 0;
+  border: var(--contrast-line);
   border-radius: var(--field-radius);
   background: var(--field-bg);
   box-shadow: var(--field-ring);
@@ -497,8 +500,6 @@ select.select {
 }
 
 @media (forced-colors: active) {
-  .navActive,
-  .navActive:hover,
   .active {
     forced-color-adjust: none;
     background: Highlight;
@@ -522,6 +523,10 @@ select.select {
     forced-color-adjust: none;
   }
 
+  .previewEvent {
+    --event-edge-width: 1px;
+  }
+
   .toggle input {
     appearance: auto;
     width: 16px;
@@ -530,16 +535,6 @@ select.select {
 
   .toggle input::after {
     content: none;
-  }
-
-  .select,
-  .message {
-    border: 1px solid CanvasText;
-  }
-
-  .select:focus,
-  .message:focus {
-    outline: 2px solid Highlight;
   }
 }
 
@@ -597,6 +592,7 @@ select.select {
   height: 10px;
   flex: none;
   border-radius: 3px;
+  forced-color-adjust: none;
 }
 
 .feedName {

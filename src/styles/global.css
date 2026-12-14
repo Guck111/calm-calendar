@@ -401,6 +401,9 @@
   /* free time: in the event form's "Find a time" and in the Free time window */
   --free-fg: color-mix(in srgb, #34d399 50%, var(--event-text));
 
+  /* a line around what has an edge only by its shadow; drawn in a contrast theme, see the end of the file */
+  --contrast-line: 0px solid transparent;
+
   --amb: calc(0.55 + 0.45 * var(--dark));
   --ambient-1: color-mix(in srgb, var(--accent) calc(var(--amb) * 10%), transparent);
   --ambient-2: color-mix(in srgb, var(--accent) calc(var(--amb) * 6%), transparent);
@@ -742,4 +745,36 @@ html[data-window="main"][data-glass][data-focused] body {
 html,
 body {
   transition: background 0.2s;
+}
+
+/* A contrast theme of Windows drops gradients, shadows and glows and keeps the transparency of fills. So here, for every
+   style: surfaces are opaque, --contrast-line is drawn, the focused field has an outline, the chosen one of a group is
+   filled. Marks in a calendar's color keep it by their own forced-color-adjust. !important outweighs the styles and
+   the glass */
+@media (forced-colors: active) {
+  :root {
+    --contrast-line: 1px solid CanvasText;
+    --glow: 0 !important;
+    --panel-divider: 1px !important;
+    --app-bg: Canvas !important;
+    --chrome: Canvas !important;
+    --canvas: Canvas !important;
+    --canvas-dim: Canvas !important;
+    --card-bg: Canvas !important;
+    --card-footer-bg: Canvas !important;
+    --widget-bg: Canvas !important;
+    --toast-bg: Canvas !important;
+    --now-badge-bg: Canvas !important;
+  }
+
+  :is(input, select, textarea):focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+
+  :is([aria-selected="true"], [aria-pressed="true"], [role="menuitemradio"][aria-checked="true"]) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+    box-shadow: none !important;
+  }
 }

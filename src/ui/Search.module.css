@@ -24,7 +24,7 @@
   padding-block: 0;
   padding-inline: 30px 10px;
   border-radius: var(--field-radius);
-  border: 0;
+  border: var(--contrast-line);
   background: var(--field-bg);
   box-shadow: var(--field-ring);
   font-size: 13px;
@@ -125,14 +125,6 @@
 @media (forced-colors: active) {
   .search::before {
     background: CanvasText;
-  }
-
-  .input {
-    border: 1px solid;
-  }
-
-  .input:focus {
-    outline: 2px solid Highlight;
   }
 }
 

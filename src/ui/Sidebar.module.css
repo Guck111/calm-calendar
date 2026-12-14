@@ -297,6 +297,7 @@
   display: flex;
   gap: 2px;
   padding: 2px;
+  border: var(--contrast-line);
   border-radius: var(--modes-radius);
   background: var(--seg-bg);
   box-shadow: var(--seg-ring);
@@ -376,6 +377,7 @@
   margin-inline: calc((14px - var(--swatch-size)) / 2);
   border-radius: var(--swatch-radius);
   border: var(--swatch-border) solid;
+  forced-color-adjust: none;
   transition: background 0.2s, box-shadow 0.2s;
 }
 
