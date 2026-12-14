@@ -645,6 +645,7 @@
   --day-head-align: flex-start;
   --day-head-padding: 12px 12px 8px;
   --day-head-gap: 3px;
+  --day-head-spill: 8px;
   --day-head-margin: 2px 4px;
   --weekday-tracking: 0.08em;
   --date-padding: 0;

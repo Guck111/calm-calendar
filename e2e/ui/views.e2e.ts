@@ -1,5 +1,5 @@
 // Month and Schedule views, week numbers, holidays, search.
-import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, look, NOW } from "./fixtures";
+import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, look, DICTS, NOW } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
 
@@ -318,6 +318,27 @@ for (const style of ["calm", "classic"]) {
       await today(page.locator('main [class*="today"] [class*="date"]'));
       await dotted(page.locator('main [class*="dot"]'));
       await opens(page.locator("main li button").filter({ hasText: "Dentist" }));
+    });
+  });
+}
+
+for (const lang of Object.keys(DICTS) as (keyof typeof DICTS)[]) {
+  test.describe(`the head of today, ${lang}`, () => {
+    test.use({ lang, viewport: { width: 1180, height: 780 } });
+
+    test("is never cut in the default window", async ({ page }) => {
+      await openApp(page);
+      const parts = await page.locator('main [class*="dayHead"][class*="today"] [class*="weekday"]').evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return [...el.children].map((part) => {
+          const { left, right, top, bottom } = part.getBoundingClientRect();
+          return { below: top >= box.bottom - 1, whole: left >= box.left - 0.5 && right <= box.right + 0.5 && bottom <= box.bottom + 1 };
+        });
+      });
+      expect(parts).toHaveLength(2);
+      expect(parts[0].whole).toBe(true);
+      // «· Aujourd’hui» is the only one with no room: it is left out whole
+      expect(parts[1]).toMatchObject(lang === "fr" ? { below: true } : { whole: true });
     });
   });
 }

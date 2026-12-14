@@ -47,12 +47,16 @@
   color: var(--weekend-date);
 }
 
-/* today's head adds "· Today", cut short in a narrow column */
+/* today's head adds "· Today"; where the column has no room for it, it wraps out of sight whole */
 .weekday {
-  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: var(--day-head-align);
+  max-width: calc(100% + var(--day-head-spill));
+  margin-inline-end: calc(-1 * var(--day-head-spill));
+  height: 1lh;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
   font-size: 11.5px;
   text-transform: uppercase;
   letter-spacing: var(--weekday-tracking);
@@ -96,7 +100,7 @@
 }
 
 .single .dayHead {
-  align-items: flex-start;
+  --day-head-align: flex-start;
   padding-inline-start: 12px;
 }
 

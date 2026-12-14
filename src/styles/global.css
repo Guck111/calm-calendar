@@ -229,6 +229,8 @@
   --day-head-align: center;
   --day-head-padding: 8px 0 6px;
   --day-head-gap: 2px;
+  /* how far "· Today" may go into the padding of the head */
+  --day-head-spill: 0px;
   --weekday-tracking: 0.04em;
   --day-head-hover: transparent;
   --date-hover: var(--surface-2);

@@ -274,7 +274,8 @@ export const TimeGrid = () => {
             disabled={view === "day"}
           >
             <span className={s.weekday}>
-              {isSameDay(d, today) ? `${formatWeekdayShort(d)} · ${t.common.today}` : formatWeekdayShort(d)}
+              <span>{formatWeekdayShort(d)}</span>
+              {isSameDay(d, today) && <span>{` · ${t.common.today}`}</span>}
             </span>
             <span className={s.date}>{formatDayNumber(d)}</span>
           </button>
