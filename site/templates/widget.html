@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="{{HTML_LANG}}" dir="{{HTML_DIR}}" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{wp_title}}</title>
+  <meta name="description" content="{{wp_description}}">
+  <link rel="canonical" href="{{CANONICAL}}">
+{{HREFLANG_LINKS}}
+  <meta property="og:title" content="{{wp_title}}">
+  <meta property="og:description" content="{{wp_description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="{{OG_LOCALE}}">
+  <meta property="og:url" content="{{CANONICAL}}">
+  <meta property="og:site_name" content="Calm Calendar">
+{{> og-image}}
+{{> head}}
+</head>
+<body>
+{{> header}}
+
+  <main id="main">
+
+    <section class="wrap widget widget-hero" aria-labelledby="widget-page-title">
+      <div class="widget-about">
+        <p class="eyebrow">{{wp_eyebrow}}</p>
+        <h1 id="widget-page-title">{{wp_heading}}</h1>
+        <p class="lead">{{wp_lead}}</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+            {{> store-icon}}
+            {{cta_store}}
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            {{cta_github}}
+          </a>
+        </div>
+        <p class="muted">{{wp_included}}</p>
+      </div>
+      <div class="widget-side">
+        <div class="widget-shot">
+          {{shot widget widget_alt}}
+        </div>
+{{> palettes}}
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-shows-title">
+      <div class="section-head">
+        <h2 id="widget-shows-title">{{wp_shows_title}}</h2>
+      </div>
+      <ul class="features">
+        <li><h3>{{wp_shows_h_1}}</h3><p>{{wp_shows_p_1}}</p></li>
+        <li><h3>{{wp_shows_h_2}}</h3><p>{{wp_shows_p_2}}</p></li>
+        <li><h3>{{wp_shows_h_3}}</h3><p>{{wp_shows_p_3}}</p></li>
+        <li><h3>{{wp_shows_h_4}}</h3><p>{{wp_shows_p_4}}</p></li>
+        <li><h3>{{wp_shows_h_5}}</h3><p>{{wp_shows_p_5}}</p></li>
+        <li><h3>{{wp_shows_h_6}}</h3><p>{{wp_shows_p_6}}</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-steps-title">
+      <div class="glass panel">
+        <h2 id="widget-steps-title">{{wp_steps_title}}</h2>
+        <ol class="steps">
+          <li><h3>{{wp_step_h_1}}</h3><p>{{wp_step_p_1}} <code dir="ltr" translate="no">winget install {{STORE_ID}}</code></p></li>
+          <li><h3>{{wp_step_h_2}}</h3><p>{{wp_step_p_2}}</p></li>
+          <li><h3>{{wp_step_h_3}}</h3><p>{{wp_step_p_3}}</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-faq-title">
+      <div class="section-head">
+        <h2 id="widget-faq-title">{{faq_title}}</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>{{wp_q_1}}</summary><div><p>{{wp_a_1}}</p></div></details>
+        <details class="glass"><summary>{{wp_q_2}}</summary><div><p>{{wp_a_2}}</p></div></details>
+        <details class="glass"><summary>{{wp_q_3}}</summary><div><p>{{wp_a_3}}</p></div></details>
+        <details class="glass"><summary>{{wp_q_4}}</summary><div><p>{{wp_a_4}}</p></div></details>
+        <details class="glass"><summary>{{wp_q_5}}</summary><div><p>{{wp_a_5}} <a href="https://support.google.com/calendar/answer/2465776">{{wp_a_5_source}}</a></p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">{{wp_get_title}}</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+          {{> store-icon}}
+          {{cta_store}}
+        </a>
+        <a class="btn btn-secondary" href="./">{{wp_home}}</a>
+      </div>
+    </section>
+
+  </main>
+
+{{> footer}}
+</body>
+</html>

@@ -2,6 +2,7 @@
 // - home page from site/templates/index.html + site/i18n/<lang>.json
 // - Privacy Policy and Terms of Use from site/templates/doc.html + site/i18n/docs/<doc>.<lang>.html
 // - the styles of the app from site/templates/styles.html + site/i18n/<lang>.json
+// - the desktop widget from site/templates/widget.html + site/i18n/<lang>.json
 // - "What's new" (site/whats-new.html, English only) from CHANGELOG.md; the app links to its "#v<version>"
 // English goes to site/*.html, other languages to site/<lang>/*.html; plus site/sitemap.xml with hreflang alternates.
 // The parts every page shares are in site/templates/parts.
@@ -46,6 +47,7 @@ const DOCS = ["privacy", "terms"];
 const WHATS_NEW = "whats-new.html";
 
 const STYLES_PAGE = "styles.html";
+const WIDGET_PAGE = "widget.html";
 
 // Jost has no "і", "ї", "є" and "ґ": these languages are set in Manrope, as in the app
 const WITHOUT_JOST = ["uk", "be"];
@@ -67,6 +69,7 @@ const withParts = (html) => html.replace(/\{\{> ([\w-]+)\}\}/g, (_, name) => wit
 const homeTemplate = withParts(template("index.html"));
 const docTemplate = withParts(template("doc.html"));
 const stylesTemplate = withParts(template(STYLES_PAGE));
+const widgetTemplate = withParts(template(WIDGET_PAGE));
 const styleTemplate = withParts(template("parts/style.html"));
 const palettes = template("parts/palettes.html").trimEnd();
 const themeScript = template("parts/theme.js").trimEnd();
@@ -74,7 +77,7 @@ const read = (lang) => JSON.parse(readFileSync(join(SITE, "i18n", `${lang}.json`
 const en = read("en");
 const problems = [];
 
-// file: "" for the home page, "styles.html", "privacy.html" or "terms.html" for the others
+// file: "" for the home page, "styles.html", "widget.html", "privacy.html" or "terms.html" for the others
 const dir = (lang) => (lang === "en" ? "" : `${lang}/`);
 const outPath = (lang, file = "") => dir(lang) + (file || "index.html");
 const pageUrl = (lang, file = "") => `${BASE_URL}/${dir(lang)}${file}`;
@@ -244,6 +247,8 @@ for (const lang of CODES) {
       .replaceAll("{{STYLE_SECTIONS}}", styleSections(lang, s)),
     lang, s, STYLES_PAGE);
 
+  write(widgetTemplate, lang, s, WIDGET_PAGE);
+
   for (const doc of DOCS) {
     const file = `${doc}.html`;
     const body = readFileSync(join(SITE, "i18n", "docs", `${doc}.${lang}.html`), "utf8").trimEnd();
@@ -289,7 +294,7 @@ const sitemapEntries = (file, lastmod) => {
 };
 writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[sitemapEntries("", TODAY), sitemapEntries(STYLES_PAGE, TODAY), ...DOCS.map((d) => sitemapEntries(`${d}.html`, docDates[d]))].join("\n")}
+${[sitemapEntries("", TODAY), sitemapEntries(STYLES_PAGE, TODAY), sitemapEntries(WIDGET_PAGE, TODAY), ...DOCS.map((d) => sitemapEntries(`${d}.html`, docDates[d]))].join("\n")}
   <url>
     <loc>${pageUrl("en", WHATS_NEW)}</loc>
     <lastmod>${releases[0].date}</lastmod>

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru" dir="ltr" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Виджет для Google Календаря на рабочий стол Windows 10 и 11</title>
+  <meta name="description" content="Бесплатный виджет для Google Календаря на Windows 10 и 11: часы, ближайшие события, задачи на сегодня и вход в созвон прямо на рабочем столе. Как поставить.">
+  <link rel="canonical" href="https://calmcalendar.co.uk/ru/widget.html">
+  <link rel="alternate" hreflang="en" href="https://calmcalendar.co.uk/widget.html">
+  <link rel="alternate" hreflang="es" href="https://calmcalendar.co.uk/es/widget.html">
+  <link rel="alternate" hreflang="pt" href="https://calmcalendar.co.uk/pt/widget.html">
+  <link rel="alternate" hreflang="fr" href="https://calmcalendar.co.uk/fr/widget.html">
+  <link rel="alternate" hreflang="de" href="https://calmcalendar.co.uk/de/widget.html">
+  <link rel="alternate" hreflang="ru" href="https://calmcalendar.co.uk/ru/widget.html">
+  <link rel="alternate" hreflang="uk" href="https://calmcalendar.co.uk/uk/widget.html">
+  <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/widget.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/widget.html">
+  <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/widget.html">
+  <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/widget.html">
+  <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/widget.html">
+  <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/widget.html">
+  <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/widget.html">
+  <meta property="og:title" content="Виджет для Google Календаря на рабочий стол Windows 10 и 11">
+  <meta property="og:description" content="Бесплатный виджет для Google Календаря на Windows 10 и 11: часы, ближайшие события, задачи на сегодня и вход в созвон прямо на рабочем столе. Как поставить.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:url" content="https://calmcalendar.co.uk/ru/widget.html">
+  <meta property="og:site_name" content="Calm Calendar">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Calm Calendar: вид «Неделя» с цветными событиями">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, главная">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="Основное меню">
+      <ul>
+        <li><a href="./#features">Возможности</a></li>
+        <li><a href="privacy.html">Конфиденциальность</a></li>
+        <li><a href="terms.html">Условия</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="Включить светлую тему" data-to-dark="Включить тёмную тему" aria-label="Включить светлую тему" title="Включить светлую тему">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <section class="wrap widget widget-hero" aria-labelledby="widget-page-title">
+      <div class="widget-about">
+        <p class="eyebrow">Бесплатно · Windows 10 и 11</p>
+        <h1 id="widget-page-title">Виджет для Google Календаря на рабочем столе</h1>
+        <p class="lead">Часы, ближайшие события и задачи на сегодня видны сразу, без вкладки в браузере.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+            Скачать в Microsoft Store
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            Скачать с GitHub
+          </a>
+        </div>
+        <p class="muted">Виджет входит в Calm Calendar, бесплатное приложение для Google Календаря на Windows.</p>
+      </div>
+      <div class="widget-side">
+        <div class="widget-shot">
+          <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/widget-dark.webp" width="600" height="1339" alt="Виджет Calm Calendar: часы, обратный отсчёт до следующего события, мини-календарь на месяц и список ближайших событий" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/widget-light.webp" width="600" height="1339" alt="Виджет Calm Calendar: часы, обратный отсчёт до следующего события, мини-календарь на месяц и список ближайших событий" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/widget-dark.webp" width="600" height="1339" alt="Виджет Calm Calendar: часы, обратный отсчёт до следующего события, мини-календарь на месяц и список ближайших событий" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/widget-light.webp" width="600" height="1339" alt="Виджет Calm Calendar: часы, обратный отсчёт до следующего события, мини-календарь на месяц и список ближайших событий" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/widget-dark.webp" width="600" height="1339" alt="Виджет Calm Calendar: часы, обратный отсчёт до следующего события, мини-календарь на месяц и список ближайших событий" loading="lazy"><img class="on-light in-violet" src="../shots/violet/widget-light.webp" width="600" height="1339" alt="Виджет Calm Calendar: часы, обратный отсчёт до следующего события, мини-календарь на месяц и список ближайших событий" loading="lazy"></div>
+        </div>
+<div class="swatches" role="radiogroup" aria-label="Палитра">
+  <button type="button" class="swatch" role="radio" aria-checked="true" aria-label="Жёлтая" title="Жёлтая" data-palette="yellow"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="Алая" title="Алая" data-palette="scarlet" tabindex="-1"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="Фиолетовая" title="Фиолетовая" data-palette="violet" tabindex="-1"></button>
+</div>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-shows-title">
+      <div class="section-head">
+        <h2 id="widget-shows-title">Что на нём есть</h2>
+      </div>
+      <ul class="features">
+        <li><h3>Сколько осталось до события</h3><p>Под часами стоит ближайшее событие и время до его начала.</p></li>
+        <li><h3>Месяц и пять ближайших событий</h3><p>Дни с событиями отмечены точкой. Нажмите на день или событие, и календарь откроется на нём.</p></li>
+        <li><h3>Задачи из Google Задач</h3><p>На сегодня и просроченные, до трёх сразу. Галочка закрывает задачу и в Google.</p></li>
+        <li><h3>Вход в созвон</h3><p>За 15 минут до встречи в Google Meet, Zoom или Teams появляется кнопка «Подключиться».</p></li>
+        <li><h3>Новое событие одной строкой</h3><p>Напишите внизу «завтра 19:00 спортзал» и нажмите Enter. Событие появится в Google Календаре.</p></li>
+        <li><h3>Компактный вид</h3><p>Кнопка в углу сворачивает виджет до часов, ближайшего события и числа задач.</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-steps-title">
+      <div class="glass panel">
+        <h2 id="widget-steps-title">Как поставить</h2>
+        <ol class="steps">
+          <li><h3>Установите Calm Calendar</h3><p>Из Microsoft Store, с GitHub или командой в терминале: <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p></li>
+          <li><h3>Войдите в аккаунт Google</h3><p>Вход откроется в браузере. Чтобы видеть задачи, отметьте там и доступ к Google Задачам.</p></li>
+          <li><h3>Поставьте виджет на место</h3><p>Он уже на рабочем столе: перетащите его куда удобно, место запомнится. Скрыть его, держать поверх окон или запускать вместе с Windows можно в меню значка у часов Windows.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-faq-title">
+      <div class="section-head">
+        <h2 id="widget-faq-title">Вопросы</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>Это виджет из панели Windows 11?</summary><div><p>Нет. Панель открывается по Win + W и закрывается, а этот виджет стоит на самом рабочем столе. Поэтому он работает и в Windows 10.</p></div></details>
+        <details class="glass"><summary>Можно ли менять события прямо в виджете?</summary><div><p>Добавить событие и закрыть задачу можно. Чтобы изменить или удалить событие, нажмите на него: откроется календарь.</p></div></details>
+        <details class="glass"><summary>Можно ли изменить размер?</summary><div><p>Нет, есть два вида: полный и компактный. Цвета и шрифт меняются вместе со стилем приложения.</p></div></details>
+        <details class="glass"><summary>Работает ли он без интернета?</summary><div><p>Да, показывает последнее загруженное расписание. Для нового события нужна связь.</p></div></details>
+        <details class="glass"><summary>Можно ли обойтись без приложения?</summary><div><p>Отдельной программы для Windows у Google нет. Можно открыть calendar.google.com в Chrome или Edge и установить страницу как приложение. Это будет обычное окно со всем календарём, а не виджет. <a href="https://support.google.com/calendar/answer/2465776">Справка Google Календаря</a></p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">Поставьте календарь на рабочий стол</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Скачать в Microsoft Store
+        </a>
+        <a class="btn btn-secondary" href="./">На главную</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p dir="ltr">© 2026 Hushwhale™</p>
+      <nav aria-label="Нижнее меню">
+        <ul>
+          <li><a href="privacy.html">Политика конфиденциальности</a></li>
+          <li><a href="terms.html">Условия использования</a></li>
+          <li><a href="../whats-new.html" hreflang="en">Что нового</a></li>
+          <li><a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a></li>
+          <li><a href="https://github.com/Guck111/calm-calendar">GitHub</a></li>
+          <li><a href="https://t.me/calmcalendar">Telegram</a></li>
+        </ul>
+      </nav>
+      <nav class="lang-switch" aria-label="Выбор языка">
+        <ul>
+          <li><a href="../widget.html" lang="en" hreflang="en">English</a></li>
+          <li><a href="../es/widget.html" lang="es" hreflang="es">Español</a></li>
+          <li><a href="../pt/widget.html" lang="pt" hreflang="pt">Português</a></li>
+          <li><a href="../fr/widget.html" lang="fr" hreflang="fr">Français</a></li>
+          <li><a href="../de/widget.html" lang="de" hreflang="de">Deutsch</a></li>
+          <li><a href="../ru/widget.html" lang="ru" hreflang="ru" aria-current="page">Русский</a></li>
+          <li><a href="../uk/widget.html" lang="uk" hreflang="uk">Українська</a></li>
+          <li><a href="../be/widget.html" lang="be" hreflang="be">Беларуская</a></li>
+          <li><a href="../zh/widget.html" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
+          <li><a href="../ja/widget.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../hi/widget.html" lang="hi" hreflang="hi">हिन्दी</a></li>
+          <li><a href="../bn/widget.html" lang="bn" hreflang="bn">বাংলা</a></li>
+          <li><a href="../ar/widget.html" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>
+</body>
+</html>
