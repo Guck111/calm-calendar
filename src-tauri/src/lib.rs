@@ -18,6 +18,7 @@ mod reminders;
 mod settings;
 mod sound;
 mod store;
+mod system_menu;
 mod telemetry;
 #[cfg(test)]
 mod test_log;
@@ -543,6 +544,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(quick::plugin())
+        .plugin(system_menu::plugin())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
@@ -734,6 +736,11 @@ mod tests {
         assert!(at("let autostart = autostart::setup(app.handle());") < at("updater::start(app.handle());"));
         assert!(at("telemetry::setup(app.handle()") < at("if let Err(e) = autostart {"));
         assert!(run.contains("if let Err(e) = autostart {\n                autostart::failed(app.handle(), &e);"));
+    }
+
+    #[test]
+    fn every_window_ignores_f10_and_alt_pressed_alone() {
+        assert!(run_source().contains(".plugin(system_menu::plugin())"));
     }
 
     /// Each source file as the app and its tests
