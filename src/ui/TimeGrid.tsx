@@ -344,7 +344,7 @@ export const TimeGrid = () => {
               </span>
             ))}
             {showsToday && (
-              <span className={s.nowBadge} style={{ top: nowTop }} aria-hidden>
+              <span className={s.nowBadge} style={{ "--now-top": nowTop } as CSSProperties} aria-hidden>
                 {formatClock(now).time}
               </span>
             )}

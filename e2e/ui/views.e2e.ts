@@ -602,6 +602,23 @@ for (const style of STYLES) {
   });
 }
 
+for (const style of ["calm", "classic"]) {
+  for (const [hour, minute] of [[0, 2], [23, 59]]) {
+    test.describe(`the time on the now line at ${hour}:${minute}, ${style}`, () => {
+      test.use({ now: { ...NOW, hour, minute }, storage: look(style) });
+
+      test("is whole at the edge of the day", async ({ page }) => {
+        await openApp(page);
+        const out = await page.locator('main [class*="nowBadge"]').evaluate((el) => {
+          const [time, day] = [el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()];
+          return { above: Math.max(0, day.top - time.top), below: Math.max(0, time.bottom - day.bottom) };
+        });
+        expect(out).toEqual({ above: expect.closeTo(0, 1), below: expect.closeTo(0, 1) });
+      });
+    });
+  }
+}
+
 for (const lang of ["en", "ar"] as const) {
   test.describe(`the now line and the side panel pulled out over it, ${lang}`, () => {
     test.use({ lang, viewport: { width: 900, height: 780 } });
