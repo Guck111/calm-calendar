@@ -287,7 +287,7 @@ export const hi: Dict = {
     style: "शैली",
     styles: { calm: "Calm", classic: "क्लासिक", paper: "कागज़", obsidian: "ऑब्सीडियन", showcase: "शोकेस", mono: "मोनोक्रोम" },
     palette: "पैलेट",
-    palettes: { yellow: "पीला", scarlet: "लाल", violet: "बैंगनी" },
+    palettes: { yellow: "पीला", scarlet: "चटक लाल", violet: "बैंगनी" },
     displayFont: "शीर्षक और अंकों का फ़ॉन्ट",
     textFont: "टेक्स्ट का फ़ॉन्ट",
     fontAuto: (font: string) => `शैली के अनुसार (${font})`,
@@ -448,7 +448,7 @@ export const hi: Dict = {
   },
   calmHint: {
     title: "नई शैली: Calm",
-    text: (section: string) => `हल्की रोशनी और तीन पैलेट: पीला, लाल और बैंगनी। आपकी शैली पहले जैसी ही है। Calm आज़माने के लिए सेटिंग (${section}) खोलें।`,
+    text: (section: string) => `हल्की रोशनी और तीन पैलेट: पीला, चटक लाल और बैंगनी। आपकी शैली पहले जैसी ही है। Calm आज़माने के लिए सेटिंग (${section}) खोलें।`,
     open: "सेटिंग खोलें",
   },
   shortcuts: {

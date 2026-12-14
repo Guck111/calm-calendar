@@ -288,7 +288,7 @@ export const bn: Dict = {
     style: "স্টাইল",
     styles: { calm: "Calm", classic: "ক্লাসিক", paper: "কাগজ", obsidian: "অবসিডিয়ান", showcase: "শোকেস", mono: "মনোক্রোম" },
     palette: "প্যালেট",
-    palettes: { yellow: "হলুদ", scarlet: "লাল", violet: "বেগুনি" },
+    palettes: { yellow: "হলুদ", scarlet: "উজ্জ্বল লাল", violet: "বেগুনি" },
     displayFont: "শিরোনাম ও সংখ্যার ফন্ট",
     textFont: "লেখার ফন্ট",
     fontAuto: (font: string) => `স্টাইল অনুযায়ী (${font})`,
@@ -449,7 +449,7 @@ export const bn: Dict = {
   },
   calmHint: {
     title: "নতুন স্টাইল: Calm",
-    text: (section: string) => `নরম আলো আর তিনটি প্যালেট: হলুদ, লাল আর বেগুনি। আপনার স্টাইল আগের মতোই আছে। Calm ব্যবহার করে দেখতে সেটিংস (${section}) খুলুন।`,
+    text: (section: string) => `নরম আলো আর তিনটি প্যালেট: হলুদ, উজ্জ্বল লাল আর বেগুনি। আপনার স্টাইল আগের মতোই আছে। Calm ব্যবহার করে দেখতে সেটিংস (${section}) খুলুন।`,
     open: "সেটিংস খুলুন",
   },
   shortcuts: {
