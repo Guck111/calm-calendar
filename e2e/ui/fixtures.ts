@@ -223,3 +223,24 @@ export const look = (style: string, theme: "light" | "dark" = "light") => ({
   appearance: { style, accent: "yellow", display: "auto", text: "auto" },
   theme,
 });
+
+/** The WCAG contrast of an element's text against the plain backgrounds under it */
+export const contrast = (text: Locator): Promise<number> =>
+  text.evaluate((el) => {
+    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const luminance = (colors: string[]) => {
+      for (const color of colors) {
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) => {
+        const share = value / 255;
+        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const behind: string[] = [];
+    for (let at: Element | null = el; at; at = at.parentElement) behind.unshift(getComputedStyle(at).backgroundColor);
+    const [low, high] = [luminance(behind), luminance([...behind, getComputedStyle(el).color])].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+  });

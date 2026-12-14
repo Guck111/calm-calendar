@@ -1,7 +1,8 @@
 // Month and Schedule views, week numbers, holidays, search.
-import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, look, DICTS, NOW } from "./fixtures";
+import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, contrast, look, DICTS, NOW } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
+import { STYLES } from "../../src/shared/lib/appearance";
 
 const openSettings = (page: Page, t: typeof en) => openSection(page, t, "groupCalendar");
 
@@ -341,6 +342,21 @@ for (const lang of Object.keys(DICTS) as (keyof typeof DICTS)[]) {
       expect(parts[1]).toMatchObject(lang === "fr" ? { below: true } : { whole: true });
     });
   });
+}
+
+for (const style of STYLES) {
+  for (const theme of ["light", "dark"] as const) {
+    test.describe(`${style}, ${theme}`, () => {
+      test.use({ storage: look(style, theme) });
+
+      test("the year next to the period and the license badge read well", async ({ page }) => {
+        await openApp(page);
+        await page.keyboard.press("m");
+        expect(await contrast(page.locator("main header h2 span").first())).toBeGreaterThanOrEqual(4.5);
+        expect(await contrast(page.locator('aside [class*="badge"]'))).toBeGreaterThanOrEqual(4.5);
+      });
+    });
+  }
 }
 
 test("the time on the now line keeps its glow past the edge of the hours column", async ({ page }) => {
