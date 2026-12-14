@@ -866,8 +866,13 @@ describe("event form", () => {
       expect(pressed()).toEqual(["Wed"]);
     });
 
-    it("the days put back as they were are no change: this event alone can be saved", async () => {
-      const { save } = await form();
+    it.each([
+      rule,
+      "RRULE:FREQ=WEEKLY;WKST=MO;COUNT=10;BYDAY=WE",
+      "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE",
+      "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;WKST=MO",
+    ])("the days put back as they were are no change: this event alone can be saved, %s", async (line) => {
+      const { save } = await form(line);
       fireEvent.click(day("Wed"));
       fireEvent.click(day("Wed"));
       expect(pressed()).toEqual(["Tue"]);

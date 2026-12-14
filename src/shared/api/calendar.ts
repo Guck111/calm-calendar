@@ -26,7 +26,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore, type Recurrence } from "../lib/rrule";
+import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -534,8 +534,8 @@ export const withChosenRecurrence = (d: EventDraft): EventDraft => {
   const untouched = { ...d, recurrence: d.originalRecurrence, recurrenceChosen: false };
   const { rule, extra, start } = draftRule(untouched);
   if (!rule) return d;
-  const shown = buildRecurrence(rule, extra, start, d.allDay, draftZone(d));
-  return sameLines(d.recurrence, shown) ? untouched : { ...d, recurrenceChosen: true };
+  const isShown = (r: Rule) => sameLines(d.recurrence, buildRecurrence(r, extra, start, d.allDay, draftZone(d)));
+  return isShown(rule) || isShown(withWeekStart(rule)) ? untouched : { ...d, recurrenceChosen: true };
 };
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
