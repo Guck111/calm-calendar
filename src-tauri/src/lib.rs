@@ -729,6 +729,41 @@ mod tests {
     }
 
     #[test]
+    fn every_command_is_registered_so_the_page_never_calls_one_that_is_missing() {
+        let run = run_source();
+        let handlers = &run[run.find("tauri::generate_handler![").unwrap()..];
+        let handlers = &handlers[..handlers.find("])").unwrap()];
+        let registered: Vec<&str> = handlers.lines().skip(1).map(|line| line.trim().trim_end_matches(',')).filter(|name| !name.is_empty()).collect();
+        let source = include_str!("lib.rs").replace("\r\n", "\n");
+        let commands: Vec<&str> = source
+            .split("\n#[tauri::command]\n")
+            .skip(1)
+            .map(|command| command.trim_start_matches("async ").trim_start_matches("fn ").split('(').next().unwrap())
+            .collect();
+        assert!(commands.len() > 40);
+        let missing: Vec<_> = commands.iter().filter(|name| !registered.contains(name)).collect();
+        assert!(missing.is_empty(), "{missing:?}");
+        let appearance = include_str!("../../src/shared/lib/appearance.ts");
+        assert!(appearance.contains(&format!("invoke(\"{}\",", command!(set_tray_icon))));
+    }
+
+    /// Tauri runs the commands that are not async one after another, in the order the page called them
+    #[test]
+    fn quick_changes_of_the_notifications_and_the_reminder_sound_are_saved_in_the_order_they_were_made() {
+        let source = include_str!("lib.rs").replace("\r\n", "\n");
+        for name in [command!(set_notifications), command!(set_reminder_sound)] {
+            assert!(source.contains(&format!("\n#[tauri::command]\nfn {name}(")), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_sound_being_tried_out_stops_however_the_settings_were_closed() {
+        assert!(run_source().contains(
+            "if let WindowEvent::Destroyed = event\n                && window.label() == settings::SETTINGS\n            {\n                window.state::<sound::Player>().settings_closed();"
+        ));
+    }
+
+    #[test]
     fn a_start_handed_over_to_the_running_app_brings_the_update_that_did_not_install() {
         let run = run_source();
         let another_start = &run[run.find("tauri_plugin_single_instance::init(|app, args, _cwd| {").unwrap()..];
