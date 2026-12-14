@@ -96,7 +96,7 @@ export const uk: Dict = {
     otherAccount: "Подію не можна перенести в календар іншого облікового запису Google",
     seriesNotConfirmed: "Google не підтвердив, що стару серію скорочено: починаючи з цього дня її події можуть показуватися двічі",
     deleteNotSaved: "Не вдалося зберегти видалення на диску. Не закривайте застосунок, доки воно не дійде до Google",
-    accountsFailed: (emails: string) => `Не завантажилися календарі облікового запису:${emails}`,
+    accountsFailed: (emails: string) => `Не завантажилися календарі облікового запису: ${emails}`,
   },
   auth: {
     clientTitle: "Підключення до Google",
