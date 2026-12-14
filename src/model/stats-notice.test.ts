@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The notice about usage statistics for people who updated from a version that had none
 import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";

@@ -1,6 +1,8 @@
+// @vitest-environment jsdom
 // "Enjoying Calm Calendar?": a card asking for a rating in Microsoft Store, two weeks after the first start
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
+import { settleFx } from "./calm-hint";
 import { checkNoticeFx } from "./stats-notice";
 import { minuteTicked } from "./view";
 import { welcomeClosed, welcomeRequested } from "./welcome";
@@ -37,6 +39,7 @@ const setup = async ({ store = true, since = "2026-11-01", today = 20 } = {}) =>
     handlers: [
       [checkStoreFx, () => store],
       [checkNoticeFx, () => false],
+      [settleFx, () => false],
       [readNotInstalledFx, () => null],
       [requestRatingFx, () => void requests.push(1)],
     ],
@@ -45,6 +48,7 @@ const setup = async ({ store = true, since = "2026-11-01", today = 20 } = {}) =>
   await allSettled(welcomeClosed, { scope });
   await allSettled(minuteTicked, { scope, params: day(today) });
   await allSettled(checkNoticeFx, { scope });
+  await allSettled(settleFx, { scope });
   await allSettled(checkStoreFx, { scope });
   return { scope, requests, open: () => scope.getState($ratingOpen) };
 };

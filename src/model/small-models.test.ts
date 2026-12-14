@@ -28,6 +28,8 @@ const store = (items: Record<string, unknown>) => {
 };
 
 describe("rating card", () => {
+  beforeEach(() => void vi.stubGlobal("window", new EventTarget()));
+
   it("a valid stored state is kept, anything else starts today unanswered", async () => {
     store({ "calm.rating": { since: "2026-01-01", answered: true } });
     expect((await import("./rating")).$ratingState.getState()).toEqual({ since: "2026-01-01", answered: true });
