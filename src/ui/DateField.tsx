@@ -194,8 +194,8 @@ type CalendarProps = {
 };
 
 /** The calendar under the field: a month that starts the week on the chosen day, as the mini month does.
- *  A click on a day chooses it and closes; the arrows choose at once, Page Up and Page Down go a month,
- *  Enter and Space choose the focused day and close, T and "Today" choose today and close, Tab closes, Esc closes with
+ *  A click on a day chooses it and closes; the arrows choose at once, Page Up and Page Down go a month, T goes to today,
+ *  Enter and Space choose the focused day and close, "Today" chooses today and closes, Tab closes, Esc closes with
  *  the date it opened with */
 const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarProps) => {
   const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
@@ -251,7 +251,7 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
       PageDown: () => choose(addMonths(focusDay, 1)),
       PageUp: () => choose(addMonths(focusDay, -1)),
       Enter: () => chooseAndClose(focusDay),
-      KeyT: () => chooseAndClose(now),
+      KeyT: () => choose(now),
       Escape: () => {
         onRevert();
         onClose(true);

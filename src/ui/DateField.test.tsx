@@ -615,15 +615,14 @@ describe("the button and the calendar of the date field", () => {
     expect(calendar()).not.toBeNull();
   });
 
-  it("T chooses today on any keyboard layout and closes, but not with Ctrl, Alt or Win, nor before the earliest date", () => {
+  it("T goes to today on any keyboard layout and leaves the calendar open, but not with Ctrl, Alt or Win, nor before the earliest date", () => {
     const { field, changes } = show("2027-03-04");
     const popup = open(field);
     for (const held of ["ctrlKey", "altKey", "metaKey"]) expect(fireEvent.keyDown(popup, { key: "t", code: "KeyT", [held]: true })).toBe(true);
     expect(changes).not.toHaveBeenCalled();
     expect(fireEvent.keyDown(popup, { key: "е", code: "KeyT" })).toBe(false);
     expect(changes.mock.calls).toEqual([["2026-12-10"]]);
-    expect(calendar()).toBeNull();
-    expect(document.activeElement).toBe(field);
+    expect(document.activeElement).toBe(day("Thursday, December 10, 2026"));
     cleanup();
     const later = show("2027-03-04", { min: "2027-01-01" });
     fireEvent.keyDown(open(later.field), { key: "t", code: "KeyT" });

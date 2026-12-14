@@ -394,7 +394,11 @@ test("the calendar is a grid: the arrows go to it from the opening, the focus st
   await expect(date).toHaveValue("15/11/2026");
   await page.keyboard.press("F4");
   await expect(focused).toHaveAttribute("data-day", "2026-11-15");
-  await page.keyboard.press("t");
+  await page.keyboard.down("t");
+  await page.keyboard.down("t");
+  await page.keyboard.up("t");
+  await expect(focused).toHaveAttribute("data-day", "2026-11-11");
+  await page.keyboard.press("Enter");
   await expect(grid).toHaveCount(0);
   await expect(date).toBeFocused();
   await expect(date).toHaveValue("11/11/2026");
