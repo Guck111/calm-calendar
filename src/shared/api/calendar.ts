@@ -10,6 +10,7 @@ import type {
   AppError,
   Attachment,
   Attendance,
+  CopyAnswer,
   Attendee,
   Calendar,
   CalendarEvent,
@@ -754,19 +755,33 @@ export const myResponse = (e: CalendarEvent): ResponseStatus | undefined => {
   return me ? (me.responseStatus ?? "needsAction") : undefined;
 };
 
-const attendanceOf = (response: ResponseStatus): Attendance => (response === "declined" ? "declined" : "possible");
+const attendanceOf = (response?: ResponseStatus): Attendance => (response === "declined" ? "declined" : "possible");
+
+export const organizedByTeamCalendar = (e: CalendarEvent): boolean =>
+  e.organizerSelf !== false && splitRef(e.calendarId).googleId.endsWith("@group.calendar.google.com");
 
 export const myAttendance = (e: CalendarEvent): Attendance | undefined => {
+  if (organizedByTeamCalendar(e)) {
+    const me = e.attendees?.find((a) => a.email.toLowerCase() === e.account.toLowerCase());
+    return me && attendanceOf(me.responseStatus);
+  }
   if (e.organizerSelf !== false) return "possible";
   const response = myResponse(e);
   return response && attendanceOf(response);
 };
 
+export const copiesWith = (e: CalendarEvent, attendance: Attendance): CopyAnswer[] =>
+  [...(e.answersInCopies ?? []), ...(e.alsoIn ?? [])].filter((copy) => copy.attendance === attendance);
+
 export const isDeclined = (e: CalendarEvent): boolean => {
   const onScreen = e.ownCopyHidden ? undefined : myAttendance(e);
-  const some = (a: Attendance) => onScreen === a || e.alsoIn?.some((copy) => copy.attendance === a);
-  return Boolean(some("declined") && !some("possible"));
+  const some = (a: Attendance) => onScreen === a || copiesWith(e, a).length > 0;
+  return some("declined") && !some("possible");
 };
+
+export const declinedInAccount = (e: CalendarEvent): boolean =>
+  myAttendance(e) === "declined" ||
+  Boolean(e.answersInCopies?.some((c) => c.attendance === "declined" && splitRef(c.calendarId).account === e.account));
 
 /** Respond to an invitation. attendeesOmitted: only our own response goes to Google, the other guests' list
  *  is left alone (Google may send it incomplete). For a series occurrence — the response to this occurrence */

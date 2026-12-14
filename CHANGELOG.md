@@ -28,6 +28,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **A reminder that pops up while the screen is locked fits its window**: it no longer keeps an empty band at the bottom, and its buttons answer the first click once you are back.
 - **F10 no longer freezes the app**: after F10, or Alt pressed on its own, the windows stood still until the next key or click. Now nothing happens; Alt+Space, Alt+F4 and Shift+F10 work as before.
 - **A setting changed quickly keeps your last choice**: if you turned week numbers or the second time zone on and at once off, the calendar could leave them on. The same could happen to calendar subscriptions and the holiday country, and two quick changes of the style, the palette or a font could lose one of them. Now the last click always counts.
+- **A meeting you declined in a team calendar you created leaves its time free**: the app took the owner of the calendar for the organizer who goes, so the hour stayed busy in Free time and another meeting at that time got the overlap warning. Now your answer in the guest list decides, whichever of your accounts comes first, and the meeting is struck through in the team calendar too. If your main calendar is hidden in the side panel, a team calendar on screen still tells your answer: such a meeting is free once you declined it, and busy while another of your accounts goes. A meeting you have not declined, or one without any of your accounts among the guests, takes its time as before.
 
 ## 0.19.3 — 2026-12-14
 

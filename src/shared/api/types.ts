@@ -48,6 +48,8 @@ export type MeetingCopy = {
   notifiesGuests?: true;
 };
 
+export type CopyAnswer = Pick<MeetingCopy, "calendarId" | "attendance">;
+
 export type CalendarEvent = {
   /** unique across all calendars */
   key: string;
@@ -62,6 +64,7 @@ export type CalendarEvent = {
   alsoIn?: MeetingCopy[];
   ownCopyHidden?: true;
   ownCopyOnScreen?: true;
+  answersInCopies?: CopyAnswer[];
   /** marked "free" in Google: such an event overlaps nothing */
   free?: boolean;
   /** empty for an event without a title: shown with titleOf */
