@@ -218,7 +218,8 @@
 }
 
 /* a label the time on the now line would lie on has no height: --from-now is how many minutes the line
-   is below the hour, and the two need the label's line and that of the time with its padding between their middles */
+   is below the hour, and the two need the label's line and that of the time with its padding between their middles.
+   Times 99, every pixel past that is more than the whole line: the label is there or not */
 .hour {
   --to-time: calc(var(--from-now, 1440) * var(--hour) / 60 - var(--hour-label-shift) - 0.5lh);
   position: relative;
@@ -449,11 +450,20 @@
 
 /* a dragged one shows the time it will have, whatever the room: here the title gives way */
 .short.dragged .eventTitle {
-  flex: 0 1 auto;
+  flex: 0 9999 auto;
 }
 
 .short.dragged .eventTime {
-  flex: none;
+  flex-wrap: nowrap;
+}
+
+/* only the end changes while an event is stretched: with no room for the whole range its start is cut,
+   by the edge of the tile */
+.stretched .eventTime {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 100%;
+  overflow: visible;
 }
 
 .eventTitle svg {

@@ -809,6 +809,7 @@ describe("lift and spring", () => {
     pointer("pointermove", 430, 1035);
     expect(block("Dentist").dataset.motion).toBe("lifted");
     expect(told("Dentist")).toBe(range([17, 15], [18, 0]));
+    expect(block("Dentist").className).not.toContain("stretched");
     act(() => void fireEvent.keyDown(window, { key: "Escape" }));
     expect(told("Dentist")).toBe(range([16, 0], [16, 45]));
   });
@@ -832,6 +833,8 @@ describe("lift and spring", () => {
     };
     stretch("Dentist", 1005, 1035);
     expect(told("Dentist")).toBe(range([16, 0], [17, 15]));
+    expect(block("Dentist").className).toContain("stretched");
+    expect(block("Call").className).not.toContain("stretched");
     act(() => void fireEvent.keyDown(window, { key: "Escape" }));
     pointer("pointerup", 400, 1035);
     stretch("Call", 570, 555);

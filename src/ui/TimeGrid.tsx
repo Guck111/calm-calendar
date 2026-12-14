@@ -402,7 +402,8 @@ export const TimeGrid = () => {
                   const canDrag = editable.has(event.calendarId);
                   const isDragged = drag?.moved && drag.event.key === event.key;
                   const told = (isDragged && landing) || event;
-                  const startOnly = short && event.start >= day && !(isDragged && drag.mode === "resize");
+                  const stretched = isDragged && drag.mode === "resize";
+                  const startOnly = short && event.start >= day && !stretched;
                   const clash = conflicts.get(event.key);
                   const clashText = clash && t.accounts.conflict(clash.map(titleOf).join(", "));
                   const sides = {
@@ -440,6 +441,7 @@ export const TimeGrid = () => {
                         opened?.key === event.key && s.selected,
                         canDrag && s.draggable,
                         isDragged && s.dragged,
+                        stretched && s.stretched,
                         clash && s.conflict,
                         event.end <= now && s.past,
                       )}

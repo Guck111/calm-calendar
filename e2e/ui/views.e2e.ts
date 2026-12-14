@@ -310,6 +310,43 @@ for (const style of ["calm", "classic"]) {
   });
 }
 
+for (const style of ["calm", "classic"]) {
+  for (const timeFormat of ["12h", "24h"]) {
+    test.describe(`an event stretched in a narrow column, ${style}, ${timeFormat}`, () => {
+      test.use({ storage: { ...look(style), timeFormat }, viewport: { width: 1180, height: 780 } });
+
+      test("keeps its new end in sight, the only part that changes", async ({ page }) => {
+        await openApp(page);
+        const hour = (await page.locator('main [class*="column"]').first().boundingBox())!.height / 24;
+        // a short event in a whole column, and one that shares its column with another
+        for (const title of ["Team standup", "Dentist"]) {
+          const edge = eventBlock(page, title).locator('[class*="resize"]');
+          await edge.hover();
+          await page.waitForTimeout(600);
+          const { x, y, height } = (await edge.boundingBox())!;
+          await page.mouse.move(x + 20, y + height / 2);
+          await page.mouse.down();
+          await page.mouse.move(x + 20, y + height / 2 + hour / 4, { steps: 4 });
+          const told = page.locator('main [class*="dragged"] [class*="eventTime"]');
+          await expect(told).toHaveText(/:00( [ap]m)?$/);
+          const endInSight = await told.evaluate((el) => {
+            const text = el.lastChild!;
+            const end = document.createRange();
+            end.setStart(text, text.textContent!.indexOf("–") + 1);
+            end.setEnd(text, text.textContent!.length);
+            const { left, right } = end.getBoundingClientRect();
+            const tile = el.closest("button")!.getBoundingClientRect();
+            return left >= tile.left - 2 && right <= tile.right;
+          });
+          expect(endInSight, title).toBe(true);
+          await page.keyboard.press("Escape");
+          await page.mouse.up();
+        }
+      });
+    });
+  }
+}
+
 test.describe("with reduce motion in Windows", () => {
   test("an event stays still under the mouse and the press", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
