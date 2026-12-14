@@ -24,12 +24,9 @@ export const lineRoom = ({ free, line, gap, more }: { free: number; line: number
 /** How many lines of a day show: all of them, or as many as leave room for "N more" */
 export const shownLines = (total: number, room: LineRoom): number => (total > room.whole ? room.beforeMore : total);
 
-/** A day that overflows keeps only the empty lines above its last bar that shows: below it they would take
- *  the room of hidden events */
-const withoutIdleGaps = (day: CalendarEvent[], others: number, room: LineRoom): CalendarEvent[] => {
-  const shown = shownLines(day.length + others, room);
-  return Array.from(day).filter((event, line) => event || day.slice(line, shown).some(Boolean));
-};
+/** A day that overflows has no empty lines: they would take the room of hidden events */
+const withoutIdleGaps = (day: CalendarEvent[], others: number, room: LineRoom): CalendarEvent[] =>
+  day.length + others > room.whole ? day.filter(Boolean) : day;
 
 /** For each day of the row, its lines from the top; null keeps a line free so a bar above stays level.
  *  `others` counts the other lines of each day (timed events, tasks): with them a bar may hide under
