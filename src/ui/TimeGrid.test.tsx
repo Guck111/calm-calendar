@@ -373,6 +373,36 @@ describe("dragging", () => {
     expect(block("Dentist").style.top).toBe(pct(16 * 60));
   });
 
+  it.each([
+    ["the system takes the pointer", "pointercancel"],
+    ["the window loses the focus", "blur"],
+  ])("%s: the event carried or stretched is back, the release and its click do nothing", async (_, lost) => {
+    const { scope, moves, container } = await show({ events: [event()] });
+    for (const at of [() => block("Dentist"), () => block("Dentist").querySelector("[class*=resize]") as HTMLElement]) {
+      fireEvent.pointerDown(at(), { button: 0, clientX: 400, clientY: 960 });
+      pointer("pointermove", 400, 1020);
+      expect(block("Dentist").className).toContain("dragged");
+      act(() => void window.dispatchEvent(new Event(lost)));
+      expect(block("Dentist").className).not.toContain("dragged");
+      pointer("pointermove", 400, 600);
+      pointer("pointerup", 400, 600);
+      expect(fireEvent.click(columns(container)[3], { clientX: 400, clientY: 600 })).toBe(false);
+      await act(() => new Promise((done) => setTimeout(done)));
+    }
+    expect(moves).not.toHaveBeenCalled();
+    expect(scope.getState($draft)).toBeNull();
+  });
+
+  it("a press that has not moved yet is over too when the window loses the focus", async () => {
+    const { scope, moves } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    act(() => void window.dispatchEvent(new Event("blur")));
+    pointer("pointermove", 400, 600);
+    pointer("pointerup", 400, 600);
+    expect(moves).not.toHaveBeenCalled();
+    expect(scope.getState($opened)).toBeNull();
+  });
+
   it("the click that ends a drag, a stretch or a cancelled drag creates nothing; the next one does", async () => {
     const { scope, container } = await show({ events: [event()] });
     const column = columns(container)[3];
@@ -410,13 +440,17 @@ describe("dragging", () => {
     expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
   });
 
-  it("Esc after a drag is over does not take the next click", async () => {
+  it.each([
+    ["Esc", () => new KeyboardEvent("keydown", { key: "Escape" })],
+    ["the focus going to another window", () => new Event("blur")],
+    ["a gesture taken by the system", () => new Event("pointercancel")],
+  ])("%s after a drag is over does not take the next click", async (_, late) => {
     const { scope, container } = await show({ events: [event()] });
     fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
     pointer("pointermove", 400, 1020);
     pointer("pointerup", 400, 1020);
     await act(() => new Promise((done) => setTimeout(done)));
-    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    act(() => void window.dispatchEvent(late()));
     pointer("pointerup", 400, 480);
     fireEvent.click(columns(container)[3], { clientX: 400, clientY: 480 });
     expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });

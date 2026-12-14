@@ -199,17 +199,21 @@ export const TimeGrid = () => {
       if (d.minutes === 0 && d.days === 0) return;
       move({ event: d.event, ...shiftEvent(d.event, d.mode, d.minutes, d.days) });
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+    const cancel = () => {
       setDrag(null);
       swallowClickOfRelease();
     };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && cancel();
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", cancel);
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
       window.removeEventListener("keydown", onKey);
     };
   }, [dragging, days.length, gutterWidth, move, openEvent, play]);
