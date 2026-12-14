@@ -88,8 +88,24 @@ test("week numbers and the second time zone switched on and at once off stay off
     );
   const stored = (key) => browser.execute((k) => JSON.parse(localStorage.getItem(k) ?? "null"), key);
 
+  const openView = (name) =>
+    browser.execute((want) => [...document.querySelectorAll("[role=tab]")].find((el) => el.textContent?.startsWith(want))?.click(), name);
+  const secondZoneShown = async () => {
+    await switchToWindow(browser, "main");
+    await openView("Week");
+    const shown = await browser.execute(() =>
+      [...document.querySelectorAll("main *")].some((el) => !el.childElementCount && /^(UTC|GMT)/.test(el.textContent.trim())),
+    );
+    await openView("Month");
+    return shown;
+  };
+
   await switchToWindow(browser, "settings");
   assert.equal(await clicks("Week numbers", [500]), false, "week numbers were on");
+  assert.equal(await clicks("Second time zone", [500]), true);
+  assert.equal(await secondZoneShown(), true, "no column of the second time zone");
+  await switchToWindow(browser, "settings");
+  assert.equal(await clicks("Second time zone", [500]), false);
   for (const pause of [0, 2, 8, 16, 30, 60]) {
     await switchToWindow(browser, "settings");
     assert.equal(await clicks("Week numbers", [pause, 500]), false);
@@ -100,6 +116,7 @@ test("week numbers and the second time zone switched on and at once off stay off
       assert.notEqual((await stored("calm.secondZone"))?.enabled, true, `second time zone, ${pause} ms, ${kind}`);
     }
     assert.equal(await browser.execute(() => document.querySelectorAll('main [title^="Week "]:not([role=tab])').length), 0);
+    assert.equal(await secondZoneShown(), false, `the column of the second time zone, ${pause} ms`);
   }
 });
 

@@ -15,7 +15,7 @@ const uiSound = createStoredSetting(UI_SOUND_KEY, (v) => v === true);
 export const readUiSound = uiSound.read;
 export const $uiSound = uiSound.$value;
 uiSound.changeOn(uiSoundToggled, (_, on) => on);
-uiSound.changedHere.watch((on) => broadcast("ui-sound-changed", on));
+uiSound.changedHere.watch(() => broadcast("ui-sound-changed"));
 
 /** turned on or off in another window */
 export const followUiSound = () => followStored("ui-sound-changed", [uiSound]);

@@ -59,7 +59,7 @@ describe("the title bar theme", () => {
 describe("the theme across windows", () => {
   it("saving tells the other windows", () => {
     saveTheme("dark");
-    expect(mocks.broadcast).toHaveBeenCalledWith("theme-changed", "dark");
+    expect(mocks.broadcast).toHaveBeenCalledWith("theme-changed");
   });
 
   it("a message from another window applies the theme stored by then, not the one it carries", () => {

@@ -31,7 +31,7 @@ export const applyTheme = (t: Theme): void => {
 export const saveTheme = (t: Theme): void => {
   writeJson(THEME_KEY, t);
   applyTheme(t);
-  broadcast("theme-changed", t);
+  broadcast("theme-changed");
 };
 
 /** theme chosen in another window */

@@ -132,7 +132,7 @@ export const syncTrayIcon = async (a: Appearance): Promise<void> => {
 export const saveAppearance = (a: Appearance): void => {
   writeJson(APPEARANCE_KEY, a);
   applyAppearance(a);
-  broadcast("appearance-changed", a);
+  broadcast("appearance-changed");
   void syncTrayIcon(a);
 };
 

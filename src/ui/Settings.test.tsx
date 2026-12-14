@@ -305,9 +305,8 @@ describe("Appearance", () => {
     await show();
     const palette = () => within(screen.getByRole("radiogroup", { name: "Palette" }));
     fireEvent.click(palette().getByRole("radio", { name: "Violet" }));
-    const violet = mocks.broadcast.mock.lastCall?.[1];
     fireEvent.click(palette().getByRole("radio", { name: "Scarlet" }));
-    act(() => mocks.heard.get("appearance-changed")?.(violet));
+    act(() => mocks.heard.get("appearance-changed")?.({ style: "calm", accent: "violet", display: "auto", text: "auto" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Text font" }), { target: { value: "manrope" } });
     expect(JSON.parse(localStorage.getItem("calm.appearance") ?? "{}")).toMatchObject({ accent: "scarlet", text: "manrope" });
   });
@@ -334,7 +333,7 @@ describe("Quiet sounds", () => {
     expect(sounds.closest("label")?.textContent).toContain("Soft clicks when an event is moved");
     fireEvent.click(sounds);
     expect(scope.getState($uiSound)).toBe(true);
-    expect(mocks.broadcast).toHaveBeenCalledWith("ui-sound-changed", true);
+    expect(mocks.broadcast).toHaveBeenCalledWith("ui-sound-changed");
     await act(() => allSettled(uiSoundToggled, { scope, params: false }));
     expect(toggle("Quiet sounds").checked).toBe(false);
   });
