@@ -545,7 +545,11 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   );
   useEffect(() => followTheme(setTheme), []);
   useEffect(() => followAppearance(setAppearance), []);
-  useEffect(() => initGlass((enabled) => untouched("glass") && setGlassState(enabled)), []);
+  useEffect(
+    () => initGlass((enabled) => untouched("glass") && setGlassState(enabled)),
+    // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+    [],
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
