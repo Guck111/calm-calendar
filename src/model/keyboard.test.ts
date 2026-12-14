@@ -1,8 +1,11 @@
 // Keys on a chosen event block: Enter opens, E edits, Ctrl+D duplicates, Delete asks to delete
 import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "../shared/api/types";
+import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { toCalendarEvent } from "../shared/api/calendar";
+import { holidayCalendar } from "../shared/lib/holidays";
+import { $status } from "./auth";
+import { $holidayRegion } from "./display";
 import { $events } from "./events";
 import { $deleteArmed, $draft, $mode, $opened, editorClosed, eventOpened } from "./editor";
 import { eventKeyPressed } from "./keyboard";
@@ -40,6 +43,17 @@ describe("keys on an event", () => {
     expect(s.getState($mode)).toBe("edit");
     expect(s.getState($draft)?.id).toBeUndefined();
     expect(s.getState($draft)?.title).toBe("Dentist");
+  });
+
+  it("duplicate on a holiday of the country from the settings: only its card, it cannot be copied", async () => {
+    const status: AuthStatus = { clientSource: "build", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] };
+    const calendar = holidayCalendar("PL", ["me@example.com"], []) as Calendar;
+    const holiday = toCalendarEvent(calendar.id, { id: "h1", summary: "Independence Day", start: { date: "2026-11-11" } }) as CalendarEvent;
+    const s = fork({ values: [[$events, [holiday]], [$status, status], [$holidayRegion, "PL"]] });
+    await allSettled(eventKeyPressed, { scope: s, params: { key: holiday.key, action: "duplicate" } });
+    expect(s.getState($opened)?.title).toBe("Independence Day");
+    expect(s.getState($mode)).toBe("view");
+    expect(s.getState($draft)?.id).toBe("h1");
   });
 
   it("delete: the card with the delete button already asking", async () => {
