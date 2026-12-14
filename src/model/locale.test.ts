@@ -9,7 +9,7 @@ import { $authError, $status, $statusError, fetchStatusFx } from "./auth";
 import { $calendars, $visibility, $visibleCalendars, calendarToggled, fetchCalendarsFx } from "./calendars";
 import { $offlineSince, $offlineText } from "./connection";
 import { $holidayRegion } from "./display";
-import { $draft, $editorError, $mode, $opened, draftChanged, editClicked, editorClosed, eventOpened } from "./editor";
+import { $draft, $editorError, $mode, $opened, draftChanged, draftOpened, editClicked, editorClosed, eventOpened, saveClicked } from "./editor";
 import { $actionError, $events, $loadError, actionFailed, fetchEventsFx, refreshRequested } from "./events";
 import { $findTimeError, fetchBusyFx, waitFx } from "./find-time";
 import { $lang, $weekStart, localeChanged } from "./locale";
@@ -349,6 +349,20 @@ describe("the language", () => {
     const searched = calls(empty, searchFx);
     await choose("de", empty);
     expect(searched).not.toHaveBeenCalled();
+  });
+
+  it("is the one the form answers in when Save is pressed after the change", async () => {
+    const scope = scopeWith();
+    const draft = {
+      calendarId: CAL, title: "", allDay: false, startDate: "2026-11-11", startTime: "14:00", endDate: "2026-11-11", endTime: "13:00",
+      location: "", description: "", recurrence: [],
+    };
+    await allSettled(draftOpened, { scope, params: draft });
+    const before = t.errors.endBeforeStart;
+    await choose("en", scope);
+    await allSettled(saveClicked, { scope });
+    expect(t.errors.endBeforeStart).not.toBe(before);
+    expect(scope.getState($editorError)).toBe(t.errors.endBeforeStart);
   });
 
   it("asks the guests' time again when it failed, and only then", async () => {

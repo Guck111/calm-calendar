@@ -502,19 +502,15 @@ export const $busy = sample({
   fn: ({ save, rsvp }) => save || rsvp,
 });
 
-const $validationError = $draft.map((d) => (d ? validate(d) : null));
-
+// the text is in the language of the moment Save is pressed
 sample({
-  clock: saveClicked,
-  source: $validationError,
+  clock: sample({ clock: saveClicked, source: $draft, fn: (d) => d && validate(d) }),
   filter: Boolean,
   target: $editorError,
 });
 
-const $canSave = sample({
-  source: { draft: $draft, error: $validationError, busy: $busy },
-  fn: ({ draft, error, busy }) => Boolean(draft) && !error && !busy,
-});
+const $valid = $draft.map((d) => Boolean(d) && validate(d as EventDraft) === null);
+const $canSave = combine($valid, $busy, (valid, busy) => valid && !busy);
 
 // series occurrence: first ask which occurrences to apply to
 sample({
