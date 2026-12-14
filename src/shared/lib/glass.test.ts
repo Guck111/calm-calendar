@@ -198,6 +198,14 @@ describe("the glass effect", () => {
     ]);
   });
 
+  it("a refused change leaves the page as it was", async () => {
+    const { setGlass } = await load();
+    await setGlass(true);
+    fail("refused");
+    await expect(setGlass(false)).rejects.toThrow("refused");
+    expect(html.dataset.glass).toBe("");
+  });
+
   it("is applied on start and follows other windows until stopped", async () => {
     const { initGlass } = await load();
     mocks.invoke.mockResolvedValue({ glass: true });

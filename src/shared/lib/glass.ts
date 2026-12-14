@@ -113,8 +113,8 @@ export const readGlass = async (): Promise<boolean> => {
 };
 
 export const setGlass = async (enabled: boolean): Promise<void> => {
-  setAttr(enabled);
   if (inTauri) await invoke("set_glass", { enabled });
+  setAttr(enabled);
 };
 
 /** Applies the current setting and watches for changes from another window */
