@@ -25,6 +25,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **A reminder that pops up while the screen is locked fits its window**: it no longer keeps an empty band at the bottom, and its buttons answer the first click once you are back.
+- **F10 no longer freezes the app**: after F10, or Alt pressed on its own, the windows stood still until the next key or click. Now nothing happens; Alt+Space, Alt+F4 and Shift+F10 work as before.
 
 ## 0.19.3 — 2026-12-14
 
