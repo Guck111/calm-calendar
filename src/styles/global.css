@@ -591,6 +591,11 @@
   --font-fallback: "Segoe UI Variable Text", "Nirmala UI", system-ui, sans-serif;
 }
 
+/* letter spacing tears the joined letters of these scripts apart, whatever the style asks for */
+:root:is(:lang(ar), :lang(hi), :lang(bn)) * {
+  letter-spacing: normal !important;
+}
+
 /* theme: data-theme="light" | "dark" on <html>, without the attribute — as in the system */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {

@@ -221,3 +221,29 @@ test("in forced colors the switches, the palettes and every choice made can be s
     await css(sections.getByRole("tab", { selected: false }).first(), "background-color"),
   );
 });
+
+for (const lang of ["ar", "hi", "bn"] as const) {
+  test.describe(`lettering in ${lang}`, () => {
+    test.use({ lang });
+
+    test("no text in the script of the language is spaced out: it would break its joined letters", async ({ page, t }) => {
+      const spaced = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter((el) => [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && /[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}]/u.test(node.textContent ?? "")))
+            .filter((el) => getComputedStyle(el).letterSpacing !== "normal")
+            .map((el) => `${el.className}: ${el.textContent} ${getComputedStyle(el).letterSpacing}`),
+        );
+      await openApp(page);
+      expect(await spaced()).toEqual([]);
+      await page.getByRole("tab", { name: t.toolbar.views.month }).click();
+      await expect(page.locator("main [data-event-key]").first()).toBeVisible();
+      expect(await spaced()).toEqual([]);
+      await openSettings(page, t);
+      for (const style of ["calm", "classic", "paper", "obsidian", "showcase", "mono"] as const) {
+        await page.getByRole("radio", { name: t.settings.styles[style], exact: true }).click();
+        expect(await spaced(), style).toEqual([]);
+      }
+    });
+  });
+}
