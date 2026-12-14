@@ -36,10 +36,12 @@ describe("parseAppearance", () => {
     expect(DEFAULT_APPEARANCE).toEqual({ style: "calm", accent: "yellow", display: "auto", text: "auto" });
   });
 
-  it("returns the default for nothing saved or garbage", () => {
+  it("nothing saved is the default, something saved without a known style is Classic", () => {
+    const classic = { style: "classic", accent: "yellow", display: "auto", text: "auto" };
     expect(parseAppearance(null)).toEqual(DEFAULT_APPEARANCE);
-    expect(parseAppearance("paper")).toEqual(DEFAULT_APPEARANCE);
-    expect(parseAppearance({ style: "neon", accent: "teal", display: "comic-sans", text: 5 })).toEqual(DEFAULT_APPEARANCE);
+    expect(parseAppearance("paper")).toEqual(classic);
+    expect(parseAppearance({ style: "neon", accent: "teal", display: "comic-sans", text: 5 })).toEqual(classic);
+    expect(parseAppearance({ style: "neon", accent: "violet", display: "inter" })).toEqual({ ...classic, accent: "violet", display: "inter" });
   });
 
   it("keeps known values and drops unknown ones one by one", () => {
