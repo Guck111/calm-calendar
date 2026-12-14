@@ -508,6 +508,35 @@
 }
 
 @media (forced-colors: active) {
+  .navActive,
+  .navActive:hover,
+  .active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+
+  .styleActive,
+  .swatchActive {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .swatchColor {
+    forced-color-adjust: none;
+  }
+
+  .toggle input {
+    appearance: auto;
+    width: 16px;
+    height: 16px;
+  }
+
+  .toggle input::after {
+    content: none;
+  }
+
   .select {
     appearance: auto;
   }

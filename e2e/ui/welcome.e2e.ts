@@ -26,6 +26,17 @@ test.describe("first start", () => {
     await expect(card).toBeHidden();
   });
 
+  test("in forced colors the switches fall back to the system ones", async ({ page, t }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await openApp(page);
+    const switches = page.getByRole("complementary", { name: t.welcome.title }).getByRole("switch");
+    await expect(switches).toHaveCount(3);
+    for (const toggle of await switches.all()) {
+      await expect(toggle).toHaveCSS("appearance", "auto");
+      expect(await toggle.evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
+    }
+  });
+
   test("the switches need the app: in the browser they are off and disabled", async ({ page, t }) => {
     await openApp(page);
     const card = page.getByRole("complementary", { name: t.welcome.title });

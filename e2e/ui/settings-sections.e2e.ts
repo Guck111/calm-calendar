@@ -1,4 +1,5 @@
 // Settings: the list of sections at the start edge, the options of one section at a time next to it.
+import type { Locator } from "@playwright/test";
 import { test, expect, openApp, openSettings } from "./fixtures";
 
 test("sections are listed on the left; the first one, Appearance, is open", async ({ page, t }) => {
@@ -188,3 +189,35 @@ for (const lang of ["en", "ar"] as const) {
     });
   });
 }
+
+test("in forced colors the switches, the palettes and every choice made can be seen", async ({ page, t }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openApp(page);
+  const settings = await openSettings(page, t);
+  const css = (target: Locator, property: string, pseudo?: string) =>
+    target.evaluate((el, [name, part]) => getComputedStyle(el, part).getPropertyValue(name as string), [property, pseudo] as const);
+
+  for (const toggle of await settings.getByRole("switch", { includeHidden: true }).all()) {
+    expect(await css(toggle, "appearance")).toBe("auto");
+    expect(await css(toggle, "content", "::after")).toBe("none");
+  }
+
+  const palettes = settings.getByRole("radiogroup", { name: t.settings.palette });
+  const samples = await palettes.locator("[data-accent-preview]").all();
+  expect(new Set(await Promise.all(samples.map((sample) => css(sample, "background-image")))).size).toBe(3);
+
+  const marks: [string, string][] = [
+    [t.settings.palette, "outline-style"],
+    [t.settings.style, "outline-style"],
+    [t.settings.theme, "background-color"],
+  ];
+  for (const [group, property] of marks) {
+    const choices = settings.getByRole("radiogroup", { name: group });
+    const chosen = await css(choices.getByRole("radio", { checked: true }), property);
+    for (const other of await choices.getByRole("radio", { checked: false }).all()) expect(await css(other, property), group).not.toBe(chosen);
+  }
+  const sections = settings.getByRole("tablist", { name: t.common.settings });
+  expect(await css(sections.getByRole("tab", { selected: true }), "background-color")).not.toBe(
+    await css(sections.getByRole("tab", { selected: false }).first(), "background-color"),
+  );
+});
