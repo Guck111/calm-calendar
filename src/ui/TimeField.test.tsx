@@ -497,6 +497,16 @@ describe("another time format chosen while a time is typed", () => {
     localStorage.clear();
   });
 
+  it("the open list moves the focus to the same hour of the new format", () => {
+    const { field } = show("21:00");
+    field.focus();
+    fireEvent.click(screen.getByRole("button", { name: "Choose a time" }));
+    expect((document.activeElement as HTMLElement).textContent).toBe("9");
+    act(() => saveFormatSetting({ timeFormat: "24h" }));
+    expect(document.activeElement).toBe(screen.getByRole("option", { name: "21", selected: true }));
+    localStorage.clear();
+  });
+
   it("the open list leaves the focus on the part that has it", () => {
     const { field } = show("21:05");
     field.focus();

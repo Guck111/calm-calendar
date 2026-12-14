@@ -170,15 +170,15 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
   const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
   const columns = pickerColumns(minutes, step);
 
-  // once in place, and when another format changes the columns, each column shows its choice, and the first column's
-  // choice takes the focus unless another column has it
+  // once in place, and when another format changes the columns, each column shows its choice; the focus goes to the
+  // choice of the column that has it, at first to the first column's
   useEffect(() => {
     const node = root.current;
     if (!node || !placed) return;
     node.querySelectorAll<HTMLElement>('[aria-selected="true"]').forEach((el) => el.scrollIntoView?.({ block: "center" }));
-    if (node.contains(document.activeElement)) return;
+    const column = [...node.children].find((c) => c.contains(document.activeElement)) ?? node;
     // Stryker disable next-line OptionalChaining: the time's own hour is always in the list
-    node.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    column.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
   }, [placed, root, localeVersion]);
 
   /** the column's name for screen readers; AM and PM as the language writes them: "午前 / 午後" */

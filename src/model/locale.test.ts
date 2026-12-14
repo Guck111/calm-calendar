@@ -133,6 +133,16 @@ describe("the time format", () => {
 });
 
 describe("the language", () => {
+  it("is taken by the notice that the data is saved", async () => {
+    const since = new Date(2026, 10, 11, 9, 5).getTime();
+    const scope = scopeWith([[$offlineSince, since]]);
+    await format({ timeFormat: "24h" }, scope);
+    await choose("en", scope);
+    expect(scope.getState($offlineText)).toBe(t.errors.offline("09:05"));
+    await choose("de", scope);
+    expect(scope.getState($offlineText)).toBe(t.errors.offline("09:05"));
+  });
+
   it("reads the calendars again, and the holidays come in it", async () => {
     const scope = scopeWith([[$holidayRegion, "PL"]]);
     await allSettled(fetchCalendarsFx, { scope, params: { accounts: [ME], id: 1 } });
