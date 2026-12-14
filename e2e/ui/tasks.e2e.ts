@@ -1,7 +1,7 @@
 // Google Tasks in the side panel: lists of every account, tick, create, edit, delete, completed tasks.
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
-import { test, expect, openApp, dayOfBlock, rangeText, shownDate } from "./fixtures";
+import { test, expect, openApp, openMonth, dayOfBlock, rangeText, shownDate } from "./fixtures";
 
 type Dict = typeof en;
 
@@ -249,7 +249,7 @@ test("Day: the all-day row shows for a task alone", async ({ page, t }) => {
 
 test("Month and Schedule show the tasks of each day", async ({ page, t }) => {
   await openApp(page);
-  await page.keyboard.press("m");
+  await openMonth(page);
   const cell = page.locator('main [class*="cell"]').filter({ has: page.getByRole("button", { name: "12", exact: true }) });
   await expect(cell.locator("[data-task-key]")).toHaveText(/Book flights to Lisbon/);
   await page.keyboard.press("a");
@@ -363,7 +363,7 @@ test("the all-day row is there to drop on even when the week has nothing in it",
 
 test("Month: a task moves from its day to another", async ({ page, t }) => {
   await openApp(page);
-  await page.keyboard.press("m");
+  await openMonth(page);
   // the day under the pointer is lit, also a day of the next month and also while the mouse hovers it
   await dragTo(page, chip(page, "Call the bank").getByRole("button", { name: "Call the bank", exact: true }), await center(dayCell(page, "2026-12-05")));
   await expect.poll(() => lit(dayCell(page, "2026-12-05"))).toBe(true);

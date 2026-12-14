@@ -1,5 +1,5 @@
 // A color for a single event: picked in the form, shown in Week, Month and Schedule, reset to the calendar color.
-import { test, expect, openApp, eventBlock, dialog, showMore } from "./fixtures";
+import { test, expect, openApp, openMonth, eventBlock, dialog, showMore } from "./fixtures";
 import type { Locator } from "@playwright/test";
 
 const color = (el: Locator) => el.evaluate((node) => getComputedStyle(node).getPropertyValue("--c").trim());
@@ -20,7 +20,7 @@ test("pick Tomato for one event, then go back to the calendar color", async ({ p
   // the rest of the calendar keeps its color
   expect(await color(eventBlock(page, "Spanish class"))).toBe(calendarColor);
 
-  await page.keyboard.press("m");
+  await openMonth(page);
   expect(await color(page.locator("main").getByTitle("Dentist"))).toBe("#d50000");
   await page.keyboard.press("a");
   expect(await color(page.locator("main li button").filter({ hasText: "Dentist" }))).toBe("#d50000");

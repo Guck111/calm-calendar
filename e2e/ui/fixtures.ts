@@ -81,6 +81,12 @@ export const openApp = async (page: Page, path = "/") => {
   }
 };
 
+/** Opens Month in a window where a day holds four lines */
+export const openMonth = async (page: Page) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.keyboard.press("m");
+};
+
 /** A timed event block in Week or Day by its title */
 export const eventBlock = (page: Page, title: string) =>
   page.locator("main button[title]").filter({ hasText: title }).first();
@@ -211,3 +217,9 @@ export const listInsets = async (list: Locator): Promise<{ left: number; right: 
     return { left: inked[0], right: image.width - 1 - inked[inked.length - 1] };
   }, shot);
 };
+
+/** The look of the app as `storage`: a style of Settings, "Appearance" and a theme */
+export const look = (style: string, theme: "light" | "dark" = "light") => ({
+  appearance: { style, accent: "yellow", display: "auto", text: "auto" },
+  theme,
+});

@@ -30,6 +30,7 @@ import { TaskChip, byDone } from "./TaskChip";
 import { cx } from "./Button";
 import { eventStyle } from "./eventColor";
 import { EventTitle, spokenTitle } from "./EventTitle";
+import { useLineRoom } from "./useLineRoom";
 import s from "./MonthView.module.css";
 
 export const MonthView = () => {
@@ -52,7 +53,8 @@ export const MonthView = () => {
     tasks: tasksForDay(tasks, day).sort(byDone),
   }));
   const counts = others.map((day) => day.timed.length + day.tasks.length);
-  const rows = Array.from({ length: 6 }, (_, r) => weekBars(events, days.slice(r * 7, r * 7 + 7), counts.slice(r * 7, r * 7 + 7)));
+  const { ref: grid, room } = useLineRoom();
+  const rows = Array.from({ length: 6 }, (_, r) => weekBars(events, days.slice(r * 7, r * 7 + 7), counts.slice(r * 7, r * 7 + 7), room));
 
   const onCellClick = (day: Date) => (e: MouseEvent) => {
     if (e.target !== e.currentTarget) return;
@@ -98,7 +100,7 @@ export const MonthView = () => {
           </span>
         ))}
       </div>
-      <div className={s.grid}>
+      <div className={s.grid} ref={grid}>
         {days.map((day, i) => {
           // bars of all-day events first, then timed events, then the tasks of the day
           // an empty line keeps a bar from an earlier day level with the rest of it
@@ -107,8 +109,8 @@ export const MonthView = () => {
             ...others[i].timed.map((e) => chip(e)),
             ...others[i].tasks.map((task) => <TaskChip key={task.key} task={task} />),
           ];
-          const visible = list.slice(0, shownLines(list.length));
-          const hidden = list.slice(visible.length).filter(Boolean).length;
+          const visible = list.slice(0, shownLines(list.length, room));
+          const hidden = list.length - visible.length;
           return (
             <div
               key={day.getTime()}
@@ -131,7 +133,7 @@ export const MonthView = () => {
                 {day.getDate() === 1 ? `${formatDayNumber(day)} ${formatMonthShort(day)}` : formatDayNumber(day)}
               </button>
               {visible.map((line, n) => line ?? <span key={`gap${n}`} className={s.gap} aria-hidden />)}
-              {visible.length < list.length && (
+              {hidden > 0 && (
                 <button className={s.more} onClick={() => openDay(day)}>
                   {t.month.more(hidden)}
                 </button>

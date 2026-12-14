@@ -1,5 +1,5 @@
 // Month and Schedule views, week numbers, holidays, search.
-import { test, expect, openApp, openSettings as openSection, eventBlock, dialog, NOW } from "./fixtures";
+import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, NOW } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
 
@@ -38,7 +38,7 @@ test("arrows and Today move through weeks", async ({ page, t }) => {
 
 test("month view: events, \"N more\" and a click on a day", async ({ page, t }) => {
   await openApp(page);
-  await page.keyboard.press("m");
+  await openMonth(page);
   const month = page.locator("main");
   await expect(month.getByTitle("Mom's birthday")).toBeVisible();
   await expect(month.getByTitle("Dentist")).toBeVisible();
@@ -136,7 +136,7 @@ test("past events are flat in Week and dimmed in Month and Schedule", async ({ p
   expect(await fill(page, "Brunch with Anna")).toBe("none");
   expect(await fill(page, "Design sync")).toMatch(/^linear-gradient/);
 
-  await page.keyboard.press("m");
+  await openMonth(page);
   expect(await opacity(page, "main button[title]", "Brunch with Anna")).toBeLessThan(1);
   expect(await opacity(page, "main button[title]", "Dentist")).toBe(1);
 

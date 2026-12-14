@@ -1,6 +1,6 @@
 // The event card stands next to the event it was opened from; the form stays in the middle of the window.
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, openApp, eventBlock, dialog } from "./fixtures";
+import { test, expect, openApp, openMonth, eventBlock, dialog } from "./fixtures";
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -111,9 +111,9 @@ test("an event at the bottom of the window: the card moves up to stay in view", 
   expectInsideWindow(page, card);
 });
 
-test("Month: the card stands next to the event too", async ({ page, t }) => {
+test("Month: the card stands next to the event too", async ({ page }) => {
   await openApp(page);
-  await page.getByRole("tab", { name: t.toolbar.views.month }).click();
+  await openMonth(page);
   const chip = page.locator('main button[data-event-key][title="Dentist"]');
   const chipBox = await boxOf(chip);
   await chip.click();
