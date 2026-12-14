@@ -198,6 +198,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: scroll;
+  /* the layers of the grid stay in it: the side panel pulled out over the calendar covers them all */
+  isolation: isolate;
 }
 
 /* clipped: a carried event, larger and tilted, never adds scroll past the days */
@@ -216,9 +218,14 @@
   grid-template-rows: repeat(24, 1fr);
 }
 
+/* a label the time on the now line would lie on has no height: --from-now is how many minutes the line
+   is below the hour, and the two need the label's line and that of the time with its padding between their middles */
 .hour {
+  --to-time: calc(var(--from-now, 1440) * var(--hour) / 60 - var(--hour-label-shift) - 0.5lh);
   position: relative;
   top: var(--hour-label-shift);
+  max-height: clamp(0px, (max(var(--to-time), -1 * var(--to-time)) - 1lh - 2px) * 99, 1lh);
+  overflow: visible clip;
   padding-inline-end: var(--hour-label-gap);
   font-family: var(--font-time);
   font-size: 11px;

@@ -1,5 +1,5 @@
 // Month and Schedule views, week numbers, holidays, search.
-import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, contrast, look, DICTS, NOW } from "./fixtures";
+import { test, expect, setup, openApp, openMonth, openSettings as openSection, eventBlock, dialog, contrast, look, DICTS, NOW } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
 import { STYLES } from "../../src/shared/lib/appearance";
@@ -532,6 +532,61 @@ test("the time on the now line keeps its glow past the edge of the hours column"
   const hours = page.locator('main [class*="nowBadge"]').locator("..");
   expect(await hours.evaluate((el) => getComputedStyle(el).overflowX)).toBe("visible");
 });
+
+for (const style of STYLES) {
+  test.describe(`the time on the now line, ${style}`, () => {
+    const storage = look(style);
+    test.use({ storage });
+
+    test("never lies on an hour label: the hour under it is left out, the others stay", async ({ page }) => {
+      const left: string[] = [];
+      for (const minute of [0, 8, 17, 24, 33, 44, 52]) {
+        await page.addInitScript(setup, { now: { ...NOW, minute }, storage });
+        await openApp(page);
+        const seen = await page.locator('main [class*="hours"]').evaluate((hours) => {
+          const badge = hours.querySelector('[class*="nowBadge"]')!.getBoundingClientRect();
+          const shown = [...hours.children].filter((el) => {
+            const { height } = el.getBoundingClientRect();
+            return !el.className.includes("nowBadge") && el.textContent && height > 8;
+          });
+          const covered = shown.filter((el) => {
+            const { top } = el.getBoundingClientRect();
+            return top < badge.bottom && top + parseFloat(getComputedStyle(el).lineHeight) > badge.top;
+          });
+          return { shown: shown.length, covered: covered.map((el) => el.textContent) };
+        });
+        expect(seen.covered, `at 9:${minute}`).toEqual([]);
+        expect(seen.shown).toBeGreaterThanOrEqual(22);
+        left.push(seen.shown === 22 ? "out" : "all");
+      }
+      expect(left[0] === "out" || left[2] === "out").toBe(true);
+      expect(left).toContain("all");
+    });
+  });
+}
+
+for (const lang of ["en", "ar"] as const) {
+  test.describe(`the now line and the side panel pulled out over it, ${lang}`, () => {
+    test.use({ lang, viewport: { width: 900, height: 780 } });
+
+    test("the time and the light stay under the panel and its shade", async ({ page, t }) => {
+      await openApp(page);
+      const badge = page.locator('main [class*="nowBadge"]');
+      // neither the time nor the light takes the mouse, so that a point would not find them
+      await page.addStyleTag({ content: '[class*="nowBadge"], [class*="nowSegment"] { pointer-events: auto !important }' });
+      const onTop = (mark: Locator) =>
+        mark.evaluate((el) => {
+          const { left, top, width, height } = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        });
+      const light = page.locator('main [class*="nowSegment"]');
+      expect([await onTop(badge), await onTop(light)]).toEqual([true, true]);
+      await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+      await expect(page.locator("aside")).toBeVisible();
+      expect([await onTop(badge), await onTop(light)]).toEqual([false, false]);
+    });
+  });
+}
 
 test.describe("the now line crosses events on other days", () => {
   test.use({ now: { ...NOW, hour: 14, minute: 30 } });

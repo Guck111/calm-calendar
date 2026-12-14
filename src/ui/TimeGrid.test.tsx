@@ -97,6 +97,15 @@ describe("week grid", () => {
     expect(hours[1]).not.toBe("");
   });
 
+  it("an hour label knows how far the now line is from it, only in a week with today", async () => {
+    const { container, scope } = await show();
+    const fromNow = () =>
+      [...container.querySelectorAll<HTMLElement>("[class*=_hour_]")].map((h) => h.style.getPropertyValue("--from-now"));
+    expect(fromNow()).toEqual(Array.from({ length: 24 }, (_, h) => String(12 * 60 - h * 60)));
+    await act(() => allSettled(dateSelected, { scope, params: new Date(2026, 10, 18) }));
+    expect(fromNow()).toEqual(Array(24).fill(""));
+  });
+
   it("the now line is in today's column at the current minute", async () => {
     const { container } = await show();
     const now = container.querySelectorAll<HTMLElement>("[class*=nowSegment]");

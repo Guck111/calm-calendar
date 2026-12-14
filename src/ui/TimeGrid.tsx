@@ -329,7 +329,11 @@ export const TimeGrid = () => {
           )}
           <div className={s.hours}>
             {HOURS.map((h) => (
-              <span key={h} className={s.hour}>
+              <span
+                key={h}
+                className={s.hour}
+                style={showsToday ? ({ "--from-now": minutesOfDay(now) - h * HOUR_MINUTES } as CSSProperties) : undefined}
+              >
                 {h > 0 && formatHour(h)}
               </span>
             ))}
