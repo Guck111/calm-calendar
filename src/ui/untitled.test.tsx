@@ -66,7 +66,7 @@ it("in its card, with its overlaps; the form leaves the title empty", async () =
   await allSettled(eventOpened, { scope, params: untitled });
   renderIn(scope, <EventEditor />);
   expect(screen.getByRole("heading", { name: PLACEHOLDER })).toBeTruthy();
-  expect(screen.getByText(new RegExp(`${PLACEHOLDER.replace(/[()]/g, "\\$&")} 16:00–16:45 \\(${WORK}\\)`))).toBeTruthy();
+  expect(screen.getByText((text) => text.includes(`${PLACEHOLDER} 16:00–16:45 (${WORK})`))).toBeTruthy();
 });
 
 it("in the search results", async () => {
