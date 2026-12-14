@@ -209,6 +209,8 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
    *  unless a screen reader takes the focus there */
   const [focusDay, setFocusDay] = useState<Date>(() => notBeforeEarliest(chosen ?? now));
   const [month, setMonth] = useState(() => startOfMonth(focusDay));
+  /** Win+Space and Ctrl+Alt+Space belong to Windows and to quick add, yet their released space bar arrives here */
+  const spacePressed = useRef(false);
   const allowed = (d: Date) => !min || toDateKey(d) >= min;
 
   /** ‹ and › turn the month and take the focused day with them, without choosing it */
@@ -294,8 +296,15 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
         role="grid"
         aria-label={formatMonthYear(month)}
         className={s.grid}
-        onKeyDown={(e) => e.key === " " && e.preventDefault()}
-        onKeyUp={(e) => e.key === " " && chooseAndClose(focusDay)}
+        onKeyDown={(e) => {
+          if (e.key !== " ") return;
+          e.preventDefault();
+          if (!e.repeat) spacePressed.current = !e.ctrlKey && !e.altKey && !e.metaKey;
+        }}
+        onKeyUp={(e) => e.key === " " && spacePressed.current && chooseAndClose(focusDay)}
+        onBlur={() => {
+          spacePressed.current = false;
+        }}
       >
         <div className={s.week} aria-hidden>
           {weekdayLabels("narrow").map((d, i) => (

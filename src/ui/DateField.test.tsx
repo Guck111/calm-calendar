@@ -41,6 +41,10 @@ const open = (field: HTMLElement) => {
   fireEvent.click(screen.getByRole("button", { name: "Choose a date" }));
   return calendar() as HTMLElement;
 };
+const pressSpace = (el: HTMLElement) => {
+  fireEvent.keyDown(el, { key: " " });
+  fireEvent.keyUp(el, { key: " " });
+};
 const chosen = () =>
   within(calendar() as HTMLElement)
     .getAllByRole("gridcell", { selected: true })
@@ -590,8 +594,31 @@ describe("the button and the calendar of the date field", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it.each<[string, (cell: HTMLElement, next: HTMLElement) => void]>([
+    ["was not pressed here, as after Win+Space", () => {}],
+    ["was pressed with Ctrl", (cell) => fireEvent.keyDown(cell, { key: " ", ctrlKey: true })],
+    ["was pressed with Alt", (cell) => fireEvent.keyDown(cell, { key: " ", altKey: true })],
+    ["was pressed with Win", (cell) => fireEvent.keyDown(cell, { key: " ", metaKey: true })],
+    ["was pressed on a button and is still held", (cell, next) => {
+      fireEvent.keyDown(next, { key: " " });
+      fireEvent.keyDown(cell, { key: " ", repeat: true });
+    }],
+    ["was pressed before the window lost the focus", (cell) => {
+      fireEvent.keyDown(cell, { key: " " });
+      fireEvent.blur(cell);
+    }],
+  ])("a released space bar chooses nothing when it %s", (_, before) => {
+    const { field, changes } = show("2026-12-22");
+    open(field);
+    const cell = day("Tuesday, December 22, 2026");
+    before(cell, screen.getByRole("button", { name: "Next month" }));
+    fireEvent.keyUp(cell, { key: " " });
+    expect(changes).not.toHaveBeenCalled();
+    expect(calendar()).not.toBeNull();
+  });
+
   it.each([
-    ["Space", (el: HTMLElement) => fireEvent.keyUp(el, { key: " " }), "2026-12-24"],
+    ["Space", (el: HTMLElement) => pressSpace(el), "2026-12-24"],
     ["Enter", (el: HTMLElement) => fireEvent.keyDown(el, { key: "Enter" }), "2026-12-24"],
     ["→", (el: HTMLElement) => fireEvent.keyDown(el, { key: "ArrowRight" }), "2026-12-25"],
   ])("%s counts from the day a screen reader gave the focus to", (_, press, chosenDay) => {
@@ -604,7 +631,7 @@ describe("the button and the calendar of the date field", () => {
   });
 
   it.each([
-    ["Space", (el: HTMLElement) => fireEvent.keyUp(el, { key: " " })],
+    ["Space", (el: HTMLElement) => pressSpace(el)],
     ["Enter", (el: HTMLElement) => fireEvent.keyDown(el, { key: "Enter" })],
   ])("%s on a day that cannot be chosen chooses nothing and leaves the calendar open", (_, press) => {
     const { field, changes } = show("2026-12-22", { min: "2026-12-20" });
