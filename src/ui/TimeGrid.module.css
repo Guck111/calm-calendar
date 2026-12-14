@@ -394,8 +394,8 @@
 
 /* 45 to 59 minutes: two tight lines */
 .medium {
-  padding-block: min(3px, var(--event-pad-block));
-  gap: 1px;
+  padding-block: min(2px, var(--event-pad-block));
+  gap: 0;
 }
 
 .medium .eventTime {
@@ -409,7 +409,7 @@
   font-size: var(--event-title-size);
   font-weight: var(--event-title-weight);
   letter-spacing: var(--event-title-tracking);
-  line-height: 1.25;
+  line-height: 1.35;
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;

@@ -359,6 +359,29 @@ for (const style of STYLES) {
   }
 }
 
+for (const style of STYLES) {
+  test.describe(`titles of short events, ${style}`, () => {
+    test.use({ storage: { appearance: { style, accent: "yellow", display: "manrope", text: "manrope" } } });
+
+    test("keep their tails, and the time under them stays inside the tile", async ({ page }) => {
+      await openApp(page);
+      for (const tile of [eventBlock(page, "Dentist"), standup(page, false)]) {
+        const room = await tile.evaluate((el) => {
+          const title = el.querySelector('[class*="eventTitle"]')!;
+          const time = el.querySelector('[class*="eventTime"]')!;
+          const size = parseFloat(getComputedStyle(title).fontSize);
+          return {
+            title: title.getBoundingClientRect().height / size,
+            time: el.getBoundingClientRect().bottom - time.getBoundingClientRect().bottom,
+          };
+        });
+        expect(room.title).toBeGreaterThanOrEqual(1.34);
+        expect(room.time).toBeGreaterThanOrEqual(1);
+      }
+    });
+  });
+}
+
 test("the time on the now line keeps its glow past the edge of the hours column", async ({ page }) => {
   await openApp(page);
   const hours = page.locator('main [class*="nowBadge"]').locator("..");
