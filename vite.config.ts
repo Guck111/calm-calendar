@@ -30,8 +30,12 @@ const sourceMapsAside = (): Plugin => {
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react(), sourceMapsAside()],
-  // "hidden": the scripts do not point to their maps
-  build: { sourcemap: "hidden" as const },
+  build: {
+    // "hidden": the scripts do not point to their maps
+    sourcemap: "hidden" as const,
+    // the content security policy of the app refuses a font written into the styles
+    assetsInlineLimit: (file: string) => (file.endsWith(".woff2") ? false : undefined),
+  },
 
   // the statistics Worker has its own tests that run inside the Workers runtime: cd analytics && npm test
   test: { exclude: [...configDefaults.exclude, "analytics/**"], css: { include: [/(styles|global|(EventEditor|FindTime|ScheduleView|TaskChip|Settings|Popup|CommandMenu|Search|Welcome|AuthScreen|App|ErrorBoundary|Shortcuts|FreeSlots|Button|SignInActions|Rise|QuickAdd|TimeField|DateField)\.module)\.css/] } },
