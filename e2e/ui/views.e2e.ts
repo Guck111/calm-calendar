@@ -326,6 +326,23 @@ test.describe("nothing important is cut off", () => {
     expect(await header.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`the period title is back to its size after a search, motion: ${reducedMotion}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1000, height: 700 });
+      await page.emulateMedia({ reducedMotion });
+      await openApp(page);
+      const title = page.locator("main header > h2");
+      const size = () => title.evaluate((el) => getComputedStyle(el).fontSize);
+      await page.keyboard.press("ArrowRight");
+      const rest = await size();
+      await page.keyboard.press("Control+f");
+      await page.locator("main header input").fill("Муай");
+      await expect.poll(() => title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await page.getByRole("option").first().click();
+      await expect.poll(size).toBe(rest);
+    });
+  }
+
   test("the widget cuts the title, never the time left", async ({ page }) => {
     await page.setViewportSize({ width: 300, height: 600 });
     await page.goto("/?window=widget");
