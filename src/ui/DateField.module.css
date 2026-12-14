@@ -6,6 +6,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+:lang(bn) .date:has(+ .example) {
+  min-inline-size: 16.5ch;
+}
+
+.example {
+  position: absolute;
+  inset-inline-start: calc(var(--field-padding, 8px) + 1px);
+  color: #757575;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* The calendar: a month as the mini month in the sidebar draws it */
 .calendar {
   inline-size: 236px;
@@ -37,6 +49,12 @@
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   row-gap: 2px;
+}
+
+.week {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
 }
 
 .weekday {
@@ -90,7 +108,7 @@
   outline-color: var(--accent-text);
 }
 
-.day:disabled {
+.day[aria-disabled="true"] {
   color: var(--text-3);
   opacity: 0.4;
   cursor: default;
@@ -127,6 +145,11 @@
 
 /* High contrast: the system's own colors mark the choice and today, as the browser's picker does */
 @media (forced-colors: active) {
+  .example,
+  .day[aria-disabled="true"] {
+    color: GrayText;
+  }
+
   .chosen,
   .chosen:hover {
     forced-color-adjust: none;

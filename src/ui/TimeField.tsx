@@ -128,7 +128,7 @@ export const TimeField = ({ value, onChange, step = 1, onInvalidChange, classNam
         disabled={disabled}
         aria-label={t.common.chooseTime}
         aria-expanded={open}
-        aria-haspopup="dialog"
+        aria-haspopup="listbox"
         // a press does not take the focus from the field, as the browser's clock does not
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => (open ? close(true) : show())}
@@ -232,7 +232,7 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
       className={cx(f.popup, s.picker)}
       // a press on its gaps, headings or disabled parts keeps the focus where it is, so the keys keep working
       onMouseDown={(e) => e.preventDefault()}
-      role="dialog"
+      role="application"
       aria-label={t.common.chooseTime}
       dir={rtl ? "rtl" : undefined}
       style={style}

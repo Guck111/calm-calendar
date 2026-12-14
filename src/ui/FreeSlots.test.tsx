@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $status, fetchStatusFx } from "../model/auth";
@@ -55,6 +55,13 @@ const copy = () => screen.getByRole("button", { name: /^Cop/ }) as HTMLButtonEle
 const range = (a: Date, b: Date) => `${formatTime(a)}–${formatTime(b)}`;
 
 describe("free time", () => {
+  it("each of the hours has a name of its own", async () => {
+    await show();
+    open();
+    const hours = within(screen.getByRole("group", { name: "Hours" }));
+    expect([hours.getByRole("textbox", { name: "Start time" }), hours.getByRole("textbox", { name: "End time" })]).toEqual(hourFields());
+  });
+
   it("is counted while the bar shows that an action failed", async () => {
     const scope = await show();
     await act(() => allSettled(actionFailed, { scope, params: "Couldn't delete the event" }));

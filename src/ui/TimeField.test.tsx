@@ -352,10 +352,11 @@ describe("the keys and the focus in the list of the time field", () => {
     return [option.closest('[role="listbox"]')?.getAttribute("aria-label"), plain(option.textContent ?? "")];
   };
   const press = (key: string) => fireEvent.keyDown(document.activeElement as HTMLElement, { key });
-  const popup = () => screen.getByRole("dialog", { name: "Choose a time" });
+  const popup = () => screen.getByRole("application", { name: "Choose a time" });
 
   it("the clock is not a Tab stop and takes no focus from the field", () => {
     show();
+    expect(clock().getAttribute("aria-haspopup")).toBe("listbox");
     expect(clock().tabIndex).toBe(-1);
     expect(fireEvent.mouseDown(clock())).toBe(false);
   });
@@ -445,7 +446,7 @@ describe("the keys and the focus in the list of the time field", () => {
   it("takes the focus only once it stands in place, and no focus scrolls the page", () => {
     const hidden: boolean[] = [];
     const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement) {
-      hidden.push(this.closest<HTMLElement>('[role="dialog"]')?.style.visibility === "hidden");
+      hidden.push(this.closest<HTMLElement>('[role="application"]')?.style.visibility === "hidden");
     });
     show("09:00", 5);
     fireEvent.click(clock());

@@ -68,6 +68,11 @@ describe("reading a typed time", () => {
     }
   });
 
+  it("the marks Japanese input makes of . , and - stand between hours and minutes, the one of / does not", () => {
+    for (const typed of ["２１。０５", "２１、０５", "２１ー０５"]) expect([typed, parseTime(typed)]).toEqual([typed, hm(21, 5)]);
+    for (const typed of ["２１・０５", "21/05"]) expect([typed, parseTime(typed)]).toEqual([typed, null]);
+  });
+
   it("full-width digits and marks of a Japanese keyboard", () => {
     setLang("ja", "ja-JP");
     expect(parseTime("１０：３０")).toBe(hm(10, 30));

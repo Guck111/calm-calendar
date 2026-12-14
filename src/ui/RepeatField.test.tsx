@@ -129,6 +129,12 @@ describe("custom repeat", () => {
     expect(onChange).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;WKST=SU"]);
   });
 
+  it("each choice of the end is named by itself, without the field next to it", () => {
+    custom("RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;COUNT=7");
+    const radios = screen.getAllByRole("radio");
+    expect(["Never", "On", "After"].map((name) => screen.getByRole("radio", { name }))).toEqual(radios);
+  });
+
   it("the end fields show the rule's own count and date", () => {
     const counted = custom("RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;COUNT=7");
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
@@ -261,7 +267,7 @@ describe("custom repeat", () => {
     };
     render(<Form />);
     fireEvent.click(screen.getByRole("button", { name: "Choose a date" }));
-    const calendar = screen.getByRole("dialog", { name: "Choose a date" });
+    const calendar = screen.getByRole("application", { name: "Choose a date" });
     fireEvent.keyDown(calendar, { key: "ArrowRight" });
     expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([false, true, false]);
     fireEvent.keyDown(calendar, { key: "Escape" });
