@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $opened } from "../model/editor";
-import { $ratingState, checkStoreFx, rateClicked, rateDeclined } from "../model/rating";
+import { $ratingState, rateClicked, rateDeclined } from "../model/rating";
+import { checkStoreFx } from "../model/store-build";
 import { $welcomeOpen } from "../model/welcome";
 import { $cursor, $now, $today, $view, dateSelected, viewChanged } from "../model/view";
 import type { CalendarEvent } from "../shared/api/types";

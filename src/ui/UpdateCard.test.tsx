@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installUpdateFx, readNotInstalledFx, readUpdateFx } from "../model/update";
-import { checkStoreFx } from "../model/rating";
+import { checkStoreFx } from "../model/store-build";
 import { welcomeClosed } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";

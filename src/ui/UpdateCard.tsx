@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
-import { $storeBuild } from "../model/rating";
+import { $storeBuild } from "../model/store-build";
 import {
   $installFailed,
   $installing,

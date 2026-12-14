@@ -6,12 +6,12 @@ import { welcomeClosed, welcomeRequested } from "./welcome";
 import {
   $ratingOpen,
   $ratingState,
-  checkStoreFx,
   rateClicked,
   rateDeclined,
   ratingDue,
   requestRatingFx,
 } from "./rating";
+import { checkStoreFx } from "./store-build";
 import { readNotInstalledFx, updateFound, updateLater } from "./update";
 
 const day = (d: number) => new Date(2026, 10, d, 12, 0);
