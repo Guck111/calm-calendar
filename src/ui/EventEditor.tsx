@@ -31,8 +31,8 @@ import {
 import { openExternal } from "../shared/api/open";
 import { longestTravel } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
-import { draftZone, hasGuests, isDeclined, knownZone, myAttendance, myResponse, readableWallInstant, type ResponseStatus } from "../shared/api/calendar";
-import type { Attachment, Attendance, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
+import { copiesWith, declinedInAccount, draftZone, hasGuests, isDeclined, knownZone, myResponse, readableWallInstant, type ResponseStatus } from "../shared/api/calendar";
+import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
 import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
 import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
 import { TimeZoneSelect } from "./TimeZoneSelect";
@@ -281,11 +281,10 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
   const travel = longestTravel(event);
   const accountsOf = (copies: Pick<MeetingCopy, "calendarId">[]) =>
     [...new Set(copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId))].join(", ");
-  const othersWith = (attendance: Attendance) => event.alsoIn?.filter((copy) => copy.attendance === attendance);
-  const declinedHere = myAttendance(event) === "declined";
-  const notDeclined = declinedHere ? othersWith("possible") : undefined;
+  const declinedHere = declinedInAccount(event);
+  const notDeclined = declinedHere ? copiesWith(event, "possible") : [];
   const declined =
-    response !== "declined" && isDeclined(event) ? [...(declinedHere ? [event] : []), ...(othersWith("declined") ?? [])] : [];
+    response !== "declined" && isDeclined(event) ? [...(declinedHere ? [event] : []), ...copiesWith(event, "declined")] : [];
   return (
     <>
       <div className={s.head}>
@@ -320,7 +319,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
         {event.alsoIn?.length ? (
           <dd className={s.alsoIn}>{t.accounts.alsoIn(accountsOf(event.alsoIn))}</dd>
         ) : null}
-        {notDeclined?.length ? <dd className={s.alsoIn}>{t.accounts.notDeclinedIn(accountsOf(notDeclined))}</dd> : null}
+        {notDeclined.length > 0 && <dd className={s.alsoIn}>{t.accounts.notDeclinedIn(accountsOf(notDeclined))}</dd>}
         {declined.length > 0 && (
           <>
             <dt>{t.accounts.declined}</dt>

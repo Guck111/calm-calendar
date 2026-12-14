@@ -4,6 +4,7 @@ import { allSettled, createWatch, type EventCallable } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteArmed, deleteRequested, draftChanged, draftOpened, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "../model/editor";
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "../shared/api/types";
+import { oneCopyPerMeeting } from "../shared/api/load";
 import { setLang } from "../shared/i18n";
 import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "../shared/lib/date";
 import { fromZoned } from "../shared/lib/tz";
@@ -258,6 +259,64 @@ describe("event card", () => {
         await inTeam("declined", inWork("possible"));
         expect(screen.getByText(line)).toBeTruthy();
         expect(screen.queryByText("Declined")).toBeNull();
+      });
+
+      describe("next to the copy of the main calendar", () => {
+        const LIST = { email: "list@example.com" };
+        const names = (email: string, responseStatus: "declined" | "accepted") => ({ email, responseStatus });
+        const beside = async (
+          inGuests: CalendarEvent["attendees"],
+          mine: "declined" | "accepted",
+          theirs: "declined" | "accepted",
+        ) => {
+          const meeting = { iCalUID: "m@google.com", attendees: inGuests };
+          const invitedAs = (account: string, calendarId: string, answer: "declined" | "accepted") =>
+            event({
+              ...meeting, key: calendarId, account, calendarId, organizerSelf: false,
+              attendees: [{ ...names(account, answer), self: true }],
+            });
+          const calendars = [
+            calendar(`${ME}\u0000${ME}`, { owned: true }),
+            calendar(TEAM_CAL, { owned: true }),
+            calendar(`${WORK}\u0000${WORK}`, { owned: true }),
+          ];
+          const shown = oneCopyPerMeeting(
+            [
+              invitedAs(ME, calendars[0].id, mine),
+              event({ ...meeting, key: "team", calendarId: TEAM_CAL }),
+              invitedAs(WORK, calendars[2].id, theirs),
+            ],
+            calendars,
+          );
+          await opened(shown.find((e) => e.key === "team"), { accounts: [ME, WORK], calendars });
+        };
+
+        it("invited through a mailing list and declined: the card names my account", async () => {
+          await beside([LIST], "declined", "declined");
+          expect(screen.getByText("Declined").nextElementSibling?.textContent).toBe(`${ME}, ${WORK}`);
+        });
+
+        it("both accounts declined: each is named once", async () => {
+          await beside([names(ME, "declined"), names(WORK, "declined")], "declined", "declined");
+          expect(screen.getByText("Declined").nextElementSibling?.textContent).toBe(`${ME}, ${WORK}`);
+        });
+
+        it.each([
+          ["by name", [names(ME, "declined"), names(WORK, "accepted")]],
+          ["through a mailing list", [LIST]],
+        ])("invited %s, declined here, the other account goes: the card names the other one", async (_, guests) => {
+          await beside(guests, "declined", "accepted");
+          expect(screen.getByText(line)).toBeTruthy();
+          expect(screen.queryByText("Declined")).toBeNull();
+        });
+
+        it.each([
+          ["by name", [names(ME, "accepted"), names(WORK, "declined")]],
+          ["through a mailing list", [LIST]],
+        ])("invited %s, going here, the other account declined: neither line", async (_, guests) => {
+          await beside(guests, "accepted", "declined");
+          expect(screen.queryByText(/[Dd]eclined/)).toBeNull();
+        });
       });
 
       it("accepted here: neither line", async () => {

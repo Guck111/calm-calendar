@@ -10,6 +10,7 @@ import type {
   AppError,
   Attachment,
   Attendance,
+  CopyAnswer,
   Attendee,
   Calendar,
   CalendarEvent,
@@ -769,11 +770,18 @@ export const myAttendance = (e: CalendarEvent): Attendance | undefined => {
   return response && attendanceOf(response);
 };
 
+export const copiesWith = (e: CalendarEvent, attendance: Attendance): CopyAnswer[] =>
+  [...(e.answersInCopies ?? []), ...(e.alsoIn ?? [])].filter((copy) => copy.attendance === attendance);
+
 export const isDeclined = (e: CalendarEvent): boolean => {
   const onScreen = e.ownCopyHidden ? undefined : myAttendance(e);
-  const some = (a: Attendance) => onScreen === a || e.answerInCopies === a || e.alsoIn?.some((copy) => copy.attendance === a);
-  return Boolean(some("declined") && !some("possible"));
+  const some = (a: Attendance) => onScreen === a || copiesWith(e, a).length > 0;
+  return some("declined") && !some("possible");
 };
+
+export const declinedInAccount = (e: CalendarEvent): boolean =>
+  myAttendance(e) === "declined" ||
+  Boolean(e.answersInCopies?.some((c) => c.attendance === "declined" && splitRef(c.calendarId).account === e.account));
 
 /** Respond to an invitation. attendeesOmitted: only our own response goes to Google, the other guests' list
  *  is left alone (Google may send it incomplete). For a series occurrence — the response to this occurrence */

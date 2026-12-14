@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendarRef, isDeclined, toCalendarEvent, type RawEvent } from "../api/calendar";
 import { oneCopyPerMeeting } from "../api/load";
 import type { Attendee, Calendar, CalendarEvent } from "../api/types";
-import { findConflicts } from "./conflicts";
+import { findConflicts, travelOf } from "./conflicts";
 import { freeSlots } from "./free";
 
 const A = "anna@example.com";
@@ -54,6 +54,15 @@ const teamMeeting = ({ account, googleId }: Shown, answers: Answers, over: Parti
 const copies = (shown: Shown[], answers: Answers): CalendarEvent[] =>
   oneCopyPerMeeting(
     shown.flatMap((c) => (c.googleId === TEAM || c.googleId in answers ? (teamMeeting(c, answers) ?? []) : [])),
+    shown.map(calendar),
+  );
+
+const marked = (shown: Shown[], answers: Answers, over: (c: Shown) => Partial<CalendarEvent>): CalendarEvent[] =>
+  oneCopyPerMeeting(
+    shown.flatMap((c) => {
+      const e = teamMeeting(c, answers);
+      return e ? [{ ...e, ...over(c) }] : [];
+    }),
     shown.map(calendar),
   );
 
@@ -118,6 +127,9 @@ describe("a meeting in a team calendar one of my accounts created", () => {
     };
     expect(merged("declined", "declined")).toEqual([FREE, FREE]);
     expect(merged("declined", "accepted")).toEqual([BUSY, BUSY]);
+    const [mainA, mainB] = [main(A, "declined"), main(B, "accepted")];
+    const events = oneCopyPerMeeting([mainA, team[0], mainB, team[1]].flatMap((e) => e ?? []), shown.map(calendar));
+    expect(findConflicts([...events, gym(B)]).size).toBe(0);
   });
 
   it("the address of the account is in another letter case in Google", () => {
@@ -155,6 +167,11 @@ describe("a meeting in a team calendar of someone else", () => {
     expect(inBothOrders([primaryOf(A), ...annas], bens, { [A]: "declined", [B]: "accepted" })).toEqual([BUSY, BUSY]);
   });
 
+  it("declined in the main calendar, the account with a hidden main calendar goes: counts for the one that goes", () => {
+    const events = copies([primaryOf(A), ...bens], { [A]: "declined", [B]: "accepted" });
+    expect([A, B].map((account) => findConflicts([...events, gym(account)]).size)).toEqual([2, 0]);
+  });
+
   it("the team calendar itself was invited and declined: its answer, as in the Going? buttons", () => {
     const over: Partial<RawEvent> = {
       organizer: { email: "boss@example.com" },
@@ -162,6 +179,35 @@ describe("a meeting in a team calendar of someone else", () => {
     };
     const event = teamMeeting(othersTeam(A), {}, over);
     expect(event && isDeclined(event)).toBe(true);
+  });
+});
+
+describe.each([
+  ["of mine", ownTeam(A)],
+  ["of someone else", othersTeam(A)],
+])("my main calendars are shown next to a team calendar %s", (_, team) => {
+  const annas = [primaryOf(A), team];
+  const bens = [primaryOf(B), othersTeam(B)];
+  const orders = [[...annas, ...bens], [...bens, ...annas]];
+  const freeInMain = (c: Shown) => (c.googleId === B ? { free: true } : {});
+
+  it("one account declined, the other goes and marked it free: the hour is free", () => {
+    const results = orders.map((shown) => marked(shown, { [A]: "declined", [B]: "accepted" }, freeInMain));
+    expect(results.map((events) => [hourIsFree(events), warned(events)])).toEqual([[true, false], [true, false]]);
+  });
+
+  it("travel set only in the copy of the team calendar does not count for an account with a copy of its own", () => {
+    const travel = (c: Shown) => (c.account === B && c.googleId === TEAM ? { travelMinutes: 60 } : {});
+    const results = orders.map((shown) => marked(shown, { [A]: "declined", [B]: "accepted" }, travel));
+    expect(results.map((events) => events.filter((e) => e.alsoIn).map(travelOf))).toEqual([[0], [0]]);
+  });
+});
+
+describe("a meeting in a team calendar of someone else that both accounts marked free", () => {
+  it("leaves the hour free", () => {
+    const shown = [primaryOf(A), othersTeam(A), primaryOf(B), othersTeam(B)];
+    const events = marked(shown, { [A]: "accepted", [B]: "accepted" }, (c) => (c.googleId === TEAM ? {} : { free: true }));
+    expect([hourIsFree(events), warned(events)]).toEqual([true, false]);
   });
 });
 

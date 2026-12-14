@@ -7,15 +7,16 @@ type MyCopy = Pick<CalendarEvent, "account" | "free" | "travelMinutes"> & Pick<M
 
 const busyCopies = (e: CalendarEvent): MyCopy[] => {
   const onScreen = { ...e, attendance: myAttendance(e) };
-  const others = e.alsoIn?.filter((c) => c.own || c.attendance).map((c) => ({ ...c, account: splitRef(c.calendarId).account })) ?? [];
+  const copies = (e.alsoIn ?? []).map((c) => ({ ...c, account: splitRef(c.calendarId).account }));
+  const withOwnCopy = new Set(copies.filter((c) => c.own).map((c) => c.account));
+  const others = copies.filter((c) => c.own || (c.attendance && !withOwnCopy.has(c.account)));
   const mine: MyCopy[] = e.ownCopyHidden ? others : [onScreen, ...others];
   const going = mine.filter((c) => c.attendance === "possible");
   return (going.length ? going : mine).filter((c) => !c.free);
 };
 
 /** Events marked "free" and meetings we declined don't take time */
-export const takesTime = (e: CalendarEvent): boolean =>
-  !e.ownCopyOnScreen && !isDeclined(e) && !(e.answerInCopies && myAttendance(e) === "declined") && busyCopies(e).length > 0;
+export const takesTime = (e: CalendarEvent): boolean => !e.ownCopyOnScreen && !isDeclined(e) && busyCopies(e).length > 0;
 
 export const longestTravel = (e: CalendarEvent): Pick<CalendarEvent, "account" | "travelMinutes"> =>
   takesTime(e) ? busyCopies(e).reduce((a, b) => ((b.travelMinutes ?? 0) > (a.travelMinutes ?? 0) ? b : a)) : e;
