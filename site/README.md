@@ -9,6 +9,7 @@ Everything the Calm Calendar website needs, ready to hand to a designer or to Cl
 | `shots/<palette>/<name>-dark.webp`, `-light.webp` | 1600×1000 | The Calm style in `yellow`, `scarlet` and `violet`: `week`, `month`, `event`, `schedule`, `quick-add` |
 | `shots/<palette>/widget-dark.webp`, `-light.webp` | 600×1339, transparent corners | Desktop widget in Calm |
 | `shots/styles/<style>-dark.webp`, `-light.webp` | 1600×1000 | `classic`, `paper`, `obsidian`, `showcase`, `monochrome` |
+| `shots/strips/<style>-dark.webp`, `-light.webp` | 480×1266 | Two days of the week in the same five styles, for the previews of the home page |
 | `shots/week-og.jpg` | 1600×1000 | Open Graph image of the home page and the Styles page: the dark week as JPEG, which every messenger can show |
 | `icon.png` | 256×256 | The app icon |
 | `icon-512.png` | 512×512 | Open Graph image of the documents, large logo |
@@ -17,7 +18,7 @@ Everything the Calm Calendar website needs, ready to hand to a designer or to Cl
 
 The mark in the header and the hero is drawn in the page (`templates/parts/lamp.html`), so it takes the colors of the theme and the palette.
 
-Screenshots are taken at 2× from the real interface with English sample data (no real accounts), with the clock set to Wednesday 9:50 AM of the current week, then made smaller. To retake them all, run `node scripts/retake-screenshots.mjs site`: it starts and stops its own dev server and takes about 5 minutes.
+Screenshots are taken at 2× from the real interface with English sample data (no real accounts), with the clock set to Wednesday 9:50 AM of the current week, then made smaller. To retake them all, run `node scripts/retake-screenshots.mjs site`: it starts and stops its own dev server and takes about 5 minutes. `node scripts/retake-screenshots.mjs site strips` retakes only those whose names start so.
 
 ## Look
 

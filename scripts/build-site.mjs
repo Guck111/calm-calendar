@@ -121,10 +121,11 @@ const langSuggest = () => {
 // Every variant of a screenshot is on the page and styles.css shows one: so it changes with the theme and the palette
 // without a script, and is right at the first paint. The browser loads a lazy image only when it is shown
 const shot = (name, alt) => {
-  const [width, height] = name === "widget" ? [600, 1339] : [1600, 1000];
+  const [folder] = name.split("/");
+  const [width, height] = { widget: [600, 1339], strips: [480, 1266] }[folder] ?? [1600, 1000];
   const image = (file, variant) =>
     `<img class="${variant}" src="{{ROOT}}shots/${file}.webp" width="${width}" height="${height}" alt="${alt === "-" ? "" : `{{${alt}}}`}" loading="lazy">`;
-  const images = name.startsWith("styles/")
+  const images = ["styles", "strips"].includes(folder)
     ? ["dark", "light"].map((theme) => image(`${name}-${theme}`, `on-${theme}`))
     : PALETTES.flatMap((palette) => ["dark", "light"].map((theme) => image(`${palette}/${name}-${theme}`, `on-${theme} in-${palette}`)));
   return `<div class="shot">${images.join("")}</div>`;

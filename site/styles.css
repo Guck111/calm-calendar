@@ -537,7 +537,16 @@ code {
 
 /* previews of the styles */
 
-.style-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--space-md); padding: 0; list-style: none; }
+/* one row of strips; a window too narrow for five scrolls it sideways, with room for the shadows and the focus */
+.style-previews { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: var(--space-md); padding: 0; list-style: none; }
+@media (max-width: 1127px) {
+  .style-previews {
+    margin: calc(-1 * var(--space-xl)) calc(-1 * var(--gutter)) calc(-1 * var(--space-2xl));
+    padding: var(--space-xl) var(--gutter) var(--space-2xl);
+    overflow-x: auto;
+    scroll-padding-inline: var(--gutter);
+  }
+}
 .style-previews a { display: grid; gap: var(--space-sm); padding: 7px 7px 14px; border-radius: 18px; text-decoration: none; transition: transform 0.15s; }
 .style-previews a:hover { transform: translateY(-2px); }
 .style-previews a:focus-visible { border-radius: 18px; }

@@ -48,7 +48,8 @@ const paleTexts = async (page: Page) => {
       const style = getComputedStyle(node.parentElement as Element);
       const range = document.createRange();
       range.selectNodeContents(node);
-      const boxes = [...range.getClientRects()].filter((r) => r.width && r.height).map((r) => [r.x, r.y + scrollY, r.width, r.height]);
+      const row = node.parentElement?.closest(".style-previews")?.getBoundingClientRect() ?? { left: -Infinity, right: Infinity };
+      const boxes = [...range.getClientRects()].filter((r) => r.width && r.height && r.left >= row.left && r.right <= row.right).map((r) => [r.x, r.y + scrollY, r.width, r.height]);
       found.push({ text: node.textContent.trim().slice(0, 40), color: style.color, boxes });
     }
     return found;
@@ -121,7 +122,7 @@ test.describe("website", () => {
         const { over, small } = await page.evaluate(() => {
           const width = document.documentElement.clientWidth;
           const texts = [...document.querySelectorAll("h1, h2, h3, p, li, a, button, figcaption, code, summary")];
-          const inScroller = (e: Element) => e.closest(".table-wrap");
+          const inScroller = (e: Element) => e.closest(".table-wrap, .style-previews");
           return {
             over: texts
               .filter((e) => e.getClientRects().length && !inScroller(e) && !e.closest(".skip-link"))
@@ -299,6 +300,44 @@ test.describe("website", () => {
       expect(right - left, file).toBe(1240);
     }
   });
+
+  for (const file of ["index.html", "ar/index.html"]) {
+    test(`${file}: the previews of the styles are tall strips in one row, and each can be reached`, async ({ page }) => {
+      for (const theme of ["dark", "light"]) {
+        for (const width of [1440, 1150, 900, 360]) {
+          await page.setViewportSize({ width, height: 900 });
+          await open(page, file, theme);
+          const previews = page.locator(".style-previews a");
+          const tops = new Set<number>();
+          for (const preview of await previews.all()) {
+            await preview.evaluate((e) => e.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" }));
+            const picture = await preview.locator("img:visible").evaluate(async (img: HTMLImageElement) => {
+              await img.decode();
+              const { left, right, top, width, height } = img.getBoundingClientRect();
+              return { left, right, top: top + scrollY, shape: height / width, drawn: img.naturalHeight / img.naturalWidth, dense: img.naturalWidth / width, width };
+            });
+            const at = `${theme}, ${width} px`;
+            expect(picture.shape, at).toBeGreaterThan(2);
+            expect(picture.shape, at).toBeCloseTo(picture.drawn, 1);
+            expect(picture.width, at).toBeGreaterThan(150);
+            expect(picture.dense, at).toBeGreaterThan(1.9);
+            expect(picture.left, at).toBeGreaterThanOrEqual(0);
+            expect(picture.right, at).toBeLessThanOrEqual(width);
+            tops.add(Math.round(picture.top));
+          }
+          expect(tops.size, `${width} px`).toBe(1);
+          const room = await page.locator(".style-previews").evaluate((row) => {
+            const shadowEnd = Math.max(
+              ...[...getComputedStyle(row.querySelector("a") as Element).boxShadow.matchAll(/(-?\d+)px (-?\d+)px (\d+)px (\d+)px(?! inset)/g)].map(([, , down, blur]) => Number(down) + Number(blur)),
+            );
+            const cut = getComputedStyle(row).overflowY !== "visible";
+            return cut ? row.getBoundingClientRect().bottom - (row.querySelector("a") as Element).getBoundingClientRect().bottom - shadowEnd : 0;
+          });
+          expect(room, `the shadow is whole, ${width} px`).toBeGreaterThanOrEqual(0);
+        }
+      }
+    });
+  }
 
   test("a button of a style changes its picture alone", async ({ page }) => {
     await open(page, "styles.html");
