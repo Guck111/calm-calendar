@@ -150,7 +150,7 @@ const styleSections = (lang, s) =>
 const styleLinks = (s) =>
   STYLES.map(({ id }) => `          <li><a class="btn btn-secondary" href="#${id}">${styleName(id, s)}</a></li>`).join("\n");
 
-const SITE_NAME = {
+const WEBSITE = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "Calm Calendar",
@@ -191,7 +191,7 @@ const jsonLd = (lang, s) => {
       mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: strip(q), acceptedAnswer: { "@type": "Answer", text: strip(a) } })),
     },
   ];
-  if (lang === "en") data.push(SITE_NAME);
+  if (lang === "en") data.push(WEBSITE);
   // "<" escaped so text can never close the script element
   return JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
 };

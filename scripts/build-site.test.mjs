@@ -86,6 +86,11 @@ describe("website: how search engines name it", () => {
     expect([...meta_description].length).toBeLessThanOrEqual(LONGEST_DESCRIPTION);
   });
 
+  it.each(LANGS)("%s: neither the titles nor the description have an em dash", (lang) => {
+    const { title, og_title, meta_description } = stringsOf(lang);
+    expect(title + og_title + meta_description).not.toContain("—");
+  });
+
   it("the root home page gives the name of the site", () => {
     expect(websites(home("en"))).toEqual([
       { "@context": "https://schema.org", "@type": "WebSite", name: "Calm Calendar", alternateName: "calmcalendar.co.uk", url: "https://calmcalendar.co.uk/" },
