@@ -535,6 +535,95 @@ describe("the widget window", () => {
       expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: 413 }));
     });
 
+    /** a window that takes every height and place, and the widget on it with a card of these heights */
+    const liveWindow = async (frame: typeof mocks.frame) => {
+      mocks.tauri = true;
+      mocks.frame = frame;
+      const steps: string[] = [];
+      mocks.setPosition.mockImplementation(async (to) => {
+        const { x, y } = to as { x: number; y: number };
+        steps.push(`move ${y}`);
+        mocks.frame = { ...mocks.frame, x, y };
+      });
+      mocks.setSize.mockImplementation(async (to) => {
+        const { height } = to as { height: number };
+        steps.push(`height ${height}`);
+        mocks.frame = { ...mocks.frame, height: Math.round(height * mocks.frame.scale) };
+      });
+      let changed = () => {};
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            changed = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      let card = 0;
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => card });
+      await show();
+      const become = async (height: number) => {
+        card = height;
+        changed();
+        await flush();
+        return mocks.frame.y;
+      };
+      const restart = async () => {
+        cleanup();
+        await show();
+      };
+      return { become, restart, steps };
+    };
+
+    afterEach(() => {
+      mocks.setPosition.mockReset().mockImplementation(async () => {});
+      mocks.setSize.mockReset().mockImplementation(async () => {});
+      delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+      vi.unstubAllGlobals();
+    });
+
+    it("opened and folded it is back where the person put it, after a restart too", async () => {
+      const { become, restart } = await liveWindow({ x: 40, y: 450, height: 130, scale: 1 });
+      expect(await become(650)).toBe(350);
+      expect(await become(130)).toBe(450);
+      expect(await become(650)).toBe(350);
+      expect(JSON.parse(localStorage.getItem("calm.widgetPlace")!)).toEqual({ x: 40, top: 350, edge: "top", at: 450 });
+      await restart();
+      expect(await become(130)).toBe(450);
+    });
+
+    it("moved by the person it holds its new place from then on", async () => {
+      const { become } = await liveWindow({ x: 40, y: 450, height: 130, scale: 1 });
+      expect(await become(650)).toBe(350);
+      mocks.frame = { ...mocks.frame, y: 60 };
+      expect(await become(130)).toBe(60);
+      expect(await become(650)).toBe(60);
+    });
+
+    it("at the bottom it grows after it moved and moves after it shrank, so it never hangs over the edge", async () => {
+      const { become, steps } = await liveWindow({ x: 40, y: 820, height: 130, scale: 1 });
+      await become(650);
+      await become(130);
+      expect(steps).toEqual(["move 300", "height 650", "height 130", "move 820"]);
+    });
+
+    it("the same height moves nothing, even a widget partly below the edge", async () => {
+      const { become, steps } = await liveWindow({ x: 40, y: 900, height: 130, scale: 1 });
+      await become(130);
+      expect(steps).toEqual(["height 130"]);
+    });
+
+    it("a move the window refused is not taken for its place", async () => {
+      const { become } = await liveWindow({ x: 40, y: 450, height: 130, scale: 1 });
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      mocks.setPosition.mockRejectedValueOnce(new Error("not allowed"));
+      await become(650);
+      expect(localStorage.getItem("calm.widgetPlace")).toBeNull();
+      warn.mockRestore();
+    });
+
     it("a widget closed before the window answers is left as it is", async () => {
       mocks.frame = { x: 40, y: 900, height: 300, scale: 1 };
       await resizeTo(412, { closedAtOnce: true });
@@ -614,7 +703,10 @@ describe("the widget window", () => {
     it("on a screen the window manager does not know it only takes the height", async () => {
       mocks.frame = { x: 40, y: 900, height: 300, scale: 1 };
       mocks.monitor = null;
+      const warn = vi.spyOn(console, "warn");
       await resizeTo(412);
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
       expect(mocks.setPosition).not.toHaveBeenCalled();
       expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: 412 }));
     });
