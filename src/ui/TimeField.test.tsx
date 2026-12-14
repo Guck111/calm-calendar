@@ -497,6 +497,17 @@ describe("another time format chosen while a time is typed", () => {
     localStorage.clear();
   });
 
+  it("the open list leaves the focus on the part that has it", () => {
+    const { field } = show("21:05");
+    field.focus();
+    fireEvent.click(screen.getByRole("button", { name: "Choose a time" }));
+    const minute = screen.getByRole("listbox", { name: "Minutes" }).querySelector<HTMLElement>('[aria-selected="true"]') as HTMLElement;
+    act(() => minute.focus());
+    act(() => saveFormatSetting({ timeFormat: "24h" }));
+    expect(document.activeElement).toBe(minute);
+    localStorage.clear();
+  });
+
   it("a text that is not a time gives way to the time of the form", () => {
     const { changes, field } = show("09:00");
     type(field, "24:30");

@@ -146,15 +146,19 @@ test("the open calendar of a date and the list of a time keep the keys: Esc clos
       await settings.getByLabel(label).selectOption(value);
     });
 
-  for (const [field, popup, label, value] of [
-    ["[data-date-field]", t.common.chooseDate, t.settings.firstDay, "saturday"],
-    ["[data-time-field]", t.common.chooseTime, t.settings.timeFormat, "12h"],
+  for (const [field, popup, mark, label, value] of [
+    ["[data-date-field]", t.common.chooseDate, "data-day", t.settings.firstDay, "saturday"],
+    ["[data-time-field]", t.common.chooseTime, "data-value", t.settings.timeFormat, "12h"],
   ]) {
     await form.locator(field).first().press("Alt+ArrowDown");
     const opened = page.getByRole("application", { name: popup });
-    await expect(opened.locator(":focus")).toHaveCount(1);
+    const focused = opened.locator(":focus");
+    await expect(focused).toHaveCount(1);
+    // the next day; in the list of a time, the minutes
+    await page.keyboard.press("ArrowRight");
+    const at = (await focused.getAttribute(mark)) as string;
     await change(label, value);
-    await expect(opened.locator(":focus")).toHaveCount(1);
+    await expect(focused).toHaveAttribute(mark, at);
     await page.keyboard.press("Escape");
     await expect(opened).toHaveCount(0);
     await expect(form.getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Still typed");

@@ -195,17 +195,20 @@ describe("following another window", () => {
     storageEvent("calm.view");
     expect(heard).toEqual([]);
     storageEvent("calm.timeFormat");
+    expect(heard).toEqual([[1, true]]);
     mocks.listeners.get("format-changed")?.();
     expect(heard).toEqual([[1, true]]);
     expect(mocks.broadcast).not.toHaveBeenCalled();
     off();
   });
 
-  it("takes the first day of the week chosen in another window", () => {
+  it.each([
+    ["the app's message", () => mocks.listeners.get("format-changed")?.()],
+    ["the change of the storage", () => storageEvent("calm.weekStart")],
+  ])("takes the first day of the week chosen in another window by %s alone", (_, tell) => {
     const off = followFormat();
     localStorage.setItem("calm.weekStart", JSON.stringify("saturday"));
-    mocks.listeners.get("format-changed")?.();
-    storageEvent("calm.weekStart");
+    tell();
     expect(heard).toEqual([[6, false]]);
     off();
   });

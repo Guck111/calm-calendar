@@ -393,7 +393,7 @@ export const TimeGrid = () => {
                   const canDrag = editable.has(event.calendarId);
                   const isDragged = drag?.moved && drag.event.key === event.key;
                   const clash = conflicts.get(event.key);
-                  const clashText = clash ? t.accounts.conflict(clash.map(titleOf).join(", ")) : "";
+                  const clashText = clash && t.accounts.conflict(clash.map(titleOf).join(", "));
                   const sides = {
                     insetInlineStart: `${(column / count) * 100}%`,
                     insetInlineEnd: `${((count - column - 1) / count) * 100}%`,

@@ -171,11 +171,12 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
   const columns = pickerColumns(minutes, step);
 
   // once in place, and when another format changes the columns, each column shows its choice, and the first column's
-  // choice takes the focus
+  // choice takes the focus unless another column has it
   useEffect(() => {
     const node = root.current;
     if (!node || !placed) return;
     node.querySelectorAll<HTMLElement>('[aria-selected="true"]').forEach((el) => el.scrollIntoView?.({ block: "center" }));
+    if (node.contains(document.activeElement)) return;
     // Stryker disable next-line OptionalChaining: the time's own hour is always in the list
     node.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
   }, [placed, root, localeVersion]);

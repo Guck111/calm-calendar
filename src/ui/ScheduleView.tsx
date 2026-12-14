@@ -58,7 +58,7 @@ export const ScheduleView = () => {
             ))}
             {list.map((e) => {
               const clash = conflicts.get(e.key);
-              const clashText = clash ? t.accounts.conflict(clash.map(titleOf).join(", ")) : "";
+              const clashText = clash && t.accounts.conflict(clash.map(titleOf).join(", "));
               const join = e.meeting && isJoinable(e.start, e.end, now) ? e.meeting : undefined;
               return (
                 <li key={e.key} className={s.row}>

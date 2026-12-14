@@ -102,17 +102,18 @@ describe("schedule", () => {
     expect(within(document.querySelector('[data-event-key="a"]') as HTMLElement).queryByRole("img")).toBeNull();
   });
 
-  it("an overlap with another account is marked and named", async () => {
+  it("overlaps with another account are marked and named", async () => {
     await show(
       [
         event({ key: "a", id: "a", title: "Dentist", start: at(11, 16), end: at(11, 17) }),
         event({ key: "w", id: "w", title: "Call", calendarId: WORK_CAL, account: WORK, start: at(11, 16), end: at(11, 17) }),
+        event({ key: "x", id: "x", title: "Review", calendarId: WORK_CAL, account: WORK, start: at(11, 16, 30), end: at(11, 17) }),
       ],
       [ME, WORK],
     );
     const mark = within(document.querySelector('[data-event-key="a"]') as HTMLElement).getByRole("img");
-    expect(mark.getAttribute("aria-label")).toBe("Overlaps with: Call");
-    expect(mark.title).toBe("Overlaps with: Call");
+    expect(mark.getAttribute("aria-label")).toBe("Overlaps with: Call, Review");
+    expect(mark.title).toBe("Overlaps with: Call, Review");
   });
 
   it("Join appears from 15 minutes before a call until its end", async () => {

@@ -4,7 +4,7 @@ import { combine, createEvent, createStore } from "effector";
 import { onConnectionChange } from "../shared/api/cache";
 import { t } from "../shared/i18n";
 import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
-import { $localeVersion } from "./locale";
+import { $lang, $uses12h } from "./locale";
 
 export const connectionChanged = createEvent<number | null>();
 
@@ -18,4 +18,4 @@ export const offlineText = (at: number, now = new Date()): string => {
   return t.errors.offline(isSameDay(d, now) ? formatTime(d) : `${formatShortDate(d, now)}, ${formatTime(d)}`);
 };
 
-export const $offlineText = combine($offlineSince, $localeVersion, (at) => (at === null ? null : offlineText(at)));
+export const $offlineText = combine($offlineSince, $lang, $uses12h, (at) => (at === null ? null : offlineText(at)));

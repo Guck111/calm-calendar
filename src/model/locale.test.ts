@@ -9,7 +9,7 @@ import { $authError, $status, $statusError, fetchStatusFx } from "./auth";
 import { $calendars, fetchCalendarsFx } from "./calendars";
 import { $offlineSince, $offlineText } from "./connection";
 import { $holidayRegion } from "./display";
-import { $draft, $editorError, $mode, $opened, draftChanged, editClicked, eventOpened } from "./editor";
+import { $draft, $editorError, $mode, $opened, draftChanged, editClicked, editorClosed, eventOpened } from "./editor";
 import { $actionError, $events, $loadError, actionFailed, fetchEventsFx, refreshRequested } from "./events";
 import { $findTimeError, fetchBusyFx, waitFx } from "./find-time";
 import { $lang, $weekStart, localeChanged } from "./locale";
@@ -172,6 +172,16 @@ describe("the language", () => {
       expect([scope.getState($opened), scope.getState($draft)]).toEqual([null, null]);
     });
 
+    it("closes nothing when no card is open", async () => {
+      const failures = vi.spyOn(console, "error").mockImplementation(() => {});
+      const scope = await withHolidays();
+      const closed = calls(scope, editorClosed);
+      await choose("en", scope);
+      expect(closed).not.toHaveBeenCalled();
+      expect(failures).not.toHaveBeenCalled();
+      failures.mockRestore();
+    });
+
     it("leaves the card of any other event open, and a form with what is typed there", async () => {
       const scope = await withHolidays();
       await allSettled(eventOpened, { scope, params: event() });
@@ -281,7 +291,9 @@ describe("the language", () => {
     await allSettled(fetchCalendarsFx, { scope, params: { accounts: [ME], id: 1 } });
     await allSettled(searchRequested, { scope });
     expect(scope.getState($results)?.map((e) => e.title)).toEqual(["Personal", "Польша"]);
-    await choose("en", scope);
+    const answered = choose("en", scope);
+    expect(scope.getState($results)).toBeNull();
+    await answered;
     expect(scope.getState($results)?.map((e) => e.title)).toEqual(["Personal", "Poland"]);
 
     const empty = scopeWith();

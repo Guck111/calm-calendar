@@ -63,7 +63,7 @@ const $found = createStore<{ query: string; results: CalendarEvent[]; problem: s
   .on(searchFx.fail, (state, { params, error }) =>
     params.id === lastId ? { query: params.query, results: [], problem: t.search.failed(error.message) } : state,
   )
-  .reset([searchClosed, signOutFx.finally]);
+  .reset([searchClosed, signOutFx.finally, languageChanged]);
 
 const $current = combine($found, $query, (found, query) =>
   found && query.trim().length >= MIN_LENGTH && found.query === query.trim() ? found : null,
@@ -76,8 +76,7 @@ export const $results = $current.map((found) => found?.results ?? null);
 /** why the results may be missing or incomplete; null — the search went through */
 export const $searchProblem = $current.map((found) => found?.problem ?? null);
 
-// the found holidays and the text of a problem are in the old language
-$found.on(languageChanged, (found) => found && { ...found, problem: null });
+// the found holidays and the text of a problem were in the old language
 sample({ clock: languageChanged, fn: () => undefined, target: searchRequested });
 
 export const $searching = searchFx.pending;
