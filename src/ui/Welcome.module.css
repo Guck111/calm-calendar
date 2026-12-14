@@ -21,6 +21,13 @@
   animation: rise 0.18s ease-out;
 }
 
+/* the "Deleted" line stands beside the card while the window has no room for both */
+@media (max-width: 1300px) {
+  :global(:root):has(.card) {
+    --toast-aside: min(380px, 100vw - 20px);
+  }
+}
+
 .head {
   display: flex;
   align-items: center;
