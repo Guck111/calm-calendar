@@ -181,6 +181,7 @@ export const en: Dict = {
     following: "This and following events",
     ruleChanged: "The repeat has changed, so the edit applies to this and following events.",
     sharedSeries: "This meeting is also in another of your accounts, so all its events can be changed together only from the first one.",
+    unreadableDate: "The app can't read where this event stands in its repeat, so only this event can be changed or deleted.",
   },
   accounts: {
     /** multiple Google accounts in one window */
