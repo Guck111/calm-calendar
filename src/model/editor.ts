@@ -407,7 +407,7 @@ export const $deleteArmed = createStore(false)
 const duplicated = sample({
   clock: duplicateClicked,
   source: { opened: $opened, writable: $writableCalendars, byId: $calendarById },
-  filter: ({ opened, byId }) => Boolean(opened && !byId.get(opened.calendarId)?.holiday),
+  filter: ({ opened, writable, byId }) => Boolean(opened && writable.length > 0 && !byId.get(opened.calendarId)?.holiday),
   fn: ({ opened, writable }) => duplicateDraft(opened as CalendarEvent, writable.map((c) => c.id)),
 });
 $draft.on(duplicated, (_, d) => d);

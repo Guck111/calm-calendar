@@ -3,6 +3,7 @@ import { allSettled, fork } from "effector";
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../shared/api/types";
 import { toCalendarEvent } from "../shared/api/calendar";
+import { fetchCalendarsFx } from "./calendars";
 import { $draft, $mode, $opened, duplicateClicked, duplicateDraft, eventOpened } from "./editor";
 
 const MINE = "me@example.com\u0000primary";
@@ -63,9 +64,13 @@ describe("event copy", () => {
     expect(d.calendarId).toBe(MINE);
   });
 
-  it("from the card: 'Duplicate' opens the new event form", async () => {
-    const scope = fork();
-    await allSettled(eventOpened, { scope, params: event() });
+  it.each([
+    ["from the card", MINE],
+    ["from the card of an event whose calendar is gone from the list", HOLIDAYS],
+  ])("%s: 'Duplicate' opens the new event form", async (_, calendarId) => {
+    const scope = fork({ handlers: [[fetchCalendarsFx, async () => ({ calendars: [{ id: MINE, accessRole: "owner" }], failed: [], lost: [] })]] as never });
+    await allSettled(fetchCalendarsFx, { scope, params: { accounts: ["me@example.com"], id: 0 } });
+    await allSettled(eventOpened, { scope, params: event({}, calendarId) });
     await allSettled(duplicateClicked, { scope });
     expect(scope.getState($mode)).toBe("edit");
     expect(scope.getState($opened)).toBeNull();
