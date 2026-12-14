@@ -1,6 +1,6 @@
 // Choices of the "Reminder" field in the event form. A reminder is minutes before the start, as Google keeps it;
 // for an all-day event the start is the midnight its first day begins with.
-import { locale, t } from "../i18n";
+import { locale, ownWords, t } from "../i18n";
 import { MINUTES_IN_DAY, formatTime } from "./date";
 
 /** Google keeps at most five reminders on an event, each up to four weeks before the start */
@@ -21,11 +21,13 @@ const UNIT_MINUTES: Record<Unit, number> = { minute: 1, hour: 60, day: MINUTES_I
 const unitFormat = (unit: Unit) => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" });
 
 /** "5 minutes", "1 hour": the number and the unit agree in every language */
-const span = (amount: number, unit: Unit): string => unitFormat(unit).format(amount);
+const span = (amount: number, unit: Unit): string =>
+  ownWords ? `${amount} ${ownWords.unit(unit, amount)}` : unitFormat(unit).format(amount);
 
 /** "minutes" for the unit list next to the number. Arabic writes two units as one word that already says "two"
  *  ("دقيقتان"); next to the number field it would say the number twice, so the plural of three stands there */
 export const unitName = (unit: Unit, amount: number): string => {
+  if (ownWords) return ownWords.unit(unit, amount);
   const parts = unitFormat(unit).formatToParts(amount);
   const saysTwo = !parts.some((p) => p.type === "integer") && new Intl.PluralRules(locale).select(amount) === "two";
   return (saysTwo ? unitFormat(unit).formatToParts(3) : parts).find((p) => p.type === "unit")?.value ?? unit;

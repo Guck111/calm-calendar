@@ -1,9 +1,9 @@
 // Public holidays: public Google calendars like "ru.russian#holiday@group.v.calendar.google.com".
 // They can be read with the calendar.events scope, but can't be added to the Google calendar list without a new scope,
 // so the chosen country is stored only in the app. The first part of the id is the language of holiday names.
-import { calendarRef } from "../api/calendar";
+import { calendarRef, splitRef } from "../api/calendar";
 import type { Calendar } from "../api/types";
-import { lang, locale } from "../i18n";
+import { lang, locale, ownWords } from "../i18n";
 
 /** chosen country in localStorage: read by both the main window and the widget */
 export const HOLIDAYS_KEY = "calm.holidays";
@@ -34,17 +34,23 @@ const idWithoutLanguage = (region: string): string => `${HOLIDAY_REGIONS[region]
 /** id of the country's holiday calendar with names in the app language */
 export const holidayCalendarId = (region: string, language: string = lang): string => `${language}.${idWithoutLanguage(region)}`;
 
-/** Up to 0.19.3 hidden holidays were remembered by language: the choice on screen becomes the one for all languages */
+/** Up to 0.19.3 hidden holidays were remembered by account and language: the choice in the app language becomes the one
+ *  for all. Hidden in any account: hidden */
 export const withHolidayChoice = (visibility: Record<string, boolean>): Record<string, boolean> => {
-  const inLanguage = calendarRef("", `${lang}.`);
-  const choices = Object.entries(visibility)
-    .filter(([id]) => id.includes(inLanguage) && id.endsWith(HOLIDAY_DOMAIN))
-    .map(([id, shown]) => [id.replace(inLanguage, calendarRef("", "")), shown] as const);
+  const choiceIn = (googleId: string): boolean | undefined => {
+    const choices = Object.entries(visibility).filter(([id]) => splitRef(id).googleId === googleId);
+    return choices.length ? choices.every(([, shown]) => shown) : undefined;
+  };
+  const choices = Object.keys(HOLIDAY_REGIONS).flatMap((region) => {
+    const shown = choiceIn(idWithoutLanguage(region)) ?? choiceIn(holidayCalendarId(region));
+    return shown === undefined ? [] : [[idWithoutLanguage(region), shown] as const];
+  });
   return { ...Object.fromEntries(choices), ...visibility };
 };
 
 /** «Польша», "Poland" — in the app language */
 export const regionName = (region: string): string => {
+  if (ownWords) return ownWords.regions[region] ?? region;
   try {
     return new Intl.DisplayNames([locale], { type: "region" }).of(region) ?? region;
   } catch {
@@ -67,7 +73,7 @@ export const holidayCalendar = (region: string | null, accounts: string[], googl
   const googleId = holidayCalendarId(region);
   return {
     id: calendarRef(accounts[0], googleId),
-    visibilityId: calendarRef(accounts[0], idWithoutLanguage(region)),
+    visibilityId: idWithoutLanguage(region),
     googleId,
     account: accounts[0],
     name: regionName(region),

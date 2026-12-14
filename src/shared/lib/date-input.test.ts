@@ -9,6 +9,11 @@ const ref = new Date(2026, 11, 10);
 afterEach(() => setLang("ru"));
 
 describe("showing a date", () => {
+  it("the day and the month have two digits", () => {
+    setLang("en", "en-US");
+    expect(displayDate("2026-05-09")).toBe("05/09/2026");
+  });
+
   it.each([
     ["en", "en-US", "12/10/2026"],
     ["en", "en-GB", "10/12/2026"],

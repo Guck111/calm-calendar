@@ -28,6 +28,8 @@ const store = (items: Record<string, unknown>) => {
 };
 
 describe("rating card", () => {
+  beforeEach(() => void vi.stubGlobal("window", new EventTarget()));
+
   it("a valid stored state is kept, anything else starts today unanswered", async () => {
     store({ "calm.rating": { since: "2026-01-01", answered: true } });
     expect((await import("./rating")).$ratingState.getState()).toEqual({ since: "2026-01-01", answered: true });
@@ -57,21 +59,33 @@ describe("rating card", () => {
 });
 
 describe("calendars switched off", () => {
-  const polish = (language: string) => `me@x\u0000${language}.polish#holiday@group.v.calendar.google.com`;
-  const anyLanguage = "me@x\u0000polish#holiday@group.v.calendar.google.com";
+  const polish = (language: string, account = "me@x") => `${account}\u0000${language}.polish#holiday@group.v.calendar.google.com`;
+  const inAccount = "me@x\u0000polish#holiday@group.v.calendar.google.com";
+  const anyAccount = "polish#holiday@group.v.calendar.google.com";
   const saved = () => JSON.parse(stored.get("calm.calendarVisibility") ?? "null");
   const atStart = async () => (await import("./calendars")).$visibility.getState();
 
-  it("holidays hidden in an older version are hidden for every language, for the small windows too", async () => {
+  it("holidays hidden in an older version are hidden for every language and account, for the small windows too", async () => {
     const sport = { "me@x\u0000ru.sport": false };
     store({ "calm.calendarVisibility": { [polish("ru")]: false, [polish("en")]: true, ...sport } });
-    const kept = { [anyLanguage]: false, [polish("ru")]: false, [polish("en")]: true, ...sport };
+    const kept = { [anyAccount]: false, [polish("ru")]: false, [polish("en")]: true, ...sport };
     expect(await atStart()).toEqual(kept);
     expect(saved()).toEqual(kept);
   });
 
+  it.each<[string, Record<string, boolean>, boolean | undefined]>([
+    ["hidden for every language of one account", { [inAccount]: false }, false],
+    ["shown again after it was kept for every language", { [polish("ru")]: false, [inAccount]: true }, true],
+    ["hidden after it was kept for every language", { [polish("ru")]: true, [inAccount]: false }, false],
+    ["hidden in one of two accounts", { [polish("ru", "a@x")]: false, [polish("ru", "b@x")]: true }, false],
+    ["hidden in another language only", { [polish("en")]: false }, undefined],
+  ])("holidays %s", async (_, before, expected) => {
+    store({ "calm.calendarVisibility": before });
+    expect((await atStart())[anyAccount]).toBe(expected);
+  });
+
   it("a choice made after the update stays", async () => {
-    const chosen = { [polish("ru")]: false, [anyLanguage]: true };
+    const chosen = { [polish("ru")]: false, [inAccount]: false, [anyAccount]: true };
     store({ "calm.calendarVisibility": chosen });
     expect(await atStart()).toEqual(chosen);
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendarRef, isDeclined, toCalendarEvent, type RawEvent } from "../api/calendar";
 import { oneCopyPerMeeting } from "../api/load";
 import type { Attendee, Calendar, CalendarEvent } from "../api/types";
-import { findConflicts, longestTravel, travelOf } from "./conflicts";
+import { findConflicts, longestTravel, takesTime, travelOf } from "./conflicts";
 import { freeSlots } from "./free";
 
 const A = "anna@example.com";
@@ -274,5 +274,75 @@ describe("a meeting in my main calendar that I organize", () => {
     const both = [organized, invited].flatMap((e) => e ?? []);
     const shown = [primaryOf(A), primaryOf(B)].map(calendar);
     expect([both, [...both].reverse()].map((events) => seen(oneCopyPerMeeting(events, shown)))).toEqual([BUSY, BUSY]);
+  });
+});
+
+describe("whose time a meeting in a team calendar takes, whose travel and whose free mark count", () => {
+  const ACCEPTED = "accepted";
+  const DECLINED = "declined";
+  const NO_GUEST = null;
+  const TRAVEL: Record<string, number> = { [A]: 15, [B]: 30, [TEAM]: 60 };
+  const COPY: Record<string, string> = { A, B, T: TEAM };
+  const FREE_MARKS = ["", "A", "B", "T", "AB", "AT", "BT", "ABT"];
+
+  const eachAnswer = (mains: string, rows: [goes: string, declined: string, noGuest: string][]) =>
+    rows.flatMap((row, a) =>
+      row.map((counted, b) => ({ mains, a: [ACCEPTED, DECLINED, NO_GUEST][a], b: [ACCEPTED, DECLINED, NO_GUEST][b], counted })),
+    );
+
+  const accountShows = (account: string, letter: string, mains: string, team: Shown): Shown[] =>
+    mains.includes(letter) ? [primaryOf(account), team] : [team];
+
+  const minutesInGrid = (events: CalendarEvent[]) => events.filter(takesTime).reduce((max, e) => Math.max(max, travelOf(e)), -1);
+
+  const minutesInWarnings = (events: CalendarEvent[]) => {
+    const call = (minutes: number): CalendarEvent => {
+      const start = new Date(at(10).getTime() - minutes * 60_000);
+      return { ...gym("carol@example.com"), start, end: new Date(start.getTime() + 60_000) };
+    };
+    return [60, 30, 15, 0].find((minutes) => findConflicts([...events, call(minutes)]).size > 0) ?? -1;
+  };
+
+  describe.each([
+    {
+      whose: "created by account A",
+      teamOfA: ownTeam(A),
+      table: [
+        ...eachAnswer("AB", [["ABT", "AT", "AT"], ["B", "", ""], ["BT", "", "T"]]),
+        ...eachAnswer("B", [["BT", "T", "T"], ["B", "", ""], ["BT", "", "T"]]),
+        ...eachAnswer("A", [["AT", "AT", "AT"], ["T", "", ""], ["T", "", "T"]]),
+        ...eachAnswer("", [["T", "T", "T"], ["T", "", ""], ["T", "", "T"]]),
+      ],
+    },
+    {
+      whose: "of someone else",
+      teamOfA: othersTeam(A),
+      table: [
+        ...eachAnswer("AB", [["AB", "A", "A"], ["B", "", ""], ["B", "", "T"]]),
+        ...eachAnswer("B", [["BT", "T", "T"], ["B", "", ""], ["B", "", "T"]]),
+        ...eachAnswer("A", [["AT", "A", "A"], ["T", "", ""], ["T", "", "T"]]),
+        ...eachAnswer("", [["T", "T", "T"], ["T", "", ""], ["T", "", "T"]]),
+      ],
+    },
+  ])("a team calendar $whose", ({ teamOfA, table }) => {
+    it.each(table)("main calendars shown: “$mains”, A $a, B $b: the copies that count are “$counted”", ({ mains, a, b, counted }) => {
+      const answers: Answers = { ...(a ? { [A]: a } : {}), ...(b ? { [B]: b } : {}) } as Answers;
+      const annas = accountShows(A, "A", mains, teamOfA);
+      const bens = accountShows(B, "B", mains, othersTeam(B));
+      for (const marks of FREE_MARKS) {
+        const left = [...counted].filter((copy) => !marks.includes(copy)).map((copy) => TRAVEL[COPY[copy]]);
+        const expected = Math.max(-1, ...left);
+        const over = ({ googleId }: Shown) => ({
+          travelMinutes: TRAVEL[googleId],
+          ...([...marks].some((copy) => COPY[copy] === googleId) ? { free: true } : {}),
+        });
+        for (const shown of [[...annas, ...bens], [...bens, ...annas]]) {
+          const events = marked(shown, answers, over);
+          expect({ marks, grid: minutesInGrid(events), warnings: minutesInWarnings(events), free: hourIsFree(events) }).toEqual({
+            marks, grid: expected, warnings: expected, free: expected < 0,
+          });
+        }
+      }
+    });
   });
 });

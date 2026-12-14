@@ -152,16 +152,22 @@ test("another language and time format reach the main window and the widget with
   }
 
   await choose("de");
-  for (const [kind, text] of [["settings", "Kalender"], ["widget", "Heute"], ["main", "Woche"]]) {
+  // words that are there at any time of the day: the widget has no row of today once the last event is over
+  for (const [kind, selector, text] of [
+    ["settings", "body", "Kalender"],
+    ["widget", 'button[aria-label="Nächster Monat"]', ""],
+    ["main", "body", "Woche"],
+  ]) {
     await switchToWindow(browser, kind);
     await browser.waitUntil(() => browser.execute(() => document.documentElement.lang === "de"), {
       timeout: 5_000,
       timeoutMsg: `${kind} stays in the old language`,
     });
-    await waitForText(browser, "body", text, 5_000);
+    await waitForText(browser, selector, text, 5_000);
     assert.equal(await browser.execute(() => window.sameLoad), true, `${kind} was loaded again`);
   }
   await switchToWindow(browser, "widget");
+  assert.doesNotMatch(await browser.$("body").getText(), /Today|Tomorrow/, "the widget keeps a word of the old language");
   assert.equal(await browser.$("input:not([type=checkbox])").getValue(), "Dentist tomorrow 15:00");
 
   await choose("en");

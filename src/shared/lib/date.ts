@@ -1,5 +1,6 @@
 // Working with dates on native Date and Intl, no libraries.
 // Language and region (first day of week, 12 or 24 hours) come from i18n.
+import { dateFormat, type DateFormat } from "./date-format";
 import { hourCycle, locale, t, uses12h, weekStart } from "../i18n";
 
 export type ViewMode = "month" | "week" | "day" | "agenda";
@@ -136,13 +137,13 @@ const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 const dropYearSuffix = (s: string): string => s.replace(/\s*[гр]\.$/, "");
 
 // Formatters remember the time zone on creation, so it is part of the key.
-const cache = new Map<string, Intl.DateTimeFormat>();
-const formatter = (options: Intl.DateTimeFormatOptions, date?: Date): Intl.DateTimeFormat => {
+const cache = new Map<string, DateFormat>();
+const formatter = (options: Intl.DateTimeFormatOptions, date?: Date): DateFormat => {
   const timeZone = date instanceof WallClockDate ? "UTC" : localTimeZone();
   const key = `${locale}|${timeZone}|${JSON.stringify(options)}`;
   let f = cache.get(key);
   if (!f) {
-    f = new Intl.DateTimeFormat(locale, { ...options, timeZone });
+    f = dateFormat({ ...options, timeZone });
     cache.set(key, f);
   }
   return f;
@@ -177,7 +178,12 @@ export const formatWeekNumber = (rowStart: Date): string => {
 
 export const formatMonthYear = (d: Date): string =>
   capitalize(dropYearSuffix(fmt({ month: "long", year: "numeric" })(d)));
-export const formatMonthShort = fmt({ month: "short" });
+/** The month next to a day number: «мая», not «май». Japanese and Chinese name it by a number, there it keeps its sign: «11月» */
+export const formatMonthShort = (d: Date): string => {
+  const parts = formatter({ day: "numeric", month: "short" }, d).formatToParts(d);
+  const named = parts.find((p) => p.type === "month" && Number.isNaN(Number(p.value)));
+  return named?.value ?? fmt({ month: "short" })(d);
+};
 export const formatWeekdayShort = fmt({ weekday: "short" });
 export const formatWeekdayLong = (d: Date): string => capitalize(fmt({ weekday: "long" })(d));
 export const formatDayMonth = fmt({ day: "numeric", month: "long" });

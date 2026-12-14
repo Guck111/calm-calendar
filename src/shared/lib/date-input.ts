@@ -1,18 +1,19 @@
 // A date typed by hand: "10/12/2026", "10.12.26", "10122026", "10/12", "2026-12-10", in the language's digits too.
 // The field shows the date as the region writes it in numbers; the value is "YYYY-MM-DD", as <input type="date"> has it.
 import { locale } from "../i18n";
+import { dateFormat, type DateFormat } from "./date-format";
 import { fromDateKey, toDateKey } from "./date";
 import { latinText } from "./time-input";
 
 type Part = "day" | "month" | "year";
 
-let numeric: { locale: string; f: Intl.DateTimeFormat; order: Part[] } | null = null;
+let numeric: { locale: string; f: DateFormat; order: Part[] } | null = null;
 
 /** The region's numeric date: 10/12/2026, 12/10/2026, 10.12.2026, 2026/12/10, and the order of its parts */
 const numericFormat = () => {
   // Stryker disable next-line ConditionalExpression: without the cache the result is the same, only slower
   if (numeric?.locale === locale) return numeric;
-  const f = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
+  const f = dateFormat({ day: "2-digit", month: "2-digit", year: "numeric" });
   const order = f
     .formatToParts(new Date(2026, 11, 10))
     .flatMap((p) => (p.type === "day" || p.type === "month" || p.type === "year" ? [p.type as Part] : []));

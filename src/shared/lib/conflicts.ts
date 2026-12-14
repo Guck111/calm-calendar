@@ -39,23 +39,26 @@ const accountOfTime = (e: CalendarEvent): string => {
 /** event key → events of other accounts it overlaps */
 export type Conflicts = Map<string, CalendarEvent[]>;
 
-/** The same meeting both accounts were invited to (shared iCalUID) is not an overlap */
-const clash = (a: CalendarEvent, b: CalendarEvent): boolean =>
-  a.account !== b.account && !(a.iCalUID && a.iCalUID === b.iCalUID) && busyStart(a) < b.end && busyStart(b) < a.end;
+type Taken = { event: CalendarEvent; from: Date };
+
+/** For two events that start in this order, the second before the first ends.
+ *  The same meeting both accounts were invited to (shared iCalUID) is not an overlap */
+const clash = (a: Taken, b: Taken): boolean =>
+  a.event.account !== b.event.account && !(a.event.iCalUID && a.event.iCalUID === b.event.iCalUID) && a.from < b.event.end;
 
 export const findConflicts = (events: CalendarEvent[]): Conflicts => {
   const timed = events
     .filter((e) => !e.allDay && takesTime(e))
-    .map((e) => ({ ...e, account: accountOfTime(e) }))
-    .sort((a, b) => busyStart(a).getTime() - busyStart(b).getTime());
+    .map((e): Taken => ({ event: { ...e, account: accountOfTime(e) }, from: busyStart(e) }))
+    .sort((a, b) => a.from.getTime() - b.from.getTime());
   const out: Conflicts = new Map();
   const add = (key: string, other: CalendarEvent) => out.set(key, [...(out.get(key) ?? []), other]);
   for (let i = 0; i < timed.length; i++) {
     // events are sorted by start: no need to look past this event's end
-    for (let j = i + 1; j < timed.length && busyStart(timed[j]) < timed[i].end; j++) {
+    for (let j = i + 1; j < timed.length && timed[j].from < timed[i].event.end; j++) {
       if (!clash(timed[i], timed[j])) continue;
-      add(timed[i].key, timed[j]);
-      add(timed[j].key, timed[i]);
+      add(timed[i].event.key, timed[j].event);
+      add(timed[j].event.key, timed[i].event);
     }
   }
   return out;

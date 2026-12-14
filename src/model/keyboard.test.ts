@@ -31,11 +31,11 @@ const calendars = [calendar(MINE, "owner"), calendar("me@example.com\u0000team",
 
 const scope = () => fork({ values: [[$events, [dentist]]] });
 
-const withCalendars = async () => {
+const withCalendars = async (list = calendars) => {
   const s = fork({
     values: [[$events, [dentist, meeting]]],
     handlers: [
-      [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })],
+      [fetchCalendarsFx, async () => ({ calendars: list, failed: [], lost: [] })],
       [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [dentist, meeting], failed: [], lost: false, id })],
     ],
   });
@@ -66,18 +66,33 @@ describe("keys on an event", () => {
   });
 
   it("duplicate: the form of a new event with the same fields", async () => {
-    const s = scope();
+    const s = await withCalendars();
     await allSettled(eventKeyPressed, { scope: s, params: { key: dentist.key, action: "duplicate" } });
     expect(s.getState($mode)).toBe("edit");
     expect(s.getState($draft)?.id).toBeUndefined();
     expect(s.getState($draft)?.title).toBe("Dentist");
   });
 
+  it("duplicate with no calendar to write to: only the card, as it has no Duplicate button", async () => {
+    const s = await withCalendars([calendar(MINE, "reader"), calendar(OTHERS, "reader")]);
+    await allSettled(eventKeyPressed, { scope: s, params: { key: dentist.key, action: "duplicate" } });
+    expect(s.getState($opened)?.title).toBe("Dentist");
+    expect(s.getState($mode)).toBe("view");
+    expect(s.getState($draft)?.id).toBe("e1");
+  });
+
   it("duplicate on a holiday of the country from the settings: only its card, it cannot be copied", async () => {
     const status: AuthStatus = { clientSource: "build", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] };
-    const calendar = holidayCalendar("PL", ["me@example.com"], []) as Calendar;
-    const holiday = toCalendarEvent(calendar.id, { id: "h1", summary: "Independence Day", start: { date: "2026-11-11" } }) as CalendarEvent;
-    const s = fork({ values: [[$events, [holiday]], [$status, status], [$holidayRegion, "PL"]] });
+    const { id } = holidayCalendar("PL", ["me@example.com"], []) as Calendar;
+    const holiday = toCalendarEvent(id, { id: "h1", summary: "Independence Day", start: { date: "2026-11-11" } }) as CalendarEvent;
+    const s = fork({
+      values: [[$events, [holiday]], [$status, status], [$holidayRegion, "PL"]],
+      handlers: [
+        [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [holiday], failed: [], lost: false, id })],
+      ],
+    });
+    await allSettled(fetchCalendarsFx, { scope: s, params: { accounts: ["me@example.com"], id: 1 } });
     await allSettled(eventKeyPressed, { scope: s, params: { key: holiday.key, action: "duplicate" } });
     expect(s.getState($opened)?.title).toBe("Independence Day");
     expect(s.getState($mode)).toBe("view");

@@ -1,6 +1,7 @@
 // Time typed by hand: "21:05", "2105", "9:05 pm", "9p", "午後9:05", in the language's digits too.
 // The field shows the time in the format of the region or of the settings; the value is "HH:MM", as <input type="time"> has it.
 import { locale, uses12h } from "../i18n";
+import { dateFormat } from "./date-format";
 import { formatTime, timeParts } from "./date";
 
 const DAY = 24 * 60;
@@ -39,7 +40,7 @@ const wordsOf = (): Words => {
   // Stryker disable next-line ConditionalExpression: without the cache the result is the same, only slower
   if (words?.locale === locale) return words;
   const period = (h: number): string[] =>
-    new Intl.DateTimeFormat(locale, { hour: "numeric", hourCycle: "h12" })
+    dateFormat({ hour: "numeric", hourCycle: "h12" })
       .formatToParts(new Date(2000, 0, 1, h))
       .filter((p) => p.type === "dayPeriod")
       .map((p) => withoutNoise(p.value.toLowerCase()));
