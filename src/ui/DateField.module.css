@@ -145,7 +145,8 @@
 
 /* High contrast: the system's own colors mark the choice and today, as the browser's picker does */
 @media (forced-colors: active) {
-  .example {
+  .example,
+  .day[aria-disabled="true"] {
     color: GrayText;
   }
 

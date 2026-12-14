@@ -36,7 +36,7 @@ test.describe("Sunday first and 12 hours", () => {
     await date.blur();
     await expect(date).toHaveValue("13/11/2026");
     await form.getByRole("button", { name: t.common.chooseDate }).first().click();
-    const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+    const calendar = page.getByRole("application", { name: t.common.chooseDate });
     await expect(calendar.locator("[data-day]").first()).toHaveAttribute("data-day", "2026-11-01");
     await expect(calendar.getByRole("gridcell", { selected: true })).toHaveAttribute("data-day", "2026-11-13");
     await page.keyboard.press("ArrowRight");
@@ -70,7 +70,7 @@ test("a calendar opened while the form is still rising stands under its field on
     (field as HTMLInputElement).focus();
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "F4", bubbles: true }));
   });
-  const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+  const calendar = page.getByRole("application", { name: t.common.chooseDate });
   await expect(calendar).toBeVisible();
   await expect
     .poll(async () => {
@@ -367,7 +367,7 @@ test("the calendar is a grid: the arrows go to it from the opening, the focus st
   const date = dialog(page).getByLabel(t.editor.startDate);
   await date.fill("11/11/2026");
   await date.press("F4");
-  const grid = page.getByRole("dialog", { name: t.common.chooseDate }).getByRole("grid");
+  const grid = page.getByRole("application", { name: t.common.chooseDate }).getByRole("grid");
   const focused = grid.locator(":focus");
   for (const [key, day, month] of [
     ["", "2026-11-11", "November 2026"],
@@ -386,8 +386,16 @@ test("the calendar is a grid: the arrows go to it from the opening, the focus st
     await expect(grid).toHaveAccessibleName(month);
     await expect(grid.getByRole("gridcell", { selected: true })).toHaveCount(1);
   }
-  await page.keyboard.press("Space");
+  await page.keyboard.down("Space");
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
   await expect(grid).toHaveCount(0);
   await expect(date).toBeFocused();
   await expect(date).toHaveValue("15/11/2026");
+  await page.keyboard.press("F4");
+  await expect(focused).toHaveAttribute("data-day", "2026-11-15");
+  await page.keyboard.press("t");
+  await expect(grid).toHaveCount(0);
+  await expect(date).toBeFocused();
+  await expect(date).toHaveValue("11/11/2026");
 });

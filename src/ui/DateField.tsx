@@ -162,7 +162,7 @@ export const DateField = ({ value, onChange, min, onRevert, optional, className,
         disabled={disabled}
         aria-label={t.common.chooseDate}
         aria-expanded={openedWith !== null}
-        aria-haspopup="dialog"
+        aria-haspopup="grid"
         // a press does not take the focus from the field, as the browser's calendar button does not
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => (openedWith !== null ? close(true) : show())}
@@ -195,15 +195,16 @@ type CalendarProps = {
 
 /** The calendar under the field: a month that starts the week on the chosen day, as the mini month does.
  *  A click on a day chooses it and closes; the arrows choose at once, Page Up and Page Down go a month,
- *  Enter chooses the focused day and closes, Tab closes, Esc closes with the date it opened with. "Today" chooses today */
+ *  Enter and Space choose the focused day and close, T and "Today" choose today and close, Tab closes, Esc closes with
+ *  the date it opened with */
 const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarProps) => {
   const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
   const now = today();
   const chosen = value ? fromDateKey(value) : null;
   const earliest = min ? fromDateKey(min) : null;
   const notBeforeEarliest = (d: Date): Date => new Date(Math.max(d.getTime(), (earliest ?? d).getTime()));
-  /** the day that has the focus in the grid: the chosen one, or today; never one that cannot be chosen,
-   *  as a disabled day cannot take the focus */
+  /** the day that has the focus in the grid: at first the chosen one, or today; never one that cannot be chosen,
+   *  unless a screen reader takes the focus there */
   const [focusDay, setFocusDay] = useState<Date>(() => notBeforeEarliest(chosen ?? now));
   const [month, setMonth] = useState(() => startOfMonth(focusDay));
   const allowed = (d: Date) => !min || toDateKey(d) >= min;
@@ -250,16 +251,18 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
       PageDown: () => choose(addMonths(focusDay, 1)),
       PageUp: () => choose(addMonths(focusDay, -1)),
       Enter: () => chooseAndClose(focusDay),
+      KeyT: () => chooseAndClose(now),
       Escape: () => {
         onRevert();
         onClose(true);
       },
     };
-    if (!action[e.key]) return;
+    const key = e.code === "KeyT" && !e.ctrlKey && !e.metaKey && !e.altKey ? e.code : e.key;
+    if (!action[key]) return;
     e.preventDefault();
     // Esc and Enter belong to the calendar here, not to the form under it
     e.stopPropagation();
-    action[e.key]();
+    action[key]();
   };
 
   return createPortal(
@@ -270,7 +273,7 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
       className={cx(f.popup, s.calendar)}
       // a press on its gaps, headings or disabled parts keeps the focus where it is, so the keys keep working
       onMouseDown={(e) => e.preventDefault()}
-      role="dialog"
+      role="application"
       aria-label={t.common.chooseDate}
       dir={rtl ? "rtl" : undefined}
       style={style}
@@ -289,11 +292,8 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
         role="grid"
         aria-label={formatMonthYear(month)}
         className={s.grid}
-        onKeyDown={(e) => {
-          if (e.key !== " ") return;
-          e.preventDefault();
-          chooseAndClose(focusDay);
-        }}
+        onKeyDown={(e) => e.key === " " && e.preventDefault()}
+        onKeyUp={(e) => e.key === " " && chooseAndClose(focusDay)}
       >
         <div className={s.week} aria-hidden>
           {weekdayLabels("narrow").map((d, i) => (
@@ -317,6 +317,7 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
                   aria-selected={isChosen || undefined}
                   aria-current={isSameDay(d, now) ? "date" : undefined}
                   className={cx(s.day, !isSameMonth(d, month) && s.outside, isSameDay(d, now) && s.today, isChosen && s.chosen)}
+                  onFocus={() => setFocusDay(d)}
                   onClick={() => chooseAndClose(d)}
                 >
                   {formatDayNumber(d)}

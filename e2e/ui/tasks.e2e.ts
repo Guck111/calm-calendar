@@ -103,7 +103,7 @@ test("a click on a task opens it for editing: title, notes and day", async ({ pa
   await title.fill("Renew the passport");
   // the date's calendar stands over the panel and keeps the task open while a day is chosen in it
   await mine.getByRole("button", { name: t.common.chooseDate }).click();
-  const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+  const calendar = page.getByRole("application", { name: t.common.chooseDate });
   await calendar.locator('[data-day="2026-11-10"]').click();
   await expect(calendar).toHaveCount(0);
   await expect(mine.getByLabel(t.tasks.due, { exact: true })).toHaveValue(await shownDate(page, "2026-11-10"));
@@ -130,7 +130,7 @@ test("with the date's calendar open, keys stay in it and a click elsewhere in th
   await mine.getByRole("button", { name: "Renew passport", exact: true }).click();
   await mine.getByRole("textbox", { name: t.tasks.name }).fill("Renew the passport");
   await mine.getByRole("button", { name: t.common.chooseDate }).click();
-  const calendar = page.getByRole("dialog", { name: t.common.chooseDate });
+  const calendar = page.getByRole("application", { name: t.common.chooseDate });
   await expect(calendar).toBeVisible();
   // M is the Month view's key everywhere else
   await page.keyboard.press("m");

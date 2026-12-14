@@ -267,7 +267,7 @@ describe("custom repeat", () => {
     };
     render(<Form />);
     fireEvent.click(screen.getByRole("button", { name: "Choose a date" }));
-    const calendar = screen.getByRole("dialog", { name: "Choose a date" });
+    const calendar = screen.getByRole("application", { name: "Choose a date" });
     fireEvent.keyDown(calendar, { key: "ArrowRight" });
     expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([false, true, false]);
     fireEvent.keyDown(calendar, { key: "Escape" });

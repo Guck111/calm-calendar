@@ -236,14 +236,14 @@ describe("editing a task", () => {
     const { sent, date, title } = await open();
     date.focus();
     fireEvent.click(button("Choose a date"));
-    const calendar = screen.getByRole("dialog", { name: "Choose a date" });
+    const calendar = screen.getByRole("application", { name: "Choose a date" });
     // the focus goes to the chosen day in the calendar, outside the form in the page
     fireEvent.blur(date, { relatedTarget: document.activeElement });
     fireEvent.keyDown(calendar, { key: "ArrowRight" });
     expect(editor()).not.toBeNull();
     await click(within(calendar).getByRole("gridcell", { name: /November 13, 2026/ }));
     expect(editor()).not.toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Choose a date" })).toBeNull();
+    expect(screen.queryByRole("application", { name: "Choose a date" })).toBeNull();
     expect(date.value).toBe("11/13/2026");
     expect(document.activeElement).toBe(date);
     title.focus();
