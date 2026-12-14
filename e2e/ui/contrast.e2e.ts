@@ -1,7 +1,7 @@
 // Windows contrast themes (forced-colors: active): the browser drops gradients, shadows and glows and keeps the transparency
 // of fills, so every surface, edge, choice and calendar color must stay without them.
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, openApp, openMonth, openSettings, eventBlock, dialog, look, showMore, undoLine } from "./fixtures";
+import { test, expect, openApp, openMonth, openSettings, eventBlock, dialog, look, NOW, showMore, undoLine } from "./fixtures";
 
 const STYLES = ["calm", "classic", "paper", "obsidian", "showcase", "mono"];
 
@@ -161,6 +161,26 @@ for (const style of STYLES) {
       await page.goto("/?window=agenda");
       await expect(page.locator('[class*="_bar_"]').first()).toBeVisible();
       expect(new Set(await bars()).size).toBeGreaterThan(1);
+    });
+
+    test.describe("on Saturday", () => {
+      test.use({ now: { ...NOW, day: 14 } });
+
+      test("past events are paler than the coming ones, on the hours and all day", async ({ page }) => {
+        await openApp(page);
+        const faded = (title: string) =>
+          css(page.locator("main button[data-event-key]").filter({ hasText: title }), "opacity").then((opacity) => Number(opacity) < 0.7);
+        expect(await faded("Design sync")).toBe(true);
+        expect(await faded("Mom's birthday")).toBe(true);
+        expect(await faded("Sprint demo")).toBe(false);
+        await page.keyboard.press("d");
+        await expect(page.locator('main [class*="column"]')).toHaveCount(1);
+        expect(await faded("Sprint demo")).toBe(false);
+        await page.keyboard.press("ArrowLeft");
+        await expect(eventBlock(page, "Morning run")).toBeVisible();
+        expect(await faded("Morning run")).toBe(true);
+        expect(await faded("Mom's birthday")).toBe(true);
+      });
     });
 
     test("the week keeps hour lines, and events a mark of their calendar over an opaque tile", async ({ page }) => {

@@ -655,6 +655,11 @@
     background: Canvas !important;
   }
 
+  /* as in Month and Schedule: the quieter fill and the veil of the past are gone */
+  .past {
+    opacity: 0.55;
+  }
+
   /* the hour lines are a gradient on the column itself */
   .column::before {
     content: "";
