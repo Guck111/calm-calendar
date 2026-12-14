@@ -29,6 +29,17 @@ describe("overlaps between accounts", () => {
     expect(findConflicts([ev("a", "me", 9, 10), ev("b", "me", 9, 10), ev("c", "work", 10, 11)]).size).toBe(0);
   });
 
+  it("events come in any order", () => {
+    const found = findConflicts([ev("morning", "me", 9, 11), ev("evening", "me", 18, 19), ev("call", "work", 10, 12), ev("early", "work", 8, 10)]);
+    expect(keys(found)).toEqual({ morning: ["early", "call"], early: ["morning"], call: ["morning"] });
+  });
+
+  it("an event without a length overlaps what is under way, not what starts at the same minute", () => {
+    const meeting = ev("meeting", "me", 9, 11);
+    expect(findConflicts([meeting, ev("ping", "work", 9, 9)]).size).toBe(0);
+    expect(keys(findConflicts([meeting, ev("ping", "work", 10, 10)]))).toEqual({ meeting: ["ping"], ping: ["meeting"] });
+  });
+
   it("one meeting in two accounts, all-day and 'free' are not counted", () => {
     const found = findConflicts([
       ev("invite-me", "me", 9, 10, { iCalUID: "x@google.com" }),
