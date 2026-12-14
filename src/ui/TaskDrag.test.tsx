@@ -261,16 +261,56 @@ describe("dragging", () => {
     await release();
   });
 
-  it("a lost pointer cancels it", async () => {
+  const losses: [string, () => void][] = [
+    ["a lost pointer", () => fireEvent.pointerCancel(document.body)],
+    ["the focus going to another window", () => fireEvent.blur(window)],
+  ];
+  it.each(losses)("%s cancels it, the release drops and opens nothing", async (_, lose) => {
     const { scope, sent } = await show();
     under('<div data-drop-day="2026-11-13"><span></span></div>');
     press();
     await moveTo(200, 300);
-    await act(() => void fireEvent.pointerCancel(document.body));
+    await act(() => void lose());
     expect(scope.getState($taskDrag)).toBeNull();
     await moveTo(300, 400);
     expect(scope.getState($taskDrag)).toBeNull();
+    await releaseAndClick();
     expect(sent.patches).toEqual([]);
+    expect(scope.getState($openTask)).toBeNull();
+  });
+
+  it.each(losses)("%s after Esc leaves the release harmless too", async (_, lose) => {
+    const { scope } = await show();
+    under("<span></span>");
+    press();
+    await moveTo(200, 300);
+    await act(() => void fireEvent.keyDown(document.body, { key: "Escape" }));
+    await act(() => void lose());
+    await releaseAndClick();
+    expect(scope.getState($openTask)).toBeNull();
+  });
+
+  it.each(losses)("%s before any movement ends the press: nothing is dragged and a click still opens the task", async (_, lose) => {
+    const { scope } = await show();
+    under("<span></span>");
+    press();
+    await act(() => void lose());
+    await moveTo(200, 300);
+    expect(scope.getState($taskDrag)).toBeNull();
+    await releaseAndClick();
+    expect(scope.getState($openTask)).toBe(tap.key);
+  });
+
+  it.each(losses)("%s after the drop does not take the next click", async (_, lose) => {
+    const { scope } = await show();
+    under("<span></span>");
+    press();
+    await moveTo(200, 300);
+    await release();
+    await nextTurn();
+    await act(() => void lose());
+    await releaseAndClick();
+    expect(scope.getState($openTask)).toBe(tap.key);
   });
 
   it.each([

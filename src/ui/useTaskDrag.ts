@@ -3,7 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { taskDragCancelled, taskDragMoved, taskDragStarted, taskDropped } from "../model/task-drag";
 import type { Task } from "../shared/api/tasks";
 import { minutesAt, type Drop } from "../shared/lib/task-drop";
-import { swallowNextClick } from "./swallowClick";
+import { swallowClickOfRelease, swallowNextClick } from "./swallowClick";
 
 /** mouse movement after which a press counts as a drag, as for events */
 const DRAG_THRESHOLD = 4;
@@ -44,6 +44,7 @@ export const useTaskDrag = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onLost);
+      window.removeEventListener("blur", onLost);
       window.removeEventListener("keydown", onKey, true);
     };
     const onUp = () => {
@@ -54,7 +55,9 @@ export const useTaskDrag = () => {
     };
     const onLost = () => {
       stop();
-      if (state === "dragging") cancel();
+      if (state === "pressed") return;
+      swallowClickOfRelease();
+      cancel();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || state !== "dragging") return;
@@ -66,6 +69,7 @@ export const useTaskDrag = () => {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onLost);
+    window.addEventListener("blur", onLost);
     window.addEventListener("keydown", onKey, true);
   };
 };
