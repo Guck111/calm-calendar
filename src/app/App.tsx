@@ -13,8 +13,7 @@ import "../model/look";
 import type { EventDraft } from "../shared/api/types";
 import { $actionError, $loadError, $loading, actionErrorClosed, refreshRequested, reloadRequested } from "../model/events";
 import { retryClicked } from "../model/sync";
-import { displayReloaded } from "../model/display";
-import { secondZoneReloaded } from "../model/zones";
+import { followDisplay } from "../model/display";
 import { $offlineText } from "../model/connection";
 import {
   $view,
@@ -86,10 +85,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
     const offTasks = subscribe<{ from?: string }>("tasks-changed", (p) => p?.from !== "main" && rereadTasks());
     const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()));
     // second time zone, week numbers, holidays changed in the settings window
-    const offDisplay = subscribe("display-changed", () => {
-      secondZoneReloaded();
-      displayReloaded();
-    });
+    const offDisplay = followDisplay();
     return () => {
       offDisplay();
       offDate();

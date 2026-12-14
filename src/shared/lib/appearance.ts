@@ -2,8 +2,9 @@
 // A style is a set of CSS variables in styles/styles.css (data-style attribute on <html>), each
 // style has a light and a dark variant. Default fonts come from the style; a manually chosen
 // font is set by the --font-display or --font-text variable directly on <html>.
-import { broadcast, subscribe } from "../api/bus";
+import { broadcast } from "../api/bus";
 import { inTauri, invoke } from "../api/invoke";
+import { followStored } from "./follow-stored";
 import { readJson, writeJson } from "./storage";
 
 export const STYLES = ["calm", "classic", "paper", "obsidian", "showcase", "mono"] as const;
@@ -66,7 +67,7 @@ export const DISPLAY_FONTS: readonly FontId[] = FONTS;
 /** for text — without the wide Unbounded and thin Cormorant: small text is hard to read in them */
 export const TEXT_FONTS: readonly FontId[] = FONTS.filter((f) => f !== "unbounded" && f !== "cormorant");
 
-const KEY = "calm.appearance";
+export const APPEARANCE_KEY = "calm.appearance";
 
 const isStyle = (v: unknown): v is StyleId => STYLES.includes(v as StyleId);
 const isAccent = (v: unknown): v is AccentId => ACCENTS.includes(v as AccentId);
@@ -84,9 +85,9 @@ export const parseAppearance = (v: unknown): Appearance => {
   };
 };
 
-export const readAppearance = (): Appearance => parseAppearance(readJson<unknown>(KEY, null));
+export const readAppearance = (): Appearance => parseAppearance(readJson<unknown>(APPEARANCE_KEY, null));
 
-export const hasStoredAppearance = (): boolean => readJson<unknown>(KEY, null) !== null;
+export const hasStoredAppearance = (): boolean => readJson<unknown>(APPEARANCE_KEY, null) !== null;
 
 export const startingAppearance = async (firstRun: () => Promise<boolean>): Promise<Appearance> =>
   // Stryker disable next-line ArrowFunction: an empty answer is as false as false, both start an update on Classic
@@ -129,31 +130,19 @@ export const syncTrayIcon = async (a: Appearance): Promise<void> => {
 };
 
 export const saveAppearance = (a: Appearance): void => {
-  writeJson(KEY, a);
+  writeJson(APPEARANCE_KEY, a);
   applyAppearance(a);
-  broadcast("appearance-changed", a);
+  broadcast("appearance-changed");
   void syncTrayIcon(a);
 };
 
 /** style or font chosen in another window */
 export const followAppearance = (onChange?: (a: Appearance) => void): (() => void) => {
-  const apply = (v: unknown) => {
-    const a = parseAppearance(v);
+  const reread = () => {
+    if (!hasStoredAppearance()) return;
+    const a = readAppearance();
     applyAppearance(a);
     onChange?.(a);
   };
-  const onStorage = (e: StorageEvent) => {
-    if (e.key !== KEY || !e.newValue) return;
-    try {
-      apply(JSON.parse(e.newValue));
-    } catch {
-      // corrupted value — leave as is
-    }
-  };
-  window.addEventListener("storage", onStorage);
-  const off = subscribe<unknown>("appearance-changed", apply);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    off();
-  };
+  return followStored("appearance-changed", [{ key: APPEARANCE_KEY, reread }]);
 };

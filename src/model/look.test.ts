@@ -76,4 +76,17 @@ describe("usage statistics: the look", () => {
       new Set([JSON.stringify(["look", { style: "paper", palette: "scarlet", theme: "system", sounds: "off", widget: "full" }])]),
     );
   });
+
+  it.each([
+    ["calm.appearance", { style: "paper", accent: "scarlet" }, { style: "paper", palette: "scarlet" }],
+    ["calm.theme", "dark", { theme: "dark" }],
+    ["calm.uiSound", true, { sounds: "on" }],
+    ["calm.widgetCompact", true, { widget: "compact" }],
+  ])("a message that comes before the new %s is not the last word: the stored value is told once it is here", async (key, value, told) => {
+    await settleFx();
+    for (const changed of changes) mocks.listeners.get(changed)?.(null);
+    store(key, value);
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+    await vi.waitFor(() => expect(mocks.track).toHaveBeenLastCalledWith("look", expect.objectContaining(told)));
+  });
 });

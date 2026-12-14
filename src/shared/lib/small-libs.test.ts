@@ -179,11 +179,13 @@ describe("appearance setting", () => {
     const onChange = vi.fn();
     const stop = followAppearance(onChange);
     const changed = listeners.get("storage");
-    changed?.({ key: "calm.theme", newValue: JSON.stringify({ style: "paper" }) });
-    changed?.({ key: "calm.appearance", newValue: null });
-    changed?.({ key: "calm.appearance", newValue: "{broken" });
+    changed?.({ key: "calm.appearance" });
+    localStorage.setItem("calm.appearance", "{broken");
+    changed?.({ key: "calm.appearance" });
+    localStorage.setItem("calm.appearance", JSON.stringify({ style: "paper" }));
+    changed?.({ key: "calm.theme" });
     expect(onChange).not.toHaveBeenCalled();
-    changed?.({ key: "calm.appearance", newValue: JSON.stringify({ style: "paper" }) });
+    changed?.({ key: "calm.appearance" });
     expect(onChange).toHaveBeenCalledWith({ style: "paper", accent: "yellow", display: "auto", text: "auto" });
     expect(html.dataset.style).toBe("paper");
     stop();
@@ -192,7 +194,8 @@ describe("appearance setting", () => {
 
   it("can follow without a callback", () => {
     followAppearance();
-    listeners.get("storage")?.({ key: "calm.appearance", newValue: JSON.stringify({ style: "mono" }) });
+    localStorage.setItem("calm.appearance", JSON.stringify({ style: "mono" }));
+    listeners.get("storage")?.({ key: "calm.appearance" });
     expect(html.dataset.style).toBe("mono");
   });
 

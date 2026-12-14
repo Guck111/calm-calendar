@@ -42,6 +42,18 @@ const fail = (message: string) =>
 
 const html = document.documentElement;
 
+describe("two quick changes of one setting", () => {
+  it.each([
+    ["set_notifications", () => [glass.setNotifications(true), glass.setNotifications(false)], [{ enabled: true }, { enabled: false }]],
+    ["set_reminder_sound", () => [glass.setReminderSound("bell"), glass.setReminderSound("off")], [{ sound: "bell" }, { sound: "off" }]],
+  ])("%s: the second leaves without waiting for the answer to the first, so closing the settings does not lose it", async (cmd, change, args) => {
+    mocks.invoke.mockImplementation(() => new Promise(() => {}));
+    change();
+    await new Promise((done) => setTimeout(done));
+    expect(mocks.invoke.mock.calls).toEqual([[cmd, args[0]], [cmd, args[1]]]);
+  });
+});
+
 const OFFLINE = {
   glass: false,
   notifications: false,

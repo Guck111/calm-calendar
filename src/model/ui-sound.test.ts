@@ -28,6 +28,7 @@ const load = async (stored?: unknown) => {
   if (stored !== undefined) localStorage.setItem(KEY, JSON.stringify(stored));
   vi.resetModules();
   const model = await import("./ui-sound");
+  model.followUiSound();
   const tasks = await import("./tasks");
   return { ...model, ...tasks };
 };
@@ -52,10 +53,10 @@ describe("the sound setting", () => {
     await allSettled(uiSoundToggled, { scope, params: true });
     expect(scope.getState($uiSound)).toBe(true);
     expect(JSON.parse(localStorage.getItem(KEY) ?? "null")).toBe(true);
-    expect(mocks.sent).toHaveBeenCalledWith("ui-sound-changed", true);
+    expect(mocks.sent).toHaveBeenCalledTimes(1);
     await allSettled(uiSoundToggled, { scope, params: false });
     expect(JSON.parse(localStorage.getItem(KEY) ?? "null")).toBe(false);
-    expect(mocks.sent).toHaveBeenLastCalledWith("ui-sound-changed", false);
+    expect(mocks.sent.mock.calls).toEqual([["ui-sound-changed"], ["ui-sound-changed"]]);
   });
 
   it("follows what another window stored, silently and without sending it back", async () => {

@@ -74,7 +74,7 @@ describe("second time zone", () => {
     expect(scope.getState(zones.$secondZone)).toBe("Asia/Tokyo");
     expect(JSON.parse(stored.get("calm.secondZone") ?? "{}")).toEqual({ enabled: true, zone: "Asia/Tokyo" });
     store({ "calm.secondZone": { enabled: true, zone: "Europe/Lisbon" } });
-    zones.secondZoneReloaded();
+    zones.secondZoneSetting.reread();
     expect(zones.$secondZone.getState()).toBe("Europe/Lisbon");
   });
 });

@@ -153,21 +153,24 @@ fn snoozed_copy(r: &Reminder, now: i64, minutes: i64) -> Reminder {
 }
 
 impl Reminders {
-    pub async fn replace(&self, items: Vec<Reminder>) {
-        *self.items.lock().await = items;
-        self.changed.notify_one();
-    }
-
     /// The whole new schedule from the UI. With notifications off only prominent reminders remain:
-    /// they have their own setting, checked at show time
-    pub async fn schedule(&self, items: Vec<Reminder>, notifications: bool) {
-        self.replace(items.into_iter().filter(|r| notifications || r.alert).collect()).await;
+    /// they have their own setting, checked at show time.
+    /// notifications — the setting as it is once the schedule is free: it may have changed while this waited
+    pub async fn schedule(&self, items: Vec<Reminder>, notifications: impl FnOnce() -> bool) {
+        let mut scheduled = self.items.lock().await;
+        let notifications = notifications();
+        *scheduled = items.into_iter().filter(|r| notifications || r.alert).collect();
+        self.changed.notify_one();
     }
 
-    /// Notifications turned off: only prominent reminders remain, they have their own setting
-    pub async fn keep_alerts_only(&self) {
-        self.items.lock().await.retain(|r| r.alert);
-        self.changed.notify_one();
+    /// Notifications turned off: only prominent reminders remain, they have their own setting.
+    /// Turned on again meanwhile, the schedule stays as it is
+    pub async fn keep_alerts_only(&self, notifications: impl FnOnce() -> bool) {
+        let mut scheduled = self.items.lock().await;
+        if !notifications() {
+            scheduled.retain(|r| r.alert);
+            self.changed.notify_one();
+        }
     }
 
     pub async fn open_alerts(&self) -> Vec<Reminder> {
@@ -375,6 +378,12 @@ pub fn start(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Reminders {
+        async fn replace(&self, items: Vec<Reminder>) {
+            self.schedule(items, || true).await;
+        }
+    }
 
     fn r(key: &str, at: i64) -> Reminder {
         Reminder {
@@ -753,7 +762,7 @@ mod tests {
     async fn with_notifications_off_a_quiet_windows_drops_the_alert_instead_of_notifying() {
         let state = Reminders::default();
         let marked = Reminder { remind_in_quiet: true, ..alert("marked", 0) };
-        state.schedule(vec![alert("call", 0), marked], false).await;
+        state.schedule(vec![alert("call", 0), marked], || false).await;
         let pass = state.take_due(0, AlertMode::All, true, false).await;
         assert!(pass.notifications.is_empty());
         assert_eq!(open_keys(&state).await, ["marked"]);
@@ -780,8 +789,30 @@ mod tests {
     async fn turning_notifications_off_keeps_only_prominent_reminders() {
         let state = Reminders::default();
         state.replace(vec![r("plain", MIN), alert("call", MIN)]).await;
-        state.keep_alerts_only().await;
+        state.keep_alerts_only(|| true).await;
+        assert_eq!(keys(&state.items.lock().await), ["plain", "call"]);
+        state.keep_alerts_only(|| false).await;
         assert_eq!(keys(&state.items.lock().await), ["call"]);
+    }
+
+    #[tokio::test]
+    async fn notifications_switched_while_the_schedule_is_busy_count_as_they_are_when_it_is_free() {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        let state = Reminders::default();
+        let on = AtomicBool::new(true);
+        let busy = state.items.lock().await;
+        tokio::join!(state.schedule(vec![r("plain", MIN), alert("call", MIN)], || on.load(SeqCst)), async {
+            on.store(false, SeqCst);
+            drop(busy);
+        });
+        assert_eq!(keys(&state.items.lock().await), ["call"]);
+        state.replace(vec![r("plain", MIN)]).await;
+        let busy = state.items.lock().await;
+        tokio::join!(state.keep_alerts_only(|| on.load(SeqCst)), async {
+            on.store(true, SeqCst);
+            drop(busy);
+        });
+        assert_eq!(keys(&state.items.lock().await), ["plain"]);
     }
 
     #[tokio::test]
@@ -814,9 +845,9 @@ mod tests {
     #[tokio::test]
     async fn with_notifications_off_only_prominent_reminders_are_scheduled() {
         let state = Reminders::default();
-        state.schedule(vec![r("plain", MIN), alert("call", MIN)], false).await;
+        state.schedule(vec![r("plain", MIN), alert("call", MIN)], || false).await;
         assert_eq!(keys(&state.items.lock().await), ["call"]);
-        state.schedule(vec![r("plain", MIN), alert("call", MIN)], true).await;
+        state.schedule(vec![r("plain", MIN), alert("call", MIN)], || true).await;
         assert_eq!(keys(&state.items.lock().await), ["plain", "call"]);
     }
 

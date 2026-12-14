@@ -79,24 +79,28 @@ describe("color theme", () => {
     expect(html.dataset.theme).toBe("light");
   });
 
-  it("follows a valid theme saved by another window until stopped", () => {
+  it("follows the theme saved by another window until stopped, an unknown one as the system theme", () => {
     const onChange = vi.fn();
     const stop = followTheme(onChange);
     const changed = listeners.get("storage");
-    changed?.({ key: "calm.other", newValue: JSON.stringify("dark") });
-    changed?.({ key: "calm.theme", newValue: null });
-    changed?.({ key: "calm.theme", newValue: JSON.stringify("blue") });
+    storage.setItem("calm.theme", JSON.stringify("dark"));
+    changed?.({ key: "calm.other" });
     expect(onChange).not.toHaveBeenCalled();
-    changed?.({ key: "calm.theme", newValue: JSON.stringify("dark") });
-    expect(onChange).toHaveBeenCalledWith("dark");
+    changed?.({ key: "calm.theme" });
+    expect(onChange).toHaveBeenLastCalledWith("dark");
     expect(html.dataset.theme).toBe("dark");
+    storage.setItem("calm.theme", JSON.stringify("blue"));
+    changed?.({ key: "calm.theme" });
+    expect(onChange).toHaveBeenLastCalledWith("system");
+    expect(html.dataset).not.toHaveProperty("theme");
     stop();
     expect(listeners.has("storage")).toBe(false);
   });
 
   it("can follow without a callback", () => {
     followTheme();
-    listeners.get("storage")?.({ key: "calm.theme", newValue: JSON.stringify("light") });
+    storage.setItem("calm.theme", JSON.stringify("light"));
+    listeners.get("storage")?.({ key: "calm.theme" });
     expect(html.dataset.theme).toBe("light");
   });
 });

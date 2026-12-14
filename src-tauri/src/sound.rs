@@ -413,13 +413,17 @@ pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert:
     }
 }
 
-/// The sound was chosen in the settings: play it once, so the choice is heard. The sound chosen before stops
-pub fn preview(app: &AppHandle, settings: &Settings) {
+/// A sound was chosen in the settings: play it once, so the choice is heard. The sound chosen before stops.
+/// Of several choices in a row the last one is heard last
+pub fn preview(app: &AppHandle) {
+    static PREVIEWING: Mutex<()> = Mutex::new(());
+    let _previewing = PREVIEWING.lock().unwrap_or_else(|e| e.into_inner());
+    let settings = crate::config::load_settings(app);
     app.state::<Player>().stop();
     match settings.sound {
         Sound::Off => {}
         Sound::Windows => device::system(),
-        _ => play_own(app, settings),
+        _ => play_own(app, &settings),
     }
 }
 

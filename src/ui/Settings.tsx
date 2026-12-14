@@ -178,7 +178,7 @@ type Props = {
 };
 
 /** settings written through Rust, one change counter each */
-type SettingKey = "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
+type SettingKey = "glass" | "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
 
 /** second time zone, week numbers, holidays are stored in the calendar window: tell it about the change */
 const displayChanged = () => broadcast("display-changed");
@@ -545,7 +545,11 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   );
   useEffect(() => followTheme(setTheme), []);
   useEffect(() => followAppearance(setAppearance), []);
-  useEffect(() => initGlass(setGlassState), []);
+  useEffect(
+    () => initGlass((enabled) => untouched("glass") && setGlassState(enabled)),
+    // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
+    [],
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -566,11 +570,13 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const styleFonts = STYLE_FONTS[appearance.style];
 
   const toggleGlass = async (enabled: boolean) => {
+    const isLatest = changeStarted("glass");
     setGlassState(enabled);
     setError(null);
     try {
       await setGlass(enabled);
     } catch {
+      if (!isLatest()) return;
       setError(t.errors.glassFailed);
       setGlassState(!enabled);
     }

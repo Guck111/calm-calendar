@@ -27,6 +27,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **An event is no longer saved twice when you change the language or the time format**: if you picked another language, first day of the week or time format while an event was still being saved, it could appear in Google Calendar twice. The change now shows at once in every window without starting it over, so what is being saved is saved once, and an open form or a line you typed in the desktop widget stays as it was.
 - **A reminder that pops up while the screen is locked fits its window**: it no longer keeps an empty band at the bottom, and its buttons answer the first click once you are back.
 - **F10 no longer freezes the app**: after F10, or Alt pressed on its own, the windows stood still until the next key or click. Now nothing happens; Alt+Space, Alt+F4 and Shift+F10 work as before.
+- **A setting changed quickly keeps your last choice**: if you turned week numbers or the second time zone on and at once off, the calendar could leave them on. The same could happen to calendar subscriptions and the holiday country, and two quick changes of the style, the palette or a font could lose one of them. Now the last click always counts.
 
 ## 0.19.3 — 2026-12-14
 

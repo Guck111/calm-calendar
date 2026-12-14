@@ -49,6 +49,7 @@ vi.mock("./shared/lib/appearance", () => ({
   followAppearance: step("followAppearance"),
   syncTrayIcon: step("syncTrayIcon", Promise.resolve()),
 }));
+vi.mock("./model/ui-sound", () => ({ followUiSound: step("followUiSound") }));
 vi.mock("./shared/i18n", async (real) => ({
   ...(await real<object>()),
   followLang: step("followLang"),
@@ -114,6 +115,7 @@ describe("the page", () => {
       "answered",
       "applyAppearance(soft)",
       "followAppearance",
+      "followUiSound",
       "initGlass",
       "followLang",
       "followFormat",

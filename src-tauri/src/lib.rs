@@ -388,17 +388,15 @@ fn set_glass(app: AppHandle, enabled: bool) -> Result<()> {
 }
 
 #[tauri::command]
-async fn set_notifications(
-    app: AppHandle,
-    reminders: State<'_, reminders::Reminders>,
-    enabled: bool,
-) -> Result<()> {
+fn set_notifications(app: AppHandle, enabled: bool) -> Result<()> {
     save_settings(&app, |s| {
         s.notifications = enabled;
         Ok(())
     })?;
     if !enabled {
-        reminders.keep_alerts_only().await;
+        tauri::async_runtime::spawn(async move {
+            app.state::<reminders::Reminders>().keep_alerts_only(|| config::load_settings(&app).notifications).await;
+        });
     }
     Ok(())
 }
@@ -415,15 +413,15 @@ fn set_alerts(app: AppHandle, mode: config::AlertMode) -> Result<()> {
 
 /// The reminder sound chosen in the settings: saved and played once, so the choice is heard
 #[tauri::command]
-async fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
+fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
     if sound == sound::Sound::Custom && config::load_settings(&app).custom_sound.is_none() {
         return Err(error::Error::UnsupportedFile);
     }
-    let settings = save_settings(&app, |s| {
+    save_settings(&app, |s| {
         s.sound = sound;
         Ok(())
     })?;
-    sound::preview(&app, &settings);
+    tauri::async_runtime::spawn(async move { sound::preview(&app) });
     Ok(())
 }
 
@@ -439,20 +437,20 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
     let chosen = (|| {
         let dir = config::config_dir(&app)?;
         let name = sound::store_custom(&dir, &path)?;
-        let settings = config::update_settings(&app, |s| {
+        config::update_settings(&app, |s| {
             s.sound = sound::Sound::Custom;
             s.custom_sound = Some(name.clone());
             Ok(())
         })?;
         sound::keep_only_custom(&dir, &name);
-        Ok((name, settings))
+        Ok(name)
     })();
     match &chosen {
         Ok(_) => log::info!("{what}: chosen"),
         Err(e) => failed(&app, telemetry::Op::SoundChoose, &what, e),
     }
-    let (name, settings) = chosen?;
-    sound::preview(&app, &settings);
+    let name = chosen?;
+    sound::preview(&app);
     Ok(Some(name))
 }
 
@@ -526,7 +524,7 @@ async fn schedule_reminders(
     reminders: State<'_, reminders::Reminders>,
     items: Vec<reminders::Reminder>,
 ) -> Result<()> {
-    reminders.schedule(items, config::load_settings(&app).notifications).await;
+    reminders.schedule(items, || config::load_settings(&app).notifications).await;
     Ok(())
 }
 
