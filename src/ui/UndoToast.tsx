@@ -5,6 +5,7 @@ import { t } from "../shared/i18n";
 import { titleOf } from "../shared/lib/title";
 import { Close } from "./icons";
 import { isTyping } from "./isTyping";
+import { TitlePhrase } from "./TitlePhrase";
 import s from "./UndoToast.module.css";
 
 /** The "Moved: … · Undo" bar at the bottom of the window. Ctrl+Z undoes too; while the mouse or focus is on the bar,
@@ -59,7 +60,11 @@ export const UndoToast = () => {
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && leave("focus")}
         >
           <span className={s.text}>
-            {undo.kind === "moved" ? t.editor.undoMoved(titleOf(undo)) : t.editor.undoDeleted(titleOf(undo))}
+            <TitlePhrase
+              phrase={undo.kind === "moved" ? t.editor.undoMoved : t.editor.undoDeleted}
+              title={titleOf(undo)}
+              className={s.title}
+            />
           </span>
           <button type="button" className={s.undo} onClick={() => undoIt()} title="Ctrl+Z">
             {t.editor.undo}

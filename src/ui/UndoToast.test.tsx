@@ -37,10 +37,13 @@ afterEach(() => {
   setLang("ru");
 });
 
+const bar = () => document.querySelector("[class*=toast]") as HTMLElement;
+const said = () => bar().firstElementChild?.textContent;
+
 const show = (kind: "moved" | "deleted" = "deleted", title = "Dentist") => {
   render(<UndoToast />);
   act(() => shown({ id: 1, kind, title }));
-  return screen.getByText(/Dentist|Call/).parentElement as HTMLElement;
+  return bar();
 };
 
 const ctrlZ = (over: KeyboardEventInit = {}, target: Window | Element = window) =>
@@ -57,17 +60,17 @@ describe("undo bar", () => {
 
   it("names what was deleted or moved", () => {
     show("deleted");
-    expect(screen.getByText("Deleted: Dentist")).toBeTruthy();
+    expect(said()).toBe("Deleted: Dentist");
     act(() => shown({ id: 2, kind: "moved", title: "Call" }));
-    expect(screen.getByText("Moved: Call")).toBeTruthy();
+    expect(said()).toBe("Moved: Call");
   });
 
   it("names an event without a title by the placeholder", () => {
     show("deleted");
     act(() => shown({ id: 2, kind: "moved", title: "" }));
-    expect(screen.getByText("Moved: (no title)")).toBeTruthy();
+    expect(said()).toBe("Moved: (no title)");
     act(() => shown({ id: 3, kind: "deleted", title: "" }));
-    expect(screen.getByText("Deleted: (no title)")).toBeTruthy();
+    expect(said()).toBe("Deleted: (no title)");
   });
 
   it("Undo and the cross", () => {
@@ -138,8 +141,8 @@ describe("undo bar", () => {
     const bar = show();
     fireEvent.mouseEnter(bar);
     act(() => shown({ id: 2, kind: "moved", title: "Call" }));
-    const next = screen.getByText("Moved: Call").parentElement as HTMLElement;
-    fireEvent.mouseEnter(next);
+    expect(said()).toBe("Moved: Call");
+    fireEvent.mouseEnter(document.querySelector("[class*=toast]") as HTMLElement);
     expect(undo.calls).toEqual(["pause", "pause"]);
   });
 });

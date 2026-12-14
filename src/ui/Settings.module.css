@@ -597,11 +597,9 @@ select.select {
 }
 
 .feedName {
+  composes: title from "./Title.module.css";
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .feedForm {

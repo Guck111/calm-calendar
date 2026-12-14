@@ -1,5 +1,5 @@
 // Month and Schedule views, week numbers, holidays, search.
-import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, contrast, look, DICTS, NOW } from "./fixtures";
+import { test, expect, setup, openApp, openMonth, openSettings as openSection, eventBlock, dialog, contrast, look, DICTS, NOW } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
 import { STYLES } from "../../src/shared/lib/appearance";
@@ -263,6 +263,90 @@ for (const [lang, onToday] of [["en", "Dentist"], ["ar", "1:1 with Sam"]] as con
   });
 }
 
+/** the whole text stands inside its own box and inside the event */
+const wholeText = (text: Locator) =>
+  text.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const { left, right, bottom, width } = range.getBoundingClientRect();
+    return (
+      width > 0 &&
+      [el, el.closest("button")!]
+        .map((box) => box.getBoundingClientRect())
+        .every((box) => left >= box.left - 1 && right <= box.right + 1 && bottom <= box.bottom + 1)
+    );
+  });
+
+for (const style of ["calm", "classic"]) {
+  test.describe(`the time on a dragged event, ${style}`, () => {
+    test.use({ storage: look(style), viewport: { width: 1180, height: 780 } });
+
+    test("is the new one and whole, on a short event in a narrow column too", async ({ page }) => {
+      await openApp(page);
+      const tells = async (time: string) => {
+        const told = page.locator('main [class*="dragged"] [class*="eventTime"]');
+        await expect(told).toHaveText(time);
+        expect(await wholeText(told)).toBe(true);
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+      };
+      const hour = (await page.locator('main [class*="column"]').first().boundingBox())!.height / 24;
+      for (const view of ["w", "d"]) {
+        await page.keyboard.press(view);
+        await expect(page.locator('main [class*="column"]')).toHaveCount(view === "w" ? 7 : 1);
+        await carry(page, "Design sync", 0, hour);
+        await tells("12:00–13:00");
+        await carry(page, "Team standup", 0, hour);
+        await tells("10:30");
+        const edge = eventBlock(page, "Team standup").locator('[class*="resize"]');
+        await page.waitForTimeout(600);
+        await edge.hover();
+        const { x, y, height } = (await edge.boundingBox())!;
+        await page.mouse.down();
+        await page.mouse.move(x + 20, y + height / 2 - hour / 4, { steps: 4 });
+        await tells("09:30–09:45");
+      }
+    });
+  });
+}
+
+for (const style of ["calm", "classic"]) {
+  for (const timeFormat of ["12h", "24h"]) {
+    test.describe(`an event stretched in a narrow column, ${style}, ${timeFormat}`, () => {
+      test.use({ storage: { ...look(style), timeFormat }, viewport: { width: 1180, height: 780 } });
+
+      test("keeps its new end in sight, the only part that changes", async ({ page }) => {
+        await openApp(page);
+        const hour = (await page.locator('main [class*="column"]').first().boundingBox())!.height / 24;
+        // a short event in a whole column, and one that shares its column with another
+        for (const title of ["Team standup", "Dentist"]) {
+          const edge = eventBlock(page, title).locator('[class*="resize"]');
+          await edge.hover();
+          await page.waitForTimeout(600);
+          const { x, y, height } = (await edge.boundingBox())!;
+          await page.mouse.move(x + 20, y + height / 2);
+          await page.mouse.down();
+          await page.mouse.move(x + 20, y + height / 2 + hour / 4, { steps: 4 });
+          const told = page.locator('main [class*="dragged"] [class*="eventTime"]');
+          await expect(told).toHaveText(/:00( [ap]m)?$/);
+          const endInSight = await told.evaluate((el) => {
+            const text = el.lastChild!;
+            const end = document.createRange();
+            end.setStart(text, text.textContent!.indexOf("–") + 1);
+            end.setEnd(text, text.textContent!.length);
+            const { left, right } = end.getBoundingClientRect();
+            const tile = el.closest("button")!.getBoundingClientRect();
+            return left >= tile.left - 2 && right <= tile.right;
+          });
+          expect(endInSight, title).toBe(true);
+          await page.keyboard.press("Escape");
+          await page.mouse.up();
+        }
+      });
+    });
+  }
+}
+
 test.describe("with reduce motion in Windows", () => {
   test("an event stays still under the mouse and the press", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -430,6 +514,25 @@ for (const style of STYLES) {
       expect(tile.width).toBeGreaterThan(90);
       expect(text).toBeLessThanOrEqual(0);
     });
+
+    test("of a short event has its time after it whole or not at all", async ({ page }) => {
+      await openApp(page);
+      const seen = new Set<string>();
+      for (const width of [1000, 1100, 1180, 1280, 1366, 1440, 1600, 1920]) {
+        await page.setViewportSize({ width, height: 780 });
+        for (const title of ["Team standup", "1:1 with Sam"]) {
+          const time = eventBlock(page, title).locator('[class*="eventTime"]');
+          seen.add(await time.evaluate((el) => {
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            const [box, { top, bottom, left, right }] = [el.getBoundingClientRect(), text.getBoundingClientRect()];
+            if (bottom <= box.top + 1 || top >= box.bottom - 1) return "hidden";
+            return left >= box.left - 0.5 && right <= box.right + 0.5 && top >= box.top - 1 && bottom <= box.bottom + 1 ? "whole" : "cut";
+          }));
+        }
+      }
+      expect([...seen].sort()).toEqual(["hidden", "whole"]);
+    });
   });
 
   test.describe(`around the grid in a Windows contrast theme, ${style}`, () => {
@@ -466,6 +569,78 @@ test("the time on the now line keeps its glow past the edge of the hours column"
   const hours = page.locator('main [class*="nowBadge"]').locator("..");
   expect(await hours.evaluate((el) => getComputedStyle(el).overflowX)).toBe("visible");
 });
+
+for (const style of STYLES) {
+  test.describe(`the time on the now line, ${style}`, () => {
+    const storage = look(style);
+    test.use({ storage });
+
+    test("never lies on an hour label: the hour under it is left out, the others stay", async ({ page }) => {
+      const left: string[] = [];
+      for (const minute of [0, 8, 17, 24, 33, 44, 52]) {
+        await page.addInitScript(setup, { now: { ...NOW, minute }, storage });
+        await openApp(page);
+        const seen = await page.locator('main [class*="hours"]').evaluate((hours) => {
+          const badge = hours.querySelector('[class*="nowBadge"]')!.getBoundingClientRect();
+          const shown = [...hours.children].filter((el) => {
+            const { height } = el.getBoundingClientRect();
+            return !el.className.includes("nowBadge") && el.textContent && height > 8;
+          });
+          const covered = shown.filter((el) => {
+            const { top } = el.getBoundingClientRect();
+            return top < badge.bottom && top + parseFloat(getComputedStyle(el).lineHeight) > badge.top;
+          });
+          return { shown: shown.length, covered: covered.map((el) => el.textContent) };
+        });
+        expect(seen.covered, `at 9:${minute}`).toEqual([]);
+        expect(seen.shown).toBeGreaterThanOrEqual(22);
+        left.push(seen.shown === 22 ? "out" : "all");
+      }
+      expect(left[0] === "out" || left[2] === "out").toBe(true);
+      expect(left).toContain("all");
+    });
+  });
+}
+
+for (const style of ["calm", "classic"]) {
+  for (const [hour, minute] of [[0, 2], [23, 59]]) {
+    test.describe(`the time on the now line at ${hour}:${minute}, ${style}`, () => {
+      test.use({ now: { ...NOW, hour, minute }, storage: look(style) });
+
+      test("is whole at the edge of the day", async ({ page }) => {
+        await openApp(page);
+        const out = await page.locator('main [class*="nowBadge"]').evaluate((el) => {
+          const [time, day] = [el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()];
+          return { above: Math.max(0, day.top - time.top), below: Math.max(0, time.bottom - day.bottom) };
+        });
+        expect(out).toEqual({ above: expect.closeTo(0, 1), below: expect.closeTo(0, 1) });
+      });
+    });
+  }
+}
+
+for (const lang of ["en", "ar"] as const) {
+  test.describe(`the now line and the side panel pulled out over it, ${lang}`, () => {
+    test.use({ lang, viewport: { width: 900, height: 780 } });
+
+    test("the time and the light stay under the panel and its shade", async ({ page, t }) => {
+      await openApp(page);
+      const badge = page.locator('main [class*="nowBadge"]');
+      // neither the time nor the light takes the mouse, so that a point would not find them
+      await page.addStyleTag({ content: '[class*="nowBadge"], [class*="nowSegment"] { pointer-events: auto !important }' });
+      const onTop = (mark: Locator) =>
+        mark.evaluate((el) => {
+          const { left, top, width, height } = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        });
+      const light = page.locator('main [class*="nowSegment"]');
+      expect([await onTop(badge), await onTop(light)]).toEqual([true, true]);
+      await page.getByRole("button", { name: t.toolbar.sidebar }).click();
+      await expect(page.locator("aside")).toBeVisible();
+      expect([await onTop(badge), await onTop(light)]).toEqual([false, false]);
+    });
+  });
+}
 
 test.describe("the now line crosses events on other days", () => {
   test.use({ now: { ...NOW, hour: 14, minute: 30 } });

@@ -121,9 +121,8 @@
 }
 
 .ellipsis {
+  composes: title from "./Title.module.css";
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .title svg {
@@ -143,10 +142,8 @@
 }
 
 .location {
+  composes: title from "./Title.module.css";
   max-width: 260px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--text-3);
   font-size: 12px;
 }

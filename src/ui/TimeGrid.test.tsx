@@ -97,6 +97,15 @@ describe("week grid", () => {
     expect(hours[1]).not.toBe("");
   });
 
+  it("an hour label knows how far the now line is from it, only in a week with today", async () => {
+    const { container, scope } = await show();
+    const fromNow = () =>
+      [...container.querySelectorAll<HTMLElement>("[class*=_hour_]")].map((h) => h.style.getPropertyValue("--from-now"));
+    expect(fromNow()).toEqual(Array.from({ length: 24 }, (_, h) => String(12 * 60 - h * 60)));
+    await act(() => allSettled(dateSelected, { scope, params: new Date(2026, 10, 18) }));
+    expect(fromNow()).toEqual(Array(24).fill(""));
+  });
+
   it("the now line is in today's column at the current minute", async () => {
     const { container } = await show();
     const now = container.querySelectorAll<HTMLElement>("[class*=nowSegment]");
@@ -364,6 +373,36 @@ describe("dragging", () => {
     expect(block("Dentist").style.top).toBe(pct(16 * 60));
   });
 
+  it.each([
+    ["the system takes the pointer", "pointercancel"],
+    ["the window loses the focus", "blur"],
+  ])("%s: the event carried or stretched is back, the release and its click do nothing", async (_, lost) => {
+    const { scope, moves, container } = await show({ events: [event()] });
+    for (const at of [() => block("Dentist"), () => block("Dentist").querySelector("[class*=resize]") as HTMLElement]) {
+      fireEvent.pointerDown(at(), { button: 0, clientX: 400, clientY: 960 });
+      pointer("pointermove", 400, 1020);
+      expect(block("Dentist").className).toContain("dragged");
+      act(() => void window.dispatchEvent(new Event(lost)));
+      expect(block("Dentist").className).not.toContain("dragged");
+      pointer("pointermove", 400, 600);
+      pointer("pointerup", 400, 600);
+      expect(fireEvent.click(columns(container)[3], { clientX: 400, clientY: 600 })).toBe(false);
+      await act(() => new Promise((done) => setTimeout(done)));
+    }
+    expect(moves).not.toHaveBeenCalled();
+    expect(scope.getState($draft)).toBeNull();
+  });
+
+  it("a press that has not moved yet is over too when the window loses the focus", async () => {
+    const { scope, moves } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    act(() => void window.dispatchEvent(new Event("blur")));
+    pointer("pointermove", 400, 600);
+    pointer("pointerup", 400, 600);
+    expect(moves).not.toHaveBeenCalled();
+    expect(scope.getState($opened)).toBeNull();
+  });
+
   it("the click that ends a drag, a stretch or a cancelled drag creates nothing; the next one does", async () => {
     const { scope, container } = await show({ events: [event()] });
     const column = columns(container)[3];
@@ -401,13 +440,17 @@ describe("dragging", () => {
     expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
   });
 
-  it("Esc after a drag is over does not take the next click", async () => {
+  it.each([
+    ["Esc", () => new KeyboardEvent("keydown", { key: "Escape" })],
+    ["the focus going to another window", () => new Event("blur")],
+    ["a gesture taken by the system", () => new Event("pointercancel")],
+  ])("%s after a drag is over does not take the next click", async (_, late) => {
     const { scope, container } = await show({ events: [event()] });
     fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
     pointer("pointermove", 400, 1020);
     pointer("pointerup", 400, 1020);
     await act(() => new Promise((done) => setTimeout(done)));
-    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    act(() => void window.dispatchEvent(late()));
     pointer("pointerup", 400, 480);
     fireEvent.click(columns(container)[3], { clientX: 400, clientY: 480 });
     expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
@@ -789,6 +832,49 @@ describe("lift and spring", () => {
     expect(block("Dentist").dataset.motion).not.toBe("settling");
   });
 
+  const told = (title: string) => block(title).querySelector("[class*=eventTime]")?.textContent;
+  const range = (from: [number, number], to: [number, number], day = 11) =>
+    [from, to].map(([h, m]) => formatTime(new Date(2026, 10, day, h, m))).join("–");
+
+  it.each(["week", "day"] as const)("%s: a lifted event tells the time it will land at, and its own again after Esc", async (view) => {
+    await show({ view, events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    expect(told("Dentist")).toBe(range([16, 0], [16, 45]));
+    pointer("pointermove", 430, 1035);
+    expect(block("Dentist").dataset.motion).toBe("lifted");
+    expect(told("Dentist")).toBe(range([17, 15], [18, 0]));
+    expect(block("Dentist").className).not.toContain("stretched");
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    expect(told("Dentist")).toBe(range([16, 0], [16, 45]));
+  });
+
+  it("only the lifted event tells another time, and a short one its new start", async () => {
+    const at = (h: number, m: number) => new Date(2026, 10, 11, h, m);
+    const quick = event({ key: "k2", id: "e2", title: "Call", start: at(9, 0), end: at(9, 30) });
+    await show({ events: [event(), quick] });
+    fireEvent.pointerDown(block("Call"), { button: 0, clientX: 400, clientY: 545 });
+    pointer("pointermove", 400, 485);
+    expect(told("Call")).toBe(formatTime(at(8, 0)));
+    expect(told("Dentist")).toBe(range([16, 0], [16, 45]));
+  });
+
+  it.each(["week", "day"] as const)("%s: an event stretched by its edge tells its new end, a short one too", async (view) => {
+    const quick = event({ key: "k2", id: "e2", title: "Call", start: new Date(2026, 10, 11, 9, 0), end: new Date(2026, 10, 11, 9, 30) });
+    await show({ view, events: [event(), quick] });
+    const stretch = (title: string, from: number, to: number) => {
+      fireEvent.pointerDown(block(title).querySelector("[class*=resize]") as HTMLElement, { button: 0, clientX: 400, clientY: from });
+      pointer("pointermove", 400, to);
+    };
+    stretch("Dentist", 1005, 1035);
+    expect(told("Dentist")).toBe(range([16, 0], [17, 15]));
+    expect(block("Dentist").className).toContain("stretched");
+    expect(block("Call").className).not.toContain("stretched");
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    pointer("pointerup", 400, 1035);
+    stretch("Call", 570, 555);
+    expect(told("Call")).toBe(range([9, 0], [9, 15]));
+  });
+
   it("with reduce motion the event steps from slot to slot: no lift, no slot, no spring", async () => {
     reduceMotion();
     const lunch = event({ key: "k2", id: "e2", title: "Lunch", start: new Date(2026, 10, 11, 12, 0), end: new Date(2026, 10, 11, 13, 0) });
@@ -1058,7 +1144,7 @@ describe("tiles, the dimmed past and the lamp", () => {
     }
     const badge = container.querySelector<HTMLElement>("[class*=nowBadge]") as HTMLElement;
     expect(badge.textContent).toBe("12:00");
-    expect(badge.style.top).toBe(pct(12 * 60));
+    expect(badge.style.getPropertyValue("--now-top")).toBe(pct(12 * 60));
     expect(badge.parentElement?.className).toContain("hours");
     // the hours read out by a screen reader stay the hours
     expect(badge.getAttribute("aria-hidden")).toBe("true");

@@ -95,6 +95,15 @@ describe("quick add", () => {
     expect(text).toContain("Enter or click to add · Ctrl+Enter for details");
   });
 
+  it("the title, the calendar and the place stand on lines of their own, and only those that are there", () => {
+    const own = () => [...document.querySelectorAll("[class*=_title_], [class*=_name_]")].map((line) => line.textContent);
+    const { input } = show();
+    type(input, "standup tomorrow 9am #work @Office_Gdynia");
+    expect(own()).toEqual(["Standup", "Work", "Office Gdynia"]);
+    type(input, "standup tomorrow 9am");
+    expect(own()).toEqual(["Standup", "Personal"]);
+  });
+
   it("without a calendar in the line the first one is named", () => {
     const { input } = show();
     type(input, "tomorrow 7pm gym");

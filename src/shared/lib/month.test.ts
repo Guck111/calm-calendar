@@ -113,6 +113,23 @@ describe("bars of all-day events in a month row", () => {
     expect(room(10)).toEqual({ whole: 0, beforeMore: 0 });
   });
 
+  it("a day that overflows gives up all its empty lines, so a bar starts again higher", () => {
+    // Saturday has room for three lines: the empty one, the visit, and two more events would be four
+    const trip = days("trip", 12, 13);
+    const visit = days("visit", 13, 14);
+    const room = { whole: 3, beforeMore: 2 };
+    expect(lines([trip, visit], week, [0, 0, 0, 0, 0, 2, 0], room).slice(3, 6)).toEqual([
+      ["trip[-"],
+      ["trip-]", "visit[]"],
+      ["visit[]"],
+    ]);
+    // one event fewer fits together with the empty line, and the bar stays level
+    expect(lines([trip, visit], week, [0, 0, 0, 0, 0, 1, 0], room).slice(4, 6)).toEqual([
+      ["trip-]", "visit[-"],
+      ["_", "visit-]"],
+    ]);
+  });
+
   it("a day that overflows gives up the empty lines with no bar under them that shows", () => {
     // a, b and c end on Tuesday, d goes on under them to Wednesday, where a timed event makes the fifth line
     const four = ["a", "b", "c"].map((id) => days(id, 9, 10)).concat(days("d", 10, 11));
@@ -121,12 +138,9 @@ describe("bars of all-day events in a month row", () => {
     expect(row[2]).toEqual(["d[]"]);
   });
 
-  it("a day that overflows keeps the empty lines above a bar that shows level with its other days", () => {
+  it("a day that overflows even so shows its events in every line it has", () => {
     const bars = [days("a", 9, 9), days("b", 9, 9), days("long", 8, 9), days("e", 9, 10)];
-    expect(lines(bars, week, [0, 3, 0, 0, 0, 0, 0]).slice(0, 2)).toEqual([
-      ["long[]", "e[-", "a[]", "b[]"],
-      ["_", "e-]"],
-    ]);
+    expect(lines(bars, week, [0, 5, 0, 0, 0, 0, 0]).slice(0, 2)).toEqual([["long[]", "e[]", "a[]", "b[]"], ["e[]"]]);
   });
 
   it("a timed event of a day or longer is a bar over the days it touches; a shorter one is not", () => {

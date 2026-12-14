@@ -1,0 +1,14 @@
+/* a title or a name of the user's own. A Latin one in a right-to-left interface, or the other way round, reads from its
+   own beginning; a short one stays at the edge its neighbours start at */
+.own {
+  unicode-bidi: plaintext;
+  text-align: -webkit-match-parent;
+}
+
+/* on one line, cut at its own end */
+.title {
+  composes: own;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

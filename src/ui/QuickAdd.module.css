@@ -106,7 +106,12 @@
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
+.name {
+  composes: own from "./Title.module.css";
+}
+
 .title {
+  composes: name;
   font-weight: 600;
   color: var(--text);
   overflow-wrap: anywhere;

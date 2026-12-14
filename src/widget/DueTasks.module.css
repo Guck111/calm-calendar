@@ -36,14 +36,11 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: start;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
 }
 
 .title {
+  composes: title from "../ui/Title.module.css";
   flex: 1;
 }
 

@@ -115,8 +115,8 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
             >
               <span className={s.title}>{result.title || t.common.untitledShort}</span>
               <span>{quickWhen(result)}</span>
-              {calendarName && <span>{calendarName}</span>}
-              {result.location && <span>{result.location}</span>}
+              {calendarName && <span className={s.name}>{calendarName}</span>}
+              {result.location && <span className={s.name}>{result.location}</span>}
               <span className={s.keys}>{t.quick.keys}</span>
             </button>
           )}

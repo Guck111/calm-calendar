@@ -135,11 +135,8 @@ export const TimeGrid = () => {
 
   /** a moved event lifts and follows the mouse; reduce motion keeps it in its slot */
   const lifting = drag?.moved === true && drag.mode === "move" && !reducedMotion;
-  const landed = drag?.moved
-    ? events.map((e) =>
-        e.key === drag.event.key ? { ...e, ...shiftEvent(drag.event, drag.mode, drag.minutes, drag.days) } : e,
-      )
-    : events;
+  const landing = drag?.moved ? { key: drag.event.key, ...shiftEvent(drag.event, drag.mode, drag.minutes, drag.days) } : null;
+  const landed = landing ? events.map((e) => (e.key === landing.key ? { ...e, ...landing } : e)) : events;
   // a lifted event keeps its place and only its slot shows the new one; otherwise the event steps there itself
   const shown = lifting ? events : landed;
 
@@ -202,17 +199,21 @@ export const TimeGrid = () => {
       if (d.minutes === 0 && d.days === 0) return;
       move({ event: d.event, ...shiftEvent(d.event, d.mode, d.minutes, d.days) });
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+    const cancel = () => {
       setDrag(null);
       swallowClickOfRelease();
     };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && cancel();
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", cancel);
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
       window.removeEventListener("keydown", onKey);
     };
   }, [dragging, days.length, gutterWidth, move, openEvent, play]);
@@ -308,7 +309,9 @@ export const TimeGrid = () => {
                       <Bell size={11} />
                     </span>
                   )}
-                  <EventTitle event={e} />
+                  <span className={s.ellipsis}>
+                    <EventTitle event={e} />
+                  </span>
                 </button>
               ))}
               {taskRows[i].map((task) => (
@@ -332,12 +335,16 @@ export const TimeGrid = () => {
           )}
           <div className={s.hours}>
             {HOURS.map((h) => (
-              <span key={h} className={s.hour}>
+              <span
+                key={h}
+                className={s.hour}
+                style={showsToday ? ({ "--from-now": minutesOfDay(now) - h * HOUR_MINUTES } as CSSProperties) : undefined}
+              >
                 {h > 0 && formatHour(h)}
               </span>
             ))}
             {showsToday && (
-              <span className={s.nowBadge} style={{ top: nowTop }} aria-hidden>
+              <span className={s.nowBadge} style={{ "--now-top": nowTop } as CSSProperties} aria-hidden>
                 {formatClock(now).time}
               </span>
             )}
@@ -398,6 +405,9 @@ export const TimeGrid = () => {
                   const medium = !short && endMin - startMin < HOUR_MINUTES;
                   const canDrag = editable.has(event.calendarId);
                   const isDragged = drag?.moved && drag.event.key === event.key;
+                  const told = (isDragged && landing) || event;
+                  const stretched = isDragged && drag.mode === "resize";
+                  const startOnly = short && event.start >= day && !stretched;
                   const clash = conflicts.get(event.key);
                   const clashText = clash && t.accounts.conflict(clash.map(titleOf).join(", "));
                   const sides = {
@@ -435,6 +445,7 @@ export const TimeGrid = () => {
                         opened?.key === event.key && s.selected,
                         canDrag && s.draggable,
                         isDragged && s.dragged,
+                        stretched && s.stretched,
                         clash && s.conflict,
                         event.end <= now && s.past,
                       )}
@@ -470,9 +481,7 @@ export const TimeGrid = () => {
                         </span>
                       </span>
                       <span className={s.eventTime}>
-                        {short && event.start >= day
-                          ? formatTime(event.start)
-                          : `${formatTime(event.start)}–${formatTime(event.end)}`}
+                        {startOnly ? formatTime(told.start) : `${formatTime(told.start)}–${formatTime(told.end)}`}
                       </span>
                       {canDrag && (
                         <span

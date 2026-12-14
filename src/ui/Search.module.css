@@ -84,10 +84,8 @@
 }
 
 .title {
+  composes: title from "./Title.module.css";
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   border-inline-start: 2px solid var(--c);
   padding-inline-start: 8px;
 }

@@ -229,9 +229,7 @@
 }
 
 .label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  composes: title from "./Title.module.css";
 }
 
 .more {

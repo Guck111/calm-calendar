@@ -154,6 +154,8 @@
 }
 
 .allDayEvent {
+  display: flex;
+  align-items: center;
   flex: none;
   height: var(--allday-height);
   padding: 0 var(--allday-pad-inline);
@@ -170,16 +172,13 @@
     0 6px 16px -8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--allday-glow)), transparent);
   font-size: var(--allday-size);
   letter-spacing: var(--event-title-tracking);
-  text-align: start;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .allDayMark {
   display: inline-flex;
+  flex: none;
   margin-inline-end: 4px;
-  vertical-align: -1px;
 }
 
 .allDayEvent:hover {
@@ -198,6 +197,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: scroll;
+  /* the layers of the grid stay in it: the side panel pulled out over the calendar covers them all */
+  isolation: isolate;
 }
 
 /* clipped: a carried event, larger and tilted, never adds scroll past the days */
@@ -216,9 +217,15 @@
   grid-template-rows: repeat(24, 1fr);
 }
 
+/* a label the time on the now line would lie on has no height: --from-now is how many minutes the line
+   is below the hour, and the two need the label's line and that of the time with its padding between their middles.
+   Times 99, every pixel past that is more than the whole line: the label is there or not */
 .hour {
+  --to-time: calc(var(--from-now, 1440) * var(--hour) / 60 - var(--hour-label-shift) - 0.5lh);
   position: relative;
   top: var(--hour-label-shift);
+  max-height: clamp(0px, (max(var(--to-time), -1 * var(--to-time)) - 1lh - 2px) * 99, 1lh);
+  overflow: visible clip;
   padding-inline-end: var(--hour-label-gap);
   font-family: var(--font-time);
   font-size: 11px;
@@ -417,12 +424,12 @@
 
 /* the text has a box of its own: text-overflow does nothing in the flex box around it */
 .ellipsis {
+  composes: title from "./Title.module.css";
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-/* in a narrow tile the time gives way first, then the title */
+/* in a narrow tile the time gives way first, then the title; the time that does not fit
+   wraps under the empty start of its line, out of sight whole */
 .short .eventTitle {
   flex: none;
 }
@@ -430,8 +437,33 @@
 .short .eventTime {
   flex: 0 1 auto;
   min-width: 0;
+  height: 1lh;
+  display: flex;
+  flex-wrap: wrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.short .eventTime::before {
+  content: "";
+  height: 1lh;
+}
+
+/* a dragged one shows the time it will have, whatever the room: here the title gives way */
+.short.dragged .eventTitle {
+  flex: 0 9999 auto;
+}
+
+.short.dragged .eventTime {
+  flex-wrap: nowrap;
+}
+
+/* only the end changes while an event is stretched: with no room for the whole range its start is cut,
+   by the edge of the tile */
+.stretched .eventTime {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 100%;
+  overflow: visible;
 }
 
 .eventTitle svg {
@@ -557,10 +589,10 @@
   height: 60px;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--now-halo), var(--now-halo-mid) 55%, transparent);
-  animation: breathe 3.8s ease-in-out infinite;
 }
 
-/* over today's column: a glowing segment with a dot at its start, breathing slowly */
+/* over today's column: a glowing segment with a dot at its start. The light stands still: an endless animation, even of
+   opacity alone, costs the processor all day, also closed to the tray */
 .nowSegment {
   position: absolute;
   inset-inline: 0;
@@ -571,7 +603,6 @@
   box-shadow: var(--now-segment-shadow);
   z-index: 5;
   pointer-events: none;
-  animation: breathe 3.8s ease-in-out infinite;
 }
 
 .nowSegment::before {
@@ -586,9 +617,11 @@
   box-shadow: var(--now-dot-shadow);
 }
 
-/* the current time in the hours column, on the line */
+/* the current time in the hours column, on the line; at midnight it stays inside the day, half its height from the edge */
 .nowBadge {
+  --half: calc(0.5lh + 2px);
   position: absolute;
+  top: clamp(var(--half), var(--now-top), 100% - var(--half));
   inset-inline-end: 3px;
   translate: 0 -50%;
   padding: 2px 6px;
@@ -607,22 +640,7 @@
   pointer-events: none;
 }
 
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.78;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .nowSegment,
-  .nowHalo {
-    animation: none;
-  }
-
   .event,
   .event:active,
   .allDayEvent {
