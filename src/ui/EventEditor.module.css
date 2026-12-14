@@ -28,6 +28,7 @@
   font-weight: var(--text-weight);
   background: var(--card-bg);
   backdrop-filter: var(--card-blur);
+  border: var(--contrast-line);
   box-shadow: var(--card-shadow);
   animation: rise var(--card-rise);
 }
@@ -131,7 +132,7 @@
   height: var(--form-field-height);
   padding-block: 0;
   padding-inline: var(--form-field-pad);
-  border: 0;
+  border: var(--contrast-line);
   border-radius: var(--field-radius);
   background: var(--field-bg);
   box-shadow: var(--field-ring);
@@ -156,26 +157,19 @@
 
 @media (forced-colors: active) {
   .dialog::before {
-    forced-color-adjust: none;
     background: CanvasText;
   }
 
-  .times input,
-  .field input,
-  .field select,
-  .custom input:not([type="radio"]),
-  .custom select,
-  .field textarea {
-    border: 1px solid CanvasText;
+  .colors .color {
+    box-shadow: none;
   }
 
-  .times input:focus,
-  .field input:focus,
-  .field select:focus,
-  .custom input:not([type="radio"]):focus,
-  .custom select:focus,
-  .field textarea:focus {
-    outline: 2px solid Highlight;
+  .colors .calendarColor {
+    border: 5px solid var(--swatch);
+  }
+
+  .colors .color:focus-visible {
+    outline-color: Highlight;
   }
 
   .colorOn {
@@ -230,6 +224,7 @@
   height: var(--swatch-size);
   border-radius: var(--swatch-radius);
   background: var(--c);
+  forced-color-adjust: none;
   box-shadow: 0 0 var(--swatch-glow-blur) color-mix(in srgb, var(--c) calc(var(--glow) * var(--swatch-glow)), transparent);
 }
 
@@ -729,6 +724,7 @@
   border: 0;
   border-radius: 50%;
   background: var(--swatch);
+  forced-color-adjust: none;
   box-shadow: var(--dot-fill), inset 0 1px 0 rgb(255 255 255 / 0.35), 0 0 10px -3px var(--dot-glow);
   cursor: pointer;
   transition: box-shadow 0.2s;
@@ -775,7 +771,7 @@
 .rsvpOption {
   height: var(--seg-item-height);
   padding: var(--seg-item-pad);
-  border: 0;
+  border: var(--contrast-line);
   border-radius: var(--tab-item-radius);
   font: inherit;
   font-size: var(--button-size);

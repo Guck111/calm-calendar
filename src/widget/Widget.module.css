@@ -5,6 +5,7 @@
   isolation: isolate;
   width: 300px;
   padding: 14px 22px 18px;
+  border: var(--contrast-line);
   border-radius: 18px;
   background: var(--w-bg);
   color: var(--w-fg);
@@ -429,4 +430,19 @@ button.note:hover {
   border-radius: 8px;
   --w-bg: color-mix(in srgb, var(--surface) 55%, transparent);
   --w-ring: transparent;
+}
+
+/* a contrast theme drops fills, so today gets an outline; it keeps their transparency, so the card, with glass too, gets a plain one */
+@media (forced-colors: active) {
+  .card {
+    --w-bg: Canvas !important;
+  }
+
+  .today .num {
+    outline: 1px solid Highlight;
+  }
+
+  .dot {
+    background: CanvasText;
+  }
 }

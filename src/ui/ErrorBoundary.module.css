@@ -50,7 +50,7 @@
 .actions button {
   height: var(--button-height);
   padding-inline: 14px;
-  border: 0;
+  border: var(--contrast-line);
   border-radius: var(--control-radius);
   background: var(--glass-bg);
   color: var(--glass-fg);
@@ -78,10 +78,4 @@
 .actions .primary:hover {
   background: var(--accent-glass-bg-hover);
   box-shadow: var(--accent-glass-shadow-hover);
-}
-
-@media (forced-colors: active) {
-  .actions button {
-    border: 1px solid ButtonBorder;
-  }
 }

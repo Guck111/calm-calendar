@@ -643,11 +643,53 @@
 @media (forced-colors: active) {
   .event {
     --event-edge-width: 1px;
+    --event-marker: block;
+  }
+
+  .eventTitle::before {
+    forced-color-adjust: none;
+  }
+
+  .event,
+  .allDayEvent {
+    background: Canvas !important;
+  }
+
+  /* as in Month and Schedule: the quieter fill and the veil of the past are gone */
+  .past {
+    opacity: 0.55;
+  }
+
+  /* the hour lines are a gradient on the column itself */
+  .column::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(to bottom, color-mix(in srgb, CanvasText 35%, transparent) 0 1px, transparent 1px var(--hour));
+    pointer-events: none;
+  }
+
+  .allDayEvent::before {
+    content: "";
+    display: inline-block;
+    flex: none;
+    width: var(--event-marker-size);
+    height: var(--event-marker-size);
+    margin-inline-end: 4px;
+    border-radius: var(--event-marker-radius);
+    background: var(--c);
+    forced-color-adjust: none;
   }
 
   .allDayEvent,
   .travel {
     border: 1px solid;
+  }
+
+  .dropOver {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 
   .selected {

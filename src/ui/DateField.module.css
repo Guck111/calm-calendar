@@ -149,18 +149,11 @@
   background: transparent;
 }
 
-/* High contrast: the system's own colors mark the choice and today, as the browser's picker does */
+/* High contrast: the system's own colors mark today, as the browser's picker does */
 @media (forced-colors: active) {
   .example,
   .day[aria-disabled="true"] {
     color: GrayText;
-  }
-
-  .chosen,
-  .chosen:hover {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
   }
 
   .today:not(:focus-visible) {

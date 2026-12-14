@@ -50,12 +50,7 @@
 .key {
   composes: cap from "./QuickAdd.module.css";
   min-inline-size: 20px;
+  border: var(--contrast-line);
   box-shadow: var(--kbd-shadow);
   text-align: center;
-}
-
-@media (forced-colors: active) {
-  .key {
-    border: 1px solid CanvasText;
-  }
 }

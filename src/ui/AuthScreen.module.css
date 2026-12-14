@@ -53,7 +53,7 @@
 .field input,
 .field textarea {
   padding: 8px var(--form-field-pad);
-  border: 0;
+  border: var(--contrast-line);
   border-radius: min(var(--field-radius), 12px);
   background: var(--field-bg);
   box-shadow: var(--field-ring);
@@ -67,18 +67,6 @@
 .field textarea:focus {
   outline: none;
   box-shadow: var(--field-focus-ring);
-}
-
-@media (forced-colors: active) {
-  .field input,
-  .field textarea {
-    border: 1px solid CanvasText;
-  }
-
-  .field input:focus,
-  .field textarea:focus {
-    outline: 2px solid Highlight;
-  }
 }
 
 .actions {

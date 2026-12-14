@@ -82,6 +82,7 @@
   display: flex;
   gap: var(--seg-gap);
   padding: 3px;
+  border: var(--contrast-line);
   border-radius: var(--tab-radius);
   background: var(--seg-bg);
   box-shadow: var(--seg-ring);

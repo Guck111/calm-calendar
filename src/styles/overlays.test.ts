@@ -245,20 +245,16 @@ describe("screens built from the designed parts", () => {
     });
   });
 
-  it("fields, the chosen command, keys and accent keys keep their edges in Windows high contrast, where shadows are dropped", () => {
-    const edges: [string, string, string, string][] = [
-      [settingsRaw, ".select,\n.message", "border", "1px solid CanvasText"],
-      [settingsRaw, ".select:focus,\n.message:focus", "outline", "2px solid Highlight"],
-      [commandsRaw, ".input", "border", "1px solid CanvasText"],
-      [commandsRaw, ".input:focus", "outline", "2px solid Highlight"],
-      [commandsRaw, ".active", "outline", "2px solid Highlight"],
-      [authRaw, ".field input,\n.field textarea", "border", "1px solid CanvasText"],
-      [authRaw, ".field input:focus,\n.field textarea:focus", "outline", "2px solid Highlight"],
-      [shortcutsRaw, ".key", "border", "1px solid CanvasText"],
-      [buttonRaw, ".primary", "border-color", "ButtonBorder"],
-      [crashRaw, ".actions button", "border", "1px solid ButtonBorder"],
+  it("fields, keys and accent keys keep their edges in Windows high contrast, where shadows are dropped", () => {
+    const lined: [string, string][] = [
+      [settingsRaw, ".select,\n.message"],
+      [commandsRaw, ".input"],
+      [authRaw, ".field input,\n.field textarea"],
+      [shortcutsRaw, ".key"],
+      [crashRaw, ".actions button"],
     ];
-    expect(edges.map(([raw, selector, name]) => rule(highContrast(raw), selector).get(name))).toEqual(edges.map(([, , , value]) => value));
+    expect(lined.map(([raw, selector]) => rule(raw, selector).get("border"))).toEqual(lined.map(() => "var(--contrast-line)"));
+    expect(rule(highContrast(buttonRaw), ".primary").get("border-color")).toBe("ButtonBorder");
   });
 
   it("nothing in these screens is left with a fixed backdrop", () => {

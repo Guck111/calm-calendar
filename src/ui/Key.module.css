@@ -1,5 +1,5 @@
 .key {
-  border: 0;
+  border: var(--contrast-line);
   cursor: pointer;
   transition: transform 0.3s var(--spring), box-shadow 0.25s, background 0.25s, color 0.25s;
 }
@@ -34,13 +34,6 @@
 .accentGlass:hover:not(:disabled) {
   background: var(--accent-glass-bg-hover);
   box-shadow: var(--accent-glass-shadow-hover);
-}
-
-@media (forced-colors: active) {
-  .glass,
-  .accentGlass {
-    border: 1px solid ButtonBorder;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
