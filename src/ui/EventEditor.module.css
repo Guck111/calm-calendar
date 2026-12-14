@@ -577,6 +577,7 @@
 /* the same meeting is in another account too: show it once */
 .alsoIn {
   grid-column: 2;
+  overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--text-3);
 }

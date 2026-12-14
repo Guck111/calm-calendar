@@ -284,3 +284,25 @@ test("the travel time from another account stays on one line next to a long addr
     .evaluate((address) => (address.textContent = "maximiliane.mustermann-schmidt@very-long-company-name.example.com"));
   expect(await height()).toBe(oneLine);
 });
+
+for (const style of ["calm", "classic"]) {
+  test.describe(`the card in ${style}`, () => {
+    test.use({ storage: { appearance: { style, accent: "yellow", display: "auto", text: "auto" } } });
+
+    test.describe("of a meeting in two accounts", () => {
+      test.use({ lang: "ru" });
+
+      test("wraps a very long address", async ({ page, t }) => {
+        const address = `${"averylongmailboxname".repeat(6)}@example.com`;
+        await page.route("**/src/shared/api/mock.ts*", async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({ response, body: (await response.text()).replaceAll("work@example.com", address) });
+        });
+        await openApp(page);
+        await eventBlock(page, "Встреча выпускников").click();
+        await expect(dialog(page).getByText(t.accounts.alsoIn(address))).toBeVisible();
+        expect(await dialog(page).evaluate((card) => card.scrollWidth - card.clientWidth)).toBe(0);
+      });
+    });
+  });
+}
