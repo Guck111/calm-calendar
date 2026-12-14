@@ -77,7 +77,7 @@ const feedOf = (calendarId: string): Feed | undefined => {
 export const listFeedEvents = async (calendarId: string, range: DateRange): Promise<CalendarEvent[]> => {
   const feed = feedOf(calendarId);
   if (!feed) return [];
-  return expandIcs(await loadFeed(feed), range, calendarId, FEED_ACCOUNT, t.common.untitled);
+  return expandIcs(await loadFeed(feed), range, calendarId, FEED_ACCOUNT);
 };
 
 /** subscription search: in title, location and description, over the same period Google searches, the earliest

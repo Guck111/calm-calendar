@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useState,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -10,8 +11,10 @@ import {
   LANGS,
   TIME_FORMATS,
   WEEK_STARTS,
+  lang,
   langName,
   locale,
+  localeVersion,
   readLangSetting,
   readTimeFormatSetting,
   readWeekStartSetting,
@@ -80,6 +83,7 @@ import { openExternal } from "../shared/api/open";
 import { Bell, Bolt, CalendarDays, Close, Contrast, Help } from "./icons";
 import { FeedbackForm } from "./FeedbackForm";
 import { useDraggable } from "./useDraggable";
+import { useStateFor } from "./useStateFor";
 import s from "./Settings.module.css";
 
 const THEMES: Theme[] = ["system", "light", "dark"];
@@ -113,15 +117,6 @@ const sectionName = (id: SectionId): string =>
     quick: t.settings.groupQuick,
     help: t.settings.groupHelp,
   })[id];
-
-/** A new language reloads the window: the open section comes back once after the reload */
-const SECTION_AFTER_RELOAD = "settings-section-after-reload";
-
-const takeSectionAfterReload = (): SectionId => {
-  const saved = sessionStorage.getItem(SECTION_AFTER_RELOAD);
-  sessionStorage.removeItem(SECTION_AFTER_RELOAD);
-  return SECTIONS.find((id) => id === saved) ?? "look";
-};
 
 /** Options of one section. A closed one stays mounted, so what was typed in it is kept */
 const Pane = ({ id, current, children }: { id: SectionId; current: SectionId; children: ReactNode }) => (
@@ -193,7 +188,7 @@ const FeedsSection = () => {
   const [feeds, addFeed, removeFeed] = useUnit([$feeds, feedAdded, feedRemoved]);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useStateFor<string>(() => lang);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -271,13 +266,17 @@ const DAY_OF: Record<Exclude<WeekStartSetting, "system">, number> = { sunday: 0,
 /** 13:00, the hour that tells the formats apart */
 const ONE_PM = new Date(2000, 0, 1, 13, 0);
 
-/** First day of the week and 12 or 24 hours: the region's by default. Like the language, a change reloads the windows */
-const FormatSection = ({ section }: { section: SectionId }) => {
-  const [weekStart] = useState(readWeekStartSetting);
-  const [timeFormat] = useState(readTimeFormatSetting);
-  const reloadWith = (setting: Parameters<typeof saveFormatSetting>[0]) => {
-    sessionStorage.setItem(SECTION_AFTER_RELOAD, section);
-    saveFormatSetting(setting);
+/** First day of the week and 12 or 24 hours: the region's by default */
+const FormatSection = () => {
+  const [weekStart, setWeekStart] = useState(readWeekStartSetting);
+  const [timeFormat, setTimeFormat] = useState(readTimeFormatSetting);
+  const pickWeekStart = (setting: WeekStartSetting) => {
+    setWeekStart(setting);
+    saveFormatSetting({ weekStart: setting });
+  };
+  const pickTimeFormat = (setting: TimeFormatSetting) => {
+    setTimeFormat(setting);
+    saveFormatSetting({ timeFormat: setting });
   };
   const regionDay = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(weekday(regionWeekStart()));
   const timeLabel: Record<TimeFormatSetting, string> = {
@@ -293,7 +292,7 @@ const FormatSection = ({ section }: { section: SectionId }) => {
           className={s.select}
           aria-label={t.settings.firstDay}
           value={weekStart}
-          onChange={(e) => reloadWith({ weekStart: e.target.value as WeekStartSetting })}
+          onChange={(e) => pickWeekStart(e.target.value as WeekStartSetting)}
         >
           {WEEK_STARTS.map((id) => (
             <option key={id} value={id}>
@@ -309,7 +308,7 @@ const FormatSection = ({ section }: { section: SectionId }) => {
           className={s.select}
           aria-label={t.settings.timeFormat}
           value={timeFormat}
-          onChange={(e) => reloadWith({ timeFormat: e.target.value as TimeFormatSetting })}
+          onChange={(e) => pickTimeFormat(e.target.value as TimeFormatSetting)}
         >
           {TIME_FORMATS.map((id) => (
             <option key={id} value={id}>
@@ -327,7 +326,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const drag = useDraggable<HTMLDivElement>();
   const [theme, setTheme] = useState(readTheme);
   const [appearance, setAppearance] = useState(readAppearance);
-  const [language] = useState(readLangSetting);
+  const [language, setLanguage] = useState(readLangSetting);
   const [glass, setGlassState] = useState(false);
   const [notify, setNotify] = useState(false);
   const [privateNotify, setPrivateNotify] = useState(false);
@@ -336,11 +335,11 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [customSound, setCustomSound] = useState<string | null>(null);
   const [usageStats, setUsageStatsState] = useState(false);
   const [hotkey, setHotkeyState] = useState<string>(DEFAULT_QUICK_HOTKEY);
-  const [hotkeyError, setHotkeyError] = useState<string | null>(null);
+  const [hotkeyError, setHotkeyError] = useStateFor<string>(() => lang);
   // widget, always on top and autostart — the same as in the tray menu; the checkboxes there follow
   const [desktop, setDesktop] = useState<DesktopState>({ widget: false, on_top: false, autostart: false });
-  const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState<SectionId>(takeSectionAfterReload);
+  const [error, setError] = useStateFor<string>(() => lang);
+  const [section, setSection] = useState<SectionId>("look");
   const openSection = (id: SectionId) => {
     setSection(id);
     setError(null);
@@ -376,7 +375,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     displayChanged();
   };
   // countries in the app language's alphabetical order
-  const [regions] = useState(sortedRegions);
+  const regions = useMemo(sortedRegions, [localeVersion]);
 
   // the late failure of an earlier change must not roll back a newer one, the first read — overwrite a change
   const [changes] = useState(() => createChangeTracker<SettingKey>());
@@ -751,9 +750,10 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               aria-label={t.settings.language}
               value={language}
               onChange={(e) => {
+                const setting = e.target.value as LangSetting;
                 track("settings_changed", { key: "language" });
-                sessionStorage.setItem(SECTION_AFTER_RELOAD, section);
-                saveLangSetting(e.target.value as LangSetting);
+                setLanguage(setting);
+                saveLangSetting(setting);
               }}
             >
               <option value="system">{t.settings.systemLanguage}</option>
@@ -765,7 +765,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
             </select>
           </section>
 
-          <FormatSection section={section} />
+          <FormatSection />
 
           <section className={s.section}>
             <label className={s.toggle}>

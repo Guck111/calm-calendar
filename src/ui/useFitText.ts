@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { localeVersion } from "../shared/i18n";
 
 const MIN_SIZE = 12;
 
@@ -29,7 +30,7 @@ export const useFitText = <T extends HTMLElement>(text: string) => {
       changed.disconnect();
       document.fonts.removeEventListener("loadingdone", fit);
     };
-  }, [text]);
+  }, [text, localeVersion]);
 
   return ref;
 };

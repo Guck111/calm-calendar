@@ -24,6 +24,7 @@ import {
 import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/date";
 import { isOverdue, nesting, orderTasks } from "../shared/lib/tasks";
 import { cx } from "./Button";
@@ -45,8 +46,6 @@ export const dueText = (due: string, today: Date): string => {
   if (isSameDay(day, addDays(today, 1))) return t.common.tomorrow;
   return formatShortDate(day, today);
 };
-
-const titleOf = (task: Task) => task.title || t.common.untitled;
 
 /** A task open for editing, in the place of its line. Enter, "Save" and leaving the editor save;
  *  Esc leaves the task as it was */

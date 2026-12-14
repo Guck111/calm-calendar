@@ -3,9 +3,10 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setFormat, setLang } from "../shared/i18n";
+import { saveFormatSetting, setFormat, setLang } from "../shared/i18n";
 import { TimeField } from "./TimeField";
 import s from "./TimeField.module.css";
+import { renderRedrawn } from "./redraw.test-utils";
 import { inFieldPopup } from "./useFieldPopup";
 
 const plain = (s: string) => s.replace(/\s/g, " ");
@@ -28,7 +29,7 @@ const Form = ({ start, step, onChange }: { start: string; step?: number; onChang
 
 const show = (start = "09:00", step?: number) => {
   const changes = vi.fn();
-  render(<Form start={start} step={step} onChange={changes} />);
+  renderRedrawn(() => <Form start={start} step={step} onChange={changes} />);
   const field = screen.getByRole("textbox", { name: "Start time" }) as HTMLInputElement;
   return { field, changes };
 };
@@ -471,5 +472,26 @@ describe("the keys and the focus in the list of the time field", () => {
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
     }
+  });
+});
+
+describe("another time format chosen while a time is typed", () => {
+  it("the time is written in it", () => {
+    const { changes, field } = show("09:00");
+    type(field, "9:05 PM");
+    saveFormatSetting({ timeFormat: "24h" });
+    expect(field.value).toBe("21:05");
+    expect(changes.mock.calls).toEqual([["21:05"]]);
+  });
+
+  it("a text that is not a time gives way to the time of the form", () => {
+    const { changes, field } = show("09:00");
+    type(field, "24:30");
+    expect(field.validationMessage).not.toBe("");
+    saveFormatSetting({ timeFormat: "24h" });
+    expect(field.value).toBe("09:00");
+    expect(field.validationMessage).toBe("");
+    expect(changes).not.toHaveBeenCalled();
+    localStorage.clear();
   });
 });

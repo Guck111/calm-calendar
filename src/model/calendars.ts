@@ -6,6 +6,7 @@ import { holidayCalendar } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { $feeds, $holidayRegion } from "./display";
+import { $lang } from "./locale";
 
 
 export const calendarToggled = createEvent<string>();
@@ -44,7 +45,9 @@ const $googleCalendars = createStore<Calendar[]>([])
   .on(calendarsLoaded, (_, r) => r.calendars)
   .reset(signOutFx.finally);
 
-const $holidayCalendar = combine($holidayRegion, $activeAccounts, $googleCalendars, holidayCalendar);
+const $holidayCalendar = combine($holidayRegion, $activeAccounts, $googleCalendars, $lang, (region, accounts, google) =>
+  holidayCalendar(region, accounts, google),
+);
 
 export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, composeCalendars);
 

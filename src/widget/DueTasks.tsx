@@ -2,6 +2,7 @@ import { useUnit } from "effector-react";
 import { broadcast, openMain } from "../shared/api/bus";
 import type { Task } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { formatShortDate, fromDateKey } from "../shared/lib/date";
 import { isOverdue } from "../shared/lib/tasks";
 import { TaskCheck } from "../ui/TaskCheck";
@@ -49,7 +50,7 @@ export const DueTasks = ({ tasks, today, max = tasks.length, onOpen }: Props) =>
           <TaskCheck task={task} onToggle={() => complete(task.key)} />
           {isOverdue(task, today) && <span className={s.late}>{formatShortDate(fromDateKey(task.due!), today)}</span>}
           <button type="button" className={s.title} onClick={() => open(task.key)}>
-            {task.title || t.common.untitled}
+            {titleOf(task)}
           </button>
         </li>
       ))}

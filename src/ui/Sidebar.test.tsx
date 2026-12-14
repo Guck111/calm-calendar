@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, createWatch, type Scope } from "effector";
+import { Provider } from "effector-react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -27,7 +28,7 @@ import { $lastSynced } from "../model/sync";
 import { soundPlayed } from "../model/ui-sound";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Account, Calendar } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
+import { onLocaleChange, saveLangSetting, setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, MINE, WORK, appScope, calendar, renderIn } from "./app-scope.test-utils";
 import { GiveAccess } from "./GiveAccess";
@@ -79,7 +80,7 @@ const show = async ({ accounts, calendars, values = [], handlers = [], narrow = 
   await allSettled(dateSelected, { scope, params: new Date(2026, 10, 11) });
   if (narrow) await allSettled(narrowChanged, { scope, params: true });
   const rendered = renderIn(scope, ui);
-  return { scope, container: rendered.container };
+  return { scope, container: rendered.container, rerender: rendered.rerender };
 };
 
 const watch = (scope: Scope, unit: Parameters<typeof createWatch>[0]["unit"]) => {
@@ -375,6 +376,19 @@ describe("adding an account", () => {
     copied = "broken";
     await copy();
     expect(announced()).toBe("Could not copy the link");
+  });
+
+  it("how the copying went is said in the language of the moment", async () => {
+    const { scope, rerender } = await show({ handlers: [[signInFx, () => new Promise<string>(() => {})], [copySignInLinkFx, async () => true]] });
+    const stop = onLocaleChange(() => act(() => rerender(<Provider value={scope}><Sidebar /></Provider>)));
+    fireEvent.click(screen.getByRole("button", { name: /Add account/ }));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Copy the sign-in link" })));
+    expect(screen.getByText("Link copied")).toBeTruthy();
+    saveLangSetting("de");
+    expect(screen.queryByText("Link copied")).toBeNull();
+    expect(screen.getByText("Link kopiert")).toBeTruthy();
+    stop();
+    localStorage.clear();
   });
 
   it("a second click with the same outcome is announced again: the live line gets new text, not the same text kept", async () => {

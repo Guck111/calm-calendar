@@ -2,12 +2,14 @@
 // The widget model end to end on mocked Google requests: sign-in status → calendars → nearest events and month dots
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { localeChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
 import { VISIBILITY_KEY, listAllCalendars, listEvents } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, monthGrid, startOfDay, startOfMonth } from "../shared/lib/date";
 import { FEEDS_KEY } from "../shared/lib/feeds";
+import { setFormat, setLang } from "../shared/i18n";
 import { HOLIDAYS_KEY } from "../shared/lib/holidays";
 import {
   $accounts,
@@ -450,6 +452,42 @@ describe("paging months in the widget", () => {
     expect(scope.getState($monthEvents)).toEqual([]);
     await allSettled(fetchMonthFx, { scope, params: { calendars: [], month } });
     expect(titles(scope.getState($monthEvents))).toEqual(["stale"]);
+  });
+});
+
+describe("a setting changed while the widget is open", () => {
+  afterEach(() => {
+    setLang("ru");
+    setFormat({ weekStart: "system", timeFormat: "system" });
+  });
+
+  it("another first day of the week reads the dots of the days the grid now shows; another time format reads nothing", async () => {
+    const scope = await started();
+    events.mockClear();
+    setFormat({ timeFormat: "12h" });
+    await allSettled(localeChanged, { scope });
+    expect(events).not.toHaveBeenCalled();
+    setFormat({ weekStart: "saturday" });
+    await allSettled(localeChanged, { scope });
+    const grid = monthGrid(scope.getState($month));
+    expect(grid[0].getDay()).toBe(6);
+    expect(events.mock.calls).toEqual([[calendar("primary").id, { start: grid[0], end: addDays(grid[41], 1) }]]);
+  });
+
+  it("another language reads the calendars again: the holidays have their own in each language", async () => {
+    localStorage.setItem(HOLIDAYS_KEY, JSON.stringify("PL"));
+    const scope = await started();
+    expect(scope.getState($calendars)[1].googleId).toMatch(/^ru\.polish/);
+    setLang("en");
+    await allSettled(localeChanged, { scope });
+    expect(scope.getState($calendars)[1].googleId).toMatch(/^en\.polish/);
+
+    authStatus.mockResolvedValue(status([]));
+    const signedOut = await started();
+    allCalendars.mockClear();
+    setLang("de");
+    await allSettled(localeChanged, { scope: signedOut });
+    expect(allCalendars).not.toHaveBeenCalled();
   });
 });
 

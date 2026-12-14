@@ -1,5 +1,6 @@
 // Keeps the event card next to the block of its event while the card, the window or the block change size.
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { localeVersion } from "../shared/i18n";
 import { placeBeside, placeUnder, type Place, type UnderPlace } from "../shared/lib/beside";
 
 const onScreen = (el: HTMLElement) => {
@@ -46,7 +47,7 @@ export const useBeside = (eventKey: string | null) => {
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [block]);
+  }, [block, localeVersion]);
 
   return { card, place: block ? place : null };
 };
@@ -79,7 +80,7 @@ export const useUnder = (button: RefObject<HTMLElement | null>) => {
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [button]);
+  }, [button, localeVersion]);
 
   return { popup, place };
 };

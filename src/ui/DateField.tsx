@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { t } from "../shared/i18n";
+import { locale, t } from "../shared/i18n";
 import {
   addDays,
   addMonths,
@@ -21,6 +21,7 @@ import { displayDate, parseDate } from "../shared/lib/date-input";
 import { Button, cx } from "./Button";
 import { CalendarDays, ChevronLeft, ChevronRight } from "./icons";
 import { FIELD_POPUP, popupHost, useFieldPopup } from "./useFieldPopup";
+import { useStateFor } from "./useStateFor";
 import f from "./FieldPopup.module.css";
 import s from "./DateField.module.css";
 
@@ -48,7 +49,8 @@ const weeksOf = (month: Date): Date[][] => {
  *  time field: each text that reads as a date goes to the form; any other text stays in the field, the form
  *  keeps the date from before the typing and cannot be saved */
 export const DateField = ({ value, onChange, min, onRevert, optional, className, onBlur, onKeyDown, disabled, ...rest }: Props) => {
-  const [typed, setTyped] = useState<string | null>(null);
+  // under another language the typed day and month could be read the other way round
+  const [typed, setTyped] = useStateFor<string>(() => locale);
   const [openedWith, setOpenedWith] = useState<string | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const input = useRef<HTMLInputElement>(null);

@@ -1,5 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { useEffect, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import { $conflicts } from "../model/events";
@@ -190,7 +191,7 @@ const ConflictNote = ({ event }: { event: CalendarEvent }) => {
   const conflicts = useUnit($conflicts).get(event.key);
   if (!conflicts?.length) return null;
   const list = conflicts
-    .map((c) => `${c.title} ${formatTime(c.start)}–${formatTime(c.end)} (${c.account})`)
+    .map((c) => `${titleOf(c)} ${formatTime(c.start)}–${formatTime(c.end)} (${c.account})`)
     .join(", ");
   return (
     <p className={s.conflict}>
@@ -286,7 +287,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
   return (
     <>
       <div className={s.head}>
-        <h2 className={s.viewTitle}>{event.title}</h2>
+        <h2 className={s.viewTitle}>{titleOf(event)}</h2>
         <Button variant="ghost" icon onClick={() => close()} aria-label={t.common.close}>
           <Close />
         </Button>

@@ -112,7 +112,7 @@ describe("calendar DST regressions", () => {
       "BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:midnight", "DTSTART:20261104T000000",
       "SUMMARY:Midnight", "END:VEVENT", "END:VCALENDAR",
     ].join("\r\n"));
-    const read = (start: Date, end: Date) => expandIcs(cal, { start, end }, "feed", "", "Untitled");
+    const read = (start: Date, end: Date) => expandIcs(cal, { start, end }, "feed", "");
     const events = read(day, addDays(day, 1));
 
     expect.soft(read(previous, day)).toEqual([]);

@@ -1,5 +1,6 @@
 import type { Task } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { cx } from "./Button";
 import { Check } from "./icons";
 import s from "./TaskCheck.module.css";
@@ -10,7 +11,7 @@ export const TaskCheck = ({ task, onToggle, disabled }: { task: Task; onToggle: 
     type="button"
     role="checkbox"
     aria-checked={task.completed}
-    aria-label={(task.completed ? t.tasks.undone : t.tasks.done)(task.title || t.common.untitled)}
+    aria-label={(task.completed ? t.tasks.undone : t.tasks.done)(titleOf(task))}
     className={cx(s.check, task.completed && s.checked)}
     onClick={onToggle}
     disabled={disabled}

@@ -3,7 +3,9 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { saveFormatSetting, saveLangSetting, setFormat, setLang } from "../shared/i18n";
 import { placeBeside, placeUnder } from "../shared/lib/beside";
+import { renderRedrawn } from "./redraw.test-utils";
 import { useBeside, useUnder } from "./useBeside";
 
 const CARD = { width: 320, height: 240 };
@@ -69,7 +71,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.body.innerHTML = "";
-  document.documentElement.dir = "ltr";
+  localStorage.clear();
+  setLang("ru");
+  setFormat({ weekStart: "system" });
 });
 
 describe("the card beside its event", () => {
@@ -139,6 +143,14 @@ describe("the card beside its event", () => {
     el.remove();
     act(() => observer.update());
     expect(placed()).toBe("none");
+  });
+
+  it("follows the block moved by another first day of the week", () => {
+    const el = block("a", { x: 200, y: 300 });
+    renderRedrawn(() => <Card eventKey="a" />);
+    setRect(el, { x: 350, y: 300 });
+    saveFormatSetting({ weekStart: "saturday" });
+    expect(placed()).toBe(beside({ x: 350, y: 300 }));
   });
 
   it("moves to the block of another event, and stops following the old one", () => {
@@ -236,6 +248,13 @@ describe("the popup under its toolbar button", () => {
     button({ x: 500, y: 16, width: 0, height: 34 });
     act(() => observer.update());
     expect(placed()).toBe("none");
+  });
+
+  it("follows the button moved by the longer words of another language", () => {
+    renderRedrawn(() => <Popup />);
+    button({ x: 700, y: 16, width: 34, height: 34 });
+    saveLangSetting("de");
+    expect(placed()).toBe(under({ x: 700, y: 16, width: 34, height: 34 }));
   });
 
   it("moves under another button when it is given one", () => {

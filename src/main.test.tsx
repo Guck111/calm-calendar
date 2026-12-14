@@ -59,7 +59,8 @@ vi.mock("./shared/i18n", async (real) => ({
 beforeEach(() => {
   document.body.innerHTML = '<div id="root"></div>';
   mocks.setup.length = 0;
-  mocks.render.mockClear();
+  // the pages of the tests before still draw themselves when the language changes
+  mocks.render = vi.fn();
   mocks.createRoot.mockClear().mockImplementation(() => ({ render: mocks.render }));
 });
 afterEach(() => {
@@ -126,6 +127,20 @@ describe("the page", () => {
     expect(mocks.setup).not.toContain("syncTrayIcon(soft)");
     expect(mocks.setup).toContain("followLang");
     expect(mocks.setup).toContain("followFormat");
+  });
+
+  it("draws the same window again in place when the language or a format changes", async () => {
+    const { Root } = await open("?window=widget");
+    const i18n = await import("./shared/i18n");
+    i18n.saveFormatSetting({ timeFormat: i18n.uses12h() ? "24h" : "12h" });
+    expect(mocks.createRoot).toHaveBeenCalledOnce();
+    expect(mocks.render).toHaveBeenCalledTimes(2);
+    const drawn = mocks.render.mock.calls.map(([strict]) => strict.props.children as ReactElement<{ children: ReactElement }>);
+    expect(drawn[1].props.children.type).toBe(Root);
+    expect(drawn[1]).not.toBe(drawn[0]);
+    expect(drawn[1].props.children).not.toBe(drawn[0].props.children);
+    expect(drawn.map((b) => [b.key, b.props.children.key])).toEqual([[null, null], [null, null]]);
+    localStorage.clear();
   });
 
   it("breaks on purpose at ?crash=1 in development, so autotests can see the error screen", async () => {

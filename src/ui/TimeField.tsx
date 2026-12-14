@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { t } from "../shared/i18n";
+import { locale, t, uses12h } from "../shared/i18n";
 import {
   displayTime,
   keyOfMinutes,
@@ -15,6 +15,7 @@ import { cx } from "./Button";
 import { Clock } from "./icons";
 import { FIELD_POPUP, popupHost, useFieldPopup } from "./useFieldPopup";
 import s from "./TimeField.module.css";
+import { useStateFor } from "./useStateFor";
 import f from "./FieldPopup.module.css";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "step"> & {
@@ -33,7 +34,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
  *  the form, as the browser's field does while its parts are typed. Any other text stays in the field, the form
  *  keeps the time from before the typing and cannot be saved */
 export const TimeField = ({ value, onChange, step = 1, onInvalidChange, className, onBlur, onKeyDown, disabled, ...rest }: Props) => {
-  const [typed, setTyped] = useState<string | null>(null);
+  const [typed, setTyped] = useStateFor<string>(() => `${locale} ${uses12h()}`);
   /** the time from before the typing */
   const before = useRef(value);
   /** the last time given to the form: the props may not have caught up yet when the focus comes back from the list */

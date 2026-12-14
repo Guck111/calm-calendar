@@ -52,8 +52,6 @@ const $pending = createStore<Pending | null>(null);
 /** "Undo" bar: id changes with each new timer */
 export const $undo = $pending.map((p) => (p ? { id: p.token, kind: p.kind, title: p.title } : null));
 
-const titleOf = (e: CalendarEvent) => e.title || t.common.untitled;
-
 /** deletion of one event in one calendar: key for the log, retry and hidden-on-screen */
 const keyOf = (c: Change) => deleteKey(c.draft.originalCalendarId ?? c.draft.calendarId, c.draft.id ?? "");
 
@@ -84,7 +82,7 @@ const deleteStarted = sample({
       next: {
         kind: "deleted",
         token: token + 1,
-        title: titleOf(request.event),
+        title: request.event.title,
         change: { draft: request.draft, scope: request.scope },
         hidden,
         removed: events.filter((e) => hides(hidden, e)),
@@ -106,7 +104,7 @@ const moveStarted = sample({
   filter: ({ pending }) => pending?.kind !== "deleted",
   fn: ({ token }, { params }): { prev: Pending | null; next: Pending } => ({
     prev: null,
-    next: { kind: "moved", token: token + 1, title: titleOf(params.event), event: params.event },
+    next: { kind: "moved", token: token + 1, title: params.event.title, event: params.event },
   }),
 });
 

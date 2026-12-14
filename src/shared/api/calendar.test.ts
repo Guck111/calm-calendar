@@ -48,12 +48,11 @@ describe("Google events", () => {
     expect(e?.meeting).toEqual({ url: "https://", provider: "Google Meet" });
   });
 
-  it("cancelled and empty events are dropped, an untitled one gets a placeholder", () => {
+  it("cancelled and empty events are dropped, an untitled one has an empty title", () => {
     expect(toCalendarEvent("c", { id: "1", status: "cancelled", start: { date: "2026-11-07" } })).toBeNull();
     expect(toCalendarEvent("c", { id: "2" })).toBeNull();
-    expect(toCalendarEvent("c", { id: "3", start: { dateTime: "2026-11-04T09:00:00Z" } })?.title).toBe(
-      "(без названия)",
-    );
+    expect(toCalendarEvent("c", { id: "3", start: { dateTime: "2026-11-04T09:00:00Z" } })?.title).toBe("");
+    expect(toCalendarEvent("c", { id: "4", summary: "  ", start: { dateTime: "2026-11-04T09:00:00Z" } })?.title).toBe("");
   });
 
   it("a timed draft becomes dateTime and clears date", () => {

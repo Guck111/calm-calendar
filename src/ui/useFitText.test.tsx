@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { saveLangSetting, setLang } from "../shared/i18n";
+import { renderRedrawn } from "./redraw.test-utils";
 import { useFitText } from "./useFitText";
 
 const Bar = ({ text }: { text: string }) => {
@@ -113,6 +115,15 @@ describe("a title that keeps whole by its size", () => {
     const { rerender } = render(<Bar text={LONG} />);
     rerender(<Bar text="short" />);
     expect(size()).toBe("");
+  });
+
+  it("fits again when its neighbours are written in another language, even if it reads the same", () => {
+    renderRedrawn(() => <Bar text={LONG} />);
+    room = 410;
+    saveLangSetting("de");
+    expect(size()).toBe("20px");
+    localStorage.clear();
+    setLang("ru");
   });
 
   it("fits again when the look of the page changes", async () => {

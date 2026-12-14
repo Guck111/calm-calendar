@@ -41,6 +41,7 @@ import { broadcast } from "../shared/api/bus";
 import { sessionLost } from "./auth";
 import { $writableCalendars } from "./calendars";
 import { actionFailed, actionStarted, eventShifted, reloadRequested } from "./events";
+import { languageChanged } from "./locale";
 
 export const eventOpened = createEvent<CalendarEvent>();
 export const slotClicked = createEvent<{ start: Date; allDay?: boolean }>();
@@ -140,7 +141,7 @@ const eventDraft = (e: CalendarEvent, series?: string[] | null): EventDraft => {
     id: e.id,
     originalCalendarId: e.calendarId,
     calendarId: e.calendarId,
-    title: e.title === t.common.untitled ? "" : e.title,
+    title: e.title,
     allDay: e.allDay,
     startDate: toDateKey(start),
     startTime: toTimeKey(start),
@@ -474,7 +475,7 @@ export const $onlyThisOccurrence = $sharedOccurrence.map((at) => at === "later" 
 
 export const $editorError = createStore<string | null>(null)
   .on([saveFailedHere, rsvpFx.failData], (_, e) => e.message)
-  .reset([eventOpened, slotClicked, createClicked, draftOpened, editClicked, editCancelled, editorClosed, saveFx, deleteRequested, duplicated]);
+  .reset([eventOpened, slotClicked, createClicked, draftOpened, editClicked, editCancelled, editorClosed, saveFx, deleteRequested, duplicated, languageChanged]);
 
 // deletion goes to Google when the card is already closed: its error goes to the bar above the calendar
 export const $busy = sample({

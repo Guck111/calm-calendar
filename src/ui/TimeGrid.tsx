@@ -1,5 +1,6 @@
 import { useUnit } from "effector-react";
 import { isRtl, t, uses12h } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { $calendarById, $writableCalendars } from "../model/calendars";
 import type { CalendarEvent } from "../shared/api/types";
@@ -293,7 +294,7 @@ export const TimeGrid = () => {
                   className={cx(s.allDayEvent, e.end <= now && s.past)}
                   style={eventStyle(calendars.get(e.calendarId), e)}
                   onClick={() => openEvent(e)}
-                  title={e.title}
+                  title={titleOf(e)}
                   data-event-key={e.key}
                 >
                   {e.remindInQuiet && !e.allDay && (
@@ -392,7 +393,7 @@ export const TimeGrid = () => {
                   const canDrag = editable.has(event.calendarId);
                   const isDragged = drag?.moved && drag.event.key === event.key;
                   const clash = conflicts.get(event.key);
-                  const clashText = clash ? t.accounts.conflict(clash.map((c) => c.title).join(", ")) : "";
+                  const clashText = clash ? t.accounts.conflict(clash.map(titleOf).join(", ")) : "";
                   const sides = {
                     insetInlineStart: `${(column / count) * 100}%`,
                     insetInlineEnd: `${((count - column - 1) / count) * 100}%`,
@@ -444,7 +445,7 @@ export const TimeGrid = () => {
                       data-event-key={event.key}
                       data-motion={motionState}
                       data-motion-key={event.key}
-                      title={`${formatTime(event.start)}–${formatTime(event.end)} ${event.title}${clash ? `\n${clashText}` : ""}`}
+                      title={`${formatTime(event.start)}–${formatTime(event.end)} ${titleOf(event)}${clash ? `\n${clashText}` : ""}`}
                     >
                       <span className={s.eventTitle}>
                         {clash && (

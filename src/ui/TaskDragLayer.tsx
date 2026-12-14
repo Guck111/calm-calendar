@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
 import { $taskDrag } from "../model/task-drag";
-import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import s from "./TaskChip.module.css";
 
 /** The task that follows the pointer while it is dragged */
@@ -17,7 +17,7 @@ export const TaskDragLayer = () => {
   if (!drag) return null;
   return (
     <div className={s.dragged} data-task-drag="" style={{ translate: `${drag.x + 12}px ${drag.y + 10}px` }}>
-      {drag.task.title || t.common.untitled}
+      {titleOf(drag.task)}
     </div>
   );
 };

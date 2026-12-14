@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLang } from "../shared/i18n";
+import { saveLangSetting, setLang } from "../shared/i18n";
 import { localTimeZone } from "../shared/lib/date";
 import { shortcutsRequested } from "../model/shortcuts";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { FeedbackForm } from "./FeedbackForm";
 import { Shortcuts } from "./Shortcuts";
+import { renderRedrawn } from "./redraw.test-utils";
 import { TimeZoneSelect } from "./TimeZoneSelect";
 
 const mocks = vi.hoisted(() => ({
@@ -120,6 +121,15 @@ describe("time zone list", () => {
     expect(options()[1]).toBe("Europe/Kyiv");
   });
 
+  it("names the zones in a new language", () => {
+    renderRedrawn(() => <TimeZoneSelect value="Asia/Tokyo" onChange={vi.fn()} />);
+    const tokyo = () => [...(screen.getByRole("combobox") as HTMLSelectElement).options].find((o) => o.value === "Asia/Tokyo")?.text;
+    expect(tokyo()).toContain("Japan Standard Time");
+    saveLangSetting("de");
+    expect(tokyo()).toContain("Japanische Normalzeit");
+    localStorage.clear();
+  });
+
   it("reports the picked zone", () => {
     const onChange = vi.fn();
     render(<TimeZoneSelect value="Asia/Tokyo" onChange={onChange} aria-label="Time zone" />);
@@ -210,6 +220,17 @@ describe("feedback form", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^Copied\. Send it to .+@/));
     type("Thanks!");
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("the note goes with the language it is written in, the typed text stays", async () => {
+    renderRedrawn(() => <FeedbackForm />);
+    type("Thanks");
+    fireEvent.click(screen.getByRole("button", { name: "Copy the text" }));
+    await screen.findByRole("status");
+    saveLangSetting("de");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Thanks");
+    localStorage.clear();
   });
 });
 
