@@ -1,6 +1,6 @@
 // Microsoft Store screenshots that the website does not use, 2880x1800.
-// Start the dev server first (npm run dev), then: node scripts/screenshot-store.mjs docs/store [frame]
-// With a frame name (hero, quickAdd, reminders) only that image is retaken.
+// Run by scripts/retake-screenshots.mjs; alone: start the dev server (npm run dev), then node scripts/screenshot-store.mjs docs/store [frame]
+// With a frame name (a key of FRAMES) only that image is retaken.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { capture, launch, sleep } from "./lib/chrome.mjs";
@@ -227,7 +227,7 @@ const findTimeForm = async () => {
   // the fields between the time and the guests are left out of the picture, so the form fits the frame
   await browser.evaluate(`(() => { document.activeElement.blur();
     for (const field of document.querySelectorAll("[role=dialog] form > *"))
-      if (["All day", "Repeat", "Calendar", "Reminder", "Location", "Description"].includes(field.querySelector("span")?.textContent ?? field.textContent) || /more/i.test(field.className)) field.style.display = "none"; })()`);
+      if (["All day", "Repeat", "Calendar", "Reminder", "Remind even in Do not disturb", "Location", "Description"].includes(field.querySelector("span")?.textContent ?? field.textContent) || /more/i.test(field.className)) field.style.display = "none"; })()`);
   await sleep(300);
 };
 
@@ -298,6 +298,7 @@ async function rest() {
 
 try {
   const only = process.argv[3];
+  if (only && !FRAMES[only]) throw new Error(`no frame "${only}", there are: ${Object.keys(FRAMES).join(", ")}`);
   for (const [name, make] of Object.entries(FRAMES)) if (!only || only === name) await make();
   if (!only) await rest();
 } finally {

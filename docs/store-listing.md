@@ -57,7 +57,7 @@ Expected rating: 3+ / Everyone.
 > • Pick the sound: the Windows one, one of three built-in sounds or your own WAV or MP3 file.
 > • If notifications are easy to ignore, turn on a small window that appears over everything a minute before the start.
 > • The desktop widget shows a clock, a countdown to your next event, the month and what comes next. Click the tray icon to see today and tomorrow.
-> • The widget has a compact view too: the clock, the next event and how many tasks are due today.
+> • The widget has a compact view too: the clock, the next event and how many tasks you have for today.
 >
 > WORK AND PERSONAL IN ONE WINDOW
 > • Several Google accounts fit in one window.
@@ -133,7 +133,7 @@ Expected rating: 3+ / Everyone.
 > - A new style, Calm: soft colors, a thin font and three palettes, yellow, scarlet and violet, in light and dark. Your style stays as it was; to try Calm, open Settings (Appearance).
 > - Every style has more depth: events press like soft keys, the past is dimmed, the current time glows, and an event you drag springs into its place.
 > - An event over several days is one bar in the month.
-> - The desktop widget can be compact: the clock, the next event and the number of tasks due today.
+> - The desktop widget can be compact: the clock, the next event and the number of tasks for today.
 > - Quiet sounds when you move events and tick off tasks. They are off by default; the speaker button in the toolbar turns them on.
 > - A new app icon.
 > - A card tells you when Microsoft Store has an update.
@@ -244,7 +244,7 @@ Expected rating: 3+ / Everyone.
 
 > - Новый стиль Calm: мягкие цвета, тонкий шрифт и три палитры, жёлтая, алая и фиолетовая, в светлом и тёмном вариантах. Ваш стиль остался прежним; чтобы попробовать Calm, откройте настройки (раздел «Вид»).
 > - Все стили стали объёмнее: события нажимаются, как мягкие клавиши, прошедшее приглушено, линия текущего времени светится, а событие после переноса пружинит на место.
-> - Событие на несколько дней в месяце показано одной полосой.
+> - В виде «Месяц» событие на несколько дней показано одной полосой.
 > - Виджет на рабочем столе можно сделать компактным: часы, ближайшее событие и число задач на сегодня.
 > - Тихие звуки, когда вы переносите события и отмечаете задачи. По умолчанию выключены, включаются кнопкой с динамиком на панели сверху.
 > - Новый значок приложения.
@@ -356,7 +356,7 @@ Expected rating: 3+ / Everyone.
 
 > - Новий стиль Calm: м’які кольори, тонкий шрифт і три палітри, жовта, червона та фіолетова, у світлому й темному варіантах. Ваш стиль залишився таким, як був; щоб спробувати Calm, відкрийте налаштування (розділ «Вигляд»).
 > - Усі стилі стали об’ємнішими: події натискаються, як м’які клавіші, минуле приглушене, лінія поточного часу світиться, а подія після перенесення пружинить на місце.
-> - Подія на кілька днів у місяці показана однією смугою.
+> - У вигляді «Місяць» подія на кілька днів показана однією смугою.
 > - Віджет на робочому столі можна зробити компактним: годинник, найближча подія та кількість завдань на сьогодні.
 > - Тихі звуки, коли ви переносите події та позначаєте завдання. Типово вимкнені, вмикаються кнопкою з динаміком на панелі зверху.
 > - Новий значок застосунку.
@@ -467,8 +467,8 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Новы стыль Calm: мяккія колеры, тонкі шрыфт і тры палітры, жоўтая, пунсовая і фіялетавая, у светлым і цёмным варыянтах. Ваш стыль застаўся ранейшым; каб паспрабаваць Calm, адкрыйце налады (раздзел «Выгляд»).
-> - Усе стылі сталі больш аб’ёмнымі: падзеі націскаюцца, як мяккія клавішы, мінулае прыглушана, лінія бягучага часу свеціцца, а падзея пасля пераносу спружыніць на месца.
-> - Падзея на некалькі дзён у месяцы паказана адной паласой.
+> - Усе стылі сталі больш аб’ёмнымі: падзеі націскаюцца, як мяккія клавішы, мінулае прыглушана, лінія бягучага часу свеціцца, а падзея пасля пераносу пружыніць на месца.
+> - У выглядзе «Месяц» падзея на некалькі дзён паказана адной паласой.
 > - Віджэт на працоўным стале можна зрабіць кампактным: гадзіннік, бліжэйшая падзея і колькасць задач на сёння.
 > - Ціхія гукі, калі вы пераносіце падзеі і адзначаеце задачы. Першапачаткова выключаны, уключаюцца кнопкай з дынамікам на панэлі зверху.
 > - Новы значок праграмы.
@@ -697,7 +697,7 @@ Expected rating: 3+ / Everyone.
 > - Des sons discrets quand vous déplacez un événement ou cochez une tâche. Désactivés par défaut, ils s’activent avec le bouton haut-parleur de la barre d’outils.
 > - Une nouvelle icône.
 > - Une carte vous prévient quand le Microsoft Store a une mise à jour.
-> - Les statistiques anonymes comptent aussi l’apparence choisie. Vous pouvez les désactiver dans les paramètres.
+> - Les statistiques anonymes comptent désormais aussi l’apparence choisie. Vous pouvez les désactiver dans les paramètres.
 > - Corrigé : F10 figeait l’application ; changer de langue pendant l’enregistrement d’un événement pouvait l’enregistrer deux fois ; un réglage changé très vite pouvait perdre votre dernier choix.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
@@ -1257,7 +1257,7 @@ Expected rating: 3+ / Everyone.
 > - इवेंट खिसकाने और टास्क पूरा करने पर हल्की आवाज़ें। ये शुरू में बंद रहती हैं; टूलबार के स्पीकर बटन से चालू करें।
 > - ऐप का नया आइकन।
 > - Microsoft Store में अपडेट आने पर एक कार्ड बताता है।
-> - गुमनाम आँकड़ों में अब चुना हुआ रूप भी गिना जाता है। इन्हें सेटिंग में बंद कर सकते हैं।
+> - अनाम उपयोग के आँकड़ों में अब चुना हुआ रूप भी गिना जाता है। इन्हें सेटिंग में बंद कर सकते हैं।
 > - ठीक किया गया: F10 से ऐप अटक जाता था; इवेंट सेव होते समय भाषा बदलने पर वह दो बार सेव हो सकता था; सेटिंग जल्दी-जल्दी बदलने पर आपकी आखिरी पसंद छूट सकती थी।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
@@ -1369,7 +1369,7 @@ Expected rating: 3+ / Everyone.
 > - أصوات هادئة عند نقل الأحداث وإنجاز المهام. وهي متوقفة افتراضيًا، ويشغّلها زر مكبر الصوت في شريط الأدوات.
 > - أيقونة جديدة للتطبيق.
 > - بطاقة تخبرك عند صدور تحديث في Microsoft Store.
-> - تشمل الإحصاءات المجهولة الآن المظهر الذي اخترته أيضًا. يمكنك إيقافها من الإعدادات.
+> - تشمل إحصاءات الاستخدام مجهولة الهوية الآن المظهر الذي اخترته أيضًا. يمكنك إيقافها من الإعدادات.
 > - إصلاحات: كان التطبيق يتجمد بعد F10؛ وكان تغيير اللغة أثناء حفظ حدث قد يحفظه مرتين؛ وكان تبديل إعداد بسرعة قد يُضيّع اختيارك الأخير.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
@@ -1476,7 +1476,7 @@ Expected rating: 3+ / Everyone.
 
 > - নতুন স্টাইল Calm: কোমল রং, সরু ফন্ট আর তিনটি প্যালেট, হলুদ, লাল ও বেগুনি, হালকা ও গাঢ় রূপে। আপনার স্টাইল আগের মতোই আছে; Calm ব্যবহার করে দেখতে সেটিংসে “চেহারা” খুলুন।
 > - সব স্টাইলে আরও গভীরতা: ইভেন্ট নরম বোতামের মতো চাপা যায়, পেরিয়ে যাওয়া সময় ম্লান দেখায়, বর্তমান সময়ের রেখা জ্বলে, আর টেনে আনা ইভেন্ট হালকা দুলে জায়গায় বসে।
-> - কয়েক দিনের ইভেন্ট মাসে একটিই পটি হিসেবে দেখায়।
+> - মাসের ভিউতে কয়েক দিনের ইভেন্ট একটিই বার হিসেবে দেখায়।
 > - ডেস্কটপ উইজেট ছোট করা যায়: ঘড়ি, পরের ইভেন্ট আর আজকের টাস্কের সংখ্যা।
 > - ইভেন্ট সরালে ও টাস্ক শেষ করলে মৃদু শব্দ। শুরুতে বন্ধ থাকে; টুলবারের স্পিকার বোতামে চালু করুন।
 > - অ্যাপের নতুন আইকন।
@@ -1492,7 +1492,7 @@ Expected rating: 3+ / Everyone.
 
 Images of 2880×1800 (the Store accepts 1366×768 and larger, up to ten). They show the English interface. Each language listing has its own copy of the images and its own captions: the captions (in each language section) carry the headline of each image in the listing's language. Retake them all by `node scripts/retake-screenshots.mjs` (it starts and stops its own dev server); `node scripts/retake-screenshots.mjs <frame>` retakes one feature image (`hero`, `quickAdd`, `reminders`, `accounts`, `styles`, `keyboard`, `findTime`, `privacy`). Captions are up to 200 characters.
 
-The first images are feature images in one style: a headline and a line of text on the left, the app on the right. The first one also stands in the Store search results as a card about 290 px wide, so its headline must read at that size. Being remade one at a time (2026-12-03); the rows after 8 are the old full-window shots until their feature images are ready.
+The first images are feature images in one style: a headline and a line of text on the left, the app on the right. The first one also stands in the Store search results as a card about 290 px wide, so its headline must read at that size. Rows 9 and 10 have no headline: the widget alone and a full window.
 
 | # | File |
 |---|---|

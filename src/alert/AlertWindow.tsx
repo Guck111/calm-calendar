@@ -30,7 +30,7 @@ const demo = (): AlertItem[] => {
       end: start + 30 * 60_000,
       url: "https://meet.google.com/abc-defg-hij",
       provider: "Google Meet",
-      color: "#039be5",
+      color: "#e8a33d",
     },
   ];
 };

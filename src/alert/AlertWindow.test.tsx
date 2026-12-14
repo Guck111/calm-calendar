@@ -268,9 +268,9 @@ describe("in the app", () => {
 });
 
 describe("the browser sample", () => {
-  it("is a half-hour Google Meet call a minute from now, in a color of its own", () => {
+  it("is a half-hour Google Meet call a minute from now, in the color of the work calendar", () => {
     render(<AlertWindow />);
-    expect((screen.getByRole("heading").closest("[data-event-card]") as HTMLElement).style.getPropertyValue("--c")).toBe("#039be5");
+    expect((screen.getByRole("heading").closest("[data-event-card]") as HTMLElement).style.getPropertyValue("--c")).toBe("#e8a33d");
     const start = new Date(NOW + 60_000);
     const end = new Date(NOW + 31 * 60_000);
     expect(screen.getByText(`${formatTime(start)}–${formatTime(end)}`, { exact: false })).toBeTruthy();
