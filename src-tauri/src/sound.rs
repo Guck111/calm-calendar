@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -301,6 +301,11 @@ mod device {
         // SAFETY: the alias is a static string, and no module handle is needed for an alias
         let _ = unsafe { PlaySoundW(w!("Notification.Default"), None, SND_ALIAS | SND_ASYNC | SND_NODEFAULT) };
     }
+
+    pub fn stop_system() {
+        // SAFETY: without a name PlaySoundW only stops the sound it is playing
+        let _ = unsafe { PlaySoundW(None, None, SND_NODEFAULT) };
+    }
 }
 
 #[cfg(not(windows))]
@@ -318,6 +323,8 @@ mod device {
     }
 
     pub fn system() {}
+
+    pub fn stop_system() {}
 }
 
 /// A sound that is playing and can be cut off
@@ -331,40 +338,78 @@ impl Playing for device::Handle {
     }
 }
 
-/// The sound playing now. turn tells the plays apart: the 30-second limit of an earlier one must not cut a later one
-struct Turns<H: Playing>(Mutex<(u64, Option<H>)>);
+/// turn tells the plays apart: the 30-second limit of an earlier one must not cut a later one.
+/// visit tells the openings of the settings apart: a sound tried out in one must not start after it.
+/// trying — the last sound was tried out in the settings, not played by a reminder
+struct Now<H> {
+    turn: u64,
+    visit: u64,
+    trying: bool,
+    sound: Option<H>,
+}
+
+/// The sound playing now
+struct Turns<H: Playing>(Mutex<Now<H>>);
 
 impl<H: Playing> Default for Turns<H> {
     fn default() -> Self {
-        Turns(Mutex::new((0, None)))
+        Turns(Mutex::new(Now { turn: 0, visit: 0, trying: false, sound: None }))
+    }
+}
+
+impl<H: Playing> Now<H> {
+    fn stop(&mut self) {
+        if let Some(old) = self.sound.take() {
+            old.stop();
+        }
     }
 }
 
 impl<H: Playing> Turns<H> {
     /// Stops what is playing and keeps the next sound, if there is one. Returns the turn of the next sound
-    fn replace(&self, next: Option<H>) -> u64 {
-        self.replace_with(|| next)
+    fn replace(&self, next: Option<H>) -> Option<u64> {
+        self.replace_with(None, || next)
     }
 
     /// Stops what is playing, then starts the next sound under the same lock: two sounds started at once
-    /// can't stop each other's player
-    fn replace_with(&self, start: impl FnOnce() -> Option<H>) -> u64 {
-        let mut playing = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(old) = playing.1.take() {
-            old.stop();
+    /// can't stop each other's player. visit — the opening of the settings the sound is tried out in, no visit for
+    /// a reminder. Once that opening is over, nothing is stopped or started and there is no turn to return
+    fn replace_with(&self, visit: Option<u64>, start: impl FnOnce() -> Option<H>) -> Option<u64> {
+        let mut now = self.lock();
+        if visit.is_some_and(|visit| visit != now.visit) {
+            return None;
         }
-        playing.0 += 1;
-        playing.1 = start();
-        playing.0
+        now.stop();
+        now.turn += 1;
+        now.trying = visit.is_some();
+        now.sound = start();
+        Some(now.turn)
+    }
+
+    fn visit(&self) -> u64 {
+        self.lock().visit
+    }
+
+    /// The settings were closed: the sound tried out in them stops or no longer starts, the sound of a reminder plays on.
+    /// Returns whether the last sound was one tried out
+    fn end_visit(&self) -> bool {
+        let mut now = self.lock();
+        now.visit += 1;
+        if now.trying {
+            now.stop();
+        }
+        now.trying
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Now<H>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// The time of the sound of this turn is up. Checked and stopped under one lock: a sound started meanwhile plays on
     fn stop_turn(&self, turn: u64) {
-        let mut playing = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if playing.0 == turn
-            && let Some(old) = playing.1.take()
-        {
-            old.stop();
+        let mut now = self.lock();
+        if now.turn == turn {
+            now.stop();
         }
     }
 }
@@ -373,24 +418,40 @@ impl<H: Playing> Turns<H> {
 pub struct Player(Turns<device::Handle>);
 
 impl Player {
-    /// The reminder was answered, another sound was chosen or the settings were closed: the sound stops
+    /// The reminder was answered: the sound stops
     pub fn stop(&self) {
         self.0.replace(None);
     }
+
+    /// The settings as they are open now: taken when a sound is chosen, given to preview
+    pub fn visit(&self) -> u64 {
+        self.0.visit()
+    }
+
+    pub fn settings_closed(&self) {
+        if self.0.end_visit() {
+            device::stop_system();
+        }
+    }
 }
 
-fn play_own(app: &AppHandle, settings: &Settings) {
+/// visit — the sound is tried out in the settings, None — a reminder fired
+fn play_own(app: &AppHandle, settings: &Settings, visit: Option<u64>) {
     let source = crate::config::config_dir(app).ok().and_then(|dir| load(settings.sound, settings.custom_sound.as_deref(), &dir));
-    // the user's file is gone: better the Windows sound than a silent reminder
-    let Some((bytes, mime)) = source else { return device::system() };
-    let turn = app.state::<Player>().0.replace_with(|| {
-        device::start(&bytes, mime)
+    let turn = app.state::<Player>().0.replace_with(visit, || {
+        // the user's file is gone: better the Windows sound than a silent reminder
+        let Some((bytes, mime)) = &source else {
+            device::system();
+            return None;
+        };
+        device::start(bytes, mime)
             .inspect_err(|e| {
                 crate::failed(app, crate::telemetry::Op::ReminderSound, "reminder sound", &crate::error::Error::other(e.to_string()));
                 device::system();
             })
             .ok()
     });
+    let Some(turn) = turn else { return };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(MAX_PLAY).await;
@@ -408,22 +469,35 @@ pub fn windows_quiet() -> bool {
 pub fn reminder_fired(app: &AppHandle, settings: &Settings, toasts: bool, alert: bool, quiet: bool) {
     match cue(settings.sound, toasts, alert, quiet) {
         Cue::Nothing => {}
-        Cue::System => device::system(),
-        Cue::Own => play_own(app, settings),
+        Cue::System => {
+            app.state::<Player>().0.replace_with(None, || {
+                device::system();
+                None
+            });
+        }
+        Cue::Own => play_own(app, settings, None),
     }
 }
 
 /// A sound was chosen in the settings: play it once, so the choice is heard. The sound chosen before stops.
-/// Of several choices in a row the last one is heard last
-pub fn preview(app: &AppHandle) {
+/// Of several choices in a row the last one is heard last. visit — the settings it was chosen in: once they are closed
+/// nothing is heard
+pub fn preview(app: &AppHandle, visit: u64) {
     static PREVIEWING: Mutex<()> = Mutex::new(());
     let _previewing = PREVIEWING.lock().unwrap_or_else(|e| e.into_inner());
     let settings = crate::config::load_settings(app);
-    app.state::<Player>().stop();
+    let turns = &app.state::<Player>().0;
     match settings.sound {
-        Sound::Off => {}
-        Sound::Windows => device::system(),
-        _ => play_own(app, &settings),
+        Sound::Off => {
+            turns.replace_with(Some(visit), || None);
+        }
+        Sound::Windows => {
+            turns.replace_with(Some(visit), || {
+                device::system();
+                None
+            });
+        }
+        _ => play_own(app, &settings, Some(visit)),
     }
 }
 
@@ -692,14 +766,14 @@ pub(crate) mod tests {
     fn a_new_sound_cuts_off_the_one_playing_and_takes_the_next_turn() {
         let stopped = Stopped::default();
         let turns = Turns::default();
-        assert_eq!(turns.replace(stopped.sound(1)), 1);
+        assert_eq!(turns.replace(stopped.sound(1)), Some(1));
         assert!(stopped.list().is_empty());
-        assert_eq!(turns.replace(stopped.sound(2)), 2);
+        assert_eq!(turns.replace(stopped.sound(2)), Some(2));
         assert_eq!(stopped.list(), [1]);
         // stopping is a turn too: the limit of the sound stopped must not find a later one under its number
-        assert_eq!(turns.replace(None), 3);
+        assert_eq!(turns.replace(None), Some(3));
         assert_eq!(stopped.list(), [1, 2]);
-        assert_eq!(turns.replace(None), 4);
+        assert_eq!(turns.replace(None), Some(4));
         assert_eq!(stopped.list(), [1, 2]);
     }
 
@@ -709,11 +783,11 @@ pub(crate) mod tests {
         let turns = Turns::default();
         turns.replace(stopped.sound(1));
         let seen = stopped.clone();
-        let turn = turns.replace_with(|| {
+        let turn = turns.replace_with(None, || {
             assert_eq!(seen.list(), [1], "the old sound must be stopped before the new one starts");
             seen.sound(2)
         });
-        assert_eq!(turn, 2);
+        assert_eq!(turn, Some(2));
         turns.replace(None);
         assert_eq!(stopped.list(), [1, 2]);
     }
@@ -722,8 +796,8 @@ pub(crate) mod tests {
     fn the_time_limit_stops_only_the_sound_it_was_set_for() {
         let stopped = Stopped::default();
         let turns = Turns::default();
-        let first = turns.replace(stopped.sound(1));
-        let second = turns.replace(stopped.sound(2));
+        let first = turns.replace(stopped.sound(1)).unwrap();
+        let second = turns.replace(stopped.sound(2)).unwrap();
         turns.stop_turn(first);
         assert_eq!(stopped.list(), [1], "the limit of the first sound must not cut the second");
         turns.stop_turn(second);
@@ -731,9 +805,49 @@ pub(crate) mod tests {
         turns.stop_turn(second);
         assert_eq!(stopped.list(), [1, 2]);
         // the number of the turn stays: a sound started after the limit is the next one
-        assert_eq!(turns.replace(stopped.sound(3)), 3);
+        assert_eq!(turns.replace(stopped.sound(3)), Some(3));
         turns.stop_turn(second);
         assert!(!stopped.list().contains(&3));
+    }
+
+    #[test]
+    fn a_sound_tried_out_does_not_start_once_the_settings_are_closed() {
+        let stopped = Stopped::default();
+        let turns = Turns::default();
+        let visit = turns.visit();
+        assert_eq!(turns.replace_with(Some(visit), || stopped.sound(1)), Some(1));
+        assert_eq!(turns.replace_with(Some(visit), || stopped.sound(2)), Some(2), "another choice in the same visit is heard");
+        assert!(turns.end_visit());
+        assert_eq!(stopped.list(), [1, 2], "closing stops the sound being tried out");
+
+        turns.replace(stopped.sound(3));
+        assert_eq!(turns.replace_with(Some(visit), || panic!("the settings are closed")), None);
+        assert_eq!(stopped.list(), [1, 2], "a reminder plays on");
+        assert_eq!(turns.replace_with(Some(turns.visit()), || stopped.sound(4)), Some(4), "the settings opened again");
+        assert_eq!(stopped.list(), [1, 2, 3]);
+    }
+
+    #[test]
+    fn closing_the_settings_leaves_the_sound_of_a_reminder_alone() {
+        let stopped = Stopped::default();
+        let turns = Turns::default();
+        turns.replace_with(Some(turns.visit()), || stopped.sound(1));
+        turns.replace(stopped.sound(2));
+        assert!(!turns.end_visit());
+        assert_eq!(stopped.list(), [1], "only the new sound stopped the one tried out");
+        turns.replace(None);
+        assert_eq!(stopped.list(), [1, 2]);
+    }
+
+    #[test]
+    fn every_closing_of_the_settings_silences_the_sounds_chosen_before_it() {
+        let player = Player::default();
+        for _ in 0..2 {
+            let visit = player.visit();
+            assert!(player.0.replace_with(Some(visit), || None).is_some());
+            player.settings_closed();
+            assert_eq!(player.0.replace_with(Some(visit), || panic!("the settings are closed")), None);
+        }
     }
 
     fn names(dir: &Path) -> Vec<String> {

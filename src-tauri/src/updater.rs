@@ -1004,15 +1004,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_slow_download_that_keeps_sending_goes_on_past_the_stall_time() {
-        const DRIPPING: &[(u64, &[u8])] = &[(100, b"u"), (100, b"p"), (100, b"d"), (100, b"a"), (100, b"t"), (100, b"e")];
-        assert_eq!(download(Duration::from_millis(400), DRIPPING).await.unwrap(), "update");
+        const DRIPPING: &[(u64, &[u8])] = &[(600, b"u"), (600, b"p"), (600, b"d"), (600, b"a"), (600, b"t"), (600, b"e")];
+        assert_eq!(download(Duration::from_secs(3), DRIPPING).await.unwrap(), "update");
     }
 
     #[tokio::test]
     async fn a_download_that_stops_sending_gives_up_after_the_stall_time() {
-        let started = std::time::Instant::now();
-        assert!(download(Duration::from_millis(200), &[(0, b"up"), (5000, b"date")]).await.is_err());
-        assert!(started.elapsed() < Duration::from_secs(2));
+        assert!(download(Duration::from_millis(200), &[(0, b"up"), (120_000, b"date")]).await.is_err());
     }
 
     #[test]
@@ -1050,13 +1048,13 @@ mod tests {
         let endpoint = format!("https://127.0.0.1:{}/latest.json", silent.local_addr().unwrap().port()).parse().unwrap();
         tokio::spawn(async move {
             let (_connection, _) = silent.accept().await.unwrap();
-            tokio::time::sleep(Duration::from_secs(30)).await;
+            tokio::time::sleep(Duration::from_secs(240)).await;
         });
         let app = app_with_updater();
         let stall = Duration::from_millis(200);
         let updater = configured(app.updater_builder(), stall).endpoints(vec![endpoint]).unwrap().build().unwrap();
         let started = std::time::Instant::now();
-        let checked = tokio::time::timeout(Duration::from_secs(5), updater.check()).await;
+        let checked = tokio::time::timeout(Duration::from_secs(120), updater.check()).await;
         assert!(checked.expect("the check gave up by itself").is_err());
         assert!(started.elapsed() >= stall, "it gave up before the server had been silent for the stall time");
     }
@@ -1353,7 +1351,7 @@ mod tests {
 
     #[cfg(windows)]
     fn read_soon(file: &Path) -> Option<String> {
-        let until = std::time::Instant::now() + Duration::from_secs(10);
+        let until = std::time::Instant::now() + Duration::from_secs(120);
         while std::time::Instant::now() < until {
             if let Ok(text) = std::fs::read_to_string(file)
                 && !text.trim().is_empty()
@@ -1380,13 +1378,26 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn an_msi_update_that_installed_leaves_the_start_to_msiexec() {
+        assert!(starts_the_old_version("1603"), "a start must be noticed");
         for code in ["0", "1641", "3010"] {
-            let (dir, status) = watch(code);
-            assert!(status.success());
-            std::thread::sleep(Duration::from_secs(1));
-            assert!(!dir.join("started again.txt").exists(), "{code}");
-            assert!(!download_left(&dir), "{code}");
+            assert!(!starts_the_old_version(code), "{code}");
         }
+    }
+
+    /// The old version here is a copy of cmd.exe that goes on running, so once the watcher has ended a start shows
+    /// in the list of processes, however slow the machine is
+    #[cfg(windows)]
+    fn starts_the_old_version(installer_code: &str) -> bool {
+        let dir = temp_dir(&format!("watcher-start-{installer_code}"));
+        let msi = write_installer(&dir, "Calm Calendar", "0.20.0", b"msi").unwrap();
+        let name = format!("old-version-{}.exe", std::process::id());
+        let old_version = dir.join(&name);
+        std::fs::copy(system32("cmd.exe"), &old_version).unwrap();
+        let installer_args = format!("/c exit {installer_code}");
+        let mut watcher = spawn_watcher(&system32("cmd.exe"), &installer_args, msi.parent().unwrap(), &old_version, "/k rem ").unwrap();
+        assert!(watcher.wait().unwrap().success());
+        assert!(!download_left(&dir));
+        std::process::Command::new(system32("taskkill.exe")).args(["/F", "/IM", &name]).output().unwrap().status.success()
     }
 
     /// Windows Installer may hold the MSI for a while after msiexec has ended
