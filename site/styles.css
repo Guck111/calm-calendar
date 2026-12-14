@@ -533,6 +533,7 @@ code {
 .widget-side { display: grid; gap: var(--space-lg); justify-items: center; margin-inline: auto; }
 .widget-about { position: relative; flex: 1 1 420px; display: grid; gap: 20px; }
 .widget-about p { max-width: 520px; }
+.widget-about > .btn { justify-self: start; }
 .points { display: grid; gap: var(--space-sm); padding: 0; list-style: none; font-size: 16px; }
 .points li { display: flex; align-items: baseline; gap: 14px; }
 .points li::before {
