@@ -1,6 +1,6 @@
 // Settings: the list of sections at the start edge, the options of one section at a time next to it.
 import type { Locator } from "@playwright/test";
-import { test, expect, openApp, openSettings } from "./fixtures";
+import { test, expect, listInsets, openApp, openSettings } from "./fixtures";
 
 test("sections are listed on the left; the first one, Appearance, is open", async ({ page, t }) => {
   await openApp(page);
@@ -165,23 +165,7 @@ for (const lang of ["en", "ar"] as const) {
       const list = page.getByLabel(t.settings.displayFont);
       await list.scrollIntoViewIfNeeded();
       await page.mouse.move(0, 0);
-      await page.evaluate(() => document.fonts.ready);
-      const shot = `data:image/png;base64,${(await list.screenshot()).toString("base64")}`;
-      const [left, right] = await page.evaluate(async (src) => {
-        const image = Object.assign(new Image(), { src });
-        await image.decode();
-        const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
-        const context = canvas.getContext("2d")!;
-        context.drawImage(image, 0, 0);
-        const edge = 4;
-        const { data } = context.getImageData(0, edge, image.width, image.height - 2 * edge);
-        const brightness = (column: number, row: number) => data[(row * image.width + column) * 4];
-        const background = brightness(edge, Math.floor(image.height / 2) - edge);
-        const inked = Array.from({ length: image.width }, (_, column) => column)
-          .slice(edge, -edge)
-          .filter((column) => Array.from({ length: image.height - 2 * edge }, (_, row) => brightness(column, row)).some((value) => Math.abs(value - background) > 60));
-        return [inked[0], image.width - 1 - inked[inked.length - 1]];
-      }, shot);
+      const { left, right } = await listInsets(list);
       const padding = Number.parseFloat(await list.evaluate((el) => getComputedStyle(el).getPropertyValue("--form-field-pad")));
       expect(left).toBeGreaterThanOrEqual(padding - 1);
       expect(right).toBeGreaterThanOrEqual(padding - 1);

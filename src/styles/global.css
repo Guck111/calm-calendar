@@ -667,6 +667,31 @@ button {
   cursor: pointer;
 }
 
+/* the browser's own arrow stands at the very edge of the field: the fields draw this one, two strokes, in their
+   background instead, as far from the edge as their text */
+select {
+  --list-pad: var(--form-field-pad);
+  --list-side: right;
+  --list-tilt: 45deg;
+  --list-stroke: transparent 42%, currentColor 42% 58%, transparent 58%;
+  --list-arrow: linear-gradient(var(--list-tilt), var(--list-stroke)) var(--list-side) calc(var(--list-pad) + 5px)
+      center / 6px 6px no-repeat,
+    linear-gradient(calc(-1 * var(--list-tilt)), var(--list-stroke)) var(--list-side) var(--list-pad) center / 6px 6px
+      no-repeat;
+  appearance: none;
+}
+
+:root[dir="rtl"] select {
+  --list-side: left;
+  --list-tilt: -45deg;
+}
+
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+  }
+}
+
 input,
 textarea,
 [contenteditable] {

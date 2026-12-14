@@ -485,20 +485,9 @@
   transition: box-shadow 0.15s;
 }
 
-/* the browser's own arrow stands at the very edge of the field; this one, two strokes, keeps the padding */
-.select {
-  --stroke: transparent 42%, currentColor 42% 58%, transparent 58%;
-  appearance: none;
-  padding-inline-end: calc(var(--form-field-pad) + 20px);
-  background:
-    linear-gradient(45deg, var(--stroke)) right calc(var(--form-field-pad) + 5px) center / 6px 6px,
-    linear-gradient(-45deg, var(--stroke)) right var(--form-field-pad) center / 6px 6px,
-    var(--field-bg);
-  background-repeat: no-repeat;
-}
-
-:global(:root[dir="rtl"]) .select {
-  background-position-x: var(--form-field-pad), calc(var(--form-field-pad) + 5px);
+select.select {
+  padding-inline-end: calc(var(--list-pad) + 20px);
+  background: var(--list-arrow), var(--field-bg);
 }
 
 .select:focus,
@@ -541,10 +530,6 @@
 
   .toggle input::after {
     content: none;
-  }
-
-  .select {
-    appearance: auto;
   }
 
   .select,
