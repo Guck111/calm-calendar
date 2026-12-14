@@ -390,6 +390,17 @@ describe("dragging", () => {
     expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
   });
 
+  it("only one click is taken after a drag, a second one right after it works", async () => {
+    const { scope, container } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    pointer("pointerup", 400, 1020);
+    fireEvent.click(columns(container)[3], { clientX: 400, clientY: 1020 });
+    expect(scope.getState($draft)).toBeNull();
+    fireEvent.click(columns(container)[3], { clientX: 400, clientY: 480 });
+    expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
+  });
+
   it("Esc after a drag is over does not take the next click", async () => {
     const { scope, container } = await show({ events: [event()] });
     fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
@@ -408,6 +419,17 @@ describe("dragging", () => {
     pointer("pointermove", 400, 1020);
     act(() => void fireEvent.keyDown(window, { key: "Escape" }));
     act(() => void window.dispatchEvent(new Event("pointercancel")));
+    pointer("pointerup", 400, 480);
+    fireEvent.click(columns(container)[3], { clientX: 400, clientY: 480 });
+    expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
+  });
+
+  it("a release lost after Esc does not take the click of the next press", async () => {
+    const { scope, container } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    fireEvent.pointerDown(columns(container)[3], { button: 0, clientX: 400, clientY: 480 });
     pointer("pointerup", 400, 480);
     fireEvent.click(columns(container)[3], { clientX: 400, clientY: 480 });
     expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });

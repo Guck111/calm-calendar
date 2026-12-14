@@ -4,7 +4,7 @@ export const swallowNextClick = () => {
     e.stopPropagation();
     e.preventDefault();
   };
-  window.addEventListener("click", swallow, { capture: true });
+  window.addEventListener("click", swallow, { capture: true, once: true });
   // no click came (the button went up outside the window): the next real one must work
   window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
 };
@@ -17,5 +17,6 @@ export const swallowClickOfRelease = () => {
     over.abort();
     if (e.type === "pointerup") swallowNextClick();
   };
-  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, release, { signal });
+  // a new press means the release was lost
+  for (const type of ["pointerup", "pointercancel", "pointerdown"]) window.addEventListener(type, release, { signal });
 };
