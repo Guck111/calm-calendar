@@ -132,6 +132,22 @@ describe("a meeting in a team calendar one of my accounts created", () => {
     expect(findConflicts([...events, gym(B)]).size).toBe(0);
   });
 
+  it.each<[string, Attendee, [free: boolean, warned: boolean]]>([
+    ["the copy of the team calendar, not marked, still takes the time", { email: "list@example.com" }, [false, true]],
+    ["the team calendar declined as a guest: the hour is free", { email: TEAM, self: true, responseStatus: "declined" }, [true, false]],
+  ])("accepted and marked free in the main calendar, the other account declined; %s", (_, guest, expected) => {
+    const organizer = { email: "boss@example.com" };
+    const main = (account: string, responseStatus: Attendee["responseStatus"], over: Partial<RawEvent> = {}) =>
+      teamMeeting(primaryOf(account), {}, { attendees: [{ email: account, self: true, responseStatus }], ...over });
+    const team = teamMeeting(ownTeam(A), {}, { attendees: [guest], ...(guest.self ? { organizer } : {}) });
+    const annas = [main(A, "accepted", { transparency: "transparent" }), team];
+    const bens = [main(B, "declined")];
+    const shown = [primaryOf(A), ownTeam(A), primaryOf(B)].map(calendar);
+    const orders = [[...annas, ...bens], [...bens, ...annas]].map((list) => list.flatMap((e) => e ?? []));
+    const results = orders.map((events) => oneCopyPerMeeting(events, shown));
+    expect(results.map((events) => [hourIsFree(events), warned(events)])).toEqual([expected, expected]);
+  });
+
   it("the address of the account is in another letter case in Google", () => {
     const declined = teamMeeting(ownTeam(A), { "Anna@Example.com": "declined" });
     expect(declined && isDeclined(declined)).toBe(true);

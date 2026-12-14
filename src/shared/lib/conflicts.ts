@@ -9,7 +9,10 @@ const busyCopies = (e: CalendarEvent): MyCopy[] => {
   const onScreen = { ...e, attendance: myAttendance(e) };
   const copies = (e.alsoIn ?? []).map((c) => ({ ...c, account: splitRef(c.calendarId).account }));
   const withOwnCopy = new Set(copies.filter((c) => c.own).map((c) => c.account));
-  const others = copies.filter((c) => c.own || (c.attendance && !withOwnCopy.has(c.account)));
+  const answers = new Map(copies.flatMap((c) => (c.attendance ? [[c.account, c.attendance]] : [])));
+  const others = copies
+    .filter((c) => c.own || (c.attendance && !withOwnCopy.has(c.account)))
+    .map((c) => ({ ...c, attendance: c.attendance ?? answers.get(c.account) }));
   const mine: MyCopy[] = e.ownCopyHidden ? others : [onScreen, ...others];
   const going = mine.filter((c) => c.attendance === "possible");
   return (going.length ? going : mine).filter((c) => !c.free);
