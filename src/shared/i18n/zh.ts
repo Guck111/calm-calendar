@@ -424,6 +424,9 @@ export const zh: Dict = {
     later: "稍后",
     failed: "无法更新，请稍后再试。",
     declined: "由于 Windows 未获得权限，更新未能安装。请再试一次，并在 Windows 请求时允许。",
+    storeTitle: "新版本已发布",
+    storeText: "请打开 Microsoft Store 中的应用页面进行更新。更新时应用可能会关闭。",
+    storeOpen: "打开 Microsoft Store",
   },
   rating: {
     title: "喜欢 Calm Calendar 吗？",

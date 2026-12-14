@@ -7,6 +7,7 @@ import { logError } from "../shared/lib/log";
 import { fetchStatusFx, appStarted } from "./auth";
 import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx } from "./calm-hint";
 import { $ratingOpen, $ratingState, checkStoreFx } from "./rating";
+import { updateFound, updateLater } from "./update";
 import { $settingsDialogOpen, openSettingsFx } from "./settings-window";
 import { checkNoticeFx } from "./stats-notice";
 import { minuteTicked } from "./view";
@@ -108,6 +109,14 @@ describe("the card about Calm", () => {
   it("waits for the first-start card and the statistics notice, one corner card at a time", async () => {
     expect((await setup({ welcome: true })).open()).toBe(false);
     expect((await setup({ notice: true })).open()).toBe(false);
+  });
+
+  it("waits while the corner offers an update, and shows after Later", async () => {
+    const { scope, open } = await setup();
+    await allSettled(updateFound, { scope, params: "0.20.1" });
+    expect(open()).toBe(false);
+    await allSettled(updateLater, { scope });
+    expect(open()).toBe(true);
   });
 
   it("the rating card waits for it", async () => {

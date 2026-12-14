@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installUpdateFx, readNotInstalledFx, readUpdateFx } from "../model/update";
+import { checkStoreFx } from "../model/rating";
 import { welcomeClosed } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
@@ -39,6 +40,16 @@ const show = async (found: string | null, install = vi.fn(async () => {})) => {
   return { scope, install };
 };
 
+const showFromStore = async (openPage = vi.fn(async () => {})) => {
+  const scope = fork({ handlers: [[readUpdateFx, async () => "0.19.3.0"], [checkStoreFx, async () => true], [installUpdateFx, openPage]] as never });
+  await allSettled(welcomeClosed, { scope });
+  await allSettled(checkStoreFx, { scope });
+  renderIn(scope, <UpdateCard />);
+  await vi.waitFor(() => expect(storeCard()).toBeTruthy());
+  return openPage;
+};
+
+const storeCard = () => screen.queryByRole("complementary", { name: "A new version is out" });
 const card = () => screen.queryByRole("complementary", { name: "Version 0.20.0 is out" });
 
 describe("update card", () => {
@@ -162,5 +173,29 @@ describe("update card", () => {
     await vi.waitFor(() => expect(card()).toBeTruthy());
     fireEvent.click(screen.getAllByRole("button", { name: "Later" })[index]);
     await vi.waitFor(() => expect(card()).toBeNull());
+  });
+
+  it("in the Store build says nothing about a version number, a restart or permission, and opens the Store", async () => {
+    const openPage = await showFromStore();
+    expect(storeCard()!.textContent).toBe(
+      "A new version is outOpen the app's page in Microsoft Store to update. The app may close while it updates.LaterOpen Microsoft Store",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open Microsoft Store" }));
+    await vi.waitFor(() => expect(openPage).toHaveBeenCalledTimes(1));
+    expect(storeCard()).toBeTruthy();
+  });
+
+  it("in the Store build Later puts the card off too", async () => {
+    await showFromStore();
+    fireEvent.click(screen.getAllByRole("button", { name: "Later" })[1]);
+    await vi.waitFor(() => expect(storeCard()).toBeNull());
+  });
+
+  it("while the Store opens the button keeps its words", async () => {
+    let finish = () => {};
+    await showFromStore(vi.fn(() => new Promise<void>((resolve) => (finish = resolve))));
+    fireEvent.click(screen.getByRole("button", { name: "Open Microsoft Store" }));
+    await vi.waitFor(() => expect((screen.getByRole("button", { name: "Open Microsoft Store" }) as HTMLButtonElement).disabled).toBe(true));
+    finish();
   });
 });

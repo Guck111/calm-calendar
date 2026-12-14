@@ -12,6 +12,7 @@ import {
   ratingDue,
   requestRatingFx,
 } from "./rating";
+import { readNotInstalledFx, updateFound, updateLater } from "./update";
 
 const day = (d: number) => new Date(2026, 10, d, 12, 0);
 
@@ -34,6 +35,7 @@ const setup = async ({ store = true, since = "2026-11-01", today = 20 } = {}) =>
     values: [[$ratingState, { since, answered: false }]],
     handlers: [
       [checkStoreFx, () => store],
+      [readNotInstalledFx, () => null],
       [requestRatingFx, () => void requests.push(1)],
     ],
   });
@@ -48,6 +50,14 @@ describe("rating card", () => {
   it("shows in the Store build once the two weeks have passed", async () => {
     expect((await setup()).open()).toBe(true);
     expect((await setup({ today: 10 })).open()).toBe(false);
+  });
+
+  it("waits while the corner offers an update, and shows after Later", async () => {
+    const { scope, open } = await setup();
+    await allSettled(updateFound, { scope, params: "0.20.0.0" });
+    expect(open()).toBe(false);
+    await allSettled(updateLater, { scope });
+    expect(open()).toBe(true);
   });
 
   it("never shows outside the Store build", async () => {

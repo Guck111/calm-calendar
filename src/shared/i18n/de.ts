@@ -439,6 +439,9 @@ export const de: Dict = {
     later: "Später",
     failed: "Aktualisierung fehlgeschlagen. Versuch es später noch einmal.",
     declined: "Das Update wurde nicht installiert, weil Windows keine Erlaubnis bekommen hat. Versuch es noch einmal und stimme zu, wenn Windows fragt.",
+    storeTitle: "Eine neue Version ist da",
+    storeText: "Öffne die Seite der App im Microsoft Store, um sie zu aktualisieren. Dabei kann sich die App schließen.",
+    storeOpen: "Microsoft Store öffnen",
   },
   rating: {
     title: "Gefällt dir Calm Calendar?",

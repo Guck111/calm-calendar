@@ -1,4 +1,4 @@
-// A newer version of the installer builds found on GitHub (Rust checks a minute after the start, then once a day).
+// A newer version found on GitHub, or in Microsoft Store by the Store build (Rust checks a minute after the start, then once a day).
 // The corner card offers it; "Later" hides it until a newer version is found. A release taken back is no longer offered.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { foundUpdate, installUpdate, type NotInstalled, updateNotInstalled } from "../shared/api/update";
@@ -48,7 +48,7 @@ export const $offeredUpdate = combine(
   $welcomeAsked,
   $statsNoticeOpen,
   $installing,
-  // one corner card at a time; the rating card is in the Store build only, which never finds an update
+  // one corner card at a time; the rating card and the card about Calm wait for this one
   (version, later, welcomeAsked, noticeOpen, installing) =>
     installing || (version !== later && !welcomeAsked && !noticeOpen) ? version : null,
 );

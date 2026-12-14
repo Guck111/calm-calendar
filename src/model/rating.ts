@@ -9,6 +9,7 @@ import { appStarted } from "./auth";
 import { $calmHintOpen } from "./calm-hint";
 import { $today } from "./view";
 import { $statsNoticeOpen } from "./stats-notice";
+import { $offeredUpdate } from "./update";
 import { $welcomeOpen } from "./welcome";
 
 const KEY = "calm.rating";
@@ -37,7 +38,7 @@ export const $ratingState = createStore<RatingState>(
 
 $ratingState.watch((state) => writeJson(KEY, state));
 
-const $storeBuild = createStore(false).on(checkStoreFx.doneData, (_, yes) => yes);
+export const $storeBuild = createStore(false).on(checkStoreFx.doneData, (_, yes) => yes);
 
 export const $ratingOpen = combine(
   $ratingState,
@@ -46,9 +47,10 @@ export const $ratingOpen = combine(
   $welcomeOpen,
   $statsNoticeOpen,
   $calmHintOpen,
+  $offeredUpdate,
   // one corner card at a time
-  (state, today, storeBuild, welcomeOpen, noticeOpen, calmHintOpen) =>
-    storeBuild && !welcomeOpen && !noticeOpen && !calmHintOpen && ratingDue(state, today),
+  (state, today, storeBuild, welcomeOpen, noticeOpen, calmHintOpen, update) =>
+    storeBuild && !welcomeOpen && !noticeOpen && !calmHintOpen && update === null && ratingDue(state, today),
 );
 
 sample({ clock: appStarted, target: checkStoreFx });

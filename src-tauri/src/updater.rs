@@ -1,7 +1,8 @@
 //! Updates of the installers from GitHub releases (NSIS, MSI): a minute after the start and then once a day the app
 //! asks GitHub for latest.json, and the main window offers the newer version it names.
-//! A packaged app (the Store's MSIX, or a package registered by hand) never asks: the Store updates it, and an app that
-//! replaced itself would break the package and the Store's rules. Development and test builds never ask either.
+//! The app installed from Microsoft Store asks only the Store, at the same times, and the window offers to open the
+//! app's page there: an app that replaced itself would break the package and the Store's rules. A package registered by
+//! hand, development and test builds never ask anybody.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -44,8 +45,22 @@ const MSI_KEPT_FOR: Duration = Duration::from_secs(24 * 60 * 60);
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// Whom this build asks for updates
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Source {
+    GitHub,
+    Store,
+}
+
+/// What a check found: a release to download, or the version the Store names for its update
+#[derive(Clone)]
+pub enum Offer {
+    Release(Box<Update>),
+    InStore(String),
+}
+
 /// The newer version the last check found, kept to be installed when asked
-pub struct Found<T = Update>(Mutex<Option<T>>);
+pub struct Found<T = Offer>(Mutex<Option<T>>);
 
 impl<T> Default for Found<T> {
     fn default() -> Self {
@@ -59,7 +74,7 @@ impl<T: Clone> Found<T> {
     }
 
     /// An answer replaces what the last one found, also with nothing: a release taken back is no longer offered.
-    /// A failure keeps it. false: GitHub could not be reached, try again soon
+    /// A failure keeps it. false: GitHub or the Store could not be reached, try again soon
     fn record(&self, checked: Result<Option<T>>) -> bool {
         match checked {
             Ok(found) => {
@@ -73,7 +88,10 @@ impl<T: Clone> Found<T> {
 
 impl Found {
     pub fn version(&self) -> Option<String> {
-        self.get().map(|update| update.version)
+        self.get().map(|offer| match offer {
+            Offer::Release(update) => update.version,
+            Offer::InStore(version) => version,
+        })
     }
 }
 
@@ -151,7 +169,7 @@ impl NotInstalled {
     }
 }
 
-/// Whether this run asks GitHub for updates, decided once at the start: a later start handed over goes the same way
+/// Whether this run asks for updates, decided once at the start: a later start handed over goes the same way
 pub struct Checking(bool);
 
 /// "Update and restart" runs once at a time: a window loaded again would let the person start a second download
@@ -268,12 +286,16 @@ pub(crate) fn release_build(identifier: &str, debug_build: bool) -> bool {
     identifier == RELEASE_IDENTIFIER && !debug_build
 }
 
-fn checks(identifier: &str, debug_build: bool, packaged: bool) -> bool {
-    release_build(identifier, debug_build) && !packaged
+fn source(identifier: &str, debug_build: bool, packaged: bool, from_store: bool) -> Option<Source> {
+    match (release_build(identifier, debug_build), from_store, packaged) {
+        (true, true, _) => Some(Source::Store),
+        (true, false, false) => Some(Source::GitHub),
+        _ => None,
+    }
 }
 
-fn enabled(identifier: &str, packaged: bool) -> bool {
-    checks(identifier, cfg!(debug_assertions), packaged)
+fn enabled(identifier: &str, packaged: bool, from_store: bool) -> Option<Source> {
+    source(identifier, cfg!(debug_assertions), packaged, from_store)
 }
 
 fn seconds_until_check(now: i64, started: i64, last_check: Option<i64>, last_failure: Option<i64>) -> u64 {
@@ -283,7 +305,7 @@ fn seconds_until_check(now: i64, started: i64, last_check: Option<i64>, last_fai
     (due - now).clamp(0, DAY) as u64
 }
 
-/// GitHub could not be reached: worth asking again soon. A missing or broken latest.json waits for the next day
+/// GitHub or the Store could not be reached: worth asking again soon. A missing or broken latest.json waits for the next day
 fn retried_soon(e: &Error) -> bool {
     matches!(e, Error::Network { .. })
 }
@@ -378,35 +400,41 @@ fn now() -> i64 {
 pub fn start(app: &AppHandle) {
     let not_installed = NotInstalled::from_args(std::env::args());
     let code = not_installed.code();
-    let checking = enabled(&app.config().identifier, crate::autostart::is_packaged(app));
-    app.manage(Found::<Update>::default());
+    let source = enabled(&app.config().identifier, crate::autostart::is_packaged(app), crate::store::is_store_build());
+    app.manage(Found::<Offer>::default());
     app.manage(CheckNow::default());
     app.manage(Closing::default());
     app.manage(Installing::default());
-    app.manage(Checking(checking));
+    app.manage(Checking(source.is_some()));
     app.manage(not_installed);
-    if !checking {
+    let Some(source) = source else {
         log::info!("update checks are off in this build");
         return;
-    }
+    };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if let Some(code) = &code {
             log::warn!("the update before this start was not installed: msiexec ended with code {code}");
             count_not_installed(&app, &app.state::<NotInstalled>());
         }
-        let name = app.package_info().name.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(FIRST_CHECK_AFTER_START.unsigned_abs())).await;
-            remove_downloaded_installers(&std::env::temp_dir(), &name, std::process::id());
-        });
+        if source == Source::GitHub {
+            let name = app.package_info().name.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(FIRST_CHECK_AFTER_START.unsigned_abs())).await;
+                remove_downloaded_installers(&std::env::temp_dir(), &name, std::process::id());
+            });
+        }
         let started = now();
         let dir = crate::config::config_dir(&app);
         let mut schedule = Schedule::at_start(dir.as_deref().ok().and_then(read_last_check), code.is_some());
         let check_now = app.state::<CheckNow>();
         loop {
             crate::telemetry::wait_or_woken(Duration::from_secs(schedule.wait(now(), started)), &check_now.0).await;
-            let went_through = check(&app, updater(&app)).await;
+            let checked = match source {
+                Source::GitHub => ask_github(updater(&app)).await,
+                Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,
+            };
+            let went_through = settle(&app, checked);
             let at = now();
             if schedule.record(went_through, at)
                 && let Ok(dir) = &dir
@@ -514,11 +542,22 @@ fn save_windows(app: &AppHandle) {
     }
 }
 
-/// false: GitHub could not be reached, try again soon
-async fn check<R: Runtime>(app: &AppHandle<R>, updater: Result<Updater>) -> bool {
-    let checked = async { updater?.check().await.map_err(app_error) }.await;
+async fn ask_github(updater: Result<Updater>) -> Result<Option<Offer>> {
+    let update = updater?.check().await.map_err(app_error)?;
+    Ok(update.map(|update| Offer::Release(Box::new(update))))
+}
+
+/// Any failure of the Store is worth asking again soon, and so is no answer at all
+async fn ask_store(answer: impl Future<Output = Result<Option<String>>>, limit: Duration) -> Result<Option<Offer>> {
+    let answered = tokio::time::timeout(limit, answer).await.map_err(|_| Error::network("Microsoft Store did not answer".into()))?;
+    answered.map(|version| version.map(Offer::InStore)).map_err(|e| Error::network(e.to_string()))
+}
+
+/// Keeps what a check found and tells the main window. false: GitHub or the Store could not be reached, try again soon
+fn settle<R: Runtime>(app: &AppHandle<R>, checked: Result<Option<Offer>>) -> bool {
     match &checked {
-        Ok(Some(update)) => log::info!("update {} found", update.version),
+        Ok(Some(Offer::Release(update))) => log::info!("update {} found", update.version),
+        Ok(Some(Offer::InStore(version))) => log::info!("Microsoft Store has an update and names {version}"),
         Ok(None) => log::info!("no update"),
         Err(e) => log::warn!("update check failed: {e}"),
     }
@@ -531,7 +570,8 @@ async fn check<R: Runtime>(app: &AppHandle<R>, updater: Result<Updater>) -> bool
     went_through
 }
 
-/// Downloads the found version and starts its installer, which ends this process and opens the new version.
+/// Downloads the found version and starts its installer, which ends this process and opens the new version; an update
+/// the Store has is left to the Store, whose page opens.
 /// A second click while the first one installs, from a window loaded again, leaves it to the first
 pub async fn install(app: &AppHandle) -> Result<()> {
     let installing = app.state::<Installing>();
@@ -545,8 +585,10 @@ pub async fn install(app: &AppHandle) -> Result<()> {
 }
 
 async fn install_found(app: &AppHandle) -> Result<()> {
-    let Some(update) = app.state::<Found>().get() else {
-        return Err(Error::other("no update was found".into()));
+    let update = match app.state::<Found>().get() {
+        Some(Offer::Release(update)) => update,
+        Some(Offer::InStore(_)) => return crate::store::open_page(app),
+        None => return Err(Error::other("no update was found".into())),
     };
     let result = if installs_with_watcher(bundle_type()) {
         install_msi(app, &update).await
@@ -677,15 +719,71 @@ mod tests {
     #[test]
     fn only_the_released_installer_build_asks_github() {
         let released = identifier(include_str!("../tauri.conf.json"));
-        assert!(checks(&released, false, false));
-        assert!(!checks(&released, true, false));
-        assert!(!checks(&identifier(include_str!("../tauri.dev.conf.json")), false, false));
-        assert!(!checks(&identifier(include_str!("../tauri.e2e.conf.json")), false, false));
+        assert_eq!(source(&released, false, false, false), Some(Source::GitHub));
+        assert_eq!(source(&released, true, false, false), None);
+        assert_eq!(source(&identifier(include_str!("../tauri.dev.conf.json")), false, false, false), None);
+        assert_eq!(source(&identifier(include_str!("../tauri.e2e.conf.json")), false, false, false), None);
     }
 
     #[test]
-    fn a_packaged_app_never_asks_github_whatever_signed_it() {
-        assert!(!checks(&identifier(include_str!("../tauri.conf.json")), false, true));
+    fn a_package_registered_by_hand_asks_nobody() {
+        assert_eq!(source(&identifier(include_str!("../tauri.conf.json")), false, true, false), None);
+    }
+
+    #[test]
+    fn the_app_installed_from_the_store_asks_only_the_store() {
+        let released = identifier(include_str!("../tauri.conf.json"));
+        for packaged in [true, false] {
+            assert_eq!(source(&released, false, packaged, true), Some(Source::Store));
+            assert_eq!(source(&released, true, packaged, true), None);
+            assert_eq!(source(&identifier(include_str!("../tauri.dev.conf.json")), false, packaged, true), None);
+        }
+    }
+
+    fn named_by_the_store(answer: Result<Option<Offer>>) -> Option<String> {
+        match answer.unwrap()? {
+            Offer::InStore(version) => Some(version),
+            Offer::Release(_) => panic!("the Store offers no release of GitHub"),
+        }
+    }
+
+    #[tokio::test]
+    async fn the_answer_of_the_store_is_offered_by_the_version_it_names() {
+        let limit = Duration::from_secs(5);
+        assert_eq!(named_by_the_store(ask_store(async { Ok(Some("0.20.0.0".into())) }, limit).await).as_deref(), Some("0.20.0.0"));
+        assert_eq!(named_by_the_store(ask_store(async { Ok(None) }, limit).await), None);
+    }
+
+    #[tokio::test]
+    async fn a_store_that_fails_or_never_answers_is_asked_again_soon() {
+        let failed = ask_store(async { Err(Error::other("0x80070002".into())) }, Duration::from_secs(5)).await.err().unwrap();
+        assert!(retried_soon(&failed));
+        assert!(failed.to_string().contains("0x80070002"));
+        let silent = ask_store(std::future::pending(), Duration::from_millis(1)).await.err().unwrap();
+        assert!(retried_soon(&silent));
+    }
+
+    #[test]
+    fn an_update_in_the_store_is_told_to_the_main_window_and_stays_through_a_failure() {
+        use tauri::Listener;
+        let app = app_asking_here();
+        let (heard, told) = std::sync::mpsc::channel();
+        app.get_webview_window(crate::desktop::MAIN).unwrap().listen(UPDATE_FOUND, move |event| {
+            let _ = heard.send(event.payload().to_owned());
+        });
+        assert!(settle(app.handle(), Ok(Some(Offer::InStore("0.20.0.0".into())))));
+        assert_eq!(told.recv_timeout(Duration::from_secs(5)).unwrap(), "\"0.20.0.0\"");
+        assert!(!settle(app.handle(), Err(Error::network("no answer".into()))));
+        assert_eq!(app.state::<Found>().version().as_deref(), Some("0.20.0.0"));
+        assert!(told.try_recv().is_err());
+    }
+
+    #[test]
+    fn each_source_is_asked_its_own_way_and_the_store_version_only_opens_its_page() {
+        let code = include_str!("updater.rs").replace("\r\n", "\n");
+        let code = code.split("#[cfg(test)]\nmod tests").next().unwrap();
+        assert!(code.contains("Source::GitHub => ask_github(updater(&app)).await,\n                Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,"));
+        assert!(code.contains("Some(Offer::InStore(_)) => return crate::store::open_page(app),"));
     }
 
     const START: i64 = 1_000_000;
@@ -815,8 +913,8 @@ mod tests {
         let start = &source[source.find("pub fn start(app: &AppHandle) {").unwrap()..];
         let start = &start[..start.find("\n}\n").unwrap()];
         let at = |line: &str| start.find(line).unwrap_or_else(|| panic!("{line}"));
-        assert!(start.contains("let checking = enabled(&app.config().identifier, crate::autostart::is_packaged(app));"));
-        assert!(at("app.manage(Checking(checking));") < at("if !checking {\n        log::info!(\"update checks are off in this build\");\n        return;\n    }"));
+        assert!(start.contains("let source = enabled(&app.config().identifier, crate::autostart::is_packaged(app), crate::store::is_store_build());"));
+        assert!(at("app.manage(Checking(source.is_some()));") < at("let Some(source) = source else {\n        log::info!(\"update checks are off in this build\");\n        return;\n    };"));
         assert!(at("return;") < at("tauri::async_runtime::spawn"));
     }
 
@@ -834,7 +932,8 @@ mod tests {
 
     #[test]
     fn a_build_run_by_the_tests_never_asks_github() {
-        assert!(!enabled(RELEASE_IDENTIFIER, false));
+        assert_eq!(enabled(RELEASE_IDENTIFIER, false, false), None);
+        assert_eq!(enabled(RELEASE_IDENTIFIER, true, true), None);
     }
 
     #[test]
@@ -1399,7 +1498,7 @@ mod tests {
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
         context.config_mut().plugins.0.insert("updater".into(), updater);
         let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
-        app.manage(Found::<Update>::default());
+        app.manage(Found::<Offer>::default());
         tauri::WebviewWindowBuilder::new(&app, crate::desktop::MAIN, Default::default()).build().unwrap();
         app
     }
@@ -1414,9 +1513,9 @@ mod tests {
             let _ = heard.send(event.payload().to_owned());
         });
         let endpoint: url::Url = format!("{server}/latest.json").parse().unwrap();
-        assert!(check(app.handle(), Ok(asking(app.handle(), endpoint.clone()))).await);
+        assert!(settle(app.handle(), ask_github(Ok(asking(app.handle(), endpoint.clone()))).await));
         assert_eq!(told.recv_timeout(Duration::from_secs(5)).unwrap(), "\"99.0.0\"");
-        assert!(check(app.handle(), Ok(asking(app.handle(), endpoint))).await);
+        assert!(settle(app.handle(), ask_github(Ok(asking(app.handle(), endpoint))).await));
         assert_eq!(told.recv_timeout(Duration::from_secs(5)).unwrap(), "null");
     }
 

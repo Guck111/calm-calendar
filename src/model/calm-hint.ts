@@ -8,6 +8,7 @@ import { track } from "../shared/telemetry";
 import { appStarted } from "./auth";
 import { settingsRequested } from "./settings-window";
 import { $statsNoticeOpen } from "./stats-notice";
+import { $offeredUpdate } from "./update";
 import { $welcomeOpen } from "./welcome";
 
 const KEY = "calm.calmHint";
@@ -38,7 +39,8 @@ export const $calmHintOpen = combine(
   $calmHintDue,
   $welcomeOpen,
   $statsNoticeOpen,
-  (due, welcomeOpen, noticeOpen) => due && !welcomeOpen && !noticeOpen,
+  $offeredUpdate,
+  (due, welcomeOpen, noticeOpen, update) => due && !welcomeOpen && !noticeOpen && update === null,
 );
 
 sample({ clock: appStarted, target: settleFx });
