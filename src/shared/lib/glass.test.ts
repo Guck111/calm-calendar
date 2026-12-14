@@ -42,6 +42,25 @@ const fail = (message: string) =>
 
 const html = document.documentElement;
 
+describe("commands the app runs in parallel", () => {
+  it.each([
+    ["set_notifications", () => [glass.setNotifications(true), glass.setNotifications(false)], [{ enabled: true }, { enabled: false }]],
+    ["set_reminder_sound", () => [glass.setReminderSound("bell"), glass.setReminderSound("off")], [{ sound: "bell" }, { sound: "off" }]],
+  ])("%s: the second waits for the answer to the first, a refusal too, so the last choice is saved last", async (cmd, change, args) => {
+    for (const answer of ["resolve", "reject"] as const) {
+      mocks.invoke.mockClear();
+      let reply = () => {};
+      mocks.invoke.mockImplementationOnce(() => new Promise((resolve, reject) => (reply = () => ({ resolve, reject })[answer](new Error("no")))));
+      const answers = Promise.allSettled(change());
+      await new Promise((done) => setTimeout(done));
+      expect(mocks.invoke.mock.calls).toEqual([[cmd, args[0]]]);
+      reply();
+      expect((await answers).map((a) => a.status)).toEqual([answer === "resolve" ? "fulfilled" : "rejected", "fulfilled"]);
+      expect(mocks.invoke.mock.calls).toEqual([[cmd, args[0]], [cmd, args[1]]]);
+    }
+  });
+});
+
 const OFFLINE = {
   glass: false,
   notifications: false,

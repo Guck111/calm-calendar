@@ -61,10 +61,19 @@ export const setAlerts = async (mode: AlertMode): Promise<void> => {
   if (inTauri) await invoke("set_alerts", { mode });
 };
 
-/** The app saves the sound and plays it once, so the choice is heard */
-export const setReminderSound = async (sound: ReminderSound): Promise<void> => {
-  if (inTauri) await invoke("set_reminder_sound", { sound });
+const oneAtATime = <T>(send: (value: T) => Promise<void>): ((value: T) => Promise<void>) => {
+  let previous = Promise.resolve();
+  return (value) => {
+    const answer = previous.then(() => send(value));
+    previous = answer.catch(() => {});
+    return answer;
+  };
 };
+
+/** The app saves the sound and plays it once, so the choice is heard */
+export const setReminderSound = oneAtATime(async (sound: ReminderSound) => {
+  if (inTauri) await invoke("set_reminder_sound", { sound });
+});
 
 /** The app opens the file dialog, copies the chosen WAV or MP3 file and makes it the sound.
  *  The file's name; null — the dialog was closed. A file too large or not a sound is an exception */
@@ -98,9 +107,9 @@ export const setWidget = async (change: { visible?: boolean; onTop?: boolean }):
 export const setAutostart = async (enabled: boolean): Promise<boolean> =>
   inTauri ? invoke<boolean>("set_autostart", { enabled }) : false;
 
-export const setNotifications = async (enabled: boolean): Promise<void> => {
+export const setNotifications = oneAtATime(async (enabled: boolean) => {
   if (inTauri) await invoke("set_notifications", { enabled });
-};
+});
 
 export const readGlass = async (): Promise<boolean> => {
   if (!inTauri) return false;
