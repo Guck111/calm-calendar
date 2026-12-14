@@ -288,6 +288,19 @@ test.describe("website", () => {
     }
   });
 
+  for (const width of [1440, 360]) {
+    test(`widget.html: a click on a color of the palette changes the widget, ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const file of ["widget.html", "ar/widget.html"]) {
+        await open(page, file);
+        for (const palette of ["violet", "scarlet", "yellow"]) {
+          await page.locator(`[data-palette=${palette}]`).click({ timeout: 3_000 });
+          await expect(page.locator(".widget-shot img:visible"), file).toHaveAttribute("src", new RegExp(`shots/${palette}/widget-dark`));
+        }
+      }
+    });
+  }
+
   test("the button under the widget is as wide as its words need", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "index.html");

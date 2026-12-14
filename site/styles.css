@@ -526,6 +526,7 @@ code {
   position: absolute;
   inset: -12% -45%;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--a) 20%, transparent), transparent 72%);
+  pointer-events: none;
 }
 .widget-shot img { position: relative; }
 .widget-hero { padding-block: 56px var(--space-section); }
