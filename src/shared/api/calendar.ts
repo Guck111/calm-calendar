@@ -483,7 +483,7 @@ const sameLines = (a: string[], b: string[]) => a.join("\n") === b.join("\n");
 
 /** the rule in the form was changed (if the series rule didn't load, editing is impossible) */
 export const recurrenceEdited = (d: EventDraft): boolean =>
-  d.originalRecurrence !== undefined && !sameLines(d.recurrence, d.originalRecurrence);
+  d.originalRecurrence !== undefined && (d.recurrenceChosen || !sameLines(d.recurrence, d.originalRecurrence));
 
 const hasCount = (lines: string[]) => {
   const rules = lines.filter((line) => /^RRULE:/i.test(line));
@@ -492,6 +492,17 @@ const hasCount = (lines: string[]) => {
 
 const seriesZone = (draft: EventDraft, master: Pick<RawEvent, "start">): string =>
   knownZone(master.start?.timeZone) ?? knownZone(draft.originalStart?.timeZone) ?? draft.originalTimes?.zone ?? draftZone(draft);
+
+/** Where "This and following" from this occurrence splits the series; null — it is the first one, so the whole series
+ *  changes. A date that is missing or cannot be read stops the change: the split would leave both series or erase the wrong part */
+const splitPoint = (draft: EventDraft, master: Pick<RawEvent, "start">, zone: string): Date | null => {
+  const at = instant(draft.originalStart, zone);
+  const first = instant(master.start, zone);
+  if (!at || !first || Number.isNaN(at.getTime()) || Number.isNaN(first.getTime())) {
+    throw { kind: "other", message: t.scope.unreadableDate } satisfies AppError;
+  }
+  return at > first ? at : null;
+};
 
 /** The occurrence comes after the series' first one by its place in the series, wherever it was moved, as
  *  planFollowing tells them: "This and following" from it starts a new series */
@@ -514,6 +525,17 @@ export const draftRule = (d: EventDraft): ReturnType<typeof seriesRule> => {
   const { rule, extra, start: from } = seriesRule(d);
   const start = draftStart(d);
   return { rule: rule && followStart(rule, from, start), extra, start };
+};
+
+/** The rule chosen in the form. An untouched rule of a moved occurrence is shown on its new day ("every Tuesday" of a
+ *  Wednesday series): choosing what is shown leaves it untouched, choosing Wednesday does not */
+export const withChosenRecurrence = (d: EventDraft): EventDraft => {
+  if (!d.originalRecurrence) return d;
+  const untouched = { ...d, recurrence: d.originalRecurrence, recurrenceChosen: false };
+  const { rule, extra, start } = draftRule(untouched);
+  if (!rule) return d;
+  const shown = buildRecurrence(rule, extra, start, d.allDay, draftZone(d));
+  return sameLines(d.recurrence, shown) ? untouched : { ...d, recurrenceChosen: true };
 };
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
@@ -559,11 +581,10 @@ export type FollowingPlan =
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] } };
 
 export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore: number): FollowingPlan => {
-  const body = { ...draftToBody(draft), recurrence: followingRecurrence(draft, master, countBefore) };
   const zone = seriesZone(draft, master);
-  const split = instant(draft.originalStart, zone);
-  const first = instant(master.start, zone);
-  if (!split || !first || split <= first) return { kind: "series", patch: body };
+  const split = splitPoint(draft, master, zone);
+  const body = { ...draftToBody(draft), recurrence: followingRecurrence(draft, master, countBefore) };
+  if (!split) return { kind: "series", patch: body };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
   const props = body.extendedProperties
@@ -606,7 +627,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
   const master = await getEvent(calendarId, draft.recurringEventId ?? "");
   const zone = seriesZone(draft, master);
-  const split = instant(draft.originalStart, zone);
+  const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
   const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0);
   if (plan.kind === "series") {
@@ -867,11 +888,10 @@ const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string
   // the account was invited to this occurrence alone and does not see the series
   if (!master) return occurrence();
   const zone = seriesZone(draft, master);
-  const split = instant(draft.originalStart, zone);
-  const first = parseTime(master.start, zone);
-  if (!split || !first || split <= first.date) return deleteEvent(calendarId, master.id, query);
+  const split = splitPoint(draft, master, zone);
+  if (!split) return deleteEvent(calendarId, master.id, query);
   if (!master.recurrence) return;
-  const recurrence = truncateBefore(master.recurrence, split, first.allDay, zone);
+  const recurrence = truncateBefore(master.recurrence, split, Boolean((master.start as EventTime).date), zone);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
 };

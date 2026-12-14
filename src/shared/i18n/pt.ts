@@ -189,6 +189,7 @@ export const pt: Dict = {
     following: "Este e os seguintes",
     ruleChanged: "A repetição mudou, então a alteração vale para este evento e os seguintes.",
     sharedSeries: "Esta reunião também está em outra das suas contas, então todos os eventos dela só podem ser alterados de uma vez a partir do primeiro.",
+    unreadableDate: "O app não consegue ler o lugar deste evento na repetição, então só é possível alterar ou excluir este evento.",
   },
   accounts: {
     /** multiple Google accounts in one window */

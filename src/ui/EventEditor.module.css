@@ -392,6 +392,7 @@
 }
 
 .join {
+  flex: none;
   align-self: flex-start;
 }
 
@@ -577,6 +578,7 @@
 /* the same meeting is in another account too: show it once */
 .alsoIn {
   grid-column: 2;
+  overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--text-3);
 }
@@ -605,6 +607,12 @@
 @media (max-height: 680px) {
   .details .guests:has(> :nth-child(7)) {
     max-height: calc(5.5 * var(--row));
+  }
+}
+
+@media (max-height: 560px) {
+  .details .guests:has(> :nth-child(6)) {
+    max-height: calc(4.5 * var(--row));
   }
 }
 

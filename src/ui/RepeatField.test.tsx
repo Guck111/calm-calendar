@@ -271,7 +271,7 @@ describe("custom repeat", () => {
     fireEvent.keyDown(calendar, { key: "ArrowRight" });
     expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([false, true, false]);
     fireEvent.keyDown(calendar, { key: "Escape" });
-    expect(changes).toHaveBeenLastCalledWith([rule]);
+    expect(changes).toHaveBeenLastCalledWith(["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;WKST=MO"]);
     expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([true, false, false]);
   });
 

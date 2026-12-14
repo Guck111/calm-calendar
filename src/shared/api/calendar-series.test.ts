@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { occurrences, parseRecurrence } from "../lib/rrule";
 import { toDateKey } from "../lib/date";
+import { t } from "../i18n";
 import { deleteOccurrence, laterOccurrence, occurrenceStart, planFollowing, saveEvent, toCalendarEvent, type RawEvent } from "./calendar";
 import type { EventDraft } from "./types";
 
@@ -38,6 +39,8 @@ const draft = (master: RawEvent, date: string, over: Partial<EventDraft> = {}): 
   description: "",
   ...over,
 });
+
+const refusal = { kind: "other", message: t.scope.unreadableDate };
 
 describe("Google recurrence boundaries", () => {
   it("1. reads offset-free times and original starts in their explicit Google zones", () => {
@@ -84,8 +87,31 @@ describe("Google recurrence boundaries", () => {
     await saveEvent(unreadable, "this");
     expect(googleRequest.mock.calls.map(([, method, path]) => [method, path.split("/").pop()])).toEqual([["PATCH", "occurrence"]]);
     googleRequest.mockClear();
-    await expect(saveEvent(unreadable, "following")).rejects.toThrow(RangeError);
+    await expect(saveEvent(unreadable, "following")).rejects.toEqual(refusal);
     expect(googleRequest.mock.calls.map(([, method]) => method)).toEqual(["GET"]);
+  });
+
+  describe("1d. a date of the series that cannot be read or is missing", () => {
+    const broken = { dateTime: "2026-13-45T99:00:00Z" };
+    const endless = series();
+    const ending = series({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261230T235959Z"] });
+    const counted = series({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5"] });
+
+    it.each([
+      ["the occurrence, endless series", endless, { originalStart: broken }],
+      ["the occurrence, series with an end date", ending, { originalStart: broken }],
+      ["the occurrence, counted series", counted, { originalStart: broken }],
+      ["the series start", { ...ending, start: broken }, {}],
+      ["the occurrence, date missing", endless, { originalStart: undefined }],
+      ["the series start, date missing", { ...endless, start: undefined }, {}],
+    ])("%s: \"This and following\" is refused and nothing is written, whether the repeat was edited or not, or it is deleted", async (_, master, over) => {
+      googleRequest.mockImplementation(async (_account, method) => (method === "GET" ? master : { id: "new" }));
+      const unreadable = draft(master, "2026-11-11", over);
+      await expect(saveEvent(unreadable, "following")).rejects.toEqual(refusal);
+      await expect(saveEvent({ ...unreadable, recurrence: ["RRULE:FREQ=DAILY"] }, "following")).rejects.toEqual(refusal);
+      await expect(deleteOccurrence(unreadable, "following")).rejects.toEqual(refusal);
+      expect(googleRequest.mock.calls.map(([, method]) => method)).toEqual(["GET", "GET", "GET"]);
+    });
   });
 
   it("2. assigns each RDATE to its side of a split and removes future RDATEs on deletion", async () => {

@@ -389,14 +389,10 @@ describe("'this and following'", () => {
     });
   });
 
-  it("an edited rule, an endless rule or an unknown occurrence time need no count", async () => {
+  it("an edited rule or an endless rule needs no count", async () => {
     const series = master();
     google(series);
     await saveEvent(occurrence(series, "2026-11-11", { recurrence: ["RRULE:FREQ=DAILY;COUNT=5"] }), "following");
-    const counted = master({ recurrence: ["RRULE:FREQ=DAILY;COUNT=5"] });
-    google(counted);
-    await saveEvent(occurrence(counted, "2026-11-11", { originalStart: undefined }), "following");
-    google(series);
     await saveEvent(occurrence(series), "following");
     expect(requests().some(([, path]) => String(path).endsWith("/instances"))).toBe(false);
   });
@@ -492,17 +488,6 @@ describe("deleting", () => {
     googleRequest.mockRejectedValue(offline);
     await expect(deleteOccurrence(occurrence(master(), "2026-11-11"), "following")).rejects.toEqual(offline);
     expect(requests().map(([method]) => method)).toEqual(["GET"]);
-  });
-
-  it("without the start of the occurrence or of the series, the whole series is deleted", async () => {
-    google(master());
-    await deleteOccurrence(occurrence(master(), "2026-11-11", { originalStart: undefined }), "following");
-    google(master({ start: undefined }));
-    await deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
-    expect(requests().filter(([method]) => method !== "GET").map(([method, path]) => [method, path])).toEqual([
-      ["DELETE", `${EVENTS}/s`],
-      ["DELETE", `${EVENTS}/s`],
-    ]);
   });
 
   it("from a later occurrence on, the series is trimmed, guests are told", async () => {
