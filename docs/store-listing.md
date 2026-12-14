@@ -698,7 +698,7 @@ Expected rating: 3+ / Everyone.
 > - Une nouvelle icône.
 > - Une carte vous prévient quand le Microsoft Store a une mise à jour.
 > - Les statistiques anonymes comptent désormais aussi l’apparence choisie. Vous pouvez les désactiver dans les paramètres.
-> - Corrigé : F10 figeait l’application ; changer de langue pendant l’enregistrement d’un événement pouvait l’enregistrer deux fois ; un réglage changé très vite pouvait perdre votre dernier choix ; les jours fériés masqués revenaient après un changement de langue ; dans une fenêtre basse, le mois pouvait couper la dernière ligne d’un jour ; avec un thème à contraste de Windows, les interrupteurs des paramètres étaient invisibles.
+> - Corrigé : F10 figeait l’application ; changer de langue pendant l’enregistrement d’un événement pouvait l’enregistrer deux fois ; un réglage changé très vite pouvait perdre votre dernier choix ; les jours fériés masqués revenaient après un changement de langue ; dans une fenêtre basse, le mois pouvait couper la dernière ligne d’un jour ; avec un thème de contraste de Windows, les interrupteurs des paramètres étaient invisibles.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -810,7 +810,7 @@ Expected rating: 3+ / Everyone.
 > - Um ícone novo.
 > - Um cartão avisa quando há uma atualização na Microsoft Store.
 > - As estatísticas anônimas agora contam também a aparência escolhida. Você pode desativá-las nas configurações.
-> - Corrigido: F10 travava o app; mudar o idioma enquanto um evento era salvo podia salvá-lo duas vezes; uma configuração alterada muito rápido podia perder sua última escolha; os feriados ocultos voltavam ao mudar o idioma; em uma janela baixa, o mês podia cortar a última linha de um dia; em um tema de contraste do Windows, os botões das configurações não apareciam.
+> - Corrigido: F10 travava o app; mudar o idioma enquanto um evento era salvo podia salvá-lo duas vezes; uma configuração alterada muito rápido podia perder sua última escolha; os feriados ocultos voltavam ao mudar o idioma; em uma janela baixa, o mês podia cortar a última linha de um dia; em um tema de contraste do Windows, os interruptores das configurações não apareciam.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1258,7 +1258,7 @@ Expected rating: 3+ / Everyone.
 > - ऐप का नया आइकन।
 > - Microsoft Store में अपडेट आने पर एक कार्ड बताता है।
 > - अनाम उपयोग के आँकड़ों में अब चुना हुआ रूप भी गिना जाता है। इन्हें सेटिंग में बंद कर सकते हैं।
-> - ठीक किया गया: F10 से ऐप अटक जाता था; इवेंट सेव होते समय भाषा बदलने पर वह दो बार सेव हो सकता था; सेटिंग जल्दी-जल्दी बदलने पर आपकी आखिरी पसंद छूट सकती थी; छिपाई हुई छुट्टियाँ भाषा बदलने पर वापस आ जाती थीं; कम ऊँची विंडो में महीने के दृश्य में दिन की आखिरी पंक्ति कट सकती थी; Windows की कंट्रास्ट थीम में सेटिंग के स्विच दिखाई नहीं देते थे।
+> - ठीक किया गया: F10 से ऐप अटक जाता था; इवेंट सेव होते समय भाषा बदलने पर वह दो बार सेव हो सकता था; सेटिंग जल्दी-जल्दी बदलने पर आपकी आखिरी पसंद छूट सकती थी; छिपाई हुई छुट्टियाँ भाषा बदलने पर वापस आ जाती थीं; कम ऊँची विंडो में महीने के व्यू में दिन की आखिरी पंक्ति कट सकती थी; Windows की कंट्रास्ट थीम में सेटिंग के स्विच दिखाई नहीं देते थे।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1482,7 +1482,7 @@ Expected rating: 3+ / Everyone.
 > - অ্যাপের নতুন আইকন।
 > - Microsoft Store-এ আপডেট এলে একটি কার্ড জানিয়ে দেয়।
 > - বেনামি পরিসংখ্যানে এখন বেছে নেওয়া চেহারাও গোনা হয়। সেটিংসে এটি বন্ধ করা যায়।
-> - ঠিক করা হয়েছে: F10 চাপলে অ্যাপ আটকে যেত; ইভেন্ট সেভ হওয়ার সময় ভাষা বদলালে সেটি দুবার সেভ হতে পারত; সেটিং দ্রুত বদলালে আপনার শেষ পছন্দ হারিয়ে যেতে পারত; ভাষা বদলালে লুকানো ছুটির দিনগুলো ফিরে আসত; কম উচ্চতার উইন্ডোতে মাসের ভিউয়ে দিনের শেষ লাইন কেটে যেতে পারত; Windows-এর কনট্রাস্ট থিমে সেটিংসের সুইচগুলো দেখা যেত না।
+> - ঠিক করা হয়েছে: F10 চাপলে অ্যাপ আটকে যেত; ইভেন্ট সেভ হওয়ার সময় ভাষা বদলালে সেটি দুবার সেভ হতে পারত; সেটিং দ্রুত বদলালে আপনার শেষ পছন্দ হারিয়ে যেতে পারত; ভাষা বদলালে লুকানো ছুটির দিনগুলো ফিরে আসত; কম উচ্চতার উইন্ডোতে মাসের ভিউতে দিনের শেষ লাইন কেটে যেতে পারত; Windows-এর কনট্রাস্ট থিমে সেটিংসের সুইচগুলো দেখা যেত না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
