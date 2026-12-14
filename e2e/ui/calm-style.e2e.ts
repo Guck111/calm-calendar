@@ -25,6 +25,25 @@ test.describe("a new install", () => {
   });
 });
 
+for (const lang of ["uk", "be"] as const) {
+  test.describe(`Calm in ${lang}`, () => {
+    test.use({ lang });
+    const fontOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontFamily);
+
+    test("is drawn in the font that has all the letters of the language, unless another was chosen", async ({ page, t }) => {
+      await openApp(page);
+      expect(await fontOf(page, "body")).toContain("Manrope");
+      expect(await fontOf(page, "main header h2")).toContain("Manrope");
+      await page.getByRole("button", { name: t.common.settings }).click();
+      expect(await fontOf(page, '[data-style-preview="calm"] > span')).toContain("Manrope");
+      expect(await fontOf(page, '[data-style-preview="paper"] > span')).toContain("Cormorant Garamond");
+      await page.getByLabel(t.settings.displayFont).selectOption("jost");
+      expect(await fontOf(page, "main header h2")).toContain("Jost");
+      expect(await fontOf(page, "body")).toContain("Manrope");
+    });
+  });
+}
+
 test.describe("an update from a version without Calm", () => {
   test.use({ storage: { mockEarlierRun: true } });
 

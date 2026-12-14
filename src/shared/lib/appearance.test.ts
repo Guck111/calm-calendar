@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { LANGS } from "../i18n";
 import {
   ACCENTS,
   DEFAULT_APPEARANCE,
   DISPLAY_FONTS,
   FONTS,
   STYLES,
-  STYLE_FONTS,
   TEXT_FONTS,
   applyAppearance,
-  effectiveFont,
   firstAppearance,
   fontStack,
   parseAppearance,
+  styleFonts,
 } from "./appearance";
 
 // <html> without DOM: only what applyAppearance touches
@@ -78,25 +78,28 @@ describe("the first start of a version with Calm", () => {
 
 describe("fonts", () => {
   it("Calm is set in Jost, headings and text", () => {
-    expect(STYLE_FONTS.calm).toEqual({ display: "jost", text: "jost" });
+    expect(styleFonts("calm", "en")).toEqual({ display: "jost", text: "jost" });
     expect(fontStack("jost")).toBe('"Jost Variable", var(--font-fallback)');
   });
 
+  it("Calm in Ukrainian and Belarusian is set in Manrope, the other styles keep their fonts", () => {
+    for (const lang of ["uk", "be"] as const) {
+      expect(styleFonts("calm", lang)).toEqual({ display: "manrope", text: "manrope" });
+      expect(styleFonts("paper", lang)).toEqual({ display: "cormorant", text: "inter" });
+    }
+  });
+
   it("every style names fonts from the lists", () => {
-    for (const style of STYLES) {
-      expect(DISPLAY_FONTS).toContain(STYLE_FONTS[style].display);
-      expect(TEXT_FONTS).toContain(STYLE_FONTS[style].text);
+    for (const lang of LANGS) {
+      for (const style of STYLES) {
+        expect(DISPLAY_FONTS).toContain(styleFonts(style, lang).display);
+        expect(TEXT_FONTS).toContain(styleFonts(style, lang).text);
+      }
     }
   });
 
   it("every font has a stack with the language fallback at the end", () => {
     for (const id of FONTS) expect(fontStack(id)).toMatch(/^".+", var\(--font-fallback\)$/);
-  });
-
-  it("the font on screen is the chosen one or the style's", () => {
-    const a = { style: "showcase", accent: "yellow", display: "auto", text: "geist" } as const;
-    expect(effectiveFont(a, "display")).toBe("unbounded");
-    expect(effectiveFont(a, "text")).toBe("geist");
   });
 });
 

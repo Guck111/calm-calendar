@@ -1182,3 +1182,10 @@
   --ghost-fg: var(--calm-light);
   --ghost-fg-hover: var(--calm-hi);
 }
+
+/* Jost has no "і", "ї", "є" and "ґ" (styleFonts in appearance.ts) */
+:root[data-style="calm"]:is(:lang(uk), :lang(be)),
+[data-style-preview="calm"]:is(:lang(uk), :lang(be)) {
+  --font-display: "Manrope Variable", var(--font-fallback);
+  --font-text: "Manrope Variable", var(--font-fallback);
+}

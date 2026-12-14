@@ -893,6 +893,14 @@ describe("settings in detail", () => {
     expect(inter.style.fontFamily).toContain("Inter");
   });
 
+  it("in Ukrainian and Belarusian the style default of Calm is the font it is drawn in", async () => {
+    setLang("uk");
+    await show();
+    const display = screen.getByRole("combobox", { name: t.settings.displayFont }) as HTMLSelectElement;
+    expect(display.options[0].text).toBe(t.settings.fontAuto("Manrope"));
+    expect(display.style.fontFamily).toContain("Manrope");
+  });
+
   it("arrow keys don't scroll the page", async () => {
     await show();
     expect(fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowDown" })).toBe(false);

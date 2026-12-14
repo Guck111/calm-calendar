@@ -64,12 +64,12 @@ import {
   DISPLAY_FONTS,
   FONT_NAMES,
   STYLES,
-  STYLE_FONTS,
   TEXT_FONTS,
   fontStack,
   followAppearance,
   readAppearance,
   saveAppearance,
+  styleFonts,
   type Appearance,
   type FontChoice,
   type FontId,
@@ -567,7 +567,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     saveAppearance(next);
     setAppearance(next);
   };
-  const styleFonts = STYLE_FONTS[appearance.style];
+  const defaultFonts = styleFonts(appearance.style, lang);
 
   const toggleGlass = async (enabled: boolean) => {
     const isLatest = changeStarted("glass");
@@ -706,14 +706,14 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 label={t.settings.displayFont}
                 value={appearance.display}
                 fonts={DISPLAY_FONTS}
-                styleFont={styleFonts.display}
+                styleFont={defaultFonts.display}
                 onChange={(display) => changeAppearance({ display })}
               />
               <FontSelect
                 label={t.settings.textFont}
                 value={appearance.text}
                 fonts={TEXT_FONTS}
-                styleFont={styleFonts.text}
+                styleFont={defaultFonts.text}
                 onChange={(text) => changeAppearance({ text })}
               />
             </div>
