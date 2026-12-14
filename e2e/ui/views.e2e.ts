@@ -284,6 +284,17 @@ test.describe("with reduce motion in Windows", () => {
 const css = (scope: Locator, property: string) =>
   scope.first().evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
 
+/** a color of the contrast theme as the page computes it */
+const system = (page: Page, name: "Canvas" | "CanvasText" | "Highlight") =>
+  page.evaluate((color) => {
+    const probe = document.createElement("i");
+    probe.style.backgroundColor = color;
+    document.body.append(probe);
+    const shown = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return shown;
+  }, name);
+
 for (const style of ["calm", "classic"]) {
   test.describe(`a Windows contrast theme, ${style}`, () => {
     test.use({ storage: look(style) });
@@ -296,8 +307,7 @@ for (const style of ["calm", "classic"]) {
         expect(await css(event, "border-top-style")).toBe("solid");
         expect(await css(event, "border-top-width")).toBe("1px");
       }
-      const line = await css(page.locator('main [class*="nowSegment"]'), "background-color");
-      expect(line).not.toBe(await css(page.locator("body"), "background-color"));
+      expect(await css(page.locator('main [class*="nowSegment"]'), "background-color")).toBe(await system(page, "Highlight"));
 
       const opens = async (event: Locator) => {
         await event.first().click();
@@ -306,7 +316,7 @@ for (const style of ["calm", "classic"]) {
         await page.keyboard.press("Escape");
       };
       const today = async (mark: Locator) => expect(await css(mark, "outline-style")).toBe("solid");
-      const dotted = async (dots: Locator) => expect(await css(dots, "background-color")).not.toBe(await css(page.locator("body"), "background-color"));
+      const dotted = async (dots: Locator) => expect(await css(dots, "background-color")).not.toBe(await system(page, "Canvas"));
       await opens(eventBlock(page, "Dentist"));
       await today(page.locator('main [class*="dayHead"][class*="today"]'));
       await page.keyboard.press("m");
@@ -378,6 +388,47 @@ for (const style of STYLES) {
         expect(room.title).toBeGreaterThanOrEqual(1.34);
         expect(room.time).toBeGreaterThanOrEqual(1);
       }
+    });
+  });
+}
+
+for (const style of STYLES) {
+  test.describe(`a long event title, ${style}`, () => {
+    test.use({ storage: look(style) });
+
+    test("ends in an ellipsis in Week, Day and Schedule, and its icons stay", async ({ page }) => {
+      await openApp(page);
+      const ellipsis = async (title: Locator) => {
+        const end = await title.evaluate((el) => {
+          const text = [...el.querySelectorAll("span")].pop() ?? el;
+          text.textContent = "A very long title of an event ".repeat(20);
+          const { display, textOverflow } = getComputedStyle(text);
+          const icon = el.querySelector("svg")!.getBoundingClientRect().width >= 10;
+          return { cut: text.scrollWidth > text.clientWidth, display, textOverflow, icon };
+        });
+        expect(end).toEqual({ cut: true, display: "block", textOverflow: "ellipsis", icon: true });
+      };
+      await ellipsis(eventBlock(page, "Team standup").locator('[class*="eventTitle"]'));
+      await page.keyboard.press("d");
+      await expect(page.locator('main [class*="column"]')).toHaveCount(1);
+      await ellipsis(eventBlock(page, "Team standup").locator('[class*="eventTitle"]'));
+      await page.keyboard.press("a");
+      await ellipsis(page.locator("main li button").filter({ hasText: "Team standup" }).first().locator("span", { has: page.locator("svg") }));
+    });
+
+    test("of a short event is whole while there is room, the time gives way first", async ({ page }) => {
+      await page.setViewportSize({ width: 1180, height: 780 });
+      await openApp(page);
+      const title = eventBlock(page, "1:1 with Sam").locator('[class*="ellipsis"]');
+      expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      const tile = (await eventBlock(page, "1:1 with Sam").boundingBox())!;
+      const text = await title.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().width - el.getBoundingClientRect().width;
+      });
+      expect(tile.width).toBeGreaterThan(90);
+      expect(text).toBeLessThanOrEqual(0);
     });
   });
 }

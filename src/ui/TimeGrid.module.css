@@ -413,17 +413,22 @@
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
+}
+
+/* the text has a box of its own: text-overflow does nothing in the flex box around it */
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* in a narrow tile the time gives way first, then the title */
 .short .eventTitle {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
 }
 
 .short .eventTime {
-  flex: 0 1000 auto;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -465,7 +465,9 @@ export const TimeGrid = () => {
                             <Bell size={11} />
                           </span>
                         )}
-                        <EventTitle event={event} />
+                        <span className={s.ellipsis}>
+                          <EventTitle event={event} />
+                        </span>
                       </span>
                       <span className={s.eventTime}>
                         {short && event.start >= day

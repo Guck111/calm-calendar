@@ -117,8 +117,13 @@
   gap: 4px;
   overflow: hidden;
   white-space: nowrap;
-  text-overflow: ellipsis;
   font-weight: var(--schedule-title-weight);
+}
+
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .title svg {

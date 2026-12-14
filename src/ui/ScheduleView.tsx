@@ -84,7 +84,9 @@ export const ScheduleView = () => {
                           <Bell size={11} />
                         </span>
                       )}
-                      <EventTitle event={e} />
+                      <span className={s.ellipsis}>
+                        <EventTitle event={e} />
+                      </span>
                     </span>
                     {e.location && (
                       <span className={s.location} title={e.location}>
