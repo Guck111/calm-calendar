@@ -226,7 +226,7 @@ fn open_logs(app: AppHandle) -> Result<()> {
     checked(&app, telemetry::Op::LogsOpen, "open the logs folder", logging::open_folder(&app))
 }
 
-/// Whether the app was installed from Microsoft Store: only that build asks for a rating
+/// Whether the app was installed from Microsoft Store: only that build asks for a rating and gets its updates there
 #[tauri::command]
 async fn store_rating_available() -> bool {
     store::is_store_build()
@@ -245,7 +245,7 @@ fn request_store_rating(app: AppHandle) {
     store::request_rating(&app);
 }
 
-/// The newer version found on GitHub that the main window offers; none in the Store build
+/// The newer version found on GitHub, or in the Store build by the Store, that the main window offers
 #[tauri::command]
 fn update_found(found: State<'_, updater::Found>) -> Option<String> {
     found.version()
@@ -257,7 +257,8 @@ fn update_not_installed(not_installed: State<'_, updater::NotInstalled>, found: 
     not_installed.problem(found.version().as_deref())
 }
 
-/// "Update and restart": downloads the found version and starts its installer, which reopens the app
+/// "Update and restart": downloads the found version and starts its installer, which reopens the app.
+/// The Store build opens its page in the Store
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<()> {
     updater::install(&app).await

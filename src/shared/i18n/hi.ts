@@ -434,6 +434,10 @@ export const hi: Dict = {
     later: "बाद में",
     failed: "अपडेट नहीं हो सका। बाद में फिर से कोशिश करें।",
     declined: "अपडेट इंस्टॉल नहीं हुआ, क्योंकि Windows को अनुमति नहीं मिली। फिर से कोशिश करें और Windows के मांगने पर अनुमति दें।",
+    storeTitle: "नया संस्करण आ गया है",
+    storeText: "अपडेट करने के लिए Microsoft Store में ऐप का पेज खोलें। अपडेट के दौरान ऐप बंद हो सकता है।",
+    storeOpen: "Microsoft Store खोलें",
+    storeFailed: "Microsoft Store नहीं खुल सका। उसे खुद खोलें और Calm Calendar खोजें।",
   },
   rating: {
     title: "Calm Calendar पसंद आ रहा है?",

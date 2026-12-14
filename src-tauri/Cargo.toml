@@ -54,13 +54,13 @@ http = "1"
 [target.'cfg(windows)'.dependencies]
 # rounded corners and no border for the widget window (DWM)
 windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-# autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog
+# autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog and updates
 # the Windows version for the anonymous usage statistics
 windows-version = "0.101"
 # the Run key entry of autostart: which copy of the app it starts; the proxy set in Windows settings (proxy.rs)
 windows-registry = "0.6"
 # Media_*, Storage_Streams, Win32_Media_Audio: the reminder sound (sound.rs)
-windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Win32_Media_Audio"] }
+windows = { version = "0.101", features = ["ApplicationModel", "ApplicationModel_Activation", "Foundation", "Foundation_Collections", "Data_Xml_Dom", "UI_Notifications", "Services_Store", "Win32_Foundation", "Win32_UI_Shell", "UI_Shell", "Media_Core", "Media_Playback", "Storage_Streams", "Win32_Media_Audio"] }
 
 [profile.release]
 codegen-units = 1

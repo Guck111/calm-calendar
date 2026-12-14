@@ -3,6 +3,8 @@ import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
 import { logError } from "../shared/lib/log";
 import { answerFx, checkNoticeFx, noticeKept } from "./stats-notice";
+import { checkStoreFx } from "./store-build";
+import { minuteTicked } from "./view";
 import { $welcomeOpen, welcomeClosed, welcomeRequested } from "./welcome";
 
 import {
@@ -22,12 +24,13 @@ import {
 
 vi.mock("../shared/lib/log", async (real) => ({ ...(await real<object>()), logError: vi.fn() }));
 
-const setup = async ({ found = null as string | null, install = async () => {}, notInstalled = null as NotInstalled } = {}) => {
+const setup = async ({ found = null as string | null, install = async () => {}, notInstalled = null as NotInstalled, store = false } = {}) => {
   const installs: number[] = [];
   const scope = fork({
     handlers: [
       [readUpdateFx, async () => found],
       [readNotInstalledFx, async () => notInstalled],
+      [checkStoreFx, async () => store],
       [checkNoticeFx, async () => true],
       [answerFx, async () => {}],
       [
@@ -39,6 +42,8 @@ const setup = async ({ found = null as string | null, install = async () => {}, 
       ],
     ],
   });
+  await allSettled(minuteTicked, { scope, params: new Date(2026, 11, 9, 12) });
+  await allSettled(checkStoreFx, { scope });
   await allSettled(welcomeClosed, { scope });
   await allSettled(updateWanted, { scope });
   return { scope, installs, open: () => scope.getState($offeredUpdate) !== null };
@@ -71,6 +76,25 @@ describe("update card", () => {
     expect(open()).toBe(false);
     await allSettled(updateFound, { scope, params: "0.20.1" });
     expect(open()).toBe(true);
+  });
+
+  it("in the Store build Later hides it for a week: the Store may name the installed version, the same for every update", async () => {
+    const { scope, open } = await setup({ found: "0.19.3.0", store: true });
+    await allSettled(updateLater, { scope });
+    expect(open()).toBe(false);
+    await allSettled(minuteTicked, { scope, params: new Date(2026, 11, 15, 23) });
+    expect(open()).toBe(false);
+    await allSettled(minuteTicked, { scope, params: new Date(2026, 11, 16, 0, 1) });
+    expect(open()).toBe(true);
+    await allSettled(updateLater, { scope });
+    expect(open()).toBe(false);
+  });
+
+  it("outside the Store build the version put off does not come back with time", async () => {
+    const { scope, open } = await setup({ found: "0.20.0" });
+    await allSettled(updateLater, { scope });
+    await allSettled(minuteTicked, { scope, params: new Date(2027, 11, 9, 12) });
+    expect(open()).toBe(false);
   });
 
   it("waits while the card asked for from the Ctrl+K menu is on screen", async () => {
@@ -289,6 +313,30 @@ describe("Later after a restart", () => {
     expect(stored["calm.updateLater"]).toBe('"0.20.0"');
     const after = await restart(stored);
     expect(after.scope.getState(after.model.$offeredUpdate)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['"2026-12-09"', null],
+    ['"2026-12-02"', "0.19.3.0"],
+    ['"2030-01-01"', "0.19.3.0"],
+    ["42", "0.19.3.0"],
+    ["null", "0.19.3.0"],
+  ])("in the Store build the day it was put off is kept: %s", async (day, offered) => {
+    const { model, scope } = await restart({ "calm.updateLater": '"0.19.3.0"', "calm.updateLaterDay": day }, "0.19.3.0");
+    await allSettled((await import("./view")).minuteTicked, { scope, params: new Date(2026, 11, 9, 12) });
+    await allSettled((await import("./store-build")).$storeBuild, { scope, params: true });
+    expect(scope.getState(model.$offeredUpdate)).toBe(offered);
+    vi.unstubAllGlobals();
+  });
+
+  it("the day of Later is written down", async () => {
+    const stored: Record<string, string> = {};
+    const { model } = await restart(stored);
+    (await import("./view")).minuteTicked(new Date(2026, 11, 9, 12));
+    model.updateFound("0.19.3.0");
+    model.updateLater();
+    expect(stored["calm.updateLaterDay"]).toBe('"2026-12-09"');
     vi.unstubAllGlobals();
   });
 

@@ -1,4 +1,5 @@
-// "Version 0.x is out": the corner card of the installers from GitHub. In the app Rust finds the version; here the
+// "Version 0.x is out": the corner card of the installers from GitHub, and "A new version is out" of the
+// Store build (the mockStore switch). In the app Rust finds the version; here the
 // mockUpdate switch plays it. One corner card at a time: the statistics notice first, then the update, then the
 // first-start card left open.
 import type { Locator, Page } from "@playwright/test";
@@ -88,5 +89,23 @@ test.describe("a newer version and the statistics notice", () => {
     await expect(update).toBeHidden();
     await notice.getByRole("button", { name: t.stats.keep, exact: true }).click();
     await expect(update).toBeVisible();
+  });
+});
+
+test.describe("the Store build has an update and the rating is due", () => {
+  test.use({ storage: { mockUpdate: "0.19.3.0", mockStore: true, rating: { since: "2026-10-28", answered: false } } });
+
+  test("the card sends to Microsoft Store without a version number; the rating waits for Later", async ({ page, t }) => {
+    await openApp(page);
+    const update = page.getByRole("complementary", { name: t.update.storeTitle });
+    const rating = page.getByRole("complementary", { name: t.rating.title });
+    await expect(update).toContainText(t.update.storeText);
+    await expect(update.getByRole("button", { name: t.update.storeOpen })).toBeVisible();
+    await expect(update).not.toContainText("0.19.3");
+    await inWindow(page, update);
+    await expect(rating).toBeHidden();
+    await update.getByRole("button", { name: t.update.later, exact: true }).last().click();
+    await expect(update).toBeHidden();
+    await expect(rating).toBeVisible();
   });
 });

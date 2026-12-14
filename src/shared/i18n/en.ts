@@ -437,6 +437,10 @@ export const en: Dict = {
     later: "Later",
     failed: "Couldn't update. Try again later.",
     declined: "The update wasn't installed because Windows didn't get permission. Try again and allow it when Windows asks.",
+    storeTitle: "A new version is out",
+    storeText: "Open the app's page in Microsoft Store to update. The app may close while it updates.",
+    storeOpen: "Open Microsoft Store",
+    storeFailed: "Couldn't open Microsoft Store. Open it yourself and search for Calm Calendar.",
   },
   rating: {
     title: "Enjoying Calm Calendar?",

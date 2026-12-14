@@ -2,7 +2,8 @@
 import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
 import { appStarted, fetchStatusFx } from "./auth";
-import { $ratingOpen, $ratingState, checkStoreFx } from "./rating";
+import { $ratingOpen, $ratingState } from "./rating";
+import { checkStoreFx } from "./store-build";
 import { $statsNoticeOpen, $turnOffFailed, answerFx, checkNoticeFx, noticeKept, noticeTurnedOff, turnOffFx } from "./stats-notice";
 import { minuteTicked } from "./view";
 import { welcomeClosed } from "./welcome";

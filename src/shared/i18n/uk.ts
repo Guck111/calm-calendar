@@ -459,6 +459,10 @@ export const uk: Dict = {
     later: "Пізніше",
     failed: "Не вдалося оновити. Спробуйте пізніше.",
     declined: "Оновлення не встановилося: Windows не отримала дозволу. Спробуйте ще раз і надайте його, коли Windows попросить.",
+    storeTitle: "Вийшла нова версія",
+    storeText: "Щоб оновити застосунок, відкрийте його сторінку в Microsoft Store. Під час оновлення він може закритися.",
+    storeOpen: "Відкрити Microsoft Store",
+    storeFailed: "Не вдалося відкрити Microsoft Store. Відкрийте його самостійно й знайдіть Calm Calendar.",
   },
   rating: {
     title: "Подобається Calm Calendar?",

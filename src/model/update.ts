@@ -1,15 +1,20 @@
-// A newer version of the installer builds found on GitHub (Rust checks a minute after the start, then once a day).
-// The corner card offers it; "Later" hides it until a newer version is found. A release taken back is no longer offered.
+// A newer version found on GitHub, or in Microsoft Store by the Store build (Rust checks a minute after the start, then once a day).
+// The corner card offers it; "Later" hides it until a newer version is found, in the Store build for a week at most. A release taken back is no longer offered.
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { foundUpdate, installUpdate, type NotInstalled, updateNotInstalled } from "../shared/api/update";
+import { daysBetween, fromDateKey, toDateKey } from "../shared/lib/date";
 import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $statsNoticeOpen } from "./stats-notice";
+import { $storeBuild } from "./store-build";
+import { $today } from "./view";
 import { welcomeClosed, welcomeRequested } from "./welcome";
 
 export type { NotInstalled };
 
 const KEY = "calm.updateLater";
+const DAY_KEY = "calm.updateLaterDay";
+const STORE_LATER_DAYS = 7;
 
 /** the window is ready to show an update: asks what Rust found before it was listening */
 export const updateWanted = createEvent();
@@ -37,6 +42,22 @@ sample({ clock: updateFound, filter: $installing.map((installing) => !installing
 const $laterVersion = createStore(readJson<string | null>(KEY, null));
 $laterVersion.watch((version) => writeJson(KEY, version));
 
+const storedDay = readJson<unknown>(DAY_KEY, null);
+/** the day "Later" was pressed ("2026-12-09") */
+const $laterDay = createStore(typeof storedDay === "string" ? storedDay : null);
+$laterDay.watch((day) => writeJson(DAY_KEY, day));
+
+/** The Store may name the installed version, the same for every update until one is installed, so there "Later" holds
+ *  for a week only */
+const $putOff = combine(
+  $updateVersion,
+  $laterVersion,
+  $laterDay,
+  $today,
+  $storeBuild,
+  (version, later, day, today, store) => version === later && (!store || (day !== null && Math.abs(daysBetween(fromDateKey(day), today)) < STORE_LATER_DAYS)),
+);
+
 /** "What Calm Calendar can do" asked for from the Ctrl+K menu in this run. The first-start card left open since an
  *  earlier run is not: it would hold the update back for good, so it gives way to the update card (src/ui/Welcome.tsx) */
 const $welcomeAsked = createStore(false).on(welcomeRequested, () => true).reset(welcomeClosed);
@@ -44,13 +65,13 @@ const $welcomeAsked = createStore(false).on(welcomeRequested, () => true).reset(
 /** the version the corner card offers; none while there is nothing new or another card is on screen, unless it installs */
 export const $offeredUpdate = combine(
   $updateVersion,
-  $laterVersion,
+  $putOff,
   $welcomeAsked,
   $statsNoticeOpen,
   $installing,
-  // one corner card at a time; the rating card is in the Store build only, which never finds an update
-  (version, later, welcomeAsked, noticeOpen, installing) =>
-    installing || (version !== later && !welcomeAsked && !noticeOpen) ? version : null,
+  // one corner card at a time; the rating card and the card about Calm wait for this one
+  (version, putOff, welcomeAsked, noticeOpen, installing) =>
+    installing || (!putOff && !welcomeAsked && !noticeOpen) ? version : null,
 );
 /** the version whose install failed in this run: a newer one found since was never tried */
 const $failedVersion = createStore<string | null>(null).reset(installUpdateFx);
@@ -66,6 +87,7 @@ sample({ clock: updateWanted, target: [readUpdateFx, readNotInstalledFx] });
 // an MSI update that did not install while this run was open: Rust checks at once and then sends what it found
 sample({ clock: updateFound, target: readNotInstalledFx });
 sample({ clock: updateLater, source: $updateVersion, target: $laterVersion });
+sample({ clock: updateLater, source: $today, fn: toDateKey, target: $laterDay });
 sample({ clock: updateInstallClicked, target: installUpdateFx });
 
 installUpdateFx.failData.watch((e) => logError("update failed", e));

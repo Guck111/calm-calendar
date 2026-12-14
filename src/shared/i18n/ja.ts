@@ -426,6 +426,10 @@ export const ja: Dict = {
     later: "後で",
     failed: "更新できませんでした。しばらくしてからもう一度お試しください。",
     declined: "Windows の許可が得られなかったため、更新はインストールされませんでした。もう一度お試しのうえ、Windows から求められたら許可してください。",
+    storeTitle: "新しいバージョンが公開されました",
+    storeText: "更新するには、Microsoft Store でこのアプリのページを開いてください。更新中にアプリが閉じることがあります。",
+    storeOpen: "Microsoft Store を開く",
+    storeFailed: "Microsoft Store を開けませんでした。ご自身で Microsoft Store を開き、Calm Calendar を検索してください。",
   },
   rating: {
     title: "Calm Calendar はいかがですか？",

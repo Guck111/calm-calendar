@@ -454,6 +454,10 @@ export const ar: Dict = {
     later: "لاحقًا",
     failed: "تعذّر التحديث. حاول مرة أخرى لاحقًا.",
     declined: "لم يُثبَّت التحديث لأن Windows لم يحصل على إذن. حاول مرة أخرى واسمح به عندما يطلبه Windows.",
+    storeTitle: "صدر إصدار جديد",
+    storeText: "للتحديث، افتح صفحة التطبيق في Microsoft Store. قد يُغلَق التطبيق أثناء التحديث.",
+    storeOpen: "فتح Microsoft Store",
+    storeFailed: "تعذّر فتح Microsoft Store. افتحه بنفسك وابحث عن Calm Calendar.",
   },
   rating: {
     title: "هل يعجبك Calm Calendar؟",
