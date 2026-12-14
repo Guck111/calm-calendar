@@ -33,16 +33,16 @@ const show = (start = "2026-12-10", props: { min?: string; optional?: boolean } 
   return { field, changes };
 };
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
-const calendar = () => screen.queryByRole("dialog", { name: "Choose a date" });
-const day = (name: string) => within(calendar() as HTMLElement).getByRole("button", { name });
+const calendar = () => screen.queryByRole("application", { name: "Choose a date" });
+const day = (name: string) => within(calendar() as HTMLElement).getByRole("gridcell", { name });
 const open = (field: HTMLElement) => {
   field.focus();
   fireEvent.click(screen.getByRole("button", { name: "Choose a date" }));
   return calendar() as HTMLElement;
 };
-const pressed = () =>
+const chosen = () =>
   within(calendar() as HTMLElement)
-    .getAllByRole("button", { pressed: true })
+    .getAllByRole("gridcell", { selected: true })
     .map((b) => b.getAttribute("aria-label"));
 
 beforeEach(() => {
@@ -146,10 +146,10 @@ describe("date field", () => {
     const { field } = show("2026-11-20");
     const popup = open(field);
     expect(popup.textContent).toContain("November 2026");
-    expect([...popup.querySelectorAll("span[aria-hidden]")].map((d) => d.textContent)).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
+    expect([...popup.querySelectorAll("[aria-hidden] > span")].map((d) => d.textContent)).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
     // November 2026 begins on a Sunday: the Monday before it opens the grid
     expect(popup.querySelector("[data-day]")?.getAttribute("data-day")).toBe("2026-10-26");
-    expect(pressed()).toEqual(["Friday, November 20, 2026"]);
+    expect(chosen()).toEqual(["Friday, November 20, 2026"]);
     expect(document.activeElement).toBe(day("Friday, November 20, 2026"));
     cleanup();
     setFormat({ weekStart: "sunday" });
@@ -219,13 +219,15 @@ describe("date field", () => {
     type(field, "nonsense");
     fireEvent.keyDown(field, { key: "F4" });
     expect(changes).toHaveBeenLastCalledWith("2026-12-10");
-    expect(pressed()).toEqual(["Thursday, December 10, 2026"]);
+    expect(chosen()).toEqual(["Thursday, December 10, 2026"]);
   });
 
   it("days before the earliest one cannot be chosen; the month buttons and Today work", () => {
     const { field, changes } = show("2026-12-10", { min: "2026-12-10" });
     const popup = open(field);
-    expect((day("Wednesday, December 9, 2026") as HTMLButtonElement).disabled).toBe(true);
+    expect(within(popup).getAllByRole("gridcell").filter((d) => d.getAttribute("aria-disabled") === "true").at(-1)).toBe(day("Wednesday, December 9, 2026"));
+    fireEvent.click(day("Wednesday, December 9, 2026"));
+    expect(calendar()).not.toBeNull();
     fireEvent.keyDown(popup, { key: "ArrowLeft" });
     expect(changes).not.toHaveBeenCalled();
     expect((screen.getByRole("button", { name: "Previous month" }) as HTMLButtonElement).disabled).toBe(true);
@@ -285,11 +287,21 @@ describe("date field", () => {
     expect(document.activeElement).toBe(focused);
   });
 
-  it("an empty field shows the order of the parts with a day past 12", () => {
-    expect(show("", { optional: true }).field.placeholder).toBe("12/31/2026");
+  it("an empty field shows the order of the parts with a day past 12, and no screen reader takes it for a date", () => {
+    const { field } = show("", { optional: true });
+    expect(screen.getByText("12/31/2026").getAttribute("aria-hidden")).toBe("true");
+    expect(field.getAttribute("placeholder")).toBeNull();
+    type(field, "1");
+    expect(screen.queryByText("12/31/2026")).toBeNull();
+    type(field, "");
+    expect(screen.getByText("12/31/2026")).toBeTruthy();
     cleanup();
     setLang("en", "en-GB");
-    expect(show("", { optional: true }).field.placeholder).toBe("31/12/2026");
+    show("", { optional: true });
+    expect(screen.getByText("31/12/2026")).toBeTruthy();
+    cleanup();
+    show();
+    expect(screen.queryByText("31/12/2026")).toBeNull();
   });
 
   it("a press in the field's text closes the calendar, as the browser's does", () => {
@@ -339,7 +351,7 @@ describe("typing in the date field", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     fireEvent.keyDown(field, { key: "F4" });
     expect(changes.mock.calls).toEqual([["2027-01-05"]]);
-    expect(pressed()).toEqual(["Tuesday, January 5, 2027"]);
+    expect(chosen()).toEqual(["Tuesday, January 5, 2027"]);
     expect(field.value).toBe("01/05/2027");
   });
 
@@ -486,6 +498,7 @@ describe("the button and the calendar of the date field", () => {
 
   it("the button tells whether the calendar is open, is not a Tab stop and takes no focus from the field", () => {
     const { field } = show();
+    expect(button().getAttribute("aria-haspopup")).toBe("grid");
     expect(button().getAttribute("aria-expanded")).toBe("false");
     expect(button().tabIndex).toBe(-1);
     expect(fireEvent.mouseDown(button())).toBe(false);
@@ -521,7 +534,8 @@ describe("the button and the calendar of the date field", () => {
     const outer = vi.fn();
     window.addEventListener("keydown", outer);
     const { field } = show();
-    expect(fireEvent.keyDown(open(field), { key: "x" })).toBe(true);
+    open(field);
+    expect(fireEvent.keyDown(document.activeElement as HTMLElement, { key: "x" })).toBe(true);
     expect(outer).toHaveBeenCalledTimes(1);
     expect(calendar()).not.toBeNull();
     window.removeEventListener("keydown", outer);
@@ -537,14 +551,83 @@ describe("the button and the calendar of the date field", () => {
 
   it("without a date it opens on today with no day chosen", () => {
     open(show("", { optional: true }).field);
-    expect(within(calendar() as HTMLElement).queryAllByRole("button", { pressed: true })).toEqual([]);
+    expect((calendar() as HTMLElement).querySelectorAll("[aria-selected]")).toHaveLength(0);
     expect(document.activeElement).toBe(day("Thursday, December 10, 2026"));
   });
 
   it("only the focused day is a Tab stop", () => {
     const popup = open(show("2026-12-22").field);
-    const stops = [...popup.querySelectorAll("button")].filter((b) => b.tabIndex >= 0);
+    const stops = [...popup.querySelectorAll<HTMLElement>("button, [tabindex]")].filter((b) => b.tabIndex >= 0);
     expect(stops).toEqual([day("Tuesday, December 22, 2026")]);
+  });
+
+  it("is a grid named by its month, with a row for each week and only the chosen day selected", () => {
+    open(show("2026-12-22").field);
+    const grid = screen.getByRole("grid", { name: "December 2026" });
+    const weeks = within(grid).getAllByRole("row");
+    const days = weeks.map((week) => within(week).getAllByRole("gridcell"));
+    expect(days.map((week) => week.length)).toEqual([7, 7, 7, 7, 7, 7]);
+    expect(days.map((week) => week[0].getAttribute("data-day"))).toEqual(["2026-11-29", "2026-12-06", "2026-12-13", "2026-12-20", "2026-12-27", "2027-01-03"]);
+    expect([...grid.querySelectorAll("[aria-selected]")]).toEqual([day("Tuesday, December 22, 2026")]);
+    expect(grid.querySelectorAll("[aria-disabled]")).toHaveLength(0);
+  });
+
+  it("the space bar chooses the day under the cursor once released, as a button does, and presses a button that has the focus", () => {
+    const { field, changes } = show("2026-12-22");
+    open(field);
+    const next = screen.getByRole("button", { name: "Next month" });
+    fireEvent.click(next);
+    expect(fireEvent.keyDown(next, { key: " " })).toBe(true);
+    fireEvent.keyUp(next, { key: " " });
+    expect(fireEvent.keyDown(document.activeElement as HTMLElement, { key: " " })).toBe(false);
+    fireEvent.keyUp(document.activeElement as HTMLElement, { key: "Enter" });
+    expect(changes).not.toHaveBeenCalled();
+    expect(calendar()).not.toBeNull();
+    fireEvent.keyUp(document.activeElement as HTMLElement, { key: " " });
+    expect(changes.mock.calls).toEqual([["2027-01-22"]]);
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it.each([
+    ["Space", (el: HTMLElement) => fireEvent.keyUp(el, { key: " " }), "2026-12-24"],
+    ["Enter", (el: HTMLElement) => fireEvent.keyDown(el, { key: "Enter" }), "2026-12-24"],
+    ["→", (el: HTMLElement) => fireEvent.keyDown(el, { key: "ArrowRight" }), "2026-12-25"],
+  ])("%s counts from the day a screen reader gave the focus to", (_, press, chosenDay) => {
+    const { field, changes } = show("2026-12-22");
+    open(field);
+    const other = day("Thursday, December 24, 2026");
+    act(() => other.focus());
+    press(other);
+    expect(changes.mock.calls).toEqual([[chosenDay]]);
+  });
+
+  it.each([
+    ["Space", (el: HTMLElement) => fireEvent.keyUp(el, { key: " " })],
+    ["Enter", (el: HTMLElement) => fireEvent.keyDown(el, { key: "Enter" })],
+  ])("%s on a day that cannot be chosen chooses nothing and leaves the calendar open", (_, press) => {
+    const { field, changes } = show("2026-12-22", { min: "2026-12-20" });
+    open(field);
+    const blocked = day("Friday, December 18, 2026");
+    act(() => blocked.focus());
+    press(blocked);
+    expect(changes).not.toHaveBeenCalled();
+    expect(calendar()).not.toBeNull();
+  });
+
+  it("T goes to today on any keyboard layout and leaves the calendar open, but not with Ctrl, Alt or Win, nor before the earliest date", () => {
+    const { field, changes } = show("2027-03-04");
+    const popup = open(field);
+    for (const held of ["ctrlKey", "altKey", "metaKey"]) expect(fireEvent.keyDown(popup, { key: "t", code: "KeyT", [held]: true })).toBe(true);
+    expect(changes).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(popup, { key: "е", code: "KeyT" })).toBe(false);
+    expect(changes.mock.calls).toEqual([["2026-12-10"]]);
+    expect(document.activeElement).toBe(day("Thursday, December 10, 2026"));
+    cleanup();
+    const later = show("2027-03-04", { min: "2027-01-01" });
+    fireEvent.keyDown(open(later.field), { key: "t", code: "KeyT" });
+    expect(later.changes).not.toHaveBeenCalled();
+    expect(calendar()).not.toBeNull();
   });
 
   it("today, the chosen day and the days of other months stand out", () => {
@@ -567,7 +650,7 @@ describe("the button and the calendar of the date field", () => {
     const focus = vi.spyOn(HTMLElement.prototype, "focus");
     const hidden: boolean[] = [];
     focus.mockImplementation(function (this: HTMLElement) {
-      hidden.push(this.closest<HTMLElement>('[role="dialog"]')?.style.visibility === "hidden");
+      hidden.push(this.closest<HTMLElement>('[role="application"]')?.style.visibility === "hidden");
     });
     show();
     fireEvent.click(button());
