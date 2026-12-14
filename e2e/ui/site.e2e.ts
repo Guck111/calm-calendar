@@ -171,6 +171,29 @@ test.describe("website", () => {
     });
   }
 
+  for (const lang of LANGS) {
+    test(`${lang}: the name of each style is whole in its heading font`, async ({ page, context }) => {
+      const cdp = await context.newCDPSession(page);
+      for (const width of [1440, 1000, 900, 360]) {
+        await page.setViewportSize({ width, height: 900 });
+        await open(page, lang === "en" ? "styles.html" : `${lang}/styles.html`);
+        const over = await page.locator(".style-name").evaluateAll((names) => names.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
+        expect(over, `${width} px`).toEqual([]);
+      }
+      await cdp.send("DOM.enable");
+      await cdp.send("CSS.enable");
+      const { root } = await cdp.send("DOM.getDocument");
+      for (const [id, family] of Object.entries({ paper: "Cormorant Garamond", obsidian: "Manrope", showcase: "Unbounded", monochrome: "Geist Mono" })) {
+        const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: `#${id} .style-name` });
+        const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+        const spaces = ((await page.locator(`#${id} .style-name`).textContent()) ?? "").split(" ").length - 1;
+        const used = fonts.filter((font) => !(font.isCustomFont && font.glyphCount === spaces));
+        expect(used, id).toHaveLength(1);
+        if (!["zh", "ja", "hi", "bn", "ar"].includes(lang)) expect(used[0].familyName, id).toContain(family);
+      }
+    });
+  }
+
   test("a button of a style changes its picture alone", async ({ page }) => {
     await open(page, "styles.html");
     const shown = (id: string) => page.locator(`#${id} .shot img:visible`).getAttribute("src");

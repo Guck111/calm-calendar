@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { releasesOf } from "./lib/changelog.mjs";
+import { dictOf } from "../src/shared/i18n";
 import { packageLetters } from "./lib/font-letters.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -127,7 +128,7 @@ describe("website: the approved texts", () => {
     const html = TRANSLATED.map((name) => pageOf(lang, name)).join("") + home("en");
     const missing = Object.entries(stringsOf(lang))
       .filter(([key]) => !(lang === "en" && key.startsWith("lang_suggest")))
-      .filter(([, text]) => !html.includes(text.replace("{style}", "Paper")))
+      .filter(([, text]) => !html.includes(text.replace("{style}", stringsOf(lang).style_paper_name)))
       .map(([key]) => key);
     expect(missing).toEqual([]);
   });
@@ -147,6 +148,32 @@ describe("website: Styles page", () => {
     const targets = [...home("en").matchAll(/href="styles\.html#([\w-]+)"/g)].map((m) => m[1]);
     expect(targets).toEqual(["classic", "paper", "obsidian", "showcase", "monochrome"]);
     for (const id of targets) expect(pageOf("en", "styles.html")).toContain(`id="${id}"`);
+  });
+
+  const STYLE_IDS = { classic: "classic", paper: "paper", obsidian: "obsidian", showcase: "showcase", monochrome: "mono" };
+  const heading = (lang, id) => pageOf(lang, "styles.html").match(new RegExp(`<h2 id="${id}-title"[^>]*>([^<]*)</h2>`))[1];
+
+  it.each(LANGS)("%s: calls every style as the app does, on every place that names one", (lang) => {
+    const { styles } = dictOf(lang).settings;
+    const previews = home(lang);
+    const page = pageOf(lang, "styles.html");
+    const strings = stringsOf(lang);
+    expect(heading(lang, "calm")).toBe(styles.calm);
+    for (const [id, key] of Object.entries(STYLE_IDS)) {
+      const name = styles[key];
+      expect(heading(lang, id), id).toBe(name);
+      expect(page, id).toContain(`href="#${id}">${name}</a>`);
+      expect(page, id).toContain(`alt="${strings.style_shot_alt.replace("{style}", name)}"`);
+      expect(previews, id).toMatch(new RegExp(`href="styles\\.html#${id}">[\\s\\S]*?<span>${name}</span></a>`));
+      for (const text of ["feature_p_7", "styles_lead", "styles_page_title"]) expect(strings[text], text).toContain(name);
+    }
+  });
+
+  it.each(LANGS)("%s: the heading font of each style has every Latin and Cyrillic letter of its name", (lang) => {
+    for (const [id, font] of [["paper", "cormorant-garamond"], ["obsidian", "manrope"], ["showcase", "unbounded"], ["monochrome", "geist-mono"]]) {
+      const letters = packageLetters(font);
+      expect([...heading(lang, id)].filter((letter) => /[\p{Script=Latin}\p{Script=Cyrillic}]/u.test(letter) && !letters.has(letter)), id).toEqual([]);
+    }
   });
 
   it.each([["en", "Jost"], ["ru", "Jost"], ["uk", "Manrope"], ["be", "Manrope"]])("%s: names the font Calm has in this language, %s", (lang, font) => {
@@ -205,7 +232,7 @@ describe("website: letters of its font", () => {
     }
   });
 
-  it.each(["jost", "manrope"])("%s on the site is the same file as in the app", (font) => {
+  it.each(["jost", "manrope", "cormorant-garamond", "unbounded", "geist-mono"])("%s on the site is the same file as in the app", (font) => {
     for (const subset of ["latin", "cyrillic"]) {
       const original = readFileSync(join(ROOT, "node_modules", "@fontsource-variable", font, "files", `${font}-${subset}-wght-normal.woff2`));
       expect(readFileSync(join(SITE, "fonts", `${font}-${subset}.woff2`)).equals(original), subset).toBe(true);

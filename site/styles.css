@@ -151,6 +151,11 @@ html {
   -webkit-font-smoothing: antialiased;
 }
 
+/* the Windows fonts of these scripts, as in the app */
+html[lang="ja"] { --fallback: "Segoe UI", "Yu Gothic UI", "Meiryo UI", system-ui, sans-serif; }
+html[lang="zh-Hans"] { --fallback: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; }
+html:is([lang="hi"], [lang="bn"]) { --fallback: "Segoe UI", "Nirmala UI", system-ui, sans-serif; }
+
 /* Jost has no "і", "ї", "є" and "ґ" */
 [lang="uk"], [lang="be"] { font-family: "Manrope", var(--fallback); }
 

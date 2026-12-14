@@ -51,14 +51,14 @@ const STYLES_PAGE = "styles.html";
 const WITHOUT_JOST = ["uk", "be"];
 const calmFont = (lang) => (WITHOUT_JOST.includes(lang) ? "Manrope" : "Jost");
 
-// names and fonts are not translated
+// names of fonts are not translated
 const STYLES = [
-  { id: "calm", name: "Calm", shot: "week" },
-  { id: "classic", name: "Classic", fonts: "Segoe UI" },
-  { id: "paper", name: "Paper", fonts: "Cormorant Garamond · Inter" },
-  { id: "obsidian", name: "Obsidian", fonts: "Manrope" },
-  { id: "showcase", name: "Showcase", fonts: "Unbounded · Onest" },
-  { id: "monochrome", name: "Monochrome", fonts: "Geist Mono · Geist" },
+  { id: "calm", shot: "week" },
+  { id: "classic", fonts: "Segoe UI" },
+  { id: "paper", fonts: "Cormorant Garamond · Inter" },
+  { id: "obsidian", fonts: "Manrope" },
+  { id: "showcase", fonts: "Unbounded · Onest" },
+  { id: "monochrome", fonts: "Geist Mono · Geist" },
 ];
 const PALETTES = ["yellow", "scarlet", "violet"];
 
@@ -130,20 +130,24 @@ const shot = (name, alt) => {
   return `<div class="shot">${images.join("")}</div>`;
 };
 
+// "Calm" keeps its name in every language, as in the app
+const styleName = (id, s) => s[`style_${id}_name`] ?? "Calm";
+
 const styleSections = (lang, s) =>
-  STYLES.map(({ id, name, fonts, shot: picture = `styles/${id}` }) =>
+  STYLES.map(({ id, fonts, shot: picture = `styles/${id}` }) =>
     styleTemplate
       .replaceAll("{{STYLE_SHOT}}", picture)
       .replace(/\{\{shot (\S+) (\S+)\}\}/g, (_, file, alt) => shot(file, alt))
-      .replaceAll("{{style_shot_alt}}", s.style_shot_alt.replace("{style}", name))
-      .replaceAll("{{style_shot_group}}", s.style_shot_group.replace("{style}", name))
+      .replaceAll("{{style_shot_alt}}", s.style_shot_alt.replace("{style}", styleName(id, s)))
+      .replaceAll("{{style_shot_group}}", s.style_shot_group.replace("{style}", styleName(id, s)))
       .replaceAll("{{STYLE_ID}}", id)
-      .replaceAll("{{STYLE_NAME}}", name)
+      .replaceAll("{{STYLE_NAME}}", styleName(id, s))
       .replaceAll("{{STYLE_FONTS}}", fonts ?? `${s.style_new} · ${calmFont(lang)}`)
       .replaceAll("{{STYLE_TEXT}}", s[`style_${id}_text`])
       .replaceAll("{{STYLE_PALETTES}}", id === "calm" ? palettes : ""),
   ).join("\n");
-const styleLinks = STYLES.map(({ id, name }) => `          <li><a class="btn btn-secondary" href="#${id}">${name}</a></li>`).join("\n");
+const styleLinks = (s) =>
+  STYLES.map(({ id }) => `          <li><a class="btn btn-secondary" href="#${id}">${styleName(id, s)}</a></li>`).join("\n");
 
 const strip = (html) => html.replace(/<[^>]+>/g, "");
 const jsonLd = (lang, s) => {
@@ -226,7 +230,7 @@ for (const lang of CODES) {
 
   write(
     stylesTemplate
-      .replaceAll("{{STYLE_LINKS}}", styleLinks)
+      .replaceAll("{{STYLE_LINKS}}", styleLinks(s))
       .replaceAll("{{STYLE_SECTIONS}}", styleSections(lang, s)),
     lang, s, STYLES_PAGE);
 
