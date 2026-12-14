@@ -6,18 +6,18 @@ Everything the Calm Calendar website needs, ready to hand to a designer or to Cl
 
 | File | Size | Use |
 |---|---|---|
-| `screenshot-week.png` | 2880×1800 | Hero screenshot: week view, light theme |
+| `screenshot-week.png` | 2880×1800 | Hero screenshot: week view, the Calm style in yellow, light theme |
 | `screenshot-week-dark.png` | 2880×1800 | Same in dark theme (for `prefers-color-scheme: dark`) |
 | `screenshot-quick-add.png` | 2880×1800 | Quick add with its preview |
 | `screenshot-month.png` | 2880×1800 | Month view |
-| `screenshot-widget.png` | 600×1202, transparent corners | Desktop widget, light |
-| `screenshot-widget-dark.png` | 600×1202, transparent corners | Desktop widget, dark |
+| `screenshot-widget.png` | 600×1339, transparent corners | Desktop widget, light |
+| `screenshot-widget-dark.png` | 600×1339, transparent corners | Desktop widget, dark |
 | `icon.png` | 256×256 | Logo in the header and hero |
 | `icon-512.png` | 512×512 | Open Graph image, large logo |
 | `apple-touch-icon.png` | 180×180 | `<link rel="apple-touch-icon">` |
 | `favicon.ico`, `favicon-32.png` | 16–256, 32×32 | Favicon |
 
-Screenshots are taken at 2× from the real interface with English sample data (no real accounts), with the clock set to Wednesday 9:50 AM of the current week. To retake them, run `npm run dev` and then `node scripts/screenshots.mjs site`.
+Screenshots are taken at 2× from the real interface with English sample data (no real accounts), with the clock set to Wednesday 9:50 AM of the current week. To retake them together with the Store images, run `node scripts/retake-screenshots.mjs`: it starts and stops its own dev server.
 
 ## Texts
 

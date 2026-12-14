@@ -37,10 +37,10 @@ Google has no Calendar app for Windows, and the Windows Calendar and Mail apps a
 - **Attachments:** a Google Drive file by its link, or a file from your computer uploaded to your Drive.
 - **Quick add:** type "lunch with Anna tomorrow 13:00" in one line — works in 13 languages, also from any app with `Ctrl+Alt+Space`.
 - **Never miss a meeting:** a Join button for Google Meet, Zoom and Teams; Windows notifications; an optional hard-to-miss full-screen alert.
-- **Desktop widget and tray agenda:** today and tomorrow at a glance.
+- **Desktop widget, full or compact, and tray agenda:** today and tomorrow at a glance.
 - **Several Google accounts** in one window, with overlaps between them highlighted; .ics calendar subscriptions (Outlook, school, sports).
 - **Free time as text** to paste into a messenger.
-- **Five styles** (Classic, Paper, Obsidian, Showcase, Monochrome), each light and dark, a choice of fonts, a glass effect.
+- **Six styles** (Calm with yellow, scarlet and violet palettes, Classic, Paper, Obsidian, Showcase, Monochrome), each light and dark, a choice of fonts, a glass effect.
 - **Works offline** with the last loaded weeks; keyboard-first with a `Ctrl+K` command menu.
 
 | Desktop widget | Quick add |

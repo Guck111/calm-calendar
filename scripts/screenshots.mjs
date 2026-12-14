@@ -1,5 +1,5 @@
 // Website screenshots of the UI with English mock data (the Store listing reuses some of them).
-// Start the dev server first (npm run dev), then: node scripts/screenshots.mjs site
+// Run by scripts/retake-screenshots.mjs; alone: start the dev server (npm run dev), then node scripts/screenshots.mjs site
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { capture, launch } from "./lib/chrome.mjs";
