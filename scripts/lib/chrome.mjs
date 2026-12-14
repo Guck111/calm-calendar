@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-export const BASE = "http://localhost:1420";
+export const BASE = process.env.SHOTS_URL ?? "http://localhost:1420";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,6 +65,8 @@ export const launch = async (port) => {
 
   await cdp("Page.enable");
   await cdp("Runtime.enable");
+  // the zone is named in "Free time": the pictures must not tell where they were taken
+  await cdp("Emulation.setTimezoneOverride", { timezoneId: "America/New_York" });
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: FAKE_CLOCK });
   return { cdp, evaluate, close: () => chrome.kill() };
 };
@@ -75,14 +77,16 @@ export const rectOf = (evaluate, selector) =>
     return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 }; })()`);
 
 /** one window of the app at 2× as PNG data (base64); clip takes just the element matching the selector */
-export const capture = async ({ cdp, evaluate }, { path, width, height, scheme, view, style, clip, transparent, before, scale = 2 }) => {
+export const capture = async ({ cdp, evaluate }, { path, width, height, scheme, view, style, accent, compact, clip, transparent, before, scale = 2 }) => {
   await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false });
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
   await cdp("Emulation.setDefaultBackgroundColorOverride", transparent ? { color: { r: 0, g: 0, b: 0, a: 0 } } : {});
   await cdp("Page.navigate", { url: BASE });
   await sleep(300);
   await evaluate(`localStorage.setItem("calm.view", JSON.stringify("${view ?? "week"}"));
-    localStorage.setItem("calm.appearance", JSON.stringify({ style: "${style ?? "classic"}", display: "auto", text: "auto" }))`);
+    localStorage.setItem("calm.appearance", JSON.stringify({ style: "${style ?? "calm"}", accent: "${accent ?? "yellow"}", display: "auto", text: "auto" }));
+    localStorage.setItem("calm.sidebarMode", JSON.stringify("calendars"));
+    localStorage.setItem("calm.widgetCompact", "${compact === true}")`);
   await cdp("Page.navigate", { url: `${BASE}${path}` });
   await sleep(2500);
   if (before) {
