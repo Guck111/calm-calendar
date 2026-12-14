@@ -2,6 +2,7 @@
 // every day, week, month or year with an interval, weekdays, "2nd Tuesday of the month",
 // end by date or by occurrence count. A more complex rule stays as is and isn't edited.
 import { locale, t, weekStart } from "../i18n";
+import { dateFormat } from "./date-format";
 import { addCalendarDays, addDays, daysBetween, fromDateKey, minutesOfDay, startOfDay, startOfWeek, toDateKey } from "./date";
 import { parseTime as parseIcsTime, toInstant } from "./ics";
 import { fromZonedParts, wallClock } from "./tz";
@@ -298,7 +299,7 @@ export const occurrences = (rule: Rule, start: Date, before: Date, limit = 1000)
 const weekdayName = (d: Weekday, style: "short" | "long"): string => {
   const ref = startOfWeek(new Date(2026, 0, 7));
   const day = addDays(ref, (WEEKDAYS.indexOf(d) - ref.getDay() + 7) % 7);
-  return new Intl.DateTimeFormat(locale, { weekday: style }).format(day);
+  return dateFormat({ weekday: style }).format(day);
 };
 
 /** weekdays in the region's week order */
@@ -309,7 +310,7 @@ export const weekdayLabel = (d: Weekday): string => weekdayName(d, "short");
 export const weekdayLongName = (d: Weekday): string => weekdayName(d, "long");
 
 const formatDate = (key: string, withYear: boolean): string =>
-  new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}) })
+  dateFormat({ day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}) })
     .format(fromDateKey(key))
     .replace(/\s*г\.$/, "");
 

@@ -1,4 +1,5 @@
 // Belarusian UI strings. Same keys as in ru.ts, checked by the compiler.
+import type { DateNames } from "../lib/date-format";
 import type { Dict } from "./ru";
 import type { Freq } from "../lib/rrule";
 
@@ -30,6 +31,24 @@ const beNth = (n: number, day: number): string => {
   ];
   const word = (n === -1 ? ["апошні", "апошнюю"] : forms[n - 1])[feminine ? 1 : 0];
   return `у ${word} ${names[day]}`;
+};
+
+/** as in the Unicode CLDR */
+export const beDates: DateNames = {
+  pattern: "ru-BY-u-ca-gregory",
+  yearSign: /\s*г\./,
+  month: {
+    long: ["студзень", "люты", "сакавік", "красавік", "май", "чэрвень", "ліпень", "жнівень", "верасень", "кастрычнік", "лістапад", "снежань"],
+    short: ["сту", "лют", "сак", "кра", "май", "чэр", "ліп", "жні", "вер", "кас", "ліс", "сне"],
+  },
+  monthOfDay: {
+    long: ["студзеня", "лютага", "сакавіка", "красавіка", "мая", "чэрвеня", "ліпеня", "жніўня", "верасня", "кастрычніка", "лістапада", "снежня"],
+    short: ["сту", "лют", "сак", "кра", "мая", "чэр", "ліп", "жні", "вер", "кас", "ліс", "сне"],
+  },
+  weekday: {
+    long: ["нядзеля", "панядзелак", "аўторак", "серада", "чацвер", "пятніца", "субота"],
+    short: ["нд", "пн", "аў", "ср", "чц", "пт", "сб"],
+  },
 };
 
 export const be: Dict = {

@@ -13,7 +13,6 @@ import {
   WEEK_STARTS,
   lang,
   langName,
-  locale,
   localeVersion,
   readLangSetting,
   readTimeFormatSetting,
@@ -27,6 +26,7 @@ import {
   type TimeFormatSetting,
   type WeekStartSetting,
 } from "../shared/i18n";
+import { dateFormat } from "../shared/lib/date-format";
 import { formatTimeAs, formatWeekdayLong } from "../shared/lib/date";
 import { useUnit } from "effector-react";
 import { $secondZoneSetting, secondZoneChanged } from "../model/zones";
@@ -278,7 +278,7 @@ const FormatSection = () => {
     setTimeFormat(setting);
     saveFormatSetting({ timeFormat: setting });
   };
-  const regionDay = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(weekday(regionWeekStart()));
+  const regionDay = dateFormat({ weekday: "long" }).format(weekday(regionWeekStart()));
   const timeLabel: Record<TimeFormatSetting, string> = {
     system: t.settings.formatAuto(formatTimeAs(ONE_PM, regionUses12h())),
     "12h": t.settings.hours12(formatTimeAs(ONE_PM, true)),

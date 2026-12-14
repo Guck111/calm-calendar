@@ -4,10 +4,11 @@
 // New language: dictionary in ./xx.ts, a line in LANGUAGES below, phrase parsing in lib/quick-xx.ts.
 import { broadcast, inTauri, subscribe } from "../api/bus";
 import { readJson, writeJson } from "../lib/storage";
+import { dateFormat, type DateNames } from "../lib/date-format";
 import { en } from "./en";
 import { ru, type Dict } from "./ru";
 import { uk } from "./uk";
-import { be } from "./be";
+import { be, beDates } from "./be";
 import { bn } from "./bn";
 import { ar } from "./ar";
 import { hi } from "./hi";
@@ -25,13 +26,15 @@ type LangInfo = {
   /** region for dates if the system doesn't have this language with a region */
   region: string;
   rtl?: boolean;
+  /** names for dates, for a language the window has no dates for */
+  dateNames?: DateNames;
 };
 
 const LANGUAGES = {
   en: { name: "English", dict: en, region: "en-GB" },
   ru: { name: "Русский", dict: ru, region: "ru-RU" },
   uk: { name: "Українська", dict: uk, region: "uk-UA" },
-  be: { name: "Беларуская", dict: be, region: "be-BY" },
+  be: { name: "Беларуская", dict: be, region: "be-BY", dateNames: beDates },
   es: { name: "Español", dict: es, region: "es-ES" },
   fr: { name: "Français", dict: fr, region: "fr-FR" },
   pt: { name: "Português", dict: pt, region: "pt-BR" },
@@ -92,6 +95,7 @@ const localeFor = (l: Lang): string => gregorian(systemLanguages().find((x) => b
 export let lang: Lang = "ru";
 export let locale = "ru-RU";
 export let t: Dict = ru;
+export let dateNames: DateNames | undefined;
 
 /** Right-to-left script (Arabic) */
 export const isRtl = (l: Lang = lang): boolean => info(l).rtl === true;
@@ -101,6 +105,7 @@ export const setLang = (l: Lang, regionLocale?: string): void => {
   lang = l;
   locale = regionLocale ?? localeFor(l);
   t = info(l).dict;
+  dateNames = info(l).dateNames;
   if (typeof document !== "undefined") {
     document.documentElement.lang = l;
     document.documentElement.dir = isRtl(l) ? "rtl" : "ltr";
@@ -243,7 +248,7 @@ export const weekStart = (): number => (weekStartSetting === "system" ? regionWe
 
 /** 12-hour time format in this region (en-US) */
 export const regionUses12h = (): boolean => {
-  const cycle = new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hourCycle;
+  const cycle = dateFormat({ hour: "numeric" }).resolvedOptions().hourCycle;
   return cycle === "h11" || cycle === "h12";
 };
 
