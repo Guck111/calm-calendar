@@ -299,8 +299,6 @@ async fn open_settings(app: AppHandle) {
 /// Close the settings window (cross or Esc in it)
 #[tauri::command]
 fn close_settings(app: AppHandle) {
-    // a sound being tried out must not play on after the settings are gone
-    app.state::<sound::Player>().stop();
     settings::close(&app);
 }
 
@@ -422,7 +420,8 @@ fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
         s.sound = sound;
         Ok(())
     })?;
-    tauri::async_runtime::spawn(async move { sound::preview(&app) });
+    let visit = app.state::<sound::Player>().visit();
+    tauri::async_runtime::spawn(async move { sound::preview(&app, visit) });
     Ok(())
 }
 
@@ -430,6 +429,7 @@ fn set_reminder_sound(app: AppHandle, sound: sound::Sound) -> Result<()> {
 /// folder and becomes the sound. Returns the file's name; None — the dialog was closed without a choice
 #[tauri::command]
 async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> Result<Option<String>> {
+    let visit = app.state::<sound::Player>().visit();
     let Some(path) = sound::pick_file(&app, &window).await else {
         return Ok(None);
     };
@@ -451,7 +451,7 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
         Err(e) => failed(&app, telemetry::Op::SoundChoose, &what, e),
     }
     let name = chosen?;
-    sound::preview(&app);
+    sound::preview(&app, visit);
     Ok(Some(name))
 }
 
@@ -608,6 +608,12 @@ pub fn run() {
                 if window.label() == quick::QUICK {
                     quick::lost_focus(window.app_handle());
                 }
+            }
+            // however the settings were closed, a sound being tried out in them must not play on or start late
+            if let WindowEvent::Destroyed = event
+                && window.label() == settings::SETTINGS
+            {
+                window.state::<sound::Player>().settings_closed();
             }
             // the reminder window was closed with Alt+F4, not a button: forget all open reminders
             if let WindowEvent::Destroyed = event
