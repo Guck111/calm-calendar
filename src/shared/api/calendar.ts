@@ -635,6 +635,7 @@ const countBefore = async (calendarId: string, master: FullEvent, split: Date, z
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
+  // Stryker disable next-line StringLiteral: the only caller comes here with the id of the series
   const read = await getEvent(calendarId, draft.recurringEventId ?? "");
   const master = draft.splitSeries ? { ...read, recurrence: draft.splitSeries } : read;
   const zone = seriesZone(draft, master);
@@ -654,7 +655,11 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
     const shortened = await endsBeforeSplit(calendarId, master.id, split as Date, zone);
     if (shortened) return true;
     // the old series goes on: without the new one no occurrence shows twice
-    const removed = shortened === false && (await removeCreated(api, created.now).then(() => true, () => false));
+    const removed = shortened === false && (await removeCreated(api, created.now).then(
+      () => true,
+      // Stryker disable next-line ArrowFunction: no answer is as false as false, the new series counts as left either way
+      () => false,
+    ));
     if (removed) throw withProgress(e, { creation: undefined, splitSeries: undefined });
     // an occurrence shown twice is seen, a lost one is not: the new series stays
     throw withProgress(e, { creation: created.creation, splitSeries: master.recurrence }, t.errors.seriesNotConfirmed);
@@ -665,6 +670,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
 /** Whether the old series ends before the split; null when Google does not tell */
 const endsBeforeSplit = async (calendarId: string, id: string, split: Date, zone: string): Promise<boolean | null> => {
   try {
+    // Stryker disable next-line ArrayDeclaration: a line that is no rule is never cut, so it reads as ended, like no lines
     const { status, recurrence = [], start } = await getEvent(calendarId, id);
     return status === "cancelled" || sameLines(truncateBefore(recurrence, split, Boolean((start as EventTime).date), zone), recurrence);
   } catch (e) {

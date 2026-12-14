@@ -210,7 +210,7 @@ describe("quick add model", () => {
         createWatch({ unit: reloadRequested, fn: reloads, scope });
         await allSettled(fx as typeof quickCreateFx, { scope, params: params as never });
         expect(reloads).toHaveBeenCalledTimes(times);
-        expect(vi.mocked(broadcast)).toHaveBeenCalledTimes(times);
+        expect(vi.mocked(broadcast).mock.calls).toEqual(Array(times).fill(["events-changed", { from: "main" }]));
       }
     }
   });
