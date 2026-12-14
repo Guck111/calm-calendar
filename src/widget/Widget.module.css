@@ -246,7 +246,6 @@
   margin-inline-start: -2px;
   border-radius: 50%;
   background: var(--w-dot);
-  forced-color-adjust: none;
   box-shadow: var(--widget-dot-shadow);
 }
 
@@ -441,5 +440,9 @@ button.note:hover {
 
   .today .num {
     outline: 1px solid Highlight;
+  }
+
+  .dot {
+    background: CanvasText;
   }
 }

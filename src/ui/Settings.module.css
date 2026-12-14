@@ -501,6 +501,7 @@ select.select {
 
 @media (forced-colors: active) {
   .active {
+    --accent: Highlight;
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

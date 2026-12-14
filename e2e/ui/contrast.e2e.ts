@@ -36,6 +36,11 @@ const expectSurface = async (target: Locator, what: string, window = false) => {
 const expectChosen = async (chosen: Locator, other: Locator, what: string) => {
   const highlight = await system(chosen.page(), "Highlight");
   await expect(chosen.first(), what).toHaveCSS("background-color", highlight);
+  await chosen.first().focus();
+  await chosen.page().keyboard.press("Shift");
+  expect(await css(chosen, "outline-style"), `${what}, the focus`).toBe("solid");
+  const inside = parseFloat(await css(chosen, "outline-offset")) < 0;
+  expect(await css(chosen, "outline-color"), `${what}, the focus`).toBe(inside ? await system(chosen.page(), "HighlightText") : highlight);
   expect(await css(other, "background-color"), what).not.toBe(highlight);
 };
 
@@ -146,10 +151,9 @@ for (const style of STYLES) {
     test("today in the widget is marked, the days with events and the rows keep their colors", async ({ page }) => {
       await page.goto("/?window=widget");
       expect(await css(page.locator('[class*="_today_"] [class*="_num_"]'), "outline-style")).toBe("solid");
-      const canvas = await system(page, "Canvas");
       const dot = page.locator('[class*="_dot_"]').first();
       await expect(dot).toBeAttached();
-      expect(await css(dot, "background-color")).not.toBe(canvas);
+      expect(await css(dot, "background-color")).toBe(await system(page, "CanvasText"));
       const bars = () =>
         page.locator('[class*="_bar_"]').evaluateAll((rows) => rows.map((row) => getComputedStyle(row, "::before").backgroundColor));
       await expect(page.locator('[class*="_bar_"]').first()).toBeVisible();
@@ -207,8 +211,28 @@ test("the colors of an event can be told apart, the calendar's own is a ring", a
   const fills = await colors.evaluateAll((list) => list.slice(1).map((el) => getComputedStyle(el).backgroundColor));
   expect(new Set(fills).size).toBe(11);
   await expectLine(colors, "the calendar color");
-  const canvas = await system(page, "Canvas");
-  expect(await css(colors, "border-top-color")).not.toBe(canvas);
+  expect(await css(colors, "background-color")).toBe("rgba(0, 0, 0, 0)");
+  expect(await css(colors, "box-shadow")).toBe("none");
+  expect(parseFloat(await css(colors, "border-top-width"))).toBeLessThan(parseFloat(await css(colors, "width")) / 3);
+  await colors.nth(1).focus();
+  await page.keyboard.press("Shift");
+  expect(await css(colors.nth(1), "outline-color")).toBe(await system(page, "Highlight"));
+});
+
+test("the chosen theme in Settings shows the focus", async ({ page, t }) => {
+  await openApp(page);
+  const themes = (await openSettings(page, t)).getByRole("radiogroup", { name: t.settings.theme });
+  await expectChosen(themes.getByRole("radio", { checked: true }), themes.getByRole("radio", { checked: false }), "the themes");
+});
+
+test("a shown task list is filled with the text color, the app has none of its own for it", async ({ page }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("tab").nth(1).click();
+  const swatch = page.locator('aside [class*="swatch"]');
+  await expect(swatch.first()).toBeVisible();
+  for (const property of ["background-color", "border-top-color"]) {
+    expect(await css(swatch, property)).toBe(await system(page, "CanvasText"));
+  }
 });
 
 test("the days of a repeat and the times of a list: the chosen ones are marked", async ({ page, t }) => {

@@ -765,6 +765,8 @@ body {
     --widget-bg: Canvas !important;
     --toast-bg: Canvas !important;
     --now-badge-bg: Canvas !important;
+    --list-swatch-on: CanvasText !important;
+    --list-swatch-ring: CanvasText !important;
   }
 
   :is(input, select, textarea):focus-visible {
@@ -772,6 +774,10 @@ body {
   }
 
   :is([aria-selected="true"], [aria-pressed="true"], [role="menuitemradio"][aria-checked="true"]) {
+    /* the focus ring: --accent and --event-focus outside of the fill, --accent-glass-fg inside */
+    --accent: Highlight !important;
+    --event-focus: Highlight !important;
+    --accent-glass-fg: HighlightText !important;
     forced-color-adjust: none;
     background: Highlight !important;
     color: HighlightText !important;

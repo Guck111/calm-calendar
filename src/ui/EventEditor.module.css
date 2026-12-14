@@ -160,8 +160,16 @@
     background: CanvasText;
   }
 
-  .color.calendarColor {
+  .colors .color {
+    box-shadow: none;
+  }
+
+  .colors .calendarColor {
     border: 5px solid var(--swatch);
+  }
+
+  .colors .color:focus-visible {
+    outline-color: Highlight;
   }
 
   .colorOn {
