@@ -49,6 +49,24 @@
         <p class="doc-meta">What changed in each version of the app, newest first.</p>
       </header>
 
+      <section class="release" id="v0.19.3">
+        <h2>0.19.3 <time datetime="2026-12-14">14 December 2026</time></h2>
+        <h3>New</h3>
+        <ul>
+          <li><strong>Choose the first day of the week and 12 or 24 hours</strong>: in Settings (Calendar), next to the language. Until you choose, both follow your region as before, and the &quot;Automatic&quot; option says what it gives. The week, the mini month and the Month view start on the day you pick; times in the week, events, the widget, the agenda and notifications follow the time format. The start and end times in the event form, the time of an all-day reminder and the hours of free time now show the same format and take a time typed either way: <code>21:05</code>, <code>2105</code>, <code>9:05 pm</code>, <code>9p</code>. Something that is not a time stays in the field, and the form is not saved until you correct it. The clock at the end of the field still opens a list of hours and minutes (and AM/PM), now in the same format. The arrow keys move the time by 5 minutes in the event form, with Shift by an hour.</li>
+          <li><strong>Dates in forms follow your region and your first day of the week</strong>: the start and end dates of an event, the end date of a repeat and a task's date show the date as your region writes it and take it typed the same way, for example <code>10/12/2026</code>, <code>10.12.26</code>, <code>10122026</code> or just <code>10/12</code>. Something that is not a date stays in the field, as with times. The calendar button at the end of the field opens a month that starts on the first day you chose in Settings, with a &quot;Today&quot; button (or the T key); the arrow keys move the date by a day, with Shift by a week.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>The card of an event with many guests no longer flickers</strong>: when the card was as high as the window, it jumped between the middle of the window and its place next to the event on every frame, and you could hardly see it. Now it stays still, also with a long description or many attachments. A long guest list scrolls inside the card, so the buttons under it are easy to reach.</li>
+          <li><strong>A meeting you declined no longer counts as an overlap</strong>: it used to get the red edge and warning sign when it fell at the same time as an event of your other account, and the other event got them too. Now a declined meeting is left out of overlaps, the same as an event marked &quot;free&quot;. A meeting you answered &quot;maybe&quot; or haven't answered yet still counts.</li>
+          <li><strong>A meeting you declined is struck through</strong> in Day, Week, Month and Schedule, so you can tell it from the ones you are going to. It used to look like any other event. A meeting two of your accounts are invited to is struck through only once you declined it in both; until then its card names the account that has not declined. If the calendar shows a colleague's copy of a meeting you declined, the card names your account that declined it, unless the colleague declined it too. A screen reader says &quot;Declined&quot; before the title.</li>
+          <li><strong>A meeting you declined leaves its time free in Free time</strong>: it used to block its time, so the text you copy for a messenger left that time out. &quot;Maybe&quot; and unanswered invitations still count as busy. A meeting two of your accounts are invited to counts as busy, and as an overlap, while at least one of them has not declined it and does not have it marked &quot;free&quot;; the travel time set in that account counts too, the calendar shows it, and the event card names that account next to it. A copy of your meeting in a colleague's calendar no longer takes time by itself: your answer decides. A copy in another calendar of your own in the same account, without you on its guest list, still takes time, as before.</li>
+          <li><strong>Screen readers name both hours in Free time</strong>: the second field had no name at all. Now they are read as the start and the end time.</li>
+          <li><strong>&quot;In Google&quot; opens the event in the right account</strong>: with several Google accounts signed in to your browser, the button in the event card opened Google Calendar in the browser's default account, which may not have the event. Now it opens in the account the event comes from, as Join and attachments do.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.19.2">
         <h2>0.19.2 <time datetime="2026-12-09">9 December 2026</time></h2>
         <h3>New</h3>

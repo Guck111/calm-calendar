@@ -129,12 +129,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “Copy the sign-in link” while the app waits for you to sign in: if the sign-in page did not open or you can’t see it, paste the link into any browser on this computer.
-> - If you leave the calendar boxes unticked on the Google page, the app shows which two boxes to tick and a “Try again” button.
-> - The app uses the proxy set by hand in Windows settings and trusts the certificates Windows trusts, like your browser. A proxy that asks for a password is not supported yet. A work network or an antivirus that checks secure connections no longer breaks signing in.
-> - Google Drive files attached to an event open in the event’s Google account.
-> - In a small window, the usage statistics notice no longer covers the sign-in button.
-> - Updated app framework with fixes for Windows, among them a rare crash while typing with an input method editor (IME) and a rare freeze.
+> - Choose the first day of the week and 12 or 24 hours in Settings. Until you choose, both follow your region.
+> - Type dates and times the way you like, for example 2105 or 9pm. A wrong date or time stays in the field until you correct it and is never saved.
+> - A meeting you declined is struck through, no longer counts as an overlap and leaves its time free in “Free time”. If two of your accounts are invited, both have to decline.
+> - “In Google” opens the event in the account it belongs to.
+> - The card of an event with many guests no longer flickers.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -237,12 +236,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «Скопировать ссылку для входа», пока приложение ждёт входа: если страница входа не открылась или её не видно, вставьте ссылку в любой браузер на этом компьютере.
-> - Если на странице Google не отметить пункты о календаре, приложение покажет, какие два пункта нужно отметить, и кнопку «Попробовать снова».
-> - Приложение использует прокси, заданный вручную в параметрах Windows, и доверяет сертификатам, которым доверяет Windows, как ваш браузер. Прокси, который запрашивает пароль, пока не поддерживается. Рабочая сеть или антивирус, который проверяет защищённые соединения, больше не мешает войти.
-> - Файлы Google Диска, прикреплённые к событию, открываются в аккаунте Google, к которому относится событие.
-> - В маленьком окне сообщение о статистике использования больше не закрывает кнопку входа.
-> - Обновлена платформа приложения: исправления для Windows, среди них редкий сбой при вводе текста через редактор метода ввода (IME) и редкое зависание.
+> - В настройках можно выбрать первый день недели и формат времени: 12 или 24 часа. Пока вы не выбрали, всё берётся из региона.
+> - Дату и время можно вводить как удобно, например 2105 или 9pm. Неверная дата или время остаётся в поле, пока вы её не исправите, и не сохраняется.
+> - Встреча, от которой вы отказались, зачёркнута, не считается пересечением и не занимает время в «Свободном времени». Если приглашены два ваших аккаунта, отказаться нужно в обоих.
+> - Кнопка «В Google» открывает событие в том аккаунте, к которому оно относится.
+> - Карточка события с большим числом гостей больше не мигает.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -345,12 +343,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «Скопіювати посилання для входу», поки застосунок чекає на вхід: якщо сторінка входу не відкрилася або її не видно, вставте посилання в будь-який браузер на цьому комп’ютері.
-> - Якщо на сторінці Google не позначити пункти про календар, застосунок покаже, які два пункти треба позначити, і кнопку «Спробувати знову».
-> - Застосунок використовує проксі, заданий вручну в параметрах Windows, і довіряє сертифікатам, яким довіряє Windows, як ваш браузер. Проксі, що запитує пароль, поки не підтримується. Робоча мережа чи антивірус, що перевіряє захищені з’єднання, більше не заважає увійти.
-> - Файли Google Диска, прикріплені до події, відкриваються в обліковому записі Google, до якого належить подія.
-> - У маленькому вікні повідомлення про статистику використання більше не закриває кнопку входу.
-> - Оновлено платформу застосунку: виправлення для Windows, серед них рідкісний збій під час введення тексту через редактор методу введення (IME) і рідкісне зависання.
+> - У налаштуваннях можна вибрати перший день тижня та формат часу: 12 або 24 години. Поки ви не вибрали, усе береться з регіону.
+> - Дату й час можна вводити як зручно, наприклад 2105 або 9pm. Неправильна дата або час залишається в полі, доки ви її не виправите, і не зберігається.
+> - Зустріч, яку ви відхилили, закреслена, не вважається накладкою і не займає час у «Вільному часі». Якщо запрошено два ваші облікові записи, відхилити потрібно в обох.
+> - Кнопка «У Google» відкриває подію в тому обліковому записі, до якого вона належить.
+> - Картка події з великою кількістю гостей більше не блимає.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -453,12 +450,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «Скапіяваць спасылку для ўваходу», пакуль праграма чакае ўваходу: калі старонка ўваходу не адкрылася або яе не відаць, устаўце спасылку ў любы браўзер на гэтым камп’ютары.
-> - Калі на старонцы Google не адзначыць пункты пра каляндар, праграма пакажа, якія два пункты трэба адзначыць, і кнопку «Паспрабаваць зноў».
-> - Праграма карыстаецца проксі, зададзеным уручную ў наладах Windows, і давярае сертыфікатам, якім давярае Windows, як ваш браўзер. Проксі, які запытвае пароль, пакуль не падтрымліваецца. Рабочая сетка або антывірус, які правярае абароненыя злучэнні, больш не перашкаджае ўвайсці.
-> - Файлы Google Дыска, прымацаваныя да падзеі, адкрываюцца ва ўліковым запісе Google, да якога належыць падзея.
-> - У маленькім акне паведамленне пра статыстыку выкарыстання больш не закрывае кнопку ўваходу.
-> - Абноўлена платформа праграмы: выпраўленні для Windows, сярод іх рэдкі збой пры ўводзе тэксту праз рэдактар метаду ўводу (IME) і рэдкае завісанне.
+> - У наладах можна выбраць першы дзень тыдня і фармат часу: 12 або 24 гадзіны. Пакуль вы не выбралі, усё бярэцца з рэгіёна.
+> - Дату і час можна ўводзіць як зручна, напрыклад 2105 або 9pm. Няправільная дата або час застаецца ў полі, пакуль вы яе не выправіце, і не захоўваецца.
+> - Сустрэча, якую вы адхілілі, закрэслена, не лічыцца накладкай і не займае час у «Вольным часе». Калі запрошаны два вашы ўліковыя запісы, адхіліць трэба ў абодвух.
+> - Кнопка «У Google» адкрывае падзею ў тым уліковым запісе, да якога яна належыць.
+> - Картка падзеі з вялікай колькасцю гасцей больш не міргае.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -561,12 +557,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «Copiar el enlace de inicio de sesión» mientras la app espera a que inicies sesión: si la página de inicio de sesión no se abrió o no la ves, pega el enlace en cualquier navegador de este equipo.
-> - Si dejas sin marcar las casillas del calendario en la página de Google, la app te indica qué dos casillas marcar y muestra el botón «Volver a intentarlo».
-> - La app usa el proxy configurado manualmente en la Configuración de Windows y confía en los certificados en los que confía Windows, como tu navegador. Los proxies que piden contraseña aún no son compatibles. Una red de trabajo o un antivirus que inspeccione las conexiones seguras ya no impide iniciar sesión.
-> - Los archivos de Google Drive adjuntos a un evento se abren en la cuenta de Google del evento.
-> - En una ventana pequeña, el aviso de las estadísticas de uso ya no tapa el botón de inicio de sesión.
-> - Se ha actualizado la base de la app con correcciones para Windows, entre ellas un cierre inesperado poco frecuente al escribir con un editor de métodos de entrada (IME) y un bloqueo poco frecuente.
+> - Elige en los ajustes el primer día de la semana y el formato de 12 o 24 horas. Mientras no elijas, ambos siguen tu región.
+> - Escribe las fechas y las horas como prefieras, por ejemplo 2105 o 9pm. Una fecha u hora incorrecta se queda en el campo hasta que la corrijas y nunca se guarda.
+> - Una reunión que rechazaste aparece tachada, ya no cuenta como solapamiento y deja su hora libre en «Tiempo libre». Si hay dos cuentas tuyas invitadas, hay que rechazarla en ambas.
+> - «En Google» abre el evento en la cuenta a la que pertenece.
+> - La tarjeta de un evento con muchos invitados ya no parpadea.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -669,12 +664,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - « Copier le lien de connexion » pendant que l’application attend votre connexion : si la page de connexion ne s’est pas ouverte ou si vous ne la voyez pas, collez le lien dans n’importe quel navigateur de cet ordinateur.
-> - Si vous laissez décochées les cases du calendrier sur la page Google, l’application indique les deux cases à cocher et affiche un bouton « Réessayer ».
-> - L’application utilise le proxy défini manuellement dans les Paramètres de Windows et fait confiance aux certificats approuvés par Windows, comme votre navigateur. Les proxys qui demandent un mot de passe ne sont pas encore pris en charge. Un réseau d’entreprise ou un antivirus qui inspecte les connexions sécurisées n’empêche plus de se connecter.
-> - Les fichiers Google Drive joints à un événement s’ouvrent dans le compte Google de l’événement.
-> - Dans une petite fenêtre, l’avis sur les statistiques d’utilisation ne masque plus le bouton de connexion.
-> - La base de l’application est mise à jour, avec des correctifs pour Windows, dont un plantage rare lors de la saisie avec un éditeur de méthode d’entrée (IME) et un blocage rare.
+> - Choisissez dans les paramètres le premier jour de la semaine et le format 12 ou 24 heures. Sans choix de votre part, les deux suivent votre région.
+> - Saisissez les dates et les heures comme vous voulez, par exemple 2105 ou 9pm. Une date ou une heure incorrecte reste dans le champ jusqu’à sa correction et n’est jamais enregistrée.
+> - Une réunion que vous avez refusée est barrée, ne compte plus comme un chevauchement et laisse son créneau libre dans « Temps libre ». Si deux de vos comptes sont invités, il faut la refuser dans les deux.
+> - « Dans Google » ouvre l’événement dans le compte auquel il appartient.
+> - La fiche d’un événement avec de nombreux invités ne clignote plus.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -777,12 +771,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “Copiar o link de login” enquanto o app espera você entrar: se a página de login não abriu ou você não a vê, cole o link em qualquer navegador deste computador.
-> - Se você deixar desmarcadas as caixas da agenda na página do Google, o app mostra quais duas caixas marcar e um botão “Tentar de novo”.
-> - O app usa o proxy definido manualmente nas Configurações do Windows e confia nos certificados em que o Windows confia, como o seu navegador. Proxies que pedem senha ainda não têm suporte. Uma rede de trabalho ou um antivírus que inspecione conexões seguras não impede mais o login.
-> - Arquivos do Google Drive anexados a um evento abrem na conta do Google do evento.
-> - Em uma janela pequena, o aviso das estatísticas de uso não cobre mais o botão de login.
-> - A base do app foi atualizada com correções para o Windows, entre elas um fechamento inesperado raro ao digitar com um editor de método de entrada (IME) e um travamento raro.
+> - Escolha nas configurações o primeiro dia da semana e o formato de 12 ou 24 horas. Enquanto você não escolher, os dois seguem a sua região.
+> - Digite datas e horas como preferir, por exemplo 2105 ou 9pm. Uma data ou hora incorreta fica no campo até você corrigir e nunca é salva.
+> - Uma reunião que você recusou aparece riscada, não conta mais como sobreposição e deixa o horário livre em “Tempo livre”. Se duas contas suas foram convidadas, é preciso recusar nas duas.
+> - “No Google” abre o evento na conta a que ele pertence.
+> - O cartão de um evento com muitos convidados não pisca mais.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -885,12 +878,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - „Anmeldelink kopieren“, während die App auf deine Anmeldung wartet: Wenn sich die Anmeldeseite nicht geöffnet hat oder du sie nicht siehst, füge den Link in einen beliebigen Browser auf diesem Computer ein.
-> - Wenn du auf der Google-Seite die Häkchen für den Kalender nicht setzt, zeigt die App, welche zwei Häkchen nötig sind, und eine Schaltfläche „Erneut versuchen“.
-> - Die App nutzt den in den Windows-Einstellungen manuell eingerichteten Proxy und vertraut den Zertifikaten, denen Windows vertraut, wie dein Browser. Proxys, die ein Passwort verlangen, werden noch nicht unterstützt. Ein Firmennetzwerk oder ein Virenschutz, der sichere Verbindungen prüft, verhindert die Anmeldung nicht mehr.
-> - An einen Termin angehängte Google Drive-Dateien öffnen sich im Google-Konto des Termins.
-> - In einem kleinen Fenster verdeckt der Hinweis zur Nutzungsstatistik die Schaltfläche zum Anmelden nicht mehr.
-> - Die Grundlage der App ist aktualisiert, mit Korrekturen für Windows, darunter ein seltener Absturz beim Tippen mit einem Eingabemethoden-Editor (IME) und ein seltenes Einfrieren.
+> - Wähle in den Einstellungen den ersten Wochentag und das 12- oder 24-Stunden-Format. Solange du nichts wählst, richtet sich beides nach deiner Region.
+> - Gib Datum und Uhrzeit ein, wie du magst, zum Beispiel 2105 oder 9pm. Eine falsche Angabe bleibt im Feld, bis du sie korrigierst, und wird nie gespeichert.
+> - Ein Termin, den du abgelehnt hast, ist durchgestrichen, zählt nicht mehr als Überschneidung und lässt seine Zeit in „Freie Zeit“ frei. Sind zwei deiner Konten eingeladen, musst du in beiden ablehnen.
+> - „In Google“ öffnet den Termin in dem Konto, zu dem er gehört.
+> - Die Karte eines Termins mit vielen Gästen flackert nicht mehr.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -993,12 +985,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - アプリがログインを待っている間に「ログインリンクをコピー」できます。ログインページが開かなかったときや見当たらないときは、このパソコンの任意のブラウザーにリンクを貼り付けてください。
-> - Google のページでカレンダーの項目にチェックを入れなかった場合、チェックが必要な 2 つの項目と「もう一度試す」ボタンが表示されます。
-> - Windows の設定で手動で指定したプロキシを使い、ブラウザーと同じように Windows が信頼する証明書を信頼するようになりました。パスワードが必要なプロキシにはまだ対応していません。安全な接続を検査する職場のネットワークやウイルス対策ソフトがあっても、ログインできます。
-> - 予定に添付された Google ドライブのファイルは、その予定の Google アカウントで開きます。
-> - ウィンドウが小さいときに、利用統計のお知らせがログインボタンを隠さなくなりました。
-> - アプリの基盤を更新し、Windows 向けの修正を取り込みました。IME で入力中にまれに起きるクラッシュと、まれに起きるフリーズも直っています。
+> - 設定で週の始まりと 12 時間制・24 時間制を選べるようになりました。選ぶまでは、どちらも地域の設定に従います。
+> - 日付と時刻は、2105 や 9pm のように好きな形で入力できます。正しくない日付や時刻は直すまで入力欄に残り、保存されることはありません。
+> - 辞退した会議には取り消し線が付き、重なりとして扱われず、「空き時間」ではその時間が空きになります。ご自分の 2 つのアカウントが招待されている場合は、両方で辞退する必要があります。
+> - 「Google で開く」を押すと、その予定が属するアカウントで開きます。
+> - ゲストの多い予定のカードがちらつかなくなりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1101,12 +1092,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 应用等待你完成登录时，可以“复制登录链接”：如果登录页面没有打开或看不到，把链接粘贴到这台电脑上的任意浏览器即可。
-> - 如果你在 Google 页面上没有勾选日历相关的选项，应用会说明需要勾选哪两项，并显示“再试一次”按钮。
-> - 应用会使用在 Windows 设置中手动配置的代理，并像浏览器一样信任 Windows 信任的证书。暂不支持需要密码的代理。检查安全连接的公司网络或杀毒软件不再妨碍登录。
-> - 活动中附加的 Google 云端硬盘文件会在该活动所属的 Google 账号中打开。
-> - 窗口较小时，使用统计的提示不再遮挡登录按钮。
-> - 更新了应用的底层框架，带来 Windows 方面的修复，包括用输入法打字时偶尔崩溃的问题，以及偶尔卡死的问题。
+> - 可以在设置中选择每周第一天，以及 12 或 24 小时制。在你选择之前，两者都跟随你的地区。
+> - 日期和时间可以按你习惯的方式输入，例如 2105 或 9pm。错误的日期或时间会留在输入框中，直到你改正，绝不会被保存。
+> - 你已拒绝的会议会加上删除线，不再算作时间冲突，也不再占用“空闲时间”中的时段。如果你有两个账号受邀，需要在两个账号中都拒绝。
+> - “在 Google 中打开”会在活动所属的账号中打开该活动。
+> - 邀请对象很多的活动，其卡片不再闪烁。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1209,12 +1199,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - जब ऐप साइन इन पूरा होने का इंतज़ार कर रहा हो, तब “साइन इन लिंक कॉपी करें”: अगर साइन इन पेज नहीं खुला या दिख नहीं रहा, तो लिंक को इस कंप्यूटर के किसी भी ब्राउज़र में पेस्ट करें।
-> - अगर आप Google के पेज पर कैलेंडर वाले बॉक्स नहीं चुनते, तो ऐप बताता है कि कौन-से दो बॉक्स चुनने हैं, और “फिर से कोशिश करें” बटन दिखाता है।
-> - ऐप अब Windows सेटिंग में मैन्युअल रूप से सेट की गई प्रॉक्सी इस्तेमाल करता है और आपके ब्राउज़र की तरह उन सर्टिफ़िकेट पर भरोसा करता है जिन पर Windows भरोसा करता है। पासवर्ड माँगने वाली प्रॉक्सी अभी समर्थित नहीं है। सुरक्षित कनेक्शन जाँचने वाला दफ़्तर का नेटवर्क या एंटीवायरस अब साइन इन में रुकावट नहीं डालता।
-> - इवेंट से जुड़ी Google Drive फ़ाइलें उसी Google खाते में खुलती हैं जिसका वह इवेंट है।
-> - छोटी विंडो में उपयोग के आँकड़ों की सूचना अब साइन इन बटन को नहीं ढकती।
-> - ऐप का आधार अपडेट हुआ है और उसके साथ Windows के लिए सुधार आए हैं, जैसे IME से टाइप करते समय कभी-कभार होने वाला क्रैश और कभी-कभार ऐप का अटक जाना।
+> - सेटिंग में हफ़्ते का पहला दिन और 12 या 24 घंटे का समय चुनें। जब तक आप नहीं चुनते, दोनों आपके क्षेत्र के हिसाब से रहते हैं।
+> - तारीख और समय अपने तरीके से लिखें, जैसे 2105 या 9pm। गलत तारीख या समय ठीक करने तक फ़ील्ड में ही रहता है और कभी सेव नहीं होता।
+> - जिस मीटिंग को आपने अस्वीकार किया है, वह कटी हुई दिखती है, उसे ओवरलैप नहीं गिना जाता और “खाली समय” में उसका समय खाली रहता है। अगर आपके दो खातों को न्योता मिला है, तो दोनों में अस्वीकार करना होगा।
+> - “Google में” बटन इवेंट को उसी खाते में खोलता है जिसका वह इवेंट है।
+> - बहुत सारे मेहमानों वाले इवेंट का कार्ड अब नहीं टिमटिमाता।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1317,12 +1306,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - «نسخ رابط تسجيل الدخول» أثناء انتظار التطبيق لإتمام تسجيل الدخول: إذا لم تُفتح صفحة تسجيل الدخول أو لم تكن ظاهرة، فالصق الرابط في أي متصفح على هذا الحاسوب.
-> - إذا تركت مربعات التقويم دون تحديد في صفحة Google، يوضّح التطبيق المربعين اللذين يجب تحديدهما ويعرض زر «حاول مرة أخرى».
-> - يستخدم التطبيق الخادم الوكيل (proxy) المضبوط يدويًا في إعدادات Windows، ويثق بالشهادات التي يثق بها Windows، مثل متصفحك. الخوادم الوكيلة التي تطلب كلمة مرور غير مدعومة بعد. لم تعد شبكة العمل أو برنامج مكافحة الفيروسات الذي يفحص الاتصالات الآمنة يمنع تسجيل الدخول.
-> - ملفات Google Drive المرفقة بحدث تُفتح في حساب Google الذي ينتمي إليه الحدث.
-> - في النافذة الصغيرة، لم يعد تنبيه إحصاءات الاستخدام يغطي زر تسجيل الدخول.
-> - تم تحديث أساس التطبيق، ومعه إصلاحات لنظام Windows، منها تعطّل نادر أثناء الكتابة بمحرر أسلوب الإدخال (IME) وتجمّد نادر.
+> - اختر من الإعدادات أول يوم في الأسبوع ونظام 12 أو 24 ساعة. إلى أن تختار، يتبع كلاهما منطقتك.
+> - اكتب التاريخ والوقت بالطريقة التي تناسبك، مثل 2105 أو 9pm. يبقى التاريخ أو الوقت الخاطئ في الحقل حتى تصححه، ولا يُحفظ أبدًا.
+> - الاجتماع الذي رفضته يظهر مشطوبًا، ولم يعد يُحسب تداخلًا، ويبقى وقته متاحًا في «وقت الفراغ». إذا كان حسابان من حساباتك مدعوّين، فيجب الرفض في كليهما.
+> - زر «في Google» يفتح الحدث في الحساب الذي ينتمي إليه.
+> - لم تعد بطاقة الحدث الذي يضم ضيوفًا كثيرين تومض.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1425,12 +1413,11 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - অ্যাপ সাইন ইন শেষ হওয়ার অপেক্ষায় থাকার সময় “সাইন ইন লিংক কপি করুন”: সাইন ইন পেজ না খুললে বা দেখা না গেলে লিংকটি এই কম্পিউটারের যেকোনো ব্রাউজারে পেস্ট করুন।
-> - Google-এর পেজে ক্যালেন্ডারের বাক্সে টিক না দিলে অ্যাপ জানায় কোন দুটি বাক্সে টিক দিতে হবে, আর “আবার চেষ্টা করুন” বোতাম দেখায়।
-> - অ্যাপ এখন Windows সেটিংসে নিজে সেট করা প্রক্সি ব্যবহার করে, আর আপনার ব্রাউজারের মতোই Windows যে সার্টিফিকেটে ভরসা করে সেগুলোতে ভরসা করে। পাসওয়ার্ড চায় এমন প্রক্সি এখনো সমর্থিত নয়। নিরাপদ সংযোগ পরীক্ষা করে এমন অফিসের নেটওয়ার্ক বা অ্যান্টিভাইরাস আর সাইন ইনে বাধা দেয় না।
-> - ইভেন্টে যুক্ত Google Drive ফাইল সেই ইভেন্টের Google অ্যাকাউন্টে খোলে।
-> - ছোট উইন্ডোতে ব্যবহার-পরিসংখ্যানের নোটিশ আর সাইন ইন বোতাম ঢেকে দেয় না।
-> - অ্যাপের ভিত্তি আপডেট হয়েছে, সঙ্গে এসেছে Windows-এর জন্য সংশোধন: IME দিয়ে টাইপ করার সময় কদাচিৎ ক্র্যাশ আর কদাচিৎ আটকে যাওয়া ঠিক হয়েছে।
+> - সেটিংসে সপ্তাহের প্রথম দিন আর ১২ বা ২৪ ঘণ্টার সময় বেছে নিন। না বাছা পর্যন্ত দুটোই আপনার অঞ্চল অনুযায়ী থাকে।
+> - তারিখ আর সময় নিজের মতো করে লিখুন, যেমন 2105 বা 9pm। ভুল তারিখ বা সময় ঠিক না করা পর্যন্ত ঘরেই থাকে, কখনও সেভ হয় না।
+> - যে মিটিং আপনি প্রত্যাখ্যান করেছেন, সেটি কাটা দাগ দিয়ে দেখানো হয়, আর ওভারল্যাপ হিসেবে ধরা হয় না, আর “ফাঁকা সময়”-এ তার সময় ফাঁকা থাকে। আপনার দুটি অ্যাকাউন্ট আমন্ত্রিত হলে দুটিতেই প্রত্যাখ্যান করতে হবে।
+> - “Google-এ” বোতাম ইভেন্টটি সেই অ্যাকাউন্টে খোলে যেটির ইভেন্ট সেটি।
+> - অনেক অতিথি থাকা ইভেন্টের কার্ড আর ঝিকমিক করে না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
