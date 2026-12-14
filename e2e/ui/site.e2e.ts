@@ -113,10 +113,11 @@ test.describe("website", () => {
 
   for (const lang of LANGS) {
     test(`${lang}: fits a phone, and everything to press is big enough for a finger`, async ({ page }) => {
-      await page.setViewportSize({ width: 360, height: 780 });
-      for (const file of PAGES) {
-        await open(page, lang === "en" ? file : `${lang}/${file}`);
-        expect(await page.evaluate(() => document.scrollingElement?.scrollWidth), file).toBe(360);
+      for (const [width, name] of [360, 320].flatMap((width) => PAGES.map((name) => [width, name] as const))) {
+        const file = `${name}, ${width} px`;
+        await page.setViewportSize({ width, height: 780 });
+        await open(page, lang === "en" ? name : `${lang}/${name}`);
+        expect(await page.evaluate(() => document.scrollingElement?.scrollWidth), file).toBe(width);
         const { over, small } = await page.evaluate(() => {
           const width = document.documentElement.clientWidth;
           const texts = [...document.querySelectorAll("h1, h2, h3, p, li, a, button, figcaption, code, summary")];
@@ -193,6 +194,111 @@ test.describe("website", () => {
       }
     });
   }
+
+  test("the frame of a screenshot is as high as the screenshot, and a change of the theme moves nothing", async ({ page }) => {
+    for (const file of ["index.html", "styles.html"]) {
+      await open(page, file);
+      const heights = () =>
+        page.locator(".shot").evaluateAll((shots) =>
+          shots.map((shot) => {
+            const image = [...shot.querySelectorAll("img")].find((img) => img.getClientRects().length) as Element;
+            return [shot.getBoundingClientRect().height, image.getBoundingClientRect().height];
+          }),
+        );
+      const dark = await heights();
+      for (const [frame, image] of dark) expect(frame, file).toBeCloseTo(image, 1);
+      await page.locator(".theme-button").click();
+      expect(await heights(), file).toEqual(dark);
+      for (const button of await page.locator("[data-show=dark]").all()) await button.click();
+      expect(await heights(), file).toEqual(dark);
+    }
+  });
+
+  for (const lang of ["hi", "bn", "ar"]) {
+    test(`${lang}: the lines of a heading have room for the marks of the script`, async ({ page }) => {
+      for (const file of PAGES) {
+        await open(page, `${lang}/${file}`);
+        const tight = await page.locator("h1, h2").evaluateAll((headings) =>
+          headings
+            .filter((e) => {
+              const { lineHeight, fontSize } = getComputedStyle(e);
+              return parseFloat(lineHeight) / parseFloat(fontSize) < 1.299;
+            })
+            .map((e) => e.textContent),
+        );
+        expect(tight, file).toEqual([]);
+      }
+    });
+  }
+
+  test("the high contrast mode of Windows keeps the buttons, the swatches and what is chosen", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+    await open(page, "styles.html");
+    const look = (selector: string) =>
+      page.locator(selector).first().evaluate((e) => {
+        const { backgroundColor, borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(e);
+        return { backgroundColor, border: `${borderTopWidth} ${borderTopStyle}`, borderTopColor };
+      });
+    for (const button of [".btn", ".pill", ".theme-button"]) expect((await look(button)).border, button).toBe("1px solid");
+    const highlight = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.cssText = "forced-color-adjust: none; background-color: Highlight";
+      return getComputedStyle(probe).backgroundColor;
+    });
+    expect((await look(".pill[aria-pressed=true]")).backgroundColor).toBe(highlight);
+    expect((await look(".pill[aria-pressed=false]")).backgroundColor).not.toBe(highlight);
+    expect((await look(".swatch[aria-checked=true]")).border).toBe("2px solid");
+    expect((await look(".swatch[aria-checked=false]")).border).toBe("0px none");
+    const [scarlet, violet] = await Promise.all(["scarlet", "violet"].map((name) => page.locator(`[data-palette=${name}]`).screenshot()));
+    expect(scarlet.equals(violet)).toBe(false);
+  });
+
+  test("the number of a two-line entry of the contents stands at its first line", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "ru/privacy.html");
+    const entries = await page.locator(".toc li").evaluateAll((items) =>
+      items
+        .map((li) => {
+          const range = document.createRange();
+          range.selectNodeContents(li.querySelector("a") as Element);
+          const lines = [...range.getClientRects()];
+          const { x, y, height } = li.getBoundingClientRect();
+          return { lines: lines.length, firstLineEnd: lines[0].bottom - y, clip: { x: x - 24, y: y + scrollY, width: 22, height } };
+        })
+        .filter(({ lines }) => lines > 1),
+    );
+    expect(entries.length).toBeGreaterThan(0);
+    for (const { clip, firstLineEnd } of entries) {
+      const picture = (await page.screenshot({ fullPage: true, clip })).toString("base64");
+      const inked = await page.evaluate(async (data) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+        const g = canvas.getContext("2d") as CanvasRenderingContext2D;
+        g.drawImage(image, 0, 0);
+        return Array.from({ length: image.height }, (_, y) => y).filter((y) => {
+          const row = [...g.getImageData(0, y, image.width, 1).data].filter((_, i) => i % 4 === 0);
+          return Math.max(...row) - Math.min(...row) > 60;
+        });
+      }, picture);
+      expect(inked.length).toBeGreaterThan(5);
+      expect(Math.max(...inked)).toBeLessThan(firstLineEnd);
+    }
+  });
+
+  test("on a wide screen the content takes the 1240 px of the design", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const file of ["index.html", "styles.html"]) {
+      await open(page, file);
+      const { left, right } = await page.locator(".site-header").evaluate((e) => {
+        const { left, right } = e.getBoundingClientRect();
+        const { paddingLeft, paddingRight } = getComputedStyle(e);
+        return { left: left + parseFloat(paddingLeft), right: right - parseFloat(paddingRight) };
+      });
+      expect(right - left, file).toBe(1240);
+    }
+  });
 
   test("a button of a style changes its picture alone", async ({ page }) => {
     await open(page, "styles.html");

@@ -2,9 +2,20 @@
 // The classes on <html> are already set by the script in the head (templates/parts/theme.js)
 (() => {
   const root = document.documentElement;
+  const looks = { theme: ["t-dark", "t-light"], palette: ["p-yellow", "p-scarlet", "p-violet"] };
+  const apply = (key, name) => {
+    if (!looks[key].includes(name)) return;
+    root.classList.remove(...looks[key]);
+    root.classList.add(name);
+  };
   const remember = (key, value) => {
     try {
       localStorage.setItem(key, value);
+    } catch {}
+  };
+  const recall = (key) => {
+    try {
+      return localStorage.getItem(key);
     } catch {}
   };
 
@@ -31,15 +42,13 @@
   };
 
   const setTheme = (next) => {
-    root.classList.remove("t-dark", "t-light");
-    root.classList.add(`t-${next}`);
+    apply("theme", `t-${next}`);
     remember("theme", next);
     render();
   };
 
   const setPalette = (next) => {
-    root.classList.remove("p-yellow", "p-scarlet", "p-violet");
-    root.classList.add(`p-${next}`);
+    apply("palette", `p-${next}`);
     remember("palette", next);
     render();
   };
@@ -68,6 +77,14 @@
       });
     }
   }
+
+  // the Back button may show a page kept in memory, and its head script does not run again
+  addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    apply("theme", `t-${recall("theme")}`);
+    apply("palette", `p-${recall("palette")}`);
+    render();
+  });
 
   render();
 })();

@@ -30,6 +30,7 @@ const themeButton = () => $(".theme-button");
 const swatch = (name) => $(`[data-palette="${name}"]`);
 const press = (element, key) => element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 const chosen = () => [...document.querySelectorAll('[role="radio"][aria-checked="true"]')].map((s) => s.dataset.palette);
+const back = () => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -88,6 +89,41 @@ describe("website: theme", () => {
     expect(root.classList).toContain("t-light");
     swatch("violet").click();
     expect(root.classList).toContain("p-violet");
+  });
+
+  it("tells the browser the theme and its background color", () => {
+    open("index.html");
+    document.head.insertAdjacentHTML("beforeend", "<style>.t-dark { background-color: rgb(1, 2, 3) } .t-light { background-color: rgb(250, 251, 252) }</style>");
+    const meta = () => ["color-scheme", "theme-color"].map((name) => $(`meta[name="${name}"]`).content);
+    themeButton().click();
+    expect(meta()).toEqual(["light", "rgb(250, 251, 252)"]);
+    themeButton().click();
+    expect(meta()).toEqual(["dark", "rgb(1, 2, 3)"]);
+  });
+
+  it("a page the Back button takes from memory gets the theme and palette chosen on another page", () => {
+    open("index.html");
+    localStorage.setItem("theme", "light");
+    localStorage.setItem("palette", "violet");
+    back();
+    expect([...root.classList].sort()).toEqual(["js", "p-violet", "t-light"]);
+    expect(themeButton().getAttribute("aria-label")).toBe("Switch to the dark theme");
+    expect(chosen()).toEqual(["violet"]);
+  });
+
+  it("the Back button keeps the look when nothing usable is remembered", () => {
+    open("index.html");
+    themeButton().click();
+    swatch("scarlet").click();
+    localStorage.setItem("theme", "blue");
+    localStorage.removeItem("palette");
+    back();
+    expect([...root.classList].sort()).toEqual(["js", "p-scarlet", "t-light"]);
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    back();
+    expect([...root.classList].sort()).toEqual(["js", "p-scarlet", "t-light"]);
   });
 
   it("a value it does not know means the first look", () => {

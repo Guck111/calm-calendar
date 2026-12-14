@@ -165,6 +165,7 @@ html:is([lang="hi"], [lang="bn"]) { --fallback: "Segoe UI", "Nirmala UI", system
 
 body {
   margin: 0;
+  overflow-wrap: break-word;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -179,7 +180,7 @@ body {
 main { flex: 1; overflow-x: clip; }
 
 h1, h2, h3, p, ul, ol, figure { margin: 0; }
-:is(h1, h2, h3) { color: var(--hi); overflow-wrap: break-word; }
+:is(h1, h2, h3) { color: var(--hi); }
 h1, h2 { font-weight: 200; text-wrap: balance; }
 h1 { line-height: 1; }
 h2 { font-size: clamp(40px, 5vw, 64px); line-height: 1.08; }
@@ -189,7 +190,7 @@ strong { font-weight: 500; }
 small { font-size: 13px; color: var(--di); }
 
 /* tall vowel signs and marks of these scripts need room between the lines */
-:is([lang="hi"], [lang="bn"], [lang="ar"]) :is(h1, h2) { line-height: 1.3; }
+html:is([lang="hi"], [lang="bn"], [lang="ar"]) body :is(h1, h2) { line-height: 1.3; }
 
 a { color: var(--ai); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 a:hover { color: var(--hi); }
@@ -210,7 +211,7 @@ code {
 }
 [dir="rtl"] code { direction: ltr; unicode-bidi: isolate; }
 
-.wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: var(--gutter); }
+.wrap { width: 100%; max-width: calc(1240px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 .section { padding-block-end: var(--space-section); }
 [id] { scroll-margin-top: var(--space-lg); }
 
@@ -263,8 +264,7 @@ code {
     0 0 120px color-mix(in srgb, var(--a) 16%, transparent);
 }
 
-.shot img { width: 100%; height: auto; }
-.shot img:not(.on-dark, .on-light) { display: block; }
+.shot img { width: 100%; height: auto; vertical-align: bottom; }
 .frame .shot { border-radius: 15px; overflow: hidden; background: var(--b2); }
 .frame-large .shot { border-radius: 17px; }
 
@@ -619,7 +619,7 @@ code {
 .prose .toc h2 { margin: 0; font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ai); }
 .toc ol { margin-block-start: var(--space-xs); padding-inline-start: 24px; columns: 2 240px; column-gap: var(--space-xl); }
 .prose .toc li { margin: 0; break-inside: avoid; }
-.toc a { display: inline-block; padding-block: 7px; }
+.toc a { display: block; padding-block: 7px; }
 
 .prose h2 { margin-block: 56px var(--space-sm); font-size: clamp(28px, 3.4vw, 36px); line-height: 1.2; }
 .prose h3 { margin-block: var(--space-lg) var(--space-xs); }
@@ -666,6 +666,13 @@ tbody th strong { display: block; margin-block-start: 4px; }
 .lang-suggest[hidden] { display: none; }
 .lang-suggest a { padding-block: 10px; }
 .lang-suggest button { width: 44px; height: 44px; padding: 0; font-size: 20px; line-height: 1; color: var(--mu); }
+
+/* the high contrast mode of Windows takes away the shadows and backgrounds that show a button, a swatch and a choice */
+@media (forced-colors: active) {
+  .btn, .theme-button { border: 1px solid; }
+  .swatch::before { forced-color-adjust: none; }
+  .swatch[aria-checked="true"] { border: 2px solid Highlight; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

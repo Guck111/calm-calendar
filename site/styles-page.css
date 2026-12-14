@@ -37,6 +37,11 @@
 }
 .pill[aria-pressed="true"] { color: var(--ona); background: color-mix(in srgb, var(--a) 22%, transparent); box-shadow: var(--edge-lit), var(--glow); }
 .pill:focus-visible { border-radius: 999px; }
+@media (forced-colors: active) {
+  .pill { border: 1px solid; }
+  .pill[aria-pressed="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; box-shadow: none; }
+  .pill[aria-pressed="true"]:focus-visible { outline-color: CanvasText; }
+}
 
 /* each name in the heading font of its style */
 .style-name { line-height: 1.05; letter-spacing: 0; }
