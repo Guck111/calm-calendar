@@ -289,6 +289,18 @@ for (const style of ["calm", "classic"]) {
   test.describe(`the card in ${style}`, () => {
     test.use({ storage: { appearance: { style, accent: "yellow", display: "auto", text: "auto" } } });
 
+    test("Join is as high in the smallest window as in a large one", async ({ page, t }) => {
+      await openApp(page);
+      await changeDentist(page, t.toolbar.refresh, { summary: "All hands", hangoutLink: "https://meet.google.com/abc-defg-hij", attachments: files });
+      await openCard(page, "All hands");
+      const join = dialog(page).getByRole("button", { name: t.meeting.join });
+      const height = () => join.evaluate((el: HTMLElement) => el.offsetHeight);
+      await page.setViewportSize({ width: 1280, height: 2000 });
+      const full = await height();
+      await page.setViewportSize({ width: 760, height: 540 });
+      expect(await height()).toBe(full);
+    });
+
     test.describe("of a meeting in two accounts", () => {
       test.use({ lang: "ru" });
 
