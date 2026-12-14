@@ -155,12 +155,21 @@ describe("the language", () => {
 
   describe("with holidays switched off", () => {
     const OLD = `${ME}\u0000ru.polish#holiday@group.v.calendar.google.com`;
-    const loaded = async (visibility: Record<string, boolean>) => {
-      const scope = scopeWith([[$holidayRegion, "PL"], [$visibility, visibility]]);
+    const loaded = async (visibility: Record<string, boolean>, handlers: [unknown, unknown][] = []) => {
+      const scope = scopeWith([[$holidayRegion, "PL"], [$visibility, visibility]], handlers);
       await allSettled(fetchCalendarsFx, { scope, params: { accounts: [ME], id: 1 } });
       return scope;
     };
     const shown = (scope: Scope) => scope.getState($visibleCalendars).some((c) => c.holiday);
+
+    it("keeps them off when another account becomes the first one", async () => {
+      const accounts = [{ ...status.accounts[0], signedIn: false }, { ...status.accounts[0], email: "second@example.com" }];
+      const scope = await loaded({}, [[fetchStatusFx, async () => ({ ...status, accounts })]]);
+      await allSettled(calendarToggled, { scope, params: OLD });
+      await allSettled(fetchStatusFx, { scope });
+      expect(scope.getState($calendars).find((c) => c.holiday)?.account).toBe("second@example.com");
+      expect(shown(scope)).toBe(false);
+    });
 
     it("keeps them off, and on again once they are switched on", async () => {
       const scope = await loaded({});

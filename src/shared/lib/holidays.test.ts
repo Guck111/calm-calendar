@@ -35,7 +35,7 @@ describe("holiday calendar", () => {
   it("is read through the first account with Google's holiday look", () => {
     expect(holidayCalendar("PL", ["a@x", "b@x"], [])).toEqual({
       id: "a@x\u0000ru.polish#holiday@group.v.calendar.google.com",
-      visibilityId: "a@x\u0000polish#holiday@group.v.calendar.google.com",
+      visibilityId: "polish#holiday@group.v.calendar.google.com",
       googleId: "ru.polish#holiday@group.v.calendar.google.com",
       account: "a@x",
       name: "Польша",
