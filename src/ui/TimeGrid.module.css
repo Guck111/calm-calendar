@@ -196,10 +196,12 @@
   overflow-y: scroll;
 }
 
+/* clipped: a carried event, larger and tilted, never adds scroll past the days */
 .body {
   display: grid;
   height: calc(var(--hour) * 24);
   position: relative;
+  overflow: clip;
 }
 
 /* clipped top and bottom: hour labels and the time on the now line never add scroll past the day */

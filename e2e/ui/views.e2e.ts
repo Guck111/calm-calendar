@@ -222,6 +222,46 @@ test("a pressed event sinks by a pixel at most and does not stretch down", async
   }
 });
 
+/** presses the mouse on an event, carries it away by dx and dy and keeps the button down */
+const carry = async (page: Page, title: string, dx: number, dy: number) => {
+  const tile = eventBlock(page, title);
+  await page.waitForTimeout(400);
+  await tile.hover({ position: { x: 40, y: 8 } });
+  const box = (await tile.boundingBox())!;
+  const [x, y] = [box.x + 40, box.y + 8];
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 4 });
+  await expect(page.locator('main [data-motion="lifted"]').first()).toBeAttached();
+};
+
+for (const [lang, onToday] of [["en", "Dentist"], ["ar", "1:1 with Sam"]] as const) {
+  test.describe(`a carried event, ${lang}`, () => {
+    test.use({ lang });
+
+    test("does not make the Day view scroll sideways or past midnight", async ({ page }) => {
+      await openApp(page);
+      await page.keyboard.press("d");
+      await expect(page.locator('main [class*="column"]')).toHaveCount(1);
+      for (const dy of [60, 400]) {
+        await carry(page, onToday, 0, dy);
+        await expectNoOverflow(page);
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+      }
+    });
+
+    test("does not make the Week scroll sideways from its last column", async ({ page }) => {
+      await openApp(page);
+      const last = page.locator('main [class*="column"]').last().locator("button[title]").first();
+      const title = (await last.locator('[class*="eventTitle"]').innerText()).trim();
+      await carry(page, title, lang === "ar" ? -20 : 20, 10);
+      await expectNoOverflow(page);
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+    });
+  });
+}
+
 test("the time on the now line keeps its glow past the edge of the hours column", async ({ page }) => {
   await openApp(page);
   const hours = page.locator('main [class*="nowBadge"]').locator("..");
