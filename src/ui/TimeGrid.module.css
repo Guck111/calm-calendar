@@ -422,7 +422,8 @@
   text-overflow: ellipsis;
 }
 
-/* in a narrow tile the time gives way first, then the title */
+/* in a narrow tile the time gives way first, then the title; the time that does not fit
+   wraps under the empty start of its line, out of sight whole */
 .short .eventTitle {
   flex: none;
 }
@@ -430,8 +431,15 @@
 .short .eventTime {
   flex: 0 1 auto;
   min-width: 0;
+  height: 1lh;
+  display: flex;
+  flex-wrap: wrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.short .eventTime::before {
+  content: "";
+  height: 1lh;
 }
 
 /* a dragged one shows the time it will have, whatever the room: here the title gives way */

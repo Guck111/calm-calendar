@@ -477,6 +477,25 @@ for (const style of STYLES) {
       expect(tile.width).toBeGreaterThan(90);
       expect(text).toBeLessThanOrEqual(0);
     });
+
+    test("of a short event has its time after it whole or not at all", async ({ page }) => {
+      await openApp(page);
+      const seen = new Set<string>();
+      for (const width of [1000, 1100, 1180, 1280, 1366, 1440, 1600, 1920]) {
+        await page.setViewportSize({ width, height: 780 });
+        for (const title of ["Team standup", "1:1 with Sam"]) {
+          const time = eventBlock(page, title).locator('[class*="eventTime"]');
+          seen.add(await time.evaluate((el) => {
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            const [box, { top, bottom, left, right }] = [el.getBoundingClientRect(), text.getBoundingClientRect()];
+            if (bottom <= box.top + 1 || top >= box.bottom - 1) return "hidden";
+            return left >= box.left - 0.5 && right <= box.right + 0.5 && top >= box.top - 1 && bottom <= box.bottom + 1 ? "whole" : "cut";
+          }));
+        }
+      }
+      expect([...seen].sort()).toEqual(["hidden", "whole"]);
+    });
   });
 
   test.describe(`around the grid in a Windows contrast theme, ${style}`, () => {
