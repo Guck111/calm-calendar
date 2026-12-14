@@ -105,7 +105,9 @@ for (const lang of ["ar", "en", "ja", "uk"] as const) {
               return words.left >= edge.left - 1 && words.right <= edge.right + 1 && words.bottom <= edge.bottom + 4;
             };
             const before = title.previousSibling;
-            return [!before || inside(before, before.textContent!.length, el), inside(title.firstChild!, 1, title)];
+            // the box of the title alone is not enough: uncut, it leaves the line together with the letter
+            const letter = [title, el].every((box) => inside(title.firstChild!, 1, box));
+            return [!before || inside(before, before.textContent!.length, el), letter];
           }),
         [LATIN, ARABIC],
       );
