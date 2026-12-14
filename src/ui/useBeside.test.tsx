@@ -250,6 +250,33 @@ describe("the popup under its toolbar button", () => {
     expect(placed()).toBe("none");
   });
 
+  it("a popup that grew after it opened scrolls in a lower window and stays under the button", () => {
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(CARD.height);
+    const rect = { x: 700, y: 16, width: 34, height: 34 };
+    render(<Popup />);
+    button(rect);
+    act(() => observers[0].update());
+    // the list came: the popup takes all the room down to the margin of the window
+    height.mockReturnValue(730);
+    Object.assign(window, { innerHeight: 700 });
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(placed()).toBe(under(rect));
+    Object.assign(window, { innerHeight: 300 });
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(placed()).toBe("none");
+  });
+
+  it("a popup that got shorter needs only the room it takes now", () => {
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(CARD.height);
+    const rect = { x: 700, y: 16, width: 34, height: 34 };
+    render(<Popup />);
+    button(rect);
+    height.mockReturnValue(100);
+    Object.assign(window, { innerHeight: 200 });
+    act(() => observers[0].update());
+    expect(placed()).not.toBe("none");
+  });
+
   it("follows the button moved by the longer words of another language", () => {
     renderRedrawn(() => <Popup />);
     button({ x: 700, y: 16, width: 34, height: 34 });
