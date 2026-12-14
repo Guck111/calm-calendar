@@ -62,6 +62,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": {
+      "../FONT-LICENSES.txt": "FONT-LICENSES.txt"
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"

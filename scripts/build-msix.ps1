@@ -34,6 +34,7 @@ if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $layout 'Assets') | Out-Null
 
 Copy-Item $exe $layout
+Copy-Item (Join-Path $root 'FONT-LICENSES.txt') $layout
 foreach ($icon in 'StoreLogo.png', 'Square150x150Logo.png', 'Square44x44Logo.png') {
     Copy-Item (Join-Path $tauri "icons\$icon") (Join-Path $layout 'Assets')
 }

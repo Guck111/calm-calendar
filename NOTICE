@@ -12,4 +12,8 @@ or to the app's icon and screenshots: all rights to them are reserved. These are
   site/favicon.ico;
 - the screenshots: the files in docs/store/ and site/screenshot-*.png.
 
+The fonts in the app are the work of their authors and come under the SIL Open Font License 1.1.
+Their copyright lines and the text of the license are in FONT-LICENSES.txt, which is shipped with
+the app.
+
 A copy or a fork has to use its own name and icon.
