@@ -259,6 +259,14 @@ test("every text field of the form shows its edge and the focus", async ({ page,
   }
 });
 
+test("the dot of an all-day bar stays round next to a title longer than the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 620, height: 700 });
+  await openApp(page);
+  const bar = page.locator("main button[data-event-key]").filter({ hasText: "Mom's birthday" });
+  expect(await bar.evaluate((el) => el.clientWidth)).toBeLessThan(80);
+  expect(await css(bar, "width", "::before")).toBe(await css(bar, "height", "::before"));
+});
+
 test("the view menu of a narrow window has an edge and marks the open view", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await openApp(page);

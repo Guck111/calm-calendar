@@ -668,6 +668,7 @@
   .allDayEvent::before {
     content: "";
     display: inline-block;
+    flex: none;
     width: var(--event-marker-size);
     height: var(--event-marker-size);
     margin-inline-end: 4px;
