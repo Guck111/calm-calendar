@@ -13,7 +13,11 @@ import type { CalendarEvent } from "./types";
 const FRESH_MS = 10 * 60_000;
 /** don't save text larger than this: localStorage for the whole app is about 5 MB */
 const SAVE_LIMIT = 1_500_000;
-const savedKey = (id: string) => `calm.feedCache.${id}`;
+const SAVED_PREFIX = "calm.feedCache.";
+const savedKey = (id: string) => `${SAVED_PREFIX}${id}`;
+
+const storedFeeds = (): Feed[] => parseFeeds(readJson<unknown>(FEEDS_KEY, null));
+const isSubscribed = (id: string): boolean => storedFeeds().some((f) => f.id === id);
 
 const memory = new Map<string, { at: number; url: string; cal: IcsCalendar }>();
 
@@ -27,6 +31,17 @@ export const dropFeedCache = (id: string): void => {
     localStorage.removeItem(savedKey(id));
   } catch {
     // storage is unavailable — nothing to remove
+  }
+};
+
+export const dropRemovedFeeds = (): void => {
+  try {
+    const subscribed = new Set(storedFeeds().map((f) => savedKey(f.id)));
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(SAVED_PREFIX) && !subscribed.has(key))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // storage is unavailable — nothing to clean up
   }
 };
 
@@ -49,7 +64,7 @@ const loadFeed = async (feed: Feed): Promise<IcsCalendar> => {
     const cal = parseIcs(text);
     memory.set(feed.id, { at: Date.now(), url: feed.url, cal });
     try {
-      if (text.length <= SAVE_LIMIT) localStorage.setItem(savedKey(feed.id), text);
+      if (text.length <= SAVE_LIMIT && isSubscribed(feed.id)) localStorage.setItem(savedKey(feed.id), text);
     } catch {
       // no space — without network the subscription just won't be visible
     }
@@ -70,7 +85,7 @@ const loadFeed = async (feed: Feed): Promise<IcsCalendar> => {
 
 const feedOf = (calendarId: string): Feed | undefined => {
   const { googleId } = splitRef(calendarId);
-  return parseFeeds(readJson<unknown>(FEEDS_KEY, [])).find((f) => f.id === googleId);
+  return storedFeeds().find((f) => f.id === googleId);
 };
 
 /** subscription events in a range */

@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { addDays } from "../lib/date";
 import { FEED_ACCOUNT, FEEDS_KEY } from "../lib/feeds";
 import { calendarRef, searchEvents } from "./calendar";
-import { downloadFeed, dropFeedCache, forgetFeeds, isCalendarText, listFeedEvents, searchFeedEvents } from "./feeds";
+import { downloadFeed, dropFeedCache, dropRemovedFeeds, forgetFeeds, isCalendarText, listFeedEvents, searchFeedEvents } from "./feeds";
 
 const fetchFeed = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), fetchFeed }));
@@ -34,7 +34,10 @@ const newStorage = () => ({
 });
 let storage = newStorage();
 
-const subscribe = (url = URL) => stored.set(FEEDS_KEY, JSON.stringify([{ id: FEED_ID, url, name: "Team", color: "#8e63ce" }]));
+const saveFeeds = (...feeds: { id: string; url: string }[]) =>
+  stored.set(FEEDS_KEY, JSON.stringify(feeds.map((f) => ({ ...f, name: f.id, color: "#8e63ce" }))));
+const subscribe = (url = URL) => saveFeeds({ id: FEED_ID, url });
+const OTHER = { id: "other", url: "https://example.com/other.ics" };
 const titles = async () => (await listFeedEvents(CALENDAR, range)).map((e) => e.title);
 const offline = { kind: "network", message: "offline" };
 
@@ -169,6 +172,40 @@ describe("subscription events", () => {
       throw new Error("storage disabled");
     });
     expect(() => dropFeedCache(FEED_ID)).not.toThrow();
+  });
+
+  it("a subscription removed while its file downloads leaves nothing in storage", async () => {
+    let finish = (_text: string) => {};
+    fetchFeed.mockReturnValueOnce(new Promise<string>((resolve) => (finish = resolve)));
+    const loading = titles();
+    saveFeeds(OTHER);
+    dropFeedCache(FEED_ID);
+    finish(YOGA);
+    await loading;
+    expect([...stored.keys()]).toEqual([FEEDS_KEY]);
+  });
+
+  it("with several subscriptions the file of each is saved", async () => {
+    saveFeeds(OTHER, { id: FEED_ID, url: URL });
+    fetchFeed.mockResolvedValue(YOGA);
+    await titles();
+    await listFeedEvents(calendarRef(FEED_ACCOUNT, OTHER.id), range);
+    expect([...stored.keys()]).toEqual([FEEDS_KEY, SAVED, `calm.feedCache.${OTHER.id}`]);
+  });
+
+  it("files left behind by removed subscriptions are cleaned up, everything else stays", () => {
+    saveFeeds(OTHER, { id: FEED_ID, url: URL });
+    const kept = { [SAVED]: YOGA, [`calm.feedCache.${OTHER.id}`]: YOGA, "calm.weekNumbers": "true", "old.calm.feedCache.gone": "1" };
+    const left = { "calm.feedCache.gone": YOGA, "calm.feedCache.gone-too": YOGA };
+    for (const [key, value] of Object.entries({ ...left, ...kept })) stored.set(key, value);
+    vi.stubGlobal("localStorage", Object.assign(Object.create(storage), Object.fromEntries(stored)));
+    dropRemovedFeeds();
+    expect([...stored.keys()]).toEqual([FEEDS_KEY, ...Object.keys(kept)]);
+  });
+
+  it("cleaning up does nothing when storage is disabled", () => {
+    vi.stubGlobal("localStorage", null);
+    expect(dropRemovedFeeds).not.toThrow();
   });
 });
 

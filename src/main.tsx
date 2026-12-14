@@ -12,6 +12,7 @@ import "./styles/styles.css";
 import { initGlass } from "./shared/lib/glass";
 import { applyTheme, followTheme, readTheme } from "./shared/lib/theme";
 import { applyAppearance, followAppearance, startingAppearance, syncTrayIcon } from "./shared/lib/appearance";
+import { dropRemovedFeeds } from "./shared/api/feeds";
 import { readFirstRun } from "./shared/api/install";
 import { followFormat, followLang, onLocaleChange, syncLangToRust } from "./shared/i18n";
 import { followUiSound } from "./model/ui-sound";
@@ -58,6 +59,7 @@ followFormat();
 if (!isSmall) void syncLangToRust();
 // the main window tells Rust the tray icon's palette: the setting lives in this page's storage
 if (!isSmall) void syncTrayIcon(appearance);
+if (!isSmall) dropRemovedFeeds();
 
 const Window = isWidget ? Widget : isAlert ? AlertWindow : isAgenda ? AgendaWindow : isQuick ? QuickWindow : isSettings ? SettingsWindow : App;
 

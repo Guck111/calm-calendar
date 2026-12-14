@@ -40,6 +40,7 @@ vi.mock("./shared/lib/theme", () => ({
   followTheme: step("followTheme"),
 }));
 vi.mock("./shared/api/install", () => ({ readFirstRun: Object.assign(async () => false, { toString: () => "readFirstRun" }) }));
+vi.mock("./shared/api/feeds", () => ({ dropRemovedFeeds: step("dropRemovedFeeds") }));
 vi.mock("./shared/lib/appearance", () => ({
   startingAppearance: (...args: unknown[]) => {
     step("startingAppearance")(...args);
@@ -103,7 +104,7 @@ describe("the page", () => {
     expect(document.documentElement.dataset.window).toBe(kind);
   });
 
-  it("sets up the looks, the language and the date format before the first render; only the main window tells Rust the language and the tray palette", async () => {
+  it("sets up the looks, the language and the date format before the first render; only the main window tells Rust the language and the tray palette and cleans up after removed subscriptions", async () => {
     mocks.render.mockImplementation(() => mocks.setup.push("render"));
     await open("");
     expect(mocks.setup).toEqual([
@@ -121,12 +122,14 @@ describe("the page", () => {
       "followFormat",
       "syncLangToRust",
       "syncTrayIcon(soft)",
+      "dropRemovedFeeds",
       "render",
     ]);
     mocks.setup.length = 0;
     await open("?window=widget");
     expect(mocks.setup).not.toContain("syncLangToRust");
     expect(mocks.setup).not.toContain("syncTrayIcon(soft)");
+    expect(mocks.setup).not.toContain("dropRemovedFeeds");
     expect(mocks.setup).toContain("followLang");
     expect(mocks.setup).toContain("followFormat");
   });
