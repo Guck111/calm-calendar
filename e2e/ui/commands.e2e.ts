@@ -52,6 +52,41 @@ test("search for the text", async ({ page, t }) => {
   await expect(page.getByRole("option").filter({ hasText: "Sprint demo" })).toBeVisible();
 });
 
+for (const lang of ["ar", "en", "ja"] as const) {
+  test.describe(`a long text in a command, ${lang}`, () => {
+    test.use({ lang });
+
+    test("is cut at its end, whatever its direction: its first letter and the words of the command are in sight", async ({ page, t }) => {
+      await openApp(page);
+      const menu = await open(page, t);
+      for (const text of ["Quarterly planning with the whole team and the guests from Lisbon ", "اجتماع التخطيط الفصلي مع الفريق كله والضيوف من لشبونة "]) {
+        const long = text.repeat(3).trim();
+        await menu.getByRole("combobox").fill(long);
+        for (const phrase of [t.commands.create, t.commands.search]) {
+          const command = menu.getByRole("option", { name: phrase(long), exact: true });
+          const seen = await command.evaluate((el) => {
+            const title = el.querySelector("bdi")!;
+            const inSight = (node: Node, from: number, to: number, box: Element) => {
+              const range = document.createRange();
+              range.setStart(node, from);
+              range.setEnd(node, to);
+              const [words, edge] = [range.getBoundingClientRect(), box.getBoundingClientRect()];
+              return words.left >= edge.left - 1 && words.right <= edge.right + 1;
+            };
+            const own = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent);
+            return {
+              letter: inSight(title.firstChild!, 0, 1, title) && inSight(title.firstChild!, 0, 1, el),
+              words: own.length > 0 && own.every((node) => inSight(node, 0, node.textContent!.length, el)),
+              cut: title.scrollWidth > title.clientWidth,
+            };
+          });
+          expect(seen).toEqual({ letter: true, words: true, cut: true });
+        }
+      }
+    });
+  });
+}
+
 test("Esc closes the menu; it opens from a text field too", async ({ page, t }) => {
   await openApp(page);
   const menu = await open(page, t);
