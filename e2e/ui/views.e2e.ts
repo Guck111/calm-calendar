@@ -448,6 +448,16 @@ for (const style of STYLES) {
       await page.keyboard.press("Control+f");
       expect(await part(search, "::placeholder", "opacity")).toBe("1");
     });
+
+    test("the mini month marks today and the open day", async ({ page }) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await openApp(page);
+      const mini = page.locator('aside [class*="miniGrid"]');
+      expect(await part(mini.locator('[class*="today"]'), "::after", "outline-style")).toBe("solid");
+      await page.keyboard.press("d");
+      await page.keyboard.press("ArrowRight");
+      expect(await css(mini.locator('[class*="picked"]'), "outline-style")).toBe("solid");
+    });
   });
 }
 
