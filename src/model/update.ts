@@ -44,7 +44,7 @@ $laterVersion.watch((version) => writeJson(KEY, version));
 
 const storedDay = readJson<unknown>(DAY_KEY, null);
 /** the day "Later" was pressed ("2026-12-09") */
-const $laterDay = createStore(typeof storedDay === "string" ? storedDay : "");
+const $laterDay = createStore(typeof storedDay === "string" ? storedDay : null);
 $laterDay.watch((day) => writeJson(DAY_KEY, day));
 
 /** The Store may name the installed version, the same for every update until one is installed, so there "Later" holds
@@ -55,7 +55,7 @@ const $putOff = combine(
   $laterDay,
   $today,
   $storeBuild,
-  (version, later, day, today, store) => version === later && (!store || daysBetween(fromDateKey(day), today) < STORE_LATER_DAYS),
+  (version, later, day, today, store) => version === later && (!store || (day !== null && daysBetween(fromDateKey(day), today) < STORE_LATER_DAYS)),
 );
 
 /** "What Calm Calendar can do" asked for from the Ctrl+K menu in this run. The first-start card left open since an
