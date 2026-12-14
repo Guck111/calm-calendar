@@ -209,6 +209,30 @@ for (const style of STYLES) {
   });
 }
 
+test("the day a dragged task will land on has an outline, in the all-day row and in the month", async ({ page }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("tab").nth(1).click();
+  const task = page.locator("aside").getByRole("button", { name: "Renew passport", exact: true });
+  const day = page.locator('main [data-drop-day="2026-11-13"]');
+  const other = page.locator('main [data-drop-day="2026-11-14"]');
+  const expectMarked = async () => {
+    await task.hover();
+    await page.mouse.down();
+    const { x, y, width } = (await day.boundingBox())!;
+    await page.mouse.move(x + width / 2, y + 8, { steps: 8 });
+    await expect(day).toHaveCSS("outline-style", "solid");
+    expect(await css(day, "outline-color")).toBe(await system(page, "Highlight"));
+    expect(await css(other, "outline-style")).toBe("none");
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(day).toHaveCSS("outline-style", "none");
+  };
+  await expectMarked();
+  await openMonth(page);
+  await expect(page.locator("main [data-drop-day]")).toHaveCount(42);
+  await expectMarked();
+});
+
 test("a hidden calendar is an empty ring, a shown one is filled with its color", async ({ page }) => {
   await openApp(page);
   const row = page.locator("aside label", { has: page.locator("input[type=checkbox]") }).first();

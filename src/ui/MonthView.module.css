@@ -286,6 +286,11 @@
     outline: 1px solid Highlight;
   }
 
+  .dropOver {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
   .dot {
     forced-color-adjust: none;
   }
