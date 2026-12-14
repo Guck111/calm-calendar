@@ -11,7 +11,7 @@ use serde::Serialize;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::{Color, Effect, EffectsBuilder};
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow, Wry};
+use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow, WebviewWindowBuilder, Wry};
 
 pub const MAIN: &str = "main";
 pub const WIDGET: &str = "widget";
@@ -365,6 +365,14 @@ fn title_for(identifier: &str) -> String {
     if identifier.ends_with(DEV_IDENTIFIER_SUFFIX) { "Calm Calendar Dev" } else { "Calm Calendar" }.to_owned()
 }
 
+/// The windows of tauri.conf.json, "create": false there: Tauri would open them before the app's own setup
+fn open_config_windows(app: &AppHandle) -> tauri::Result<()> {
+    for config in &app.config().app.windows {
+        WebviewWindowBuilder::from_config(app, config)?.build()?;
+    }
+    Ok(())
+}
+
 fn mark_config_windows(app: &AppHandle) {
     let title = app_title(app);
     if let Some(w) = window(app, MAIN) {
@@ -376,6 +384,7 @@ fn mark_config_windows(app: &AppHandle) {
 }
 
 pub fn setup(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
+    open_config_windows(app)?;
     mark_config_windows(app);
     show_at_start(app, hidden);
     let widget = config::load_widget(app);

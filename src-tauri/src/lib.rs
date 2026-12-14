@@ -582,10 +582,11 @@ pub fn run() {
             if !first_run {
                 oauth::migrate_legacy(app.handle());
             }
+            updater::start(app.handle());
+            // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
-            updater::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -726,6 +727,25 @@ mod tests {
             app.manage(super::FirstRun(first));
             assert_eq!(super::first_run(app.state()), first);
         }
+    }
+
+    /// Tauri opens the windows with "create" before the setup of the app, and their pages call commands at once
+    #[test]
+    fn no_window_opens_before_the_state_its_page_asks_for_is_there() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let windows = config["app"]["windows"].as_array().unwrap();
+        assert_eq!(windows.len(), 2);
+        for window in windows {
+            assert_eq!(window["create"], false, "{}", window["label"]);
+        }
+        let run = run_source();
+        let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        let opened = at("desktop::setup(app.handle(), start.hidden)?;");
+        for ready in ["app.manage(Auth::new(", "app.manage(FirstRun(first_run));", "telemetry::setup(app.handle()", "oauth::migrate_legacy(app.handle());", "updater::start(app.handle());"] {
+            assert!(at(ready) < opened, "{ready}");
+        }
+        let desktop = include_str!("desktop.rs").replace("\r\n", "\n");
+        assert!(desktop.contains("pub fn setup(app: &AppHandle, hidden: bool) -> tauri::Result<()> {\n    open_config_windows(app)?;\n"));
     }
 
     #[test]
