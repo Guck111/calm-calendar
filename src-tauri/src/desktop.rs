@@ -2,7 +2,7 @@
 //! The main window hides on close, the app keeps living in the tray and in the widget.
 
 use crate::autostart;
-use crate::config::{self, WidgetSettings};
+use crate::config::{self, Settings, WidgetSettings};
 use crate::i18n;
 use crate::tray_mark;
 use crate::windowing::{self, AGENDA_SIZE};
@@ -127,12 +127,21 @@ pub fn set_launch(app: &AppHandle, want: bool) -> bool {
 }
 
 /// Glass: blur of what is under the window, done by Windows.
-/// Main window — system Acrylic (fades without focus, the UI substitutes an opaque background).
+/// Main window — system Acrylic (fades without focus, the UI substitutes an opaque background), not under Calm.
 /// The widget is almost always unfocused, so it needs the "old" Acrylic via the accent policy:
 /// it doesn't turn off for an inactive window. The Blur effect gives a black background on new Windows 11 builds.
-pub fn apply_glass(app: &AppHandle, enabled: bool) {
+pub fn apply_glass(app: &AppHandle, settings: &Settings) {
+    apply_main_glass(app, settings);
+    if let Some(w) = window(app, WIDGET) {
+        set_accent_acrylic(&w, settings.glass);
+        round_corners(&w);
+    }
+    let _ = app.emit("glass-changed", settings.glass);
+}
+
+pub fn apply_main_glass(app: &AppHandle, settings: &Settings) {
     if let Some(w) = window(app, MAIN) {
-        let _ = if enabled {
+        let _ = if settings.main_glass() {
             w.set_effects(
                 EffectsBuilder::new()
                     .effect(Effect::Acrylic)
@@ -143,11 +152,6 @@ pub fn apply_glass(app: &AppHandle, enabled: bool) {
             w.set_effects(None)
         };
     }
-    if let Some(w) = window(app, WIDGET) {
-        set_accent_acrylic(&w, enabled);
-        round_corners(&w);
-    }
-    let _ = app.emit("glass-changed", enabled);
 }
 
 /// Turns Acrylic on or off via the undocumented but long-stable
@@ -400,7 +404,7 @@ pub fn setup(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
             toggle_agenda(&app, 0.0, 0.0);
         });
     }
-    apply_glass(app, config::load_settings(app).glass);
+    apply_glass(app, &config::load_settings(app));
     build_tray(app)
 }
 

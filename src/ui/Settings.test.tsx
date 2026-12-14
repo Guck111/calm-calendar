@@ -291,6 +291,23 @@ describe("Appearance", () => {
     expect(toggle("Glass effect").checked).toBe(true);
   });
 
+  it("glass: in Calm the text speaks of the widget alone and follows the style, the switch stays as it was", async () => {
+    mocks.initGlass.mockImplementationOnce((on) => (on(true), () => {}));
+    await show();
+    const styles = within(screen.getByRole("radiogroup", { name: "Style" }));
+    const inCalm = () => screen.queryByText(/^In the Calm style this changes only the desktop widget/);
+    const elsewhere = () => screen.queryByText(/^The calendar and the widget become translucent/);
+    expect([!!inCalm(), !!elsewhere()]).toEqual([true, false]);
+    expect(inCalm()?.textContent).toMatch(/blurs what is behind it\. Windows may turn the blur off/);
+    fireEvent.click(styles.getByRole("radio", { name: "Paper" }));
+    expect([!!inCalm(), !!elsewhere()]).toEqual([false, true]);
+    fireEvent.click(styles.getByRole("radio", { name: "Calm" }));
+    expect([!!inCalm(), !!elsewhere()]).toEqual([true, false]);
+    expect(toggle("Glass effect").checked).toBe(true);
+    expect(toggle("Glass effect").disabled).toBe(false);
+    expect(mocks.setGlass).not.toHaveBeenCalled();
+  });
+
   it("a late message about glass does not turn back a switch changed since", async () => {
     let heard = (_on: boolean) => {};
     mocks.initGlass.mockImplementationOnce((on) => ((heard = on), () => {}));

@@ -134,11 +134,17 @@ export const syncTrayIcon = async (a: Appearance): Promise<void> => {
   if (inTauri) await invoke("set_tray_icon", { palette: trayPalette(a) }).catch(() => {});
 };
 
+/** Calm draws the main window on its own background: Windows puts no glass under it, only under the widget */
+export const syncSolidMain = async (a: Appearance): Promise<void> => {
+  if (inTauri) await invoke("set_solid_main", { solid: a.style === "calm" }).catch(() => {});
+};
+
 export const saveAppearance = (a: Appearance): void => {
   writeJson(APPEARANCE_KEY, a);
   applyAppearance(a);
   broadcast("appearance-changed");
   void syncTrayIcon(a);
+  void syncSolidMain(a);
 };
 
 /** style or font chosen in another window */

@@ -378,11 +378,26 @@ fn set_autostart(app: AppHandle, enabled: bool) -> bool {
 
 #[tauri::command]
 fn set_glass(app: AppHandle, enabled: bool) -> Result<()> {
-    save_settings(&app, |s| {
+    let settings = save_settings(&app, |s| {
         s.glass = enabled;
         Ok(())
     })?;
-    desktop::apply_glass(&app, enabled);
+    desktop::apply_glass(&app, &settings);
+    Ok(())
+}
+
+/// Whether the style draws the main window on its own background (syncSolidMain in appearance.ts)
+#[tauri::command]
+fn set_solid_main(app: AppHandle, solid: bool) -> Result<()> {
+    let mut changed = false;
+    let settings = save_settings(&app, |s| {
+        changed = s.solid_main != solid;
+        s.solid_main = solid;
+        Ok(())
+    })?;
+    if changed {
+        desktop::apply_main_glass(&app, &settings);
+    }
     Ok(())
 }
 
@@ -646,6 +661,7 @@ pub fn run() {
             set_widget,
             set_autostart,
             set_glass,
+            set_solid_main,
             set_notifications,
             set_private_notifications,
             set_language,
@@ -704,10 +720,30 @@ mod tests {
         }
     }
 
+    fn function_source(file: &str, signature: &str) -> String {
+        let source = file.replace("\r\n", "\n");
+        let function = &source[source.find(signature).unwrap_or_else(|| panic!("{signature}"))..];
+        function[..function.find("\n}\n").unwrap()].to_owned()
+    }
+
     fn run_source() -> String {
-        let source = include_str!("lib.rs").replace("\r\n", "\n");
-        let run = &source[source.find("pub fn run()").unwrap()..];
-        run[..run.find("\n}\n").unwrap()].to_owned()
+        function_source(include_str!("lib.rs"), "pub fn run()")
+    }
+
+    #[test]
+    fn a_chosen_style_and_the_glass_switch_reach_the_window_the_widget_and_the_tray_at_once() {
+        let (lib, desktop) = (include_str!("lib.rs"), include_str!("desktop.rs"));
+        for (file, function, call) in [
+            (lib, "\nfn set_solid_main(", "\n    if changed {\n        desktop::apply_main_glass(&app, &settings);\n"),
+            (lib, "\nfn set_glass(", "\n    desktop::apply_glass(&app, &settings);\n"),
+            (lib, "\nfn set_tray_icon(", "\n    desktop::set_tray_palette(&app, palette);\n"),
+            (desktop, "\npub fn apply_glass(", "\n    apply_main_glass(app, settings);\n"),
+            (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.glass);\n"),
+            (desktop, "\npub fn apply_main_glass(", " if settings.main_glass() {\n"),
+            (desktop, "\npub fn set_tray_palette(", " tray.set_icon(Some(tray_mark::image(palette, tray_px())));\n"),
+        ] {
+            assert!(function_source(file, function).contains(call), "{call}");
+        }
     }
 
     #[test]
@@ -764,14 +800,16 @@ mod tests {
         let missing: Vec<_> = commands.iter().filter(|name| !registered.contains(name)).collect();
         assert!(missing.is_empty(), "{missing:?}");
         let appearance = include_str!("../../src/shared/lib/appearance.ts");
-        assert!(appearance.contains(&format!("invoke(\"{}\",", command!(set_tray_icon))));
+        for name in [command!(set_tray_icon), command!(set_solid_main)] {
+            assert!(appearance.contains(&format!("invoke(\"{name}\",")), "{name}");
+        }
     }
 
     /// Tauri runs the commands that are not async one after another, in the order the page called them
     #[test]
-    fn quick_changes_of_the_notifications_and_the_reminder_sound_are_saved_in_the_order_they_were_made() {
+    fn quick_changes_of_the_notifications_the_reminder_sound_and_the_glass_are_saved_in_the_order_they_were_made() {
         let source = include_str!("lib.rs").replace("\r\n", "\n");
-        for name in [command!(set_notifications), command!(set_reminder_sound)] {
+        for name in [command!(set_notifications), command!(set_reminder_sound), command!(set_glass), command!(set_solid_main)] {
             assert!(source.contains(&format!("\n#[tauri::command]\nfn {name}(")), "{name}");
         }
     }

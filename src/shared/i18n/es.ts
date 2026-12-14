@@ -305,6 +305,7 @@ export const es: Dict = {
     hours24: (example: string) => `Formato de 24 horas (${example})`,
     glass: "Efecto cristal",
     glassText: "El calendario y el widget se vuelven translúcidos y desenfocan lo que hay detrás.",
+    glassTextCalm: "En el estilo Calm solo cambia el widget del escritorio: se vuelve translúcido y desenfoca lo que hay detrás.",
     uiSounds: "Sonidos suaves",
     uiSoundsText: "Clics suaves al mover un evento, marcar una tarea o cambiar el panel lateral.",
     glassPower: "Windows puede desactivar el desenfoque en el modo de ahorro de energía.",

@@ -292,6 +292,7 @@ export const ja: Dict = {
     hours24: (example: string) => `24時間制（${example}）`,
     glass: "ガラス効果",
     glassText: "カレンダーとウィジェットが半透明になり、背後がぼかされます。",
+    glassTextCalm: "Calm スタイルで変わるのはデスクトップ ウィジェットだけです。半透明になり、背後がぼかされます。",
     uiSounds: "控えめなサウンド",
     uiSoundsText: "予定の移動、タスクの完了、サイドパネルの切り替えのときに小さなクリック音が鳴ります。",
     glassPower: "省電力モードでは Windows がぼかしをオフにすることがあります。",
