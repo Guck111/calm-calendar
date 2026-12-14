@@ -1,0 +1,210 @@
+// The built website (site/) in a real browser: what can only be measured on drawn pages
+import { expect, test as base, type Page } from "@playwright/test";
+
+const SITE = "https://calmcalendar.test/";
+const BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
+const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "hi", "bn", "ar"];
+const PAGES = ["index.html", "styles.html", "privacy.html", "terms.html"];
+
+/** the site served from the folder; asked collects every address the pages asked for */
+const test = base.extend<{ asked: string[] }>({
+  asked: [
+    async ({ context }, use) => {
+      const asked: string[] = [];
+      await context.route("**/*", (route) => {
+        const url = route.request().url();
+        asked.push(url);
+        if (!url.startsWith(SITE)) return route.abort();
+        return route.fulfill({ path: `site/${url.slice(SITE.length).replace(/[?#].*/, "") || "index.html"}` });
+      });
+      await use(asked);
+    },
+    { auto: true },
+  ],
+});
+
+const open = async (page: Page, file: string, theme = "dark", palette = "yellow") => {
+  await page.addInitScript(
+    ([t, p]) => {
+      localStorage.setItem("theme", t);
+      localStorage.setItem("palette", p);
+      localStorage.setItem("lang-suggest-closed", "1");
+    },
+    [theme, palette],
+  );
+  await page.goto(SITE + file);
+  await page.evaluate(() => document.fonts.ready);
+};
+
+/** texts under 4.5:1 against the worst background pixel of each line of text */
+const paleTexts = async (page: Page) => {
+  await page.addStyleTag({ content: "details > div { display: block } img { visibility: hidden }" });
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  const texts = await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || node.parentElement?.closest("script, .skip-link, .visually-hidden")) continue;
+      const style = getComputedStyle(node.parentElement as Element);
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const boxes = [...range.getClientRects()].filter((r) => r.width && r.height).map((r) => [r.x, r.y + scrollY, r.width, r.height]);
+      found.push({ text: node.textContent.trim().slice(0, 40), color: style.color, boxes });
+    }
+    return found;
+  });
+  await page.addStyleTag({ content: "* { color: transparent !important; text-shadow: none !important; transition: none !important }" });
+  const picture = (await page.screenshot({ fullPage: true, animations: "disabled" })).toString("base64");
+  return page.evaluate(
+    async ({ picture, texts }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${picture}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      const g = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+      const light = (rgb: number[]) => {
+        const [r, gr, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
+      };
+      const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      canvas.width = 1;
+      canvas.height = 1;
+      const rgbOf = (color: string) => {
+        g.fillStyle = color;
+        g.fillRect(0, 0, 1, 1);
+        return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const colors = texts.map((t) => light(rgbOf(t.color)));
+      canvas.width = image.width;
+      canvas.height = image.height;
+      g.drawImage(image, 0, 0);
+      const bad: string[] = [];
+      texts.forEach((t, i) => {
+        for (const [x, y, w, h] of t.boxes) {
+          const { data } = g.getImageData(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h));
+          let low = 99;
+          for (let p = 0; p < data.length; p += 4) low = Math.min(low, ratio(colors[i], light([data[p], data[p + 1], data[p + 2]])));
+          if (low < 4.5) bad.push(`${low.toFixed(2)} ${t.text}`);
+        }
+      });
+      return { bad, count: texts.length };
+    },
+    { picture, texts },
+  );
+};
+
+test.describe("website", () => {
+  for (const theme of ["dark", "light"]) {
+    for (const palette of ["yellow", "scarlet", "violet"]) {
+      test(`${theme} ${palette}: every text can be read`, async ({ page }) => {
+        test.setTimeout(90_000);
+        for (const width of [1440, 360]) {
+          await page.setViewportSize({ width, height: 900 });
+          for (const file of PAGES) {
+            await open(page, file, theme, palette);
+            const { bad, count } = await paleTexts(page);
+            expect(count, file).toBeGreaterThan(40);
+            expect(bad, `${file}, ${width} px`).toEqual([]);
+          }
+        }
+      });
+    }
+  }
+
+  for (const lang of LANGS) {
+    test(`${lang}: fits a phone, and everything to press is big enough for a finger`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 780 });
+      for (const file of PAGES) {
+        await open(page, lang === "en" ? file : `${lang}/${file}`);
+        expect(await page.evaluate(() => document.scrollingElement?.scrollWidth), file).toBe(360);
+        const { over, small } = await page.evaluate(() => {
+          const width = document.documentElement.clientWidth;
+          const texts = [...document.querySelectorAll("h1, h2, h3, p, li, a, button, figcaption, code, summary")];
+          const inScroller = (e: Element) => e.closest(".table-wrap");
+          return {
+            over: texts
+              .filter((e) => e.getClientRects().length && !inScroller(e) && !e.closest(".skip-link"))
+              .filter((e) => e.getBoundingClientRect().right > width + 1 || e.getBoundingClientRect().left < -1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline")
+              .map((e) => `${e.tagName} ${e.textContent?.trim().slice(0, 30)}`),
+            small: [...document.querySelectorAll(".site-header a, .site-header button, footer a, .btn, .swatch, .pill, summary, .toc a, .back-top a, .style-previews a")]
+              .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 40)
+              .map((e) => `${e.getBoundingClientRect().height} ${e.textContent?.trim().slice(0, 30)}`),
+          };
+        });
+        expect(over, file).toEqual([]);
+        expect(small, file).toEqual([]);
+      }
+    });
+  }
+
+  for (const width of [1440, 1000, 360]) {
+    test(`the line of light goes away from the text of the hero, ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const file of ["index.html", "de/index.html", "ar/index.html"]) {
+        await open(page, file);
+        const crossed = await page.evaluate(() => {
+          const line = (document.querySelector(".hero .lamp-line") as Element).getBoundingClientRect();
+          return [...document.querySelectorAll(".hero-text > *")]
+            .map((e) => e.getBoundingClientRect())
+            .some((r) => r.left < line.right && r.right > line.left && r.top < line.bottom && r.bottom > line.top);
+        });
+        expect(crossed, file).toBe(false);
+      }
+    });
+  }
+
+  for (const theme of ["dark", "light"]) {
+    test(`${theme}: shows and loads the screenshots of its own theme and palette only`, async ({ page, asked }) => {
+      for (const file of ["index.html", "styles.html"]) {
+        asked.length = 0;
+        await open(page, file, theme, "violet");
+        for (const shot of await page.locator(".shot").all()) {
+          await shot.scrollIntoViewIfNeeded();
+          const shown = shot.locator("img:visible");
+          await expect(shown).toHaveCount(1);
+          await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        }
+        const shots = asked.filter((url) => url.endsWith(".webp"));
+        expect(shots.length, file).toBeGreaterThan(5);
+        expect(shots.filter((url) => !url.endsWith(`-${theme}.webp`) || /yellow|scarlet/.test(url)), file).toEqual([]);
+      }
+    });
+  }
+
+  test("a button of a style changes its picture alone", async ({ page }) => {
+    await open(page, "styles.html");
+    const shown = (id: string) => page.locator(`#${id} .shot img:visible`).getAttribute("src");
+    for (const id of ["calm", "paper"]) {
+      await page.locator(`#${id} [data-show=light]`).click();
+      await expect(page.locator(`#${id} .shot img:visible`)).toHaveCount(1);
+      expect(await shown(id)).toContain("-light.webp");
+    }
+    expect(await shown("classic")).toContain("-dark.webp");
+  });
+
+  test("nothing is asked from another site but the visit counter", async ({ page, asked }) => {
+    for (const file of [...PAGES, "whats-new.html", "uk/styles.html", "ar/index.html"]) {
+      await open(page, file);
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    }
+    expect([...new Set(asked.filter((url) => !url.startsWith(SITE)))]).toEqual([BEACON]);
+  });
+
+  test("the keyboard shows where it is", async ({ page }) => {
+    for (const theme of ["dark", "light"]) {
+      await open(page, "styles.html", theme);
+      const stops = new Set<string>();
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press("Tab");
+        const { name, width, style } = await page.evaluate(() => {
+          const e = document.activeElement as HTMLElement;
+          const s = getComputedStyle(e);
+          return { name: e.getAttribute("aria-label") ?? e.textContent?.trim() ?? "", width: parseFloat(s.outlineWidth), style: s.outlineStyle };
+        });
+        expect(`${width} ${style}`, name).toBe("2 solid");
+        stops.add(name);
+      }
+      expect(stops.size).toBeGreaterThan(15);
+    }
+  });
+});

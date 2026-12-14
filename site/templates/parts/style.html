@@ -1,0 +1,15 @@
+    <section class="wrap style" id="{{STYLE_ID}}" data-style="{{STYLE_ID}}" aria-labelledby="{{STYLE_ID}}-title">
+      <div class="glass frame">
+        {{shot {{STYLE_SHOT}} style_shot_alt}}
+      </div>
+      <div class="style-about">
+        <p class="eyebrow">{{STYLE_FONTS}}</p>
+        <h2 id="{{STYLE_ID}}-title" class="style-name" lang="en">{{STYLE_NAME}}</h2>
+        <p class="muted">{{STYLE_TEXT}}</p>
+{{STYLE_PALETTES}}
+        <div class="pills" role="group" aria-label="{{style_shot_group}}">
+          <button type="button" class="pill" data-show="light" aria-pressed="false">{{shot_light}}</button>
+          <button type="button" class="pill" data-show="dark" aria-pressed="true">{{shot_dark}}</button>
+        </div>
+      </div>
+    </section>

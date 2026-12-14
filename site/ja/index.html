@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" dir="ltr">
+<html lang="ja" dir="ltr" class="t-dark p-yellow">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,18 +20,15 @@
   <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/">
   <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/">
   <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F3F7FB" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#33383F" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Calm Calendar — Windows 用 Google カレンダー">
   <meta property="og:description" content="Windows 用の無料 Google カレンダー アプリ。広告なし、13 言語に対応。">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:url" content="https://calmcalendar.co.uk/ja/">
   <meta property="og:site_name" content="Calm Calendar">
-  <meta property="og:image" content="https://calmcalendar.co.uk/screenshot-week.png">
-  <meta property="og:image:width" content="2880">
-  <meta property="og:image:height" content="1800">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
   <meta property="og:image:alt" content="色分けされた予定が並ぶ Calm Calendar の週表示">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
@@ -72,10 +69,10 @@
       "downloadUrl": "https://github.com/Guck111/calm-calendar/releases/latest",
       "image": "https://calmcalendar.co.uk/icon-512.png",
       "screenshot": [
-        "https://calmcalendar.co.uk/screenshot-week.png",
-        "https://calmcalendar.co.uk/screenshot-month.png",
-        "https://calmcalendar.co.uk/screenshot-quick-add.png",
-        "https://calmcalendar.co.uk/screenshot-widget.png"
+        "https://calmcalendar.co.uk/shots/yellow/week-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/month-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/quick-add-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/widget-dark.webp"
       ],
       "featureList": [
         "日・週・月・スケジュール",
@@ -153,203 +150,235 @@
     }
   ]
   </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
 </head>
 <body>
 
   <a class="skip-link" href="#main">本文へスキップ</a>
 
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="./" aria-label="Calm Calendar ホーム">
-        <img src="../icon.png" width="32" height="32" alt="">
-        <span>Calm Calendar</span>
-      </a>
-      <nav class="site-nav" aria-label="メイン メニュー">
-        <ul>
-          <li><a href="./#features">機能</a></li>
-          <li><a href="privacy.html">プライバシー</a></li>
-          <li><a href="terms.html">利用規約</a></li>
-        </ul>
-      </nav>
-    </div>
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar ホーム">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="メイン メニュー">
+      <ul>
+        <li><a href="./#features">機能</a></li>
+        <li><a href="privacy.html">プライバシー</a></li>
+        <li><a href="terms.html">利用規約</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="ライトテーマに切り替える" data-to-dark="ダークテーマに切り替える" aria-label="ライトテーマに切り替える" title="ライトテーマに切り替える">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
   </header>
 
   <main id="main">
 
     <!-- 1. Hero -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap">
-        <img class="hero-icon" src="../icon.png" width="128" height="128" alt="Calm Calendar のアイコン：角に葉っぱのあるカレンダー">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-text">
+        <p class="eyebrow">無料・広告なし・Windows 用</p>
         <h1 id="hero-title">Calm Calendar</h1>
         <p class="lead">Google カレンダーを日・週・月・スケジュールで表示する、無料で広告なしの Windows 用デスクトップ カレンダー。デスクトップ ウィジェットと、どのアプリからでも使えるクイック追加付き。</p>
 
         <div class="cta">
           <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
             Microsoft Store から入手
           </a>
           <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
             GitHub からダウンロード
           </a>
         </div>
         <p class="cta-terminal">またはターミナルで実行： <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p>
-
-        <figure class="shot">
-          <picture>
-            <source srcset="../screenshot-week-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="../screenshot-week.png" width="2880" height="1800" alt="Calm Calendar のウィンドウ：週表示、カレンダー一覧のサイドバー、各日に色分けされた予定" fetchpriority="high">
-          </picture>
-        </figure>
+      </div>
+      <div class="lamp" role="img" aria-label="Calm Calendar のアイコン：時間の線に重なる細い輪と、その切れ目に灯るランプ">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
       </div>
     </section>
 
-    <!-- 2. Features -->
-    <section class="section" id="features" aria-labelledby="features-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="features-title">主な機能</h2>
-          <p>Google カレンダーをネイティブな Windows ウィンドウで使えます。広告はありません。</p>
-        </div>
+    <div class="wrap week">
+      <div class="palette-choice">
+        <span>Calm には 3 つのカラーがあります</span>
+<div class="swatches" role="radiogroup" aria-label="パレット">
+  <button type="button" class="swatch" role="radio" aria-checked="true" aria-label="イエロー" title="イエロー" data-palette="yellow"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="スカーレット" title="スカーレット" data-palette="scarlet" tabindex="-1"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="バイオレット" title="バイオレット" data-palette="violet" tabindex="-1"></button>
+</div>
+      </div>
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/week-dark.webp" width="1600" height="1000" alt="Calm Calendar のウィンドウ：週表示、カレンダー一覧のサイドバー、各日に色分けされた予定" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/week-light.webp" width="1600" height="1000" alt="Calm Calendar のウィンドウ：週表示、カレンダー一覧のサイドバー、各日に色分けされた予定" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/week-dark.webp" width="1600" height="1000" alt="Calm Calendar のウィンドウ：週表示、カレンダー一覧のサイドバー、各日に色分けされた予定" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/week-light.webp" width="1600" height="1000" alt="Calm Calendar のウィンドウ：週表示、カレンダー一覧のサイドバー、各日に色分けされた予定" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/week-dark.webp" width="1600" height="1000" alt="Calm Calendar のウィンドウ：週表示、カレンダー一覧のサイドバー、各日に色分けされた予定" loading="lazy"><img class="on-light in-violet" src="../shots/violet/week-light.webp" width="1600" height="1000" alt="Calm Calendar のウィンドウ：週表示、カレンダー一覧のサイドバー、各日に色分けされた予定" loading="lazy"></div>
+      </figure>
+    </div>
 
-        <div class="features-layout">
-          <ul class="feature-grid">
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 10v10M14.5 10v10"/></svg>
-              </div>
-              <h3>日・週・月・スケジュール</h3>
-              <p>Google カレンダーを高速なネイティブ ウィンドウで。予定をドラッグして移動や長さの変更ができ、繰り返し、ゲスト、タイムゾーンにも対応。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
-              </div>
-              <h3>予定と並ぶタスク</h3>
-              <p>Google ToDo リストをサイドパネルと各日に表示。別の日へドラッグしたり、時刻へドラッグして 1 時間を確保したりできます。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.3V10l1.1.8M7.5 17h9"/></svg>
-              </div>
-              <h3>デスクトップ ウィジェット</h3>
-              <p>時計、次の予定までのカウントダウン、ミニ月カレンダー、これからの予定をデスクトップに直接表示。ウィジェットにはコンパクト表示もあります。時計、次の予定、今日のタスクの数だけを表示します。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="3"/><path d="M7 12h6M17 10.5v3"/></svg>
-              </div>
-              <h3>どのアプリからでもクイック追加</h3>
-              <p>どこでも Ctrl+Alt+Space を押して「明日19時 英会話 50分」と入力し、Enter を押すだけ。アプリの 13 言語すべてを理解します。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="m15 11 5-3v8l-5-3"/></svg>
-              </div>
-              <h3>ワンクリックで通話に参加</h3>
-              <p>Google Meet・Zoom・Teams 用の「参加」ボタン。会議の開始時に全ウィンドウの最前面に表示する通知も選べます。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-              </div>
-              <h3>ゲストとの打ち合わせ</h3>
-              <p>ゲストの予定の有無を確認し、全員が空いている時間を選べます。パソコンのファイルも添付できます。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3"/><circle cx="16.5" cy="10.5" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7-2.6"/></svg>
-              </div>
-              <h3>複数アカウント</h3>
-              <p>仕事用と個人用の Google アカウントを 1 つのウィンドウに表示し、アカウント間で重なる予定に印を付けます。時間割や Outlook のカレンダーも .ics リンクで追加できます。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h5"/><path d="m13.5 16.5 1.5 1.5 3-3"/></svg>
-              </div>
-              <h3>キーボードでもすばやく</h3>
-              <p>Ctrl+K で任意のコマンド、矢印キーで予定間を移動、E で編集、Ctrl+D で複製。? を押すと一覧を表示します。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor" fill-opacity="0.25"/></svg>
-              </div>
-              <h3>6 つのスタイル、ライトとダーク</h3>
-              <p>イエロー、スカーレット、バイオレットのパレットがある Calm のほか、クラシック、ペーパー、オブシディアン、ショーケース、モノクロから選べ、フォントも選択可能。ウィジェットもスタイルに合わせて変わります。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
-              </div>
-              <h3>リマインダー</h3>
-              <p>Google カレンダーのリマインダーを Windows の通知として表示。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"/><path d="M4 4l16 16"/></svg>
-              </div>
-              <h3>オフラインでも使える</h3>
-              <p>接続がないときは、最後に読み込んだスケジュールを表示します。</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-              </div>
-              <h3>プライバシー</h3>
-              <p>広告はありません。カレンダーのデータは PC と Google の間でのみやり取りされ、私たちには届きません。アプリは匿名の利用統計を送信しますが、カレンダーの内容は含まれず、設定でオフにできます。</p>
-            </li>
-          </ul>
-
-          <figure class="widget-shot">
-            <picture>
-              <source srcset="../screenshot-widget-dark.png" media="(prefers-color-scheme: dark)">
-              <img src="../screenshot-widget.png" width="600" height="1202" loading="lazy" alt="Calm Calendar のデスクトップ ウィジェット：時計、次の予定までのカウントダウン、ミニ月カレンダー、今後の予定一覧">
-            </picture>
-            <figcaption>デスクトップ ウィジェット</figcaption>
+    <!-- 2. Calm -->
+    <section class="wrap section" id="calm" aria-labelledby="calm-title">
+      <div class="section-head section-head-split">
+        <h2 id="calm-title">Calm。ランプのように灯るスタイル。</h2>
+        <p>やわらかな色と細い Jost フォント。予定はやわらかいキーのように浮かび、それぞれの色でほのかに光ります。過ぎた時間は薄いベールに包まれ、現在時刻の線が今日の上で灯ります。どのパレットにもダークとライトがあります。</p>
+      </div>
+      <div class="shot-grid">
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/month-dark.webp" width="1600" height="1000" alt="Calm スタイルの月表示" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/month-light.webp" width="1600" height="1000" alt="Calm スタイルの月表示" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/month-dark.webp" width="1600" height="1000" alt="Calm スタイルの月表示" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/month-light.webp" width="1600" height="1000" alt="Calm スタイルの月表示" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/month-dark.webp" width="1600" height="1000" alt="Calm スタイルの月表示" loading="lazy"><img class="on-light in-violet" src="../shots/violet/month-light.webp" width="1600" height="1000" alt="Calm スタイルの月表示" loading="lazy"></div>
+            <figcaption><strong>月</strong> <span>数日にわたる予定は 1 本のバーで表示され、今日はアクセントカラーで灯ります。</span></figcaption>
           </figure>
-        </div>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/event-dark.webp" width="1600" height="1000" alt="Calm スタイルの週表示に重なる予定カード" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/event-light.webp" width="1600" height="1000" alt="Calm スタイルの週表示に重なる予定カード" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/event-dark.webp" width="1600" height="1000" alt="Calm スタイルの週表示に重なる予定カード" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/event-light.webp" width="1600" height="1000" alt="Calm スタイルの週表示に重なる予定カード" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/event-dark.webp" width="1600" height="1000" alt="Calm スタイルの週表示に重なる予定カード" loading="lazy"><img class="on-light in-violet" src="../shots/violet/event-light.webp" width="1600" height="1000" alt="Calm スタイルの週表示に重なる予定カード" loading="lazy"></div>
+            <figcaption><strong>予定カード</strong> <span>予定の色に染まるすりガラスのカード。ビデオ通話には「参加」ボタンが付きます。</span></figcaption>
+          </figure>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/schedule-dark.webp" width="1600" height="1000" alt="Calm スタイルのスケジュール表示" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/schedule-light.webp" width="1600" height="1000" alt="Calm スタイルのスケジュール表示" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/schedule-dark.webp" width="1600" height="1000" alt="Calm スタイルのスケジュール表示" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/schedule-light.webp" width="1600" height="1000" alt="Calm スタイルのスケジュール表示" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/schedule-dark.webp" width="1600" height="1000" alt="Calm スタイルのスケジュール表示" loading="lazy"><img class="on-light in-violet" src="../shots/violet/schedule-light.webp" width="1600" height="1000" alt="Calm スタイルのスケジュール表示" loading="lazy"></div>
+            <figcaption><strong>スケジュール</strong> <span>1 日ごとに、予定が 1 行ずつ並び、カレンダーの色の点が付きます。</span></figcaption>
+          </figure>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/quick-add-dark.webp" width="1600" height="1000" alt="Calm スタイルのクイック追加：入力した 1 行と、その下の予定のプレビュー" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/quick-add-light.webp" width="1600" height="1000" alt="Calm スタイルのクイック追加：入力した 1 行と、その下の予定のプレビュー" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/quick-add-dark.webp" width="1600" height="1000" alt="Calm スタイルのクイック追加：入力した 1 行と、その下の予定のプレビュー" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/quick-add-light.webp" width="1600" height="1000" alt="Calm スタイルのクイック追加：入力した 1 行と、その下の予定のプレビュー" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/quick-add-dark.webp" width="1600" height="1000" alt="Calm スタイルのクイック追加：入力した 1 行と、その下の予定のプレビュー" loading="lazy"><img class="on-light in-violet" src="../shots/violet/quick-add-light.webp" width="1600" height="1000" alt="Calm スタイルのクイック追加：入力した 1 行と、その下の予定のプレビュー" loading="lazy"></div>
+            <figcaption><strong>クイック追加</strong> <span>「金曜19時 アンナと映画 2時間 #家族」と入力すると、追加する前に予定を確認できます。</span></figcaption>
+          </figure>
       </div>
     </section>
 
-    <!-- 3. Languages -->
-    <section class="section languages" id="languages" aria-labelledby="languages-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="languages-title">13 言語</h2>
-          <p>メニュー、日付、タスクトレイ、クイック追加がすべての言語に翻訳されています。</p>
-        </div>
-        <ul class="lang-list">
-          <li lang="en">English</li>
-          <li lang="es">Español</li>
-          <li lang="pt">Português</li>
-          <li lang="fr">Français</li>
-          <li lang="de">Deutsch</li>
-          <li lang="ru">Русский</li>
-          <li lang="uk">Українська</li>
-          <li lang="be">Беларуская</li>
-          <li lang="zh">中文（简体）</li>
-          <li lang="ja">日本語</li>
-          <li lang="hi">हिन्दी</li>
-          <li lang="bn">বাংলা</li>
-          <li lang="ar" dir="rtl">العربية</li>
+    <!-- 3. Features -->
+    <section class="wrap section" id="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <h2 id="features-title">主な機能</h2>
+        <p>Google カレンダーをネイティブな Windows ウィンドウで使えます。広告はありません。</p>
+      </div>
+      <ul class="features">
+          <li>
+            <h3>日・週・月・スケジュール</h3>
+            <p>Google カレンダーを高速なネイティブ ウィンドウで。予定をドラッグして移動や長さの変更ができ、繰り返し、ゲスト、タイムゾーンにも対応。</p>
+          </li>
+          <li>
+            <h3>予定と並ぶタスク</h3>
+            <p>Google ToDo リストをサイドパネルと各日に表示。別の日へドラッグしたり、時刻へドラッグして 1 時間を確保したりできます。</p>
+          </li>
+          <li>
+            <h3>デスクトップ ウィジェット</h3>
+            <p>時計、次の予定までのカウントダウン、ミニ月カレンダー、これからの予定をデスクトップに直接表示。ウィジェットにはコンパクト表示もあります。時計、次の予定、今日のタスクの数だけを表示します。</p>
+          </li>
+          <li>
+            <h3>どのアプリからでもクイック追加</h3>
+            <p>どこでも Ctrl+Alt+Space を押して「明日19時 英会話 50分」と入力し、Enter を押すだけ。アプリの 13 言語すべてを理解します。</p>
+          </li>
+          <li>
+            <h3>ワンクリックで通話に参加</h3>
+            <p>Google Meet・Zoom・Teams 用の「参加」ボタン。会議の開始時に全ウィンドウの最前面に表示する通知も選べます。</p>
+          </li>
+          <li>
+            <h3>ゲストとの打ち合わせ</h3>
+            <p>ゲストの予定の有無を確認し、全員が空いている時間を選べます。パソコンのファイルも添付できます。</p>
+          </li>
+          <li>
+            <h3>複数アカウント</h3>
+            <p>仕事用と個人用の Google アカウントを 1 つのウィンドウに表示し、アカウント間で重なる予定に印を付けます。時間割や Outlook のカレンダーも .ics リンクで追加できます。</p>
+          </li>
+          <li>
+            <h3>キーボードでもすばやく</h3>
+            <p>Ctrl+K で任意のコマンド、矢印キーで予定間を移動、E で編集、Ctrl+D で複製。? を押すと一覧を表示します。</p>
+          </li>
+          <li>
+            <h3>6 つのスタイル、ライトとダーク</h3>
+            <p>イエロー、スカーレット、バイオレットのパレットがある Calm のほか、クラシック、ペーパー、オブシディアン、ショーケース、モノクロから選べ、フォントも選択可能。ウィジェットもスタイルに合わせて変わります。</p>
+          </li>
+          <li>
+            <h3>リマインダー</h3>
+            <p>Google カレンダーのリマインダーを Windows の通知として表示。</p>
+          </li>
+          <li>
+            <h3>オフラインでも使える</h3>
+            <p>接続がないときは、最後に読み込んだスケジュールを表示します。</p>
+          </li>
+          <li>
+            <h3>プライバシー</h3>
+            <p>広告はありません。カレンダーのデータは PC と Google の間でのみやり取りされ、私たちには届きません。アプリは匿名の利用統計を送信しますが、カレンダーの内容は含まれず、設定でオフにできます。</p>
+          </li>
+      </ul>
+    </section>
+
+    <!-- 4. Widget -->
+    <section class="wrap section widget" id="widget" aria-labelledby="widget-title">
+      <div class="widget-shot">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/widget-dark.webp" width="600" height="1339" alt="Calm Calendar のデスクトップ ウィジェット：時計、次の予定までのカウントダウン、ミニ月カレンダー、今後の予定一覧" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/widget-light.webp" width="600" height="1339" alt="Calm Calendar のデスクトップ ウィジェット：時計、次の予定までのカウントダウン、ミニ月カレンダー、今後の予定一覧" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/widget-dark.webp" width="600" height="1339" alt="Calm Calendar のデスクトップ ウィジェット：時計、次の予定までのカウントダウン、ミニ月カレンダー、今後の予定一覧" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/widget-light.webp" width="600" height="1339" alt="Calm Calendar のデスクトップ ウィジェット：時計、次の予定までのカウントダウン、ミニ月カレンダー、今後の予定一覧" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/widget-dark.webp" width="600" height="1339" alt="Calm Calendar のデスクトップ ウィジェット：時計、次の予定までのカウントダウン、ミニ月カレンダー、今後の予定一覧" loading="lazy"><img class="on-light in-violet" src="../shots/violet/widget-light.webp" width="600" height="1339" alt="Calm Calendar のデスクトップ ウィジェット：時計、次の予定までのカウントダウン、ミニ月カレンダー、今後の予定一覧" loading="lazy"></div>
+      </div>
+      <div class="widget-about">
+        <h2 id="widget-title">デスクトップ ウィジェット</h2>
+        <p class="muted">Calm スタイルでは、パレットの色がほのかに光るガラスになり、時計がランプのように灯ります。</p>
+        <ul class="points">
+          <li>次の会議の「参加」ボタンは、カウントダウンのすぐ下にあります</li>
+          <li>今日のタスクはその場で完了にでき、下にはクイック追加の入力欄があります</li>
+          <li>隅のボタンで、コンパクトな時計にたためます</li>
         </ul>
       </div>
     </section>
 
-    <!-- 4. Google data (required for Google OAuth verification) -->
-    <section class="section data-band" id="google-data" aria-labelledby="google-data-title">
-      <div class="wrap">
-        <div class="card data-card">
-          <h2 id="google-data-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="M12 10v5M12 7.5v.01"/></svg>
-            Calm Calendar による Google データの使い方
-          </h2>
+    <!-- 5. Styles -->
+    <section class="wrap section" id="styles" aria-labelledby="styles-title">
+      <div class="section-head section-head-split">
+        <div class="section-head">
+          <h2 id="styles-title">6 つのスタイル、ライトとダーク</h2>
+          <p>Calm は最新のスタイルです。Classic、Paper、Obsidian、Showcase、Monochrome も設定からワンクリックで選べ、それぞれ専用のフォントを使います。ウィジェットもスタイルに合わせて変わります。</p>
+        </div>
+        <a class="btn btn-secondary" href="styles.html">すべてのスタイルを見る <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <ul class="style-previews">
+          <li><a class="glass frame" href="styles.html#classic"><div class="shot"><img class="on-dark" src="../shots/styles/classic-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/classic-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Classic</span></a></li>
+          <li><a class="glass frame" href="styles.html#paper"><div class="shot"><img class="on-dark" src="../shots/styles/paper-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/paper-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Paper</span></a></li>
+          <li><a class="glass frame" href="styles.html#obsidian"><div class="shot"><img class="on-dark" src="../shots/styles/obsidian-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/obsidian-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Obsidian</span></a></li>
+          <li><a class="glass frame" href="styles.html#showcase"><div class="shot"><img class="on-dark" src="../shots/styles/showcase-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/showcase-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Showcase</span></a></li>
+          <li><a class="glass frame" href="styles.html#monochrome"><div class="shot"><img class="on-dark" src="../shots/styles/monochrome-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/monochrome-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Monochrome</span></a></li>
+      </ul>
+    </section>
+
+    <!-- 6. Languages -->
+    <section class="wrap section" id="languages" aria-labelledby="languages-title">
+      <div class="section-head">
+        <h2 id="languages-title">13 言語</h2>
+        <p>メニュー、日付、タスクトレイ、クイック追加がすべての言語に翻訳されています。</p>
+      </div>
+      <ul class="lang-list">
+        <li lang="en">English</li>
+        <li lang="es">Español</li>
+        <li lang="pt">Português</li>
+        <li lang="fr">Français</li>
+        <li lang="de">Deutsch</li>
+        <li lang="ru">Русский</li>
+        <li lang="uk">Українська</li>
+        <li lang="be">Беларуская</li>
+        <li lang="zh">中文（简体）</li>
+        <li lang="ja">日本語</li>
+        <li lang="hi">हिन्दी</li>
+        <li lang="bn">বাংলা</li>
+        <li lang="ar" dir="rtl">العربية</li>
+      </ul>
+    </section>
+
+    <!-- 7. Google data (required for Google OAuth verification) -->
+    <section class="wrap section" id="google-data" aria-labelledby="google-data-title">
+      <div class="glass panel">
+        <div class="section-head">
+          <h2 id="google-data-title">Calm Calendar による Google データの使い方</h2>
           <p>カレンダーの 2 つの権限は必須です。「任意」と記した 3 つは、Google のログイン ページで個別のチェックボックスとして表示されます。どれかのチェックを外しても、アプリの残りの機能は動作します。</p>
-          <ul class="scope-list">
+        </div>
+        <div class="scopes">
+          <ul>
             <li>
               <strong>カレンダーの一覧の表示</strong>
               <span>カレンダーを名前と色付きで表示し、それぞれの表示・非表示を切り替えるため。</span>
@@ -371,46 +400,63 @@
               <span>編集中の予定のゲストがその時間に予定ありかどうかを表示し、全員が空いている時間を提案します。Google が返すのは予定のある時間帯だけで、予定のタイトルや詳細は返しません。この情報は予定のフォームを開いている間だけ表示され、保存されません。</span>
             </li>
           </ul>
-          <p>ログイン時には Google アカウントのメールアドレスも共有され、どのアカウントでログインしているかをアプリに表示します。</p>
-          <p>Google のデータはお使いのコンピューター上で処理されます。アプリは Google と直接通信し、私たちが Google のデータを受け取ったり、保存したり、共有したりすることは一切ありません。いつでもログアウトやアクセスの取り消しができます。</p>
-          <p class="more"><a href="privacy.html">プライバシー ポリシー全文を読む</a></p>
-          <p class="small-print">Calm Calendar による Google API から受け取った情報の使用および他のアプリへの転送は、 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>（制限付き使用（Limited Use）の要件を含む）に準拠します。</p>
+          <div>
+            <p>ログイン時には Google アカウントのメールアドレスも共有され、どのアカウントでログインしているかをアプリに表示します。</p>
+            <p>Google のデータはお使いのコンピューター上で処理されます。アプリは Google と直接通信し、私たちが Google のデータを受け取ったり、保存したり、共有したりすることは一切ありません。いつでもログアウトやアクセスの取り消しができます。</p>
+          </div>
         </div>
+        <p><a href="privacy.html">プライバシー ポリシー全文を読む</a></p>
+        <p class="small-print">Calm Calendar による Google API から受け取った情報の使用および他のアプリへの転送は、 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>（制限付き使用（Limited Use）の要件を含む）に準拠します。</p>
       </div>
     </section>
 
-    <!-- 5. FAQ -->
-    <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="faq-title">よくある質問</h2>
-        </div>
-        <div class="faq">
-          <details class="card">
-            <summary>無料ですか？</summary>
-            <div><p>はい。Calm Calendar は無料で、広告もありません。</p></div>
-          </details>
-          <details class="card">
-            <summary>対応している Windows のバージョンは？</summary>
-            <div><p>Windows 10 バージョン 1809 以降と Windows 11 です。</p></div>
-          </details>
-          <details class="card">
-            <summary>Outlook でも使えますか？</summary>
-            <div><p>一部対応しています。Calm Calendar は Google カレンダー向けですが、Outlook などのカレンダーを「設定 → カレンダーの購読」で .ics リンクから追加できます。こうしたカレンダーは読み取り専用です。</p></div>
-          </details>
-          <details class="card">
-            <summary>どの言語に対応していますか？</summary>
-            <div><p>英語、スペイン語、ポルトガル語、フランス語、ドイツ語、ロシア語、ウクライナ語、ベラルーシ語、中国語、日本語、ヒンディー語、ベンガル語、アラビア語です。アプリは Windows の言語に従いますが、「設定 → 言語」で選ぶこともできます。</p></div>
-          </details>
-          <details class="card">
-            <summary>複数の Google アカウントを使えますか？</summary>
-            <div><p>はい。必要なだけアカウントを追加できます。カレンダーはまとめて表示され、別のアカウントの予定と重なる会議には印が付きます。</p></div>
-          </details>
-          <details class="card">
-            <summary>データを削除するには？</summary>
-            <div><p>アプリでログアウトしてください。アクセスが取り消され、コンピューターに保存されたデータが削除されます。アクセスはいつでも次のページから取り消すこともできます： <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>。</p></div>
-          </details>
-        </div>
+    <!-- 8. FAQ -->
+    <section class="wrap section" id="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">よくある質問</h2>
+      </div>
+      <div class="faq">
+        <details class="glass">
+          <summary>無料ですか？</summary>
+          <div><p>はい。Calm Calendar は無料で、広告もありません。</p></div>
+        </details>
+        <details class="glass">
+          <summary>対応している Windows のバージョンは？</summary>
+          <div><p>Windows 10 バージョン 1809 以降と Windows 11 です。</p></div>
+        </details>
+        <details class="glass">
+          <summary>Outlook でも使えますか？</summary>
+          <div><p>一部対応しています。Calm Calendar は Google カレンダー向けですが、Outlook などのカレンダーを「設定 → カレンダーの購読」で .ics リンクから追加できます。こうしたカレンダーは読み取り専用です。</p></div>
+        </details>
+        <details class="glass">
+          <summary>どの言語に対応していますか？</summary>
+          <div><p>英語、スペイン語、ポルトガル語、フランス語、ドイツ語、ロシア語、ウクライナ語、ベラルーシ語、中国語、日本語、ヒンディー語、ベンガル語、アラビア語です。アプリは Windows の言語に従いますが、「設定 → 言語」で選ぶこともできます。</p></div>
+        </details>
+        <details class="glass">
+          <summary>複数の Google アカウントを使えますか？</summary>
+          <div><p>はい。必要なだけアカウントを追加できます。カレンダーはまとめて表示され、別のアカウントの予定と重なる会議には印が付きます。</p></div>
+        </details>
+        <details class="glass">
+          <summary>データを削除するには？</summary>
+          <div><p>アプリでログアウトしてください。アクセスが取り消され、コンピューターに保存されたデータが削除されます。アクセスはいつでも次のページから取り消すこともできます： <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>。</p></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 9. Download -->
+    <section class="wrap section get" id="get" aria-labelledby="get-title">
+      <div class="lamp lamp-small" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </div>
+      <h2 id="get-title">無料。広告なし。あなたのデスクトップに。</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Microsoft Store から入手
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+          GitHub からダウンロード
+        </a>
       </div>
     </section>
 
@@ -418,7 +464,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© 2026 Hushwhale™</p>
+      <p dir="ltr">© 2026 Hushwhale™</p>
       <nav aria-label="フッター">
         <ul>
           <li><a href="privacy.html">プライバシー ポリシー</a></li>

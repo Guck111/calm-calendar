@@ -1,0 +1,57 @@
+/* The Styles page: fonts of the styles, loaded only here, and its own layout */
+
+@font-face { font-family: "Cormorant Garamond"; font-weight: 300 700; font-display: swap; src: url(fonts/cormorant-garamond-latin.woff2) format("woff2"); }
+@font-face { font-family: "Unbounded"; font-weight: 200 900; font-display: swap; src: url(fonts/unbounded-latin.woff2) format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 100 900; font-display: swap; src: url(fonts/geist-mono-latin.woff2) format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 100 900; font-display: swap; src: url(fonts/geist-latin.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url(fonts/inter-latin.woff2) format("woff2"); }
+@font-face { font-family: "Onest"; font-weight: 100 900; font-display: swap; src: url(fonts/onest-latin.woff2) format("woff2"); }
+
+.styles-intro { display: grid; gap: var(--space-lg); padding-block: var(--space-2xl) 96px; }
+.styles-intro h1 { font-size: clamp(48px, 8vw, 112px); }
+.style-links { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
+.style-links .btn { min-height: 44px; }
+
+.style { display: grid; align-items: center; gap: var(--space-xl) var(--space-2xl); padding-block-end: 110px; }
+.style-about { display: grid; gap: var(--space-md); justify-items: start; }
+.style-about .swatches { margin-inline-start: -11px; }
+@media (min-width: 900px) {
+  .style { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
+  .style:nth-of-type(odd) { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+  .style:nth-of-type(odd) .frame { order: 2; }
+}
+
+.pills { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.pill {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: var(--tx);
+  box-shadow: var(--edge);
+  transition: background 0.15s;
+}
+.pill[aria-pressed="true"] { color: var(--ona); background: color-mix(in srgb, var(--a) 22%, transparent); box-shadow: var(--edge-lit), var(--glow); }
+.pill:focus-visible { border-radius: 999px; }
+
+/* each name in the heading font of its style */
+.style-name { line-height: 1.05; letter-spacing: 0; }
+#calm .style-name { font-size: 64px; letter-spacing: 0.02em; }
+#classic .style-name { font: 600 58px/1.05 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.01em; }
+#paper .style-name { font: 500 66px/1 "Cormorant Garamond", Georgia, serif; }
+#obsidian .style-name { font: 300 58px/1.05 "Manrope", sans-serif; letter-spacing: -0.01em; }
+#showcase .style-name { font: 600 clamp(36px, 4vw, 50px)/1.05 "Unbounded", sans-serif; }
+#monochrome .style-name { font: 500 clamp(40px, 4.4vw, 50px)/1.05 "Geist Mono", monospace; letter-spacing: -0.02em; }
+
+.font-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 var(--space-xl); padding: 0; list-style: none; font-size: 26px; }
+.font-list li { padding-block: 14px; border-top: 1px solid var(--line); }
+.font-jost { font-family: "Jost", sans-serif; font-size: 28px; }
+.font-inter { font-family: "Inter", sans-serif; font-weight: 400; }
+.font-manrope { font-family: "Manrope", sans-serif; font-weight: 500; }
+.font-onest { font-family: "Onest", sans-serif; font-weight: 400; }
+.font-geist { font-family: "Geist", sans-serif; font-weight: 400; }
+.font-geist-mono { font-family: "Geist Mono", monospace; font-size: 24px; font-weight: 400; }
+.font-unbounded { font-family: "Unbounded", sans-serif; font-size: 24px; font-weight: 400; }
+.font-cormorant { font-family: "Cormorant Garamond", serif; font-size: 30px; font-weight: 500; }
+.font-segoe { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 400; }

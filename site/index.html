@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" class="t-dark p-yellow">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,18 +20,15 @@
   <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/">
   <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/">
   <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F3F7FB" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#33383F" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Calm Calendar — Google Calendar for Windows">
   <meta property="og:description" content="A free Google Calendar app for Windows, without ads, in 13 languages.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_GB">
   <meta property="og:url" content="https://calmcalendar.co.uk/">
   <meta property="og:site_name" content="Calm Calendar">
-  <meta property="og:image" content="https://calmcalendar.co.uk/screenshot-week.png">
-  <meta property="og:image:width" content="2880">
-  <meta property="og:image:height" content="1800">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
   <meta property="og:image:alt" content="Calm Calendar week view with colored events">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
@@ -72,10 +69,10 @@
       "downloadUrl": "https://github.com/Guck111/calm-calendar/releases/latest",
       "image": "https://calmcalendar.co.uk/icon-512.png",
       "screenshot": [
-        "https://calmcalendar.co.uk/screenshot-week.png",
-        "https://calmcalendar.co.uk/screenshot-month.png",
-        "https://calmcalendar.co.uk/screenshot-quick-add.png",
-        "https://calmcalendar.co.uk/screenshot-widget.png"
+        "https://calmcalendar.co.uk/shots/yellow/week-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/month-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/quick-add-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/widget-dark.webp"
       ],
       "featureList": [
         "Day, week, month and schedule",
@@ -153,10 +150,21 @@
     }
   ]
   </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
 </head>
 <body>
   <div class="lang-suggest" id="lang-suggest" hidden><a></a><button type="button">×</button></div>
@@ -181,194 +189,215 @@
   </script>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="./" aria-label="Calm Calendar, home">
-        <img src="icon.png" width="32" height="32" alt="">
-        <span>Calm Calendar</span>
-      </a>
-      <nav class="site-nav" aria-label="Main">
-        <ul>
-          <li><a href="./#features">Features</a></li>
-          <li><a href="privacy.html">Privacy</a></li>
-          <li><a href="terms.html">Terms</a></li>
-        </ul>
-      </nav>
-    </div>
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, home">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="./#features">Features</a></li>
+        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="terms.html">Terms</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="Switch to the light theme" data-to-dark="Switch to the dark theme" aria-label="Switch to the light theme" title="Switch to the light theme">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
   </header>
 
   <main id="main">
 
     <!-- 1. Hero -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap">
-        <img class="hero-icon" src="icon.png" width="128" height="128" alt="Calm Calendar app icon: a calendar with a leaf in the corner">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-text">
+        <p class="eyebrow">Free · No ads · For Windows</p>
         <h1 id="hero-title">Calm Calendar</h1>
         <p class="lead">A free, ad-free desktop calendar for Windows that shows your Google Calendar in day, week, month and schedule views, with a desktop widget and quick add from any app.</p>
 
         <div class="cta">
           <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
             Get it from Microsoft Store
           </a>
           <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
             Download from GitHub
           </a>
         </div>
         <p class="cta-terminal">Or from a terminal: <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p>
-
-        <figure class="shot">
-          <picture>
-            <source srcset="screenshot-week-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="screenshot-week.png" width="2880" height="1800" alt="Calm Calendar window showing a week view with a sidebar of calendars and colored events for each day" fetchpriority="high">
-          </picture>
-        </figure>
+      </div>
+      <div class="lamp" role="img" aria-label="Calm Calendar app icon: a thin open ring over a line of time, with a lamp glowing in the gap">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
       </div>
     </section>
 
-    <!-- 2. Features -->
-    <section class="section" id="features" aria-labelledby="features-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="features-title">What it does</h2>
-          <p>Your Google Calendar in a native Windows window, without ads.</p>
-        </div>
+    <div class="wrap week">
+      <div class="palette-choice">
+        <span>Calm comes in three colors</span>
+<div class="swatches" role="radiogroup" aria-label="Palette">
+  <button type="button" class="swatch" role="radio" aria-checked="true" aria-label="Yellow" title="Yellow" data-palette="yellow"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="Scarlet" title="Scarlet" data-palette="scarlet" tabindex="-1"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="Violet" title="Violet" data-palette="violet" tabindex="-1"></button>
+</div>
+      </div>
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="shots/yellow/week-dark.webp" width="1600" height="1000" alt="Calm Calendar window showing a week view with a sidebar of calendars and colored events for each day" loading="lazy"><img class="on-light in-yellow" src="shots/yellow/week-light.webp" width="1600" height="1000" alt="Calm Calendar window showing a week view with a sidebar of calendars and colored events for each day" loading="lazy"><img class="on-dark in-scarlet" src="shots/scarlet/week-dark.webp" width="1600" height="1000" alt="Calm Calendar window showing a week view with a sidebar of calendars and colored events for each day" loading="lazy"><img class="on-light in-scarlet" src="shots/scarlet/week-light.webp" width="1600" height="1000" alt="Calm Calendar window showing a week view with a sidebar of calendars and colored events for each day" loading="lazy"><img class="on-dark in-violet" src="shots/violet/week-dark.webp" width="1600" height="1000" alt="Calm Calendar window showing a week view with a sidebar of calendars and colored events for each day" loading="lazy"><img class="on-light in-violet" src="shots/violet/week-light.webp" width="1600" height="1000" alt="Calm Calendar window showing a week view with a sidebar of calendars and colored events for each day" loading="lazy"></div>
+      </figure>
+    </div>
 
-        <div class="features-layout">
-          <ul class="feature-grid">
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 10v10M14.5 10v10"/></svg>
-              </div>
-              <h3>Day, week, month and schedule</h3>
-              <p>Your Google Calendar in a fast native window. Drag events to move or resize them; repeats, guests and time zones included.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
-              </div>
-              <h3>Tasks next to events</h3>
-              <p>Google Tasks in the side panel and on their day. Drag a task to another day, or onto a time to block an hour for it.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.3V10l1.1.8M7.5 17h9"/></svg>
-              </div>
-              <h3>Desktop widget</h3>
-              <p>Clock, a countdown to your next event, a mini month and upcoming events right on the desktop. The widget has a compact view too: the clock, the next event and how many tasks you have for today.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="3"/><path d="M7 12h6M17 10.5v3"/></svg>
-              </div>
-              <h3>Quick add from any app</h3>
-              <p>Press Ctrl+Alt+Space anywhere, type “tomorrow 7pm gym 50 min” and press Enter. Understands all 13 languages of the app.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="m15 11 5-3v8l-5-3"/></svg>
-              </div>
-              <h3>Join calls in one click</h3>
-              <p>A Join button for Google Meet, Zoom and Teams, and an optional alert over all windows when a meeting starts.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-              </div>
-              <h3>Planning meetings</h3>
-              <p>See whether guests are busy, pick a time when everyone is free and attach a file from your computer.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3"/><circle cx="16.5" cy="10.5" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7-2.6"/></svg>
-              </div>
-              <h3>Several accounts</h3>
-              <p>Work and personal Google accounts in one window, with clashes between them marked. Add class schedules or Outlook calendars by their .ics link.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h5"/><path d="m13.5 16.5 1.5 1.5 3-3"/></svg>
-              </div>
-              <h3>Fast from the keyboard</h3>
-              <p>Ctrl+K for any command, arrows to move between events, E to edit, Ctrl+D to duplicate. Press ? for the full list.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor" fill-opacity="0.25"/></svg>
-              </div>
-              <h3>Six styles, light and dark</h3>
-              <p>Calm with its yellow, scarlet and violet palettes, Classic, Paper, Obsidian, Showcase or Monochrome, with a choice of fonts. The widget follows the style.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
-              </div>
-              <h3>Reminders</h3>
-              <p>Your Google Calendar reminders as Windows notifications.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"/><path d="M4 4l16 16"/></svg>
-              </div>
-              <h3>Works offline</h3>
-              <p>Shows the last loaded schedule when you have no connection.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-              </div>
-              <h3>Privacy</h3>
-              <p>No ads. Your calendar data goes only between your PC and Google and never reaches us. The app sends anonymous usage statistics with nothing from your calendar; you can turn them off in Settings.</p>
-            </li>
-          </ul>
-
-          <figure class="widget-shot">
-            <picture>
-              <source srcset="screenshot-widget-dark.png" media="(prefers-color-scheme: dark)">
-              <img src="screenshot-widget.png" width="600" height="1202" loading="lazy" alt="Calm Calendar desktop widget with a clock, a countdown to the next event, a mini month calendar and a list of upcoming events">
-            </picture>
-            <figcaption>The desktop widget</figcaption>
+    <!-- 2. Calm -->
+    <section class="wrap section" id="calm" aria-labelledby="calm-title">
+      <div class="section-head section-head-split">
+        <h2 id="calm-title">Calm. A style that glows like a lamp.</h2>
+        <p>Soft colors and the thin Jost font. Events stand out like soft keys with a glow of their color, the past sits under a quiet veil, and the current time line glows over today. Each palette comes in a dark and a light version.</p>
+      </div>
+      <div class="shot-grid">
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="shots/yellow/month-dark.webp" width="1600" height="1000" alt="Month view in the Calm style" loading="lazy"><img class="on-light in-yellow" src="shots/yellow/month-light.webp" width="1600" height="1000" alt="Month view in the Calm style" loading="lazy"><img class="on-dark in-scarlet" src="shots/scarlet/month-dark.webp" width="1600" height="1000" alt="Month view in the Calm style" loading="lazy"><img class="on-light in-scarlet" src="shots/scarlet/month-light.webp" width="1600" height="1000" alt="Month view in the Calm style" loading="lazy"><img class="on-dark in-violet" src="shots/violet/month-dark.webp" width="1600" height="1000" alt="Month view in the Calm style" loading="lazy"><img class="on-light in-violet" src="shots/violet/month-light.webp" width="1600" height="1000" alt="Month view in the Calm style" loading="lazy"></div>
+            <figcaption><strong>Month</strong> <span>An event over several days is one bar; today is lit in the accent.</span></figcaption>
           </figure>
-        </div>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="shots/yellow/event-dark.webp" width="1600" height="1000" alt="Event card over the week in the Calm style" loading="lazy"><img class="on-light in-yellow" src="shots/yellow/event-light.webp" width="1600" height="1000" alt="Event card over the week in the Calm style" loading="lazy"><img class="on-dark in-scarlet" src="shots/scarlet/event-dark.webp" width="1600" height="1000" alt="Event card over the week in the Calm style" loading="lazy"><img class="on-light in-scarlet" src="shots/scarlet/event-light.webp" width="1600" height="1000" alt="Event card over the week in the Calm style" loading="lazy"><img class="on-dark in-violet" src="shots/violet/event-dark.webp" width="1600" height="1000" alt="Event card over the week in the Calm style" loading="lazy"><img class="on-light in-violet" src="shots/violet/event-light.webp" width="1600" height="1000" alt="Event card over the week in the Calm style" loading="lazy"></div>
+            <figcaption><strong>Event card</strong> <span>Frosted glass in the color of the event, with Join for video calls.</span></figcaption>
+          </figure>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="shots/yellow/schedule-dark.webp" width="1600" height="1000" alt="Schedule view in the Calm style" loading="lazy"><img class="on-light in-yellow" src="shots/yellow/schedule-light.webp" width="1600" height="1000" alt="Schedule view in the Calm style" loading="lazy"><img class="on-dark in-scarlet" src="shots/scarlet/schedule-dark.webp" width="1600" height="1000" alt="Schedule view in the Calm style" loading="lazy"><img class="on-light in-scarlet" src="shots/scarlet/schedule-light.webp" width="1600" height="1000" alt="Schedule view in the Calm style" loading="lazy"><img class="on-dark in-violet" src="shots/violet/schedule-dark.webp" width="1600" height="1000" alt="Schedule view in the Calm style" loading="lazy"><img class="on-light in-violet" src="shots/violet/schedule-light.webp" width="1600" height="1000" alt="Schedule view in the Calm style" loading="lazy"></div>
+            <figcaption><strong>Schedule</strong> <span>Day by day, each event a line with a dot in its calendar color.</span></figcaption>
+          </figure>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="shots/yellow/quick-add-dark.webp" width="1600" height="1000" alt="Quick add in the Calm style: the typed line and a preview of the event under it" loading="lazy"><img class="on-light in-yellow" src="shots/yellow/quick-add-light.webp" width="1600" height="1000" alt="Quick add in the Calm style: the typed line and a preview of the event under it" loading="lazy"><img class="on-dark in-scarlet" src="shots/scarlet/quick-add-dark.webp" width="1600" height="1000" alt="Quick add in the Calm style: the typed line and a preview of the event under it" loading="lazy"><img class="on-light in-scarlet" src="shots/scarlet/quick-add-light.webp" width="1600" height="1000" alt="Quick add in the Calm style: the typed line and a preview of the event under it" loading="lazy"><img class="on-dark in-violet" src="shots/violet/quick-add-dark.webp" width="1600" height="1000" alt="Quick add in the Calm style: the typed line and a preview of the event under it" loading="lazy"><img class="on-light in-violet" src="shots/violet/quick-add-light.webp" width="1600" height="1000" alt="Quick add in the Calm style: the typed line and a preview of the event under it" loading="lazy"></div>
+            <figcaption><strong>Quick add</strong> <span>Type “Fri 7pm movie night with Anna 2h #family” and see the event before you add it.</span></figcaption>
+          </figure>
       </div>
     </section>
 
-    <!-- 3. Languages -->
-    <section class="section languages" id="languages" aria-labelledby="languages-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="languages-title">13 languages</h2>
-          <p>Menus, dates, the tray and quick add are translated into all of them.</p>
-        </div>
-        <ul class="lang-list">
-          <li lang="en">English</li>
-          <li lang="es">Español</li>
-          <li lang="pt">Português</li>
-          <li lang="fr">Français</li>
-          <li lang="de">Deutsch</li>
-          <li lang="ru">Русский</li>
-          <li lang="uk">Українська</li>
-          <li lang="be">Беларуская</li>
-          <li lang="zh">中文（简体）</li>
-          <li lang="ja">日本語</li>
-          <li lang="hi">हिन्दी</li>
-          <li lang="bn">বাংলা</li>
-          <li lang="ar" dir="rtl">العربية</li>
+    <!-- 3. Features -->
+    <section class="wrap section" id="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <h2 id="features-title">What it does</h2>
+        <p>Your Google Calendar in a native Windows window, without ads.</p>
+      </div>
+      <ul class="features">
+          <li>
+            <h3>Day, week, month and schedule</h3>
+            <p>Your Google Calendar in a fast native window. Drag events to move or resize them; repeats, guests and time zones included.</p>
+          </li>
+          <li>
+            <h3>Tasks next to events</h3>
+            <p>Google Tasks in the side panel and on their day. Drag a task to another day, or onto a time to block an hour for it.</p>
+          </li>
+          <li>
+            <h3>Desktop widget</h3>
+            <p>Clock, a countdown to your next event, a mini month and upcoming events right on the desktop. The widget has a compact view too: the clock, the next event and how many tasks you have for today.</p>
+          </li>
+          <li>
+            <h3>Quick add from any app</h3>
+            <p>Press Ctrl+Alt+Space anywhere, type “tomorrow 7pm gym 50 min” and press Enter. Understands all 13 languages of the app.</p>
+          </li>
+          <li>
+            <h3>Join calls in one click</h3>
+            <p>A Join button for Google Meet, Zoom and Teams, and an optional alert over all windows when a meeting starts.</p>
+          </li>
+          <li>
+            <h3>Planning meetings</h3>
+            <p>See whether guests are busy, pick a time when everyone is free and attach a file from your computer.</p>
+          </li>
+          <li>
+            <h3>Several accounts</h3>
+            <p>Work and personal Google accounts in one window, with clashes between them marked. Add class schedules or Outlook calendars by their .ics link.</p>
+          </li>
+          <li>
+            <h3>Fast from the keyboard</h3>
+            <p>Ctrl+K for any command, arrows to move between events, E to edit, Ctrl+D to duplicate. Press ? for the full list.</p>
+          </li>
+          <li>
+            <h3>Six styles, light and dark</h3>
+            <p>Calm with its yellow, scarlet and violet palettes, Classic, Paper, Obsidian, Showcase or Monochrome, with a choice of fonts. The widget follows the style.</p>
+          </li>
+          <li>
+            <h3>Reminders</h3>
+            <p>Your Google Calendar reminders as Windows notifications.</p>
+          </li>
+          <li>
+            <h3>Works offline</h3>
+            <p>Shows the last loaded schedule when you have no connection.</p>
+          </li>
+          <li>
+            <h3>Privacy</h3>
+            <p>No ads. Your calendar data goes only between your PC and Google and never reaches us. The app sends anonymous usage statistics with nothing from your calendar; you can turn them off in Settings.</p>
+          </li>
+      </ul>
+    </section>
+
+    <!-- 4. Widget -->
+    <section class="wrap section widget" id="widget" aria-labelledby="widget-title">
+      <div class="widget-shot">
+        <div class="shot"><img class="on-dark in-yellow" src="shots/yellow/widget-dark.webp" width="600" height="1339" alt="Calm Calendar desktop widget with a clock, a countdown to the next event, a mini month calendar and a list of upcoming events" loading="lazy"><img class="on-light in-yellow" src="shots/yellow/widget-light.webp" width="600" height="1339" alt="Calm Calendar desktop widget with a clock, a countdown to the next event, a mini month calendar and a list of upcoming events" loading="lazy"><img class="on-dark in-scarlet" src="shots/scarlet/widget-dark.webp" width="600" height="1339" alt="Calm Calendar desktop widget with a clock, a countdown to the next event, a mini month calendar and a list of upcoming events" loading="lazy"><img class="on-light in-scarlet" src="shots/scarlet/widget-light.webp" width="600" height="1339" alt="Calm Calendar desktop widget with a clock, a countdown to the next event, a mini month calendar and a list of upcoming events" loading="lazy"><img class="on-dark in-violet" src="shots/violet/widget-dark.webp" width="600" height="1339" alt="Calm Calendar desktop widget with a clock, a countdown to the next event, a mini month calendar and a list of upcoming events" loading="lazy"><img class="on-light in-violet" src="shots/violet/widget-light.webp" width="600" height="1339" alt="Calm Calendar desktop widget with a clock, a countdown to the next event, a mini month calendar and a list of upcoming events" loading="lazy"></div>
+      </div>
+      <div class="widget-about">
+        <h2 id="widget-title">The desktop widget</h2>
+        <p class="muted">In the Calm style it is glass with a soft glow of the palette, and the clock glows like a lamp.</p>
+        <ul class="points">
+          <li>Join for the next meeting sits right under the countdown</li>
+          <li>Today’s tasks with a tick, a quick add field at the bottom</li>
+          <li>Folds into a compact clock with the button in its corner</li>
         </ul>
       </div>
     </section>
 
-    <!-- 4. Google data (required for Google OAuth verification) -->
-    <section class="section data-band" id="google-data" aria-labelledby="google-data-title">
-      <div class="wrap">
-        <div class="card data-card">
-          <h2 id="google-data-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="M12 10v5M12 7.5v.01"/></svg>
-            How Calm Calendar uses your Google data
-          </h2>
+    <!-- 5. Styles -->
+    <section class="wrap section" id="styles" aria-labelledby="styles-title">
+      <div class="section-head section-head-split">
+        <div class="section-head">
+          <h2 id="styles-title">Six styles, light and dark</h2>
+          <p>Calm is the newest. Classic, Paper, Obsidian, Showcase and Monochrome are one click away in Settings, each with its own fonts. The widget follows the style.</p>
+        </div>
+        <a class="btn btn-secondary" href="styles.html">See all styles <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <ul class="style-previews">
+          <li><a class="glass frame" href="styles.html#classic"><div class="shot"><img class="on-dark" src="shots/styles/classic-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="shots/styles/classic-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Classic</span></a></li>
+          <li><a class="glass frame" href="styles.html#paper"><div class="shot"><img class="on-dark" src="shots/styles/paper-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="shots/styles/paper-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Paper</span></a></li>
+          <li><a class="glass frame" href="styles.html#obsidian"><div class="shot"><img class="on-dark" src="shots/styles/obsidian-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="shots/styles/obsidian-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Obsidian</span></a></li>
+          <li><a class="glass frame" href="styles.html#showcase"><div class="shot"><img class="on-dark" src="shots/styles/showcase-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="shots/styles/showcase-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Showcase</span></a></li>
+          <li><a class="glass frame" href="styles.html#monochrome"><div class="shot"><img class="on-dark" src="shots/styles/monochrome-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="shots/styles/monochrome-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Monochrome</span></a></li>
+      </ul>
+    </section>
+
+    <!-- 6. Languages -->
+    <section class="wrap section" id="languages" aria-labelledby="languages-title">
+      <div class="section-head">
+        <h2 id="languages-title">13 languages</h2>
+        <p>Menus, dates, the tray and quick add are translated into all of them.</p>
+      </div>
+      <ul class="lang-list">
+        <li lang="en">English</li>
+        <li lang="es">Español</li>
+        <li lang="pt">Português</li>
+        <li lang="fr">Français</li>
+        <li lang="de">Deutsch</li>
+        <li lang="ru">Русский</li>
+        <li lang="uk">Українська</li>
+        <li lang="be">Беларуская</li>
+        <li lang="zh">中文（简体）</li>
+        <li lang="ja">日本語</li>
+        <li lang="hi">हिन्दी</li>
+        <li lang="bn">বাংলা</li>
+        <li lang="ar" dir="rtl">العربية</li>
+      </ul>
+    </section>
+
+    <!-- 7. Google data (required for Google OAuth verification) -->
+    <section class="wrap section" id="google-data" aria-labelledby="google-data-title">
+      <div class="glass panel">
+        <div class="section-head">
+          <h2 id="google-data-title">How Calm Calendar uses your Google data</h2>
           <p>The two calendar permissions are required. The three marked “optional” are separate checkboxes on Google’s sign-in page: you can leave any of them unticked and the rest of the app works.</p>
-          <ul class="scope-list">
+        </div>
+        <div class="scopes">
+          <ul>
             <li>
               <strong>See the list of your calendars</strong>
               <span>to show your calendars with their names and colors and let you hide or show each one.</span>
@@ -390,46 +419,63 @@
               <span>Shows whether the guests of an event you are editing are busy at its time, and suggests times when everyone is free. Google returns only the busy time ranges, never the titles or details of events. This information is shown while the event form is open and is not saved.</span>
             </li>
           </ul>
-          <p>Sign-in also shares your Google account email address, so the app can show which account you are signed in with.</p>
-          <p>Your Google data is handled on your computer. The app talks directly to Google; we never receive, store or share your Google data. You can sign out or remove access at any time.</p>
-          <p class="more"><a href="privacy.html">Read the full Privacy Policy</a></p>
-          <p class="small-print">Calm Calendar's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+          <div>
+            <p>Sign-in also shares your Google account email address, so the app can show which account you are signed in with.</p>
+            <p>Your Google data is handled on your computer. The app talks directly to Google; we never receive, store or share your Google data. You can sign out or remove access at any time.</p>
+          </div>
         </div>
+        <p><a href="privacy.html">Read the full Privacy Policy</a></p>
+        <p class="small-print">Calm Calendar's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
       </div>
     </section>
 
-    <!-- 5. FAQ -->
-    <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="faq-title">Questions</h2>
-        </div>
-        <div class="faq">
-          <details class="card">
-            <summary>Is it free?</summary>
-            <div><p>Yes. Calm Calendar is free and has no ads.</p></div>
-          </details>
-          <details class="card">
-            <summary>Which Windows versions are supported?</summary>
-            <div><p>Windows 10 version 1809 or later, and Windows 11.</p></div>
-          </details>
-          <details class="card">
-            <summary>Does it work with Outlook?</summary>
-            <div><p>Partly. Calm Calendar is made for Google Calendar, but you can add an Outlook calendar, or any other, by its .ics link in Settings → Calendar subscriptions. Such calendars are read-only.</p></div>
-          </details>
-          <details class="card">
-            <summary>Which languages is the app in?</summary>
-            <div><p>English, Spanish, Portuguese, French, German, Russian, Ukrainian, Belarusian, Chinese, Japanese, Hindi, Bengali and Arabic. The app follows the Windows language, or you can pick one in Settings → Language.</p></div>
-          </details>
-          <details class="card">
-            <summary>Can I use more than one Google account?</summary>
-            <div><p>Yes. Add as many accounts as you need; their calendars are shown together, and a meeting that clashes with another account's event is marked.</p></div>
-          </details>
-          <details class="card">
-            <summary>How do I remove my data?</summary>
-            <div><p>Sign out in the app: this revokes access and deletes the saved data from your computer. You can also remove access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p></div>
-          </details>
-        </div>
+    <!-- 8. FAQ -->
+    <section class="wrap section" id="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">Questions</h2>
+      </div>
+      <div class="faq">
+        <details class="glass">
+          <summary>Is it free?</summary>
+          <div><p>Yes. Calm Calendar is free and has no ads.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Which Windows versions are supported?</summary>
+          <div><p>Windows 10 version 1809 or later, and Windows 11.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Does it work with Outlook?</summary>
+          <div><p>Partly. Calm Calendar is made for Google Calendar, but you can add an Outlook calendar, or any other, by its .ics link in Settings → Calendar subscriptions. Such calendars are read-only.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Which languages is the app in?</summary>
+          <div><p>English, Spanish, Portuguese, French, German, Russian, Ukrainian, Belarusian, Chinese, Japanese, Hindi, Bengali and Arabic. The app follows the Windows language, or you can pick one in Settings → Language.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Can I use more than one Google account?</summary>
+          <div><p>Yes. Add as many accounts as you need; their calendars are shown together, and a meeting that clashes with another account's event is marked.</p></div>
+        </details>
+        <details class="glass">
+          <summary>How do I remove my data?</summary>
+          <div><p>Sign out in the app: this revokes access and deletes the saved data from your computer. You can also remove access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 9. Download -->
+    <section class="wrap section get" id="get" aria-labelledby="get-title">
+      <div class="lamp lamp-small" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </div>
+      <h2 id="get-title">Free. No ads. On your desktop.</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Get it from Microsoft Store
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+          Download from GitHub
+        </a>
       </div>
     </section>
 
@@ -437,7 +483,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© 2026 Hushwhale™</p>
+      <p dir="ltr">© 2026 Hushwhale™</p>
       <nav aria-label="Footer">
         <ul>
           <li><a href="privacy.html">Privacy Policy</a></li>

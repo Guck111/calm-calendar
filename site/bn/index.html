@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="bn" dir="ltr">
+<html lang="bn" dir="ltr" class="t-dark p-yellow">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,18 +20,15 @@
   <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/">
   <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/">
   <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F3F7FB" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#33383F" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Calm Calendar — Windows-এর জন্য Google Calendar">
   <meta property="og:description" content="Windows-এর জন্য ফ্রি Google Calendar অ্যাপ, বিজ্ঞাপন ছাড়া, ১৩টি ভাষায়।">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="bn_BD">
   <meta property="og:url" content="https://calmcalendar.co.uk/bn/">
   <meta property="og:site_name" content="Calm Calendar">
-  <meta property="og:image" content="https://calmcalendar.co.uk/screenshot-week.png">
-  <meta property="og:image:width" content="2880">
-  <meta property="og:image:height" content="1800">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
   <meta property="og:image:alt" content="রঙিন ইভেন্টসহ Calm Calendar-এর সপ্তাহ ভিউ">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
@@ -72,10 +69,10 @@
       "downloadUrl": "https://github.com/Guck111/calm-calendar/releases/latest",
       "image": "https://calmcalendar.co.uk/icon-512.png",
       "screenshot": [
-        "https://calmcalendar.co.uk/screenshot-week.png",
-        "https://calmcalendar.co.uk/screenshot-month.png",
-        "https://calmcalendar.co.uk/screenshot-quick-add.png",
-        "https://calmcalendar.co.uk/screenshot-widget.png"
+        "https://calmcalendar.co.uk/shots/yellow/week-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/month-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/quick-add-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/widget-dark.webp"
       ],
       "featureList": [
         "দিন, সপ্তাহ, মাস ও সময়সূচি",
@@ -153,203 +150,235 @@
     }
   ]
   </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
 </head>
 <body>
 
   <a class="skip-link" href="#main">মূল বিষয়বস্তুতে যান</a>
 
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="./" aria-label="Calm Calendar, হোম">
-        <img src="../icon.png" width="32" height="32" alt="">
-        <span>Calm Calendar</span>
-      </a>
-      <nav class="site-nav" aria-label="প্রধান মেনু">
-        <ul>
-          <li><a href="./#features">ফিচার</a></li>
-          <li><a href="privacy.html">গোপনীয়তা</a></li>
-          <li><a href="terms.html">শর্তাবলি</a></li>
-        </ul>
-      </nav>
-    </div>
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, হোম">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="প্রধান মেনু">
+      <ul>
+        <li><a href="./#features">ফিচার</a></li>
+        <li><a href="privacy.html">গোপনীয়তা</a></li>
+        <li><a href="terms.html">শর্তাবলি</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="হালকা থিমে যান" data-to-dark="গাঢ় থিমে যান" aria-label="হালকা থিমে যান" title="হালকা থিমে যান">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
   </header>
 
   <main id="main">
 
     <!-- 1. Hero -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap">
-        <img class="hero-icon" src="../icon.png" width="128" height="128" alt="Calm Calendar-এর আইকন: কোণে একটি পাতাসহ ক্যালেন্ডার">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-text">
+        <p class="eyebrow">ফ্রি · বিজ্ঞাপন নেই · Windows-এর জন্য</p>
         <h1 id="hero-title">Calm Calendar</h1>
         <p class="lead">Windows-এর জন্য একটি ফ্রি, বিজ্ঞাপনমুক্ত ডেস্কটপ ক্যালেন্ডার, যা আপনার Google Calendar দিন, সপ্তাহ, মাস ও সময়সূচি ভিউতে দেখায় — ডেস্কটপ উইজেট আর যেকোনো অ্যাপ থেকে দ্রুত ইভেন্ট যোগ করার সুবিধাসহ।</p>
 
         <div class="cta">
           <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
             Microsoft Store থেকে নিন
           </a>
           <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
             GitHub থেকে ডাউনলোড করুন
           </a>
         </div>
         <p class="cta-terminal">অথবা টার্মিনাল থেকে: <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p>
-
-        <figure class="shot">
-          <picture>
-            <source srcset="../screenshot-week-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="../screenshot-week.png" width="2880" height="1800" alt="Calm Calendar-এর উইন্ডো: সপ্তাহ ভিউ, ক্যালেন্ডারের সাইডবার এবং প্রতিদিনের রঙিন ইভেন্ট" fetchpriority="high">
-          </picture>
-        </figure>
+      </div>
+      <div class="lamp" role="img" aria-label="Calm Calendar-এর আইকন: সময়ের রেখার উপর একটি সরু খোলা বৃত্ত, তার ফাঁকে জ্বলছে একটি বাতি">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
       </div>
     </section>
 
-    <!-- 2. Features -->
-    <section class="section" id="features" aria-labelledby="features-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="features-title">অ্যাপটি কী করে</h2>
-          <p>আপনার Google Calendar একটি নেটিভ Windows উইন্ডোতে, বিজ্ঞাপন ছাড়া।</p>
-        </div>
+    <div class="wrap week">
+      <div class="palette-choice">
+        <span>Calm তিনটি রঙে আসে</span>
+<div class="swatches" role="radiogroup" aria-label="প্যালেট">
+  <button type="button" class="swatch" role="radio" aria-checked="true" aria-label="হলুদ" title="হলুদ" data-palette="yellow"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="উজ্জ্বল লাল" title="উজ্জ্বল লাল" data-palette="scarlet" tabindex="-1"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="বেগুনি" title="বেগুনি" data-palette="violet" tabindex="-1"></button>
+</div>
+      </div>
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/week-dark.webp" width="1600" height="1000" alt="Calm Calendar-এর উইন্ডো: সপ্তাহ ভিউ, ক্যালেন্ডারের সাইডবার এবং প্রতিদিনের রঙিন ইভেন্ট" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/week-light.webp" width="1600" height="1000" alt="Calm Calendar-এর উইন্ডো: সপ্তাহ ভিউ, ক্যালেন্ডারের সাইডবার এবং প্রতিদিনের রঙিন ইভেন্ট" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/week-dark.webp" width="1600" height="1000" alt="Calm Calendar-এর উইন্ডো: সপ্তাহ ভিউ, ক্যালেন্ডারের সাইডবার এবং প্রতিদিনের রঙিন ইভেন্ট" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/week-light.webp" width="1600" height="1000" alt="Calm Calendar-এর উইন্ডো: সপ্তাহ ভিউ, ক্যালেন্ডারের সাইডবার এবং প্রতিদিনের রঙিন ইভেন্ট" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/week-dark.webp" width="1600" height="1000" alt="Calm Calendar-এর উইন্ডো: সপ্তাহ ভিউ, ক্যালেন্ডারের সাইডবার এবং প্রতিদিনের রঙিন ইভেন্ট" loading="lazy"><img class="on-light in-violet" src="../shots/violet/week-light.webp" width="1600" height="1000" alt="Calm Calendar-এর উইন্ডো: সপ্তাহ ভিউ, ক্যালেন্ডারের সাইডবার এবং প্রতিদিনের রঙিন ইভেন্ট" loading="lazy"></div>
+      </figure>
+    </div>
 
-        <div class="features-layout">
-          <ul class="feature-grid">
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 10v10M14.5 10v10"/></svg>
-              </div>
-              <h3>দিন, সপ্তাহ, মাস ও সময়সূচি</h3>
-              <p>আপনার Google Calendar একটি দ্রুত নেটিভ উইন্ডোতে। ইভেন্ট টেনে সরান বা সময়কাল বদলান; পুনরাবৃত্তি, অতিথি ও টাইম জোনও আছে।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
-              </div>
-              <h3>ইভেন্টের পাশে টাস্ক</h3>
-              <p>Google Tasks পাশের প্যানেলে ও নিজের দিনে। টাস্ক অন্য দিনে টেনে নিন, বা কোনো সময়ে টেনে তার জন্য এক ঘণ্টা রাখুন।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.3V10l1.1.8M7.5 17h9"/></svg>
-              </div>
-              <h3>ডেস্কটপ উইজেট</h3>
-              <p>ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্ট, সরাসরি ডেস্কটপে। উইজেটের ছোট রূপও আছে: ঘড়ি, পরের ইভেন্ট আর আজকের টাস্কের সংখ্যা।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="3"/><path d="M7 12h6M17 10.5v3"/></svg>
-              </div>
-              <h3>যেকোনো অ্যাপ থেকে দ্রুত যোগ</h3>
-              <p>যেকোনো জায়গায় Ctrl+Alt+Space চাপুন, লিখুন “কাল সন্ধ্যা 7টায় ইংরেজি ক্লাস 50 মিনিট” আর Enter চাপুন। অ্যাপের ১৩টি ভাষাই বোঝে।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="m15 11 5-3v8l-5-3"/></svg>
-              </div>
-              <h3>এক ক্লিকে কলে যোগ দিন</h3>
-              <p>Google Meet, Zoom ও Teams-এর জন্য “যোগ দিন” বোতাম, আর মিটিং শুরু হলে সব উইন্ডোর ওপরে ঐচ্ছিক সতর্কতা।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-              </div>
-              <h3>অতিথিদের সঙ্গে মিটিং</h3>
-              <p>অতিথিরা ব্যস্ত কি না দেখুন, সবাই ফাঁকা এমন সময় বেছে নিন, আর কম্পিউটারের ফাইল যুক্ত করুন।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3"/><circle cx="16.5" cy="10.5" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7-2.6"/></svg>
-              </div>
-              <h3>একাধিক অ্যাকাউন্ট</h3>
-              <p>কাজের ও ব্যক্তিগত Google অ্যাকাউন্ট এক উইন্ডোতে, তাদের মধ্যে সময়ের সংঘাত চিহ্নিত। ক্লাসের রুটিন বা Outlook ক্যালেন্ডার .ics লিংক দিয়ে যোগ করুন।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h5"/><path d="m13.5 16.5 1.5 1.5 3-3"/></svg>
-              </div>
-              <h3>কিবোর্ডে দ্রুত</h3>
-              <p>যেকোনো কমান্ডের জন্য Ctrl+K, এক ইভেন্ট থেকে অন্যটিতে যেতে তীর কী, সম্পাদনার জন্য E, কপি তৈরি করতে Ctrl+D। পুরো তালিকার জন্য ? চাপুন।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor" fill-opacity="0.25"/></svg>
-              </div>
-              <h3>ছয়টি স্টাইল, হালকা ও গাঢ়</h3>
-              <p>হলুদ, উজ্জ্বল লাল ও বেগুনি প্যালেটসহ Calm, ক্লাসিক, কাগজ, অবসিডিয়ান, শোকেস বা মনোক্রোম, সাথে ফন্ট বেছে নেওয়ার সুযোগ। উইজেটও স্টাইল অনুসরণ করে।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
-              </div>
-              <h3>রিমাইন্ডার</h3>
-              <p>আপনার Google Calendar-এর রিমাইন্ডার Windows বিজ্ঞপ্তি হিসেবে।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"/><path d="M4 4l16 16"/></svg>
-              </div>
-              <h3>অফলাইনেও চলে</h3>
-              <p>সংযোগ না থাকলে সর্বশেষ লোড হওয়া সময়সূচি দেখায়।</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-              </div>
-              <h3>গোপনীয়তা</h3>
-              <p>কোনো বিজ্ঞাপন নেই। আপনার ক্যালেন্ডারের ডেটা শুধু আপনার PC আর Google-এর মধ্যে যায়, আমাদের কাছে কখনো পৌঁছায় না। অ্যাপটি বেনামি ব্যবহার-পরিসংখ্যান পাঠায়, যাতে আপনার ক্যালেন্ডারের কিছুই থাকে না; সেটিংসে এটি বন্ধ করা যায়।</p>
-            </li>
-          </ul>
-
-          <figure class="widget-shot">
-            <picture>
-              <source srcset="../screenshot-widget-dark.png" media="(prefers-color-scheme: dark)">
-              <img src="../screenshot-widget.png" width="600" height="1202" loading="lazy" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা">
-            </picture>
-            <figcaption>ডেস্কটপ উইজেট</figcaption>
+    <!-- 2. Calm -->
+    <section class="wrap section" id="calm" aria-labelledby="calm-title">
+      <div class="section-head section-head-split">
+        <h2 id="calm-title">Calm: প্রদীপের মতো জ্বলে এমন স্টাইল।</h2>
+        <p>কোমল রং আর সরু Jost ফন্ট। ইভেন্টগুলো নিজের রঙের আভাসহ নরম বোতামের মতো ফুটে ওঠে, পেরিয়ে যাওয়া সময় থাকে হালকা পর্দার আড়ালে, আর বর্তমান সময়ের রেখা আজকের দিনের ওপর জ্বলে। প্রতিটি প্যালেটের গাঢ় ও হালকা সংস্করণ আছে।</p>
+      </div>
+      <div class="shot-grid">
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/month-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে মাস ভিউ" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/month-light.webp" width="1600" height="1000" alt="Calm স্টাইলে মাস ভিউ" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/month-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে মাস ভিউ" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/month-light.webp" width="1600" height="1000" alt="Calm স্টাইলে মাস ভিউ" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/month-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে মাস ভিউ" loading="lazy"><img class="on-light in-violet" src="../shots/violet/month-light.webp" width="1600" height="1000" alt="Calm স্টাইলে মাস ভিউ" loading="lazy"></div>
+            <figcaption><strong>মাস</strong> <span>কয়েক দিনের ইভেন্ট একটিই দাগ হয়ে চলে; আজকের দিন মূল রঙে আলোকিত।</span></figcaption>
           </figure>
-        </div>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/event-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে সপ্তাহের ওপর ইভেন্ট কার্ড" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/event-light.webp" width="1600" height="1000" alt="Calm স্টাইলে সপ্তাহের ওপর ইভেন্ট কার্ড" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/event-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে সপ্তাহের ওপর ইভেন্ট কার্ড" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/event-light.webp" width="1600" height="1000" alt="Calm স্টাইলে সপ্তাহের ওপর ইভেন্ট কার্ড" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/event-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে সপ্তাহের ওপর ইভেন্ট কার্ড" loading="lazy"><img class="on-light in-violet" src="../shots/violet/event-light.webp" width="1600" height="1000" alt="Calm স্টাইলে সপ্তাহের ওপর ইভেন্ট কার্ড" loading="lazy"></div>
+            <figcaption><strong>ইভেন্ট কার্ড</strong> <span>ইভেন্টের রঙে ঘষা কাচ, আর ভিডিও কলের জন্য “যোগ দিন” বোতাম।</span></figcaption>
+          </figure>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/schedule-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে সময়সূচি ভিউ" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/schedule-light.webp" width="1600" height="1000" alt="Calm স্টাইলে সময়সূচি ভিউ" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/schedule-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে সময়সূচি ভিউ" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/schedule-light.webp" width="1600" height="1000" alt="Calm স্টাইলে সময়সূচি ভিউ" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/schedule-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে সময়সূচি ভিউ" loading="lazy"><img class="on-light in-violet" src="../shots/violet/schedule-light.webp" width="1600" height="1000" alt="Calm স্টাইলে সময়সূচি ভিউ" loading="lazy"></div>
+            <figcaption><strong>সময়সূচি</strong> <span>দিনের পর দিন, প্রতিটি ইভেন্ট এক লাইনে, নিজের ক্যালেন্ডারের রঙের বিন্দুসহ।</span></figcaption>
+          </figure>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/quick-add-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে দ্রুত যোগ: লেখা লাইন আর তার নিচে ইভেন্টের প্রিভিউ" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/quick-add-light.webp" width="1600" height="1000" alt="Calm স্টাইলে দ্রুত যোগ: লেখা লাইন আর তার নিচে ইভেন্টের প্রিভিউ" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/quick-add-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে দ্রুত যোগ: লেখা লাইন আর তার নিচে ইভেন্টের প্রিভিউ" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/quick-add-light.webp" width="1600" height="1000" alt="Calm স্টাইলে দ্রুত যোগ: লেখা লাইন আর তার নিচে ইভেন্টের প্রিভিউ" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/quick-add-dark.webp" width="1600" height="1000" alt="Calm স্টাইলে দ্রুত যোগ: লেখা লাইন আর তার নিচে ইভেন্টের প্রিভিউ" loading="lazy"><img class="on-light in-violet" src="../shots/violet/quick-add-light.webp" width="1600" height="1000" alt="Calm স্টাইলে দ্রুত যোগ: লেখা লাইন আর তার নিচে ইভেন্টের প্রিভিউ" loading="lazy"></div>
+            <figcaption><strong>দ্রুত যোগ</strong> <span>লিখুন “শুক্রবার সন্ধ্যা 7টায় Anna-র সাথে সিনেমা 2 ঘণ্টা #পরিবার” আর যোগ করার আগেই ইভেন্টটি দেখে নিন।</span></figcaption>
+          </figure>
       </div>
     </section>
 
-    <!-- 3. Languages -->
-    <section class="section languages" id="languages" aria-labelledby="languages-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="languages-title">১৩টি ভাষা</h2>
-          <p>মেনু, তারিখ, ট্রে ও দ্রুত যোগ প্রতিটি ভাষায় অনূদিত।</p>
-        </div>
-        <ul class="lang-list">
-          <li lang="en">English</li>
-          <li lang="es">Español</li>
-          <li lang="pt">Português</li>
-          <li lang="fr">Français</li>
-          <li lang="de">Deutsch</li>
-          <li lang="ru">Русский</li>
-          <li lang="uk">Українська</li>
-          <li lang="be">Беларуская</li>
-          <li lang="zh">中文（简体）</li>
-          <li lang="ja">日本語</li>
-          <li lang="hi">हिन्दी</li>
-          <li lang="bn">বাংলা</li>
-          <li lang="ar" dir="rtl">العربية</li>
+    <!-- 3. Features -->
+    <section class="wrap section" id="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <h2 id="features-title">অ্যাপটি কী করে</h2>
+        <p>আপনার Google Calendar একটি নেটিভ Windows উইন্ডোতে, বিজ্ঞাপন ছাড়া।</p>
+      </div>
+      <ul class="features">
+          <li>
+            <h3>দিন, সপ্তাহ, মাস ও সময়সূচি</h3>
+            <p>আপনার Google Calendar একটি দ্রুত নেটিভ উইন্ডোতে। ইভেন্ট টেনে সরান বা সময়কাল বদলান; পুনরাবৃত্তি, অতিথি ও টাইম জোনও আছে।</p>
+          </li>
+          <li>
+            <h3>ইভেন্টের পাশে টাস্ক</h3>
+            <p>Google Tasks পাশের প্যানেলে ও নিজের দিনে। টাস্ক অন্য দিনে টেনে নিন, বা কোনো সময়ে টেনে তার জন্য এক ঘণ্টা রাখুন।</p>
+          </li>
+          <li>
+            <h3>ডেস্কটপ উইজেট</h3>
+            <p>ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্ট, সরাসরি ডেস্কটপে। উইজেটের ছোট রূপও আছে: ঘড়ি, পরের ইভেন্ট আর আজকের টাস্কের সংখ্যা।</p>
+          </li>
+          <li>
+            <h3>যেকোনো অ্যাপ থেকে দ্রুত যোগ</h3>
+            <p>যেকোনো জায়গায় Ctrl+Alt+Space চাপুন, লিখুন “কাল সন্ধ্যা 7টায় ইংরেজি ক্লাস 50 মিনিট” আর Enter চাপুন। অ্যাপের ১৩টি ভাষাই বোঝে।</p>
+          </li>
+          <li>
+            <h3>এক ক্লিকে কলে যোগ দিন</h3>
+            <p>Google Meet, Zoom ও Teams-এর জন্য “যোগ দিন” বোতাম, আর মিটিং শুরু হলে সব উইন্ডোর ওপরে ঐচ্ছিক সতর্কতা।</p>
+          </li>
+          <li>
+            <h3>অতিথিদের সঙ্গে মিটিং</h3>
+            <p>অতিথিরা ব্যস্ত কি না দেখুন, সবাই ফাঁকা এমন সময় বেছে নিন, আর কম্পিউটারের ফাইল যুক্ত করুন।</p>
+          </li>
+          <li>
+            <h3>একাধিক অ্যাকাউন্ট</h3>
+            <p>কাজের ও ব্যক্তিগত Google অ্যাকাউন্ট এক উইন্ডোতে, তাদের মধ্যে সময়ের সংঘাত চিহ্নিত। ক্লাসের রুটিন বা Outlook ক্যালেন্ডার .ics লিংক দিয়ে যোগ করুন।</p>
+          </li>
+          <li>
+            <h3>কিবোর্ডে দ্রুত</h3>
+            <p>যেকোনো কমান্ডের জন্য Ctrl+K, এক ইভেন্ট থেকে অন্যটিতে যেতে তীর কী, সম্পাদনার জন্য E, কপি তৈরি করতে Ctrl+D। পুরো তালিকার জন্য ? চাপুন।</p>
+          </li>
+          <li>
+            <h3>ছয়টি স্টাইল, হালকা ও গাঢ়</h3>
+            <p>হলুদ, উজ্জ্বল লাল ও বেগুনি প্যালেটসহ Calm, ক্লাসিক, কাগজ, অবসিডিয়ান, শোকেস বা মনোক্রোম, সাথে ফন্ট বেছে নেওয়ার সুযোগ। উইজেটও স্টাইল অনুসরণ করে।</p>
+          </li>
+          <li>
+            <h3>রিমাইন্ডার</h3>
+            <p>আপনার Google Calendar-এর রিমাইন্ডার Windows বিজ্ঞপ্তি হিসেবে।</p>
+          </li>
+          <li>
+            <h3>অফলাইনেও চলে</h3>
+            <p>সংযোগ না থাকলে সর্বশেষ লোড হওয়া সময়সূচি দেখায়।</p>
+          </li>
+          <li>
+            <h3>গোপনীয়তা</h3>
+            <p>কোনো বিজ্ঞাপন নেই। আপনার ক্যালেন্ডারের ডেটা শুধু আপনার PC আর Google-এর মধ্যে যায়, আমাদের কাছে কখনো পৌঁছায় না। অ্যাপটি বেনামি ব্যবহার-পরিসংখ্যান পাঠায়, যাতে আপনার ক্যালেন্ডারের কিছুই থাকে না; সেটিংসে এটি বন্ধ করা যায়।</p>
+          </li>
+      </ul>
+    </section>
+
+    <!-- 4. Widget -->
+    <section class="wrap section widget" id="widget" aria-labelledby="widget-title">
+      <div class="widget-shot">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/widget-dark.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/widget-light.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/widget-dark.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/widget-light.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/widget-dark.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-light in-violet" src="../shots/violet/widget-light.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"></div>
+      </div>
+      <div class="widget-about">
+        <h2 id="widget-title">ডেস্কটপ উইজেট</h2>
+        <p class="muted">Calm স্টাইলে এটি প্যালেটের কোমল আভাসহ কাচ, আর ঘড়িটি প্রদীপের মতো জ্বলে।</p>
+        <ul class="points">
+          <li>পরের মিটিংয়ের “যোগ দিন” বোতাম কাউন্টডাউনের ঠিক নিচে</li>
+          <li>আজকের টাস্ক এখানেই টিক দিয়ে শেষ করুন, নিচে দ্রুত যোগের ঘর</li>
+          <li>কোণের বোতামে এটি ছোট ঘড়ি হয়ে গুটিয়ে যায়</li>
         </ul>
       </div>
     </section>
 
-    <!-- 4. Google data (required for Google OAuth verification) -->
-    <section class="section data-band" id="google-data" aria-labelledby="google-data-title">
-      <div class="wrap">
-        <div class="card data-card">
-          <h2 id="google-data-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="M12 10v5M12 7.5v.01"/></svg>
-            Calm Calendar আপনার Google ডেটা কীভাবে ব্যবহার করে
-          </h2>
+    <!-- 5. Styles -->
+    <section class="wrap section" id="styles" aria-labelledby="styles-title">
+      <div class="section-head section-head-split">
+        <div class="section-head">
+          <h2 id="styles-title">ছয়টি স্টাইল, হালকা ও গাঢ়</h2>
+          <p>Calm সবচেয়ে নতুন। Classic, Paper, Obsidian, Showcase আর Monochrome সেটিংসে এক ক্লিক দূরে, প্রতিটির নিজস্ব ফন্ট আছে। উইজেটও স্টাইল অনুসরণ করে।</p>
+        </div>
+        <a class="btn btn-secondary" href="styles.html">সব স্টাইল দেখুন <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <ul class="style-previews">
+          <li><a class="glass frame" href="styles.html#classic"><div class="shot"><img class="on-dark" src="../shots/styles/classic-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/classic-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Classic</span></a></li>
+          <li><a class="glass frame" href="styles.html#paper"><div class="shot"><img class="on-dark" src="../shots/styles/paper-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/paper-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Paper</span></a></li>
+          <li><a class="glass frame" href="styles.html#obsidian"><div class="shot"><img class="on-dark" src="../shots/styles/obsidian-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/obsidian-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Obsidian</span></a></li>
+          <li><a class="glass frame" href="styles.html#showcase"><div class="shot"><img class="on-dark" src="../shots/styles/showcase-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/showcase-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Showcase</span></a></li>
+          <li><a class="glass frame" href="styles.html#monochrome"><div class="shot"><img class="on-dark" src="../shots/styles/monochrome-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/monochrome-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Monochrome</span></a></li>
+      </ul>
+    </section>
+
+    <!-- 6. Languages -->
+    <section class="wrap section" id="languages" aria-labelledby="languages-title">
+      <div class="section-head">
+        <h2 id="languages-title">১৩টি ভাষা</h2>
+        <p>মেনু, তারিখ, ট্রে ও দ্রুত যোগ প্রতিটি ভাষায় অনূদিত।</p>
+      </div>
+      <ul class="lang-list">
+        <li lang="en">English</li>
+        <li lang="es">Español</li>
+        <li lang="pt">Português</li>
+        <li lang="fr">Français</li>
+        <li lang="de">Deutsch</li>
+        <li lang="ru">Русский</li>
+        <li lang="uk">Українська</li>
+        <li lang="be">Беларуская</li>
+        <li lang="zh">中文（简体）</li>
+        <li lang="ja">日本語</li>
+        <li lang="hi">हिन्दी</li>
+        <li lang="bn">বাংলা</li>
+        <li lang="ar" dir="rtl">العربية</li>
+      </ul>
+    </section>
+
+    <!-- 7. Google data (required for Google OAuth verification) -->
+    <section class="wrap section" id="google-data" aria-labelledby="google-data-title">
+      <div class="glass panel">
+        <div class="section-head">
+          <h2 id="google-data-title">Calm Calendar আপনার Google ডেটা কীভাবে ব্যবহার করে</h2>
           <p>ক্যালেন্ডারের দুটি অনুমতি আবশ্যক। “ঐচ্ছিক” চিহ্নিত তিনটি অনুমতি Google-এর সাইন-ইন পৃষ্ঠায় আলাদা চেকবক্স হিসেবে থাকে: আপনি এর যেকোনোটিতে টিক না দিলেও অ্যাপের বাকি অংশ কাজ করে।</p>
-          <ul class="scope-list">
+        </div>
+        <div class="scopes">
+          <ul>
             <li>
               <strong>আপনার ক্যালেন্ডারের তালিকা দেখা</strong>
               <span>যাতে আপনার ক্যালেন্ডারগুলো নাম ও রঙসহ দেখানো যায় এবং আপনি প্রতিটি লুকাতে বা দেখাতে পারেন।</span>
@@ -371,46 +400,63 @@
               <span>আপনি যে ইভেন্ট সম্পাদনা করছেন তার অতিথিরা সেই সময়ে ব্যস্ত কি না তা দেখায়, এবং এমন সময় প্রস্তাব করে যখন সবাই ফাঁকা। Google শুধু ব্যস্ত সময়সীমাগুলো ফেরত দেয়, ইভেন্টের শিরোনাম বা বিবরণ কখনো নয়। ইভেন্টের ফর্ম খোলা থাকা পর্যন্ত এই তথ্য দেখানো হয় এবং সংরক্ষণ করা হয় না।</span>
             </li>
           </ul>
-          <p>সাইন ইনের সময় আপনার Google অ্যাকাউন্টের ইমেল ঠিকানাও শেয়ার হয়, যাতে অ্যাপ দেখাতে পারে আপনি কোন অ্যাকাউন্টে সাইন ইন করেছেন।</p>
-          <p>আপনার Google ডেটা আপনার কম্পিউটারেই প্রক্রিয়া করা হয়। অ্যাপ সরাসরি Google-এর সাথে যোগাযোগ করে; আমরা কখনো আপনার Google ডেটা পাই না, সংরক্ষণ করি না বা কারও সাথে শেয়ার করি না। আপনি যেকোনো সময় সাইন আউট করতে বা অ্যাক্সেস সরাতে পারেন।</p>
-          <p class="more"><a href="privacy.html">সম্পূর্ণ গোপনীয়তা নীতি পড়ুন</a></p>
-          <p class="small-print">Google API থেকে পাওয়া তথ্য Calm Calendar-এর ব্যবহার এবং অন্য কোনো অ্যাপে তার হস্তান্তর <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a> মেনে চলবে, সীমিত ব্যবহারের (Limited Use) শর্তসহ।</p>
+          <div>
+            <p>সাইন ইনের সময় আপনার Google অ্যাকাউন্টের ইমেল ঠিকানাও শেয়ার হয়, যাতে অ্যাপ দেখাতে পারে আপনি কোন অ্যাকাউন্টে সাইন ইন করেছেন।</p>
+            <p>আপনার Google ডেটা আপনার কম্পিউটারেই প্রক্রিয়া করা হয়। অ্যাপ সরাসরি Google-এর সাথে যোগাযোগ করে; আমরা কখনো আপনার Google ডেটা পাই না, সংরক্ষণ করি না বা কারও সাথে শেয়ার করি না। আপনি যেকোনো সময় সাইন আউট করতে বা অ্যাক্সেস সরাতে পারেন।</p>
+          </div>
         </div>
+        <p><a href="privacy.html">সম্পূর্ণ গোপনীয়তা নীতি পড়ুন</a></p>
+        <p class="small-print">Google API থেকে পাওয়া তথ্য Calm Calendar-এর ব্যবহার এবং অন্য কোনো অ্যাপে তার হস্তান্তর <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a> মেনে চলবে, সীমিত ব্যবহারের (Limited Use) শর্তসহ।</p>
       </div>
     </section>
 
-    <!-- 5. FAQ -->
-    <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="faq-title">প্রশ্ন</h2>
-        </div>
-        <div class="faq">
-          <details class="card">
-            <summary>এটা কি ফ্রি?</summary>
-            <div><p>হ্যাঁ। Calm Calendar ফ্রি এবং এতে কোনো বিজ্ঞাপন নেই।</p></div>
-          </details>
-          <details class="card">
-            <summary>Windows-এর কোন সংস্করণ সমর্থিত?</summary>
-            <div><p>Windows 10 সংস্করণ 1809 বা তার পরের, এবং Windows 11।</p></div>
-          </details>
-          <details class="card">
-            <summary>এটা কি Outlook-এর সাথে কাজ করে?</summary>
-            <div><p>আংশিকভাবে। Calm Calendar Google Calendar-এর জন্য তৈরি, তবে আপনি Outlook বা অন্য যেকোনো ক্যালেন্ডার সেটিংস → ক্যালেন্ডার সাবস্ক্রিপশনে .ics লিংক দিয়ে যোগ করতে পারেন। এমন ক্যালেন্ডার শুধু পড়ার জন্য।</p></div>
-          </details>
-          <details class="card">
-            <summary>এটা কোন কোন ভাষায় আছে?</summary>
-            <div><p>ইংরেজি, স্প্যানিশ, পর্তুগিজ, ফরাসি, জার্মান, রুশ, ইউক্রেনীয়, বেলারুশীয়, চীনা, জাপানি, হিন্দি, বাংলা ও আরবি। অ্যাপ Windows-এর ভাষা অনুসরণ করে, অথবা সেটিংস → ভাষা থেকে বেছে নিতে পারেন।</p></div>
-          </details>
-          <details class="card">
-            <summary>আমি কি একাধিক Google অ্যাকাউন্ট ব্যবহার করতে পারি?</summary>
-            <div><p>হ্যাঁ। যত দরকার তত অ্যাকাউন্ট যোগ করুন; তাদের ক্যালেন্ডার একসাথে দেখানো হয়, আর অন্য অ্যাকাউন্টের ইভেন্টের সাথে সংঘাত হওয়া মিটিং চিহ্নিত হয়।</p></div>
-          </details>
-          <details class="card">
-            <summary>আমার ডেটা কীভাবে মুছব?</summary>
-            <div><p>অ্যাপে সাইন আউট করুন: এতে অ্যাক্সেস বাতিল হয় এবং আপনার কম্পিউটারে সংরক্ষিত ডেটা মুছে যায়। যেকোনো সময় এখানেও অ্যাক্সেস সরাতে পারেন: <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>।</p></div>
-          </details>
-        </div>
+    <!-- 8. FAQ -->
+    <section class="wrap section" id="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">প্রশ্ন</h2>
+      </div>
+      <div class="faq">
+        <details class="glass">
+          <summary>এটা কি ফ্রি?</summary>
+          <div><p>হ্যাঁ। Calm Calendar ফ্রি এবং এতে কোনো বিজ্ঞাপন নেই।</p></div>
+        </details>
+        <details class="glass">
+          <summary>Windows-এর কোন সংস্করণ সমর্থিত?</summary>
+          <div><p>Windows 10 সংস্করণ 1809 বা তার পরের, এবং Windows 11।</p></div>
+        </details>
+        <details class="glass">
+          <summary>এটা কি Outlook-এর সাথে কাজ করে?</summary>
+          <div><p>আংশিকভাবে। Calm Calendar Google Calendar-এর জন্য তৈরি, তবে আপনি Outlook বা অন্য যেকোনো ক্যালেন্ডার সেটিংস → ক্যালেন্ডার সাবস্ক্রিপশনে .ics লিংক দিয়ে যোগ করতে পারেন। এমন ক্যালেন্ডার শুধু পড়ার জন্য।</p></div>
+        </details>
+        <details class="glass">
+          <summary>এটা কোন কোন ভাষায় আছে?</summary>
+          <div><p>ইংরেজি, স্প্যানিশ, পর্তুগিজ, ফরাসি, জার্মান, রুশ, ইউক্রেনীয়, বেলারুশীয়, চীনা, জাপানি, হিন্দি, বাংলা ও আরবি। অ্যাপ Windows-এর ভাষা অনুসরণ করে, অথবা সেটিংস → ভাষা থেকে বেছে নিতে পারেন।</p></div>
+        </details>
+        <details class="glass">
+          <summary>আমি কি একাধিক Google অ্যাকাউন্ট ব্যবহার করতে পারি?</summary>
+          <div><p>হ্যাঁ। যত দরকার তত অ্যাকাউন্ট যোগ করুন; তাদের ক্যালেন্ডার একসাথে দেখানো হয়, আর অন্য অ্যাকাউন্টের ইভেন্টের সাথে সংঘাত হওয়া মিটিং চিহ্নিত হয়।</p></div>
+        </details>
+        <details class="glass">
+          <summary>আমার ডেটা কীভাবে মুছব?</summary>
+          <div><p>অ্যাপে সাইন আউট করুন: এতে অ্যাক্সেস বাতিল হয় এবং আপনার কম্পিউটারে সংরক্ষিত ডেটা মুছে যায়। যেকোনো সময় এখানেও অ্যাক্সেস সরাতে পারেন: <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>।</p></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 9. Download -->
+    <section class="wrap section get" id="get" aria-labelledby="get-title">
+      <div class="lamp lamp-small" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </div>
+      <h2 id="get-title">ফ্রি। বিজ্ঞাপন নেই। আপনার ডেস্কটপে।</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Microsoft Store থেকে নিন
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+          GitHub থেকে ডাউনলোড করুন
+        </a>
       </div>
     </section>
 
@@ -418,7 +464,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© 2026 Hushwhale™</p>
+      <p dir="ltr">© 2026 Hushwhale™</p>
       <nav aria-label="ফুটার">
         <ul>
           <li><a href="privacy.html">গোপনীয়তা নীতি</a></li>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="uk" dir="ltr">
+<html lang="uk" dir="ltr" class="t-dark p-yellow">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,18 +20,15 @@
   <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/">
   <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/">
   <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F3F7FB" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#33383F" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Calm Calendar — Google Календар для Windows">
   <meta property="og:description" content="Безкоштовна програма для Google Календаря на Windows, без реклами, 13 мовами.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="uk_UA">
   <meta property="og:url" content="https://calmcalendar.co.uk/uk/">
   <meta property="og:site_name" content="Calm Calendar">
-  <meta property="og:image" content="https://calmcalendar.co.uk/screenshot-week.png">
-  <meta property="og:image:width" content="2880">
-  <meta property="og:image:height" content="1800">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
   <meta property="og:image:alt" content="Calm Calendar: вигляд «Тиждень» з кольоровими подіями">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
@@ -72,10 +69,10 @@
       "downloadUrl": "https://github.com/Guck111/calm-calendar/releases/latest",
       "image": "https://calmcalendar.co.uk/icon-512.png",
       "screenshot": [
-        "https://calmcalendar.co.uk/screenshot-week.png",
-        "https://calmcalendar.co.uk/screenshot-month.png",
-        "https://calmcalendar.co.uk/screenshot-quick-add.png",
-        "https://calmcalendar.co.uk/screenshot-widget.png"
+        "https://calmcalendar.co.uk/shots/yellow/week-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/month-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/quick-add-dark.webp",
+        "https://calmcalendar.co.uk/shots/yellow/widget-dark.webp"
       ],
       "featureList": [
         "День, тиждень, місяць і розклад",
@@ -153,203 +150,235 @@
     }
   ]
   </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
 </head>
 <body>
 
   <a class="skip-link" href="#main">Перейти до вмісту</a>
 
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="./" aria-label="Calm Calendar, головна">
-        <img src="../icon.png" width="32" height="32" alt="">
-        <span>Calm Calendar</span>
-      </a>
-      <nav class="site-nav" aria-label="Головне меню">
-        <ul>
-          <li><a href="./#features">Можливості</a></li>
-          <li><a href="privacy.html">Конфіденційність</a></li>
-          <li><a href="terms.html">Умови</a></li>
-        </ul>
-      </nav>
-    </div>
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, головна">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="Головне меню">
+      <ul>
+        <li><a href="./#features">Можливості</a></li>
+        <li><a href="privacy.html">Конфіденційність</a></li>
+        <li><a href="terms.html">Умови</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="Увімкнути світлу тему" data-to-dark="Увімкнути темну тему" aria-label="Увімкнути світлу тему" title="Увімкнути світлу тему">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
   </header>
 
   <main id="main">
 
     <!-- 1. Hero -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap">
-        <img class="hero-icon" src="../icon.png" width="128" height="128" alt="Значок Calm Calendar: календар з листочком у куті">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-text">
+        <p class="eyebrow">Безкоштовно · Без реклами · Для Windows</p>
         <h1 id="hero-title">Calm Calendar</h1>
         <p class="lead">Безкоштовний календар для Windows без реклами: ваш Google Календар по днях, тижнях, місяцях і у вигляді розкладу, з віджетом на робочому столі та швидким створенням подій з будь-якої програми.</p>
 
         <div class="cta">
           <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
             Завантажити з Microsoft Store
           </a>
           <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
             Завантажити з GitHub
           </a>
         </div>
         <p class="cta-terminal">Або в терміналі: <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p>
-
-        <figure class="shot">
-          <picture>
-            <source srcset="../screenshot-week-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="../screenshot-week.png" width="2880" height="1800" alt="Вікно Calm Calendar: вигляд «Тиждень», ліворуч список календарів, на кожен день кольорові події" fetchpriority="high">
-          </picture>
-        </figure>
+      </div>
+      <div class="lamp" role="img" aria-label="Значок Calm Calendar: тонке розімкнене кільце на лінії часу, у розриві світиться лампа">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
       </div>
     </section>
 
-    <!-- 2. Features -->
-    <section class="section" id="features" aria-labelledby="features-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="features-title">Що вміє</h2>
-          <p>Google Календар в окремому вікні Windows, без реклами.</p>
-        </div>
+    <div class="wrap week">
+      <div class="palette-choice">
+        <span>Calm має три палітри</span>
+<div class="swatches" role="radiogroup" aria-label="Палітра">
+  <button type="button" class="swatch" role="radio" aria-checked="true" aria-label="Жовта" title="Жовта" data-palette="yellow"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="Яскраво-червона" title="Яскраво-червона" data-palette="scarlet" tabindex="-1"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="Фіолетова" title="Фіолетова" data-palette="violet" tabindex="-1"></button>
+</div>
+      </div>
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/week-dark.webp" width="1600" height="1000" alt="Вікно Calm Calendar: вигляд «Тиждень», ліворуч список календарів, на кожен день кольорові події" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/week-light.webp" width="1600" height="1000" alt="Вікно Calm Calendar: вигляд «Тиждень», ліворуч список календарів, на кожен день кольорові події" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/week-dark.webp" width="1600" height="1000" alt="Вікно Calm Calendar: вигляд «Тиждень», ліворуч список календарів, на кожен день кольорові події" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/week-light.webp" width="1600" height="1000" alt="Вікно Calm Calendar: вигляд «Тиждень», ліворуч список календарів, на кожен день кольорові події" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/week-dark.webp" width="1600" height="1000" alt="Вікно Calm Calendar: вигляд «Тиждень», ліворуч список календарів, на кожен день кольорові події" loading="lazy"><img class="on-light in-violet" src="../shots/violet/week-light.webp" width="1600" height="1000" alt="Вікно Calm Calendar: вигляд «Тиждень», ліворуч список календарів, на кожен день кольорові події" loading="lazy"></div>
+      </figure>
+    </div>
 
-        <div class="features-layout">
-          <ul class="feature-grid">
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 10v10M14.5 10v10"/></svg>
-              </div>
-              <h3>День, тиждень, місяць і розклад</h3>
-              <p>Google Календар у швидкому окремому вікні. Перетягуйте події, щоб перенести їх або змінити тривалість; повтори, гості й часові пояси теж на місці.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>
-              </div>
-              <h3>Завдання поруч із подіями</h3>
-              <p>Google Завдання в бічній панелі та на своїх днях. Завдання можна перетягнути на інший день або на час, щоб виділити під нього годину.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.3V10l1.1.8M7.5 17h9"/></svg>
-              </div>
-              <h3>Віджет на робочому столі</h3>
-              <p>Годинник, зворотний відлік до найближчої події, міні-календар на місяць і найближчі справи просто на робочому столі. Віджет має й компактний вигляд: годинник, найближча подія та кількість завдань на сьогодні.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="3"/><path d="M7 12h6M17 10.5v3"/></svg>
-              </div>
-              <h3>Швидке створення з будь-якої програми</h3>
-              <p>Натисніть Ctrl+Alt+Пробіл будь-де, напишіть «завтра 19:00 англійська 50 хв» і натисніть Enter. Розуміє всі 13 мов програми.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="m15 11 5-3v8l-5-3"/></svg>
-              </div>
-              <h3>Приєднання до дзвінка в один клік</h3>
-              <p>Кнопка «Приєднатися» для Google Meet, Zoom і Teams та, за бажанням, помітне нагадування поверх усіх вікон, коли починається зустріч.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-              </div>
-              <h3>Зустрічі з гостями</h3>
-              <p>Видно, чи зайняті гості та коли вільні всі. Файл із комп’ютера прикріплюється до події.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3"/><circle cx="16.5" cy="10.5" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7-2.6"/></svg>
-              </div>
-              <h3>Кілька облікових записів</h3>
-              <p>Робочий і особистий облікові записи Google в одному вікні, перетини між ними позначено. Розклад занять або календар Outlook можна додати за посиланням .ics.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h5"/><path d="m13.5 16.5 1.5 1.5 3-3"/></svg>
-              </div>
-              <h3>Швидко з клавіатури</h3>
-              <p>Ctrl+K — будь-яка команда, стрілки — перехід між подіями, E — змінити, Ctrl+D — дублювати. Натисніть ?, щоб побачити всі сполучення.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor" fill-opacity="0.25"/></svg>
-              </div>
-              <h3>Шість стилів, світла й темна тема</h3>
-              <p>Calm із жовтою, яскраво-червоною та фіолетовою палітрами, Класика, Папір, Обсидіан, Вітрина або Монохром і вибір шрифтів. Віджет підлаштовується під стиль.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
-              </div>
-              <h3>Нагадування</h3>
-              <p>Нагадування Google Календаря приходять як сповіщення Windows.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"/><path d="M4 4l16 16"/></svg>
-              </div>
-              <h3>Працює без інтернету</h3>
-              <p>Без зв’язку показує останній завантажений розклад.</p>
-            </li>
-            <li class="card feature">
-              <div class="feature-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-              </div>
-              <h3>Конфіденційність</h3>
-              <p>Без реклами. Дані календаря передаються лише між вашим комп’ютером і Google і до нас не потрапляють. Програма надсилає анонімну статистику використання без даних календаря; її можна вимкнути в налаштуваннях.</p>
-            </li>
-          </ul>
-
-          <figure class="widget-shot">
-            <picture>
-              <source srcset="../screenshot-widget-dark.png" media="(prefers-color-scheme: dark)">
-              <img src="../screenshot-widget.png" width="600" height="1202" loading="lazy" alt="Віджет Calm Calendar: годинник, зворотний відлік до наступної події, міні-календар на місяць і список найближчих подій">
-            </picture>
-            <figcaption>Віджет на робочому столі</figcaption>
+    <!-- 2. Calm -->
+    <section class="wrap section" id="calm" aria-labelledby="calm-title">
+      <div class="section-head section-head-split">
+        <h2 id="calm-title">Calm. Стиль, що світиться, мов лампа.</h2>
+        <p>М’які кольори й тонкий шрифт. Події схожі на м’які клавіші з відблиском свого кольору, минуле лежить під легкою вуаллю, а лінія поточного часу світиться на сьогоднішньому дні. Кожна палітра має темний і світлий варіант.</p>
+      </div>
+      <div class="shot-grid">
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/month-dark.webp" width="1600" height="1000" alt="Вигляд «Місяць» у стилі Calm" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/month-light.webp" width="1600" height="1000" alt="Вигляд «Місяць» у стилі Calm" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/month-dark.webp" width="1600" height="1000" alt="Вигляд «Місяць» у стилі Calm" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/month-light.webp" width="1600" height="1000" alt="Вигляд «Місяць» у стилі Calm" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/month-dark.webp" width="1600" height="1000" alt="Вигляд «Місяць» у стилі Calm" loading="lazy"><img class="on-light in-violet" src="../shots/violet/month-light.webp" width="1600" height="1000" alt="Вигляд «Місяць» у стилі Calm" loading="lazy"></div>
+            <figcaption><strong>Місяць</strong> <span>Подія на кілька днів іде однією смугою, сьогоднішній день підсвічено кольором палітри.</span></figcaption>
           </figure>
-        </div>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/event-dark.webp" width="1600" height="1000" alt="Картка події поверх тижня у стилі Calm" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/event-light.webp" width="1600" height="1000" alt="Картка події поверх тижня у стилі Calm" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/event-dark.webp" width="1600" height="1000" alt="Картка події поверх тижня у стилі Calm" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/event-light.webp" width="1600" height="1000" alt="Картка події поверх тижня у стилі Calm" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/event-dark.webp" width="1600" height="1000" alt="Картка події поверх тижня у стилі Calm" loading="lazy"><img class="on-light in-violet" src="../shots/violet/event-light.webp" width="1600" height="1000" alt="Картка події поверх тижня у стилі Calm" loading="lazy"></div>
+            <figcaption><strong>Картка події</strong> <span>Матове скло в кольорі події та кнопка «Приєднатися» для відеодзвінків.</span></figcaption>
+          </figure>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/schedule-dark.webp" width="1600" height="1000" alt="Вигляд «Розклад» у стилі Calm" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/schedule-light.webp" width="1600" height="1000" alt="Вигляд «Розклад» у стилі Calm" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/schedule-dark.webp" width="1600" height="1000" alt="Вигляд «Розклад» у стилі Calm" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/schedule-light.webp" width="1600" height="1000" alt="Вигляд «Розклад» у стилі Calm" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/schedule-dark.webp" width="1600" height="1000" alt="Вигляд «Розклад» у стилі Calm" loading="lazy"><img class="on-light in-violet" src="../shots/violet/schedule-light.webp" width="1600" height="1000" alt="Вигляд «Розклад» у стилі Calm" loading="lazy"></div>
+            <figcaption><strong>Розклад</strong> <span>День за днем: кожна подія у своєму рядку, з крапкою в кольорі календаря.</span></figcaption>
+          </figure>
+          <figure class="glass frame">
+            <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/quick-add-dark.webp" width="1600" height="1000" alt="Швидке створення у стилі Calm: введений рядок і під ним попередній перегляд події" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/quick-add-light.webp" width="1600" height="1000" alt="Швидке створення у стилі Calm: введений рядок і під ним попередній перегляд події" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/quick-add-dark.webp" width="1600" height="1000" alt="Швидке створення у стилі Calm: введений рядок і під ним попередній перегляд події" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/quick-add-light.webp" width="1600" height="1000" alt="Швидке створення у стилі Calm: введений рядок і під ним попередній перегляд події" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/quick-add-dark.webp" width="1600" height="1000" alt="Швидке створення у стилі Calm: введений рядок і під ним попередній перегляд події" loading="lazy"><img class="on-light in-violet" src="../shots/violet/quick-add-light.webp" width="1600" height="1000" alt="Швидке створення у стилі Calm: введений рядок і під ним попередній перегляд події" loading="lazy"></div>
+            <figcaption><strong>Швидке створення</strong> <span>Напишіть «пт 19:00 кіно з Анною 2 год #родина» і побачите подію ще до того, як додасте її.</span></figcaption>
+          </figure>
       </div>
     </section>
 
-    <!-- 3. Languages -->
-    <section class="section languages" id="languages" aria-labelledby="languages-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="languages-title">13 мов</h2>
-          <p>Кожною з них перекладено меню, дати, значок у треї та швидке створення подій.</p>
-        </div>
-        <ul class="lang-list">
-          <li lang="en">English</li>
-          <li lang="es">Español</li>
-          <li lang="pt">Português</li>
-          <li lang="fr">Français</li>
-          <li lang="de">Deutsch</li>
-          <li lang="ru">Русский</li>
-          <li lang="uk">Українська</li>
-          <li lang="be">Беларуская</li>
-          <li lang="zh">中文（简体）</li>
-          <li lang="ja">日本語</li>
-          <li lang="hi">हिन्दी</li>
-          <li lang="bn">বাংলা</li>
-          <li lang="ar" dir="rtl">العربية</li>
+    <!-- 3. Features -->
+    <section class="wrap section" id="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <h2 id="features-title">Що вміє</h2>
+        <p>Google Календар в окремому вікні Windows, без реклами.</p>
+      </div>
+      <ul class="features">
+          <li>
+            <h3>День, тиждень, місяць і розклад</h3>
+            <p>Google Календар у швидкому окремому вікні. Перетягуйте події, щоб перенести їх або змінити тривалість; повтори, гості й часові пояси теж на місці.</p>
+          </li>
+          <li>
+            <h3>Завдання поруч із подіями</h3>
+            <p>Google Завдання в бічній панелі та на своїх днях. Завдання можна перетягнути на інший день або на час, щоб виділити під нього годину.</p>
+          </li>
+          <li>
+            <h3>Віджет на робочому столі</h3>
+            <p>Годинник, зворотний відлік до найближчої події, міні-календар на місяць і найближчі справи просто на робочому столі. Віджет має й компактний вигляд: годинник, найближча подія та кількість завдань на сьогодні.</p>
+          </li>
+          <li>
+            <h3>Швидке створення з будь-якої програми</h3>
+            <p>Натисніть Ctrl+Alt+Пробіл будь-де, напишіть «завтра 19:00 англійська 50 хв» і натисніть Enter. Розуміє всі 13 мов програми.</p>
+          </li>
+          <li>
+            <h3>Приєднання до дзвінка в один клік</h3>
+            <p>Кнопка «Приєднатися» для Google Meet, Zoom і Teams та, за бажанням, помітне нагадування поверх усіх вікон, коли починається зустріч.</p>
+          </li>
+          <li>
+            <h3>Зустрічі з гостями</h3>
+            <p>Видно, чи зайняті гості та коли вільні всі. Файл із комп’ютера прикріплюється до події.</p>
+          </li>
+          <li>
+            <h3>Кілька облікових записів</h3>
+            <p>Робочий і особистий облікові записи Google в одному вікні, перетини між ними позначено. Розклад занять або календар Outlook можна додати за посиланням .ics.</p>
+          </li>
+          <li>
+            <h3>Швидко з клавіатури</h3>
+            <p>Ctrl+K — будь-яка команда, стрілки — перехід між подіями, E — змінити, Ctrl+D — дублювати. Натисніть ?, щоб побачити всі сполучення.</p>
+          </li>
+          <li>
+            <h3>Шість стилів, світла й темна тема</h3>
+            <p>Calm із жовтою, яскраво-червоною та фіолетовою палітрами, Класика, Папір, Обсидіан, Вітрина або Монохром і вибір шрифтів. Віджет підлаштовується під стиль.</p>
+          </li>
+          <li>
+            <h3>Нагадування</h3>
+            <p>Нагадування Google Календаря приходять як сповіщення Windows.</p>
+          </li>
+          <li>
+            <h3>Працює без інтернету</h3>
+            <p>Без зв’язку показує останній завантажений розклад.</p>
+          </li>
+          <li>
+            <h3>Конфіденційність</h3>
+            <p>Без реклами. Дані календаря передаються лише між вашим комп’ютером і Google і до нас не потрапляють. Програма надсилає анонімну статистику використання без даних календаря; її можна вимкнути в налаштуваннях.</p>
+          </li>
+      </ul>
+    </section>
+
+    <!-- 4. Widget -->
+    <section class="wrap section widget" id="widget" aria-labelledby="widget-title">
+      <div class="widget-shot">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/widget-dark.webp" width="600" height="1339" alt="Віджет Calm Calendar: годинник, зворотний відлік до наступної події, міні-календар на місяць і список найближчих подій" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/widget-light.webp" width="600" height="1339" alt="Віджет Calm Calendar: годинник, зворотний відлік до наступної події, міні-календар на місяць і список найближчих подій" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/widget-dark.webp" width="600" height="1339" alt="Віджет Calm Calendar: годинник, зворотний відлік до наступної події, міні-календар на місяць і список найближчих подій" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/widget-light.webp" width="600" height="1339" alt="Віджет Calm Calendar: годинник, зворотний відлік до наступної події, міні-календар на місяць і список найближчих подій" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/widget-dark.webp" width="600" height="1339" alt="Віджет Calm Calendar: годинник, зворотний відлік до наступної події, міні-календар на місяць і список найближчих подій" loading="lazy"><img class="on-light in-violet" src="../shots/violet/widget-light.webp" width="600" height="1339" alt="Віджет Calm Calendar: годинник, зворотний відлік до наступної події, міні-календар на місяць і список найближчих подій" loading="lazy"></div>
+      </div>
+      <div class="widget-about">
+        <h2 id="widget-title">Віджет на робочому столі</h2>
+        <p class="muted">У стилі Calm це скло з м’яким відблиском палітри, а годинник світиться, мов лампа.</p>
+        <ul class="points">
+          <li>Кнопка «Приєднатися» для найближчої зустрічі стоїть просто під зворотним відліком</li>
+          <li>Завдання на сьогодні з позначками, внизу поле швидкого створення</li>
+          <li>Кнопка в кутку згортає віджет до компактного годинника</li>
         </ul>
       </div>
     </section>
 
-    <!-- 4. Google data (required for Google OAuth verification) -->
-    <section class="section data-band" id="google-data" aria-labelledby="google-data-title">
-      <div class="wrap">
-        <div class="card data-card">
-          <h2 id="google-data-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9V6l-7-3Z"/><path d="M12 10v5M12 7.5v.01"/></svg>
-            Як Calm Calendar використовує ваші дані Google
-          </h2>
+    <!-- 5. Styles -->
+    <section class="wrap section" id="styles" aria-labelledby="styles-title">
+      <div class="section-head section-head-split">
+        <div class="section-head">
+          <h2 id="styles-title">Шість стилів, світла й темна тема</h2>
+          <p>Calm найновіший. Classic, Paper, Obsidian, Showcase і Monochrome вмикаються одним клацанням у налаштуваннях, кожен має свої шрифти. Віджет підлаштовується під стиль.</p>
+        </div>
+        <a class="btn btn-secondary" href="styles.html">Переглянути всі стилі <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <ul class="style-previews">
+          <li><a class="glass frame" href="styles.html#classic"><div class="shot"><img class="on-dark" src="../shots/styles/classic-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/classic-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Classic</span></a></li>
+          <li><a class="glass frame" href="styles.html#paper"><div class="shot"><img class="on-dark" src="../shots/styles/paper-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/paper-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Paper</span></a></li>
+          <li><a class="glass frame" href="styles.html#obsidian"><div class="shot"><img class="on-dark" src="../shots/styles/obsidian-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/obsidian-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Obsidian</span></a></li>
+          <li><a class="glass frame" href="styles.html#showcase"><div class="shot"><img class="on-dark" src="../shots/styles/showcase-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/showcase-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Showcase</span></a></li>
+          <li><a class="glass frame" href="styles.html#monochrome"><div class="shot"><img class="on-dark" src="../shots/styles/monochrome-dark.webp" width="1600" height="1000" alt="" loading="lazy"><img class="on-light" src="../shots/styles/monochrome-light.webp" width="1600" height="1000" alt="" loading="lazy"></div> <span lang="en">Monochrome</span></a></li>
+      </ul>
+    </section>
+
+    <!-- 6. Languages -->
+    <section class="wrap section" id="languages" aria-labelledby="languages-title">
+      <div class="section-head">
+        <h2 id="languages-title">13 мов</h2>
+        <p>Кожною з них перекладено меню, дати, значок у треї та швидке створення подій.</p>
+      </div>
+      <ul class="lang-list">
+        <li lang="en">English</li>
+        <li lang="es">Español</li>
+        <li lang="pt">Português</li>
+        <li lang="fr">Français</li>
+        <li lang="de">Deutsch</li>
+        <li lang="ru">Русский</li>
+        <li lang="uk">Українська</li>
+        <li lang="be">Беларуская</li>
+        <li lang="zh">中文（简体）</li>
+        <li lang="ja">日本語</li>
+        <li lang="hi">हिन्दी</li>
+        <li lang="bn">বাংলা</li>
+        <li lang="ar" dir="rtl">العربية</li>
+      </ul>
+    </section>
+
+    <!-- 7. Google data (required for Google OAuth verification) -->
+    <section class="wrap section" id="google-data" aria-labelledby="google-data-title">
+      <div class="glass panel">
+        <div class="section-head">
+          <h2 id="google-data-title">Як Calm Calendar використовує ваші дані Google</h2>
           <p>Два дозволи календаря обов’язкові. Три з позначкою «необов’язково» показано на сторінці входу Google окремими прапорцями: будь-який можна не ставити, і решта застосунку працюватиме.</p>
-          <ul class="scope-list">
+        </div>
+        <div class="scopes">
+          <ul>
             <li>
               <strong>Перегляд списку ваших календарів</strong>
               <span>щоб показувати календарі з їхніми назвами й кольорами та дозволяти приховувати або показувати кожен із них.</span>
@@ -371,46 +400,63 @@
               <span>Показує, чи зайняті гості події, яку ви редагуєте, у її час, і пропонує час, коли вільні всі. Google повертає лише зайняті проміжки часу, без назв і подробиць подій. Ці відомості показуються, доки відкрита форма події, і не зберігаються.</span>
             </li>
           </ul>
-          <p>Під час входу програма також отримує адресу електронної пошти вашого облікового запису Google, щоб показати, під яким обліковим записом ви увійшли.</p>
-          <p>Ваші дані Google обробляються на вашому комп’ютері. Програма звертається безпосередньо до Google; ми не отримуємо, не зберігаємо й нікому не передаємо ваші дані Google. Вийти або відкликати доступ можна будь-коли.</p>
-          <p class="more"><a href="privacy.html">Повна політика конфіденційності</a></p>
-          <p class="small-print">Використання й передавання Calm Calendar будь-яким іншим програмам інформації, отриманої від API Google, відповідає вимогам документа <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, зокрема вимогам обмеженого використання (Limited Use).</p>
+          <div>
+            <p>Під час входу програма також отримує адресу електронної пошти вашого облікового запису Google, щоб показати, під яким обліковим записом ви увійшли.</p>
+            <p>Ваші дані Google обробляються на вашому комп’ютері. Програма звертається безпосередньо до Google; ми не отримуємо, не зберігаємо й нікому не передаємо ваші дані Google. Вийти або відкликати доступ можна будь-коли.</p>
+          </div>
         </div>
+        <p><a href="privacy.html">Повна політика конфіденційності</a></p>
+        <p class="small-print">Використання й передавання Calm Calendar будь-яким іншим програмам інформації, отриманої від API Google, відповідає вимогам документа <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, зокрема вимогам обмеженого використання (Limited Use).</p>
       </div>
     </section>
 
-    <!-- 5. FAQ -->
-    <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="faq-title">Запитання</h2>
-        </div>
-        <div class="faq">
-          <details class="card">
-            <summary>Це безкоштовно?</summary>
-            <div><p>Так. Calm Calendar безкоштовний і без реклами.</p></div>
-          </details>
-          <details class="card">
-            <summary>Які версії Windows підтримуються?</summary>
-            <div><p>Windows 10 версії 1809 і новіші та Windows 11.</p></div>
-          </details>
-          <details class="card">
-            <summary>Чи працює він з Outlook?</summary>
-            <div><p>Частково. Calm Calendar створено для Google Календаря, але календар Outlook чи будь-який інший можна додати за посиланням .ics у розділі Налаштування → Підписки на календарі. Такі календарі доступні лише для читання.</p></div>
-          </details>
-          <details class="card">
-            <summary>Якими мовами працює програма?</summary>
-            <div><p>Англійська, іспанська, португальська, французька, німецька, російська, українська, білоруська, китайська, японська, гінді, бенгальська та арабська. Програма бере мову Windows, або її можна вибрати в розділі Налаштування → Мова.</p></div>
-          </details>
-          <details class="card">
-            <summary>Чи можна підключити кілька облікових записів Google?</summary>
-            <div><p>Так. Додавайте скільки потрібно облікових записів: їхні календарі показуються разом, а зустріч, що накладається на подію з іншого облікового запису, позначається.</p></div>
-          </details>
-          <details class="card">
-            <summary>Як видалити свої дані?</summary>
-            <div><p>Вийдіть з облікового запису в програмі: доступ буде відкликано, а збережені дані видалено з комп’ютера. Відкликати доступ можна й будь-коли на сторінці <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p></div>
-          </details>
-        </div>
+    <!-- 8. FAQ -->
+    <section class="wrap section" id="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">Запитання</h2>
+      </div>
+      <div class="faq">
+        <details class="glass">
+          <summary>Це безкоштовно?</summary>
+          <div><p>Так. Calm Calendar безкоштовний і без реклами.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Які версії Windows підтримуються?</summary>
+          <div><p>Windows 10 версії 1809 і новіші та Windows 11.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Чи працює він з Outlook?</summary>
+          <div><p>Частково. Calm Calendar створено для Google Календаря, але календар Outlook чи будь-який інший можна додати за посиланням .ics у розділі Налаштування → Підписки на календарі. Такі календарі доступні лише для читання.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Якими мовами працює програма?</summary>
+          <div><p>Англійська, іспанська, португальська, французька, німецька, російська, українська, білоруська, китайська, японська, гінді, бенгальська та арабська. Програма бере мову Windows, або її можна вибрати в розділі Налаштування → Мова.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Чи можна підключити кілька облікових записів Google?</summary>
+          <div><p>Так. Додавайте скільки потрібно облікових записів: їхні календарі показуються разом, а зустріч, що накладається на подію з іншого облікового запису, позначається.</p></div>
+        </details>
+        <details class="glass">
+          <summary>Як видалити свої дані?</summary>
+          <div><p>Вийдіть з облікового запису в програмі: доступ буде відкликано, а збережені дані видалено з комп’ютера. Відкликати доступ можна й будь-коли на сторінці <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 9. Download -->
+    <section class="wrap section get" id="get" aria-labelledby="get-title">
+      <div class="lamp lamp-small" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </div>
+      <h2 id="get-title">Безкоштовно. Без реклами. На вашому робочому столі.</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Завантажити з Microsoft Store
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+          Завантажити з GitHub
+        </a>
       </div>
     </section>
 
@@ -418,7 +464,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© 2026 Hushwhale™</p>
+      <p dir="ltr">© 2026 Hushwhale™</p>
       <nav aria-label="Нижнє меню">
         <ul>
           <li><a href="privacy.html">Політика конфіденційності</a></li>

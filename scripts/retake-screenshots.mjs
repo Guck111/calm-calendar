@@ -16,7 +16,7 @@ try {
   await server.listen();
   const url = server.resolvedUrls.local[0].replace(/\/$/, "");
   const [what] = process.argv.slice(2);
-  if (what === "site") await run("scripts/screenshots.mjs", ["site"], url);
+  if (what === "site") await run("scripts/screenshots.mjs", ["site/shots"], url);
   else await run("scripts/screenshot-store.mjs", ["docs/store", ...(what ? [what] : [])], url);
 } finally {
   await server.close();

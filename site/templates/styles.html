@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="{{HTML_LANG}}" dir="{{HTML_DIR}}" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{styles_page_title}}</title>
+  <meta name="description" content="{{styles_page_description}}">
+  <link rel="canonical" href="{{CANONICAL}}">
+{{HREFLANG_LINKS}}
+  <meta property="og:title" content="{{styles_page_title}}">
+  <meta property="og:description" content="{{styles_page_description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="{{OG_LOCALE}}">
+  <meta property="og:url" content="{{CANONICAL}}">
+  <meta property="og:site_name" content="Calm Calendar">
+{{> og-image}}
+{{> head}}
+  <link rel="stylesheet" href="{{ROOT}}styles-page.css">
+</head>
+<body>
+{{> header}}
+
+  <main id="main">
+
+    <section class="wrap styles-intro">
+      <p class="eyebrow">{{styles_eyebrow}}</p>
+      <h1>{{styles_heading}}</h1>
+      <p class="lead">{{styles_intro}}</p>
+      <nav aria-label="{{styles_nav_aria}}">
+        <ul class="style-links" lang="en">
+{{STYLE_LINKS}}
+        </ul>
+      </nav>
+    </section>
+
+{{STYLE_SECTIONS}}
+
+    <section class="wrap section" id="fonts" aria-labelledby="fonts-title">
+      <div class="glass panel">
+        <div class="section-head">
+          <h2 id="fonts-title">{{fonts_title}}</h2>
+          <p>{{fonts_text}}</p>
+        </div>
+        <ul class="font-list">
+          <li><span class="font-jost">Jost</span></li>
+          <li><span class="font-inter">Inter</span></li>
+          <li><span class="font-manrope">Manrope</span></li>
+          <li><span class="font-onest">Onest</span></li>
+          <li><span class="font-geist">Geist</span></li>
+          <li><span class="font-geist-mono">Geist Mono</span></li>
+          <li><span class="font-unbounded">Unbounded</span> <small>{{fonts_headings}}</small></li>
+          <li><span class="font-cormorant">Cormorant Garamond</span> <small>{{fonts_headings}}</small></li>
+          <li><span class="font-segoe">Segoe UI</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">{{styles_cta}}</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+          {{> store-icon}}
+          {{cta_store}}
+        </a>
+        <a class="btn btn-secondary" href="./">{{styles_home}}</a>
+      </div>
+    </section>
+
+  </main>
+
+{{> footer}}
+</body>
+</html>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt" dir="ltr">
+<html lang="pt" dir="ltr" class="t-dark p-yellow">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,9 +20,6 @@
   <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/terms.html">
   <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/terms.html">
   <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/terms.html">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F3F7FB" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#33383F" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Termos de Uso — Calm Calendar">
   <meta property="og:description" content="Os termos de uso do app Calm Calendar para Windows e deste site.">
   <meta property="og:type" content="article">
@@ -30,28 +27,43 @@
   <meta property="og:url" content="https://calmcalendar.co.uk/pt/terms.html">
   <meta property="og:site_name" content="Calm Calendar">
   <meta property="og:image" content="https://calmcalendar.co.uk/icon-512.png">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
   <link rel="icon" href="../favicon.ico" sizes="any">
   <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Ir para o conteúdo</a>
 
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="./" aria-label="Calm Calendar, início">
-        <img src="../icon.png" width="32" height="32" alt="">
-        <span>Calm Calendar</span>
-      </a>
-      <nav class="site-nav" aria-label="Menu principal">
-        <ul>
-          <li><a href="./#features">Recursos</a></li>
-          <li><a href="privacy.html">Privacidade</a></li>
-          <li><a href="terms.html" aria-current="page">Termos</a></li>
-        </ul>
-      </nav>
-    </div>
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, início">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="Menu principal">
+      <ul>
+        <li><a href="./#features">Recursos</a></li>
+        <li><a href="privacy.html">Privacidade</a></li>
+        <li><a href="terms.html" aria-current="page">Termos</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="Mudar para o tema claro" data-to-dark="Mudar para o tema escuro" aria-label="Mudar para o tema claro" title="Mudar para o tema claro">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
   </header>
 
   <main id="main" class="doc">
@@ -125,7 +137,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© 2026 Hushwhale™</p>
+      <p dir="ltr">© 2026 Hushwhale™</p>
       <nav aria-label="Rodapé">
         <ul>
           <li><a href="privacy.html">Política de Privacidade</a></li>

@@ -18,7 +18,7 @@ const covers = (path, file) =>
 
 describe("NOTICE", () => {
   it("names the icon files, the icon folder of the app and the screenshots", () => {
-    expect(named).toEqual(expect.arrayContaining(["assets/icon.png", "src-tauri/icons/", "docs/store/", "site/screenshot-*.png"]));
+    expect(named).toEqual(expect.arrayContaining(["assets/icon.png", "src-tauri/icons/", "docs/store/", "site/shots/"]));
   });
 
   it.each(named)("%s is there", (path) => {
@@ -28,7 +28,7 @@ describe("NOTICE", () => {
   });
 
   it("names every picture of the repository", () => {
-    const pictures = tracked.filter((file) => /\.(png|ico|svg)$/.test(file));
+    const pictures = tracked.filter((file) => /\.(png|jpg|webp|ico|svg)$/.test(file));
     expect(pictures.length).toBeGreaterThan(10);
     expect(pictures.filter((file) => !named.some((path) => covers(path, file)))).toEqual([]);
   });
