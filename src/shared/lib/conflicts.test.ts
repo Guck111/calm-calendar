@@ -113,6 +113,18 @@ describe("overlaps between accounts", () => {
       expect(hidden.standup).toEqual([["meeting-me", "home"]]);
     });
 
+    it("an account that only sees it: neither its travel nor its busy copy counts next to the one that goes", () => {
+      const sees = copy("work", undefined, { ...onlySees, travelMinutes: 60 });
+      const call = ev("call", "me", 8, 9);
+      const gym = ev("gym", "me", 9, 10);
+      for (const free of [false, true]) {
+        const goes = copy("home", "accepted", { free });
+        const found = [[sees, goes], [goes, sees]].map((events) => Object.keys(overlaps([...events, call, gym])).includes("gym"));
+        expect(found).toEqual([!free, !free]);
+        expect([[sees, goes], [goes, sees]].map((events) => overlaps([...events, call, gym]).call)).toEqual([undefined, undefined]);
+      }
+    });
+
     it("marked free in the account on screen, busy in the other: counts for the busy one", () => {
       const found = overlaps([copy("me", "accepted", { free: true }), copy("work", "accepted"), ev("gym", "me", 9, 10)]);
       expect(found).toEqual({ "meeting-me": [["gym", "me"]], gym: [["meeting-me", "work"]] });
