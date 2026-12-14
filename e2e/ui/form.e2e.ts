@@ -1,6 +1,6 @@
 // The event form: rare fields wait under "More", the buttons stay in view, notes come right after the place.
 // "Design sync" has a Drive file attached in the mock data.
-import { test, expect, openApp, eventBlock, dialog, moreButton } from "./fixtures";
+import { test, expect, openApp, eventBlock, dialog, listInsets, moreButton } from "./fixtures";
 
 test("a new event: time zone, travel time, color and attachments wait under More", async ({ page, t }) => {
   await openApp(page);
@@ -59,3 +59,26 @@ test("Save is the wider main key of the form", async ({ page, t }) => {
   const save = dialog(page).getByRole("button", { name: t.common.save });
   expect(await save.evaluate((el) => getComputedStyle(el).paddingInlineStart)).toBe("18px");
 });
+
+for (const lang of ["en", "ar"] as const) {
+  test.describe(`lists of the form in ${lang}`, () => {
+    test.use({ lang });
+
+    test("the arrow of every list stands off its edge, as in Settings", async ({ page, t }) => {
+      await openApp(page);
+      await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+      const form = dialog(page);
+      await moreButton(form, t).click();
+      await form.getByLabel(t.repeat.label).first().selectOption("custom");
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      const lists = await form.locator("select").all();
+      expect(lists.length).toBeGreaterThanOrEqual(6);
+      for (const list of lists) {
+        const name = await list.evaluate((el: HTMLSelectElement) => el.options[el.selectedIndex].text);
+        const { left, right } = await listInsets(list);
+        expect(Math.min(left, right), name).toBeGreaterThanOrEqual(7);
+        expect(lang === "ar" ? left : right, name).toBeLessThanOrEqual(13);
+      }
+    });
+  });
+}

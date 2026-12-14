@@ -198,6 +198,15 @@ fn read_legacy_email(dir: &Path) -> Option<String> {
     read_json::<LegacyAccount>(dir, LEGACY_ACCOUNT_FILE)?.email
 }
 
+/// The app has never run on this computer. A file that cannot be read was still written by an earlier run
+pub fn is_first_run(app: &AppHandle) -> bool {
+    config_dir(app).is_ok_and(|dir| never_ran(&dir))
+}
+
+fn never_ran(dir: &Path) -> bool {
+    [ACCOUNTS_FILE, LEGACY_ACCOUNT_FILE].iter().all(|file| matches!(dir.join(file).try_exists(), Ok(false)))
+}
+
 /// Widget window settings: whether it's shown and whether it stays on top
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub struct WidgetSettings {
@@ -572,6 +581,18 @@ mod tests {
         let settings = Settings { alerts: AlertMode::All, ..Settings::default() };
         write_json(&dir, SETTINGS_FILE, &settings).unwrap();
         assert_eq!(read_json::<Settings>(&dir, SETTINGS_FILE).unwrap().alerts, AlertMode::All);
+    }
+
+    #[test]
+    fn only_a_computer_without_any_accounts_file_has_never_run_the_app() {
+        let dir = temp_dir("first-run");
+        assert!(never_ran(&dir));
+        for (file, text) in [(ACCOUNTS_FILE, "[]"), (ACCOUNTS_FILE, "{not json"), (LEGACY_ACCOUNT_FILE, "{}"), (LEGACY_ACCOUNT_FILE, "")] {
+            std::fs::write(dir.join(file), text).unwrap();
+            assert!(!never_ran(&dir), "{file}: {text}");
+            std::fs::remove_file(dir.join(file)).unwrap();
+        }
+        assert!(never_ran(&dir));
     }
 
     #[test]

@@ -408,6 +408,9 @@ fn sent_by_interface(name: &str) -> bool {
 /// An event a window names. Only the events on the list pass, and never an error or a crash
 pub(crate) fn record_from_interface(host: &impl Host, name: &str, props: &[(&str, &str)]) {
     let Some(telemetry) = host.telemetry() else { return };
+    if name == LOOK {
+        remember_look(telemetry, props);
+    }
     if sent_by_interface(name) {
         send_to_worker(telemetry, event_of(name, props));
     }
@@ -495,9 +498,6 @@ fn handle(host: &impl Host, Message { at, counted }: Message) {
     let Some(telemetry) = host.telemetry() else { return };
     match counted {
         Counted::Event { name, props } => {
-            if name == LOOK {
-                remember_look(telemetry, &props);
-            }
             track(host, telemetry, &name, &borrowed(&props), at);
             if sent_at_once(&name) {
                 send_now(telemetry);
@@ -512,8 +512,9 @@ fn handle(host: &impl Host, Message { at, counted }: Message) {
     }
 }
 
-fn remember_look(telemetry: &Telemetry, props: &[(String, String)]) {
-    if let (Some(look), Ok(mut kept)) = (clean(LOOK, &borrowed(props)), telemetry.look.lock()) {
+/// Kept in memory also while nothing is counted: the window tells it only at start and on a change
+fn remember_look(telemetry: &Telemetry, props: &[(&str, &str)]) {
+    if let (Some(look), Ok(mut kept)) = (clean(LOOK, props), telemetry.look.lock()) {
         *kept = look;
     }
 }

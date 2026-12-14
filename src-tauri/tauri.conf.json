@@ -14,6 +14,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Calm Calendar",
         "width": 1180,
         "height": 780,
@@ -25,6 +26,7 @@
       },
       {
         "label": "widget",
+        "create": false,
         "title": "Calm Calendar widget",
         "url": "index.html?window=widget",
         "width": 300,
@@ -62,6 +64,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": {
+      "../FONT-LICENSES.txt": "FONT-LICENSES.txt"
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"

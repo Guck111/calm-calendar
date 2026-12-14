@@ -188,3 +188,26 @@ export const openSettings = async (page: Page, t: typeof en, section?: SettingsS
 };
 
 export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The empty space inside a list (select) before its text and after its arrow, in pixels, measured on a picture of it */
+export const listInsets = async (list: Locator): Promise<{ left: number; right: number }> => {
+  const page = list.page();
+  await page.evaluate(() => document.fonts.ready);
+  const shot = `data:image/png;base64,${(await list.screenshot({ animations: "disabled" })).toString("base64")}`;
+  return page.evaluate(async (src) => {
+    const image = Object.assign(new Image(), { src });
+    await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const edge = 4;
+    const height = image.height - 2 * edge;
+    const { data } = context.getImageData(0, edge, image.width, height);
+    const brightness = (column: number, row: number) => data[(row * image.width + column) * 4];
+    const background = brightness(edge, Math.floor(height / 2));
+    const inked = Array.from({ length: image.width }, (_, column) => column)
+      .slice(edge, -edge)
+      .filter((column) => Array.from({ length: height }, (_, row) => brightness(column, row)).some((value) => Math.abs(value - background) > 60));
+    return { left: inked[0], right: image.width - 1 - inked[inked.length - 1] };
+  }, shot);
+};

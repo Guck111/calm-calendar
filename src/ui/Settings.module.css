@@ -485,6 +485,11 @@
   transition: box-shadow 0.15s;
 }
 
+select.select {
+  padding-inline-end: calc(var(--list-pad) + 20px);
+  background: var(--list-arrow), var(--field-bg);
+}
+
 .select:focus,
 .message:focus {
   outline: none;
@@ -492,6 +497,41 @@
 }
 
 @media (forced-colors: active) {
+  .navActive,
+  .navActive:hover,
+  .active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+
+  /* not an outline: that one shows the focus */
+  .styleActive,
+  .styleActive:hover,
+  .swatchActive,
+  .swatchActive:hover {
+    border: 3px solid Highlight;
+  }
+
+  .styleActive {
+    padding: 2px 2px 4px;
+  }
+
+  .swatchColor {
+    forced-color-adjust: none;
+  }
+
+  .toggle input {
+    appearance: auto;
+    width: 16px;
+    height: 16px;
+  }
+
+  .toggle input::after {
+    content: none;
+  }
+
   .select,
   .message {
     border: 1px solid CanvasText;

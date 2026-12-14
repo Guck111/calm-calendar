@@ -27,6 +27,12 @@ test("the main window is a Tauri window with the week of mock events", async () 
   assert.ok(accounts.length >= 2, "two mock accounts in the sidebar");
 });
 
+test("a new install starts on Calm, as the page learns from Rust that it is one", async () => {
+  const { browser } = app;
+  await switchToWindow(browser, "main");
+  assert.equal(await browser.execute(() => document.documentElement.dataset.style), "calm");
+});
+
 test("quick add creates an event for tomorrow", async () => {
   const { browser } = app;
   await switchToWindow(browser, "main");

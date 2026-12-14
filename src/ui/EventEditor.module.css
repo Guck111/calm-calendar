@@ -138,6 +138,12 @@
   transition: box-shadow 0.15s;
 }
 
+.field select,
+.custom select {
+  padding-inline-end: calc(var(--list-pad) + 20px);
+  background: var(--list-arrow), var(--field-bg);
+}
+
 .times input:focus,
 .field input:focus,
 .field select:focus,
@@ -449,7 +455,15 @@
 .custom input:not([type="radio"]),
 .custom select {
   height: 32px;
-  padding-inline: 8px;
+  padding-inline-start: 8px;
+}
+
+.custom input:not([type="radio"]) {
+  padding-inline-end: 8px;
+}
+
+.custom select {
+  --list-pad: 8px;
 }
 
 .custom > select {

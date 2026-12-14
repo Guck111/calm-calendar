@@ -214,3 +214,11 @@ test("free time: the window keeps its content off its edges and is no taller tha
   const length = (await free.getByLabel(t.free.minLength).boundingBox())!;
   expect(weekends.y - (length.y + length.height)).toBeGreaterThanOrEqual(10);
 });
+
+test("Free time: only its list has the arrow of a list, the time fields have none", async ({ page, t }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: t.toolbar.freeSlots }).click();
+  const arrow = (name: string) => page.getByLabel(name).evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(await arrow(t.free.minLength)).toContain("linear-gradient");
+  expect(await arrow(t.editor.endTime)).toBe("none");
+});

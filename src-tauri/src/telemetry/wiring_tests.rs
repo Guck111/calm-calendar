@@ -357,6 +357,7 @@ const DARK_CALM: [(&str, &str); 5] = [("style", "calm"), ("palette", "violet"), 
 const LIGHT_PAPER: [(&str, &str); 5] = [("style", "paper"), ("palette", "yellow"), ("theme", "light"), ("sounds", "off"), ("widget", "full")];
 
 fn look_told(app: &FakeApp, look: &[(&str, &str)], at: i64) {
+    remember_look(app.stats(), look);
     handle(app, Message { at, counted: event_of(LOOK, look) });
 }
 
@@ -449,12 +450,26 @@ fn a_look_off_the_list_is_neither_sent_nor_kept_for_the_next_day() {
 #[test]
 fn a_look_told_while_statistics_are_off_goes_on_the_first_day_they_are_on() {
     let app = FakeApp::new("look-while-off");
-    let today = now_ms();
     app.stats().switch_on.store(false, Ordering::Relaxed);
-    look_told(&app, &DARK_CALM, today);
+    record_from_interface(&app, LOOK, &DARK_CALM);
+    app.work();
     assert!(looks_queued(&app).is_empty());
-    app.stats().switch_on.store(true, Ordering::Relaxed);
-    handle(&app, Message { at: today, counted: Counted::StartOfDay });
+    set_enabled(&app, true, "settings").unwrap();
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
+    assert_eq!(looks_queued(&app), [props_of(&DARK_CALM)]);
+}
+
+#[test]
+fn a_look_told_before_the_notice_is_answered_goes_once_it_is() {
+    let app = FakeApp::new("look-before-notice");
+    app.not_told();
+    record_from_interface(&app, LOOK, &DARK_CALM);
+    app.work();
+    assert!(looks_queued(&app).is_empty());
+    notice_answered(&app);
+    send_to_worker(app.stats(), Counted::StartOfDay);
+    app.work();
     assert_eq!(looks_queued(&app), [props_of(&DARK_CALM)]);
 }
 

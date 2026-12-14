@@ -3,6 +3,7 @@
 // style has a light and a dark variant. Default fonts come from the style; a manually chosen
 // font is set by the --font-display or --font-text variable directly on <html>.
 import { broadcast } from "../api/bus";
+import type { Lang } from "../i18n";
 import { inTauri, invoke } from "../api/invoke";
 import { followStored } from "./follow-stored";
 import { readJson, writeJson } from "./storage";
@@ -52,8 +53,9 @@ const FAMILIES: Record<FontId, string> = {
   cormorant: '"Cormorant Garamond Variable"',
 };
 
-/** the style's default fonts; match --font-display and --font-text in styles.css */
-export const STYLE_FONTS: Record<StyleId, { display: FontId; text: FontId }> = {
+type StyleFonts = { display: FontId; text: FontId };
+
+const STYLE_FONTS: Record<StyleId, StyleFonts> = {
   calm: { display: "jost", text: "jost" },
   classic: { display: "segoe", text: "segoe" },
   paper: { display: "cormorant", text: "inter" },
@@ -61,6 +63,13 @@ export const STYLE_FONTS: Record<StyleId, { display: FontId; text: FontId }> = {
   showcase: { display: "unbounded", text: "onest" },
   mono: { display: "geistMono", text: "geist" },
 };
+
+/** Jost has no "і", "ї", "є" and "ґ"; Manrope is the closest to it of the other fonts in thin large text */
+const LANGS_WITHOUT_JOST: readonly Lang[] = ["uk", "be"];
+
+/** the fonts of the style in this language; match --font-display and --font-text in styles.css */
+export const styleFonts = (style: StyleId, lang: Lang): StyleFonts =>
+  style === "calm" && LANGS_WITHOUT_JOST.includes(lang) ? { display: "manrope", text: "manrope" } : STYLE_FONTS[style];
 
 /** for headings and digits — all fonts */
 export const DISPLAY_FONTS: readonly FontId[] = FONTS;
@@ -95,10 +104,6 @@ export const startingAppearance = async (firstRun: () => Promise<boolean>): Prom
 
 /** font-family value; fallback fonts (--font-fallback) depend on the UI language */
 export const fontStack = (id: FontId): string => `${FAMILIES[id]}, var(--font-fallback)`;
-
-/** the font that will be on screen: the chosen one or the style's font */
-export const effectiveFont = (a: Appearance, role: "display" | "text"): FontId =>
-  a[role] === "auto" ? STYLE_FONTS[a.style][role] : (a[role] as FontId);
 
 type Root = {
   dataset: DOMStringMap;

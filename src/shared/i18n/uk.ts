@@ -312,7 +312,7 @@ export const uk: Dict = {
     style: "Стиль",
     styles: { calm: "Calm", classic: "Класика", paper: "Папір", obsidian: "Обсидіан", showcase: "Вітрина", mono: "Монохром" },
     palette: "Палітра",
-    palettes: { yellow: "Жовта", scarlet: "Червона", violet: "Фіолетова" },
+    palettes: { yellow: "Жовта", scarlet: "Яскраво-червона", violet: "Фіолетова" },
     displayFont: "Шрифт заголовків і цифр",
     textFont: "Шрифт тексту",
     fontAuto: (font: string) => `Як у стилі (${font})`,
@@ -473,7 +473,7 @@ export const uk: Dict = {
   },
   calmHint: {
     title: "Новий стиль: Calm",
-    text: (section: string) => `М’яке світло й три палітри: жовта, червона й фіолетова. Стиль лишився тим самим, а спробувати Calm можна в налаштуваннях (${section}).`,
+    text: (section: string) => `М’яке світло й три палітри: жовта, яскраво-червона й фіолетова. Стиль лишився тим самим, а спробувати Calm можна в налаштуваннях (${section}).`,
     open: "Відкрити налаштування",
   },
   shortcuts: {

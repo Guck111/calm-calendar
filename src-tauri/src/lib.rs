@@ -567,7 +567,7 @@ pub fn run() {
             app.manage(Auth::new(app.config().identifier.clone()));
             // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
             // but kept its one account elsewhere: an update from it is not a first run
-            let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
+            let first_run = config::is_first_run(app.handle());
             app.manage(FirstRun(first_run));
             let restarted = updater::restarted_after_update(app.handle());
             let start = windowing::start(windowing::starts_hidden(std::env::args(), autostart::launched_at_startup()), restarted);
@@ -577,12 +577,16 @@ pub fn run() {
             if let Err(e) = autostart {
                 autostart::failed(app.handle(), &e);
             }
-            // the old version's sign-in (single account) moves into the account list
-            oauth::migrate_legacy(app.handle());
+            // the old version's sign-in (single account) moves into the account list. A first run has none and writes
+            // no accounts file: ended before the window kept the style, it leaves the next start a first run too
+            if !first_run {
+                oauth::migrate_legacy(app.handle());
+            }
+            updater::start(app.handle());
+            // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
-            updater::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -713,6 +717,7 @@ mod tests {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
         assert!(at("app.manage(FirstRun(first_run));") < at("oauth::migrate_legacy(app.handle());"));
+        assert!(run.contains("if !first_run {\n                oauth::migrate_legacy(app.handle());\n            }"));
         let handlers = &run[at("tauri::generate_handler![")..];
         let handlers = &handlers[..handlers.find("])").unwrap()];
         assert!(handlers.lines().any(|line| line.trim() == format!("{},", command!(first_run))));
@@ -722,6 +727,60 @@ mod tests {
             app.manage(super::FirstRun(first));
             assert_eq!(super::first_run(app.state()), first);
         }
+    }
+
+    /// Tauri opens the windows with "create" before the setup of the app, and their pages call commands at once
+    #[test]
+    fn no_window_opens_before_the_state_its_page_asks_for_is_there() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let windows = config["app"]["windows"].as_array().unwrap();
+        assert_eq!(windows.len(), 2);
+        for window in windows {
+            assert_eq!(window["create"], false, "{}", window["label"]);
+        }
+        let run = run_source();
+        let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        let opened = at("desktop::setup(app.handle(), start.hidden)?;");
+        for ready in ["app.manage(Auth::new(", "app.manage(FirstRun(first_run));", "telemetry::setup(app.handle()", "oauth::migrate_legacy(app.handle());", "updater::start(app.handle());"] {
+            assert!(at(ready) < opened, "{ready}");
+        }
+        let desktop = include_str!("desktop.rs").replace("\r\n", "\n");
+        assert!(desktop.contains("pub fn setup(app: &AppHandle, hidden: bool) -> tauri::Result<()> {\n    open_config_windows(app)?;\n"));
+    }
+
+    #[test]
+    fn every_command_is_registered_so_the_page_never_calls_one_that_is_missing() {
+        let run = run_source();
+        let handlers = &run[run.find("tauri::generate_handler![").unwrap()..];
+        let handlers = &handlers[..handlers.find("])").unwrap()];
+        let registered: Vec<&str> = handlers.lines().skip(1).map(|line| line.trim().trim_end_matches(',')).filter(|name| !name.is_empty()).collect();
+        let source = include_str!("lib.rs").replace("\r\n", "\n");
+        let commands: Vec<&str> = source
+            .split("\n#[tauri::command]\n")
+            .skip(1)
+            .map(|command| command.trim_start_matches("async ").trim_start_matches("fn ").split('(').next().unwrap())
+            .collect();
+        assert!(commands.len() > 40);
+        let missing: Vec<_> = commands.iter().filter(|name| !registered.contains(name)).collect();
+        assert!(missing.is_empty(), "{missing:?}");
+        let appearance = include_str!("../../src/shared/lib/appearance.ts");
+        assert!(appearance.contains(&format!("invoke(\"{}\",", command!(set_tray_icon))));
+    }
+
+    /// Tauri runs the commands that are not async one after another, in the order the page called them
+    #[test]
+    fn quick_changes_of_the_notifications_and_the_reminder_sound_are_saved_in_the_order_they_were_made() {
+        let source = include_str!("lib.rs").replace("\r\n", "\n");
+        for name in [command!(set_notifications), command!(set_reminder_sound)] {
+            assert!(source.contains(&format!("\n#[tauri::command]\nfn {name}(")), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_sound_being_tried_out_stops_however_the_settings_were_closed() {
+        assert!(run_source().contains(
+            "if let WindowEvent::Destroyed = event\n                && window.label() == settings::SETTINGS\n            {\n                window.state::<sound::Player>().settings_closed();"
+        ));
     }
 
     #[test]

@@ -1,5 +1,6 @@
 // Settings: the list of sections at the start edge, the options of one section at a time next to it.
-import { test, expect, openApp, openSettings } from "./fixtures";
+import type { Locator } from "@playwright/test";
+import { test, expect, listInsets, openApp, openSettings } from "./fixtures";
 
 test("sections are listed on the left; the first one, Appearance, is open", async ({ page, t }) => {
   await openApp(page);
@@ -153,3 +154,86 @@ test("the Settings window of the app has the same sections", async ({ page, t })
   expect(box.width).toBe(page.viewportSize()!.width);
   expect(box.height).toBe(page.viewportSize()!.height);
 });
+
+for (const lang of ["en", "ar"] as const) {
+  test.describe(`lists in ${lang}`, () => {
+    test.use({ lang });
+
+    test("the arrow of a list stands as far from its edge as the text from the other one", async ({ page, t }) => {
+      await openApp(page);
+      await page.getByRole("button", { name: t.common.settings }).click();
+      const list = page.getByLabel(t.settings.displayFont);
+      await list.scrollIntoViewIfNeeded();
+      await page.mouse.move(0, 0);
+      const { left, right } = await listInsets(list);
+      const padding = Number.parseFloat(await list.evaluate((el) => getComputedStyle(el).getPropertyValue("--form-field-pad")));
+      expect(left).toBeGreaterThanOrEqual(padding - 1);
+      expect(right).toBeGreaterThanOrEqual(padding - 1);
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(3);
+    });
+  });
+}
+
+test("in forced colors the switches, the palettes and every choice made can be seen", async ({ page, t }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openApp(page);
+  const settings = await openSettings(page, t);
+  const css = (target: Locator, property: string, pseudo?: string) =>
+    target.evaluate((el, [name, part]) => getComputedStyle(el, part).getPropertyValue(name as string), [property, pseudo] as const);
+
+  for (const toggle of await settings.getByRole("switch", { includeHidden: true }).all()) {
+    expect(await css(toggle, "appearance")).toBe("auto");
+    expect(await css(toggle, "content", "::after")).toBe("none");
+  }
+
+  const palettes = settings.getByRole("radiogroup", { name: t.settings.palette });
+  const samples = await palettes.locator("[data-accent-preview]").all();
+  expect(new Set(await Promise.all(samples.map((sample) => css(sample, "background-image")))).size).toBe(3);
+
+  const marks: [string, string][] = [
+    [t.settings.palette, "border-top-color"],
+    [t.settings.style, "border-top-color"],
+    [t.settings.theme, "background-color"],
+  ];
+  for (const [group, property] of marks) {
+    const choices = settings.getByRole("radiogroup", { name: group });
+    const picked = choices.getByRole("radio", { checked: true });
+    const chosen = await css(picked, property);
+    await picked.focus();
+    await page.keyboard.press("Shift");
+    expect(await css(picked, "outline-style"), group).toBe("solid");
+    await picked.blur();
+    expect(await css(picked, "outline-style"), group).toBe("none");
+    for (const other of await choices.getByRole("radio", { checked: false }).all()) expect(await css(other, property), group).not.toBe(chosen);
+  }
+  const sections = settings.getByRole("tablist", { name: t.common.settings });
+  expect(await css(sections.getByRole("tab", { selected: true }), "background-color")).not.toBe(
+    await css(sections.getByRole("tab", { selected: false }).first(), "background-color"),
+  );
+});
+
+for (const lang of ["ar", "hi", "bn"] as const) {
+  test.describe(`lettering in ${lang}`, () => {
+    test.use({ lang });
+
+    test("no text in the script of the language is spaced out: it would break its joined letters", async ({ page, t }) => {
+      const spaced = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter((el) => [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && /[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}]/u.test(node.textContent ?? "")))
+            .filter((el) => getComputedStyle(el).letterSpacing !== "normal")
+            .map((el) => `${el.className}: ${el.textContent} ${getComputedStyle(el).letterSpacing}`),
+        );
+      await openApp(page);
+      expect(await spaced()).toEqual([]);
+      await page.getByRole("tab", { name: t.toolbar.views.month }).click();
+      await expect(page.locator("main [data-event-key]").first()).toBeVisible();
+      expect(await spaced()).toEqual([]);
+      await openSettings(page, t);
+      for (const style of ["calm", "classic", "paper", "obsidian", "showcase", "mono"] as const) {
+        await page.getByRole("radio", { name: t.settings.styles[style], exact: true }).click();
+        expect(await spaced(), style).toEqual([]);
+      }
+    });
+  });
+}

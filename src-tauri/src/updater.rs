@@ -598,7 +598,9 @@ pub async fn install(app: &AppHandle) -> Result<()> {
 async fn install_found(app: &AppHandle) -> Result<()> {
     let update = match app.state::<Found>().get() {
         Some(Offer::Release(update)) => update,
-        Some(Offer::InStore(_)) => return crate::store::open_page(app),
+        Some(Offer::InStore(_)) => {
+            return crate::checked(app, crate::telemetry::Op::UpdateInstall, "open the page in Microsoft Store", crate::store::open_page(app));
+        }
         None => return Err(Error::other("no update was found".into())),
     };
     let result = if installs_with_watcher(bundle_type()) {
@@ -794,7 +796,7 @@ mod tests {
         let code = include_str!("updater.rs").replace("\r\n", "\n");
         let code = code.split("#[cfg(test)]\nmod tests").next().unwrap();
         assert!(code.contains("Source::GitHub => ask_github(updater(&app)).await,\n                Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,"));
-        assert!(code.contains("Some(Offer::InStore(_)) => return crate::store::open_page(app),"));
+        assert!(code.contains("Some(Offer::InStore(_)) => {\n            return crate::checked(app, crate::telemetry::Op::UpdateInstall, \"open the page in Microsoft Store\", crate::store::open_page(app));\n        }\n"));
     }
 
     const START: i64 = 1_000_000;

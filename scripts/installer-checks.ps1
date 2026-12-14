@@ -21,6 +21,7 @@ New-Item -ItemType Directory -Force $Logs | Out-Null
 $config = Get-Content (Join-Path $PSScriptRoot '..\src-tauri\tauri.conf.json') -Raw | ConvertFrom-Json
 $product = $config.productName
 $binary = "$($config.mainBinaryName).exe"
+$fontLicenses = 'FONT-LICENSES.txt'
 $manufacturerKey = "Software\$($config.bundle.publisher)"
 $productKey = "$manufacturerKey\$product"
 $runKey = 'Software\Microsoft\Windows\CurrentVersion\Run'
@@ -86,6 +87,7 @@ function Install-Nsis {
     $process = Start-Process $Exe -ArgumentList '/S' -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "the .exe installer ended with $($process.ExitCode)" }
     Assert-That "the .exe installed into $nsisDir" (Test-Path (Join-Path $nsisDir $binary))
+    Assert-That "the .exe installed the licences of the fonts" (Test-Path (Join-Path $nsisDir $fontLicenses))
 }
 
 # _?= runs the uninstaller in place and waits for it: without it, it starts a copy of itself and returns at once.
@@ -129,6 +131,7 @@ function Assert-MsiIn([string]$Dir) {
     $recorded = Get-Value $productKey 'InstallDir'
     Assert-That "the .msi recorded its folder $Dir" ($null -ne $recorded -and $recorded.TrimEnd('\') -eq $Dir) $recorded
     Assert-That "the .msi installed into $Dir" (Test-Path (Join-Path $Dir $binary))
+    Assert-That "the .msi installed the licences of the fonts" (Test-Path (Join-Path $Dir $fontLicenses))
 }
 
 function Assert-NotInProgramFiles {
