@@ -557,10 +557,10 @@
   height: 60px;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--now-halo), var(--now-halo-mid) 55%, transparent);
-  animation: breathe 3.8s ease-in-out infinite;
 }
 
-/* over today's column: a glowing segment with a dot at its start, breathing slowly */
+/* over today's column: a glowing segment with a dot at its start. The light stands still: an endless animation, even of
+   opacity alone, costs the processor all day, also closed to the tray */
 .nowSegment {
   position: absolute;
   inset-inline: 0;
@@ -571,7 +571,6 @@
   box-shadow: var(--now-segment-shadow);
   z-index: 5;
   pointer-events: none;
-  animation: breathe 3.8s ease-in-out infinite;
 }
 
 .nowSegment::before {
@@ -607,22 +606,7 @@
   pointer-events: none;
 }
 
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.78;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .nowSegment,
-  .nowHalo {
-    animation: none;
-  }
-
   .event,
   .event:active,
   .allDayEvent {

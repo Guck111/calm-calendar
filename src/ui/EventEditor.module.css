@@ -32,7 +32,7 @@
   animation: rise var(--card-rise);
 }
 
-/* the strip glows like the lamp of the now line and breathes with it */
+/* the strip glows like the lamp of the now line */
 .dialog::before {
   content: "";
   position: absolute;
@@ -43,7 +43,6 @@
   background: var(--card-strip-bg);
   box-shadow: var(--card-strip-shadow);
   pointer-events: none;
-  animation: breathe 3.8s ease-in-out infinite;
 }
 
 .dialog::after {
@@ -325,8 +324,7 @@
   }
 
   .backdrop,
-  .dialog,
-  .dialog::before {
+  .dialog {
     animation: none;
   }
 }
@@ -356,16 +354,6 @@
   from {
     opacity: 0;
     transform: translateY(6px) scale(0.99);
-  }
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.78;
-  }
-  50% {
-    opacity: 1;
   }
 }
 
