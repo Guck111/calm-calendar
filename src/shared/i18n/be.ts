@@ -462,6 +462,7 @@ export const be: Dict = {
     storeTitle: "Выйшла новая версія",
     storeText: "Каб абнавіць праграму, адкрыйце яе старонку ў Microsoft Store. Падчас абнаўлення яна можа закрыцца.",
     storeOpen: "Адкрыць Microsoft Store",
+    storeFailed: "Не ўдалося адкрыць Microsoft Store. Адкрыйце яго самастойна і знайдзіце Calm Calendar.",
   },
   rating: {
     title: "Падабаецца Calm Calendar?",

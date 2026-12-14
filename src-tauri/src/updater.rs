@@ -19,7 +19,9 @@ use crate::error::{Error, Result};
 
 const RELEASE_IDENTIFIER: &str = "com.arseni.calmcalendar";
 const FIRST_CHECK_AFTER_START: i64 = 60;
-const RETRY_AFTER_FAILURE: i64 = 60 * 60;
+const RETRY_GITHUB_AFTER: i64 = 60 * 60;
+/// The Store looks for updates at most ten times in 24 hours and answers with the last known status after that
+const RETRY_STORE_AFTER: i64 = 3 * 60 * 60;
 const DAY: i64 = 24 * 60 * 60;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -50,6 +52,15 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 enum Source {
     GitHub,
     Store,
+}
+
+impl Source {
+    fn retry_after(self) -> i64 {
+        match self {
+            Source::GitHub => RETRY_GITHUB_AFTER,
+            Source::Store => RETRY_STORE_AFTER,
+        }
+    }
 }
 
 /// What a check found: a release to download, or the version the Store names for its update
@@ -262,11 +273,11 @@ impl Schedule {
         }
     }
 
-    fn wait(&self, now: i64, started: i64) -> u64 {
+    fn wait(&self, now: i64, started: i64, source: Source) -> u64 {
         if self.at_once {
             return 0;
         }
-        seconds_until_check(now, started, self.last_check, self.last_failure)
+        seconds_until_check(now, started, self.last_check, self.last_failure, source.retry_after())
     }
 
     /// true: the check went through, and its time is to be saved
@@ -298,10 +309,10 @@ fn enabled(identifier: &str, packaged: bool, from_store: bool) -> Option<Source>
     source(identifier, cfg!(debug_assertions), packaged, from_store)
 }
 
-fn seconds_until_check(now: i64, started: i64, last_check: Option<i64>, last_failure: Option<i64>) -> u64 {
+fn seconds_until_check(now: i64, started: i64, last_check: Option<i64>, last_failure: Option<i64>, retry_after: i64) -> u64 {
     let after_start = started + FIRST_CHECK_AFTER_START;
     let after_check = last_check.map_or(after_start, |last| after_start.max(last + DAY));
-    let due = last_failure.map_or(after_check, |failed| after_check.max(failed + RETRY_AFTER_FAILURE));
+    let due = last_failure.map_or(after_check, |failed| after_check.max(failed + retry_after));
     (due - now).clamp(0, DAY) as u64
 }
 
@@ -429,7 +440,7 @@ pub fn start(app: &AppHandle) {
         let mut schedule = Schedule::at_start(dir.as_deref().ok().and_then(read_last_check), code.is_some());
         let check_now = app.state::<CheckNow>();
         loop {
-            crate::telemetry::wait_or_woken(Duration::from_secs(schedule.wait(now(), started)), &check_now.0).await;
+            crate::telemetry::wait_or_woken(Duration::from_secs(schedule.wait(now(), started, source)), &check_now.0).await;
             let checked = match source {
                 Source::GitHub => ask_github(updater(&app)).await,
                 Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,
@@ -787,45 +798,54 @@ mod tests {
     }
 
     const START: i64 = 1_000_000;
+    const HOUR: i64 = 60 * 60;
 
     #[test]
     fn the_first_check_waits_a_minute_after_the_start() {
-        assert_eq!(seconds_until_check(START, START, None, None), 60);
-        assert_eq!(seconds_until_check(START + 20, START, None, None), 40);
-        assert_eq!(seconds_until_check(START + 90, START, None, None), 0);
+        assert_eq!(seconds_until_check(START, START, None, None, HOUR), 60);
+        assert_eq!(seconds_until_check(START + 20, START, None, None, HOUR), 40);
+        assert_eq!(seconds_until_check(START + 90, START, None, None, HOUR), 0);
     }
 
     #[test]
     fn a_check_made_today_waits_until_a_day_has_passed_since_it() {
         let two_hours_ago = START - 2 * 60 * 60;
-        assert_eq!(seconds_until_check(START, START, Some(two_hours_ago), None), 22 * 60 * 60);
-        assert_eq!(seconds_until_check(START + 22 * 60 * 60, START, Some(two_hours_ago), None), 0);
+        assert_eq!(seconds_until_check(START, START, Some(two_hours_ago), None, HOUR), 22 * 60 * 60);
+        assert_eq!(seconds_until_check(START + 22 * 60 * 60, START, Some(two_hours_ago), None, HOUR), 0);
     }
 
     #[test]
     fn a_check_older_than_a_day_still_waits_the_minute_after_the_start() {
-        assert_eq!(seconds_until_check(START, START, Some(START - 3 * DAY), None), 60);
-        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 30), None), 60);
-        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 100), None), 100);
+        assert_eq!(seconds_until_check(START, START, Some(START - 3 * DAY), None, HOUR), 60);
+        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 30), None, HOUR), 60);
+        assert_eq!(seconds_until_check(START, START, Some(START - DAY + 100), None, HOUR), 100);
     }
 
     #[test]
     fn a_check_dated_in_the_future_by_a_clock_moved_back_waits_no_more_than_a_day() {
-        assert_eq!(seconds_until_check(START, START, Some(START + 10 * DAY), None), DAY as u64);
+        assert_eq!(seconds_until_check(START, START, Some(START + 10 * DAY), None, HOUR), DAY as u64);
     }
 
     #[test]
     fn a_failed_check_is_tried_again_in_an_hour_not_a_day() {
         let failed = START + 60;
-        assert_eq!(seconds_until_check(failed, START, None, Some(failed)), 60 * 60);
+        assert_eq!(seconds_until_check(failed, START, None, Some(failed), HOUR), 60 * 60);
         let checked = START - DAY + 60;
-        assert_eq!(seconds_until_check(failed, START, Some(checked), Some(failed)), 60 * 60);
-        assert_eq!(seconds_until_check(failed + 60 * 60, START, Some(checked), Some(failed)), 0);
+        assert_eq!(seconds_until_check(failed, START, Some(checked), Some(failed), HOUR), 60 * 60);
+        assert_eq!(seconds_until_check(failed + 60 * 60, START, Some(checked), Some(failed), HOUR), 0);
+    }
+
+    #[test]
+    fn a_failed_check_of_the_store_is_tried_again_in_three_hours_within_its_ten_checks_a_day() {
+        let mut schedule = Schedule::default();
+        schedule.record(false, START);
+        assert_eq!(schedule.wait(START, START, Source::Store), 3 * 60 * 60);
+        assert_eq!(schedule.wait(START, START, Source::GitHub), 60 * 60);
     }
 
     #[test]
     fn a_failure_long_ago_does_not_hold_back_the_check() {
-        assert_eq!(seconds_until_check(START, START, None, Some(START - 3 * DAY)), 60);
+        assert_eq!(seconds_until_check(START, START, None, Some(START - 3 * DAY), HOUR), 60);
     }
 
     #[test]
@@ -1068,10 +1088,10 @@ mod tests {
     fn a_failed_check_is_retried_in_an_hour_and_a_check_that_went_through_is_saved_and_waits_a_day() {
         let mut schedule = Schedule::default();
         assert!(!schedule.record(false, START + 60));
-        assert_eq!(schedule.wait(START + 60, START), 60 * 60);
+        assert_eq!(schedule.wait(START + 60, START, Source::GitHub), 60 * 60);
         assert!(schedule.record(true, START + 2 * 60 * 60));
-        assert_eq!(schedule.wait(START + 2 * 60 * 60, START), DAY as u64);
-        assert_eq!(Schedule::from_saved(Some(START - 60 * 60)).wait(START, START), 23 * 60 * 60);
+        assert_eq!(schedule.wait(START + 2 * 60 * 60, START, Source::GitHub), DAY as u64);
+        assert_eq!(Schedule::from_saved(Some(START - 60 * 60)).wait(START, START, Source::GitHub), 23 * 60 * 60);
     }
 
     #[test]
@@ -1246,13 +1266,13 @@ mod tests {
     fn after_an_update_that_did_not_install_the_check_goes_at_once_then_as_usual() {
         let checked_an_hour_ago = Some(START - 60 * 60);
         let mut schedule = Schedule::at_start(checked_an_hour_ago, true);
-        assert_eq!(schedule.wait(START, START), 0);
+        assert_eq!(schedule.wait(START, START, Source::GitHub), 0);
         schedule.record(true, START);
-        assert_eq!(schedule.wait(START, START), DAY as u64);
+        assert_eq!(schedule.wait(START, START, Source::GitHub), DAY as u64);
         let mut failed = Schedule::at_start(checked_an_hour_ago, true);
         failed.record(false, START);
-        assert_eq!(failed.wait(START, START), 60 * 60);
-        assert_eq!(Schedule::at_start(checked_an_hour_ago, false).wait(START, START), 23 * 60 * 60);
+        assert_eq!(failed.wait(START, START, Source::GitHub), 60 * 60);
+        assert_eq!(Schedule::at_start(checked_an_hour_ago, false).wait(START, START, Source::GitHub), 23 * 60 * 60);
     }
 
     #[test]

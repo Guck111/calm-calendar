@@ -469,6 +469,7 @@ export const ru = {
     storeTitle: "Вышла новая версия",
     storeText: "Чтобы обновиться, откройте страницу приложения в Microsoft Store. Во время обновления приложение может закрыться.",
     storeOpen: "Открыть Microsoft Store",
+    storeFailed: "Не удалось открыть Microsoft Store. Откройте его сами и найдите Calm Calendar.",
   },
   rating: {
     title: "Нравится Calm Calendar?",

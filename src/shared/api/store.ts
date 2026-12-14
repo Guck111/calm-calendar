@@ -1,4 +1,5 @@
-// Microsoft Store: the rating dialog. Only the Store build (MSIX) has it; the installers from GitHub do not.
+// Microsoft Store: whether the app was installed from it, for the rating card and the words of the update card, and its
+// rating dialog, which the installers from GitHub do not have.
 import { invoke } from "./invoke";
 import { inTauri } from "./bus";
 import { readJson } from "../lib/storage";

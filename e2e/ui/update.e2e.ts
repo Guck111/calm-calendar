@@ -1,4 +1,5 @@
-// "Version 0.x is out": the corner card of the installers from GitHub. In the app Rust finds the version; here the
+// "Version 0.x is out": the corner card of the installers from GitHub, and "A new version is out" of the
+// Store build (the mockStore switch). In the app Rust finds the version; here the
 // mockUpdate switch plays it. One corner card at a time: the statistics notice first, then the update, then the
 // first-start card left open.
 import type { Locator, Page } from "@playwright/test";

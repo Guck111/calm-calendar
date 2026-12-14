@@ -185,6 +185,18 @@ describe("update card", () => {
     expect(storeCard()).toBeTruthy();
   });
 
+  it("in the Store build says the Store did not open, not that the update failed", async () => {
+    await showFromStore(
+      vi.fn(async () => {
+        throw new Error("no Store");
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open Microsoft Store" }));
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe("Couldn't open Microsoft Store. Open it yourself and search for Calm Calendar."),
+    );
+  });
+
   it("in the Store build Later puts the card off too", async () => {
     await showFromStore();
     fireEvent.click(screen.getAllByRole("button", { name: "Later" })[1]);

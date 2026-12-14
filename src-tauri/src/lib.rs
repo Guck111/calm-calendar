@@ -226,7 +226,7 @@ fn open_logs(app: AppHandle) -> Result<()> {
     checked(&app, telemetry::Op::LogsOpen, "open the logs folder", logging::open_folder(&app))
 }
 
-/// Whether the app was installed from Microsoft Store: only that build asks for a rating
+/// Whether the app was installed from Microsoft Store: only that build asks for a rating and gets its updates there
 #[tauri::command]
 async fn store_rating_available() -> bool {
     store::is_store_build()

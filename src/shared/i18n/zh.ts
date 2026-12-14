@@ -427,6 +427,7 @@ export const zh: Dict = {
     storeTitle: "新版本已发布",
     storeText: "请打开 Microsoft Store 中的应用页面进行更新。更新时应用可能会关闭。",
     storeOpen: "打开 Microsoft Store",
+    storeFailed: "无法打开 Microsoft Store。请自行打开并搜索 Calm Calendar。",
   },
   rating: {
     title: "喜欢 Calm Calendar 吗？",

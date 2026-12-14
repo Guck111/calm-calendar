@@ -437,6 +437,7 @@ export const hi: Dict = {
     storeTitle: "नया संस्करण आ गया है",
     storeText: "अपडेट करने के लिए Microsoft Store में ऐप का पेज खोलें। अपडेट के दौरान ऐप बंद हो सकता है।",
     storeOpen: "Microsoft Store खोलें",
+    storeFailed: "Microsoft Store नहीं खुल सका। उसे खुद खोलें और Calm Calendar खोजें।",
   },
   rating: {
     title: "Calm Calendar पसंद आ रहा है?",

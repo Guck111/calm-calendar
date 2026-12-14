@@ -429,6 +429,7 @@ export const ja: Dict = {
     storeTitle: "新しいバージョンが公開されました",
     storeText: "更新するには、Microsoft Store でこのアプリのページを開いてください。更新中にアプリが閉じることがあります。",
     storeOpen: "Microsoft Store を開く",
+    storeFailed: "Microsoft Store を開けませんでした。ご自身で Microsoft Store を開き、Calm Calendar を検索してください。",
   },
   rating: {
     title: "Calm Calendar はいかがですか？",

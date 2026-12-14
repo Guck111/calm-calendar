@@ -442,6 +442,7 @@ export const es: Dict = {
     storeTitle: "Ya hay una nueva versión",
     storeText: "Abre la página de la app en Microsoft Store para actualizarla. La app puede cerrarse mientras se actualiza.",
     storeOpen: "Abrir Microsoft Store",
+    storeFailed: "No se pudo abrir Microsoft Store. Abre la tienda manualmente y busca Calm Calendar.",
   },
   rating: {
     title: "¿Te gusta Calm Calendar?",
