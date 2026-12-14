@@ -229,6 +229,8 @@
   --day-head-align: center;
   --day-head-padding: 8px 0 6px;
   --day-head-gap: 2px;
+  /* how far "· Today" may go into the padding of the head */
+  --day-head-spill: 0px;
   --weekday-tracking: 0.04em;
   --day-head-hover: transparent;
   --date-hover: var(--surface-2);
@@ -411,7 +413,7 @@
   --brand-size: 17px;
   --brand-weight: var(--display-weight);
   --brand-tracking: var(--display-tracking);
-  --badge-fg: var(--accent);
+  --badge-fg: color-mix(in srgb, var(--accent) 85%, var(--text));
   --badge-bg: var(--accent-soft);
   --badge-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
   --badge-text-shadow: none;
@@ -510,7 +512,7 @@
   --title-weight: var(--display-weight);
   --title-sub-size: 13px;
   --title-sub-weight: 500;
-  --title-sub-color: var(--text-3);
+  --title-sub-color: var(--text-2);
   --toolbar-control-height: 32px;
   --today-radius: var(--control-radius);
   --icon-size: 32px;

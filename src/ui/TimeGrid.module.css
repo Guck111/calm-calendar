@@ -47,12 +47,16 @@
   color: var(--weekend-date);
 }
 
-/* today's head adds "· Today", cut short in a narrow column */
+/* today's head adds "· Today"; where the column has no room for it, it wraps out of sight whole */
 .weekday {
-  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: var(--day-head-align);
+  max-width: calc(100% + var(--day-head-spill));
+  margin-inline-end: calc(-1 * var(--day-head-spill));
+  height: 1lh;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
   font-size: 11.5px;
   text-transform: uppercase;
   letter-spacing: var(--weekday-tracking);
@@ -96,7 +100,7 @@
 }
 
 .single .dayHead {
-  align-items: flex-start;
+  --day-head-align: flex-start;
   padding-inline-start: 12px;
 }
 
@@ -196,10 +200,12 @@
   overflow-y: scroll;
 }
 
+/* clipped: a carried event, larger and tilted, never adds scroll past the days */
 .body {
   display: grid;
   height: calc(var(--hour) * 24);
   position: relative;
+  overflow: clip;
 }
 
 /* clipped top and bottom: hour labels and the time on the now line never add scroll past the day */
@@ -388,8 +394,8 @@
 
 /* 45 to 59 minutes: two tight lines */
 .medium {
-  padding-block: min(3px, var(--event-pad-block));
-  gap: 1px;
+  padding-block: min(2px, var(--event-pad-block));
+  gap: 0;
 }
 
 .medium .eventTime {
@@ -403,21 +409,26 @@
   font-size: var(--event-title-size);
   font-weight: var(--event-title-weight);
   letter-spacing: var(--event-title-tracking);
-  line-height: 1.25;
+  line-height: 1.35;
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
+}
+
+/* the text has a box of its own: text-overflow does nothing in the flex box around it */
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* in a narrow tile the time gives way first, then the title */
 .short .eventTitle {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
 }
 
 .short .eventTime {
-  flex: 0 1000 auto;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -616,6 +627,46 @@
   .event:active,
   .allDayEvent {
     transition: none;
+  }
+
+  .event,
+  .event:hover,
+  .event:active,
+  .event.past:hover {
+    transform: none;
+    margin-block-end: 1px;
+    min-height: 20px;
+  }
+}
+
+/* a contrast theme drops fills and shadows: edges come from borders and outlines */
+@media (forced-colors: active) {
+  .event {
+    --event-edge-width: 1px;
+  }
+
+  .allDayEvent,
+  .travel {
+    border: 1px solid;
+  }
+
+  .selected {
+    outline: 2px solid Highlight;
+  }
+
+  .today {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .nowLine,
+  .nowSegment,
+  .nowSegment::before {
+    background: Highlight;
+  }
+
+  .nowHalo {
+    display: none;
   }
 }
 

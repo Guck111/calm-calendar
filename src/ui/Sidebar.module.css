@@ -255,6 +255,19 @@
   font-weight: var(--mini-today-weight);
 }
 
+/* a contrast theme drops fills and shadows: today and the open day get outlines */
+@media (forced-colors: active) {
+  .today::after {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .picked {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+}
+
 .calendars {
   display: flex;
   flex-direction: column;

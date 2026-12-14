@@ -40,6 +40,7 @@ import { eventStyle } from "./eventColor";
 import { EventTitle } from "./EventTitle";
 import { Bell, Repeat, Warning } from "./icons";
 import { useReducedMotion, useSprings, type Offset } from "./useSprings";
+import { swallowClickOfRelease, swallowNextClick } from "./swallowClick";
 import s from "./TimeGrid.module.css";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -184,6 +185,7 @@ export const TimeGrid = () => {
       const d = dragRef.current;
       setDrag(null);
       if (!d) return;
+      swallowNextClick();
       if (!d.moved) {
         openEvent(d.event);
         return;
@@ -200,14 +202,17 @@ export const TimeGrid = () => {
       if (d.minutes === 0 && d.days === 0) return;
       move({ event: d.event, ...shiftEvent(d.event, d.mode, d.minutes, d.days) });
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrag(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setDrag(null);
+      swallowClickOfRelease();
+    };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
-      // Stryker disable next-line StringLiteral,CallExpression: a stale Esc listener only clears a drag that is already over
       window.removeEventListener("keydown", onKey);
     };
   }, [dragging, days.length, gutterWidth, move, openEvent, play]);
@@ -269,7 +274,8 @@ export const TimeGrid = () => {
             disabled={view === "day"}
           >
             <span className={s.weekday}>
-              {isSameDay(d, today) ? `${formatWeekdayShort(d)} · ${t.common.today}` : formatWeekdayShort(d)}
+              <span>{formatWeekdayShort(d)}</span>
+              {isSameDay(d, today) && <span>{` · ${t.common.today}`}</span>}
             </span>
             <span className={s.date}>{formatDayNumber(d)}</span>
           </button>
@@ -459,7 +465,9 @@ export const TimeGrid = () => {
                             <Bell size={11} />
                           </span>
                         )}
-                        <EventTitle event={event} />
+                        <span className={s.ellipsis}>
+                          <EventTitle event={event} />
+                        </span>
                       </span>
                       <span className={s.eventTime}>
                         {short && event.start >= day

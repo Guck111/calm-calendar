@@ -20,7 +20,8 @@ export const useFitText = <T extends HTMLElement>(text: string) => {
     };
     fit();
     const resized = new ResizeObserver(fit);
-    resized.observe(bar);
+    const neighbours = [...bar.children].filter((child) => child !== el && child.hasChildNodes());
+    [bar, ...neighbours].forEach((box) => resized.observe(box));
     const changed = new MutationObserver(fit);
     changed.observe(document.documentElement, { attributes: true });
     changed.observe(bar, { childList: true });

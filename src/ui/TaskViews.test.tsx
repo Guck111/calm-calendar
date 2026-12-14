@@ -13,6 +13,7 @@ import { setLang } from "../shared/i18n";
 import { formatTime, type ViewMode } from "../shared/lib/date";
 import type { Drop } from "../shared/lib/task-drop";
 import { ME, appScope, event, renderIn } from "./app-scope.test-utils";
+import { stubMonthCells } from "./month-cells.test-utils";
 import { MonthView } from "./MonthView";
 import { ScheduleView } from "./ScheduleView";
 import { TimeGrid } from "./TimeGrid";
@@ -20,9 +21,15 @@ import { TimeGrid } from "./TimeGrid";
 // Wednesday, November 11, 2026, 12:00; in English the week is Sunday 8 – Saturday 14
 const NOW = new Date(2026, 10, 11, 12, 0);
 
-beforeEach(() => setLang("en"));
+let cells: ReturnType<typeof stubMonthCells>;
+
+beforeEach(() => {
+  setLang("en");
+  cells = stubMonthCells();
+});
 afterEach(() => {
   cleanup();
+  cells.unstub();
   setLang("ru");
 });
 

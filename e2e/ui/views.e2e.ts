@@ -1,7 +1,8 @@
 // Month and Schedule views, week numbers, holidays, search.
-import { test, expect, openApp, openSettings as openSection, eventBlock, dialog, NOW } from "./fixtures";
+import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, contrast, look, DICTS, NOW } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
+import { STYLES } from "../../src/shared/lib/appearance";
 
 const openSettings = (page: Page, t: typeof en) => openSection(page, t, "groupCalendar");
 
@@ -38,7 +39,7 @@ test("arrows and Today move through weeks", async ({ page, t }) => {
 
 test("month view: events, \"N more\" and a click on a day", async ({ page, t }) => {
   await openApp(page);
-  await page.keyboard.press("m");
+  await openMonth(page);
   const month = page.locator("main");
   await expect(month.getByTitle("Mom's birthday")).toBeVisible();
   await expect(month.getByTitle("Dentist")).toBeVisible();
@@ -136,7 +137,7 @@ test("past events are flat in Week and dimmed in Month and Schedule", async ({ p
   expect(await fill(page, "Brunch with Anna")).toBe("none");
   expect(await fill(page, "Design sync")).toMatch(/^linear-gradient/);
 
-  await page.keyboard.press("m");
+  await openMonth(page);
   expect(await opacity(page, "main button[title]", "Brunch with Anna")).toBeLessThan(1);
   expect(await opacity(page, "main button[title]", "Dentist")).toBe(1);
 
@@ -222,6 +223,244 @@ test("a pressed event sinks by a pixel at most and does not stretch down", async
   }
 });
 
+/** presses the mouse on an event, carries it away by dx and dy and keeps the button down */
+const carry = async (page: Page, title: string, dx: number, dy: number) => {
+  const tile = eventBlock(page, title);
+  await page.waitForTimeout(400);
+  await tile.hover({ position: { x: 40, y: 8 } });
+  const box = (await tile.boundingBox())!;
+  const [x, y] = [box.x + 40, box.y + 8];
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 4 });
+  await expect(page.locator('main [data-motion="lifted"]').first()).toBeAttached();
+};
+
+for (const [lang, onToday] of [["en", "Dentist"], ["ar", "1:1 with Sam"]] as const) {
+  test.describe(`a carried event, ${lang}`, () => {
+    test.use({ lang });
+
+    test("does not make the Day view scroll sideways or past midnight", async ({ page }) => {
+      await openApp(page);
+      await page.keyboard.press("d");
+      await expect(page.locator('main [class*="column"]')).toHaveCount(1);
+      for (const dy of [60, 400]) {
+        await carry(page, onToday, 0, dy);
+        await expectNoOverflow(page);
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+      }
+    });
+
+    test("does not make the Week scroll sideways from its last column", async ({ page }) => {
+      await openApp(page);
+      const last = page.locator('main [class*="column"]').last().locator("button[title]").first();
+      const title = (await last.locator('[class*="eventTitle"]').innerText()).trim();
+      await carry(page, title, lang === "ar" ? -20 : 20, 10);
+      await expectNoOverflow(page);
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+    });
+  });
+}
+
+test.describe("with reduce motion in Windows", () => {
+  test("an event stays still under the mouse and the press", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openApp(page);
+    for (const tile of [eventBlock(page, "Design sync"), standup(page, false), standup(page, true)]) {
+      const rest = await tile.boundingBox();
+      await tile.hover();
+      await expect(tile).toHaveCSS("transform", "none");
+      expect(await tile.boundingBox()).toEqual(rest);
+      await page.mouse.down();
+      await expect(tile).toHaveCSS("transform", "none");
+      expect(await tile.boundingBox()).toEqual(rest);
+      await page.mouse.up();
+      await page.keyboard.press("Escape");
+    }
+  });
+});
+
+const css = (scope: Locator, property: string) =>
+  scope.first().evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
+
+/** a color of the contrast theme as the page computes it */
+const system = (page: Page, name: "Canvas" | "CanvasText" | "Highlight") =>
+  page.evaluate((color) => {
+    const probe = document.createElement("i");
+    probe.style.backgroundColor = color;
+    document.body.append(probe);
+    const shown = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return shown;
+  }, name);
+
+for (const style of ["calm", "classic"]) {
+  test.describe(`a Windows contrast theme, ${style}`, () => {
+    test.use({ storage: look(style) });
+
+    test("events keep an edge, the opened one and the now line stand out", async ({ page }) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await openApp(page);
+      const bar = page.locator("main button[data-event-key]").filter({ hasText: "Mom's birthday" });
+      for (const event of [eventBlock(page, "Dentist"), standup(page, true), bar]) {
+        expect(await css(event, "border-top-style")).toBe("solid");
+        expect(await css(event, "border-top-width")).toBe("1px");
+      }
+      expect(await css(page.locator('main [class*="nowSegment"]'), "background-color")).toBe(await system(page, "Highlight"));
+
+      const opens = async (event: Locator) => {
+        await event.first().click();
+        await expect(event.first()).toHaveClass(/selected/);
+        expect(await css(event, "outline-style")).toBe("solid");
+        await page.keyboard.press("Escape");
+      };
+      const today = async (mark: Locator) => expect(await css(mark, "outline-style")).toBe("solid");
+      const dotted = async (dots: Locator) => expect(await css(dots, "background-color")).not.toBe(await system(page, "Canvas"));
+      await opens(eventBlock(page, "Dentist"));
+      await today(page.locator('main [class*="dayHead"][class*="today"]'));
+      await page.keyboard.press("m");
+      await today(page.locator('main [data-drop-day] button[class*="today"]'));
+      await dotted(page.locator('main [class*="dot"]'));
+      const trip = page.locator("main [data-drop-day] button[class*=block]");
+      expect(await css(trip, "border-top-style")).toBe("solid");
+      await opens(trip);
+      await page.keyboard.press("a");
+      await today(page.locator('main [class*="today"] [class*="date"]'));
+      await dotted(page.locator('main [class*="dot"]'));
+      await opens(page.locator("main li button").filter({ hasText: "Dentist" }));
+    });
+  });
+}
+
+for (const lang of Object.keys(DICTS) as (keyof typeof DICTS)[]) {
+  test.describe(`the head of today, ${lang}`, () => {
+    test.use({ lang, viewport: { width: 1180, height: 780 } });
+
+    test("is never cut in the default window", async ({ page }) => {
+      await openApp(page);
+      const parts = await page.locator('main [class*="dayHead"][class*="today"] [class*="weekday"]').evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return [...el.children].map((part) => {
+          const { left, right, top, bottom } = part.getBoundingClientRect();
+          return { below: top >= box.bottom - 1, whole: left >= box.left - 0.5 && right <= box.right + 0.5 && bottom <= box.bottom + 1 };
+        });
+      });
+      expect(parts).toHaveLength(2);
+      expect(parts[0].whole).toBe(true);
+      // «· Aujourd’hui» is the only one with no room: it is left out whole
+      expect(parts[1]).toMatchObject(lang === "fr" ? { below: true } : { whole: true });
+    });
+  });
+}
+
+for (const style of STYLES) {
+  for (const theme of ["light", "dark"] as const) {
+    test.describe(`${style}, ${theme}`, () => {
+      test.use({ storage: look(style, theme) });
+
+      test("the year next to the period and the license badge read well", async ({ page }) => {
+        await openApp(page);
+        await page.keyboard.press("m");
+        expect(await contrast(page.locator("main header h2 span").first())).toBeGreaterThanOrEqual(4.5);
+        expect(await contrast(page.locator('aside [class*="badge"]'))).toBeGreaterThanOrEqual(4.5);
+      });
+    });
+  }
+}
+
+for (const style of STYLES) {
+  test.describe(`titles of short events, ${style}`, () => {
+    test.use({ storage: { appearance: { style, accent: "yellow", display: "manrope", text: "manrope" } } });
+
+    test("keep their tails, and the time under them stays inside the tile", async ({ page }) => {
+      await openApp(page);
+      for (const tile of [eventBlock(page, "Dentist"), standup(page, false)]) {
+        const room = await tile.evaluate((el) => {
+          const title = el.querySelector('[class*="eventTitle"]')!;
+          const time = el.querySelector('[class*="eventTime"]')!;
+          const size = parseFloat(getComputedStyle(title).fontSize);
+          return {
+            title: title.getBoundingClientRect().height / size,
+            time: el.getBoundingClientRect().bottom - time.getBoundingClientRect().bottom,
+          };
+        });
+        expect(room.title).toBeGreaterThanOrEqual(1.34);
+        expect(room.time).toBeGreaterThanOrEqual(1);
+      }
+    });
+  });
+}
+
+for (const style of STYLES) {
+  test.describe(`a long event title, ${style}`, () => {
+    test.use({ storage: look(style) });
+
+    test("ends in an ellipsis in Week, Day and Schedule, and its icons stay", async ({ page }) => {
+      await openApp(page);
+      const ellipsis = async (title: Locator) => {
+        const end = await title.evaluate((el) => {
+          const text = [...el.querySelectorAll("span")].pop() ?? el;
+          text.textContent = "A very long title of an event ".repeat(20);
+          const { display, textOverflow } = getComputedStyle(text);
+          const icon = el.querySelector("svg")!.getBoundingClientRect().width >= 10;
+          return { cut: text.scrollWidth > text.clientWidth, display, textOverflow, icon };
+        });
+        expect(end).toEqual({ cut: true, display: "block", textOverflow: "ellipsis", icon: true });
+      };
+      await ellipsis(eventBlock(page, "Team standup").locator('[class*="eventTitle"]'));
+      await page.keyboard.press("d");
+      await expect(page.locator('main [class*="column"]')).toHaveCount(1);
+      await ellipsis(eventBlock(page, "Team standup").locator('[class*="eventTitle"]'));
+      await page.keyboard.press("a");
+      await ellipsis(page.locator("main li button").filter({ hasText: "Team standup" }).first().locator("span", { has: page.locator("svg") }));
+    });
+
+    test("of a short event is whole while there is room, the time gives way first", async ({ page }) => {
+      await page.setViewportSize({ width: 1180, height: 780 });
+      await openApp(page);
+      const title = eventBlock(page, "1:1 with Sam").locator('[class*="ellipsis"]');
+      expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      const tile = (await eventBlock(page, "1:1 with Sam").boundingBox())!;
+      const text = await title.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().width - el.getBoundingClientRect().width;
+      });
+      expect(tile.width).toBeGreaterThan(90);
+      expect(text).toBeLessThanOrEqual(0);
+    });
+  });
+
+  test.describe(`around the grid in a Windows contrast theme, ${style}`, () => {
+    test.use({ storage: look(style), viewport: { width: 1180, height: 780 } });
+
+    const part = (scope: Locator, pseudo: string, property: string) =>
+      scope.first().evaluate((el, [name, key]) => getComputedStyle(el, name).getPropertyValue(key), [pseudo, property]);
+
+    test("the folded search is a magnifier with an edge", async ({ page }) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await openApp(page);
+      const search = page.locator("main header input");
+      expect(await part(search.locator(".."), "::before", "background-color")).toBe(await system(page, "CanvasText"));
+      expect(await part(search, "::placeholder", "opacity")).toBe("0");
+      expect(await css(search, "border-top-style")).toBe("solid");
+      await page.keyboard.press("Control+f");
+      expect(await part(search, "::placeholder", "opacity")).toBe("1");
+    });
+
+    test("the mini month marks today and the open day", async ({ page }) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await openApp(page);
+      const mini = page.locator('aside [class*="miniGrid"]');
+      expect(await part(mini.locator('[class*="today"]'), "::after", "outline-style")).toBe("solid");
+      await page.keyboard.press("d");
+      await page.keyboard.press("ArrowRight");
+      expect(await css(mini.locator('[class*="picked"]'), "outline-style")).toBe("solid");
+    });
+  });
+}
+
 test("the time on the now line keeps its glow past the edge of the hours column", async ({ page }) => {
   await openApp(page);
   const hours = page.locator('main [class*="nowBadge"]').locator("..");
@@ -285,6 +524,23 @@ test.describe("nothing important is cut off", () => {
     await expect.poll(async () => (await search.boundingBox())!.width).toBeGreaterThan(150);
     expect(await header.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
+
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`the period title is back to its size after a search, motion: ${reducedMotion}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1000, height: 700 });
+      await page.emulateMedia({ reducedMotion });
+      await openApp(page);
+      const title = page.locator("main header > h2");
+      const size = () => title.evaluate((el) => getComputedStyle(el).fontSize);
+      await page.keyboard.press("ArrowRight");
+      const rest = await size();
+      await page.keyboard.press("Control+f");
+      await page.locator("main header input").fill("Муай");
+      await expect.poll(() => title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await page.getByRole("option").first().click();
+      await expect.poll(size).toBe(rest);
+    });
+  }
 
   test("the widget cuts the title, never the time left", async ({ page }) => {
     await page.setViewportSize({ width: 300, height: 600 });

@@ -43,6 +43,7 @@
   gap: 2px;
   padding: var(--month-cell-pad-top) var(--month-cell-pad-inline) var(--month-cell-pad-bottom);
   --task-chip-height: var(--month-line);
+  --month-more: 16px;
   border-inline-end: 1px solid var(--month-cell-line);
   border-block-end: 1px solid var(--month-cell-line);
   cursor: default;
@@ -237,8 +238,11 @@
   align-self: flex-start;
   border: 0;
   background: none;
+  height: var(--month-more);
   padding: 0 6px;
   font-size: 12px;
+  line-height: var(--month-more);
+  white-space: nowrap;
   color: var(--text-2);
   flex: none;
 }
@@ -246,6 +250,35 @@
 .more:hover {
   color: var(--text);
   text-decoration: underline;
+}
+
+/* a contrast theme drops fills and shadows: a bar gets an edge, open where it goes on to the next day,
+   and the dots keep the calendar color */
+@media (forced-colors: active) {
+  .block {
+    border: 1px solid;
+  }
+
+  .joinsBefore {
+    border-inline-start: 0;
+  }
+
+  .joinsAfter {
+    border-inline-end: 0;
+  }
+
+  .selected {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .today {
+    outline: 1px solid Highlight;
+  }
+
+  .dot {
+    forced-color-adjust: none;
+  }
 }
 
 /* past is paler: the eye finds what's next right away */

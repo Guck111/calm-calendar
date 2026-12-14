@@ -81,6 +81,12 @@ export const openApp = async (page: Page, path = "/") => {
   }
 };
 
+/** Opens Month in a window where a day holds four lines */
+export const openMonth = async (page: Page) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.keyboard.press("m");
+};
+
 /** A timed event block in Week or Day by its title */
 export const eventBlock = (page: Page, title: string) =>
   page.locator("main button[title]").filter({ hasText: title }).first();
@@ -211,3 +217,30 @@ export const listInsets = async (list: Locator): Promise<{ left: number; right: 
     return { left: inked[0], right: image.width - 1 - inked[inked.length - 1] };
   }, shot);
 };
+
+/** The look of the app as `storage`: a style of Settings, "Appearance" and a theme */
+export const look = (style: string, theme: "light" | "dark" = "light") => ({
+  appearance: { style, accent: "yellow", display: "auto", text: "auto" },
+  theme,
+});
+
+/** The WCAG contrast of an element's text against the plain backgrounds under it */
+export const contrast = (text: Locator): Promise<number> =>
+  text.evaluate((el) => {
+    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const luminance = (colors: string[]) => {
+      for (const color of colors) {
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) => {
+        const share = value / 255;
+        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const behind: string[] = [];
+    for (let at: Element | null = el; at; at = at.parentElement) behind.unshift(getComputedStyle(at).backgroundColor);
+    const [low, high] = [luminance(behind), luminance([...behind, getComputedStyle(el).color])].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+  });

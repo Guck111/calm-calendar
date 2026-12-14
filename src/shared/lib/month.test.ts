@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../api/types";
 import { addCalendarDays } from "./date";
-import { shownLines, weekBars, type MonthBar } from "./month";
+import { lineRoom, shownLines, weekBars, type MonthBar } from "./month";
 
 const ev = (id: string, start: Date, end: Date, allDay = true): CalendarEvent => ({
   key: id,
@@ -23,7 +23,10 @@ const row = (first: number) => Array.from({ length: 7 }, (_, i) => addCalendarDa
 const week = row(9);
 
 const show = (line: MonthBar | null) => (line ? `${line.event.id}${line.first ? "[" : "-"}${line.last ? "]" : "-"}` : "_");
-const lines = (events: CalendarEvent[], days = week, others?: number[]) => weekBars(events, days, others).map((d) => d.map(show));
+const NONE = week.map(() => 0);
+const FOUR = { whole: 4, beforeMore: 3 };
+const lines = (events: CalendarEvent[], days = week, others = NONE, room = FOUR) =>
+  weekBars(events, days, others, room).map((d) => d.map(show));
 
 describe("bars of all-day events in a month row", () => {
   it("a one-day event is a whole bar on its day only", () => {
@@ -93,8 +96,37 @@ describe("bars of all-day events in a month row", () => {
     expect(row[1]).toEqual(["_", "_", "d-]"]);
   });
 
-  it("up to four lines show; a fifth leaves three and room for 'N more'", () => {
-    expect([0, 1, 4, 5, 6].map(shownLines)).toEqual([0, 1, 4, 3, 3]);
+  it("as many lines show as the cell holds; one more leaves room for 'N more'", () => {
+    const shown = (room: { whole: number; beforeMore: number }) => [0, 1, 2, 4, 5, 6].map((total) => shownLines(total, room));
+    expect(shown(FOUR)).toEqual([0, 1, 2, 4, 3, 3]);
+    expect(shown({ whole: 2, beforeMore: 2 })).toEqual([0, 1, 2, 2, 2, 2]);
+    expect(shown({ whole: 1, beforeMore: 0 })).toEqual([0, 1, 0, 0, 0, 0]);
+  });
+
+  it("the cell holds whole lines only, each with the gap before it", () => {
+    const room = (free: number) => lineRoom({ free, line: 20, gap: 2, more: 16 });
+    expect(room(88)).toEqual({ whole: 4, beforeMore: 3 });
+    expect(room(87)).toEqual({ whole: 3, beforeMore: 3 });
+    expect(room(84)).toEqual({ whole: 3, beforeMore: 3 });
+    expect(room(83)).toEqual({ whole: 3, beforeMore: 2 });
+    expect(room(30)).toEqual({ whole: 1, beforeMore: 0 });
+    expect(room(10)).toEqual({ whole: 0, beforeMore: 0 });
+  });
+
+  it("a day that overflows gives up the empty lines with no bar under them that shows", () => {
+    // a, b and c end on Tuesday, d goes on under them to Wednesday, where a timed event makes the fifth line
+    const four = ["a", "b", "c"].map((id) => days(id, 9, 10)).concat(days("d", 10, 11));
+    const row = lines(four, week, [0, 0, 1, 0, 0, 0, 0]);
+    expect(row[1]).toEqual(["a-]", "b-]", "c-]", "d[]"]);
+    expect(row[2]).toEqual(["d[]"]);
+  });
+
+  it("a day that overflows keeps the empty lines above a bar that shows level with its other days", () => {
+    const bars = [days("a", 9, 9), days("b", 9, 9), days("long", 8, 9), days("e", 9, 10)];
+    expect(lines(bars, week, [0, 3, 0, 0, 0, 0, 0]).slice(0, 2)).toEqual([
+      ["long[]", "e[-", "a[]", "b[]"],
+      ["_", "e-]"],
+    ]);
   });
 
   it("a timed event of a day or longer is a bar over the days it touches; a shorter one is not", () => {

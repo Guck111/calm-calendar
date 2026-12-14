@@ -10,6 +10,8 @@ const Bar = ({ text }: { text: string }) => {
   return (
     <header>
       <h2 ref={ref}>{text}</h2>
+      <i />
+      <button>Search</button>
     </header>
   );
 };
@@ -101,13 +103,20 @@ describe("a title that keeps whole by its size", () => {
 
   it("follows the size of its bar: smaller in a narrow bar, back to the style's size in a wide one", () => {
     render(<Bar text={LONG} />);
-    expect(observers[0].observed).toEqual([title().parentElement]);
+    expect(observers[0].observed).toContain(title().parentElement);
     room = 410;
     refit();
     expect(size()).toBe("20px");
     room = 1000;
     refit();
     expect(size()).toBe("");
+  });
+
+  it("follows its neighbours, but not the empty spacer, whose size depends on the title itself", () => {
+    render(<Bar text={LONG} />);
+    expect(observers[0].observed).toContain(screen.getByRole("button"));
+    expect(observers[0].observed).not.toContain(title());
+    expect(observers[0].observed).not.toContain(title().parentElement!.querySelector("i"));
   });
 
   it("fits again when the text changes", () => {

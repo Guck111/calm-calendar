@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $weekNumbers } from "../model/display";
@@ -9,11 +9,19 @@ import type { CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { appScope, event, invited, heardDeclined, renderIn, struckOut } from "./app-scope.test-utils";
+import { FOUR_LINES, stubMonthCells } from "./month-cells.test-utils";
 import { MonthView } from "./MonthView";
 
-beforeEach(() => setLang("en"));
+let cells: ReturnType<typeof stubMonthCells>;
+
+beforeEach(() => {
+  setLang("en");
+  cells = stubMonthCells();
+});
 afterEach(() => {
   cleanup();
+  cells.unstub();
+  delete document.documentElement.dataset.style;
   setLang("ru");
 });
 
@@ -147,25 +155,26 @@ describe("month view", () => {
   it("a bar hidden under 'N more' starts again, title and round corners, on the next day it shows", async () => {
     const allDay = (id: string, from: number, to: number) =>
       event({ key: id, id, title: id, allDay: true, start: new Date(2026, 10, from), end: new Date(2026, 10, to + 1) });
+    const warnings = vi.spyOn(console, "error").mockImplementation(() => {});
     // Monday the 16th: A, B and C from Sunday, D on the fourth line and a meeting: three lines show
     await show([allDay("A", 15, 16), allDay("B", 15, 16), allDay("C", 15, 16), allDay("D", 16, 17), timed(16, 1)]);
     expect(within(dayCell(16)).getByRole("button", { name: "2 more" })).toBeTruthy();
     const d = within(dayCell(17)).getByRole("button", { name: "D" });
     expect(d.textContent).toBe("D");
     expect(d.className).not.toContain("joinsBefore");
-  });
-
-  it("'N more' counts the hidden events, not the empty lines", async () => {
-    const allDay = (id: string, from: number, to: number) =>
-      event({ key: id, id, title: id, allDay: true, start: new Date(2026, 10, from), end: new Date(2026, 10, to + 1) });
-    const warnings = vi.spyOn(console, "error").mockImplementation(() => {});
-    // on the 18th: A on the first line, three empty ones under B, C and D of the 17th, E on the fifth
-    await show([allDay("A", 16, 18), allDay("B", 16, 17), allDay("C", 16, 17), allDay("D", 16, 17), allDay("E", 17, 18)]);
-    expect(within(dayCell(18)).getByRole("button", { name: "1 more" })).toBeTruthy();
-    expect(within(dayCell(17)).getByRole("button", { name: "2 more" })).toBeTruthy();
-    // the empty lines are told apart, React has nothing to warn about
+    // the empty lines above D are told apart, React has nothing to warn about
     expect(warnings).not.toHaveBeenCalled();
     warnings.mockRestore();
+  });
+
+  it("a day that overflows shows its events, not the empty lines under the bars of other days", async () => {
+    const allDay = (id: string, from: number, to: number) =>
+      event({ key: id, id, title: id, allDay: true, start: new Date(2026, 10, from), end: new Date(2026, 10, to + 1) });
+    // on the 18th: A on the first line, three empty ones under B, C and D of the 17th, E on the fifth
+    await show([allDay("A", 16, 18), allDay("B", 16, 17), allDay("C", 16, 17), allDay("D", 16, 17), allDay("E", 17, 18)]);
+    const shown = (day: number) => [...dayCell(day).children].slice(1).map((line) => line.getAttribute("aria-label") ?? line.textContent);
+    expect(shown(18)).toEqual(["A", "E"]);
+    expect(within(dayCell(17)).getByRole("button", { name: "2 more" })).toBeTruthy();
   });
 
   it("the opened event is marked in the month", async () => {
@@ -217,6 +226,31 @@ describe("month view", () => {
     fireEvent.click(within(dayCell(19)).getByRole("button", { name: "2 more" }));
     expect(scope.getState($view)).toBe("day");
     expect(scope.getState($cursor)).toEqual(new Date(2026, 10, 19));
+  });
+
+  it("the lines of a day follow the height of its cell and the sizes of the style", async () => {
+    const { view } = await show([0, 1, 2, 3].map((i) => timed(18, i)));
+    const shown = () => dayCell(18).querySelectorAll("[data-event-key]").length;
+    const more = () => within(dayCell(18)).queryByRole("button", { name: /more/ })?.textContent;
+    expect([shown(), more()]).toEqual([4, undefined]);
+    cells.resize(FOUR_LINES - 1);
+    expect([shown(), more()]).toEqual([3, "1 more"]);
+    cells.resize(FOUR_LINES - 5);
+    expect([shown(), more()]).toEqual([2, "2 more"]);
+    cells.resize(40);
+    expect([shown(), more()]).toEqual([0, "4 more"]);
+    cells.resize(FOUR_LINES);
+    expect([shown(), more()]).toEqual([4, undefined]);
+    await act(async () => {
+      document.documentElement.dataset.style = "tall";
+    });
+    expect([shown(), more()]).toEqual([1, "3 more"]);
+    expect(cells.watched()).toBe(1);
+    const restyled = vi.spyOn(MutationObserver.prototype, "disconnect");
+    view.unmount();
+    expect(cells.watched()).toBe(0);
+    expect(restyled).toHaveBeenCalled();
+    restyled.mockRestore();
   });
 
   it("week numbers on the first day of each row, when turned on", async () => {
