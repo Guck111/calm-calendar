@@ -1,7 +1,7 @@
 // Working with dates on native Date and Intl, no libraries.
 // Language and region (first day of week, 12 or 24 hours) come from i18n.
 import { dateFormat, type DateFormat } from "./date-format";
-import { dateNames, hourCycle, locale, t, uses12h, weekStart } from "../i18n";
+import { hourCycle, locale, t, uses12h, weekStart } from "../i18n";
 
 export type ViewMode = "month" | "week" | "day" | "agenda";
 
@@ -178,8 +178,12 @@ export const formatWeekNumber = (rowStart: Date): string => {
 
 export const formatMonthYear = (d: Date): string =>
   capitalize(dropYearSuffix(fmt({ month: "long", year: "numeric" })(d)));
-/** The month next to a day number: «нояб.» */
-export const formatMonthShort = (d: Date): string => dateNames?.monthOfDay.short[d.getMonth()] ?? fmt({ month: "short" })(d);
+/** The month next to a day number: «мая», not «май». Japanese and Chinese name it by a number, there it keeps its sign: «11月» */
+export const formatMonthShort = (d: Date): string => {
+  const parts = formatter({ day: "numeric", month: "short" }, d).formatToParts(d);
+  const named = parts.find((p) => p.type === "month" && Number.isNaN(Number(p.value)));
+  return named?.value ?? fmt({ month: "short" })(d);
+};
 export const formatWeekdayShort = fmt({ weekday: "short" });
 export const formatWeekdayLong = (d: Date): string => capitalize(fmt({ weekday: "long" })(d));
 export const formatDayMonth = fmt({ day: "numeric", month: "long" });

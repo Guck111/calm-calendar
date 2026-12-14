@@ -37,8 +37,8 @@ for (const [name, expected] of [
     await expect(page.locator("body")).not.toContainText(/Nov|Wed|Mon|Thu/);
   });
 
-test.describe("in May", () => {
-  test.use({ now: { year: 2026, month: 4, day: 13, hour: 9, minute: 50 } });
+for (const lang of ["be", "ru"] as const) test.describe(`in May, ${lang}`, () => {
+  test.use({ lang, now: { year: 2026, month: 4, day: 13, hour: 9, minute: 50 } });
 
   test("the first day of the month has the name of the month in the case of a date", async ({ page, t }) => {
     await openApp(page);

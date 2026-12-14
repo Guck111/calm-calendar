@@ -94,6 +94,23 @@ describe("numbers in the language's digits", () => {
 });
 
 describe("date and time labels", () => {
+  it.each([
+    ["ru", "ru-RU", 4, "мая"],
+    ["ru", "ru-RU", 2, "мар."],
+    ["be", "be-BY", 4, "мая"],
+    ["uk", "uk-UA", 4, "трав."],
+    ["de", "de-DE", 8, "Sept."],
+    ["bn", "bn-BD", 7, "আগ"],
+    ["en", "en-GB", 4, "May"],
+    ["pt", "pt-BR", 4, "mai."],
+    ["ja", "ja-JP", 10, "11月"],
+    ["zh", "zh-CN", 4, "5月"],
+  ] as const)("the month next to a day number in %s (%s), month %i: %s", (lang, region, month, expected) => {
+    setLang(lang, region);
+    expect(formatMonthShort(new Date(2026, month, 1))).toBe(expected);
+    setLang("ru");
+  });
+
   it("month, weekday and date labels in Russian", () => {
     expect(formatMonthYear(wed)).toBe("Ноябрь 2026");
     expect(formatMonthShort(wed)).toBe("нояб.");
