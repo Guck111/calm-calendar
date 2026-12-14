@@ -24,6 +24,7 @@
 }
 
 .title {
+  composes: title from "./Title.module.css";
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -31,10 +32,6 @@
   background: none;
   color: var(--text);
   font: inherit;
-  text-align: start;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -78,6 +75,7 @@
 
 /* the task under the pointer while it is dragged */
 .dragged {
+  composes: title from "./Title.module.css";
   position: fixed;
   inset-block-start: 0;
   left: 0;
@@ -90,9 +88,6 @@
   box-shadow: var(--shadow);
   color: var(--text);
   font-size: 12.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   pointer-events: none;
 }
 

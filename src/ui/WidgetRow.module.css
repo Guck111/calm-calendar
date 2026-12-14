@@ -2,11 +2,9 @@
 
 /* the title after a bar in the event's color, glowing in the styles that glow */
 .bar {
+  composes: title from "./Title.module.css";
   position: relative;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   padding-inline-start: calc(var(--widget-bar-width) + 7px);
 }
 

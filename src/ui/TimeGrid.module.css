@@ -154,6 +154,8 @@
 }
 
 .allDayEvent {
+  display: flex;
+  align-items: center;
   flex: none;
   height: var(--allday-height);
   padding: 0 var(--allday-pad-inline);
@@ -170,16 +172,13 @@
     0 6px 16px -8px color-mix(in srgb, var(--c) calc(var(--glow) * var(--allday-glow)), transparent);
   font-size: var(--allday-size);
   letter-spacing: var(--event-title-tracking);
-  text-align: start;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .allDayMark {
   display: inline-flex;
+  flex: none;
   margin-inline-end: 4px;
-  vertical-align: -1px;
 }
 
 .allDayEvent:hover {
@@ -424,9 +423,8 @@
 
 /* the text has a box of its own: text-overflow does nothing in the flex box around it */
 .ellipsis {
+  composes: title from "./Title.module.css";
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* in a narrow tile the time gives way first, then the title; the time that does not fit

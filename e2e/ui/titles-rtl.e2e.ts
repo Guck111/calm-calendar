@@ -1,0 +1,80 @@
+// In a right-to-left interface a Latin title reads from its own beginning: it is cut at its end.
+import { test, expect, openApp, openMonth, look } from "./fixtures";
+import type { Locator } from "@playwright/test";
+
+const LATIN = "Quarterly planning with the whole team and the guests from Lisbon and Warsaw ".repeat(3);
+const ARABIC = "اجتماع التخطيط الفصلي مع الفريق كله والضيوف من لشبونة ووارسو ".repeat(3);
+
+/** writes the text into the box of a title and tells where its first letter and its line stand */
+const place = async (box: Locator, text: string) => {
+  await expect(box.first()).toBeVisible();
+  return box.first().evaluate((el, written) => {
+    const holder = [...el.querySelectorAll("s")].pop() ?? el;
+    holder.textContent = written;
+    const left = el.getBoundingClientRect().left + el.clientLeft;
+    const right = left + el.clientWidth;
+    const style = getComputedStyle(el);
+    const [from, to] = [left + parseFloat(style.paddingLeft) - 1, right - parseFloat(style.paddingRight) + 1];
+    const range = document.createRange();
+    range.setStart(holder.firstChild!, 0);
+    range.setEnd(holder.firstChild!, 1);
+    const letter = range.getBoundingClientRect();
+    range.selectNodeContents(holder);
+    const line = range.getBoundingClientRect();
+    return {
+      starts: letter.left >= from && letter.right <= to,
+      cut: el.scrollWidth > el.clientWidth,
+      atEdge: Math.abs(line.right - (to - 1)) <= 1.5,
+    };
+  }, text);
+};
+
+const expectReadsFromStart = async (box: Locator, name: string) => {
+  const long = { starts: true, cut: true };
+  expect(await place(box, LATIN), `${name}, Latin`).toMatchObject(long);
+  expect(await place(box, ARABIC), `${name}, Arabic`).toMatchObject(long);
+  expect(await place(box, "Hike"), `${name}, a short one`).toMatchObject({ starts: true, cut: false, atEdge: true });
+};
+
+for (const style of ["calm", "classic"]) {
+  test.describe(`long titles in Arabic, ${style}`, () => {
+    test.use({ lang: "ar", storage: look(style) });
+
+    test("are cut at their end in Week, Month, Schedule, the search and the side panel", async ({ page, t }) => {
+      await openApp(page);
+      await expectReadsFromStart(page.locator('main [class*="column"] button [class*="ellipsis"]'), "an event");
+      await expectReadsFromStart(page.locator('main [class*="allDayEvent"] span'), "an all-day event");
+      await expectReadsFromStart(page.locator("main [data-task-key] [class*='title']"), "a task");
+      await expectReadsFromStart(page.locator('aside [class*="calendar"] [class*="name"]'), "a calendar");
+      await expectReadsFromStart(page.locator('aside [class*="email"]'), "an account");
+      await page.keyboard.press("a");
+      await expectReadsFromStart(page.locator('main li [class*="ellipsis"]'), "an event in Schedule");
+      await expectReadsFromStart(page.locator('main li [class*="location"]'), "the place of an event");
+      await openMonth(page);
+      await expectReadsFromStart(page.locator("main [data-drop-day] button[data-event-key] [class*=label]"), "an event in Month");
+      await page.keyboard.press("Control+f");
+      await page.keyboard.type("Team");
+      await expectReadsFromStart(page.getByRole("option").locator('[class*="title"]'), "a search result");
+      await page.keyboard.press("Escape");
+      await page.getByRole("tab", { name: t.tasks.title }).click();
+      await expectReadsFromStart(page.locator("aside [data-task-title]"), "a task in the side panel");
+    });
+
+    for (const name of ["widget", "agenda"]) {
+      test(`are cut at their end in the ${name}`, async ({ page }) => {
+        await page.setViewportSize({ width: 340, height: 520 });
+        await page.goto(`/?window=${name}`);
+        await expectReadsFromStart(page.locator('li button [class*="title"]'), "an event");
+        await expectReadsFromStart(page.locator('li:has([role="checkbox"]) button[class*="title"]'), "a task");
+        if (name === "widget") await expectReadsFromStart(page.locator('[class*="countdownLine"] b'), "the next event");
+      });
+    }
+  });
+}
+
+test("an Arabic title in an English calendar is cut at its end too", async ({ page }) => {
+  await openApp(page);
+  const title = page.locator('main [class*="column"] button [class*="ellipsis"]');
+  expect(await place(title, ARABIC)).toMatchObject({ starts: true, cut: true });
+  expect(await place(title, LATIN)).toMatchObject({ starts: true, cut: true });
+});

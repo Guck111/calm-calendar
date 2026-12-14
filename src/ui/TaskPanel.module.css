@@ -71,6 +71,7 @@
 }
 
 .title {
+  composes: title from "./Title.module.css";
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -80,10 +81,6 @@
   font: inherit;
   font-size: var(--task-title-size);
   line-height: 20px;
-  text-align: start;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   cursor: pointer;
 }
 

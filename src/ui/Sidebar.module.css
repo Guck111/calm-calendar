@@ -384,9 +384,7 @@
 }
 
 .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  composes: title from "./Title.module.css";
 }
 
 .account {
@@ -402,10 +400,8 @@
 }
 
 .email {
+  composes: title from "./Title.module.css";
   letter-spacing: var(--group-head-tracking);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .signOut {

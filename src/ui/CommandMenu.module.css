@@ -51,14 +51,12 @@
 
 /* selected event: the first commands apply to it */
 .subject {
+  composes: title from "./Title.module.css";
   margin: 0;
   padding: 8px 16px 0;
   font-size: 12px;
   font-weight: var(--strong-weight);
   color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .list {

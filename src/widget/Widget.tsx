@@ -170,7 +170,7 @@ const NextEvent = ({ events, now }: { events: CalendarEvent[]; now: Date }) => {
   return (
     <div className={s.countdown}>
       <span className={s.countdownLine}>
-        <b>{titleOf(soon)}</b> <span className={s.countdownText}>{soon.text}</span>
+        <b className={s.countdownTitle}>{titleOf(soon)}</b> <span className={s.countdownText}>{soon.text}</span>
       </span>
       {join && (
         <button className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>

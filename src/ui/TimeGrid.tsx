@@ -305,7 +305,9 @@ export const TimeGrid = () => {
                       <Bell size={11} />
                     </span>
                   )}
-                  <EventTitle event={e} />
+                  <span className={s.ellipsis}>
+                    <EventTitle event={e} />
+                  </span>
                 </button>
               ))}
               {taskRows[i].map((task) => (
