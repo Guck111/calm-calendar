@@ -431,6 +431,24 @@ for (const style of STYLES) {
       expect(text).toBeLessThanOrEqual(0);
     });
   });
+
+  test.describe(`around the grid in a Windows contrast theme, ${style}`, () => {
+    test.use({ storage: look(style), viewport: { width: 1180, height: 780 } });
+
+    const part = (scope: Locator, pseudo: string, property: string) =>
+      scope.first().evaluate((el, [name, key]) => getComputedStyle(el, name).getPropertyValue(key), [pseudo, property]);
+
+    test("the folded search is a magnifier with an edge", async ({ page }) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await openApp(page);
+      const search = page.locator("main header input");
+      expect(await part(search.locator(".."), "::before", "background-color")).toBe(await system(page, "CanvasText"));
+      expect(await part(search, "::placeholder", "opacity")).toBe("0");
+      expect(await css(search, "border-top-style")).toBe("solid");
+      await page.keyboard.press("Control+f");
+      expect(await part(search, "::placeholder", "opacity")).toBe("1");
+    });
+  });
 }
 
 test("the time on the now line keeps its glow past the edge of the hours column", async ({ page }) => {

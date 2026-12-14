@@ -117,7 +117,22 @@
   }
 
   .search:not(:focus-within) .input::placeholder {
-    color: transparent;
+    opacity: 0;
+  }
+}
+
+/* a contrast theme drops fills and shadows: the magnifier takes the text color, the field gets an edge */
+@media (forced-colors: active) {
+  .search::before {
+    background: CanvasText;
+  }
+
+  .input {
+    border: 1px solid;
+  }
+
+  .input:focus {
+    outline: 2px solid Highlight;
   }
 }
 
