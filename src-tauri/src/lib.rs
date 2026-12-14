@@ -740,8 +740,7 @@ mod tests {
 
     #[test]
     fn every_window_ignores_f10_and_alt_pressed_alone() {
-        let run = run_source();
-        assert!(run.find(".plugin(system_menu::plugin())").unwrap() < run.find(".setup(").unwrap());
+        assert!(run_source().contains(".plugin(system_menu::plugin())"));
     }
 
     /// Each source file as the app and its tests

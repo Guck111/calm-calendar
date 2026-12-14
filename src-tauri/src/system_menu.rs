@@ -42,7 +42,8 @@ fn opened_by_a_lone_menu_key(message: u32, wparam: WPARAM, lparam: LPARAM) -> bo
     message == WM_SYSCOMMAND && wparam & COMMAND_BITS == SC_KEYMENU as WPARAM && key_with_alt == 0
 }
 
-#[cfg(all(test, windows))]
+#[cfg(windows)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::RefCell;
