@@ -344,6 +344,33 @@ test.describe("website", () => {
     });
   }
 
+  test("a strip is the left edge of the window in its style, from the top to the bottom", async ({ page }) => {
+    await open(page, "index.html");
+    for (const name of ["classic", "paper", "obsidian", "showcase", "monochrome"]) {
+      for (const theme of ["dark", "light"]) {
+        const difference = await page.evaluate(
+          async ([strip, window]) => {
+            const [width, height] = [120, 316];
+            const pixels = async (src: string, part: number) => {
+              const image = new Image();
+              image.src = src;
+              await image.decode();
+              const canvas = Object.assign(document.createElement("canvas"), { width, height });
+              const g = canvas.getContext("2d") as CanvasRenderingContext2D;
+              g.drawImage(image, 0, 0, image.width * part, image.height, 0, 0, width, height);
+              return g.getImageData(0, 0, width, height).data;
+            };
+            const whole = await pixels(window, (900 * 480) / 1266 / 1440);
+            const drawn = await pixels(strip, 1);
+            return drawn.reduce((sum, value, i) => sum + Math.abs(value - whole[i]), 0) / drawn.length;
+          },
+          [`shots/strips/${name}-${theme}.webp`, `shots/styles/${name}-${theme}.webp`],
+        );
+        expect(difference, `${name}, ${theme}`).toBeLessThan(2);
+      }
+    }
+  });
+
   test("a button of a style changes its picture alone", async ({ page }) => {
     await open(page, "styles.html");
     const shown = (id: string) => page.locator(`#${id} .shot img:visible`).getAttribute("src");

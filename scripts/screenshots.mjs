@@ -51,15 +51,16 @@ const CALM = {
   "quick-add": { ...WINDOW, view: "week", before: typeQuickAdd },
   widget: WIDGET,
 };
-/** x, y, width, height of two days of the sample week, from their heads down; the panels of Showcase have margins */
-const TODAY_AND_TOMORROW = [792, 56, 320, 844];
-const SHOWCASE_DAYS = [797, 54, 316, 833.45];
+/** x, y, width, height of the side panel and the beginning of the calendar */
+const LEFT_EDGE = [0, 0, 341.2, 900];
 const STYLES = { classic: "classic", paper: "paper", obsidian: "obsidian", showcase: "showcase", monochrome: "mono" };
 
 const shots = [
   ...["yellow", "scarlet", "violet"].flatMap((accent) => Object.entries(CALM).map(([name, options]) => [`${accent}/${name}`, { ...options, accent }])),
-  ...Object.entries(STYLES).map(([name, style]) => [`styles/${name}`, { ...WINDOW, style, view: name === "paper" ? "month" : "week" }]),
-  ...Object.entries(STYLES).map(([name, style]) => [`strips/${name}`, { ...WINDOW, style, view: "week", size: 480, part: name === "showcase" ? SHOWCASE_DAYS : TODAY_AND_TOMORROW }]),
+  ...Object.entries(STYLES).flatMap(([name, style]) => {
+    const picture = { ...WINDOW, style, view: name === "paper" ? "month" : "week" };
+    return [[`styles/${name}`, picture], [`strips/${name}`, { ...picture, size: 480, part: LEFT_EDGE }]];
+  }),
 ];
 
 try {

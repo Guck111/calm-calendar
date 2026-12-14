@@ -9,7 +9,7 @@ Everything the Calm Calendar website needs, ready to hand to a designer or to Cl
 | `shots/<palette>/<name>-dark.webp`, `-light.webp` | 1600×1000 | The Calm style in `yellow`, `scarlet` and `violet`: `week`, `month`, `event`, `schedule`, `quick-add` |
 | `shots/<palette>/widget-dark.webp`, `-light.webp` | 600×1339, transparent corners | Desktop widget in Calm |
 | `shots/styles/<style>-dark.webp`, `-light.webp` | 1600×1000 | `classic`, `paper`, `obsidian`, `showcase`, `monochrome` |
-| `shots/strips/<style>-dark.webp`, `-light.webp` | 480×1266 | Two days of the week in the same five styles, for the previews of the home page |
+| `shots/strips/<style>-dark.webp`, `-light.webp` | 480×1266 | The left edge of the same five windows, for the previews of the home page |
 | `shots/week-og.jpg` | 1600×1000 | Open Graph image of the home page and the Styles page: the dark week as JPEG, which every messenger can show |
 | `icon.png` | 256×256 | The app icon |
 | `icon-512.png` | 512×512 | Open Graph image of the documents, large logo |
