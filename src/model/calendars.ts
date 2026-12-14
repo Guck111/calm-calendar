@@ -1,8 +1,8 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
-import { VISIBILITY_KEY, calendarVisible, listAllCalendars, type AllCalendars } from "../shared/api/calendar";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "../shared/api/calendar";
 import { composeCalendars } from "../shared/api/load";
 import type { AppError, Calendar } from "../shared/api/types";
-import { holidayCalendar } from "../shared/lib/holidays";
+import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { $feeds, $holidayRegion } from "./display";
@@ -56,8 +56,15 @@ export const $failedAccounts = createStore<string[]>([])
   .on(calendarsLoaded, (_, r) => r.failed)
   .reset(signOutFx.finally);
 
+const savedVisibility = (): Record<string, boolean> => {
+  const saved = readJson<Record<string, boolean>>(VISIBILITY_KEY, {});
+  const kept = withHolidayChoice(saved);
+  if (Object.keys(kept).length > Object.keys(saved).length) writeJson(VISIBILITY_KEY, kept);
+  return kept;
+};
+
 /** manual on/off toggles on top of Google settings */
-export const $visibility = createStore<Record<string, boolean>>(readJson(VISIBILITY_KEY, {}));
+export const $visibility = createStore<Record<string, boolean>>(savedVisibility());
 
 sample({
   clock: calendarToggled,
@@ -65,7 +72,7 @@ sample({
   fn: ({ visibility, calendars }, id) => {
     const calendar = calendars.find((c) => c.id === id);
     const current = calendar ? calendarVisible(calendar, visibility) : true;
-    return { ...visibility, [id]: !current };
+    return { ...visibility, [calendar ? visibilityId(calendar) : id]: !current };
   },
   target: $visibility,
 });

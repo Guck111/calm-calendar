@@ -22,6 +22,8 @@ export type Calendar = {
   timeZone?: string;
   /** holidays of the country chosen in app settings: they are not in the Google calendar list */
   holiday?: boolean;
+  /** what "shown or hidden" is remembered by when the id changes: a holiday calendar has another id in each language */
+  visibilityId?: string;
   /** subscription to an .ics calendar by link from settings: read-only, Google doesn't know about it */
   feed?: boolean;
   /** the account's own calendar: its primary one or one whose data it owns, not someone else's shared with it */
