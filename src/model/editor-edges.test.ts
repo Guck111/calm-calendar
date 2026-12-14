@@ -163,8 +163,9 @@ describe("series rule of the open occurrence", () => {
 });
 
 describe("draft from an event", () => {
-  it("an untitled event has an empty title, missing text fields are empty", () => {
-    expect(fromEvent(ev({ title: t.common.untitled }))).toMatchObject({ title: "", location: "", description: "" });
+  it("an untitled event has an empty title, missing text fields are empty; a title written as the placeholder is kept", () => {
+    expect(fromEvent(ev({ title: "" }))).toMatchObject({ title: "", location: "", description: "" });
+    expect(fromEvent(ev({ title: t.common.untitled })).title).toBe(t.common.untitled);
   });
 
   it("an all-day event ends on its last day in the form", () => {

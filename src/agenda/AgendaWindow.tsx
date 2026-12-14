@@ -9,6 +9,7 @@ import type { CalendarEvent } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { formatTime, formatWeekdayDayMonth, toDateKey } from "../shared/lib/date";
 import { isJoinable } from "../shared/lib/meeting";
+import { titleOf } from "../shared/lib/title";
 import { cx } from "../ui/Button";
 import { Video } from "../ui/icons";
 import g from "../ui/WindowGlass.module.css";
@@ -81,7 +82,7 @@ export const AgendaWindow = () => {
                       <li key={e.key} className={cx(s.row, isPast(e, now) && s.past, isNow(e, now) && s.now)} style={color(e)}>
                         <button className={s.event} onClick={() => open(toDateKey(day))}>
                           <span className={s.when}>{when(e, day)}</span>
-                          <span className={s.title}>{e.title}</span>
+                          <span className={s.title}>{titleOf(e)}</span>
                         </button>
                         {join && (
                           <button className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>

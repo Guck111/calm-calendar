@@ -4,9 +4,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setFormat, setLang } from "../shared/i18n";
+import { saveFormatSetting, saveLangSetting, setFormat, setLang } from "../shared/i18n";
 import { DateField } from "./DateField";
 import s from "./DateField.module.css";
+import { renderRedrawn } from "./redraw.test-utils";
 import { inFieldPopup } from "./useFieldPopup";
 
 /** A form that keeps what the field gives it, as the event form does */
@@ -28,7 +29,7 @@ const Form = ({ start, min, optional, onChange }: { start: string; min?: string;
 
 const show = (start = "2026-12-10", props: { min?: string; optional?: boolean } = {}) => {
   const changes = vi.fn();
-  render(<Form start={start} {...props} onChange={changes} />);
+  renderRedrawn(() => <Form start={start} {...props} onChange={changes} />);
   const field = screen.getByRole("textbox", { name: "Start date" }) as HTMLInputElement;
   return { field, changes };
 };
@@ -676,5 +677,48 @@ describe("the button and the calendar of the date field", () => {
     document.documentElement.dir = "rtl";
     const rtl = open(show().field);
     expect(rtl.getAttribute("dir")).toBe("rtl");
+  });
+});
+
+describe("another first day of the week chosen while the calendar is open", () => {
+  it("the day keeps the focus: the arrows go on, and Esc closes the calendar, not the form", () => {
+    const { field, changes } = show("2026-12-10");
+    const outside = vi.fn();
+    window.addEventListener("keydown", outside);
+    open(field);
+    act(() => saveFormatSetting({ weekStart: "monday" }));
+    expect((document.activeElement as HTMLElement).dataset.day).toBe("2026-12-10");
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowRight" });
+    expect(changes).toHaveBeenLastCalledWith("2026-12-11");
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    expect(outside).not.toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
+    window.removeEventListener("keydown", outside);
+    localStorage.clear();
+  });
+});
+
+describe("another language chosen while a date is typed", () => {
+  it("the typed day and month are not read the other way round: the form keeps its date, written anew", () => {
+    setLang("de", "de-DE");
+    const { changes, field } = show("2026-12-10");
+    type(field, "03.04.2026");
+    expect(changes).toHaveBeenLastCalledWith("2026-04-03");
+    saveLangSetting("en");
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(field.value).toBe("04/03/2026");
+  });
+
+  it("a text that is not a date gives way to the date of the form", () => {
+    setLang("de", "de-DE");
+    const { changes, field } = show("2026-12-10");
+    type(field, "31.11.2026");
+    expect(field.validationMessage).not.toBe("");
+    saveLangSetting("en");
+    expect(field.value).toBe("12/10/2026");
+    expect(field.validationMessage).toBe("");
+    expect(changes).not.toHaveBeenCalled();
+    localStorage.clear();
   });
 });

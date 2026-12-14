@@ -2,6 +2,7 @@ import { useUnit } from "effector-react";
 import { $movingTasks, openTaskRequested, taskOpened, taskToggled } from "../model/tasks";
 import type { Task } from "../shared/api/tasks";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { cx } from "./Button";
 import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskCheck } from "./TaskCheck";
@@ -21,7 +22,7 @@ export const TaskChip = ({ task, line }: Props) => {
   // until Google answers a move the task is not changed: the answer would undo the change
   const moving = movingTasks.includes(task.key);
   const startDrag = useTaskDrag();
-  const title = task.title || t.common.untitled;
+  const title = titleOf(task);
   return (
     <div className={cx(s.chip, line && s.line, task.completed && s.done)} data-task-key={task.key} data-done={task.completed}>
       <TaskCheck task={task} onToggle={() => toggle(task.key)} disabled={moving} />

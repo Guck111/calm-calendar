@@ -24,6 +24,7 @@ import { readJson, writeJson } from "../shared/lib/storage";
 import { isTemp, lastOpenSubtask, nesting } from "../shared/lib/tasks";
 import { $accounts, fetchStatusFx, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { actionFailed, actionStarted, refreshRequested } from "./events";
+import { languageChanged } from "./locale";
 import { soundPlayed } from "./ui-sound";
 
 /** read the lists and tasks again */
@@ -162,7 +163,7 @@ sample({
 /** why the tasks could not be read; a failed change goes to the error bar instead */
 export const $tasksError = createStore<string | null>(null)
   .on(tasksFailed, (_, e) => t.tasks.loadFailed(e.message))
-  .reset([tasksLoaded, signOutFx.finally]);
+  .reset([tasksLoaded, signOutFx.finally, languageChanged]);
 
 export const $tasksLoading = fetchTasksFx.pending;
 

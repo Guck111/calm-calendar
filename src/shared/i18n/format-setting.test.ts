@@ -3,6 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   followFormat,
+  localeVersion,
+  onLocaleChange,
   readTimeFormatSetting,
   readWeekStartSetting,
   saveFormatSetting,
@@ -28,9 +30,19 @@ const plain = (s: string) => s.replace(/\s/g, " ");
 const wednesday = new Date(2026, 10, 4);
 const at = (h: number, m: number) => new Date(2026, 0, 1, h, m);
 
-beforeEach(() => vi.stubGlobal("location", { ...window.location, reload }));
+/** the first day of the week and the clock at each change the app is told about */
+const heard: [number, boolean][] = [];
+let stopListening = () => {};
+
+beforeEach(() => {
+  vi.stubGlobal("location", { ...window.location, reload });
+  heard.length = 0;
+  stopListening = onLocaleChange(() => heard.push([weekStart(), uses12h()]));
+});
 
 afterEach(() => {
+  expect(reload).not.toHaveBeenCalled();
+  stopListening();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   reload.mockReset();
@@ -127,14 +139,16 @@ describe("the stored settings", () => {
     expect([readWeekStartSetting(), readTimeFormatSetting()]).toEqual(["saturday", "12h"]);
   });
 
-  it("a change is remembered, applied, told to the other windows, then the window reloads", () => {
+  it("a change is remembered, applied without a reload, told to the app and the other windows", () => {
     setLang("en", "en-US");
+    const before = localeVersion;
     saveFormatSetting({ timeFormat: "24h" });
     expect(readTimeFormatSetting()).toBe("24h");
     expect(readWeekStartSetting()).toBe("system");
     expect(formatTime(at(21, 5))).toBe("21:05");
     expect(mocks.broadcast).toHaveBeenCalledWith("format-changed");
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(heard).toEqual([[0, false]]);
+    expect(localeVersion).toBe(before + 1);
   });
 
   it("a change of one leaves the other as it was stored", () => {
@@ -170,28 +184,32 @@ describe("the stored settings", () => {
 describe("following another window", () => {
   const storageEvent = (key: string) => window.dispatchEvent(new StorageEvent("storage", { key }));
 
-  it("reloads once the stored settings differ from the ones this window started with", () => {
+  it("takes the stored settings once, when they differ from the current ones", () => {
     const off = followFormat();
     mocks.listeners.get("format-changed")?.();
     localStorage.setItem("calm.weekStart", JSON.stringify("system"));
     storageEvent("calm.weekStart");
-    expect(reload).not.toHaveBeenCalled();
+    expect(heard).toEqual([]);
 
-    localStorage.setItem("calm.timeFormat", JSON.stringify("24h"));
+    localStorage.setItem("calm.timeFormat", JSON.stringify("12h"));
     storageEvent("calm.view");
-    expect(reload).not.toHaveBeenCalled();
+    expect(heard).toEqual([]);
     storageEvent("calm.timeFormat");
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(heard).toEqual([[1, true]]);
     mocks.listeners.get("format-changed")?.();
-    expect(reload).toHaveBeenCalledTimes(2);
+    expect(heard).toEqual([[1, true]]);
+    expect(mocks.broadcast).not.toHaveBeenCalled();
     off();
   });
 
-  it("a first day of the week chosen in another window reloads this one", () => {
+  it.each([
+    ["the app's message", () => mocks.listeners.get("format-changed")?.()],
+    ["the change of the storage", () => storageEvent("calm.weekStart")],
+  ])("takes the first day of the week chosen in another window by %s alone", (_, tell) => {
     const off = followFormat();
-    localStorage.setItem("calm.weekStart", JSON.stringify("monday"));
-    storageEvent("calm.weekStart");
-    expect(reload).toHaveBeenCalledTimes(1);
+    localStorage.setItem("calm.weekStart", JSON.stringify("saturday"));
+    tell();
+    expect(heard).toEqual([[6, false]]);
     off();
   });
 
@@ -199,8 +217,8 @@ describe("following another window", () => {
     const off = followFormat();
     off();
     expect(mocks.listeners.size).toBe(0);
-    localStorage.setItem("calm.weekStart", JSON.stringify("monday"));
+    localStorage.setItem("calm.weekStart", JSON.stringify("saturday"));
     storageEvent("calm.weekStart");
-    expect(reload).not.toHaveBeenCalled();
+    expect(heard).toEqual([]);
   });
 });

@@ -32,7 +32,7 @@ type Options = {
 
 // Runs before the page's own scripts on every load. Time moves on from NOW, as in scripts/screenshots.mjs.
 // localStorage is seeded only on the first load of a test: a reload keeps what the test changed.
-const setup = ({ now, storage }: { now: typeof NOW; storage: Record<string, unknown> }) => {
+export const setup = ({ now, storage }: { now: typeof NOW; storage: Record<string, unknown> }) => {
   const Real = Date;
   const target = new Real(now.year, now.month, now.day, now.hour, now.minute).getTime();
   const offset = target - Real.now();

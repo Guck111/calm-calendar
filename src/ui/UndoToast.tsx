@@ -2,6 +2,7 @@ import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
 import { $undo, undoClicked, undoDismissed, undoPaused, undoResumed } from "../model/undo";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { Close } from "./icons";
 import { isTyping } from "./isTyping";
 import s from "./UndoToast.module.css";
@@ -58,7 +59,7 @@ export const UndoToast = () => {
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && leave("focus")}
         >
           <span className={s.text}>
-            {undo.kind === "moved" ? t.editor.undoMoved(undo.title) : t.editor.undoDeleted(undo.title)}
+            {undo.kind === "moved" ? t.editor.undoMoved(titleOf(undo)) : t.editor.undoDeleted(titleOf(undo))}
           </span>
           <button type="button" className={s.undo} onClick={() => undoIt()} title="Ctrl+Z">
             {t.editor.undo}

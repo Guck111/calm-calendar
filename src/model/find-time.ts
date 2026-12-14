@@ -18,6 +18,7 @@ import { readFreeOptions, type Slot } from "../shared/lib/free";
 import { wallClock } from "../shared/lib/tz";
 import { $accounts, hasFeature } from "./auth";
 import { $draft, $mode, draftChanged } from "./editor";
+import { languageChanged } from "./locale";
 import { $now } from "./view";
 
 /** the pause after the last change in the form before Google is asked */
@@ -119,6 +120,15 @@ export const $findTimeError = createStore<string | null>(null)
     (_, message) => message,
   )
   .reset([fetchBusyFx, cleared]);
+
+// asking again takes the error in the old language off
+sample({
+  clock: languageChanged,
+  source: { key: $queryKey, error: $findTimeError },
+  filter: ({ key, error }) => Boolean(key && error),
+  fn: ({ key }) => key,
+  target: waitFx,
+});
 
 export const $findTimeLoading = combine(waitFx.pending, fetchBusyFx.pending, (a, b) => a || b);
 

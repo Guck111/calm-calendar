@@ -4,7 +4,7 @@ import { expandIcs, parseIcs } from "./ics";
 const ics = (...parts: string[]) => ["BEGIN:VCALENDAR", "VERSION:2.0", ...parts, "END:VCALENDAR"].join("\r\n");
 const event = (...lines: string[]) => ["BEGIN:VEVENT", ...lines, "END:VEVENT"].join("\r\n");
 const read = (text: string, from: string, to: string) =>
-  expandIcs(parseIcs(text), { start: new Date(from), end: new Date(to) }, "feed", "ics", "(untitled)");
+  expandIcs(parseIcs(text), { start: new Date(from), end: new Date(to) }, "feed", "ics");
 const intervals = (text: string, from: string, to: string) =>
   read(text, from, to).map((e) => [e.start.toISOString(), e.end.toISOString()]);
 const starts = (text: string, from: string, to: string) =>

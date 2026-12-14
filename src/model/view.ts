@@ -1,6 +1,7 @@
 import { combine, createEvent, createStore, sample } from "effector";
 import { fromDateKey, localTimeZone, shiftCursor, startOfDay, toDateKey, viewRange, type ViewMode } from "../shared/lib/date";
 import { readJson, writeJson } from "../shared/lib/storage";
+import { $weekStart } from "./locale";
 
 const VIEW_KEY = "calm.view";
 const isView = (v: unknown): v is ViewMode => v === "month" || v === "week" || v === "day" || v === "agenda";
@@ -45,7 +46,7 @@ sample({
 
 $view.watch((v) => writeJson(VIEW_KEY, v));
 
-export const $range = combine($view, $cursor, viewRange);
+export const $range = combine($view, $cursor, $weekStart, (view, cursor) => viewRange(view, cursor));
 
 /** current time to the minute: for the "now" line and highlighting today */
 export const $now = createStore(new Date()).on(minuteTicked, (_, d) => d);

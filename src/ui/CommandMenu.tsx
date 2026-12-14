@@ -3,6 +3,7 @@
 import { useUnit } from "effector-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { $writableCalendars } from "../model/calendars";
 import { $opened, createClicked, draftOpened, eventMoved, eventPatched } from "../model/editor";
 import { $events } from "../model/events";
@@ -139,7 +140,7 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
           }}
           onKeyDown={onKeyDown}
         />
-        {subject && <p className={s.subject}>{subject.title}</p>}
+        {subject && <p className={s.subject}>{titleOf(subject)}</p>}
         <ul className={s.list} id={LIST_ID} role="listbox" aria-label={t.commands.title}>
           {commands.map((c, i) => (
             <li

@@ -11,7 +11,7 @@ const fixedOffset = (offset: string) =>
   observance("STANDARD", "DTSTART:19700101T000000", `TZOFFSETFROM:${offset}`, `TZOFFSETTO:${offset}`);
 
 const read = (text: string, from: string, to: string) =>
-  expandIcs(parseIcs(text), { start: new Date(from), end: new Date(to) }, "cal", "ics", "(untitled)");
+  expandIcs(parseIcs(text), { start: new Date(from), end: new Date(to) }, "cal", "ics");
 const starts = (text: string, from: string, to: string) => read(text, from, to).map((e) => e.start.toISOString());
 const intervals = (text: string, from: string, to: string) =>
   read(text, from, to).map((e) => `${e.start.toISOString()} ${e.end.toISOString()}`);

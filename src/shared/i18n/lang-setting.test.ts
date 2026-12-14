@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The language setting: stored choice, the system languages, telling Rust and the other window
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { followLang, lang, locale, readLangSetting, saveLangSetting, setLang, syncLangToRust, systemLang, uses12h } from "./index";
+import { followLang, lang, locale, localeVersion, onLocaleChange, readLangSetting, saveLangSetting, setLang, syncLangToRust, systemLang, uses12h } from "./index";
 
 const mocks = vi.hoisted(() => ({
   tauri: false,
@@ -32,15 +32,20 @@ const systemLanguages = (languages: string[], language = languages[0] ?? "") => 
 
 const store = (value: unknown) => localStorage.setItem(KEY, JSON.stringify(value));
 
-/** waits for the language change to tell Rust and reload */
-const settled = () => vi.waitFor(() => expect(reload).toHaveBeenCalled());
+/** the language at each change the app is told about */
+const heard: string[] = [];
+let stopListening = () => {};
 
 beforeEach(() => {
   vi.stubGlobal("location", { ...window.location, reload });
   mocks.tauri = false;
+  heard.length = 0;
+  stopListening = onLocaleChange(() => heard.push(lang));
 });
 
 afterEach(() => {
+  expect(reload).not.toHaveBeenCalled();
+  stopListening();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   reload.mockReset();
@@ -149,22 +154,35 @@ describe("telling Rust the language", () => {
 });
 
 describe("changing the language", () => {
-  it("remembers it, applies it, tells Rust and the other window, then reloads", async () => {
+  it("remembers it, applies it without a reload, tells the app, Rust and the other windows", async () => {
     mocks.tauri = true;
+    const before = localeVersion;
     saveLangSetting("es");
     expect(JSON.parse(localStorage.getItem(KEY)!)).toBe("es");
-    expect(lang).toBe("es");
-    await settled();
-    expect(mocks.invoke).toHaveBeenCalledWith("set_language", { language: "es" });
+    expect(heard).toEqual(["es"]);
+    expect(localeVersion).toBe(before + 1);
+    await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("set_language", { language: "es" }));
     expect(mocks.broadcast).toHaveBeenCalledWith("lang-changed", "es");
   });
 
-  it("to the system one takes the system language", async () => {
+  it("to the same one by another name changes nothing on screen", () => {
+    systemLanguages(["ru-RU"]);
+    saveLangSetting("system");
+    expect(readLangSetting()).toBe("system");
+    expect(heard).toEqual([]);
+  });
+
+  it("is no longer heard by a listener that left", () => {
+    stopListening();
+    saveLangSetting("es");
+    expect(heard).toEqual([]);
+  });
+
+  it("to the system one takes the system language", () => {
     systemLanguages(["de-AT"]);
     saveLangSetting("system");
     expect(JSON.parse(localStorage.getItem(KEY)!)).toBe("system");
-    expect(lang).toBe("de");
-    await settled();
+    expect(heard).toEqual(["de"]);
     expect(mocks.broadcast).toHaveBeenCalledWith("lang-changed", "system");
   });
 });
@@ -172,20 +190,27 @@ describe("changing the language", () => {
 describe("following the language of another window", () => {
   const storageEvent = (key: string) => window.dispatchEvent(new StorageEvent("storage", { key }));
 
-  it("reloads when the stored language differs from the current one", () => {
+  it("takes the stored language once, when it differs from the current one; Rust already knows it", () => {
+    mocks.tauri = true;
     const off = followLang();
     store("ru");
     storageEvent(KEY);
     mocks.listeners.get("lang-changed")?.();
-    expect(reload).not.toHaveBeenCalled();
+    expect(heard).toEqual([]);
 
     store("ja");
     storageEvent("calm.view");
-    expect(reload).not.toHaveBeenCalled();
+    expect(heard).toEqual([]);
     storageEvent(KEY);
-    expect(reload).toHaveBeenCalledTimes(1);
     mocks.listeners.get("lang-changed")?.();
-    expect(reload).toHaveBeenCalledTimes(2);
+    expect(heard).toEqual(["ja"]);
+
+    store("de");
+    mocks.listeners.get("lang-changed")?.();
+    storageEvent(KEY);
+    expect(heard).toEqual(["ja", "de"]);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(mocks.broadcast).not.toHaveBeenCalled();
     off();
   });
 
@@ -196,6 +221,6 @@ describe("following the language of another window", () => {
     expect(mocks.listeners.size).toBe(0);
     store("ja");
     storageEvent(KEY);
-    expect(reload).not.toHaveBeenCalled();
+    expect(heard).toEqual([]);
   });
 });

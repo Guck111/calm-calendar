@@ -1,6 +1,6 @@
 // UI language. The choice is stored in localStorage (shared by the main window and widget)
 // and passed to Rust for the tray menu and the sign-in page in the browser.
-// The language is chosen once on page load: after the setting changes, windows reload.
+// A changed setting is applied at once, without a reload: a request on its way would be cut off and sent again.
 // New language: dictionary in ./xx.ts, a line in LANGUAGES below, phrase parsing in lib/quick-xx.ts.
 import { broadcast, inTauri, subscribe } from "../api/bus";
 import { readJson, writeJson } from "../lib/storage";
@@ -107,6 +107,23 @@ export const setLang = (l: Lang, regionLocale?: string): void => {
   }
 };
 
+/** Grows with every change of the language, the first day of the week or the time format: what is measured or kept
+ *  from something drawn with them depends on it */
+export let localeVersion = 0;
+
+const localeListeners = new Set<() => void>();
+
+/** The language or a format changed: the windows draw themselves again, the stores computed from it follow */
+export const onLocaleChange = (listener: () => void): (() => void) => {
+  localeListeners.add(listener);
+  return () => localeListeners.delete(listener);
+};
+
+const localeChanged = (): void => {
+  localeVersion += 1;
+  localeListeners.forEach((listener) => listener());
+};
+
 // tests are written against Russian strings; in the app — by setting or system language
 setLang(import.meta.env.MODE === "test" ? "ru" : resolve(readLangSetting()));
 
@@ -117,22 +134,27 @@ export const syncLangToRust = async (): Promise<void> => {
   await invoke("set_language", { language: lang }).catch(() => {});
 };
 
-/** Language change: remember it, tell the other window and reload */
-export const saveLangSetting = (setting: LangSetting): void => {
-  writeJson(KEY, setting);
-  setLang(resolve(setting));
-  void syncLangToRust().finally(() => {
-    broadcast("lang-changed", setting);
-    window.location.reload();
-  });
+const applyLangSetting = (setting: LangSetting): void => {
+  const next = resolve(setting);
+  if (next === lang) return;
+  setLang(next);
+  localeChanged();
 };
 
-/** The language was changed in another window — reload with the new one */
+/** Language change: remember it, apply it, tell Rust and the other windows */
+export const saveLangSetting = (setting: LangSetting): void => {
+  writeJson(KEY, setting);
+  applyLangSetting(setting);
+  void syncLangToRust();
+  broadcast("lang-changed", setting);
+};
+
+/** The language was changed in another window: take it here too */
 export const followLang = (): (() => void) => {
-  const reloadIfChanged = () => resolve(readLangSetting()) !== lang && window.location.reload();
-  const onStorage = (e: StorageEvent) => e.key === KEY && reloadIfChanged();
+  const follow = () => applyLangSetting(readLangSetting());
+  const onStorage = (e: StorageEvent) => e.key === KEY && follow();
   window.addEventListener("storage", onStorage);
-  const off = subscribe("lang-changed", reloadIfChanged);
+  const off = subscribe("lang-changed", follow);
   return () => {
     window.removeEventListener("storage", onStorage);
     off();
@@ -140,7 +162,7 @@ export const followLang = (): (() => void) => {
 };
 
 // First day of the week and 12 or 24 hours: the region's own by default, or chosen in the settings.
-// Like the language, they are read once on page load: after a change, windows reload.
+// Like the language, a change is applied without a reload.
 
 const WEEK_START_KEY = "calm.weekStart";
 const TIME_FORMAT_KEY = "calm.timeFormat";
@@ -164,8 +186,10 @@ export const readTimeFormatSetting = (): TimeFormatSetting => readOneOf(TIME_FOR
 let weekStartSetting: WeekStartSetting = "system";
 let timeFormatSetting: TimeFormatSetting = "system";
 
+type FormatSettings = { weekStart?: WeekStartSetting; timeFormat?: TimeFormatSetting };
+
 /** Applies the format settings without storing them; the ones not given stay as they are */
-export const setFormat = (s: { weekStart?: WeekStartSetting; timeFormat?: TimeFormatSetting }): void => {
+export const setFormat = (s: FormatSettings): void => {
   weekStartSetting = s.weekStart ?? weekStartSetting;
   timeFormatSetting = s.timeFormat ?? timeFormatSetting;
 };
@@ -173,23 +197,26 @@ export const setFormat = (s: { weekStart?: WeekStartSetting; timeFormat?: TimeFo
 // tests check the region's formats unless a test chooses otherwise
 if (import.meta.env.MODE !== "test") setFormat({ weekStart: readWeekStartSetting(), timeFormat: readTimeFormatSetting() });
 
-/** A format setting changed: remember it, apply it, tell the other windows and reload */
-export const saveFormatSetting = (s: { weekStart?: WeekStartSetting; timeFormat?: TimeFormatSetting }): void => {
-  if (s.weekStart) writeJson(WEEK_START_KEY, s.weekStart);
-  if (s.timeFormat) writeJson(TIME_FORMAT_KEY, s.timeFormat);
+const applyFormatSettings = (s: FormatSettings): void => {
+  const before = weekStartSetting + timeFormatSetting;
   setFormat(s);
-  broadcast("format-changed");
-  window.location.reload();
+  if (weekStartSetting + timeFormatSetting !== before) localeChanged();
 };
 
-/** A format setting was changed in another window — reload with the new one */
+/** A format setting changed: remember it, apply it and tell the other windows */
+export const saveFormatSetting = (s: FormatSettings): void => {
+  if (s.weekStart) writeJson(WEEK_START_KEY, s.weekStart);
+  if (s.timeFormat) writeJson(TIME_FORMAT_KEY, s.timeFormat);
+  applyFormatSettings(s);
+  broadcast("format-changed");
+};
+
+/** A format setting was changed in another window: take it here too */
 export const followFormat = (): (() => void) => {
-  const reloadIfChanged = () =>
-    (readWeekStartSetting() !== weekStartSetting || readTimeFormatSetting() !== timeFormatSetting) &&
-    window.location.reload();
-  const onStorage = (e: StorageEvent) => (e.key === WEEK_START_KEY || e.key === TIME_FORMAT_KEY) && reloadIfChanged();
+  const follow = () => applyFormatSettings({ weekStart: readWeekStartSetting(), timeFormat: readTimeFormatSetting() });
+  const onStorage = (e: StorageEvent) => (e.key === WEEK_START_KEY || e.key === TIME_FORMAT_KEY) && follow();
   window.addEventListener("storage", onStorage);
-  const off = subscribe("format-changed", reloadIfChanged);
+  const off = subscribe("format-changed", follow);
   return () => {
     window.removeEventListener("storage", onStorage);
     off();

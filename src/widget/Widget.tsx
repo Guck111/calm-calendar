@@ -23,6 +23,7 @@ import { cx } from "../ui/Button";
 import { ChevronLeft, ChevronRight, Grow, Shrink, Tasks, Video } from "../ui/icons";
 import { openExternal } from "../shared/api/open";
 import { isJoinable } from "../shared/lib/meeting";
+import { titleOf } from "../shared/lib/title";
 import { QuickAdd } from "../ui/QuickAdd";
 import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
@@ -154,7 +155,7 @@ const NextEvent = ({ events, now }: { events: CalendarEvent[]; now: Date }) => {
   return (
     <div className={s.countdown}>
       <span className={s.countdownLine}>
-        <b>{soon.title}</b> <span className={s.countdownText}>{soon.text}</span>
+        <b>{titleOf(soon)}</b> <span className={s.countdownText}>{soon.text}</span>
       </span>
       {join && (
         <button className={s.join} onClick={() => void openExternal(join.url)} title={t.meeting.joinTitle(join.provider)}>
@@ -300,7 +301,7 @@ export const Widget = () => {
                       onClick={() => openMain(toDateKey(shownDay(e, today)))}
                     >
                       <span className={s.when}>{whenLabel(e, today)}</span>
-                      <span className={s.title}>{e.title}</span>
+                      <span className={s.title}>{titleOf(e)}</span>
                     </button>
                     {join && (
                       <button

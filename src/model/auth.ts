@@ -2,6 +2,7 @@ import { combine, createEffect, createEvent, createStore, sample } from "effecto
 import * as bridge from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import type { Account, AppError, AuthStatus, Feature } from "../shared/api/types";
+import { languageChanged } from "./locale";
 
 export const appStarted = createEvent();
 /** some Google request reported that the sign-in is no longer valid */
@@ -38,6 +39,7 @@ export const $status = createStore<AuthStatus | null>(null).on(fetchStatusFx.don
 export const $statusError = createStore<string | null>(null)
   .on(fetchStatusFx.failData, (_, e) => bridge.toAppError(e).message)
   .reset([fetchStatusFx, fetchStatusFx.done]);
+sample({ clock: languageChanged, source: $statusError, filter: Boolean, fn: () => undefined, target: fetchStatusFx });
 /** "Retry" on the splash */
 export const statusRetryClicked = createEvent();
 
@@ -76,7 +78,7 @@ export const $authError = createStore<string | null>(null)
   // cancelling sign-in is the person's decision, not an error
   .on(signInFx.failData, (prev, e) => (e.kind === "cancelled" ? prev : e.message))
   .on(saveClientFx.failData, (_, e) => e.message)
-  .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed]);
+  .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed, languageChanged]);
 /** the account of the sign-in whose error is shown; null when it named none or the error is the client's */
 const $authErrorAccount = createStore<string | null>(null)
   .on(signInFx.fail, (_, { params }) => params || null)

@@ -2,6 +2,8 @@
 // Where the list or calendar of a field stands and what closes it
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { saveLangSetting, setLang } from "../shared/i18n";
+import { renderRedrawn } from "./redraw.test-utils";
 import { useFieldPopup } from "./useFieldPopup";
 
 const GAP = 4;
@@ -119,6 +121,16 @@ describe("the place of a field's popup", () => {
     anchor.getBoundingClientRect = () => rect(300, 400, 100, 30);
     act(() => void settle(other));
     expect(place()).toEqual(px(134, 200));
+  });
+
+  it("follows the field moved by the words of another language", () => {
+    const { anchor } = fieldAt(100, 200);
+    renderRedrawn(() => <Popup anchor={anchor} onClose={() => {}} />);
+    anchor.getBoundingClientRect = () => rect(140, 200, 100, 30);
+    saveLangSetting("de");
+    expect(place()).toEqual(px(174, 200));
+    localStorage.clear();
+    setLang("ru");
   });
 
   it("follows when it is given another field", () => {

@@ -1,5 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { $calendarById } from "../model/calendars";
 import { eventOpened } from "../model/editor";
@@ -104,7 +105,7 @@ export const Search = () => {
                   {formatShortDate(e.start)}
                   {!e.allDay && `, ${formatTime(e.start)}`}
                 </span>
-                <span className={s.title}>{e.title}</span>
+                <span className={s.title}>{titleOf(e)}</span>
               </button>
             ))
           )}

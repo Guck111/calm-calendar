@@ -9,7 +9,8 @@ import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
 import { $signedIn, sessionLost, signOutFx } from "./auth";
-import { $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
+import { $calendarById, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
+import { $lang, languageChanged } from "./locale";
 import { $range } from "./view";
 
 /** reload calendars and events ("refresh" button, returning to the window) */
@@ -97,6 +98,9 @@ export const $events = createStore<CalendarEvent[]>([])
   .on(eventsRestored, (list, { events }) => [...list, ...events])
   .reset(signOutFx.finally);
 
+// the holidays of another language are another calendar: the old ones go before the new ones are loaded
+$events.on(sample({ clock: languageChanged, source: $calendarById }), (list, byId) => list.filter((e) => byId.has(e.calendarId)));
+
 /** overlaps of events from different accounts: event key → what it overlaps */
 export const $conflicts = $events.map((list): Conflicts => findConflicts(list));
 
@@ -106,9 +110,9 @@ const $eventsError = createStore<string | null>(null)
   .on(eventsLoaded, (_, r) => (r.failed.length ? t.errors.calendarsFailed(r.failed.join(", ")) : null))
   .on(eventsFailed, (_, e) => e.message)
   .on(calendarsFailed, (_, e) => e.message)
-  .reset(signOutFx.finally);
+  .reset([signOutFx.finally, languageChanged]);
 
-export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally]);
+export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally, languageChanged]);
 /** A failed action stays through the reloads and refreshes after it, until the next action starts, the bar is
  *  closed or the user moves to another period. Every failure of one action is kept, each once */
 const $actionErrors = createStore<string[]>([])
@@ -118,7 +122,7 @@ const $actionErrors = createStore<string[]>([])
 export const $actionError = $actionErrors.map((errors) => (errors.length ? errors.join(" · ") : null));
 
 /** load error; if there is none but one of the accounts didn't respond, say which */
-export const $loadError = combine($eventsError, $failedAccounts, (error, accounts) =>
+export const $loadError = combine($eventsError, $failedAccounts, $lang, (error, accounts) =>
   error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
 );
 
@@ -132,6 +136,8 @@ sample({
 
 // the new calendar list itself triggers event loading via $visibleCalendars
 sample({ clock: refreshRequested, target: calendarsRequested });
+// the names of the holidays and the order of the calendars are in the app language
+sample({ clock: languageChanged, target: refreshRequested });
 // "Refresh" re-downloads .ics subscriptions too, without waiting for the cached copy to expire
 refreshRequested.watch(forgetFeeds);
 

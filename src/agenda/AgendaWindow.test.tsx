@@ -115,6 +115,11 @@ describe("tray agenda", () => {
     expect(screen.getAllByText("Nothing planned")).toHaveLength(2);
   });
 
+  it("an event without a title is named by the placeholder", async () => {
+    await show({ upcoming: [event({ title: "", start: at(11, 13), end: at(11, 14) })] });
+    expect(screen.getByText("(no title)")).toBeTruthy();
+  });
+
   it("while loading the days say so", async () => {
     await show({ pending: true });
     expect(screen.getAllByText("Loading…")).toHaveLength(2);

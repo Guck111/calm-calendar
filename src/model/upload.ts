@@ -23,6 +23,7 @@ import {
   slotClicked,
 } from "./editor";
 import { actionFailed } from "./events";
+import { languageChanged } from "./locale";
 
 export const uploadClicked = createEvent();
 /** the cross next to a file in the form */
@@ -53,7 +54,7 @@ const sessionChanged = $editorSession.updates;
 
 export const $uploadError = createStore<string | null>(null)
   .on(uploadFx.failData, (_, e) => e.message)
-  .reset([uploadFx, sessionChanged]);
+  .reset([uploadFx, sessionChanged, languageChanged]);
 
 const asDriveFile = (a: Attachment): DriveFile[] =>
   a.uploadedBy && a.fileId ? [{ account: a.uploadedBy, fileId: a.fileId }] : [];

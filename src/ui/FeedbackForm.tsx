@@ -15,6 +15,7 @@ import {
 } from "../shared/lib/feedback";
 import { APP_VERSION } from "../shared/lib/version";
 import { Button, cx } from "./Button";
+import { useStateFor } from "./useStateFor";
 import s from "./Settings.module.css";
 
 const buildName = (store: boolean) => (store ? "Microsoft Store" : inTauri ? "installer" : "browser");
@@ -23,7 +24,7 @@ export const FeedbackForm = () => {
   const [kind, setKind] = useState<FeedbackKind>("idea");
   const [message, setMessage] = useState("");
   const [store, setStore] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useStateFor<string>(() => lang);
 
   useEffect(() => {
     void isStoreBuild().then(setStore, () => {});

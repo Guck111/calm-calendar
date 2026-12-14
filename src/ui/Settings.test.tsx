@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $feeds, $holidayRegion, $weekNumbers } from "../model/display";
 import { $uiSound, uiSoundToggled } from "../model/ui-sound";
 import { $secondZoneSetting } from "../model/zones";
-import { readLangSetting, readTimeFormatSetting, readWeekStartSetting, setFormat, setLang } from "../shared/i18n";
+import { readLangSetting, readTimeFormatSetting, readWeekStartSetting, setFormat, setLang, t } from "../shared/i18n";
 import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
+import { renderRedrawn } from "./redraw.test-utils";
 import { SettingsDialog } from "./Settings";
 
 const mocks = vi.hoisted(() => ({
@@ -113,11 +114,11 @@ const show = async (props: { onHeadDrag?: () => void } = {}, values: [unknown, u
   const scope: Scope = fork({
     values: [[$feeds, []], [$weekNumbers, false], [$holidayRegion, null], [$secondZoneSetting, { enabled: false, zone: "UTC" }], ...values] as never,
   });
-  render(
+  renderRedrawn(() => (
     <Provider value={scope}>
       <SettingsDialog onClose={onClose} onReschedule={onReschedule} {...props} />
-    </Provider>,
-  );
+    </Provider>
+  ));
   // the settings read from Rust have arrived
   await act(async () => {});
   return { scope, onClose, onReschedule };
@@ -348,8 +349,6 @@ describe("Calendar", () => {
   });
 
   it("the language list starts with System and is remembered", async () => {
-    mocks.tauri = false;
-    vi.spyOn(console, "error").mockImplementation(() => {});
     await show();
     open("Calendar");
     const language = select("Language");
@@ -360,19 +359,49 @@ describe("Calendar", () => {
     expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "language" }]]);
   });
 
-  it("after the reload for a new language the same section is open, the next opening starts on Appearance", async () => {
-    mocks.tauri = false;
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("a new language is taken in place: the section stays open with what is typed in it, the countries are named and ordered anew", async () => {
     await show();
     open("Calendar");
+    const link = screen.getByRole("textbox", { name: "Calendar link (.ics)" }) as HTMLInputElement;
+    fireEvent.change(link, { target: { value: "https://example.com/half" } });
+    const countries = () => [...select(t.settings.holidays).options].slice(1).map((o) => o.text);
+    expect(countries()).toContain("Austria");
     fireEvent.change(select("Language"), { target: { value: "de" } });
-    cleanup();
-    setLang("en");
+    expect(tab(t.settings.groupCalendar).getAttribute("aria-selected")).toBe("true");
+    expect(t.settings.groupCalendar).toBe("Kalender");
+    expect(select(t.settings.language).value).toBe("de");
+    expect(link.value).toBe("https://example.com/half");
+    expect(countries()).toContain("Österreich");
+    expect(countries()).toEqual([...countries()].sort((a, b) => a.localeCompare(b, "de")));
+  });
+
+  it("the language already used, chosen by its name, stays chosen", async () => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
     await show();
-    expect(tab("Calendar").getAttribute("aria-selected")).toBe("true");
-    cleanup();
+    open("Calendar");
+    fireEvent.change(select("Language"), { target: { value: "en" } });
+    expect(select("Language").value).toBe("en");
+    expect(readLangSetting()).toBe("en");
+  });
+
+  it("errors written in the old language go with it", async () => {
+    mocks.setQuickHotkey.mockImplementation(failing);
+    mocks.setNotifications.mockImplementation(failing);
+    mocks.downloadFeed.mockImplementation(failing);
     await show();
-    expect(tab("Appearance").getAttribute("aria-selected")).toBe("true");
+    open("Quick access");
+    fireEvent.change(select("Quick add from anywhere"), { target: { value: "off" } });
+    await error(t.settings.hotkeyBusy);
+    open("Calendar");
+    fireEvent.change(screen.getByRole("textbox", { name: "Calendar link (.ics)" }), { target: { value: "https://example.com/a.ics" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    const old = [t.settings.hotkeyBusy, t.settings.feedFailed, t.errors.notificationsFailed];
+    await error(t.settings.feedFailed);
+    open("Reminders");
+    fireEvent.click(toggle(t.settings.notifications));
+    await error(t.errors.notificationsFailed);
+    fireEvent.change(screen.getByLabelText("Language"), { target: { value: "de" } });
+    for (const text of old) expect(screen.queryByText(text)).toBeNull();
   });
 });
 
@@ -389,21 +418,14 @@ describe("first day of the week and time format", () => {
     expect(texts(select("Time format"))).toEqual(["Automatic (1:00 PM)", "12-hour (1:00 PM)", "24-hour (13:00)"]);
   });
 
-  it("a choice is remembered, told to the other windows and reloads into the same section", async () => {
-    const reload = vi.fn();
-    vi.stubGlobal("location", { ...window.location, reload });
+  it("a choice is remembered, told to the other windows and shown at once in the same section", async () => {
     await show();
     open("Calendar");
     fireEvent.change(select("First day of the week"), { target: { value: "monday" } });
     expect(readWeekStartSetting()).toBe("monday");
     expect(mocks.broadcast).toHaveBeenCalledWith("format-changed");
-    expect(reload).toHaveBeenCalledTimes(1);
     fireEvent.change(select("Time format"), { target: { value: "24h" } });
     expect(readTimeFormatSetting()).toBe("24h");
-    expect(reload).toHaveBeenCalledTimes(2);
-
-    cleanup();
-    await show();
     expect(tab("Calendar").getAttribute("aria-selected")).toBe("true");
     expect(select("First day of the week").value).toBe("monday");
     expect(select("Time format").value).toBe("24h");

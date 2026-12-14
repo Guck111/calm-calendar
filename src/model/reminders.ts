@@ -9,9 +9,11 @@ import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { eventColor } from "../shared/lib/colors";
 import { daysBetween, formatTime, toDateKey } from "../shared/lib/date";
 import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
+import { titleOf } from "../shared/lib/title";
 import { $signedIn, signOutFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
 import { reloadRequested } from "./events";
+import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
 
@@ -93,7 +95,7 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
   const detail = `${when}${e.location ? ` · ${e.location}` : ""}`;
   return {
     key,
-    title: e.title,
+    title: titleOf(e),
     body: `${lead} · ${detail}`,
     privateTitle: t.reminders.privateTitle,
     privateBody: `${lead} · ${when}`,
@@ -187,6 +189,15 @@ $reminderEvents.on(loaded, (_, r) => r.known);
 
 sample({
   clock: loaded,
+  fn: ({ calendars, known }) => ({ calendars, events: Object.values(known).flat() }),
+  target: sendRemindersFx,
+});
+
+// Rust keeps the texts ready to show
+sample({
+  clock: localeChanged,
+  source: { calendars: $visibleCalendars, known: $reminderEvents },
+  filter: ({ known }) => Object.keys(known).length > 0,
   fn: ({ calendars, known }) => ({ calendars, events: Object.values(known).flat() }),
   target: sendRemindersFx,
 });

@@ -49,7 +49,7 @@ test.describe("Sunday first and 12 hours", () => {
   });
 });
 
-test("a choice in the settings reloads the calendar with it", async ({ page, t }) => {
+test("a choice in the settings changes the calendar at once", async ({ page, t }) => {
   await openApp(page);
   await expect(page.getByText("09:00", { exact: true }).first()).toBeVisible();
   const settings = await openSettings(page, t, "groupCalendar");
@@ -295,30 +295,26 @@ test.describe("a low window", () => {
   });
 });
 
-test("a format chosen in this window or in another one reloads the window at once, also with an open form", async ({ page, t, context }) => {
+test("a format chosen in this window or in another one is shown at once, what is typed stays", async ({ page, t, context }) => {
   const loads: string[] = [];
   await openApp(page);
   page.on("load", () => loads.push(page.url()));
-  const panel = page.locator("aside");
-  await panel.getByRole("tab", { name: t.tasks.title }).click();
-  await panel.getByRole("button", { name: "Book flights to Lisbon" }).click();
-  const due = panel.getByRole("textbox", { name: t.tasks.due, exact: true });
-  await due.fill("31/11/2026");
   const settings = await openSettings(page, t, "groupCalendar");
-  await expect(due).toHaveValue("31/11/2026");
   await settings.getByLabel(t.settings.timeFormat).selectOption("12h");
-  await expect.poll(() => loads.length).toBe(1);
-  await expect(due).toHaveCount(0);
   await expect(page.getByText("9 am", { exact: true }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  await panel.getByRole("button", { name: t.sidebar.create }).click();
-  await dialog(page).getByPlaceholder(t.editor.titlePlaceholder).fill("Not saved yet");
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = dialog(page);
+  await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Not saved yet");
+  await expect(form.getByLabel(t.editor.startTime)).toHaveValue(/am$/);
   const other = await context.newPage();
   await other.goto("/?window=agenda");
   await other.evaluate(() => localStorage.setItem("calm.timeFormat", JSON.stringify("24h")));
-  await expect.poll(() => loads.length).toBe(2);
   await expect(page.getByText("09:00", { exact: true }).first()).toBeVisible();
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(form.getByLabel(t.editor.startTime)).toHaveValue(/^\d\d:\d\d$/);
+  await expect(form.getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Not saved yet");
+  expect(loads).toEqual([]);
 });
 
 for (const lang of ["es", "ja", "zh", "bn", "en"] as const) {

@@ -13,7 +13,7 @@ import { initGlass } from "./shared/lib/glass";
 import { applyTheme, followTheme, readTheme } from "./shared/lib/theme";
 import { applyAppearance, followAppearance, startingAppearance, syncTrayIcon } from "./shared/lib/appearance";
 import { readFirstRun } from "./shared/api/install";
-import { followFormat, followLang, syncLangToRust } from "./shared/i18n";
+import { followFormat, followLang, onLocaleChange, syncLangToRust } from "./shared/i18n";
 import { catchUnhandled } from "./shared/lib/log";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
@@ -49,9 +49,9 @@ const appearance = await startingAppearance(readFirstRun);
 applyAppearance(appearance);
 followAppearance();
 initGlass();
-// language changed in another window — reload; the main window tells Rust the language (tray menu)
+// the language, the first day of the week or the time format changed in another window: taken here too;
+// the main window tells Rust the language (tray menu)
 followLang();
-// the first day of the week or the time format changed in another window — reload
 followFormat();
 if (!isSmall) void syncLangToRust();
 // the main window tells Rust the tray icon's palette: the setting lives in this page's storage
@@ -65,10 +65,15 @@ const Crash = () => {
 };
 const Root = import.meta.env.DEV && new URLSearchParams(window.location.search).has("crash") ? Crash : Window;
 
-createRoot(document.getElementById("root") as HTMLElement).render(
-  <StrictMode>
-    <ErrorBoundary compact={isSmall}>
-      <Root />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById("root") as HTMLElement);
+const draw = () =>
+  root.render(
+    <StrictMode>
+      <ErrorBoundary compact={isSmall}>
+        <Root />
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+draw();
+// in place, without a new key: what is typed and the components' requests on their way to Google stay
+onLocaleChange(draw);

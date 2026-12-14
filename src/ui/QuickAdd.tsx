@@ -1,9 +1,10 @@
 import { forwardRef, useImperativeHandle, useRef, useState, type KeyboardEvent } from "react";
-import { t } from "../shared/i18n";
+import { lang, t } from "../shared/i18n";
 import type { EventDraft } from "../shared/api/types";
 import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "../shared/lib/quick";
 import { cx } from "./Button";
 import { Sparkle } from "./icons";
+import { useStateFor } from "./useStateFor";
 import s from "./QuickAdd.module.css";
 
 type Props = {
@@ -23,7 +24,7 @@ const FOCUS_KEY = "N";
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useStateFor<string>(() => lang);
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 

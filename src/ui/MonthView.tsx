@@ -1,5 +1,6 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import type { MouseEvent } from "react";
 import { $calendarById } from "../model/calendars";
 import { $opened, eventOpened, slotClicked } from "../model/editor";
@@ -73,7 +74,7 @@ export const MonthView = () => {
       )}
       style={eventStyle(calendars.get(event.calendarId), event)}
       onClick={() => openEvent(event)}
-      title={event.title}
+      title={titleOf(event)}
       // a piece of a bar without its title still names the event
       aria-label={bar && !bar.first ? spokenTitle(event) : undefined}
       data-event-key={event.key}

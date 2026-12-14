@@ -64,6 +64,7 @@ export type CalendarEvent = {
   ownCopyOnScreen?: true;
   /** marked "free" in Google: such an event overlaps nothing */
   free?: boolean;
+  /** empty for an event without a title: shown with titleOf */
   title: string;
   start: Date;
   /** exclusive: for an all-day event it's midnight of the next day */

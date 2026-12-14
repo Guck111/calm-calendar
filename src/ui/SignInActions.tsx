@@ -20,7 +20,7 @@ export const SignInActions = ({
 }) => {
   const [reopen, copy, cancel, focusedAt] = useUnit([signInReopenClicked, copySignInLinkFx, signInCancelClicked, $signInActionsFocused]);
   const takesFocus = focusedAt === (block ? blockKey(block) : null);
-  const [result, setResult] = useState<{ text: string; flip: boolean } | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; flip: boolean } | null>(null);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(
     () => {
@@ -41,7 +41,7 @@ export const SignInActions = ({
     return () => clearTimeout(shown);
   }, [result]);
   // each click flips the key, so the live line gets new text even with the same words: kept text is not announced again
-  const copied = (ok: boolean) => setResult((last) => ({ text: ok ? t.auth.linkCopied : t.auth.copyFailed, flip: !last?.flip }));
+  const copied = (ok: boolean) => setResult((last) => ({ ok, flip: !last?.flip }));
   return (
     <>
       <div className={center ? `${s.row} ${s.center}` : s.row}>
@@ -56,7 +56,7 @@ export const SignInActions = ({
         </button>
       </div>
       <p className={center ? `${s.hint} ${s.center}` : s.hint}>
-        <span aria-live="polite">{result && <Fragment key={String(result.flip)}>{result.text}</Fragment>}</span>
+        <span aria-live="polite">{result && <Fragment key={String(result.flip)}>{result.ok ? t.auth.linkCopied : t.auth.copyFailed}</Fragment>}</span>
         {!result && t.auth.pasteHint}
       </p>
     </>

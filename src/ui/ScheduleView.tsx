@@ -1,6 +1,7 @@
 import { useUnit } from "effector-react";
 import { useLayoutEffect, useRef } from "react";
 import { t } from "../shared/i18n";
+import { titleOf } from "../shared/lib/title";
 import { $calendarById } from "../model/calendars";
 import { $opened, eventOpened } from "../model/editor";
 import { $conflicts, $events } from "../model/events";
@@ -57,7 +58,7 @@ export const ScheduleView = () => {
             ))}
             {list.map((e) => {
               const clash = conflicts.get(e.key);
-              const clashText = clash ? t.accounts.conflict(clash.map((c) => c.title).join(", ")) : "";
+              const clashText = clash && t.accounts.conflict(clash.map(titleOf).join(", "));
               const join = e.meeting && isJoinable(e.start, e.end, now) ? e.meeting : undefined;
               return (
                 <li key={e.key} className={s.row}>

@@ -274,7 +274,7 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
     account: splitRef(calendarId).account,
     iCalUID: raw.iCalUID,
     free: raw.transparency === "transparent",
-    title: raw.summary?.trim() || t.common.untitled,
+    title: raw.summary?.trim() ?? "",
     start: start.date,
     end: end && end.date > start.date ? end.date : fallbackEnd,
     allDay: start.allDay,

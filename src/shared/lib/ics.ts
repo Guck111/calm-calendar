@@ -617,7 +617,7 @@ const addCalendarDays = (time: IcsTime, days: number): IcsTime =>
 
 /** App calendar event: read-only, not linked to Google */
 const toEvent = (
-  calendarId: string, account: string, e: IcsEvent, start: IcsTime, untitled: string, duration: Duration,
+  calendarId: string, account: string, e: IcsEvent, start: IcsTime, duration: Duration,
   begin = toInstant(start),
 ): CalendarEvent => {
   const nominalEnd = duration.days ? toInstant(addCalendarDays(start, duration.days)) : begin;
@@ -630,7 +630,7 @@ const toEvent = (
     calendarId,
     account,
     free: e.free,
-    title: e.summary || untitled,
+    title: e.summary ?? "",
     start: begin,
     end,
     allDay: !start.time,
@@ -653,7 +653,6 @@ export const expandIcs = (
   range: DateRange,
   calendarId: string,
   account: string,
-  untitled: string,
 ): CalendarEvent[] => {
   // moved occurrences by UID and original time
   const moved = new Map<string, IcsEvent>();
@@ -687,7 +686,7 @@ export const expandIcs = (
 
   const out: CalendarEvent[] = [];
   const add = (e: IcsEvent, start: IcsTime, duration = durationOf(e), begin?: Date) => {
-    const event = toEvent(calendarId, account, e, start, untitled, duration, begin);
+    const event = toEvent(calendarId, account, e, start, duration, begin);
     if (event.start < range.end && (event.end > range.start || event.start >= range.start)) out.push(event);
   };
   for (const e of cal.events) {

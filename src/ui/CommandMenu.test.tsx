@@ -242,6 +242,13 @@ describe("the selected event", () => {
     expect(labels().slice(0, 3)).toEqual(["Move to tomorrow", "An hour later", "Add Google Meet video call"]);
   });
 
+  it("one without a title is named by the placeholder", async () => {
+    await show([event({ title: "" })]);
+    block("k1");
+    ctrlK();
+    expect(screen.getByText("(no title)", { selector: "p" })).toBeTruthy();
+  });
+
   it("to tomorrow and an hour later move it", async () => {
     const { scope } = await show([dentist]);
     const moves = watch(scope, eventMoved);

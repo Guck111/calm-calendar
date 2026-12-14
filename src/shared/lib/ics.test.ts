@@ -8,7 +8,7 @@ const vevent = (...lines: string[]) => ["BEGIN:VEVENT", ...lines, "END:VEVENT"].
 
 /** events in a range, as the calendar will see them */
 const expand = (text: string, from: string, to: string) =>
-  expandIcs(parseIcs(text), { start: new Date(from), end: new Date(to) }, CAL, "ics", "(untitled)");
+  expandIcs(parseIcs(text), { start: new Date(from), end: new Date(to) }, CAL, "ics");
 
 const starts = (text: string, from: string, to: string) => expand(text, from, to).map((e) => e.start.toISOString());
 
@@ -85,7 +85,7 @@ describe(".ics calendar: parsing", () => {
     const [e] = expand(text, "2026-11-11T00:00:00Z", "2026-11-12T00:00:00Z");
     expect(e.free).toBe(true);
     expect(e.meeting?.url).toBe("https://zoom.us/j/123");
-    expect(e.title).toBe("(untitled)");
+    expect(e.title).toBe("");
   });
 
   it("a Google Meet link of a subscription opens as it is: a subscription has no Google account", () => {

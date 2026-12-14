@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventDraft } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
+import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "../shared/i18n";
 import { QuickAdd, type QuickAddHandle } from "./QuickAdd";
+import { renderRedrawn } from "./redraw.test-utils";
 
 // Wednesday, 4 November 2026, 18:00
 beforeEach(() => {
@@ -34,7 +35,7 @@ const show = ({
 } = {}) => {
   const onExpand = vi.fn();
   const ref = createRef<QuickAddHandle>();
-  render(<QuickAdd ref={ref} calendars={calendars} onCreate={onCreate} onExpand={onExpand} variant={variant} />);
+  renderRedrawn(() => <QuickAdd ref={ref} calendars={calendars} onCreate={onCreate} onExpand={onExpand} variant={variant} />);
   const input = screen.getByRole("textbox", { name: "Quick add an event" }) as HTMLInputElement;
   return { input, onCreate, onExpand, ref };
 };
@@ -242,5 +243,55 @@ describe("quick add details", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     await screen.findByText("Check the date and time");
     expect(preview()).toBeNull();
+  });
+});
+
+describe("a setting changed while the line is typed or saved", () => {
+  afterEach(() => {
+    localStorage.clear();
+    setFormat({ weekStart: "system", timeFormat: "system" });
+  });
+
+  it("keeps the typed text and writes the hint in the new format and language", () => {
+    const { input } = show({ variant: "widget" });
+    type(input, "Call tomorrow 15:00");
+    saveFormatSetting({ timeFormat: "24h" });
+    expect(preview()?.textContent).toContain("15:00–16:00");
+    saveFormatSetting({ timeFormat: "12h" });
+    expect(preview()?.textContent).toMatch(/3:00\sPM/);
+    saveLangSetting("de");
+    expect(input.value).toBe("Call tomorrow 15:00");
+    expect(preview()?.textContent).toContain(t.quick.keys);
+    expect(input.placeholder).toBe(t.quick.widgetPlaceholder);
+  });
+
+  it("is sent once, and a failure that comes after the change is shown in the new language, the text stays", async () => {
+    let fail = () => {};
+    const onCreate = vi.fn(() => new Promise<void>((_, reject) => (fail = () => reject({ kind: "network", message: t.errors.network }))));
+    const { input } = show({ onCreate });
+    type(input, "Call tomorrow 15:00");
+    fireEvent.keyDown(input, { key: "Enter" });
+    saveLangSetting("de");
+    expect(input.disabled).toBe(true);
+    fireEvent.keyDown(input, { key: "Enter" });
+    await act(async () => fail());
+    expect(onCreate).toHaveBeenCalledOnce();
+    expect(screen.getByText(t.errors.network)).toBeTruthy();
+    expect(input.value).toBe("Call tomorrow 15:00");
+    expect(input.disabled).toBe(false);
+  });
+
+  it("an error written in the old language goes with it", () => {
+    const { input } = show({ calendars: [] });
+    type(input, "Call tomorrow 15:00");
+    fireEvent.keyDown(input, { key: "Enter" });
+    const old = t.errors.noWritableCalendar;
+    expect(screen.getByText(old)).toBeTruthy();
+    saveFormatSetting({ weekStart: "monday" });
+    expect(screen.getByText(old)).toBeTruthy();
+    saveLangSetting("de");
+    expect(screen.queryByText(old)).toBeNull();
+    saveLangSetting("en");
+    expect(screen.queryByText(old)).toBeNull();
   });
 });

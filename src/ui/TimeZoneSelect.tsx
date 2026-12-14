@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { localeVersion } from "../shared/i18n";
 import { localTimeZone } from "../shared/lib/date";
 import { sortedTimeZones, zoneLabel } from "../shared/lib/tz";
 
@@ -20,7 +21,7 @@ export const TimeZoneSelect = ({ value, onChange, className, disabled, "aria-lab
     const zones = [system, ...list.filter((z) => z !== system)];
     if (value && !zones.includes(value)) zones.splice(1, 0, value);
     return zones.map((zone) => ({ zone, label: zoneLabel(zone, now) }));
-  }, [value]);
+  }, [value, localeVersion]);
   return (
     <select
       className={className}

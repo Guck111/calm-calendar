@@ -1,6 +1,7 @@
 // Widget model. The widget window is a separate page with its own state,
 // so it has its own lightweight model on top of the same Google requests.
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+import { $weekStart, languageChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars } from "../shared/api/calendar";
@@ -159,7 +160,7 @@ sample({
 });
 
 sample({
-  clock: [fetchCalendarsFx.doneData, $month.updates],
+  clock: [fetchCalendarsFx.doneData, $month.updates, $weekStart.updates],
   source: { calendars: $calendars, month: $month, signedIn: $signedIn, shows: $showsMonth },
   filter: ({ signedIn, shows }) => signedIn && shows,
   fn: ({ calendars, month }) => ({ calendars, month }),
@@ -177,8 +178,9 @@ sample({
 
 // when a new day starts, go back to the current month and reload
 sample({ clock: $today.updates, target: monthReset });
+// the names of the holidays are in the app language
 sample({
-  clock: $today.updates,
+  clock: [$today.updates, languageChanged],
   source: $signedIn,
   filter: Boolean,
   target: refreshRequested,
@@ -264,5 +266,5 @@ const readAfterTickFailure = sample({ clock: tasksLoaded, source: { failedAt: $r
 /** why the last tick did not reach Google: Google's message, until the next tick or a read started after it */
 export const $taskError = createStore<string | null>(null)
   .on(completeTaskFx.failData, (_, e) => e.message)
-  .reset([taskCompleted, noTaskAccounts, readAfterTickFailure]);
+  .reset([taskCompleted, noTaskAccounts, readAfterTickFailure, languageChanged]);
 sample({ clock: completeTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: recheckStatusFx });

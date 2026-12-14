@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { t } from "../shared/i18n";
+import { locale, localeVersion, t, uses12h } from "../shared/i18n";
 import {
   displayTime,
   keyOfMinutes,
@@ -15,6 +15,7 @@ import { cx } from "./Button";
 import { Clock } from "./icons";
 import { FIELD_POPUP, popupHost, useFieldPopup } from "./useFieldPopup";
 import s from "./TimeField.module.css";
+import { useStateFor } from "./useStateFor";
 import f from "./FieldPopup.module.css";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "step"> & {
@@ -33,7 +34,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
  *  the form, as the browser's field does while its parts are typed. Any other text stays in the field, the form
  *  keeps the time from before the typing and cannot be saved */
 export const TimeField = ({ value, onChange, step = 1, onInvalidChange, className, onBlur, onKeyDown, disabled, ...rest }: Props) => {
-  const [typed, setTyped] = useState<string | null>(null);
+  const [typed, setTyped] = useStateFor<string>(() => `${locale} ${uses12h()}`);
   /** the time from before the typing */
   const before = useRef(value);
   /** the last time given to the form: the props may not have caught up yet when the focus comes back from the list */
@@ -169,14 +170,16 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
   const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
   const columns = pickerColumns(minutes, step);
 
-  // once in place each column shows its choice, and the first column's choice takes the focus
+  // once in place, and when another format changes the columns, each column shows its choice; the focus goes to the
+  // choice of the column that has it, at first to the first column's
   useEffect(() => {
     const node = root.current;
     if (!node || !placed) return;
     node.querySelectorAll<HTMLElement>('[aria-selected="true"]').forEach((el) => el.scrollIntoView?.({ block: "center" }));
+    const column = [...node.children].find((c) => c.contains(document.activeElement)) ?? node;
     // Stryker disable next-line OptionalChaining: the time's own hour is always in the list
-    node.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
-  }, [placed, root]);
+    column.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+  }, [placed, root, localeVersion]);
 
   /** the column's name for screen readers; AM and PM as the language writes them: "午前 / 午後" */
   const partName = (col: PickerColumn): string =>
