@@ -110,6 +110,18 @@ describe("reading a typed date", () => {
   });
 
   it.each([
+    ["en", "en-US", "１・５・２０２７"],
+    ["en", "en-US", "１。５。２０２７"],
+    ["en", "en-US", "１、５、２０２７"],
+    ["en", "en-US", "２０２７ー１ー５"],
+    ["ja", "ja-JP", "２０２７・１・５"],
+    ["ja", "ja-JP", "２０２７｡１｡５"],
+  ] as const)("the marks Japanese input makes of / . , and -: %s in %s, %s", (lang, region, typed) => {
+    setLang(lang, region);
+    expect(parseDate(typed, ref)).toBe("2027-01-05");
+  });
+
+  it.each([
     ["hi", "hi-IN", "१०/१२/२०२६"],
     ["ar", "ar-AE", "١٠/١٢/٢٠٢٦"],
   ] as const)("the language's digits also where the region writes others: %s in %s, %s", (lang, region, typed) => {

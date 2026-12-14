@@ -55,11 +55,15 @@ const DIGITS = "٠١٢٣٤٥٦٧٨٩" + "०१२३४५६७८९" + "০�
 export const latinDigits = (text: string): string =>
   [...text.normalize("NFKC")].map((c) => (DIGITS.includes(c) ? DIGITS.indexOf(c) % 10 : c)).join("");
 
+const JAPANESE_MARKS: Record<string, string> = { "・": "/", "。": ".", "、": ",", "ー": "-" };
+
+export const latinText = (typed: string): string => latinDigits(typed).replace(/[・。、ー]/g, (mark) => JAPANESE_MARKS[mark]);
+
 /** What was typed → minutes from midnight; null when it is not a time.
  *  "9", "09", "905", "0905", "9:5", "9:05", "21.05", "21h05" and the same with AM or PM in English or in the language */
 export const parseTime = (typed: string): number | null => {
   const { am, pm } = wordsOf();
-  const text = latinDigits(typed.toLowerCase());
+  const text = latinText(typed.toLowerCase());
   const groups = text.split(/\D/).filter(Boolean);
   const rest = withoutNoise(text.replace(/\d/g, ""));
   // "h" between hours and minutes, as French writes them: "21 h 05", "9 h 05 p.m." in Canada

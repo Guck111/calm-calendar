@@ -88,6 +88,8 @@ const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: Ref
           <label className={f.field}>
             <span>{t.free.hours}</span>
             <span
+              role="group"
+              aria-label={t.free.hours}
               className={f.range}
               onFocus={(e) => {
                 if (!wrongHours && !inFieldPopup(e.target)) hoursBeforeTyping.current = { from: options.from, to: options.to };
@@ -95,6 +97,7 @@ const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: Ref
             >
               <TimeField
                 className={s.select}
+                aria-label={t.editor.startTime}
                 value={timeKeyOf(options.from)}
                 onChange={(from) => change({ from: minutesOf(from) })}
                 onInvalidChange={setFromUnread}
@@ -102,6 +105,7 @@ const FreeSlotsDialog = ({ onClose, button }: { onClose: () => void; button: Ref
               –
               <TimeField
                 className={s.select}
+                aria-label={t.editor.endTime}
                 value={timeKeyOf(options.to)}
                 onChange={(to) => change({ to: minutesOf(to) })}
                 onInvalidChange={setToUnread}

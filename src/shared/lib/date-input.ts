@@ -2,7 +2,7 @@
 // The field shows the date as the region writes it in numbers; the value is "YYYY-MM-DD", as <input type="date"> has it.
 import { locale } from "../i18n";
 import { fromDateKey, toDateKey } from "./date";
-import { latinDigits } from "./time-input";
+import { latinText } from "./time-input";
 
 type Part = "day" | "month" | "year";
 
@@ -36,7 +36,7 @@ const keyOf = (year: number, month: number, day: number): string | null => {
 /** What was typed → "YYYY-MM-DD"; null when it is not a date. The parts go in the region's order; a date
  *  without a year takes the year of `reference`, a two-digit year is in this century; "2026-12-10" is read as written */
 export const parseDate = (typed: string, reference: Date): string | null => {
-  const text = latinDigits(typed).trim();
+  const text = latinText(typed).trim();
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
   if (iso) return keyOf(Number(iso[1]), Number(iso[2]), Number(iso[3]));
   // only digits and separators: a month name is not read
