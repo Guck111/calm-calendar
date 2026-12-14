@@ -43,6 +43,7 @@ export type MeetingCopy = {
   readOnly?: true;
   own?: true;
   attendance?: Attendance;
+  ownerNotInvited?: true;
   free?: true;
   travelMinutes?: number;
   notifiesGuests?: true;
@@ -64,6 +65,8 @@ export type CalendarEvent = {
   alsoIn?: MeetingCopy[];
   ownCopyHidden?: true;
   ownCopyOnScreen?: true;
+  /** a meeting in the account's own team calendar that does not have the account on its guest list */
+  ownerNotInvited?: true;
   answersInCopies?: CopyAnswer[];
   /** marked "free" in Google: such an event overlaps nothing */
   free?: boolean;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendarRef, isDeclined, toCalendarEvent, type RawEvent } from "../api/calendar";
 import { oneCopyPerMeeting } from "../api/load";
 import type { Attendee, Calendar, CalendarEvent } from "../api/types";
-import { findConflicts, travelOf } from "./conflicts";
+import { findConflicts, longestTravel, travelOf } from "./conflicts";
 import { freeSlots } from "./free";
 
 const A = "anna@example.com";
@@ -51,20 +51,16 @@ const teamMeeting = ({ account, googleId }: Shown, answers: Answers, over: Parti
   return toCalendarEvent(calendarRef(account, googleId), raw);
 };
 
-const copies = (shown: Shown[], answers: Answers): CalendarEvent[] =>
-  oneCopyPerMeeting(
-    shown.flatMap((c) => (c.googleId === TEAM || c.googleId in answers ? (teamMeeting(c, answers) ?? []) : [])),
-    shown.map(calendar),
-  );
-
 const marked = (shown: Shown[], answers: Answers, over: (c: Shown) => Partial<CalendarEvent>): CalendarEvent[] =>
   oneCopyPerMeeting(
     shown.flatMap((c) => {
-      const e = teamMeeting(c, answers);
+      const e = c.googleId === TEAM || c.googleId in answers ? teamMeeting(c, answers) : null;
       return e ? [{ ...e, ...over(c) }] : [];
     }),
     shown.map(calendar),
   );
+
+const copies = (shown: Shown[], answers: Answers): CalendarEvent[] => marked(shown, answers, () => ({}));
 
 const gym = (account: string): CalendarEvent => ({
   key: `gym ${account}`, id: "gym", calendarId: calendarRef(account, account), account, title: "Gym",
@@ -146,6 +142,50 @@ describe("a meeting in a team calendar one of my accounts created", () => {
     const orders = [[...annas, ...bens], [...bens, ...annas]].map((list) => list.flatMap((e) => e ?? []));
     const results = orders.map((events) => oneCopyPerMeeting(events, shown));
     expect(results.map((events) => [hourIsFree(events), warned(events)])).toEqual([expected, expected]);
+  });
+
+  describe("the owner is not a guest, the other account goes", () => {
+    const orders = [[...annas, ...bens], [...bens, ...annas]];
+    const withCopies = (over: (c: Shown) => Partial<CalendarEvent>) => orders.map((shown) => marked(shown, { [B]: "accepted" }, over));
+    const inTeamOf = (account: string, over: Partial<CalendarEvent>) => (c: Shown) =>
+      c.account === account && c.googleId === TEAM ? over : {};
+    const shownOnce = (events: CalendarEvent[]) => events.filter((e) => e.alsoIn);
+    const inMainOfB = (over: Partial<CalendarEvent>) => (c: Shown) => (c.googleId === B ? over : {});
+
+    it("the travel time of the owner counts", () => {
+      expect(withCopies(inTeamOf(A, { travelMinutes: 30 })).map((events) => shownOnce(events).map(longestTravel))).toEqual([
+        [expect.objectContaining({ account: A, travelMinutes: 30 })],
+        [expect.objectContaining({ account: A, travelMinutes: 30 })],
+      ]);
+    });
+
+    it("the other account marked its copy free: the hour is busy for the owner", () => {
+      const results = withCopies(inMainOfB({ free: true }));
+      expect(results.map(seen)).toEqual([BUSY, BUSY]);
+      expect(results.map((events) => findConflicts([...events, gym(A)]).size)).toEqual([0, 0]);
+    });
+
+    it("the owner marked it free, the other account did not: busy for the one that goes", () => {
+      const results = withCopies(inTeamOf(A, { free: true, travelMinutes: 30 }));
+      expect(results.map(seen)).toEqual([BUSY, BUSY]);
+      expect(results.map((events) => shownOnce(events).map(travelOf))).toEqual([[0], [0]]);
+    });
+
+    it("both marked it free: the hour is free", () => {
+      const results = withCopies(() => ({ free: true }));
+      expect(results.map((events) => [hourIsFree(events), warned(events)])).toEqual([[true, false], [true, false]]);
+    });
+
+    it("busy in both: the hour is taken by the account that goes", () => {
+      const results = withCopies(() => ({}));
+      expect(results.map((events) => [A, B].map((account) => findConflicts([...events, gym(account)]).size))).toEqual([[2, 0], [2, 0]]);
+    });
+  });
+
+  it("the other account declined, a travel time is set in the copy of the owner: the hour is free", () => {
+    const travel = (c: Shown) => (c.account === A ? { travelMinutes: 30 } : {});
+    const results = [[...annas, ...bens], [...bens, ...annas]].map((shown) => marked(shown, { [B]: "declined" }, travel));
+    expect(results.map(seen)).toEqual([FREE, FREE]);
   });
 
   it("the address of the account is in another letter case in Google", () => {

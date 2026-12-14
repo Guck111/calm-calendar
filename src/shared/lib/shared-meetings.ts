@@ -42,6 +42,9 @@ export const markedInQuiet = (e: CalendarEvent, others: CalendarEvent[], writabl
 const myAnswer = (e: CalendarEvent, own: Set<string>): Attendance | undefined =>
   own.has(e.calendarId) || organizedByTeamCalendar(e) ? myAttendance(e) : undefined;
 
+const ownerMark = (e: CalendarEvent, own: Set<string>): Pick<MeetingCopy, "ownerNotInvited"> =>
+  own.has(e.calendarId) && organizedByTeamCalendar(e) && !myAttendance(e) ? { ownerNotInvited: true } : {};
+
 const copyOf =
   (writable: Set<string>, own: Set<string>) =>
   (copy: CalendarEvent): MeetingCopy => {
@@ -54,6 +57,7 @@ const copyOf =
       ...(writable.has(calendarId) ? {} : { readOnly: true }),
       ...(own.has(calendarId) ? { own: true } : {}),
       ...(attendance ? { attendance } : {}),
+      ...ownerMark(copy, own),
       ...(free ? { free } : {}),
       ...(travelMinutes ? { travelMinutes } : {}),
       ...(organizerSelf !== false && attendees?.some((a) => !a.self) ? { notifiesGuests: true } : {}),
@@ -81,6 +85,6 @@ export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<strin
     }
     const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};
     const ownCopyHidden = !own.has(e.calendarId) && !myAnswer(e, own) && others.some((c) => own.has(c.calendarId));
-    return [{ ...e, ...marked, ...(ownCopyHidden ? { ownCopyHidden } : {}), alsoIn: others.map(copyOf(writable, own)) }];
+    return [{ ...e, ...marked, ...ownerMark(e, own), ...(ownCopyHidden ? { ownCopyHidden } : {}), alsoIn: others.map(copyOf(writable, own)) }];
   });
 };
