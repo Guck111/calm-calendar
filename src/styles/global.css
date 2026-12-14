@@ -727,15 +727,16 @@ html[data-window="widget"] #root {
   height: auto;
 }
 
-/* glass in the main window: only while the window is focused, otherwise Windows fades the blur */
-html[data-window="main"][data-glass][data-focused] {
+/* glass in the main window: only while the window is focused, otherwise Windows fades the blur;
+   Calm keeps its own background there, its glass is the widget alone */
+html[data-window="main"][data-glass][data-focused]:not([data-style="calm"]) {
   --app-bg: transparent;
   --chrome: color-mix(in srgb, var(--surface) 45%, transparent);
   --canvas: color-mix(in srgb, var(--surface) 78%, transparent);
   --canvas-dim: color-mix(in srgb, var(--bg) 55%, transparent);
 }
 
-html[data-window="main"][data-glass][data-focused] body {
+html[data-window="main"][data-glass][data-focused]:not([data-style="calm"]) body {
   background: transparent;
 }
 

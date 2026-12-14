@@ -292,6 +292,7 @@ export const zh: Dict = {
     hours24: (example: string) => `24小时制（${example}）`,
     glass: "玻璃效果",
     glassText: "日历和小组件变为半透明，并模糊后面的内容。",
+    glassTextCalm: "在 Calm 风格下，只有桌面小组件会变化：它变为半透明，并模糊后面的内容。",
     uiSounds: "轻柔音效",
     uiSoundsText: "移动活动、勾选任务或切换侧边栏时发出轻柔的咔嗒声。",
     glassPower: "在节能模式下，Windows 可能会关闭模糊效果。",

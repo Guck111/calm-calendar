@@ -378,11 +378,26 @@ fn set_autostart(app: AppHandle, enabled: bool) -> bool {
 
 #[tauri::command]
 fn set_glass(app: AppHandle, enabled: bool) -> Result<()> {
-    save_settings(&app, |s| {
+    let settings = save_settings(&app, |s| {
         s.glass = enabled;
         Ok(())
     })?;
-    desktop::apply_glass(&app, enabled);
+    desktop::apply_glass(&app, &settings);
+    Ok(())
+}
+
+/// Whether the style draws the main window on its own background (syncSolidMain in appearance.ts)
+#[tauri::command]
+fn set_solid_main(app: AppHandle, solid: bool) -> Result<()> {
+    let mut changed = false;
+    let settings = save_settings(&app, |s| {
+        changed = s.solid_main != solid;
+        s.solid_main = solid;
+        Ok(())
+    })?;
+    if changed {
+        desktop::apply_main_glass(&app, &settings);
+    }
     Ok(())
 }
 
@@ -646,6 +661,7 @@ pub fn run() {
             set_widget,
             set_autostart,
             set_glass,
+            set_solid_main,
             set_notifications,
             set_private_notifications,
             set_language,
@@ -764,14 +780,16 @@ mod tests {
         let missing: Vec<_> = commands.iter().filter(|name| !registered.contains(name)).collect();
         assert!(missing.is_empty(), "{missing:?}");
         let appearance = include_str!("../../src/shared/lib/appearance.ts");
-        assert!(appearance.contains(&format!("invoke(\"{}\",", command!(set_tray_icon))));
+        for name in [command!(set_tray_icon), command!(set_solid_main)] {
+            assert!(appearance.contains(&format!("invoke(\"{name}\",")), "{name}");
+        }
     }
 
     /// Tauri runs the commands that are not async one after another, in the order the page called them
     #[test]
-    fn quick_changes_of_the_notifications_and_the_reminder_sound_are_saved_in_the_order_they_were_made() {
+    fn quick_changes_of_the_notifications_the_reminder_sound_and_the_glass_are_saved_in_the_order_they_were_made() {
         let source = include_str!("lib.rs").replace("\r\n", "\n");
-        for name in [command!(set_notifications), command!(set_reminder_sound)] {
+        for name in [command!(set_notifications), command!(set_reminder_sound), command!(set_glass), command!(set_solid_main)] {
             assert!(source.contains(&format!("\n#[tauri::command]\nfn {name}(")), "{name}");
         }
     }

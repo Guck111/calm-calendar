@@ -303,6 +303,7 @@ export const en: Dict = {
     hours24: (example: string) => `24-hour (${example})`,
     glass: "Glass effect",
     glassText: "The calendar and the widget become translucent and blur what is behind them.",
+    glassTextCalm: "In the Calm style this changes only the desktop widget: it becomes translucent and blurs what is behind it.",
     uiSounds: "Quiet sounds",
     uiSoundsText: "Soft clicks when an event is moved, a task is ticked off or the side panel is switched.",
     glassPower: "Windows may turn the blur off in energy saver mode.",

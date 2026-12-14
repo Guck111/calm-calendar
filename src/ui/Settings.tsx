@@ -724,7 +724,8 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               <span>
                 <b>{t.settings.glass}</b>
                 <small>
-                  {t.settings.glassText} {glassSupported ? t.settings.glassPower : t.settings.glassWindowsOnly}
+                  {appearance.style === "calm" ? t.settings.glassTextCalm : t.settings.glassText}{" "}
+                  {glassSupported ? t.settings.glassPower : t.settings.glassWindowsOnly}
                 </small>
               </span>
               <input

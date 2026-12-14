@@ -305,6 +305,7 @@ export const de: Dict = {
     hours24: (example: string) => `24-Stunden-Format (${example})`,
     glass: "Glaseffekt",
     glassText: "Kalender und Widget werden durchscheinend und zeichnen den Hintergrund weich.",
+    glassTextCalm: "Im Stil Calm ändert sich nur das Desktop-Widget: Es wird durchscheinend und zeichnet den Hintergrund weich.",
     uiSounds: "Leise Töne",
     uiSoundsText: "Sanftes Klicken, wenn ein Termin verschoben, eine Aufgabe abgehakt oder die Seitenleiste umgeschaltet wird.",
     glassPower: "Im Energiesparmodus kann Windows die Unschärfe abschalten.",

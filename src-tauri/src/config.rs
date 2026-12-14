@@ -268,6 +268,10 @@ pub struct Settings {
     pub custom_sound: Option<String>,
     /// palette of the tray icon; the main window sends it, and it is kept so the icon is right from the start
     pub tray_palette: Palette,
+    /// the style draws the main window on its own background, without glass; the main window sends it.
+    /// A file without it is from a version before Calm, whose styles all take the glass
+    #[serde(default)]
+    pub solid_main: bool,
 }
 
 /// Hotkeys to choose from in settings; the list is the same as in src/shared/lib/hotkeys.ts
@@ -296,6 +300,10 @@ pub fn pick_hotkey(chosen: &str, mut register: impl FnMut(&'static str) -> Resul
 }
 
 impl Settings {
+    pub fn main_glass(&self) -> bool {
+        self.glass && !self.solid_main
+    }
+
     /// The same settings with the "Send anonymous usage statistics" switch set
     pub fn with_usage_stats(self, usage_stats: bool) -> Self {
         Self { usage_stats, ..self }
@@ -315,6 +323,7 @@ impl Default for Settings {
             sound: Sound::Windows,
             custom_sound: None,
             tray_palette: Palette::Yellow,
+            solid_main: true,
         }
     }
 }
@@ -401,6 +410,24 @@ mod tests {
         let saved = serde_json::to_string(&Settings { tray_palette: Palette::Violet, ..s }).unwrap();
         let s: Settings = serde_json::from_str(&saved).unwrap();
         assert_eq!(s.tray_palette, Palette::Violet);
+    }
+
+    #[test]
+    fn the_main_window_has_glass_only_when_it_is_on_and_the_style_is_not_solid() {
+        let glass = |glass, solid_main| Settings { glass, solid_main, ..Settings::default() }.main_glass();
+        assert!(glass(true, false));
+        assert!(!glass(true, true));
+        assert!(!glass(false, false));
+        assert!(!glass(false, true));
+    }
+
+    #[test]
+    fn a_new_install_starts_solid_as_calm_and_an_update_keeps_the_glass_until_a_style_is_sent() {
+        assert!(Settings::default().solid_main);
+        let s: Settings = serde_json::from_str(r#"{"glass":true}"#).unwrap();
+        assert!(!s.solid_main);
+        let saved = serde_json::to_string(&Settings { solid_main: true, ..s }).unwrap();
+        assert!(serde_json::from_str::<Settings>(&saved).unwrap().solid_main);
     }
 
     #[test]

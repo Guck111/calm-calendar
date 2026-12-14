@@ -49,6 +49,7 @@ vi.mock("./shared/lib/appearance", () => ({
   applyAppearance: step("applyAppearance"),
   followAppearance: step("followAppearance"),
   syncTrayIcon: step("syncTrayIcon", Promise.resolve()),
+  syncSolidMain: step("syncSolidMain", Promise.resolve()),
 }));
 vi.mock("./model/ui-sound", () => ({ followUiSound: step("followUiSound") }));
 vi.mock("./shared/i18n", async (real) => ({
@@ -104,7 +105,7 @@ describe("the page", () => {
     expect(document.documentElement.dataset.window).toBe(kind);
   });
 
-  it("sets up the looks, the language and the date format before the first render; only the main window tells Rust the language and the tray palette and cleans up after removed subscriptions", async () => {
+  it("sets up the looks, the language and the date format before the first render; only the main window tells Rust the language, the tray palette and whether its background is solid and cleans up after removed subscriptions", async () => {
     mocks.render.mockImplementation(() => mocks.setup.push("render"));
     await open("");
     expect(mocks.setup).toEqual([
@@ -122,6 +123,7 @@ describe("the page", () => {
       "followFormat",
       "syncLangToRust",
       "syncTrayIcon(soft)",
+      "syncSolidMain(soft)",
       "dropRemovedFeeds",
       "render",
     ]);
@@ -129,6 +131,7 @@ describe("the page", () => {
     await open("?window=widget");
     expect(mocks.setup).not.toContain("syncLangToRust");
     expect(mocks.setup).not.toContain("syncTrayIcon(soft)");
+    expect(mocks.setup).not.toContain("syncSolidMain(soft)");
     expect(mocks.setup).not.toContain("dropRemovedFeeds");
     expect(mocks.setup).toContain("followLang");
     expect(mocks.setup).toContain("followFormat");

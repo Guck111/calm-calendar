@@ -305,6 +305,7 @@ export const fr: Dict = {
     hours24: (example: string) => `Format 24 heures (${example})`,
     glass: "Effet verre",
     glassText: "L’agenda et le widget deviennent translucides et floutent ce qui se trouve derrière.",
+    glassTextCalm: "Dans le style Calm, seul le widget du bureau change : il devient translucide et floute ce qui se trouve derrière.",
     uiSounds: "Sons discrets",
     uiSoundsText: "De légers clics quand on déplace un événement, coche une tâche ou change de panneau latéral.",
     glassPower: "Windows peut désactiver le flou en mode économiseur d’énergie.",
