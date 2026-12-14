@@ -567,7 +567,7 @@ pub fn run() {
             app.manage(Auth::new(app.config().identifier.clone()));
             // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
             // but kept its one account elsewhere: an update from it is not a first run
-            let first_run = config::load_accounts(app.handle()).is_none() && config::legacy_email(app.handle()).is_none();
+            let first_run = config::is_first_run(app.handle());
             app.manage(FirstRun(first_run));
             let restarted = updater::restarted_after_update(app.handle());
             let start = windowing::start(windowing::starts_hidden(std::env::args(), autostart::launched_at_startup()), restarted);
@@ -577,8 +577,11 @@ pub fn run() {
             if let Err(e) = autostart {
                 autostart::failed(app.handle(), &e);
             }
-            // the old version's sign-in (single account) moves into the account list
-            oauth::migrate_legacy(app.handle());
+            // the old version's sign-in (single account) moves into the account list. A first run has none and writes
+            // no accounts file: ended before the window kept the style, it leaves the next start a first run too
+            if !first_run {
+                oauth::migrate_legacy(app.handle());
+            }
             desktop::setup(app.handle(), start.hidden)?;
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
@@ -713,6 +716,7 @@ mod tests {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
         assert!(at("app.manage(FirstRun(first_run));") < at("oauth::migrate_legacy(app.handle());"));
+        assert!(run.contains("if !first_run {\n                oauth::migrate_legacy(app.handle());\n            }"));
         let handlers = &run[at("tauri::generate_handler![")..];
         let handlers = &handlers[..handlers.find("])").unwrap()];
         assert!(handlers.lines().any(|line| line.trim() == format!("{},", command!(first_run))));
