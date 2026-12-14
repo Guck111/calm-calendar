@@ -6,6 +6,7 @@ import { deleteArmed, deleteRequested, draftChanged, draftOpened, editorClosed, 
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "../shared/api/types";
 import { oneCopyPerMeeting } from "../shared/api/load";
 import { setLang } from "../shared/i18n";
+import { followingRecurrence } from "../shared/api/calendar";
 import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "../shared/lib/date";
 import { fromZoned } from "../shared/lib/tz";
 import { CALENDARS, ME, MINE, SHARED, TEAM, WORK, WORK_CAL, appScope, calendar, event, invited, renderIn } from "./app-scope.test-utils";
@@ -795,6 +796,72 @@ describe("event form", () => {
       expect(button("This event")).toBeTruthy();
       noButton("This and following events");
       expect(screen.queryByText(NOTE)).toBeNull();
+    });
+  });
+
+  it("no repeat chosen for an event of a series with a rule the app can't edit is a change", async () => {
+    await opened({ recurring: true, recurringEventId: "master" }, { series: ["RRULE:FREQ=WEEKLY;BYSETPOS=2;BYDAY=MO,TU"] });
+    fireEvent.click(button("Edit"));
+    const repeat = screen.getAllByRole("combobox", { name: "Repeat" })[0] as HTMLSelectElement;
+    expect(repeat.value).toBe("special");
+    fireEvent.change(repeat, { target: { value: "none" } });
+    expect(repeat.value).toBe("none");
+    fireEvent.click(button("Save"));
+    noButton("This event");
+  });
+
+  describe("the days of a Wednesday series from its occurrence moved to Tuesday", () => {
+    const rule = "RRULE:FREQ=WEEKLY;BYDAY=WE";
+    const wednesday = { dateTime: "2026-11-11T08:00:00Z", timeZone: "Europe/Warsaw" };
+    const master = { id: "master", recurrence: [rule], start: { dateTime: "2026-11-04T08:00:00Z", timeZone: "Europe/Warsaw" } };
+    const day = (name: string) => screen.getByRole("button", { name });
+    const pressed = () => ["Tue", "Wed"].filter((name) => day(name).getAttribute("aria-pressed") === "true");
+    const form = async (line = rule) => {
+      const start = new Date("2026-11-10T08:00:00Z");
+      const { saves } = await opened(
+        { recurring: true, recurringEventId: "master", timeZone: "Europe/Warsaw", start, end: new Date(start.getTime() + 3_600_000), originalStart: wednesday },
+        { series: [line], seriesStart: master.start },
+      );
+      fireEvent.click(button("Edit"));
+      fireEvent.change(screen.getAllByRole("combobox", { name: "Repeat" })[0], { target: { value: "custom" } });
+      expect(pressed()).toEqual(["Tue"]);
+      const save = async (choice: string) => {
+        fireEvent.click(button("Save"));
+        await act(async () => fireEvent.click(button(choice)));
+        return followingRecurrence(saves.mock.calls[0][0].draft, master, 0);
+      };
+      return { save };
+    };
+
+    it("Wed on and Tue off stay so and are saved", async () => {
+      const { save } = await form();
+      fireEvent.click(day("Wed"));
+      expect(pressed()).toEqual(["Tue", "Wed"]);
+      fireEvent.click(day("Tue"));
+      expect(pressed()).toEqual(["Wed"]);
+      fireEvent.click(button("Save"));
+      noButton("This event");
+      fireEvent.click(button("Cancel"));
+      expect(await save("This and following events")).toEqual([rule]);
+    });
+
+    it("the days put back as they were are no change: this event alone can be saved", async () => {
+      const { save } = await form();
+      fireEvent.click(day("Wed"));
+      fireEvent.click(day("Wed"));
+      expect(pressed()).toEqual(["Tue"]);
+      await save("This event");
+    });
+
+    it("the end date's calendar closed with Esc is no change either", async () => {
+      const { save } = await form("RRULE:WKST=MO;FREQ=WEEKLY;BYDAY=WE");
+      const until = document.querySelector("fieldset fieldset input[data-date-field]") as HTMLInputElement;
+      fireEvent.keyDown(until, { key: "F4" });
+      fireEvent.keyDown(screen.getByRole("grid"), { key: "ArrowRight" });
+      expect((screen.getByRole("radio", { name: "On" }) as HTMLInputElement).checked).toBe(true);
+      fireEvent.keyDown(screen.getByRole("grid"), { key: "Escape" });
+      expect(pressed()).toEqual(["Tue"]);
+      await save("This event");
     });
   });
 

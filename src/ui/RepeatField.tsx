@@ -207,7 +207,7 @@ export const RepeatField = ({ draft, loading, locked = false, note, onChange }: 
         </select>
       </label>
       {value === "custom" && rule && (
-        <CustomRule rule={rule} start={start} locked={locked} onChange={set} onRevert={() => onChange(draft.recurrence)} />
+        <CustomRule rule={rule} start={start} locked={locked} onChange={set} onRevert={() => set(rule)} />
       )}
       {note && <p className={s.note}>{note}</p>}
     </>

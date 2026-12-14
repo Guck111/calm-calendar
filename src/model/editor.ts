@@ -19,6 +19,7 @@ import {
   saveEditedEvent,
   savedInQuiet,
   sendsNothing,
+  withChosenRecurrence,
   withResponse,
   type CopyNotMarked,
   type ResponseStatus,
@@ -268,6 +269,7 @@ export const applyChange = (draft: EventDraft, patch: Partial<EventDraft>): Even
     delete next.endTimeZone;
     return followRule(draft, next);
   }
+  if ("recurrence" in patch) return withChosenRecurrence(next);
   const startChanged = "startDate" in patch || "startTime" in patch;
   if (!startChanged) return "allDay" in patch ? followRule(draft, next) : next;
 

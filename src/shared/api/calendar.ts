@@ -483,7 +483,7 @@ const sameLines = (a: string[], b: string[]) => a.join("\n") === b.join("\n");
 
 /** the rule in the form was changed (if the series rule didn't load, editing is impossible) */
 export const recurrenceEdited = (d: EventDraft): boolean =>
-  d.originalRecurrence !== undefined && !sameLines(d.recurrence, d.originalRecurrence);
+  d.originalRecurrence !== undefined && (d.recurrenceChosen || !sameLines(d.recurrence, d.originalRecurrence));
 
 const hasCount = (lines: string[]) => {
   const rules = lines.filter((line) => /^RRULE:/i.test(line));
@@ -525,6 +525,17 @@ export const draftRule = (d: EventDraft): ReturnType<typeof seriesRule> => {
   const { rule, extra, start: from } = seriesRule(d);
   const start = draftStart(d);
   return { rule: rule && followStart(rule, from, start), extra, start };
+};
+
+/** The rule chosen in the form. An untouched rule of a moved occurrence is shown on its new day ("every Tuesday" of a
+ *  Wednesday series): choosing what is shown leaves it untouched, choosing Wednesday does not */
+export const withChosenRecurrence = (d: EventDraft): EventDraft => {
+  if (!d.originalRecurrence) return d;
+  const untouched = { ...d, recurrence: d.originalRecurrence, recurrenceChosen: false };
+  const { rule, extra, start } = draftRule(untouched);
+  if (!rule) return d;
+  const shown = buildRecurrence(rule, extra, start, d.allDay, draftZone(d));
+  return sameLines(d.recurrence, shown) ? untouched : { ...d, recurrenceChosen: true };
 };
 
 /** Rule for occurrences "from this one on". If the rule wasn't edited, it follows the new start
@@ -880,7 +891,7 @@ const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(calendarId, master.id, query);
   if (!master.recurrence) return;
-  const recurrence = truncateBefore(master.recurrence, split, Boolean(master.start?.date), zone);
+  const recurrence = truncateBefore(master.recurrence, split, Boolean((master.start as EventTime).date), zone);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
 };

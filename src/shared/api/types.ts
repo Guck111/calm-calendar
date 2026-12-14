@@ -151,6 +151,8 @@ export type EventDraft = {
   recurrence: string[];
   /** rule before editing; undefined — the series rule isn't loaded yet */
   originalRecurrence?: string[];
+  /** the rule was chosen in the form, even when its lines are those of the series again */
+  recurrenceChosen?: boolean;
   /** series occurrence: master event id and the original time of the occurrence */
   recurringEventId?: string;
   originalStart?: EventTime;
