@@ -619,6 +619,15 @@
   .allDayEvent {
     transition: none;
   }
+
+  .event,
+  .event:hover,
+  .event:active,
+  .event.past:hover {
+    transform: none;
+    margin-block-end: 1px;
+    min-height: 20px;
+  }
 }
 
 .draggable {

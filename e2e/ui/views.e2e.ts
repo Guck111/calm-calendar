@@ -262,6 +262,24 @@ for (const [lang, onToday] of [["en", "Dentist"], ["ar", "1:1 with Sam"]] as con
   });
 }
 
+test.describe("with reduce motion in Windows", () => {
+  test("an event stays still under the mouse and the press", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openApp(page);
+    for (const tile of [eventBlock(page, "Design sync"), standup(page, false), standup(page, true)]) {
+      const rest = await tile.boundingBox();
+      await tile.hover();
+      await expect(tile).toHaveCSS("transform", "none");
+      expect(await tile.boundingBox()).toEqual(rest);
+      await page.mouse.down();
+      await expect(tile).toHaveCSS("transform", "none");
+      expect(await tile.boundingBox()).toEqual(rest);
+      await page.mouse.up();
+      await page.keyboard.press("Escape");
+    }
+  });
+});
+
 test("the time on the now line keeps its glow past the edge of the hours column", async ({ page }) => {
   await openApp(page);
   const hours = page.locator('main [class*="nowBadge"]').locator("..");
