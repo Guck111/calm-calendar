@@ -541,7 +541,7 @@ code {
 .style-previews { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: var(--space-md); padding: 0; list-style: none; }
 @media (max-width: 1127px) {
   .style-previews {
-    margin: calc(-1 * var(--space-xl)) calc(-1 * var(--gutter)) calc(-1 * var(--space-2xl));
+    margin: calc(-1 * var(--space-xl)) calc(-1 * var(--gutter));
     padding: var(--space-xl) var(--gutter) var(--space-2xl);
     overflow-x: auto;
     scroll-padding-inline: var(--gutter);

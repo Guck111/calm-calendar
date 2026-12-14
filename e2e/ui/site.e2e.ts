@@ -334,6 +334,11 @@ test.describe("website", () => {
             return cut ? row.getBoundingClientRect().bottom - (row.querySelector("a") as Element).getBoundingClientRect().bottom - shadowEnd : 0;
           });
           expect(room, `the shadow is whole, ${width} px`).toBeGreaterThanOrEqual(0);
+          const gap = await page.evaluate(() => {
+            const [row, next] = [".style-previews", "#languages-title"].map((s) => (document.querySelector(s) as Element).getBoundingClientRect());
+            return next.top - row.bottom;
+          });
+          expect(gap, `the scrollbar of the row stands away from the next heading, ${width} px`).toBeGreaterThanOrEqual(24);
         }
       }
     });
