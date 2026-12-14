@@ -1,7 +1,7 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { broadcast } from "../shared/api/bus";
 import { readFirstRun } from "../shared/api/install";
-import { firstAppearance, hasStoredAppearance, saveAppearance } from "../shared/lib/appearance";
+import { firstAppearance, hasStoredAppearance, readAppearance, saveAppearance } from "../shared/lib/appearance";
 import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { track } from "../shared/telemetry";
@@ -27,13 +27,15 @@ export const settleFirstStart = async (firstRun: () => Promise<boolean>): Promis
 export const calmHintClosed = createEvent();
 export const calmHintOpened = createEvent();
 export const calmHintSeen = createEvent();
+export const styleChanged = createEvent();
+const calmChosen = createEvent();
 
 export const settleFx = createEffect(() => settleFirstStart(readFirstRun));
 export const showLookFx = createEffect(() => broadcast("settings-section", "look"));
 
 export const $calmHintDue = createStore(false)
   .on(settleFx.doneData, (_, due) => due)
-  .reset([calmHintClosed, calmHintOpened]);
+  .reset([calmHintClosed, calmHintOpened, calmChosen]);
 
 export const $calmHintOpen = combine(
   $calmHintDue,
@@ -46,7 +48,9 @@ export const $calmHintOpen = combine(
 sample({ clock: appStarted, target: settleFx });
 sample({ clock: calmHintOpened, target: [showLookFx, settingsRequested] });
 
-[calmHintClosed, calmHintOpened].forEach((answered) => answered.watch(() => writeJson(KEY, false)));
+sample({ clock: styleChanged, source: $calmHintDue, filter: (due) => due && readAppearance().style === "calm", target: calmChosen });
+
+[calmHintClosed, calmHintOpened, calmChosen].forEach((answered) => answered.watch(() => writeJson(KEY, false)));
 const $seenTold = createStore(false);
 const seenFirst = sample({ clock: calmHintSeen, source: $seenTold, filter: (told) => !told });
 $seenTold.on(seenFirst, () => true);

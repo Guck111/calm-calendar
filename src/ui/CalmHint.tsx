@@ -1,13 +1,16 @@
 import { useUnit } from "effector-react";
 import { useEffect } from "react";
-import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen } from "../model/calm-hint";
+import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, styleChanged } from "../model/calm-hint";
 import { t } from "../shared/i18n";
+import { followAppearance } from "../shared/lib/appearance";
 import { Button } from "./Button";
 import { Close } from "./icons";
 import s from "./Welcome.module.css";
 
 export const CalmHint = () => {
-  const [open, close, openSettings, seen] = useUnit([$calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen]);
+  const [open, close, openSettings, seen, restyled] = useUnit([$calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, styleChanged]);
+  // Stryker disable next-line ArrayDeclaration: useUnit gives the same function on every render, so the effect runs once either way
+  useEffect(() => followAppearance(() => restyled()), [restyled]);
   useEffect(() => {
     if (!open) return;
     const tell = () => document.visibilityState === "visible" && seen();
