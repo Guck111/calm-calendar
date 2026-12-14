@@ -237,6 +237,35 @@ describe("event card", () => {
       });
     });
 
+    describe("the card shows the copy of a team calendar that organizes the meeting", () => {
+      const TEAM_CAL = `${ME}\u0000c_1f2e3d@group.calendar.google.com`;
+      const inTeam = (responseStatus: "declined" | "accepted", others: Partial<CalendarEvent>) =>
+        opened(
+          { calendarId: TEAM_CAL, attendees: [{ email: ME, responseStatus }], ...others },
+          { accounts: [ME, WORK], calendars: [...CALENDARS, calendar(TEAM_CAL)] },
+        );
+
+      it.each<[string, Partial<CalendarEvent>, string]>([
+        ["declined here", {}, ME],
+        ["declined in both", inWork("declined"), `${ME}, ${WORK}`],
+      ])("%s: the card names who declined", async (_, others, names) => {
+        await inTeam("declined", others);
+        expect(screen.getByText("Declined").nextElementSibling?.textContent).toBe(names);
+        expect(screen.queryByText(/Not declined/)).toBeNull();
+      });
+
+      it("declined here, not in the other account: the card names that account", async () => {
+        await inTeam("declined", inWork("possible"));
+        expect(screen.getByText(line)).toBeTruthy();
+        expect(screen.queryByText("Declined")).toBeNull();
+      });
+
+      it("accepted here: neither line", async () => {
+        await inTeam("accepted", inWork("declined"));
+        expect(screen.queryByText(/[Dd]eclined/)).toBeNull();
+      });
+    });
+
     it("No on the same calendar open to both accounts: the card does not call the account not declined", async () => {
       const [here, there] = [ME, WORK].map((account) => `${account}\u0000${WORK}`);
       const alsoIn = [{ calendarId: there, id: "e1", own: true as const, attendance: "possible" as const }];

@@ -31,7 +31,7 @@ import {
 import { openExternal } from "../shared/api/open";
 import { longestTravel } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
-import { draftZone, hasGuests, isDeclined, knownZone, myResponse, readableWallInstant, type ResponseStatus } from "../shared/api/calendar";
+import { draftZone, hasGuests, isDeclined, knownZone, myAttendance, myResponse, readableWallInstant, type ResponseStatus } from "../shared/api/calendar";
 import type { Attachment, Attendance, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
 import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
 import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
@@ -279,11 +279,13 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
   ]);
   const calendar = byId.get(event.calendarId);
   const travel = longestTravel(event);
-  const accountsOf = (copies: MeetingCopy[]) =>
+  const accountsOf = (copies: Pick<MeetingCopy, "calendarId">[]) =>
     [...new Set(copies.map(({ calendarId }) => byId.get(calendarId)?.account ?? calendarId))].join(", ");
   const othersWith = (attendance: Attendance) => event.alsoIn?.filter((copy) => copy.attendance === attendance);
-  const notDeclined = response === "declined" ? othersWith("possible") : undefined;
-  const declined = response !== "declined" && isDeclined(event) && othersWith("declined");
+  const declinedHere = myAttendance(event) === "declined";
+  const notDeclined = declinedHere ? othersWith("possible") : undefined;
+  const declined =
+    response !== "declined" && isDeclined(event) ? [...(declinedHere ? [event] : []), ...(othersWith("declined") ?? [])] : [];
   return (
     <>
       <div className={s.head}>
@@ -319,7 +321,7 @@ const EventDetails = ({ event, editable }: { event: CalendarEvent; editable: boo
           <dd className={s.alsoIn}>{t.accounts.alsoIn(accountsOf(event.alsoIn))}</dd>
         ) : null}
         {notDeclined?.length ? <dd className={s.alsoIn}>{t.accounts.notDeclinedIn(accountsOf(notDeclined))}</dd> : null}
-        {declined && (
+        {declined.length > 0 && (
           <>
             <dt>{t.accounts.declined}</dt>
             <dd>

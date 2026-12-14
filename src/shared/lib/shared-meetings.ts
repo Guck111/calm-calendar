@@ -1,7 +1,7 @@
 // One meeting both accounts were invited to: copies in different accounts share an iCalUID.
 // Show it once; the remaining copy has the other calendars in alsoIn.
-import { myAttendance } from "../api/calendar";
-import type { CalendarEvent, MeetingCopy } from "../api/types";
+import { myAttendance, organizedByTeamCalendar } from "../api/calendar";
+import type { Attendance, CalendarEvent, MeetingCopy } from "../api/types";
 
 /** series occurrences share an iCalUID, so they are also told apart by start */
 const meetingKey = (e: CalendarEvent) => `${e.iCalUID}|${e.start.getTime()}`;
@@ -35,11 +35,14 @@ export const sharedCopies = (events: CalendarEvent[], writable: Set<string>, own
 export const markedInQuiet = (e: CalendarEvent, others: CalendarEvent[], writable: Set<string>): boolean =>
   Boolean(e.remindInQuiet) || others.some((c) => c.remindInQuiet && writable.has(c.calendarId));
 
+const myAnswer = (e: CalendarEvent, own: Set<string>): Attendance | undefined =>
+  own.has(e.calendarId) || organizedByTeamCalendar(e) ? myAttendance(e) : undefined;
+
 const copyOf =
   (writable: Set<string>, own: Set<string>) =>
   (copy: CalendarEvent): MeetingCopy => {
     const { calendarId, id, recurringEventId, organizerSelf, attendees, free, travelMinutes } = copy;
-    const attendance = own.has(calendarId) ? myAttendance(copy) : undefined;
+    const attendance = myAnswer(copy, own);
     return {
       calendarId,
       id,
@@ -59,13 +62,22 @@ export const mergeSharedMeetings = (events: CalendarEvent[], writable: Set<strin
   const kept = sharedCopies(events, writable, own);
   const mine = new Set(events.filter((e) => e.iCalUID && own.has(e.calendarId)).map(meetingKey));
   if (!kept.size && !mine.size) return events;
+  const answers = new Map<string, Attendance>();
+  for (const e of events) {
+    const answer = e.iCalUID && myAnswer(e, own);
+    if (answer && answers.get(meetingKey(e)) !== "possible") answers.set(meetingKey(e), answer);
+  }
   const hidden = new Set([...kept.values()].flat());
   return events.flatMap((e) => {
     if (hidden.has(e)) return [];
     const others = kept.get(e);
-    if (!others) return [!own.has(e.calendarId) && mine.has(meetingKey(e)) ? { ...e, ownCopyOnScreen: true as const } : e];
+    if (!others) {
+      const ownCopyOnScreen = !own.has(e.calendarId) && mine.has(meetingKey(e));
+      const answerInCopies = organizedByTeamCalendar(e) ? answers.get(meetingKey(e)) : undefined;
+      return [{ ...e, ...(ownCopyOnScreen ? { ownCopyOnScreen } : {}), ...(answerInCopies ? { answerInCopies } : {}) }];
+    }
     const marked = markedInQuiet(e, others, writable) ? { remindInQuiet: true } : {};
-    const ownCopyHidden = !own.has(e.calendarId) && others.some((c) => own.has(c.calendarId));
+    const ownCopyHidden = !own.has(e.calendarId) && !myAnswer(e, own) && others.some((c) => own.has(c.calendarId));
     return [{ ...e, ...marked, ...(ownCopyHidden ? { ownCopyHidden } : {}), alsoIn: others.map(copyOf(writable, own)) }];
   });
 };

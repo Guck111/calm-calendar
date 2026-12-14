@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+import { calendarRef, isDeclined, toCalendarEvent, type RawEvent } from "../api/calendar";
+import { oneCopyPerMeeting } from "../api/load";
+import type { Attendee, Calendar, CalendarEvent } from "../api/types";
+import { findConflicts } from "./conflicts";
+import { freeSlots } from "./free";
+
+const A = "anna@example.com";
+const B = "ben@example.com";
+const TEAM = "c_1f2e3d@group.calendar.google.com";
+const day = new Date(2026, 10, 9);
+const at = (h: number) => new Date(2026, 10, 9, h);
+
+type Answers = Record<string, Attendee["responseStatus"]>;
+type Shown = { account: string; googleId: string; owned?: true };
+
+const primaryOf = (account: string): Shown => ({ account, googleId: account, owned: true });
+const ownTeam = (account: string): Shown => ({ account, googleId: TEAM, owned: true });
+const othersTeam = (account: string): Shown => ({ account, googleId: TEAM });
+
+const calendar = ({ account, googleId, owned }: Shown): Calendar => ({
+  id: calendarRef(account, googleId),
+  googleId,
+  account,
+  name: googleId,
+  color: "#000",
+  textColor: "#fff",
+  accessRole: "owner",
+  primary: googleId === account,
+  selected: true,
+  defaultReminders: [],
+  ...(owned ? { owned } : {}),
+});
+
+const teamMeeting = ({ account, googleId }: Shown, answers: Answers, over: Partial<RawEvent> = {}): CalendarEvent | null => {
+  const raw = {
+    id: "meeting",
+    iCalUID: "meeting@google.com",
+    summary: "Planning",
+    creator: { email: A, ...(googleId === A ? { self: true } : {}) },
+    organizer: { email: TEAM, displayName: "Team", ...(googleId === TEAM ? { self: true } : {}) },
+    start: { dateTime: at(10).toISOString() },
+    end: { dateTime: at(11).toISOString() },
+    attendees: Object.entries(answers).map(([email, responseStatus]) => ({
+      email,
+      responseStatus,
+      ...(email === googleId ? { self: true } : {}),
+    })),
+    ...over,
+  };
+  return toCalendarEvent(calendarRef(account, googleId), raw);
+};
+
+const copies = (shown: Shown[], answers: Answers): CalendarEvent[] =>
+  oneCopyPerMeeting(
+    shown.flatMap((c) => (c.googleId === TEAM || c.googleId in answers ? (teamMeeting(c, answers) ?? []) : [])),
+    shown.map(calendar),
+  );
+
+const gym = (account: string): CalendarEvent => ({
+  key: `gym ${account}`, id: "gym", calendarId: calendarRef(account, account), account, title: "Gym",
+  start: at(10), end: at(11), allDay: false, recurring: false,
+});
+
+const hourIsFree = (events: CalendarEvent[]): boolean =>
+  freeSlots(events, [day], { from: 600, to: 660, minLength: 60, weekends: true }, at(7)).some((d) => d.slots.length > 0);
+
+const warned = (events: CalendarEvent[]): boolean =>
+  [A, B].some((account) => findConflicts([...events, gym(account)]).size > 0);
+
+const seen = (events: CalendarEvent[]) => ({
+  free: hourIsFree(events),
+  warned: warned(events),
+  struck: [...new Set(events.map(isDeclined))],
+});
+
+const FREE = { free: true, warned: false, struck: [true] };
+const BUSY = { free: false, warned: true, struck: [false] };
+
+const inBothOrders = (a: Shown[], b: Shown[], answers: Answers) => [[...a, ...b], [...b, ...a]].map((shown) => seen(copies(shown, answers)));
+
+describe("a meeting in a team calendar one of my accounts created", () => {
+  const annas = [primaryOf(A), ownTeam(A)];
+  const bens = [primaryOf(B), othersTeam(B)];
+
+  it.each<[string, Answers, typeof FREE]>([
+    ["the owner declined", { [A]: "declined" }, FREE],
+    ["the other account declined, the owner is not a guest", { [B]: "declined" }, FREE],
+    ["both declined", { [A]: "declined", [B]: "declined" }, FREE],
+    ["a colleague goes, the owner declined", { [A]: "declined", "kate@example.com": "accepted" }, FREE],
+    ["the owner accepted", { [A]: "accepted" }, BUSY],
+    ["the owner has not answered", { [A]: "needsAction" }, BUSY],
+    ["the owner declined, the other account goes", { [A]: "declined", [B]: "accepted" }, BUSY],
+    ["the other account declined, the owner may go", { [A]: "tentative", [B]: "declined" }, BUSY],
+    ["only a colleague is a guest", { "kate@example.com": "declined" }, BUSY],
+    ["no guests", {}, BUSY],
+  ])("%s: the same in either order of the accounts", (_, answers, expected) => {
+    expect(inBothOrders(annas, bens, answers)).toEqual([expected, expected]);
+  });
+
+  it.each<[string, Answers, typeof FREE]>([
+    ["declined", { [A]: "declined" }, FREE],
+    ["accepted", { [A]: "accepted" }, BUSY],
+    ["not a guest", { "kate@example.com": "accepted" }, BUSY],
+  ])("one account, %s", (_, answers, expected) => {
+    expect(seen(copies(annas, answers))).toEqual(expected);
+  });
+
+  it("invited through a mailing list, so the team calendar does not name me: my answer in the main calendar decides", () => {
+    const shown = [primaryOf(A), ownTeam(A), primaryOf(B), othersTeam(B)];
+    const list: Attendee = { email: "list@example.com", responseStatus: "needsAction" };
+    const main = (account: string, responseStatus: Attendee["responseStatus"]) =>
+      teamMeeting(primaryOf(account), {}, { attendees: [list, { email: account, self: true, responseStatus }] });
+    const team = [ownTeam(A), othersTeam(B)].map((c) => teamMeeting(c, {}, { attendees: [list] }));
+    const merged = (a: Attendee["responseStatus"], b: Attendee["responseStatus"]) => {
+      const [annas, bens] = [[main(A, a), team[0]], [main(B, b), team[1]]].map((list) => list.flatMap((e) => e ?? []));
+      return [[...annas, ...bens], [...bens, ...annas]].map((events) => seen(oneCopyPerMeeting(events, shown.map(calendar))));
+    };
+    expect(merged("declined", "declined")).toEqual([FREE, FREE]);
+    expect(merged("declined", "accepted")).toEqual([BUSY, BUSY]);
+  });
+
+  it("the address of the account is in another letter case in Google", () => {
+    const declined = teamMeeting(ownTeam(A), { "Anna@Example.com": "declined" });
+    expect(declined && isDeclined(declined)).toBe(true);
+    const inApp = teamMeeting(ownTeam("Anna@Example.com"), { [A]: "declined" });
+    expect(inApp && isDeclined(inApp)).toBe(true);
+  });
+
+  it("accepted: both copies of the account on screen are marked as overlapping", () => {
+    const events = copies(annas, { [A]: "accepted" });
+    const overlapping = findConflicts([...events, gym(B)]);
+    expect([events.length, events.filter((e) => overlapping.has(e.key)).length]).toEqual([2, 2]);
+  });
+
+  it("the account the time is taken by is the one that goes", () => {
+    const events = copies([...annas, ...bens], { [A]: "declined", [B]: "accepted" });
+    expect(findConflicts([...events, gym(B)]).size).toBe(0);
+  });
+});
+
+describe("a meeting in a team calendar of someone else", () => {
+  const annas = [othersTeam(A)];
+  const bens = [othersTeam(B)];
+
+  it.each<[string, Answers, typeof FREE]>([
+    ["one account declined", { [A]: "declined" }, FREE],
+    ["one declined, the other goes", { [A]: "declined", [B]: "accepted" }, BUSY],
+    ["none of mine is a guest", { "kate@example.com": "declined" }, BUSY],
+  ])("the main calendars are hidden, %s: the guest list of the team calendar tells it", (_, answers, expected) => {
+    expect(inBothOrders(annas, bens, answers)).toEqual([expected, expected]);
+  });
+
+  it("one main calendar hidden: the answer of its account still counts", () => {
+    expect(inBothOrders([primaryOf(A), ...annas], bens, { [A]: "declined", [B]: "accepted" })).toEqual([BUSY, BUSY]);
+  });
+
+  it("the team calendar itself was invited and declined: its answer, as in the Going? buttons", () => {
+    const over: Partial<RawEvent> = {
+      organizer: { email: "boss@example.com" },
+      attendees: [{ email: TEAM, self: true, responseStatus: "declined" }, { email: A, responseStatus: "accepted" }],
+    };
+    const event = teamMeeting(othersTeam(A), {}, over);
+    expect(event && isDeclined(event)).toBe(true);
+  });
+});
+
+describe("a meeting in my main calendar that I organize", () => {
+  it("stays busy whatever the guests answer", () => {
+    const organized = teamMeeting(primaryOf(A), { [A]: "accepted", [B]: "declined" }, { organizer: { email: A, self: true } });
+    const invited = teamMeeting(primaryOf(B), { [A]: "accepted", [B]: "declined" }, { organizer: { email: A } });
+    const both = [organized, invited].flatMap((e) => e ?? []);
+    const shown = [primaryOf(A), primaryOf(B)].map(calendar);
+    expect([both, [...both].reverse()].map((events) => seen(oneCopyPerMeeting(events, shown)))).toEqual([BUSY, BUSY]);
+  });
+});

@@ -62,6 +62,7 @@ export type CalendarEvent = {
   alsoIn?: MeetingCopy[];
   ownCopyHidden?: true;
   ownCopyOnScreen?: true;
+  answerInCopies?: Attendance;
   /** marked "free" in Google: such an event overlaps nothing */
   free?: boolean;
   /** empty for an event without a title: shown with titleOf */
