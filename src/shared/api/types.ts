@@ -185,6 +185,8 @@ export type EventDraft = {
   alsoIn?: MeetingCopy[];
   /** an earlier save asked Google for the new event and got no answer: it may be there */
   creation?: Creation;
+  /** rule of the old series before "This and following" tried to shorten it, when nobody knows whether it did */
+  splitSeries?: string[];
 };
 
 /** A new event on its way to Google: every save of the draft asks for the same id */

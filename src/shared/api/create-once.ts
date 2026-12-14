@@ -12,8 +12,8 @@ type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, query?: 
 export const answerLost = (e: AppError): boolean => isTransient(e) || e.kind === "timeout" || e.kind === "other";
 
 /** The error together with what the save has already done: the next save of the draft starts from it */
-export const withProgress = (e: unknown, draft: Partial<EventDraft>): AppError =>
-  withCallSite({ ...toAppError(e), draft }, e);
+export const withProgress = (e: unknown, draft: Partial<EventDraft>, message = toAppError(e).message): AppError =>
+  withCallSite({ ...toAppError(e), message, draft }, e);
 
 /** Letters a–v and digits, 5–1024 of them: https://developers.google.com/workspace/calendar/api/v3/reference/events (id) */
 export const newCreation = (calendarId: string): Creation => ({

@@ -15,6 +15,7 @@ import type {
   Attendee,
   Calendar,
   CalendarEvent,
+  Creation,
   EventDraft,
   EventTime,
   MeetingCopy,
@@ -628,7 +629,8 @@ const countBefore = async (calendarId: string, master: FullEvent, split: Date, z
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
-  const master = await getEvent(calendarId, draft.recurringEventId ?? "");
+  const read = await getEvent(calendarId, draft.recurringEventId ?? "");
+  const master = draft.splitSeries ? { ...read, recurrence: draft.splitSeries } : read;
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
@@ -639,15 +641,29 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   }
   // the master event's attachments carry over to the new series
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) };
-  const created = await api<RawEvent>(calendarId, "POST", "", query, plan.create);
+  const created = await createFromDraft(draft, calendarId, plan.create, query);
   try {
     await api(calendarId, "PATCH", one(master.id), undefined, plan.truncate);
   } catch (e) {
-    // failed to trim the old series: remove the new one so occurrences aren't duplicated
-    await api(calendarId, "DELETE", one(created.id)).catch(() => {});
-    throw e;
+    const shortened = await endsBeforeSplit(calendarId, master.id, split as Date, zone);
+    if (shortened) return true;
+    // the old series goes on: without the new one no occurrence shows twice
+    const removed = shortened === false && (await removeCreated(api, created.now).then(() => true, () => false));
+    if (removed) throw withProgress(e, { creation: undefined, splitSeries: undefined });
+    // an occurrence shown twice is seen, a lost one is not: the new series stays
+    throw withProgress(e, { creation: created.creation, splitSeries: master.recurrence }, t.errors.seriesNotConfirmed);
   }
   return true;
+};
+
+/** Whether the old series ends before the split; null when Google does not tell */
+const endsBeforeSplit = async (calendarId: string, id: string, split: Date, zone: string): Promise<boolean | null> => {
+  try {
+    const { status, recurrence = [], start } = await getEvent(calendarId, id);
+    return status === "cancelled" || sameLines(truncateBefore(recurrence, split, Boolean(start?.date), zone), recurrence);
+  } catch (e) {
+    return alreadyGone(toAppError(e)) || null;
+  }
 };
 
 /** Body of a single event save */
@@ -741,20 +757,21 @@ export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"):
   return newSeries ? undefined : markCopies(draft, scope);
 };
 
-/** @returns id of the new event */
+/** @returns the event as it is now and what the next save has to know about it */
 const createFromDraft = async (
   draft: EventDraft,
   calendarId: string,
   body: Record<string, unknown>,
   query?: Record<string, string>,
-): Promise<string> => {
+): Promise<{ now: Creation; creation: Creation }> => {
   const earlier = draft.creation;
   const creation = earlier?.calendarId === calendarId ? earlier : newCreation(calendarId);
   if (earlier && earlier !== creation) await removeCreated(api, earlier, notify(draft));
+  const after = triedOnce(creation, body);
   try {
-    return await createOnce(api, creation, body, query);
+    return { now: { ...after, id: await createOnce(api, creation, body, query) }, creation: after };
   } catch (e) {
-    throw answerLost(toAppError(e)) ? withProgress(e, { creation: triedOnce(creation, body) }) : e;
+    throw answerLost(toAppError(e)) ? withProgress(e, { creation: after }) : e;
   }
 };
 
@@ -765,6 +782,8 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
     await createFromDraft(draft, draft.calendarId, body, saveQuery(draft));
     return false;
   }
+  // "This and following" was tried first: without its answer the new series may be there, next to the whole old one
+  if (draft.creation && !draft.splitSeries) await removeCreated(api, draft.creation, notify(draft));
   let calendarId = draft.originalCalendarId ?? draft.calendarId;
   if (calendarId !== draft.calendarId) {
     const from = splitRef(calendarId);

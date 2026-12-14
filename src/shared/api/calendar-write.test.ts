@@ -358,17 +358,18 @@ describe("'this and following'", () => {
     expect(requests()[2][3]).toEqual({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] });
   });
 
-  it("if the old series can't be trimmed, the new one is removed and the error is shown", async () => {
+  it("if the old series can't be trimmed and still goes on, the new one is removed and the error is shown", async () => {
     const series = master();
     const failure = { kind: "google", message: "500" };
     googleRequest.mockImplementation(async (_account, method: string) => {
       if (method === "GET") return series;
       if (method === "POST") return { id: "created" };
       if (method === "PATCH") throw failure;
-      throw { kind: "network", message: "also failed" };
+      return null;
     });
-    await expect(saveEvent(occurrence(series), "following")).rejects.toBe(failure);
-    expect(requests().at(-1)?.slice(0, 2)).toEqual(["DELETE", `${EVENTS}/created`]);
+    await expect(saveEvent(occurrence(series), "following")).rejects.toMatchObject(failure);
+    const { id } = requests().find(([method]) => method === "POST")?.[3] as { id: string };
+    expect(requests().slice(-2).map(([method, path]) => [method, path])).toEqual([["GET", `${EVENTS}/s`], ["DELETE", `${EVENTS}/${id}`]]);
   });
 
   it("a counted series asks Google how many occurrences already passed, deleted ones too", async () => {

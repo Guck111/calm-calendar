@@ -1,6 +1,7 @@
 // Google did the request, but its answer never came: what is in Google after the next save of the same draft
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { calendarRef, saveEvent } from "./calendar";
+import { t } from "../i18n";
+import { calendarRef, saveEditedEvent, saveEvent } from "./calendar";
 import type { AppError, EventDraft, Scope } from "./types";
 
 type Stored = Record<string, unknown> & { id: string; status?: string; recurrence?: string[] };
@@ -18,6 +19,7 @@ const GUEST = { email: "anna@example.com" };
 let calendars: Record<string, Map<string, Stored>>;
 let log: string[];
 let invitations: string[];
+let instances: Stored[];
 let faults: [request: string, fault: Fault][];
 
 const missing = { kind: "google", status: 404, message: "404: Not Found" };
@@ -55,10 +57,11 @@ const perform = (calendar: string, method: string, id: string | undefined, actio
 
 beforeEach(() => {
   calendars = { home: new Map(), sport: new Map(), office: new Map() };
-  [log, invitations, faults] = [[], [], []];
+  [log, invitations, faults, instances] = [[], [], [], []];
   googleRequest.mockReset();
   googleRequest.mockImplementation(async (_account, method: string, path: string, query = {}, body = {}) => {
     const [, calendar, id, action] = /calendars\/([^/]+)\/events(?:\/([^/]+))?(?:\/(\w+))?$/.exec(path) as RegExpExecArray;
+    if (action === "instances") return { items: instances };
     const request = [method, calendar, action].filter(Boolean).join(" ");
     log.push(request);
     const at = faults.findIndex(([wanted]) => wanted === request);
@@ -266,5 +269,177 @@ describe("a new event whose answer is lost", () => {
     faults = [["POST home", "lost"], ["GET home", "forbidden"]];
     expect(await failed(await left(draft()))).toMatchObject({ status: 403 });
     expect(titles("home")).toEqual(["Dinner"]);
+  });
+});
+
+describe("'this and following' when an answer is lost", () => {
+  const WEEKLY = "RRULE:FREQ=WEEKLY;BYDAY=WE";
+  const ENDED = "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261111T095959Z";
+  const series = (recurrence = [WEEKLY]): Stored => ({
+    id: "s",
+    summary: "Standup",
+    start: { dateTime: "2026-11-04T10:00:00Z", timeZone: "UTC" },
+    end: { dateTime: "2026-11-04T11:00:00Z", timeZone: "UTC" },
+    recurrence,
+  });
+  const occurrence = (over: Partial<EventDraft> = {}): EventDraft =>
+    draft({
+      id: "s_20261111",
+      originalCalendarId: HOME,
+      title: "Short standup",
+      recurringEventId: "s",
+      originalStart: { dateTime: "2026-11-11T10:00:00Z" },
+      recurrence: [WEEKLY],
+      originalRecurrence: [WEEKLY],
+      ...over,
+    });
+  const rules = () => live("home").map((e) => [e.summary, ...(e.recurrence ?? [])]);
+  const UNTOUCHED = [["Standup", WEEKLY]];
+  const SPLIT = [["Standup", ENDED], ["Short standup", WEEKLY]];
+  const DOUBLED = [["Standup", WEEKLY], ["Short standup", WEEKLY]];
+  const again = (d: EventDraft) => saveEvent(d, "following");
+  const unconfirmed = { message: t.errors.seriesNotConfirmed };
+
+  beforeEach(() => void calendars.home.set("s", series()));
+
+  it("nothing fails: the series is read, the new one made, the old one shortened", async () => {
+    await saveEvent(occurrence(), "following");
+    expect(log).toEqual(["GET home", "POST home", "PATCH home"]);
+    expect(rules()).toEqual(SPLIT);
+  });
+
+  it.each<Fault>(["lost", "never sent"])("the new series is %s: the old one is whole, the next save makes one new series", async (fault) => {
+    faults = [["POST home", fault]];
+    const next = await left(occurrence(), "following");
+    expect(rules()[0]).toEqual(UNTOUCHED[0]);
+    await again(next);
+    expect(rules()).toEqual(SPLIT);
+    expect(invitations).toHaveLength(1);
+  });
+
+  it("the old series was shortened and only the answer is lost: the save is done", async () => {
+    faults = [["PATCH home", "lost"]];
+    expect(await saveEditedEvent(occurrence(), "following")).toBeUndefined();
+    expect(rules()).toEqual(SPLIT);
+  });
+
+  it("the old series was deleted meanwhile: the new one stays", async () => {
+    faults = [["PATCH home", "lost"]];
+    googleRequest.mockImplementation(
+      ((real) => async (...args: unknown[]) => {
+        if (args[1] === "PATCH") calendars.home.set("s", { id: "s", status: "cancelled" });
+        return real(...args);
+      })(googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>),
+    );
+    await saveEvent(occurrence(), "following");
+    expect(titles("home")).toEqual(["Short standup"]);
+  });
+
+  it("the old series cannot be found any more: the new one stays", async () => {
+    googleRequest.mockImplementation(
+      ((real) => async (...args: unknown[]) => {
+        if (args[1] === "PATCH") calendars.home.delete("s");
+        return real(...args);
+      })(googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>),
+    );
+    await saveEvent(occurrence(), "following");
+    expect(titles("home")).toEqual(["Short standup"]);
+  });
+
+  it.each<Fault>(["never sent", "refused", "forbidden"])("the shortening is %s: the new series is taken back, the next save splits the series", async (fault) => {
+    faults = [["PATCH home", fault]];
+    const error = await failed(occurrence(), "following");
+    expect(error).toMatchObject(failures[fault]);
+    expect(rules()).toEqual(UNTOUCHED);
+    await again({ ...occurrence(), ...error.draft });
+    expect(rules()).toEqual(SPLIT);
+  });
+
+  it("the new series cannot be taken back: both stay, the person is told, the next save ends well", async () => {
+    faults = [["PATCH home", "never sent"], ["DELETE home", "never sent"]];
+    const error = await failed(occurrence(), "following");
+    expect(error).toMatchObject({ kind: "network", ...unconfirmed });
+    expect(rules()).toEqual(DOUBLED);
+    await again({ ...occurrence(), ...error.draft });
+    expect(rules()).toEqual(SPLIT);
+  });
+
+  it("the new series was taken back, but the answer is lost: the next save makes another", async () => {
+    faults = [["PATCH home", "never sent"], ["DELETE home", "lost"]];
+    const next = await left(occurrence(), "following");
+    expect(rules()).toEqual(UNTOUCHED);
+    await again(next);
+    expect(rules()).toEqual(SPLIT);
+  });
+
+  describe("the old series cannot be read after the shortening failed", () => {
+    const blind = (fault: Fault) => {
+      faults = [["PATCH home", fault]];
+      googleRequest.mockImplementation(
+        ((real) => async (...args: unknown[]) => {
+          const answer = await (real(...args) as Promise<unknown>).catch((e: unknown) => {
+            if (args[1] === "PATCH") faults = [["GET home", "never sent"]];
+            throw e;
+          });
+          return answer;
+        })(googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>),
+      );
+    };
+
+    it.each<[Fault, string[][]]>([
+      ["lost", SPLIT],
+      ["never sent", DOUBLED],
+    ])("%s: the new one stays, the person is told, the next save ends well", async (fault, there) => {
+      blind(fault);
+      const error = await failed(occurrence(), "following");
+      expect(error).toMatchObject({ kind: "network", ...unconfirmed });
+      expect(rules()).toEqual(there);
+      await again({ ...occurrence(), ...error.draft });
+      expect(rules()).toEqual(SPLIT);
+      expect(invitations).toHaveLength(1);
+    });
+
+    it("the shortened series still tells how many times the new one repeats", async () => {
+      const COUNTED = `${WEEKLY};COUNT=5`;
+      calendars.home.set("s", series([COUNTED]));
+      instances = [{ id: "s_1", start: { dateTime: "2026-11-04T10:00:00Z" } }];
+      const counted = occurrence({ recurrence: [COUNTED], originalRecurrence: [COUNTED] });
+      blind("lost");
+      const next = await left(counted, "following");
+      const expected = [["Standup", ENDED], ["Short standup", `${WEEKLY};COUNT=4`]];
+      expect(rules()).toEqual(expected);
+      await again({ ...next, title: "Standup in short" });
+      expect(rules()).toEqual([expected[0], ["Standup in short", expected[1][1]]]);
+    });
+
+    it("the second save is refused too and the old series turns out whole: the new one is taken back", async () => {
+      blind("never sent");
+      const next = await left(occurrence(), "following");
+      faults = [["PATCH home", "forbidden"]];
+      googleRequest.mockImplementation(async (_account, method: string, path: string, query = {}, body = {}) => {
+        if (method === "PATCH") throw failures.forbidden;
+        const [, calendar, id] = /calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(path) as RegExpExecArray;
+        return perform(calendar, method, id, undefined, query, body);
+      });
+      const error = await failed(next, "following");
+      expect(error).toMatchObject(failures.forbidden);
+      expect(rules()).toEqual(UNTOUCHED);
+      expect({ ...next, ...error.draft }).toEqual(occurrence());
+    });
+
+    it("then only this event is chosen: the series that may be the only one left is not deleted", async () => {
+      blind("lost");
+      const next = await left(occurrence(), "following");
+      await saveEvent(next, "this").catch(() => {});
+      expect(rules()).toEqual(SPLIT);
+    });
+  });
+
+  it("the new series may be there, then only this event is chosen: it is taken back first", async () => {
+    calendars.home.set("s_20261111", { id: "s_20261111", summary: "Standup" });
+    faults = [["POST home", "lost"]];
+    await saveEvent(await left(occurrence(), "following"), "this");
+    expect(titles("home")).toEqual(["Standup", "Short standup"]);
+    expect(live("home").map((e) => e.id)).toEqual(["s", "s_20261111"]);
   });
 });

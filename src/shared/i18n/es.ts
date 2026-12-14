@@ -71,6 +71,7 @@ export const es: Dict = {
     glassFailed: "No se pudo cambiar el efecto cristal",
     offline: (when: string) => `Sin conexión. Última actualización: ${when}`,
     otherAccount: "No se puede mover un evento a un calendario de otra cuenta de Google",
+    seriesNotConfirmed: "Google no confirmó que la serie anterior se haya acortado: a partir de este día, sus eventos pueden aparecer dos veces",
     deleteNotSaved: "No se pudo guardar la eliminación en el disco. No cierres la app hasta que llegue a Google",
     accountsFailed: (emails: string) => `No se cargaron los calendarios de: ${emails}`,
   },

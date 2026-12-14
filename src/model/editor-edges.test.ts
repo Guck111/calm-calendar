@@ -673,6 +673,18 @@ describe("a save whose answer is lost", () => {
     expect(scope.getState($draft)).toBeNull();
   });
 
+  it("Cancel takes back what the person wrote, not what may be in Google", async () => {
+    const draft = { creation, splitSeries: ["RRULE:FREQ=DAILY"] };
+    const scope = failing({ ...lost, draft });
+    await allSettled(eventOpened, { scope, params: ev() });
+    const opened = scope.getState($draft);
+    await allSettled(editClicked, { scope });
+    await allSettled(draftChanged, { scope, params: { title: "typed" } });
+    await allSettled(saveClicked, { scope });
+    await allSettled(editCancelled, { scope });
+    expect(scope.getState($draft)).toEqual({ ...opened, ...draft });
+  });
+
   it("the calendar shows what did reach Google; a plain refusal changes nothing", async () => {
     for (const [error, reloads] of [[lost, 1], [{ kind: "google", status: 403, message: "no" } as AppError, 0]] as const) {
       vi.mocked(broadcast).mockClear();
