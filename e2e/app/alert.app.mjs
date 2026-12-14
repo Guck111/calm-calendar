@@ -1,7 +1,7 @@
 // The real app: the hard-to-miss alert window, opened by the debug hook CALM_DEMO_ALERT=1.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { resetAppData, startApp, switchToWindow, useEnglish, waitForText } from "./driver.mjs";
+import { press, resetAppData, startApp, switchToWindow, useEnglish, waitForText } from "./driver.mjs";
 
 let app;
 
@@ -29,7 +29,7 @@ test("Dismiss closes the alert", async () => {
   const { browser } = app;
   await switchToWindow(browser, "alert");
   const handles = (await browser.getWindowHandles()).length;
-  await browser.$("button*=Dismiss").click();
+  await press(browser, "button*=Dismiss");
   // the window is hidden or closed: no alert is left in it
   await browser.waitUntil(
     async () => {

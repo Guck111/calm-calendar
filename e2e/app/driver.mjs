@@ -156,4 +156,21 @@ export const waitForText = (browser, selector, text, timeout = 15_000) =>
     { timeout, timeoutMsg: `no ${selector} with "${text}"` },
   );
 
+/** A click right after the page loads: WebView2 drops the presses of the first moments, so it is repeated until
+ *  the page hears one. A press it heard is never repeated, also when nothing came of it */
+export const press = async (browser, selector) => {
+  await browser.execute(() => {
+    window.pressHeard = false;
+    window.addEventListener("pointerdown", () => (window.pressHeard = true), { capture: true, once: true });
+  });
+  await browser.waitUntil(
+    async () => {
+      await browser.$(selector).click();
+      // the press may have closed the window
+      return (await browser.execute(() => window.pressHeard).catch(() => null)) !== false;
+    },
+    { timeout: 10_000, timeoutMsg: `the page hears no press on ${selector}` },
+  );
+};
+
 export const readLog = () => (existsSync(LOG_FILE) ? readFileSync(LOG_FILE, "utf8") : "");
