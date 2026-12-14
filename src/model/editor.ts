@@ -39,7 +39,7 @@ import {
 import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rrule";
 import { broadcast } from "../shared/api/bus";
 import { sessionLost } from "./auth";
-import { $writableCalendars } from "./calendars";
+import { $calendarById, $writableCalendars } from "./calendars";
 import { actionFailed, actionStarted, eventShifted, reloadRequested } from "./events";
 import { languageChanged } from "./locale";
 
@@ -382,6 +382,15 @@ export const $draft = createStore<EventDraft | null>(null)
       : d,
   )
   .reset([editorClosed, saved, deleteRequested]);
+
+// the card of a holiday: its calendar is another one in each language
+sample({
+  clock: languageChanged,
+  source: { opened: $opened, mode: $mode, byId: $calendarById },
+  filter: ({ opened, mode, byId }) => opened !== null && mode === "view" && !byId.has(opened.calendarId),
+  fn: () => undefined,
+  target: editorClosed,
+});
 
 /** The card or form is open. Components that only need this subscribe to it, not to the whole draft:
  *  every typed letter changes the draft */

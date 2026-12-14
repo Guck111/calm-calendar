@@ -66,6 +66,8 @@ describe("undo bar", () => {
     show("deleted");
     act(() => shown({ id: 2, kind: "moved", title: "" }));
     expect(screen.getByText("Moved: (no title)")).toBeTruthy();
+    act(() => shown({ id: 3, kind: "deleted", title: "" }));
+    expect(screen.getByText("Deleted: (no title)")).toBeTruthy();
   });
 
   it("Undo and the cross", () => {

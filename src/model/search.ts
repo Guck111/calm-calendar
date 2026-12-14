@@ -76,9 +76,9 @@ export const $results = $current.map((found) => found?.results ?? null);
 /** why the results may be missing or incomplete; null — the search went through */
 export const $searchProblem = $current.map((found) => found?.problem ?? null);
 
-const searchedAgain = sample({ clock: languageChanged, source: $searchProblem, filter: Boolean });
-$found.on(searchedAgain, (found) => found && { ...found, problem: null });
-sample({ clock: searchedAgain, fn: () => undefined, target: searchRequested });
+// the found holidays and the text of a problem are in the old language
+$found.on(languageChanged, (found) => found && { ...found, problem: null });
+sample({ clock: languageChanged, fn: () => undefined, target: searchRequested });
 
 export const $searching = searchFx.pending;
 

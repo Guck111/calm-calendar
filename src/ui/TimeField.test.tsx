@@ -484,6 +484,19 @@ describe("another time format chosen while a time is typed", () => {
     expect(changes.mock.calls).toEqual([["21:05"]]);
   });
 
+  it("the open list keeps the focus when the part that had it is gone", () => {
+    const { field } = show("21:05");
+    field.focus();
+    fireEvent.click(screen.getByRole("button", { name: "Choose a time" }));
+    act(() => screen.getByRole("option", { name: "PM" }).focus());
+    act(() => saveFormatSetting({ timeFormat: "24h" }));
+    expect(document.activeElement).toBe(screen.getByRole("listbox", { name: "Hours" }).querySelector('[aria-selected="true"]'));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(screen.queryByRole("listbox", { name: "Hours" })).toBeNull();
+    expect(document.activeElement).toBe(field);
+    localStorage.clear();
+  });
+
   it("a text that is not a time gives way to the time of the form", () => {
     const { changes, field } = show("09:00");
     type(field, "24:30");

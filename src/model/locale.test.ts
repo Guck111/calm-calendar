@@ -9,8 +9,8 @@ import { $authError, $status, $statusError, fetchStatusFx } from "./auth";
 import { $calendars, fetchCalendarsFx } from "./calendars";
 import { $offlineSince, $offlineText } from "./connection";
 import { $holidayRegion } from "./display";
-import { $draft, $editorError, $mode } from "./editor";
-import { $actionError, $loadError, actionFailed, fetchEventsFx, refreshRequested } from "./events";
+import { $draft, $editorError, $mode, $opened, draftChanged, editClicked, eventOpened } from "./editor";
+import { $actionError, $events, $loadError, actionFailed, fetchEventsFx, refreshRequested } from "./events";
 import { $findTimeError, fetchBusyFx, waitFx } from "./find-time";
 import { $lang, $weekStart, localeChanged } from "./locale";
 import { $reminderEvents, loadReminderEventsFx, sendRemindersFx } from "./reminders";
@@ -143,6 +143,56 @@ describe("the language", () => {
     expect(holidays).toMatchObject({ name: "Poland", googleId: "en.polish#holiday@group.v.calendar.google.com" });
   });
 
+  describe("with holidays on screen", () => {
+    const OLD = `${ME}\u0000ru.polish#holiday@group.v.calendar.google.com`;
+    const holiday = event({ key: "h", id: "h", calendarId: OLD, title: "День независимости", allDay: true });
+    const withHolidays = async (handlers: [unknown, unknown][] = []) => {
+      const scope = scopeWith([[$holidayRegion, "PL"]], handlers);
+      await allSettled(fetchCalendarsFx, { scope, params: { accounts: [ME], id: 1 } });
+      return scope;
+    };
+
+    it("names them in it when Google does not answer, and takes the old ones off", async () => {
+      let online = true;
+      const answer = async () => (online ? { calendars: [calendar], failed: [], lost: [] } : Promise.reject(offline));
+      const events = async ({ id }: { id: number }) =>
+        online ? { events: [event(), holiday], failed: [], lost: false, id } : Promise.reject(offline);
+      const scope = await withHolidays([[fetchCalendarsFx, answer], [fetchEventsFx, events]]);
+      expect(scope.getState($events)).toHaveLength(2);
+      online = false;
+      await choose("en", scope);
+      expect(scope.getState($calendars).find((c) => c.holiday)?.name).toBe("Poland");
+      expect(scope.getState($events)).toEqual([event()]);
+    });
+
+    it("closes the card of one: its calendar is another in each language", async () => {
+      const scope = await withHolidays();
+      await allSettled(eventOpened, { scope, params: holiday });
+      await choose("en", scope);
+      expect([scope.getState($opened), scope.getState($draft)]).toEqual([null, null]);
+    });
+
+    it("leaves the card of any other event open, and a form with what is typed there", async () => {
+      const scope = await withHolidays();
+      await allSettled(eventOpened, { scope, params: event() });
+      await choose("en", scope);
+      expect(scope.getState($opened)).toEqual(event());
+      await allSettled(editClicked, { scope });
+      await allSettled(draftChanged, { scope, params: { title: "Typed" } });
+      await choose("de", scope);
+      expect(scope.getState($draft)?.title).toBe("Typed");
+    });
+
+    it("leaves the form of an event whose account is signed out: what is typed there stays", async () => {
+      const scope = await withHolidays();
+      await allSettled(eventOpened, { scope, params: event({ calendarId: "work@example.com\u0000primary" }) });
+      await allSettled(editClicked, { scope });
+      await allSettled(draftChanged, { scope, params: { title: "Typed" } });
+      await choose("en", scope);
+      expect(scope.getState($draft)?.title).toBe("Typed");
+    });
+  });
+
   it.each([
     ["sign-in", $authError],
     ["event form", $editorError],
@@ -173,6 +223,17 @@ describe("the language", () => {
     expect(scope.getState($loadError)).toBe(t.errors.network);
   });
 
+  it("takes a load error off while the events are asked for again", async () => {
+    let answer = async () => Promise.reject({ kind: "other", message: "старый текст" });
+    const scope = scopeWith([], [[fetchCalendarsFx, () => answer()]]);
+    await allSettled(refreshRequested, { scope });
+    expect(scope.getState($loadError)).toBe("старый текст");
+    answer = () => new Promise(() => {});
+    void choose("en", scope);
+    await Promise.resolve();
+    expect(scope.getState($loadError)).toBeNull();
+  });
+
   it("names the accounts that did not answer in the new language while they are asked again", async () => {
     let answer = async () => ({ calendars: [calendar], failed: ["work@example.com"], lost: [] as string[] });
     const scope = scopeWith([], [[fetchCalendarsFx, () => answer()]]);
@@ -195,7 +256,7 @@ describe("the language", () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
-  it("searches again when the search had a problem, and only then", async () => {
+  it("searches again after a problem, taking its old text off at once", async () => {
     const failed: AppError = { ...offline };
     let fails = true;
     const answer = async ({ id }: { id: number }) =>
@@ -207,12 +268,25 @@ describe("the language", () => {
     expect(scope.getState($searchProblem)).toBe(t.search.failed("offline"));
 
     fails = false;
-    await choose("de", scope);
+    const answered = choose("de", scope);
     expect(scope.getState($searchProblem)).toBeNull();
+    await answered;
     expect(scope.getState($results)).toEqual([event()]);
+  });
 
-    const searched = calls(scope, searchFx);
+  it("searches again in the holidays of the new language; nothing is searched for without a text", async () => {
+    const answer = async ({ id, calendars }: { id: number; calendars: Calendar[] }) =>
+      ({ id, results: calendars.map((c) => event({ key: c.id, title: c.name })), failed: [], cut: false });
+    const scope = scopeWith([[$holidayRegion, "PL"], [$query, "independence"]], [[searchFx, answer]]);
+    await allSettled(fetchCalendarsFx, { scope, params: { accounts: [ME], id: 1 } });
+    await allSettled(searchRequested, { scope });
+    expect(scope.getState($results)?.map((e) => e.title)).toEqual(["Personal", "Польша"]);
     await choose("en", scope);
+    expect(scope.getState($results)?.map((e) => e.title)).toEqual(["Personal", "Poland"]);
+
+    const empty = scopeWith();
+    const searched = calls(empty, searchFx);
+    await choose("de", empty);
     expect(searched).not.toHaveBeenCalled();
   });
 

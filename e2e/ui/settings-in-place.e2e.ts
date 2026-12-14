@@ -135,6 +135,50 @@ test("the widget keeps the typed text and reads it in the new format", async ({ 
   await expect(line).toHaveValue("Dentist tomorrow 15:00");
 });
 
+test("the open calendar of a date and the list of a time keep the keys: Esc closes them, not the form", async ({ page, context, t }) => {
+  await openApp(page);
+  await page.locator("aside").getByRole("button", { name: t.sidebar.create }).click();
+  const form = page.getByRole("dialog");
+  await form.getByPlaceholder(t.editor.titlePlaceholder).fill("Still typed");
+  const change = (label: string, value: string) =>
+    chooseInSettings(context, async (settings) => {
+      await settings.getByRole("tab", { name: t.settings.groupCalendar }).click();
+      await settings.getByLabel(label).selectOption(value);
+    });
+
+  for (const [field, popup, label, value] of [
+    ["[data-date-field]", t.common.chooseDate, t.settings.firstDay, "saturday"],
+    ["[data-time-field]", t.common.chooseTime, t.settings.timeFormat, "12h"],
+  ]) {
+    await form.locator(field).first().press("Alt+ArrowDown");
+    const opened = page.getByRole("application", { name: popup });
+    await expect(opened.locator(":focus")).toHaveCount(1);
+    await change(label, value);
+    await expect(opened.locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(opened).toHaveCount(0);
+    await expect(form.getByPlaceholder(t.editor.titlePlaceholder)).toHaveValue("Still typed");
+  }
+});
+
+test.describe("holidays", () => {
+  test.use({ storage: { view: "month", holidays: "PL" } });
+
+  test("the card of a holiday closes with a new language: its calendar is another one", async ({ page, context, t }) => {
+    await openApp(page);
+    const holidays = page.locator('main [data-event-key*="#holiday@"]');
+    await holidays.first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await chooseInSettings(context, async (settings) => {
+      await settings.getByRole("tab", { name: t.settings.groupCalendar }).click();
+      await settings.getByLabel(t.settings.language, { exact: true }).selectOption("de");
+    });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator('main [data-event-key*="de.polish#holiday@"]').first()).toBeVisible();
+    await expect(page.locator('main [data-event-key*="en.polish#holiday@"]')).toHaveCount(0);
+  });
+});
+
 test("the settings stay open in their section, the choice is in them", async ({ page, t }) => {
   await openApp(page);
   const settings = await openSettings(page, t, "groupCalendar");

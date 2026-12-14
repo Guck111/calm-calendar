@@ -9,7 +9,7 @@ import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
 import { $signedIn, sessionLost, signOutFx } from "./auth";
-import { $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
+import { $calendarById, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $lang, languageChanged } from "./locale";
 import { $range } from "./view";
 
@@ -97,6 +97,9 @@ export const $events = createStore<CalendarEvent[]>([])
   .on(eventsHidden, (list, h) => list.filter((e) => !hides(h, e)))
   .on(eventsRestored, (list, { events }) => [...list, ...events])
   .reset(signOutFx.finally);
+
+// the holidays of another language are another calendar: the old ones go before the new ones are loaded
+$events.on(sample({ clock: languageChanged, source: $calendarById }), (list, byId) => list.filter((e) => byId.has(e.calendarId)));
 
 /** overlaps of events from different accounts: event key → what it overlaps */
 export const $conflicts = $events.map((list): Conflicts => findConflicts(list));

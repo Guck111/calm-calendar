@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { locale, t } from "../shared/i18n";
+import { locale, localeVersion, t } from "../shared/i18n";
 import {
   addDays,
   addMonths,
@@ -220,12 +220,12 @@ const Calendar = ({ anchor, value, min, onPick, onRevert, onClose }: CalendarPro
     setMonth(startOfMonth(d));
   };
 
-  // the focused day takes the focus once the calendar is in place and after each move
+  // the focused day takes the focus once the calendar is in place, after each move and when the weeks are laid out anew
   useEffect(() => {
     if (!placed) return;
     // Stryker disable next-line OptionalChaining: the effect runs after mount, and the focused day is always in its month
     root.current?.querySelector<HTMLElement>(`[data-day="${toDateKey(focusDay)}"]`)?.focus({ preventScroll: true });
-  }, [placed, focusDay, month, root]);
+  }, [placed, focusDay, month, root, localeVersion]);
 
   const choose = (d: Date) => {
     if (!allowed(d)) return;

@@ -351,6 +351,12 @@ describe("the next meeting", () => {
     expect(screen.getByRole("button", { name: /Standup/ }).className).not.toContain("withJoin");
   });
 
+  it("without a title it is named by the placeholder, in the countdown and in its row", async () => {
+    await show({ upcoming: [timed("m", "", new Date(2026, 10, 11, 15), new Date(2026, 10, 11, 16))] });
+    expect((document.querySelector("[class*=countdownLine]") as HTMLElement).textContent).toBe("(no title) in 3 h");
+    expect(within(screen.getByRole("list")).getByText("(no title)")).toBeTruthy();
+  });
+
   it("nothing timed ahead: no countdown", async () => {
     const { container } = await show({
       upcoming: [timed("a", "Holiday", new Date(2026, 10, 12), new Date(2026, 10, 13), { allDay: true })],

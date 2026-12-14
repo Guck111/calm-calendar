@@ -43,6 +43,11 @@ describe("reminders", () => {
     expect(buildReminders([ev({})], calendars, now)[0].body).toContain("19:00–19:50");
   });
 
+  it("an event without a title is named by the placeholder in the notification and in the reminder window", () => {
+    expect(buildReminders([ev({ title: "" })], calendars, now)[0].title).toBe("(без названия)");
+    expect(buildAlerts([ev({ title: "" })], [], now)[0].title).toBe("(без названия)");
+  });
+
   it("a video meeting reminder has a link and a button label", () => {
     const meeting = { url: "https://meet.google.com/abc-defg-hij", provider: "Google Meet" };
     const [r] = buildReminders([ev({ meeting, reminders: [5] })], calendars, now);

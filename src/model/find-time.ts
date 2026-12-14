@@ -121,14 +121,14 @@ export const $findTimeError = createStore<string | null>(null)
   )
   .reset([fetchBusyFx, cleared]);
 
-const askedAgain = sample({
+// asking again takes the error in the old language off
+sample({
   clock: languageChanged,
   source: { key: $queryKey, error: $findTimeError },
   filter: ({ key, error }) => Boolean(key && error),
   fn: ({ key }) => key,
+  target: waitFx,
 });
-$findTimeError.reset(askedAgain);
-sample({ clock: askedAgain, target: waitFx });
 
 export const $findTimeLoading = combine(waitFx.pending, fetchBusyFx.pending, (a, b) => a || b);
 

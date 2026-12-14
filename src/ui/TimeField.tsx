@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { locale, t, uses12h } from "../shared/i18n";
+import { locale, localeVersion, t, uses12h } from "../shared/i18n";
 import {
   displayTime,
   keyOfMinutes,
@@ -170,14 +170,15 @@ const Picker = ({ anchor, minutes, initial, step, onPick, onRevert, onClose }: P
   const { root, rtl, placed, style } = useFieldPopup(anchor, onClose);
   const columns = pickerColumns(minutes, step);
 
-  // once in place each column shows its choice, and the first column's choice takes the focus
+  // once in place, and when another format changes the columns, each column shows its choice, and the first column's
+  // choice takes the focus
   useEffect(() => {
     const node = root.current;
     if (!node || !placed) return;
     node.querySelectorAll<HTMLElement>('[aria-selected="true"]').forEach((el) => el.scrollIntoView?.({ block: "center" }));
     // Stryker disable next-line OptionalChaining: the time's own hour is always in the list
     node.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
-  }, [placed, root]);
+  }, [placed, root, localeVersion]);
 
   /** the column's name for screen readers; AM and PM as the language writes them: "午前 / 午後" */
   const partName = (col: PickerColumn): string =>
