@@ -6,7 +6,8 @@ import { toCalendarEvent } from "../shared/api/calendar";
 import { holidayCalendar } from "../shared/lib/holidays";
 import { $status } from "./auth";
 import { $holidayRegion } from "./display";
-import { $events } from "./events";
+import { fetchCalendarsFx } from "./calendars";
+import { $events, fetchEventsFx } from "./events";
 import { $deleteArmed, $draft, $mode, $opened, editorClosed, eventOpened } from "./editor";
 import { eventKeyPressed } from "./keyboard";
 
@@ -20,21 +21,48 @@ const dentist = toCalendarEvent(MINE, {
   organizer: { email: "me@example.com", self: true },
 }) as CalendarEvent;
 
+const OTHERS = "me@example.com\u0000boss@example.com";
+const meeting: CalendarEvent = { ...dentist, key: "meeting", id: "m1", calendarId: OTHERS, title: "Planning" };
+
+const calendar = (id: string, accessRole: Calendar["accessRole"]): Calendar => ({
+  id, googleId: id, account: "me@example.com", name: id, color: "#000", textColor: "#fff", accessRole, primary: false, selected: true, defaultReminders: [],
+});
+const calendars = [calendar(MINE, "owner"), calendar("me@example.com\u0000team", "writer"), calendar(OTHERS, "reader")];
+
 const scope = () => fork({ values: [[$events, [dentist]]] });
+
+const withCalendars = async () => {
+  const s = fork({
+    values: [[$events, [dentist, meeting]]],
+    handlers: [
+      [fetchCalendarsFx, async () => ({ calendars, failed: [], lost: [] })],
+      [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [dentist, meeting], failed: [], lost: false, id })],
+    ],
+  });
+  await allSettled(fetchCalendarsFx, { scope: s, params: { accounts: ["me@example.com"], id: 1 } });
+  return s;
+};
 
 describe("keys on an event", () => {
   it("open: the card", async () => {
-    const s = scope();
+    const s = await withCalendars();
     await allSettled(eventKeyPressed, { scope: s, params: { key: dentist.key, action: "open" } });
     expect(s.getState($opened)?.title).toBe("Dentist");
     expect(s.getState($mode)).toBe("view");
   });
 
   it("edit: the form of this event", async () => {
-    const s = scope();
+    const s = await withCalendars();
     await allSettled(eventKeyPressed, { scope: s, params: { key: dentist.key, action: "edit" } });
     expect(s.getState($mode)).toBe("edit");
     expect(s.getState($draft)).toMatchObject({ id: "e1", title: "Dentist" });
+  });
+
+  it("edit in a calendar that can only be read: only the card, as it has no Edit button", async () => {
+    const s = await withCalendars();
+    await allSettled(eventKeyPressed, { scope: s, params: { key: meeting.key, action: "edit" } });
+    expect(s.getState($opened)?.title).toBe("Planning");
+    expect(s.getState($mode)).toBe("view");
   });
 
   it("duplicate: the form of a new event with the same fields", async () => {
