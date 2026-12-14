@@ -91,7 +91,7 @@ describe("Google recurrence boundaries", () => {
     expect(googleRequest.mock.calls.map(([, method]) => method)).toEqual(["GET"]);
   });
 
-  describe("1d. a date of the series that cannot be read", () => {
+  describe("1d. a date of the series that cannot be read or is missing", () => {
     const broken = { dateTime: "2026-13-45T99:00:00Z" };
     const endless = series();
     const ending = series({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261230T235959Z"] });
@@ -102,6 +102,8 @@ describe("Google recurrence boundaries", () => {
       ["the occurrence, series with an end date", ending, { originalStart: broken }],
       ["the occurrence, counted series", counted, { originalStart: broken }],
       ["the series start", { ...ending, start: broken }, {}],
+      ["the occurrence, date missing", endless, { originalStart: undefined }],
+      ["the series start, date missing", { ...endless, start: undefined }, {}],
     ])("%s: \"This and following\" is refused and nothing is written, whether the repeat was edited or not, or it is deleted", async (_, master, over) => {
       googleRequest.mockImplementation(async (_account, method) => (method === "GET" ? master : { id: "new" }));
       const unreadable = draft(master, "2026-11-11", over);

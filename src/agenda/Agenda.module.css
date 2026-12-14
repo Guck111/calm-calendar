@@ -19,11 +19,11 @@
   cursor: default;
 }
 
-/* the columns of every event row of both days: the time, the title, "Join" */
+/* the columns of every event row of both days: the time (with the 16 px padding of the day), the title, "Join" */
 .scroll {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(calc(16px + 96px), max-content) minmax(0, 1fr) auto;
   align-content: start;
   column-gap: 8px;
   overflow-y: auto;

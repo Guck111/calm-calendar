@@ -494,14 +494,14 @@ const seriesZone = (draft: EventDraft, master: Pick<RawEvent, "start">): string 
   knownZone(master.start?.timeZone) ?? knownZone(draft.originalStart?.timeZone) ?? draft.originalTimes?.zone ?? draftZone(draft);
 
 /** Where "This and following" from this occurrence splits the series; null — it is the first one, so the whole series
- *  changes. A date that cannot be read stops the change: the split would leave both series or erase the wrong part */
+ *  changes. A date that is missing or cannot be read stops the change: the split would leave both series or erase the wrong part */
 const splitPoint = (draft: EventDraft, master: Pick<RawEvent, "start">, zone: string): Date | null => {
   const at = instant(draft.originalStart, zone);
   const first = instant(master.start, zone);
-  if (Number.isNaN(at?.getTime()) || Number.isNaN(first?.getTime())) {
+  if (!at || !first || Number.isNaN(at.getTime()) || Number.isNaN(first.getTime())) {
     throw { kind: "other", message: t.scope.unreadableDate } satisfies AppError;
   }
-  return at && first && at > first ? at : null;
+  return at > first ? at : null;
 };
 
 /** The occurrence comes after the series' first one by its place in the series, wherever it was moved, as

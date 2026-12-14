@@ -815,7 +815,7 @@ describe("event form", () => {
     const wednesday = { dateTime: "2026-11-11T08:00:00Z", timeZone: "Europe/Warsaw" };
     const master = { id: "master", recurrence: [rule], start: { dateTime: "2026-11-04T08:00:00Z", timeZone: "Europe/Warsaw" } };
     const day = (name: string) => screen.getByRole("button", { name });
-    const pressed = () => ["Tue", "Wed"].filter((name) => day(name).getAttribute("aria-pressed") === "true");
+    const pressed = () => ["Mon", "Tue", "Wed"].filter((name) => day(name).getAttribute("aria-pressed") === "true");
     const form = async (line = rule) => {
       const start = new Date("2026-11-10T08:00:00Z");
       const { saves } = await opened(
@@ -843,6 +843,27 @@ describe("event form", () => {
       noButton("This event");
       fireEvent.click(button("Cancel"));
       expect(await save("This and following events")).toEqual([rule]);
+    });
+
+    const moveTo = (date: string) => fireEvent.change(input("Start date"), { target: { value: date } });
+
+    it("the date back on the chosen day makes the event and the repeat those of the series again", async () => {
+      const { save } = await form();
+      fireEvent.click(day("Wed"));
+      fireEvent.click(day("Tue"));
+      moveTo("11/11/2026");
+      expect(pressed()).toEqual(["Wed"]);
+      await save("This event");
+    });
+
+    it("a chosen day the event is moved to goes on with it, as an untouched one", async () => {
+      await form();
+      fireEvent.click(day("Mon"));
+      fireEvent.click(day("Tue"));
+      moveTo("11/9/2026");
+      expect(pressed()).toEqual(["Mon"]);
+      moveTo("11/11/2026");
+      expect(pressed()).toEqual(["Wed"]);
     });
 
     it("the days put back as they were are no change: this event alone can be saved", async () => {

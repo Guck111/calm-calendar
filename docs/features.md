@@ -108,7 +108,7 @@ Last updated: 2026-12-14 (the last of several quick changes of a setting stays; 
 
 - Repeat field with presets (every day, weekdays, every week on this day, every month, every year) and a custom rule: interval, weekdays, "2nd Tuesday" or "on the 14th", end never, on a date or after a number of times (`src/ui/RepeatField.tsx`, `src/shared/lib/rrule.ts`).
 - Saving or deleting one occurrence asks "This event" or "This and following".
-- "This and following" from the first occurrence changes the whole series; from the middle it splits the series: the old one ends before this occurrence, the new one keeps guests, the Meet link, reminders and the app's own fields. When the original date of the occurrence or the start of the series cannot be read, saving or deleting "This and following" is refused and nothing is sent.
+- "This and following" from the first occurrence changes the whole series; from the middle it splits the series: the old one ends before this occurrence, the new one keeps guests, the Meet link, reminders and the app's own fields. When the original date of the occurrence or the start of the series cannot be read, saving or deleting "This and following" is refused and nothing is sent; so it is when Google sends no such date.
 - Weekdays and the end date of a rule are counted in the event's time zone.
 
 ## Time zones

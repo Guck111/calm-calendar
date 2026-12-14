@@ -241,10 +241,10 @@ const followRule = (prev: EventDraft, next: EventDraft): EventDraft => {
   const { rule, extra } = parseRecurrence(next.recurrence, draftStart(prev), draftZone(prev));
   if (!rule) return next;
   const start = draftStart(next);
-  return {
+  return withChosenRecurrence({
     ...next,
     recurrence: buildRecurrence(followStart(rule, draftStart(prev), start), extra, start, next.allDay, draftZone(next)),
-  };
+  });
 };
 
 /** Unmarking writes "off" only for an event saved with the mark: otherwise Google has nothing to change */
