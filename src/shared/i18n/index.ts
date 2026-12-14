@@ -198,9 +198,9 @@ export const setFormat = (s: FormatSettings): void => {
 if (import.meta.env.MODE !== "test") setFormat({ weekStart: readWeekStartSetting(), timeFormat: readTimeFormatSetting() });
 
 const applyFormatSettings = (s: FormatSettings): void => {
-  const before = [weekStartSetting, timeFormatSetting];
+  const before = weekStartSetting + timeFormatSetting;
   setFormat(s);
-  if (before[0] !== weekStartSetting || before[1] !== timeFormatSetting) localeChanged();
+  if (weekStartSetting + timeFormatSetting !== before) localeChanged();
 };
 
 /** A format setting changed: remember it, apply it and tell the other windows */

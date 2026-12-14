@@ -48,7 +48,7 @@ test.describe("settings", () => {
     await expect(html).not.toHaveAttribute("data-style", /./);
   });
 
-  test("language: German changes the interface after a reload", async ({ page, t }) => {
+  test("language: German changes the interface at once", async ({ page, t }) => {
     await openApp(page);
     const settings = await openSettings(page, t, "groupCalendar");
     await settings.getByLabel(t.settings.language, { exact: true }).selectOption("de");

@@ -7,7 +7,8 @@ import { readLog, resetAppData, startApp, switchToWindow, useEnglish, waitForTex
 let app;
 
 before(async () => {
-  resetAppData();
+  // the widget is shown, as after "Show widget" in the tray menu
+  resetAppData({ widget: true });
   app = await startApp();
 });
 
@@ -68,6 +69,53 @@ test("week numbers turned on in Settings appear in the main window", async () =>
     timeout: 5_000,
     timeoutMsg: "no week numbers in the month view",
   });
+});
+
+test("another language and time format reach the main window and the widget without a reload", async () => {
+  const { browser } = app;
+  const choose = async (value) => {
+    await switchToWindow(browser, "settings");
+    await browser.execute((want) => {
+      const select = [...document.querySelectorAll("select")].find((el) => [...el.options].some((o) => o.value === want));
+      select.value = want;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }, value);
+  };
+  // gone if the page loads again
+  const mark = () => browser.execute(() => (window.sameLoad = true));
+
+  await switchToWindow(browser, "main");
+  await mark();
+  await switchToWindow(browser, "widget");
+  await mark();
+  await browser.$('input[aria-label="Quick add an event"]').setValue("Dentist tomorrow 15:00");
+
+  await switchToWindow(browser, "settings");
+  await mark();
+  // both, as the region of the computer may have either
+  for (const [format, range] of [["24h", "15:00–16:00"], ["12h", "3:00\\s?pm–4:00\\s?pm"]]) {
+    await choose(format);
+    await switchToWindow(browser, "widget");
+    await browser.waitUntil(() => browser.execute((r) => new RegExp(r, "i").test(document.body.textContent), range), {
+      timeout: 5_000,
+      timeoutMsg: `the widget does not read the line as ${range}`,
+    });
+  }
+
+  await choose("de");
+  for (const [kind, text] of [["settings", "Kalender"], ["widget", "Heute"], ["main", "Woche"]]) {
+    await switchToWindow(browser, kind);
+    await browser.waitUntil(() => browser.execute(() => document.documentElement.lang === "de"), {
+      timeout: 5_000,
+      timeoutMsg: `${kind} stays in the old language`,
+    });
+    await waitForText(browser, "body", text, 5_000);
+    assert.equal(await browser.execute(() => window.sameLoad), true, `${kind} was loaded again`);
+  }
+  await switchToWindow(browser, "widget");
+  assert.equal(await browser.$("input:not([type=checkbox])").getValue(), "Dentist tomorrow 15:00");
+
+  await choose("en");
 });
 
 test("Esc closes the Settings window", async () => {
