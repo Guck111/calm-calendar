@@ -12,6 +12,7 @@ import {
   laterOccurrence,
   loadSeries,
   moveEvent,
+  movedTo,
   onlyCopiesFailed,
   patchEvent,
   recurrenceEdited,
@@ -350,6 +351,7 @@ const saveFailedHere = sample({
   filter: sameForm,
   fn: (_, e) => e,
 });
+const leftByFailedSave = saveFailedHere.filterMap((e) => e.draft);
 // the form is already closed: the error goes to the bar above the calendar
 sample({
   clock: saveFx.failData,
@@ -362,6 +364,7 @@ sample({
 /** event opened for viewing (before switching to edit) */
 export const $opened = createStore<CalendarEvent | null>(null)
   .on(eventOpened, (_, e) => e)
+  .on(leftByFailedSave, (e, { originalCalendarId }) => (e && originalCalendarId ? movedTo(e, originalCalendarId) : e))
   .reset([slotClicked, createClicked, draftOpened, editorClosed, saved, deleteRequested]);
 
 /** viewing an existing event or the edit/create form */
@@ -383,7 +386,7 @@ export const $draft = createStore<EventDraft | null>(null)
       ? { ...d, recurrence: result.recurrence, originalRecurrence: result.recurrence }
       : d,
   )
-  .on(saveFailedHere, (d, { draft }) => (d && draft ? { ...d, ...draft } : d))
+  .on(leftByFailedSave, (d, left) => ({ ...(d as EventDraft), ...left }))
   .reset([editorClosed, saved, deleteRequested]);
 
 // the card of a holiday: its calendar is another one in each language
@@ -435,7 +438,7 @@ sample({
 
 /** what earlier saves left in Google: the form needs it, whatever is typed there */
 const leftInGoogle = (d: EventDraft | null): Partial<EventDraft> =>
-  d ? { creation: d.creation, splitSeries: d.splitSeries } : {};
+  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo } : {};
 
 // "Cancel" in the form of an existing event restores the original values
 sample({

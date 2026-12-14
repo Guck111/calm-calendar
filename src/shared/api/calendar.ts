@@ -262,6 +262,12 @@ const parseTime = (t: RawTime | undefined, fallbackZone?: string): { date: Date;
   return null;
 };
 
+const eventKey = (calendarId: string, id: string): string => `${calendarId}\u0000${id}`;
+
+/** the event after a move to another calendar of its account */
+export const movedTo = (e: CalendarEvent, calendarId: string): CalendarEvent =>
+  e.calendarId === calendarId ? e : { ...e, calendarId, key: eventKey(calendarId, e.id) };
+
 /** calendarZone — the calendar's time zone: an event without its own time zone is in it */
 export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?: string): CalendarEvent | null => {
   if (raw.status === "cancelled") return null;
@@ -273,7 +279,7 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
   const endZone = knownZone(raw.end?.timeZone);
   const endTimeZone = endZone && endZone !== timeZone ? endZone : undefined;
   return {
-    key: `${calendarId}\u0000${raw.id}`,
+    key: eventKey(calendarId, raw.id),
     id: raw.id,
     calendarId,
     account: splitRef(calendarId).account,
@@ -660,7 +666,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
 const endsBeforeSplit = async (calendarId: string, id: string, split: Date, zone: string): Promise<boolean | null> => {
   try {
     const { status, recurrence = [], start } = await getEvent(calendarId, id);
-    return status === "cancelled" || sameLines(truncateBefore(recurrence, split, Boolean(start?.date), zone), recurrence);
+    return status === "cancelled" || sameLines(truncateBefore(recurrence, split, Boolean((start as EventTime).date), zone), recurrence);
   } catch (e) {
     return alreadyGone(toAppError(e)) || null;
   }
@@ -775,6 +781,19 @@ const createFromDraft = async (
   }
 };
 
+/** Calendar the event is in now; after an unanswered move Google is asked */
+const currentCalendar = async (draft: EventDraft): Promise<string> => {
+  const before = draft.originalCalendarId ?? draft.calendarId;
+  if (!draft.movingTo) return before;
+  try {
+    const { status } = await getEvent(draft.movingTo, draft.id as string);
+    return status === "cancelled" ? before : draft.movingTo;
+  } catch (e) {
+    if (alreadyGone(toAppError(e))) return before;
+    throw e;
+  }
+};
+
 const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   if (draft.recurringEventId && scope === "following") return saveFollowing(draft);
   const body = eventBody(draft);
@@ -784,19 +803,24 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   }
   // "This and following" was tried first: without its answer the new series may be there, next to the whole old one
   if (draft.creation && !draft.splitSeries) await removeCreated(api, draft.creation, notify(draft));
-  let calendarId = draft.originalCalendarId ?? draft.calendarId;
+  let calendarId = await currentCalendar(draft);
   if (calendarId !== draft.calendarId) {
     const from = splitRef(calendarId);
     const to = splitRef(draft.calendarId);
     // Google moves an event only between calendars of one account; the form doesn't offer others
     if (from.account !== to.account) throw { kind: "other", message: t.errors.otherAccount };
-    await api(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId });
+    const originalCalendarId = calendarId;
+    await api(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId }).catch((e: unknown) => {
+      throw withProgress(e, { originalCalendarId, movingTo: answerLost(toAppError(e)) ? draft.calendarId : undefined });
+    });
     calendarId = draft.calendarId;
   }
   const patch = changedFields(body, draft.baseline);
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(patch).length) return false;
-  await api(calendarId, "PATCH", one(draft.id), saveQuery(draft), patch);
+  await api(calendarId, "PATCH", one(draft.id), saveQuery(draft), patch).catch((e: unknown) => {
+    throw calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
+  });
   return false;
 };
 
@@ -877,6 +901,7 @@ const copyDraft = (draft: EventDraft, { calendarId, id, recurringEventId }: Meet
   ...draft,
   calendarId,
   originalCalendarId: calendarId,
+  movingTo: undefined,
   id,
   recurringEventId,
 });
@@ -917,7 +942,7 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
 export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && !triedAgainLater(e);
 
 const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
-  const calendarId = draft.originalCalendarId ?? draft.calendarId;
+  const calendarId = await currentCalendar(draft);
   const occurrence = () => deleteEvent(calendarId, draft.id as string, query);
   if (!draft.recurringEventId || scope === "this") return occurrence();
   const master = await getEvent(calendarId, draft.recurringEventId).catch((e: unknown) => {

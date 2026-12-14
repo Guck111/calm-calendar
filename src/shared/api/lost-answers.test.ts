@@ -1,11 +1,13 @@
 // Google did the request, but its answer never came: what is in Google after the next save of the same draft
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
-import { calendarRef, saveEditedEvent, saveEvent } from "./calendar";
+import { bodyBaseline, calendarRef, deleteOccurrence, saveEditedEvent, saveEvent } from "./calendar";
 import type { AppError, EventDraft, Scope } from "./types";
 
 type Stored = Record<string, unknown> & { id: string; status?: string; recurrence?: string[] };
-type Fault = "lost" | "never sent" | "refused" | "forbidden";
+type Fault = "lost" | "timed out" | "unreadable" | "never sent" | "refused" | "forbidden";
+/** Google does the request, then the answer goes missing */
+const DONE: Fault[] = ["lost", "timed out", "unreadable"];
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
@@ -26,6 +28,8 @@ const missing = { kind: "google", status: 404, message: "404: Not Found" };
 const deleted = { kind: "google", status: 410, message: "410: Resource has been deleted" };
 const failures: Record<Fault, AppError> = {
   lost: { kind: "network", message: "offline" },
+  "timed out": { kind: "timeout", message: "30 s" },
+  unreadable: { kind: "other", message: "unexpected end of the answer" },
   "never sent": { kind: "network", message: "offline" },
   refused: { kind: "google", status: 503, message: "503: Backend Error" },
   forbidden: { kind: "google", status: 403, message: "403: Forbidden" },
@@ -66,7 +70,7 @@ beforeEach(() => {
     log.push(request);
     const at = faults.findIndex(([wanted]) => wanted === request);
     const fault = at < 0 ? undefined : faults.splice(at, 1)[0][1];
-    if (fault && fault !== "lost") throw failures[fault];
+    if (fault && !DONE.includes(fault)) throw failures[fault];
     const answer = perform(calendar, method, id, action, query, body);
     if (fault) throw failures[fault];
     return answer;
@@ -111,7 +115,7 @@ describe("a new event whose answer is lost", () => {
     for (const id of ids) expect(id).toMatch(/^[0-9a-v]{5,1024}$/);
   });
 
-  it.each<Fault>(["lost", "never sent", "refused"])("saved again after the first answer was %s: one event, one invitation", async (fault) => {
+  it.each<Fault>([...DONE, "never sent", "refused"])("saved again after the first answer was %s: one event, one invitation", async (fault) => {
     faults = [["POST home", fault]];
     await saveEvent(await left(draft()));
     expect(titles("home")).toEqual(["Dinner"]);
@@ -300,6 +304,15 @@ describe("'this and following' when an answer is lost", () => {
   const again = (d: EventDraft) => saveEvent(d, "following");
   const unconfirmed = { message: t.errors.seriesNotConfirmed };
 
+  /** somebody changes the series between its first reading and the shortening */
+  const beforeShortening = (change: () => void) => {
+    const answer = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    googleRequest.mockImplementation(async (...args: unknown[]) => {
+      if (args[1] === "PATCH") change();
+      return answer(...args);
+    });
+  };
+
   beforeEach(() => void calendars.home.set("s", series()));
 
   it("nothing fails: the series is read, the new one made, the old one shortened", async () => {
@@ -323,25 +336,32 @@ describe("'this and following' when an answer is lost", () => {
     expect(rules()).toEqual(SPLIT);
   });
 
+  it("then the new series is no longer the meeting of the other accounts: their copies are left alone", async () => {
+    faults = [["PATCH home", "lost"]];
+    const alsoIn = [{ calendarId: ELSEWHERE, id: "copy", recurringEventId: "s" }] as EventDraft["alsoIn"];
+    await saveEditedEvent(occurrence({ remindInQuiet: true, alsoIn }), "following");
+    expect(log.filter((request) => request.endsWith("office"))).toEqual([]);
+  });
+
+  it.each<[string, Partial<Stored>]>([
+    ["deleted, and Google still shows its rule", { status: "cancelled", recurrence: [WEEKLY] }],
+    ["made a single event", { recurrence: undefined }],
+  ])("the old series was meanwhile %s: the new one stays", async (_, change) => {
+    faults = [["PATCH home", "never sent"]];
+    beforeShortening(() => void calendars.home.set("s", { ...series(), ...change }));
+    await saveEvent(occurrence(), "following");
+    expect(titles("home")).toContain("Short standup");
+  });
+
   it("the old series was deleted meanwhile: the new one stays", async () => {
     faults = [["PATCH home", "lost"]];
-    googleRequest.mockImplementation(
-      ((real) => async (...args: unknown[]) => {
-        if (args[1] === "PATCH") calendars.home.set("s", { id: "s", status: "cancelled" });
-        return real(...args);
-      })(googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>),
-    );
+    beforeShortening(() => void calendars.home.set("s", { id: "s", status: "cancelled" }));
     await saveEvent(occurrence(), "following");
     expect(titles("home")).toEqual(["Short standup"]);
   });
 
   it("the old series cannot be found any more: the new one stays", async () => {
-    googleRequest.mockImplementation(
-      ((real) => async (...args: unknown[]) => {
-        if (args[1] === "PATCH") calendars.home.delete("s");
-        return real(...args);
-      })(googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>),
-    );
+    beforeShortening(() => void calendars.home.delete("s"));
     await saveEvent(occurrence(), "following");
     expect(titles("home")).toEqual(["Short standup"]);
   });
@@ -375,15 +395,7 @@ describe("'this and following' when an answer is lost", () => {
   describe("the old series cannot be read after the shortening failed", () => {
     const blind = (fault: Fault) => {
       faults = [["PATCH home", fault]];
-      googleRequest.mockImplementation(
-        ((real) => async (...args: unknown[]) => {
-          const answer = await (real(...args) as Promise<unknown>).catch((e: unknown) => {
-            if (args[1] === "PATCH") faults = [["GET home", "never sent"]];
-            throw e;
-          });
-          return answer;
-        })(googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>),
-      );
+      beforeShortening(() => faults.push(["GET home", "never sent"]));
     };
 
     it.each<[Fault, string[][]]>([
@@ -441,5 +453,104 @@ describe("'this and following' when an answer is lost", () => {
     await saveEvent(await left(occurrence(), "following"), "this");
     expect(titles("home")).toEqual(["Standup", "Short standup"]);
     expect(live("home").map((e) => e.id)).toEqual(["s", "s_20261111"]);
+  });
+});
+
+describe("a move to another calendar when an answer is lost", () => {
+  const MOVE = "POST home move";
+  const TEAM = calendarRef(ME, "team");
+  const opened = () => {
+    const before = draft({ id: "e", originalCalendarId: HOME });
+    return { ...before, baseline: bodyBaseline(before), calendarId: SPORT };
+  };
+  const renamed = () => ({ ...opened(), title: "Supper" });
+
+  beforeEach(() => void calendars.home.set("e", { id: "e", summary: "Dinner" }));
+
+  it("nothing fails: the move, then the changed fields", async () => {
+    await saveEvent(renamed());
+    expect(log).toEqual([MOVE, "PATCH sport"]);
+    expect([titles("home"), titles("sport")]).toEqual([[], ["Supper"]]);
+  });
+
+  it("moved, the change of the fields failed: the next save does not ask for the move again", async () => {
+    faults = [["PATCH sport", "forbidden"]];
+    const error = await failed(renamed());
+    expect(error).toMatchObject(failures.forbidden);
+    log = [];
+    await saveEvent({ ...renamed(), ...error.draft });
+    expect(log).toEqual(["PATCH sport"]);
+    expect(titles("sport")).toEqual(["Supper"]);
+  });
+
+  it("moved, then the first calendar is chosen again: the event goes back", async () => {
+    faults = [["PATCH sport", "forbidden"]];
+    await saveEvent({ ...(await left(renamed())), calendarId: HOME });
+    expect([titles("home"), titles("sport")]).toEqual([["Supper"], []]);
+  });
+
+  it.each<[Fault, string[]]>([
+    ["lost", ["GET sport", "PATCH sport"]],
+    ["never sent", ["GET sport", MOVE, "PATCH sport"]],
+  ])("the answer to the move is %s: the next save looks where the event is", async (fault, requests) => {
+    faults = [[MOVE, fault]];
+    const next = await left(renamed());
+    log = [];
+    await saveEvent(next);
+    expect(log).toEqual(requests);
+    expect([titles("home"), titles("sport")]).toEqual([[], ["Supper"]]);
+  });
+
+  it.each<[Fault, string]>([
+    ["lost", "sport"],
+    ["never sent", "home"],
+  ])("the move is %s, then a third calendar is chosen: the event goes there from where it is", async (fault, from) => {
+    faults = [[MOVE, fault]];
+    const next = await left(renamed());
+    log = [];
+    await saveEvent({ ...next, calendarId: TEAM });
+    expect(log).toEqual(["GET sport", `POST ${from} move`, "PATCH team"]);
+    expect([titles("home"), titles("sport"), titles("team")]).toEqual([[], [], ["Supper"]]);
+  });
+
+  it("the place of the event cannot be read: the next save asks again", async () => {
+    faults = [[MOVE, "lost"], ["GET sport", "never sent"]];
+    await saveEvent(await left(await left(renamed())));
+    expect([titles("home"), titles("sport")]).toEqual([[], ["Supper"]]);
+  });
+
+  it("it was in that calendar before and was moved out of it: it is still in the first one", async () => {
+    calendars.sport.set("e", { id: "e", status: "cancelled" });
+    faults = [[MOVE, "never sent"]];
+    await saveEvent(await left(renamed()));
+    expect([titles("home"), titles("sport")]).toEqual([[], ["Supper"]]);
+  });
+
+  it("a refused move leaves the event where it is known to be", async () => {
+    faults = [[MOVE, "lost"]];
+    const next = await left(renamed());
+    faults = [["POST sport move", "forbidden"]];
+    const after = await left({ ...next, calendarId: TEAM });
+    log = [];
+    await saveEvent(after);
+    expect(log).toEqual(["POST sport move", "PATCH team"]);
+  });
+
+  it("an ordinary change that fails has nothing to remember", async () => {
+    faults = [["PATCH home", "lost"]];
+    expect(await failed({ ...renamed(), calendarId: HOME })).toEqual(failures.lost);
+  });
+
+  it.each<[Fault, string]>([
+    ["lost", "sport"],
+    ["never sent", "home"],
+  ])("deleted after a move that was %s: it is deleted where it is, its copies where they are", async (fault, from) => {
+    calendars.office.set("copy", { id: "copy", summary: "Dinner" });
+    faults = [[MOVE, fault]];
+    const next = await left(renamed());
+    log = [];
+    await deleteOccurrence({ ...next, alsoIn: [{ calendarId: ELSEWHERE, id: "copy", own: true }] as EventDraft["alsoIn"] }, "this");
+    expect([...log].sort()).toEqual([`DELETE ${from}`, "DELETE office", "GET sport"].sort());
+    expect([titles("home"), titles("sport"), titles("office")]).toEqual([[], [], []]);
   });
 });

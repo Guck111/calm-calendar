@@ -26,8 +26,7 @@ export const newCreation = (calendarId: string): Creation => ({
 const nextId = (id: string): string => `${id}0`;
 
 /** Every request for a Meet call has its own number: the call it asks for is the same */
-const fieldText = (value: unknown): string =>
-  typeof value === "object" && value !== null && "createRequest" in value ? "new call" : JSON.stringify(value);
+const fieldText = (value: unknown): string => JSON.stringify(value, (key, v) => (key === "requestId" ? undefined : v));
 
 export const triedOnce = (creation: Creation, body: Body): Creation => ({
   ...creation,

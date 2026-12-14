@@ -187,6 +187,8 @@ export type EventDraft = {
   creation?: Creation;
   /** rule of the old series before "This and following" tried to shorten it, when nobody knows whether it did */
   splitSeries?: string[];
+  /** Google was asked to move the event to this calendar and did not answer: it is there or still where it was */
+  movingTo?: string;
 };
 
 /** A new event on its way to Google: every save of the draft asks for the same id */
