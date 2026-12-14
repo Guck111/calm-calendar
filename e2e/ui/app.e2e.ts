@@ -1,5 +1,6 @@
 // Settings, the sign-out confirmation, the window error screen, right-to-left Arabic, the widget page.
 import { test, expect, openApp, openSettings, eventBlock, DICTS } from "./fixtures";
+import { STYLES } from "../../src/shared/lib/appearance";
 
 test.describe("settings", () => {
   test("theme: Dark and Light are applied and remembered", async ({ page, t }) => {
@@ -206,6 +207,20 @@ test.describe("window error screen", () => {
     await expect(alert.getByRole("heading", { name: t.errors.crashTitle })).toBeVisible();
     await expect(alert).not.toContainText(t.errors.crashText);
   });
+
+  for (const style of STYLES) {
+    test(`the widget's one does not show the desktop through in ${style}`, async ({ page }) => {
+      await page.addInitScript((id) => localStorage.setItem("calm.appearance", JSON.stringify({ style: id })), style);
+      await page.goto("/?window=widget&crash=1");
+      const opacity = await page.getByRole("alert").evaluate((el) => {
+        const paper = document.createElement("canvas").getContext("2d")!;
+        paper.fillStyle = getComputedStyle(el).backgroundColor;
+        paper.fillRect(0, 0, 1, 1);
+        return paper.getImageData(0, 0, 1, 1).data[3];
+      });
+      expect(opacity).toBe(255);
+    });
+  }
 
   test.describe("in Russian", () => {
     test.use({ lang: "ru" });
