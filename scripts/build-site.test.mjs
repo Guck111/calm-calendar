@@ -86,9 +86,15 @@ describe("website: how search engines name it", () => {
     expect([...meta_description].length).toBeLessThanOrEqual(LONGEST_DESCRIPTION);
   });
 
-  it.each(LANGS)("%s: neither the titles nor the description have an em dash", (lang) => {
-    const { title, og_title, meta_description } = stringsOf(lang);
-    expect(title + og_title + meta_description).not.toContain("—");
+  it.each(LANGS)("%s: the text under a shared link calls it an app for Google Calendar and does not count the languages", (lang) => {
+    const { og_description } = stringsOf(lang);
+    expect(og_description).toContain(FOR_GOOGLE_CALENDAR[lang]);
+    expect(og_description).not.toMatch(/13|১৩/);
+  });
+
+  it.each(LANGS)("%s: neither the titles nor the descriptions have an em dash", (lang) => {
+    const { title, og_title, og_description, meta_description } = stringsOf(lang);
+    expect(title + og_title + og_description + meta_description).not.toContain("—");
   });
 
   it("the root home page gives the name of the site", () => {
