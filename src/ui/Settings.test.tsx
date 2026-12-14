@@ -298,7 +298,7 @@ describe("Appearance", () => {
     const inCalm = () => screen.queryByText(/^In the Calm style this changes only the desktop widget/);
     const elsewhere = () => screen.queryByText(/^The calendar and the widget become translucent/);
     expect([!!inCalm(), !!elsewhere()]).toEqual([true, false]);
-    expect(screen.getByText(/energy saver/)).toBe(inCalm());
+    expect(inCalm()?.textContent).toMatch(/blurs what is behind it\. Windows may turn the blur off/);
     fireEvent.click(styles.getByRole("radio", { name: "Paper" }));
     expect([!!inCalm(), !!elsewhere()]).toEqual([false, true]);
     fireEvent.click(styles.getByRole("radio", { name: "Calm" }));
