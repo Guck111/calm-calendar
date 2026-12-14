@@ -207,13 +207,19 @@ test("in forced colors the switches, the palettes and every choice made can be s
   expect(new Set(await Promise.all(samples.map((sample) => css(sample, "background-image")))).size).toBe(3);
 
   const marks: [string, string][] = [
-    [t.settings.palette, "outline-style"],
-    [t.settings.style, "outline-style"],
+    [t.settings.palette, "border-top-color"],
+    [t.settings.style, "border-top-color"],
     [t.settings.theme, "background-color"],
   ];
   for (const [group, property] of marks) {
     const choices = settings.getByRole("radiogroup", { name: group });
-    const chosen = await css(choices.getByRole("radio", { checked: true }), property);
+    const picked = choices.getByRole("radio", { checked: true });
+    const chosen = await css(picked, property);
+    await picked.focus();
+    await page.keyboard.press("Shift");
+    expect(await css(picked, "outline-style"), group).toBe("solid");
+    await picked.blur();
+    expect(await css(picked, "outline-style"), group).toBe("none");
     for (const other of await choices.getByRole("radio", { checked: false }).all()) expect(await css(other, property), group).not.toBe(chosen);
   }
   const sections = settings.getByRole("tablist", { name: t.common.settings });
