@@ -54,6 +54,7 @@ const copyOf =
       ...(writable.has(calendarId) ? {} : { readOnly: true }),
       ...(own.has(calendarId) ? { own: true } : {}),
       ...(attendance ? { attendance } : {}),
+      ...(organizedByTeamCalendar(copy) ? { organizedHere: true } : {}),
       ...(free ? { free } : {}),
       ...(travelMinutes ? { travelMinutes } : {}),
       ...(organizerSelf !== false && attendees?.some((a) => !a.self) ? { notifiesGuests: true } : {}),

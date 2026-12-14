@@ -27,9 +27,21 @@ export const HOLIDAY_REGIONS: Record<string, string> = {
 
 export const isHolidayRegion = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(HOLIDAY_REGIONS, v);
 
+const HOLIDAY_DOMAIN = "#holiday@group.v.calendar.google.com";
+
+const idWithoutLanguage = (region: string): string => `${HOLIDAY_REGIONS[region]}${HOLIDAY_DOMAIN}`;
+
 /** id of the country's holiday calendar with names in the app language */
-export const holidayCalendarId = (region: string, language: string = lang): string =>
-  `${language}.${HOLIDAY_REGIONS[region]}#holiday@group.v.calendar.google.com`;
+export const holidayCalendarId = (region: string, language: string = lang): string => `${language}.${idWithoutLanguage(region)}`;
+
+/** Up to 0.19.3 hidden holidays were remembered by language: the choice on screen becomes the one for all languages */
+export const withHolidayChoice = (visibility: Record<string, boolean>): Record<string, boolean> => {
+  const inLanguage = calendarRef("", `${lang}.`);
+  const choices = Object.entries(visibility)
+    .filter(([id]) => id.includes(inLanguage) && id.endsWith(HOLIDAY_DOMAIN))
+    .map(([id, shown]) => [id.replace(inLanguage, calendarRef("", "")), shown] as const);
+  return { ...Object.fromEntries(choices), ...visibility };
+};
 
 /** «Польша», "Poland" — in the app language */
 export const regionName = (region: string): string => {
@@ -55,6 +67,7 @@ export const holidayCalendar = (region: string | null, accounts: string[], googl
   const googleId = holidayCalendarId(region);
   return {
     id: calendarRef(accounts[0], googleId),
+    visibilityId: calendarRef(accounts[0], idWithoutLanguage(region)),
     googleId,
     account: accounts[0],
     name: regionName(region),

@@ -406,8 +406,8 @@ export const $deleteArmed = createStore(false)
 /** copy draft: take the open event before the card closes */
 const duplicated = sample({
   clock: duplicateClicked,
-  source: { opened: $opened, writable: $writableCalendars },
-  filter: ({ opened }) => Boolean(opened),
+  source: { opened: $opened, writable: $writableCalendars, byId: $calendarById },
+  filter: ({ opened, byId }) => Boolean(opened && !byId.get(opened.calendarId)?.holiday),
   fn: ({ opened, writable }) => duplicateDraft(opened as CalendarEvent, writable.map((c) => c.id)),
 });
 $draft.on(duplicated, (_, d) => d);

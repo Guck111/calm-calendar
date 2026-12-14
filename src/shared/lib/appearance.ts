@@ -83,11 +83,11 @@ const isAccent = (v: unknown): v is AccentId => ACCENTS.includes(v as AccentId);
 const isChoice = (v: unknown, allowed: readonly FontId[]): v is FontChoice =>
   v === "auto" || allowed.includes(v as FontId);
 
-/** setting from storage or another window; anything unknown falls back to the default */
+/** setting from storage or another window; anything unknown falls back to the default, a saved style to Classic */
 export const parseAppearance = (v: unknown): Appearance => {
   const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
   return {
-    style: isStyle(o.style) ? o.style : DEFAULT_APPEARANCE.style,
+    style: isStyle(o.style) ? o.style : firstAppearance(v === null).style,
     accent: isAccent(o.accent) ? o.accent : DEFAULT_APPEARANCE.accent,
     display: isChoice(o.display, DISPLAY_FONTS) ? o.display : "auto",
     text: isChoice(o.text, TEXT_FONTS) ? o.text : "auto",

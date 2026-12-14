@@ -56,6 +56,32 @@ describe("rating card", () => {
   });
 });
 
+describe("calendars switched off", () => {
+  const polish = (language: string) => `me@x\u0000${language}.polish#holiday@group.v.calendar.google.com`;
+  const anyLanguage = "me@x\u0000polish#holiday@group.v.calendar.google.com";
+  const saved = () => JSON.parse(stored.get("calm.calendarVisibility") ?? "null");
+  const atStart = async () => (await import("./calendars")).$visibility.getState();
+
+  it("holidays hidden in an older version are hidden for every language, for the small windows too", async () => {
+    const sport = { "me@x\u0000ru.sport": false };
+    store({ "calm.calendarVisibility": { [polish("ru")]: false, [polish("en")]: true, ...sport } });
+    const kept = { [anyLanguage]: false, [polish("ru")]: false, [polish("en")]: true, ...sport };
+    expect(await atStart()).toEqual(kept);
+    expect(saved()).toEqual(kept);
+  });
+
+  it("a choice made after the update stays", async () => {
+    const chosen = { [polish("ru")]: false, [anyLanguage]: true };
+    store({ "calm.calendarVisibility": chosen });
+    expect(await atStart()).toEqual(chosen);
+  });
+
+  it("nothing is written when there is nothing to keep", async () => {
+    expect(await atStart()).toEqual({});
+    expect(saved()).toBeNull();
+  });
+});
+
 describe("second time zone", () => {
   it("only a real zone and an explicit 'on' are taken", async () => {
     const { parseSecondZone } = await import("./zones");

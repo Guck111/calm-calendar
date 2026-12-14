@@ -6,7 +6,7 @@ import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "../sh
 import { toDateKey } from "../shared/lib/date";
 import { $taskError } from "../widget/model";
 import { $authError, $status, $statusError, fetchStatusFx } from "./auth";
-import { $calendars, fetchCalendarsFx } from "./calendars";
+import { $calendars, $visibility, $visibleCalendars, calendarToggled, fetchCalendarsFx } from "./calendars";
 import { $offlineSince, $offlineText } from "./connection";
 import { $holidayRegion } from "./display";
 import { $draft, $editorError, $mode, $opened, draftChanged, editClicked, editorClosed, eventOpened } from "./editor";
@@ -151,6 +151,36 @@ describe("the language", () => {
     expect(refreshed).toHaveBeenCalledOnce();
     const holidays = scope.getState($calendars).find((c) => c.holiday);
     expect(holidays).toMatchObject({ name: "Poland", googleId: "en.polish#holiday@group.v.calendar.google.com" });
+  });
+
+  describe("with holidays switched off", () => {
+    const OLD = `${ME}\u0000ru.polish#holiday@group.v.calendar.google.com`;
+    const loaded = async (visibility: Record<string, boolean>) => {
+      const scope = scopeWith([[$holidayRegion, "PL"], [$visibility, visibility]]);
+      await allSettled(fetchCalendarsFx, { scope, params: { accounts: [ME], id: 1 } });
+      return scope;
+    };
+    const shown = (scope: Scope) => scope.getState($visibleCalendars).some((c) => c.holiday);
+
+    it("keeps them off, and on again once they are switched on", async () => {
+      const scope = await loaded({});
+      expect(shown(scope)).toBe(true);
+      await allSettled(calendarToggled, { scope, params: OLD });
+      expect(shown(scope)).toBe(false);
+      await choose("en", scope);
+      expect(shown(scope)).toBe(false);
+      await allSettled(calendarToggled, { scope, params: OLD.replace("ru.", "en.") });
+      expect(shown(scope)).toBe(true);
+      await choose("de", scope);
+      expect(shown(scope)).toBe(true);
+    });
+
+    it("the choice of an older version holds until a new one", async () => {
+      const scope = await loaded({ [OLD]: false });
+      expect(shown(scope)).toBe(false);
+      await allSettled(calendarToggled, { scope, params: OLD });
+      expect(shown(scope)).toBe(true);
+    });
   });
 
   describe("with holidays on screen", () => {
