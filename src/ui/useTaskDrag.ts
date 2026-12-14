@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { taskDragCancelled, taskDragMoved, taskDragStarted, taskDropped } from "../model/task-drag";
 import type { Task } from "../shared/api/tasks";
 import { minutesAt, type Drop } from "../shared/lib/task-drop";
+import { swallowNextClick } from "./swallowClick";
 
 /** mouse movement after which a press counts as a drag, as for events */
 const DRAG_THRESHOLD = 4;
@@ -18,17 +19,6 @@ const dropAt = (x: number, y: number): Drop | null => {
     return { kind: "time", day: column.dataset.dropTime, minutes: minutesAt(column.getBoundingClientRect(), y) };
   }
   return null;
-};
-
-/** The click that ends a drag must not open the task or create an event under the pointer */
-const swallowNextClick = () => {
-  const swallow = (e: MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-  };
-  window.addEventListener("click", swallow, { capture: true, once: true });
-  // no click came (the button went up outside the window): the next real one must work
-  window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
 };
 
 /** Dragging a task by its title, from the side panel or from its day in the calendar. Returns the pointer-down

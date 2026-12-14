@@ -22,8 +22,11 @@ beforeEach(() => {
   setLang("en");
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ ...BODY, x: 0, y: 0, right: BODY.width, bottom: BODY.height, toJSON: () => ({}) } as DOMRect);
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  vi.useRealTimers();
+  // a drag waits a moment for the click that ends it
+  await new Promise((done) => setTimeout(done));
   vi.restoreAllMocks();
   setLang("ru");
 });
@@ -359,6 +362,55 @@ describe("dragging", () => {
     pointer("pointerup", 400, 1020);
     expect(moves).not.toHaveBeenCalled();
     expect(block("Dentist").style.top).toBe(pct(16 * 60));
+  });
+
+  it("the click that ends a drag, a stretch or a cancelled drag creates nothing; the next one does", async () => {
+    const { scope, container } = await show({ events: [event()] });
+    const column = columns(container)[3];
+    const ends: [string, () => void][] = [
+      ["a drag", () => pointer("pointerup", 400, 1020)],
+      ["a cancelled drag", () => {
+        act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+        pointer("pointerup", 400, 1020);
+      }],
+    ];
+    const handles = () => [block("Dentist"), block("Dentist").querySelector("[class*=resize]") as HTMLElement];
+    for (const [name, end] of ends) {
+      for (const i of [0, 1]) {
+        fireEvent.pointerDown(handles()[i], { button: 0, clientX: 400, clientY: 960 });
+        pointer("pointermove", 400, 1020);
+        end();
+        expect(fireEvent.click(column, { clientX: 400, clientY: 1020 }), name).toBe(false);
+        expect(scope.getState($draft), name).toBeNull();
+        await act(() => new Promise((done) => setTimeout(done)));
+      }
+    }
+    pointer("pointerup", 400, 480);
+    fireEvent.click(column, { clientX: 400, clientY: 480 });
+    expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
+  });
+
+  it("Esc after a drag is over does not take the next click", async () => {
+    const { scope, container } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    pointer("pointerup", 400, 1020);
+    await act(() => new Promise((done) => setTimeout(done)));
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    pointer("pointerup", 400, 480);
+    fireEvent.click(columns(container)[3], { clientX: 400, clientY: 480 });
+    expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
+  });
+
+  it("a cancelled drag whose release never comes does not take a later click", async () => {
+    const { scope, container } = await show({ events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    pointer("pointermove", 400, 1020);
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    act(() => void window.dispatchEvent(new Event("pointercancel")));
+    pointer("pointerup", 400, 480);
+    fireEvent.click(columns(container)[3], { clientX: 400, clientY: 480 });
+    expect(scope.getState($draft)).toMatchObject({ startTime: "08:00" });
   });
 
   it("the right button doesn't drag", async () => {

@@ -189,16 +189,34 @@ test.describe("drag and resize", () => {
     await startsAt(page, "Dentist", 11, [16, 0], [17, 15]);
   });
 
-  test("Esc while dragging puts the event back", async ({ page }) => {
+  test("stretching an event does not open the form of a new one", async ({ page, t }) => {
+    await openApp(page);
+    for (const dy of [42, 45, 55]) {
+      const box = (await eventBlock(page, "Dentist").locator('[class*="resize"]').boundingBox())!;
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+      await expect(page.getByRole("dialog", { name: t.common.newEvent })).toHaveCount(0);
+    }
+  });
+
+  test("Esc while dragging puts the event back and opens nothing; the next click works", async ({ page, t }) => {
     await openApp(page);
     const block = eventBlock(page, "Dentist");
     const box = (await block.boundingBox())!;
-    const ppm = await pxPerMinute(page);
-    await page.mouse.move(box.x + box.width / 2, box.y + 5);
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + 5);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + 5 + 90 * ppm, { steps: 5 });
+    await page.mouse.move(x, box.y - 160, { steps: 5 });
     await page.keyboard.press("Escape");
     await page.mouse.up();
+    await page.waitForTimeout(100);
+    await expect(dialog(page)).toHaveCount(0);
     await startsAt(page, "Dentist", 11, [16, 0], [16, 45]);
+    await page.mouse.click(x, box.y - 160);
+    await expect(page.getByRole("dialog", { name: t.common.newEvent })).toBeVisible();
   });
 });
