@@ -263,6 +263,53 @@ for (const [lang, onToday] of [["en", "Dentist"], ["ar", "1:1 with Sam"]] as con
   });
 }
 
+/** the whole text stands inside its own box and inside the event */
+const wholeText = (text: Locator) =>
+  text.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const { left, right, bottom, width } = range.getBoundingClientRect();
+    return (
+      width > 0 &&
+      [el, el.closest("button")!]
+        .map((box) => box.getBoundingClientRect())
+        .every((box) => left >= box.left - 1 && right <= box.right + 1 && bottom <= box.bottom + 1)
+    );
+  });
+
+for (const style of ["calm", "classic"]) {
+  test.describe(`the time on a dragged event, ${style}`, () => {
+    test.use({ storage: look(style), viewport: { width: 1180, height: 780 } });
+
+    test("is the new one and whole, on a short event in a narrow column too", async ({ page }) => {
+      await openApp(page);
+      const tells = async (time: string) => {
+        const told = page.locator('main [class*="dragged"] [class*="eventTime"]');
+        await expect(told).toHaveText(time);
+        expect(await wholeText(told)).toBe(true);
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+      };
+      const hour = (await page.locator('main [class*="column"]').first().boundingBox())!.height / 24;
+      for (const view of ["w", "d"]) {
+        await page.keyboard.press(view);
+        await expect(page.locator('main [class*="column"]')).toHaveCount(view === "w" ? 7 : 1);
+        await carry(page, "Design sync", 0, hour);
+        await tells("12:00–13:00");
+        await carry(page, "Team standup", 0, hour);
+        await tells("10:30");
+        const edge = eventBlock(page, "Team standup").locator('[class*="resize"]');
+        await page.waitForTimeout(600);
+        await edge.hover();
+        const { x, y, height } = (await edge.boundingBox())!;
+        await page.mouse.down();
+        await page.mouse.move(x + 20, y + height / 2 - hour / 4, { steps: 4 });
+        await tells("09:30–09:45");
+      }
+    });
+  });
+}
+
 test.describe("with reduce motion in Windows", () => {
   test("an event stays still under the mouse and the press", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });

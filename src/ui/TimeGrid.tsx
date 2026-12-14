@@ -135,11 +135,8 @@ export const TimeGrid = () => {
 
   /** a moved event lifts and follows the mouse; reduce motion keeps it in its slot */
   const lifting = drag?.moved === true && drag.mode === "move" && !reducedMotion;
-  const landed = drag?.moved
-    ? events.map((e) =>
-        e.key === drag.event.key ? { ...e, ...shiftEvent(drag.event, drag.mode, drag.minutes, drag.days) } : e,
-      )
-    : events;
+  const landing = drag?.moved ? { key: drag.event.key, ...shiftEvent(drag.event, drag.mode, drag.minutes, drag.days) } : null;
+  const landed = landing ? events.map((e) => (e.key === landing.key ? { ...e, ...landing } : e)) : events;
   // a lifted event keeps its place and only its slot shows the new one; otherwise the event steps there itself
   const shown = lifting ? events : landed;
 
@@ -398,6 +395,8 @@ export const TimeGrid = () => {
                   const medium = !short && endMin - startMin < HOUR_MINUTES;
                   const canDrag = editable.has(event.calendarId);
                   const isDragged = drag?.moved && drag.event.key === event.key;
+                  const told = (isDragged && landing) || event;
+                  const startOnly = short && event.start >= day && !(isDragged && drag.mode === "resize");
                   const clash = conflicts.get(event.key);
                   const clashText = clash && t.accounts.conflict(clash.map(titleOf).join(", "));
                   const sides = {
@@ -470,9 +469,7 @@ export const TimeGrid = () => {
                         </span>
                       </span>
                       <span className={s.eventTime}>
-                        {short && event.start >= day
-                          ? formatTime(event.start)
-                          : `${formatTime(event.start)}–${formatTime(event.end)}`}
+                        {startOnly ? formatTime(told.start) : `${formatTime(told.start)}–${formatTime(told.end)}`}
                       </span>
                       {canDrag && (
                         <span

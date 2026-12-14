@@ -789,6 +789,46 @@ describe("lift and spring", () => {
     expect(block("Dentist").dataset.motion).not.toBe("settling");
   });
 
+  const told = (title: string) => block(title).querySelector("[class*=eventTime]")?.textContent;
+  const range = (from: [number, number], to: [number, number], day = 11) =>
+    [from, to].map(([h, m]) => formatTime(new Date(2026, 10, day, h, m))).join("–");
+
+  it.each(["week", "day"] as const)("%s: a lifted event tells the time it will land at, and its own again after Esc", async (view) => {
+    await show({ view, events: [event()] });
+    fireEvent.pointerDown(block("Dentist"), { button: 0, clientX: 400, clientY: 960 });
+    expect(told("Dentist")).toBe(range([16, 0], [16, 45]));
+    pointer("pointermove", 430, 1035);
+    expect(block("Dentist").dataset.motion).toBe("lifted");
+    expect(told("Dentist")).toBe(range([17, 15], [18, 0]));
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    expect(told("Dentist")).toBe(range([16, 0], [16, 45]));
+  });
+
+  it("only the lifted event tells another time, and a short one its new start", async () => {
+    const at = (h: number, m: number) => new Date(2026, 10, 11, h, m);
+    const quick = event({ key: "k2", id: "e2", title: "Call", start: at(9, 0), end: at(9, 30) });
+    await show({ events: [event(), quick] });
+    fireEvent.pointerDown(block("Call"), { button: 0, clientX: 400, clientY: 545 });
+    pointer("pointermove", 400, 485);
+    expect(told("Call")).toBe(formatTime(at(8, 0)));
+    expect(told("Dentist")).toBe(range([16, 0], [16, 45]));
+  });
+
+  it.each(["week", "day"] as const)("%s: an event stretched by its edge tells its new end, a short one too", async (view) => {
+    const quick = event({ key: "k2", id: "e2", title: "Call", start: new Date(2026, 10, 11, 9, 0), end: new Date(2026, 10, 11, 9, 30) });
+    await show({ view, events: [event(), quick] });
+    const stretch = (title: string, from: number, to: number) => {
+      fireEvent.pointerDown(block(title).querySelector("[class*=resize]") as HTMLElement, { button: 0, clientX: 400, clientY: from });
+      pointer("pointermove", 400, to);
+    };
+    stretch("Dentist", 1005, 1035);
+    expect(told("Dentist")).toBe(range([16, 0], [17, 15]));
+    act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+    pointer("pointerup", 400, 1035);
+    stretch("Call", 570, 555);
+    expect(told("Call")).toBe(range([9, 0], [9, 15]));
+  });
+
   it("with reduce motion the event steps from slot to slot: no lift, no slot, no spring", async () => {
     reduceMotion();
     const lunch = event({ key: "k2", id: "e2", title: "Lunch", start: new Date(2026, 10, 11, 12, 0), end: new Date(2026, 10, 11, 13, 0) });

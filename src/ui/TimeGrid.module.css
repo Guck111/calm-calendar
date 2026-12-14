@@ -434,6 +434,15 @@
   text-overflow: ellipsis;
 }
 
+/* a dragged one shows the time it will have, whatever the room: here the title gives way */
+.short.dragged .eventTitle {
+  flex: 0 1 auto;
+}
+
+.short.dragged .eventTime {
+  flex: none;
+}
+
 .eventTitle svg {
   flex: none;
   opacity: 0.7;
