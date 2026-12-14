@@ -1,5 +1,5 @@
 // Month and Schedule views, week numbers, holidays, search.
-import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, NOW } from "./fixtures";
+import { test, expect, openApp, openMonth, openSettings as openSection, eventBlock, dialog, look, NOW } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 import type { en } from "../../src/shared/i18n/en";
 
@@ -279,6 +279,48 @@ test.describe("with reduce motion in Windows", () => {
     }
   });
 });
+
+const css = (scope: Locator, property: string) =>
+  scope.first().evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
+
+for (const style of ["calm", "classic"]) {
+  test.describe(`a Windows contrast theme, ${style}`, () => {
+    test.use({ storage: look(style) });
+
+    test("events keep an edge, the opened one and the now line stand out", async ({ page }) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await openApp(page);
+      const bar = page.locator("main button[data-event-key]").filter({ hasText: "Mom's birthday" });
+      for (const event of [eventBlock(page, "Dentist"), standup(page, true), bar]) {
+        expect(await css(event, "border-top-style")).toBe("solid");
+        expect(await css(event, "border-top-width")).toBe("1px");
+      }
+      const line = await css(page.locator('main [class*="nowSegment"]'), "background-color");
+      expect(line).not.toBe(await css(page.locator("body"), "background-color"));
+
+      const opens = async (event: Locator) => {
+        await event.first().click();
+        await expect(event.first()).toHaveClass(/selected/);
+        expect(await css(event, "outline-style")).toBe("solid");
+        await page.keyboard.press("Escape");
+      };
+      const today = async (mark: Locator) => expect(await css(mark, "outline-style")).toBe("solid");
+      const dotted = async (dots: Locator) => expect(await css(dots, "background-color")).not.toBe(await css(page.locator("body"), "background-color"));
+      await opens(eventBlock(page, "Dentist"));
+      await today(page.locator('main [class*="dayHead"][class*="today"]'));
+      await page.keyboard.press("m");
+      await today(page.locator('main [data-drop-day] button[class*="today"]'));
+      await dotted(page.locator('main [class*="dot"]'));
+      const trip = page.locator("main [data-drop-day] button[class*=block]");
+      expect(await css(trip, "border-top-style")).toBe("solid");
+      await opens(trip);
+      await page.keyboard.press("a");
+      await today(page.locator('main [class*="today"] [class*="date"]'));
+      await dotted(page.locator('main [class*="dot"]'));
+      await opens(page.locator("main li button").filter({ hasText: "Dentist" }));
+    });
+  });
+}
 
 test("the time on the now line keeps its glow past the edge of the hours column", async ({ page }) => {
   await openApp(page);

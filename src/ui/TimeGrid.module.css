@@ -630,6 +630,37 @@
   }
 }
 
+/* a contrast theme drops fills and shadows: edges come from borders and outlines */
+@media (forced-colors: active) {
+  .event {
+    --event-edge-width: 1px;
+  }
+
+  .allDayEvent,
+  .travel {
+    border: 1px solid;
+  }
+
+  .selected {
+    outline: 2px solid Highlight;
+  }
+
+  .today {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .nowLine,
+  .nowSegment,
+  .nowSegment::before {
+    background: Highlight;
+  }
+
+  .nowHalo {
+    display: none;
+  }
+}
+
 .draggable {
   cursor: grab;
   touch-action: none;

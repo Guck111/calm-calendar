@@ -252,6 +252,35 @@
   text-decoration: underline;
 }
 
+/* a contrast theme drops fills and shadows: a bar gets an edge, open where it goes on to the next day,
+   and the dots keep the calendar color */
+@media (forced-colors: active) {
+  .block {
+    border: 1px solid;
+  }
+
+  .joinsBefore {
+    border-inline-start: 0;
+  }
+
+  .joinsAfter {
+    border-inline-end: 0;
+  }
+
+  .selected {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .today {
+    outline: 1px solid Highlight;
+  }
+
+  .dot {
+    forced-color-adjust: none;
+  }
+}
+
 /* past is paler: the eye finds what's next right away */
 .past {
   opacity: 0.55;

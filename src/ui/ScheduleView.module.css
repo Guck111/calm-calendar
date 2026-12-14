@@ -161,6 +161,23 @@
   }
 }
 
+/* a contrast theme drops fills and shadows: the opened event and today get outlines, the dots keep the calendar color */
+@media (forced-colors: active) {
+  .selected {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .today .date {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .dot {
+    forced-color-adjust: none;
+  }
+}
+
 /* past is paler: the eye finds what's next right away */
 .past {
   opacity: 0.55;
