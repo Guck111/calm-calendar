@@ -321,8 +321,15 @@
 
 .nesting .textButton {
   max-width: 100%;
+}
+
+/* the app's words alone may fill the line of the narrow panel, so the title goes on below */
+.phrase {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
   text-align: start;
 }

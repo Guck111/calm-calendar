@@ -34,6 +34,7 @@ import { GiveAccess } from "./GiveAccess";
 import { ChevronRight, Close, Plus } from "./icons";
 import { openTaskIsValid } from "./openTaskIsValid";
 import { TaskCheck } from "./TaskCheck";
+import { TitlePhrase } from "./TitlePhrase";
 import { inFieldPopup } from "./useFieldPopup";
 import { useTaskDrag } from "./useTaskDrag";
 import side from "./Sidebar.module.css";
@@ -135,13 +136,27 @@ const TaskEditor = ({ task }: { task: Task }) => {
           </button>
         )}
         {into && (
-          <button type="button" className={s.textButton} onClick={saveAnd(() => move({ key: task.key, to: "in" }))} title={t.tasks.moveUnder(titleOf(into))}>
-            {t.tasks.moveUnder(titleOf(into))}
+          <button
+            type="button"
+            className={s.textButton}
+            onClick={saveAnd(() => move({ key: task.key, to: "in" }))}
+            title={t.tasks.moveUnder(titleOf(into))}
+          >
+            <span className={s.phrase}>
+              <TitlePhrase phrase={t.tasks.moveUnder} title={titleOf(into)} />
+            </span>
           </button>
         )}
         {outOf && (
-          <button type="button" className={s.textButton} onClick={saveAnd(() => move({ key: task.key, to: "out" }))} title={t.tasks.moveOut(titleOf(outOf))}>
-            {t.tasks.moveOut(titleOf(outOf))}
+          <button
+            type="button"
+            className={s.textButton}
+            onClick={saveAnd(() => move({ key: task.key, to: "out" }))}
+            title={t.tasks.moveOut(titleOf(outOf))}
+          >
+            <span className={s.phrase}>
+              <TitlePhrase phrase={t.tasks.moveOut} title={titleOf(outOf)} />
+            </span>
           </button>
         )}
       </div>

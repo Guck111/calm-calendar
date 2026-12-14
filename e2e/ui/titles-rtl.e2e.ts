@@ -1,5 +1,5 @@
 // In a right-to-left interface a Latin title reads from its own beginning: it is cut at its end.
-import { test, expect, openApp, openMonth, look } from "./fixtures";
+import { test, expect, openApp, openMonth, eventBlock, dialog, undoLine, look } from "./fixtures";
 import type { Locator } from "@playwright/test";
 
 const LATIN = "Quarterly planning with the whole team and the guests from Lisbon and Warsaw ".repeat(3);
@@ -85,6 +85,54 @@ test.describe("the preview of quick add in Arabic", () => {
       await expectReadsFromStart(lines.nth(i), name);
   });
 });
+
+for (const lang of ["ar", "en", "ja", "uk"] as const) {
+  test.describe(`a phrase with a title in it, ${lang}`, () => {
+    test.use({ lang });
+
+    /** whether the first letter and the words of the phrase around the title are in sight, with a long title of either direction */
+    const expectTitleFromStart = async (phrase: Locator, name: string) => {
+      const seen = await phrase.evaluate(
+        (el, texts) =>
+          texts.map((text) => {
+            const title = el.querySelector("bdi")!;
+            title.textContent = text;
+            const inside = (node: Node, length: number, box: Element) => {
+              const range = document.createRange();
+              range.setStart(node, 0);
+              range.setEnd(node, length);
+              const [words, edge] = [range.getBoundingClientRect(), box.getBoundingClientRect()];
+              return words.left >= edge.left - 1 && words.right <= edge.right + 1 && words.bottom <= edge.bottom + 4;
+            };
+            const before = title.previousSibling;
+            return [!before || inside(before, before.textContent!.length, el), inside(title.firstChild!, 1, title)];
+          }),
+        [LATIN, ARABIC],
+      );
+      expect(seen, name).toEqual([[true, true], [true, true]]);
+    };
+
+    test("shows its own words and the title from its beginning: Deleted, Make a subtask, Take out", async ({ page, t }) => {
+      await openApp(page);
+      await eventBlock(page, "Spanish class").click();
+      await dialog(page).getByRole("button", { name: t.editor.delete }).click();
+      await expect(undoLine(page)).toContainText(t.editor.undoDeleted("Spanish class"));
+      await expectTitleFromStart(undoLine(page).locator('[class*="text"]'), "Deleted");
+
+      await page.getByRole("tab", { name: t.tasks.title }).click();
+      const side = page.locator("aside");
+      await side.locator("[data-task-title]").filter({ hasText: "Call the bank" }).click();
+      const into = side.getByRole("button", { name: t.tasks.moveUnder("Renew passport") });
+      await expect(into).toBeVisible();
+      await expectTitleFromStart(into.locator('[class*="phrase"]'), "Make a subtask");
+      await page.keyboard.press("Escape");
+      await expect(into).toBeHidden();
+      await side.locator("[data-task-title]").filter({ hasText: "Order the cake" }).click();
+      const out = side.getByRole("button", { name: t.tasks.moveOut("Plan the birthday party") });
+      await expectTitleFromStart(out.locator('[class*="phrase"]'), "Take out");
+    });
+  });
+}
 
 test("an Arabic title in an English calendar is cut at its end too", async ({ page }) => {
   await openApp(page);

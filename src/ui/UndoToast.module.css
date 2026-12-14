@@ -28,13 +28,17 @@
   animation: rise 160ms ease-out;
 }
 
+/* one line: "Deleted: " keeps its room and its space, the title gives way */
 .text {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  white-space: pre;
   margin-inline-end: 8px;
+}
+
+.title {
+  composes: title from "./Title.module.css";
 }
 
 .undo,
