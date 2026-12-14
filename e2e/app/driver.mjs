@@ -12,6 +12,7 @@ import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
+import { startWindowsLoaded } from "./pages.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const APP = join(ROOT, "src-tauri", "target", "debug", "calm-calendar.exe");
@@ -41,13 +42,11 @@ const waitFor = async (check, what, timeout = 30_000) => {
   }
 };
 
-/** Every window of the app is on its page, none is about:blank (the DevTools target list) */
 const pagesLoaded = async () => {
   const targets = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)
     .then((r) => r.json())
     .catch(() => []);
-  const pages = targets.filter((t) => t.type === "page");
-  return pages.length > 0 && pages.every((t) => t.url.startsWith("http"));
+  return startWindowsLoaded(targets);
 };
 
 /** The app with its WebView2 processes: they outlive it otherwise and hold its WebView2 data */
