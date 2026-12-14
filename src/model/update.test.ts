@@ -319,6 +319,7 @@ describe("Later after a restart", () => {
   it.each([
     ['"2026-12-09"', null],
     ['"2026-12-02"', "0.19.3.0"],
+    ['"2030-01-01"', "0.19.3.0"],
     ["42", "0.19.3.0"],
     ["null", "0.19.3.0"],
   ])("in the Store build the day it was put off is kept: %s", async (day, offered) => {

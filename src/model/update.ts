@@ -55,7 +55,7 @@ const $putOff = combine(
   $laterDay,
   $today,
   $storeBuild,
-  (version, later, day, today, store) => version === later && (!store || (day !== null && daysBetween(fromDateKey(day), today) < STORE_LATER_DAYS)),
+  (version, later, day, today, store) => version === later && (!store || (day !== null && Math.abs(daysBetween(fromDateKey(day), today)) < STORE_LATER_DAYS)),
 );
 
 /** "What Calm Calendar can do" asked for from the Ctrl+K menu in this run. The first-start card left open since an
