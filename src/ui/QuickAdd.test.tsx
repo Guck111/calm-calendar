@@ -304,3 +304,52 @@ describe("a setting changed while the line is typed or saved", () => {
     expect(screen.queryByText(old)).toBeNull();
   });
 });
+
+describe("the same line sent again after Google did not answer", () => {
+  const creation = { id: "abc12", calendarId: "me", tried: [{ summary: '"Call"' }] };
+  const lost = { kind: "network", message: "offline", draft: { creation } };
+  const enter = async (input: HTMLInputElement, ctrlKey = false) => act(async () => void fireEvent.keyDown(input, { key: "Enter", ctrlKey }));
+  const creations = (onCreate: unknown) => vi.mocked(onCreate as (d: EventDraft) => void).mock.calls.map(([d]) => d.creation);
+  const sentOnce = async (...answers: unknown[]) => {
+    const onCreate = vi.fn(async (_d: EventDraft) => {});
+    for (const answer of answers) onCreate.mockRejectedValueOnce(answer);
+    const shown = show({ onCreate });
+    type(shown.input, "Call tomorrow 15:00");
+    await enter(shown.input);
+    return shown;
+  };
+
+  it("is the same event, as long as it takes", async () => {
+    const { input, onCreate } = await sentOnce(lost, { kind: "google", status: 403, message: "no" });
+    await enter(input);
+    await enter(input);
+    expect(creations(onCreate)).toEqual([undefined, creation, creation]);
+  });
+
+  it("stays the same event in the full form", async () => {
+    const { input, onExpand } = await sentOnce(lost);
+    await enter(input, true);
+    expect(onExpand).toHaveBeenCalledWith(expect.objectContaining({ title: "Call", creation }));
+  });
+
+  it("a changed line is another event: the first one is not written over", async () => {
+    const { input, onCreate } = await sentOnce(lost);
+    type(input, "Lunch tomorrow 13:00");
+    await enter(input);
+    expect(creations(onCreate)).toEqual([undefined, undefined]);
+  });
+
+  it.each([
+    ["saved", (input: HTMLInputElement) => enter(input)],
+    ["opened in the form", (input: HTMLInputElement) => enter(input, true)],
+    ["cleared", async (input: HTMLInputElement) => void fireEvent.keyDown(input, { key: "Escape" })],
+    ["cleared by hand", async (input: HTMLInputElement) => void type(input, "")],
+  ])("the same words typed after the first event was %s are a new event", async (_, finish) => {
+    const { input, onCreate } = await sentOnce(lost);
+    await finish(input);
+    expect(input.value).toBe("");
+    type(input, "Call tomorrow 15:00");
+    await enter(input);
+    expect(creations(onCreate).at(-1)).toBeUndefined();
+  });
+});

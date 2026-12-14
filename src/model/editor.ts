@@ -383,6 +383,7 @@ export const $draft = createStore<EventDraft | null>(null)
       ? { ...d, recurrence: result.recurrence, originalRecurrence: result.recurrence }
       : d,
   )
+  .on(saveFailedHere, (d, { draft }) => (d && draft ? { ...d, ...draft } : d))
   .reset([editorClosed, saved, deleteRequested]);
 
 // the card of a holiday: its calendar is another one in each language
@@ -599,6 +600,9 @@ export const deleteFailure = (e: AppError): string =>
   e.account ? t.errors.deleteCopyFailed(e.account, e.message) : t.errors.deleteFailed(e.message);
 sample({ clock: deleteFx.failData, fn: deleteFailure, target: actionFailed });
 sample({ clock: [saveFx.done, deleteFx.finally, moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
+const mayHaveChanged = saveFx.failData.filter({ fn: (e) => Boolean(e.draft) });
+sample({ clock: mayHaveChanged, fn: () => undefined, target: reloadRequested });
+mayHaveChanged.watch(() => broadcast("events-changed", { from: "main" }));
 patchFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 rsvpFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 moveFx.done.watch(() => broadcast("events-changed", { from: "main" }));

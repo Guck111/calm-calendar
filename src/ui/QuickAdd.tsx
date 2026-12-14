@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef, useState, type KeyboardEvent } from "react";
 import { lang, t } from "../shared/i18n";
+import { toAppError } from "../shared/api/bridge";
 import type { EventDraft } from "../shared/api/types";
 import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "../shared/lib/quick";
 import { cx } from "./Button";
@@ -25,6 +26,8 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useStateFor<string>(() => lang);
+  /** an untouched line sent again is the same event */
+  const sent = useRef<Partial<EventDraft>>(null);
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 
@@ -35,9 +38,10 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
 
   const submit = async (expand: boolean) => {
     if (!result || busy) return;
-    const draft = quickToDraft(result, fallback);
+    const draft = { ...quickToDraft(result, fallback), ...sent.current };
     if (expand) {
       onExpand(draft);
+      sent.current = null;
       setText("");
       return;
     }
@@ -57,8 +61,10 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
     setError(null);
     try {
       await onCreate(draft);
+      sent.current = null;
       setText("");
     } catch (e) {
+      sent.current = { ...sent.current, ...toAppError(e).draft };
       setError(e && typeof e === "object" && "message" in e ? String(e.message) : t.errors.createFailed);
     } finally {
       setBusy(false);
@@ -71,6 +77,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
       void submit(e.ctrlKey || e.metaKey);
     }
     if (e.key === "Escape") {
+      sent.current = null;
       setText("");
       setError(null);
       input.current?.blur();
@@ -86,6 +93,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
           className={s.input}
           value={text}
           onChange={(e) => {
+            sent.current = null;
             setText(e.target.value);
             setError(null);
           }}

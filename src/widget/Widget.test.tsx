@@ -416,15 +416,21 @@ describe("quick add in the widget", () => {
     expect(track.mock.calls).toEqual([["event_created", { via: "quick_add" }]]);
   });
 
-  it("an event that was not saved is not counted", async () => {
-    mocks.saveEvent.mockRejectedValueOnce({ kind: "network", message: "offline" });
-    await show();
+  it.each([
+    ["was refused", {}, 0],
+    ["may be in Google", { draft: {} }, 1],
+  ])("an event that %s is not counted; the calendar is read again when it may be there", async (_, left, times) => {
+    mocks.saveEvent.mockRejectedValueOnce({ kind: "network", message: "offline", ...left });
+    const { loads } = await show();
+    const n = loads.upcoming.mock.calls.length;
     const line = screen.getByRole("textbox", { name: "Quick add an event" });
     fireEvent.change(line, { target: { value: "tomorrow 7pm gym" } });
     fireEvent.keyDown(line, { key: "Enter" });
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalled();
     expect(track).not.toHaveBeenCalled();
+    expect(loads.upcoming.mock.calls.length).toBe(n + times);
+    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toHaveLength(times);
   });
 
   it("Ctrl+Enter opens the calendar on that day with the form", async () => {

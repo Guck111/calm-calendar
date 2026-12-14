@@ -27,7 +27,7 @@ import { isJoinable } from "../shared/lib/meeting";
 import { titleOf } from "../shared/lib/title";
 import { QuickAdd } from "../ui/QuickAdd";
 import { broadcast } from "../shared/api/bus";
-import { saveEvent } from "../shared/api/calendar";
+import { createAndShow } from "../shared/api/quick-create";
 import { track } from "../shared/telemetry";
 import { countdown } from "./countdown";
 import { resizedPlace, type Held } from "./placement";
@@ -350,10 +350,11 @@ export const Widget = () => {
             variant="widget"
             calendars={writable}
             onCreate={async (draft) => {
-              await saveEvent(draft);
+              await createAndShow(draft, () => {
+                refresh();
+                broadcast("events-changed", { from: "widget" });
+              });
               track("event_created", { via: "quick_add" });
-              refresh();
-              broadcast("events-changed", { from: "widget" });
             }}
             onExpand={(draft) => {
               openMain(draft.startDate);

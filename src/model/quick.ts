@@ -1,4 +1,4 @@
-import { createEffect, createEvent, sample } from "effector";
+import { createEffect, createEvent, merge, sample } from "effector";
 import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
 import type { AppError, EventDraft } from "../shared/api/types";
@@ -12,8 +12,9 @@ export const quickFocusRequested = createEvent();
 export const quickCreateFx = createEffect<EventDraft, void, AppError>(saveEvent);
 
 sample({ clock: quickCreateFx, fn: () => undefined, target: actionStarted });
-sample({ clock: quickCreateFx.done, target: reloadRequested });
-quickCreateFx.done.watch(() => broadcast("events-changed", { from: "main" }));
+const mayBeInGoogle = merge([quickCreateFx.done, quickCreateFx.failData.filter({ fn: (e) => Boolean(e.draft) })]);
+sample({ clock: mayBeInGoogle, fn: () => undefined, target: reloadRequested });
+mayBeInGoogle.watch(() => broadcast("events-changed", { from: "main" }));
 quickCreateFx.done.watch(() => track("event_created", { via: "quick_add" }));
 
 sample({

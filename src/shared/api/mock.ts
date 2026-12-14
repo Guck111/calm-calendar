@@ -476,7 +476,8 @@ const google = (
   }
   body = withMeet(body, q);
   if (method === "POST" && !id) {
-    const created = { ...body, id: `n${seq++}` };
+    if (list.some((e) => e.id === body?.id)) throw { kind: "google", message: "409: The requested identifier already exists." };
+    const created = { id: `n${seq++}`, ...body };
     list.push(created);
     return created;
   }

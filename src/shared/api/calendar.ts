@@ -1,6 +1,7 @@
 import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
 import { googleRequest, isAppError, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
+import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
 import { cacheKey, markOffline, markOnline, recall, remember } from "./cache";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { FEED_ACCOUNT } from "../lib/feeds";
@@ -740,11 +741,28 @@ export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"):
   return newSeries ? undefined : markCopies(draft, scope);
 };
 
+/** @returns id of the new event */
+const createFromDraft = async (
+  draft: EventDraft,
+  calendarId: string,
+  body: Record<string, unknown>,
+  query?: Record<string, string>,
+): Promise<string> => {
+  const earlier = draft.creation;
+  const creation = earlier?.calendarId === calendarId ? earlier : newCreation(calendarId);
+  if (earlier && earlier !== creation) await removeCreated(api, earlier, notify(draft));
+  try {
+    return await createOnce(api, creation, body, query);
+  } catch (e) {
+    throw answerLost(toAppError(e)) ? withProgress(e, { creation: triedOnce(creation, body) }) : e;
+  }
+};
+
 const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   if (draft.recurringEventId && scope === "following") return saveFollowing(draft);
   const body = eventBody(draft);
   if (!draft.id) {
-    await api(draft.calendarId, "POST", "", saveQuery(draft), body);
+    await createFromDraft(draft, draft.calendarId, body, saveQuery(draft));
     return false;
   }
   let calendarId = draft.originalCalendarId ?? draft.calendarId;

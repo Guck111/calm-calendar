@@ -1,0 +1,96 @@
+// One event from one draft, however many times it is saved. A request may reach Google while its answer is lost on the
+// way back; the next one has the same id, so Google says that the event is there instead of making a second one.
+import { isTransient, toAppError, type HttpMethod } from "./bridge";
+import { withCallSite } from "./invoke";
+import type { AppError, Creation, EventDraft } from "./types";
+
+type Body = Record<string, unknown>;
+type Query = Record<string, string>;
+type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, query?: Query, body?: Body) => Promise<T>;
+
+/** Google may have done the request: its answer did not come, or could not be read */
+export const answerLost = (e: AppError): boolean => isTransient(e) || e.kind === "timeout" || e.kind === "other";
+
+/** The error together with what the save has already done: the next save of the draft starts from it */
+export const withProgress = (e: unknown, draft: Partial<EventDraft>): AppError =>
+  withCallSite({ ...toAppError(e), draft }, e);
+
+/** Letters a–v and digits, 5–1024 of them: https://developers.google.com/workspace/calendar/api/v3/reference/events (id) */
+export const newCreation = (calendarId: string): Creation => ({
+  id: crypto.randomUUID().replaceAll("-", ""),
+  calendarId,
+  tried: [],
+});
+
+/** An event deleted in Google keeps its id: the one made instead of it takes the next */
+const nextId = (id: string): string => `${id}0`;
+
+/** Every request for a Meet call has its own number: the call it asks for is the same */
+const fieldText = (value: unknown): string =>
+  typeof value === "object" && value !== null && "createRequest" in value ? "new call" : JSON.stringify(value);
+
+export const triedOnce = (creation: Creation, body: Body): Creation => ({
+  ...creation,
+  tried: [...creation.tried, Object.fromEntries(Object.entries(body).map(([field, value]) => [field, fieldText(value)]))],
+});
+
+/** "As in the calendar" also drops the event's own list of reminders */
+const CLEARED: Body = { reminders: { useDefault: true, overrides: null } };
+
+/** Fields that may differ in the event one of the earlier requests made. Start and end go together, Google checks them
+ *  as a pair */
+const changedSince = (tried: Creation["tried"], body: Body): Body => {
+  const differs = (field: string) => tried.some((sent) => sent[field] !== (field in body ? fieldText(body[field]) : undefined));
+  const changed = [...tried.flatMap(Object.keys), ...Object.keys(body)].filter(differs);
+  if (changed.includes("start") || changed.includes("end")) changed.push("start", "end");
+  return Object.fromEntries(changed.map((field) => [field, body[field] ?? CLEARED[field] ?? null]));
+};
+
+const isThere = async (send: Send, { calendarId, id }: Creation): Promise<boolean> => {
+  try {
+    return (await send<{ status?: string }>(calendarId, "GET", `/${id}`)).status !== "cancelled";
+  } catch (e) {
+    if (toAppError(e).status === 404) return false;
+    throw e;
+  }
+};
+
+/** @param idsLeft each earlier request made one event at most, so no more ids than that can be taken
+ *  @returns id of the event */
+export const createOnce = async (
+  send: Send,
+  creation: Creation,
+  body: Body,
+  query?: Query,
+  idsLeft = creation.tried.length,
+): Promise<string> => {
+  const { id, calendarId, tried } = creation;
+  let taken: unknown;
+  try {
+    await send(calendarId, "POST", "", query, { ...body, id });
+    return id;
+  } catch (e) {
+    if (toAppError(e).status !== 409) throw e;
+    taken = e;
+  }
+  if (!(await isThere(send, creation))) {
+    if (!idsLeft) throw taken;
+    return createOnce(send, { ...creation, id: nextId(id) }, body, query, idsLeft - 1);
+  }
+  const changed = changedSince(tried, body);
+  if (Object.keys(changed).length) {
+    await send(calendarId, "PATCH", `/${id}`, "conferenceData" in changed ? { conferenceDataVersion: "1", ...query } : query, changed);
+  }
+  return id;
+};
+
+/** The event of an earlier save is not wanted any more; it may never have been made */
+export const removeCreated = async (send: Send, creation: Creation, query?: Query, idsLeft = creation.tried.length): Promise<void> => {
+  try {
+    await send(creation.calendarId, "DELETE", `/${creation.id}`, query);
+  } catch (e) {
+    const { status } = toAppError(e);
+    if (status !== 404 && status !== 410) throw e;
+    if (idsLeft > 1) return removeCreated(send, { ...creation, id: nextId(creation.id) }, query, idsLeft - 1);
+  }
+};
