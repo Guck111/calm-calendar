@@ -56,17 +56,20 @@ export const useBeside = (eventKey: string | null) => {
 export const useUnder = (button: RefObject<HTMLElement | null>) => {
   const popup = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<UnderPlace | null>(null);
+  const opened = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const anchor = button.current;
     const node = popup.current;
     if (!anchor || !node) return;
+    // what came after it opened may scroll: the popup does not leave its button for it
+    const openedHeight = (opened.current ??= node.offsetHeight);
     const update = () =>
       setPlace(
         onScreen(anchor)
           ? placeUnder(
               anchor.getBoundingClientRect(),
-              { width: node.offsetWidth, height: node.offsetHeight },
+              { width: node.offsetWidth, height: Math.min(openedHeight, node.offsetHeight) },
               { width: window.innerWidth, height: window.innerHeight },
               document.documentElement.dir === "rtl",
             )

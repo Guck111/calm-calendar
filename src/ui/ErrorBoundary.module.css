@@ -27,8 +27,9 @@
   line-height: 1.45;
 }
 
-/* widget and small windows: only the title and the button */
+/* widget and small windows: only the title and the button. The widget's window is see-through, and so may be a style's canvas */
 .compact {
+  background: var(--bg);
   gap: 8px;
   padding: 12px;
 }

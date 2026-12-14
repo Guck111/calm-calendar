@@ -247,11 +247,11 @@ describe("in the app", () => {
     delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
   });
 
-  it("the window takes the card's height as soon as the reminders are there, even while the page is not drawn", async () => {
+  it("the window takes the card's height as soon as the reminders are there and when another comes, even while the page is not drawn", async () => {
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
       configurable: true,
       get(this: HTMLElement) {
-        return this.querySelector("section") ? 161.6 : 0;
+        return this.querySelectorAll("section").length * 161.6;
       },
     });
     // the reminders come from Rust a moment after the page has loaded
@@ -259,6 +259,10 @@ describe("in the app", () => {
     await inApp([]);
     await act(() => new Promise((done) => setTimeout(done, 50)));
     expect(mocks.setSize.mock.calls.map(([size]) => size)).toEqual([expect.objectContaining({ width: 460, height: 162 })]);
+
+    mocks.invoke.mockImplementation(async () => [call, lunch]);
+    await act(async () => mocks.listeners.get("alerts-changed")?.());
+    expect(mocks.setSize).toHaveBeenLastCalledWith(expect.objectContaining({ width: 460, height: 324 }));
     delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
   });
 });

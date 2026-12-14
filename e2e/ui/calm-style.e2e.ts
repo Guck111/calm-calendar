@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, openApp } from "./fixtures";
+import { test, expect, openApp, eventBlock, dialog, undoLine } from "./fixtures";
 import type { en } from "../../src/shared/i18n/en";
 
 const card = (page: Page, t: typeof en) => page.getByRole("complementary", { name: t.calmHint.title });
@@ -48,6 +48,35 @@ test.describe("an update from a version without Calm", () => {
     await expect(card(page, t)).toBeHidden();
     await expect(html).toHaveAttribute("data-style", "calm");
   });
+
+  for (const lang of ["en", "ar"] as const) {
+    test.describe(`in ${lang}`, () => {
+      test.use({ lang });
+
+      test("the line about a deleted event stands beside the card in a narrow window", async ({ page, t }) => {
+        await openApp(page);
+        const title = "Quarterly planning with the design, research and support teams of every office";
+        const quick = page.getByRole("textbox", { name: t.quick.label });
+        await quick.fill(`14:00 ${title}`);
+        await quick.press("Enter");
+        await eventBlock(page, title).click();
+        await dialog(page).getByRole("button", { name: t.editor.delete }).click();
+        const undo = undoLine(page).getByRole("button", { name: t.editor.undo });
+        await undo.focus();
+        for (const size of [{ width: 760, height: 540 }, { width: 984, height: 700 }, { width: 1280, height: 720 }, { width: 1440, height: 800 }]) {
+          await page.setViewportSize(size);
+          const line = (await undoLine(page).locator("> *").boundingBox())!;
+          const corner = (await card(page, t).boundingBox())!;
+          const gap = Math.max(corner.x - (line.x + line.width), line.x - (corner.x + corner.width));
+          expect(gap, `${size.width} px`).toBeGreaterThanOrEqual(8);
+          expect(line.x).toBeGreaterThanOrEqual(0);
+          expect(line.x + line.width).toBeLessThanOrEqual(size.width);
+        }
+        await undo.click();
+        await expect(eventBlock(page, title)).toBeVisible();
+      });
+    });
+  }
 
   test("never draws Calm, not even before the app tells an update from a new install", async ({ page, t }) => {
     await page.addInitScript(() => {

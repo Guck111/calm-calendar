@@ -51,12 +51,13 @@ vi.mock("../ui/UndoToast", () => ({ UndoToast: () => "UndoToast" }));
 vi.mock("../ui/TaskDragLayer", () => ({ TaskDragLayer: () => "TaskDragLayer" }));
 vi.mock("../ui/Welcome", () => ({ Welcome: () => "Welcome" }));
 vi.mock("../ui/RateCard", () => ({ RateCard: () => "RateCard" }));
+vi.mock("../ui/CalmHint", () => ({ CalmHint: () => "CalmHint" }));
 // an element of its own: on the sign-in screen it stands right after the AuthScreen text
 vi.mock("../ui/UpdateCard", () => ({ UpdateCard: () => <span>UpdateCard</span> }));
 vi.mock("../ui/CommandMenu", () => ({ CommandMenu: () => "CommandMenu" }));
 vi.mock("../ui/Shortcuts", () => ({ Shortcuts: () => "Shortcuts" }));
 
-const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "UpdateCard", "CommandMenu", "Shortcuts"];
+const PARTS = ["Sidebar", "Toolbar", "EventEditor", "UndoToast", "TaskDragLayer", "Welcome", "RateCard", "CalmHint", "UpdateCard", "CommandMenu", "Shortcuts"];
 
 beforeEach(() => {
   setLang("en");

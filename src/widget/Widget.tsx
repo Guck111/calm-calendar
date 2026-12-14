@@ -19,6 +19,7 @@ import {
   weekdayLabels,
 } from "../shared/lib/date";
 import { overlapsDay } from "../shared/lib/layout";
+import { readJson, writeJson } from "../shared/lib/storage";
 import { cx } from "../ui/Button";
 import { ChevronLeft, ChevronRight, Grow, Shrink, Tasks, Video } from "../ui/icons";
 import { openExternal } from "../shared/api/open";
@@ -29,7 +30,7 @@ import { broadcast } from "../shared/api/bus";
 import { saveEvent } from "../shared/api/calendar";
 import { track } from "../shared/telemetry";
 import { countdown } from "./countdown";
-import { resizedTop } from "./placement";
+import { resizedPlace, type Held } from "./placement";
 import { useCompact } from "./useCompact";
 import { EVENT_COLORS } from "../shared/lib/colors";
 import { $offlineText } from "../model/connection";
@@ -60,6 +61,7 @@ const MAX_EVENTS = 5;
 const MAX_TASKS = 3;
 const REFRESH_MS = 5 * 60_000;
 const WIDTH = 300;
+const PLACE_KEY = "calm.widgetPlace";
 
 /** the day an event is listed under: one that started earlier is today's */
 // Stryker disable next-line EqualityOperator: an event that starts at midnight today is today's either way
@@ -107,17 +109,30 @@ const useWidgetEffects = (cardRef: RefObject<HTMLDivElement | null>) => {
       const { getCurrentWindow, currentMonitor, LogicalSize, PhysicalPosition } = await import("@tauri-apps/api/window");
       const win = getCurrentWindow();
       const height = Math.ceil(card.offsetHeight);
-      const keepNearEdge = async () => {
+      const nextPlace = async () => {
         const [position, size, scale, monitor] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor(), currentMonitor()]);
-        if (!monitor || cancelled) return;
-        const area = monitor.workArea;
-        const top = resizedTop({ top: position.y, height: size.height }, Math.round(height * scale), { top: area.position.y, height: area.size.height });
-        if (top !== position.y) await win.setPosition(new PhysicalPosition(position.x, top));
+        const newHeight = Math.round(height * scale);
+        if (!monitor || newHeight === size.height) return null;
+        const { position: origin, size: room } = monitor.workArea;
+        const widget = { x: position.x, top: position.y, height: size.height };
+        const held = resizedPlace(widget, newHeight, { top: origin.y, height: room.height }, readJson<Held | null>(PLACE_KEY, null));
+        // Stryker disable next-line EqualityOperator: equal heights returned above
+        return { held, moves: held.top !== widget.top, shrinks: newHeight < widget.height };
       };
-      // the height matters more than the place: a window that won't move still grows
-      await keepNearEdge().catch((e) => console.warn("widget: the window refused to move", e));
+      const unmoved = (e: unknown) => console.warn("widget: the window refused to move", e);
+      const next = await nextPlace().catch(unmoved);
       if (cancelled) return;
-      await win.setSize(new LogicalSize(WIDTH, height));
+      const takeHeight = () => win.setSize(new LogicalSize(WIDTH, height));
+      const takePlace = async () => {
+        if (!next) return;
+        if (next.moves) await win.setPosition(new PhysicalPosition(next.held.x, next.held.top));
+        writeJson(PLACE_KEY, next.held);
+      };
+      // the taller of the two heights never hangs over the edge, where it could reach a screen with another scale
+      if (next?.shrinks) await takeHeight();
+      // the height matters more than the place: a window that won't move still grows
+      await takePlace().catch(unmoved);
+      if (!next?.shrinks) await takeHeight();
     };
     const observer = new ResizeObserver(() => {
       queue = queue.then(resize).catch((e) => console.warn("widget: the window refused the new height", e));

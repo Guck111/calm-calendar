@@ -5,7 +5,7 @@ import { DEFAULT_APPEARANCE } from "../shared/lib/appearance";
 import { broadcast } from "../shared/api/bus";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, appStarted } from "./auth";
-import { $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx } from "./calm-hint";
+import { $calmHintDue, $calmHintOpen, calmHintClosed, calmHintOpened, calmHintSeen, settleFirstStart, settleFx, showLookFx, styleChanged } from "./calm-hint";
 import { $ratingOpen, $ratingState } from "./rating";
 import { checkStoreFx } from "./store-build";
 import { updateFound, updateLater } from "./update";
@@ -81,7 +81,9 @@ describe("the first start of a version with Calm", () => {
   });
 });
 
-const setup = async ({ due = true, welcome = false, notice = false } = {}) => {
+type Start = { due?: boolean; welcome?: boolean; notice?: boolean | Promise<boolean> };
+
+const prepare = async ({ due = true, welcome = false, notice = false }: Start) => {
   const opened: number[] = [];
   const looked: number[] = [];
   const scope = fork({
@@ -89,7 +91,7 @@ const setup = async ({ due = true, welcome = false, notice = false } = {}) => {
       [fetchStatusFx, async () => ({ clientSource: "build", accounts: [] })],
       [showLookFx, () => void looked.push(1)],
       [settleFx, async () => due],
-      [checkNoticeFx, async () => notice],
+      [checkNoticeFx, () => notice],
       [checkStoreFx, () => true],
       [openSettingsFx, () => void opened.push(1)],
     ] as never,
@@ -97,8 +99,13 @@ const setup = async ({ due = true, welcome = false, notice = false } = {}) => {
   });
   if (!welcome) await allSettled(welcomeClosed, { scope });
   await allSettled(minuteTicked, { scope, params: new Date(2026, 11, 9, 12) });
-  await allSettled(appStarted, { scope });
   return { scope, opened, looked, open: () => scope.getState($calmHintOpen) };
+};
+
+const setup = async (start: Start = {}) => {
+  const prepared = await prepare(start);
+  await allSettled(appStarted, { scope: prepared.scope });
+  return prepared;
 };
 
 describe("the card about Calm", () => {
@@ -110,6 +117,22 @@ describe("the card about Calm", () => {
   it("waits for the first-start card and the statistics notice, one corner card at a time", async () => {
     expect((await setup({ welcome: true })).open()).toBe(false);
     expect((await setup({ notice: true })).open()).toBe(false);
+  });
+
+  it.each([
+    ["has no notice", (answer: (due: boolean) => void) => answer(false)],
+    ["cannot say", (_: unknown, refuse: (e: Error) => void) => refuse(new Error("no app"))],
+  ])("no corner card comes until the app says about the statistics notice; this one comes when it %s", async (_, settle) => {
+    let settleNotice = () => {};
+    const notice = new Promise<boolean>((resolve, reject) => (settleNotice = () => settle(resolve, reject)));
+    const { scope, open } = await prepare({ notice });
+    void allSettled(appStarted, { scope });
+    await vi.waitFor(() => expect(scope.getState($calmHintDue)).toBe(true));
+    expect(open()).toBe(false);
+    expect(scope.getState($ratingOpen)).toBe(false);
+    settleNotice();
+    await allSettled(scope);
+    expect(open()).toBe(true);
   });
 
   it("waits while the corner offers an update, and shows after Later", async () => {
@@ -136,6 +159,19 @@ describe("the card about Calm", () => {
     expect(opened).toEqual([]);
     expect(looked).toEqual([]);
     expect(scope.getState($settingsDialogOpen)).toBe(false);
+  });
+
+  it("Calm chosen in Settings hides it for good and counts as no answer; another style leaves it", async () => {
+    store("calm.calmHint", true);
+    const { scope, open } = await setup();
+    store("calm.appearance", { ...DEFAULT_APPEARANCE, style: "paper" });
+    await allSettled(styleChanged, { scope });
+    expect(open()).toBe(true);
+    store("calm.appearance", DEFAULT_APPEARANCE);
+    await allSettled(styleChanged, { scope });
+    expect(open()).toBe(false);
+    expect(stored("calm.calmHint")).toBe(false);
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("a start the app could not settle is logged and shows no card", async () => {

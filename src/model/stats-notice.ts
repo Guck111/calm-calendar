@@ -21,6 +21,9 @@ export const $statsNoticeOpen = createStore(false)
   .on(checkNoticeFx.doneData, (_, pending) => pending)
   .reset([noticeKept, turnOffFx.done, noticeAnsweredInSettings]);
 
+/** The app has said whether the notice is due, or could not: until then no other corner card shows, it would only flash */
+export const $statsNoticeKnown = createStore(false).on(checkNoticeFx.finally, () => true);
+
 export const $turnOffFailed = createStore(false).on(turnOffFx.fail, () => true).reset(noticeTurnedOff);
 
 sample({ clock: appStarted, target: checkNoticeFx });

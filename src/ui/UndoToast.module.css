@@ -4,7 +4,7 @@
 .region {
   position: fixed;
   inset-block-end: var(--toast-bottom);
-  inset-inline: 0;
+  inset-inline: 0 var(--toast-aside, 0px);
   z-index: 9;
   display: flex;
   justify-content: center;
@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: min(520px, calc(100vw - 32px));
+  max-width: min(520px, calc(100% - 32px));
   padding-block: 6px;
   padding-inline: 16px 6px;
   border-radius: var(--toast-radius);

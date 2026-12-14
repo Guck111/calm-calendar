@@ -7,7 +7,7 @@ import { logError } from "../shared/lib/log";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $calmHintOpen } from "./calm-hint";
 import { $today } from "./view";
-import { $statsNoticeOpen } from "./stats-notice";
+import { $statsNoticeKnown, $statsNoticeOpen } from "./stats-notice";
 import { $storeBuild } from "./store-build";
 import { $offeredUpdate } from "./update";
 import { $welcomeOpen } from "./welcome";
@@ -42,12 +42,13 @@ export const $ratingOpen = combine(
   $today,
   $storeBuild,
   $welcomeOpen,
+  $statsNoticeKnown,
   $statsNoticeOpen,
   $calmHintOpen,
   $offeredUpdate,
   // one corner card at a time
-  (state, today, storeBuild, welcomeOpen, noticeOpen, calmHintOpen, update) =>
-    storeBuild && !welcomeOpen && !noticeOpen && !calmHintOpen && update === null && ratingDue(state, today),
+  (state, today, storeBuild, welcomeOpen, noticeKnown, noticeOpen, calmHintOpen, update) =>
+    storeBuild && !welcomeOpen && noticeKnown && !noticeOpen && !calmHintOpen && update === null && ratingDue(state, today),
 );
 
 sample({ clock: rateClicked, target: requestRatingFx });
