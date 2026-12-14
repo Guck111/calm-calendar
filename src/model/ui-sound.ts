@@ -1,29 +1,24 @@
 // Quiet UI sounds: off by default, stored in this app and followed by every window. Picking up, moving and
 // dropping an event, ticking a task and switching the side panel ask for a sound; it plays only while they are on.
-import { createEffect, createEvent, createStore, sample } from "effector";
-import { broadcast, subscribe } from "../shared/api/bus";
+import { createEffect, createEvent, sample } from "effector";
+import { broadcast } from "../shared/api/bus";
+import { followStored } from "../shared/lib/follow-stored";
 import { createSfx, type Sound } from "../shared/lib/sfx";
-import { readJson, writeJson } from "../shared/lib/storage";
-
-const KEY = "calm.uiSound";
+import { createStoredSetting } from "./stored-setting";
 
 /** turned on or off in this window */
 export const uiSoundToggled = createEvent<boolean>();
-/** turned on or off in another window: what it stored counts, not the message, which may be a late echo */
-const uiSoundFollowed = createEvent();
 export const soundPlayed = createEvent<Sound>();
 
-export const readUiSound = (): boolean => readJson<unknown>(KEY, false) === true;
+export const UI_SOUND_KEY = "calm.uiSound";
+const uiSound = createStoredSetting(UI_SOUND_KEY, (v) => v === true);
+export const readUiSound = uiSound.read;
+export const $uiSound = uiSound.$value;
+uiSound.changeOn(uiSoundToggled, (_, on) => on);
+uiSound.changedHere.watch((on) => broadcast("ui-sound-changed", on));
 
-export const $uiSound = createStore(readUiSound())
-  .on(uiSoundToggled, (_, on) => on)
-  .on(uiSoundFollowed, readUiSound);
-
-uiSoundToggled.watch((on) => {
-  writeJson(KEY, on);
-  broadcast("ui-sound-changed", on);
-});
-subscribe("ui-sound-changed", () => uiSoundFollowed());
+/** turned on or off in another window */
+export const followUiSound = () => followStored("ui-sound-changed", [uiSound]);
 
 const sfx = createSfx();
 const playFx = createEffect((sound: Sound) => sfx(sound));

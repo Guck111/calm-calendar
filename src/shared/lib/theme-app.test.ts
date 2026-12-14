@@ -30,6 +30,7 @@ afterEach(() => {
   mocks.broadcast.mockReset();
   mocks.listeners.clear();
   delete html.dataset.theme;
+  localStorage.clear();
 });
 
 describe("the title bar theme", () => {
@@ -61,15 +62,16 @@ describe("the theme across windows", () => {
     expect(mocks.broadcast).toHaveBeenCalledWith("theme-changed", "dark");
   });
 
-  it("a theme from another window is applied, the system one too; anything else is ignored", () => {
+  it("a message from another window applies the theme stored by then, not the one it carries", () => {
     const onChange = vi.fn();
     const off = followTheme(onChange);
     const changed = mocks.listeners.get("theme-changed")!;
-    changed("dark");
+    localStorage.setItem("calm.theme", JSON.stringify("dark"));
+    changed("light");
     expect(html.dataset.theme).toBe("dark");
-    changed("system");
+    localStorage.setItem("calm.theme", JSON.stringify("system"));
+    changed("dark");
     expect(html.dataset).not.toHaveProperty("theme");
-    changed("blue");
     expect(onChange.mock.calls).toEqual([["dark"], ["system"]]);
     off();
     expect(mocks.listeners.size).toBe(0);

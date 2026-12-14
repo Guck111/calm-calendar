@@ -366,7 +366,7 @@ describe("the next meeting", () => {
 });
 
 describe("refreshing", () => {
-  it("every five minutes, on a change from another window, on sign-in, on a calendar shown or hidden", async () => {
+  it("every five minutes, on a change from another window, on sign-in, on a calendar shown or hidden, on a stored subscription or holiday country", async () => {
     const { loads } = await show();
     const count = () => loads.upcoming.mock.calls.length;
     let n = count();
@@ -379,9 +379,11 @@ describe("refreshing", () => {
     act(() => mocks.listeners.get("auth-changed")?.());
     await flush();
     expect(count()).toBe(++n);
-    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" })));
-    await flush();
-    expect(count()).toBe(++n);
+    for (const key of ["calm.calendarVisibility", "calm.feeds", "calm.holidays"]) {
+      act(() => void window.dispatchEvent(new StorageEvent("storage", { key })));
+      await flush();
+      expect(count()).toBe(++n);
+    }
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.theme" })));
     await flush();
     expect(count()).toBe(n);

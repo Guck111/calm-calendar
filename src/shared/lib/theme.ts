@@ -1,14 +1,15 @@
 // Color theme: shared by the main window and the widget
-import { broadcast, inTauri, subscribe } from "../api/bus";
+import { broadcast, inTauri } from "../api/bus";
+import { followStored } from "./follow-stored";
 import { readJson, writeJson } from "./storage";
 
 export type Theme = "system" | "light" | "dark";
 
-const KEY = "calm.theme";
+export const THEME_KEY = "calm.theme";
 const isTheme = (v: unknown): v is Theme => v === "system" || v === "light" || v === "dark";
 
 export const readTheme = (): Theme => {
-  const v = readJson<unknown>(KEY, "system");
+  const v = readJson<unknown>(THEME_KEY, null);
   return isTheme(v) ? v : "system";
 };
 
@@ -28,25 +29,17 @@ export const applyTheme = (t: Theme): void => {
 };
 
 export const saveTheme = (t: Theme): void => {
-  writeJson(KEY, t);
+  writeJson(THEME_KEY, t);
   applyTheme(t);
   broadcast("theme-changed", t);
 };
 
 /** theme chosen in another window */
 export const followTheme = (onChange?: (t: Theme) => void): (() => void) => {
-  const apply = (t: unknown) => {
-    if (!isTheme(t)) return;
+  const reread = () => {
+    const t = readTheme();
     applyTheme(t);
     onChange?.(t);
   };
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY && e.newValue) apply(JSON.parse(e.newValue));
-  };
-  window.addEventListener("storage", onStorage);
-  const off = subscribe<Theme>("theme-changed", apply);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    off();
-  };
+  return followStored("theme-changed", [{ key: THEME_KEY, reread }]);
 };

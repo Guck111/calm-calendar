@@ -28,6 +28,7 @@ const load = async (stored?: unknown) => {
   if (stored !== undefined) localStorage.setItem(KEY, JSON.stringify(stored));
   vi.resetModules();
   const model = await import("./ui-sound");
+  model.followUiSound();
   const tasks = await import("./tasks");
   return { ...model, ...tasks };
 };

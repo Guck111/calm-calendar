@@ -17,6 +17,8 @@ import type { EventDraft } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import type { ViewMode } from "../shared/lib/date";
 import { CALENDARS, appScope, renderIn } from "../ui/app-scope.test-utils";
+import { $weekNumbers } from "../model/display";
+import { $secondZone } from "../model/zones";
 import { App } from "./App";
 
 vi.hoisted(() => {
@@ -25,8 +27,6 @@ vi.hoisted(() => {
 
 const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload: unknown) => void>(),
-  displayReloaded: vi.fn(),
-  secondZoneReloaded: vi.fn(),
 }));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
@@ -38,8 +38,6 @@ vi.mock("../shared/api/bus", async (real) => ({
     return () => mocks.listeners.delete(name);
   },
 }));
-vi.mock("../model/display", async (real) => ({ ...(await real<object>()), displayReloaded: mocks.displayReloaded }));
-vi.mock("../model/zones", async (real) => ({ ...(await real<object>()), secondZoneReloaded: mocks.secondZoneReloaded }));
 
 // the parts of the window have tests of their own: here they only show where they are
 vi.mock("../ui/AuthScreen", () => ({ AuthScreen: () => "AuthScreen" }));
@@ -327,9 +325,13 @@ describe("messages from other windows", () => {
 
   it("rereads the display settings changed in the settings window", async () => {
     show(await signedInApp());
+    localStorage.setItem("calm.weekNumbers", "true");
+    localStorage.setItem("calm.secondZone", JSON.stringify({ enabled: true, zone: "Asia/Tokyo" }));
     send("display-changed");
-    expect(mocks.secondZoneReloaded).toHaveBeenCalledOnce();
-    expect(mocks.displayReloaded).toHaveBeenCalledOnce();
+    expect([$weekNumbers.getState(), $secondZone.getState()]).toEqual([true, "Asia/Tokyo"]);
+    localStorage.clear();
+    send("display-changed");
+    expect([$weekNumbers.getState(), $secondZone.getState()]).toEqual([false, null]);
   });
 
   it("stops listening when closed", async () => {

@@ -1,51 +1,35 @@
 // Display settings: week numbers and holiday calendar. Stored only in this app.
-import { createEvent, createStore } from "effector";
+import { createEvent, merge } from "effector";
 import { broadcast } from "../shared/api/bus";
 import { HOLIDAYS_KEY, isHolidayRegion } from "../shared/lib/holidays";
-import { readJson, writeJson } from "../shared/lib/storage";
-import { FEEDS_KEY, newFeed, parseFeeds, sameFeedUrl, type Feed } from "../shared/lib/feeds";
+import { FEEDS_KEY, newFeed, parseFeeds, sameFeedUrl } from "../shared/lib/feeds";
+import { followStored } from "../shared/lib/follow-stored";
+import { createStoredSetting } from "./stored-setting";
+import { secondZoneSetting } from "./zones";
 
-const WEEK_NUMBERS_KEY = "calm.weekNumbers";
-
+const weekNumbers = createStoredSetting("calm.weekNumbers", (v) => v === true);
+export const $weekNumbers = weekNumbers.$value;
 export const weekNumbersToggled = createEvent<boolean>();
-export const $weekNumbers = createStore(readJson<unknown>(WEEK_NUMBERS_KEY, false) === true).on(
-  weekNumbersToggled,
-  (_, v) => v,
-);
-$weekNumbers.updates.watch((v) => writeJson(WEEK_NUMBERS_KEY, v));
+weekNumbers.changeOn(weekNumbersToggled, (_, on) => on);
 
-/** holiday country (key from HOLIDAY_REGIONS); null — don't show */
 /** .ics calendar subscriptions by link */
-export const feedsChanged = createEvent<Feed[]>();
+const feeds = createStoredSetting(FEEDS_KEY, parseFeeds);
+export const $feeds = feeds.$value;
 /** a subscription downloaded and checked: added to the list as it is now, not as it was when the download started */
 export const feedAdded = createEvent<{ url: string; name: string }>();
 export const feedRemoved = createEvent<string>();
-export const $feeds = createStore<Feed[]>(parseFeeds(readJson<unknown>(FEEDS_KEY, [])))
-  .on(feedsChanged, (_, v) => parseFeeds(v))
-  .on(feedAdded, (list, { url, name }) => (list.some((f) => sameFeedUrl(f.url, url)) ? list : [...list, newFeed(url, name, list)]))
-  .on(feedRemoved, (list, id) => list.filter((f) => f.id !== id));
-$feeds.updates.watch((v) => {
-  writeJson(FEEDS_KEY, v);
-  // the widget and tray agenda will reload calendars
-  broadcast("events-changed", { from: "main" });
-});
+feeds.changeOn(feedAdded, (list, { url, name }) => (list.some((f) => sameFeedUrl(f.url, url)) ? list : [...list, newFeed(url, name, list)]));
+feeds.changeOn(feedRemoved, (list, id) => list.filter((f) => f.id !== id));
 
-/** settings changed in a separate window — reload the saved ones */
-export const displayReloaded = () => {
-  feedsChanged(parseFeeds(readJson<unknown>(FEEDS_KEY, [])));
-  weekNumbersToggled(readJson<unknown>(WEEK_NUMBERS_KEY, false) === true);
-  const region = readJson<unknown>(HOLIDAYS_KEY, null);
-  holidayRegionChanged(isHolidayRegion(region) ? region : null);
-};
-
+/** holiday country (key from HOLIDAY_REGIONS); null — don't show */
+const parseRegion = (v: unknown): string | null => (isHolidayRegion(v) ? v : null);
+const holidayRegion = createStoredSetting(HOLIDAYS_KEY, parseRegion);
+export const $holidayRegion = holidayRegion.$value;
 export const holidayRegionChanged = createEvent<string | null>();
-const stored = readJson<unknown>(HOLIDAYS_KEY, null);
-export const $holidayRegion = createStore<string | null>(isHolidayRegion(stored) ? stored : null).on(
-  holidayRegionChanged,
-  (_, v) => (isHolidayRegion(v) ? v : null),
-);
-$holidayRegion.updates.watch((v) => {
-  writeJson(HOLIDAYS_KEY, v);
-  // the widget and tray agenda will reload calendars
-  broadcast("events-changed", { from: "main" });
-});
+holidayRegion.changeOn(holidayRegionChanged, (_, v) => parseRegion(v));
+
+// the widget and tray agenda will reload calendars
+merge([feeds.changedHere, holidayRegion.changedHere]).watch(() => broadcast("events-changed", { from: "main" }));
+
+/** settings changed in a separate window */
+export const followDisplay = () => followStored("display-changed", [weekNumbers, feeds, holidayRegion, secondZoneSetting]);

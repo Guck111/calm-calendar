@@ -291,6 +291,27 @@ describe("Appearance", () => {
     expect(toggle("Glass effect").checked).toBe(true);
   });
 
+  it("a late message about glass does not turn back a switch changed since", async () => {
+    let heard = (_on: boolean) => {};
+    mocks.initGlass.mockImplementationOnce((on) => ((heard = on), () => {}));
+    await show();
+    fireEvent.click(toggle("Glass effect"));
+    fireEvent.click(toggle("Glass effect"));
+    act(() => heard(true));
+    expect(toggle("Glass effect").checked).toBe(false);
+  });
+
+  it("a late message about an earlier look does not undo the palette in the next change", async () => {
+    await show();
+    const palette = () => within(screen.getByRole("radiogroup", { name: "Palette" }));
+    fireEvent.click(palette().getByRole("radio", { name: "Violet" }));
+    const violet = mocks.broadcast.mock.lastCall?.[1];
+    fireEvent.click(palette().getByRole("radio", { name: "Scarlet" }));
+    act(() => mocks.heard.get("appearance-changed")?.(violet));
+    fireEvent.change(screen.getByRole("combobox", { name: "Text font" }), { target: { value: "manrope" } });
+    expect(JSON.parse(localStorage.getItem("calm.appearance") ?? "{}")).toMatchObject({ accent: "scarlet", text: "manrope" });
+  });
+
   it("the glass state read from the system is shown", async () => {
     mocks.initGlass.mockImplementationOnce((on) => (on(true), () => {}));
     await show();
@@ -883,8 +904,10 @@ describe("settings in detail", () => {
     mocks.tauri = false;
     await show();
     act(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: "calm.theme", newValue: JSON.stringify("dark") }));
-      window.dispatchEvent(new StorageEvent("storage", { key: "calm.appearance", newValue: JSON.stringify({ style: "paper", display: "auto", text: "auto" }) }));
+      localStorage.setItem("calm.theme", JSON.stringify("dark"));
+      localStorage.setItem("calm.appearance", JSON.stringify({ style: "paper", display: "auto", text: "auto" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: "calm.theme" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: "calm.appearance" }));
     });
     expect(within(screen.getByRole("radiogroup", { name: "Theme" })).getByRole("radio", { name: "Dark" }).getAttribute("aria-checked")).toBe("true");
     expect(within(screen.getByRole("radiogroup", { name: "Style" })).getByRole("radio", { name: /Paper/ }).getAttribute("aria-checked")).toBe("true");
@@ -937,11 +960,13 @@ describe("settings in detail", () => {
     const fails: (() => void)[] = [];
     const late = () => new Promise<never>((_, reject) => fails.push(() => reject(new Error("late"))));
     mocks.readSettings.mockResolvedValueOnce({ notifications: true, private_notifications: false, alerts: "off", quick_hotkey: "ctrl+alt+space" });
-    for (const fn of [mocks.setWidget, mocks.setNotifications, mocks.setPrivateNotifications, mocks.setAlerts, mocks.setQuickHotkey]) {
+    for (const fn of [mocks.setGlass, mocks.setWidget, mocks.setNotifications, mocks.setPrivateNotifications, mocks.setAlerts, mocks.setQuickHotkey]) {
       fn.mockImplementationOnce(late);
     }
     mocks.setAutostart.mockImplementationOnce(late);
     await show();
+    fireEvent.click(toggle("Glass effect"));
+    fireEvent.click(toggle("Glass effect"));
     open("Quick access");
     fireEvent.click(toggle("Keep the widget on top"));
     fireEvent.click(toggle("Keep the widget on top"));
@@ -966,6 +991,8 @@ describe("settings in detail", () => {
     expect(screen.queryByText(/Another app already uses/)).toBeNull();
     expect(toggle("Keep the widget on top").checked).toBe(false);
     expect(toggle("Start with Windows").checked).toBe(false);
+    open("Appearance");
+    expect(toggle("Glass effect").checked).toBe(false);
   });
 
   it("an older launch answer arriving late doesn't override a newer one", async () => {

@@ -193,20 +193,31 @@ describe("stored view and display settings", () => {
     await allSettled(m.holidayRegionChanged, { scope, params: "nowhere" });
     await allSettled(m.holidayRegionChanged, { scope, params: "PL" });
     expect(stored.get("calm.holidays")).toBe(JSON.stringify("PL"));
-    await allSettled(m.feedsChanged, { scope, params: [{ broken: true }] as never });
-    expect(scope.getState(m.$feeds)).toEqual([]);
     expect(vi.mocked(broadcast).mock.calls).toEqual(Array(5).fill(["events-changed", { from: "main" }]));
   });
 
   it("settings changed in another window are read again", async () => {
     const m = await freshDisplay();
+    vi.stubGlobal("window", new EventTarget());
+    const off = m.followDisplay();
+    const changed = (key: string) => window.dispatchEvent(Object.assign(new Event("storage"), { key }));
     stored.set("calm.weekNumbers", "true");
     stored.set("calm.holidays", JSON.stringify("PL"));
     stored.set("calm.feeds", JSON.stringify([{ id: "f", url: "https://a.example", name: "A", color: "#000000" }]));
-    m.displayReloaded();
+    ["calm.weekNumbers", "calm.holidays", "calm.feeds"].forEach(changed);
     expect([m.$weekNumbers.getState(), m.$holidayRegion.getState(), m.$feeds.getState().map((f) => f.id)]).toEqual([true, "PL", ["f"]]);
     stored.set("calm.weekNumbers", "false");
-    m.displayReloaded();
+    changed("calm.other");
+    expect(m.$weekNumbers.getState()).toBe(true);
+    changed("calm.weekNumbers");
+    expect(m.$weekNumbers.getState()).toBe(false);
+    stored.set("calm.feeds", JSON.stringify([{ broken: true }]));
+    stored.set("calm.holidays", JSON.stringify("nowhere"));
+    ["calm.feeds", "calm.holidays"].forEach(changed);
+    expect([m.$feeds.getState(), m.$holidayRegion.getState()]).toEqual([[], null]);
+    off();
+    stored.set("calm.weekNumbers", "true");
+    changed("calm.weekNumbers");
     expect(m.$weekNumbers.getState()).toBe(false);
   });
 });

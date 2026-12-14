@@ -14,6 +14,7 @@ import { applyTheme, followTheme, readTheme } from "./shared/lib/theme";
 import { applyAppearance, followAppearance, startingAppearance, syncTrayIcon } from "./shared/lib/appearance";
 import { readFirstRun } from "./shared/api/install";
 import { followFormat, followLang, onLocaleChange, syncLangToRust } from "./shared/i18n";
+import { followUiSound } from "./model/ui-sound";
 import { catchUnhandled } from "./shared/lib/log";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
@@ -48,6 +49,7 @@ followTheme();
 const appearance = await startingAppearance(readFirstRun);
 applyAppearance(appearance);
 followAppearance();
+followUiSound();
 initGlass();
 // the language, the first day of the week or the time format changed in another window: taken here too;
 // the main window tells Rust the language (tray menu)

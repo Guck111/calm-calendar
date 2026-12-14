@@ -65,10 +65,42 @@ test("week numbers turned on in Settings appear in the main window", async () =>
     label?.querySelector("input")?.click();
   });
   await switchToWindow(browser, "main");
-  await browser.waitUntil(() => browser.execute(() => document.querySelectorAll('main [title^="Week "]').length > 0), {
+  await browser.waitUntil(() => browser.execute(() => document.querySelectorAll('main [title^="Week "]:not([role=tab])').length > 0), {
     timeout: 5_000,
     timeoutMsg: "no week numbers in the month view",
   });
+});
+
+test("week numbers and the second time zone switched on and at once off stay off in the main window", async () => {
+  const { browser } = app;
+  const clicks = (label, pauses) =>
+    browser.execute(
+      async (text, waits) => {
+        const input = [...document.querySelectorAll("label")].find((l) => l.textContent?.includes(text))?.querySelector("input");
+        for (const ms of waits) {
+          input?.click();
+          await new Promise((done) => setTimeout(done, ms));
+        }
+        return input?.checked;
+      },
+      label,
+      pauses,
+    );
+  const stored = (key) => browser.execute((k) => JSON.parse(localStorage.getItem(k) ?? "null"), key);
+
+  await switchToWindow(browser, "settings");
+  assert.equal(await clicks("Week numbers", [500]), false, "week numbers were on");
+  for (const pause of [0, 2, 8, 16, 30, 60]) {
+    await switchToWindow(browser, "settings");
+    assert.equal(await clicks("Week numbers", [pause, 500]), false);
+    assert.equal(await clicks("Second time zone", [pause, 500]), false);
+    for (const kind of ["settings", "main"]) {
+      await switchToWindow(browser, kind);
+      assert.notEqual(await stored("calm.weekNumbers"), true, `week numbers, ${pause} ms, ${kind}`);
+      assert.notEqual((await stored("calm.secondZone"))?.enabled, true, `second time zone, ${pause} ms, ${kind}`);
+    }
+    assert.equal(await browser.execute(() => document.querySelectorAll('main [title^="Week "]:not([role=tab])').length), 0);
+  }
 });
 
 test("another language and time format reach the main window and the widget without a reload", async () => {
