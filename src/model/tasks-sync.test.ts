@@ -109,6 +109,17 @@ describe("the start", () => {
     expect(scope.getState($tasks)).toEqual([bank, rent, tap]);
   });
 
+  it("a window shown while the accounts are being learned adds no second reading", async () => {
+    const status = deferred<{ clientSource: "file"; accounts: Account[] }>();
+    const scope = fork({ handlers: [[fetchStatusFx, () => status.promise]] as never });
+    const start = allSettled(fetchStatusFx, { scope });
+    await nextTurn();
+    const shown = allSettled(tasksWindowShown, { scope });
+    status.resolve({ clientSource: "file", accounts: [me] });
+    await Promise.all([start, shown]);
+    expect(requests()).toEqual({ lists: 1, whole: 2, changes: 0 });
+  });
+
   it("the calendar's refresh every 5 minutes reads no tasks", async () => {
     const scope = await started();
     await allSettled(refreshRequested, { scope });
