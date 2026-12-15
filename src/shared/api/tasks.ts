@@ -121,12 +121,18 @@ export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[
 };
 
 /** the latest of Google's times, undefined when there is none */
-export const latestOf = (times: (string | undefined)[]): string | undefined =>
-  // Stryker disable next-line EqualityOperator: of two equal times either is the latest
-  times.reduce<string | undefined>((latest, x) => (x && (!latest || Date.parse(x) > Date.parse(latest)) ? x : latest), undefined);
+export const latestOf = (times: (string | undefined)[]): string | undefined => {
+  const known = times.filter((x): x is string => x !== undefined);
+  const latest = Math.max(...known.map((x) => Date.parse(x)));
+  return known.find((x) => Date.parse(x) === latest);
+};
 
 /** Google's servers may not agree to the second on what has already been changed */
 const MARK_MARGIN_MS = 2 * 60_000;
+
+/** no time for a completed task without its day: it stays */
+// Stryker disable next-line StringLiteral: any text that is no time parses to no time
+const completedAt = (t: RawTask) => Date.parse(t.completed ?? "");
 
 /** never saved for a read without a network: the next read asks from another moment anyway */
 const readFresh: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
@@ -150,8 +156,7 @@ export const listChangedTasks = async (list: TaskList, mark: string, now = new D
   };
   const raw = await fetchAllPages<RawTask>(list.account, tasksPath(list), query, readFresh);
   const since = completedSince(now).getTime();
-  // Stryker disable next-line StringLiteral: a completed task without its day parses to no time either way, and stays
-  const isGone = (t: RawTask) => t.deleted || (t.status === "completed" && Date.parse(t.completed ?? "") < since);
+  const isGone = (t: RawTask) => t.deleted || (t.status === "completed" && completedAt(t) < since);
   const latest = latestOf(raw.map((t) => t.updated));
   return {
     changed: raw.filter((t) => !isGone(t)).map((t) => toTask(list, t)),
