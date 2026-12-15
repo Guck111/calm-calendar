@@ -22,4 +22,10 @@ const tellTasksFx = createEffect(({ tasks, panel }: { tasks: Task[]; panel: Side
   track("tasks_state", { open: roughly(tasks.filter((task) => !task.completed).length), panel }),
 );
 
-sample({ clock: fetchTasksFx.doneData, source: $sidebarMode, fn: (panel, { tasks }) => ({ tasks, panel }), target: tellTasksFx });
+sample({
+  clock: fetchTasksFx.doneData,
+  source: $sidebarMode,
+  filter: (_, { failed }) => failed.length === 0,
+  fn: (panel, { tasks }) => ({ tasks, panel }),
+  target: tellTasksFx,
+});

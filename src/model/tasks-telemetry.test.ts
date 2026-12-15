@@ -130,6 +130,12 @@ describe("usage statistics: the tasks of the day", () => {
     expect(await read(open(10))).toEqual([["tasks_state", { open: "10+", panel: "calendars" }]]);
   });
 
+  it("tells nothing when an account's tasks failed to load: its open tasks are not known", async () => {
+    const scope = fork({ handlers: [[fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [list], tasks: [], failed: ["work@company.com"], id })]] });
+    await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com", "work@company.com"], id: 1 } });
+    expect(track).not.toHaveBeenCalled();
+  });
+
   it("tells nothing when the read failed", async () => {
     const scope = fork({ handlers: [[fetchTasksFx, refused]] });
     await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com"], id: 1 } });
