@@ -1492,7 +1492,7 @@ Expected rating: 3+ / Everyone.
 
 Images of 2880×1800 (the Store accepts 1366×768 and larger, up to ten). They show the English interface. Each language listing has its own copy of the images and its own captions: the captions (in each language section) carry the headline of each image in the listing's language. Retake them all by `node scripts/retake-screenshots.mjs` (it starts and stops its own dev server); `node scripts/retake-screenshots.mjs <frame>` retakes one feature image (`hero`, `quickAdd`, `reminders`, `accounts`, `styles`, `keyboard`, `findTime`, `privacy`). Captions are up to 200 characters.
 
-The first images are feature images in one style: a headline and a line of text on the left, the app on the right. The first one also stands in the Store search results as a card about 290 px wide, so its headline must read at that size. Rows 9 and 10 have no headline: the widget alone and a full window.
+The first images are feature images in one style: a headline and a line of text on the left, the app on the right. They go dark and light in turn: images 1, 3, 5, 7 and 9 have a dark backdrop with the app in dark, the others are light. The first one also stands in the Store search results as a card about 290 px wide, so its headline must read at that size. Rows 9 and 10 have no headline: the widget alone and a full window.
 
 | # | File |
 |---|---|
