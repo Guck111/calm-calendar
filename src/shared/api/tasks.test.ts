@@ -172,6 +172,11 @@ describe("changing", () => {
     expect(googleRequest.mock.lastCall?.[4]).toEqual({ status: "needsAction", completed: null });
   });
 
+  it("a clearing Google took whole ends without an error", async () => {
+    googleRequest.mockResolvedValue(null);
+    await expect(clearCompleted([task({ id: "t2", completed: true })])).resolves.toBeUndefined();
+  });
+
   it("a clearing Google refused for every task says it deleted none", async () => {
     googleRequest.mockRejectedValue({ kind: "network", message: "offline" });
     await expect(clearCompleted([task({ id: "t2", completed: true })])).rejects.toMatchObject({ kind: "network", deleted: 0 });
