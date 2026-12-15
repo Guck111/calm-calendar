@@ -8,6 +8,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Usage statistics count the use of tasks**: that a task was created (and whether it is a subtask), completed, changed or deleted, and that the tasks panel was opened. Once a day the app also tells roughly how many tasks are open, none, 1 to 9 or 10 or more, and whether the side panel shows tasks or calendars. Never a title or the exact number. The privacy policy and the text in Settings list these too.
 
+### Fixed
+
+- **Tasks load reliably again**: with many people using the app, Google started refusing task requests in the early morning, because the app asked for every task every 5 minutes, in the calendar and in the widget. Now the tasks are read whole only when the app starts, then only what changed, once an hour, when you come back to the window after a while, and with Refresh. The desktop widget and the tray agenda take their tasks from the calendar window instead of asking Google. Changes you make still show at once.
+
 ## 0.20.0 — 2026-12-15
 
 ### New
@@ -31,7 +35,6 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
-- **Tasks load reliably again**: with many people using the app, Google started refusing task requests in the early morning, because the app asked for every task every 5 minutes, in the calendar and in the widget. Now the tasks are read whole only when the app starts, then only what changed, once an hour, when you come back to the window after a while, and with Refresh. The desktop widget and the tray agenda take their tasks from the calendar window instead of asking Google. Changes you make still show at once.
 - **An event is no longer saved twice when you change the language or the time format**: if you picked another language, first day of the week or time format while an event was still being saved, it could appear in Google Calendar twice. The change now shows at once in every window without starting it over, so what is being saved is saved once, and an open form or a line you typed in the desktop widget stays as it was.
 - **Saving again after the connection broke makes no second event**: if Google had created the event but its answer got lost, the next "Save" created it once more and sent guests a second invitation. Now it goes on with the same event and adds only what you changed since. The same goes for quick add when you press Enter again on the same line. After a move to another calendar a failed save can be repeated too: it used to end in an error every time, because the event had already moved.
 - **A reminder that pops up while the screen is locked fits its window**: it no longer keeps an empty band at the bottom, and its buttons answer the first click once you are back. A second one that comes meanwhile fits too.
