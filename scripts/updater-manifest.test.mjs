@@ -78,7 +78,7 @@ describe("who in the release workflow holds the updater key and the right to pub
     expect(jobs.inventory).toContain('index("@tauri-apps/cli") != null');
   });
 
-  it("keeps the production approvals and provenance separate from the build and updater key", () => {
+  it("keeps the release environments and provenance separate from the build and updater key", () => {
     expect(jobs.build).toContain("environment: release-build");
     expect(jobs.sign).toContain("environment: release-signing");
     expect(jobs.publish).toContain("environment: production");

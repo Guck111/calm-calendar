@@ -3,23 +3,23 @@ updates:
   - package-ecosystem: npm
     directories: ["/", "/analytics"]
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
-      npm-minor:
-        update-types: [minor, patch]
+      npm:
+        patterns: ["*"]
 
   - package-ecosystem: cargo
     directory: "/src-tauri"
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
-      rust-minor:
-        update-types: [minor, patch]
+      rust:
+        patterns: ["*"]
 
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       actions:
         patterns: ["*"]
