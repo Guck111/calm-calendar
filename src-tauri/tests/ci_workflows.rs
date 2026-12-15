@@ -212,6 +212,11 @@ fn job<'a>(workflow: &'a str, name: &str) -> Vec<&'a str> {
     block(&lines, start).into_iter().map(|line| line.trim_start_matches("- ")).collect()
 }
 
+fn step<'a>(job: &[&'a str], name: &str) -> Vec<&'a str> {
+    let start = job.iter().position(|line| *line == format!("name: {name}")).unwrap_or_else(|| panic!("no step {name}"));
+    job[start..].iter().skip(1).take_while(|line| !line.is_empty()).copied().collect()
+}
+
 fn texts_only_pattern() -> regex::Regex {
     let workflow = workflow("ci.yml");
     let pattern = workflow
@@ -231,6 +236,18 @@ fn the_interface_tests_run_in_four_shards_and_the_test_check_waits_for_all_of_th
     let test = job(&workflow, "test");
     assert!(test.contains(&"if: always()"));
     assert!(test.contains(&"needs: [changes, checks, interface]"));
+    assert!(test.contains(&r#"test "$CHECKS" = success"#));
+    assert!(test.contains(&r#"test "$INTERFACE" = success || { test "$INTERFACE" = skipped && test "$APP" = false; }"#));
+}
+
+#[test]
+fn a_pull_request_counts_as_texts_only_when_no_file_old_or_new_is_outside_the_texts() {
+    let workflow = workflow("ci.yml");
+    let changes = job(&workflow, "changes");
+    assert!(changes.contains(&r#"files=$(git diff --name-only --no-renames "origin/$BASE...HEAD")"#));
+    assert!(changes.contains(
+        &r#"if [ -n "$(grep -vE "$texts" <<< "$files")" ]; then echo "app=true"; else echo "app=false"; fi | tee -a "$GITHUB_OUTPUT""#
+    ));
 }
 
 #[test]
@@ -267,8 +284,8 @@ fn a_pull_request_that_changes_only_texts_or_the_website_runs_no_app_tests() {
 fn without_app_changes_the_test_check_still_checks_the_website() {
     let workflow = workflow("ci.yml");
     let checks = job(&workflow, "checks");
-    assert!(checks.contains(&"if: needs.changes.outputs.app == 'false'"));
-    assert!(checks.contains(&"run: npx playwright test site.e2e.ts"));
+    let website = step(&checks, "Website in the browser");
+    assert_eq!(website, ["if: needs.changes.outputs.app == 'false'", "run: npx playwright test e2e/ui/site.e2e.ts"]);
     assert!(checks.contains(&"run: npm test"));
     let interface = job(&workflow, "interface");
     assert!(interface.contains(&"if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}"));

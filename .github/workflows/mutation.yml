@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Four runners take about a quarter of the mutants each: the globs in scripts/stryker-shard.mjs were balanced by mutant count.
+  # Four runners take about a quarter of the mutants each: the globs in scripts/stryker-shard.mjs were balanced by the minutes of a full run.
   # 360 minutes is the limit of a GitHub-hosted runner
   ts-shard:
     runs-on: ubuntu-latest

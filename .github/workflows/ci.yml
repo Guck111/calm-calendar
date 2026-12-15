@@ -36,10 +36,10 @@ jobs:
         run: |
           if [ "$EVENT" != pull_request ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           texts='^(docs/|site/)|\.md$'
-          files=$(git diff --name-only "origin/$BASE...HEAD")
+          files=$(git diff --name-only --no-renames "origin/$BASE...HEAD")
           if [ -n "$(grep -vE "$texts" <<< "$files")" ]; then echo "app=true"; else echo "app=false"; fi | tee -a "$GITHUB_OUTPUT"
 
-  # Everything of the Windows test job but the interface tests. If the check of the changes broke, it runs every step
+  # Unit tests, types, the website, Rust tests and lints on Windows. If the check of the changes broke, it runs every step
   checks:
     name: ${{ matrix.run == 1 && 'checks' || format('checks, run {0}', matrix.run) }}
     needs: changes
@@ -91,7 +91,7 @@ jobs:
       # the interface shards, which also test the website, are skipped when only texts changed
       - name: Website in the browser
         if: needs.changes.outputs.app == 'false'
-        run: npx playwright test site.e2e.ts
+        run: npx playwright test e2e/ui/site.e2e.ts
 
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -172,7 +172,7 @@ jobs:
           test "$CHECKS" = success
           test "$INTERFACE" = success || { test "$INTERFACE" = skipped && test "$APP" = false; }
 
-  # Unit tests in other time zones: Node on Windows ignores TZ, so the test job only sees the runner's zone.
+  # Unit tests in other time zones: Node on Windows ignores TZ, so the checks job only sees the runner's zone.
   # A zone behind UTC with daylight saving, a half-hour one, and one with summer time in the other half of the year
   time-zones:
     runs-on: ubuntu-latest
