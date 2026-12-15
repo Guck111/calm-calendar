@@ -99,7 +99,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      # only what the manifest needs: its script, the updater's public key and the notes; and the pinned Tauri CLI
+      # only what the manifest needs: its script, the updater's public key and the notes with the files whose release date
+      # they check; and the pinned Tauri CLI
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -109,6 +110,9 @@ jobs:
             /scripts/updater-manifest.mjs
             /scripts/release-notes.mjs
             /CHANGELOG.md
+            /docs/features.md
+            /site/whats-new.html
+            /site/sitemap.xml
             /src-tauri/tauri.conf.json
             /package-lock.json
 
