@@ -224,17 +224,44 @@ describe("the hourly reading", () => {
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
   });
 
-  it("is not asked again within 45 minutes of the last reading: a window shown just before read the changes", async () => {
+  it("the timer, checked every 5 minutes, reads within the hour after the last attempt, never sooner", async () => {
     const scope = await started();
     later(50 * MINUTE);
     await allSettled(tasksWindowShown, { scope });
     clearRequests();
-    later(10 * MINUTE);
-    await allSettled(tasksSyncDue, { scope });
+    for (let i = 0; i < 10; i++) {
+      later(5 * MINUTE);
+      await allSettled(tasksSyncDue, { scope });
+    }
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
-    later(35 * MINUTE);
+    later(5 * MINUTE);
     await allSettled(tasksSyncDue, { scope });
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
+  });
+
+  it("a timed reading that failed is not tried again at the next 5-minute check", async () => {
+    const scope = await started([[tasksRetryFx, async () => undefined]]);
+    api.listChangedTasks.mockRejectedValue({ kind: "google", message: "403: Forbidden", status: 403 });
+    await hourly(scope);
+    clearRequests();
+    later(5 * MINUTE);
+    await allSettled(tasksSyncDue, { scope });
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
+  });
+
+  it("the second try after a refusal reads nothing when a reading came back meanwhile", async () => {
+    const wait = deferred<void>();
+    const scope = await started([[tasksRetryFx, () => wait.promise]]);
+    api.listChangedTasks.mockRejectedValueOnce({ kind: "google", message: "503: Backend Error", status: 503 });
+    const timed = hourly(scope);
+    await nextTurn();
+    later(MINUTE);
+    const click = allSettled(tasksRefreshClicked, { scope });
+    await nextTurn();
+    clearRequests();
+    wait.resolve();
+    await Promise.all([timed, click]);
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
   });
 
   it("a refusal that passes by itself is tried once more a little later", async () => {

@@ -48,8 +48,6 @@ import { openTaskIsValid } from "../ui/openTaskIsValid";
 import s from "./App.module.css";
 
 const AUTO_REFRESH_MS = 5 * 60_000;
-/** Google limits the Tasks requests of the whole app a day: the tasks are read far less often than the events */
-const TASKS_SYNC_MS = 60 * 60_000;
 
 
 /** Timers, refresh on returning to the window, and hotkeys */
@@ -130,16 +128,16 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
       windowShown();
     };
     const onVisible = () => document.visibilityState === "visible" && onShown();
+    // the tasks decide themselves whether it is time: Google limits their requests, they are read once an hour
     const interval = window.setInterval(() => {
       last = Date.now();
       refresh();
+      syncTasks();
     }, AUTO_REFRESH_MS);
-    const tasksInterval = window.setInterval(() => syncTasks(), TASKS_SYNC_MS);
     window.addEventListener("focus", onShown);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(interval);
-      window.clearInterval(tasksInterval);
       window.removeEventListener("focus", onShown);
       document.removeEventListener("visibilitychange", onVisible);
     };

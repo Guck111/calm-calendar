@@ -34,7 +34,7 @@ import { soundPlayed } from "./ui-sound";
 
 /** read the lists and tasks again */
 export const tasksRequested = createEvent();
-/** the hourly reading of what changed */
+/** the timer checks every 5 minutes whether the hourly reading of what changed is due */
 export const tasksSyncDue = createEvent();
 /** the main window is shown or gets the focus */
 export const tasksWindowShown = createEvent();
@@ -257,10 +257,6 @@ const $marks = createStore<Record<string, string>>({})
   .on(accountGone, (marks, gone) => Object.fromEntries(Object.entries(marks).filter(([account]) => !isGone({ account }, gone))))
   .reset(tasksEmptied);
 
-/** when the last reading came back, by the computer's clock */
-const $readAt = createStore<number | null>(null)
-  .on([tasksLoaded, tasksSynced], () => Date.now())
-  .reset(tasksEmptied);
 /** when the last reading of the lists came back */
 const $listsReadAt = createStore<number | null>(null)
   .on([tasksLoaded, tasksSynced.filter({ fn: (r) => r.withLists })], () => Date.now())
@@ -602,8 +598,8 @@ sample({
 // a clearing that stopped halfway: the list is read again to show what is left
 sample({ clock: clearCompletedFx.fail, target: tasksRequested });
 
-/** within this time of the last reading, the hourly one is not needed */
-const FRESH_ON_TIMER_MS = 45 * 60_000;
+/** within this time of the last attempt to read, the timer reads nothing: checked every 5 minutes, it reads once an hour */
+const FRESH_ON_TIMER_MS = 55 * 60_000;
 /** within this time of the last attempt to read, showing the window reads nothing */
 const FRESH_ON_SHOW_MS = 15 * 60_000;
 /** within this time of the last reading of the lists, the Refresh button shows what it brought */
@@ -613,13 +609,8 @@ const RETRY_MS = 60_000;
 
 const readAgo = (at: number | null) => (at === null ? Infinity : Date.now() - at);
 
-sample({
-  clock: tasksSyncDue,
-  source: $readAt,
-  filter: (at) => readAgo(at) >= FRESH_ON_TIMER_MS,
-  fn: (): ReadKind => "changes",
-  target: readKindAsked,
-});
+const timedRead = sample({ clock: tasksSyncDue, source: $triedAt, filter: (at) => readAgo(at) >= FRESH_ON_TIMER_MS });
+sample({ clock: timedRead, fn: (): ReadKind => "changes", target: readKindAsked });
 sample({
   clock: tasksWindowShown,
   source: { at: $triedAt, reading: $reading },
@@ -647,11 +638,11 @@ sample({
   target: readKindAsked,
 });
 
-/** Google busy or down (429, 5xx): the reading is tried once more a little later, once until one succeeds or the hour comes */
+/** Google busy or down (429, 5xx): the reading is tried once more a little later, once until one succeeds or the timer reads */
 export const tasksRetryFx = createEffect(() => new Promise<void>((done) => setTimeout(done, RETRY_MS)));
 const $retried = createStore(false)
   .on(tasksRetryFx, () => true)
-  .reset([tasksLoaded, tasksSynced, tasksSyncDue]);
+  .reset([tasksLoaded, tasksSynced, timedRead]);
 sample({
   clock: readFailed,
   source: { retried: $retried, waiting: tasksRetryFx.pending },
@@ -659,7 +650,13 @@ sample({
   fn: () => undefined,
   target: tasksRetryFx,
 });
-sample({ clock: tasksRetryFx.done, source: $readKind, target: readKindAsked });
+sample({
+  clock: tasksRetryFx.done,
+  source: { behind: $readBehind, asked: $readKind },
+  filter: ({ behind }) => behind,
+  fn: ({ asked }) => asked,
+  target: readKindAsked,
+});
 
 // the read on its way could bring the task as it was before the widget changed it
 sample({ clock: taskSavedElsewhere, source: $tasks, filter: (tasks, task) => tasks.some((x) => x.key === task.key), fn: (_, task) => task, target: taskSet });

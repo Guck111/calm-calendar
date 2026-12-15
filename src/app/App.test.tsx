@@ -424,14 +424,14 @@ describe("timers", () => {
     expect(calls).toHaveLength(3);
   });
 
-  it("reads the changes of tasks every hour, not with the calendar, and says each time the window comes back", async () => {
+  it("asks the tasks every five minutes whether their hourly reading is due, and says each time the window comes back", async () => {
     const scope = await signedInApp();
     const calls = watch(scope, { tasksSyncDue, tasksWindowShown });
     fakeTime(new Date(2026, 10, 11, 12));
     const { unmount } = show(scope);
     const visibility = vi.spyOn(Document.prototype, "visibilityState", "get");
 
-    act(() => vi.advanceTimersByTime(60 * 60_000 - 1));
+    act(() => vi.advanceTimersByTime(5 * 60_000 - 1));
     expect(calls).toEqual([]);
     act(() => vi.advanceTimersByTime(1));
     expect(calls).toEqual([["tasksSyncDue", undefined]]);
@@ -447,7 +447,7 @@ describe("timers", () => {
     ]);
 
     unmount();
-    act(() => vi.advanceTimersByTime(2 * 60 * 60_000));
+    act(() => vi.advanceTimersByTime(10 * 60_000));
     expect(calls).toHaveLength(3);
   });
 
