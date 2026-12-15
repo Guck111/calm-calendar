@@ -364,7 +364,7 @@ describe("the use of Google Tasks", () => {
     install,
     name,
     day: extra.day ?? TODAY,
-    version: extra.version ?? "0.21.0",
+    version: extra.version ?? "0.20.1",
     country: extra.country === undefined ? "JP" : extra.country,
     ...(extra.at === undefined ? {} : { at: extra.at }),
     ...(extra.props ? { props: extra.props } : {}),
@@ -372,7 +372,7 @@ describe("the use of Google Tasks", () => {
   const state = (open: string, panel = "tasks") => ({ props: { open, panel } });
   const tasksOf = async (period: "7" | "30" = "30") => (await loadOverview(env.DB, TODAY, period)).tasks;
 
-  it("counts among the active installs on 0.21.0 or later those that did something with tasks and those with open tasks, by country", async () => {
+  it("counts among the active installs on 0.20.1 or later those that did something with tasks and those with open tasks, by country", async () => {
     await seed([
       on("created", "task_created", { props: { kind: "subtask" } }),
       on("ticked", "task_completed"),
@@ -383,12 +383,12 @@ describe("the use of Google Tasks", () => {
       on("both", "task_completed"),
       on("empty", "tasks_state", state("none")),
       on("idle", "app_started", { country: null }),
-      on("old", "task_created", { props: { kind: "task" }, version: "0.20.1" }),
-      // "0.9.0" is after "0.21.0" as text and before it as a version
+      on("old", "task_created", { props: { kind: "task" }, version: "0.20.0" }),
+      // "0.9.0" is after "0.20.1" as text and before it as a version
       on("older", "app_started", { version: "0.9.0" }),
     ]);
     expect(await tasksOf()).toEqual({
-      since: "0.21.0",
+      since: "0.20.1",
       total: { active: 8, acted: 5, open: 2 },
       countries: [
         { value: "JP", active: 5, acted: 3, open: 2 },
@@ -418,9 +418,9 @@ describe("the use of Google Tasks", () => {
     expect(await tasksOf("7")).toMatchObject({ total: { active: 1, acted: 1, open: 0 }, countries: [{ value: "JP", active: 1, acted: 1, open: 0 }] });
   });
 
-  it("leaves out an install that only said statistics were turned off, and is all zero with no install on 0.21.0", async () => {
+  it("leaves out an install that only said statistics were turned off, and is all zero with no install on 0.20.1", async () => {
     await seed([on("off", "stats_off", { props: { where: "settings" } }), on("old", "task_changed", { version: "0.20.0" })]);
-    expect(await tasksOf()).toEqual({ since: "0.21.0", total: { active: 0, acted: 0, open: 0 }, countries: [] });
+    expect(await tasksOf()).toEqual({ since: "0.20.1", total: { active: 0, acted: 0, open: 0 }, countries: [] });
   });
 });
 

@@ -1,6 +1,6 @@
 import { IN_WINDOW, NOT_STATS_OFF, type Row } from "./common";
 
-export const TASKS_SINCE = "0.21.0";
+export const TASKS_SINCE = "0.20.1";
 
 export interface TaskCounts {
   active: number;
