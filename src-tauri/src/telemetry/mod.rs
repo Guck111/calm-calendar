@@ -41,7 +41,7 @@ use crate::config;
 use crate::error::{Error, Result};
 use crate::oauth::SignInStep;
 use crate::{i18n, store};
-use catalog::{CRASHES, LOOK, Props, clean};
+use catalog::{CRASHES, DAILY, LOOK, Props, clean};
 use failures::{error_props, google_op, source_place, sign_in_failure, window_error_props};
 use sender::{FIRST_SEND, Outcome, build_sends, deliver, next_send};
 use state::{Event, NEVER_TOLD, State, TERMS, load, take_crashes, write_crash};
@@ -537,7 +537,7 @@ fn track(host: &impl Host, telemetry: &Telemetry, name: &str, props: &[(&str, &s
         }
         if state.first_of(name, at) {
             state.push(event);
-        } else if name != LOOK || !state.renew_waiting(event) {
+        } else if !DAILY.contains(&name) || !state.renew_waiting(event) {
             return;
         }
         save(telemetry, &state);

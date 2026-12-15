@@ -7,6 +7,7 @@ import { formatShortDate, fromDateKey } from "../shared/lib/date";
 import { isOverdue } from "../shared/lib/tasks";
 import { TaskCheck } from "../ui/TaskCheck";
 import { $taskError, taskCompleted } from "./model";
+import "./tasks-telemetry";
 import s from "./DueTasks.module.css";
 
 /** the calendar with its task panel; with a key, that task open for editing */

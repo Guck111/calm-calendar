@@ -1,5 +1,6 @@
 use super::fake::FakeApp;
 use super::*;
+use super::catalog::TASKS_STATE;
 
 fn queued_event(app: &FakeApp, name: &str) -> Event {
     app.stats().state.lock().unwrap().batch().iter().find(|event| event.name == name).unwrap().clone()
@@ -432,6 +433,30 @@ fn a_day_that_starts_before_the_window_tells_the_look_sends_it_when_told_and_a_n
     look_told(&app, &LIGHT_PAPER, today + 1);
     assert_eq!(app.queued(), ["app_started", LOOK]);
     assert_eq!(looks_queued(&app), [props_of(&LIGHT_PAPER)]);
+}
+
+fn tasks_queued(app: &FakeApp) -> Vec<Props> {
+    app.stats().state.lock().unwrap().batch().iter().filter(|event| event.name == TASKS_STATE).map(|event| event.props.clone()).collect()
+}
+
+#[test]
+fn the_tasks_of_the_day_go_once_a_utc_day_as_last_told_before_they_leave_and_not_again_after() {
+    let app = FakeApp::new("tasks-once-a-day");
+    let today = now_ms();
+    let none = [("open", "none"), ("panel", "calendars")];
+    let some = [("open", "1-9"), ("panel", "tasks")];
+    handle(&app, Message { at: today, counted: event_of(TASKS_STATE, &none) });
+    handle(&app, Message { at: today + 1, counted: event_of(TASKS_STATE, &some) });
+    assert_eq!(tasks_queued(&app), [props_of(&some)]);
+    {
+        let mut state = app.stats().state.lock().unwrap();
+        let batch = state.batch().to_vec();
+        state.sent(&batch, today + 2);
+    }
+    handle(&app, Message { at: today + 3, counted: event_of(TASKS_STATE, &none) });
+    assert_eq!(tasks_queued(&app), Vec::<Props>::new());
+    handle(&app, Message { at: today + DAY, counted: Counted::StartOfDay });
+    assert_eq!(tasks_queued(&app), Vec::<Props>::new());
 }
 
 #[test]

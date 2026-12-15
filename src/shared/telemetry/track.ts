@@ -19,6 +19,11 @@ type Tracked = {
   settings_changed: { key: "language" } | { key: "style"; from: StyleId; to: StyleId };
   look: { style: StyleId; palette: AccentId; theme: Theme; sounds: "on" | "off"; widget: "full" | "compact" };
   calm_hint: { action: "shown" | "open" | "close" };
+  task_created: { kind: "task" | "subtask" };
+  task_completed: NoProps;
+  task_changed: NoProps;
+  tasks_panel_opened: NoProps;
+  tasks_state: { open: "none" | "1-9" | "10+"; panel: "tasks" | "calendars" };
 };
 
 /** Where statistics can be turned on or off */

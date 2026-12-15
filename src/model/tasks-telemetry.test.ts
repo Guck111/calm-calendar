@@ -1,0 +1,138 @@
+import { allSettled, fork } from "effector";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Task, TaskList } from "../shared/api/tasks";
+
+const track = vi.hoisted(() => vi.fn());
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
+vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
+
+const { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx } = await import("./tasks");
+const { sidebarModeChanged, tasksPanelRequested } = await import("./sidebar");
+await import("./tasks-telemetry");
+
+const list: TaskList = { id: "mine", googleId: "mine", account: "me@gmail.com", title: "My Tasks" };
+const task = (id: string, completed = false): Task => ({
+  key: `mine\u0000${id}`,
+  id,
+  listId: "mine",
+  account: "me@gmail.com",
+  title: id,
+  completed,
+  position: id,
+});
+
+const refused = () => Promise.reject({ kind: "google", message: "quota" });
+const answered = () =>
+  fork({
+    handlers: [
+      [patchTaskFx, async ({ task: t }: { task: Task }) => t],
+      [createTaskFx, async () => task("new")],
+      [moveTaskFx, async ({ task: t }: { task: Task }) => t],
+      [deleteTaskFx, async () => {}],
+      [clearCompletedFx, async () => {}],
+    ],
+  });
+const refusing = () =>
+  fork({
+    handlers: [
+      [patchTaskFx, refused],
+      [createTaskFx, refused],
+      [moveTaskFx, refused],
+      [deleteTaskFx, refused],
+      [clearCompletedFx, refused],
+    ],
+  });
+
+const patched = (changes: Partial<Task>) => ({ task: task("bank"), changes, version: 1 });
+
+beforeEach(() => {
+  track.mockReset();
+});
+
+describe("usage statistics: task actions", () => {
+  it("counts a new task and a new subtask apart, without anything from the task", async () => {
+    const scope = answered();
+    await allSettled(createTaskFx, { scope, params: { list, title: "Buy milk", tempKey: "t1" } });
+    await allSettled(createTaskFx, { scope, params: { list, title: "Milk", parent: "bank", tempKey: "t2" } });
+    expect(track.mock.calls).toEqual([
+      ["task_created", { kind: "task" }],
+      ["task_created", { kind: "subtask" }],
+    ]);
+  });
+
+  it("counts a tick as completed and an edit as changed, and both when one save does both", async () => {
+    const scope = answered();
+    await allSettled(patchTaskFx, { scope, params: patched({ completed: true }) });
+    await allSettled(patchTaskFx, { scope, params: patched({ title: "Pay the bank", due: "2026-12-16" }) });
+    await allSettled(patchTaskFx, { scope, params: patched({ completed: true, notes: "online" }) });
+    expect(track.mock.calls).toEqual([
+      ["task_completed", {}],
+      ["task_changed", {}],
+      ["task_completed", {}],
+      ["task_changed", {}],
+    ]);
+  });
+
+  it("does not count unticking", async () => {
+    await allSettled(patchTaskFx, { scope: answered(), params: patched({ completed: false }) });
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("counts a move under another task, a deletion and clearing the completed ones as changed", async () => {
+    const scope = answered();
+    await allSettled(moveTaskFx, { scope, params: { task: task("bank"), place: { parent: "rent" } } });
+    await allSettled(deleteTaskFx, { scope, params: task("bank") });
+    await allSettled(clearCompletedFx, { scope, params: [task("rent", true), task("tap", true)] });
+    expect(track.mock.calls).toEqual([
+      ["task_changed", {}],
+      ["task_changed", {}],
+      ["task_changed", {}],
+    ]);
+  });
+
+  it("does not count what Google refused", async () => {
+    const scope = refusing();
+    await allSettled(createTaskFx, { scope, params: { list, title: "Buy milk", tempKey: "t1" } });
+    await allSettled(patchTaskFx, { scope, params: patched({ completed: true, title: "x" }) });
+    await allSettled(moveTaskFx, { scope, params: { task: task("bank"), place: { parent: "rent" } } });
+    await allSettled(deleteTaskFx, { scope, params: task("bank") });
+    await allSettled(clearCompletedFx, { scope, params: [task("rent", true)] });
+    expect(track).not.toHaveBeenCalled();
+  });
+});
+
+describe("usage statistics: the tasks panel", () => {
+  it("counts switching the side panel to the tasks, not staying on them or going back to the calendars", async () => {
+    const scope = fork();
+    await allSettled(sidebarModeChanged, { scope, params: "tasks" });
+    await allSettled(tasksPanelRequested, { scope });
+    await allSettled(sidebarModeChanged, { scope, params: "calendars" });
+    await allSettled(tasksPanelRequested, { scope });
+    expect(track.mock.calls).toEqual([["tasks_panel_opened", {}], ["tasks_panel_opened", {}]]);
+  });
+});
+
+describe("usage statistics: the tasks of the day", () => {
+  const loaded = (tasks: Task[]) => fork({ handlers: [[fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [list], tasks, failed: [], id })]] });
+  const read = async (tasks: Task[], mode: "tasks" | "calendars" = "calendars") => {
+    const scope = loaded(tasks);
+    await allSettled(sidebarModeChanged, { scope, params: mode });
+    track.mockReset();
+    await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com"], id: 1 } });
+    return track.mock.calls;
+  };
+  const open = (count: number) => Array.from({ length: count }, (_, i) => task(`t${i}`));
+
+  it("tells after a read only roughly how many tasks are open in every list and what the panel shows", async () => {
+    expect(await read([task("done", true)])).toEqual([["tasks_state", { open: "none", panel: "calendars" }]]);
+    expect(await read([...open(1), task("done", true)], "tasks")).toEqual([["tasks_state", { open: "1-9", panel: "tasks" }]]);
+    expect(await read(open(9))).toEqual([["tasks_state", { open: "1-9", panel: "calendars" }]]);
+    expect(await read(open(10))).toEqual([["tasks_state", { open: "10+", panel: "calendars" }]]);
+  });
+
+  it("tells nothing when the read failed", async () => {
+    const scope = fork({ handlers: [[fetchTasksFx, refused]] });
+    await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com"], id: 1 } });
+    expect(track).not.toHaveBeenCalled();
+  });
+});

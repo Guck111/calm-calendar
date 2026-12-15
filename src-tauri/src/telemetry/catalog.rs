@@ -94,10 +94,13 @@ const STYLES: &[&str] = &["calm", "classic", "paper", "obsidian", "showcase", "m
 const PALETTES: &[&str] = &["yellow", "scarlet", "violet"];
 const THEMES: &[&str] = &["system", "light", "dark"];
 pub(super) const LOOK: &str = "look";
+pub(super) const TASKS_STATE: &str = "tasks_state";
+/// Events that tell how things stand: the first of a UTC day goes, and a later one replaces it while it waits
+pub(super) const DAILY: [&str; 2] = [LOOK, TASKS_STATE];
 
 /// Every event the app sends, with the props it must carry and their values.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-static EVENTS: [(&str, &[Prop]); 21] = [
+static EVENTS: [(&str, &[Prop]); 26] = [
     ("app_started", &[("autostart", Listed(&["on", "off"])), ("launch", Listed(&["startup", "manual"]))]),
     ("first_launch", &[]),
     ("window_opened", &[]),
@@ -118,6 +121,11 @@ static EVENTS: [(&str, &[Prop]); 21] = [
         &[("style", Listed(STYLES)), ("palette", Listed(PALETTES)), ("theme", Listed(THEMES)), ("sounds", Listed(&["on", "off"])), ("widget", Listed(&["full", "compact"]))],
     ),
     ("calm_hint", &[("action", Listed(&["shown", "open", "close"]))]),
+    ("task_created", &[("kind", Listed(&["task", "subtask"]))]),
+    ("task_completed", &[]),
+    ("task_changed", &[]),
+    ("tasks_panel_opened", &[]),
+    (TASKS_STATE, &[("open", Listed(&["none", "1-9", "10+"])), ("panel", Listed(&["tasks", "calendars"]))]),
     (
         "error",
         &[
@@ -411,6 +419,33 @@ mod tests {
         assert_eq!(quoted_on(appearance, "export const STYLES = "), STYLES);
         assert_eq!(quoted_on(appearance, "export const ACCENTS = "), PALETTES);
         assert_eq!(quoted_on(theme, "export type Theme = "), THEMES);
+    }
+
+    #[test]
+    fn task_actions_name_only_what_was_done_and_a_new_task_says_only_whether_it_is_a_subtask() {
+        for kind in ["task", "subtask"] {
+            assert_eq!(clean("task_created", &[("kind", kind)]).map(|props| props.len()), Some(1), "{kind}");
+        }
+        assert_eq!(clean("task_created", &[("kind", "Buy milk")]), None);
+        assert_eq!(clean("task_created", &[]), None);
+        for name in ["task_completed", "task_changed", "tasks_panel_opened"] {
+            assert_eq!(clean(name, &[("title", "Buy milk")]), Some(Props::new()), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_tasks_of_the_day_go_only_as_a_rough_number_of_open_ones_and_the_mode_of_the_panel() {
+        for open in ["none", "1-9", "10+"] {
+            for panel in ["tasks", "calendars"] {
+                assert_eq!(clean(TASKS_STATE, &[("open", open), ("panel", panel)]).map(|props| props.len()), Some(2), "{open} {panel}");
+            }
+        }
+        for (key, bad) in [("open", "3"), ("panel", "hidden")] {
+            let mut broken = [("open", "1-9"), ("panel", "tasks")];
+            broken.iter_mut().find(|(k, _)| *k == key).unwrap().1 = bad;
+            assert_eq!(clean(TASKS_STATE, &broken), None, "{key}");
+        }
+        assert_eq!(clean(TASKS_STATE, &[("open", "none")]), None);
     }
 
     #[test]
