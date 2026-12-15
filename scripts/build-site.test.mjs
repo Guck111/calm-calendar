@@ -126,6 +126,27 @@ describe("website: privacy policy", () => {
     const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
     expect(policy).toContain('<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">');
   });
+
+  it.each([
+    ["en", "subtask"],
+    ["ru", "подзадач"],
+    ["uk", "підзавдан"],
+    ["be", "падзадач"],
+    ["de", "unteraufgabe"],
+    ["es", "subtarea"],
+    ["fr", "sous-tâche"],
+    ["pt", "subtarefa"],
+    ["ar", "مهمة فرعية"],
+    ["hi", "सबटास्क"],
+    ["bn", "সাবটাস্ক"],
+    ["ja", "サブタスク"],
+    ["zh", "子任务"],
+  ])("%s: the privacy policy tells, in the app's words, whether a new task is a subtask, roughly how many are open and what the side panel shows", (lang, subtask) => {
+    const policy = textOf(pageOf(lang, "privacy.html")).toLowerCase();
+    const tasks = policy.slice(policy.indexOf(subtask), policy.indexOf(subtask) + 600);
+    expect(tasks).toMatch(/9\D[^]*10/);
+    expect(tasks).toContain(dictOf(lang).toolbar.sidebar.toLowerCase());
+  });
 });
 
 describe("website: the approved texts", () => {

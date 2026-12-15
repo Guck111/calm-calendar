@@ -162,16 +162,20 @@ export const readWithCache = async <T>(account: string, path: string, query: Rec
   }
 };
 
+/** reads one page of an answer */
+export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
+
 const fetchPages = async <T>(
   account: string,
   path: string,
   query: Record<string, string>,
+  read: PageReader = readWithCache,
 ): Promise<{ items: T[]; timeZone?: string }> => {
   const items: T[] = [];
   let timeZone: string | undefined;
   let pageToken: string | undefined;
   do {
-    const page = await readWithCache<Page<T>>(account, path, pageToken ? { ...query, pageToken } : query);
+    const page = await read<Page<T>>(account, path, pageToken ? { ...query, pageToken } : query);
     items.push(...(page.items ?? []));
     timeZone ??= page.timeZone;
     pageToken = page.nextPageToken;
@@ -179,8 +183,8 @@ const fetchPages = async <T>(
   return { items, timeZone };
 };
 
-export const fetchAllPages = async <T>(account: string, path: string, query: Record<string, string>): Promise<T[]> =>
-  (await fetchPages<T>(account, path, query)).items;
+export const fetchAllPages = async <T>(account: string, path: string, query: Record<string, string>, read?: PageReader): Promise<T[]> =>
+  (await fetchPages<T>(account, path, query, read)).items;
 
 const toCalendar = (account: string, raw: RawCalendar): Calendar => ({
   id: calendarRef(account, raw.id),

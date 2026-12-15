@@ -1,8 +1,8 @@
 // Google Tasks: the task lists of an account and their tasks. Needs the optional "tasks" permission
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
-import { calendarRef, fetchAllPages } from "./calendar";
-import { addCalendarDays, fromDateKey, startOfDay, toDateKey } from "../lib/date";
+import { calendarRef, fetchAllPages, type PageReader } from "./calendar";
+import { addCalendarDays, startOfDay } from "../lib/date";
 
 export type TaskList = {
   /** id inside the app: account and Google list id together, like a calendar's */
@@ -10,6 +10,8 @@ export type TaskList = {
   googleId: string;
   account: string;
   title: string;
+  /** when Google last changed the list */
+  updated?: string;
 };
 
 export type Task = {
@@ -28,22 +30,29 @@ export type Task = {
   parent?: string;
   /** Google's order among the tasks of the same parent: compared as text */
   position: string;
+  /** when Google last changed the task */
+  updated?: string;
 };
+
+/** what the main window sends the widget and the tray agenda: its open tasks with a day, from the lists shown in the calendar */
+export type SharedTasks = { tasks: Task[] };
 
 /** due: null takes the day away */
 export type TaskChanges = Partial<Pick<Task, "title" | "notes" | "completed">> & { due?: string | null };
 
-type RawTaskList = { id: string; title?: string };
+type RawTaskList = { id: string; title?: string; updated?: string };
 
 type RawTask = {
   id: string;
   title?: string;
   notes?: string;
   status?: "needsAction" | "completed";
+  completed?: string;
   due?: string;
   deleted?: boolean;
   parent?: string;
   position?: string;
+  updated?: string;
 };
 
 /** lists switched off in the calendar, written by the main window; a list not mentioned is on */
@@ -75,12 +84,21 @@ const toTask = (list: Pick<TaskList, "id" | "account">, raw: RawTask): Task => (
   completed: raw.status === "completed",
   ...(raw.parent ? { parent: raw.parent } : {}),
   position: raw.position ?? "",
+  ...(raw.updated ? { updated: raw.updated } : {}),
 });
 
 export const listTaskLists = async (account: string): Promise<TaskList[]> => {
   const raw = await fetchAllPages<RawTaskList>(account, "/tasks/v1/users/@me/lists", { maxResults: "100" });
-  return raw.map((l) => ({ id: calendarRef(account, l.id), googleId: l.id, account, title: l.title ?? "" }));
+  return raw.map((l) => ({
+    id: calendarRef(account, l.id),
+    googleId: l.id,
+    account,
+    title: l.title ?? "",
+    ...(l.updated ? { updated: l.updated } : {}),
+  }));
 };
+
+const completedSince = (now: Date): Date => addCalendarDays(startOfDay(now), -COMPLETED_DAYS);
 
 /** Open tasks and the ones completed in the last 30 days. Two requests: a task completed in Google's own apps
  *  is "hidden" and comes only when asked for, and the date limit must not cut open tasks */
@@ -93,7 +111,7 @@ export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[
       showHidden: "true",
       maxResults: "100",
       // the start of a day, so the saved answer is found again without a network
-      completedMin: addCalendarDays(startOfDay(now), -COMPLETED_DAYS).toISOString(),
+      completedMin: completedSince(now).toISOString(),
     }),
   ]);
   return [
@@ -102,12 +120,49 @@ export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[
   ].map((t) => toTask(list, t));
 };
 
-/** Open tasks with a day up to lastDay ("YYYY-MM-DD"), for the widget and the tray agenda: one request per page.
- *  Google does not say whether dueMax counts, so the bound is the next midnight and the caller drops that day */
-export const listDueTasks = async (list: TaskList, lastDay: string): Promise<Task[]> => {
-  const dueMax = dueToApi(toDateKey(addCalendarDays(fromDateKey(lastDay), 1)));
-  const open = await fetchAllPages<RawTask>(list.account, tasksPath(list), { showCompleted: "false", maxResults: "100", dueMax });
-  return open.filter((t) => !t.deleted && t.status !== "completed").map((t) => toTask(list, t));
+/** the latest of Google's times, undefined when there is none */
+export const latestOf = (times: (string | undefined)[]): string | undefined => {
+  const known = times.filter((x): x is string => x !== undefined);
+  const latest = Math.max(...known.map((x) => Date.parse(x)));
+  return known.find((x) => Date.parse(x) === latest);
+};
+
+/** Google's servers may not agree to the second on what has already been changed */
+const MARK_MARGIN_MS = 2 * 60_000;
+
+/** no time for a completed task without its day: it stays */
+// Stryker disable next-line StringLiteral: any text that is no time parses to no time
+const completedAt = (t: RawTask) => Date.parse(t.completed ?? "");
+
+/** never saved for a read without a network: the next read asks from another moment anyway */
+const readFresh: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
+
+export type ChangedTasks = {
+  changed: Task[];
+  /** keys of tasks deleted, or completed before the last 30 days */
+  gone: string[];
+  /** Google's latest time among the changes */
+  mark?: string;
+};
+
+/** What changed in a list since mark, one of Google's own times: deleted, completed and hidden tasks included */
+export const listChangedTasks = async (list: TaskList, mark: string, now = new Date()): Promise<ChangedTasks> => {
+  const query = {
+    showCompleted: "true",
+    showHidden: "true",
+    showDeleted: "true",
+    maxResults: "100",
+    updatedMin: new Date(Date.parse(mark) - MARK_MARGIN_MS).toISOString(),
+  };
+  const raw = await fetchAllPages<RawTask>(list.account, tasksPath(list), query, readFresh);
+  const since = completedSince(now).getTime();
+  const isGone = (t: RawTask) => t.deleted || (t.status === "completed" && completedAt(t) < since);
+  const latest = latestOf(raw.map((t) => t.updated));
+  return {
+    changed: raw.filter((t) => !isGone(t)).map((t) => toTask(list, t)),
+    gone: raw.filter(isGone).map((t) => taskKey(list.id, t.id)),
+    ...(latest ? { mark: latest } : {}),
+  };
 };
 
 /** with a parent the task is a subtask: Google puts it first under that task, as it puts a new task first in its list */

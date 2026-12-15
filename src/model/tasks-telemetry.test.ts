@@ -1,12 +1,13 @@
 import { allSettled, fork, scopeBind } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { markOffline, markOnline } from "../shared/api/cache";
 import type { Task, TaskList } from "../shared/api/tasks";
 
 const track = vi.hoisted(() => vi.fn());
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
-const { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx } = await import("./tasks");
+const { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx, syncTasksFx } = await import("./tasks");
 const { sidebarModeChanged, tasksPanelRequested } = await import("./sidebar");
 const { connectionChanged } = await import("./connection");
 await import("./tasks-telemetry");
@@ -48,7 +49,15 @@ const patched = (changes: Partial<Task>) => ({ task: task("bank"), changes, vers
 
 beforeEach(() => {
   track.mockReset();
+  markOnline();
 });
+
+/** a saved answer stands in for Google's (a time), or Google answers again (null), as the calendar is told */
+const connection = (at: number | null) => {
+  if (at === null) markOnline();
+  else markOffline(at);
+  scopeBind(connectionChanged)(at);
+};
 
 describe("usage statistics: task actions", () => {
   it("counts a new task and a new subtask apart, without anything from the task", async () => {
@@ -168,13 +177,13 @@ describe("usage statistics: the tasks of the day", () => {
 
   describe("from saved answers", () => {
     const SAVED_AT = Date.parse("2026-12-14T09:00:00Z");
-    const reading = (connection: (number | null)[]) =>
+    const reading = (steps: (number | null)[]) =>
       fork({
         handlers: [
           [
             fetchTasksFx,
             async ({ id }: { id: number }) => {
-              for (const at of connection) scopeBind(connectionChanged)(at);
+              steps.forEach(connection);
               return { lists: [list], tasks: open(3), failed: [], id };
             },
           ],
@@ -201,11 +210,73 @@ describe("usage statistics: the tasks of the day", () => {
       await allSettled(connectionChanged, { scope, params: SAVED_AT });
       expect(await readIn(scope)).toEqual([["tasks_state", { open: "1-9", panel: "calendars" }]]);
     });
+
+    it("tells nothing when a saved answer stood in while the app already said it was offline, even if Google answered the rest", async () => {
+      const scope = fork({
+        handlers: [
+          [
+            fetchTasksFx,
+            async ({ id }: { id: number }) => {
+              markOffline(SAVED_AT);
+              connection(null);
+              return { lists: [list], tasks: open(3), failed: [], id };
+            },
+          ],
+        ],
+      });
+      await allSettled(connectionChanged, { scope, params: SAVED_AT });
+      expect(await readIn(scope)).toEqual([]);
+    });
   });
 
   it("tells nothing when the read failed", async () => {
     const scope = fork({ handlers: [[fetchTasksFx, refused]] });
     await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com"], id: 1 } });
     expect(track).not.toHaveBeenCalled();
+  });
+
+  describe("after a reading of the changes, as an app left open for days reads only those", () => {
+    const SAVED_AT = Date.parse("2026-12-14T09:00:00Z");
+    const changes = (tasks: Task[], steps: { whole?: (number | null)[]; changes?: (number | null)[] } = {}) =>
+      fork({
+        handlers: [
+          [
+            fetchTasksFx,
+            async ({ id }: { id: number }) => {
+              (steps.whole ?? []).forEach(connection);
+              return { lists: [list], tasks: open(3), failed: [], id };
+            },
+          ],
+          [
+            syncTasksFx,
+            async ({ id }: { id: number }) => {
+              (steps.changes ?? []).forEach(connection);
+              return { synced: [{ account: "me@gmail.com", lists: [list], tasks, gone: [], whole: false }], id };
+            },
+          ],
+        ],
+      });
+    const readChanges = async (scope: ReturnType<typeof fork>, accounts = ["me@gmail.com"]) => {
+      await allSettled(fetchTasksFx, { scope, params: { accounts, id: 1 } });
+      track.mockReset();
+      await allSettled(syncTasksFx, { scope, params: { accounts, known: {}, withLists: false, id: 2 } });
+      return track.mock.calls;
+    };
+
+    it("tells the tasks on screen with the changes merged", async () => {
+      expect(await readChanges(changes(open(10)))).toEqual([["tasks_state", { open: "10+", panel: "calendars" }]]);
+    });
+
+    it("tells nothing when an account did not answer", async () => {
+      expect(await readChanges(changes([]), ["me@gmail.com", "work@company.com"])).toEqual([]);
+    });
+
+    it("tells nothing when a part of it came from a saved answer", async () => {
+      expect(await readChanges(changes([], { changes: [SAVED_AT, null] }))).toEqual([]);
+    });
+
+    it("tells it when Google answered it all, though the read before came from saved answers", async () => {
+      expect(await readChanges(changes([], { whole: [SAVED_AT, null] }))).toEqual([["tasks_state", { open: "1-9", panel: "calendars" }]]);
+    });
   });
 });

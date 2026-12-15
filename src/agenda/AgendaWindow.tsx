@@ -14,7 +14,7 @@ import { cx } from "../ui/Button";
 import { Video } from "../ui/icons";
 import g from "../ui/WindowGlass.module.css";
 import { EVENT_COLORS } from "../shared/lib/colors";
-import { $colors, $loading, $now, $signedIn, $status, $tasks, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
+import { $colors, $loading, $now, $signedIn, $status, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
 import { DueTasks, TaskError } from "../widget/DueTasks";
 import { useSmallWindow } from "../widget/useSmallWindow";
 import { agendaDays, isNow, isPast } from "./agenda";
@@ -36,7 +36,16 @@ const when = (e: CalendarEvent, day: Date): string => {
 
 export const AgendaWindow = () => {
   const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
-  const [status, signedIn, now, events, colors, loading, tasks] = useUnit([$status, $signedIn, $now, $upcoming, $colors, $loading, $tasks]);
+  const [status, signedIn, now, events, colors, loading, tasks, tasksWaiting] = useUnit([
+    $status,
+    $signedIn,
+    $now,
+    $upcoming,
+    $colors,
+    $loading,
+    $tasks,
+    $tasksWaiting,
+  ]);
 
   useSmallWindow({ schedule: true });
 
@@ -73,7 +82,7 @@ export const AgendaWindow = () => {
                 <span className={s.date}>{formatWeekdayDayMonth(day)}</span>
               </h2>
               {!list.length && !dayTasks.length ? (
-                <p className={s.note}>{loading ? t.common.loading : t.agenda.empty}</p>
+                <p className={s.note}>{loading || tasksWaiting ? t.common.loading : t.agenda.empty}</p>
               ) : !list.length ? null : (
                 <ul className={s.events}>
                   {list.map((e) => {

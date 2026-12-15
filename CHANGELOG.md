@@ -8,6 +8,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Usage statistics count the use of tasks**: that a task was created (and whether it is a subtask), completed, changed or deleted, and that the tasks panel was opened. Once a day the app also tells roughly how many tasks are open, none, 1 to 9 or 10 or more, and whether the side panel shows tasks or calendars. Never a title or the exact number. The privacy policy and the text in Settings list these too.
 
+### Fixed
+
+- **Tasks load reliably again**: with many people using the app, Google started refusing task requests in the early morning, because the app asked for every task every 5 minutes, in the calendar and in the widget. Now the tasks are read whole only when the app starts and once a day, then only what changed, once an hour, when you come back to the window after a while, and with Refresh. The desktop widget and the tray agenda take their tasks from the calendar window instead of asking Google. Changes you make still show at once.
+
 ## 0.20.0 — 2026-12-15
 
 ### New

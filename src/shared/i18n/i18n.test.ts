@@ -47,6 +47,26 @@ describe("dictionaries", () => {
     const { settings: s, tasks } = dictOf(l);
     expect(s.usageStatsText.toLowerCase()).toContain(tasks.title.toLowerCase());
   });
+  it.each([
+    ["en", "subtask"],
+    ["ru", "подзадача"],
+    ["uk", "підзавдання"],
+    ["be", "падзадача"],
+    ["de", "unteraufgabe"],
+    ["es", "subtarea"],
+    ["fr", "sous-tâche"],
+    ["pt", "subtarefa"],
+    ["ar", "مهمة فرعية"],
+    ["hi", "सबटास्क"],
+    ["bn", "সাবটাস্ক"],
+    ["ja", "サブタスク"],
+    ["zh", "子任务"],
+  ] as const)("%s tells in Settings that the statistics send whether a new task is a subtask and what the side panel shows", (l, subtask) => {
+    const { settings: s, toolbar } = dictOf(l);
+    const sent = s.usageStatsText.toLowerCase();
+    expect(sent).toContain(subtask);
+    expect(sent).toContain(toolbar.sidebar.toLowerCase());
+  });
   it.each(LANGS)("%s names every account whose copy kept the old Do not disturb mark, and the error", (l) => {
     const text = dictOf(l).errors.markNotCopied(["a@x", "b@x"], "Offline", 2);
     expect(text).toContain("a@x, b@x");

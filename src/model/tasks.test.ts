@@ -1305,19 +1305,22 @@ describe("reading while changes wait for Google: more cases", () => {
     await Promise.all(all);
   });
 
-  it("a deletion or a clearing Google refused reads the list again too", async () => {
-    for (const [fx, change] of [
-      [deleteTaskFx, (scope: Scope) => allSettled(taskDeleted, { scope, params: bank.key })],
-      [clearCompletedFx, (scope: Scope) => allSettled(completedCleared, { scope, params: "mine" })],
-    ] as const) {
-      const { reads, handler } = heldReads();
-      const scope = await started([handler, [fx, async () => Promise.reject({ kind: "google", message: "Google returned error 500" })]]);
-      const done = change(scope);
-      await nextTurn();
-      expect(reads).toHaveLength(1);
-      reads[0]([bank, rent, tap]);
-      await done;
-    }
+  it("a clearing Google refused reads the list again to show what is left; a refused deletion puts the task back without a read", async () => {
+    const refusal = async () => Promise.reject({ kind: "google", message: "Google returned error 500" });
+    const clearing = heldReads();
+    const cleared = await started([clearing.handler, [clearCompletedFx, refusal]]);
+    const done = allSettled(completedCleared, { scope: cleared, params: "mine" });
+    await nextTurn();
+    expect(clearing.reads).toHaveLength(1);
+    clearing.reads[0]([bank, rent, tap]);
+    await done;
+    expect(titles(cleared)).toEqual(["bank", "rent", "tap"]);
+
+    const deletion = heldReads();
+    const deleted = await started([deletion.handler, [deleteTaskFx, refusal]]);
+    await allSettled(taskDeleted, { scope: deleted, params: bank.key });
+    expect(deletion.reads).toHaveLength(0);
+    expect(titles(deleted)).toEqual(["bank", "rent", "tap"]);
   });
 
   it("a move asked while a change of the task is on its way: the list is read once, after the move's answer", async () => {
@@ -1421,33 +1424,27 @@ describe("reading while changes wait for Google: more cases", () => {
 });
 
 describe("telling the widget and the tray agenda", () => {
-  it("every change Google took makes them read the tasks again; a refused one does not", async () => {
-    const cake = task("cake", { parent: "bank" });
+  it("every change is sent as the tasks they show, and nobody is told to read the tasks again", async () => {
+    const cake = task("cake", { parent: "bank", due: "2026-11-09" });
     const scope = await started([
       [fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [mine], tasks: [bank, cake, rent], failed: [], id })],
-      [patchTaskFx, async ({ task: t }: { task: Task }) => t],
-      [createTaskFx, async () => task("t9")],
-      [moveTaskFx, async ({ task: t }: { task: Task }) => t],
+      [patchTaskFx, async ({ task: t }: { task: Task }) => ({ ...t, completed: true })],
+      [createTaskFx, async () => task("t9", { due: "2026-11-09" })],
       [deleteTaskFx, async () => undefined],
-      [clearCompletedFx, async () => undefined],
     ]);
-    const told = () => vi.mocked(broadcast).mock.calls.filter(([name]) => name === "tasks-changed");
+    const shared = () =>
+      vi
+        .mocked(broadcast)
+        .mock.calls.filter(([name]) => name === "tasks-shared")
+        .map(([, payload]) => (payload as { tasks: Task[] }).tasks.map((x) => x.id).sort());
     vi.mocked(broadcast).mockClear();
-    await allSettled(taskToggled, { scope, params: bank.key });
-    expect(told()).toHaveLength(1);
-    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Book flights" } });
-    expect(told()).toHaveLength(2);
-    await allSettled(taskMoved, { scope, params: { key: cake.key, to: "out" } });
-    expect(told()).toHaveLength(3);
-    await allSettled(completedCleared, { scope, params: "mine" });
-    expect(told()).toHaveLength(4);
+    await allSettled(taskToggled, { scope, params: cake.key });
+    expect(shared().at(-1)).toEqual(["bank"]);
+    await allSettled(taskCreated, { scope, params: { listId: "mine", title: "Book flights", due: "2026-11-09" } });
+    expect(shared().at(-1)).toEqual(["bank", "t9"]);
     await allSettled(taskDeleted, { scope, params: bank.key });
-    expect(told()).toEqual(Array(5).fill(["tasks-changed", { from: "main" }]));
-
-    const refused = await started([[patchTaskFx, async () => Promise.reject({ kind: "network", message: "Can't reach Google" })]]);
-    vi.mocked(broadcast).mockClear();
-    await allSettled(taskToggled, { scope: refused, params: bank.key });
-    expect(told()).toEqual([]);
+    expect(shared().at(-1)).toEqual(["t9"]);
+    expect(vi.mocked(broadcast).mock.calls.filter(([name]) => name === "tasks-changed")).toEqual([]);
   });
 });
 

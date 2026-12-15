@@ -1,6 +1,7 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { $loading, refreshRequested } from "../model/events";
+import { tasksRefreshClicked } from "../model/tasks";
 import { $cursor, $view, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
 import { formatWeekNumber, startOfWeek, viewTitle, viewYear, yearFirst, type ViewMode } from "../shared/lib/date";
 import { $weekNumbers } from "../model/display";
@@ -35,12 +36,13 @@ export const Toolbar = () => {
   const year = viewYear(view, cursor);
   const [yearBefore, yearAfter] = yearFirst() ? [year, null] : [null, year];
   const titleRef = useFitText<HTMLHeadingElement>(`${title} ${year} ${week}`);
-  const [onPrev, onNext, onToday, onView, onRefresh] = useUnit([
+  const [onPrev, onNext, onToday, onView, onRefresh, onRefreshTasks] = useUnit([
     prevClicked,
     nextClicked,
     todayClicked,
     viewChanged,
     refreshRequested,
+    tasksRefreshClicked,
   ]);
 
   return (
@@ -103,7 +105,10 @@ export const Toolbar = () => {
       <Button
         variant="ghost"
         icon
-        onClick={() => onRefresh()}
+        onClick={() => {
+          onRefresh();
+          onRefreshTasks();
+        }}
         title={t.toolbar.refresh}
         aria-label={t.toolbar.refresh}
         className={cx(loading && s.spinning)}

@@ -10,7 +10,7 @@ import { draftOpened } from "../model/editor";
 import { actionFailed, refreshRequested, reloadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
 import { tasksPanelRequested } from "../model/sidebar";
-import { taskOpened, tasksRequested } from "../model/tasks";
+import { taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
 import { retryClicked, retryFx } from "../model/sync";
 import { dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
 import type { EventDraft } from "../shared/api/types";
@@ -296,16 +296,19 @@ describe("messages from other windows", () => {
     ]);
   });
 
-  it("rereads tasks changed in the widget or the tray agenda, and opens a task or the task panel they ask for", async () => {
+  it("shows a task ticked in the widget or the tray agenda as Google answered, sends them the tasks they ask for, and opens a task or the task panel they ask for", async () => {
     const scope = await signedInApp();
-    const calls = watch(scope, { tasksRequested, taskOpened, tasksPanelRequested });
+    const calls = watch(scope, { taskSavedElsewhere, tasksShareAsked, taskOpened, tasksPanelRequested });
     show(scope);
+    const ticked = { key: "list\u0000task", id: "task", listId: "list", account: "me@gmail.com", title: "Call", completed: true, position: "1" };
     send("tasks-changed", { from: "main" });
-    send("tasks-changed", { from: "widget" });
+    send("tasks-changed", { from: "widget", task: ticked });
+    send("tasks-asked");
     send("open-tasks", { key: "list\u0000task" });
     send("open-tasks", {});
     expect(calls).toEqual([
-      ["tasksRequested", undefined],
+      ["taskSavedElsewhere", ticked],
+      ["tasksShareAsked", undefined],
       ["taskOpened", "list\u0000task"],
       // opening a task brings the task panel on screen
       ["tasksPanelRequested", undefined],
@@ -346,7 +349,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["display-changed", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-changed"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["display-changed", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });
@@ -421,13 +424,58 @@ describe("timers", () => {
     expect(calls).toHaveLength(3);
   });
 
+  it("starts asking the tasks every five minutes once an account signs in", async () => {
+    let accounts: object[] = [];
+    const scope = fork({
+      handlers: [
+        [fetchStatusFx, async () => ({ clientSource: "build", accounts })],
+        [fetchCalendarsFx, async () => ({ calendars: CALENDARS, failed: [], lost: [] })],
+      ] as never,
+    });
+    await allSettled(fetchStatusFx, { scope });
+    const calls = watch(scope, { tasksSyncDue });
+    fakeTime(new Date(2026, 10, 11, 12));
+    show(scope);
+    accounts = [{ email: "me@gmail.com", signedIn: true, features: ["tasks"] }];
+    await act(() => allSettled(fetchStatusFx, { scope }));
+    act(() => vi.advanceTimersByTime(5 * 60_000));
+    expect(calls).toEqual([["tasksSyncDue", undefined]]);
+  });
+
+  it("asks the tasks every five minutes whether their hourly reading is due, and says each time the window comes back", async () => {
+    const scope = await signedInApp();
+    const calls = watch(scope, { tasksSyncDue, tasksWindowShown });
+    fakeTime(new Date(2026, 10, 11, 12));
+    const { unmount } = show(scope);
+    const visibility = vi.spyOn(Document.prototype, "visibilityState", "get");
+
+    act(() => vi.advanceTimersByTime(5 * 60_000 - 1));
+    expect(calls).toEqual([]);
+    act(() => vi.advanceTimersByTime(1));
+    expect(calls).toEqual([["tasksSyncDue", undefined]]);
+
+    act(() => void window.dispatchEvent(new Event("focus")));
+    visibility.mockReturnValue("hidden");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    visibility.mockReturnValue("visible");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(calls.slice(1)).toEqual([
+      ["tasksWindowShown", undefined],
+      ["tasksWindowShown", undefined],
+    ]);
+
+    unmount();
+    act(() => vi.advanceTimersByTime(10 * 60_000));
+    expect(calls).toHaveLength(3);
+  });
+
   it("does not refresh while signed out", async () => {
     const scope = signedOut();
     await allSettled(fetchStatusFx, { scope });
-    const calls = watch(scope, { refreshRequested });
+    const calls = watch(scope, { refreshRequested, tasksSyncDue, tasksWindowShown });
     fakeTime(new Date(2026, 10, 11, 12));
     show(scope);
-    act(() => vi.advanceTimersByTime(10 * 60_000));
+    act(() => vi.advanceTimersByTime(2 * 60 * 60_000));
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(calls).toEqual([]);
   });

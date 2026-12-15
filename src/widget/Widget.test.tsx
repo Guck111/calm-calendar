@@ -16,10 +16,10 @@ import {
   fetchCalendarsFx,
   fetchMonthFx,
   fetchStatusFx,
-  fetchTasksFx,
   fetchUpcomingFx,
   monthShifted,
   completeTaskFx,
+  askTasksFx,
   widgetStarted,
 } from "./model";
 import { Widget } from "./Widget";
@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => ({
   tauri: false,
   openMain: vi.fn((_date?: string) => {}),
   broadcast: vi.fn((_name: string, _payload?: unknown) => {}),
-  listeners: new Map<string, () => void>(),
+  listeners: new Map<string, (payload?: unknown) => void>(),
   openExternal: vi.fn(async (_url: string) => {}),
   saveEvent: vi.fn(async (_draft: object) => {}),
   setSize: vi.fn(async (_size: unknown) => {}),
@@ -47,8 +47,9 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
   openMain: mocks.openMain,
   broadcast: mocks.broadcast,
-  subscribe: (name: string, handler: () => void) => {
+  subscribe: (name: string, handler: () => void, listening?: () => void) => {
     mocks.listeners.set(name, handler);
+    listening?.();
     return () => mocks.listeners.delete(name);
   },
 }));
@@ -116,7 +117,7 @@ const flush = () => act(async () => {
 });
 
 const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused }: Setup = {}) => {
-  const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn(), tasks: vi.fn() };
+  const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn() };
   const scope: Scope = fork({
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
     handlers: [
@@ -131,7 +132,13 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
-      [fetchTasksFx, async () => (loads.tasks(), [...tasks])],
+      [
+        askTasksFx,
+        async () => {
+          mocks.broadcast("tasks-asked");
+          return null;
+        },
+      ],
       [
         completeTaskFx,
         async (x: Task) => {
@@ -149,7 +156,14 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
     </Provider>,
   );
   await flush();
+  if (tasks.length) await send(tasks);
   return { scope, loads, container: view.container };
+};
+
+/** the main window sends its tasks */
+const send = async (tasks: Task[]) => {
+  act(() => mocks.listeners.get("tasks-shared")?.({ tasks }));
+  await flush();
 };
 
 const days = () => screen.getAllByRole("button", { name: /^\d+$/ }).filter((b) => b.title === "Open the day in the calendar");
@@ -794,34 +808,17 @@ describe("tasks in the widget", () => {
     expect(screen.getByRole("alert").textContent).toBe("Couldn't save the task: offline");
   });
 
+  it("asks the calendar window for its tasks", async () => {
+    await show({ status: withTasks });
+    expect(mocks.broadcast).toHaveBeenCalledWith("tasks-asked");
+  });
+
   it("a change of a task in the calendar window shows here, without reading the events again", async () => {
-    const due = [task("Pay rent", "2026-11-11")];
-    const { loads } = await show({ status: withTasks, tasks: due });
+    const { loads } = await show({ status: withTasks, tasks: [task("Pay rent", "2026-11-11")] });
     const eventReads = loads.upcoming.mock.calls.length;
-    due.push(task("Call the bank", "2026-11-11"));
-    act(() => mocks.listeners.get("tasks-changed")?.());
-    await flush();
-    expect(rows()).toEqual(["Pay rent", "Call the bank"]);
+    await send([task("Pay rent", "2026-11-11"), task("Call the bank", "2026-11-11")]);
+    expect(rows()).toEqual(["Call the bank", "Pay rent"]);
     expect(loads.upcoming.mock.calls.length).toBe(eventReads);
-  });
-
-  it("a task list shown or hidden in the calendar window reads the tasks again, not the events", async () => {
-    const due = [task("Pay rent", "2026-11-11")];
-    const { loads } = await show({ status: withTasks, tasks: due });
-    const eventReads = loads.upcoming.mock.calls.length;
-    due.pop();
-    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.taskListVisibility" })));
-    await flush();
-    expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
-    expect(loads.upcoming.mock.calls.length).toBe(eventReads);
-  });
-
-  it("another setting changed in the calendar window does not make it read the tasks", async () => {
-    const { loads } = await show({ status: withTasks });
-    const taskReads = loads.tasks.mock.calls.length;
-    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.theme" })));
-    await flush();
-    expect(loads.tasks.mock.calls.length).toBe(taskReads);
   });
 
   it("no tasks due, no task list", async () => {
