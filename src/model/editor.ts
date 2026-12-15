@@ -12,6 +12,7 @@ import {
   laterOccurrence,
   loadSeries,
   moveEvent,
+  movedTo,
   onlyCopiesFailed,
   patchEvent,
   recurrenceEdited,
@@ -350,6 +351,7 @@ const saveFailedHere = sample({
   filter: sameForm,
   fn: (_, e) => e,
 });
+const leftByFailedSave = saveFailedHere.filterMap((e) => e.draft);
 // the form is already closed: the error goes to the bar above the calendar
 sample({
   clock: saveFx.failData,
@@ -362,6 +364,7 @@ sample({
 /** event opened for viewing (before switching to edit) */
 export const $opened = createStore<CalendarEvent | null>(null)
   .on(eventOpened, (_, e) => e)
+  .on(leftByFailedSave, (e, { originalCalendarId }) => (e && originalCalendarId ? movedTo(e, originalCalendarId) : e))
   .reset([slotClicked, createClicked, draftOpened, editorClosed, saved, deleteRequested]);
 
 /** viewing an existing event or the edit/create form */
@@ -383,6 +386,7 @@ export const $draft = createStore<EventDraft | null>(null)
       ? { ...d, recurrence: result.recurrence, originalRecurrence: result.recurrence }
       : d,
   )
+  .on(leftByFailedSave, (d, left) => ({ ...(d as EventDraft), ...left }))
   .reset([editorClosed, saved, deleteRequested]);
 
 // the card of a holiday: its calendar is another one in each language
@@ -432,15 +436,19 @@ sample({
   target: loadSeriesFx,
 });
 
+/** what earlier saves left in Google: the form needs it, whatever is typed there */
+const leftInGoogle = (d: EventDraft | null): Partial<EventDraft> =>
+  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo } : {};
+
 // "Cancel" in the form of an existing event restores the original values
 sample({
   clock: editCancelled,
-  source: { opened: $opened, series: $series },
+  source: { opened: $opened, series: $series, draft: $draft },
   filter: ({ opened }) => Boolean(opened),
-  fn: ({ opened, series }) => {
+  fn: ({ opened, series, draft }) => {
     const e = opened as CalendarEvent;
     const own = series && e.recurringEventId && sameSeries(series, { calendarId: e.calendarId, id: e.recurringEventId });
-    return fromEvent(e, own ? series.lines : null);
+    return { ...fromEvent(e, own ? series.lines : null), ...leftInGoogle(draft) };
   },
   target: $draft,
 });
@@ -494,19 +502,15 @@ export const $busy = sample({
   fn: ({ save, rsvp }) => save || rsvp,
 });
 
-const $validationError = $draft.map((d) => (d ? validate(d) : null));
-
+// the text is in the language of the moment Save is pressed
 sample({
-  clock: saveClicked,
-  source: $validationError,
+  clock: sample({ clock: saveClicked, source: $draft, fn: (d) => d && validate(d) }),
   filter: Boolean,
   target: $editorError,
 });
 
-const $canSave = sample({
-  source: { draft: $draft, error: $validationError, busy: $busy },
-  fn: ({ draft, error, busy }) => Boolean(draft) && !error && !busy,
-});
+const $valid = $draft.map((d) => Boolean(d) && validate(d as EventDraft) === null);
+const $canSave = combine($valid, $busy, (valid, busy) => valid && !busy);
 
 // series occurrence: first ask which occurrences to apply to
 sample({
@@ -599,6 +603,9 @@ export const deleteFailure = (e: AppError): string =>
   e.account ? t.errors.deleteCopyFailed(e.account, e.message) : t.errors.deleteFailed(e.message);
 sample({ clock: deleteFx.failData, fn: deleteFailure, target: actionFailed });
 sample({ clock: [saveFx.done, deleteFx.finally, moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
+const mayHaveChanged = saveFx.failData.filter({ fn: (e) => Boolean(e.draft) });
+sample({ clock: mayHaveChanged, fn: () => undefined, target: reloadRequested });
+mayHaveChanged.watch(() => broadcast("events-changed", { from: "main" }));
 patchFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 rsvpFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 moveFx.done.watch(() => broadcast("events-changed", { from: "main" }));

@@ -20,6 +20,7 @@ import { addDays, addMinutes, localTimeZone } from "../shared/lib/date";
 import { parseQuick, quickToDraft } from "../shared/lib/quick";
 import { tasksPanelRequested } from "../model/sidebar";
 import { cx } from "./Button";
+import { TitlePhrase } from "./TitlePhrase";
 import s from "./CommandMenu.module.css";
 
 const LIST_ID = "command-menu-list";
@@ -147,13 +148,18 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
               key={`${c.kind}-${i}`}
               id={`${LIST_ID}-${i}`}
               role="option"
+              aria-label={commandLabel(c)}
               aria-selected={i === current}
-              className={cx(s.item, i === current && s.active)}
+              className={cx(s.item, "text" in c && s.phrase, i === current && s.active)}
               onMouseMove={() => setActive(i)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => run(c)}
             >
-              {commandLabel(c)}
+              {c.kind === "create" || c.kind === "search" ? (
+                <TitlePhrase phrase={t.commands[c.kind]} title={c.text} className={s.title} />
+              ) : (
+                commandLabel(c)
+              )}
             </li>
           ))}
           {!commands.length && <li className={s.empty}>{t.commands.none}</li>}

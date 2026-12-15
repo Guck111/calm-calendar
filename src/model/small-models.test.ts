@@ -196,4 +196,22 @@ describe("quick add model", () => {
       expect(lost).toHaveBeenCalledTimes(times);
     }
   });
+
+  it("the calendar is read again when the event of a failed save may be in Google, not after a refusal", async () => {
+    const { quickCreateFx } = await import("./quick");
+    const { scheduleTaskFx } = await import("./task-drag");
+    const { reloadRequested } = await import("./events");
+    const event = { title: "x" } as EventDraft;
+    for (const [fx, params] of [[quickCreateFx, event], [scheduleTaskFx, { draft: event, task: {}, day: "2026-11-11" }]] as const) {
+      for (const [left, times] of [[{ draft: {} }, 1], [{}, 0]] as const) {
+        vi.mocked(broadcast).mockClear();
+        const scope = fork({ handlers: [[fx, () => Promise.reject({ kind: "network", message: "offline", ...left })]] as never });
+        const reloads = vi.fn();
+        createWatch({ unit: reloadRequested, fn: reloads, scope });
+        await allSettled(fx as typeof quickCreateFx, { scope, params: params as never });
+        expect(reloads).toHaveBeenCalledTimes(times);
+        expect(vi.mocked(broadcast).mock.calls).toEqual(Array(times).fill(["events-changed", { from: "main" }]));
+      }
+    }
+  });
 });

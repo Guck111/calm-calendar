@@ -136,6 +136,20 @@ describe("quick add window", () => {
     expect(mocks.invoke).toHaveBeenCalledWith("hide_quick");
   });
 
+  it.each([
+    ["was refused", {}, 0],
+    ["may be in Google", { draft: {} }, 1],
+  ])("an event that %s keeps the window open; the calendar hears of it when it may be there", async (_, left, times) => {
+    mocks.saveEvent.mockRejectedValueOnce({ kind: "network", message: "offline", ...left });
+    await show();
+    fireEvent.change(line(), { target: { value: "tomorrow 7pm gym" } });
+    fireEvent.keyDown(line(), { key: "Enter" });
+    await flush();
+    expect(mocks.broadcast.mock.calls.filter(([name]) => name === "events-changed")).toHaveLength(times);
+    expect(mocks.track).not.toHaveBeenCalled();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("hide_quick");
+  });
+
   it("Ctrl+Enter opens the calendar on that day with the form and hides", async () => {
     await show();
     fireEvent.change(line(), { target: { value: "tomorrow 7pm gym" } });

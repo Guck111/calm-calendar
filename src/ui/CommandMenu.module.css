@@ -78,6 +78,16 @@
   white-space: nowrap;
 }
 
+/* one line: the words of the command keep their room and their spaces, the typed text gives way */
+.phrase {
+  display: flex;
+  white-space: pre;
+}
+
+.title {
+  composes: title from "./Title.module.css";
+}
+
 .active {
   background: var(--option-active-bg);
   box-shadow: var(--option-active-ring);

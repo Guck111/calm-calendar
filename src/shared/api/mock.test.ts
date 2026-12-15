@@ -75,9 +75,9 @@ const firstOccurrence = async (seriesId: unknown) => {
   return (items as { id: string }[])[0];
 };
 
-const failure = async (method: string, path: string) => {
+const failure = async (method: string, path: string, body?: unknown) => {
   vi.useFakeTimers();
-  const answer = mockInvoke("google_request", { account: "me@example.com", method, path, query: [], body: undefined }).then(
+  const answer = mockInvoke("google_request", { account: "me@example.com", method, path, query: [], body }).then(
     () => null,
     (e: unknown) => e,
   );
@@ -97,6 +97,21 @@ describe("mock Google Calendar DELETE", () => {
 
     expect(await failure("DELETE", `${CALENDAR}/${created.id}`)).toEqual({ kind: "google", message: "410: Gone" });
     expect(await failure("GET", `${CALENDAR}/${created.id}`)).toEqual({ kind: "google", message: "404: Not Found" });
+  });
+});
+
+describe("mock Google Calendar POST", () => {
+  const event0 = { start: { dateTime: "2030-01-08T10:00:00Z" }, end: { dateTime: "2030-01-08T11:00:00Z" } };
+
+  it("keeps the event's own id and answers 409 when it is taken, as Google does", async () => {
+    const created = await event("POST", CALENDAR, { ...event0, id: "0wn1d" });
+    expect(created.id).toBe("0wn1d");
+    expect(await failure("POST", CALENDAR, { ...event0, id: "0wn1d" })).toEqual({
+      kind: "google",
+      message: "409: The requested identifier already exists.",
+    });
+    expect((await event("POST", CALENDAR, event0)).id).toBeTruthy();
+    expect((await event("POST", CALENDAR, event0)).id).toBeTruthy();
   });
 });
 

@@ -183,6 +183,20 @@ export type EventDraft = {
   baseline?: Record<string, string>;
   /** the same meeting in calendars of other accounts: a changed Do not disturb mark goes to them too */
   alsoIn?: MeetingCopy[];
+  /** an earlier save asked Google for the new event and got no answer: it may be there */
+  creation?: Creation;
+  /** rule of the old series before "This and following" tried to shorten it, when nobody knows whether it did */
+  splitSeries?: string[];
+  /** Google was asked to move the event to this calendar and did not answer: it is there or still where it was */
+  movingTo?: string;
+};
+
+/** A new event on its way to Google: every save of the draft asks for the same id */
+export type Creation = {
+  id: string;
+  calendarId: string;
+  /** body fields (JSON) of each request that may have reached Google */
+  tried: Record<string, string>[];
 };
 
 /** which series occurrences to affect */
@@ -215,5 +229,6 @@ export type AppErrorKind =
   | "network"
   | "other";
 
-/** status: Google response code for errors of kind "google"; account: the other account whose copy of a meeting failed */
-export type AppError = { kind: AppErrorKind; message: string; status?: number; account?: string };
+/** status: Google response code for errors of kind "google"; account: the other account whose copy of a meeting failed;
+ *  draft: what the failed save has already done or may have done, the next save of the draft starts from it */
+export type AppError = { kind: AppErrorKind; message: string; status?: number; account?: string; draft?: Partial<EventDraft> };

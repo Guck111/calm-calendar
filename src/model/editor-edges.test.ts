@@ -25,6 +25,7 @@ import {
   deleteFx,
   deleteRequested,
   draftChanged,
+  draftOpened,
   duplicateClicked,
   duplicateDraft,
   editCancelled,
@@ -652,5 +653,81 @@ describe("what follows each action", () => {
     await allSettled(rsvpFx, { scope: lost, params: { event: ev(), status: "accepted" } });
     expect(session).toHaveBeenCalledTimes(5);
     expect(vi.mocked(logError)).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("a save whose answer is lost", () => {
+  const creation = { id: "abc12", calendarId: CAL, tried: [{ summary: '"x"' }] };
+  const failing = (error: AppError) => fork({ handlers: [[saveFx, async () => Promise.reject(error)]] as never });
+  const lost: AppError = { kind: "network", message: "offline", draft: { creation } };
+
+  it("the form keeps what the person wrote and what was asked of Google, the next Save sends both", async () => {
+    vi.mocked(api.saveEditedEvent).mockRejectedValueOnce(lost);
+    const scope = fork();
+    await allSettled(draftOpened, { scope, params: base });
+    await allSettled(saveClicked, { scope });
+    expect(scope.getState($draft)).toEqual({ ...base, creation });
+    expect(scope.getState($editorError)).toBe("offline");
+    await allSettled(saveClicked, { scope });
+    expect(vi.mocked(api.saveEditedEvent)).toHaveBeenLastCalledWith({ ...base, creation }, "this");
+    expect(scope.getState($draft)).toBeNull();
+  });
+
+  it("Cancel takes back what the person wrote, not what may be in Google", async () => {
+    const draft = { creation, splitSeries: ["RRULE:FREQ=DAILY"] };
+    const scope = failing({ ...lost, draft });
+    await allSettled(eventOpened, { scope, params: ev() });
+    const opened = scope.getState($draft);
+    await allSettled(editClicked, { scope });
+    await allSettled(draftChanged, { scope, params: { title: "typed" } });
+    await allSettled(saveClicked, { scope });
+    await allSettled(editCancelled, { scope });
+    expect(scope.getState($draft)).toEqual({ ...opened, ...draft });
+  });
+
+  it("the event did move to the other calendar: Cancel and Delete know it there", async () => {
+    const SPORT = "me@x\u0000sport";
+    const scope = failing({ kind: "google", status: 403, message: "no", draft: { originalCalendarId: SPORT, movingTo: undefined } });
+    await allSettled(eventOpened, { scope, params: ev() });
+    await allSettled(draftChanged, { scope, params: { calendarId: SPORT, title: "typed" } });
+    await allSettled(saveClicked, { scope });
+    expect(scope.getState($draft)).toMatchObject({ originalCalendarId: SPORT, title: "typed" });
+    expect(scope.getState($opened)).toEqual(ev({ calendarId: SPORT, key: `${SPORT}\u0000e1` }));
+    await allSettled(editCancelled, { scope });
+    expect(scope.getState($draft)).toMatchObject({ originalCalendarId: SPORT, calendarId: SPORT, title: "Dentist" });
+  });
+
+  it("nobody knows whether the event moved: it stays the same event, Cancel keeps the question", async () => {
+    const scope = failing({ ...lost, draft: { originalCalendarId: CAL, movingTo: "me@x\u0000sport" } });
+    const event = ev();
+    await allSettled(eventOpened, { scope, params: event });
+    await allSettled(saveClicked, { scope });
+    expect(scope.getState($opened)).toBe(event);
+    await allSettled(editCancelled, { scope });
+    expect(scope.getState($draft)).toMatchObject({ calendarId: CAL, originalCalendarId: CAL, movingTo: "me@x\u0000sport" });
+  });
+
+  it("the calendar shows what did reach Google; a plain refusal changes nothing", async () => {
+    for (const [error, reloads] of [[lost, 1], [{ kind: "google", status: 403, message: "no" } as AppError, 0]] as const) {
+      vi.mocked(broadcast).mockClear();
+      const scope = failing(error);
+      const reload = watch(scope, reloadRequested);
+      await allSettled(draftOpened, { scope, params: base });
+      await allSettled(saveClicked, { scope });
+      expect(reload).toHaveBeenCalledTimes(reloads);
+      expect(broadcast).toHaveBeenCalledTimes(reloads);
+      if (reloads) expect(broadcast).toHaveBeenCalledWith("events-changed", { from: "main" });
+    }
+  });
+
+  it("the form was closed and another opened meanwhile: that one is left alone", async () => {
+    let fail = () => {};
+    const scope = fork({ handlers: [[saveFx, () => new Promise((_, reject) => (fail = () => reject(lost)))]] as never });
+    await allSettled(draftOpened, { scope, params: base });
+    const saving = allSettled(saveClicked, { scope });
+    void allSettled(draftOpened, { scope, params: { ...base, title: "other" } });
+    fail();
+    await saving;
+    expect(scope.getState($draft)).toEqual({ ...base, title: "other" });
   });
 });

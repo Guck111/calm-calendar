@@ -4,7 +4,7 @@ import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
 import { invoke } from "../shared/api/invoke";
 import { broadcast, inTauri, openMain, subscribe } from "../shared/api/bus";
-import { saveEvent } from "../shared/api/calendar";
+import { createAndShow } from "../shared/api/quick-create";
 import { track } from "../shared/telemetry";
 import { t } from "../shared/i18n";
 import { cx } from "../ui/Button";
@@ -60,9 +60,8 @@ export const QuickWindow = () => {
           variant="popup"
           calendars={writable}
           onCreate={async (draft) => {
-            await saveEvent(draft);
+            await createAndShow(draft, () => broadcast("events-changed", { from: "quick" }));
             track("event_created", { via: "quick_add" });
-            broadcast("events-changed", { from: "quick" });
             hide();
           }}
           onExpand={(draft) => {

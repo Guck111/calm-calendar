@@ -48,6 +48,9 @@ describe("dictionaries", () => {
     expect(text).toContain("a@x, b@x");
     expect(text).toContain("Offline");
   });
+  it.each(LANGS)("%s puts a space between the colon and the accounts whose calendars did not load; a full-width colon has its own", (l) => {
+    expect(dictOf(l).errors.accountsFailed("a@x")).toMatch(/(: |：)a@x$/);
+  });
 });
 
 describe("the count of tasks in the compact widget", () => {

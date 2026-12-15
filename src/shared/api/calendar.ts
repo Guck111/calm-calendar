@@ -1,6 +1,7 @@
 import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
 import { googleRequest, isAppError, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
+import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
 import { cacheKey, markOffline, markOnline, recall, remember } from "./cache";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { FEED_ACCOUNT } from "../lib/feeds";
@@ -14,6 +15,7 @@ import type {
   Attendee,
   Calendar,
   CalendarEvent,
+  Creation,
   EventDraft,
   EventTime,
   MeetingCopy,
@@ -260,6 +262,12 @@ const parseTime = (t: RawTime | undefined, fallbackZone?: string): { date: Date;
   return null;
 };
 
+const eventKey = (calendarId: string, id: string): string => `${calendarId}\u0000${id}`;
+
+/** the event after a move to another calendar of its account */
+export const movedTo = (e: CalendarEvent, calendarId: string): CalendarEvent =>
+  e.calendarId === calendarId ? e : { ...e, calendarId, key: eventKey(calendarId, e.id) };
+
 /** calendarZone — the calendar's time zone: an event without its own time zone is in it */
 export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?: string): CalendarEvent | null => {
   if (raw.status === "cancelled") return null;
@@ -271,7 +279,7 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
   const endZone = knownZone(raw.end?.timeZone);
   const endTimeZone = endZone && endZone !== timeZone ? endZone : undefined;
   return {
-    key: `${calendarId}\u0000${raw.id}`,
+    key: eventKey(calendarId, raw.id),
     id: raw.id,
     calendarId,
     account: splitRef(calendarId).account,
@@ -627,7 +635,9 @@ const countBefore = async (calendarId: string, master: FullEvent, split: Date, z
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
-  const master = await getEvent(calendarId, draft.recurringEventId ?? "");
+  // Stryker disable next-line StringLiteral: the only caller comes here with the id of the series
+  const read = await getEvent(calendarId, draft.recurringEventId ?? "");
+  const master = draft.splitSeries ? { ...read, recurrence: draft.splitSeries } : read;
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
@@ -638,15 +648,34 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   }
   // the master event's attachments carry over to the new series
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) };
-  const created = await api<RawEvent>(calendarId, "POST", "", query, plan.create);
+  const created = await createFromDraft(draft, calendarId, plan.create, query);
   try {
     await api(calendarId, "PATCH", one(master.id), undefined, plan.truncate);
   } catch (e) {
-    // failed to trim the old series: remove the new one so occurrences aren't duplicated
-    await api(calendarId, "DELETE", one(created.id)).catch(() => {});
-    throw e;
+    const shortened = await endsBeforeSplit(calendarId, master.id, split as Date, zone);
+    if (shortened) return true;
+    // the old series goes on: without the new one no occurrence shows twice
+    const removed = shortened === false && (await removeCreated(api, created.now).then(
+      () => true,
+      // Stryker disable next-line ArrowFunction: no answer is as false as false, the new series counts as left either way
+      () => false,
+    ));
+    if (removed) throw withProgress(e, { creation: undefined, splitSeries: undefined });
+    // an occurrence shown twice is seen, a lost one is not: the new series stays
+    throw withProgress(e, { creation: created.creation, splitSeries: master.recurrence }, t.errors.seriesNotConfirmed);
   }
   return true;
+};
+
+/** Whether the old series ends before the split; null when Google does not tell */
+const endsBeforeSplit = async (calendarId: string, id: string, split: Date, zone: string): Promise<boolean | null> => {
+  try {
+    // Stryker disable next-line ArrayDeclaration: a line that is no rule is never cut, so it reads as ended, like no lines
+    const { status, recurrence = [], start } = await getEvent(calendarId, id);
+    return status === "cancelled" || sameLines(truncateBefore(recurrence, split, Boolean((start as EventTime).date), zone), recurrence);
+  } catch (e) {
+    return alreadyGone(toAppError(e)) || null;
+  }
 };
 
 /** Body of a single event save */
@@ -740,26 +769,64 @@ export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"):
   return newSeries ? undefined : markCopies(draft, scope);
 };
 
+/** @returns the event as it is now and what the next save has to know about it */
+const createFromDraft = async (
+  draft: EventDraft,
+  calendarId: string,
+  body: Record<string, unknown>,
+  query?: Record<string, string>,
+): Promise<{ now: Creation; creation: Creation }> => {
+  const earlier = draft.creation;
+  const creation = earlier?.calendarId === calendarId ? earlier : newCreation(calendarId);
+  if (earlier && earlier !== creation) await removeCreated(api, earlier, notify(draft));
+  const after = triedOnce(creation, body);
+  try {
+    return { now: { ...after, id: await createOnce(api, creation, body, query) }, creation: after };
+  } catch (e) {
+    throw answerLost(toAppError(e)) ? withProgress(e, { creation: after }) : e;
+  }
+};
+
+/** Calendar the event is in now; after an unanswered move Google is asked */
+const currentCalendar = async (draft: EventDraft): Promise<string> => {
+  const before = draft.originalCalendarId ?? draft.calendarId;
+  if (!draft.movingTo) return before;
+  try {
+    const { status } = await getEvent(draft.movingTo, draft.id as string);
+    return status === "cancelled" ? before : draft.movingTo;
+  } catch (e) {
+    if (alreadyGone(toAppError(e))) return before;
+    throw e;
+  }
+};
+
 const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   if (draft.recurringEventId && scope === "following") return saveFollowing(draft);
   const body = eventBody(draft);
   if (!draft.id) {
-    await api(draft.calendarId, "POST", "", saveQuery(draft), body);
+    await createFromDraft(draft, draft.calendarId, body, saveQuery(draft));
     return false;
   }
-  let calendarId = draft.originalCalendarId ?? draft.calendarId;
+  // "This and following" was tried first: without its answer the new series may be there, next to the whole old one
+  if (draft.creation && !draft.splitSeries) await removeCreated(api, draft.creation, notify(draft));
+  let calendarId = await currentCalendar(draft);
   if (calendarId !== draft.calendarId) {
     const from = splitRef(calendarId);
     const to = splitRef(draft.calendarId);
     // Google moves an event only between calendars of one account; the form doesn't offer others
     if (from.account !== to.account) throw { kind: "other", message: t.errors.otherAccount };
-    await api(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId });
+    const originalCalendarId = calendarId;
+    await api(calendarId, "POST", `${one(draft.id)}/move`, { destination: to.googleId }).catch((e: unknown) => {
+      throw withProgress(e, { originalCalendarId, movingTo: answerLost(toAppError(e)) ? draft.calendarId : undefined });
+    });
     calendarId = draft.calendarId;
   }
   const patch = changedFields(body, draft.baseline);
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(patch).length) return false;
-  await api(calendarId, "PATCH", one(draft.id), saveQuery(draft), patch);
+  await api(calendarId, "PATCH", one(draft.id), saveQuery(draft), patch).catch((e: unknown) => {
+    throw calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
+  });
   return false;
 };
 
@@ -840,6 +907,7 @@ const copyDraft = (draft: EventDraft, { calendarId, id, recurringEventId }: Meet
   ...draft,
   calendarId,
   originalCalendarId: calendarId,
+  movingTo: undefined,
   id,
   recurringEventId,
 });
@@ -880,7 +948,7 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
 export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && !triedAgainLater(e);
 
 const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
-  const calendarId = draft.originalCalendarId ?? draft.calendarId;
+  const calendarId = await currentCalendar(draft);
   const occurrence = () => deleteEvent(calendarId, draft.id as string, query);
   if (!draft.recurringEventId || scope === "this") return occurrence();
   const master = await getEvent(calendarId, draft.recurringEventId).catch((e: unknown) => {

@@ -61,6 +61,7 @@ export const ja: Dict = {
     glassFailed: "ガラス効果を切り替えられませんでした",
     offline: (when: string) => `オフラインです。${when} 時点のデータを表示しています`,
     otherAccount: "予定を別の Google アカウントのカレンダーに移動することはできません",
+    seriesNotConfirmed: "元の繰り返しの予定が短縮されたことを Google から確認できませんでした。この日以降の予定が二重に表示されることがあります",
     deleteNotSaved: "削除をディスクに保存できませんでした。Google に届くまでアプリを閉じないでください",
     accountsFailed: (emails: string) => `次のアカウントのカレンダーを読み込めませんでした: ${emails}`,
   },

@@ -151,6 +151,21 @@ describe("the list", () => {
     expect(labels()).toEqual(["Create “week”", "Search for “week”", "Week"]);
     expect(selected()).toBe("Create “week”");
   });
+
+  it("the typed text stands apart from the words around it, which keep their room; a plain command is one piece", async () => {
+    await show();
+    ctrlK();
+    type("week");
+    const look = screen.getAllByRole("option").map((o) => {
+      const { display, whiteSpace } = getComputedStyle(o);
+      return [o.querySelector("bdi")?.textContent, display, whiteSpace];
+    });
+    expect(look).toEqual([
+      ["week", "flex", "pre"],
+      ["week", "flex", "pre"],
+      [undefined, "list-item", "nowrap"],
+    ]);
+  });
 });
 
 describe("running a command", () => {
