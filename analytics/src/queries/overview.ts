@@ -16,6 +16,7 @@ import {
   type Row,
   NOT_STATS_OFF,
 } from "./common";
+import { TASK_USE, TASKS_SINCE, type TaskUse, taskUse } from "./tasks";
 
 const VERSIONS_SHOWN = 12;
 const COHORT_WEEKS = 12;
@@ -88,6 +89,7 @@ export interface Overview {
   signIn: EventCount[];
   updates: Update[];
   newEvents: NewEvents;
+  tasks: TaskUse;
 }
 
 const MONDAY = (day: string) => `date(${day}, 'weekday 0', '-6 days')`;
@@ -270,8 +272,9 @@ export async function loadOverview(db: D1Database, today: string, period: Period
   const cohortsFrom = cohortStart(span);
   const now = [SUMMARY, WEEKS, DAILY, COUNTRIES, breakdown("version", NOT_STATS_OFF), breakdown("pkg", NOT_STATS_OFF), SIGN_IN, UPDATES, NEW_EVENTS, TIME_TO_VALUE];
   const before = previous ? [SUMMARY, WEEKS].map((sql) => bound(db, sql, previous)) : [];
-  const [cohorts, totals, weeks, daily, countries, versions, packages, signIn, updates, counted, waits, ...earlier] = await results(db, [
+  const [cohorts, tasks, totals, weeks, daily, countries, versions, packages, signIn, updates, counted, waits, ...earlier] = await results(db, [
     bound(db, COHORTS, { from: cohortsFrom, to: current.to }),
+    bound(db, TASK_USE(VERSION_NUMBER), current, versionNumber(TASKS_SINCE)),
     ...now.map((sql) => bound(db, sql, current, versionNumber(NEW_EVENTS_SINCE))),
     ...before,
   ]);
@@ -297,5 +300,6 @@ export async function loadOverview(db: D1Database, today: string, period: Period
       .sort((a, b) => b.released.localeCompare(a.released) || byVersion(b.version, a.version))
       .slice(0, VERSIONS_SHOWN),
     newEvents: newEvents(counted[0], waits[0]),
+    tasks: taskUse(tasks),
   };
 }

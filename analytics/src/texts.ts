@@ -46,6 +46,7 @@ export interface Texts {
   versions: { title: string; column: string };
   languages: { title: string; column: string };
   countries: { title: string; note: string; column: string; fresh: string; earlier: string; legacy: string };
+  tasks: { title: string; note: (since: string, installs: number) => string; active: string; acted: string; open: string; all: string };
   newEvents: {
     title: string;
     since: (installs: number) => string;
@@ -210,6 +211,15 @@ const ru: Texts = {
     fresh: "Новые за период",
     earlier: "Установлены раньше",
     legacy: "Обновились с версии без статистики",
+  },
+  tasks: {
+    title: "Google Задачи",
+    note: (since, installs) =>
+      `Данные с ${since}, установок на ${since} и новее: ${installs}. «Что-то делали»: создали, отметили или изменили задачу или открыли панель задач. «Есть открытые»: по последнему снимку за период, по всем спискам. Страна: откуда пришло последнее событие установки.`,
+    active: "Активные",
+    acted: "Что-то делали с задачами",
+    open: "Есть открытые задачи",
+    all: "Все страны",
   },
   packages: {
     title: "Откуда установлено",
@@ -387,6 +397,11 @@ const ru: Texts = {
     settings_changed: "Изменена настройка",
     look: "Внешний вид (раз в день)",
     calm_hint: "Карточка о Calm",
+    task_created: "Создана задача",
+    task_completed: "Отмечена задача",
+    task_changed: "Изменена или удалена задача",
+    tasks_panel_opened: "Открыта панель задач",
+    tasks_state: "Задачи (раз в день)",
     error: "Ошибка",
     panic: "Падение Rust",
     window_error: "Ошибка окна",
@@ -425,6 +440,8 @@ const ru: Texts = {
       compact: "Компактный виджет",
     },
     calm_hint: { shown: "показана", open: "открыты настройки", close: "закрыта" },
+    task_created: { task: "задача", subtask: "подзадача" },
+    tasks_state: { none: "открытых нет", "1-9": "открытых 1–9", "10+": "открытых 10 и больше", tasks: "панель на задачах", calendars: "панель на календарях" },
     stats_off: { settings: "в настройках", notice: "в карточке после обновления", sign_in: "на экране входа" },
     window_error: {
       main: "Главное окно",
@@ -545,6 +562,15 @@ const en: Texts = {
     fresh: "New in the period",
     earlier: "Installed earlier",
     legacy: "Updated from a version without statistics",
+  },
+  tasks: {
+    title: "Google Tasks",
+    note: (since, installs) =>
+      `Data since ${since}, installs on ${since} or later: ${installs}. "Did something": created, completed or changed a task, or opened the tasks panel. "Have open tasks": by the latest daily state in the period, across all lists. Country: of the install's last event.`,
+    active: "Active",
+    acted: "Did something with tasks",
+    open: "Have open tasks",
+    all: "All countries",
   },
   packages: {
     title: "Installed from",
@@ -722,6 +748,11 @@ const en: Texts = {
     settings_changed: "Setting changed",
     look: "Appearance (once a day)",
     calm_hint: "Card about Calm",
+    task_created: "Task created",
+    task_completed: "Task completed",
+    task_changed: "Task changed or deleted",
+    tasks_panel_opened: "Tasks panel opened",
+    tasks_state: "Tasks (once a day)",
     error: "Error",
     panic: "Rust panic",
     window_error: "Window error",
@@ -760,6 +791,8 @@ const en: Texts = {
       compact: "Compact widget",
     },
     calm_hint: { shown: "shown", open: "Settings opened", close: "closed" },
+    task_created: { task: "task", subtask: "subtask" },
+    tasks_state: { none: "none open", "1-9": "1–9 open", "10+": "10 or more open", tasks: "panel on tasks", calendars: "panel on calendars" },
     stats_off: { settings: "in Settings", notice: "in the notice after an update", sign_in: "on the sign-in screen" },
     window_error: {
       main: "Main window",

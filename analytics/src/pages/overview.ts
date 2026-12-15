@@ -1,4 +1,5 @@
 import type { NewEvents, Overview, Share, Summary } from "../queries/overview";
+import type { TaskCounts, TaskUse } from "../queries/tasks";
 import { type Lang, TEXTS, type Texts } from "../texts";
 import { EMPTY } from "../names";
 import {
@@ -145,6 +146,13 @@ function countries(o: Overview, t: Texts, lang: Lang): string {
   return card(t.countries.title, legend(series, totals) + bars(rows, series, t), t.countries.note);
 }
 
+function tasks(use: TaskUse, t: Texts, lang: Lang): string {
+  const name = namer(lang, "region");
+  const row = (label: string, c: TaskCounts) => [label, c.active, `${c.acted} (${percent(c.acted, c.active)})`, `${c.open} (${percent(c.open, c.active)})`];
+  const rows = use.total.active === 0 ? [] : [row(t.tasks.all, use.total), ...use.countries.slice(0, COUNTRIES_SHOWN).map((c) => row(c.value === "" ? t.unknown : name(c.value), c))];
+  return card(t.tasks.title, table(t, [t.countries.column, t.tasks.active, t.tasks.acted, t.tasks.open], rows), t.tasks.note(use.since, use.total.active));
+}
+
 function fact(label: string, value: string | number): string {
   return `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`;
 }
@@ -225,6 +233,7 @@ function page(o: Overview, place: Place, t: Texts): string {
     `<div class="grid">${funnel(o.summary, t)}${signIn(o, t)}</div>`,
     retention(o, t),
     countries(o, t, place.lang),
+    tasks(o.tasks, t, place.lang),
     `<div class="grid">${counts(t, t.packages, o.packages, packages)}${counts(t, t.versions, o.versions)}</div>`,
     updates,
     newEvents(o.newEvents, t, place.lang),
