@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthStatus, Calendar } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { CALENDARS, ME, MINE, SHARED } from "../ui/app-scope.test-utils";
-import { fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchTasksFx, fetchUpcomingFx } from "../widget/model";
+import { askTasksFx, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchUpcomingFx } from "../widget/model";
 import { QuickWindow } from "./QuickWindow";
 
 const mocks = vi.hoisted(() => ({
@@ -80,7 +80,7 @@ const show = async ({
       ],
       [fetchUpcomingFx, async () => (eventReads(), [])],
       [fetchMonthFx, async ({ month }: { month: Date }) => (eventReads(), { month, events: [] })],
-      [fetchTasksFx, async () => (taskReads(), [])],
+      [askTasksFx, async () => taskReads()],
     ] as never,
   });
   render(
@@ -207,7 +207,7 @@ describe("quick add window", () => {
     expect(reads()).toEqual(before);
   });
 
-  it("reads no tasks, which it does not show: neither when it opens, nor on a show, nor after a sign-in", async () => {
+  it("asks for no tasks, which it does not show: neither when it opens, nor on a show, nor after a sign-in", async () => {
     const { taskReads } = await show({ status: withTasks });
     await act(async () => {
       mocks.listeners.get("quick-shown")?.();
@@ -215,6 +215,7 @@ describe("quick add window", () => {
     });
     await flush();
     expect(taskReads).not.toHaveBeenCalled();
+    expect(mocks.listeners.has("tasks-shared")).toBe(false);
   });
 
   it("reads no events, which it does not show: neither when it opens, nor on a show, nor after a sign-in", async () => {

@@ -8,14 +8,15 @@ import type { AuthStatus, CalendarEvent } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, event } from "../ui/app-scope.test-utils";
-import { $now, $today, completeTaskFx, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchTasksFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
+import { broadcast } from "../shared/api/bus";
+import { $now, $today, completeTaskFx, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
 import { AgendaWindow } from "./AgendaWindow";
 
 const mocks = vi.hoisted(() => ({
   tauri: true,
   openMain: vi.fn((_date?: string) => {}),
   invoke: vi.fn(async (_cmd: string) => undefined),
-  listeners: new Map<string, () => void>(),
+  listeners: new Map<string, (payload?: unknown) => void>(),
   openExternal: vi.fn(async (_url: string) => {}),
 }));
 vi.mock("../shared/api/bus", async (real) => ({
@@ -25,8 +26,9 @@ vi.mock("../shared/api/bus", async (real) => ({
   },
   openMain: mocks.openMain,
   broadcast: vi.fn(),
-  subscribe: (name: string, handler: () => void) => {
+  subscribe: (name: string, handler: () => void, listening?: () => void) => {
     mocks.listeners.set(name, handler);
+    listening?.();
     return () => mocks.listeners.delete(name);
   },
 }));
@@ -58,7 +60,6 @@ const flush = () => act(async () => {
 
 const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "" } = {}) => {
   const loads = vi.fn();
-  const taskReads = vi.fn();
   const monthReads = vi.fn();
   const scope: Scope = fork({
     values: [[$now, now], [$today, at(11, 0)]] as never,
@@ -67,7 +68,6 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
       [fetchCalendarsFx, async () => CALENDARS],
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
       [fetchMonthFx, async ({ month }: { month: Date }) => (monthReads(), { month, events: [] })],
-      [fetchTasksFx, async () => (taskReads(), [...tasks])],
       [
         completeTaskFx,
         async (t: Task) => {
@@ -84,7 +84,14 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
     </Provider>,
   );
   await flush();
-  return { scope, loads, taskReads, monthReads };
+  if (tasks.length) await send(tasks);
+  return { scope, loads, monthReads };
+};
+
+/** the main window sends its tasks */
+const send = async (tasks: Task[]) => {
+  await act(async () => mocks.listeners.get("tasks-shared")?.({ tasks }));
+  await flush();
 };
 
 const headings = () => screen.queryAllByRole("heading").map((h) => h.textContent);
@@ -207,16 +214,12 @@ describe("tray agenda", () => {
     expect(monthReads).not.toHaveBeenCalled();
   });
 
-  it("a calendar or a task list hidden in the calendar window does not make it read: it reads on every show", async () => {
-    const { loads, taskReads } = await show({ status: withTasks });
-    const reads = () => [loads.mock.calls.length, taskReads.mock.calls.length];
-    const before = reads();
-    await act(async () => {
-      window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" }));
-      window.dispatchEvent(new StorageEvent("storage", { key: "calm.taskListVisibility" }));
-    });
+  it("a calendar hidden in the calendar window does not make it read: it reads on every show", async () => {
+    const { loads } = await show({ status: withTasks });
+    const before = loads.mock.calls.length;
+    await act(async () => void window.dispatchEvent(new StorageEvent("storage", { key: "calm.calendarVisibility" })));
     await flush();
-    expect(reads()).toEqual(before);
+    expect(loads.mock.calls.length).toBe(before);
   });
 
   it("the clock moves every half minute, so a meeting turns current", async () => {
@@ -278,13 +281,18 @@ describe("tasks in the tray agenda", () => {
     expect(screen.queryByText("Nothing planned")).toBeNull();
   });
 
+  it("asks the calendar window for its tasks and says it is loading a day without events until they come", async () => {
+    await show({ status: withTasks });
+    expect(broadcast).toHaveBeenCalledWith("tasks-asked");
+    expect(screen.getAllByText("Loading…")).toHaveLength(2);
+    await send([]);
+    expect(screen.getAllByText("Nothing planned")).toHaveLength(2);
+  });
+
   it("a change of a task in the calendar window shows here, without reading the events again", async () => {
-    const due = [task("Pay rent", "2026-11-11")];
-    const { loads } = await show({ status: withTasks, tasks: due });
+    const { loads } = await show({ status: withTasks, tasks: [task("Pay rent", "2026-11-11")] });
     const eventReads = loads.mock.calls.length;
-    due.push(task("Call mum", "2026-11-12"));
-    await act(async () => mocks.listeners.get("tasks-changed")?.());
-    await flush();
+    await send([task("Pay rent", "2026-11-11"), task("Call mum", "2026-11-12")]);
     const [today, tomorrow] = screen.getAllByRole("list", { name: "Tasks" });
     expect(within(today).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Pay rent"]);
     expect(within(tomorrow).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Call mum"]);
@@ -320,12 +328,13 @@ describe("tasks in the tray agenda", () => {
 
   it("tasks allowed in the calendar window come here", async () => {
     let status = signedIn;
-    await show({ status: () => status, tasks: [task("Pay rent", "2026-11-11")] });
-    expect(screen.queryByRole("button", { name: "Pay rent" })).toBeNull();
+    await show({ status: () => status });
+    expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
 
     status = withTasks;
     await act(async () => mocks.listeners.get("auth-changed")?.());
     await flush();
+    await send([task("Pay rent", "2026-11-11")]);
     expect(screen.getByRole("button", { name: "Pay rent" })).toBeTruthy();
   });
 });
