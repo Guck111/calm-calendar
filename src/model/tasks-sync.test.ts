@@ -60,7 +60,7 @@ const bank = task("bank", { due: "2026-12-15", updated: "2026-12-15T08:00:00.000
 const rent = task("rent", { completed: true, due: "2026-12-14", updated: "2026-12-14T08:00:00.000Z" });
 const tap = task("tap", { key: "home\u0000tap", listId: "home", updated: "2026-12-10T08:00:00.000Z" });
 
-const START = new Date("2026-12-15T09:00:00.000Z");
+const START = new Date(2026, 11, 15, 9);
 const MINUTE = 60_000;
 
 const nothingChanged: ChangedTasks = { changed: [], gone: [] };
