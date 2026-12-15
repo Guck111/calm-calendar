@@ -130,6 +130,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - Tasks load reliably again: the app now asks Google for them far less often, so they no longer stop updating for hours.
 > - A new style, Calm: soft colors, a thin font and three palettes, yellow, scarlet and violet, in light and dark. Your style stays as it was; to try Calm, open Settings (Appearance).
 > - Every style has more depth: events press like soft keys, the past is dimmed, the current time glows, and an event you drag springs into its place.
 > - An event over several days is one bar in the month.
@@ -137,8 +138,7 @@ Expected rating: 3+ / Everyone.
 > - Quiet sounds when you move events and tick off tasks. They are off by default; the speaker button in the toolbar turns them on.
 > - A new app icon.
 > - A card tells you when Microsoft Store has an update.
-> - Anonymous statistics now also count the chosen look. You can turn them off in Settings.
-> - Fixed: F10 froze the app; changing the language while an event was being saved could save it twice; a setting switched quickly could ignore your last choice; holidays you had hidden came back after a change of language; in a low window the month could cut off the last line of a day; in a Windows contrast theme the switches in Settings could not be seen.
+> - Anonymous statistics now also count the chosen look and how tasks are used, never their titles. You can turn them off in Settings.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -242,6 +242,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - Задачи снова загружаются надёжно: приложение обращается за ними к Google намного реже, и они больше не перестают обновляться на несколько часов.
 > - Новый стиль Calm: мягкие цвета, тонкий шрифт и три палитры, жёлтая, алая и фиолетовая, в светлом и тёмном вариантах. Ваш стиль остался прежним; чтобы попробовать Calm, откройте настройки (раздел «Вид»).
 > - Все стили стали объёмнее: события нажимаются, как мягкие клавиши, прошедшее приглушено, линия текущего времени светится, а событие после переноса пружинит на место.
 > - В виде «Месяц» событие на несколько дней показано одной полосой.
@@ -249,8 +250,7 @@ Expected rating: 3+ / Everyone.
 > - Тихие звуки, когда вы переносите события и отмечаете задачи. По умолчанию выключены, включаются кнопкой с динамиком на панели сверху.
 > - Новый значок приложения.
 > - Карточка подскажет, когда в Microsoft Store выйдет обновление.
-> - Анонимная статистика теперь учитывает и выбранное оформление. Её можно выключить в настройках.
-> - Исправлено: приложение замирало после F10; если сменить язык во время сохранения события, оно могло сохраниться дважды; при быстром переключении настройки мог потеряться последний выбор; скрытые праздники возвращались после смены языка; в невысоком окне «Месяц» мог обрезать последнюю строку дня; в контрастной теме Windows не были видны переключатели в настройках.
+> - Анонимная статистика теперь учитывает и выбранное оформление, и работу с задачами, но не их названия. Её можно выключить в настройках.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -354,6 +354,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - Завдання знову завантажуються надійно: застосунок звертається по них до Google набагато рідше, і вони більше не перестають оновлюватися на кілька годин.
 > - Новий стиль Calm: м’які кольори, тонкий шрифт і три палітри, жовта, яскраво-червона та фіолетова, у світлому й темному варіантах. Ваш стиль залишився таким, як був; щоб спробувати Calm, відкрийте налаштування (розділ «Вигляд»).
 > - Усі стилі стали об’ємнішими: події натискаються, як м’які клавіші, минуле приглушене, лінія поточного часу світиться, а подія після перенесення пружинить на місце.
 > - У вигляді «Місяць» подія на кілька днів показана однією смугою.
@@ -361,8 +362,7 @@ Expected rating: 3+ / Everyone.
 > - Тихі звуки, коли ви переносите події та позначаєте завдання. Типово вимкнені, вмикаються кнопкою з динаміком на панелі зверху.
 > - Новий значок застосунку.
 > - Картка підкаже, коли в Microsoft Store вийде оновлення.
-> - Анонімна статистика тепер враховує і вибране оформлення. Її можна вимкнути в налаштуваннях.
-> - Виправлено: застосунок завмирав після F10; якщо змінити мову під час збереження події, вона могла зберегтися двічі; при швидкому перемиканні налаштування міг загубитися останній вибір; приховані свята поверталися після зміни мови; у невисокому вікні «Місяць» міг обрізати останній рядок дня; у контрастній темі Windows не було видно перемикачів у налаштуваннях.
+> - Анонімна статистика тепер враховує і вибране оформлення, і роботу із завданнями, але не їхні назви. Її можна вимкнути в налаштуваннях.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -466,6 +466,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - Задачы зноў загружаюцца надзейна: праграма звяртаецца па іх да Google значна радзей, і яны больш не перастаюць абнаўляцца на некалькі гадзін.
 > - Новы стыль Calm: мяккія колеры, тонкі шрыфт і тры палітры, жоўтая, пунсовая і фіялетавая, у светлым і цёмным варыянтах. Ваш стыль застаўся ранейшым; каб паспрабаваць Calm, адкрыйце налады (раздзел «Выгляд»).
 > - Усе стылі сталі больш аб’ёмнымі: падзеі націскаюцца, як мяккія клавішы, мінулае прыглушана, лінія бягучага часу свеціцца, а падзея пасля пераносу пружыніць на месца.
 > - У выглядзе «Месяц» падзея на некалькі дзён паказана адной паласой.
@@ -473,8 +474,7 @@ Expected rating: 3+ / Everyone.
 > - Ціхія гукі, калі вы пераносіце падзеі і адзначаеце задачы. Першапачаткова выключаны, уключаюцца кнопкай з дынамікам на панэлі зверху.
 > - Новы значок праграмы.
 > - Картка падкажа, калі ў Microsoft Store выйдзе абнаўленне.
-> - Ананімная статыстыка цяпер улічвае і выбранае афармленне. Яе можна выключыць у наладах.
-> - Выпраўлена: праграма замірала пасля F10; калі змяніць мову падчас захавання падзеі, яна магла захавацца двойчы; пры хуткім пераключэнні налады мог згубіцца апошні выбар; схаваныя святы вярталіся пасля змены мовы; у невысокім акне «Месяц» мог абразаць апошні радок дня; у кантраснай тэме Windows не былі бачныя пераключальнікі ў наладах.
+> - Ананімная статыстыка цяпер улічвае і выбранае афармленне, і працу з задачамі, але не іх назвы. Яе можна выключыць у наладах.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -578,6 +578,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - Las tareas vuelven a cargarse sin fallos: la app consulta a Google mucho menos, así que ya no dejan de actualizarse durante horas.
 > - Un estilo nuevo, Calm: colores suaves, una letra fina y tres paletas, amarilla, escarlata y violeta, en claro y oscuro. Tu estilo sigue igual; para probar Calm, abre los ajustes (Aspecto).
 > - Todos los estilos ganan profundidad: los eventos se pulsan como teclas suaves, lo pasado se atenúa, la hora actual brilla y el evento que arrastras encaja en su sitio con un rebote suave.
 > - Un evento de varios días es una sola barra en el mes.
@@ -585,8 +586,7 @@ Expected rating: 3+ / Everyone.
 > - Sonidos suaves al mover eventos y marcar tareas. Están desactivados; se activan con el botón del altavoz de la barra de herramientas.
 > - Un icono nuevo.
 > - Una tarjeta avisa cuando hay una actualización en Microsoft Store.
-> - Las estadísticas anónimas cuentan ahora también el aspecto elegido. Puedes desactivarlas en los ajustes.
-> - Corregido: F10 bloqueaba la app; cambiar el idioma mientras se guardaba un evento podía guardarlo dos veces; un ajuste cambiado muy rápido podía perder tu última elección; los festivos ocultos volvían al cambiar de idioma; en una ventana baja, el mes podía cortar la última línea de un día; con un tema de contraste de Windows no se veían los interruptores de los ajustes.
+> - Las estadísticas anónimas cuentan ahora también el aspecto elegido y el uso de las tareas, nunca sus títulos. Puedes desactivarlas en los ajustes.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -690,6 +690,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - Les tâches se chargent de nouveau sans faille : l’app interroge Google bien moins souvent, elles ne cessent plus de se mettre à jour pendant des heures.
 > - Un nouveau style, Calm : couleurs douces, police fine et trois palettes, jaune, écarlate et violette, en clair et en sombre. Votre style reste le même ; pour essayer Calm, ouvrez les paramètres (Apparence).
 > - Tous les styles gagnent en relief : les événements s’enfoncent comme des touches, le passé s’estompe, l’heure actuelle brille et l’événement déplacé se pose avec un léger rebond.
 > - Un événement de plusieurs jours est une seule barre dans le mois.
@@ -697,8 +698,7 @@ Expected rating: 3+ / Everyone.
 > - Des sons discrets quand vous déplacez un événement ou cochez une tâche. Désactivés par défaut, ils s’activent avec le bouton haut-parleur de la barre d’outils.
 > - Une nouvelle icône.
 > - Une carte vous prévient quand le Microsoft Store a une mise à jour.
-> - Les statistiques anonymes comptent désormais aussi l’apparence choisie. Vous pouvez les désactiver dans les paramètres.
-> - Corrigé : F10 figeait l’application ; changer de langue pendant l’enregistrement d’un événement pouvait l’enregistrer deux fois ; un réglage changé très vite pouvait perdre votre dernier choix ; les jours fériés masqués revenaient après un changement de langue ; dans une fenêtre basse, le mois pouvait couper la dernière ligne d’un jour ; avec un thème de contraste de Windows, les interrupteurs des paramètres étaient invisibles.
+> - Les statistiques anonymes comptent désormais aussi l’apparence choisie et l’usage des tâches, jamais leurs titres. Vous pouvez les désactiver dans les paramètres.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -802,6 +802,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - As tarefas voltam a carregar sem falhas: o app consulta o Google com muito menos frequência, então elas não param mais de atualizar por horas.
 > - Um estilo novo, Calm: cores suaves, fonte fina e três paletas, amarela, escarlate e violeta, em claro e escuro. Seu estilo continua o mesmo; para experimentar o Calm, abra as configurações (Aparência).
 > - Todos os estilos ganharam profundidade: os eventos afundam como teclas macias, o passado fica esmaecido, a hora atual brilha e o evento arrastado se encaixa no lugar com um leve balanço.
 > - Um evento de vários dias é uma única barra no mês.
@@ -809,8 +810,7 @@ Expected rating: 3+ / Everyone.
 > - Sons discretos ao mover eventos e marcar tarefas. Vêm desativados; o botão do alto-falante na barra de ferramentas os ativa.
 > - Um ícone novo.
 > - Um cartão avisa quando há uma atualização na Microsoft Store.
-> - As estatísticas anônimas agora contam também a aparência escolhida. Você pode desativá-las nas configurações.
-> - Corrigido: F10 travava o app; mudar o idioma enquanto um evento era salvo podia salvá-lo duas vezes; uma configuração alterada muito rápido podia perder sua última escolha; os feriados ocultos voltavam ao mudar o idioma; em uma janela baixa, o mês podia cortar a última linha de um dia; em um tema de contraste do Windows, os interruptores das configurações não apareciam.
+> - As estatísticas anônimas agora contam também a aparência escolhida e o uso das tarefas, nunca os títulos. Você pode desativá-las nas configurações.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -914,6 +914,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - Aufgaben laden wieder zuverlässig: Die App fragt Google viel seltener, deshalb bleiben sie nicht mehr stundenlang ohne Aktualisierung.
 > - Ein neuer Stil, Calm: sanfte Farben, eine dünne Schrift und drei Paletten, Gelb, Scharlachrot und Violett, hell und dunkel. Dein Stil bleibt, wie er war; Calm findest du in den Einstellungen (Aussehen).
 > - Alle Stile haben mehr Tiefe: Termine lassen sich wie weiche Tasten drücken, Vergangenes ist gedämpft, die aktuelle Zeit leuchtet, und ein verschobener Termin federt an seinen Platz.
 > - Ein mehrtägiger Termin ist im Monat ein einziger Balken.
@@ -921,8 +922,7 @@ Expected rating: 3+ / Everyone.
 > - Leise Töne beim Verschieben von Terminen und Abhaken von Aufgaben. Sie sind zunächst aus; der Lautsprecher in der Symbolleiste schaltet sie ein.
 > - Ein neues App-Symbol.
 > - Eine Karte sagt dir, wenn es im Microsoft Store ein Update gibt.
-> - Die anonyme Statistik zählt jetzt auch das gewählte Aussehen. Du kannst sie in den Einstellungen ausschalten.
-> - Behoben: F10 ließ die App einfrieren; ein Sprachwechsel beim Speichern konnte einen Termin doppelt anlegen; bei schnellem Umschalten konnte deine letzte Wahl verloren gehen; ausgeblendete Feiertage kamen nach einem Sprachwechsel zurück; in einem niedrigen Fenster konnte der Monat die letzte Zeile eines Tages abschneiden; in einem Windows-Kontrastdesign waren die Schalter in den Einstellungen nicht zu sehen.
+> - Die anonyme Statistik zählt jetzt auch das gewählte Aussehen und die Nutzung der Aufgaben, nie deren Titel. Du kannst sie in den Einstellungen ausschalten.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1026,6 +1026,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - タスクが再び確実に読み込まれるようになりました。Google への問い合わせを大幅に減らしたため、何時間も更新が止まることはなくなりました。
 > - 新しいスタイル「Calm」：やわらかな色と細い書体、イエロー、スカーレット、バイオレットの 3 つのパレット。ライトとダークに対応しています。今のスタイルはそのままです。Calm は設定の「外観」で選べます。
 > - すべてのスタイルに奥行きが出ました。予定はやわらかいキーのように押せ、過ぎた時間は控えめに、現在時刻の線は光り、ドラッグした予定は弾むように収まります。
 > - 数日にわたる予定は、月表示で 1 本の帯になります。
@@ -1033,8 +1034,7 @@ Expected rating: 3+ / Everyone.
 > - 予定の移動やタスクの完了時に鳴る控えめなサウンド。初期設定はオフで、ツールバーのスピーカー ボタンでオンにできます。
 > - アプリのアイコンが新しくなりました。
 > - Microsoft Store に更新があると、カードでお知らせします。
-> - 匿名の統計に、選んだ外観も含まれるようになりました。設定でオフにできます。
-> - 修正：F10 でアプリが固まる問題、予定の保存中に言語を変えると二重に保存されることがある問題、設定をすばやく切り替えると最後の選択が反映されないことがある問題、非表示にした祝日が言語の変更後に再び表示される問題、ウィンドウの高さが低いと月表示で日の最後の行が切れることがある問題、Windows のコントラスト テーマで設定のスイッチが見えない問題。
+> - 匿名の統計に、選んだ外観とタスクの使い方も含まれるようになりました。タスクの名前は含まれません。設定でオフにできます。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1138,6 +1138,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - 任务又能稳定加载了：应用向 Google 请求的次数大大减少，任务不会再连续几小时停止更新。
 > - 新风格 Calm：柔和的色彩、纤细的字体和三种配色（黄色、猩红、紫色），都有浅色和深色版本。你原来的风格保持不变；想试试 Calm，请打开设置中的“外观”。
 > - 所有风格都更有立体感：活动像柔软的按键一样可以按下，过去的时间变淡，当前时间线会发光，拖动的活动会轻轻弹入位置。
 > - 跨多天的活动在月视图中显示为一个横条。
@@ -1145,8 +1146,7 @@ Expected rating: 3+ / Everyone.
 > - 移动活动和勾选任务时有轻柔音效。默认关闭，可用工具栏上的扬声器按钮打开。
 > - 全新的应用图标。
 > - Microsoft Store 有更新时，会有一张卡片提醒你。
-> - 匿名统计现在也会记录所选的外观。你可以在设置中关闭统计。
-> - 修复：按 F10 后应用卡住；保存活动时切换语言可能会保存两次；快速切换设置时可能丢失最后一次选择；切换语言后，已隐藏的节假日会重新出现；窗口较矮时，月视图可能截断某天的最后一行；在 Windows 对比度主题下看不到设置中的开关。
+> - 匿名统计现在也会记录所选的外观和任务的使用情况，但从不记录任务标题。你可以在设置中关闭统计。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1250,6 +1250,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - टास्क फिर से भरोसे के साथ लोड होते हैं: ऐप अब Google से बहुत कम बार पूछता है, इसलिए टास्क घंटों तक अपडेट होना बंद नहीं करते।
 > - नई शैली Calm: कोमल रंग, पतला फ़ॉन्ट और तीन पैलेट, पीला, चटक लाल और बैंगनी, हल्के और गहरे रूप में। आपकी शैली पहले जैसी ही है; Calm आज़माने के लिए सेटिंग में “रूप” खोलें।
 > - हर शैली में ज़्यादा गहराई: इवेंट मुलायम बटनों की तरह दबते हैं, बीता समय धुंधला दिखता है, मौजूदा समय की रेखा चमकती है और खींचा हुआ इवेंट हल्की उछाल के साथ अपनी जगह बैठता है।
 > - कई दिनों का इवेंट महीने में एक ही पट्टी के रूप में दिखता है।
@@ -1257,8 +1258,7 @@ Expected rating: 3+ / Everyone.
 > - इवेंट खिसकाने और टास्क पूरा करने पर हल्की आवाज़ें। ये शुरू में बंद रहती हैं; टूलबार के स्पीकर बटन से चालू करें।
 > - ऐप का नया आइकन।
 > - Microsoft Store में अपडेट आने पर एक कार्ड बताता है।
-> - अनाम उपयोग के आँकड़ों में अब चुना हुआ रूप भी गिना जाता है। इन्हें सेटिंग में बंद कर सकते हैं।
-> - ठीक किया गया: F10 से ऐप अटक जाता था; इवेंट सेव होते समय भाषा बदलने पर वह दो बार सेव हो सकता था; सेटिंग जल्दी-जल्दी बदलने पर आपकी आखिरी पसंद छूट सकती थी; छिपाई हुई छुट्टियाँ भाषा बदलने पर वापस आ जाती थीं; कम ऊँची विंडो में महीने के व्यू में दिन की आखिरी पंक्ति कट सकती थी; Windows की कंट्रास्ट थीम में सेटिंग के स्विच दिखाई नहीं देते थे।
+> - अनाम उपयोग के आँकड़ों में अब चुना हुआ रूप और टास्क का इस्तेमाल भी गिना जाता है, उनके शीर्षक कभी नहीं। इन्हें सेटिंग में बंद कर सकते हैं।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1362,6 +1362,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - عادت المهام تُحمَّل بثبات: صار التطبيق يطلبها من Google أقل بكثير، فلم تعد تتوقف عن التحديث لساعات.
 > - نمط جديد هو Calm: ألوان هادئة وخط رفيع وثلاث لوحات ألوان، الأصفر والقرمزي والبنفسجي، بنسخة فاتحة وأخرى داكنة. نمطك باقٍ كما هو؛ لتجربة Calm افتح «المظهر» في الإعدادات.
 > - صار لكل الأنماط عمق أكبر: تنضغط الأحداث مثل أزرار ناعمة، ويخفت ما مضى، ويتوهج خط الوقت الحالي، ويستقر الحدث الذي تسحبه في مكانه بارتداد خفيف.
 > - الحدث الممتد على عدة أيام يظهر شريطًا واحدًا في عرض الشهر.
@@ -1369,8 +1370,7 @@ Expected rating: 3+ / Everyone.
 > - أصوات هادئة عند نقل الأحداث وإنجاز المهام. وهي متوقفة افتراضيًا، ويشغّلها زر مكبر الصوت في شريط الأدوات.
 > - أيقونة جديدة للتطبيق.
 > - بطاقة تخبرك عند صدور تحديث في Microsoft Store.
-> - تشمل إحصاءات الاستخدام مجهولة الهوية الآن المظهر الذي اخترته أيضًا. يمكنك إيقافها من الإعدادات.
-> - إصلاحات: كان التطبيق يتجمد بعد F10؛ وكان تغيير اللغة أثناء حفظ حدث قد يحفظه مرتين؛ وكان تبديل إعداد بسرعة قد يُضيّع اختيارك الأخير؛ وكانت العطلات المخفية تعود بعد تغيير اللغة؛ وفي النافذة القصيرة كان عرض الشهر قد يقص آخر سطر في اليوم؛ ولم تكن مفاتيح التبديل في الإعدادات ظاهرة في سمات التباين في Windows.
+> - تشمل إحصاءات الاستخدام مجهولة الهوية الآن المظهر الذي اخترته واستخدام المهام أيضًا، دون عناوينها أبدًا. يمكنك إيقافها من الإعدادات.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1474,6 +1474,7 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
+> - টাস্ক আবার নির্ভরযোগ্যভাবে লোড হয়: অ্যাপ এখন Google-এর কাছে অনেক কম বার চায়, তাই টাস্ক আর ঘণ্টার পর ঘণ্টা আপডেট হওয়া বন্ধ থাকে না।
 > - নতুন স্টাইল Calm: কোমল রং, সরু ফন্ট আর তিনটি প্যালেট, হলুদ, উজ্জ্বল লাল ও বেগুনি, হালকা ও গাঢ় রূপে। আপনার স্টাইল আগের মতোই আছে; Calm ব্যবহার করে দেখতে সেটিংসে “চেহারা” খুলুন।
 > - সব স্টাইলে আরও গভীরতা: ইভেন্ট নরম বোতামের মতো চাপা যায়, পেরিয়ে যাওয়া সময় ম্লান দেখায়, বর্তমান সময়ের রেখা জ্বলে, আর টেনে আনা ইভেন্ট হালকা দুলে জায়গায় বসে।
 > - মাসের ভিউতে কয়েক দিনের ইভেন্ট একটিই বার হিসেবে দেখায়।
@@ -1481,8 +1482,7 @@ Expected rating: 3+ / Everyone.
 > - ইভেন্ট সরালে ও টাস্ক শেষ করলে মৃদু শব্দ। শুরুতে বন্ধ থাকে; টুলবারের স্পিকার বোতামে চালু করুন।
 > - অ্যাপের নতুন আইকন।
 > - Microsoft Store-এ আপডেট এলে একটি কার্ড জানিয়ে দেয়।
-> - বেনামি পরিসংখ্যানে এখন বেছে নেওয়া চেহারাও গোনা হয়। সেটিংসে এটি বন্ধ করা যায়।
-> - ঠিক করা হয়েছে: F10 চাপলে অ্যাপ আটকে যেত; ইভেন্ট সেভ হওয়ার সময় ভাষা বদলালে সেটি দুবার সেভ হতে পারত; সেটিং দ্রুত বদলালে আপনার শেষ পছন্দ হারিয়ে যেতে পারত; ভাষা বদলালে লুকানো ছুটির দিনগুলো ফিরে আসত; কম উচ্চতার উইন্ডোতে মাসের ভিউতে দিনের শেষ লাইন কেটে যেতে পারত; Windows-এর কনট্রাস্ট থিমে সেটিংসের সুইচগুলো দেখা যেত না।
+> - বেনামি পরিসংখ্যানে এখন বেছে নেওয়া চেহারা আর টাস্কের ব্যবহারও গোনা হয়, টাস্কের শিরোনাম কখনও নয়। সেটিংসে এটি বন্ধ করা যায়।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
