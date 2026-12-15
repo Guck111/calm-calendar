@@ -96,5 +96,12 @@ const setOffline = (value: number | null) => {
   listeners.forEach((l) => l(value));
 };
 
+/** how many saved answers were shown instead of Google's: a read can tell whether it got one */
+let savedShown = 0;
+export const savedAnswersShown = (): number => savedShown;
+
 export const markOnline = (): void => setOffline(null);
-export const markOffline = (at: number): void => setOffline(offlineSince === null ? at : Math.min(offlineSince, at));
+export const markOffline = (at: number): void => {
+  savedShown++;
+  setOffline(offlineSince === null ? at : Math.min(offlineSince, at));
+};

@@ -2,7 +2,7 @@
 // Tasks in the widget and the tray agenda: they come from the main window, only the tick goes to Google from here
 import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getAuthStatus } from "../shared/api/bridge";
+import { getAuthStatus, googleRequest } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import { listAllCalendars, listEvents } from "../shared/api/calendar";
 import { listChangedTasks, listTaskLists, listTasks, patchTask, type Task, type TaskList } from "../shared/api/tasks";
@@ -22,7 +22,7 @@ import {
   widgetStarted,
 } from "./model";
 
-vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn() }));
+vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn(), googleRequest: vi.fn() }));
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original()), broadcast: vi.fn() }));
 vi.mock("../shared/api/calendar", async (original) => ({ ...(await original()), listAllCalendars: vi.fn(), listEvents: vi.fn() }));
 vi.mock("../shared/api/tasks", async (original) => ({
@@ -103,6 +103,7 @@ describe("tasks of the widget", () => {
     expect(listTaskLists).not.toHaveBeenCalled();
     expect(listTasks).not.toHaveBeenCalled();
     expect(listChangedTasks).not.toHaveBeenCalled();
+    expect(vi.mocked(googleRequest).mock.calls.filter(([, , path]) => path.startsWith("/tasks/"))).toEqual([]);
   });
 
   it("are asked of the main window", async () => {

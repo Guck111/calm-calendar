@@ -5,9 +5,11 @@ import type { ChangedTasks, Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
 import { fetchStatusFx } from "./auth";
 import { refreshRequested } from "./events";
+import { connectionChanged } from "./connection";
 import { retryClicked } from "./sync";
 import {
   $tasks,
+  $tasksError,
   deleteTaskFx,
   patchTaskFx,
   taskCreated,
@@ -20,6 +22,7 @@ import {
   tasksWindowShown,
   taskToggled,
   createTaskFx,
+  tasksRetryFx,
 } from "./tasks";
 
 vi.mock("../shared/api/bus", async (original) => ({ ...(await original<typeof import("../shared/api/bus")>()), broadcast: vi.fn() }));
@@ -83,6 +86,12 @@ const started = async (handlers: unknown[] = []): Promise<Scope> => {
 
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
+/** the hourly timer goes off an hour later */
+const hourly = (scope: Scope) => {
+  later(60 * MINUTE);
+  return allSettled(tasksSyncDue, { scope });
+};
+
 const deferred = <T>() => {
   let resolve!: (v: T) => void;
   const promise = new Promise<T>((ok) => (resolve = ok));
@@ -131,7 +140,7 @@ describe("the hourly reading", () => {
   it("asks each known list once for what changed since Google's latest time, and nothing else", async () => {
     const scope = await started();
     later(60 * MINUTE);
-    await allSettled(tasksSyncDue, { scope });
+    await hourly(scope);
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
     expect(api.listChangedTasks.mock.calls.map(([list, mark]) => [list.id, mark])).toEqual([
       ["mine", "2026-12-15T08:00:00.000Z"],
@@ -146,7 +155,7 @@ describe("the hourly reading", () => {
     api.listChangedTasks.mockImplementation(async (list: TaskList) =>
       list.id === "mine" ? { changed: [paid, fresh], gone: [rent.key], mark: "2026-12-15T09:40:00.000Z" } : nothingChanged,
     );
-    await allSettled(tasksSyncDue, { scope });
+    await hourly(scope);
     expect(scope.getState($tasks)).toEqual([paid, tap, fresh]);
   });
 
@@ -156,17 +165,17 @@ describe("the hourly reading", () => {
       list.id === "home" ? { changed: [], gone: [tap.key], mark: "2026-12-15T09:50:00.000Z" } : nothingChanged,
     );
     later(60 * MINUTE);
-    await allSettled(tasksSyncDue, { scope });
+    await hourly(scope);
     api.listChangedTasks.mockClear();
     later(60 * MINUTE);
-    await allSettled(tasksSyncDue, { scope });
+    await hourly(scope);
     expect(api.listChangedTasks.mock.calls.map(([, mark]) => mark)).toEqual(["2026-12-15T09:50:00.000Z", "2026-12-15T09:50:00.000Z"]);
   });
 
   it("an own change does not move the time the next reading starts from", async () => {
     const scope = await started([[patchTaskFx, async ({ task: x }: { task: Task }) => ({ ...x, completed: true, updated: "2026-12-15T09:55:00.000Z" })]]);
     await allSettled(taskToggled, { scope, params: bank.key });
-    await allSettled(tasksSyncDue, { scope });
+    await hourly(scope);
     expect(api.listChangedTasks.mock.calls.map(([, mark]) => mark)).toEqual(["2026-12-15T08:00:00.000Z", "2026-12-15T08:00:00.000Z"]);
   });
 
@@ -177,7 +186,7 @@ describe("the hourly reading", () => {
       if (list.id === "home") throw { kind: "google", message: "404: Not Found", status: 404 };
       return nothingChanged;
     });
-    await allSettled(tasksSyncDue, { scope });
+    await hourly(scope);
     expect(requests()).toMatchObject({ lists: 1, whole: 1 });
     expect(scope.getState($tasks)).toEqual([bank, rent]);
   });
@@ -186,7 +195,7 @@ describe("the hourly reading", () => {
     api.listTaskLists.mockRejectedValueOnce({ kind: "network", message: "offline" });
     const scope = await started();
     expect(scope.getState($tasks)).toEqual([]);
-    await allSettled(tasksSyncDue, { scope });
+    await hourly(scope);
     expect(requests()).toEqual({ lists: 1, whole: 2, changes: 0 });
     expect(scope.getState($tasks)).toEqual([bank, rent, tap]);
   });
@@ -201,10 +210,58 @@ describe("the hourly reading", () => {
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
   });
 
+  it("a reading that failed, or tasks shown from saved answers, are read again once Google answers again", async () => {
+    const scope = await started();
+    api.listChangedTasks.mockRejectedValueOnce({ kind: "network", message: "offline" });
+    await hourly(scope);
+    clearRequests();
+    await allSettled(connectionChanged, { scope, params: Date.now() - MINUTE });
+    await allSettled(connectionChanged, { scope, params: null });
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
+    clearRequests();
+    await allSettled(connectionChanged, { scope, params: Date.now() - MINUTE });
+    await allSettled(connectionChanged, { scope, params: null });
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
+  });
+
+  it("is not asked again within 45 minutes of the last reading: a window shown just before read the changes", async () => {
+    const scope = await started();
+    later(50 * MINUTE);
+    await allSettled(tasksWindowShown, { scope });
+    clearRequests();
+    later(10 * MINUTE);
+    await allSettled(tasksSyncDue, { scope });
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
+    later(35 * MINUTE);
+    await allSettled(tasksSyncDue, { scope });
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
+  });
+
+  it("a refusal that passes by itself is tried once more a little later", async () => {
+    const retried = vi.fn(async () => undefined);
+    const scope = await started([[tasksRetryFx, retried]]);
+    api.listChangedTasks.mockRejectedValue({ kind: "google", message: "503: Backend Error", status: 503 });
+    await hourly(scope);
+    expect(retried).toHaveBeenCalledTimes(1);
+    expect(requests().changes).toBe(4);
+    expect(scope.getState($tasksError)).not.toBeNull();
+    api.listChangedTasks.mockImplementation(async () => nothingChanged);
+    await hourly(scope);
+    expect(scope.getState($tasksError)).toBeNull();
+  });
+
+  it("a refusal that does not pass by itself is not tried again", async () => {
+    const retried = vi.fn(async () => undefined);
+    const scope = await started([[tasksRetryFx, retried]]);
+    api.listChangedTasks.mockRejectedValue({ kind: "google", message: "403: Forbidden", status: 403 });
+    await hourly(scope);
+    expect(retried).not.toHaveBeenCalled();
+  });
+
   it("a reading without a network keeps the tasks on screen", async () => {
     const scope = await started();
     api.listChangedTasks.mockRejectedValue({ kind: "network", message: "offline" });
-    await allSettled(tasksSyncDue, { scope });
+    await hourly(scope);
     expect(scope.getState($tasks)).toEqual([bank, rent, tap]);
   });
 });
@@ -213,6 +270,17 @@ describe("showing the window", () => {
   it("within 15 minutes of the last reading asks nothing", async () => {
     const scope = await started();
     later(15 * MINUTE);
+    await allSettled(tasksWindowShown, { scope });
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
+  });
+
+  it("a failed reading counts too: the next show within 15 minutes of it asks nothing", async () => {
+    const scope = await started([[tasksRetryFx, async () => undefined]]);
+    api.listChangedTasks.mockRejectedValue({ kind: "google", message: "429: Rate Limit Exceeded", status: 429 });
+    later(16 * MINUTE);
+    await allSettled(tasksWindowShown, { scope });
+    clearRequests();
+    later(MINUTE);
     await allSettled(tasksWindowShown, { scope });
     expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
   });
@@ -252,6 +320,22 @@ describe("the Refresh button", () => {
     expect(requests()).toEqual({ lists: 2, whole: 0, changes: 4 });
   });
 
+  it("a click while the changes are being read, as on coming back to the window, reads the lists too; one more right after asks nothing", async () => {
+    const scope = await started();
+    later(16 * MINUTE);
+    const answer = deferred<ChangedTasks>();
+    api.listChangedTasks.mockImplementationOnce(() => answer.promise);
+    const shown = allSettled(tasksWindowShown, { scope });
+    await nextTurn();
+    const click = allSettled(tasksRefreshClicked, { scope });
+    answer.resolve(nothingChanged);
+    await Promise.all([shown, click]);
+    expect(requests().lists).toBe(1);
+    later(5000);
+    await allSettled(tasksRefreshClicked, { scope });
+    expect(requests().lists).toBe(1);
+  });
+
   it("a click while a reading is on its way asks nothing more", async () => {
     const scope = await started();
     later(MINUTE);
@@ -273,7 +357,7 @@ describe("own changes", () => {
     const scope = await started([[patchTaskFx, () => saved.promise]]);
     const answer = deferred<ChangedTasks>();
     api.listChangedTasks.mockImplementationOnce(() => answer.promise);
-    const reading = allSettled(tasksSyncDue, { scope });
+    const reading = hourly(scope);
     await nextTurn();
     const toggle = allSettled(taskToggled, { scope, params: bank.key });
     await nextTurn();
@@ -303,7 +387,7 @@ describe("own changes", () => {
     const scope = await started();
     const answer = deferred<ChangedTasks>();
     api.listChangedTasks.mockImplementationOnce(() => answer.promise);
-    const reading = allSettled(tasksSyncDue, { scope });
+    const reading = hourly(scope);
     await nextTurn();
     const done = { ...bank, completed: true };
     const saved = allSettled(taskSavedElsewhere, { scope, params: done });
@@ -330,6 +414,12 @@ describe("the tasks the widget and the tray agenda show", () => {
     expect(shared()).toEqual([["bank", "dated"], ["bank", "dated"]]);
     await allSettled(taskListToggled, { scope, params: "home" });
     expect(shared().at(-1)).toEqual(["bank"]);
+  });
+
+  it("are sent empty when the first reading failed: the widget does not wait for ever", async () => {
+    api.listTaskLists.mockRejectedValue({ kind: "google", message: "403: Quota exceeded", status: 403 });
+    await started();
+    expect(shared()).toEqual([[]]);
   });
 
   it("are not sent before the main window has read them: the widget waits", async () => {

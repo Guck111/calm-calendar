@@ -1,7 +1,7 @@
 // Google Tasks: the task lists of an account and their tasks. Needs the optional "tasks" permission
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
-import { calendarRef, fetchAllPages } from "./calendar";
+import { calendarRef, fetchAllPages, type PageReader } from "./calendar";
 import { addCalendarDays, startOfDay } from "../lib/date";
 
 export type TaskList = {
@@ -127,17 +127,8 @@ export const latestOf = (times: (string | undefined)[]): string | undefined =>
 /** Google's servers may not agree to the second on what has already been changed */
 const MARK_MARGIN_MS = 2 * 60_000;
 
-/** Every page, never saved for a read without a network: the next read asks from another moment anyway */
-const readAllPages = async <T>(account: string, path: string, query: Record<string, string>): Promise<T[]> => {
-  const items: T[] = [];
-  let pageToken: string | undefined;
-  do {
-    const page = await googleRequest<{ items?: T[]; nextPageToken?: string }>(account, "GET", path, pageToken ? { ...query, pageToken } : query);
-    items.push(...(page.items ?? []));
-    pageToken = page.nextPageToken;
-  } while (pageToken);
-  return items;
-};
+/** never saved for a read without a network: the next read asks from another moment anyway */
+const readFresh: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
 
 export type ChangedTasks = {
   changed: Task[];
@@ -149,13 +140,14 @@ export type ChangedTasks = {
 
 /** What changed in a list since mark, one of Google's own times: deleted, completed and hidden tasks included */
 export const listChangedTasks = async (list: TaskList, mark: string, now = new Date()): Promise<ChangedTasks> => {
-  const raw = await readAllPages<RawTask>(list.account, tasksPath(list), {
+  const query = {
     showCompleted: "true",
     showHidden: "true",
     showDeleted: "true",
     maxResults: "100",
     updatedMin: new Date(Date.parse(mark) - MARK_MARGIN_MS).toISOString(),
-  });
+  };
+  const raw = await fetchAllPages<RawTask>(list.account, tasksPath(list), query, readFresh);
   const since = completedSince(now).getTime();
   const isGone = (t: RawTask) => t.deleted || (t.status === "completed" && t.completed !== undefined && Date.parse(t.completed) < since);
   const latest = latestOf(raw.map((t) => t.updated));
