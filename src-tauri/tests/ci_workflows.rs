@@ -292,6 +292,34 @@ fn without_app_changes_the_test_check_still_checks_the_website() {
 }
 
 #[test]
+fn a_push_to_main_runs_the_tests_once_like_a_pull_request() {
+    let workflow = workflow("ci.yml");
+    assert!(!workflow.contains("matrix.run"));
+    assert!(job(&workflow, "checks").iter().all(|line| !line.starts_with("matrix:")));
+}
+
+#[test]
+fn the_mutation_tests_tell_texts_only_pull_requests_apart_the_same_way_as_ci() {
+    let lines = |name: &str| -> Vec<String> {
+        job(&workflow(name), "changes").into_iter().filter(|line| line.starts_with("texts=") || line.starts_with("files=") || line.starts_with("if [")).map(str::to_owned).collect()
+    };
+    assert_eq!(lines("mutation.yml"), lines("ci.yml"));
+    assert_eq!(lines("ci.yml").len(), 4);
+}
+
+#[test]
+fn a_texts_only_pull_request_skips_the_mutation_shards_and_their_checks_still_pass() {
+    let workflow = workflow("mutation.yml");
+    let skips_texts_only = "needs.changes.outputs.app != 'false'";
+    assert!(job(&workflow, "ts-shard").iter().any(|line| line.starts_with("if:") && line.contains(skips_texts_only)));
+    assert!(job(&workflow, "rust-shard").iter().any(|line| line.starts_with("if:") && line.contains(skips_texts_only)));
+    for (check, shards) in [("ts", "TS_SHARDS"), ("rust", "RUST_SHARDS")] {
+        let gate = format!(r#"run: test "${shards}" = success || {{ test "${shards}" = skipped && test "$APP" = false; }}"#);
+        assert!(job(&workflow, check).iter().any(|line| *line == gate), "{check}");
+    }
+}
+
+#[test]
 fn a_push_to_main_forgets_stale_results_of_every_commit_since_the_restored_stryker_cache() {
     let workflow = workflow("mutation.yml");
     assert!(has_line(&workflow, "MATCHED_KEY: ${{ steps.incremental.outputs.cache-matched-key }}"));

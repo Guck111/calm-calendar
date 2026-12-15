@@ -30,9 +30,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A pull request that changes only texts (docs/, site/, Markdown) skips the shards, decided as in ci.yml
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Does the pull request change more than texts
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          texts='^(docs/|site/)|\.md$'
+          files=$(git diff --name-only --no-renames "origin/$BASE...HEAD")
+          if [ -n "$(grep -vE "$texts" <<< "$files")" ]; then echo "app=true"; else echo "app=false"; fi | tee -a "$GITHUB_OUTPUT"
+
   # Four runners take about a quarter of a full run's minutes each, by the globs in scripts/stryker-shard.mjs.
   # 360 minutes is the limit of a GitHub-hosted runner
   ts-shard:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
@@ -93,24 +115,30 @@ jobs:
           path: reports/mutation
 
   # The one check to require for main: every shard passed, the score of all shards together reaches thresholds.break,
-  # and on a pull request no mutant in its changed lines survived
+  # and on a pull request no mutant in its changed lines survived. A texts-only pull request passes with no shards
   ts:
     if: always()
-    needs: ts-shard
+    needs: [changes, ts-shard]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.ts-shard.result }}" = success
+      - env:
+          TS_SHARDS: ${{ needs.ts-shard.result }}
+          APP: ${{ needs.changes.outputs.app }}
+        run: test "$TS_SHARDS" = success || { test "$TS_SHARDS" = skipped && test "$APP" = false; }
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - if: needs.ts-shard.result == 'success'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - if: needs.ts-shard.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: stryker-report-*
           path: reports
 
-      - run: node scripts/mutation-score.mjs reports
+      - if: needs.ts-shard.result == 'success'
+        run: node scripts/mutation-score.mjs reports
 
       - name: No surviving mutant in the changed lines
         if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.ts-shard.result == 'success' }}
@@ -121,7 +149,8 @@ jobs:
   # Rust builds once per mutant: too slow for every push to main.
   # Four runners take a quarter of the mutants each; --in-place builds in the checkout and reuses the cached target
   rust-shard:
-    if: github.event_name != 'push'
+    needs: changes
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.changes.outputs.app != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 180
     strategy:
@@ -168,10 +197,13 @@ jobs:
           name: cargo-mutants-report-${{ matrix.shard }}
           path: src-tauri/mutants.out
 
-  # The one check to require for main: passes only if every shard passed
+  # The one check to require for main: passes only if every shard passed, or a texts-only pull request skipped them
   rust:
     if: always() && github.event_name != 'push'
-    needs: rust-shard
+    needs: [changes, rust-shard]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.rust-shard.result }}" = success
+      - env:
+          RUST_SHARDS: ${{ needs.rust-shard.result }}
+          APP: ${{ needs.changes.outputs.app }}
+        run: test "$RUST_SHARDS" = success || { test "$RUST_SHARDS" = skipped && test "$APP" = false; }

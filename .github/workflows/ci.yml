@@ -18,6 +18,7 @@ env:
 
 jobs:
   # A pull request that changes only texts (docs/, site/, Markdown) runs no interface tests and no Rust steps.
+  # mutation.yml decides the same way, with the same lines.
   # Matrix jobs are never skipped this way: a matrix job skipped by its condition reports its name unexpanded,
   # and its required check would wait forever
   changes:
@@ -41,14 +42,9 @@ jobs:
 
   # Unit tests, types, the website, Rust tests and lints on Windows. If the check of the changes broke, it runs every step
   checks:
-    name: ${{ matrix.run == 1 && 'checks' || format('checks, run {0}', matrix.run) }}
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        run: ${{ github.event_name == 'push' && fromJSON('[1, 2, 3]') || fromJSON('[1]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -67,7 +63,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.run == 1 }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: npm ci
       - run: npm test
@@ -96,7 +92,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: playwright-report-checks-${{ matrix.run }}
+          name: playwright-report-checks
           path: |
             playwright-report
             test-results
@@ -129,7 +125,7 @@ jobs:
   # UI tests: Playwright against npm run dev on mock data, in the installed Chrome. Four runners take a quarter of the
   # tests each
   interface:
-    name: ${{ matrix.run == 1 && format('interface tests {0}/4', matrix.shard) || format('interface tests {0}/4, run {1}', matrix.shard, matrix.run) }}
+    name: interface tests ${{ matrix.shard }}/4
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: windows-latest
@@ -137,7 +133,6 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-        run: ${{ github.event_name == 'push' && fromJSON('[1, 2, 3]') || fromJSON('[1]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -152,7 +147,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: playwright-report-${{ matrix.shard }}-${{ matrix.run }}
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
