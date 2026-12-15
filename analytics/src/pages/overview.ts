@@ -149,7 +149,7 @@ function countries(o: Overview, t: Texts, lang: Lang): string {
 function tasks(use: TaskUse, t: Texts, lang: Lang): string {
   const name = namer(lang, "region");
   const row = (label: string, c: TaskCounts) => [label, c.active, `${c.acted} (${percent(c.acted, c.active)})`, `${c.open} (${percent(c.open, c.active)})`];
-  const rows = use.total.active === 0 ? [] : [row(t.tasks.all, use.total), ...use.countries.slice(0, COUNTRIES_SHOWN).map((c) => row(c.value === "" ? t.unknown : name(c.value), c))];
+  const rows = use.total.active === 0 ? [] : [row(t.tasks.all, use.total), ...use.countries.map((c) => row(c.value === "" ? t.unknown : name(c.value), c))];
   return card(t.tasks.title, table(t, [t.countries.column, t.tasks.active, t.tasks.acted, t.tasks.open], rows), t.tasks.note(use.since, use.total.active));
 }
 

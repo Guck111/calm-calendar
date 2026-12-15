@@ -445,6 +445,14 @@ describe("overview", () => {
       expect(html).toContain("Все страны 10 4 (40%) 3 (30%) Япония 6 3 (50%) 3 (50%)");
     });
 
+    it("lists every country, however many there are", async () => {
+      const overview = await loadOverview(env.DB, TODAY, "30");
+      const countries = COUNTRIES.map((value) => ({ value, active: 1, acted: 1, open: 0 }));
+      overview.tasks = { since: "0.21.0", total: { active: countries.length, acted: countries.length, open: 0 }, countries };
+      const html = text(renderOverview(overview, at("overview")));
+      expect(html).toContain("United States 1 1 (100%) 0 (0%)");
+    });
+
     it("says there is no data yet while no install is on 0.21.0", async () => {
       const html = text(renderOverview(await loadOverview(env.DB, TODAY, "30"), at("overview")));
       expect(html).toContain("Google Tasks Data since 0.21.0, installs on 0.21.0 or later: 0.");
