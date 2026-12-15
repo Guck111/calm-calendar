@@ -17,13 +17,34 @@ env:
   CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
-  test:
-    name: ${{ matrix.run == 1 && 'test' || format('test, run {0}', matrix.run) }}
+  # A pull request that changes only texts (docs/, site/, Markdown) runs no interface tests and no Rust steps.
+  # mutation.yml decides the same way, with the same lines.
+  # A matrix job that is itself a required check (unit tests in ...) is never skipped this way: skipped by its condition,
+  # it reports its name unexpanded, and its required check would wait forever
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Does the pull request change more than texts
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          texts='^(docs/|site/)|\.md$'
+          files=$(git diff --name-only --no-renames "origin/$BASE...HEAD")
+          if [ -n "$(grep -vE "$texts" <<< "$files")" ]; then echo "app=true"; else echo "app=false"; fi | tee -a "$GITHUB_OUTPUT"
+
+  # Unit tests, types, the website, Rust tests and lints on Windows. If the check of the changes broke, it runs every step
+  checks:
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        run: ${{ github.event_name == 'push' && fromJSON('[1, 2, 3]') || fromJSON('[1]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -32,15 +53,17 @@ jobs:
           node-version: 22
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - if: needs.changes.outputs.app != 'false'
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable
           components: clippy
 
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - if: needs.changes.outputs.app != 'false'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.run == 1 }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: npm ci
       - run: npm test
@@ -61,40 +84,90 @@ jobs:
           git diff --exit-code -- site
           test -z "$(git ls-files --others --exclude-standard -- site)"
 
-      # UI tests: Playwright against npm run dev on mock data, in the installed Chrome
-      - name: Interface tests
-        run: npm run test:ui
+      # the interface shards, which also test the website, are skipped when only texts changed
+      - name: Website in the browser
+        if: needs.changes.outputs.app == 'false'
+        run: npx playwright test e2e/ui/site.e2e.ts
 
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: playwright-report-${{ matrix.run }}
+          name: playwright-report-checks
           path: |
             playwright-report
             test-results
 
       - name: Rust tests
+        if: needs.changes.outputs.app != 'false'
         working-directory: src-tauri
         run: cargo test
 
       # skipped in a plain cargo test: they replace the text on the clipboard of whoever runs them, one at a time,
       # since each opens the one clipboard of the system
       - name: Sign-in link on the Windows clipboard
+        if: needs.changes.outputs.app != 'false'
         working-directory: src-tauri
         run: cargo test --lib clipboard -- --ignored --test-threads=1
 
       # skipped in a plain cargo test: it adds a throwaway root to the computer's certificate store, which takes the
       # administrator rights the runner has
       - name: Roots in the Windows certificate store
+        if: needs.changes.outputs.app != 'false'
         working-directory: src-tauri
         run: cargo test --test windows_roots -- --ignored
 
       # any clippy warning fails the check, so new ones are fixed right away
       - name: Rust lints
+        if: needs.changes.outputs.app != 'false'
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
 
-  # Unit tests in other time zones: Node on Windows ignores TZ, so the test job only sees the runner's zone.
+  # UI tests: Playwright against npm run dev on mock data, in the installed Chrome. Four runners take a quarter of the
+  # tests each
+  interface:
+    name: interface tests ${{ matrix.shard }}/4
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
+
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            playwright-report
+            test-results
+
+  # The check main requires: the checks and every interface shard passed. The shards may be skipped only when the
+  # pull request changed nothing but texts
+  test:
+    if: always()
+    needs: [changes, checks, interface]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CHECKS: ${{ needs.checks.result }}
+          INTERFACE: ${{ needs.interface.result }}
+          APP: ${{ needs.changes.outputs.app }}
+        run: |
+          test "$CHECKS" = success
+          test "$INTERFACE" = success || { test "$INTERFACE" = skipped && test "$APP" = false; }
+
+  # Unit tests in other time zones: Node on Windows ignores TZ, so the checks job only sees the runner's zone.
   # A zone behind UTC with daylight saving, a half-hour one, and one with summer time in the other half of the year
   time-zones:
     runs-on: ubuntu-latest
