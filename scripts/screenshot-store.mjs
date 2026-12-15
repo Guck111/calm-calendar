@@ -89,7 +89,7 @@ const jost = (subset, range) =>
 /** the font of the Calm style for the headlines and the text around the app */
 const JOST = jost("latin", "U+0000-00FF,U+2000-206F") + jost("cyrillic", "U+0400-045F");
 
-/** a feature image of the listing: headline and a line of text on the left, the app on the right, the same backdrop on every one */
+/** a feature image of the listing: headline and a line of text on the left, the app on the right; the look is light unless given */
 const feature = (name, { title, text, extra = "", art, look = LIGHT }) =>
   compose(name, `<style>${JOST}</style><body style="margin:0;width:1440px;height:900px;position:relative;overflow:hidden;font-family:Jost,'Segoe UI Variable Display','Segoe UI',sans-serif;background:${look.backdrop}">
     <div style="position:absolute;left:72px;top:80px;width:420px;color:${look.ink}">
