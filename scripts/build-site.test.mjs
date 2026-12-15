@@ -18,7 +18,7 @@ const home = (lang) => pageOf(lang, "index.html");
 const structuredData = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
 const app = (html) => structuredData(html).find((item) => item["@type"] === "SoftwareApplication");
 
-const TRANSLATED = ["index.html", "styles.html", "privacy.html", "terms.html"];
+const TRANSLATED = ["index.html", "styles.html", "widget.html", "privacy.html", "terms.html"];
 const PAGES = [...LANGS.flatMap((lang) => TRANSLATED.map((name) => (lang === "en" ? name : `${lang}/${name}`))), "whats-new.html"];
 const LANGUAGE_NAMES = ["Русский", "Українська", "Беларуская"];
 const stringsOf = (lang) => JSON.parse(readFileSync(join(SITE, "i18n", `${lang}.json`), "utf8"));
@@ -27,6 +27,24 @@ const textOf = (html) => {
   for (const code of page.querySelectorAll("script, style")) code.remove();
   return page.documentElement.textContent;
 };
+
+const FOR_GOOGLE_CALENDAR = {
+  en: "for Google Calendar",
+  es: "para Google Calendar",
+  pt: "para o Google Agenda",
+  fr: "pour Google Agenda",
+  de: "für Google Kalender",
+  ru: "для Google Календаря",
+  uk: "для Google Календаря",
+  be: "для Google Календара",
+  zh: "适用于 Google 日历的",
+  ja: "Google カレンダー用の",
+  hi: "Google Calendar के लिए",
+  bn: "Google Calendar-এর জন্য",
+  ar: "لتقويم Google",
+};
+const LONGEST_TITLE = 70;
+const LONGEST_DESCRIPTION = 160;
 
 describe("website home page", () => {
   it.each(LANGS)("%s: the structured data names the Store page as the place to install", (lang) => {
@@ -51,23 +69,6 @@ describe("website home page", () => {
 });
 
 describe("website: how search engines name it", () => {
-  const FOR_GOOGLE_CALENDAR = {
-    en: "for Google Calendar",
-    es: "para Google Calendar",
-    pt: "para o Google Agenda",
-    fr: "pour Google Agenda",
-    de: "für Google Kalender",
-    ru: "для Google Календаря",
-    uk: "для Google Календаря",
-    be: "для Google Календара",
-    zh: "适用于 Google 日历的",
-    ja: "Google カレンダー用の",
-    hi: "Google Calendar के लिए",
-    bn: "Google Calendar-এর জন্য",
-    ar: "لتقويم Google",
-  };
-  const LONGEST_TITLE = 70;
-  const LONGEST_DESCRIPTION = 160;
   const websites = (html) => structuredData(html).filter((item) => item["@type"] === "WebSite");
 
   it.each(LANGS)("%s: the titles start with our name and call the app one for Google Calendar, not Google Calendar itself", (lang) => {
@@ -261,6 +262,41 @@ describe("website: Styles page", () => {
   it.each([["en", "Jost"], ["ru", "Jost"], ["uk", "Manrope"], ["be", "Manrope"]])("%s: names the font Calm has in this language, %s", (lang, font) => {
     const label = pageOf(lang, "styles.html").match(/id="calm"[\s\S]*?<p class="eyebrow">([^<]*)</)[1];
     expect(label).toBe(`${stringsOf(lang).style_new} · ${font}`);
+  });
+});
+
+describe("website: widget page", () => {
+  const COMMAND = `winget install ${STORE_URL.split("/").pop()}`;
+
+  it.each(LANGS)("%s: has its own address, all its languages and a link from the widget section of the home page", (lang) => {
+    const page = pageOf(lang, "widget.html");
+    const address = `https://calmcalendar.co.uk/${lang === "en" ? "" : `${lang}/`}widget.html`;
+    expect(page).toContain(`<link rel="canonical" href="${address}">`);
+    expect(page.match(/<link rel="alternate" hreflang="[^"]+" href="[^"]+\/widget\.html">/g)).toHaveLength(LANGS.length + 1);
+    expect(home(lang).match(/<section[^>]* id="widget"[\s\S]*?<\/section>/)[0]).toContain('href="widget.html"');
+    expect(readFileSync(join(SITE, "sitemap.xml"), "utf8")).toContain(`<loc>${address}</loc>`);
+  });
+
+  it.each(LANGS)("%s: is a widget for Google Calendar, in texts a search result shows whole and without an em dash", (lang) => {
+    const strings = stringsOf(lang);
+    for (const key of ["wp_title", "wp_heading", "wp_description"]) expect(strings[key], key).toContain(FOR_GOOGLE_CALENDAR[lang]);
+    expect([...strings.wp_title].length).toBeLessThanOrEqual(LONGEST_TITLE);
+    expect([...strings.wp_description].length).toBeLessThanOrEqual(LONGEST_DESCRIPTION);
+    const texts = Object.entries(strings).filter(([key]) => key.startsWith("wp_"));
+    expect(texts.filter(([, text]) => text.includes("—")).map(([key]) => key)).toEqual([]);
+  });
+
+  it.each(LANGS)("%s: the typed event is the example of the home page, the Join button is named as in the app", (lang) => {
+    const strings = stringsOf(lang);
+    const typed = (text) => text.match(/[“«„「](.+?)[”»“」]/)[1].trim();
+    expect(typed(strings.wp_shows_p_5)).toBe(typed(strings.feature_p_3));
+    expect(typed(strings.wp_shows_p_4)).toBe(dictOf(lang).meeting.join);
+  });
+
+  it.each(LANGS)("%s: leads to the Store and gives the command of the same app", (lang) => {
+    const page = pageOf(lang, "widget.html");
+    expect(page.split(`href="${STORE_URL}?cid=website"`)).toHaveLength(3);
+    expect(page).toContain(`<code dir="ltr" translate="no">${COMMAND}</code>`);
   });
 });
 

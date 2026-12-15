@@ -509,6 +509,14 @@ code {
 }
 .features p { font-size: 16px; color: var(--mu); }
 
+/* steps */
+
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--space-lg) var(--space-xl); padding: 0; list-style: none; counter-reset: step; }
+.steps li { display: grid; align-content: start; gap: var(--space-xs); counter-increment: step; }
+.steps li::before { content: counter(step); font-size: 40px; font-weight: 200; line-height: 1; color: var(--ai); }
+.steps p { font-size: 16px; color: var(--mu); }
+.steps code { display: inline-block; font-size: 13.5px; user-select: all; white-space: nowrap; }
+
 /* widget */
 
 .widget { display: flex; flex-wrap: wrap; align-items: center; gap: 56px 96px; }
@@ -518,10 +526,15 @@ code {
   position: absolute;
   inset: -12% -45%;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--a) 20%, transparent), transparent 72%);
+  pointer-events: none;
 }
 .widget-shot img { position: relative; }
+.widget-hero { padding-block: 56px var(--space-section); }
+.widget-hero h1 { font-size: clamp(38px, 5vw, 72px); line-height: 1.08; text-wrap: balance; }
+.widget-side { display: grid; gap: var(--space-lg); justify-items: center; margin-inline: auto; }
 .widget-about { position: relative; flex: 1 1 420px; display: grid; gap: 20px; }
 .widget-about p { max-width: 520px; }
+.widget-about > .btn { justify-self: start; }
 .points { display: grid; gap: var(--space-sm); padding: 0; list-style: none; font-size: 16px; }
 .points li { display: flex; align-items: baseline; gap: 14px; }
 .points li::before {

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="bn" dir="ltr" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Windows 11 ও 10-এ Google Calendar-এর জন্য ডেস্কটপ উইজেট</title>
+  <meta name="description" content="Windows 10 ও 11-এ Google Calendar-এর জন্য ফ্রি উইজেট: ঘড়ি, আসন্ন ইভেন্ট, আজকের টাস্ক আর মিটিংয়ে যোগ দেওয়ার বোতাম, সরাসরি ডেস্কটপে।">
+  <link rel="canonical" href="https://calmcalendar.co.uk/bn/widget.html">
+  <link rel="alternate" hreflang="en" href="https://calmcalendar.co.uk/widget.html">
+  <link rel="alternate" hreflang="es" href="https://calmcalendar.co.uk/es/widget.html">
+  <link rel="alternate" hreflang="pt" href="https://calmcalendar.co.uk/pt/widget.html">
+  <link rel="alternate" hreflang="fr" href="https://calmcalendar.co.uk/fr/widget.html">
+  <link rel="alternate" hreflang="de" href="https://calmcalendar.co.uk/de/widget.html">
+  <link rel="alternate" hreflang="ru" href="https://calmcalendar.co.uk/ru/widget.html">
+  <link rel="alternate" hreflang="uk" href="https://calmcalendar.co.uk/uk/widget.html">
+  <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/widget.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/widget.html">
+  <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/widget.html">
+  <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/widget.html">
+  <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/widget.html">
+  <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/widget.html">
+  <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/widget.html">
+  <meta property="og:title" content="Windows 11 ও 10-এ Google Calendar-এর জন্য ডেস্কটপ উইজেট">
+  <meta property="og:description" content="Windows 10 ও 11-এ Google Calendar-এর জন্য ফ্রি উইজেট: ঘড়ি, আসন্ন ইভেন্ট, আজকের টাস্ক আর মিটিংয়ে যোগ দেওয়ার বোতাম, সরাসরি ডেস্কটপে।">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="bn_BD">
+  <meta property="og:url" content="https://calmcalendar.co.uk/bn/widget.html">
+  <meta property="og:site_name" content="Calm Calendar">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="রঙিন ইভেন্টসহ Calm Calendar-এর সপ্তাহ ভিউ">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">মূল বিষয়বস্তুতে যান</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, হোম">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="প্রধান মেনু">
+      <ul>
+        <li><a href="./#features">ফিচার</a></li>
+        <li><a href="privacy.html">গোপনীয়তা</a></li>
+        <li><a href="terms.html">শর্তাবলি</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="হালকা থিমে যান" data-to-dark="গাঢ় থিমে যান" aria-label="হালকা থিমে যান" title="হালকা থিমে যান">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <section class="wrap widget widget-hero" aria-labelledby="widget-page-title">
+      <div class="widget-about">
+        <p class="eyebrow">ফ্রি · Windows 10 ও 11</p>
+        <h1 id="widget-page-title">Google Calendar-এর জন্য ডেস্কটপ উইজেট</h1>
+        <p class="lead">সময়, আসন্ন ইভেন্ট আর আজকের টাস্ক এক নজরে দেখুন, ব্রাউজারের ট্যাব খোলা না রেখেই।</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+            Microsoft Store থেকে নিন
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            GitHub থেকে ডাউনলোড করুন
+          </a>
+        </div>
+        <p class="muted">উইজেটটি Calm Calendar-এর অংশ, যা Windows-এ Google Calendar-এর জন্য একটি ফ্রি অ্যাপ।</p>
+      </div>
+      <div class="widget-side">
+        <div class="widget-shot">
+          <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/widget-dark.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/widget-light.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/widget-dark.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/widget-light.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/widget-dark.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"><img class="on-light in-violet" src="../shots/violet/widget-light.webp" width="600" height="1339" alt="Calm Calendar-এর ডেস্কটপ উইজেট: ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, ছোট মাসিক ক্যালেন্ডার আর আসন্ন ইভেন্টের তালিকা" loading="lazy"></div>
+        </div>
+<div class="swatches" role="radiogroup" aria-label="প্যালেট">
+  <button type="button" class="swatch" role="radio" aria-checked="true" aria-label="হলুদ" title="হলুদ" data-palette="yellow"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="উজ্জ্বল লাল" title="উজ্জ্বল লাল" data-palette="scarlet" tabindex="-1"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="বেগুনি" title="বেগুনি" data-palette="violet" tabindex="-1"></button>
+</div>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-shows-title">
+      <div class="section-head">
+        <h2 id="widget-shows-title">উইজেট কী কী করে</h2>
+      </div>
+      <ul class="features">
+        <li><h3>পরের ইভেন্টের কত সময় বাকি</h3><p>ইভেন্টের 12 ঘণ্টা আগে ঘড়ির নিচে তার নাম আর বাকি সময় দেখা যায়। ইভেন্ট চলার সময় দেখা যায় শেষ হতে কতক্ষণ বাকি।</p></li>
+        <li><h3>মাস আর পরের পাঁচটি ইভেন্ট</h3><p>আপনার সব Google অ্যাকাউন্টের ইভেন্ট। ইভেন্ট থাকা দিনে একটি বিন্দু থাকে; দিন বা ইভেন্টে ক্লিক করলে ক্যালেন্ডার খোলে।</p></li>
+        <li><h3>আজকের Google Tasks</h3><p>সময় পেরিয়ে যাওয়া টাস্কও থাকে, একসাথে সর্বোচ্চ তিনটি। এখানে টিক দিলে টাস্কটি Google-এও সম্পন্ন হয়।</p></li>
+        <li><h3>মিটিংয়ে যোগ দেওয়া</h3><p>Google Meet, Zoom বা Teams মিটিংয়ের 15 মিনিট আগে “যোগ দিন” বোতাম দেখা যায়।</p></li>
+        <li><h3>এক লাইনে নতুন ইভেন্ট</h3><p>নিচে “কাল সন্ধ্যা 7টায় ইংরেজি ক্লাস 50 মিনিট” লিখে Enter চাপুন। ইভেন্টটি Google Calendar-এ চলে আসবে।</p></li>
+        <li><h3>ছোট রূপ</h3><p>কোণের বোতামে উইজেট গুটিয়ে যায়, থাকে শুধু ঘড়ি, পরের ইভেন্ট আর টাস্কের সংখ্যা।</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-steps-title">
+      <div class="glass panel">
+        <h2 id="widget-steps-title">উইজেট ডেস্কটপে রাখবেন যেভাবে</h2>
+        <ol class="steps">
+          <li><h3>Calm Calendar ইনস্টল করুন</h3><p>Microsoft Store থেকে, GitHub থেকে বা টার্মিনালে এই কমান্ড দিয়ে: <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p></li>
+          <li><h3>Google-এ সাইন ইন করুন</h3><p>সাইন ইন ব্রাউজারে খোলে। টাস্ক দেখতে চাইলে সেখানে Google Tasks-এর অ্যাক্সেসেও টিক দিন।</p></li>
+          <li><h3>জায়গা বেছে নিন</h3><p>উইজেট আগে থেকেই ডেস্কটপে আছে: যেখানে খুশি টেনে রাখুন, জায়গাটি মনে থাকবে। লুকানো, সবসময় উপরে রাখা বা Windows-এর সাথে চালু করার অপশন Windows-এর ঘড়ির পাশের আইকনের মেনুতে আছে।</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-faq-title">
+      <div class="section-head">
+        <h2 id="widget-faq-title">প্রশ্ন</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>এটি কি Windows 11-এর উইজেট বোর্ডের উইজেট?</summary><div><p>না, এর জন্য Win + W-এর উইজেট বোর্ড লাগে না। উইজেটটি নিজের ছোট উইন্ডোতে সবসময় খোলা থাকে, তাই এটি Windows 10-এও চলে।</p></div></details>
+        <details class="glass"><summary>উইজেটে কি ইভেন্ট বদলানো যায়?</summary><div><p>ইভেন্ট যোগ করা আর টাস্ক সম্পন্ন করা যায়। ইভেন্ট বদলাতে বা মুছতে সেটিতে ক্লিক করুন, ক্যালেন্ডার খুলবে।</p></div></details>
+        <details class="glass"><summary>আকার কি বদলানো যায়?</summary><div><p>না, দুটি রূপ আছে: পূর্ণ ও ছোট। রং আর ফন্ট অ্যাপের স্টাইলের সাথে বদলায়।</p></div></details>
+        <details class="glass"><summary>ইন্টারনেট ছাড়া চলে?</summary><div><p>হ্যাঁ, সর্বশেষ লোড হওয়া সময়সূচি দেখায়। ইভেন্ট যোগ করতে সংযোগ লাগে।</p></div></details>
+        <details class="glass"><summary>অ্যাপ ছাড়া কি চলে?</summary><div><p>Windows-এর জন্য Google-এর কোনো ডেস্কটপ অ্যাপ নেই। Chrome বা Edge-এ calendar.google.com খুলে পেজটি অ্যাপ হিসেবে ইনস্টল করা যায়। সেটি হবে পুরো ক্যালেন্ডারসহ একটি সাধারণ উইন্ডো, উইজেট নয়। <a href="https://support.google.com/calendar/answer/2465776">Google Calendar সহায়তা</a></p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">আপনার ক্যালেন্ডার ডেস্কটপে রাখুন</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Microsoft Store থেকে নিন
+        </a>
+        <a class="btn btn-secondary" href="./">হোম পেজে ফিরুন</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p dir="ltr">© 2026 Hushwhale™</p>
+      <nav aria-label="ফুটার">
+        <ul>
+          <li><a href="privacy.html">গোপনীয়তা নীতি</a></li>
+          <li><a href="terms.html">ব্যবহারের শর্তাবলি</a></li>
+          <li><a href="../whats-new.html" hreflang="en">নতুন কী</a></li>
+          <li><a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a></li>
+          <li><a href="https://github.com/Guck111/calm-calendar">GitHub</a></li>
+          <li><a href="https://t.me/calmcalendar">Telegram</a></li>
+        </ul>
+      </nav>
+      <nav class="lang-switch" aria-label="ভাষা বেছে নিন">
+        <ul>
+          <li><a href="../widget.html" lang="en" hreflang="en">English</a></li>
+          <li><a href="../es/widget.html" lang="es" hreflang="es">Español</a></li>
+          <li><a href="../pt/widget.html" lang="pt" hreflang="pt">Português</a></li>
+          <li><a href="../fr/widget.html" lang="fr" hreflang="fr">Français</a></li>
+          <li><a href="../de/widget.html" lang="de" hreflang="de">Deutsch</a></li>
+          <li><a href="../ru/widget.html" lang="ru" hreflang="ru">Русский</a></li>
+          <li><a href="../uk/widget.html" lang="uk" hreflang="uk">Українська</a></li>
+          <li><a href="../be/widget.html" lang="be" hreflang="be">Беларуская</a></li>
+          <li><a href="../zh/widget.html" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
+          <li><a href="../ja/widget.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../hi/widget.html" lang="hi" hreflang="hi">हिन्दी</a></li>
+          <li><a href="../bn/widget.html" lang="bn" hreflang="bn" aria-current="page">বাংলা</a></li>
+          <li><a href="../ar/widget.html" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>
+</body>
+</html>

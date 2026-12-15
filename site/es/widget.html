@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es" dir="ltr" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Widget de escritorio para Google Calendar en Windows 11 y 10</title>
+  <meta name="description" content="Widget gratuito para Google Calendar en Windows 11 y 10: reloj, próximos eventos, tareas de hoy y acceso a las videollamadas desde el escritorio.">
+  <link rel="canonical" href="https://calmcalendar.co.uk/es/widget.html">
+  <link rel="alternate" hreflang="en" href="https://calmcalendar.co.uk/widget.html">
+  <link rel="alternate" hreflang="es" href="https://calmcalendar.co.uk/es/widget.html">
+  <link rel="alternate" hreflang="pt" href="https://calmcalendar.co.uk/pt/widget.html">
+  <link rel="alternate" hreflang="fr" href="https://calmcalendar.co.uk/fr/widget.html">
+  <link rel="alternate" hreflang="de" href="https://calmcalendar.co.uk/de/widget.html">
+  <link rel="alternate" hreflang="ru" href="https://calmcalendar.co.uk/ru/widget.html">
+  <link rel="alternate" hreflang="uk" href="https://calmcalendar.co.uk/uk/widget.html">
+  <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/widget.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/widget.html">
+  <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/widget.html">
+  <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/widget.html">
+  <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/widget.html">
+  <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/widget.html">
+  <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/widget.html">
+  <meta property="og:title" content="Widget de escritorio para Google Calendar en Windows 11 y 10">
+  <meta property="og:description" content="Widget gratuito para Google Calendar en Windows 11 y 10: reloj, próximos eventos, tareas de hoy y acceso a las videollamadas desde el escritorio.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:url" content="https://calmcalendar.co.uk/es/widget.html">
+  <meta property="og:site_name" content="Calm Calendar">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Vista semanal de Calm Calendar con eventos de colores">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Ir al contenido</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, inicio">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="Menú principal">
+      <ul>
+        <li><a href="./#features">Funciones</a></li>
+        <li><a href="privacy.html">Privacidad</a></li>
+        <li><a href="terms.html">Condiciones</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="Cambiar al tema claro" data-to-dark="Cambiar al tema oscuro" aria-label="Cambiar al tema claro" title="Cambiar al tema claro">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <section class="wrap widget widget-hero" aria-labelledby="widget-page-title">
+      <div class="widget-about">
+        <p class="eyebrow">Gratis · Windows 10 y 11</p>
+        <h1 id="widget-page-title">Un widget de escritorio para Google Calendar</h1>
+        <p class="lead">La hora, tus próximos eventos y las tareas de hoy a la vista, sin tener abierta una pestaña del navegador.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+            Descargar en Microsoft Store
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            Descargar desde GitHub
+          </a>
+        </div>
+        <p class="muted">El widget forma parte de Calm Calendar, una app gratuita para Google Calendar en Windows.</p>
+      </div>
+      <div class="widget-side">
+        <div class="widget-shot">
+          <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/widget-dark.webp" width="600" height="1339" alt="Widget de escritorio de Calm Calendar con reloj, cuenta atrás hasta el próximo evento, minicalendario mensual y lista de próximos eventos" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/widget-light.webp" width="600" height="1339" alt="Widget de escritorio de Calm Calendar con reloj, cuenta atrás hasta el próximo evento, minicalendario mensual y lista de próximos eventos" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/widget-dark.webp" width="600" height="1339" alt="Widget de escritorio de Calm Calendar con reloj, cuenta atrás hasta el próximo evento, minicalendario mensual y lista de próximos eventos" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/widget-light.webp" width="600" height="1339" alt="Widget de escritorio de Calm Calendar con reloj, cuenta atrás hasta el próximo evento, minicalendario mensual y lista de próximos eventos" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/widget-dark.webp" width="600" height="1339" alt="Widget de escritorio de Calm Calendar con reloj, cuenta atrás hasta el próximo evento, minicalendario mensual y lista de próximos eventos" loading="lazy"><img class="on-light in-violet" src="../shots/violet/widget-light.webp" width="600" height="1339" alt="Widget de escritorio de Calm Calendar con reloj, cuenta atrás hasta el próximo evento, minicalendario mensual y lista de próximos eventos" loading="lazy"></div>
+        </div>
+<div class="swatches" role="radiogroup" aria-label="Paleta">
+  <button type="button" class="swatch" role="radio" aria-checked="true" aria-label="Amarilla" title="Amarilla" data-palette="yellow"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="Escarlata" title="Escarlata" data-palette="scarlet" tabindex="-1"></button>
+  <button type="button" class="swatch" role="radio" aria-checked="false" aria-label="Violeta" title="Violeta" data-palette="violet" tabindex="-1"></button>
+</div>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-shows-title">
+      <div class="section-head">
+        <h2 id="widget-shows-title">Qué hace el widget</h2>
+      </div>
+      <ul class="features">
+        <li><h3>Cuánto falta para el próximo evento</h3><p>12 horas antes de un evento, su nombre y el tiempo que falta aparecen debajo del reloj. Durante el evento se ve cuánto queda para que termine.</p></li>
+        <li><h3>El mes y los próximos cinco eventos</h3><p>Eventos de todas tus cuentas de Google. Los días con eventos llevan un punto; al hacer clic en un día o un evento se abre el calendario.</p></li>
+        <li><h3>Google Tasks de hoy</h3><p>También las atrasadas, hasta tres a la vez. Marca una tarea aquí y quedará completada en Google.</p></li>
+        <li><h3>Entrar en la videollamada</h3><p>15 minutos antes de una reunión de Google Meet, Zoom o Teams aparece el botón «Unirse».</p></li>
+        <li><h3>Un evento nuevo en una línea</h3><p>Escribe abajo «mañana a las 19:00 clase de inglés 50 min» y pulsa Intro. El evento aparecerá en Google Calendar.</p></li>
+        <li><h3>Vista compacta</h3><p>El botón de la esquina reduce el widget al reloj, el próximo evento y el número de tareas.</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-steps-title">
+      <div class="glass panel">
+        <h2 id="widget-steps-title">Cómo poner el widget en el escritorio</h2>
+        <ol class="steps">
+          <li><h3>Instala Calm Calendar</h3><p>Desde Microsoft Store, desde GitHub o con un comando en la terminal: <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p></li>
+          <li><h3>Inicia sesión en Google</h3><p>El inicio de sesión se abre en el navegador. Para ver tus tareas, marca allí también el acceso a Google Tasks.</p></li>
+          <li><h3>Elige el sitio</h3><p>El widget ya está en el escritorio: arrástralo adonde quieras y ahí se quedará. Para ocultarlo, mantenerlo siempre visible o iniciarlo con Windows, usa el menú del icono junto al reloj de Windows.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="widget-faq-title">
+      <div class="section-head">
+        <h2 id="widget-faq-title">Preguntas</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>¿Es un widget del panel de widgets de Windows 11?</summary><div><p>No, no necesita el panel de Win + W. El widget permanece abierto en su propia ventana pequeña, por eso también funciona en Windows 10.</p></div></details>
+        <details class="glass"><summary>¿Puedo editar eventos en el widget?</summary><div><p>Puedes añadir un evento y completar una tarea. Para cambiar o eliminar un evento, haz clic en él y se abrirá el calendario.</p></div></details>
+        <details class="glass"><summary>¿Se puede cambiar el tamaño?</summary><div><p>No, tiene dos vistas: completa y compacta. Los colores y la fuente cambian con el estilo de la app.</p></div></details>
+        <details class="glass"><summary>¿Funciona sin conexión?</summary><div><p>Sí, muestra la última agenda cargada. Para añadir un evento hace falta conexión.</p></div></details>
+        <details class="glass"><summary>¿Puedo prescindir de la app?</summary><div><p>Google no tiene una app de escritorio para Windows. Puedes abrir calendar.google.com en Chrome o Edge e instalar la página como aplicación. Tendrás una ventana normal con todo el calendario, no un widget. <a href="https://support.google.com/calendar/answer/2465776">Ayuda de Google Calendar</a></p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">Pon tu calendario en el escritorio</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Descargar en Microsoft Store
+        </a>
+        <a class="btn btn-secondary" href="./">Volver a la página principal</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p dir="ltr">© 2026 Hushwhale™</p>
+      <nav aria-label="Pie de página">
+        <ul>
+          <li><a href="privacy.html">Política de privacidad</a></li>
+          <li><a href="terms.html">Condiciones de uso</a></li>
+          <li><a href="../whats-new.html" hreflang="en">Novedades</a></li>
+          <li><a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a></li>
+          <li><a href="https://github.com/Guck111/calm-calendar">GitHub</a></li>
+          <li><a href="https://t.me/calmcalendar">Telegram</a></li>
+        </ul>
+      </nav>
+      <nav class="lang-switch" aria-label="Elegir idioma">
+        <ul>
+          <li><a href="../widget.html" lang="en" hreflang="en">English</a></li>
+          <li><a href="../es/widget.html" lang="es" hreflang="es" aria-current="page">Español</a></li>
+          <li><a href="../pt/widget.html" lang="pt" hreflang="pt">Português</a></li>
+          <li><a href="../fr/widget.html" lang="fr" hreflang="fr">Français</a></li>
+          <li><a href="../de/widget.html" lang="de" hreflang="de">Deutsch</a></li>
+          <li><a href="../ru/widget.html" lang="ru" hreflang="ru">Русский</a></li>
+          <li><a href="../uk/widget.html" lang="uk" hreflang="uk">Українська</a></li>
+          <li><a href="../be/widget.html" lang="be" hreflang="be">Беларуская</a></li>
+          <li><a href="../zh/widget.html" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
+          <li><a href="../ja/widget.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../hi/widget.html" lang="hi" hreflang="hi">हिन्दी</a></li>
+          <li><a href="../bn/widget.html" lang="bn" hreflang="bn">বাংলা</a></li>
+          <li><a href="../ar/widget.html" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>
+</body>
+</html>

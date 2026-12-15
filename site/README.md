@@ -52,9 +52,9 @@ Google checks the home page during OAuth verification:
 
 ## Languages
 
-Every page exists in all 13 app languages: English at the root (`index.html`, `styles.html`, `privacy.html`, `terms.html`, also `x-default`) and the others in `<lang>/` (`/ru/`, `/ru/privacy.html`, …). Do not edit these files by hand: they are generated.
+Every page exists in all 13 app languages: English at the root (`index.html`, `styles.html`, `widget.html`, `privacy.html`, `terms.html`, also `x-default`) and the others in `<lang>/` (`/ru/`, `/ru/privacy.html`, …). Do not edit these files by hand: they are generated.
 
-- Home page and Styles page: layouts `templates/index.html` and `templates/styles.html`, texts `i18n/<lang>.json` (same keys in every file). The names of the styles are those of the app (`settings.styles` in `src/shared/i18n/*.ts`), a test compares them; "Calm" is the same in every language.
+- Home page, Styles page and the page of the desktop widget: layouts `templates/index.html`, `templates/styles.html` and `templates/widget.html` (its texts are the keys `wp_*`), texts `i18n/<lang>.json` (same keys in every file). The names of the styles are those of the app (`settings.styles` in `src/shared/i18n/*.ts`), a test compares them; "Calm" is the same in every language.
 - What the pages share (head, header, footer, mark) is in `templates/parts/`, put in with `{{> name}}`.
 - Privacy Policy and Terms of Use: layout `templates/doc.html` (SEO tags), body `i18n/docs/<doc>.<lang>.html`. Section ids and links must match the English file; the effective date in `<time datetime>` must be the same in every language.
 - After any change run `node scripts/build-site.mjs`: it writes all pages and `sitemap.xml`, and fails if a key is missing or a translation's date differs from the English one.
