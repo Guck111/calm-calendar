@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { DATED, notesFor, undated } from "./release-notes.mjs";
 
 const PLACEHOLDER = "9999-12-31";
@@ -42,8 +42,11 @@ describe("a release with the placeholder date", () => {
     for (const name of DATED) expect(lines).toContain(`/${name}`);
   });
 
+  let root;
+  afterEach(() => root && rmSync(root, { recursive: true, force: true }));
+
   it("stops the release from the command line, with the files to fix", () => {
-    const root = mkdtempSync(join(tmpdir(), "release-notes-"));
+    root = mkdtempSync(join(tmpdir(), "release-notes-"));
     const write = (name, text) => {
       mkdirSync(dirname(join(root, name)), { recursive: true });
       writeFileSync(join(root, name), text);
