@@ -159,6 +159,16 @@ describe("the hourly reading", () => {
     expect(scope.getState($tasks)).toEqual([paid, tap, fresh]);
   });
 
+  it("a task moved to another list in Google's apps is shown once, in the new list", async () => {
+    const scope = await started();
+    const moved = { ...bank, key: "home\u0000bank", listId: "home", updated: "2026-12-15T09:30:00.000Z" };
+    api.listChangedTasks.mockImplementation(async (list: TaskList) =>
+      list.id === "home" ? { changed: [moved], gone: [], mark: moved.updated } : nothingChanged,
+    );
+    await hourly(scope);
+    expect(scope.getState($tasks)).toEqual([rent, tap, moved]);
+  });
+
   it("the next reading starts from the latest time of the changes, never from the computer's clock", async () => {
     const scope = await started();
     api.listChangedTasks.mockImplementation(async (list: TaskList) =>
