@@ -10,7 +10,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Fixed
 
-- **Tasks load reliably again**: with many people using the app, Google started refusing task requests in the early morning, because the app asked for every task every 5 minutes, in the calendar and in the widget. Now the tasks are read whole only when the app starts, then only what changed, once an hour, when you come back to the window after a while, and with Refresh. The desktop widget and the tray agenda take their tasks from the calendar window instead of asking Google. Changes you make still show at once.
+- **Tasks load reliably again**: with many people using the app, Google started refusing task requests in the early morning, because the app asked for every task every 5 minutes, in the calendar and in the widget. Now the tasks are read whole only when the app starts and once a day, then only what changed, once an hour, when you come back to the window after a while, and with Refresh. The desktop widget and the tray agenda take their tasks from the calendar window instead of asking Google. Changes you make still show at once.
 
 ## 0.20.0 — 2026-12-15
 
