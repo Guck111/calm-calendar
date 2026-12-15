@@ -190,7 +190,7 @@ const accountGone = signOutFx.done.map(({ params }) => params || null);
 const isGone = (x: { account: string }, gone: string | null) => gone === null || x.account === gone;
 
 /** the lists and tasks of every account after a reading of the changes, the accounts that failed as they were */
-const tasksMerged = createEvent<{ lists: TaskList[]; tasks: Task[] }>();
+export const tasksMerged = createEvent<{ lists: TaskList[]; tasks: Task[]; failed: string[] }>();
 
 export const $taskLists = createStore<TaskList[]>([])
   .on(tasksLoaded, (_, r) => r.lists)
@@ -237,7 +237,11 @@ const withSynced = (lists: TaskList[], tasks: Task[], { accounts, synced }: { ac
     const listIds = new Set(read.lists.map((x) => x.id));
     next = next.filter((x) => x.account !== read.account || listIds.has(x.listId));
   }
-  return { lists: accounts.flatMap((a) => of(a)?.lists ?? lists.filter((x) => x.account === a)), tasks: next };
+  return {
+    lists: accounts.flatMap((a) => of(a)?.lists ?? lists.filter((x) => x.account === a)),
+    tasks: next,
+    failed: accounts.filter((a) => !of(a)),
+  };
 };
 
 sample({

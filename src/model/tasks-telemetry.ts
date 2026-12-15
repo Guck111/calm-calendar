@@ -3,7 +3,17 @@ import type { ClearRefused, Task } from "../shared/api/tasks";
 import { track } from "../shared/telemetry";
 import { $offlineSince, connectionChanged } from "./connection";
 import { $sidebarMode, type SidebarMode } from "./sidebar";
-import { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx, tasksLoaded } from "./tasks";
+import {
+  clearCompletedFx,
+  createTaskFx,
+  deleteTaskFx,
+  fetchTasksFx,
+  moveTaskFx,
+  patchTaskFx,
+  syncTasksFx,
+  tasksLoaded,
+  tasksMerged,
+} from "./tasks";
 
 createTaskFx.done.watch(({ params }) => track("task_created", { kind: params.parent ? "subtask" : "task" }));
 
@@ -29,10 +39,10 @@ const tellTasksFx = createEffect(({ tasks, panel }: { tasks: Task[]; panel: Side
 /** a saved answer stood in for Google's during the latest read: the network failed and the tasks may be old */
 const $savedAnswerRead = createStore(false)
   .on(connectionChanged, (seen, offlineSince) => seen || offlineSince !== null)
-  .reset(fetchTasksFx);
+  .reset([fetchTasksFx, syncTasksFx]);
 
 sample({
-  clock: tasksLoaded,
+  clock: [tasksLoaded, tasksMerged],
   source: { panel: $sidebarMode, saved: $savedAnswerRead, offlineSince: $offlineSince },
   filter: ({ saved, offlineSince }, { failed }) => failed.length === 0 && !saved && offlineSince === null,
   fn: ({ panel }, { tasks }) => ({ tasks, panel }),
