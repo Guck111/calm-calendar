@@ -2,7 +2,7 @@
 //!
 //! The client is taken in this order:
 //! 1. build-time environment variables CALM_GOOGLE_CLIENT_ID / CALM_GOOGLE_CLIENT_SECRET
-//!    (for the Microsoft Store version);
+//!    (only for release and acceptance profiles);
 //! 2. google-client.json file in the app settings folder (for a personal build).
 //!
 //! A "Desktop app" client secret is not considered secret per Google's documentation;
@@ -105,8 +105,17 @@ pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &
     Ok(())
 }
 
-fn build_client() -> Option<ClientConfig> {
-    client_from_build(option_env!("CALM_GOOGLE_CLIENT_ID"), option_env!("CALM_GOOGLE_CLIENT_SECRET"))
+fn build_client(app: &AppHandle) -> Option<ClientConfig> {
+    client_for_profile(&app.config().identifier, option_env!("CALM_GOOGLE_CLIENT_ID"), option_env!("CALM_GOOGLE_CLIENT_SECRET"))
+}
+
+// Development and app tests use the client in their own settings directory.
+// The separate .check profile is used for acceptance testing of a release build.
+fn client_for_profile(identifier: &str, id: Option<&str>, secret: Option<&str>) -> Option<ClientConfig> {
+    match identifier {
+        "com.arseni.calmcalendar" | "com.arseni.calmcalendar.check" => client_from_build(id, secret),
+        _ => None,
+    }
 }
 
 fn client_from_build(id: Option<&str>, secret: Option<&str>) -> Option<ClientConfig> {
@@ -141,7 +150,7 @@ fn read_client(dir: &Path) -> Option<ClientConfig> {
 }
 
 pub fn client_source(app: &AppHandle) -> ClientSource {
-    if build_client().is_some() {
+    if build_client(app).is_some() {
         ClientSource::Build
     } else if file_client(app).is_some() {
         ClientSource::File
@@ -151,7 +160,7 @@ pub fn client_source(app: &AppHandle) -> ClientSource {
 }
 
 pub fn client(app: &AppHandle) -> Result<ClientConfig> {
-    build_client()
+    build_client(app)
         .or_else(|| file_client(app))
         .ok_or(Error::NotConfigured)
 }
@@ -687,6 +696,16 @@ mod tests {
         assert_eq!(client_from_input(pasted, "").unwrap().client_secret, "s");
         assert!(client_from_input("{broken", "").is_err());
         assert!(client_from_input(r#"{"client_id":"x.example.com","client_secret":"s"}"#, "").is_err());
+    }
+
+    #[test]
+    fn development_and_e2e_use_their_own_client_even_with_a_build_client() {
+        for identifier in ["com.arseni.calmcalendar.dev", "com.arseni.calmcalendar.e2e"] {
+            assert!(client_for_profile(identifier, Some("client"), Some("secret")).is_none());
+        }
+        for identifier in ["com.arseni.calmcalendar", "com.arseni.calmcalendar.check"] {
+            assert!(client_for_profile(identifier, Some("client"), Some("secret")).is_some());
+        }
     }
 
     #[test]

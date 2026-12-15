@@ -1,5 +1,5 @@
 // Work log: a file in the app's log folder (%LOCALAPPDATA%\<id>\logs), to investigate failures
-// on users' machines. The log doesn't get tokens, event titles or descriptions; email only as "a***@gmail.com".
+// on users' machines. Release builds keep diagnostic metadata only.
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
@@ -17,7 +17,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     // verbose records — only from the app's code and only in a debug build; libraries get warnings
     // and errors: their debug lines may contain personal data (keyring writes the email in the entry name)
     let own = if cfg!(debug_assertions) { log::LevelFilter::Debug } else { log::LevelFilter::Info };
-    tauri_plugin_log::Builder::new()
+    let builder = tauri_plugin_log::Builder::new()
         .clear_targets()
         .targets([
             Target::new(TargetKind::LogDir { file_name: Some(FILE_NAME.into()) }),
@@ -29,8 +29,28 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .level_for("ui", log::LevelFilter::Info)
         .max_file_size(MAX_FILE_SIZE)
         .rotation_strategy(RotationStrategy::KeepSome(KEEP_FILES))
-        .timezone_strategy(TimezoneStrategy::UseLocal)
-        .build()
+        .level_for("lifecycle", log::LevelFilter::Info)
+        .timezone_strategy(TimezoneStrategy::UseLocal);
+    if cfg!(debug_assertions) {
+        return builder.build();
+    }
+    builder.format(|out, _, record| {
+        out.finish(format_args!("[{}] Calm Calendar {} {}", TimezoneStrategy::UseLocal.get_now(), env!("CARGO_PKG_VERSION"), release_summary(record)));
+    }).build()
+}
+
+// Never format arbitrary messages, targets or paths in a release. Module names come from
+// the compiler. A version and source line identify the call site in the matching tag.
+fn release_summary(record: &log::Record<'_>) -> String {
+    let level = record.level();
+    if record.target() == "ui" {
+        return format!("{level} ui");
+    }
+    if record.target() == "lifecycle" && let Some(event @ ("started" | "signed in" | "signed out")) = record.args().as_str() {
+        return format!("{level} {event}");
+    }
+    let module = record.module_path_static().unwrap_or("external");
+    format!("{level} {module}:{}", record.line().unwrap_or_default())
 }
 
 /// A panic in a release build closes the app (panic = "abort"); before that we manage to write it to the log
@@ -41,7 +61,9 @@ pub fn install_panic_hook() {
         if let Some(location) = info.location() {
             crate::telemetry::panicked(location.file(), location.line());
         }
-        default(info);
+        if cfg!(debug_assertions) {
+            default(info);
+        }
     }));
 }
 
@@ -111,6 +133,35 @@ mod tests {
     use super::*;
     use crate::test_log::{capture, logged};
     use log::Level;
+
+    #[test]
+    fn release_records_exclude_message_text_paths_and_dynamic_targets() {
+        let private = "Private appointment, work@example.com";
+        let message = format_args!("{private}");
+        let record = log::Record::builder()
+            .args(message)
+            .target(private)
+            .module_path_static(Some("calm_calendar_lib::oauth"))
+            .file(Some("C:/Users/Example/private.rs"))
+            .line(Some(123))
+            .level(Level::Warn)
+            .build();
+        assert_eq!(release_summary(&record), "WARN calm_calendar_lib::oauth:123");
+        let ui = log::Record::builder().args(format_args!("Private appointment")).target("ui").level(Level::Error).build();
+        assert_eq!(release_summary(&ui), "ERROR ui");
+        for (message, expected) in [
+            (format_args!("started"), "INFO started"),
+            (format_args!("signed in"), "INFO signed in"),
+            (format_args!("signed out"), "INFO signed out"),
+        ] {
+            let record = log::Record::builder().target("lifecycle").args(message).level(Level::Info).build();
+            assert_eq!(release_summary(&record), expected);
+        }
+        let external = log::Record::builder().target("other").args(format_args!("started")).level(Level::Info).build();
+        assert_eq!(release_summary(&external), "INFO external:0");
+        let other = log::Record::builder().target("lifecycle").args(format_args!("unexpected")).level(Level::Info).build();
+        assert_eq!(release_summary(&other), "INFO external:0");
+    }
 
     #[test]
     fn interface_messages_keep_their_level() {

@@ -90,7 +90,7 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
         telemetry::record(&app, fact);
     }
     match &result {
-        Ok(email) => log::info!("signed in: {}", logging::mask(email)),
+        Ok(_) => log::info!(target: "lifecycle", "signed in"),
         Err(e) => logging::command_failed("sign-in", e),
     }
     result
@@ -150,7 +150,7 @@ fn sign_in_cancel(auth: State<'_, Auth>) {
 #[tauri::command]
 async fn sign_out(app: AppHandle, auth: State<'_, Auth>, account: Option<String>) -> Result<()> {
     auth.sign_out(&app, account.as_deref()).await;
-    log::info!("signed out: {}", account.as_deref().map(logging::mask).unwrap_or_else(|| "all accounts".into()));
+    log::info!(target: "lifecycle", "signed out");
     Ok(())
 }
 
@@ -573,12 +573,11 @@ pub fn run() {
         .manage(desktop::TrayItems::default())
         .manage(desktop::AgendaHidden::default())
         .setup(|app| {
-            log::info!(
-                "Calm Calendar {} started on {} {}",
-                app.package_info().version,
-                std::env::consts::OS,
-                std::env::consts::ARCH
-            );
+            if cfg!(debug_assertions) {
+                log::info!("Calm Calendar {} started on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
+            } else {
+                log::info!(target: "lifecycle", "started");
+            }
             app.manage(Auth::new(app.config().identifier.clone()));
             // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
             // but kept its one account elsewhere: an update from it is not a first run
@@ -709,6 +708,22 @@ mod tests {
             let _ = super::$name;
             stringify!($name)
         }};
+    }
+
+    #[test]
+    fn auth_status_exposes_only_account_identity_and_grants_to_the_window() {
+        let status = super::AuthStatus {
+            client_source: super::ClientSource::Build,
+            accounts: vec![super::oauth::AccountStatus {
+                email: "work@example.com".into(),
+                signed_in: true,
+                features: vec![super::oauth::Feature::Tasks],
+            }],
+        };
+        assert_eq!(serde_json::to_value(status).unwrap(), serde_json::json!({
+            "client_source": "build",
+            "accounts": [{"email": "work@example.com", "signed_in": true, "features": ["tasks"]}]
+        }));
     }
 
     #[test]
