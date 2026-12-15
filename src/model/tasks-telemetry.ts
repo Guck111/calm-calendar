@@ -1,8 +1,9 @@
-import { createEffect, sample } from "effector";
+import { createEffect, createStore, sample } from "effector";
 import type { ClearRefused, Task } from "../shared/api/tasks";
 import { track } from "../shared/telemetry";
+import { $offlineSince, connectionChanged } from "./connection";
 import { $sidebarMode, type SidebarMode } from "./sidebar";
-import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, tasksLoaded } from "./tasks";
+import { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx, tasksLoaded } from "./tasks";
 
 createTaskFx.done.watch(({ params }) => track("task_created", { kind: params.parent ? "subtask" : "task" }));
 
@@ -25,10 +26,15 @@ const tellTasksFx = createEffect(({ tasks, panel }: { tasks: Task[]; panel: Side
   track("tasks_state", { open: roughly(tasks.filter((task) => !task.completed).length), panel }),
 );
 
+/** a saved answer stood in for Google's during the latest read: the network failed and the tasks may be old */
+const $savedAnswerRead = createStore(false)
+  .on(connectionChanged, (seen, offlineSince) => seen || offlineSince !== null)
+  .reset(fetchTasksFx);
+
 sample({
   clock: tasksLoaded,
-  source: $sidebarMode,
-  filter: (_, { failed }) => failed.length === 0,
-  fn: (panel, { tasks }) => ({ tasks, panel }),
+  source: { panel: $sidebarMode, saved: $savedAnswerRead, offlineSince: $offlineSince },
+  filter: ({ saved, offlineSince }, { failed }) => failed.length === 0 && !saved && offlineSince === null,
+  fn: ({ panel }, { tasks }) => ({ tasks, panel }),
   target: tellTasksFx,
 });

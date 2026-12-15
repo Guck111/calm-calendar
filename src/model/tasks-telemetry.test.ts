@@ -8,6 +8,7 @@ vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broad
 
 const { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx } = await import("./tasks");
 const { sidebarModeChanged, tasksPanelRequested } = await import("./sidebar");
+const { connectionChanged } = await import("./connection");
 await import("./tasks-telemetry");
 
 const list: TaskList = { id: "mine", googleId: "mine", account: "me@gmail.com", title: "My Tasks" };
@@ -163,6 +164,43 @@ describe("usage statistics: the tasks of the day", () => {
     await first;
     await allSettled(scope);
     expect(track.mock.calls).toEqual([["tasks_state", { open: "10+", panel: "calendars" }]]);
+  });
+
+  describe("from saved answers", () => {
+    const SAVED_AT = Date.parse("2026-12-14T09:00:00Z");
+    const reading = (connection: (number | null)[]) =>
+      fork({
+        handlers: [
+          [
+            fetchTasksFx,
+            async ({ id }: { id: number }) => {
+              for (const at of connection) scopeBind(connectionChanged)(at);
+              return { lists: [list], tasks: open(3), failed: [], id };
+            },
+          ],
+        ],
+      });
+    const readIn = async (scope: ReturnType<typeof fork>) => {
+      await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com"], id: 1 } });
+      return track.mock.calls;
+    };
+
+    it("tells nothing when a part of the read came from a saved answer, even if Google answered the rest", async () => {
+      expect(await readIn(reading([SAVED_AT]))).toEqual([]);
+      expect(await readIn(reading([SAVED_AT, null]))).toEqual([]);
+    });
+
+    it("tells nothing when the app was on saved answers before the read and still is", async () => {
+      const scope = reading([]);
+      await allSettled(connectionChanged, { scope, params: SAVED_AT });
+      expect(await readIn(scope)).toEqual([]);
+    });
+
+    it("tells the read that brought the app back to Google's answers", async () => {
+      const scope = reading([null]);
+      await allSettled(connectionChanged, { scope, params: SAVED_AT });
+      expect(await readIn(scope)).toEqual([["tasks_state", { open: "1-9", panel: "calendars" }]]);
+    });
   });
 
   it("tells nothing when the read failed", async () => {
