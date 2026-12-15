@@ -544,7 +544,6 @@ const $readHeld = combine(
 /** changes: what changed in the lists known; lists: the lists too; whole: every task again */
 type ReadKind = "changes" | "lists" | "whole";
 const KINDS: ReadKind[] = ["changes", "lists", "whole"];
-// Stryker disable next-line StringLiteral: any kind but the lists and whole reads the changes
 const CHANGES: ReadKind = "changes";
 const rank = (kind: ReadKind | null) => KINDS.indexOf(kind as ReadKind);
 const stronger = (waiting: ReadKind | null, kind: ReadKind): ReadKind => KINDS[Math.max(rank(waiting), rank(kind))];
@@ -643,7 +642,6 @@ sample({
   clock: tasksWindowShown,
   source: { at: $triedAt, reading: $reading },
   filter: ({ at, reading }) => !reading && readAgo(at) > FRESH_ON_SHOW_MS,
-  // Stryker disable next-line ArrowFunction: no kind reads as the changes
   fn: () => CHANGES,
   target: readKindAsked,
 });
@@ -663,7 +661,6 @@ sample({
   clock: [retryFx.done, retryClicked, googleAnswersAgain],
   source: { accounts: $taskAccounts, marks: $marks, behind: $readBehind, reading: $reading },
   filter: ({ accounts, marks, behind, reading }) => !reading && (behind || accounts.some((a) => !marks[a])),
-  // Stryker disable next-line ArrowFunction: no kind reads as the changes
   fn: () => CHANGES,
   target: readKindAsked,
 });

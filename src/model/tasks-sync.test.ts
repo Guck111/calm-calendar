@@ -415,6 +415,22 @@ describe("the hourly reading", () => {
     await Promise.all([reading, toggle]);
   });
 
+  it("Google answering again while a change waits for it reads the changes once Google answers the change", async () => {
+    const saved = deferred<Task>();
+    const scope = await started([[patchTaskFx, () => saved.promise]]);
+    api.listChangedTasks.mockRejectedValueOnce({ kind: "network", message: "offline" });
+    await hourly(scope);
+    clearRequests();
+    const toggle = allSettled(taskToggled, { scope, params: bank.key });
+    await nextTurn();
+    scopeBind(connectionChanged, { scope })(Date.now() - MINUTE);
+    scopeBind(connectionChanged, { scope })(null);
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
+    saved.resolve({ ...bank, completed: true });
+    await toggle;
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
+  });
+
   it("going offline asks no reading", async () => {
     const scope = await started();
     api.listChangedTasks.mockRejectedValueOnce({ kind: "network", message: "offline" });
