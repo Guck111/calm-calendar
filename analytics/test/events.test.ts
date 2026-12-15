@@ -115,6 +115,40 @@ describe("parseBatch", () => {
     expect(batch?.rejected).toEqual({ props: 1 });
   });
 
+  it("takes the task actions with nothing from the task but whether a new one is a subtask", () => {
+    const sent = [
+      event({ name: "task_created", props: { kind: "task" } }),
+      event({ name: "task_created", props: { kind: "subtask" } }),
+      event({ name: "task_created", props: { kind: "Buy milk" } }),
+      event({ name: "task_completed", props: { title: "Buy milk" } }),
+      event({ name: "task_changed" }),
+      event({ name: "tasks_panel_opened" }),
+    ];
+    const batch = parseBatch({ installId: INSTALL, events: sent }, NOW);
+    expect(batch?.events.map((e) => [e.name, e.propsJson])).toEqual([
+      ["task_created", '{"kind":"task"}'],
+      ["task_created", '{"kind":"subtask"}'],
+      ["task_completed", "{}"],
+      ["task_changed", "{}"],
+      ["tasks_panel_opened", "{}"],
+    ]);
+    expect(batch?.rejected).toEqual({ props: 1 });
+  });
+
+  it("takes the tasks of the day only as a rough number of open ones and the mode of the panel", () => {
+    const states = [
+      { open: "none", panel: "calendars" },
+      { open: "1-9", panel: "tasks" },
+      { open: "10+", panel: "tasks" },
+      { open: "3", panel: "tasks" },
+      { open: "1-9", panel: "hidden" },
+      { open: "1-9" },
+    ];
+    const batch = parseBatch({ installId: INSTALL, events: states.map((props) => event({ name: "tasks_state", props })) }, NOW);
+    expect(batch?.events.map((e) => JSON.parse(e.propsJson))).toEqual(states.slice(0, 3));
+    expect(batch?.rejected).toEqual({ props: 3 });
+  });
+
   it("has nothing to count when every event passes", () => {
     expect(parseBatch({ installId: INSTALL, events: [event()] }, NOW)?.rejected).toEqual({});
   });

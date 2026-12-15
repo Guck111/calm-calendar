@@ -37,12 +37,12 @@ function countryOf(request: Request): string | null {
 /** The events go in one batch with their counts against the limits: a batch that fails is not counted */
 async function store(db: D1Database, batch: Batch, counts: D1PreparedStatement[], country: string | null, today: string): Promise<void> {
   // an error or a crash is sent again with the time of its first occurrence that day and a higher count: only the
-  // count changes. The look of the day is sent again with its first time when it changed while on its way.
-  // Any other event that arrives twice is stored once
+  // count changes. The look and the tasks of the day are sent again with their first time when they changed while
+  // on their way. Any other event that arrives twice is stored once
   const insert = db.prepare(
     `INSERT INTO events (install_id, name, day, at, version, lang, os, pkg, country, props_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (install_id, name, at) DO UPDATE SET props_json = excluded.props_json
-     WHERE events.name = 'look'
+     WHERE events.name IN ('look', 'tasks_state')
        OR (json_remove(excluded.props_json, '$.count') = json_remove(events.props_json, '$.count')
          AND CAST(json_extract(excluded.props_json, '$.count') AS INTEGER) > CAST(json_extract(events.props_json, '$.count') AS INTEGER))`,
   );

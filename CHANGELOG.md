@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- **Usage statistics count the use of tasks**: that a task was created (and whether it is a subtask), completed, changed or deleted, and that the tasks panel was opened. Once a day the app also tells roughly how many tasks are open, none, 1 to 9 or 10 or more, and whether the side panel shows tasks or calendars. Never a title or the exact number. The privacy policy and the text in Settings list these too.
+
 ## 0.20.0 — 2026-12-15
 
 ### New

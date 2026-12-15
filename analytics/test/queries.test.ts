@@ -359,6 +359,71 @@ describe("the events of 0.19.1", () => {
   });
 });
 
+describe("the use of Google Tasks", () => {
+  const on = (install: string, name: string, extra: { props?: Record<string, string>; day?: string; at?: number; country?: string | null; version?: string } = {}) => ({
+    install,
+    name,
+    day: extra.day ?? TODAY,
+    version: extra.version ?? "0.21.0",
+    country: extra.country === undefined ? "JP" : extra.country,
+    ...(extra.at === undefined ? {} : { at: extra.at }),
+    ...(extra.props ? { props: extra.props } : {}),
+  });
+  const state = (open: string, panel = "tasks") => ({ props: { open, panel } });
+  const tasksOf = async (period: "7" | "30" = "30") => (await loadOverview(env.DB, TODAY, period)).tasks;
+
+  it("counts among the active installs on 0.21.0 or later those that did something with tasks and those with open tasks, by country", async () => {
+    await seed([
+      on("created", "task_created", { props: { kind: "subtask" } }),
+      on("ticked", "task_completed"),
+      on("changed", "task_changed", { country: "US" }),
+      on("panel", "tasks_panel_opened", { country: "US" }),
+      on("open", "tasks_state", state("10+", "calendars")),
+      on("both", "tasks_state", state("1-9")),
+      on("both", "task_completed"),
+      on("empty", "tasks_state", state("none")),
+      on("idle", "app_started", { country: null }),
+      on("old", "task_created", { props: { kind: "task" }, version: "0.20.1" }),
+      // "0.9.0" is after "0.21.0" as text and before it as a version
+      on("older", "app_started", { version: "0.9.0" }),
+    ]);
+    expect(await tasksOf()).toEqual({
+      since: "0.21.0",
+      total: { active: 8, acted: 5, open: 2 },
+      countries: [
+        { value: "JP", active: 5, acted: 3, open: 2 },
+        { value: "US", active: 2, acted: 2, open: 0 },
+        { value: "", active: 1, acted: 0, open: 0 },
+      ],
+    });
+  });
+
+  it("takes the open tasks from the latest state of an install in the period", async () => {
+    const noon = Date.parse(`${TODAY}T12:00:00Z`);
+    await seed([
+      on("emptied", "tasks_state", { ...state("1-9"), day: "2026-11-29", at: noon - 86_400_000 }),
+      on("emptied", "tasks_state", { ...state("none"), at: noon }),
+      on("filled", "tasks_state", { ...state("none"), day: "2026-11-29", at: noon - 86_400_000 }),
+      on("filled", "tasks_state", { ...state("10+"), at: noon }),
+    ]);
+    expect((await tasksOf()).total).toEqual({ active: 2, acted: 0, open: 1 });
+  });
+
+  it("counts an install by the country it was seen from last, within the period only", async () => {
+    await seed([
+      on("moved", "task_changed", { country: "DE", day: "2026-11-29" }),
+      on("moved", "app_started", { country: "JP" }),
+      on("earlier", "task_changed", { day: "2026-11-10" }),
+    ]);
+    expect(await tasksOf("7")).toMatchObject({ total: { active: 1, acted: 1, open: 0 }, countries: [{ value: "JP", active: 1, acted: 1, open: 0 }] });
+  });
+
+  it("leaves out an install that only said statistics were turned off, and is all zero with no install on 0.21.0", async () => {
+    await seed([on("off", "stats_off", { props: { where: "settings" } }), on("old", "task_changed", { version: "0.20.0" })]);
+    expect(await tasksOf()).toEqual({ since: "0.21.0", total: { active: 0, acted: 0, open: 0 }, countries: [] });
+  });
+});
+
 describe("versions", () => {
   it("measure how stable each version was in the period, the newest first", async () => {
     await seed([

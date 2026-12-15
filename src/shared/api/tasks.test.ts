@@ -172,6 +172,16 @@ describe("changing", () => {
     expect(googleRequest.mock.lastCall?.[4]).toEqual({ status: "needsAction", completed: null });
   });
 
+  it("a clearing Google took whole ends without an error", async () => {
+    googleRequest.mockResolvedValue(null);
+    await expect(clearCompleted([task({ id: "t2", completed: true })])).resolves.toBeUndefined();
+  });
+
+  it("a clearing Google refused for every task says it deleted none", async () => {
+    googleRequest.mockRejectedValue({ kind: "network", message: "offline" });
+    await expect(clearCompleted([task({ id: "t2", completed: true })])).rejects.toMatchObject({ kind: "network", deleted: 0 });
+  });
+
   it("ids are encoded in the path", async () => {
     googleRequest.mockResolvedValue(null);
     await deleteTask(task({ id: "a/b?c" }));
@@ -184,7 +194,7 @@ describe("changing", () => {
       return null;
     });
     const done = [task({ id: "t2", completed: true }), task({ id: "t3", completed: true })];
-    await expect(clearCompleted(done)).rejects.toMatchObject({ kind: "google" });
+    await expect(clearCompleted(done)).rejects.toMatchObject({ kind: "google", message: "500: Backend Error", deleted: 1 });
     expect(googleRequest.mock.calls.map((c) => `${c[1]} ${c[2]}`)).toEqual([
       "DELETE /tasks/v1/lists/MTIz/tasks/t2",
       "DELETE /tasks/v1/lists/MTIz/tasks/t3",

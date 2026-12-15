@@ -416,6 +416,50 @@ describe("overview", () => {
     }
   });
 
+  describe("the use of Google Tasks", () => {
+    const used = {
+      since: "0.21.0",
+      total: { active: 10, acted: 4, open: 3 },
+      countries: [
+        { value: "JP", active: 6, acted: 3, open: 3 },
+        { value: "", active: 4, acted: 1, open: 0 },
+      ],
+    };
+    const shown = async (lang: Lang) => {
+      const overview = await loadOverview(env.DB, TODAY, "30");
+      overview.tasks = used;
+      return text(renderOverview(overview, at("overview", lang)));
+    };
+
+    it("shows how many active installs did something with tasks and have open tasks, in all and by country", async () => {
+      const html = await shown("en");
+      expect(html).toContain("Google Tasks Data since 0.21.0, installs on 0.21.0 or later: 10.");
+      expect(html).toContain(
+        "Country Active Did something with tasks Have open tasks All countries 10 4 (40%) 3 (30%) Japan 6 3 (50%) 3 (50%) unknown 4 1 (25%) 0 (0%)",
+      );
+    });
+
+    it("shows it in Russian", async () => {
+      const html = await shown("ru");
+      expect(html).toContain("Google Задачи Данные с 0.21.0, установок на 0.21.0 и новее: 10.");
+      expect(html).toContain("Все страны 10 4 (40%) 3 (30%) Япония 6 3 (50%) 3 (50%)");
+    });
+
+    it("lists every country, however many there are", async () => {
+      const overview = await loadOverview(env.DB, TODAY, "30");
+      const countries = COUNTRIES.map((value) => ({ value, active: 1, acted: 1, open: 0 }));
+      overview.tasks = { since: "0.21.0", total: { active: countries.length, acted: countries.length, open: 0 }, countries };
+      const html = text(renderOverview(overview, at("overview")));
+      expect(html).toContain("United States 1 1 (100%) 0 (0%)");
+    });
+
+    it("says there is no data yet while no install is on 0.21.0", async () => {
+      const html = text(renderOverview(await loadOverview(env.DB, TODAY, "30"), at("overview")));
+      expect(html).toContain("Google Tasks Data since 0.21.0, installs on 0.21.0 or later: 0.");
+      expect(html).not.toContain("All countries");
+    });
+  });
+
   it("shows the Russian labels and no English one", async () => {
     const html = text(await page("30", "ru"));
     for (const row of ["Активные установки 4 +2", "Новые установки 3 +3", "Первый запуск 3 100%", "Вошли 2 67%", "Соединенные Штаты 2", "Данные с 0.19.1, установок на 0.19.1 и новее: 0"]) {

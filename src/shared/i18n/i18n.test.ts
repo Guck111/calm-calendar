@@ -43,6 +43,10 @@ describe("dictionaries", () => {
     const sent = s.usageStatsText.toLowerCase();
     for (const part of [s.style, s.palette, s.theme, s.uiSounds, welcome.widget]) expect(sent).toContain(part.toLowerCase());
   });
+  it.each(LANGS)("%s tells in Settings that the statistics send how the tasks are used", (l) => {
+    const { settings: s, tasks } = dictOf(l);
+    expect(s.usageStatsText.toLowerCase()).toContain(tasks.title.toLowerCase());
+  });
   it.each(LANGS)("%s names every account whose copy kept the old Do not disturb mark, and the error", (l) => {
     const text = dictOf(l).errors.markNotCopied(["a@x", "b@x"], "Offline", 2);
     expect(text).toContain("a@x, b@x");

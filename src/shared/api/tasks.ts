@@ -157,17 +157,22 @@ export const deleteTask = async (task: Task): Promise<void> => {
   await googleRequest<unknown>(task.account, "DELETE", taskPath(task));
 };
 
+/** a clearing Google refused for some of the tasks carries how many it deleted */
+export type ClearRefused = { deleted: number };
+
 /** Deletes the given completed tasks, as "Delete all completed tasks" in Google Tasks does. Google's own
  *  "clear" only hides them, and hidden is also what a task completed in Google's apps is. Tries every task;
  *  the first failure is thrown after that */
 export const clearCompleted = async (tasks: Task[]): Promise<void> => {
   let failure: unknown;
+  let deleted = 0;
   for (const task of tasks) {
     try {
       await deleteTask(task);
+      deleted++;
     } catch (e) {
       failure ??= e;
     }
   }
-  if (failure) throw failure;
+  if (failure) throw Object.assign(failure as object, { deleted } satisfies ClearRefused);
 };

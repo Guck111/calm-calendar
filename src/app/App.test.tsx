@@ -27,7 +27,9 @@ vi.hoisted(() => {
 
 const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload: unknown) => void>(),
+  track: vi.fn(),
 }));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
   get inTauri() {
@@ -309,6 +311,13 @@ describe("messages from other windows", () => {
       ["tasksPanelRequested", undefined],
       ["tasksPanelRequested", undefined],
     ]);
+  });
+
+  it("tells the statistics when the task panel is asked for", async () => {
+    const scope = await signedInApp();
+    show(scope);
+    send("open-tasks", {});
+    expect(mocks.track).toHaveBeenCalledWith("tasks_panel_opened", {});
   });
 
   it("a task asked for elsewhere does not open over a task with a wrong date: the panel comes on screen with that one", async () => {

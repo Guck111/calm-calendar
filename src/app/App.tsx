@@ -10,6 +10,7 @@ import { tasksPanelRequested } from "../model/sidebar";
 import { openTaskRequested, taskOpened, tasksRequested } from "../model/tasks";
 import "../model/reminders";
 import "../model/look";
+import "../model/tasks-telemetry";
 import type { EventDraft } from "../shared/api/types";
 import { $actionError, $loadError, $loading, actionErrorClosed, refreshRequested, reloadRequested } from "../model/events";
 import { retryClicked } from "../model/sync";

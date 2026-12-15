@@ -61,6 +61,8 @@ pub(super) struct State {
     #[serde(default)]
     look_day: Option<i64>,
     #[serde(default)]
+    tasks_day: Option<i64>,
+    #[serde(default)]
     calendar_loaded: bool,
     #[serde(default)]
     queue: Vec<Event>,
@@ -111,6 +113,7 @@ impl State {
             started_day: None,
             opened_day: None,
             look_day: None,
+            tasks_day: None,
             calendar_loaded: false,
             queue: Vec::new(),
             terms_seen: TERMS,
@@ -237,6 +240,7 @@ impl State {
         match name {
             "window_opened" => fresh_day(&mut self.opened_day, now_ms),
             "look" => fresh_day(&mut self.look_day, now_ms),
+            "tasks_state" => fresh_day(&mut self.tasks_day, now_ms),
             "calendar_loaded" => !std::mem::replace(&mut self.calendar_loaded, true),
             _ => true,
         }
@@ -1107,6 +1111,20 @@ mod tests {
     }
 
     #[test]
+    fn the_tasks_of_the_day_are_counted_once_a_utc_day_apart_from_the_look_and_the_day_survives_a_restart() {
+        let dir = temp_dir("tasks-day");
+        let mut state = fresh();
+        let midnight = 1_728_000_000_000;
+        assert!(state.first_of("look", midnight + 5));
+        assert!(state.first_of("tasks_state", midnight + 5));
+        assert!(!state.first_of("tasks_state", midnight + 86_399_999));
+        config::write_json(&dir, FILE, &state).unwrap();
+        let (mut again, _) = load(&dir).unwrap();
+        assert!(!again.first_of("tasks_state", midnight + 60_000));
+        assert!(again.first_of("tasks_state", midnight + DAY_MS));
+    }
+
+    #[test]
     fn the_first_load_of_the_calendar_is_counted_once_ever_also_after_a_restart() {
         let dir = temp_dir("calendar-loaded");
         let mut state = fresh();
@@ -1120,7 +1138,7 @@ mod tests {
     #[test]
     fn other_events_go_every_time() {
         let mut state = fresh();
-        for name in ["event_created", "event_changed", "event_deleted", "notification_clicked"] {
+        for name in ["event_created", "event_changed", "event_deleted", "notification_clicked", "task_created", "task_completed", "task_changed", "tasks_panel_opened"] {
             assert!(state.first_of(name, 5), "{name}");
             assert!(state.first_of(name, 6), "{name}");
         }
@@ -1134,6 +1152,7 @@ mod tests {
         assert!(state.first_of("window_opened", 20_000 * DAY_MS));
         assert!(state.first_of("calendar_loaded", 20_000 * DAY_MS));
         assert!(state.first_of("look", 20_000 * DAY_MS));
+        assert!(state.first_of("tasks_state", 20_000 * DAY_MS));
     }
 
     #[test]

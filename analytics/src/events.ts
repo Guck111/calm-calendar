@@ -40,6 +40,11 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
     widget: ["full", "compact"],
   },
   calm_hint: { action: ["shown", "open", "close"] },
+  task_created: { kind: ["task", "subtask"] },
+  task_completed: {},
+  task_changed: {},
+  tasks_panel_opened: {},
+  tasks_state: { open: ["none", "1-9", "10+"], panel: ["tasks", "calendars"] },
   error: {
     op: [
       "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",

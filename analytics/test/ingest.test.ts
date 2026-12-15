@@ -384,6 +384,12 @@ describe("POST /v1/events", () => {
     ]);
   });
 
+  it("takes the tasks of the day sent again with the same time and another state", async () => {
+    await send({ installId: INSTALL, events: [event({ name: "tasks_state", props: { open: "none", panel: "calendars" } })] });
+    await send({ installId: INSTALL, events: [event({ name: "tasks_state", props: { open: "1-9", panel: "tasks" } })] });
+    expect((await rows()).map((r) => [r.name, JSON.parse(String(r.props_json))])).toEqual([["tasks_state", { open: "1-9", panel: "tasks" }]]);
+  });
+
   it("accepts a batch of 50 events and refuses 51", async () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => event({ at: NOW - i - 1 }));
     expect((await send({ installId: INSTALL, events: many(50) })).status).toBe(200);
