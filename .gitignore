@@ -33,6 +33,12 @@ docs/audit-*.md
 docs/research-*.md
 docs/next-steps.md
 docs/todo.md
+# design handoff of the new theme: mockups, screenshots, logo sources
+docs/pro-theme/
+# design handoff of the website redesign
+docs/site-redesign/
+# pictures for Telegram posts
+docs/telegram-*/
 
 # Playwright: reports and traces of the interface tests
 test-results
