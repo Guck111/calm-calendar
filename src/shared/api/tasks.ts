@@ -10,6 +10,8 @@ export type TaskList = {
   googleId: string;
   account: string;
   title: string;
+  /** when Google last changed the list */
+  updated?: string;
 };
 
 export type Task = {
@@ -28,22 +30,26 @@ export type Task = {
   parent?: string;
   /** Google's order among the tasks of the same parent: compared as text */
   position: string;
+  /** when Google last changed the task */
+  updated?: string;
 };
 
 /** due: null takes the day away */
 export type TaskChanges = Partial<Pick<Task, "title" | "notes" | "completed">> & { due?: string | null };
 
-type RawTaskList = { id: string; title?: string };
+type RawTaskList = { id: string; title?: string; updated?: string };
 
 type RawTask = {
   id: string;
   title?: string;
   notes?: string;
   status?: "needsAction" | "completed";
+  completed?: string;
   due?: string;
   deleted?: boolean;
   parent?: string;
   position?: string;
+  updated?: string;
 };
 
 /** lists switched off in the calendar, written by the main window; a list not mentioned is on */
@@ -75,12 +81,21 @@ const toTask = (list: Pick<TaskList, "id" | "account">, raw: RawTask): Task => (
   completed: raw.status === "completed",
   ...(raw.parent ? { parent: raw.parent } : {}),
   position: raw.position ?? "",
+  ...(raw.updated ? { updated: raw.updated } : {}),
 });
 
 export const listTaskLists = async (account: string): Promise<TaskList[]> => {
   const raw = await fetchAllPages<RawTaskList>(account, "/tasks/v1/users/@me/lists", { maxResults: "100" });
-  return raw.map((l) => ({ id: calendarRef(account, l.id), googleId: l.id, account, title: l.title ?? "" }));
+  return raw.map((l) => ({
+    id: calendarRef(account, l.id),
+    googleId: l.id,
+    account,
+    title: l.title ?? "",
+    ...(l.updated ? { updated: l.updated } : {}),
+  }));
 };
+
+const completedSince = (now: Date): Date => addCalendarDays(startOfDay(now), -COMPLETED_DAYS);
 
 /** Open tasks and the ones completed in the last 30 days. Two requests: a task completed in Google's own apps
  *  is "hidden" and comes only when asked for, and the date limit must not cut open tasks */
@@ -93,13 +108,59 @@ export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[
       showHidden: "true",
       maxResults: "100",
       // the start of a day, so the saved answer is found again without a network
-      completedMin: addCalendarDays(startOfDay(now), -COMPLETED_DAYS).toISOString(),
+      completedMin: completedSince(now).toISOString(),
     }),
   ]);
   return [
     ...open.filter((t) => !t.deleted && t.status !== "completed"),
     ...done.filter((t) => !t.deleted && t.status === "completed"),
   ].map((t) => toTask(list, t));
+};
+
+/** the latest of Google's times, undefined when there is none */
+export const latestOf = (times: (string | undefined)[]): string | undefined =>
+  times.reduce<string | undefined>((latest, x) => (x && (!latest || Date.parse(x) > Date.parse(latest)) ? x : latest), undefined);
+
+/** Google's servers may not agree to the second on what has already been changed */
+const MARK_MARGIN_MS = 2 * 60_000;
+
+/** Every page, never saved for a read without a network: the next read asks from another moment anyway */
+const readAllPages = async <T>(account: string, path: string, query: Record<string, string>): Promise<T[]> => {
+  const items: T[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await googleRequest<{ items?: T[]; nextPageToken?: string }>(account, "GET", path, pageToken ? { ...query, pageToken } : query);
+    items.push(...(page.items ?? []));
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return items;
+};
+
+export type ChangedTasks = {
+  changed: Task[];
+  /** keys of tasks deleted, or completed before the last 30 days */
+  gone: string[];
+  /** Google's latest time among the changes */
+  mark?: string;
+};
+
+/** What changed in a list since mark, one of Google's own times: deleted, completed and hidden tasks included */
+export const listChangedTasks = async (list: TaskList, mark: string, now = new Date()): Promise<ChangedTasks> => {
+  const raw = await readAllPages<RawTask>(list.account, tasksPath(list), {
+    showCompleted: "true",
+    showHidden: "true",
+    showDeleted: "true",
+    maxResults: "100",
+    updatedMin: new Date(Date.parse(mark) - MARK_MARGIN_MS).toISOString(),
+  });
+  const since = completedSince(now).getTime();
+  const isGone = (t: RawTask) => t.deleted || (t.status === "completed" && t.completed !== undefined && Date.parse(t.completed) < since);
+  const latest = latestOf(raw.map((t) => t.updated));
+  return {
+    changed: raw.filter((t) => !isGone(t)).map((t) => toTask(list, t)),
+    gone: raw.filter(isGone).map((t) => taskKey(list.id, t.id)),
+    ...(latest ? { mark: latest } : {}),
+  };
 };
 
 /** Open tasks with a day up to lastDay ("YYYY-MM-DD"), for the widget and the tray agenda: one request per page.

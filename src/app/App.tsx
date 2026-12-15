@@ -7,7 +7,8 @@ import { $signedIn, $status, $statusError, appStarted, statusRetryClicked } from
 import { $editorOpen, draftOpened } from "../model/editor";
 import { quickFocusRequested } from "../model/quick";
 import { tasksPanelRequested } from "../model/sidebar";
-import { openTaskRequested, taskOpened, tasksRequested } from "../model/tasks";
+import { openTaskRequested, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
+import type { Task } from "../shared/api/tasks";
 import "../model/reminders";
 import "../model/look";
 import "../model/tasks-telemetry";
@@ -47,6 +48,8 @@ import { openTaskIsValid } from "../ui/openTaskIsValid";
 import s from "./App.module.css";
 
 const AUTO_REFRESH_MS = 5 * 60_000;
+/** Google limits the Tasks requests of the whole app a day: the tasks are read far less often than the events */
+const TASKS_SYNC_MS = 60 * 60_000;
 
 
 /** Timers, refresh on returning to the window, and hotkeys */
@@ -61,12 +64,14 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
   ]);
 
   const [openDay, openDraft, reload] = useUnit([dayOpened, draftOpened, reloadRequested]);
-  const [rereadTasks, openTask, openTasks, showOpenTask] = useUnit([
-    tasksRequested,
+  const [savedElsewhere, shareTasks, openTask, openTasks, showOpenTask] = useUnit([
+    taskSavedElsewhere,
+    tasksShareAsked,
     taskOpened,
     tasksPanelRequested,
     openTaskRequested,
   ]);
+  const [syncTasks, windowShown] = useUnit([tasksSyncDue, tasksWindowShown]);
 
   useEffect(() => start(), [start]);
 
@@ -82,8 +87,9 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
     });
     // event was created from the widget
     const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
-    // a task was ticked off in the widget or the tray agenda, or one of them asks to show a task
-    const offTasks = subscribe<{ from?: string }>("tasks-changed", (p) => p?.from !== "main" && rereadTasks());
+    // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks or to show a task
+    const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p?.task && savedElsewhere(p.task));
+    const offShare = subscribe("tasks-asked", () => shareTasks());
     const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()));
     // second time zone, week numbers, holidays changed in the settings window
     const offDisplay = followDisplay();
@@ -93,9 +99,10 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
       offDraft();
       offChanged();
       offTasks();
+      offShare();
       offOpenTasks();
     };
-  }, [openDay, openDraft, reload, rereadTasks, openTask, openTasks]);
+  }, [openDay, openDraft, reload, savedElsewhere, shareTasks, openTask, openTasks]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag
@@ -118,19 +125,25 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
       last = Date.now();
       refresh();
     };
-    const onVisible = () => document.visibilityState === "visible" && maybeRefresh();
+    const onShown = () => {
+      maybeRefresh();
+      windowShown();
+    };
+    const onVisible = () => document.visibilityState === "visible" && onShown();
     const interval = window.setInterval(() => {
       last = Date.now();
       refresh();
     }, AUTO_REFRESH_MS);
-    window.addEventListener("focus", maybeRefresh);
+    const tasksInterval = window.setInterval(() => syncTasks(), TASKS_SYNC_MS);
+    window.addEventListener("focus", onShown);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener("focus", maybeRefresh);
+      window.clearInterval(tasksInterval);
+      window.removeEventListener("focus", onShown);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [signedIn, refresh]);
+  }, [signedIn, refresh, syncTasks, windowShown]);
 
   useEffect(() => {
     if (!signedIn || editorOpen) return;

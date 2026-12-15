@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../api/tasks";
-import { isOverdue, lastOpenSubtask, nesting, orderTasks, tasksForDay } from "./tasks";
+import { isOverdue, lastOpenSubtask, mergeTasks, nesting, orderTasks, tasksForDay } from "./tasks";
 
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   key: `l\u0000${id}`,
@@ -110,5 +110,22 @@ describe("where a task can move", () => {
     const later = task("later", { position: "2", parent: "second" });
     expect(lastOpenSubtask([second, child, later], second, [later.key])).toBe(child);
     expect(lastOpenSubtask([second, later], second, [later.key])).toBeUndefined();
+  });
+});
+
+describe("changes read from Google", () => {
+  const bank = task("bank");
+  const rent = task("rent");
+  const tap = task("tap");
+
+  it("replace the tasks they changed in their place, add new ones after the rest and take the gone ones away", () => {
+    const paid = { ...rent, completed: true, title: "Pay rent" };
+    const fresh = task("fresh");
+    expect(mergeTasks([bank, rent, tap], [paid, fresh], [tap.key])).toEqual([bank, paid, fresh]);
+  });
+
+  it("a task gone that was never shown changes nothing, a changed one read twice is there once", () => {
+    const renamed = { ...bank, title: "Call the bank" };
+    expect(mergeTasks([bank, rent], [renamed, renamed], [task("unknown").key])).toEqual([renamed, rent]);
   });
 });

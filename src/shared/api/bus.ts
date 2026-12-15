@@ -5,7 +5,7 @@ import { inTauri, invoke } from "./invoke";
 
 export { inTauri };
 
-export type BusEvent = "events-changed" | "auth-changed" | "open-date" | "theme-changed" | "appearance-changed" | "glass-changed" | "open-draft" | "lang-changed" | "format-changed" | "alerts-changed" | "agenda-shown" | "quick-shown" | "display-changed" | "stats-notice-answered" | "tasks-changed" | "open-tasks" | "update-found" | "settings-section" | "ui-sound-changed" | "widget-view-changed";
+export type BusEvent = "events-changed" | "auth-changed" | "open-date" | "theme-changed" | "appearance-changed" | "glass-changed" | "open-draft" | "lang-changed" | "format-changed" | "alerts-changed" | "agenda-shown" | "quick-shown" | "display-changed" | "stats-notice-answered" | "tasks-changed" | "tasks-asked" | "tasks-shared" | "open-tasks" | "update-found" | "settings-section" | "ui-sound-changed" | "widget-view-changed";
 
 export const broadcast = (name: BusEvent, payload?: unknown): void => {
   if (inTauri) void emit(name, payload);

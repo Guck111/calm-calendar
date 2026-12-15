@@ -8,7 +8,7 @@ vi.mock("./bridge", () => ({
 
 const { clearCache } = await import("./cache");
 const { calendarRef } = await import("./calendar");
-const { clearCompleted, createTask, deleteTask, dueFromApi, dueToApi, listDueTasks, listTaskLists, listTasks, moveTask, patchTask } = await import(
+const { clearCompleted, createTask, deleteTask, dueFromApi, dueToApi, listChangedTasks, listDueTasks, listTaskLists, listTasks, moveTask, patchTask } = await import(
   "./tasks"
 );
 type Task = import("./tasks").Task;
@@ -104,6 +104,13 @@ describe("reading", () => {
     expect((await listTasks(list, NOW)).map((t) => t.title)).toEqual(["Call the bank"]);
   });
 
+  it("a list and a task keep the time Google last changed them", async () => {
+    googleRequest.mockResolvedValue({ items: [{ id: "MTIz", title: "My Tasks", updated: "2026-11-01T10:00:00.000Z" }] });
+    expect(await listTaskLists(ME)).toEqual([{ ...list, updated: "2026-11-01T10:00:00.000Z" }]);
+    googleRequest.mockResolvedValue({ items: [{ id: "t1", title: "Call the bank", status: "needsAction", position: "1", updated: "2026-11-02T10:00:00.000Z" }] });
+    expect(await listTasks(list, NOW)).toEqual([task({ position: "1", updated: "2026-11-02T10:00:00.000Z" })]);
+  });
+
   it("for the widget only open tasks with a day up to the last one asked, in one request per page", async () => {
     googleRequest.mockResolvedValue({
       items: [
@@ -117,6 +124,61 @@ describe("reading", () => {
     expect(googleRequest.mock.calls.map((c) => c[3])).toEqual([
       { showCompleted: "false", maxResults: "100", dueMax: "2026-11-13T00:00:00.000Z" },
     ]);
+  });
+});
+
+describe("changes since the last read", () => {
+  const MARK = "2026-11-11T09:00:00.000Z";
+  const changes = {
+    showCompleted: "true",
+    showHidden: "true",
+    showDeleted: "true",
+    maxResults: "100",
+    // Google's clocks may lag one another: a couple of minutes before the mark
+    updatedMin: "2026-11-11T08:58:00.000Z",
+  };
+
+  it("are asked of Google once per page, everything changed after a moment shortly before the mark", async () => {
+    googleRequest.mockImplementation(async (_account, _method, _path, query: Record<string, string>) =>
+      query.pageToken
+        ? { items: [{ id: "t2", title: "Renew passport", status: "needsAction", position: "2", updated: "2026-11-11T09:20:00.000Z" }] }
+        : { items: [{ id: "t1", title: "Call the bank", status: "needsAction", position: "1", updated: "2026-11-11T09:10:00.000Z" }], nextPageToken: "p2" },
+    );
+
+    const read = await listChangedTasks(list, MARK, NOW);
+
+    expect(read.changed.map((x) => x.id)).toEqual(["t1", "t2"]);
+    expect(read.gone).toEqual([]);
+    expect(read.mark).toBe("2026-11-11T09:20:00.000Z");
+    expect(googleRequest.mock.calls).toEqual([
+      [ME, "GET", "/tasks/v1/lists/MTIz/tasks", changes],
+      [ME, "GET", "/tasks/v1/lists/MTIz/tasks", { ...changes, pageToken: "p2" }],
+    ]);
+  });
+
+  it("deleted tasks and ones completed before the last 30 days are gone, a task completed lately is kept", async () => {
+    googleRequest.mockResolvedValue({
+      items: [
+        { id: "gone", title: "Deleted", status: "needsAction", deleted: true, position: "0", updated: "2026-11-11T09:30:00.000Z" },
+        { id: "old", title: "Old", status: "completed", completed: "2026-10-01T08:00:00.000Z", hidden: true, position: "1", updated: "2026-11-11T09:05:00.000Z" },
+        { id: "rent", title: "Pay rent", status: "completed", completed: "2026-11-11T09:01:00.000Z", position: "2", updated: "2026-11-11T09:01:00.000Z" },
+      ],
+    });
+
+    const read = await listChangedTasks(list, MARK, NOW);
+
+    expect(read.changed).toEqual([
+      task({ key: `${list.id}\u0000rent`, id: "rent", title: "Pay rent", completed: true, position: "2", updated: "2026-11-11T09:01:00.000Z" }),
+    ]);
+    expect(read.gone).toEqual([`${list.id}\u0000gone`, `${list.id}\u0000old`]);
+    expect(read.mark).toBe("2026-11-11T09:30:00.000Z");
+  });
+
+  it("nothing changed: no mark of its own, nothing saved for a read without a network", async () => {
+    googleRequest.mockResolvedValue({});
+    expect(await listChangedTasks(list, MARK, NOW)).toEqual({ changed: [], gone: [] });
+    googleRequest.mockRejectedValue({ kind: "network", message: "offline" });
+    await expect(listChangedTasks(list, MARK, NOW)).rejects.toMatchObject({ kind: "network" });
   });
 });
 

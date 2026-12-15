@@ -7,6 +7,7 @@ import { fetchCalendarsFx } from "../model/calendars";
 import { $weekNumbers } from "../model/display";
 import { $draft } from "../model/editor";
 import { fetchEventsFx, refreshRequested } from "../model/events";
+import { tasksRefreshClicked } from "../model/tasks";
 import { narrowChanged, sidebarToggled } from "../model/sidebar";
 import { $uiSound } from "../model/ui-sound";
 import { $cursor, $view, dateSelected, viewChanged } from "../model/view";
@@ -142,13 +143,16 @@ describe("toolbar", () => {
     expect(scope.getState($view)).toBe("month");
   });
 
-  it("Refresh reloads and spins while loading", async () => {
+  it("Refresh reloads the events and the tasks, and spins while loading", async () => {
     const scope = await show();
     const refreshed = vi.fn();
+    const tasks = vi.fn();
     createWatch({ unit: refreshRequested, scope, fn: refreshed });
+    createWatch({ unit: tasksRefreshClicked, scope, fn: tasks });
     expect(button("Refresh").className).not.toContain("spinning");
     fireEvent.click(button("Refresh"));
     expect(refreshed).toHaveBeenCalledTimes(1);
+    expect(tasks).toHaveBeenCalledTimes(1);
   });
 
   it("the refresh button spins while events load", async () => {

@@ -60,3 +60,12 @@ export const nesting = (tasks: Task[], task: Task, moving: string[] = []): Nesti
   const hasSubtasks = inList.some((x) => x.parent === task.id);
   return { ...(above && !hasSubtasks && !moving.includes(above.key) ? { into: above } : {}), canHaveSubtasks: true };
 };
+
+/** The tasks with Google's changes: a changed task stays in its place, a new one goes after the rest */
+export const mergeTasks = (tasks: Task[], changed: Task[], gone: string[]): Task[] => {
+  const latest = new Map(changed.map((x) => [x.key, x]));
+  const dropped = new Set(gone);
+  const kept = tasks.filter((x) => !dropped.has(x.key)).map((x) => latest.get(x.key) ?? x);
+  const known = new Set(tasks.map((x) => x.key));
+  return [...kept, ...[...latest.values()].filter((x) => !known.has(x.key) && !dropped.has(x.key))];
+};
