@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### Changed
 
-- **More private diagnostic logs**. New log entries in release builds omit email addresses and message text. They still identify the operation, error type, window or location in the code to help diagnose problems. Older log files may still contain shortened email addresses.
+- **More private diagnostic logs**: new log entries in release builds omit email addresses and message text. They still identify the operation, error type, window or location in the code to help diagnose problems. Older log files may still contain shortened email addresses.
 
 ## 0.20.1 — 2026-12-15
 
