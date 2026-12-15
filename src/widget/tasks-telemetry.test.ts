@@ -8,7 +8,7 @@ vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), tra
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
 const { completeTaskFx } = await import("./model");
-await import("./tasks-telemetry");
+await import("./DueTasks");
 
 const bank: Task = { key: "mine\u0000bank", id: "bank", listId: "mine", account: "me@gmail.com", title: "bank", completed: false, position: "1" };
 
