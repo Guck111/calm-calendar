@@ -1,4 +1,4 @@
-import { allSettled, fork } from "effector";
+import { allSettled, fork, scopeBind } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task, TaskList } from "../shared/api/tasks";
 
@@ -140,6 +140,29 @@ describe("usage statistics: the tasks of the day", () => {
     const scope = fork({ handlers: [[fetchTasksFx, async ({ id }: { id: number }) => ({ lists: [list], tasks: [], failed: ["work@company.com"], id })]] });
     await allSettled(fetchTasksFx, { scope, params: { accounts: ["me@gmail.com", "work@company.com"], id: 1 } });
     expect(track).not.toHaveBeenCalled();
+  });
+
+  it("tells nothing from an older read that finished after a newer one", async () => {
+    let finishOlder!: () => void;
+    const older = new Promise<void>((done) => (finishOlder = done));
+    const scope = fork({
+      handlers: [
+        [
+          fetchTasksFx,
+          async ({ id }: { id: number }) => {
+            if (id === 1) await older;
+            return { lists: [list], tasks: id === 1 ? [] : open(10), failed: [], id };
+          },
+        ],
+      ],
+    });
+    const read = scopeBind(fetchTasksFx, { scope });
+    const first = read({ accounts: ["me@gmail.com"], id: 1 });
+    await read({ accounts: ["me@gmail.com"], id: 2 });
+    finishOlder();
+    await first;
+    await allSettled(scope);
+    expect(track.mock.calls).toEqual([["tasks_state", { open: "10+", panel: "calendars" }]]);
   });
 
   it("tells nothing when the read failed", async () => {

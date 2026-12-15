@@ -2,7 +2,7 @@ import { createEffect, sample } from "effector";
 import type { ClearRefused, Task } from "../shared/api/tasks";
 import { track } from "../shared/telemetry";
 import { $sidebarMode, type SidebarMode } from "./sidebar";
-import { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx } from "./tasks";
+import { clearCompletedFx, createTaskFx, deleteTaskFx, moveTaskFx, patchTaskFx, tasksLoaded } from "./tasks";
 
 createTaskFx.done.watch(({ params }) => track("task_created", { kind: params.parent ? "subtask" : "task" }));
 
@@ -26,7 +26,7 @@ const tellTasksFx = createEffect(({ tasks, panel }: { tasks: Task[]; panel: Side
 );
 
 sample({
-  clock: fetchTasksFx.doneData,
+  clock: tasksLoaded,
   source: $sidebarMode,
   filter: (_, { failed }) => failed.length === 0,
   fn: (panel, { tasks }) => ({ tasks, panel }),

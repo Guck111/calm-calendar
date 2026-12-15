@@ -94,7 +94,7 @@ const $requestId = createStore(0)
   .on(fetchTasksFx, (_, r) => r.id)
   .on(signOutFx, (id) => id + 1);
 
-const tasksLoaded = sample({
+export const tasksLoaded = sample({
   clock: fetchTasksFx.doneData,
   source: $requestId,
   filter: (id, r) => r.id === id,
