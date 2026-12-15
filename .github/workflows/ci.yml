@@ -19,8 +19,8 @@ env:
 jobs:
   # A pull request that changes only texts (docs/, site/, Markdown) runs no interface tests and no Rust steps.
   # mutation.yml decides the same way, with the same lines.
-  # Matrix jobs are never skipped this way: a matrix job skipped by its condition reports its name unexpanded,
-  # and its required check would wait forever
+  # A matrix job that is itself a required check (unit tests in ...) is never skipped this way: skipped by its condition,
+  # it reports its name unexpanded, and its required check would wait forever
   changes:
     runs-on: ubuntu-latest
     outputs:
