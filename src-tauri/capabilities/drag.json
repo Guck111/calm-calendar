@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "drag",
+  "description": "Move frameless windows by their headers",
+  "windows": [
+    "widget",
+    "alert",
+    "settings"
+  ],
+  "permissions": [
+    "core:window:allow-start-dragging"
+  ]
+}

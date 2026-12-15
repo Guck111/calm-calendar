@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "resize",
+  "description": "Fit the window to its content",
+  "windows": [
+    "widget",
+    "alert"
+  ],
+  "permissions": [
+    "core:window:allow-set-size"
+  ]
+}
