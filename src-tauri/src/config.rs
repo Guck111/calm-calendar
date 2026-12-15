@@ -109,13 +109,11 @@ fn build_client(app: &AppHandle) -> Option<ClientConfig> {
     client_for_profile(&app.config().identifier, option_env!("CALM_GOOGLE_CLIENT_ID"), option_env!("CALM_GOOGLE_CLIENT_SECRET"))
 }
 
-// Development and app tests use the client in their own settings directory.
-// The separate .check profile is used for acceptance testing of a release build.
 fn client_for_profile(identifier: &str, id: Option<&str>, secret: Option<&str>) -> Option<ClientConfig> {
-    match identifier {
-        "com.arseni.calmcalendar" | "com.arseni.calmcalendar.check" => client_from_build(id, secret),
-        _ => None,
+    if identifier.ends_with(".dev") || identifier.ends_with(".e2e") {
+        return None;
     }
+    client_from_build(id, secret)
 }
 
 fn client_from_build(id: Option<&str>, secret: Option<&str>) -> Option<ClientConfig> {
@@ -700,10 +698,11 @@ mod tests {
 
     #[test]
     fn development_and_e2e_use_their_own_client_even_with_a_build_client() {
-        for identifier in ["com.arseni.calmcalendar.dev", "com.arseni.calmcalendar.e2e"] {
-            assert!(client_for_profile(identifier, Some("client"), Some("secret")).is_none());
+        for config in [include_str!("../tauri.dev.conf.json"), include_str!("../tauri.e2e.conf.json")] {
+            let config: serde_json::Value = serde_json::from_str(config).unwrap();
+            assert!(client_for_profile(config["identifier"].as_str().unwrap(), Some("client"), Some("secret")).is_none());
         }
-        for identifier in ["com.arseni.calmcalendar", "com.arseni.calmcalendar.check"] {
+        for identifier in ["com.arseni.calmcalendar", "com.arseni.calmcalendar.check", "com.arseni.calmcalendar.rc", "org.example.calendar"] {
             assert!(client_for_profile(identifier, Some("client"), Some("secret")).is_some());
         }
     }

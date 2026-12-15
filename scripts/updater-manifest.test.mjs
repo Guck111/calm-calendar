@@ -72,6 +72,12 @@ describe("who in the release workflow holds the updater key and the right to pub
     expect(jobs.publish).toContain("needs: attest");
   });
 
+  it("includes the npm build tools in the inventory and checks a development-only package", () => {
+    const [inventory] = steps(jobs.inventory).filter((step) => step.includes("anchore/sbom-action@"));
+    expect(inventory).toContain('SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "true"');
+    expect(jobs.inventory).toContain('index("@tauri-apps/cli") != null');
+  });
+
   it("keeps the production approvals and provenance separate from the build and updater key", () => {
     expect(jobs.build).toContain("environment: release-build");
     expect(jobs.sign).toContain("environment: release-signing");

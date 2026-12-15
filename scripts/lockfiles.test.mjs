@@ -7,7 +7,7 @@ it.each(["package-lock.json", "analytics/package-lock.json"])("%s pins registry 
   const { packages } = JSON.parse(read(file));
   expect(Object.keys(packages).length).toBeGreaterThan(1);
   for (const [path, entry] of Object.entries(packages)) {
-    if (!path) continue; // the local package
+    if (!path) continue;
     expect(entry.resolved, path).toMatch(/^https:\/\/registry\.npmjs\.org\//);
     expect(entry.integrity, path).toMatch(/^sha512-[A-Za-z0-9+/]{86}==$/);
   }

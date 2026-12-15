@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import placement from "../../src-tauri/capabilities/default.json?raw";
+import widget from "../../src-tauri/capabilities/widget.json?raw";
 import resize from "../../src-tauri/capabilities/resize.json?raw";
 import { resizedPlace, type Held } from "./placement";
 
 it("the app lets the widget move its window as well as resize it", () => {
-  const permissions = [placement, resize]
+  const permissions = [widget, resize]
     .map((text) => JSON.parse(text) as { windows: string[]; permissions: string[] })
     .filter((grant) => grant.windows.includes("widget"))
     .flatMap((grant) => grant.permissions);
