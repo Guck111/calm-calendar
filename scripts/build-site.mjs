@@ -150,6 +150,14 @@ const styleSections = (lang, s) =>
 const styleLinks = (s) =>
   STYLES.map(({ id }) => `          <li><a class="btn btn-secondary" href="#${id}">${styleName(id, s)}</a></li>`).join("\n");
 
+const WEBSITE = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Calm Calendar",
+  alternateName: new URL(BASE_URL).host,
+  url: pageUrl("en"),
+};
+
 const strip = (html) => html.replace(/<[^>]+>/g, "");
 const jsonLd = (lang, s) => {
   const faq = [1, 2, 3, 4, 5].map((n) => [s[`faq_q_${n}`], s[`faq_a_${n}`]]);
@@ -183,6 +191,7 @@ const jsonLd = (lang, s) => {
       mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: strip(q), acceptedAnswer: { "@type": "Answer", text: strip(a) } })),
     },
   ];
+  if (lang === "en") data.push(WEBSITE);
   // "<" escaped so text can never close the script element
   return JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
 };

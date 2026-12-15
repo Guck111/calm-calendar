@@ -15,10 +15,8 @@ const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "hi",
 
 const pageOf = (lang, name) => readFileSync(join(SITE, lang === "en" ? "" : lang, name), "utf8");
 const home = (lang) => pageOf(lang, "index.html");
-const app = (html) =>
-  JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]).find(
-    (item) => item["@type"] === "SoftwareApplication",
-  );
+const structuredData = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+const app = (html) => structuredData(html).find((item) => item["@type"] === "SoftwareApplication");
 
 const TRANSLATED = ["index.html", "styles.html", "privacy.html", "terms.html"];
 const PAGES = [...LANGS.flatMap((lang) => TRANSLATED.map((name) => (lang === "en" ? name : `${lang}/${name}`))), "whats-new.html"];
@@ -49,6 +47,64 @@ describe("website home page", () => {
 
   it("the installers on GitHub stay as the download link", () => {
     expect(app(home("en")).downloadUrl).toBe("https://github.com/Guck111/calm-calendar/releases/latest");
+  });
+});
+
+describe("website: how search engines name it", () => {
+  const FOR_GOOGLE_CALENDAR = {
+    en: "for Google Calendar",
+    es: "para Google Calendar",
+    pt: "para o Google Agenda",
+    fr: "pour Google Agenda",
+    de: "für Google Kalender",
+    ru: "для Google Календаря",
+    uk: "для Google Календаря",
+    be: "для Google Календара",
+    zh: "适用于 Google 日历的",
+    ja: "Google カレンダー用の",
+    hi: "Google Calendar के लिए",
+    bn: "Google Calendar-এর জন্য",
+    ar: "لتقويم Google",
+  };
+  const LONGEST_TITLE = 70;
+  const LONGEST_DESCRIPTION = 160;
+  const websites = (html) => structuredData(html).filter((item) => item["@type"] === "WebSite");
+
+  it.each(LANGS)("%s: the titles start with our name and call the app one for Google Calendar, not Google Calendar itself", (lang) => {
+    const { title, og_title } = stringsOf(lang);
+    for (const text of [title, og_title]) {
+      expect(text).toMatch(/^Calm Calendar ?[:：]/);
+      expect(text).toContain(FOR_GOOGLE_CALENDAR[lang]);
+      expect(text).toContain("Windows");
+    }
+  });
+
+  it.each(LANGS)("%s: the title and the description are short enough for a search result", (lang) => {
+    const { title, og_title, meta_description } = stringsOf(lang);
+    expect([...title].length).toBeLessThanOrEqual(LONGEST_TITLE);
+    expect([...og_title].length).toBeLessThanOrEqual(LONGEST_TITLE);
+    expect([...meta_description].length).toBeLessThanOrEqual(LONGEST_DESCRIPTION);
+  });
+
+  it.each(LANGS)("%s: the text under a shared link calls it an app for Google Calendar and does not count the languages", (lang) => {
+    const { og_description } = stringsOf(lang);
+    expect(og_description).toContain(FOR_GOOGLE_CALENDAR[lang]);
+    expect(og_description).not.toMatch(/13|১৩/);
+  });
+
+  it.each(LANGS)("%s: neither the titles nor the descriptions have an em dash", (lang) => {
+    const { title, og_title, og_description, meta_description } = stringsOf(lang);
+    expect(title + og_title + og_description + meta_description).not.toContain("—");
+  });
+
+  it("the root home page gives the name of the site", () => {
+    expect(websites(home("en"))).toEqual([
+      { "@context": "https://schema.org", "@type": "WebSite", name: "Calm Calendar", alternateName: "calmcalendar.co.uk", url: "https://calmcalendar.co.uk/" },
+    ]);
+  });
+
+  it.each(LANGS.filter((lang) => lang !== "en"))("%s: a home page in a folder does not: a domain has one name", (lang) => {
+    expect(websites(home(lang))).toEqual([]);
   });
 });
 
