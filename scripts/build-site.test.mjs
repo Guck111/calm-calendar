@@ -1,9 +1,12 @@
 // Checks the built website pages (site/**/index.html): run `node scripts/build-site.mjs` after changing the site; CI fails when it was not run.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { releasesOf } from "./lib/changelog.mjs";
+import { dictOf } from "../src/shared/i18n";
+import { packageLetters } from "./lib/font-letters.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site");
@@ -16,6 +19,16 @@ const app = (html) =>
   JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]).find(
     (item) => item["@type"] === "SoftwareApplication",
   );
+
+const TRANSLATED = ["index.html", "styles.html", "privacy.html", "terms.html"];
+const PAGES = [...LANGS.flatMap((lang) => TRANSLATED.map((name) => (lang === "en" ? name : `${lang}/${name}`))), "whats-new.html"];
+const LANGUAGE_NAMES = ["Русский", "Українська", "Беларуская"];
+const stringsOf = (lang) => JSON.parse(readFileSync(join(SITE, "i18n", `${lang}.json`), "utf8"));
+const textOf = (html) => {
+  const page = new JSDOM(html).window.document;
+  for (const code of page.querySelectorAll("script, style")) code.remove();
+  return page.documentElement.textContent;
+};
 
 describe("website home page", () => {
   it.each(LANGS)("%s: the structured data names the Store page as the place to install", (lang) => {
@@ -42,8 +55,8 @@ describe("website home page", () => {
 describe("website: Telegram channel", () => {
   const LINK = `<li><a href="https://t.me/calmcalendar">Telegram</a></li>`;
 
-  it.each(LANGS)("%s: the footer of the home page, the policy and the terms links to its open address, where the posts read without Telegram", (lang) => {
-    for (const name of ["index.html", "privacy.html", "terms.html"]) expect(pageOf(lang, name)).toContain(LINK);
+  it.each(LANGS)("%s: the footer of the home page, the styles, the policy and the terms links to its open address, where the posts read without Telegram", (lang) => {
+    for (const name of TRANSLATED) expect(pageOf(lang, name)).toContain(LINK);
   });
 
   it("the footer of What's new links to it too", () => {
@@ -85,12 +98,8 @@ describe("website: What's new", () => {
 
 describe("website: visit counter", () => {
   const BEACON = `<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>`;
-  const pages = [
-    ...LANGS.flatMap((lang) => ["index.html", "privacy.html", "terms.html"].map((file) => join(lang === "en" ? "" : lang, file))),
-    "whats-new.html",
-  ];
 
-  it.each(pages)("%s loads the Cloudflare Web Analytics beacon once, as the last thing in the body", (page) => {
+  it.each(PAGES)("%s loads the Cloudflare Web Analytics beacon once, as the last thing in the body", (page) => {
     const html = readFileSync(join(SITE, page), "utf8");
     expect(html.match(/<script[^>]*cloudflareinsights[^>]*><\/script>/g)).toEqual([BEACON]);
     expect(html.slice(html.indexOf(BEACON) + BEACON.length).replace(/\s+/g, "")).toBe("</body></html>");
@@ -104,9 +113,9 @@ describe("website: visit counter", () => {
   });
 
   it("no page loads any other script from another site", () => {
-    for (const page of pages) {
+    for (const page of PAGES) {
       const html = readFileSync(join(SITE, page), "utf8");
-      const sources = [...html.matchAll(/<script[^>]*\ssrc=["']([^"']+)["']/g)].map((m) => m[1]);
+      const sources = [...html.matchAll(/<script[^>]*\ssrc=["']([^"']+)["']/g)].map((m) => m[1]).filter((src) => /^(https?:)?\/\//.test(src));
       expect(sources, page).toEqual(["https://static.cloudflareinsights.com/beacon.min.js"]);
     }
   });
@@ -116,5 +125,131 @@ describe("website: privacy policy", () => {
   it.each(LANGS)("%s: the privacy policy links GitHub's privacy statement, as GitHub serves the installers and their updates", (lang) => {
     const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
     expect(policy).toContain('<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">');
+  });
+});
+
+describe("website: the approved texts", () => {
+  it.each(LANGS)("%s: every text of the dictionary is on a page", (lang) => {
+    const html = TRANSLATED.map((name) => pageOf(lang, name)).join("") + home("en");
+    const missing = Object.entries(stringsOf(lang))
+      .filter(([key]) => !(lang === "en" && key.startsWith("lang_suggest")))
+      .filter(([, text]) => !html.includes(text.replace("{style}", stringsOf(lang).style_paper_name)))
+      .map(([key]) => key);
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("website: Styles page", () => {
+  it.each(LANGS)("%s: has its own address, all its languages and a link from the home page", (lang) => {
+    const page = pageOf(lang, "styles.html");
+    const address = `https://calmcalendar.co.uk/${lang === "en" ? "" : `${lang}/`}styles.html`;
+    expect(page).toContain(`<link rel="canonical" href="${address}">`);
+    expect(page.match(/<link rel="alternate" hreflang="[^"]+" href="[^"]+\/styles\.html">/g)).toHaveLength(LANGS.length + 1);
+    expect(home(lang)).toContain('href="styles.html"');
+    expect(readFileSync(join(SITE, "sitemap.xml"), "utf8")).toContain(`<loc>${address}</loc>`);
+  });
+
+  it("the previews of the home page lead to the sections of the styles", () => {
+    const targets = [...home("en").matchAll(/href="styles\.html#([\w-]+)"/g)].map((m) => m[1]);
+    expect(targets).toEqual(["classic", "paper", "obsidian", "showcase", "monochrome"]);
+    for (const id of targets) expect(pageOf("en", "styles.html")).toContain(`id="${id}"`);
+  });
+
+  const STYLE_IDS = { classic: "classic", paper: "paper", obsidian: "obsidian", showcase: "showcase", monochrome: "mono" };
+  const heading = (lang, id) => pageOf(lang, "styles.html").match(new RegExp(`<h2 id="${id}-title"[^>]*>([^<]*)</h2>`))[1];
+
+  it.each(LANGS)("%s: calls every style as the app does, on every place that names one", (lang) => {
+    const { styles } = dictOf(lang).settings;
+    const previews = home(lang);
+    const page = pageOf(lang, "styles.html");
+    const strings = stringsOf(lang);
+    expect(heading(lang, "calm")).toBe(styles.calm);
+    for (const [id, key] of Object.entries(STYLE_IDS)) {
+      const name = styles[key];
+      expect(heading(lang, id), id).toBe(name);
+      expect(page, id).toContain(`href="#${id}">${name}</a>`);
+      expect(page, id).toContain(`alt="${strings.style_shot_alt.replace("{style}", name)}"`);
+      expect(previews, id).toMatch(new RegExp(`href="styles\\.html#${id}">[\\s\\S]*?<span>${name}</span></a>`));
+      for (const text of ["feature_p_7", "styles_lead", "styles_page_title"]) expect(strings[text], text).toContain(name);
+    }
+  });
+
+  it.each(LANGS)("%s: the heading font of each style has every Latin and Cyrillic letter of its name", (lang) => {
+    for (const [id, font] of [["paper", "cormorant-garamond"], ["obsidian", "manrope"], ["showcase", "unbounded"], ["monochrome", "geist-mono"]]) {
+      const letters = packageLetters(font);
+      expect([...heading(lang, id)].filter((letter) => /[\p{Script=Latin}\p{Script=Cyrillic}]/u.test(letter) && !letters.has(letter)), id).toEqual([]);
+    }
+  });
+
+  it.each([["en", "Jost"], ["ru", "Jost"], ["uk", "Manrope"], ["be", "Manrope"]])("%s: names the font Calm has in this language, %s", (lang, font) => {
+    const label = pageOf(lang, "styles.html").match(/id="calm"[\s\S]*?<p class="eyebrow">([^<]*)</)[1];
+    expect(label).toBe(`${stringsOf(lang).style_new} · ${font}`);
+  });
+});
+
+describe("website: files of its own", () => {
+  const workflow = readFileSync(join(ROOT, ".github", "workflows", "pages.yml"), "utf8").replace(/\r\n/g, "\n");
+  const copied = workflow.match(/cp (?:-r )?(site\/.*) _site\/$/gm).flatMap((line) => line.match(/site\/[\w.*/-]+/g));
+  const covered = (file) =>
+    copied.some((path) => (path.includes("*") ? new RegExp(`^${path.replace(/[\\^$.+?()[\]{}|]/g, "\\$&").replaceAll("*", "[^/]*")}$`).test(file) : file === path || file.startsWith(`${path}/`)));
+  const fromPage = (page) =>
+    [...readFileSync(join(SITE, page), "utf8").matchAll(/<(?:img|script|link)\b[^>]*?\s(?:src|href)="([^"]+)"/g)]
+      .map((m) => m[1])
+      .filter((src) => !/^https?:/.test(src))
+      .map((src) => join("site", dirname(page), src).replace(/\\/g, "/"));
+  const shared = [...home("en").matchAll(/https:\/\/calmcalendar\.co\.uk\/([\w/.-]+\.(?:webp|jpg|png))/g)].map((m) => `site/${m[1]}`);
+
+  it("every picture, font, script and style sheet is there and goes online", () => {
+    const fonts = ["styles.css", "styles-page.css"].flatMap((css) => [...readFileSync(join(SITE, css), "utf8").matchAll(/url\(([^)]+)\)/g)].map((m) => `site/${m[1]}`));
+    const files = new Set([...PAGES.flatMap(fromPage), ...fonts, ...shared, "site/fonts/LICENSE.txt"]);
+    expect(files.size).toBeGreaterThan(50);
+    expect([...files].filter((file) => !existsSync(join(ROOT, file)))).toEqual([]);
+    expect([...files].filter((file) => !covered(file))).toEqual([]);
+  });
+
+  it("no page and no style sheet loads fonts or styles from another site", () => {
+    for (const page of PAGES) expect(readFileSync(join(SITE, page), "utf8"), page).not.toMatch(/<link rel="(stylesheet|preload|preconnect)"[^>]*href="(https?:)?\/\//);
+    for (const css of ["styles.css", "styles-page.css"]) expect(readFileSync(join(SITE, css), "utf8")).not.toMatch(/@import|https?:|url\(["']?\/\//);
+  });
+
+  it("every screenshot has its size and loads only when it is shown", () => {
+    for (const page of PAGES) {
+      for (const [img] of readFileSync(join(SITE, page), "utf8").matchAll(/<img[^>]*>/g)) expect(img, page).toMatch(/ width="\d+" height="\d+" alt="[^"]*" loading="lazy"/);
+    }
+  });
+
+  it("every screenshot of Calm comes in three palettes, dark and light", () => {
+    for (const name of ["week", "month", "event", "schedule", "quick-add", "widget"]) {
+      const files = [...home("en").matchAll(new RegExp(`<img class="([^"]+)" src="shots/(\\w+/${name}-\\w+)\\.webp"`, "g"))].map((m) => `${m[1]}: ${m[2]}`);
+      expect(files.sort()).toEqual(
+        ["yellow", "scarlet", "violet"].flatMap((p) => ["dark", "light"].map((t) => `on-${t} in-${p}: ${p}/${name}-${t}`)).sort(),
+      );
+    }
+  });
+});
+
+describe("website: letters of its font", () => {
+  it.each([["ru", "jost"], ["uk", "manrope"], ["be", "manrope"]])("%s: %s has every Cyrillic letter of the pages", (lang, font) => {
+    const letters = packageLetters(font);
+    for (const name of TRANSLATED) {
+      const text = LANGUAGE_NAMES.reduce((rest, word) => rest.replaceAll(word, ""), textOf(pageOf(lang, name)));
+      expect([...new Set(text.match(/[\p{Script=Cyrillic}№]/gu))].filter((letter) => !letters.has(letter)), name).toEqual([]);
+    }
+  });
+
+  it.each(["jost", "manrope", "cormorant-garamond", "unbounded", "geist-mono"])("%s on the site is the same file as in the app", (font) => {
+    for (const subset of ["latin", "cyrillic"]) {
+      const original = readFileSync(join(ROOT, "node_modules", "@fontsource-variable", font, "files", `${font}-${subset}-wght-normal.woff2`));
+      expect(readFileSync(join(SITE, "fonts", `${font}-${subset}.woff2`)).equals(original), subset).toBe(true);
+    }
+  });
+
+  it("Ukrainian and Belarusian words are set in Manrope on every page: in the lists of languages too", () => {
+    for (const page of PAGES) {
+      for (const word of ["Українська", "Беларуская"]) {
+        const marked = readFileSync(join(SITE, page), "utf8").match(new RegExp(`<(?:a|li)[^>]*>${word}`, "g"));
+        for (const tag of marked) expect(tag, page).toMatch(/ lang="(uk|be)"/);
+      }
+    }
   });
 });

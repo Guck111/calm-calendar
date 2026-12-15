@@ -1,0 +1,21 @@
+  <a class="skip-link" href="#main">{{skip_link}}</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="{{brand_aria}}">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        {{> lamp}}
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="{{nav_main_aria}}">
+      <ul>
+        <li><a href="./#features">{{nav_features}}</a></li>
+        <li><a href="privacy.html"{{CURRENT_privacy}}>{{nav_privacy}}</a></li>
+        <li><a href="terms.html"{{CURRENT_terms}}>{{nav_terms}}</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="{{theme_to_light}}" data-to-dark="{{theme_to_dark}}" aria-label="{{theme_to_light}}" title="{{theme_to_light}}">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>

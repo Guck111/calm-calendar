@@ -6,18 +6,28 @@ Everything the Calm Calendar website needs, ready to hand to a designer or to Cl
 
 | File | Size | Use |
 |---|---|---|
-| `screenshot-week.png` | 2880×1800 | Hero screenshot: week view, light theme |
-| `screenshot-week-dark.png` | 2880×1800 | Same in dark theme (for `prefers-color-scheme: dark`) |
-| `screenshot-quick-add.png` | 2880×1800 | Quick add with its preview |
-| `screenshot-month.png` | 2880×1800 | Month view |
-| `screenshot-widget.png` | 600×1202, transparent corners | Desktop widget, light |
-| `screenshot-widget-dark.png` | 600×1202, transparent corners | Desktop widget, dark |
-| `icon.png` | 256×256 | Logo in the header and hero |
-| `icon-512.png` | 512×512 | Open Graph image, large logo |
+| `shots/<palette>/<name>-dark.webp`, `-light.webp` | 1600×1000 | The Calm style in `yellow`, `scarlet` and `violet`: `week`, `month`, `event`, `schedule`, `quick-add` |
+| `shots/<palette>/widget-dark.webp`, `-light.webp` | 600×1339, transparent corners | Desktop widget in Calm |
+| `shots/styles/<style>-dark.webp`, `-light.webp` | 1600×1000 | `classic`, `paper`, `obsidian`, `showcase`, `monochrome` |
+| `shots/strips/<style>-dark.webp`, `-light.webp` | 480×1266 | The left edge of the same five windows, for the previews of the home page |
+| `shots/week-og.jpg` | 1600×1000 | Open Graph image of the home page and the Styles page: the dark week as JPEG, which every messenger can show |
+| `icon.png` | 256×256 | The app icon |
+| `icon-512.png` | 512×512 | Open Graph image of the documents, large logo |
 | `apple-touch-icon.png` | 180×180 | `<link rel="apple-touch-icon">` |
 | `favicon.ico`, `favicon-32.png` | 16–256, 32×32 | Favicon |
 
-Screenshots are taken at 2× from the real interface with English sample data (no real accounts), with the clock set to Wednesday 9:50 AM of the current week. To retake them, run `node scripts/retake-screenshots.mjs site`: it starts and stops its own dev server.
+The mark in the header and the hero is drawn in the page (`templates/parts/lamp.html`), so it takes the colors of the theme and the palette.
+
+Screenshots are taken at 2× from the real interface with English sample data (no real accounts), with the clock set to Wednesday 9:50 AM of the current week, then made smaller. To retake them all, run `node scripts/retake-screenshots.mjs site`: it starts and stops its own dev server and takes about 5 minutes. `node scripts/retake-screenshots.mjs site strips` retakes only those whose names start so.
+
+## Look
+
+The site wears the app's Calm style. `styles.css` has the tokens (three palettes, each dark and light through `light-dark()`) and the shared classes; `styles-page.css` is only for the Styles page.
+
+- **Theme:** dark at first, whatever Windows is set to; the round button in the header switches it. **Palette:** yellow at first; the swatches on the home page and the Styles page change it. Both are classes on `<html>` (`t-dark`/`t-light`, `p-yellow`/`p-scarlet`/`p-violet`), kept in `localStorage` (`theme`, `palette`) and set by a small script in the head (`templates/parts/theme.js`) before the page is drawn. The rest of the behavior is in `site.js`.
+- **Screenshots:** every variant is in the page and CSS shows the one that fits. All of them are lazy, so the browser loads only what it shows. In a template write `{{shot <file> <alt key>}}`, with `-` for no description.
+- **Fonts:** in `fonts/`, copied from the `@fontsource-variable/*` packages (license in `fonts/LICENSE.txt`); nothing is loaded from other sites. Jost is the font of the site. It has no Ukrainian and Belarusian letters, so text in these two languages is set in Manrope, as in the app. Other scripts use the system's fonts.
+- `e2e/ui/site.e2e.ts` measures the drawn pages: contrast in every theme and palette, phone width in every language, what is loaded.
 
 ## Texts
 
@@ -42,10 +52,11 @@ Google checks the home page during OAuth verification:
 
 ## Languages
 
-Every page exists in all 13 app languages: English at the root (`index.html`, `privacy.html`, `terms.html`, also `x-default`) and the others in `<lang>/` (`/ru/`, `/ru/privacy.html`, …). Do not edit these files by hand: they are generated.
+Every page exists in all 13 app languages: English at the root (`index.html`, `styles.html`, `privacy.html`, `terms.html`, also `x-default`) and the others in `<lang>/` (`/ru/`, `/ru/privacy.html`, …). Do not edit these files by hand: they are generated.
 
-- Home page: layout `templates/index.html`, texts `i18n/<lang>.json` (same keys in every file).
-- Privacy Policy and Terms of Use: layout `templates/doc.html` (header, footer, SEO tags), body `i18n/docs/<doc>.<lang>.html`. Section ids and links must match the English file; the effective date in `<time datetime>` must be the same in every language.
+- Home page and Styles page: layouts `templates/index.html` and `templates/styles.html`, texts `i18n/<lang>.json` (same keys in every file). The names of the styles are those of the app (`settings.styles` in `src/shared/i18n/*.ts`), a test compares them; "Calm" is the same in every language.
+- What the pages share (head, header, footer, mark) is in `templates/parts/`, put in with `{{> name}}`.
+- Privacy Policy and Terms of Use: layout `templates/doc.html` (SEO tags), body `i18n/docs/<doc>.<lang>.html`. Section ids and links must match the English file; the effective date in `<time datetime>` must be the same in every language.
 - After any change run `node scripts/build-site.mjs`: it writes all pages and `sitemap.xml`, and fails if a key is missing or a translation's date differs from the English one.
 - When the English policy or terms change, update all 13 fragments and the date in each.
 - Each page gets its own title and description, `canonical`, `hreflang` links to every version, and `og:locale`; the home page also gets JSON-LD (`SoftwareApplication` + `FAQPage`) in its language; its `installUrl` is the Microsoft Store page (`STORE_URL` in the script, the same address as the Store button), `downloadUrl` is the installers on GitHub. The sitemap lists every version with its alternates.

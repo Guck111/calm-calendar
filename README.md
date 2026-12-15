@@ -9,7 +9,7 @@
 
 **[⬇ Get it from Microsoft Store](https://apps.microsoft.com/detail/9N5HZ8P1QRMW)** · **[Installer on GitHub](https://github.com/Guck111/calm-calendar/releases/latest)** · **[Website](https://calmcalendar.co.uk)** · **[What's new](CHANGELOG.md)** · **[All features](docs/features.md)** · **[Telegram channel](https://t.me/+hEZ09zPGc-9mZDVi)**
 
-![Calm Calendar week view with Google Calendar events on Windows](site/screenshot-week.png)
+![Calm Calendar week view with Google Calendar events on Windows](site/shots/yellow/week-light.webp)
 
 ## Download and install
 
@@ -45,7 +45,7 @@ Google has no Calendar app for Windows, and the Windows Calendar and Mail apps a
 
 | Desktop widget | Quick add |
 | --- | --- |
-| ![Calm Calendar desktop widget showing today's Google Calendar events](site/screenshot-widget.png) | ![Calm Calendar quick add: create a Google Calendar event from one line](site/screenshot-quick-add.png) |
+| ![Calm Calendar desktop widget showing today's Google Calendar events](site/shots/yellow/widget-light.webp) | ![Calm Calendar quick add: create a Google Calendar event from one line](site/shots/yellow/quick-add-light.webp) |
 
 The full list, by area, is in [docs/features.md](docs/features.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
