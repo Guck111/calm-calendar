@@ -39,7 +39,7 @@ const refusing = () =>
       [createTaskFx, refused],
       [moveTaskFx, refused],
       [deleteTaskFx, refused],
-      [clearCompletedFx, refused],
+      [clearCompletedFx, () => Promise.reject({ kind: "google", message: "quota", deleted: 0 })],
     ],
   });
 
@@ -88,6 +88,12 @@ describe("usage statistics: task actions", () => {
       ["task_changed", {}],
       ["task_changed", {}],
     ]);
+  });
+
+  it("counts clearing the completed ones as changed when Google deleted some of them before refusing the rest", async () => {
+    const scope = fork({ handlers: [[clearCompletedFx, () => Promise.reject({ kind: "google", message: "500", deleted: 1 })]] });
+    await allSettled(clearCompletedFx, { scope, params: [task("rent", true), task("tap", true)] });
+    expect(track.mock.calls).toEqual([["task_changed", {}]]);
   });
 
   it("does not count what Google refused", async () => {

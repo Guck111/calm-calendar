@@ -1,5 +1,5 @@
 import { createEffect, sample } from "effector";
-import type { Task } from "../shared/api/tasks";
+import type { ClearRefused, Task } from "../shared/api/tasks";
 import { track } from "../shared/telemetry";
 import { $sidebarMode, type SidebarMode } from "./sidebar";
 import { clearCompletedFx, createTaskFx, deleteTaskFx, fetchTasksFx, moveTaskFx, patchTaskFx } from "./tasks";
@@ -13,6 +13,9 @@ patchTaskFx.done.watch(({ params }) => {
 });
 
 for (const fx of [moveTaskFx, deleteTaskFx, clearCompletedFx]) fx.done.watch(() => track("task_changed", {}));
+clearCompletedFx.failData
+  .filter({ fn: (error) => ((error as Partial<ClearRefused>).deleted ?? 0) > 0 })
+  .watch(() => track("task_changed", {}));
 
 $sidebarMode.updates.filter({ fn: (mode) => mode === "tasks" }).watch(() => track("tasks_panel_opened", {}));
 
