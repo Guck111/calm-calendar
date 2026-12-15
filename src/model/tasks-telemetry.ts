@@ -1,7 +1,8 @@
 import { createEffect, createStore, sample } from "effector";
+import { savedAnswersShown } from "../shared/api/cache";
 import type { ClearRefused, Task } from "../shared/api/tasks";
 import { track } from "../shared/telemetry";
-import { $offlineSince, connectionChanged } from "./connection";
+import { $offlineSince } from "./connection";
 import { $sidebarMode, type SidebarMode } from "./sidebar";
 import {
   clearCompletedFx,
@@ -36,15 +37,13 @@ const tellTasksFx = createEffect(({ tasks, panel }: { tasks: Task[]; panel: Side
   track("tasks_state", { open: roughly(tasks.filter((task) => !task.completed).length), panel }),
 );
 
-/** a saved answer stood in for Google's during the latest read: the network failed and the tasks may be old */
-const $savedAnswerRead = createStore(false)
-  .on(connectionChanged, (seen, offlineSince) => seen || offlineSince !== null)
-  .reset([fetchTasksFx, syncTasksFx]);
+/** saved answers shown when the latest read started: one more since, and a saved answer stood in for Google's in it */
+const $savedShownBefore = createStore(0).on([fetchTasksFx, syncTasksFx], () => savedAnswersShown());
 
 sample({
   clock: [tasksLoaded, tasksMerged],
-  source: { panel: $sidebarMode, saved: $savedAnswerRead, offlineSince: $offlineSince },
-  filter: ({ saved, offlineSince }, { failed }) => failed.length === 0 && !saved && offlineSince === null,
+  source: { panel: $sidebarMode, savedBefore: $savedShownBefore, offlineSince: $offlineSince },
+  filter: ({ savedBefore, offlineSince }, { failed }) => failed.length === 0 && savedAnswersShown() === savedBefore && offlineSince === null,
   fn: ({ panel }, { tasks }) => ({ tasks, panel }),
   target: tellTasksFx,
 });

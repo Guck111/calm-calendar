@@ -1,5 +1,6 @@
 import { allSettled, fork, scopeBind } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { markOffline, markOnline } from "../shared/api/cache";
 import type { Task, TaskList } from "../shared/api/tasks";
 
 const track = vi.hoisted(() => vi.fn());
@@ -48,7 +49,15 @@ const patched = (changes: Partial<Task>) => ({ task: task("bank"), changes, vers
 
 beforeEach(() => {
   track.mockReset();
+  markOnline();
 });
+
+/** a saved answer stands in for Google's (a time), or Google answers again (null), as the calendar is told */
+const connection = (at: number | null) => {
+  if (at === null) markOnline();
+  else markOffline(at);
+  scopeBind(connectionChanged)(at);
+};
 
 describe("usage statistics: task actions", () => {
   it("counts a new task and a new subtask apart, without anything from the task", async () => {
@@ -168,13 +177,13 @@ describe("usage statistics: the tasks of the day", () => {
 
   describe("from saved answers", () => {
     const SAVED_AT = Date.parse("2026-12-14T09:00:00Z");
-    const reading = (connection: (number | null)[]) =>
+    const reading = (steps: (number | null)[]) =>
       fork({
         handlers: [
           [
             fetchTasksFx,
             async ({ id }: { id: number }) => {
-              for (const at of connection) scopeBind(connectionChanged)(at);
+              steps.forEach(connection);
               return { lists: [list], tasks: open(3), failed: [], id };
             },
           ],
@@ -201,6 +210,23 @@ describe("usage statistics: the tasks of the day", () => {
       await allSettled(connectionChanged, { scope, params: SAVED_AT });
       expect(await readIn(scope)).toEqual([["tasks_state", { open: "1-9", panel: "calendars" }]]);
     });
+
+    it("tells nothing when a saved answer stood in while the app already said it was offline, even if Google answered the rest", async () => {
+      const scope = fork({
+        handlers: [
+          [
+            fetchTasksFx,
+            async ({ id }: { id: number }) => {
+              markOffline(SAVED_AT);
+              connection(null);
+              return { lists: [list], tasks: open(3), failed: [], id };
+            },
+          ],
+        ],
+      });
+      await allSettled(connectionChanged, { scope, params: SAVED_AT });
+      expect(await readIn(scope)).toEqual([]);
+    });
   });
 
   it("tells nothing when the read failed", async () => {
@@ -211,20 +237,20 @@ describe("usage statistics: the tasks of the day", () => {
 
   describe("after a reading of the changes, as an app left open for days reads only those", () => {
     const SAVED_AT = Date.parse("2026-12-14T09:00:00Z");
-    const changes = (tasks: Task[], connection: { whole?: (number | null)[]; changes?: (number | null)[] } = {}) =>
+    const changes = (tasks: Task[], steps: { whole?: (number | null)[]; changes?: (number | null)[] } = {}) =>
       fork({
         handlers: [
           [
             fetchTasksFx,
             async ({ id }: { id: number }) => {
-              for (const at of connection.whole ?? []) scopeBind(connectionChanged)(at);
+              (steps.whole ?? []).forEach(connection);
               return { lists: [list], tasks: open(3), failed: [], id };
             },
           ],
           [
             syncTasksFx,
             async ({ id }: { id: number }) => {
-              for (const at of connection.changes ?? []) scopeBind(connectionChanged)(at);
+              (steps.changes ?? []).forEach(connection);
               return { synced: [{ account: "me@gmail.com", lists: [list], tasks, gone: [], whole: false }], id };
             },
           ],
