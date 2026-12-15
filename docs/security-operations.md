@@ -31,7 +31,7 @@ The repository owner configures the following in GitHub Settings. Environment de
 
    ```powershell
    gh attestation verify $file --repo Guck111/calm-calendar --source-ref "refs/tags/$tag"
-   gh attestation verify $file --repo Guck111/calm-calendar --source-ref "refs/tags/$tag" --predicate-type https://spdx.dev/Document
+   gh attestation verify $file --repo Guck111/calm-calendar --source-ref "refs/tags/$tag" --predicate-type https://spdx.dev/Document/v2.3
    ```
 
 4. Review the draft, test both upgrade paths and confirm settings and sign-in survive. Publish by hand only after approval. Microsoft Store submission remains separate.
