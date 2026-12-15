@@ -14,10 +14,12 @@ const headScript = (html) => html.match(/<head>[\s\S]*?<script>([\s\S]*?)<\/scri
 /** what the visitor sees first: the page with the script of its head done and the rest not yet */
 const openHead = (page) => {
   const html = readFileSync(join(SITE, page), "utf8");
-  root.className = html.match(/<html[^>]* class="([^"]*)"/)[1];
-  root.dir = html.match(/<html[^>]* dir="([^"]*)"/)[1];
-  document.body.innerHTML = html.match(/<body>([\s\S]*)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>/g, "");
-  document.head.innerHTML = html.match(/<head>([\s\S]*)<\/head>/)[1].replace(/<script[\s\S]*?<\/script>|<link[^>]*>/g, "");
+  const built = new DOMParser().parseFromString(html, "text/html");
+  for (const element of built.querySelectorAll("script, link")) element.remove();
+  root.className = built.documentElement.className;
+  root.dir = built.documentElement.dir;
+  document.body.replaceChildren(...built.body.childNodes);
+  document.head.replaceChildren(...built.head.childNodes);
   run(headScript(html));
 };
 const open = (page) => {

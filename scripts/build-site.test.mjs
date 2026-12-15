@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { releasesOf } from "./lib/changelog.mjs";
 import { dictOf } from "../src/shared/i18n";
@@ -23,7 +24,11 @@ const TRANSLATED = ["index.html", "styles.html", "privacy.html", "terms.html"];
 const PAGES = [...LANGS.flatMap((lang) => TRANSLATED.map((name) => (lang === "en" ? name : `${lang}/${name}`))), "whats-new.html"];
 const LANGUAGE_NAMES = ["Русский", "Українська", "Беларуская"];
 const stringsOf = (lang) => JSON.parse(readFileSync(join(SITE, "i18n", `${lang}.json`), "utf8"));
-const textOf = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, "").replace(/<[^>]+>/g, " ");
+const textOf = (html) => {
+  const page = new JSDOM(html).window.document;
+  for (const code of page.querySelectorAll("script, style")) code.remove();
+  return page.documentElement.textContent;
+};
 
 describe("website home page", () => {
   it.each(LANGS)("%s: the structured data names the Store page as the place to install", (lang) => {
@@ -186,7 +191,7 @@ describe("website: files of its own", () => {
   const workflow = readFileSync(join(ROOT, ".github", "workflows", "pages.yml"), "utf8").replace(/\r\n/g, "\n");
   const copied = workflow.match(/cp (?:-r )?(site\/.*) _site\/$/gm).flatMap((line) => line.match(/site\/[\w.*/-]+/g));
   const covered = (file) =>
-    copied.some((path) => (path.includes("*") ? new RegExp(`^${path.replace(/\./g, "\\.").replace("*", "[^/]*")}$`).test(file) : file === path || file.startsWith(`${path}/`)));
+    copied.some((path) => (path.includes("*") ? new RegExp(`^${path.replace(/[\\^$.+?()[\]{}|]/g, "\\$&").replaceAll("*", "[^/]*")}$`).test(file) : file === path || file.startsWith(`${path}/`)));
   const fromPage = (page) =>
     [...readFileSync(join(SITE, page), "utf8").matchAll(/<(?:img|script|link)\b[^>]*?\s(?:src|href)="([^"]+)"/g)]
       .map((m) => m[1])
