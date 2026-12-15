@@ -7,7 +7,7 @@ import { VISIBILITY_KEY } from "../shared/api/calendar";
 import type { SharedTasks } from "../shared/api/tasks";
 import { FEEDS_KEY } from "../shared/lib/feeds";
 import { HOLIDAYS_KEY } from "../shared/lib/holidays";
-import { askTasksFx, authChanged, monthShown, refreshRequested, scheduleShown, tasksShared, widgetStarted } from "./model";
+import { authChanged, monthShown, refreshRequested, scheduleShown, tasksAsked, tasksShared, widgetStarted } from "./model";
 
 const CALENDAR_KEYS: (string | null)[] = [VISIBILITY_KEY, FEEDS_KEY, HOLIDAYS_KEY];
 
@@ -27,7 +27,7 @@ export const useSmallWindow = ({ schedule, visibility = false, month = false }: 
     authChanged,
     refreshRequested,
     tasksShared,
-    askTasksFx,
+    tasksAsked,
     scheduleShown,
     monthShown,
   ]);
@@ -39,7 +39,7 @@ export const useSmallWindow = ({ schedule, visibility = false, month = false }: 
     const offs = [subscribe("auth-changed", () => onAuth())];
     if (schedule) {
       // the tasks sent before this window listened are asked for
-      offs.push(subscribe("events-changed", () => refresh()), subscribe<SharedTasks>("tasks-shared", shared, () => void askTasks()));
+      offs.push(subscribe("events-changed", () => refresh()), subscribe<SharedTasks>("tasks-shared", shared, () => askTasks()));
     }
     if (visibility) {
       const onStorage = (e: StorageEvent) => {

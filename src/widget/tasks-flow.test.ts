@@ -12,18 +12,25 @@ import {
   $tasks,
   $tasksWaiting,
   $today,
-  askTasksFx,
   authChanged,
   minuteTicked,
   refreshRequested,
   scheduleShown,
   taskCompleted,
+  tasksAsked,
   tasksShared,
   widgetStarted,
 } from "./model";
 
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original()), getAuthStatus: vi.fn(), googleRequest: vi.fn() }));
-vi.mock("../shared/api/bus", async (original) => ({ ...(await original()), broadcast: vi.fn() }));
+const tauri = vi.hoisted(() => ({ on: true }));
+vi.mock("../shared/api/bus", async (original) => ({
+  ...(await original()),
+  broadcast: vi.fn(),
+  get inTauri() {
+    return tauri.on;
+  },
+}));
 vi.mock("../shared/api/calendar", async (original) => ({ ...(await original()), listAllCalendars: vi.fn(), listEvents: vi.fn() }));
 vi.mock("../shared/api/tasks", async (original) => ({
   ...(await original()),
@@ -77,6 +84,7 @@ beforeEach(() => {
   vi.mocked(listEvents).mockResolvedValue([]);
 });
 afterEach(() => {
+  tauri.on = true;
   vi.resetAllMocks();
   localStorage.clear();
 });
@@ -106,10 +114,55 @@ describe("tasks of the widget", () => {
     expect(vi.mocked(googleRequest).mock.calls.filter(([, , path]) => path.startsWith("/tasks/"))).toEqual([]);
   });
 
-  it("are asked of the main window", async () => {
-    const scope = fork();
-    await allSettled(askTasksFx, { scope });
+  it("are asked of the main window when the window starts waiting for them and when it listens", async () => {
+    const scope = await started(null);
     expect(broadcast).toHaveBeenCalledWith("tasks-asked");
+    vi.mocked(broadcast).mockClear();
+    await allSettled(tasksAsked, { scope });
+    expect(broadcast).toHaveBeenCalledWith("tasks-asked");
+  });
+
+  it("are not asked before the window knows an account that allowed tasks: the demo would show none", async () => {
+    tauri.on = false;
+    const scope = fork({ values: [[$today, new Date(2026, 10, 11)]] });
+    await allSettled(scheduleShown, { scope });
+    await allSettled(tasksAsked, { scope });
+    expect(listTaskLists).not.toHaveBeenCalled();
+    expect(scope.getState($tasksWaiting)).toBe(false);
+    vi.mocked(listTaskLists).mockResolvedValue([list("home")]);
+    vi.mocked(listTasks).mockResolvedValue([today]);
+    await allSettled(widgetStarted, { scope });
+    expect(titles(scope.getState($tasks))).toEqual(["Today"]);
+  });
+
+  it("are not asked by a window that does not show them", async () => {
+    const scope = fork();
+    await allSettled(widgetStarted, { scope });
+    await allSettled(tasksAsked, { scope });
+    expect(broadcast).not.toHaveBeenCalledWith("tasks-asked");
+  });
+
+  it("are asked of the main window again when they are waited for again: it may have nothing new to send by itself", async () => {
+    const scope = await started();
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
+    await allSettled(authChanged, { scope });
+    vi.mocked(broadcast).mockClear();
+    vi.mocked(getAuthStatus).mockResolvedValue(status);
+    await allSettled(authChanged, { scope });
+    expect(vi.mocked(broadcast).mock.calls.filter(([name]) => name === "tasks-asked")).toHaveLength(1);
+  });
+
+  it("in a browser without Tauri, where no main window answers, are the demo tasks read here", async () => {
+    tauri.on = false;
+    const home = list("home");
+    vi.mocked(listTaskLists).mockResolvedValue([home]);
+    vi.mocked(listTasks).mockResolvedValue([today, later]);
+    const scope = await started(null);
+    await allSettled(tasksAsked, { scope });
+    expect(listTaskLists).toHaveBeenCalledWith(ME);
+    expect(listTasks).toHaveBeenCalledWith(home);
+    expect(titles(scope.getState($tasks))).toEqual(["Today"]);
+    expect(broadcast).not.toHaveBeenCalledWith("tasks-asked");
   });
 
   it("wait for the main window until it sends them, and do not when no account allowed tasks", async () => {
@@ -214,6 +267,18 @@ describe("ticking a task off in the widget", () => {
     answers[0].reject({ kind: "network", message: "offline" });
     await Promise.all(ticks);
     expect(titles(scope.getState($tasks))).toEqual(["Overdue", "Today", "Work today", "Tomorrow"]);
+  });
+
+  it("a task completed here shows again after a sign-out and a sign-in once the main window sends it open: it was opened elsewhere", async () => {
+    const scope = await started();
+    vi.mocked(patchTask).mockImplementation(async (x) => ({ ...x, completed: true }));
+    await allSettled(taskCompleted, { scope, params: today.key });
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[1]] });
+    await allSettled(authChanged, { scope });
+    vi.mocked(getAuthStatus).mockResolvedValue(status);
+    await allSettled(authChanged, { scope });
+    await allSettled(tasksShared, { scope, params: { tasks: fromMain } });
+    expect(titles(scope.getState($tasks))).toContain("Today");
   });
 
   it("why a tick failed goes when the last account with tasks signs out", async () => {

@@ -3,11 +3,11 @@
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { $weekStart, languageChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
-import { broadcast } from "../shared/api/bus";
+import { broadcast, inTauri } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
 import { composeCalendars, loadEvents } from "../shared/api/load";
-import { patchTask, type SharedTasks, type Task } from "../shared/api/tasks";
+import { listTaskLists, listTasks, patchTask, type SharedTasks, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey, type DateRange } from "../shared/lib/date";
 import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
@@ -27,6 +27,8 @@ export const monthReset = createEvent();
 export const taskCompleted = createEvent<string>();
 /** the tasks the main window sends */
 export const tasksShared = createEvent<SharedTasks>();
+/** the window listens for the tasks now: what the main window sent before is asked for */
+export const tasksAsked = createEvent();
 /** the window shows events and tasks (the widget, the tray agenda): only then they are read; quick add, which needs only the calendars, does not */
 export const scheduleShown = createEvent();
 const $showsSchedule = createStore(false, { serialize: "ignore" }).on(scheduleShown, () => true);
@@ -196,8 +198,17 @@ sample({
 // Google limits the Tasks requests of the whole app a day, so only the main window reads them: it sends them here
 // whenever they change and when asked. Only the tick goes to Google from here ---
 
-/** ask the main window for its tasks: it sends them once it has read them */
-export const askTasksFx = createEffect(() => broadcast("tasks-asked"));
+/** Ask the main window for its tasks: it sends them once it has read them. In a browser without Tauri (the demo, the
+ *  Store pictures) no main window answers, so the demo tasks are read here */
+export const askTasksFx = createEffect(async (accounts: string[]): Promise<SharedTasks | null> => {
+  if (inTauri) {
+    broadcast("tasks-asked");
+    return null;
+  }
+  const lists = (await Promise.all(accounts.map((account) => listTaskLists(account)))).flat();
+  return { tasks: (await Promise.all(lists.map((list) => listTasks(list)))).flat() };
+});
+sample({ clock: askTasksFx.doneData.filterMap((shared) => shared ?? undefined), target: tasksShared });
 
 export const completeTaskFx = createEffect<Task, Task, AppError>((task) => patchTask(task, { completed: true }));
 
@@ -212,6 +223,14 @@ const $shared = createStore<Task[] | null>(null, { serialize: "ignore" })
   .reset(noTaskAccounts);
 /** the main window has not sent its tasks yet: no tasks means nothing yet */
 export const $tasksWaiting = combine($taskAccounts, $shared, (accounts, shared) => accounts.length > 0 && shared === null);
+// waiting again after a sign-out seen here, the main window may have nothing new to send by itself
+sample({
+  clock: [tasksAsked, $tasksWaiting.updates.filter({ fn: Boolean })],
+  source: { accounts: $taskAccounts, shows: $showsSchedule },
+  filter: ({ accounts, shows }) => shows && accounts.length > 0,
+  fn: ({ accounts }) => accounts,
+  target: askTasksFx,
+});
 
 /** tasks whose tick waits for Google: hidden, and back in their place if Google refuses */
 const $ticking = createStore<string[]>([], { serialize: "ignore" })

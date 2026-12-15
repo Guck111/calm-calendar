@@ -19,6 +19,7 @@ import {
   fetchUpcomingFx,
   monthShifted,
   completeTaskFx,
+  askTasksFx,
   widgetStarted,
 } from "./model";
 import { Widget } from "./Widget";
@@ -131,6 +132,13 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
+      [
+        askTasksFx,
+        async () => {
+          mocks.broadcast("tasks-asked");
+          return null;
+        },
+      ],
       [
         completeTaskFx,
         async (x: Task) => {
