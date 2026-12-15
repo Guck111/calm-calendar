@@ -61,6 +61,18 @@
         <p class="doc-meta">What changed in each version of the app, newest first.</p>
       </header>
 
+      <section class="release" id="v0.20.1">
+        <h2>0.20.1 <time datetime="2026-12-15">15 December 2026</time></h2>
+        <h3>New</h3>
+        <ul>
+          <li><strong>Usage statistics count the use of tasks</strong>: that a task was created (and whether it is a subtask), completed, changed or deleted, and that the tasks panel was opened. Once a day the app also tells roughly how many tasks are open, none, 1 to 9 or 10 or more, and whether the side panel shows tasks or calendars. Never a title or the exact number. The privacy policy and the text in Settings list these too.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>Tasks load reliably again</strong>: with many people using the app, Google started refusing task requests in the early morning, because the app asked for every task every 5 minutes, in the calendar and in the widget. Now the tasks are read whole only when the app starts and once a day, then only what changed, once an hour, when you come back to the window after a while, and with Refresh. The desktop widget and the tray agenda take their tasks from the calendar window instead of asking Google. Changes you make still show at once.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.20.0">
         <h2>0.20.0 <time datetime="2026-12-15">15 December 2026</time></h2>
         <h3>New</h3>
