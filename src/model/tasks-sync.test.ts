@@ -1,15 +1,20 @@
-import { allSettled, fork, type Scope } from "effector";
+import { allSettled, fork, scopeBind, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { broadcast } from "../shared/api/bus";
 import type { ChangedTasks, Task, TaskList } from "../shared/api/tasks";
 import type { Account } from "../shared/api/types";
-import { fetchStatusFx } from "./auth";
+import { fetchStatusFx, signOutFx } from "./auth";
 import { refreshRequested } from "./events";
 import { connectionChanged } from "./connection";
-import { retryClicked } from "./sync";
+import { retryClicked, retryFx } from "./sync";
 import {
+  $taskLists,
   $tasks,
   $tasksError,
+  clearCompletedFx,
+  completedCleared,
+  fetchTasksFx,
+  taskChanged,
   deleteTaskFx,
   patchTaskFx,
   taskCreated,
@@ -189,16 +194,17 @@ describe("the hourly reading", () => {
     expect(api.listChangedTasks.mock.calls.map(([, mark]) => mark)).toEqual(["2026-12-15T08:00:00.000Z", "2026-12-15T08:00:00.000Z"]);
   });
 
-  it("a list deleted in Google: the lists and tasks are read whole again", async () => {
+  it("a list deleted in Google: the lists and tasks are read whole again, as Google has them now", async () => {
     const scope = await started();
-    google([mine], [bank, rent]);
+    google([mine], [bank]);
     api.listChangedTasks.mockImplementation(async (list: TaskList) => {
       if (list.id === "home") throw { kind: "google", message: "404: Not Found", status: 404 };
       return nothingChanged;
     });
     await hourly(scope);
     expect(requests()).toMatchObject({ lists: 1, whole: 1 });
-    expect(scope.getState($tasks)).toEqual([bank, rent]);
+    expect(scope.getState($tasks)).toEqual([bank]);
+    expect(scope.getState($taskLists)).toEqual([mine]);
   });
 
   it("an account whose first reading failed is read whole", async () => {
@@ -319,6 +325,138 @@ describe("the hourly reading", () => {
     api.listChangedTasks.mockRejectedValue({ kind: "network", message: "offline" });
     await hourly(scope);
     expect(scope.getState($tasks)).toEqual([bank, rent, tap]);
+    expect(scope.getState($tasksError)).toBeNull();
+  });
+
+  it("a new day reads every task again: completed ones leave the 30 days, and a start without a network finds the day's answers", async () => {
+    const scope = await started();
+    later(15 * 60 * MINUTE);
+    await hourly(scope);
+    expect(requests()).toEqual({ lists: 1, whole: 2, changes: 0 });
+    clearRequests();
+    await hourly(scope);
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
+  });
+
+  it("a refusal of the first whole reading is tried once more a little later", async () => {
+    const retried = vi.fn(async () => undefined);
+    api.listTaskLists.mockRejectedValueOnce({ kind: "google", message: "503: Backend Error", status: 503 });
+    const scope = fork({
+      handlers: [
+        [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [me] })],
+        [tasksRetryFx, retried],
+      ] as never,
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(retried).toHaveBeenCalledTimes(1);
+    expect(requests()).toEqual({ lists: 2, whole: 2, changes: 0 });
+    expect(scope.getState($tasks)).toEqual([bank, rent, tap]);
+  });
+
+  it("waits a minute before the second try", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const tried = vi.fn();
+    const waiting = tasksRetryFx().then(tried);
+    await vi.advanceTimersByTimeAsync(60_000 - 1);
+    expect(tried).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await waiting;
+    expect(tried).toHaveBeenCalled();
+  });
+
+  it("a reading that failed is read again when the calendar's own retry comes", async () => {
+    api.listTaskLists.mockRejectedValueOnce({ kind: "network", message: "offline" });
+    const scope = await started([[retryFx, async () => undefined]]);
+    await allSettled(retryFx, { scope, params: 1000 });
+    expect(requests()).toEqual({ lists: 1, whole: 2, changes: 0 });
+  });
+
+  it("a clock set back since the last reading does not stop the next one", async () => {
+    const scope = await started();
+    vi.setSystemTime(START.getTime() - 120 * MINUTE);
+    await allSettled(tasksRefreshClicked, { scope });
+    expect(requests().lists).toBe(1);
+  });
+
+  it("reading no account reads nothing and fails nothing", async () => {
+    const scope = fork();
+    const read = await allSettled(fetchTasksFx, { scope, params: { accounts: [], id: 1 } });
+    expect(read).toEqual({ status: "done", value: { lists: [], tasks: [], failed: [], id: 1, marks: {} } });
+  });
+});
+
+describe("two accounts", () => {
+  const WORK = "work@company.com";
+  const work: Account = { email: WORK, signedIn: true, features: ["tasks"] };
+  const job: TaskList = { id: "job", googleId: "job", account: WORK, title: "Job", updated: "2026-12-01T10:00:00.000Z" };
+  const deal = task("deal", { key: "job\u0000deal", listId: "job", account: WORK, due: "2026-12-15", updated: "2026-12-12T08:00:00.000Z" });
+
+  /** the accounts are learned only once this is resolved */
+  let statusHeld: Promise<void> | undefined;
+
+  const bothStarted = async (handlers: unknown[] = []) => {
+    statusHeld = undefined;
+    api.listTaskLists.mockImplementation(async (account: string) => (account === WORK ? [job] : [mine, home]));
+    api.listTasks.mockImplementation(async (list: TaskList) => [bank, rent, tap, deal].filter((x) => x.listId === list.id));
+    let accounts = [me, work];
+    const scope = fork({
+      handlers: [
+        [
+          fetchStatusFx,
+          async () => {
+            await statusHeld;
+            return { clientSource: "file" as const, accounts };
+          },
+        ],
+        [signOutFx, async (account: string) => void (accounts = accounts.filter((a) => a.email !== account))],
+        ...handlers,
+      ] as never,
+    });
+    await allSettled(fetchStatusFx, { scope });
+    clearRequests();
+    return scope;
+  };
+
+  it("an account Google refuses while the other answers is tried once more a little later", async () => {
+    const retried = vi.fn(async () => undefined);
+    const scope = await bothStarted([[tasksRetryFx, retried]]);
+    api.listChangedTasks.mockImplementation(async (list: TaskList) => {
+      if (list.id === "job" && retried.mock.calls.length === 0) throw { kind: "google", message: "503: Backend Error", status: 503 };
+      return nothingChanged;
+    });
+    await hourly(scope);
+    expect(retried).toHaveBeenCalledTimes(1);
+    expect(requests().changes).toBe(6);
+  });
+
+  it("an account that did not answer keeps its lists and tasks while the other's changes show", async () => {
+    const scope = await bothStarted([[tasksRetryFx, async () => undefined]]);
+    const paid = { ...bank, completed: true, updated: "2026-12-15T09:30:00.000Z" };
+    api.listChangedTasks.mockImplementation(async (list: TaskList) => {
+      if (list.id === "job") throw { kind: "google", message: "403: Forbidden", status: 403 };
+      return list.id === "mine" ? { changed: [paid], gone: [] } : nothingChanged;
+    });
+    await hourly(scope);
+    expect(scope.getState($taskLists)).toEqual([mine, home, job]);
+    expect(scope.getState($tasks)).toEqual([paid, rent, tap, deal]);
+  });
+
+  it("an account signed out while the changes are read: its tasks and lists do not come back with the answer", async () => {
+    const scope = await bothStarted();
+    const answer = deferred<ChangedTasks>();
+    api.listChangedTasks.mockImplementation((list: TaskList) => (list.id === "job" ? answer.promise : Promise.resolve(nothingChanged)));
+    const reading = hourly(scope);
+    await nextTurn();
+    const learned = deferred<void>();
+    statusHeld = learned.promise;
+    scopeBind(signOutFx, { scope })(WORK);
+    await nextTurn();
+    answer.resolve({ changed: [{ ...deal, title: "Deal" }], gone: [] });
+    await nextTurn();
+    expect(scope.getState($tasks).filter((x) => x.account === WORK)).toEqual([]);
+    expect(scope.getState($taskLists).filter((x) => x.account === WORK)).toEqual([]);
+    learned.resolve();
+    await reading;
   });
 });
 
@@ -424,6 +562,28 @@ describe("own changes", () => {
     expect(scope.getState($tasks).find((x) => x.id === "bank")).toMatchObject({ title: "bank", completed: true });
   });
 
+  it("clearing the completed tasks takes away their subtasks too, open ones included: Google deletes them with their task", async () => {
+    const trip = task("trip", { completed: true });
+    const tickets = task("tickets", { parent: "trip" });
+    google([mine, home], [bank, trip, tickets, tap]);
+    const scope = await started([[clearCompletedFx, async () => undefined]]);
+    await allSettled(completedCleared, { scope, params: "mine" });
+    expect(scope.getState($tasks)).toEqual([bank, tap]);
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 0 });
+  });
+
+  it("a task ticked in the widget is not undone by a late answer to an edit made here before", async () => {
+    const saved = deferred<Task>();
+    const scope = await started([[patchTaskFx, () => saved.promise]]);
+    const edit = allSettled(taskChanged, { scope, params: { key: bank.key, changes: { title: "Call the bank" } } });
+    await nextTurn();
+    const done = { ...bank, title: "Call the bank", completed: true };
+    scopeBind(taskSavedElsewhere, { scope })(done);
+    saved.resolve({ ...bank, title: "Call the bank" });
+    await edit;
+    expect(scope.getState($tasks)[0]).toEqual(done);
+  });
+
   it("a deletion is not followed by a reading", async () => {
     const scope = await started([[deleteTaskFx, async () => undefined]]);
     await allSettled(taskDeleted, { scope, params: bank.key });
@@ -498,5 +658,41 @@ describe("the tasks the widget and the tray agenda show", () => {
     ]);
     await allSettled(taskCreated, { scope, params: { listId: "mine", title: "call", due: "2026-12-15" } });
     expect(shared().at(-1)?.sort()).toEqual(["bank", "call"]);
+  });
+
+  it("go list by list in the order of the lists, a task just created among the rest of its list", async () => {
+    const scope = await started([
+      [createTaskFx, async () => task("call", { key: "home\u0000call", listId: "home", due: "2026-12-15" })],
+    ]);
+    await allSettled(taskCreated, { scope, params: { listId: "home", title: "call", due: "2026-12-15" } });
+    expect(shared().at(-1)).toEqual(["bank", "call"]);
+  });
+
+  it("leave out a task Google has not saved yet: the widget could not tick it", async () => {
+    const created = deferred<Task>();
+    const scope = await started([[createTaskFx, () => created.promise]]);
+    const creating = allSettled(taskCreated, { scope, params: { listId: "mine", title: "call", due: "2026-12-15" } });
+    await nextTurn();
+    expect(shared().at(-1)).toEqual(["bank"]);
+    created.resolve(task("call", { due: "2026-12-15" }));
+    await creating;
+  });
+
+  it("are not sent after a sign-out and a sign-in until the tasks are read again", async () => {
+    let accounts = [me];
+    const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts })]] as never });
+    await allSettled(fetchStatusFx, { scope });
+    accounts = [];
+    await allSettled(fetchStatusFx, { scope });
+    const answer = deferred<TaskList[]>();
+    api.listTaskLists.mockImplementation(() => answer.promise);
+    accounts = [me];
+    const signIn = allSettled(fetchStatusFx, { scope });
+    await nextTurn();
+    vi.mocked(broadcast).mockClear();
+    scopeBind(tasksShareAsked, { scope })();
+    expect(shared()).toEqual([]);
+    answer.resolve([mine, home]);
+    await signIn;
   });
 });

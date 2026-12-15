@@ -15,10 +15,12 @@ const ME = "me@gmail.com";
 const me: Account = { email: ME, signedIn: true, features: ["tasks"] };
 
 /** Google as it answers when the network is there */
-const online = async (_account: string, _method: string, path: string) => {
-  if (path === "/tasks/v1/users/@me/lists") return { items: [{ id: "mine", title: "My Tasks", updated: "2026-12-01T10:00:00.000Z" }] };
-  return { items: [{ id: "bank", title: "Call the bank", status: "needsAction", position: "1", updated: "2026-12-15T08:00:00.000Z" }] };
-};
+const online =
+  (title = "Call the bank") =>
+  async (_account: string, _method: string, path: string) => {
+    if (path === "/tasks/v1/users/@me/lists") return { items: [{ id: "mine", title: "My Tasks", updated: "2026-12-01T10:00:00.000Z" }] };
+    return { items: [{ id: "bank", title, status: "needsAction", position: "1", updated: "2026-12-15T08:00:00.000Z" }] };
+  };
 const offline = async () => Promise.reject({ kind: "network", message: "offline" });
 
 const start = async () => {
@@ -27,8 +29,6 @@ const start = async () => {
   return scope;
 };
 
-const taskRequests = () => googleRequest.mock.calls.filter(([, , path]) => String(path).startsWith("/tasks/")).length;
-
 beforeEach(() => {
   clearCache();
   googleRequest.mockReset();
@@ -36,7 +36,7 @@ beforeEach(() => {
 
 describe("a start without a network", () => {
   it("shows the saved tasks and reads them from Google once it answers again", async () => {
-    googleRequest.mockImplementation(online);
+    googleRequest.mockImplementation(online());
     await start();
     googleRequest.mockImplementation(offline);
     const scope = await start();
@@ -44,9 +44,8 @@ describe("a start without a network", () => {
     // the calendar says how old the saved answers it shows are
     await allSettled(connectionChanged, { scope, params: Date.now() - 60_000 });
 
-    googleRequest.mockReset();
-    googleRequest.mockImplementation(online);
+    googleRequest.mockImplementation(online("Call the bank today"));
     await allSettled(connectionChanged, { scope, params: null });
-    expect(taskRequests()).toBeGreaterThan(0);
+    expect(scope.getState($tasks).map((x) => x.title)).toEqual(["Call the bank today"]);
   });
 });

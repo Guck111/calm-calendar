@@ -15,6 +15,7 @@ import {
   moveTask,
   patchTask,
   taskKey,
+  type SharedTasks,
   type Task,
   type TaskChanges,
   type TaskList,
@@ -23,6 +24,7 @@ import {
 } from "../shared/api/tasks";
 import type { AppError } from "../shared/api/types";
 import { t } from "../shared/i18n";
+import { toDateKey } from "../shared/lib/date";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { isTemp, lastOpenSubtask, mergeTasks, nesting } from "../shared/lib/tasks";
 import { $accounts, fetchStatusFx, sessionLost, signedInAgain, signOutFx } from "./auth";
@@ -66,7 +68,7 @@ export const openTaskRequested = createEvent();
 
 type Request = { accounts: string[]; id: number };
 /** marks: per account, Google's latest time among what was read; the next reading asks what changed after it */
-type Loaded = { lists: TaskList[]; tasks: Task[]; failed: string[]; id: number; marks?: Record<string, string> };
+type Loaded = { lists: TaskList[]; tasks: Task[]; failed: string[]; id: number; marks?: Record<string, string>; refusal?: AppError };
 
 type AccountRead = { lists: TaskList[]; tasks: Task[]; mark?: string };
 
@@ -79,21 +81,23 @@ const readAccount = async (account: string): Promise<AccountRead> => {
   return { lists, tasks, mark: fresh ? latestOf([...lists, ...tasks].map((x) => x.updated)) : undefined };
 };
 
-/** what each account gave, and the accounts that failed; throws when every account failed */
+/** what each account gave, the accounts that failed and why the first did; throws when every account failed */
 const readEach = async <R>(accounts: string[], read: (account: string) => Promise<R>) => {
   const results = await Promise.allSettled(accounts.map(read));
-  const firstError = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-  if (accounts.length && firstError && results.every((r) => r.status === "rejected")) throw toAppError(firstError.reason);
+  const refusals = results.flatMap((r) => (r.status === "rejected" ? [toAppError(r.reason)] : []));
+  const [refusal] = refusals;
+  if (refusal && refusals.length === results.length) throw refusal;
   return {
     read: results.flatMap((r, i) => (r.status === "fulfilled" ? [{ account: accounts[i], ...r.value }] : [])),
     failed: accounts.filter((_, i) => results[i].status === "rejected"),
+    ...(refusal ? { refusal } : {}),
   };
 };
 
 export const fetchTasksFx = createEffect<Request, Loaded, AppError>(async ({ accounts, id }) => {
-  const { read, failed } = await readEach(accounts, readAccount);
+  const { read, ...failure } = await readEach(accounts, readAccount);
   const marks = Object.fromEntries(read.flatMap((r) => (r.mark ? [[r.account, r.mark]] : [])));
-  return { lists: read.flatMap((r) => r.lists), tasks: read.flatMap((r) => r.tasks), failed, id, marks };
+  return { lists: read.flatMap((r) => r.lists), tasks: read.flatMap((r) => r.tasks), id, marks, ...failure };
 });
 
 /** what an account showed after its last reading */
@@ -101,7 +105,7 @@ type Known = { lists: TaskList[]; mark: string };
 type SyncRequest = { accounts: string[]; known: Record<string, Known>; withLists: boolean; id: number };
 /** whole: tasks are all the tasks of the account; otherwise they are the changed ones, and gone the keys of those taken away */
 type AccountSync = AccountRead & { account: string; whole: boolean; gone: string[] };
-type Synced = { synced: AccountSync[]; id: number };
+type Synced = { synced: AccountSync[]; failed: string[]; refusal?: AppError; id: number };
 
 const isNotFound = (e: unknown) => isAppError(e) && e.kind === "google" && e.status === 404;
 
@@ -129,8 +133,8 @@ const syncAccount = async (account: string, known: Known | undefined, withLists:
 };
 
 export const syncTasksFx = createEffect<SyncRequest, Synced, AppError>(async ({ accounts, known, withLists, id }) => {
-  const { read } = await readEach(accounts, (a) => syncAccount(a, known[a], withLists));
-  return { synced: read, id };
+  const { read, ...failure } = await readEach(accounts, (a) => syncAccount(a, known[a], withLists));
+  return { synced: read, id, ...failure };
 });
 
 type Patch = { task: Task; changes: TaskChanges; version: number };
@@ -181,8 +185,10 @@ const tasksSynced = sample({
   clock: syncTasksFx.done,
   source: $requestId,
   filter: (id, { params }) => params.id === id,
-  fn: (_, { params, result }) => ({ accounts: params.accounts, withLists: params.withLists, synced: result.synced }),
+  fn: (_, { params, result }) => ({ accounts: params.accounts, withLists: params.withLists, ...result }),
 });
+/** some accounts answered and the others failed: their tasks may be behind Google */
+const readPartlyFailed = merge([tasksLoaded, tasksSynced]).filterMap((r) => r.refusal);
 
 /** the account signed out, or null when every account did; a failed sign-out leaves the account */
 const accountGone = signOutFx.done.map(({ params }) => params || null);
@@ -268,7 +274,8 @@ const $listsReadAt = createStore<number | null>(null)
 /** the last reading failed: what is on screen may be behind Google */
 const $readBehind = createStore(false)
   .on(readFailed, () => true)
-  .reset([tasksLoaded, tasksSynced, tasksEmptied]);
+  .on([tasksLoaded, tasksSynced], (_, r) => r.refusal !== undefined)
+  .reset(tasksEmptied);
 
 sample({
   clock: accountGone,
@@ -611,10 +618,18 @@ const FRESH_ON_CLICK_MS = 30_000;
 /** a refusal that passes by itself is tried once more after this */
 const RETRY_MS = 60_000;
 
-const readAgo = (at: number | null) => (at === null ? Infinity : Date.now() - at);
+/** a clock set back since counts as long ago */
+const readAgo = (at: number | null) => (at === null || at > Date.now() ? Infinity : Date.now() - at);
 
 const timedRead = sample({ clock: tasksSyncDue, source: $triedAt, filter: (at) => readAgo(at) >= FRESH_ON_TIMER_MS });
-sample({ clock: timedRead, fn: (): ReadKind => "changes", target: readKindAsked });
+/** the day of the last whole reading: completed tasks leave the 30 days, and a start without a network finds the saved answers, by the day */
+const $wholeReadOn = createStore<string | null>(null).on(tasksLoaded, () => toDateKey(new Date())).reset(tasksEmptied);
+sample({
+  clock: timedRead,
+  source: $wholeReadOn,
+  fn: (day): ReadKind => (day === toDateKey(new Date()) ? "changes" : "whole"),
+  target: readKindAsked,
+});
 sample({
   clock: tasksWindowShown,
   source: { at: $triedAt, reading: $reading },
@@ -646,9 +661,10 @@ sample({
 export const tasksRetryFx = createEffect(() => new Promise<void>((done) => setTimeout(done, RETRY_MS)));
 const $retried = createStore(false)
   .on(tasksRetryFx, () => true)
-  .reset([tasksLoaded, tasksSynced, timedRead]);
+  .on([tasksLoaded, tasksSynced], (retried, r) => r.refusal !== undefined && retried)
+  .reset(timedRead);
 sample({
-  clock: readFailed,
+  clock: [readFailed, readPartlyFailed],
   source: { retried: $retried, waiting: tasksRetryFx.pending },
   filter: ({ retried, waiting }, e) => !retried && !waiting && e.kind === "google" && isTransient(e),
   fn: () => undefined,
@@ -662,8 +678,10 @@ sample({
   target: readKindAsked,
 });
 
-// the read on its way could bring the task as it was before the widget changed it
-sample({ clock: taskSavedElsewhere, source: $tasks, filter: (tasks, task) => tasks.some((x) => x.key === task.key), fn: (_, task) => task, target: taskSet });
+// the read on its way, or the answer to a change made here before, could bring the task as it was before the widget changed it
+const savedElsewhere = sample({ clock: taskSavedElsewhere, source: $tasks, filter: (tasks, task) => tasks.some((x) => x.key === task.key), fn: (_, task) => task });
+sample({ clock: savedElsewhere, fn: (task) => task.key, target: versionBumped });
+sample({ clock: savedElsewhere, target: taskSet });
 sample({ clock: taskSavedElsewhere, source: { reading: $reading, asked: $readKind }, filter: ({ reading }) => reading, fn: ({ asked }) => asked, target: readKindAsked });
 
 // --- deleting ---
@@ -743,7 +761,14 @@ $waitingDeletions.on(clearingAsked, (asked, { waiting }) => [
 ]);
 const clearing = clearingAsked.map(({ cleared }) => cleared).filter({ fn: (cleared) => cleared.length > 0 });
 sample({ clock: clearing, target: clearCompletedFx });
-sample({ clock: clearCompletedFx, fn: (tasks) => tasks.map((x) => x.key), target: tasksRemoved });
+// Google deletes the subtasks of a task with it, open ones too
+sample({
+  clock: clearCompletedFx,
+  source: $tasks,
+  fn: (tasks, cleared) =>
+    tasks.filter((x) => cleared.some((c) => c.key === x.key || (c.listId === x.listId && c.id === x.parent))).map((x) => x.key),
+  target: tasksRemoved,
+});
 refusedWhileSignedIn(clearCompletedFx, ([first]) => first.account);
 
 // --- the tasks of the widget and the tray agenda ---
@@ -760,7 +785,7 @@ const $sharing = createStore(false).on([tasksLoaded, tasksMerged], () => true).r
 const firstReadFailed = sample({ clock: tasksFailed, source: $sharing, filter: (sharing) => !sharing });
 $sharing.on(firstReadFailed, () => true);
 
-export const shareTasksFx = createEffect((tasks: Task[]) => broadcast("tasks-shared", { tasks }));
+export const shareTasksFx = createEffect((tasks: Task[]) => broadcast("tasks-shared", { tasks } satisfies SharedTasks));
 sample({
   clock: [$sharedTasks.updates, tasksShareAsked, firstReadFailed],
   source: { sharing: $sharing, tasks: $sharedTasks },
