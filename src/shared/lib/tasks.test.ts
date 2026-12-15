@@ -131,7 +131,7 @@ describe("changes read from Google", () => {
 
   it("a task moved to another list in Google's apps leaves its old list, as Google reports no deletion there", () => {
     const moved = { ...rent, key: "home\u0000rent", listId: "home" };
-    const sameIdElsewhere = { ...bank, account: "work@gmail.com", key: "w\u0000bank" };
+    const sameIdElsewhere = { ...rent, account: "work@gmail.com", key: "w\u0000rent" };
     expect(mergeTasks([bank, rent, sameIdElsewhere], [moved], [])).toEqual([bank, sameIdElsewhere, moved]);
   });
 });
