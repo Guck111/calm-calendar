@@ -57,10 +57,31 @@ const dragTaskIntoWeek = async () => {
 const INK = "#2a2212";
 const SOFT_INK = "#5a4e36";
 const SHADOW = "box-shadow:0 30px 80px rgba(84,62,16,.30);border-radius:14px;overflow:hidden";
-const pill = (text) =>
-  `<span style="display:inline-block;padding:10px 22px;border-radius:999px;background:${INK};color:#ffe08a;font-size:22px;font-weight:500">${text}</span>`;
-const chip = (text) =>
-  `<span dir="auto" style="display:inline-block;margin:0 10px 12px 0;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid #e6d8b4;font-size:18px;color:${SOFT_INK}">${text}</span>`;
+const pill = (text, colors = `background:${INK};color:#ffe08a`) =>
+  `<span style="display:inline-block;padding:10px 22px;border-radius:999px;${colors};font-size:22px;font-weight:500">${text}</span>`;
+/** the frames go light and dark in turn; on a dark one the app is dark too, a light widget lies on white */
+const LIGHT = {
+  scheme: "light",
+  backdrop: "radial-gradient(900px 620px at 78% 8%,#ffe9ae 0%,transparent 70%),linear-gradient(135deg,#fdf9ee 0%,#faf1da 55%,#f6e6cf 100%)",
+  ink: INK,
+  softInk: SOFT_INK,
+  shadow: SHADOW,
+  chip: "background:rgba(255,255,255,.75);border:1px solid #e6d8b4",
+  panel: "#fdfcf7",
+  window: { bg: "#f7f8fb", bar: "#eceff5", line: "#e3e7ef", heading: "#dfe4ee", text: "#e6e9f0", mark: "#8a93a8" },
+};
+const DARK = {
+  scheme: "dark",
+  backdrop: "radial-gradient(900px 620px at 78% 8%,rgba(255,196,64,.30) 0%,transparent 70%),linear-gradient(135deg,#1c160c 0%,#15110a 55%,#0f0c07 100%)",
+  ink: "#fbf1da",
+  softInk: "#d9c9a4",
+  shadow: "box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,236,190,.12);border-radius:14px;overflow:hidden",
+  chip: "background:rgba(255,236,190,.07);border:1px solid rgba(255,236,190,.22)",
+  panel: "#1b1710",
+  window: { bg: "#23211d", bar: "#2c2a25", line: "#35322c", heading: "#3a3730", text: "#33302a", mark: "#8a8478" },
+};
+const chip = (text, look = LIGHT) =>
+  `<span dir="auto" style="display:inline-block;margin:0 10px 12px 0;padding:8px 16px;border-radius:999px;${look.chip};font-size:18px;color:${look.softInk}">${text}</span>`;
 const at = (style, html) => `<div style="position:absolute;${style}">${html}</div>`;
 
 const jost = (subset, range) =>
@@ -69,19 +90,19 @@ const jost = (subset, range) =>
 const JOST = jost("latin", "U+0000-00FF,U+2000-206F") + jost("cyrillic", "U+0400-045F");
 
 /** a feature image of the listing: headline and a line of text on the left, the app on the right, the same backdrop on every one */
-const feature = (name, { title, text, extra = "", art }) =>
-  compose(name, `<style>${JOST}</style><body style="margin:0;width:1440px;height:900px;position:relative;overflow:hidden;font-family:Jost,'Segoe UI Variable Display','Segoe UI',sans-serif;background:radial-gradient(900px 620px at 78% 8%,#ffe9ae 0%,transparent 70%),linear-gradient(135deg,#fdf9ee 0%,#faf1da 55%,#f6e6cf 100%)">
-    <div style="position:absolute;left:72px;top:80px;width:420px;color:${INK}">
+const feature = (name, { title, text, extra = "", art, look = LIGHT }) =>
+  compose(name, `<style>${JOST}</style><body style="margin:0;width:1440px;height:900px;position:relative;overflow:hidden;font-family:Jost,'Segoe UI Variable Display','Segoe UI',sans-serif;background:${look.backdrop}">
+    <div style="position:absolute;left:72px;top:80px;width:420px;color:${look.ink}">
       <div style="font-size:52px;line-height:1.08;font-weight:500;letter-spacing:-.5px">${title}</div>
-      <div style="margin-top:24px;font-size:24px;line-height:1.35;color:${SOFT_INK}">${text}</div>
+      <div style="margin-top:24px;font-size:24px;line-height:1.35;color:${look.softInk}">${text}</div>
       <div style="margin-top:28px">${extra}</div>
     </div>${art}</body>`);
 
 /** another program's window drawn in plain blocks, so the app's own windows are seen over it */
-const otherProgram = `<div style="width:808px;height:756px;border-radius:12px;background:#f7f8fb;box-shadow:0 30px 80px rgba(84,62,16,.30);overflow:hidden">
-  <div style="height:40px;background:#eceff5;display:flex;justify-content:flex-end;align-items:center;gap:26px;padding-right:20px;color:#8a93a8;font-size:16px">— ▢ ✕</div>
-  <div style="height:44px;border-bottom:1px solid #e3e7ef;display:flex;align-items:center;gap:14px;padding:0 24px">${[60, 44, 52, 38, 70].map((w) => `<div style="height:16px;width:${w}px;border-radius:6px;background:#e3e7ef"></div>`).join("")}</div>
-  <div style="padding:40px 64px;display:grid;gap:18px"><div style="height:26px;width:46%;border-radius:8px;background:#dfe4ee;margin-bottom:10px"></div>${[92, 86, 95, 70, 0, 88, 93, 81, 64, 0, 90, 84, 77, 91, 58, 0, 87, 72].map((w) => (w ? `<div style="height:13px;width:${w}%;border-radius:7px;background:#e6e9f0"></div>` : `<div style="height:6px"></div>`)).join("")}</div></div>`;
+const otherProgram = ({ window: c, shadow }) => `<div style="width:808px;height:756px;background:${c.bg};${shadow}">
+  <div style="height:40px;background:${c.bar};display:flex;justify-content:flex-end;align-items:center;gap:26px;padding-right:20px;color:${c.mark};font-size:16px">— ▢ ✕</div>
+  <div style="height:44px;border-bottom:1px solid ${c.line};display:flex;align-items:center;gap:14px;padding:0 24px">${[60, 44, 52, 38, 70].map((w) => `<div style="height:16px;width:${w}px;border-radius:6px;background:${c.line}"></div>`).join("")}</div>
+  <div style="padding:40px 64px;display:grid;gap:18px"><div style="height:26px;width:46%;border-radius:8px;background:${c.heading};margin-bottom:10px"></div>${[92, 86, 95, 70, 0, 88, 93, 81, 64, 0, 90, 84, 77, 91, 58, 0, 87, 72].map((w) => (w ? `<div style="height:13px;width:${w}%;border-radius:7px;background:${c.text}"></div>` : `<div style="height:6px"></div>`)).join("")}</div></div>`;
 
 const hero = async () => {
   const app = { path: "/", width: 1200, height: 800, before: dragTaskIntoWeek };
@@ -95,9 +116,10 @@ const hero = async () => {
   await feature("screenshot-hero", {
     title: "Google Calendar and Tasks on your Windows desktop",
     text: "Drag a task into your day. Keep the next event in a desktop widget.",
-    extra: pill("Free · No ads"),
-    art: at("left:510px;top:48px", img(lightApp, 0.68, SHADOW)) + at("left:600px;top:150px", img(darkApp, 0.68, SHADOW)) +
-      at("left:72px;bottom:72px;display:flex;gap:20px", img(lightWidget, 0.54, SHADOW) + img(darkWidget, 0.54, SHADOW)),
+    extra: pill("Free · No ads", `background:#ffd257;color:${INK}`),
+    look: DARK,
+    art: at("left:510px;top:48px", img(lightApp, 0.68, DARK.shadow)) + at("left:600px;top:150px", img(darkApp, 0.68, DARK.shadow)) +
+      at("left:72px;bottom:72px;display:flex;gap:20px", img(lightWidget, 0.54, `${DARK.shadow};background:#fff`) + img(darkWidget, 0.54, DARK.shadow)),
   });
 };
 
@@ -119,19 +141,20 @@ const quickAdd = async () => {
   await feature("screenshot-quick-add-store", {
     title: "Type it the way you say it",
     text: "One line over any window: press the shortcut, type, press Enter. Works in 13 languages.",
-    extra: `${key("Ctrl")} ${plus} ${key("Alt")} ${plus} ${key("Space")}<div style="margin-top:44px">${PHRASES.map(chip).join("")}</div>`,
-    art: at("left:560px;top:72px", otherProgram) + at("left:613px;top:250px", img(quick, 1.35, SHADOW)),
+    extra: `${key("Ctrl")} ${plus} ${key("Alt")} ${plus} ${key("Space")}<div style="margin-top:44px">${PHRASES.map((phrase) => chip(phrase)).join("")}</div>`,
+    art: at("left:560px;top:72px", otherProgram(LIGHT)) + at("left:613px;top:250px", img(quick, 1.35, SHADOW)),
   });
 };
 
 const reminders = async () => {
-  const alert = await capture(browser, { path: "/?window=alert", width: 460, height: 260, clip: "[class*='card']", transparent: true, scheme: "light" });
-  const agenda = await capture(browser, { path: "/?window=agenda", width: 340, height: 440, scheme: "light" });
+  const alert = await capture(browser, { path: "/?window=alert", width: 460, height: 260, clip: "[class*='card']", transparent: true, scheme: "dark" });
+  const agenda = await capture(browser, { path: "/?window=agenda", width: 340, height: 440, scheme: "dark" });
   await feature("screenshot-reminders-store", {
     title: "Never miss a call",
     text: "A minute before a call a small window comes up over everything, with Join. Reminders arrive even when the calendar is closed to the tray.",
-    extra: `<div style="margin-bottom:12px;font-size:18px;font-weight:600;color:${SOFT_INK}">Reminder sound</div>${["Chime", "Bell", "Marimba", "Your own sound"].map(chip).join("")}`,
-    art: at("left:560px;top:72px", otherProgram) + at("left:620px;top:170px", img(alert, 1.25, SHADOW)) + at("right:40px;bottom:72px", img(agenda, 0.95, SHADOW)),
+    extra: `<div style="margin-bottom:12px;font-size:18px;font-weight:600;color:${DARK.softInk}">Reminder sound</div>${["Chime", "Bell", "Marimba", "Your own sound"].map((sound) => chip(sound, DARK)).join("")}`,
+    look: DARK,
+    art: at("left:560px;top:72px", otherProgram(DARK)) + at("left:620px;top:170px", img(alert, 1.25, DARK.shadow)) + at("right:40px;bottom:72px", img(agenda, 0.95, DARK.shadow)),
   });
 };
 
@@ -165,13 +188,14 @@ const styles = async () => {
   const shots = [];
   for (const look of CASCADE) shots.push(await capture(browser, { path: "/", width: 1200, height: 800, ...look }));
   // the picker of styles and palettes from Settings
-  const picker = await capture(browser, { path: "/?window=settings", width: 760, height: 760, scheme: "light", clip: "section:has([aria-label=Palette])", transparent: true,
+  const picker = await capture(browser, { path: "/?window=settings", width: 760, height: 760, scheme: "dark", clip: "section:has([aria-label=Palette])", transparent: true,
     before: () => browser.evaluate(`document.querySelector("section:has([aria-label=Palette]) [class*=fonts]").style.display = "none"`) });
   await feature("screenshot-styles-store", {
     title: "Make it yours",
     text: "Six styles, each in light and dark. Calm comes in yellow, scarlet and violet. The widget, the tray and the alerts follow.",
-    art: shots.map((shot, i) => at(`left:${540 + i * 52}px;top:${56 + i * 92}px`, img(shot, 0.52, SHADOW))).join("") +
-      at("left:72px;bottom:72px", `<div style="padding:24px 24px 18px;background:#fdfcf7;${SHADOW}">${img(picker, 380 / picker.width)}</div>`),
+    look: DARK,
+    art: shots.map((shot, i) => at(`left:${540 + i * 52}px;top:${56 + i * 92}px`, img(shot, 0.52, DARK.shadow))).join("") +
+      at("left:72px;bottom:72px", `<div style="padding:24px 24px 18px;background:${DARK.panel};${DARK.shadow}">${img(picker, 380 / picker.width)}</div>`),
   });
 };
 
@@ -232,14 +256,15 @@ const findTimeForm = async () => {
 };
 
 const findTime = async () => {
-  const app = await capture(browser, { path: "/", width: 1200, height: 800, scheme: "light" });
-  const form = await capture(browser, { path: "/", width: 1200, height: 1000, scheme: "light", clip: "[role=dialog]", before: findTimeForm });
-  const free = await capture(browser, { path: "/", width: 1200, height: 800, scheme: "light", clip: "[role=dialog]", before: () => browser.evaluate(`document.querySelector('button[aria-label="Free time"]').click()`) });
+  const app = await capture(browser, { path: "/", width: 1200, height: 800, scheme: "dark" });
+  const form = await capture(browser, { path: "/", width: 1200, height: 1000, scheme: "dark", clip: "[role=dialog]", before: findTimeForm });
+  const free = await capture(browser, { path: "/", width: 1200, height: 800, scheme: "dark", clip: "[role=dialog]", before: () => browser.evaluate(`document.querySelector('button[aria-label="Free time"]').click()`) });
   await feature("screenshot-find-time-store", {
     title: "Find a time that works",
     text: "Add guests and see who is busy. One click picks the nearest hour when everyone is free. Your own free time goes out as text.",
-    art: at("left:520px;top:64px", img(app, 0.71, SHADOW)) + at("right:72px;bottom:72px", img(form, 0.95, SHADOW)) +
-      at("left:72px;bottom:72px", img(free, 0.9, SHADOW)),
+    look: DARK,
+    art: at("left:520px;top:64px", img(app, 0.71, DARK.shadow)) + at("right:72px;bottom:72px", img(form, 0.95, DARK.shadow)) +
+      at("left:72px;bottom:72px", img(free, 0.9, DARK.shadow)),
   });
 };
 
@@ -282,8 +307,8 @@ async function rest() {
   const light = await capture(browser, { ...widget, scheme: "light" });
   const dark = await capture(browser, { ...widget, scheme: "dark" });
   const compact = await capture(browser, { ...widget, scheme: "dark", compact: true });
-  await compose("screenshot-widget-store", `<body style="margin:0;width:1440px;height:900px;background:radial-gradient(900px 620px at 50% 0%,#ffe9ae 0%,transparent 70%),#faf3e0;display:flex;align-items:center;justify-content:center;gap:56px">
-    ${img(light, 1.15)}${img(dark, 1.15)}${img(compact, 1.15)}</body>`);
+  await compose("screenshot-widget-store", `<body style="margin:0;width:1440px;height:900px;background:radial-gradient(900px 620px at 50% 0%,rgba(255,196,64,.30) 0%,transparent 70%),#15110a;display:flex;align-items:center;justify-content:center;gap:56px">
+    ${img(light, 1.15, "background:#fff;border-radius:24px")}${img(dark, 1.15)}${img(compact, 1.15)}</body>`);
 
   const backdrop = await capture(browser, { ...WINDOW, scheme: "light" });
   // the alert and the agenda at their real size: where Windows puts them, over the calendar
