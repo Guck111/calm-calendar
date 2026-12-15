@@ -26,7 +26,7 @@ export const $calendarsRequestId = createStore(0)
   .on(signOutFx, (id) => id + 1);
 
 /** response to the latest request (stale ones are dropped) */
-export const calendarsLoaded = sample({
+const calendarsLoaded = sample({
   clock: fetchCalendarsFx.done,
   source: $calendarsRequestId,
   filter: (id, { params }) => params.id === id,

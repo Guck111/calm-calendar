@@ -27,7 +27,7 @@ export interface Share {
   eligible: number;
 }
 
-export interface Cohort {
+interface Cohort {
   week: string;
   installs: number;
   day1: Share;
@@ -44,14 +44,14 @@ export interface Summary {
   stickiness: { daily: number; weekly: number };
 }
 
-export interface Country {
+interface Country {
   value: string;
   fresh: number;
   earlier: number;
   legacy: number;
 }
 
-export interface Update {
+interface Update {
   version: string;
   released: string;
   updated: number;

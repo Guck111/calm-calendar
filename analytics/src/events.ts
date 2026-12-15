@@ -102,7 +102,7 @@ const LANG = /^[a-z]{2}$/;
 const OS = /^\d{1,2}\.\d{1,2}\.\d{1,6}$/;
 const PACKAGES = ["store", "installer"];
 
-export interface EventRow {
+interface EventRow {
   name: string;
   day: string;
   at: number;

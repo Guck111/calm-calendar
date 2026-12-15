@@ -15,7 +15,7 @@ export const overlapsDay = (e: CalendarEvent, day: Date): boolean => {
 export const isAllDayLike = (e: CalendarEvent): boolean =>
   e.allDay || e.end.getTime() - e.start.getTime() >= MINUTES_IN_DAY * 60_000;
 
-export const byStart = (a: CalendarEvent, b: CalendarEvent): number =>
+const byStart = (a: CalendarEvent, b: CalendarEvent): number =>
   Number(b.allDay) - Number(a.allDay) ||
   a.start.getTime() - b.start.getTime() ||
   b.end.getTime() - a.end.getTime() ||

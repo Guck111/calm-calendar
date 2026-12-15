@@ -71,8 +71,6 @@ const LANGS_WITHOUT_JOST: readonly Lang[] = ["uk", "be"];
 export const styleFonts = (style: StyleId, lang: Lang): StyleFonts =>
   style === "calm" && LANGS_WITHOUT_JOST.includes(lang) ? { display: "manrope", text: "manrope" } : STYLE_FONTS[style];
 
-/** for headings and digits — all fonts */
-export const DISPLAY_FONTS: readonly FontId[] = FONTS;
 /** for text — without the wide Unbounded and thin Cormorant: small text is hard to read in them */
 export const TEXT_FONTS: readonly FontId[] = FONTS.filter((f) => f !== "unbounded" && f !== "cormorant");
 
@@ -89,7 +87,7 @@ export const parseAppearance = (v: unknown): Appearance => {
   return {
     style: isStyle(o.style) ? o.style : firstAppearance(v === null).style,
     accent: isAccent(o.accent) ? o.accent : DEFAULT_APPEARANCE.accent,
-    display: isChoice(o.display, DISPLAY_FONTS) ? o.display : "auto",
+    display: isChoice(o.display, FONTS) ? o.display : "auto",
     text: isChoice(o.text, TEXT_FONTS) ? o.text : "auto",
   };
 };

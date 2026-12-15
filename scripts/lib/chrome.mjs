@@ -5,12 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-export const BASE = process.env.SHOTS_URL ?? "http://localhost:1420";
+const BASE = process.env.SHOTS_URL ?? "http://localhost:1420";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Wednesday of the current week, 9:50: morning events visible, a countdown in the widget
-export const FAKE_CLOCK = `(() => {
+const FAKE_CLOCK = `(() => {
   const Real = Date;
   const now = new Real();
   const wed = new Real(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + 3, 9, 50);
@@ -72,7 +72,7 @@ export const launch = async (port) => {
 };
 
 /** the bounding box of the first element matching the selector, for Page.captureScreenshot */
-export const rectOf = (evaluate, selector) =>
+const rectOf = (evaluate, selector) =>
   evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 }; })()`);
 

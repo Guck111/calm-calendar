@@ -38,7 +38,7 @@ export const weekdayOf = (d: Date): Weekday => WEEKDAYS[d.getDay()];
 const daysInMonth = (d: Date): number => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
 
 /** which occurrence of this weekday in the month: 1…5 */
-export const nthOf = (d: Date): number => Math.ceil(d.getDate() / 7);
+const nthOf = (d: Date): number => Math.ceil(d.getDate() / 7);
 export const isLastWeekday = (d: Date): boolean => d.getDate() + 7 > daysInMonth(d);
 
 /** nth weekday for a "monthly" rule: the fifth doesn't always exist, so it becomes "last" */
@@ -68,7 +68,7 @@ const dateStamp = (key: string): string => key.replaceAll("-", "");
 
 /** UNTIL for the rule: for all-day events — a date, for timed events — end of day
  *  by the event time zone clock (without a time zone — the system one) in UTC */
-export const formatUntil = (dateKey: string, allDay: boolean, zone?: string): string => {
+const formatUntil = (dateKey: string, allDay: boolean, zone?: string): string => {
   if (allDay) return dateStamp(dateKey);
   const day = fromDateKey(dateKey);
   if (zone) return utcStamp(fromZonedParts(day.getFullYear(), day.getMonth() + 1, day.getDate(), 23, 59, 59, zone));

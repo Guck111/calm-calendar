@@ -112,7 +112,7 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
 
 /** Prominent reminders: a window on top of all windows a minute before the start. Whether to show it is decided
  *  by Rust from a setting (off, video meetings only, all events), so build them for all */
-export const ALERT_BEFORE_MS = 60_000;
+const ALERT_BEFORE_MS = 60_000;
 
 /** The text is for the notification it becomes while Windows keeps notifications quiet;
  *  the event's color lights the window's entry, as it lights the event card */

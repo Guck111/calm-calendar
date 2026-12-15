@@ -19,7 +19,7 @@ function failureParts(e: ErrorSignature, t: Texts): string[] {
 
 export const kindName = (code: string, t: Texts) => t.details.error?.[code] ?? code;
 
-export function errorName(e: ErrorSignature, t: Texts): string {
+function errorName(e: ErrorSignature, t: Texts): string {
   const cause = e.cause === undefined ? t.errors.noCause : e.cause === "none" ? "" : e.cause;
   return `${kindName(e.op, t)}: ${[...failureParts(e, t), cause].filter(Boolean).join(", ")}`;
 }

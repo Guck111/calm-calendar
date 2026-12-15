@@ -61,7 +61,7 @@ import { DEFAULT_QUICK_HOTKEY, QUICK_HOTKEYS, hotkeyLabel } from "../shared/lib/
 import { followTheme, readTheme, saveTheme, type Theme } from "../shared/lib/theme";
 import {
   ACCENTS,
-  DISPLAY_FONTS,
+  FONTS,
   FONT_NAMES,
   STYLES,
   TEXT_FONTS,
@@ -705,7 +705,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               <FontSelect
                 label={t.settings.displayFont}
                 value={appearance.display}
-                fonts={DISPLAY_FONTS}
+                fonts={FONTS}
                 styleFont={defaultFonts.display}
                 onChange={(display) => changeAppearance({ display })}
               />

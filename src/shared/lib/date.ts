@@ -96,7 +96,7 @@ export const monthGrid = (cursor: Date): Date[] => {
   return Array.from({ length: 42 }, (_, i) => addCalendarDays(first, i));
 };
 
-export const weekDays = (cursor: Date): Date[] => {
+const weekDays = (cursor: Date): Date[] => {
   const first = startOfWeek(cursor);
   return Array.from({ length: 7 }, (_, i) => addCalendarDays(first, i));
 };

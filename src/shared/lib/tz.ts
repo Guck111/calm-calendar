@@ -92,7 +92,7 @@ export const fromWallClock = (wall: Date, zone: string): Date =>
 
 let zonesCache: string[] | null = null;
 /** All time zones Intl knows; the system one and UTC are added if they are not in the list */
-export const allTimeZones = (): string[] => {
+const allTimeZones = (): string[] => {
   if (!zonesCache) {
     const supported = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
     zonesCache = [...new Set([...supported, "UTC", localTimeZone()])];

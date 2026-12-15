@@ -97,7 +97,7 @@ const withAuthUser = (url: URL, account: string): string => {
 };
 
 /** The "Join" button is shown in advance: 15 minutes before the start and until the meeting ends */
-export const JOIN_EARLY_MS = 15 * 60_000;
+const JOIN_EARLY_MS = 15 * 60_000;
 export const isJoinable = (start: Date, end: Date, now: Date): boolean =>
   now.getTime() >= start.getTime() - JOIN_EARLY_MS && now < end;
 

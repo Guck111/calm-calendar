@@ -215,7 +215,7 @@ export type AuthStatus = {
   accounts: Account[];
 };
 
-export type AppErrorKind =
+type AppErrorKind =
   | "not_configured"
   | "not_signed_in"
   | "denied"
