@@ -1,7 +1,7 @@
 name: release
 
 # Installers are built on a version tag (git tag v0.2.0 && git push origin v0.2.0)
-# or manually: Actions  release  Run workflow
+# or manually: Actions → release → Run workflow
 on:
   push:
     tags: ["v*"]
@@ -69,8 +69,8 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           Compress-Archive -Path sourcemaps/* -DestinationPath "calm-calendar-sourcemaps-$version.zip"
 
-      # package for the Microsoft Store. Identity comes from Partner Center  Product identity and
-      # is set by repository variables (Settings  Variables): MSIX_IDENTITY_NAME,
+      # package for the Microsoft Store. Identity comes from Partner Center → Product identity and
+      # is set by repository variables (Settings → Variables): MSIX_IDENTITY_NAME,
       # MSIX_PUBLISHER, MSIX_PUBLISHER_DISPLAY_NAME
       - name: Build MSIX for Microsoft Store
         shell: pwsh
