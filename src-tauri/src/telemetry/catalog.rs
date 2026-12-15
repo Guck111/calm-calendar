@@ -351,6 +351,14 @@ mod tests {
     }
 
     #[test]
+    fn telemetry_discards_extra_fields_before_queueing() {
+        let props = [("op", "events_list"), ("kind", "google"), ("status", "403"), ("reason", "rateLimitExceeded"),
+            ("title", "Private appointment"), ("account", "work@example.com"), ("message", "private text")];
+        let allowed = clean("error", &props[..4]).unwrap();
+        assert_eq!(clean("error", &props).unwrap(), allowed);
+    }
+
+    #[test]
     fn an_error_event_with_a_free_text_value_is_not_sent() {
         let props = [("op", "events_list"), ("kind", "google"), ("status", "403"), ("reason", "rateLimitExceeded")];
         assert!(clean("error", &props).is_some());

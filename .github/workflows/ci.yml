@@ -107,27 +107,27 @@ jobs:
       - name: Rust tests
         if: needs.changes.outputs.app != 'false'
         working-directory: src-tauri
-        run: cargo test
+        run: cargo test --locked
 
       # skipped in a plain cargo test: they replace the text on the clipboard of whoever runs them, one at a time,
       # since each opens the one clipboard of the system
       - name: Sign-in link on the Windows clipboard
         if: needs.changes.outputs.app != 'false'
         working-directory: src-tauri
-        run: cargo test --lib clipboard -- --ignored --test-threads=1
+        run: cargo test --locked --lib clipboard -- --ignored --test-threads=1
 
       # skipped in a plain cargo test: it adds a throwaway root to the computer's certificate store, which takes the
       # administrator rights the runner has
       - name: Roots in the Windows certificate store
         if: needs.changes.outputs.app != 'false'
         working-directory: src-tauri
-        run: cargo test --test windows_roots -- --ignored
+        run: cargo test --locked --test windows_roots -- --ignored
 
       # any clippy warning fails the check, so new ones are fixed right away
       - name: Rust lints
         if: needs.changes.outputs.app != 'false'
         working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
 
   # UI tests: Playwright against npm run dev on mock data, in the installed Chrome. Four runners take a quarter of the
   # tests each

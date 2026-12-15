@@ -42,7 +42,8 @@ use crate::error::{Error, Result};
 use crate::oauth::SignInStep;
 use crate::{i18n, store};
 use catalog::{CRASHES, DAILY, LOOK, Props, clean};
-use failures::{error_props, google_op, source_place, sign_in_failure, window_error_props};
+use failures::{error_props, sign_in_failure, window_error_props};
+pub(crate) use failures::{google_op, source_place};
 use sender::{FIRST_SEND, Outcome, build_sends, deliver, next_send};
 use state::{Event, NEVER_TOLD, State, TERMS, load, take_crashes, write_crash};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -54,6 +55,10 @@ pub(crate) use fake::FakeApp;
 use tauri::{AppHandle, Manager};
 use tokio::sync::{Notify, mpsc};
 use tokio::sync::mpsc::error::TrySendError;
+
+pub(crate) fn window_label(window: &str) -> &'static str {
+    catalog::listed(catalog::WINDOWS, window)
+}
 
 /// The notice is for an install that already existed when statistics appeared (there is no statistics file,
 /// but the app has run before) and only in a build that sends at all. A new install is told on the sign-in screen

@@ -3,7 +3,7 @@ use crate::{logging, telemetry};
 
 /// A failed operation of the app: a line in the log and an error in the statistics. A sign-in that expired and a
 /// cancelled action are only noted in the log
-pub(crate) fn failed(app: &impl telemetry::Host, op: telemetry::Op, what: &str, e: &Error) {
+pub(crate) fn failed(app: &impl telemetry::Host, op: telemetry::Op, what: &'static str, e: &Error) {
     logging::command_failed(what, e);
     counted(app, op, e);
 }
@@ -14,13 +14,13 @@ pub(crate) fn counted(app: &impl telemetry::Host, op: telemetry::Op, e: &Error) 
 }
 
 /// A failed operation right before the app ends: counted and saved before this returns
-pub(crate) fn failed_before_exit(app: &impl telemetry::Host, op: telemetry::Op, what: &str, e: &Error) {
+pub(crate) fn failed_before_exit(app: &impl telemetry::Host, op: telemetry::Op, what: &'static str, e: &Error) {
     logging::command_failed(what, e);
     telemetry::record_before_exit(app, telemetry::Fact::Failed(op, e));
 }
 
 /// The result as it was, with a failure logged and counted
-pub(crate) fn checked<T>(app: &impl telemetry::Host, op: telemetry::Op, what: &str, result: Result<T>) -> Result<T> {
+pub(crate) fn checked<T>(app: &impl telemetry::Host, op: telemetry::Op, what: &'static str, result: Result<T>) -> Result<T> {
     if let Err(e) = &result {
         failed(app, op, what, e);
     }

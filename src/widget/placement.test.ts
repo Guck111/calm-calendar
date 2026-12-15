@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import capabilities from "../../src-tauri/capabilities/default.json?raw";
+import widget from "../../src-tauri/capabilities/widget.json?raw";
+import resize from "../../src-tauri/capabilities/resize.json?raw";
 import { resizedPlace, type Held } from "./placement";
 
 it("the app lets the widget move its window as well as resize it", () => {
-  const { windows, permissions } = JSON.parse(capabilities) as { windows: string[]; permissions: string[] };
-  expect(windows).toContain("widget");
+  const permissions = [widget, resize]
+    .map((text) => JSON.parse(text) as { windows: string[]; permissions: string[] })
+    .filter((grant) => grant.windows.includes("widget"))
+    .flatMap((grant) => grant.permissions);
   expect(permissions).toEqual(expect.arrayContaining(["core:window:allow-set-position", "core:window:allow-set-size"]));
 });
 

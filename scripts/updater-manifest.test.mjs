@@ -66,9 +66,39 @@ describe("who in the release workflow holds the updater key and the right to pub
   const steps = (job) => job.split(/\n(?= {6}- )/).slice(1);
 
   it("builds, signs and publishes in separate jobs, each after the one before", () => {
-    expect(Object.keys(jobs)).toEqual(["build", "sign", "publish"]);
+    expect(Object.keys(jobs)).toEqual(["build", "inventory", "sign", "attest", "publish"]);
     expect(jobs.sign).toContain("needs: build");
-    expect(jobs.publish).toContain("needs: [build, sign]");
+    expect(jobs.attest).toContain("needs: [sign, inventory]");
+    expect(jobs.publish).toContain("needs: attest");
+  });
+
+  it("includes the npm build tools in the inventory and checks a development-only package", () => {
+    const [inventory] = steps(jobs.inventory).filter((step) => step.includes("anchore/sbom-action@"));
+    expect(inventory).toContain('SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "true"');
+    expect(jobs.inventory).toContain('index("@tauri-apps/cli") != null');
+  });
+
+  it("keeps the release environments and provenance separate from the build and updater key", () => {
+    expect(jobs.build).toContain("environment: release-build");
+    expect(jobs.sign).toContain("environment: release-signing");
+    expect(jobs.publish).toContain("environment: production");
+    expect(jobs.inventory).toContain("/package-lock.json");
+    expect(jobs.inventory).toContain("/src-tauri/Cargo.lock");
+    expect(jobs.inventory).toContain("upload-release-assets: false");
+    expect(jobs.inventory).toContain("format: spdx-json");
+    expect(jobs.publish).toContain("calm-calendar.spdx.json");
+    expect(jobs.attest).toContain("name: calm-calendar-windows");
+    expect(jobs.attest).toContain("name: calm-calendar-sbom");
+    expect(jobs.attest).toContain("sbom-path: calm-calendar.spdx.json");
+    expect(jobs.attest).not.toMatch(/checkout|secrets\.|run: /);
+    for (const permission of ["id-token: write", "attestations: write"]) {
+      expect(Object.keys(jobs).filter((key) => jobs[key].includes(permission))).toEqual(["attest"]);
+    }
+    const attestations = steps(jobs.attest).filter((step) => /actions\/attest@[a-f0-9]{40}/.test(step));
+    expect(attestations).toHaveLength(2);
+    for (const step of attestations) expect(step).toContain("env.INSTALLERS");
+    expect(attestations[0]).toContain("latest.json");
+    expect(attestations[0]).not.toContain("sbom-path:");
   });
 
   it("the key reaches only the step that signs, in a job that runs no code of the repository or its dependencies", () => {

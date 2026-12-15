@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "shared",
+  "description": "Cross-window messages and system title bar theme",
+  "windows": [
+    "main",
+    "widget",
+    "alert",
+    "agenda",
+    "quick",
+    "settings"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:event:allow-emit",
+    "core:window:allow-set-theme"
+  ]
+}

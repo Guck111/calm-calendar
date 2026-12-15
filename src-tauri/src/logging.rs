@@ -1,5 +1,5 @@
 // Work log: a file in the app's log folder (%LOCALAPPDATA%\<id>\logs), to investigate failures
-// on users' machines. The log doesn't get tokens, event titles or descriptions; email only as "a***@gmail.com".
+// on users' machines. Release builds keep diagnostic metadata only.
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
@@ -17,7 +17,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     // verbose records — only from the app's code and only in a debug build; libraries get warnings
     // and errors: their debug lines may contain personal data (keyring writes the email in the entry name)
     let own = if cfg!(debug_assertions) { log::LevelFilter::Debug } else { log::LevelFilter::Info };
-    tauri_plugin_log::Builder::new()
+    let builder = tauri_plugin_log::Builder::new()
         .clear_targets()
         .targets([
             Target::new(TargetKind::LogDir { file_name: Some(FILE_NAME.into()) }),
@@ -27,22 +27,55 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .level_for(env!("CARGO_CRATE_NAME"), own)
         // window messages (log_message) come with target "ui"
         .level_for("ui", log::LevelFilter::Info)
+        .level_for("diagnostic", log::LevelFilter::Info)
         .max_file_size(MAX_FILE_SIZE)
         .rotation_strategy(RotationStrategy::KeepSome(KEEP_FILES))
-        .timezone_strategy(TimezoneStrategy::UseLocal)
-        .build()
+        .level_for("lifecycle", log::LevelFilter::Info)
+        .timezone_strategy(TimezoneStrategy::UseLocal);
+    if cfg!(debug_assertions) {
+        return builder.build();
+    }
+    builder.format(|out, _, record| {
+        out.finish(format_args!("[{}] Calm Calendar {} {}", TimezoneStrategy::UseLocal.get_now(), env!("CARGO_PKG_VERSION"), release_summary(record)));
+    }).build()
+}
+
+pub(crate) fn release_summary(record: &log::Record<'_>) -> String {
+    let level = record.level();
+    if record.module_path_static() == Some(module_path!())
+        && let ("diagnostic" | "ui", Some(detail)) = (record.target(), record.key_values().get("diagnostic".into()))
+    {
+        return format!("{level} {detail}");
+    }
+    if record.target() == "ui" {
+        return format!("{level} ui");
+    }
+    if record.target() == "lifecycle" && let Some(event @ ("started" | "signed in" | "signed out")) = record.args().as_str() {
+        return format!("{level} {event}");
+    }
+    let module = record.module_path_static().unwrap_or("external");
+    format!("{level} {module}:{}", record.line().unwrap_or_default())
 }
 
 /// A panic in a release build closes the app (panic = "abort"); before that we manage to write it to the log
 pub fn install_panic_hook() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        log::error!("panic: {info}");
+        let place = info.location().map(|at| (at.file(), at.line()));
+        log_panic(place, info);
         if let Some(location) = info.location() {
             crate::telemetry::panicked(location.file(), location.line());
         }
-        default(info);
+        if cfg!(debug_assertions) {
+            default(info);
+        }
     }));
+}
+
+fn log_panic(location: Option<(&str, u32)>, info: &dyn std::fmt::Display) {
+    let place = location.map_or_else(|| "unknown".to_owned(), |(file, line)| crate::telemetry::source_place(file, line));
+    let diagnostic = format!("panic {place}");
+    log::error!(target: "diagnostic", diagnostic = diagnostic.as_str(); "panic: {info}");
 }
 
 /// "a***@gmail.com": the log shows which account it is, but not the address itself
@@ -78,11 +111,13 @@ pub fn path_shape(path: &str) -> String {
 pub fn from_ui(level: &str, window: &str, message: &str) {
     // a string from the UI can be long (call stack): limit it
     let text: String = message.chars().take(4000).collect();
-    match level {
-        "error" => log::error!(target: "ui", "[{window}] {text}"),
-        "warn" => log::warn!(target: "ui", "[{window}] {text}"),
-        _ => log::info!(target: "ui", "[{window}] {text}"),
-    }
+    let level = match level {
+        "error" => log::Level::Error,
+        "warn" => log::Level::Warn,
+        _ => log::Level::Info,
+    };
+    let diagnostic = format!("ui {}", crate::telemetry::window_label(window));
+    log::log!(target: "ui", level, diagnostic = diagnostic.as_str(); "[{window}] {text}");
 }
 
 /// Open the log folder in Explorer
@@ -94,14 +129,21 @@ pub fn open_folder(app: &AppHandle) -> Result<()> {
         .map_err(|e| Error::other(format!("Could not open the logs folder: {e}")))
 }
 
-/// Command error record: the error kind and text without personal data
-pub fn command_failed(what: &str, e: &Error) {
+pub fn command_failed(what: &'static str, e: &Error) {
+    operation_failed(what, what, e);
+}
+
+pub fn operation_failed(operation: &'static str, what: &str, e: &Error) {
+    let mut diagnostic = format!("{operation} {}", e.kind());
+    if let Some(at) = e.place() {
+        diagnostic.push(' ');
+        diagnostic.push_str(&crate::telemetry::source_place(at.file(), at.line()));
+    }
     match e {
-        // sign-in expired is normal, the UI will offer to sign in again; cancelling sign-in was the person's choice
-        Error::NotSignedIn | Error::Cancelled => log::info!("{what}: {e}"),
+        Error::NotSignedIn | Error::Cancelled => log::info!(target: "diagnostic", diagnostic = diagnostic.as_str(); "{what}: {e}"),
         _ => match e.place() {
-            Some(at) => log::warn!("{what}: {} — {e} (at {}:{})", e.kind(), at.file().replace('\\', "/"), at.line()),
-            None => log::warn!("{what}: {} — {e}", e.kind()),
+            Some(at) => log::warn!(target: "diagnostic", diagnostic = diagnostic.as_str(); "{what}: {} — {e} (at {}:{})", e.kind(), at.file().replace('\\', "/"), at.line()),
+            None => log::warn!(target: "diagnostic", diagnostic = diagnostic.as_str(); "{what}: {} — {e}", e.kind()),
         },
     }
 }
@@ -111,6 +153,70 @@ mod tests {
     use super::*;
     use crate::test_log::{capture, logged};
     use log::Level;
+
+    #[test]
+    fn release_records_exclude_message_text_paths_and_dynamic_targets() {
+        let private = "Private appointment, work@example.com";
+        let message = format_args!("{private}");
+        let record = log::Record::builder()
+            .args(message)
+            .target(private)
+            .module_path_static(Some("calm_calendar_lib::oauth"))
+            .file(Some("C:/Users/Example/private.rs"))
+            .line(Some(123))
+            .level(Level::Warn)
+            .build();
+        assert_eq!(release_summary(&record), "WARN calm_calendar_lib::oauth:123");
+        let fields = [("diagnostic", private)];
+        let foreign = log::Record::builder().key_values(&fields).target("diagnostic").level(Level::Warn).build();
+        assert_eq!(release_summary(&foreign), "WARN external:0");
+        let ui = log::Record::builder().args(format_args!("Private appointment")).target("ui").level(Level::Error).build();
+        assert_eq!(release_summary(&ui), "ERROR ui");
+        for (message, expected) in [
+            (format_args!("started"), "INFO started"),
+            (format_args!("signed in"), "INFO signed in"),
+            (format_args!("signed out"), "INFO signed out"),
+        ] {
+            let record = log::Record::builder().target("lifecycle").args(message).level(Level::Info).build();
+            assert_eq!(release_summary(&record), expected);
+        }
+        let external = log::Record::builder().target("other").args(format_args!("started")).level(Level::Info).build();
+        assert_eq!(release_summary(&external), "INFO external:0");
+        let other = log::Record::builder().target("lifecycle").args(format_args!("unexpected")).level(Level::Info).build();
+        assert_eq!(release_summary(&other), "INFO external:0");
+    }
+
+    #[test]
+    fn release_logs_distinguish_operations_and_windows_without_their_messages() {
+        use crate::test_log::release_lines;
+        capture();
+        let line = line!() + 1;
+        command_failed("sign-in", &Error::other("private command text".into()));
+        assert_eq!(release_lines("private command text"), [format!("WARN sign-in other src/logging.rs:{line}")]);
+        command_failed("open the sign-in page", &Error::Timeout);
+        assert_eq!(release_lines("open the sign-in page:"), ["WARN open the sign-in page timeout"]);
+        from_ui("warn", "widget", "private widget message");
+        from_ui("error", "private label", "private unknown window message");
+        assert_eq!(release_lines("private widget message"), ["WARN ui widget"]);
+        assert_eq!(release_lines("private unknown window message"), ["ERROR ui other"]);
+    }
+
+    #[test]
+    fn release_logs_use_operation_codes_and_panic_locations_without_private_details() {
+        use crate::test_log::release_lines;
+        capture();
+        let operation = crate::telemetry::google_op("GET", "/calendar/v3/calendars/private/events");
+        operation_failed(operation, "Google private@example.com", &Error::Timeout);
+        assert_eq!(release_lines("Google private@example.com"), ["WARN events_list timeout"]);
+        command_failed("sign-in", &Error::Cancelled);
+        assert_eq!(release_lines("sign-in: Sign-in cancelled"), ["INFO sign-in cancelled"]);
+        log_panic(Some(("src/oauth.rs", 88)), &"private panic message");
+        log_panic(Some(("C:/Users/Example/private.rs", 99)), &"private panic path");
+        log_panic(None, &"private panic without location");
+        assert_eq!(release_lines("private panic message"), ["ERROR panic src/oauth.rs:88"]);
+        assert_eq!(release_lines("private panic path"), ["ERROR panic other"]);
+        assert_eq!(release_lines("private panic without location"), ["ERROR panic unknown"]);
+    }
 
     #[test]
     fn interface_messages_keep_their_level() {

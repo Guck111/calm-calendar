@@ -752,6 +752,17 @@ mod tests {
     fn consent_page_asks_for_every_permission_with_its_own_checkbox() {
         let url = auth_url("client", "http://127.0.0.1:5000", "challenge", "state", "pl", None).unwrap();
         let scope = query(&url, "scope").unwrap();
+        let mut requested = scope.split_whitespace().collect::<Vec<_>>();
+        requested.sort_unstable();
+        assert_eq!(requested, [
+            "email",
+            "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+            "https://www.googleapis.com/auth/calendar.events",
+            "https://www.googleapis.com/auth/calendar.events.freebusy",
+            "https://www.googleapis.com/auth/drive.file",
+            "https://www.googleapis.com/auth/tasks",
+            "openid",
+        ]);
         for s in CALENDAR_SCOPES.iter().chain(ID_SCOPES.iter()) {
             assert!(has_scope(&scope, s), "{s} is not asked for");
         }

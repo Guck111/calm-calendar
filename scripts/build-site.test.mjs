@@ -179,6 +179,11 @@ describe("website: visit counter", () => {
 });
 
 describe("website: privacy policy", () => {
+  it.each(LANGS.filter((lang) => !["ja", "zh"].includes(lang)))("%s: separates the masked address example from the previous word", (lang) => {
+    const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
+    expect(policy).toContain(" (<code>a***@gmail.com</code>)");
+  });
+
   it.each(LANGS)("%s: the privacy policy links GitHub's privacy statement, as GitHub serves the installers and their updates", (lang) => {
     const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
     expect(policy).toContain('<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">');

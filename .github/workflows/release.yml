@@ -22,6 +22,7 @@ env:
 # from the repository but the dependency-free manifest script, and only `publish` may write to the repository
 jobs:
   build:
+    environment: release-build
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -42,6 +43,10 @@ jobs:
           workspaces: src-tauri
           shared-key: release-build
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Check the release dependency graph against Cargo.lock
+        working-directory: src-tauri
+        run: cargo metadata --locked --format-version 1 > $null
 
       - run: npm ci
       - run: npm test
@@ -95,7 +100,40 @@ jobs:
           path: calm-calendar-sourcemaps-*.zip
           if-no-files-found: error
 
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /package.json
+            /package-lock.json
+            /src-tauri/Cargo.toml
+            /src-tauri/Cargo.lock
+
+      - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        env:
+          SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "true"
+        with:
+          format: spdx-json
+          output-file: calm-calendar.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Check both dependency lists are present
+        run: |
+          jq -e '[.packages[].name] | (index("react") != null and index("tauri") != null and index("@tauri-apps/cli") != null)' calm-calendar.spdx.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: calm-calendar-sbom
+          path: calm-calendar.spdx.json
+          if-no-files-found: error
+
   sign:
+    environment: release-signing
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -183,10 +221,42 @@ jobs:
             release-notes.md
           if-no-files-found: error
 
+  attest:
+    needs: [sign, inventory]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: calm-calendar-windows
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: calm-calendar-sbom
+
+      - name: Attest the installers, update manifest and inventory
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          create-storage-record: false
+          subject-path: |
+            ${{ env.INSTALLERS }}
+            latest.json
+            calm-calendar.spdx.json
+
+      - name: Associate the SPDX inventory with the installers
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          create-storage-record: false
+          subject-path: ${{ env.INSTALLERS }}
+          sbom-path: calm-calendar.spdx.json
+
   # for a tag, a draft GitHub release with the installers and the source maps of that version: the installs see
   # latest.json only once the release is published by hand, after its installers were tried over the previous version
   publish:
-    needs: [build, sign]
+    needs: attest
+    environment: production
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -200,6 +270,10 @@ jobs:
         with:
           name: calm-calendar-sourcemaps
 
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: calm-calendar-sbom
+
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           draft: true
@@ -208,4 +282,5 @@ jobs:
           files: |
             ${{ env.INSTALLERS }}
             calm-calendar-sourcemaps-*.zip
+            calm-calendar.spdx.json
             latest.json
