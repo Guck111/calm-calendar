@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SHARDS, shardOptions } from "./stryker-shard.mjs";
+import { SHARDS, shardOf, shardOptions } from "./stryker-shard.mjs";
 
 const BASE = {
   testRunner: "vitest",
@@ -38,5 +38,13 @@ describe("stryker shard", () => {
 
     expect(sourceFiles().length).toBeGreaterThan(100);
     expect(unplaced).toEqual([]);
+  });
+
+  it("spreads the quick-add language files over the shards the weekly full run left room in", () => {
+    const shards = (langs) => langs.map((lang) => shardOf(`src/shared/lib/quick-${lang}.ts`));
+
+    expect(shards(["ar", "es", "pt", "hi"])).toEqual([0, 0, 0, 0]);
+    expect(shards(["bn", "fr"])).toEqual([2, 2]);
+    expect(shards(["en", "ru", "detect"])).toEqual([3, 3, 3]);
   });
 });

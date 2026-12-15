@@ -205,6 +205,75 @@ fn a_job_with_a_matrix_saves_its_rust_cache_from_one_of_its_runs() {
     assert!(saved_once("[10, 11]", &on_shard(11)));
 }
 
+fn job<'a>(workflow: &'a str, name: &str) -> Vec<&'a str> {
+    let lines: Vec<&str> = workflow.lines().collect();
+    let header = format!("  {name}:");
+    let start = lines.iter().position(|line| *line == header).unwrap_or_else(|| panic!("no job {name}"));
+    block(&lines, start).into_iter().map(|line| line.trim_start_matches("- ")).collect()
+}
+
+fn texts_only_pattern() -> regex::Regex {
+    let workflow = workflow("ci.yml");
+    let pattern = workflow
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("texts='"))
+        .and_then(|rest| rest.strip_suffix('\''))
+        .expect("texts='...' in ci.yml");
+    regex::Regex::new(pattern).unwrap()
+}
+
+#[test]
+fn the_interface_tests_run_in_four_shards_and_the_test_check_waits_for_all_of_them() {
+    let workflow = workflow("ci.yml");
+    let shards = job(&workflow, "interface");
+    assert!(shards.contains(&"shard: [1, 2, 3, 4]"));
+    assert!(shards.contains(&"run: npx playwright test --shard=${{ matrix.shard }}/4"));
+    let test = job(&workflow, "test");
+    assert!(test.contains(&"if: always()"));
+    assert!(test.contains(&"needs: [changes, checks, interface]"));
+}
+
+#[test]
+fn a_pull_request_that_changes_only_texts_or_the_website_runs_no_app_tests() {
+    let texts = texts_only_pattern();
+    let texts_only = [
+        "docs/features.md",
+        "docs/store/screenshot-event.png",
+        "site/index.html",
+        "site/i18n/de.json",
+        "README.md",
+        "CHANGELOG.md",
+        "analytics/README.md",
+    ];
+    for file in texts_only {
+        assert!(texts.is_match(file), "{file}");
+    }
+    let app = [
+        "src/app/App.tsx",
+        "src-tauri/src/lib.rs",
+        "e2e/ui/site.e2e.ts",
+        "package.json",
+        "scripts/build-site.mjs",
+        ".github/workflows/ci.yml",
+        "src/docs/x.ts",
+        "NOTICE",
+    ];
+    for file in app {
+        assert!(!texts.is_match(file), "{file}");
+    }
+}
+
+#[test]
+fn without_app_changes_the_test_check_still_checks_the_website() {
+    let workflow = workflow("ci.yml");
+    let checks = job(&workflow, "checks");
+    assert!(checks.contains(&"if: needs.changes.outputs.app == 'false'"));
+    assert!(checks.contains(&"run: npx playwright test site.e2e.ts"));
+    assert!(checks.contains(&"run: npm test"));
+    let interface = job(&workflow, "interface");
+    assert!(interface.contains(&"if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}"));
+}
+
 #[test]
 fn a_push_to_main_forgets_stale_results_of_every_commit_since_the_restored_stryker_cache() {
     let workflow = workflow("mutation.yml");
