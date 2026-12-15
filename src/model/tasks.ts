@@ -1,7 +1,7 @@
 // Google Tasks of every account that gave the "tasks" permission. A change shows on screen at once and goes
 // to Google after; a refusal puts the screen back and says why.
 import { combine, createEffect, createEvent, createStore, merge, sample, type Effect, type Event } from "effector";
-import { isAppError, isTransient, toAppError } from "../shared/api/bridge";
+import { isTransient, toAppError } from "../shared/api/bridge";
 import { savedAnswersShown } from "../shared/api/cache";
 import { broadcast } from "../shared/api/bus";
 import {
@@ -103,16 +103,16 @@ export const fetchTasksFx = createEffect<Request, Loaded, AppError>(async ({ acc
 /** what an account showed after its last reading */
 type Known = { lists: TaskList[]; mark: string };
 type SyncRequest = { accounts: string[]; known: Record<string, Known>; withLists: boolean; id: number };
-/** whole: tasks are all the tasks of the account; otherwise they are the changed ones, and gone the keys of those taken away */
-type AccountSync = AccountRead & { account: string; whole: boolean; gone: string[] };
+/** gone, the keys of the tasks taken away, comes with the changed tasks only; without it the tasks are all the tasks of the account */
+type AccountSync = AccountRead & { account: string; gone?: string[] };
 type Synced = { synced: AccountSync[]; failed: string[]; refusal?: AppError; id: number };
 
-const isNotFound = (e: unknown) => isAppError(e) && e.kind === "google" && e.status === 404;
+const isNotFound = (e: unknown) => toAppError(e).status === 404;
 
 /** One request per list for what changed, and with the lists one more. A list new since the last reading
  *  is read whole; an account never read, or with a list deleted in Google, is read whole */
 const syncAccount = async (account: string, known: Known | undefined, withLists: boolean): Promise<AccountSync> => {
-  const whole = async (): Promise<AccountSync> => ({ account, ...(await readAccount(account)), whole: true, gone: [] });
+  const whole = async (): Promise<AccountSync> => ({ account, ...(await readAccount(account)) });
   if (!known) return whole();
   try {
     const lists = withLists ? await listTaskLists(account) : known.lists;
@@ -121,11 +121,12 @@ const syncAccount = async (account: string, known: Known | undefined, withLists:
       lists.map(async (list) => {
         if (isKnown(list)) return listChangedTasks(list, known.mark);
         const tasks = await listTasks(list);
+        // Stryker disable next-line ArrayDeclaration: no task has the key Stryker puts in, so nothing more goes
         return { changed: tasks, gone: [], mark: latestOf(tasks.map((x) => x.updated)) };
       }),
     );
     const mark = latestOf([known.mark, ...lists.map((x) => x.updated), ...reads.map((r) => r.mark)]);
-    return { account, lists, tasks: reads.flatMap((r) => r.changed), gone: reads.flatMap((r) => r.gone), mark, whole: false };
+    return { account, lists, tasks: reads.flatMap((r) => r.changed), gone: reads.flatMap((r) => r.gone), mark };
   } catch (e) {
     if (isNotFound(e)) return whole();
     throw e;
@@ -239,7 +240,7 @@ const withSynced = (lists: TaskList[], tasks: Task[], { accounts, synced }: { ac
   const of = (account: string) => synced.find((x) => x.account === account);
   let next = tasks;
   for (const read of synced) {
-    next = read.whole ? [...next.filter((x) => x.account !== read.account), ...read.tasks] : mergeTasks(next, read.tasks, read.gone);
+    next = read.gone ? mergeTasks(next, read.tasks, read.gone) : [...next.filter((x) => x.account !== read.account), ...read.tasks];
     const listIds = new Set(read.lists.map((x) => x.id));
     next = next.filter((x) => x.account !== read.account || listIds.has(x.listId));
   }
@@ -268,10 +269,11 @@ const $marks = createStore<Record<string, string>>({})
   .reset(tasksEmptied);
 
 /** when the last reading of the lists came back */
-const $listsReadAt = createStore<number | null>(null)
+const $listsReadAt = createStore(0)
   .on([tasksLoaded, tasksSynced.filter({ fn: (r) => r.withLists })], () => Date.now())
   .reset(tasksEmptied);
 /** the last reading failed: what is on screen may be behind Google */
+// Stryker disable next-line BooleanLiteral: the first read sets it, and before it every account counts as never read anyway
 const $readBehind = createStore(false)
   .on(readFailed, () => true)
   .on([tasksLoaded, tasksSynced], (_, r) => r.refusal !== undefined)
@@ -541,8 +543,9 @@ const $readHeld = combine(
 
 /** changes: what changed in the lists known; lists: the lists too; whole: every task again */
 type ReadKind = "changes" | "lists" | "whole";
-const RANK: Record<ReadKind, number> = { changes: 0, lists: 1, whole: 2 };
-const stronger = (waiting: ReadKind | null, kind: ReadKind): ReadKind => (waiting && RANK[waiting] >= RANK[kind] ? waiting : kind);
+const KINDS: ReadKind[] = ["changes", "lists", "whole"];
+const rank = (kind: ReadKind | null) => KINDS.indexOf(kind as ReadKind);
+const stronger = (waiting: ReadKind | null, kind: ReadKind): ReadKind => KINDS[Math.max(rank(waiting), rank(kind))];
 
 const readResumed = createEvent<ReadKind>();
 const readKindAsked = createEvent<ReadKind>();
@@ -582,9 +585,10 @@ sample({
 });
 
 /** what the read on its way asks for */
+// Stryker disable next-line StringLiteral: it is read only while a read or after one, which sets it
 const $readKind = createStore<ReadKind>("whole").on(readStarted, (_, { kind }) => kind);
 /** when the last reading started, by the computer's clock: a failed one counts too */
-const $triedAt = createStore<number | null>(null).on(readStarted, () => Date.now()).reset(tasksEmptied);
+const $triedAt = createStore(0).on(readStarted, () => Date.now()).reset(tasksEmptied);
 
 const readDropped = sample({ clock: merge(changeFxs), source: { reading: $reading, asked: $readKind }, filter: ({ reading }) => reading, fn: ({ asked }) => asked });
 $requestId.on(readDropped, (id) => id + 1);
@@ -596,7 +600,7 @@ const $readWaiting = createStore<ReadKind | null>(null)
   .on(sample({ clock: readAsked, source: $readHeld, filter: Boolean, fn: (_, kind) => kind }), stronger)
   .on(readDropped, stronger)
   .on(signOutFx, (waiting) => stronger(waiting, "whole"))
-  .on(readStarted, (waiting, { kind }) => (waiting && RANK[waiting] > RANK[kind] ? waiting : null));
+  .reset(readStarted);
 
 sample({
   clock: $readHeld.updates,
@@ -619,7 +623,10 @@ const FRESH_ON_CLICK_MS = 30_000;
 const RETRY_MS = 60_000;
 
 /** a clock set back since counts as long ago */
-const readAgo = (at: number | null) => (at === null || at > Date.now() ? Infinity : Date.now() - at);
+const readAgo = (at: number) => {
+  const ago = Date.now() - at;
+  return ago < 0 ? Infinity : ago;
+};
 
 const timedRead = sample({ clock: tasksSyncDue, source: $triedAt, filter: (at) => readAgo(at) >= FRESH_ON_TIMER_MS });
 /** the day of the last whole reading: completed tasks leave the 30 days, and a start without a network finds the saved answers, by the day */
@@ -627,6 +634,7 @@ const $wholeReadOn = createStore<string | null>(null).on(tasksLoaded, () => toDa
 sample({
   clock: timedRead,
   source: $wholeReadOn,
+  // Stryker disable next-line StringLiteral: any kind but the lists and whole reads the changes
   fn: (day): ReadKind => (day === toDateKey(new Date()) ? "changes" : "whole"),
   target: readKindAsked,
 });
@@ -634,6 +642,7 @@ sample({
   clock: tasksWindowShown,
   source: { at: $triedAt, reading: $reading },
   filter: ({ at, reading }) => !reading && readAgo(at) > FRESH_ON_SHOW_MS,
+  // Stryker disable next-line ArrowFunction,StringLiteral: any kind but the lists and whole reads the changes
   fn: (): ReadKind => "changes",
   target: readKindAsked,
 });
@@ -641,7 +650,7 @@ sample({
 sample({
   clock: tasksRefreshClicked,
   source: { at: $listsReadAt, reading: $reading, asked: $readKind },
-  filter: ({ at, reading, asked }) => (reading ? RANK[asked] < RANK.lists : readAgo(at) >= FRESH_ON_CLICK_MS),
+  filter: ({ at, reading, asked }) => (reading ? rank(asked) < rank("lists") : readAgo(at) >= FRESH_ON_CLICK_MS),
   fn: (): ReadKind => "lists",
   target: readKindAsked,
 });
@@ -653,6 +662,7 @@ sample({
   clock: [retryFx.done, retryClicked, googleAnswersAgain],
   source: { accounts: $taskAccounts, marks: $marks, behind: $readBehind, reading: $reading },
   filter: ({ accounts, marks, behind, reading }) => !reading && (behind || accounts.some((a) => !marks[a])),
+  // Stryker disable next-line ArrowFunction,StringLiteral: any kind but the lists and whole reads the changes
   fn: (): ReadKind => "changes",
   target: readKindAsked,
 });
@@ -679,9 +689,8 @@ sample({
 });
 
 // the read on its way, or the answer to a change made here before, could bring the task as it was before the widget changed it
-const savedElsewhere = sample({ clock: taskSavedElsewhere, source: $tasks, filter: (tasks, task) => tasks.some((x) => x.key === task.key), fn: (_, task) => task });
-sample({ clock: savedElsewhere, fn: (task) => task.key, target: versionBumped });
-sample({ clock: savedElsewhere, target: taskSet });
+sample({ clock: taskSavedElsewhere, fn: (task) => task.key, target: versionBumped });
+sample({ clock: taskSavedElsewhere, target: taskSet });
 sample({ clock: taskSavedElsewhere, source: { reading: $reading, asked: $readKind }, filter: ({ reading }) => reading, fn: ({ asked }) => asked, target: readKindAsked });
 
 // --- deleting ---
@@ -766,7 +775,7 @@ sample({
   clock: clearCompletedFx,
   source: $tasks,
   fn: (tasks, cleared) =>
-    tasks.filter((x) => cleared.some((c) => c.key === x.key || (c.listId === x.listId && c.id === x.parent))).map((x) => x.key),
+    tasks.filter((x) => cleared.some((c) => c.key === x.key || c.id === x.parent)).map((x) => x.key),
   target: tasksRemoved,
 });
 refusedWhileSignedIn(clearCompletedFx, ([first]) => first.account);

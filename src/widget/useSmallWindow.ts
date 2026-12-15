@@ -49,5 +49,7 @@ export const useSmallWindow = ({ schedule, visibility = false, month = false }: 
       offs.push(() => window.removeEventListener("storage", onStorage));
     }
     return () => offs.forEach((off) => off());
-  }, [start, onAuth, refresh, shared, askTasks, showSchedule, showMonth, schedule, visibility, month]);
+  },
+  // Stryker disable next-line ArrayDeclaration: the units never change and the window's options are fixed at its start, so any list runs the effect once
+  [start, onAuth, refresh, shared, askTasks, showSchedule, showMonth, schedule, visibility, month]);
 };

@@ -122,6 +122,7 @@ export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[
 
 /** the latest of Google's times, undefined when there is none */
 export const latestOf = (times: (string | undefined)[]): string | undefined =>
+  // Stryker disable next-line EqualityOperator: of two equal times either is the latest
   times.reduce<string | undefined>((latest, x) => (x && (!latest || Date.parse(x) > Date.parse(latest)) ? x : latest), undefined);
 
 /** Google's servers may not agree to the second on what has already been changed */
@@ -149,7 +150,8 @@ export const listChangedTasks = async (list: TaskList, mark: string, now = new D
   };
   const raw = await fetchAllPages<RawTask>(list.account, tasksPath(list), query, readFresh);
   const since = completedSince(now).getTime();
-  const isGone = (t: RawTask) => t.deleted || (t.status === "completed" && t.completed !== undefined && Date.parse(t.completed) < since);
+  // Stryker disable next-line StringLiteral: a completed task without its day parses to no time either way, and stays
+  const isGone = (t: RawTask) => t.deleted || (t.status === "completed" && Date.parse(t.completed ?? "") < since);
   const latest = latestOf(raw.map((t) => t.updated));
   return {
     changed: raw.filter((t) => !isGone(t)).map((t) => toTask(list, t)),

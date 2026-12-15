@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addCalendarDays, startOfDay } from "../lib/date";
 
 const googleRequest = vi.fn();
 vi.mock("./bridge", () => ({
@@ -157,6 +158,19 @@ describe("changes since the last read", () => {
     ]);
     expect(read.gone).toEqual([`${list.id}\u0000gone`, `${list.id}\u0000old`]);
     expect(read.mark).toBe("2026-11-11T09:30:00.000Z");
+  });
+
+  it("a task opened again keeps the day it was once completed and is kept; one completed right at the start of the 30 days is kept too", async () => {
+    const since = addCalendarDays(startOfDay(NOW), -30).toISOString();
+    googleRequest.mockResolvedValue({
+      items: [
+        { id: "again", title: "Again", status: "needsAction", completed: "2026-10-01T08:00:00.000Z", position: "0", updated: "2026-11-11T09:30:00.000Z" },
+        { id: "edge", title: "Edge", status: "completed", completed: since, position: "1", updated: "2026-11-11T09:30:00.000Z" },
+      ],
+    });
+    const read = await listChangedTasks(list, MARK, NOW);
+    expect(read.changed.map((x) => x.id)).toEqual(["again", "edge"]);
+    expect(read.gone).toEqual([]);
   });
 
   it("nothing changed: no mark of its own, nothing saved for a read without a network", async () => {

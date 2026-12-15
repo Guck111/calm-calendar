@@ -86,7 +86,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
     // event was created from the widget
     const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
     // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks or to show a task
-    const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p?.task && savedElsewhere(p.task));
+    const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p.task && savedElsewhere(p.task));
     const offShare = subscribe("tasks-asked", () => shareTasks());
     const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()));
     // second time zone, week numbers, holidays changed in the settings window
@@ -100,7 +100,9 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
       offShare();
       offOpenTasks();
     };
-  }, [openDay, openDraft, reload, savedElsewhere, shareTasks, openTask, openTasks]);
+  },
+  // Stryker disable next-line ArrayDeclaration: these units never change, so any list runs the effect once, like an empty one
+  [openDay, openDraft, reload, savedElsewhere, shareTasks, openTask, openTasks]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag

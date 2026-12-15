@@ -218,6 +218,7 @@ const $taskAccounts = $status.map(taskAccounts);
 const noTaskAccounts = statusRead.filter({ fn: (status) => taskAccounts(status).length === 0 });
 
 /** what the main window sent last; null until it has */
+// Stryker disable next-line ObjectLiteral,StringLiteral: the widget's scope is never serialized
 const $shared = createStore<Task[] | null>(null, { serialize: "ignore" })
   .on(tasksShared, (_, { tasks }) => tasks)
   .reset(noTaskAccounts);
@@ -237,6 +238,7 @@ const $ticking = createStore<string[]>([], { serialize: "ignore" })
   .on(completeTaskFx, (keys, task) => [...keys, task.key])
   .on(completeTaskFx.finally, (keys, { params }) => keys.filter((k) => k !== params.key));
 /** tasks Google completed from here, hidden while the main window still sends them open */
+// Stryker disable next-line ObjectLiteral,StringLiteral,ArrayDeclaration: the widget's scope is never serialized, and no task has the key Stryker puts in
 const $completedHere = createStore<string[]>([], { serialize: "ignore" })
   .on(completeTaskFx.done, (keys, { params }) => [...keys, params.key])
   .on(tasksShared, (keys, { tasks }) => keys.filter((k) => tasks.some((x) => x.key === k)))
@@ -245,6 +247,7 @@ const $completedHere = createStore<string[]>([], { serialize: "ignore" })
 const $lastDay = $today.map((day) => toDateKey(addDays(day, 1)));
 
 export const $tasks = combine($shared, $lastDay, $ticking, $completedHere, (shared, lastDay, ticking, completed) =>
+  // Stryker disable next-line ArrayDeclaration: what Stryker puts in is no task with a day
   dueTasks(shared ?? [], lastDay).filter((x) => !ticking.includes(x.key) && !completed.includes(x.key)),
 );
 

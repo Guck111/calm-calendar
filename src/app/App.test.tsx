@@ -424,6 +424,24 @@ describe("timers", () => {
     expect(calls).toHaveLength(3);
   });
 
+  it("starts asking the tasks every five minutes once an account signs in", async () => {
+    let accounts: object[] = [];
+    const scope = fork({
+      handlers: [
+        [fetchStatusFx, async () => ({ clientSource: "build", accounts })],
+        [fetchCalendarsFx, async () => ({ calendars: CALENDARS, failed: [], lost: [] })],
+      ] as never,
+    });
+    await allSettled(fetchStatusFx, { scope });
+    const calls = watch(scope, { tasksSyncDue });
+    fakeTime(new Date(2026, 10, 11, 12));
+    show(scope);
+    accounts = [{ email: "me@gmail.com", signedIn: true, features: ["tasks"] }];
+    await act(() => allSettled(fetchStatusFx, { scope }));
+    act(() => vi.advanceTimersByTime(5 * 60_000));
+    expect(calls).toEqual([["tasksSyncDue", undefined]]);
+  });
+
   it("asks the tasks every five minutes whether their hourly reading is due, and says each time the window comes back", async () => {
     const scope = await signedInApp();
     const calls = watch(scope, { tasksSyncDue, tasksWindowShown });

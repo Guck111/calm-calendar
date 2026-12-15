@@ -10,7 +10,7 @@ const LAST = "\uffff";
  *  other subtasks of that task */
 export const dueTasks = (tasks: Task[], lastDay: string): Task[] => {
   const key = (x: Task, id: string) => `${x.due}\u0000${x.listId}\u0000${id}`;
-  const due = tasks.filter((x) => !x.completed && x.due !== undefined && x.due <= lastDay);
+  const due = tasks.filter((x) => !x.completed && (x.due ?? LAST) <= lastDay);
   const positions = new Map(due.map((x) => [key(x, x.id), x.position]));
   const lists = [...new Set(tasks.map((x) => x.listId))];
   const top = (x: Task) => (x.parent ? (positions.get(key(x, x.parent)) ?? `${LAST}${x.parent}`) : x.position);

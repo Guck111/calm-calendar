@@ -122,6 +122,11 @@ describe("tasks of the widget", () => {
     expect(broadcast).toHaveBeenCalledWith("tasks-asked");
   });
 
+  it("are asked once at the start, not again when they come", async () => {
+    await started();
+    expect(vi.mocked(broadcast).mock.calls.filter(([name]) => name === "tasks-asked")).toHaveLength(1);
+  });
+
   it("are not asked before the window knows an account that allowed tasks: the demo would show none", async () => {
     tauri.on = false;
     const scope = fork({ values: [[$today, new Date(2026, 10, 11)]] });
@@ -156,7 +161,7 @@ describe("tasks of the widget", () => {
     tauri.on = false;
     const home = list("home");
     vi.mocked(listTaskLists).mockResolvedValue([home]);
-    vi.mocked(listTasks).mockResolvedValue([today, later]);
+    vi.mocked(listTasks).mockResolvedValue([today, later, task("Someday", undefined)]);
     const scope = await started(null);
     await allSettled(tasksAsked, { scope });
     expect(listTaskLists).toHaveBeenCalledWith(ME);

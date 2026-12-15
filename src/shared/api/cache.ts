@@ -102,6 +102,7 @@ export const savedAnswersShown = (): number => savedShown;
 
 export const markOnline = (): void => setOffline(null);
 export const markOffline = (at: number): void => {
+  // Stryker disable next-line UpdateOperator: a read only compares it with what it was, and any step tells a saved answer came
   savedShown++;
   setOffline(offlineSince === null ? at : Math.min(offlineSince, at));
 };
