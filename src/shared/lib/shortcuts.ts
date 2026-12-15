@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { hotkeyLabel } from "./hotkeys";
 
 /** keys — variants, each variant is keys pressed together */
-export type ShortcutItem = { label: string; keys: string[][] };
+type ShortcutItem = { label: string; keys: string[][] };
 export type ShortcutGroup = { title: string; items: ShortcutItem[] };
 
 /** quickHotkey — the quick add hotkey from settings ("ctrl+alt+space"); null — off */

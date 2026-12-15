@@ -51,9 +51,6 @@ sample({
 
 sample({ clock: [retryFx.done, retryClicked], target: refreshRequested });
 
-/** a retry is waiting for its turn */
-export const $retrying = retryFx.pending;
-
 /** time of the last successful load from Google, ms; null — none yet */
 export const $lastSynced = createStore<number | null>(null).on(loaded, (_, at) => at);
 

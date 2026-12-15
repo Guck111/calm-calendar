@@ -16,7 +16,8 @@
     "build:e2e": "tsc && vite build --mode e2e",
     "build:app-e2e": "tauri build --debug --no-bundle --config src-tauri/tauri.e2e.conf.json",
     "test:app": "node --test --test-concurrency=1 \"e2e/app/*.app.mjs\"",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "knip": "knip"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "5.3.1",
@@ -28,7 +29,6 @@
     "@fontsource-variable/onest": "5.3.2",
     "@fontsource-variable/unbounded": "5.3.1",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-log": "^2.10.2",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "effector": "23.5.2",
     "effector-react": "23.3.0",
@@ -42,12 +42,12 @@
     "@tauri-apps/cli": "^2.13.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.14",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.3.1",
     "fast-check": "^4.11.0",
     "jsdom": "^31.0.1",
+    "knip": "6.56.0",
     "typescript": "~6.0.3",
     "vite": "^8.4.1",
     "vitest": "5.1.2",

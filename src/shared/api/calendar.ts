@@ -116,7 +116,7 @@ const cleanAttachment = (a: Attachment): Attachment => ({
 export const TRAVEL_KEY = "calmTravelMinutes";
 
 /** key of the mark "remind even while Windows keeps notifications quiet" in the event's hidden fields */
-export const REMIND_IN_QUIET_KEY = "calmRemindInQuiet";
+const REMIND_IN_QUIET_KEY = "calmRemindInQuiet";
 
 const parseTravel = (raw: RawEvent): number | undefined => {
   const n = Number(raw.extendedProperties?.private?.[TRAVEL_KEY]);
@@ -462,7 +462,7 @@ const saveQuery = (draft: EventDraft): Record<string, string> | undefined => {
 /** The whole event as Google returns it: when splitting a series, also copy fields that are not in the form */
 type FullEvent = RawEvent & Record<string, unknown>;
 
-export const getEvent = (calendarId: string, eventId: string): Promise<FullEvent> =>
+const getEvent = (calendarId: string, eventId: string): Promise<FullEvent> =>
   api<FullEvent>(calendarId, "GET", one(eventId));
 
 const instant = (time: EventTime | undefined, zone?: string): Date | null => parseTime(time, zone)?.date ?? null;
@@ -898,7 +898,7 @@ export const withResponse = (e: CalendarEvent, status: ResponseStatus): Calendar
   alsoIn: e.alsoIn?.map((copy) => (copy.attendance && sameGoogleEvent(copy, e) ? { ...copy, attendance: attendanceOf(status) } : copy)),
 });
 
-export const deleteEvent = (calendarId: string, eventId: string, query?: Record<string, string>): Promise<void> =>
+const deleteEvent = (calendarId: string, eventId: string, query?: Record<string, string>): Promise<void> =>
   api(calendarId, "DELETE", one(eventId), query);
 
 const deletedBefore = (e: AppError): boolean => e.status === 410;

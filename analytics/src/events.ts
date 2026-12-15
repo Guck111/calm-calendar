@@ -2,7 +2,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_AGE_MS = 30 * DAY_MS;
 const MAX_AHEAD_MS = DAY_MS;
 
-export const MAX_BATCH = 50;
+const MAX_BATCH = 50;
 
 /** A prop takes a value from its list, or a whole value that matches its pattern */
 type Allowed = readonly string[] | RegExp;
@@ -102,7 +102,7 @@ const LANG = /^[a-z]{2}$/;
 const OS = /^\d{1,2}\.\d{1,2}\.\d{1,6}$/;
 const PACKAGES = ["store", "installer"];
 
-export interface EventRow {
+interface EventRow {
   name: string;
   day: string;
   at: number;

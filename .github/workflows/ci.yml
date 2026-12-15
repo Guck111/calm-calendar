@@ -52,6 +52,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            analytics/package-lock.json
 
       - if: needs.changes.outputs.app != 'false'
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -69,6 +72,10 @@ jobs:
       - run: npm test
       - run: npx tsc --noEmit
       - run: npx tsc -p e2e
+
+      - run: npm ci --prefix analytics
+      - name: Unused files, exports and dependencies
+        run: npx knip
 
       # pages.yml puts site/ online as committed: a text or a document changed without `node scripts/build-site.mjs`
       # would go out stale. The built pages are removed first, so a page the sources no longer make shows as deleted

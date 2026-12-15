@@ -62,7 +62,7 @@ const enc = encodeURIComponent;
 const SEP = "\u0000";
 
 /** completed tasks older than this are not read: a list used for years has thousands of them */
-export const COMPLETED_DAYS = 30;
+const COMPLETED_DAYS = 30;
 
 /** Google sends the day as midnight UTC. Only the date part means anything: read as a moment in time,
  *  it would be the evening before in the Americas */

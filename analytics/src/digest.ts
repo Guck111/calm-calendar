@@ -15,7 +15,7 @@ const AVERAGE_OF_DAYS = 7;
 const RISING_FROM_INSTALLS = 2;
 const NEAR_LIMIT = 0.8;
 
-export interface NewCrash {
+interface NewCrash {
   name: string;
   /** what tells one crash from another: the props without the count */
   props: Record<string, string>;
@@ -23,7 +23,7 @@ export interface NewCrash {
   installs: number;
 }
 
-export interface RisingError {
+interface RisingError {
   props: ErrorSignature;
   installs: number;
   /** installs a day over the week before */

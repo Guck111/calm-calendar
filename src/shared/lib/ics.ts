@@ -31,7 +31,7 @@ export type IcsTime = {
   customZone?: CustomZone;
 };
 
-export type IcsEvent = {
+type IcsEvent = {
   uid: string;
   summary?: string;
   description?: string;
@@ -578,7 +578,7 @@ const readZones = (lines: Line[]): Map<string, CustomZone> => {
 };
 
 /** Occurrence starts of the event that may touch the range (with a margin for the duration) */
-export const occurrenceStarts = (e: IcsEvent, range: DateRange, durationMs: number): IcsTime[] => {
+const occurrenceStarts = (e: IcsEvent, range: DateRange, durationMs: number): IcsTime[] => {
   const first = e.start;
   const rule = e.rrule ? parseRule(e.rrule) : null;
   const out: IcsTime[] = [first];

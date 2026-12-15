@@ -29,7 +29,7 @@ export interface Bar {
   extra?: string;
 }
 
-export const SMALL = 5;
+const SMALL = 5;
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 export function esc(value: string | number): string {
@@ -68,7 +68,7 @@ export function shareValue({ part, whole }: Part, t: Texts): { value: string; no
   return whole < SMALL ? { value: t.of(part, whole), note: "" } : { value: percent(part, whole), note: t.of(part, whole) };
 }
 
-export function tipped(tip: string, role = ' role="img"'): string {
+function tipped(tip: string, role = ' role="img"'): string {
   return `data-tip="${esc(tip)}" title="${esc(tip)}"${role}`;
 }
 
@@ -150,7 +150,7 @@ function periodLabel(period: Period, span: Span, t: Texts): string {
   return period === "all" ? t.periods.since(span.firstDay) : t.periods.days(Number(period));
 }
 
-export function windowNote(span: Span, t: Texts): string {
+function windowNote(span: Span, t: Texts): string {
   return t.periods.window(span.current.from, span.current.to);
 }
 

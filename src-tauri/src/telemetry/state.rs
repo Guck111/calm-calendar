@@ -688,8 +688,8 @@ mod tests {
 
     #[test]
     fn a_batch_holds_at_most_as_many_events_as_the_server_takes() {
-        let server = include_str!("../../../analytics/src/events.ts").lines().find(|line| line.starts_with("export const MAX_BATCH = "));
-        assert_eq!(server, Some(format!("export const MAX_BATCH = {MAX_BATCH};").as_str()));
+        let server = include_str!("../../../analytics/src/events.ts").lines().find(|line| line.starts_with("const MAX_BATCH = "));
+        assert_eq!(server, Some(format!("const MAX_BATCH = {MAX_BATCH};").as_str()));
     }
 
     /// The largest body the server takes, from analytics/src/index.ts

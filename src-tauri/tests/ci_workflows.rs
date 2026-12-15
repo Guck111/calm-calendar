@@ -325,3 +325,13 @@ fn a_push_to_main_forgets_stale_results_of_every_commit_since_the_restored_stryk
     assert!(has_line(&workflow, "MATCHED_KEY: ${{ steps.incremental.outputs.cache-matched-key }}"));
     assert!(!workflow.contains("github.event.before"));
 }
+
+#[test]
+fn the_test_check_finds_unused_files_exports_and_dependencies_in_the_app_and_the_worker() {
+    let workflow = workflow("ci.yml");
+    let checks = job(&workflow, "checks");
+    assert_eq!(step(&checks, "Unused files, exports and dependencies"), ["run: npx knip"]);
+    let worker_packages = checks.iter().position(|line| *line == "run: npm ci --prefix analytics");
+    let knip = checks.iter().position(|line| *line == "name: Unused files, exports and dependencies");
+    assert!(worker_packages.is_some() && worker_packages < knip);
+}

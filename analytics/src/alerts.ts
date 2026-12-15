@@ -48,7 +48,7 @@ interface Seen {
   day: string;
 }
 
-export type Problem =
+type Problem =
   | { kind: "crash"; seen: Seen; props: Record<string, string>; count: number; installs: number }
   | { kind: "new_error"; seen: Seen; props: ErrorSignature; installs: number }
   | { kind: "rising_error"; key: string; props: ErrorSignature; installs: number; average: number }
@@ -157,7 +157,7 @@ export async function findProblems(db: D1Database, now: number): Promise<Found> 
   return { problems, seenAgain, rowsRead };
 }
 
-export function renderAlert(p: Problem, t: Texts): Message {
+function renderAlert(p: Problem, t: Texts): Message {
   const page = p.kind === "sign_in" ? DASHBOARD.overview : DASHBOARD.errors;
   const message = (subject: string, lines: string[]) => ({ subject, text: [...lines, "", page].join("\n") });
   switch (p.kind) {

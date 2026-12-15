@@ -3,7 +3,6 @@ import { LANGS } from "../i18n";
 import {
   ACCENTS,
   DEFAULT_APPEARANCE,
-  DISPLAY_FONTS,
   FONTS,
   STYLES,
   TEXT_FONTS,
@@ -94,7 +93,7 @@ describe("fonts", () => {
   it("every style names fonts from the lists", () => {
     for (const lang of LANGS) {
       for (const style of STYLES) {
-        expect(DISPLAY_FONTS).toContain(styleFonts(style, lang).display);
+        expect(FONTS).toContain(styleFonts(style, lang).display);
         expect(TEXT_FONTS).toContain(styleFonts(style, lang).text);
       }
     }

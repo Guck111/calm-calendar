@@ -2,14 +2,14 @@ import { ALL_EVENTS, INSTALLS } from "../limits";
 import type { Period, Span } from "../period";
 import { bound, breakdown, type Count, count, type EventCount, eventCount, eventCounts, IN_WINDOW, loadSpan, results } from "./common";
 
-export interface StatsOff {
+interface StatsOff {
   where: string;
   /** how far the install got before: none, launched, started, signedIn, created */
   step: string;
   installs: number;
 }
 
-export interface Loss {
+interface Loss {
   reason: string;
   count: number;
   days: number;

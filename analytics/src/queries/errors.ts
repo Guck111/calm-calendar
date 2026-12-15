@@ -2,7 +2,7 @@ import { SIGNATURE } from "../alerts";
 import { addDays, everyDay, type Period, type Span } from "../period";
 import { bound, byVersion, COUNTED, IN_WINDOW, loadSpan, results, type Row, NOT_STATS_OFF, versionsOf } from "./common";
 
-export interface ErrorPlace {
+interface ErrorPlace {
   place?: string;
   days: number;
   installs: number;
@@ -52,7 +52,7 @@ export interface ErrorSummary {
   crashed: number;
 }
 
-export interface NewKinds {
+interface NewKinds {
   day: string;
   count: number;
   before: number | null;

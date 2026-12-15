@@ -708,7 +708,7 @@ const GuestList = ({ guests }: { guests: Attendee[] }) => (
 );
 
 /** The event has one of the rare fields filled — "More" is open right away so the value isn't hidden */
-export const usesMore = (d: EventDraft): boolean =>
+const usesMore = (d: EventDraft): boolean =>
   (!d.allDay && (draftZone(d) !== localTimeZone() || Boolean(d.endTimeZone) || Boolean(d.travelMinutes))) ||
   Boolean(d.colorId) ||
   Boolean(d.attachments?.length);
