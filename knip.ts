@@ -16,7 +16,6 @@ const config: KnipConfig = {
     },
     analytics: {},
   },
-  ignoreIssues: { "analytics/src/events.ts": ["exports"] },
   compilers: { css: cssImports },
 };
 
