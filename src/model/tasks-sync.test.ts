@@ -277,6 +277,25 @@ describe("the hourly reading", () => {
     expect(scope.getState($tasksError)).toBeNull();
   });
 
+  it("the second try after a refusal does not restart a reading already on its way", async () => {
+    const wait = deferred<void>();
+    const scope = await started([[tasksRetryFx, () => wait.promise]]);
+    api.listChangedTasks.mockRejectedValueOnce({ kind: "google", message: "503: Backend Error", status: 503 });
+    const timed = hourly(scope);
+    await nextTurn();
+    const answer = deferred<TaskList[]>();
+    api.listTaskLists.mockImplementationOnce(() => answer.promise);
+    later(MINUTE);
+    const click = allSettled(tasksRefreshClicked, { scope });
+    await nextTurn();
+    clearRequests();
+    wait.resolve();
+    await nextTurn();
+    answer.resolve([mine, home]);
+    await Promise.all([timed, click]);
+    expect(requests()).toEqual({ lists: 0, whole: 0, changes: 2 });
+  });
+
   it("a refusal that does not pass by itself is not tried again", async () => {
     const retried = vi.fn(async () => undefined);
     const scope = await started([[tasksRetryFx, retried]]);

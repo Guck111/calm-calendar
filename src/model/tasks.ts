@@ -652,8 +652,8 @@ sample({
 });
 sample({
   clock: tasksRetryFx.done,
-  source: { behind: $readBehind, asked: $readKind },
-  filter: ({ behind }) => behind,
+  source: { behind: $readBehind, reading: $reading, asked: $readKind },
+  filter: ({ behind, reading }) => behind && !reading,
   fn: ({ asked }) => asked,
   target: readKindAsked,
 });
