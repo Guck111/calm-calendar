@@ -57,6 +57,7 @@ Expected rating: 3+ / Everyone.
 > • Pick the sound: the Windows one, one of three built-in sounds or your own WAV or MP3 file.
 > • If notifications are easy to ignore, turn on a small window that appears over everything a minute before the start.
 > • The desktop widget shows a clock, a countdown to your next event, the month and what comes next. Click the tray icon to see today and tomorrow.
+> • The widget has a compact view too: the clock, the next event and how many tasks you have for today.
 >
 > WORK AND PERSONAL IN ONE WINDOW
 > • Several Google accounts fit in one window.
@@ -68,7 +69,7 @@ Expected rating: 3+ / Everyone.
 > • When someone asks when you're free, copy your free slots as text and paste them into the chat.
 >
 > MAKE IT YOURS
-> • Five styles, each in light and dark, and fonts you choose.
+> • Six styles, each in light and dark, and fonts you choose. Calm, the newest one, has three palettes: yellow, scarlet and violet.
 > • Most things work from the keyboard: Ctrl+K opens the command menu, ? lists every shortcut.
 >
 > MORE FEATURES
@@ -95,12 +96,12 @@ Expected rating: 3+ / Everyone.
 - Quick add: type “tomorrow 7pm gym 50 min”, also over any app with Ctrl+Alt+Space
 - Join button for Google Meet, Zoom, Teams and other calls
 - Google Calendar reminders as Windows notifications with the sound you choose, plus an optional alert on top of all windows before a call
-- Desktop widget with a clock, countdown, month and upcoming events
+- Desktop widget with a clock, countdown, month and upcoming events, full or compact
 - Today and tomorrow in one click on the tray icon
 - Several Google accounts in one window, with clashes between them marked
 - Find a time: see whether guests are busy and pick a time when everyone is free
 - Copy your free slots as text to paste into a chat
-- Five styles in light and dark, fonts to choose from, glass effect
+- Six styles in light and dark, three palettes for the Calm style, fonts to choose from, glass effect
 - Keyboard shortcuts and a command menu (Ctrl+K)
 - Repeating events, guests and replies to invitations
 - Attach a file from your computer through Google Drive
@@ -120,20 +121,24 @@ Expected rating: 3+ / Everyone.
 2. Type it the way you say it: press the shortcut over any window, type one line and press Enter. Works in 13 languages.
 3. Never miss a call: a minute before it, a small window with Join comes up over everything. Reminders arrive even with the calendar in the tray.
 4. Work and personal in one window: every Google account you have, and clashes between them are marked.
-5. Make it yours: five styles, each in light and dark, and your own pick of fonts.
+5. Make it yours: six styles, each in light and dark, and three palettes for Calm: yellow, scarlet and violet.
 6. Everything from the keyboard: Ctrl+K opens the command menu, ? lists every shortcut.
 7. Find a time that works: see who is busy and pick the nearest time when everyone is free. Share your own free time as text.
 8. Your calendar stays yours: events go only between your PC and Google. No ads, source code on GitHub, statistics you can turn off.
-9. Desktop widget with a clock, a countdown to your next event, the month and what comes next.
+9. Desktop widget with a clock, a countdown to your next event, the month and what comes next. One button makes it compact.
 10. One card for each event: join the call, open attachments, edit, duplicate or delete.
 
 **What's new in this version:**
 
-> - Choose the first day of the week and 12 or 24 hours in Settings. Until you choose, both follow your region.
-> - Type dates and times the way you like, for example 2105 or 9pm. A wrong date or time stays in the field until you correct it and is never saved.
-> - A meeting you declined is struck through, no longer counts as an overlap and leaves its time free in “Free time”. If two of your accounts are invited, both have to decline.
-> - “In Google” opens the event in the account it belongs to.
-> - The card of an event with many guests no longer flickers.
+> - A new style, Calm: soft colors, a thin font and three palettes, yellow, scarlet and violet, in light and dark. Your style stays as it was; to try Calm, open Settings (Appearance).
+> - Every style has more depth: events press like soft keys, the past is dimmed, the current time glows, and an event you drag springs into its place.
+> - An event over several days is one bar in the month.
+> - The desktop widget can be compact: the clock, the next event and the number of tasks for today.
+> - Quiet sounds when you move events and tick off tasks. They are off by default; the speaker button in the toolbar turns them on.
+> - A new app icon.
+> - A card tells you when Microsoft Store has an update.
+> - Anonymous statistics now also count the chosen look. You can turn them off in Settings.
+> - Fixed: F10 froze the app; changing the language while an event was being saved could save it twice; a setting switched quickly could ignore your last choice; holidays you had hidden came back after a change of language; in a low window the month could cut off the last line of a day; in a Windows contrast theme the switches in Settings could not be seen.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -166,6 +171,7 @@ Expected rating: 3+ / Everyone.
 > • Звук на выбор: звук Windows, один из трёх встроенных или свой файл WAV или MP3.
 > • Если уведомления легко пропустить, включите небольшое окно, которое появится поверх всех окон за минуту до начала.
 > • Виджет на рабочем столе показывает часы, отсчёт до следующего события, месяц и ближайшие дела. Щелчок по значку в трее покажет дела на сегодня и завтра.
+> • У виджета есть и компактный вид: часы, ближайшее событие и число задач на сегодня.
 >
 > РАБОТА И ЛИЧНОЕ В ОДНОМ ОКНЕ
 > • Несколько аккаунтов Google помещаются в одно окно.
@@ -177,7 +183,7 @@ Expected rating: 3+ / Everyone.
 > • Если вас спросят, когда вы свободны, скопируйте своё свободное время текстом и вставьте в чат.
 >
 > НАСТРОЙТЕ ПОД СЕБЯ
-> • Пять стилей, у каждого светлый и тёмный вариант, и шрифты на ваш выбор.
+> • Шесть стилей, у каждого светлый и тёмный вариант, и шрифты на ваш выбор. У нового стиля Calm три палитры: жёлтая, алая и фиолетовая.
 > • Большинство действий доступно с клавиатуры: Ctrl+K открывает меню команд, клавиша ? показывает все сочетания.
 >
 > ДРУГИЕ ВОЗМОЖНОСТИ
@@ -204,12 +210,12 @@ Expected rating: 3+ / Everyone.
 - Быстрое создание: «завтра 19:00 спортзал 50 мин», из любого приложения по Ctrl+Alt+Space
 - Кнопка «Подключиться» для звонков Google Meet, Zoom, Teams и других сервисов
 - Напоминания Google Календаря уведомлениями Windows со звуком на ваш выбор и, по желанию, окно поверх всех окон перед звонком
-- Виджет на рабочем столе: часы, отсчёт, месяц и ближайшие события
+- Виджет на рабочем столе: часы, отсчёт, месяц и ближайшие события, полный или компактный
 - Дела на сегодня и завтра одним щелчком по значку в трее
 - Несколько аккаунтов Google в одном окне с отметкой пересечений
 - Подбор времени: видно, заняты ли гости, и можно выбрать время, когда свободны все
 - Свободное время текстом, чтобы вставить в чат
-- Пять стилей в светлом и тёмном вариантах, шрифты на выбор, эффект стекла
+- Шесть стилей в светлом и тёмном вариантах, три палитры у стиля Calm, шрифты на выбор, эффект стекла
 - Сочетания клавиш и меню команд (Ctrl+K)
 - Повторяющиеся события, гости и ответы на приглашения
 - Вложение файлов с компьютера через Google Диск
@@ -227,20 +233,24 @@ Expected rating: 3+ / Everyone.
 2. Пишите, как говорите: нажмите сочетание клавиш поверх любого окна, введите одну строку и нажмите Enter. Работает на 13 языках.
 3. Не пропустите ни одного звонка: за минуту до начала поверх всех окон появится небольшое окно с кнопкой «Подключиться». Напоминания приходят, даже когда календарь свёрнут в трей.
 4. Работа и личное в одном окне: все ваши аккаунты Google, а пересечения между ними помечены.
-5. Настройте под себя: пять стилей, у каждого светлый и тёмный вариант, и шрифты на ваш выбор.
+5. Настройте под себя: шесть стилей, у каждого светлый и тёмный вариант, и три палитры у Calm: жёлтая, алая и фиолетовая.
 6. Всё с клавиатуры: Ctrl+K открывает меню команд, клавиша ? показывает все сочетания.
 7. Время, которое подойдёт всем: видно, кто занят, и можно выбрать ближайшее время, когда свободны все. Своё свободное время можно отправить текстом.
 8. Ваш календарь остаётся вашим: события передаются только между вашим компьютером и Google. Без рекламы, исходный код на GitHub, статистику можно выключить.
-9. Виджет на рабочем столе: часы, отсчёт до следующего события, месяц и ближайшие дела.
+9. Виджет на рабочем столе: часы, отсчёт до следующего события, месяц и ближайшие дела. Одна кнопка делает его компактным.
 10. У каждого события своя карточка: подключиться к звонку, открыть вложения, редактировать, создать копию или удалить.
 
 **What's new in this version:**
 
-> - В настройках можно выбрать первый день недели и формат времени: 12 или 24 часа. Пока вы не выбрали, всё берётся из региона.
-> - Дату и время можно вводить как удобно, например 2105 или 9pm. Неверная дата или время остаётся в поле, пока вы её не исправите, и не сохраняется.
-> - Встреча, от которой вы отказались, зачёркнута, не считается пересечением и не занимает время в «Свободном времени». Если приглашены два ваших аккаунта, отказаться нужно в обоих.
-> - Кнопка «В Google» открывает событие в том аккаунте, к которому оно относится.
-> - Карточка события с большим числом гостей больше не мигает.
+> - Новый стиль Calm: мягкие цвета, тонкий шрифт и три палитры, жёлтая, алая и фиолетовая, в светлом и тёмном вариантах. Ваш стиль остался прежним; чтобы попробовать Calm, откройте настройки (раздел «Вид»).
+> - Все стили стали объёмнее: события нажимаются, как мягкие клавиши, прошедшее приглушено, линия текущего времени светится, а событие после переноса пружинит на место.
+> - В виде «Месяц» событие на несколько дней показано одной полосой.
+> - Виджет на рабочем столе можно сделать компактным: часы, ближайшее событие и число задач на сегодня.
+> - Тихие звуки, когда вы переносите события и отмечаете задачи. По умолчанию выключены, включаются кнопкой с динамиком на панели сверху.
+> - Новый значок приложения.
+> - Карточка подскажет, когда в Microsoft Store выйдет обновление.
+> - Анонимная статистика теперь учитывает и выбранное оформление. Её можно выключить в настройках.
+> - Исправлено: приложение замирало после F10; если сменить язык во время сохранения события, оно могло сохраниться дважды; при быстром переключении настройки мог потеряться последний выбор; скрытые праздники возвращались после смены языка; в невысоком окне «Месяц» мог обрезать последнюю строку дня; в контрастной теме Windows не были видны переключатели в настройках.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -273,6 +283,7 @@ Expected rating: 3+ / Everyone.
 > • Звук на вибір: звук Windows, один із трьох вбудованих або свій файл WAV чи MP3.
 > • Якщо сповіщення легко пропустити, увімкніть невелике вікно, яке з’явиться поверх усіх вікон за хвилину до початку.
 > • Віджет на робочому столі показує годинник, відлік до наступної події, місяць і найближчі справи. Клацніть значок у треї, щоб побачити справи на сьогодні й завтра.
+> • Віджет має й компактний вигляд: годинник, найближча подія та кількість завдань на сьогодні.
 >
 > РОБОТА Й ОСОБИСТЕ В ОДНОМУ ВІКНІ
 > • Кілька облікових записів Google вміщуються в одне вікно.
@@ -284,7 +295,7 @@ Expected rating: 3+ / Everyone.
 > • Якщо вас питають, коли ви вільні, скопіюйте свій вільний час текстом і вставте в чат.
 >
 > НА СВІЙ СМАК
-> • П’ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір.
+> • Шість стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір. У нового стилю Calm три палітри: жовта, яскраво-червона та фіолетова.
 > • Більшість дій доступна з клавіатури: Ctrl+K відкриває меню команд, клавіша ? показує всі сполучення.
 >
 > ІНШІ МОЖЛИВОСТІ
@@ -311,12 +322,12 @@ Expected rating: 3+ / Everyone.
 - Швидке створення: «завтра 19:00 спортзал 50 хв», з будь-якої програми через Ctrl+Alt+Space
 - Кнопка «Приєднатися» для дзвінків Google Meet, Zoom, Teams та інших сервісів
 - Нагадування Google Календаря сповіщеннями Windows зі звуком на ваш вибір і, за бажанням, вікно поверх усіх вікон перед дзвінком
-- Віджет на робочому столі: годинник, відлік, місяць і найближчі події
+- Віджет на робочому столі: годинник, відлік, місяць і найближчі події, повний або компактний
 - Справи на сьогодні й завтра одним клацанням значка в треї
 - Кілька облікових записів Google в одному вікні з позначкою перетинів
 - Підбір часу: видно, чи зайняті гості, і можна вибрати час, коли вільні всі
 - Вільний час текстом, щоб вставити в чат
-- П’ять стилів у світлому й темному варіантах, шрифти на вибір, ефект скла
+- Шість стилів у світлому й темному варіантах, три палітри у стилю Calm, шрифти на вибір, ефект скла
 - Сполучення клавіш і меню команд (Ctrl+K)
 - Повторювані події, гості й відповіді на запрошення
 - Вкладення файлів із комп’ютера через Google Диск
@@ -334,20 +345,24 @@ Expected rating: 3+ / Everyone.
 2. Пишіть, як кажете: натисніть сполучення клавіш поверх будь-якого вікна, введіть один рядок і натисніть Enter. Працює 13 мовами.
 3. Не пропустіть жодного дзвінка: за хвилину до початку поверх усіх вікон з’явиться невелике вікно з кнопкою «Приєднатися». Нагадування приходять, навіть коли календар згорнуто в трей.
 4. Робота й особисте в одному вікні: усі ваші облікові записи Google, а перетини між ними позначено.
-5. На свій смак: п’ять стилів, у кожного світлий і темний варіант, і шрифти на ваш вибір.
+5. На свій смак: шість стилів, у кожного світлий і темний варіант, і три палітри у Calm: жовта, яскраво-червона та фіолетова.
 6. Усе з клавіатури: Ctrl+K відкриває меню команд, клавіша ? показує всі сполучення.
 7. Час, який підійде всім: видно, хто зайнятий, і можна вибрати найближчий час, коли вільні всі. Свій вільний час можна надіслати текстом.
 8. Ваш календар залишається вашим: події передаються лише між вашим комп’ютером і Google. Без реклами, вихідний код на GitHub, статистику можна вимкнути.
-9. Віджет на робочому столі: годинник, відлік до наступної події, місяць і найближчі справи.
+9. Віджет на робочому столі: годинник, відлік до наступної події, місяць і найближчі справи. Одна кнопка робить його компактним.
 10. Кожна подія має свою картку: приєднатися до дзвінка, відкрити вкладення, редагувати, створити копію або видалити.
 
 **What's new in this version:**
 
-> - У налаштуваннях можна вибрати перший день тижня та формат часу: 12 або 24 години. Поки ви не вибрали, усе береться з регіону.
-> - Дату й час можна вводити як зручно, наприклад 2105 або 9pm. Неправильна дата або час залишається в полі, доки ви її не виправите, і не зберігається.
-> - Зустріч, яку ви відхилили, закреслена, не вважається накладкою і не займає час у «Вільному часі». Якщо запрошено два ваші облікові записи, відхилити потрібно в обох.
-> - Кнопка «У Google» відкриває подію в тому обліковому записі, до якого вона належить.
-> - Картка події з великою кількістю гостей більше не блимає.
+> - Новий стиль Calm: м’які кольори, тонкий шрифт і три палітри, жовта, яскраво-червона та фіолетова, у світлому й темному варіантах. Ваш стиль залишився таким, як був; щоб спробувати Calm, відкрийте налаштування (розділ «Вигляд»).
+> - Усі стилі стали об’ємнішими: події натискаються, як м’які клавіші, минуле приглушене, лінія поточного часу світиться, а подія після перенесення пружинить на місце.
+> - У вигляді «Місяць» подія на кілька днів показана однією смугою.
+> - Віджет на робочому столі можна зробити компактним: годинник, найближча подія та кількість завдань на сьогодні.
+> - Тихі звуки, коли ви переносите події та позначаєте завдання. Типово вимкнені, вмикаються кнопкою з динаміком на панелі зверху.
+> - Новий значок застосунку.
+> - Картка підкаже, коли в Microsoft Store вийде оновлення.
+> - Анонімна статистика тепер враховує і вибране оформлення. Її можна вимкнути в налаштуваннях.
+> - Виправлено: застосунок завмирав після F10; якщо змінити мову під час збереження події, вона могла зберегтися двічі; при швидкому перемиканні налаштування міг загубитися останній вибір; приховані свята поверталися після зміни мови; у невисокому вікні «Місяць» міг обрізати останній рядок дня; у контрастній темі Windows не було видно перемикачів у налаштуваннях.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -380,6 +395,7 @@ Expected rating: 3+ / Everyone.
 > • Гук на выбар: гук Windows, адзін з трох убудаваных або свой файл WAV ці MP3.
 > • Калі апавяшчэнні лёгка прапусціць, уключыце невялікае акно, якое з’явіцца паверх усіх вокнаў за хвіліну да пачатку.
 > • Віджэт на працоўным стале паказвае гадзіннік, адлік да наступнай падзеі, месяц і бліжэйшыя справы. Пстрычка па значку ў трэі пакажа справы на сёння і заўтра.
+> • Віджэт мае і кампактны выгляд: гадзіннік, бліжэйшая падзея і колькасць задач на сёння.
 >
 > ПРАЦА І АСАБІСТАЕ Ў АДНЫМ АКНЕ
 > • Некалькі ўліковых запісаў Google змяшчаюцца ў адно акно.
@@ -391,7 +407,7 @@ Expected rating: 3+ / Everyone.
 > • Калі вас пытаюцца, калі вы вольныя, скапіюйце свой вольны час тэкстам і ўстаўце ў чат.
 >
 > НА СВОЙ ГУСТ
-> • Пяць стыляў, у кожнага светлы і цёмны варыянт, і шрыфты на ваш выбар.
+> • Шэсць стыляў, у кожнага светлы і цёмны варыянт, і шрыфты на ваш выбар. У новага стылю Calm тры палітры: жоўтая, пунсовая і фіялетавая.
 > • Большасць дзеянняў даступная з клавіятуры: Ctrl+K адкрывае меню каманд, клавіша ? паказвае ўсе спалучэнні.
 >
 > ІНШЫЯ МАГЧЫМАСЦІ
@@ -418,12 +434,12 @@ Expected rating: 3+ / Everyone.
 - Хуткае стварэнне: «заўтра 19:00 спартзала 50 хв», з любой праграмы праз Ctrl+Alt+Space
 - Кнопка «Падключыцца» для званкоў Google Meet, Zoom, Teams і іншых сэрвісаў
 - Напаміны Google Календара апавяшчэннямі Windows з гукам на ваш выбар і, па жаданні, акно паверх усіх вокнаў перад званком
-- Віджэт на працоўным стале: гадзіннік, адлік, месяц і бліжэйшыя падзеі
+- Віджэт на працоўным стале: гадзіннік, адлік, месяц і бліжэйшыя падзеі, поўны або кампактны
 - Справы на сёння і заўтра адной пстрычкай па значку ў трэі
 - Некалькі ўліковых запісаў Google у адным акне з адзнакай перасячэнняў
 - Падбор часу: відаць, ці занятыя госці, і можна выбраць час, калі вольныя ўсе
 - Вольны час тэкстам, каб уставіць у чат
-- Пяць стыляў у светлым і цёмным варыянтах, шрыфты на выбар, эфект шкла
+- Шэсць стыляў у светлым і цёмным варыянтах, тры палітры ў стылю Calm, шрыфты на выбар, эфект шкла
 - Спалучэнні клавіш і меню каманд (Ctrl+K)
 - Паўтаральныя падзеі, госці і адказы на запрашэнні
 - Далучэнне файлаў з камп’ютара праз Google Дыск
@@ -441,20 +457,24 @@ Expected rating: 3+ / Everyone.
 2. Пішыце, як кажаце: націсніце спалучэнне клавіш паверх любога акна, увядзіце адзін радок і націсніце Enter. Працуе на 13 мовах.
 3. Не прапусціце ніводнага званка: за хвіліну да пачатку паверх усіх вокнаў з’явіцца невялікае акно з кнопкай «Падключыцца». Напаміны прыходзяць, нават калі каляндар згорнуты ў трэй.
 4. Праца і асабістае ў адным акне: усе вашы ўліковыя запісы Google, а перасячэнні паміж імі пазначаны.
-5. На свой густ: пяць стыляў, у кожнага светлы і цёмны варыянт, і шрыфты на ваш выбар.
+5. На свой густ: шэсць стыляў, у кожнага светлы і цёмны варыянт, і тры палітры ў Calm: жоўтая, пунсовая і фіялетавая.
 6. Усё з клавіятуры: Ctrl+K адкрывае меню каманд, клавіша ? паказвае ўсе спалучэнні.
 7. Час, які падыдзе ўсім: відаць, хто заняты, і можна выбраць бліжэйшы час, калі вольныя ўсе. Свой вольны час можна адправіць тэкстам.
 8. Ваш каляндар застаецца вашым: падзеі перадаюцца толькі паміж вашым камп’ютарам і Google. Без рэкламы, зыходны код на GitHub, статыстыку можна выключыць.
-9. Віджэт на працоўным стале: гадзіннік, адлік да наступнай падзеі, месяц і бліжэйшыя справы.
+9. Віджэт на працоўным стале: гадзіннік, адлік да наступнай падзеі, месяц і бліжэйшыя справы. Адна кнопка робіць яго кампактным.
 10. У кожнай падзеі свая картка: падключыцца да званка, адкрыць далучэнні, рэдагаваць, стварыць копію або выдаліць.
 
 **What's new in this version:**
 
-> - У наладах можна выбраць першы дзень тыдня і фармат часу: 12 або 24 гадзіны. Пакуль вы не выбралі, усё бярэцца з рэгіёна.
-> - Дату і час можна ўводзіць як зручна, напрыклад 2105 або 9pm. Няправільная дата або час застаецца ў полі, пакуль вы яе не выправіце, і не захоўваецца.
-> - Сустрэча, якую вы адхілілі, закрэслена, не лічыцца накладкай і не займае час у «Вольным часе». Калі запрошаны два вашы ўліковыя запісы, адхіліць трэба ў абодвух.
-> - Кнопка «У Google» адкрывае падзею ў тым уліковым запісе, да якога яна належыць.
-> - Картка падзеі з вялікай колькасцю гасцей больш не міргае.
+> - Новы стыль Calm: мяккія колеры, тонкі шрыфт і тры палітры, жоўтая, пунсовая і фіялетавая, у светлым і цёмным варыянтах. Ваш стыль застаўся ранейшым; каб паспрабаваць Calm, адкрыйце налады (раздзел «Выгляд»).
+> - Усе стылі сталі больш аб’ёмнымі: падзеі націскаюцца, як мяккія клавішы, мінулае прыглушана, лінія бягучага часу свеціцца, а падзея пасля пераносу пружыніць на месца.
+> - У выглядзе «Месяц» падзея на некалькі дзён паказана адной паласой.
+> - Віджэт на працоўным стале можна зрабіць кампактным: гадзіннік, бліжэйшая падзея і колькасць задач на сёння.
+> - Ціхія гукі, калі вы пераносіце падзеі і адзначаеце задачы. Першапачаткова выключаны, уключаюцца кнопкай з дынамікам на панэлі зверху.
+> - Новы значок праграмы.
+> - Картка падкажа, калі ў Microsoft Store выйдзе абнаўленне.
+> - Ананімная статыстыка цяпер улічвае і выбранае афармленне. Яе можна выключыць у наладах.
+> - Выпраўлена: праграма замірала пасля F10; калі змяніць мову падчас захавання падзеі, яна магла захавацца двойчы; пры хуткім пераключэнні налады мог згубіцца апошні выбар; схаваныя святы вярталіся пасля змены мовы; у невысокім акне «Месяц» мог абразаць апошні радок дня; у кантраснай тэме Windows не былі бачныя пераключальнікі ў наладах.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -487,6 +507,7 @@ Expected rating: 3+ / Everyone.
 > • Elige el sonido: el de Windows, uno de los tres incluidos o tu propio archivo WAV o MP3.
 > • Si las notificaciones se te pasan, activa una pequeña ventana que aparece encima de todo un minuto antes del inicio.
 > • El widget de escritorio muestra un reloj, la cuenta atrás hasta tu próximo evento, el mes y lo que viene después. Un clic en el icono de la bandeja muestra hoy y mañana.
+> • El widget también tiene una vista compacta: el reloj, el próximo evento y cuántas tareas hay para hoy.
 >
 > TRABAJO Y VIDA PERSONAL EN UNA VENTANA
 > • Varias cuentas de Google caben en una sola ventana.
@@ -498,7 +519,7 @@ Expected rating: 3+ / Everyone.
 > • Cuando alguien te pregunte cuándo estás libre, copia tus huecos libres como texto y pégalos en el chat.
 >
 > A TU GUSTO
-> • Cinco estilos, cada uno en claro y oscuro, y las fuentes que prefieras.
+> • Seis estilos, cada uno en claro y oscuro, y las fuentes que prefieras. Calm, el más nuevo, tiene tres paletas: amarilla, escarlata y violeta.
 > • Casi todo se puede hacer con el teclado: Ctrl+K abre el menú de comandos y ? muestra todos los atajos.
 >
 > MÁS FUNCIONES
@@ -525,12 +546,12 @@ Expected rating: 3+ / Everyone.
 - Creación rápida: «mañana a las 19:00 gimnasio 50 min», también encima de cualquier aplicación con Ctrl+Alt+Space
 - Botón Unirse para llamadas de Google Meet, Zoom, Teams y otras
 - Recordatorios de Google Calendar como notificaciones de Windows con el sonido que elijas, y aviso opcional encima de todas las ventanas antes de una llamada
-- Widget de escritorio con reloj, cuenta atrás, mes y próximos eventos
+- Widget de escritorio con reloj, cuenta atrás, mes y próximos eventos, completo o compacto
 - Hoy y mañana con un clic en el icono de la bandeja
 - Varias cuentas de Google en una ventana, con los solapamientos marcados
 - Buscar una hora: comprueba si los invitados están ocupados y elige una hora en la que todos estén libres
 - Copia tus huecos libres como texto para pegarlos en un chat
-- Cinco estilos en claro y oscuro, fuentes a elegir, efecto cristal
+- Seis estilos en claro y oscuro, tres paletas para el estilo Calm, fuentes a elegir, efecto cristal
 - Atajos de teclado y menú de comandos (Ctrl+K)
 - Eventos periódicos, invitados y respuestas a invitaciones
 - Adjunta un archivo del equipo a través de Google Drive
@@ -548,20 +569,24 @@ Expected rating: 3+ / Everyone.
 2. Escríbelo como lo dirías: pulsa el atajo encima de cualquier ventana, escribe una línea y pulsa Intro. Funciona en 13 idiomas.
 3. No te pierdas ninguna llamada: un minuto antes aparece encima de todo una pequeña ventana con Unirse. Los recordatorios llegan aunque el calendario esté en la bandeja.
 4. Trabajo y vida personal en una ventana: todas tus cuentas de Google, con los solapamientos entre ellas marcados.
-5. A tu gusto: cinco estilos, cada uno en claro y oscuro, y las fuentes que prefieras.
+5. A tu gusto: seis estilos, cada uno en claro y oscuro, y tres paletas para Calm: amarilla, escarlata y violeta.
 6. Todo desde el teclado: Ctrl+K abre el menú de comandos y ? muestra todos los atajos.
 7. Encuentra una hora para todos: mira quién está ocupado y elige el momento más cercano en el que todos estén libres. Comparte tus huecos libres como texto.
 8. Tu calendario sigue siendo tuyo: los eventos solo viajan entre tu PC y Google. Sin anuncios, código fuente en GitHub y estadísticas que puedes desactivar.
-9. Widget de escritorio con un reloj, la cuenta atrás hasta tu próximo evento, el mes y lo que viene después.
+9. Widget de escritorio con un reloj, la cuenta atrás hasta tu próximo evento, el mes y lo que viene después. Un botón lo hace compacto.
 10. Una ficha para cada evento: únete a la llamada, abre los adjuntos, edita, duplica o elimina.
 
 **What's new in this version:**
 
-> - Elige en los ajustes el primer día de la semana y el formato de 12 o 24 horas. Mientras no elijas, ambos siguen tu región.
-> - Escribe las fechas y las horas como prefieras, por ejemplo 2105 o 9pm. Una fecha u hora incorrecta se queda en el campo hasta que la corrijas y nunca se guarda.
-> - Una reunión que rechazaste aparece tachada, ya no cuenta como solapamiento y deja su hora libre en «Tiempo libre». Si hay dos cuentas tuyas invitadas, hay que rechazarla en ambas.
-> - «En Google» abre el evento en la cuenta a la que pertenece.
-> - La tarjeta de un evento con muchos invitados ya no parpadea.
+> - Un estilo nuevo, Calm: colores suaves, una letra fina y tres paletas, amarilla, escarlata y violeta, en claro y oscuro. Tu estilo sigue igual; para probar Calm, abre los ajustes (Aspecto).
+> - Todos los estilos ganan profundidad: los eventos se pulsan como teclas suaves, lo pasado se atenúa, la hora actual brilla y el evento que arrastras encaja en su sitio con un rebote suave.
+> - Un evento de varios días es una sola barra en el mes.
+> - El widget de escritorio puede ser compacto: el reloj, el próximo evento y cuántas tareas hay para hoy.
+> - Sonidos suaves al mover eventos y marcar tareas. Están desactivados; se activan con el botón del altavoz de la barra de herramientas.
+> - Un icono nuevo.
+> - Una tarjeta avisa cuando hay una actualización en Microsoft Store.
+> - Las estadísticas anónimas cuentan ahora también el aspecto elegido. Puedes desactivarlas en los ajustes.
+> - Corregido: F10 bloqueaba la app; cambiar el idioma mientras se guardaba un evento podía guardarlo dos veces; un ajuste cambiado muy rápido podía perder tu última elección; los festivos ocultos volvían al cambiar de idioma; en una ventana baja, el mes podía cortar la última línea de un día; con un tema de contraste de Windows no se veían los interruptores de los ajustes.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -594,6 +619,7 @@ Expected rating: 3+ / Everyone.
 > • Choisissez le son : celui de Windows, l’un des trois sons intégrés ou votre propre fichier WAV ou MP3.
 > • Si vous ratez souvent les notifications, activez une petite fenêtre qui s’affiche au-dessus de tout une minute avant le début.
 > • Le widget de bureau affiche une horloge, un compte à rebours jusqu’au prochain événement, le mois et les événements à venir. Un clic sur l’icône de la zone de notification montre aujourd’hui et demain.
+> • Le widget a aussi une vue compacte : l’horloge, le prochain événement et le nombre de tâches du jour.
 >
 > PRO ET PERSO DANS UNE SEULE FENÊTRE
 > • Plusieurs comptes Google tiennent dans une seule fenêtre.
@@ -605,7 +631,7 @@ Expected rating: 3+ / Everyone.
 > • Quand on vous demande vos disponibilités, copiez vos créneaux libres en texte et collez-les dans la discussion.
 >
 > À VOTRE IMAGE
-> • Cinq styles, chacun en clair et en sombre, et les polices de votre choix.
+> • Six styles, chacun en clair et en sombre, et les polices de votre choix. Calm, le plus récent, a trois palettes : jaune, écarlate et violette.
 > • La plupart des actions passent par le clavier : Ctrl+K ouvre le menu des commandes, ? affiche tous les raccourcis.
 >
 > AUTRES FONCTIONS
@@ -632,12 +658,12 @@ Expected rating: 3+ / Everyone.
 - Ajout rapide : « demain 19h sport 50 min », aussi par-dessus n’importe quelle application avec Ctrl+Alt+Space
 - Bouton Rejoindre pour les appels Google Meet, Zoom, Teams et autres
 - Rappels de Google Agenda en notifications Windows avec le son de votre choix, et alerte facultative au-dessus de toutes les fenêtres avant un appel
-- Widget de bureau avec horloge, compte à rebours, mois et événements à venir
+- Widget de bureau avec horloge, compte à rebours, mois et événements à venir, complet ou compact
 - Aujourd’hui et demain d’un clic sur l’icône de la zone de notification
 - Plusieurs comptes Google dans une fenêtre, chevauchements signalés
 - Trouver un créneau : voyez si les invités sont occupés et choisissez un moment où tout le monde est libre
 - Copiez vos créneaux libres en texte pour les coller dans une discussion
-- Cinq styles en clair et en sombre, polices au choix, effet verre
+- Six styles en clair et en sombre, trois palettes pour le style Calm, polices au choix, effet verre
 - Raccourcis clavier et menu des commandes (Ctrl+K)
 - Événements récurrents, invités et réponses aux invitations
 - Joignez un fichier de votre ordinateur via Google Drive
@@ -655,20 +681,24 @@ Expected rating: 3+ / Everyone.
 2. Écrivez comme vous parlez : appuyez sur le raccourci par-dessus n’importe quelle fenêtre, tapez une ligne et appuyez sur Entrée. Fonctionne en 13 langues.
 3. Ne ratez plus aucun appel : une minute avant, une petite fenêtre avec Rejoindre s’affiche au-dessus de tout. Les rappels arrivent même quand l’agenda est dans la zone de notification.
 4. Pro et perso dans une seule fenêtre : tous vos comptes Google, et les chevauchements entre eux sont signalés.
-5. À votre image : cinq styles, chacun en clair et en sombre, et les polices de votre choix.
+5. À votre image : six styles, chacun en clair et en sombre, et trois palettes pour Calm : jaune, écarlate et violette.
 6. Tout au clavier : Ctrl+K ouvre le menu des commandes, ? affiche tous les raccourcis.
 7. Trouvez le bon créneau : voyez qui est occupé et choisissez le moment le plus proche où tout le monde est libre. Partagez vos créneaux libres en texte.
 8. Votre agenda reste le vôtre : les événements ne circulent qu’entre votre PC et Google. Sans publicité, code source sur GitHub, statistiques désactivables.
-9. Widget de bureau avec une horloge, un compte à rebours jusqu’au prochain événement, le mois et les événements à venir.
+9. Widget de bureau avec une horloge, un compte à rebours jusqu’au prochain événement, le mois et les événements à venir. Un bouton le rend compact.
 10. Une fiche pour chaque événement : rejoindre l’appel, ouvrir les pièces jointes, modifier, dupliquer ou supprimer.
 
 **What's new in this version:**
 
-> - Choisissez dans les paramètres le premier jour de la semaine et le format 12 ou 24 heures. Sans choix de votre part, les deux suivent votre région.
-> - Saisissez les dates et les heures comme vous voulez, par exemple 2105 ou 9pm. Une date ou une heure incorrecte reste dans le champ jusqu’à sa correction et n’est jamais enregistrée.
-> - Une réunion que vous avez refusée est barrée, ne compte plus comme un chevauchement et laisse son créneau libre dans « Temps libre ». Si deux de vos comptes sont invités, il faut la refuser dans les deux.
-> - « Dans Google » ouvre l’événement dans le compte auquel il appartient.
-> - La fiche d’un événement avec de nombreux invités ne clignote plus.
+> - Un nouveau style, Calm : couleurs douces, police fine et trois palettes, jaune, écarlate et violette, en clair et en sombre. Votre style reste le même ; pour essayer Calm, ouvrez les paramètres (Apparence).
+> - Tous les styles gagnent en relief : les événements s’enfoncent comme des touches, le passé s’estompe, l’heure actuelle brille et l’événement déplacé se pose avec un léger rebond.
+> - Un événement de plusieurs jours est une seule barre dans le mois.
+> - Le widget de bureau peut être compact : l’horloge, le prochain événement et le nombre de tâches du jour.
+> - Des sons discrets quand vous déplacez un événement ou cochez une tâche. Désactivés par défaut, ils s’activent avec le bouton haut-parleur de la barre d’outils.
+> - Une nouvelle icône.
+> - Une carte vous prévient quand le Microsoft Store a une mise à jour.
+> - Les statistiques anonymes comptent désormais aussi l’apparence choisie. Vous pouvez les désactiver dans les paramètres.
+> - Corrigé : F10 figeait l’application ; changer de langue pendant l’enregistrement d’un événement pouvait l’enregistrer deux fois ; un réglage changé très vite pouvait perdre votre dernier choix ; les jours fériés masqués revenaient après un changement de langue ; dans une fenêtre basse, le mois pouvait couper la dernière ligne d’un jour ; avec un thème de contraste de Windows, les interrupteurs des paramètres étaient invisibles.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -701,6 +731,7 @@ Expected rating: 3+ / Everyone.
 > • Escolha o som: o do Windows, um dos três sons incluídos ou seu próprio arquivo WAV ou MP3.
 > • Se as notificações passam despercebidas, ative uma pequena janela que aparece por cima de tudo um minuto antes do início.
 > • O widget na área de trabalho mostra um relógio, a contagem regressiva até o próximo evento, o mês e o que vem a seguir. Um clique no ícone da bandeja mostra hoje e amanhã.
+> • O widget também tem uma versão compacta: o relógio, o próximo evento e quantas tarefas há para hoje.
 >
 > TRABALHO E VIDA PESSOAL NA MESMA JANELA
 > • Várias contas do Google cabem em uma janela.
@@ -712,7 +743,7 @@ Expected rating: 3+ / Everyone.
 > • Quando alguém perguntar quando você está livre, copie seus horários livres como texto e cole no chat.
 >
 > DO SEU JEITO
-> • Cinco estilos, cada um em claro e escuro, e as fontes que você escolher.
+> • Seis estilos, cada um em claro e escuro, e as fontes que você escolher. O mais novo, Calm, tem três paletas: amarela, escarlate e violeta.
 > • Quase tudo funciona pelo teclado: Ctrl+K abre o menu de comandos e ? mostra todos os atalhos.
 >
 > MAIS RECURSOS
@@ -739,12 +770,12 @@ Expected rating: 3+ / Everyone.
 - Criação rápida: “amanhã 19h academia 50 min”, também por cima de qualquer aplicativo com Ctrl+Alt+Space
 - Botão Participar para chamadas do Google Meet, Zoom, Teams e outras
 - Lembretes do Google Agenda como notificações do Windows com o som que você escolher, e alerta opcional por cima de todas as janelas antes de uma chamada
-- Widget na área de trabalho com relógio, contagem regressiva, mês e próximos eventos
+- Widget na área de trabalho com relógio, contagem regressiva, mês e próximos eventos, completo ou compacto
 - Hoje e amanhã com um clique no ícone da bandeja
 - Várias contas do Google em uma janela, com sobreposições marcadas
 - Encontrar um horário: veja se os convidados estão ocupados e escolha um horário em que todos estejam livres
 - Horários livres em texto para colar no chat
-- Cinco estilos em claro e escuro, fontes à escolha, efeito de vidro
+- Seis estilos em claro e escuro, três paletas para o estilo Calm, fontes à escolha, efeito de vidro
 - Atalhos de teclado e menu de comandos (Ctrl+K)
 - Eventos recorrentes, convidados e respostas a convites
 - Anexe um arquivo do computador pelo Google Drive
@@ -762,20 +793,24 @@ Expected rating: 3+ / Everyone.
 2. Escreva do jeito que você fala: pressione o atalho sobre qualquer janela, digite uma linha e pressione Enter. Funciona em 13 idiomas.
 3. Nunca perca uma chamada: um minuto antes, uma pequena janela com Participar aparece por cima de tudo. Os lembretes chegam mesmo com a agenda na bandeja.
 4. Trabalho e vida pessoal na mesma janela: todas as suas contas do Google, com as sobreposições entre elas marcadas.
-5. Do seu jeito: cinco estilos, cada um em claro e escuro, e as fontes que você escolher.
+5. Do seu jeito: seis estilos, cada um em claro e escuro, e três paletas para o Calm: amarela, escarlate e violeta.
 6. Tudo pelo teclado: Ctrl+K abre o menu de comandos e ? mostra todos os atalhos.
 7. Encontre um horário para todos: veja quem está ocupado e escolha o horário mais próximo em que todos estão livres. Compartilhe seus horários livres como texto.
 8. Sua agenda continua sendo sua: os eventos trafegam apenas entre o seu PC e o Google. Sem anúncios, código-fonte no GitHub e estatísticas que você pode desativar.
-9. Widget na área de trabalho com relógio, contagem regressiva até o próximo evento, o mês e o que vem a seguir.
+9. Widget na área de trabalho com relógio, contagem regressiva até o próximo evento, o mês e o que vem a seguir. Um botão o deixa compacto.
 10. Um card para cada evento: participe da chamada, abra os anexos, edite, duplique ou exclua.
 
 **What's new in this version:**
 
-> - Escolha nas configurações o primeiro dia da semana e o formato de 12 ou 24 horas. Enquanto você não escolher, os dois seguem a sua região.
-> - Digite datas e horas como preferir, por exemplo 2105 ou 9pm. Uma data ou hora incorreta fica no campo até você corrigir e nunca é salva.
-> - Uma reunião que você recusou aparece riscada, não conta mais como sobreposição e deixa o horário livre em “Tempo livre”. Se duas contas suas foram convidadas, é preciso recusar nas duas.
-> - “No Google” abre o evento na conta a que ele pertence.
-> - O cartão de um evento com muitos convidados não pisca mais.
+> - Um estilo novo, Calm: cores suaves, fonte fina e três paletas, amarela, escarlate e violeta, em claro e escuro. Seu estilo continua o mesmo; para experimentar o Calm, abra as configurações (Aparência).
+> - Todos os estilos ganharam profundidade: os eventos afundam como teclas macias, o passado fica esmaecido, a hora atual brilha e o evento arrastado se encaixa no lugar com um leve balanço.
+> - Um evento de vários dias é uma única barra no mês.
+> - O widget pode ficar compacto: o relógio, o próximo evento e quantas tarefas há para hoje.
+> - Sons discretos ao mover eventos e marcar tarefas. Vêm desativados; o botão do alto-falante na barra de ferramentas os ativa.
+> - Um ícone novo.
+> - Um cartão avisa quando há uma atualização na Microsoft Store.
+> - As estatísticas anônimas agora contam também a aparência escolhida. Você pode desativá-las nas configurações.
+> - Corrigido: F10 travava o app; mudar o idioma enquanto um evento era salvo podia salvá-lo duas vezes; uma configuração alterada muito rápido podia perder sua última escolha; os feriados ocultos voltavam ao mudar o idioma; em uma janela baixa, o mês podia cortar a última linha de um dia; em um tema de contraste do Windows, os interruptores das configurações não apareciam.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -808,6 +843,7 @@ Expected rating: 3+ / Everyone.
 > • Wähle den Ton: den Windows-Ton, einen von drei mitgelieferten Tönen oder deine eigene WAV- oder MP3-Datei.
 > • Wenn du Benachrichtigungen leicht übersiehst, schalte ein kleines Fenster ein, das eine Minute vor Beginn über allem erscheint.
 > • Das Desktop-Widget zeigt eine Uhr, einen Countdown bis zum nächsten Termin, den Monat und was als Nächstes kommt. Ein Klick auf das Symbol im Infobereich zeigt heute und morgen.
+> • Das Widget gibt es auch kompakt: Uhr, nächster Termin und die Zahl der Aufgaben für heute.
 >
 > ARBEIT UND PRIVATES IN EINEM FENSTER
 > • Mehrere Google-Konten passen in ein Fenster.
@@ -819,7 +855,7 @@ Expected rating: 3+ / Everyone.
 > • Wenn jemand fragt, wann du Zeit hast, kopiere deine freien Zeiten als Text und füge sie in den Chat ein.
 >
 > GANZ NACH DEINEM GESCHMACK
-> • Fünf Stile, jeweils hell und dunkel, und Schriften nach deiner Wahl.
+> • Sechs Stile, jeweils hell und dunkel, und Schriften nach deiner Wahl. Der neueste, Calm, hat drei Paletten: Gelb, Scharlachrot und Violett.
 > • Fast alles geht über die Tastatur: Strg+K öffnet das Befehlsmenü, ? zeigt alle Tastenkürzel.
 >
 > WEITERE FUNKTIONEN
@@ -846,12 +882,12 @@ Expected rating: 3+ / Everyone.
 - Schnelleingabe: „morgen 19 Uhr Fitness 50 min“, aus jeder App mit Strg+Alt+Leertaste
 - Schaltfläche „Beitreten“ für Anrufe über Google Meet, Zoom, Teams und andere Dienste
 - Erinnerungen aus Google Kalender als Windows-Benachrichtigungen mit dem Ton deiner Wahl, auf Wunsch ein Hinweis über allen Fenstern vor Anrufen
-- Desktop-Widget mit Uhr, Countdown, Monat und nächsten Terminen
+- Desktop-Widget mit Uhr, Countdown, Monat und nächsten Terminen, vollständig oder kompakt
 - Heute und morgen mit einem Klick auf das Symbol im Infobereich
 - Mehrere Google-Konten in einem Fenster, Überschneidungen markiert
 - Zeit finden: sehen, ob Gäste beschäftigt sind und wann alle frei sind
 - Freie Zeiten als Text zum Einfügen in den Chat
-- Fünf Stile in Hell und Dunkel, Schriften zur Auswahl, Glaseffekt
+- Sechs Stile in Hell und Dunkel, drei Paletten für den Stil Calm, Schriften zur Auswahl, Glaseffekt
 - Tastenkürzel und Befehlsmenü (Strg+K)
 - Serientermine, Gäste und Antworten auf Einladungen
 - Dateien vom Computer über Google Drive anhängen
@@ -869,20 +905,24 @@ Expected rating: 3+ / Everyone.
 2. Schreib es, wie du es sagst: Drück in einem beliebigen Fenster das Tastenkürzel, tippe eine Zeile und drück die Eingabetaste. Funktioniert in 13 Sprachen.
 3. Kein Anruf mehr verpasst: Eine Minute vorher erscheint über allem ein kleines Fenster mit „Beitreten“. Erinnerungen kommen auch, wenn der Kalender im Infobereich liegt.
 4. Arbeit und Privates in einem Fenster: alle deine Google-Konten, und Überschneidungen zwischen ihnen werden markiert.
-5. Ganz nach deinem Geschmack: fünf Stile, jeweils hell und dunkel, und Schriften nach deiner Wahl.
+5. Ganz nach deinem Geschmack: sechs Stile, jeweils hell und dunkel, und drei Paletten für Calm: Gelb, Scharlachrot und Violett.
 6. Alles über die Tastatur: Strg+K öffnet das Befehlsmenü, ? zeigt alle Tastenkürzel.
 7. Einen Termin finden, der allen passt: Sieh, wer beschäftigt ist, und wähle den nächsten Zeitpunkt, zu dem alle frei sind. Teile deine eigenen freien Zeiten als Text.
 8. Dein Kalender bleibt deiner: Termine gehen nur zwischen deinem PC und Google hin und her. Keine Werbung, Quellcode auf GitHub, Statistik zum Ausschalten.
-9. Desktop-Widget mit Uhr, Countdown bis zum nächsten Termin, Monat und dem, was als Nächstes kommt.
+9. Desktop-Widget mit Uhr, Countdown bis zum nächsten Termin, Monat und dem, was als Nächstes kommt. Eine Schaltfläche macht es kompakt.
 10. Eine Karte für jeden Termin: dem Anruf beitreten, Anhänge öffnen, bearbeiten, duplizieren oder löschen.
 
 **What's new in this version:**
 
-> - Wähle in den Einstellungen den ersten Wochentag und das 12- oder 24-Stunden-Format. Solange du nichts wählst, richtet sich beides nach deiner Region.
-> - Gib Datum und Uhrzeit ein, wie du magst, zum Beispiel 2105 oder 9pm. Eine falsche Angabe bleibt im Feld, bis du sie korrigierst, und wird nie gespeichert.
-> - Ein Termin, den du abgelehnt hast, ist durchgestrichen, zählt nicht mehr als Überschneidung und lässt seine Zeit in „Freie Zeit“ frei. Sind zwei deiner Konten eingeladen, musst du in beiden ablehnen.
-> - „In Google“ öffnet den Termin in dem Konto, zu dem er gehört.
-> - Die Karte eines Termins mit vielen Gästen flackert nicht mehr.
+> - Ein neuer Stil, Calm: sanfte Farben, eine dünne Schrift und drei Paletten, Gelb, Scharlachrot und Violett, hell und dunkel. Dein Stil bleibt, wie er war; Calm findest du in den Einstellungen (Aussehen).
+> - Alle Stile haben mehr Tiefe: Termine lassen sich wie weiche Tasten drücken, Vergangenes ist gedämpft, die aktuelle Zeit leuchtet, und ein verschobener Termin federt an seinen Platz.
+> - Ein mehrtägiger Termin ist im Monat ein einziger Balken.
+> - Das Desktop-Widget gibt es auch kompakt: Uhr, nächster Termin und die Zahl der Aufgaben für heute.
+> - Leise Töne beim Verschieben von Terminen und Abhaken von Aufgaben. Sie sind zunächst aus; der Lautsprecher in der Symbolleiste schaltet sie ein.
+> - Ein neues App-Symbol.
+> - Eine Karte sagt dir, wenn es im Microsoft Store ein Update gibt.
+> - Die anonyme Statistik zählt jetzt auch das gewählte Aussehen. Du kannst sie in den Einstellungen ausschalten.
+> - Behoben: F10 ließ die App einfrieren; ein Sprachwechsel beim Speichern konnte einen Termin doppelt anlegen; bei schnellem Umschalten konnte deine letzte Wahl verloren gehen; ausgeblendete Feiertage kamen nach einem Sprachwechsel zurück; in einem niedrigen Fenster konnte der Monat die letzte Zeile eines Tages abschneiden; in einem Windows-Kontrastdesign waren die Schalter in den Einstellungen nicht zu sehen.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -915,6 +955,7 @@ Expected rating: 3+ / Everyone.
 > • 通知音は、Windows の音、内蔵の 3 種類の音、自分の WAV・MP3 ファイルから選べます。
 > • 通知を見落としがちなら、開始 1 分前にすべてのウィンドウの上に小さなウィンドウを出す設定をオンにしてください。
 > • デスクトップ ウィジェットには、時計、次の予定までのカウントダウン、月表示、このあとの予定が並びます。タスクトレイのアイコンをクリックすると、今日と明日の予定が見られます。
+> • ウィジェットにはコンパクト表示もあります。時計、次の予定、今日のタスクの数だけを表示します。
 >
 > 【仕事もプライベートも 1 つのウィンドウで】
 > • 複数の Google アカウントを 1 つのウィンドウで使えます。
@@ -926,7 +967,7 @@ Expected rating: 3+ / Everyone.
 > • 都合を聞かれたら、空き時間をテキストでコピーしてチャットに貼り付けるだけです。
 >
 > 【自分好みに】
-> • スタイルは 5 種類で、それぞれライトとダークがあり、フォントも選べます。
+> • 6 つのスタイルはどれもライトとダークに対応し、フォントも選べます。新しい Calm には、イエロー、スカーレット、バイオレットの 3 つのパレットがあります。
 > • ほとんどの操作はキーボードでできます。Ctrl+K でコマンドメニューが開き、? ですべてのショートカットが表示されます。
 >
 > 【その他の機能】
@@ -953,12 +994,12 @@ Expected rating: 3+ / Everyone.
 - クイック追加：「明日19時 ジム 50分」と入力。どのアプリからでも Ctrl+Alt+Space
 - Google Meet、Zoom、Teams などの通話に参加するボタン
 - Google カレンダーの予定の通知を Windows の通知で。通知音は選択可能。通話の前に最前面に目立つ通知も（任意）
-- 時計、カウントダウン、月表示、これからの予定を表示するデスクトップ ウィジェット
+- 時計、カウントダウン、月表示、今後の予定が見られるデスクトップ ウィジェット（コンパクト表示も可能）
 - タスクトレイのアイコンをクリックすると今日と明日の予定を表示
 - 複数の Google アカウントを 1 つのウィンドウで、重なる予定には印
 - 時間を探す：ゲストの予定の有無と、全員が空いている時間がわかる
 - 空き時間をテキストでコピーしてチャットに貼り付け
-- ライトとダークの 5 つのスタイル、フォント選択、ガラス効果
+- ライトとダークの 6 つのスタイル、Calm スタイルの 3 つのパレット、フォント選択、ガラス効果
 - キーボードショートカットとコマンドメニュー（Ctrl+K）
 - 繰り返しの予定、ゲスト、招待への返信
 - パソコンのファイルを Google ドライブ経由で添付
@@ -976,20 +1017,24 @@ Expected rating: 3+ / Everyone.
 2. 話すように入力：どのウィンドウの上でもショートカットキーを押し、1 行入力して Enter を押すだけ。13 言語に対応しています。
 3. 通話を見逃さない：開始 1 分前に、「参加」ボタンのある小さなウィンドウがすべてのウィンドウの上に表示されます。カレンダーがタスクトレイにあっても通知は届きます。
 4. 仕事もプライベートも 1 つのウィンドウで：お持ちの Google アカウントをすべて表示でき、アカウント間で重なる予定には印が付きます。
-5. 自分好みに：スタイルは 5 種類で、それぞれライトとダークがあり、フォントも選べます。
+5. 自分好みに：ライトとダークに対応した 6 つのスタイル。Calm ではイエロー、スカーレット、バイオレットの 3 つのパレットを選べます。
 6. キーボードですべて操作：Ctrl+K でコマンドメニューが開き、? ですべてのショートカットが表示されます。
 7. 全員の都合が合う時間を：だれに予定があるかを確認し、全員が空いている直近の時間を選べます。自分の空き時間はテキストで共有できます。
 8. カレンダーのデータはあなたのもの：予定はお使いの PC と Google の間でのみやり取りされます。広告なし、ソースコードは GitHub で公開、利用統計はオフにできます。
-9. 時計、次の予定までのカウントダウン、月表示、このあとの予定を表示するデスクトップ ウィジェット。
+9. 時計、次の予定までのカウントダウン、月表示、このあとの予定を表示するデスクトップ ウィジェット。ボタン 1 つでコンパクトになります。
 10. 予定ごとに 1 枚のカード：通話への参加、添付ファイルの表示、編集、複製、削除ができます。
 
 **What's new in this version:**
 
-> - 設定で週の始まりと 12 時間制・24 時間制を選べるようになりました。選ぶまでは、どちらも地域の設定に従います。
-> - 日付と時刻は、2105 や 9pm のように好きな形で入力できます。正しくない日付や時刻は直すまで入力欄に残り、保存されることはありません。
-> - 辞退した会議には取り消し線が付き、重なりとして扱われず、「空き時間」ではその時間が空きになります。ご自分の 2 つのアカウントが招待されている場合は、両方で辞退する必要があります。
-> - 「Google で開く」を押すと、その予定が属するアカウントで開きます。
-> - ゲストの多い予定のカードがちらつかなくなりました。
+> - 新しいスタイル「Calm」：やわらかな色と細い書体、イエロー、スカーレット、バイオレットの 3 つのパレット。ライトとダークに対応しています。今のスタイルはそのままです。Calm は設定の「外観」で選べます。
+> - すべてのスタイルに奥行きが出ました。予定はやわらかいキーのように押せ、過ぎた時間は控えめに、現在時刻の線は光り、ドラッグした予定は弾むように収まります。
+> - 数日にわたる予定は、月表示で 1 本の帯になります。
+> - デスクトップ ウィジェットをコンパクトにできます。時計、次の予定、今日のタスクの数を表示します。
+> - 予定の移動やタスクの完了時に鳴る控えめなサウンド。初期設定はオフで、ツールバーのスピーカー ボタンでオンにできます。
+> - アプリのアイコンが新しくなりました。
+> - Microsoft Store に更新があると、カードでお知らせします。
+> - 匿名の統計に、選んだ外観も含まれるようになりました。設定でオフにできます。
+> - 修正：F10 でアプリが固まる問題、予定の保存中に言語を変えると二重に保存されることがある問題、設定をすばやく切り替えると最後の選択が反映されないことがある問題、非表示にした祝日が言語の変更後に再び表示される問題、ウィンドウの高さが低いと月表示で日の最後の行が切れることがある問題、Windows のコントラスト テーマで設定のスイッチが見えない問題。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1022,6 +1067,7 @@ Expected rating: 3+ / Everyone.
 > • 提醒声音可以自选：Windows 声音、三种内置声音之一，或你自己的 WAV 或 MP3 文件。
 > • 如果通知容易被忽略，可以打开一个小窗口，在开始前一分钟显示在所有窗口之上。
 > • 桌面小组件显示时钟、距下一个活动的倒计时、月历和接下来的安排。点击托盘图标即可查看今天和明天。
+> • 小组件还有紧凑视图：时钟、下一个活动和今天的任务数。
 >
 > 【工作与生活同在一个窗口】
 > • 多个 Google 账号可以放在同一个窗口里。
@@ -1033,7 +1079,7 @@ Expected rating: 3+ / Everyone.
 > • 有人问你什么时候有空，把空闲时段复制成文字粘贴到聊天里就行。
 >
 > 【按你的喜好来】
-> • 五种风格，每种都有浅色和深色版本，字体也可以自选。
+> • 六种风格，每种都有浅色和深色版本，字体也可以自选。最新的 Calm 有三种配色：黄色、猩红和紫色。
 > • 大部分操作都能用键盘完成：Ctrl+K 打开命令菜单，按 ? 查看所有快捷键。
 >
 > 【更多功能】
@@ -1060,12 +1106,12 @@ Expected rating: 3+ / Everyone.
 - 快速添加：输入“明天晚上7点 健身 50分钟”，在任何应用中按 Ctrl+Alt+Space
 - 一键加入 Google Meet、Zoom、Teams 等通话
 - Google 日历提醒以 Windows 通知送达，提醒声音可自选；通话前还可在所有窗口之上弹出提醒（可选）
-- 桌面小组件：时钟、倒计时、月历和即将到来的活动
+- 桌面小组件：时钟、倒计时、月历和即将到来的活动，可选完整或紧凑视图
 - 点击托盘图标查看今天和明天的安排
 - 多个 Google 账号同在一个窗口，冲突的活动会被标出
 - 查找时间：查看邀请对象是否忙碌，以及大家何时都有空
 - 把空闲时段复制成文字，粘贴到聊天里
-- 五种浅色和深色风格、自选字体、玻璃效果
+- 六种浅色和深色风格、Calm 风格的三种配色、自选字体、玻璃效果
 - 键盘快捷键和命令菜单（Ctrl+K）
 - 周期性活动、邀请对象和邀请回复
 - 通过 Google 云端硬盘附加电脑上的文件
@@ -1083,20 +1129,24 @@ Expected rating: 3+ / Everyone.
 2. 像说话一样输入：在任何窗口上按下快捷键，输入一行文字，再按 Enter。支持 13 种语言。
 3. 不再错过通话：开始前一分钟，带“加入”按钮的小窗口会显示在所有窗口之上。即使日历在托盘中，也能收到提醒。
 4. 工作与生活同在一个窗口：你的所有 Google 账号都在这里，账号之间冲突的活动会被标出。
-5. 按你的喜好来：五种风格，每种都有浅色和深色版本，字体也可以自选。
+5. 按你的喜好来：六种风格，每种都有浅色和深色版本；Calm 还有三种配色：黄色、猩红和紫色。
 6. 一切都能用键盘完成：Ctrl+K 打开命令菜单，按 ? 查看所有快捷键。
 7. 找到大家都方便的时间：看看谁在忙，选出最近大家都有空的时段。还能把自己的空闲时间复制成文字分享出去。
 8. 你的日历只属于你：活动只在你的电脑和 Google 之间传输。无广告、源代码在 GitHub 上公开，使用统计可以关闭。
-9. 桌面小组件：时钟、距下一个活动的倒计时、月历和接下来的安排。
+9. 桌面小组件：时钟、距下一个活动的倒计时、月历和接下来的安排。点一下按钮即可变为紧凑视图。
 10. 每个活动一张卡片：加入通话、打开附件、编辑、创建副本或删除。
 
 **What's new in this version:**
 
-> - 可以在设置中选择每周第一天，以及 12 或 24 小时制。在你选择之前，两者都跟随你的地区。
-> - 日期和时间可以按你习惯的方式输入，例如 2105 或 9pm。错误的日期或时间会留在输入框中，直到你改正，绝不会被保存。
-> - 你已拒绝的会议会加上删除线，不再算作时间冲突，也不再占用“空闲时间”中的时段。如果你有两个账号受邀，需要在两个账号中都拒绝。
-> - “在 Google 中打开”会在活动所属的账号中打开该活动。
-> - 邀请对象很多的活动，其卡片不再闪烁。
+> - 新风格 Calm：柔和的色彩、纤细的字体和三种配色（黄色、猩红、紫色），都有浅色和深色版本。你原来的风格保持不变；想试试 Calm，请打开设置中的“外观”。
+> - 所有风格都更有立体感：活动像柔软的按键一样可以按下，过去的时间变淡，当前时间线会发光，拖动的活动会轻轻弹入位置。
+> - 跨多天的活动在月视图中显示为一个横条。
+> - 桌面小组件可以切换为紧凑视图：时钟、下一个活动和今天的任务数。
+> - 移动活动和勾选任务时有轻柔音效。默认关闭，可用工具栏上的扬声器按钮打开。
+> - 全新的应用图标。
+> - Microsoft Store 有更新时，会有一张卡片提醒你。
+> - 匿名统计现在也会记录所选的外观。你可以在设置中关闭统计。
+> - 修复：按 F10 后应用卡住；保存活动时切换语言可能会保存两次；快速切换设置时可能丢失最后一次选择；切换语言后，已隐藏的节假日会重新出现；窗口较矮时，月视图可能截断某天的最后一行；在 Windows 对比度主题下看不到设置中的开关。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1129,6 +1179,7 @@ Expected rating: 3+ / Everyone.
 > • ध्वनि चुनें: Windows की ध्वनि, तीन बिल्ट-इन ध्वनियों में से कोई एक या आपकी अपनी WAV या MP3 फ़ाइल।
 > • अगर सूचनाएँ आसानी से छूट जाती हैं, तो एक छोटी विंडो चालू करें जो शुरू होने से एक मिनट पहले सभी विंडो के ऊपर दिखती है।
 > • डेस्कटॉप विजेट में घड़ी, अगले इवेंट तक की उलटी गिनती, महीना और आगे के इवेंट दिखते हैं। ट्रे आइकन पर क्लिक करने से आज और कल दिखते हैं।
+> • विजेट का छोटा रूप भी है: घड़ी, अगला इवेंट और आज के टास्क की संख्या।
 >
 > काम और निजी, एक ही विंडो में
 > • कई Google खाते एक ही विंडो में रहते हैं।
@@ -1140,7 +1191,7 @@ Expected rating: 3+ / Everyone.
 > • जब कोई पूछे कि आप कब खाली हैं, तो अपना खाली समय टेक्स्ट के रूप में कॉपी करके चैट में चिपका दें।
 >
 > अपने ढंग से सजाएँ
-> • पाँच शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट।
+> • छह शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट। सबसे नई शैली Calm में तीन पैलेट हैं: पीला, चटक लाल और बैंगनी।
 > • ज़्यादातर काम कीबोर्ड से हो जाते हैं: Ctrl+K कमांड मेन्यू खोलता है, ? दबाने पर सभी शॉर्टकट की सूची दिखती है।
 >
 > और सुविधाएँ
@@ -1167,12 +1218,12 @@ Expected rating: 3+ / Everyone.
 - झटपट जोड़ें: “कल शाम 7 बजे जिम 50 मिनट”, किसी भी ऐप से Ctrl+Alt+Space
 - Google Meet, Zoom, Teams और दूसरी कॉल के लिए “जुड़ें” बटन
 - Google Calendar के रिमाइंडर Windows सूचनाओं में आपकी चुनी ध्वनि के साथ, और कॉल से पहले सभी विंडो के ऊपर रिमाइंडर (वैकल्पिक)
-- घड़ी, उलटी गिनती, महीना और आने वाले इवेंट वाला डेस्कटॉप विजेट
+- घड़ी, उलटी गिनती, महीना और आने वाले इवेंट वाला डेस्कटॉप विजेट, पूरा या छोटा
 - ट्रे आइकन पर एक क्लिक में आज और कल
 - एक विंडो में कई Google खाते, आपस में टकराने वाले इवेंट पर निशान
 - समय खोजें: देखें कि मेहमान व्यस्त हैं या नहीं और सब कब खाली हैं
 - खाली समय टेक्स्ट में कॉपी करके चैट में चिपकाएँ
-- हल्के और गहरे रूप में पाँच शैलियाँ, पसंद के फ़ॉन्ट, ग्लास इफ़ेक्ट
+- हल्के और गहरे रूप में छह शैलियाँ, Calm शैली के तीन पैलेट, पसंद के फ़ॉन्ट, ग्लास इफ़ेक्ट
 - कीबोर्ड शॉर्टकट और कमांड मेन्यू (Ctrl+K)
 - दोहराए जाने वाले इवेंट, मेहमान और निमंत्रण के जवाब
 - कंप्यूटर की फ़ाइल Google Drive के ज़रिए जोड़ें
@@ -1190,20 +1241,24 @@ Expected rating: 3+ / Everyone.
 2. जैसे बोलते हैं, वैसे लिखें: किसी भी विंडो के ऊपर शॉर्टकट दबाएँ, एक लाइन लिखें और Enter दबाएँ। 13 भाषाओं में काम करता है।
 3. कोई कॉल न छूटे: कॉल से एक मिनट पहले “जुड़ें” बटन वाली छोटी विंडो सबसे ऊपर आ जाती है। कैलेंडर ट्रे में हो, तब भी रिमाइंडर आते हैं।
 4. काम और निजी, एक ही विंडो में: आपके सभी Google खाते, और उनके बीच टकराने वाले इवेंट पर निशान।
-5. अपने ढंग से सजाएँ: पाँच शैलियाँ, हर एक का हल्का और गहरा रूप, और अपनी पसंद के फ़ॉन्ट।
+5. अपने ढंग से सजाएँ: छह शैलियाँ, हर एक का हल्का और गहरा रूप, और Calm के तीन पैलेट: पीला, चटक लाल और बैंगनी।
 6. सब कुछ कीबोर्ड से: Ctrl+K कमांड मेन्यू खोलता है, ? सभी शॉर्टकट की सूची दिखाता है।
 7. सबके लिए सही समय खोजें: देखें कि कौन व्यस्त है और वह नज़दीकी समय चुनें जब सब खाली हों। अपना खाली समय टेक्स्ट के रूप में भेजें।
 8. आपका कैलेंडर, सिर्फ़ आपका: इवेंट सिर्फ़ आपके PC और Google के बीच जाते हैं। कोई विज्ञापन नहीं, सोर्स कोड GitHub पर, और आँकड़े जिन्हें बंद किया जा सकता है।
-9. घड़ी, अगले इवेंट तक की उलटी गिनती, महीना और आगे के इवेंट वाला डेस्कटॉप विजेट।
+9. घड़ी, अगले इवेंट तक की उलटी गिनती, महीना और आगे के इवेंट वाला डेस्कटॉप विजेट। एक बटन इसे छोटा कर देता है।
 10. हर इवेंट का एक कार्ड: कॉल से जुड़ें, अटैचमेंट खोलें, बदलें, कॉपी बनाएँ या हटाएँ।
 
 **What's new in this version:**
 
-> - सेटिंग में हफ़्ते का पहला दिन और 12 या 24 घंटे का समय चुनें। जब तक आप नहीं चुनते, दोनों आपके क्षेत्र के हिसाब से रहते हैं।
-> - तारीख और समय अपने तरीके से लिखें, जैसे 2105 या 9pm। गलत तारीख या समय ठीक करने तक फ़ील्ड में ही रहता है और कभी सेव नहीं होता।
-> - जिस मीटिंग को आपने अस्वीकार किया है, वह कटी हुई दिखती है, उसे ओवरलैप नहीं गिना जाता और “खाली समय” में उसका समय खाली रहता है। अगर आपके दो खातों को न्योता मिला है, तो दोनों में अस्वीकार करना होगा।
-> - “Google में” बटन इवेंट को उसी खाते में खोलता है जिसका वह इवेंट है।
-> - बहुत सारे मेहमानों वाले इवेंट का कार्ड अब नहीं टिमटिमाता।
+> - नई शैली Calm: कोमल रंग, पतला फ़ॉन्ट और तीन पैलेट, पीला, चटक लाल और बैंगनी, हल्के और गहरे रूप में। आपकी शैली पहले जैसी ही है; Calm आज़माने के लिए सेटिंग में “रूप” खोलें।
+> - हर शैली में ज़्यादा गहराई: इवेंट मुलायम बटनों की तरह दबते हैं, बीता समय धुंधला दिखता है, मौजूदा समय की रेखा चमकती है और खींचा हुआ इवेंट हल्की उछाल के साथ अपनी जगह बैठता है।
+> - कई दिनों का इवेंट महीने में एक ही पट्टी के रूप में दिखता है।
+> - डेस्कटॉप विजेट को छोटा कर सकते हैं: घड़ी, अगला इवेंट और आज के टास्क की संख्या।
+> - इवेंट खिसकाने और टास्क पूरा करने पर हल्की आवाज़ें। ये शुरू में बंद रहती हैं; टूलबार के स्पीकर बटन से चालू करें।
+> - ऐप का नया आइकन।
+> - Microsoft Store में अपडेट आने पर एक कार्ड बताता है।
+> - अनाम उपयोग के आँकड़ों में अब चुना हुआ रूप भी गिना जाता है। इन्हें सेटिंग में बंद कर सकते हैं।
+> - ठीक किया गया: F10 से ऐप अटक जाता था; इवेंट सेव होते समय भाषा बदलने पर वह दो बार सेव हो सकता था; सेटिंग जल्दी-जल्दी बदलने पर आपकी आखिरी पसंद छूट सकती थी; छिपाई हुई छुट्टियाँ भाषा बदलने पर वापस आ जाती थीं; कम ऊँची विंडो में महीने के व्यू में दिन की आखिरी पंक्ति कट सकती थी; Windows की कंट्रास्ट थीम में सेटिंग के स्विच दिखाई नहीं देते थे।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1236,6 +1291,7 @@ Expected rating: 3+ / Everyone.
 > • اختر الصوت: صوت Windows، أو أحد ثلاثة أصوات مضمّنة، أو ملفك بصيغة WAV أو MP3.
 > • إذا كانت الإشعارات تفوتك بسهولة، فشغّل نافذة صغيرة تظهر فوق كل النوافذ قبل البدء بدقيقة.
 > • تعرض أداة سطح المكتب ساعة وعدًّا تنازليًا حتى حدثك التالي والشهر والأحداث القادمة. ونقرة على أيقونة علبة النظام تعرض اليوم والغد.
+> • للأداة عرض مصغّر أيضًا: الساعة والحدث التالي وعدد مهام اليوم.
 >
 > العمل والحياة الشخصية في نافذة واحدة
 > • تتسع نافذة واحدة لعدة حسابات Google.
@@ -1247,7 +1303,7 @@ Expected rating: 3+ / Everyone.
 > • عندما يسألك أحد متى تكون متفرغًا، انسخ أوقات فراغك نصًّا والصقها في المحادثة.
 >
 > اجعله على ذوقك
-> • خمسة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وخطوط من اختيارك.
+> • ستة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وخطوط من اختيارك. أحدثها Calm وله ثلاث لوحات ألوان: الأصفر والقرمزي والبنفسجي.
 > • معظم الإجراءات متاحة من لوحة المفاتيح: يفتح Ctrl+K قائمة الأوامر، ويعرض ? كل الاختصارات.
 >
 > ميزات أخرى
@@ -1274,12 +1330,12 @@ Expected rating: 3+ / Everyone.
 - إضافة سريعة: اكتب «غدًا الساعة 7 مساءً نادي رياضي 50 دقيقة»، ومن أي تطبيق بـ Ctrl+Alt+Space
 - زر الانضمام إلى مكالمات Google Meet وZoom وTeams وغيرها
 - تذكيرات تقويم Google كإشعارات Windows بالصوت الذي تختاره، مع تنبيه اختياري فوق كل النوافذ قبل المكالمة
-- أداة سطح المكتب: ساعة وعدّ تنازلي وشهر وأحداث قادمة
+- أداة لسطح المكتب فيها ساعة وعدّ تنازلي والشهر والأحداث القادمة، كاملة أو مصغّرة
 - اليوم والغد بنقرة على أيقونة علبة النظام
 - عدة حسابات Google في نافذة واحدة مع علامة على التعارضات
 - البحث عن وقت: اعرف إن كان المدعوّون مشغولين ومتى يتاح الجميع
 - انسخ أوقات فراغك نصًّا والصقها في المحادثة
-- خمسة أنماط فاتحة وداكنة وخطوط من اختيارك وتأثير الزجاج
+- ستة أنماط فاتحة وداكنة، وثلاث لوحات ألوان لنمط Calm، وخطوط من اختيارك، وتأثير الزجاج
 - اختصارات لوحة المفاتيح وقائمة الأوامر (Ctrl+K)
 - أحداث متكررة ومدعوّون وردود على الدعوات
 - أرفق ملفًا من حاسوبك عبر Google Drive
@@ -1297,20 +1353,24 @@ Expected rating: 3+ / Everyone.
 2. اكتبها كما تقولها: اضغط الاختصار فوق أي نافذة، واكتب سطرًا واحدًا، ثم اضغط Enter. تعمل بـ 13 لغة.
 3. لن تفوتك أي مكالمة: قبلها بدقيقة تظهر فوق كل النوافذ نافذة صغيرة فيها زر «انضمام». وتصلك التذكيرات حتى والتقويم في علبة النظام.
 4. العمل والحياة الشخصية في نافذة واحدة: كل حسابات Google لديك، مع علامة على التعارضات بينها.
-5. اجعله على ذوقك: خمسة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وخطوط من اختيارك.
+5. اجعله على ذوقك: ستة أنماط، لكل منها نسخة فاتحة وأخرى داكنة، وثلاث لوحات ألوان لنمط Calm: الأصفر والقرمزي والبنفسجي.
 6. كل شيء من لوحة المفاتيح: يفتح Ctrl+K قائمة الأوامر، ويعرض ? كل الاختصارات.
 7. وقت يناسب الجميع: اعرف من المشغول واختر أقرب وقت يتاح فيه الجميع. وشارك أوقات فراغك نصًّا.
 8. تقويمك يبقى لك: تنتقل الأحداث بين جهازك وGoogle فقط. بلا إعلانات، والشيفرة المصدرية على GitHub، وإحصاءات يمكنك إيقافها.
-9. أداة سطح المكتب: ساعة وعدّ تنازلي حتى حدثك التالي والشهر والأحداث القادمة.
+9. أداة سطح المكتب: ساعة وعدّ تنازلي حتى حدثك التالي والشهر والأحداث القادمة. وزر واحد يصغّرها.
 10. بطاقة لكل حدث: انضم إلى المكالمة، وافتح المرفقات، وعدّل الحدث أو أنشئ نسخة منه أو احذفه.
 
 **What's new in this version:**
 
-> - اختر من الإعدادات أول يوم في الأسبوع ونظام 12 أو 24 ساعة. إلى أن تختار، يتبع كلاهما منطقتك.
-> - اكتب التاريخ والوقت بالطريقة التي تناسبك، مثل 2105 أو 9pm. يبقى التاريخ أو الوقت الخاطئ في الحقل حتى تصححه، ولا يُحفظ أبدًا.
-> - الاجتماع الذي رفضته يظهر مشطوبًا، ولم يعد يُحسب تداخلًا، ويبقى وقته متاحًا في «وقت الفراغ». إذا كان حسابان من حساباتك مدعوّين، فيجب الرفض في كليهما.
-> - زر «في Google» يفتح الحدث في الحساب الذي ينتمي إليه.
-> - لم تعد بطاقة الحدث الذي يضم ضيوفًا كثيرين تومض.
+> - نمط جديد هو Calm: ألوان هادئة وخط رفيع وثلاث لوحات ألوان، الأصفر والقرمزي والبنفسجي، بنسخة فاتحة وأخرى داكنة. نمطك باقٍ كما هو؛ لتجربة Calm افتح «المظهر» في الإعدادات.
+> - صار لكل الأنماط عمق أكبر: تنضغط الأحداث مثل أزرار ناعمة، ويخفت ما مضى، ويتوهج خط الوقت الحالي، ويستقر الحدث الذي تسحبه في مكانه بارتداد خفيف.
+> - الحدث الممتد على عدة أيام يظهر شريطًا واحدًا في عرض الشهر.
+> - يمكن تصغير أداة سطح المكتب: الساعة والحدث التالي وعدد مهام اليوم.
+> - أصوات هادئة عند نقل الأحداث وإنجاز المهام. وهي متوقفة افتراضيًا، ويشغّلها زر مكبر الصوت في شريط الأدوات.
+> - أيقونة جديدة للتطبيق.
+> - بطاقة تخبرك عند صدور تحديث في Microsoft Store.
+> - تشمل إحصاءات الاستخدام مجهولة الهوية الآن المظهر الذي اخترته أيضًا. يمكنك إيقافها من الإعدادات.
+> - إصلاحات: كان التطبيق يتجمد بعد F10؛ وكان تغيير اللغة أثناء حفظ حدث قد يحفظه مرتين؛ وكان تبديل إعداد بسرعة قد يُضيّع اختيارك الأخير؛ وكانت العطلات المخفية تعود بعد تغيير اللغة؛ وفي النافذة القصيرة كان عرض الشهر قد يقص آخر سطر في اليوم؛ ولم تكن مفاتيح التبديل في الإعدادات ظاهرة في سمات التباين في Windows.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1343,6 +1403,7 @@ Expected rating: 3+ / Everyone.
 > • শব্দ বেছে নিন: Windows-এর শব্দ, তিনটি বিল্ট-ইন শব্দের একটি বা আপনার নিজের WAV বা MP3 ফাইল।
 > • বিজ্ঞপ্তি সহজে চোখ এড়িয়ে গেলে একটি ছোট উইন্ডো চালু করুন, যা শুরুর এক মিনিট আগে সব উইন্ডোর ওপরে দেখা যায়।
 > • ডেস্কটপ উইজেটে থাকে ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, মাস আর এরপর কী আছে। ট্রে আইকনে ক্লিক করলে আজ আর কাল দেখা যায়।
+> • উইজেটের ছোট রূপও আছে: ঘড়ি, পরের ইভেন্ট আর আজকের টাস্কের সংখ্যা।
 >
 > কাজ আর ব্যক্তিগত, এক উইন্ডোতে
 > • একাধিক Google অ্যাকাউন্ট এক উইন্ডোতেই থাকে।
@@ -1354,7 +1415,7 @@ Expected rating: 3+ / Everyone.
 > • আপনি কখন ফাঁকা, কেউ জানতে চাইলে ফাঁকা সময় টেক্সট হিসেবে কপি করে চ্যাটে পেস্ট করে দিন।
 >
 > নিজের মতো করে সাজান
-> • পাঁচটি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট।
+> • ছয়টি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট। সবচেয়ে নতুন Calm-এ আছে তিনটি প্যালেট: হলুদ, উজ্জ্বল লাল ও বেগুনি।
 > • বেশিরভাগ কাজ কিবোর্ড দিয়েই করা যায়: Ctrl+K কমান্ড মেনু খোলে, ? চাপলে সব শর্টকাটের তালিকা দেখা যায়।
 >
 > আরও সুবিধা
@@ -1381,12 +1442,12 @@ Expected rating: 3+ / Everyone.
 - দ্রুত যোগ: “কাল সন্ধ্যা 7টায় জিম 50 মিনিট”, যেকোনো অ্যাপ থেকে Ctrl+Alt+Space
 - Google Meet, Zoom, Teams ও অন্যান্য কলে যোগ দেওয়ার বোতাম
 - Google Calendar-এর রিমাইন্ডার Windows বিজ্ঞপ্তিতে পছন্দের শব্দসহ, আর কলের আগে সব উইন্ডোর ওপরে সতর্কতা (ঐচ্ছিক)
-- ঘড়ি, কাউন্টডাউন, মাস ও আসন্ন ইভেন্টসহ ডেস্কটপ উইজেট
+- ঘড়ি, কাউন্টডাউন, মাস আর আসন্ন ইভেন্টসহ ডেস্কটপ উইজেট, পূর্ণ বা ছোট
 - ট্রে আইকনে এক ক্লিকে আজ আর কাল
 - এক উইন্ডোতে একাধিক Google অ্যাকাউন্ট, সময়ের সংঘাত চিহ্নিত
 - সময় খুঁজুন: অতিথিরা ব্যস্ত কি না এবং সবাই কখন ফাঁকা তা দেখুন
 - ফাঁকা সময় টেক্সটে কপি করে চ্যাটে পেস্ট করুন
-- হালকা ও গাঢ় রূপে পাঁচটি স্টাইল, পছন্দমতো ফন্ট, গ্লাস ইফেক্ট
+- হালকা ও গাঢ় রূপে ছয়টি স্টাইল, Calm স্টাইলের তিনটি প্যালেট, পছন্দমতো ফন্ট, গ্লাস ইফেক্ট
 - কিবোর্ড শর্টকাট ও কমান্ড মেনু (Ctrl+K)
 - পুনরাবৃত্ত ইভেন্ট, অতিথি ও আমন্ত্রণের উত্তর
 - Google Drive-এর মাধ্যমে কম্পিউটারের ফাইল যুক্ত করুন
@@ -1404,20 +1465,24 @@ Expected rating: 3+ / Everyone.
 2. যেভাবে বলেন, সেভাবে লিখুন: যেকোনো উইন্ডোর ওপরে শর্টকাট চাপুন, এক লাইন লিখে Enter চাপুন। ১৩টি ভাষায় কাজ করে।
 3. কোনো কল আর মিস হবে না: কলের এক মিনিট আগে “যোগ দিন” বোতামসহ একটি ছোট উইন্ডো সবকিছুর ওপরে আসে। ক্যালেন্ডার ট্রেতে থাকলেও রিমাইন্ডার আসে।
 4. কাজ আর ব্যক্তিগত, এক উইন্ডোতে: আপনার সব Google অ্যাকাউন্ট, আর তাদের মধ্যে সময়ের সংঘাত চিহ্নিত।
-5. নিজের মতো করে সাজান: পাঁচটি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর পছন্দমতো ফন্ট।
+5. নিজের মতো করে সাজান: ছয়টি স্টাইল, প্রতিটির হালকা ও গাঢ় রূপ, আর Calm-এর তিনটি প্যালেট: হলুদ, উজ্জ্বল লাল ও বেগুনি।
 6. সবকিছু কিবোর্ড দিয়ে: Ctrl+K কমান্ড মেনু খোলে, ? চাপলে সব শর্টকাটের তালিকা দেখা যায়।
 7. সবার সুবিধামতো সময় খুঁজুন: কে ব্যস্ত দেখুন, আর সবচেয়ে কাছের সেই সময় বেছে নিন যখন সবাই ফাঁকা। নিজের ফাঁকা সময় টেক্সট হিসেবে পাঠান।
 8. আপনার ক্যালেন্ডার আপনারই থাকে: ইভেন্ট শুধু আপনার PC আর Google-এর মধ্যে যায়। বিজ্ঞাপন নেই, সোর্স কোড GitHub-এ, পরিসংখ্যান বন্ধ করা যায়।
-9. ডেস্কটপ উইজেটে ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, মাস আর এরপর কী আছে।
+9. ডেস্কটপ উইজেটে ঘড়ি, পরের ইভেন্ট পর্যন্ত কাউন্টডাউন, মাস আর এরপর কী আছে। একটি বোতামে এটি ছোট হয়ে যায়।
 10. প্রতিটি ইভেন্টের একটি কার্ড: কলে যোগ দিন, সংযুক্তি খুলুন, সম্পাদনা করুন, কপি তৈরি করুন বা মুছুন।
 
 **What's new in this version:**
 
-> - সেটিংসে সপ্তাহের প্রথম দিন আর ১২ বা ২৪ ঘণ্টার সময় বেছে নিন। না বাছা পর্যন্ত দুটোই আপনার অঞ্চল অনুযায়ী থাকে।
-> - তারিখ আর সময় নিজের মতো করে লিখুন, যেমন 2105 বা 9pm। ভুল তারিখ বা সময় ঠিক না করা পর্যন্ত ঘরেই থাকে, কখনও সেভ হয় না।
-> - যে মিটিং আপনি প্রত্যাখ্যান করেছেন, সেটি কাটা দাগ দিয়ে দেখানো হয়, আর ওভারল্যাপ হিসেবে ধরা হয় না, আর “ফাঁকা সময়”-এ তার সময় ফাঁকা থাকে। আপনার দুটি অ্যাকাউন্ট আমন্ত্রিত হলে দুটিতেই প্রত্যাখ্যান করতে হবে।
-> - “Google-এ” বোতাম ইভেন্টটি সেই অ্যাকাউন্টে খোলে যেটির ইভেন্ট সেটি।
-> - অনেক অতিথি থাকা ইভেন্টের কার্ড আর ঝিকমিক করে না।
+> - নতুন স্টাইল Calm: কোমল রং, সরু ফন্ট আর তিনটি প্যালেট, হলুদ, উজ্জ্বল লাল ও বেগুনি, হালকা ও গাঢ় রূপে। আপনার স্টাইল আগের মতোই আছে; Calm ব্যবহার করে দেখতে সেটিংসে “চেহারা” খুলুন।
+> - সব স্টাইলে আরও গভীরতা: ইভেন্ট নরম বোতামের মতো চাপা যায়, পেরিয়ে যাওয়া সময় ম্লান দেখায়, বর্তমান সময়ের রেখা জ্বলে, আর টেনে আনা ইভেন্ট হালকা দুলে জায়গায় বসে।
+> - মাসের ভিউতে কয়েক দিনের ইভেন্ট একটিই বার হিসেবে দেখায়।
+> - ডেস্কটপ উইজেট ছোট করা যায়: ঘড়ি, পরের ইভেন্ট আর আজকের টাস্কের সংখ্যা।
+> - ইভেন্ট সরালে ও টাস্ক শেষ করলে মৃদু শব্দ। শুরুতে বন্ধ থাকে; টুলবারের স্পিকার বোতামে চালু করুন।
+> - অ্যাপের নতুন আইকন।
+> - Microsoft Store-এ আপডেট এলে একটি কার্ড জানিয়ে দেয়।
+> - বেনামি পরিসংখ্যানে এখন বেছে নেওয়া চেহারাও গোনা হয়। সেটিংসে এটি বন্ধ করা যায়।
+> - ঠিক করা হয়েছে: F10 চাপলে অ্যাপ আটকে যেত; ইভেন্ট সেভ হওয়ার সময় ভাষা বদলালে সেটি দুবার সেভ হতে পারত; সেটিং দ্রুত বদলালে আপনার শেষ পছন্দ হারিয়ে যেতে পারত; ভাষা বদলালে লুকানো ছুটির দিনগুলো ফিরে আসত; কম উচ্চতার উইন্ডোতে মাসের ভিউতে দিনের শেষ লাইন কেটে যেতে পারত; Windows-এর কনট্রাস্ট থিমে সেটিংসের সুইচগুলো দেখা যেত না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1425,9 +1490,9 @@ Expected rating: 3+ / Everyone.
 
 ## Screenshots
 
-Images of 2880×1800 (the Store accepts 1366×768 and larger, up to ten). They show the English interface. Each language listing has its own copy of the images and its own captions: the captions (in each language section) carry the headline of each image in the listing's language. Retake them with the dev server running (`npm run dev`): `node scripts/screenshots.mjs site` for the ones from `site/`, `node scripts/screenshot-store.mjs docs/store` for the rest; `node scripts/screenshot-store.mjs docs/store <frame>` retakes one feature image (`hero`, `quickAdd`, `reminders`, `accounts`, `styles`, `keyboard`, `findTime`, `privacy`). Captions are up to 200 characters.
+Images of 2880×1800 (the Store accepts 1366×768 and larger, up to ten). They show the English interface. Each language listing has its own copy of the images and its own captions: the captions (in each language section) carry the headline of each image in the listing's language. Retake them all by `node scripts/retake-screenshots.mjs` (it starts and stops its own dev server); `node scripts/retake-screenshots.mjs <frame>` retakes one feature image (`hero`, `quickAdd`, `reminders`, `accounts`, `styles`, `keyboard`, `findTime`, `privacy`). Captions are up to 200 characters.
 
-The first images are feature images in one style: a headline and a line of text on the left, the app on the right. The first one also stands in the Store search results as a card about 290 px wide, so its headline must read at that size. Being remade one at a time (2026-12-03); the rows after 8 are the old full-window shots until their feature images are ready.
+The first images are feature images in one style: a headline and a line of text on the left, the app on the right. The first one also stands in the Store search results as a card about 290 px wide, so its headline must read at that size. Rows 9 and 10 have no headline: the widget alone and a full window.
 
 | # | File |
 |---|---|
