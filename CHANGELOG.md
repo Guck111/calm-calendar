@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Changed
+
+- **More private diagnostic logs**. New log entries in release builds omit email addresses and message text. They still identify the operation, error type, window or location in the code to help diagnose problems. Older log files may still contain shortened email addresses.
+
 ## 0.20.1 — 2026-12-15
 
 ### New

@@ -90,6 +90,7 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
         telemetry::record(&app, fact);
     }
     match &result {
+        Ok(email) if cfg!(debug_assertions) => log::info!("signed in: {}", logging::mask(email)),
         Ok(_) => log::info!(target: "lifecycle", "signed in"),
         Err(e) => logging::command_failed("sign-in", e),
     }
@@ -150,7 +151,11 @@ fn sign_in_cancel(auth: State<'_, Auth>) {
 #[tauri::command]
 async fn sign_out(app: AppHandle, auth: State<'_, Auth>, account: Option<String>) -> Result<()> {
     auth.sign_out(&app, account.as_deref()).await;
-    log::info!(target: "lifecycle", "signed out");
+    if cfg!(debug_assertions) {
+        log::info!("signed out: {}", account.as_deref().map(logging::mask).unwrap_or_else(|| "all accounts".into()));
+    } else {
+        log::info!(target: "lifecycle", "signed out");
+    }
     Ok(())
 }
 
@@ -167,7 +172,7 @@ async fn google_request(
     let result = google::request(&app, &auth, &account, &method, &path, query.unwrap_or_default(), body).await;
     if let Err(e) = &result {
         let what = format!("Google {method} {} ({})", logging::path_shape(&path), logging::mask(&account));
-        logging::command_failed(&what, e);
+        logging::operation_failed(telemetry::google_op(&method, &path), &what, e);
         telemetry::record(&app, telemetry::Fact::GoogleFailed { method: &method, path: &path, error: e });
     }
     result
@@ -202,7 +207,10 @@ async fn upload_attachment(
     .await;
     match &result {
         Ok(_) => log::info!("{what}: done"),
-        Err(e) => failed(&app, telemetry::Op::DriveUpload, &what, e),
+        Err(e) => {
+            logging::operation_failed("Drive upload", &what, e);
+            counted(&app, telemetry::Op::DriveUpload, e);
+        }
     }
     result.map(Some)
 }
@@ -463,7 +471,10 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
     })();
     match &chosen {
         Ok(_) => log::info!("{what}: chosen"),
-        Err(e) => failed(&app, telemetry::Op::SoundChoose, &what, e),
+        Err(e) => {
+            logging::operation_failed("choose reminder sound", &what, e);
+            counted(&app, telemetry::Op::SoundChoose, e);
+        }
     }
     let name = chosen?;
     sound::preview(&app, visit);

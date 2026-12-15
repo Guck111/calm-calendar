@@ -6,7 +6,7 @@ use crate::logging;
 use std::io::ErrorKind;
 
 /// What a failed Google request did, by its method and the shape of its path without ids
-pub(super) fn google_op(method: &str, path: &str) -> &'static str {
+pub(crate) fn google_op(method: &str, path: &str) -> &'static str {
     let method = method.to_ascii_uppercase();
     match (method.as_str(), logging::path_shape(path).as_str()) {
         ("GET", "calendar/v3/users/me/calendarList") => "calendar_list",
@@ -152,7 +152,7 @@ fn store_cause(text: &str) -> &'static str {
 
 /// The file of a panic or a failure relative to its crate, and its line. A path outside our sources, crates.io and the standard
 /// library could carry the name of a folder of the person: it goes as "other"
-pub(super) fn source_place(file: &str, line: u32) -> String {
+pub(crate) fn source_place(file: &str, line: u32) -> String {
     let file = file.replace('\\', "/");
     let relative = if file.starts_with("src/") {
         Some(file.as_str())

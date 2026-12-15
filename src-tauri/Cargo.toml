@@ -36,7 +36,7 @@ thiserror = "2"
 tauri-plugin-log = "2"
 # system-wide Windows hotkey for quick add
 tauri-plugin-global-shortcut = "2"
-log = "0.4"
+log = { version = "0.4", features = ["kv"] }
 tauri-plugin-dialog = "2"
 # the random install id of the anonymous usage statistics
 uuid = "1"
