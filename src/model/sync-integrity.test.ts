@@ -108,7 +108,7 @@ it.each(["calendarList", "events", "second page"])("keeps the warning for a cach
   expect(wait).toHaveBeenCalledTimes(1);
 });
 
-it("keeps live changes to healthy accounts and stops retaining calendars on a permanent refusal", async () => {
+it("keeps live changes to healthy accounts and treats a permanent refusal as a finished sync", async () => {
   let status = 200;
   request.mockImplementation(async (account: string, _method: string, path: string) => {
     if (!path.endsWith("calendarList")) return { items: [] };
@@ -125,6 +125,7 @@ it("keeps live changes to healthy accounts and stops retaining calendars on a pe
   vi.setSystemTime(now.getTime() + 30_000);
   await allSettled(refreshRequested, { scope });
   expect(names()).toEqual(["403"]);
-  expect(scope.getState($lastSynced)).toBe(now.getTime());
+  expect(scope.getState($lastSynced)).toBe(now.getTime() + 30_000);
+  expect(scope.getState($loadError)).toBeTruthy();
   expect(wait).toHaveBeenCalledTimes(1);
 });
