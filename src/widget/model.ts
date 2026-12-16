@@ -10,7 +10,7 @@ import { forgetFeeds } from "../shared/api/feeds";
 import { composeCalendars, keepTemporarilyFailed, loadEvents, type LoadedEvents } from "../shared/api/load";
 import { listTaskLists, listTasks, patchTask, type SharedTasks, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey, type DateRange } from "../shared/lib/date";
+import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey } from "../shared/lib/date";
 import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
 import { readJson } from "../shared/lib/storage";
 import { FEEDS_KEY, parseFeeds } from "../shared/lib/feeds";
@@ -63,14 +63,9 @@ export const fetchCalendarsFx = createEffect<string[], Calendar[], AppError>(asy
 
 type LoadedRange = Pick<LoadedEvents, "events" | "cachedAt">;
 
-const loadRange = async (calendars: Calendar[], range: DateRange): Promise<LoadedRange> => {
-  const { events, cachedAt } = await loadEvents(calendars, range);
-  return { events, cachedAt };
-};
-
 /** nearest events for the list at the bottom */
 export const fetchUpcomingFx = createEffect<{ calendars: Calendar[]; today: Date }, LoadedRange, AppError>(
-  ({ calendars, today }) => loadRange(calendars, { start: today, end: addDays(today, LOOK_AHEAD_DAYS) }),
+  ({ calendars, today }) => loadEvents(calendars, { start: today, end: addDays(today, LOOK_AHEAD_DAYS) }),
 );
 
 /** events of the shown month's grid — for the dots */
@@ -80,7 +75,7 @@ export const fetchMonthFx = createEffect<
   AppError
 >(async ({ calendars, month }) => {
   const grid = monthGrid(month);
-  return { month, ...(await loadRange(calendars, { start: grid[0], end: addDays(grid[41], 1) })) };
+  return { month, ...(await loadEvents(calendars, { start: grid[0], end: addDays(grid[41], 1) })) };
 });
 
 export const $now = createStore(new Date()).on(minuteTicked, (_, d) => d);
