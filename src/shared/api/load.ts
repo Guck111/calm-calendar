@@ -1,7 +1,7 @@
 // What every window reads the same way: which calendars it shows and their events in a range.
 // The main window and the small ones (widget, tray agenda, quick add) keep their own state on top of it.
 import { toAppError } from "./bridge";
-import { listEvents, pageBatch } from "./calendar";
+import { listEvents, pageBatch, type AllCalendars } from "./calendar";
 import type { Calendar, CalendarEvent } from "./types";
 import type { DateRange } from "../lib/date";
 import { feedCalendar, type Feed } from "../lib/feeds";
@@ -13,6 +13,13 @@ export const composeCalendars = (google: Calendar[], holiday: Calendar | null, f
   ...(holiday ? [holiday] : []),
   ...feeds.map(feedCalendar),
 ];
+
+export const keepTemporarilyFailed = (
+  previous: Calendar[], accounts: string[], { calendars, temporary }: Pick<AllCalendars, "calendars" | "temporary">,
+): Calendar[] =>
+  temporary?.length
+    ? accounts.flatMap((account) => (temporary.includes(account) ? previous : calendars).filter((c) => c.account === account))
+    : calendars;
 
 export type LoadedEvents = {
   cachedAt?: number;

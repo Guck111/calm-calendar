@@ -1,6 +1,6 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "../shared/api/calendar";
-import { composeCalendars } from "../shared/api/load";
+import { composeCalendars, keepTemporarilyFailed } from "../shared/api/load";
 import type { AppError, Calendar } from "../shared/api/types";
 import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
@@ -45,14 +45,7 @@ export const calendarsFailed = sample({
 });
 
 const $googleCalendars = createStore<Calendar[]>([])
-  .on(calendarsLoaded, (previous, { calendars, accounts, temporary }) => {
-    // A missing list is not an empty list. Keep sign-in order for shared meetings and
-    // let reminder loading retain its previous schedule if the event read fails too.
-    if (!temporary) return calendars;
-    return accounts.flatMap((account) =>
-      (temporary.includes(account) ? previous : calendars).filter((c) => c.account === account),
-    );
-  })
+  .on(calendarsLoaded, (previous, loaded) => keepTemporarilyFailed(previous, loaded.accounts, loaded))
   .reset(signOutFx.finally);
 
 const $holidayCalendar = combine($holidayRegion, $activeAccounts, $googleCalendars, $lang, (region, accounts, google) =>

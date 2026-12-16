@@ -347,19 +347,19 @@ describe("errors in the widget", () => {
 
   it("of an older request are not shown over a newer list", async () => {
     let fail!: (e: AppError) => void;
-    let succeed!: (v: CalendarEvent[]) => void;
+    let succeed!: (v: { events: CalendarEvent[] }) => void;
     const scope = fork({
       handlers: [
         [
           fetchUpcomingFx,
           ({ today }: { today: Date }) =>
-            new Promise<CalendarEvent[]>((ok, reject) => (today.getDate() === 1 ? (fail = reject) : (succeed = ok))),
+            new Promise<{ events: CalendarEvent[] }>((ok, reject) => (today.getDate() === 1 ? (fail = reject) : (succeed = ok))),
         ],
       ],
     });
     const first = allSettled(fetchUpcomingFx, { scope, params: { calendars: [], today: new Date(2026, 10, 1) } });
     const second = allSettled(fetchUpcomingFx, { scope, params: { calendars: [], today: new Date(2026, 10, 2) } });
-    succeed([event("new")]);
+    succeed({ events: [event("new")] });
     await new Promise((tick) => setTimeout(tick));
     fail(error("network", "late"));
     await Promise.all([first, second]);
@@ -493,11 +493,11 @@ describe("a setting changed while the widget is open", () => {
 
 describe("loading in the widget", () => {
   it("is shown while the nearest events load", async () => {
-    let finish!: (v: CalendarEvent[]) => void;
+    let finish!: (v: { events: CalendarEvent[] }) => void;
     const scope: Scope = fork({ handlers: [[fetchUpcomingFx, () => new Promise((ok) => (finish = ok))]] });
     const loading = allSettled(fetchUpcomingFx, { scope, params: { calendars: [], today: new Date() } });
     expect(scope.getState($loading)).toBe(true);
-    finish([]);
+    finish({ events: [] });
     await loading;
     expect(scope.getState($loading)).toBe(false);
   });

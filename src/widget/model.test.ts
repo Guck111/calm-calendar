@@ -28,13 +28,13 @@ const event = (title: string) => ({ key: title, id: title, calendarId: "work", t
 
 describe("late responses in the widget", () => {
   it("the nearest events of an older refresh do not replace a newer list", async () => {
-    const older = deferred<CalendarEvent[]>();
+    const older = deferred<{ events: CalendarEvent[] }>();
     const scope = fork({
-      handlers: [[fetchUpcomingFx, ({ today }: { today: Date }) => (today.getDate() === 1 ? older.promise : [event("new")])]],
+      handlers: [[fetchUpcomingFx, ({ today }: { today: Date }) => (today.getDate() === 1 ? older.promise : { events: [event("new")] })]],
     });
     const first = allSettled(fetchUpcomingFx, { scope, params: { calendars: [], today: new Date(2026, 10, 1) } });
     const second = allSettled(fetchUpcomingFx, { scope, params: { calendars: [], today: new Date(2026, 10, 2) } });
-    older.resolve([event("old")]);
+    older.resolve({ events: [event("old")] });
     await Promise.all([first, second]);
     expect(scope.getState($upcoming).map((e) => e.title)).toEqual(["new"]);
   });

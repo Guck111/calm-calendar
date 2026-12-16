@@ -8,16 +8,18 @@ import { $lang, $uses12h } from "./locale";
 
 export const connectionChanged = createEvent<number | null>();
 
-/** Connectivity changes also wake up pending task reads. */
 export const $offlineSince = createStore<number | null>(null).on(connectionChanged, (_, at) => at);
 
-// A later live page or a background read cannot make already displayed data fresh.
 export const $cachedCalendarsAt = createStore<number | null>(null);
 export const $cachedEventsAt = createStore<number | null>(null);
-export const $displayedOfflineSince = combine($offlineSince, $cachedCalendarsAt, $cachedEventsAt, (connection, calendars, events) => {
-  const oldest = Math.min(connection ?? Infinity, calendars ?? Infinity, events ?? Infinity);
-  return oldest === Infinity ? null : oldest;
-});
+
+export const oldest = (...times: (number | null)[]): number | null => {
+  const first = Math.min(...times.map((at) => at ?? Infinity));
+  return first === Infinity ? null : first;
+};
+
+/** time of the oldest saved data shown; null — everything is fresh */
+export const $displayedOfflineSince = combine($offlineSince, $cachedCalendarsAt, $cachedEventsAt, oldest);
 
 onConnectionChange(connectionChanged);
 
