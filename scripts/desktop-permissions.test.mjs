@@ -180,17 +180,33 @@ it("finds static window methods, new windows, plugin commands named as text and 
   await expect(neededBy([whole])).rejects.toThrow();
 });
 
+const builtWindows = (sources) => {
+  const code = sources.map((source) => source.replace(/#\[cfg\(test\)\]\r?\nmod tests\b[\s\S]*$/, "")).join("\n");
+  const constants = Object.fromEntries([...code.matchAll(/const (\w+): &str = "([^"]+)";/g)].map(([, name, value]) => [name, value]));
+  const built = [...code.matchAll(/WebviewWindowBuilder::new\(\s*[^,()]+,\s*(?:"([\w-]+)"|(?:[\w:]+::)?(\w+)),\s*(?:tauri::)?WebviewUrl::App\("index\.html\?window=([\w-]+)"/g)]
+    .map(([, text, name, query]) => ({ label: text ?? constants[name], query }));
+  const calls = code.split("WebviewWindowBuilder::new(").length - 1;
+  if (built.length !== calls) throw new Error(`${calls - built.length} of ${calls} WebviewWindowBuilder::new calls do not open index.html?window= under a label this test can read`);
+  return built;
+};
+
+it("reads every window the Rust code builds outside its tests, under a constant or a text label", () => {
+  const constant = 'const NOTES: &str = "notes";\ntauri::WebviewWindowBuilder::new(&app, crate::NOTES, tauri::WebviewUrl::App("index.html?window=notes".into()));';
+  const text = 'WebviewWindowBuilder::new(app, "notes", WebviewUrl::App("index.html?window=notes".into()))';
+  const test = '#[cfg(test)]\nmod tests {\n    WebviewWindowBuilder::new(&app, MAIN, Default::default());\n}';
+  expect(builtWindows([constant, text, test])).toEqual([{ label: "notes", query: "notes" }, { label: "notes", query: "notes" }]);
+  expect(() => builtWindows(['WebviewWindowBuilder::new(app, label(), WebviewUrl::App(page.into()))'])).toThrow("1 of 1");
+});
+
 it("knows every window the app opens, from its config and its Rust code, each with its own code", () => {
   const rust = readdirSync(join(ROOT, "src-tauri", "src"), { recursive: true })
     .filter((file) => file.endsWith(".rs"))
-    .map((file) => readFileSync(join(ROOT, "src-tauri", "src", file), "utf8"))
-    .join("\n");
-  const constants = Object.fromEntries([...rust.matchAll(/const (\w+): &str = "([^"]+)";/g)].map(([, name, value]) => [name, value]));
-  const built = [...rust.matchAll(/WebviewWindowBuilder::new\(\s*&?\w+,\s*(?:[\w:]+::)?(\w+),\s*(?:tauri::)?WebviewUrl::App\("index\.html\?window=(\w+)"/g)];
+    .map((file) => readFileSync(join(ROOT, "src-tauri", "src", file), "utf8"));
+  const built = builtWindows(rust);
   expect(built.length).toBeGreaterThan(0);
-  for (const [, name, query] of built) expect(constants[name], name).toBe(query);
+  for (const { label, query } of built) expect(label, query).toBe(query);
   const configured = json("tauri.conf.json").app.windows.map((window) => window.label);
-  const opened = [...new Set([...configured, ...built.map(([, , query]) => query)])].sort();
+  const opened = [...new Set([...configured, ...built.map(({ query }) => query)])].sort();
   expect(opened).toEqual([...windows].sort());
   const entry = sourceOf(ENTRY);
   for (const name of windows.filter((name) => name !== "main")) expect(entry, name).toContain(`kind === "${name}"`);

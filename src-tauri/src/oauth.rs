@@ -128,7 +128,7 @@ impl AccessToken {
 pub struct Auth {
     http: reqwest::Client,
     /// password store service: the app identifier, so a dev build keeps its sign-ins apart from the installed app
-    keyring_service: String,
+    identifier: String,
     /// access tokens by account email
     tokens: Mutex<HashMap<String, AccessToken>>,
     /// sign-in currently waiting for the browser: its page can be opened again or cancelled
@@ -405,9 +405,9 @@ async fn wait_for_code(listener: &TcpListener, expected_state: &str, lang: Lang)
 }
 
 impl Auth {
-    pub fn new(keyring_service: impl Into<String>) -> Self {
+    pub fn new(identifier: impl Into<String>) -> Self {
         Self {
-            keyring_service: keyring_service.into(),
+            identifier: identifier.into(),
             http: crate::proxy::system(reqwest::Client::builder())
                 .timeout(Duration::from_secs(30))
                 .build()
@@ -486,7 +486,7 @@ impl Auth {
             .unwrap_or_default()
             .into_iter()
             .map(|a| AccountStatus {
-                signed_in: stored_refresh_token(&self.keyring_service, &a.email).is_some(),
+                signed_in: stored_refresh_token(&self.identifier, &a.email).is_some(),
                 email: a.email,
                 features: a.features,
             })
@@ -512,7 +512,7 @@ impl Auth {
             error: "unknown".into(),
             error_description: None,
         });
-        Err(token_failure(status, err, form, &self.keyring_service))
+        Err(token_failure(status, err, form, &self.identifier))
     }
 
     /// Sign in to one more account (or again to an already added one). Returns the email.
@@ -556,7 +556,7 @@ impl Auth {
             .as_deref()
             .and_then(email_from_id_token)
             .ok_or_else(|| Error::other("Google did not return the account email".into()))?;
-        keyring_entry(&self.keyring_service, &keyring_user(&email))
+        keyring_entry(&self.identifier, &keyring_user(&email))
             .and_then(|entry| Ok(entry.set_password(&refresh)?))
             .inspect_err(|e| crate::counted(app, crate::telemetry::Op::CredentialStore, e))?;
 
@@ -617,7 +617,7 @@ impl Auth {
         if let Some(t) = guard.get(&key).filter(|t| t.is_fresh(Instant::now())) {
             return Ok(t.value.clone());
         }
-        let refresh = stored_refresh_token(&self.keyring_service, account).ok_or(Error::NotSignedIn)?;
+        let refresh = stored_refresh_token(&self.identifier, account).ok_or(Error::NotSignedIn)?;
         let client = config::client(app)?;
         let tokens = self
             .post_token(
@@ -631,7 +631,7 @@ impl Auth {
             .await
             .inspect_err(|failure| {
                 if matches!(failure, Error::NotSignedIn) {
-                    forget_refresh_token(app, &self.keyring_service, account);
+                    forget_refresh_token(app, &self.identifier, account);
                 }
             })?;
         let value = tokens.access_token.clone();
@@ -651,7 +651,7 @@ impl Auth {
             None => all.clone(),
         };
         for a in &leaving {
-            if let Some(refresh) = stored_refresh_token(&self.keyring_service, &a.email) {
+            if let Some(refresh) = stored_refresh_token(&self.identifier, &a.email) {
                 // revoke access at Google; a network error is not considered fatal
                 let _ = self
                     .http
@@ -660,7 +660,7 @@ impl Auth {
                     .send()
                     .await;
             }
-            forget_refresh_token(app, &self.keyring_service, &a.email);
+            forget_refresh_token(app, &self.identifier, &a.email);
             self.forget_access_token(&a.email).await;
         }
         let rest = leaving.iter().fold(all, |list, a| config::without_account(list, &a.email));
