@@ -149,6 +149,13 @@ describe("parseBatch", () => {
     expect(batch?.rejected).toEqual({ props: 3 });
   });
 
+  it("takes a pending deletion only with how a changed series met it", () => {
+    const outcomes = ["dropped_after_split", "dropped_series_cut", "sent_to_changed_series", "Yoga"];
+    const batch = parseBatch({ installId: INSTALL, events: outcomes.map((outcome) => event({ name: "pending_delete", props: { outcome, title: "Yoga" } })) }, NOW);
+    expect(batch?.events.map((e) => JSON.parse(e.propsJson))).toEqual(outcomes.slice(0, 3).map((outcome) => ({ outcome })));
+    expect(batch?.rejected).toEqual({ props: 1 });
+  });
+
   it("has nothing to count when every event passes", () => {
     expect(parseBatch({ installId: INSTALL, events: [event()] }, NOW)?.rejected).toEqual({});
   });

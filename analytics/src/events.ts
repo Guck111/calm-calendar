@@ -45,6 +45,7 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
   task_changed: {},
   tasks_panel_opened: {},
   tasks_state: { open: ["none", "1-9", "10+"], panel: ["tasks", "calendars"] },
+  pending_delete: { outcome: ["dropped_after_split", "dropped_series_cut", "sent_to_changed_series"] },
   error: {
     op: [
       "calendar_list", "events_list", "event_get", "event_create", "event_update", "event_delete", "event_instances",

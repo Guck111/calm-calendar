@@ -12,6 +12,7 @@ import { deletedCopies, laterOccurrence, moveEvent, occurrenceStart, sendsNothin
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
+import { track } from "../shared/telemetry";
 import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
 
 /** how long the "Undo" bar is visible */
@@ -260,6 +261,7 @@ const droppedBySplit = sample({
   source: $deleteJournal,
   fn: (journal, splitFrom) => journal.filter(laterInSeries(splitFrom)),
 }).filter({ fn: (dropped) => dropped.length > 0 });
+droppedBySplit.watch((dropped) => dropped.forEach(() => track("pending_delete", { outcome: "dropped_after_split" })));
 sample({
   clock: droppedBySplit,
   fn: (dropped) => {

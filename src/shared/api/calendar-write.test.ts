@@ -543,6 +543,21 @@ describe("deleting", () => {
       ]);
     });
 
+    it("tells when the series it went to was changed since the deletion was chosen", async () => {
+      const chosen = { originalRecurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] };
+      const changed = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261124T235959Z"] });
+      google(changed);
+      await expect(deleteOccurrence(occurrence(changed, "2026-11-04", chosen), "following")).resolves.toEqual({ seriesChanged: true });
+      await expect(deleteOccurrence(occurrence(changed, "2026-11-11", chosen), "following")).resolves.toEqual({ seriesChanged: true });
+      await expect(deleteOccurrence(occurrence(changed, "2026-11-11", { originalRecurrence: undefined }), "following")).resolves.toBeUndefined();
+      await expect(deleteOccurrence(occurrence(changed, "2026-11-11"), "following")).resolves.toBeUndefined();
+      await expect(deleteOccurrence(occurrence(changed, "2026-11-18", chosen), "this")).resolves.toBeUndefined();
+      google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] }));
+      await expect(deleteOccurrence(occurrence(master(), "2026-11-11", chosen), "following")).resolves.toBeUndefined();
+      google(master({ recurrence: undefined }));
+      await expect(deleteOccurrence(occurrence(master(), "2026-11-04", { originalRecurrence: [] }), "following")).resolves.toBeUndefined();
+    });
+
     it("is told from an all-day series this app trimmed before, by the day", async () => {
       const allDay = { allDay: true, originalStart: { date: "2026-11-18" } };
       const trimmedHere = master({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" }, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"] });

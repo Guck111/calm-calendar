@@ -193,6 +193,61 @@ describe("usage statistics: a deleted event", () => {
   });
 });
 
+describe("usage statistics: a pending deletion meets a changed series", () => {
+  const yoga = (day: number): EventDraft => ({
+    ...draft,
+    id: `y_${day}`,
+    recurringEventId: "y",
+    originalStart: { dateTime: `2026-11-${day}T07:00:00+01:00` },
+  });
+  const outcomes = () => track.mock.calls.filter(([name]) => name === "pending_delete");
+  const journaled = (deleteAnswer: () => unknown, journal: { draft: EventDraft; scope: "this" | "following" }[] = []) =>
+    fork({
+      values: [
+        [$deleteJournal, journal],
+        [$leftoverDeletes, journal],
+      ],
+      handlers: [
+        [deleteFx, deleteAnswer],
+        [saveFx, async () => ({ newSeries: true })],
+        [persistDeleteFx, () => undefined],
+      ],
+    });
+
+  it("counts each pending deletion a split from an earlier day drops, with nothing from the deletion", async () => {
+    const scope = journaled(async () => undefined, [
+      { draft: yoga(15), scope: "this" },
+      { draft: yoga(16), scope: "following" },
+      { draft: yoga(10), scope: "following" },
+    ]);
+    await allSettled(saveFx, { scope, params: { draft: { ...yoga(12), title: "Yoga at 8" }, scope: "following" } });
+    expect(outcomes()).toEqual([
+      ["pending_delete", { outcome: "dropped_after_split" }],
+      ["pending_delete", { outcome: "dropped_after_split" }],
+    ]);
+  });
+
+  it("counts a deletion that found its series cut elsewhere, not one that failed otherwise or only in a copy", async () => {
+    const refused = (error: object) =>
+      allSettled(deleteFx, { scope: journaled(() => Promise.reject(error)), params: { draft: yoga(15), scope: "this" } });
+    await refused({ kind: "series_changed", message: "cut", account: "work@example.com" });
+    await refused({ kind: "google", message: "403: Forbidden", status: 403 });
+    expect(outcomes()).toEqual([]);
+    await refused({ kind: "series_changed", message: "cut" });
+    expect(outcomes()).toEqual([["pending_delete", { outcome: "dropped_series_cut" }]]);
+  });
+
+  it("counts a deletion sent to a series changed since it was chosen", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await allSettled(deleteFx, { scope: journaled(async () => undefined), params: { draft: yoga(15), scope: "following" } });
+    expect(outcomes()).toEqual([]);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    await allSettled(deleteFx, { scope: journaled(async () => ({ seriesChanged: true })), params: { draft: yoga(15), scope: "following" } });
+    expect(outcomes()).toEqual([["pending_delete", { outcome: "sent_to_changed_series" }]]);
+  });
+});
+
 describe("usage statistics: the first load of the calendar", () => {
   const calendars = [{ id: "me@example.com\u0000primary", name: "Me" }] as Calendar[];
   const range = { start: new Date("2026-11-09"), end: new Date("2026-11-16") };

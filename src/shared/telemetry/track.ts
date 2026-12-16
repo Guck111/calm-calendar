@@ -24,6 +24,7 @@ type Tracked = {
   task_changed: NoProps;
   tasks_panel_opened: NoProps;
   tasks_state: { open: "none" | "1-9" | "10+"; panel: "tasks" | "calendars" };
+  pending_delete: { outcome: "dropped_after_split" | "dropped_series_cut" | "sent_to_changed_series" };
 };
 
 /** Where statistics can be turned on or off */
