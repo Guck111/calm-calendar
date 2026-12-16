@@ -11,7 +11,7 @@ import { parseQuick } from "../src/shared/lib/quick";
 import { isJoinable } from "../src/shared/lib/meeting";
 import { countdown } from "../src/widget/countdown";
 import { MAX_EVENTS, MAX_TASKS } from "../src/widget/limits";
-import { DEFAULT_QUICK_HOTKEY, hotkeyLabel } from "../src/shared/lib/hotkeys";
+import { DEFAULT_QUICK_HOTKEY, QUICK_HOTKEYS, hotkeyLabel } from "../src/shared/lib/hotkeys";
 import { packageLetters } from "./lib/font-letters.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,6 +56,7 @@ const GUIDES = [
     shots: ["feeds"],
     words: { ol_step_p_2: ["common.settings", "settings.groupCalendar", "settings.feeds", "settings.feedAdd"], ol_step_p_3: ["sidebar.feeds"], ol_point_p_1: ["editor.duplicate"], ol_point_p_4: ["meeting.join"] },
   },
+  { file: "quick-add.html", key: "qa", shots: ["quick-add", "quick"], words: { qa_a_4: ["sidebar.create"] } },
 ];
 const GUIDE_FILES = GUIDES.map((guide) => guide.file);
 const TRANSLATED = ["index.html", "styles.html", "widget.html", GUIDE, ...GUIDE_FILES, "privacy.html", "terms.html"];
@@ -644,6 +645,33 @@ describe("website: guide to an Outlook calendar", () => {
   it.each(LANGS)("%s: keeps a downloaded copy as long as the app does", (lang) => {
     const minutes = Number(readFileSync(join(ROOT, "src", "shared", "api", "feeds.ts"), "utf8").match(/FRESH_MS = (\d+) \* 60_000/)[1]);
     expect(stringsOf(lang).ol_point_p_3.replace(/[\u0966-\u096f\u09e6-\u09ef\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) & 0xf))).toContain(String(minutes));
+  });
+});
+
+describe("website: guide to quick add", () => {
+  const typed = (text) => text.match(/[“«„「](.+?)[”»“」]/)[1].trim();
+  const shortcut = (text) => text.match(/(?:Ctrl|Strg)\+Alt\+\p{L}+/u)[0];
+
+  it.each(LANGS)("%s: the typed example is that of the home page and makes an event with a time and a title", (lang) => {
+    const strings = stringsOf(lang);
+    expect(typed(strings.qa_step_p_3)).toBe(typed(strings.feature_p_3));
+    const event = parseQuick(typed(strings.qa_step_p_3), new Date(2026, 11, 16, 9, 0), [], lang);
+    expect(event.allDay).toBe(false);
+    expect(event.title).not.toBe("");
+  });
+
+  it.each(LANGS)("%s: names the shortcut as the home page does, the app's default in English", (lang) => {
+    const strings = stringsOf(lang);
+    for (const key of ["qa_description", "qa_step_h_2", "qa_q_1"]) expect(shortcut(strings[key]), key).toBe(shortcut(strings.feature_p_3));
+    if (lang === "en") expect(shortcut(strings.qa_step_h_2)).toBe(hotkeyLabel(DEFAULT_QUICK_HOTKEY));
+  });
+
+  it.each(LANGS)("%s: the other shortcuts are those Settings offers, written like the default", (lang) => {
+    const strings = stringsOf(lang);
+    const [ctrl, space] = [shortcut(strings.feature_p_3).split("+")[0], shortcut(strings.feature_p_3).split("+").at(-1)];
+    const named = [...strings.qa_step_p_2.matchAll(/(?:Ctrl|Strg|Alt)\+[^\s,.、，]+/g)].map((m) => m[0]);
+    expect(named).toHaveLength(2);
+    expect(QUICK_HOTKEYS.slice(1).map((hotkey) => hotkeyLabel(hotkey).replace("Ctrl", ctrl).replace("Space", space).replace("Shift", lang === "de" ? "Umschalt" : "Shift"))).toEqual(named);
   });
 });
 

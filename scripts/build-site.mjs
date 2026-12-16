@@ -98,6 +98,13 @@ const GUIDES = [
     sources: { step_1: [OUTLOOK_PUBLISH, "ol_step_1_source"] },
     related: [GUIDE_PAGE, "multiple-accounts.html", "offline-calendar.html"],
   },
+  {
+    file: "quick-add.html",
+    key: "qa",
+    shot: ["quick-add", "calm_quick_alt"],
+    side: { shot: "quick", alt: "qa_side_alt", window: true },
+    related: [GUIDE_PAGE, "google-tasks.html", "calendar-reminders.html"],
+  },
 ];
 const guideOf = (file) => GUIDES.find((g) => g.file === file);
 
