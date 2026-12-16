@@ -17,6 +17,7 @@ import { MissingCalendarAccess, PanelHidden } from "./MissingCalendarAccess";
 import { $cursor, $range, $today, $view, dateSelected } from "../model/view";
 import { $weekNumbers } from "../model/display";
 import { $lastSynced, syncedText } from "../model/sync";
+import { $updateVersion } from "../model/update";
 import { soundPlayed } from "../model/ui-sound";
 import { $offlineText } from "../model/connection";
 import { $loadError } from "../model/events";
@@ -36,6 +37,7 @@ import { Button, cx } from "./Button";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Tasks } from "./icons";
 import k from "./Key.module.css";
 import s from "./Sidebar.module.css";
+import { UpdateButton } from "./UpdateButton";
 
 
 const MiniMonth = () => {
@@ -221,7 +223,7 @@ const CalendarList = () => {
 };
 
 const AddAccount = () => {
-  const [signIn, signingIn, error, missing, here, synced, offline, loadError] = useUnit([
+  const [signIn, signingIn, error, missing, here, synced, offline, loadError, update] = useUnit([
     signInClicked,
     $signingIn,
     $authError,
@@ -230,15 +232,21 @@ const AddAccount = () => {
     $lastSynced,
     $offlineText,
     $loadError,
+    $updateVersion,
   ]);
   const add = useRef<HTMLButtonElement>(null);
   return (
     <div className={s.account}>
-      {synced !== null && (
-        <p className={s.synced}>
-          <span className={cx(s.dot, !offline && !loadError && s.fresh)} aria-hidden="true" />
-          {syncedText(synced)}
-        </p>
+      {(synced !== null || update !== null) && (
+        <div className={s.status}>
+          {synced !== null && (
+            <p className={s.synced}>
+              <span className={cx(s.dot, !offline && !loadError && s.fresh)} aria-hidden="true" />
+              {syncedText(synced)}
+            </p>
+          )}
+          <UpdateButton />
+        </div>
       )}
       {!missing && error && <p className={s.error}>{error}</p>}
       {here ? (

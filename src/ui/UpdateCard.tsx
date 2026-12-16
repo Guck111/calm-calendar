@@ -19,7 +19,8 @@ import { Close } from "./icons";
 import s from "./Welcome.module.css";
 
 /** "Version 0.x is out": a newer installer build found on GitHub. In the Store build an update the Store has, without
- *  its number, which the Store does not tell for sure. Does not take the focus or cover the calendar */
+ *  its number, which the Store does not tell for sure, installed through Windows' own question. Does not take the focus
+ *  or cover the calendar */
 export const UpdateCard = () => {
   const [store, version, installing, failed, notInstalled, wanted, found, install, later] = useUnit([
     $storeBuild,
@@ -59,7 +60,7 @@ export const UpdateCard = () => {
           {t.update.later}
         </Button>
         <Button variant="primary" disabled={installing} onClick={() => install()}>
-          {store ? t.update.storeOpen : installing ? t.update.installing : t.update.install}
+          {installing ? t.update.installing : t.update.install}
         </Button>
       </div>
     </aside>

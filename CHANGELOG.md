@@ -4,9 +4,15 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ## Unreleased
 
+### New
+
+- **An Update button that stays in view**: once a new version is out, "Update" appears at the bottom left, next to the time of the last sync, and stays there until the app is updated, also after "Later" on the update card. It asks first, as the app will close, update and open again, which takes a little time.
+- **The Microsoft Store version updates from the app**: "Update and restart" on the update card and the Update button install the update through Microsoft Store. Windows asks you to confirm, then closes the app and opens it updated. Before, the card only opened the app's page in the Store. If the Store cannot install the update, its page opens as before.
+
 ### Fixed
 
 - **Updates no longer crash the app**: when Microsoft Store closed the app to install an update, or Windows closed it to shut down, the app often crashed instead of quitting. It then lost usage statistics and window positions not yet saved, and could leave a copied sign-in link in the clipboard. Now it finishes this work and quits normally.
+- **The Microsoft Store version opens again after an update**: when Windows closed the app to update it, the app stayed closed, and reminders did not come until you opened it yourself. Now it opens again by itself, as it was: with its window, or in the tray if the window was closed.
 
 ## 0.20.2 — 2026-12-16
 

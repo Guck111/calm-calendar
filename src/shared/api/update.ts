@@ -20,8 +20,8 @@ export type NotInstalled = "declined" | "failed" | null;
 
 export const updateNotInstalled = async (): Promise<NotInstalled> => (inTauri ? invoke<NotInstalled>("update_not_installed") : null);
 
-/** downloads the found version and starts its installer, which closes the app and opens the new one; the Store build
- *  only opens its page in the Store */
+/** downloads the found version and starts its installer, which closes the app and opens the new one; in the Store build
+ *  Windows asks first in its own dialogs, then installs the Store's update, closing and opening the app the same way */
 export const installUpdate = async (): Promise<void> => {
   if (inTauri) await invoke("install_update");
 };

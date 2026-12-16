@@ -62,21 +62,24 @@ const $putOff = combine(
  *  earlier run is not: it would hold the update back for good, so it gives way to the update card (src/ui/Welcome.tsx) */
 const $welcomeAsked = createStore(false).on(welcomeRequested, () => true).reset(welcomeClosed);
 
-/** the version the corner card offers; none while there is nothing new or another card is on screen, unless it installs */
+/** the version whose install failed in this run, until it is tried again or put off: a newer one found since was never
+ *  tried */
+const $failedVersion = createStore<string | null>(null).reset(installUpdateFx, updateLater);
+sample({ clock: installUpdateFx.fail, source: $updateVersion, target: $failedVersion });
+export const $installFailed = combine($failedVersion, $updateVersion, (failed, version) => failed !== null && failed === version);
+/** the version the corner card offers; none while there is nothing new or another card is on screen, unless it installs
+ *  or has just failed to, also when the install was started from the side panel after "Later" */
 export const $offeredUpdate = combine(
   $updateVersion,
   $putOff,
   $welcomeAsked,
   $statsNoticeOpen,
   $installing,
+  $installFailed,
   // one corner card at a time; the rating card and the card about Calm wait for this one
-  (version, putOff, welcomeAsked, noticeOpen, installing) =>
-    installing || (!putOff && !welcomeAsked && !noticeOpen) ? version : null,
+  (version, putOff, welcomeAsked, noticeOpen, installing, failed) =>
+    installing || failed || (!putOff && !welcomeAsked && !noticeOpen) ? version : null,
 );
-/** the version whose install failed in this run: a newer one found since was never tried */
-const $failedVersion = createStore<string | null>(null).reset(installUpdateFx);
-sample({ clock: installUpdateFx.fail, source: $updateVersion, target: $failedVersion });
-export const $installFailed = combine($failedVersion, $updateVersion, (failed, version) => failed !== null && failed === version);
 /** tried again in this run: what Rust keeps about the update that did not install is no longer news */
 const $triedAgain = createStore(false).on(installUpdateFx, () => true);
 /** the update started before this run did not install: the old version was started again */

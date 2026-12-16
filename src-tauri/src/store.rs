@@ -1,4 +1,5 @@
-//! Microsoft Store: its own "Rate and review" dialog over the main window, and whether it has an update of the app.
+//! Microsoft Store: its own "Rate and review" dialog over the main window, whether it has an update of the app, and the
+//! install of that update, which Windows asks about in its own dialogs and closes the app for.
 //!
 //! Only the Store build has it: an MSIX package signed by the Store. The installers from GitHub
 //! and a package registered by hand for testing never ask.
@@ -41,6 +42,12 @@ pub async fn newer_version(app: &AppHandle) -> Result<Option<String>> {
     dialog::newer_version(app).await
 }
 
+/// Downloads and installs the update the Store has. Windows asks first in its own dialogs, then closes the app to
+/// install it, so a completed install may never get here. Cancelled in those dialogs is no failure
+pub async fn install_update(app: &AppHandle) -> Result<()> {
+    dialog::install_update(app).await
+}
+
 pub fn open_page(app: &AppHandle) -> Result<()> {
     app.opener().open_url(page_uri(), None::<&str>).map_err(|e| Error::other(e.to_string()))
 }
@@ -53,8 +60,8 @@ mod dialog {
     use tauri_plugin_opener::OpenerExt;
     use windows::ApplicationModel::{Package, PackageSignatureKind};
     use windows::Foundation::IAsyncOperation;
-    use windows::Foundation::Collections::IVectorView;
-    use windows::Services::Store::{StoreContext, StorePackageUpdate, StoreRateAndReviewStatus};
+    use windows::Foundation::Collections::{IIterable, IVectorView};
+    use windows::Services::Store::{StoreContext, StorePackageUpdate, StorePackageUpdateState, StoreRateAndReviewStatus};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::Shell::IInitializeWithWindow;
     use windows::core::{Interface, Result};
@@ -82,9 +89,27 @@ mod dialog {
         app.get_webview_window(crate::desktop::MAIN).and_then(|window| window.hwnd().ok()).map(|hwnd| HWND(hwnd.0 as _))
     }
 
-    fn ask_for_updates(app: &AppHandle) -> crate::error::Result<IAsyncOperation<IVectorView<StorePackageUpdate>>> {
+    type Updates = IAsyncOperation<IVectorView<StorePackageUpdate>>;
+
+    fn ask_for_updates(app: &AppHandle) -> crate::error::Result<(StoreContext, Updates)> {
         let owner = main_window(app).ok_or_else(|| Error::other("no main window".into()))?;
-        context(owner).and_then(|context| context.GetAppAndOptionalStorePackageUpdatesAsync()).map_err(store_error)
+        let context = context(owner).map_err(store_error)?;
+        let updates = context.GetAppAndOptionalStorePackageUpdatesAsync().map_err(store_error)?;
+        Ok((context, updates))
+    }
+
+    /// Asked from the thread of the window, as Microsoft's documentation of the errors of these methods says
+    async fn on_main_thread<T: Send + 'static>(
+        app: &AppHandle,
+        work: impl FnOnce(&AppHandle) -> crate::error::Result<T> + Send + 'static,
+    ) -> crate::error::Result<T> {
+        let (sent, done) = tokio::sync::oneshot::channel();
+        let main = app.clone();
+        app.run_on_main_thread(move || {
+            let _ = sent.send(work(&main));
+        })
+        .map_err(|e| Error::other(e.to_string()))?;
+        done.await.map_err(|e| Error::other(e.to_string()))?
     }
 
     fn store_error(e: windows::core::Error) -> Error {
@@ -96,17 +121,31 @@ mod dialog {
         Ok(format!("{}.{}.{}.{}", version.Major, version.Minor, version.Build, version.Revision))
     }
 
-    /// Asked from the thread of the window, as Microsoft's documentation of the errors of this method says
     pub async fn newer_version(app: &AppHandle) -> crate::error::Result<Option<String>> {
-        let (sent, asked) = tokio::sync::oneshot::channel();
-        let main = app.clone();
-        app.run_on_main_thread(move || {
-            let _ = sent.send(ask_for_updates(&main));
-        })
-        .map_err(|e| Error::other(e.to_string()))?;
-        let answer = asked.await.map_err(|e| Error::other(e.to_string()))??;
-        let updates = answer.await.map_err(store_error)?;
+        let (_, asked) = on_main_thread(app, ask_for_updates).await?;
+        let updates = asked.await.map_err(store_error)?;
         updates.into_iter().next().map(|update| named(&update)).transpose().map_err(store_error)
+    }
+
+    pub async fn install_update(app: &AppHandle) -> crate::error::Result<()> {
+        let (context, asked) = on_main_thread(app, ask_for_updates).await?;
+        let updates: Vec<_> = asked.await.map_err(store_error)?.into_iter().map(Some).collect();
+        if updates.is_empty() {
+            return Err(Error::other("Microsoft Store has no update to install".into()));
+        }
+        let install = move |_: &AppHandle| context.RequestDownloadAndInstallStorePackageUpdatesAsync(&IIterable::from(updates)).map_err(store_error);
+        let installing = on_main_thread(app, install).await?;
+        outcome(installing.await.and_then(|result| result.OverallState()).map_err(store_error)?)
+    }
+
+    /// Installed, or cancelled by the person in Windows' dialogs. A low battery, a connection Windows wants Wi-Fi for
+    /// and any other error are left to the app's page in the Store
+    pub(super) fn outcome(state: StorePackageUpdateState) -> crate::error::Result<()> {
+        log::info!("Microsoft Store update ended with state {}", state.0);
+        match state {
+            StorePackageUpdateState::Completed | StorePackageUpdateState::Canceled => Ok(()),
+            other => Err(Error::other(format!("Microsoft Store update ended with state {}", other.0))),
+        }
     }
 
     fn show(owner: HWND, failed: impl FnOnce() + Send + 'static) -> Result<()> {
@@ -151,6 +190,10 @@ mod dialog {
     pub async fn newer_version(_app: &AppHandle) -> crate::error::Result<Option<String>> {
         Ok(None)
     }
+
+    pub async fn install_update(_app: &AppHandle) -> crate::error::Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -165,6 +208,18 @@ mod tests {
     #[test]
     fn the_page_to_update_from_is_the_apps_page_in_the_store() {
         assert_eq!(page_uri(), "ms-windows-store://pdp/?ProductId=9N5HZ8P1QRMW");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_update_installed_or_cancelled_is_no_failure_and_any_error_of_the_store_is() {
+        use super::dialog::outcome;
+        use windows::Services::Store::StorePackageUpdateState as State;
+        assert!(outcome(State::Completed).is_ok());
+        assert!(outcome(State::Canceled).is_ok());
+        for failed in [State::OtherError, State::ErrorLowBattery, State::ErrorWiFiRecommended, State::ErrorWiFiRequired] {
+            assert!(outcome(failed).is_err(), "{}", failed.0);
+        }
     }
 
     #[test]

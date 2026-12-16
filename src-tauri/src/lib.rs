@@ -16,6 +16,8 @@ mod proxy;
 mod quick;
 mod reminders;
 #[cfg(windows)]
+mod restart;
+#[cfg(windows)]
 mod session_end;
 mod settings;
 mod sound;
@@ -604,6 +606,10 @@ pub fn run() {
             updater::start(app.handle());
             // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
+            #[cfg(windows)]
+            if autostart::is_packaged(app.handle()) {
+                restart::after_update(app.handle());
+            }
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
             Ok(())
@@ -888,6 +894,15 @@ mod tests {
         assert!(at("let autostart = autostart::setup(app.handle());") < at("updater::start(app.handle());"));
         assert!(at("telemetry::setup(app.handle()") < at("if let Err(e) = autostart {"));
         assert!(run.contains("if let Err(e) = autostart {\n                autostart::failed(app.handle(), &e);"));
+    }
+
+    #[test]
+    fn the_packaged_app_opens_again_after_windows_closed_it_for_an_update_as_its_main_window_was() {
+        let run = run_source();
+        let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        assert!(run.contains("#[cfg(windows)]\n            if autostart::is_packaged(app.handle()) {\n                restart::after_update(app.handle());\n            }"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("restart::after_update(app.handle());"));
+        assert!(at("desktop::setup(app.handle(), start.hidden)?;") < at("restart::after_update(app.handle());"));
     }
 
     #[test]

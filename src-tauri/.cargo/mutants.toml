@@ -23,7 +23,9 @@ exclude_re = [
   '^src/sound\.rs:.*(replace|in) (device::.*|<impl Playing for .*>::stop|Player::stop|play_own|reminder_fired|windows_quiet|preview|pick_file)( |$)',
   # the Run key and the StartupTask of Windows
   '^src/autostart\.rs:.*(replace|in) (setup|set_enabled|failed|launched_at_startup|<impl Way for (StartupTask|RunKey)>::(is_on|turn)|run_key::registered|packaged::(off_ui_thread|task|is_on|answer|is_enabled|set_enabled|launched_at_startup))( |$)',
-  '^src/store\.rs:.*(replace|in) (is_store_build|request_rating|newer_version|open_page|dialog::.*)( |$)',
+  '^src/store\.rs:.*(replace|in) (is_store_build|request_rating|newer_version|install_update|open_page|dialog::.*)( |$)',
+  # the main window of the running app, whose visibility the restart registration follows
+  '^src/restart\.rs:.*(replace|in) after_update( |$)',
   '^src/telemetry/mod\.rs:.*(replace|in) (now_ms|os_version|work|panicked|setup|flush|<impl Host for AppHandle>::.*)( |$)',
   '^src/telemetry/sender\.rs:.*(replace|in) (stats_key|build_sends|deliver)( |$)',
   # the Windows clipboard

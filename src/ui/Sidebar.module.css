@@ -480,6 +480,19 @@
   font-size: 11.5px;
 }
 
+/* the last update and, once a newer version is found, "Update" after it */
+.status {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 2px;
+  font-size: 11.5px;
+}
+
+.status .synced {
+  margin: 0;
+}
+
 .synced {
   display: flex;
   align-items: center;
