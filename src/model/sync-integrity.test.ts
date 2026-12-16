@@ -1,9 +1,9 @@
-import { allSettled, createWatch, fork } from "effector";
+import { allSettled, createWatch, fork, scopeBind } from "effector";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { clearCache, markOnline } from "../shared/api/cache";
+import { clearCache, markOnline, onConnectionChange } from "../shared/api/cache";
 import { fetchStatusFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
-import { $displayedOfflineSince, $offlineText, offlineText } from "./connection";
+import { $displayedOfflineSince, $offlineText, connectionChanged, savedDataText } from "./connection";
 import { $events, $loadError, refreshRequested } from "./events";
 import { sendRemindersFx } from "./reminders";
 import { $lastSynced, retryFx } from "./sync";
@@ -29,7 +29,11 @@ beforeEach(() => {
   markOnline();
   request.mockReset();
 });
-afterEach(() => vi.useRealTimers());
+let unbind = () => {};
+afterEach(() => {
+  vi.useRealTimers();
+  unbind();
+});
 
 const setup = () => {
   const wait = vi.fn(async () => { throw new Error("stop before retry"); });
@@ -39,6 +43,7 @@ const setup = () => {
   ] });
   const scheduled: number[] = [];
   createWatch({ unit: sendRemindersFx.doneData, scope, fn: (n) => scheduled.push(n) });
+  unbind = onConnectionChange(scopeBind(connectionChanged, { scope }));
   return { scope, wait, scheduled };
 };
 
@@ -96,7 +101,7 @@ it.each(["calendarList", "events", "second page"])("keeps the warning for a cach
   await allSettled(refreshRequested, { scope });
   expect(scope.getState($events).map((e) => e.title)).toEqual(["Call"]);
   expect(scope.getState($displayedOfflineSince)).toBe(now.getTime());
-  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+  expect(scope.getState($offlineText)).toBe(savedDataText(now.getTime()));
   expect(scope.getState($lastSynced)).toBe(now.getTime());
   expect(wait).toHaveBeenCalledWith(5000);
 
