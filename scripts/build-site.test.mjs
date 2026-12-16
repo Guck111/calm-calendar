@@ -772,10 +772,21 @@ describe("website: files of its own", () => {
     for (const css of ["styles.css", "styles-page.css"]) expect(readFileSync(join(SITE, css), "utf8")).not.toMatch(/@import|https?:|url\(["']?\/\//);
   });
 
-  it("every screenshot has its size and loads only when it is shown", () => {
+  const FIRST_SHOWN = "shots/yellow/week-dark.webp";
+
+  it("every screenshot has its size and loads only when it is shown, but the one a first visit to a home page shows", () => {
     for (const page of PAGES) {
-      for (const [img] of readFileSync(join(SITE, page), "utf8").matchAll(/<img[^>]*>/g)) expect(img, page).toMatch(/ width="\d+" height="\d+" alt="[^"]*" loading="lazy"/);
+      for (const [img] of readFileSync(join(SITE, page), "utf8").matchAll(/<img[^>]*>/g)) {
+        if (!img.includes(FIRST_SHOWN)) expect(img, page).toMatch(/ width="\d+" height="\d+" alt="[^"]*" loading="lazy">/);
+      }
     }
+  });
+
+  it.each(LANGS)("%s: the home page asks for the screenshot of the default palette and theme first, without waiting for the layout", (lang) => {
+    const images = [...home(lang).matchAll(/<img[^>]*>/g)].map(([img]) => img);
+    const first = images.filter((img) => img.includes(FIRST_SHOWN));
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatch(/ width="\d+" height="\d+" alt="[^"]*" fetchpriority="high">/);
   });
 
   it("every screenshot of Calm comes in three palettes, dark and light", () => {

@@ -185,11 +185,12 @@ const langSuggest = () => {
 
 // Every variant of a screenshot is on the page and styles.css shows one: so it changes with the theme and the palette
 // without a script, and is right at the first paint. The browser loads a lazy image only when it is shown
-const shot = (name, alt) => {
+const shot = (name, alt, firstShown = false) => {
   const [folder] = name.split("/");
   const [width, height] = { widget: [600, 1339], agenda: [600, 776], feeds: [1200, 933], alert: [690, 244], quick: [780, 300], strips: [480, 1266] }[folder] ?? [1600, 1000];
+  const loading = (file) => (firstShown && file === `${PALETTES[0]}/${name}-dark` ? 'fetchpriority="high"' : 'loading="lazy"');
   const image = (file, variant) =>
-    `<img class="${variant}" src="{{ROOT}}shots/${file}.webp" width="${width}" height="${height}" alt="${alt === "-" ? "" : `{{${alt}}}`}" loading="lazy">`;
+    `<img class="${variant}" src="{{ROOT}}shots/${file}.webp" width="${width}" height="${height}" alt="${alt === "-" ? "" : `{{${alt}}}`}" ${loading(file)}>`;
   const images = ["styles", "strips"].includes(folder)
     ? ["dark", "light"].map((theme) => image(`${name}-${theme}`, `on-${theme}`))
     : PALETTES.flatMap((palette) => ["dark", "light"].map((theme) => image(`${palette}/${name}-${theme}`, `on-${theme} in-${palette}`)));
@@ -357,7 +358,7 @@ const hashes = {};
 const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), languages = langSwitch(lang, file) } = {}) => {
   const info = LANGS[lang];
   html = html
-    .replace(/\{\{shot (\S+) (\S+)\}\}/g, (_, name, alt) => shot(name, alt))
+    .replace(/\{\{shot (\S+) (\S+)( first-shown)?\}\}/g, (_, name, alt, firstShown) => shot(name, alt, Boolean(firstShown)))
     .replace(/\{\{CURRENT_(\w+)\}\}/g, (_, name) => (file === `${name.replace("_", "-")}.html` ? ' aria-current="page"' : ""))
     .replaceAll("{{THEME_SCRIPT}}", themeScript.replace(/^/gm, "  "))
     .replaceAll("{{FONT}}", calmFont(lang).toLowerCase())

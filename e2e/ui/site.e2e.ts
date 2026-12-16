@@ -171,7 +171,8 @@ test.describe("website", () => {
         const shots = asked.filter((url) => url.endsWith(".webp"));
         expect(all.length, file).toBeGreaterThan(0);
         expect(shots.length, file).toBeGreaterThanOrEqual(all.length);
-        expect(shots.filter((url) => !url.endsWith(`-${theme}.webp`) || /yellow|scarlet/.test(url)), file).toEqual([]);
+        const firstShown = file === "index.html" ? /\/shots\/yellow\/week-dark\.webp$/ : /^$/;
+        expect(shots.filter((url) => !firstShown.test(url) && (!url.endsWith(`-${theme}.webp`) || /yellow|scarlet/.test(url))), file).toEqual([]);
       }
     });
   }
