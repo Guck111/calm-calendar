@@ -112,17 +112,41 @@ $status.on(statusRead, (_, s) => s);
 
 const signedOut = statusRead.filter({ fn: (s) => activeAccounts(s).length === 0 });
 
-$googleCalendars.on(readCalendarsFx.doneData, (_, r) => r.calendars).reset(signedOut);
-$cachedCalendarsAt.on(readCalendarsFx.doneData, (_, r) => r.cachedAt ?? null).reset(signedOut);
-export const $calendars = createStore<Calendar[]>([]).on(fetchCalendarsFx.doneData, (_, c) => c).reset(signedOut);
+// Responses are applied only for the latest request: two refreshes may finish in either order, and the month may
+// return to one shown before (A → B → A), so neither the order nor the month tells a stale response apart.
+// Effector hands the same params object to .done, so the latest one is kept and compared by reference: each
+// calendar refresh sends its own copy of the accounts, and a sign-out leaves no request whose answer is awaited.
+const $calendarsRequest = createStore<string[] | null>(null, { serialize: "ignore" })
+  .on(fetchCalendarsFx, (_, accounts) => accounts)
+  .reset(signedOut);
+
+const calendarsRead = sample({
+  clock: readCalendarsFx.done,
+  source: $calendarsRequest,
+  filter: (latest, { params }) => latest === params,
+  fn: (_, { result }) => result,
+});
+const calendarsLoaded = sample({
+  clock: fetchCalendarsFx.done,
+  source: $calendarsRequest,
+  filter: (latest, { params }) => latest === params,
+  fn: (_, { result }) => result,
+});
+const calendarsFailed = sample({
+  clock: fetchCalendarsFx.fail,
+  source: $calendarsRequest,
+  filter: (latest, { params }) => latest === params,
+  fn: (_, { error }) => error,
+});
+
+$googleCalendars.on(calendarsRead, (_, r) => r.calendars).reset(signedOut);
+$cachedCalendarsAt.on(calendarsRead, (_, r) => r.cachedAt ?? null).reset(signedOut);
+export const $calendars = createStore<Calendar[]>([]).on(calendarsLoaded, (_, c) => c).reset(signedOut);
 /** the calendar list has already been requested (successfully or not): before that "no calendars" means nothing yet */
 export const $calendarsTried = createStore(false).on(fetchCalendarsFx.finally, () => true).reset(signedOut);
 
 export const $colors = $calendars.map((list) => Object.fromEntries(list.map((c) => [c.id, c.color])));
 
-// Responses are applied only for the latest request: two refreshes may finish in either order, and the month may
-// return to one shown before (A → B → A), so neither the order nor the month tells a stale response apart.
-// Effector hands the same params object to .done, so the latest one is kept and compared by reference.
 type UpcomingRequest = Parameters<typeof fetchUpcomingFx>[0];
 type MonthRequest = Parameters<typeof fetchMonthFx>[0];
 const $upcomingRequest = createStore<UpcomingRequest | null>(null, { serialize: "ignore" }).on(fetchUpcomingFx, (_, p) => p);
@@ -152,7 +176,7 @@ sample({ clock: $month.updates, fn: () => [], target: $monthEvents });
 
 export const $error = createStore<string | null>(null)
   .on(upcomingLoaded, () => null)
-  .on([fetchCalendarsFx.failData, upcomingFailed], (_, e) => e.message);
+  .on([calendarsFailed, upcomingFailed], (_, e) => e.message);
 
 export const $loading = fetchUpcomingFx.pending;
 
@@ -162,11 +186,12 @@ sample({
   clock: [statusRead, refreshRequested],
   source: $accounts,
   filter: (accounts) => accounts.length > 0,
+  fn: (accounts) => [...accounts],
   target: fetchCalendarsFx,
 });
 
 sample({
-  clock: fetchCalendarsFx.doneData,
+  clock: calendarsLoaded,
   source: { today: $today, shows: $showsSchedule },
   filter: ({ shows }) => shows,
   fn: ({ today }, calendars) => ({ calendars, today }),
@@ -174,7 +199,7 @@ sample({
 });
 
 sample({
-  clock: [fetchCalendarsFx.doneData, $month.updates, $weekStart.updates],
+  clock: [calendarsLoaded, $month.updates, $weekStart.updates],
   source: { calendars: $calendars, month: $month, signedIn: $signedIn, shows: $showsMonth },
   filter: ({ signedIn, shows }) => signedIn && shows,
   fn: ({ calendars, month }) => ({ calendars, month }),
@@ -207,7 +232,7 @@ sample({
 });
 
 sample({
-  clock: [fetchCalendarsFx.failData, upcomingFailed],
+  clock: [calendarsFailed, upcomingFailed],
   filter: (e) => e.kind === "not_signed_in",
   target: recheckStatusFx,
 });
