@@ -5,14 +5,14 @@ use windows_sys::Win32::{
     System::Threading::GetCurrentThreadId,
     UI::{
         Shell::{DefSubclassProc, SetWindowSubclass},
-        WindowsAndMessaging::{EnumThreadWindows, GetClassNameW, WM_CLOSE, WM_ENDSESSION},
+        WindowsAndMessaging::{ENDSESSION_CLOSEAPP, EnumThreadWindows, GetClassNameW, WM_CLOSE, WM_ENDSESSION},
     },
 };
 use windows_sys::core::BOOL;
 
 const TAO_EVENT_TARGET: &str = "Tao Thread Event Target";
 
-type End = Box<dyn Fn() + Send + Sync>;
+type End = Box<dyn Fn(bool)>;
 
 /// Windows ends the session or an installer of an update closes the app (WM_ENDSESSION to tao's hidden window): tao
 /// would quit from inside whatever the main thread is busy with, such as a WebView2 call, and abort on its own event
@@ -20,7 +20,7 @@ type End = Box<dyn Fn() + Send + Sync>;
 /// the exit included
 pub fn watch(app: &AppHandle) {
     let app = app.clone();
-    let end: End = Box::new(move || crate::exit::end_session(&app));
+    let end: End = Box::new(move |ended_on_return| crate::exit::end_session(&app, ended_on_return));
     let watched = event_target_of(unsafe { GetCurrentThreadId() }).is_some_and(|hwnd| ends_through(hwnd, Box::leak(Box::new(end))));
     if !watched {
         log::error!("session end: tao's event target window is not subclassed");
@@ -50,7 +50,8 @@ fn ends_through(hwnd: HWND, end: &'static End) -> bool {
 unsafe extern "system" fn ending_the_app(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, end: usize) -> LRESULT {
     let app_ends = message == WM_CLOSE || message == WM_ENDSESSION && wparam != 0;
     if app_ends {
-        unsafe { (*(end as *const End))() };
+        let installer_waits = message == WM_CLOSE || lparam as u32 & ENDSESSION_CLOSEAPP != 0;
+        unsafe { (*(end as *const End))(!installer_waits) };
         return 0;
     }
     unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
@@ -61,16 +62,16 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::ptr::null;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, ENDSESSION_CLOSEAPP, ENDSESSION_LOGOFF, GWLP_WNDPROC, RegisterClassW, SendMessageW,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, ENDSESSION_LOGOFF, GWLP_WNDPROC, RegisterClassW, SendMessageW,
         SetWindowLongPtrW, WM_DESTROY, WM_QUERYENDSESSION, WNDCLASSW, WS_OVERLAPPEDWINDOW,
     };
 
     type Message = (u32, WPARAM, LPARAM);
 
     thread_local!(static REACHED: RefCell<Vec<Message>> = const { RefCell::new(Vec::new()) });
+    thread_local!(static ENDED: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) });
 
     unsafe extern "system" fn record(_: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         REACHED.with_borrow_mut(|reached| reached.push((message, wparam, lparam)));
@@ -112,40 +113,38 @@ mod tests {
         }
     }
 
-    struct Watched {
-        window: HiddenWindow,
-        ended: &'static AtomicUsize,
-    }
+    struct Watched(HiddenWindow);
 
     impl Watched {
         fn new() -> Self {
             let window = HiddenWindow::of_class("STATIC");
             unsafe { SetWindowLongPtrW(window.0, GWLP_WNDPROC, record as *const () as isize) };
-            let ended: &'static AtomicUsize = Box::leak(Box::new(AtomicUsize::new(0)));
-            let end: End = Box::new(move || {
-                ended.fetch_add(1, Ordering::SeqCst);
-            });
+            let end: End = Box::new(|ended_on_return| ENDED.with_borrow_mut(|ended| ended.push(ended_on_return)));
             assert!(ends_through(window.0, Box::leak(Box::new(end))));
-            Self { window, ended }
+            Self(window)
         }
 
-        fn send(&self, (message, wparam, lparam): Message) -> (LRESULT, Vec<Message>, usize) {
+        fn send(&self, (message, wparam, lparam): Message) -> (LRESULT, Vec<Message>, Vec<bool>) {
             REACHED.take();
-            let result = unsafe { SendMessageW(self.window.0, message, wparam, lparam) };
-            (result, REACHED.take(), self.ended.swap(0, Ordering::SeqCst))
+            ENDED.take();
+            let result = unsafe { SendMessageW(self.0.0, message, wparam, lparam) };
+            (result, REACHED.take(), ENDED.take())
         }
     }
 
     #[test]
     fn an_ending_session_or_a_request_to_close_ends_the_app_without_reaching_the_window() {
         let watched = Watched::new();
-        for message in [
-            (WM_ENDSESSION, 1, ENDSESSION_CLOSEAPP as LPARAM),
-            (WM_ENDSESSION, 1, 0),
-            (WM_ENDSESSION, 1, ENDSESSION_LOGOFF as LPARAM),
-            (WM_CLOSE, 0, 0),
-        ] {
-            assert_eq!(watched.send(message), (0, vec![], 1), "{message:x?}");
+        for message in [(WM_ENDSESSION, 1, ENDSESSION_CLOSEAPP as LPARAM), (WM_CLOSE, 0, 0)] {
+            assert_eq!(watched.send(message), (0, vec![], vec![false]), "{message:x?}");
+        }
+    }
+
+    #[test]
+    fn only_a_shutdown_or_a_sign_out_may_end_the_process_as_soon_as_the_app_answers() {
+        let watched = Watched::new();
+        for message in [(WM_ENDSESSION, 1, 0), (WM_ENDSESSION, 1, ENDSESSION_LOGOFF as LPARAM)] {
+            assert_eq!(watched.send(message), (0, vec![], vec![true]), "{message:x?}");
         }
     }
 
@@ -157,7 +156,7 @@ mod tests {
             (WM_QUERYENDSESSION, 0, ENDSESSION_CLOSEAPP as LPARAM),
             (WM_DESTROY, 0, 0),
         ] {
-            assert_eq!(watched.send(message), (7, vec![message], 0), "{message:x?}");
+            assert_eq!(watched.send(message), (7, vec![message], vec![]), "{message:x?}");
         }
     }
 

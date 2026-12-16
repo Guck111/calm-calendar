@@ -579,11 +579,11 @@ pub fn run() {
         .manage(desktop::TrayItems::default())
         .manage(desktop::AgendaHidden::default())
         .setup(|app| {
-            #[cfg(windows)]
-            session_end::watch(app.handle());
             let details = format!("Calm Calendar {} on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
             logging::lifecycle(logging::Lifecycle::Started, &details);
             app.manage(Auth::new(app.config().identifier.clone()));
+            #[cfg(windows)]
+            session_end::watch(app.handle());
             // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
             // but kept its one account elsewhere: an update from it is not a first run
             let first_run = config::is_first_run(app.handle());
@@ -897,9 +897,11 @@ mod tests {
 
     #[test]
     fn an_ending_windows_session_does_the_exit_work_and_quits_through_the_event_loop() {
-        assert!(run_source().contains(".setup(|app| {\n            #[cfg(windows)]\n            session_end::watch(app.handle());\n"));
+        assert!(run_source().contains("app.manage(Auth::new(app.config().identifier.clone()));\n            #[cfg(windows)]\n            session_end::watch(app.handle());\n"));
         let exit = include_str!("exit.rs").replace("\r\n", "\n");
-        assert!(exit.contains("pub(crate) fn end_session(app: &AppHandle) {\n    prepare(app, &app.state::<Auth>());\n    app.exit(0);\n}"));
+        assert!(exit.contains(
+            "pub(crate) fn end_session(app: &AppHandle, ended_on_return: bool) {\n    prepare(app, &app.state::<Auth>());\n    if ended_on_return && let Err(e) = app.save_window_state(crate::SAVED_WINDOW_STATE) {\n        log::warn!(\"the places of the windows were not saved before the session ended: {e}\");\n    }\n    app.exit(0);\n}"
+        ));
     }
 
     /// Each source file as the app and its tests
