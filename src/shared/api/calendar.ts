@@ -765,9 +765,9 @@ const inOrder = (calendarId: string, id: string, write: () => Promise<void>): Pr
   });
 };
 
-/** a move without the form: only start and end */
+/** A drag sends the time pair. BODY_FIELDS.startDate selects both start and end. */
 export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> =>
-  inOrder(draft.originalCalendarId ?? draft.calendarId, draft.id, () => patchEvent(draft, ["startDate", "endDate"]));
+  inOrder(draft.originalCalendarId ?? draft.calendarId, draft.id, () => patchEvent(draft, ["startDate"]));
 
 /** the event was opened with the Do not disturb mark */
 export const savedInQuiet = (draft: EventDraft): boolean =>

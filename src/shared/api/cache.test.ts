@@ -88,6 +88,24 @@ describe("reading with a fallback", () => {
 describe("overlapping reads of the same page", () => {
   const read = () => readWithCache("me", "/events", { pageToken: "page" });
 
+  it("releases the page key only after the last outstanding read settles, including on failure", async () => {
+    const key = `me|${cacheKey("/events", { pageToken: "page" })}`;
+    const removed = vi.spyOn(Map.prototype, "delete");
+    let finish!: () => void;
+    googleRequest.mockImplementationOnce(() => new Promise<void>((done) => { finish = done; }));
+    const first = read();
+    googleRequest.mockRejectedValueOnce(network);
+    await expect(read()).rejects.toEqual(network);
+    expect(removed).not.toHaveBeenCalledWith(key);
+    finish();
+    await first;
+    expect(removed).toHaveBeenCalledWith(key);
+    removed.mockClear();
+    googleRequest.mockRejectedValueOnce(network);
+    await read();
+    expect(removed).toHaveBeenCalledWith(key);
+  });
+
   it("keeps the newest successful request for offline use even in the same millisecond", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1234);
     let resolve!: (body: string) => void;

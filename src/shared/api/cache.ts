@@ -77,20 +77,21 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
 export const recall = (key: string): CacheEntry | undefined => current()[key];
 
 // A per-page sequence also orders requests started in the same millisecond.
-// Keep it only while they overlap, and only advance the saved version on success.
-const reads = new Map<string, { started: number; saved: number; pending: number }>();
+// A successful read raises the minimum version still allowed to write this page.
+// Release the sequence when the last overlapping request settles.
+const reads = new Map<string, { started: number; minimum: number; pending: number }>();
 
 export const rememberResponse = async <T>(key: string, read: () => Promise<T>): Promise<T> => {
-  const state = reads.get(key) ?? { started: 0, saved: 0, pending: 0 };
+  const state = reads.get(key) ?? { started: 0, minimum: 0, pending: 0 };
   reads.set(key, state);
-  const version = ++state.started;
+  const version = state.started++;
   state.pending++;
   const at = Date.now();
   try {
     const body = await read();
-    if (reads.get(key) === state && version > state.saved) {
+    if (reads.get(key) === state && version >= state.minimum) {
       remember(key, body, at);
-      state.saved = version;
+      state.minimum = version + 1;
     }
     return body;
   } finally {
