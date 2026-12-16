@@ -93,6 +93,22 @@ describe("events of several calendars", () => {
     await expect(loadEvents([cal("work", "me@x"), cal("team", "me@x")], range)).rejects.toEqual(error("network", "work failed"));
   });
 
+  it("fail with the first error marked for a retry when another calendar failed only for a while", async () => {
+    events.mockImplementation(async (id) => {
+      throw id === "shared" ? { ...error("google"), status: 403 } : { ...error("google"), status: 503 };
+    });
+    await expect(loadEvents([cal("shared", "me@x"), cal("work", "me@x")], range)).rejects.toEqual({
+      ...error("google"), status: 403, retry: true,
+    });
+  });
+
+  it("fail with the first error unmarked when every calendar was refused for good", async () => {
+    events.mockImplementation(async () => {
+      throw { ...error("google"), status: 403 };
+    });
+    await expect(loadEvents([cal("shared", "me@x"), cal("work", "me@x")], range)).rejects.toEqual({ ...error("google"), status: 403 });
+  });
+
   it("turn a failure that is not an app error into one", async () => {
     events.mockRejectedValue(new Error("boom"));
     await expect(loadEvents([cal("work", "me@x")], range)).rejects.toMatchObject({ kind: "other", message: "boom" });

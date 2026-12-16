@@ -110,6 +110,13 @@ describe("calendar list", () => {
     await expect(listAllCalendars(["a@x", "b@x"])).rejects.toEqual({ kind: "network", message: "a@x" });
   });
 
+  it("all accounts failing marks the first account's refusal for a retry when another account failed only for a while", async () => {
+    googleRequest.mockImplementation((account: string) =>
+      Promise.reject(account === "a@x" ? { kind: "google", message: "403", status: 403 } : { kind: "network", message: "" }),
+    );
+    await expect(listAllCalendars(["a@x", "b@x"])).rejects.toEqual({ kind: "google", message: "403", status: 403, retry: true });
+  });
+
   it("an account that failed for another reason than sign-in is not lost", async () => {
     googleRequest.mockImplementation((account: string) =>
       account === "a@x" ? Promise.reject({ kind: "network", message: "" }) : Promise.resolve({ items: [] }),

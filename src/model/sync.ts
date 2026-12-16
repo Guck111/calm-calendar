@@ -1,7 +1,7 @@
 // Connection to Google: time of the last successful load and retry when Google didn't respond.
 // Retries — after 5 seconds, 15 seconds and a minute; after that the event is reloaded by the regular refresh every 5 minutes.
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
-import { isTransient } from "../shared/api/bridge";
+import { worthRetrying } from "../shared/api/bridge";
 import { t } from "../shared/i18n";
 import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
 import { $retryCalendarList, calendarsFailed } from "./calendars";
@@ -28,7 +28,7 @@ const loaded = sample({
 
 /** something failed to load or saved data is shown without network */
 const trouble = merge([
-  sample({ clock: [eventsFailed, calendarsFailed], filter: isTransient }),
+  sample({ clock: [eventsFailed, calendarsFailed], filter: worthRetrying }),
   sample({
     clock: eventsLoaded,
     source: { offline: $displayedOfflineSince, retryList: $retryCalendarList },
