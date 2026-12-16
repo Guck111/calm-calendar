@@ -452,6 +452,20 @@ describe("signing out in the widget", () => {
     expect(scope.getState($monthEvents)).toEqual([]);
   });
 
+  it("shows no error from the events that fail after it", async () => {
+    const scope = await started();
+    const held: (() => void)[] = [];
+    events.mockImplementation(() => new Promise((_, reject) => held.push(() => reject(error("network", "late")))));
+    const refresh = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    const signOut = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(scope.getState($signedIn)).toBe(false));
+    held.forEach((refuse) => refuse());
+    await Promise.all([refresh, signOut]);
+    expect(scope.getState($error)).toBeNull();
+  });
+
   it("does not happen while some account is still signed in", async () => {
     const scope = await started();
     allCalendars.mockRejectedValueOnce(error("network"));
