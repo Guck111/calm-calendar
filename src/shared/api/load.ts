@@ -56,7 +56,7 @@ export const oneCopyPerMeeting = (events: CalendarEvent[], calendars: Calendar[]
  *  An error only if no calendar answered (offline, sign-in expired) */
 export const loadEvents = async (calendars: Calendar[], range: DateRange): Promise<LoadedEvents> => {
   const pages = pageBatch();
-  const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range, pages.read)));
+  const results = await Promise.allSettled(calendars.map((c) => pages.whole((read) => listEvents(c.id, range, read))));
   const errorByCalendar = results.map((r) => (r.status === "rejected" ? toAppError(r.reason) : null));
   const errors = errorByCalendar.filter((e) => e !== null);
   if (calendars.length && errors.length === calendars.length) throw firstFailure(errors);

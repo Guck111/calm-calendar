@@ -169,12 +169,17 @@ export type PageReader = <T>(account: string, path: string, query: Record<string
 
 export const pageBatch = () => {
   const oldestByAccount: Record<string, number> = {};
-  const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => {
-    oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
-  });
+  /** one read page by page: the age of its saved pages counts only when every page came, as only then it is shown */
+  const whole = async <T>(load: (read: PageReader) => Promise<T>): Promise<T> => {
+    const saved: [string, number][] = [];
+    const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => saved.push([account, at]));
+    const result = await load(read);
+    for (const [account, at] of saved) oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
+    return result;
+  };
   const times = () => Object.values(oldestByAccount);
   return {
-    read,
+    whole,
     age: () => times().length ? { cachedAt: Math.min(...times()) } : {},
     ageByAccount: () => times().length ? { cachedAt: { ...oldestByAccount } } : {},
   };
@@ -255,7 +260,7 @@ export type AllCalendars = {
 /** Calendars of all accounts. An error only if no account responded */
 export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars> => {
   const pages = pageBatch();
-  const results = await Promise.allSettled(accounts.map((a) => readCalendars(a, pages.read)));
+  const results = await Promise.allSettled(accounts.map((a) => pages.whole((read) => readCalendars(a, read))));
   const rejected = (i: number) => results[i].status === "rejected";
   const reason = (i: number) => (results[i] as PromiseRejectedResult).reason as unknown;
   if (accounts.length && accounts.every((_, i) => rejected(i))) {

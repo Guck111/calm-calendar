@@ -15,8 +15,9 @@ import {
   toCalendarEvent,
   type RawEvent,
 } from "./calendar";
-import { clearCache } from "./cache";
-import type { CalendarEvent, EventDraft, EventTime } from "./types";
+import { cacheKey, clearCache, remember } from "./cache";
+import { loadEvents } from "./load";
+import type { Calendar, CalendarEvent, EventDraft, EventTime } from "./types";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
@@ -27,6 +28,8 @@ beforeEach(() => {
 });
 
 const ME = "me@x";
+const denied = { kind: "google", message: "403", status: 403 };
+const offline = { kind: "network", message: "" };
 const CAL = calendarRef(ME, "primary");
 const event = (over: Partial<RawEvent> = {}): RawEvent => ({ id: "e", start: { dateTime: "2026-11-04T09:00:00Z" }, ...over });
 const read = (over: Partial<RawEvent> = {}, zone?: string) => toCalendarEvent(CAL, event(over), zone);
@@ -120,6 +123,15 @@ describe("calendar list", () => {
   it("all accounts failing with something that is not an app error fails with an app error", async () => {
     googleRequest.mockRejectedValue(new Error("boom"));
     await expect(listAllCalendars(["a@x", "b@x"])).rejects.toMatchObject({ kind: "other", message: "boom" });
+  });
+
+  it("the age of saved calendars leaves out an account whose later page failed", async () => {
+    const list = "/calendar/v3/users/me/calendarList";
+    const query = { minAccessRole: "reader" };
+    remember(`a@x|${cacheKey(list, query)}`, { items: [], nextPageToken: "2" }, 1000);
+    googleRequest.mockImplementation((account: string, _method: string, _path: string, q: Record<string, string>) =>
+      account === "a@x" ? Promise.reject(q.pageToken ? denied : offline) : Promise.resolve({ items: [] }));
+    expect((await listAllCalendars(["a@x", "b@x"])).cachedAt).toBeUndefined();
   });
 
   it("an account that failed for another reason than sign-in is not lost", async () => {
@@ -259,6 +271,21 @@ describe("event list", () => {
       [ME, "GET", "/calendar/v3/calendars/team%40x/events", { ...query, pageToken: "p2" }],
     ]);
     expect(await listEvents(calendarRef(ME, "empty"), range)).toEqual([]);
+  });
+
+  it("the age of saved events leaves out a calendar whose later page failed", async () => {
+    const query = {
+      singleEvents: "true",
+      orderBy: "startTime",
+      timeMin: range.start.toISOString(),
+      timeMax: range.end.toISOString(),
+      maxResults: "2500",
+    };
+    remember(`${ME}|${cacheKey("/calendar/v3/calendars/team/events", query)}`, { items: [], nextPageToken: "2" }, 1000);
+    googleRequest.mockImplementation((_account: string, _method: string, path: string, q: Record<string, string>) =>
+      path.includes("team") ? Promise.reject(q.pageToken ? denied : offline) : Promise.resolve({ items: [] }));
+    const calendar = (googleId: string) => ({ id: calendarRef(ME, googleId), name: googleId }) as Calendar;
+    expect((await loadEvents([calendar("team"), calendar("work")], range)).cachedAt).toBeUndefined();
   });
 
   it("a subscription calendar doesn't go to Google", async () => {
