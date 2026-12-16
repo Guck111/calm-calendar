@@ -1,6 +1,6 @@
 import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
-import { googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
+import { firstFailure, googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
 import { cacheKey, markOffline, markOnline, recall, rememberResponse } from "./cache";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
@@ -258,7 +258,9 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
   const results = await Promise.allSettled(accounts.map((a) => readCalendars(a, pages.read)));
   const rejected = (i: number) => results[i].status === "rejected";
   const reason = (i: number) => (results[i] as PromiseRejectedResult).reason as unknown;
-  if (accounts.length && accounts.every((_, i) => rejected(i))) throw reason(0);
+  if (accounts.length && accounts.every((_, i) => rejected(i))) {
+    throw firstFailure(accounts.map((_, i) => toAppError(reason(i))));
+  }
   const temporarilyFailed = accounts.filter((_, i) => rejected(i) && isTransient(toAppError(reason(i))));
   return {
     calendars: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),

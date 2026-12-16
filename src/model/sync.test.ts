@@ -1,9 +1,9 @@
 // Time of the last load from Google and retry when Google didn't respond
-import { allSettled, fork } from "effector";
+import { allSettled, fork, type Scope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppError } from "../shared/api/types";
 import { fetchEventsFx } from "./events";
-import { calendarsRequested } from "./calendars";
+import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { connectionChanged } from "./connection";
 import { isTransient } from "../shared/api/bridge";
 import { $lastSynced, retryClicked, retryDelay, retryFx, syncedText } from "./sync";
@@ -62,6 +62,48 @@ describe("retry on failure", () => {
     await allSettled(fetchEventsFx, { scope, params: request });
     expect(scope.getState($lastSynced)).toBeNull();
     expect(wait).toHaveBeenCalledWith(5_000);
+  });
+
+  it("a refusal retries only when another part of the same load failed for a while", async () => {
+    const denied: AppError = { kind: "google", message: "", status: 403 };
+    const waitsAfter = async (events: AppError, calendars: AppError) => {
+      const waits: number[] = [];
+      const scope = fork({
+        handlers: [
+          [retryFx, async (ms: number) => void waits.push(ms)],
+          [fetchEventsFx, async () => Promise.reject(events)],
+          [fetchCalendarsFx, async () => Promise.reject(calendars)],
+        ],
+      });
+      await allSettled(fetchEventsFx, { scope, params: request });
+      await allSettled(fetchCalendarsFx, { scope, params: { accounts: ["me@x"], id: 0 } });
+      return waits;
+    };
+    expect(await waitsAfter(denied, denied)).toEqual([]);
+    expect(await waitsAfter({ ...denied, retry: true }, denied)).toEqual([5_000]);
+    expect(await waitsAfter(denied, { ...denied, retry: true })).toEqual([5_000]);
+  });
+
+  it("events refused for good still retry while a calendar list or saved data waits for Google", async () => {
+    const denied: AppError = { kind: "google", message: "", status: 403 };
+    const waitsAfter = async (before: (scope: Scope) => Promise<unknown>) => {
+      const waits: number[] = [];
+      const scope = fork({
+        handlers: [
+          [retryFx, async (ms: number) => void waits.push(ms)],
+          [fetchCalendarsFx, async () => ({ calendars: [], failed: ["work@x"], temporarilyFailed: ["work@x"], lost: [] })],
+          [fetchEventsFx, async () => Promise.reject(denied)],
+        ],
+      });
+      await before(scope);
+      waits.length = 0;
+      await allSettled(fetchEventsFx, { scope, params: request });
+      return waits;
+    };
+    expect(await waitsAfter(async () => {})).toEqual([]);
+    expect(await waitsAfter((scope) => allSettled(fetchCalendarsFx, { scope, params: { accounts: ["work@x"], id: 0 } })))
+      .toEqual([5_000]);
+    expect(await waitsAfter((scope) => allSettled(connectionChanged, { scope, params: Date.now() - 60_000 }))).toEqual([5_000]);
   });
 
   it("data shown from saved copies (offline): retry too", async () => {

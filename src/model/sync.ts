@@ -1,7 +1,7 @@
 // Connection to Google: time of the last successful load and retry when Google didn't respond.
 // Retries — after 5 seconds, 15 seconds and a minute; after that the event is reloaded by the regular refresh every 5 minutes.
-import { createEffect, createEvent, createStore, merge, sample } from "effector";
-import { isTransient } from "../shared/api/bridge";
+import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+import { worthRetrying } from "../shared/api/bridge";
 import { t } from "../shared/i18n";
 import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
 import { $retryCalendarList, calendarsFailed } from "./calendars";
@@ -18,21 +18,28 @@ export const retryClicked = createEvent();
 
 export const retryFx = createEffect<number, void>((ms) => new Promise<void>((done) => setTimeout(done, ms)));
 
+/** saved data is shown without network, or an account's calendar list still waits for Google */
+const $awaitingGoogle = combine($displayedOfflineSince, $retryCalendarList, (offline, retryList) => offline !== null || retryList);
+
 /** load finished: from Google, every calendar answered or refused for good */
 const loaded = sample({
   clock: eventsLoaded,
-  source: { offline: $displayedOfflineSince, retryList: $retryCalendarList },
-  filter: ({ offline, retryList }, r) => offline === null && !retryList && !r.temporarilyFailed?.length,
+  source: $awaitingGoogle,
+  filter: (awaiting, r) => !awaiting && !r.temporarilyFailed?.length,
   fn: () => Date.now(),
 });
 
 /** something failed to load or saved data is shown without network */
 const trouble = merge([
-  sample({ clock: [eventsFailed, calendarsFailed], filter: isTransient }),
+  sample({
+    clock: [eventsFailed, calendarsFailed],
+    source: $awaitingGoogle,
+    filter: (awaiting, e) => awaiting || worthRetrying(e),
+  }),
   sample({
     clock: eventsLoaded,
-    source: { offline: $displayedOfflineSince, retryList: $retryCalendarList },
-    filter: ({ offline, retryList }, r) => retryList || offline !== null || Boolean(r.temporarilyFailed?.length),
+    source: $awaitingGoogle,
+    filter: (awaiting, r) => awaiting || Boolean(r.temporarilyFailed?.length),
   }),
 ]);
 

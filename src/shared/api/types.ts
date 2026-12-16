@@ -230,5 +230,8 @@ type AppErrorKind =
   | "other";
 
 /** status: Google response code for errors of kind "google"; account: the other account whose copy of a meeting failed;
- *  draft: what the failed save has already done or may have done, the next save of the draft starts from it */
-export type AppError = { kind: AppErrorKind; message: string; status?: number; account?: string; draft?: Partial<EventDraft> };
+ *  draft: what the failed save has already done or may have done, the next save of the draft starts from it;
+ *  retry: another part of the same load failed only for a while, so trying again may load it */
+export type AppError = {
+  kind: AppErrorKind; message: string; status?: number; account?: string; draft?: Partial<EventDraft>; retry?: boolean;
+};

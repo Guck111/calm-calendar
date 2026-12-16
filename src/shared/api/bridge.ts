@@ -13,6 +13,13 @@ export const isAppError = (e: unknown): e is AppError =>
 export const isTransient = (e: AppError): boolean =>
   e.kind === "network" || (e.kind === "google" && [429, 500, 502, 503, 504].includes(e.status ?? 0));
 
+/** The error of a load where nothing answered: the first one, marked for a retry when another part failed only for a while */
+export const firstFailure = (errors: AppError[]): AppError =>
+  !isTransient(errors[0]) && errors.some(isTransient) ? { ...errors[0], retry: true } : errors[0];
+
+/** a failed load that a retry soon may fix */
+export const worthRetrying = (e: AppError): boolean => isTransient(e) || e.retry === true;
+
 /** a failure worth trying again later: it passes by itself, or a new sign-in or the client settings fix it */
 export const triedAgainLater = (e: AppError): boolean =>
   isTransient(e) || e.kind === "not_signed_in" || e.kind === "not_configured";

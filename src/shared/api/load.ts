@@ -1,6 +1,6 @@
 // What every window reads the same way: which calendars it shows and their events in a range.
 // The main window and the small ones (widget, tray agenda, quick add) keep their own state on top of it.
-import { isTransient, toAppError } from "./bridge";
+import { firstFailure, isTransient, toAppError } from "./bridge";
 import { listEvents, pageBatch, type AllCalendars } from "./calendar";
 import type { AppError, Calendar, CalendarEvent } from "./types";
 import type { DateRange } from "../lib/date";
@@ -59,7 +59,7 @@ export const loadEvents = async (calendars: Calendar[], range: DateRange): Promi
   const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range, pages.read)));
   const errorByCalendar = results.map((r) => (r.status === "rejected" ? toAppError(r.reason) : null));
   const errors = errorByCalendar.filter((e) => e !== null);
-  if (calendars.length && errors.length === calendars.length) throw errors[0];
+  if (calendars.length && errors.length === calendars.length) throw firstFailure(errors);
   const all = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
   const namesWhere = (test: (e: AppError) => boolean) =>
     calendars.filter((_, i) => errorByCalendar[i] !== null && test(errorByCalendar[i])).map((c) => c.name);
