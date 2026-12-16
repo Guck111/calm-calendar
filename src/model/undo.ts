@@ -8,7 +8,7 @@ import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
-import { deletedCopies, laterOccurrence, moveEvent, occurrenceStart, occurrenceTime, sendsNothing, splitRef } from "../shared/api/calendar";
+import { deletedCopies, laterOccurrence, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
@@ -264,13 +264,19 @@ sample({
   },
   target: actionFailed,
 });
-const barDroppedBySplit = sample({
-  clock: droppedBySplit,
-  source: $pending,
-  filter: (p, dropped) => p?.kind === "deleted" && dropped.some((c) => keyOf(c) === keyOf(p.change)),
+const coveredByDeletion = sample({
+  clock: deleteFx.done,
+  source: $deleteJournal,
+  filter: (_, { params }) => spansFollowing(params),
+  fn: (journal, { params }) => journal.filter(laterInSeries(params.draft)),
 });
-$pending.reset(barDroppedBySplit);
-sample({ clock: barDroppedBySplit, fn: (p) => keyOf((p as Deleted).change), target: hidingEnded });
+const barRetired = sample({
+  clock: [droppedBySplit, coveredByDeletion],
+  source: $pending,
+  filter: (p, retired) => p?.kind === "deleted" && retired.some((c) => keyOf(c) === keyOf(p.change)),
+});
+$pending.reset(barRetired);
+sample({ clock: barRetired, fn: (p) => keyOf((p as Deleted).change), target: hidingEnded });
 
 /** Google gave a final answer or the person chose to keep the event. */
 const settled = sample({
@@ -308,8 +314,6 @@ $leftoverDeletes
   .on(undone, (left, p) => (p.kind === "deleted" ? left.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : left))
   .on(settled, (left, keys) => left.filter((c) => !keys.includes(keyOf(c))));
 
-const seriesLatestDayFirst = (a: Change, b: Change): number => occurrenceTime(b.draft) - occurrenceTime(a.draft);
-
 /** the deletion without the meeting's copies in accounts no longer in the app: nothing can reach them */
 const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
   ...c,
@@ -318,15 +322,21 @@ const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
 
 // resend: when the sign-in to every account of the deletion is valid (not just any account); one still signed out
 // would answer "not signed in" again, and each status check that follows would resend it again
+const heldBy = (journal: Change[]) => (c: Change) => journal.some((d) => spansFollowing(d) && laterInSeries(d.draft)(c));
+const holdEnded = sample({
+  clock: [
+    deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
+    undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
+  ],
+});
 const leftoverDue = sample({
-  clock: [$activeAccounts.updates, signedInAgain],
+  clock: [$activeAccounts.updates, signedInAgain, holdEnded],
   source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts },
   fn: ({ left, journal, accounts, active }) =>
     left
-      .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)))
+      .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)) && !heldBy(journal)(c))
       .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
-      .filter((c) => accountsOf(c).every((a) => active.includes(a)))
-      .sort(seriesLatestDayFirst),
+      .filter((c) => accountsOf(c).every((a) => active.includes(a))),
 }).filter({ fn: (due) => due.length > 0 });
 $leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.some((d) => keyOf(d) === keyOf(c))));
 $resending

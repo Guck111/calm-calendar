@@ -553,8 +553,6 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   return Boolean(at && first && at > first);
 };
 
-export const occurrenceTime = (draft: EventDraft): number => instant(draft.originalStart, seriesZone(draft, {}))?.getTime() || 0;
-
 export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
   const zone = seriesZone(d, {});
   const start = recurrenceEdited(d) ? null : readableWallInstant(d.originalStart, zone);
@@ -967,8 +965,7 @@ type DeletedCopy = { draft: EventDraft; query?: Record<string, string>; account?
  *  organizer's copy cancels it for everyone and emails its guests, an invited copy leaves that calendar. An event or
  *  copy Google has already removed counts as deleted, so a retry whose first answer was lost ends well and still
  *  reaches the rest; a copy that fails does not stop the others. Of several failures the one worth trying again comes
- *  back, so the deletion stays in the log. A series cut before the deleted days on another device or in Google is left
- *  alone: those days may be in a new series now, so the person is asked to delete them again */
+ *  back, so the deletion stays in the log */
 export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<void> => {
   const copies = deletedCopies(draft);
   const targets: DeletedCopy[] = [

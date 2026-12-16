@@ -670,6 +670,8 @@ describe("deletion is not lost", () => {
         ],
         handlers: [
           [deleteFx, resend],
+          [moveFx, () => undefined],
+          [restoreMoveFx, () => undefined],
           [persistDeleteFx, () => undefined],
           [undoTimerFx, () => -1],
           [fetchEventsFx, async () => ({ events: [], failed: [], lost: false, id: 0 })],
@@ -686,12 +688,94 @@ describe("deletion is not lost", () => {
       expect(scope.getState($actionError)).toBe(changed.message);
     });
 
-    it("resends the later days of a series first, so an earlier trim does not look like a change made elsewhere", async () => {
+    it("holds the later days of a series while its earlier this-and-following deletion waits: that one settles them", async () => {
       const sent: string[] = [];
-      const journal: Change[] = [followingFrom(2), { draft: fromEvent(dentist), scope: "this" }, { draft: fromEvent(yoga(4)), scope: "this" }, followingFrom(5)];
+      const journal: Change[] = [{ draft: fromEvent(yoga(5)), scope: "this" }, followingFrom(6), followingFrom(2), { draft: fromEvent(dentist), scope: "this" }];
       const scope = resendScope(journal, (c: Change) => void sent.push(c.draft.id as string));
       await allSettled(fetchStatusFx, { scope });
-      expect(sent).toEqual([yoga(5).id, yoga(4).id, yoga(2).id, dentist.id]);
+      expect(sent).toEqual([yoga(2).id, dentist.id]);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($leftoverDeletes)).toEqual([]);
+    });
+
+    it("sends the held later days at once when the earlier deletion is refused for good", async () => {
+      const sent: string[] = [];
+      const later: Change = { draft: fromEvent(yoga(5)), scope: "this" };
+      const scope = resendScope([later, followingFrom(2)], (c: Change) => {
+        sent.push(c.draft.id as string);
+        return c.scope === "following" ? Promise.reject({ kind: "other", message: "refused" }) : undefined;
+      });
+      await allSettled(fetchStatusFx, { scope });
+      expect(sent).toEqual([yoga(2).id, yoga(5).id]);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    it("sends the held later days at once when the earlier deletion is undone", async () => {
+      const sent: string[] = [];
+      const scope = resendScope([{ draft: fromEvent(yoga(5)), scope: "this" }], (c: Change) => void sent.push(c.draft.id as string));
+      await allSettled($events, { scope, params: [yoga(2)] });
+      await allSettled(eventOpened, { scope, params: yoga(2) });
+      await allSettled(deleteClicked, { scope });
+      await allSettled(scopeChosen, { scope, params: "following" });
+      await allSettled(fetchStatusFx, { scope });
+      expect(sent).toEqual([]);
+      await allSettled(undoClicked, { scope });
+      expect(sent).toEqual([yoga(5).id]);
+    });
+
+    it("closes the Undo bar of a later day the earlier deletion settled, without sending it", async () => {
+      const sent: string[] = [];
+      const scope = resendScope([followingFrom(2)], (c: Change) => void sent.push(c.draft.id as string));
+      await allSettled($events, { scope, params: [yoga(5)] });
+      await allSettled(eventOpened, { scope, params: yoga(5) });
+      await allSettled(deleteClicked, { scope });
+      await allSettled(scopeChosen, { scope, params: "this" });
+      await allSettled(fetchStatusFx, { scope });
+      expect(scope.getState($undo)).toBeNull();
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      await allSettled(undoDismissed, { scope });
+      expect(sent).toEqual([yoga(2).id]);
+    });
+
+    it("keeps the Undo bar of another event when the earlier deletion settles its own later days", async () => {
+      const scope = resendScope([followingFrom(2)], () => undefined);
+      await allSettled($events, { scope, params: [dentist] });
+      await remove(scope, dentist);
+      await allSettled(fetchStatusFx, { scope });
+      expect(scope.getState($undo)).toMatchObject({ kind: "deleted", title: "Dentist" });
+    });
+
+    describe("a waiting deletion that nothing holds keeps waiting for the next sign-in", () => {
+      afterEach(() => vi.restoreAllMocks());
+      const waiting = async () => {
+        const sent: string[] = [];
+        const scope = resendScope([{ draft: fromEvent(dentist), scope: "this" }], (c: Change) => {
+          sent.push(c.draft.id as string);
+          if (c.draft.id === dentist.id) return Promise.reject({ kind: "network", message: "offline" });
+          return c.draft.id === yoga(4).id ? Promise.reject({ kind: "other", message: "refused" }) : undefined;
+        });
+        await allSettled($events, { scope, params: [lunch, yoga(4)] });
+        await allSettled(fetchStatusFx, { scope });
+        return { scope, sent };
+      };
+
+      it("after another deletion of one event is refused for good", async () => {
+        const { scope, sent } = await waiting();
+        await allSettled(deleteFx, { scope, params: { draft: fromEvent(yoga(4)), scope: "this" } });
+        expect(sent).toEqual([dentist.id, yoga(4).id]);
+      });
+
+      it("after another deletion of one event or a move is undone", async () => {
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const { scope, sent } = await waiting();
+        await remove(scope, lunch);
+        await allSettled(undoClicked, { scope });
+        await allSettled(eventMoved, { scope, params: { event: lunch, start: lunch.start, end: lunch.end } });
+        expect(scope.getState($undo)).toMatchObject({ kind: "moved" });
+        await allSettled(undoClicked, { scope });
+        expect(sent).toEqual([dentist.id]);
+        expect(errors).not.toHaveBeenCalled();
+      });
     });
 
     it("a deletion of a series from an earlier day that reached Google settles the waiting deletions of its later days", async () => {
