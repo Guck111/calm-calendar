@@ -68,6 +68,10 @@ pub(crate) fn google_reason(reason: &str) -> &'static str {
     catalog::listed(catalog::ERROR_REASONS, reason)
 }
 
+pub(crate) fn error_cause(error: &Error) -> &'static str {
+    failures::error_cause(error)
+}
+
 /// The notice is for an install that already existed when statistics appeared (there is no statistics file,
 /// but the app has run before) and only in a build that sends at all. A new install is told on the sign-in screen
 fn needs_notice(created: bool, first_run: bool, sends: bool) -> bool {

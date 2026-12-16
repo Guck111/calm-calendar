@@ -168,6 +168,13 @@ pub fn operation_failed(operation: &'static str, what: &str, e: &Error) {
             diagnostic.push_str(crate::telemetry::google_reason(reason));
         }
     }
+    match crate::telemetry::error_cause(e) {
+        "none" => {}
+        cause => {
+            diagnostic.push(' ');
+            diagnostic.push_str(cause);
+        }
+    }
     if let Some(at) = e.place() {
         diagnostic.push(' ');
         diagnostic.push_str(&crate::telemetry::source_place(at.file(), at.line()));
@@ -296,6 +303,17 @@ mod tests {
         assert_eq!(release_lines("private rate limit text"), ["WARN events_list google 429 rateLimitExceeded"]);
         assert_eq!(release_lines("private unknown reason text"), ["WARN events_list google 401 other"]);
         assert_eq!(release_lines("private server text"), ["WARN events_list google 500"]);
+    }
+
+    #[test]
+    fn release_logs_name_why_a_network_or_system_call_failed_without_its_text() {
+        capture();
+        let operation = crate::telemetry::google_op("GET", "/calendar/v3/calendars/private/events");
+        let line = line!() + 1;
+        operation_failed(operation, "Google", &Error::network("dns error: private.example.com".into()));
+        operation_failed("settings_save", "save", &Error::other("private settings file (os error 5)".into()));
+        assert_eq!(release_lines("private.example.com"), [format!("WARN events_list network dns src/logging.rs:{line}")]);
+        assert_eq!(release_lines("private settings file"), [format!("WARN settings_save other os_5 src/logging.rs:{}", line + 1)]);
     }
 
     #[test]
