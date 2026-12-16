@@ -466,6 +466,155 @@ describe("signing out in the widget", () => {
     expect(scope.getState($error)).toBeNull();
   });
 
+  /** the next calendar list waits until answered */
+  const heldCalendars = () => {
+    let answer!: () => void;
+    allCalendars.mockImplementationOnce(
+      () => new Promise((ok) => (answer = () => ok({ calendars: [calendar("primary")], failed: [], lost: [] }))),
+    );
+    return () => answer();
+  };
+
+  it("clears the load error, so an account signed in next does not see it while its calendars load", async () => {
+    allCalendars.mockRejectedValueOnce(error("network", "offline"));
+    const scope = await started();
+    expect(scope.getState($error)).toBe("offline");
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    await allSettled(authChanged, { scope });
+    expect(scope.getState($error)).toBeNull();
+
+    const release = heldCalendars();
+    authStatus.mockResolvedValue(signedIn);
+    const signIn = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(scope.getState($signedIn)).toBe(true));
+    expect(scope.getState($error)).toBeNull();
+    release();
+    await signIn;
+  });
+
+  it("hides the loading of the events requested before it", async () => {
+    const scope = await started();
+    const held: (() => void)[] = [];
+    events.mockImplementation((id) => new Promise((ok) => held.push(() => ok([event("late", id)]))));
+    const refresh = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    expect(scope.getState($loading)).toBe(true);
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    const signOut = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(scope.getState($signedIn)).toBe(false));
+    expect(scope.getState($loading)).toBe(false);
+
+    events.mockImplementation(async (id) => [event("fresh", id)]);
+    authStatus.mockResolvedValue(signedIn);
+    const signIn = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(titles(scope.getState($upcoming))).toEqual(["fresh"]));
+    expect(scope.getState($loading)).toBe(false);
+    held.forEach((answer) => answer());
+    await Promise.all([refresh, signOut, signIn]);
+    expect(titles(scope.getState($upcoming))).toEqual(["fresh"]);
+    expect(scope.getState($loading)).toBe(false);
+  });
+
+  describe("of one of two accounts", () => {
+    const both = status([
+      { email: ME, signedIn: true, features: [] },
+      { email: OTHER, signedIn: true, features: [] },
+    ]);
+    const onlyMe = status([
+      { email: ME, signedIn: true, features: [] },
+      { email: OTHER, signedIn: false, features: [] },
+    ]);
+    const ofAccount = (title: string, id: string) => ({ ...event(title, id), account: id.split("\u0000")[0] });
+    const accountsOf = (list: CalendarEvent[]) => [...new Set(list.map((e) => e.account))];
+
+    beforeEach(() => {
+      authStatus.mockResolvedValue(both);
+      allCalendars.mockResolvedValue({
+        calendars: [calendar("primary"), calendar("theirs", { id: `${OTHER}\u0000theirs`, account: OTHER })],
+        failed: [],
+        lost: [],
+      });
+      events.mockImplementation(async (id) => [ofAccount(`from ${id.split("\u0000")[1]}`, id)]);
+    });
+
+    it("hides that account's events at once, before the next load", async () => {
+      localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+      const scope = await started();
+      expect(accountsOf(scope.getState($upcoming))).toEqual([ME, OTHER, "ics"]);
+      expect(accountsOf(scope.getState($monthEvents))).toEqual([ME, OTHER, "ics"]);
+      const release = heldCalendars();
+      authStatus.mockResolvedValue(onlyMe);
+      const signOut = allSettled(authChanged, { scope });
+      await vi.waitFor(() => expect(scope.getState($accounts)).toEqual([ME]));
+      expect(titles(scope.getState($upcoming))).toEqual(["from primary", "from sport"]);
+      expect(titles(scope.getState($monthEvents))).toEqual(["from primary", "from sport"]);
+      release();
+      await signOut;
+    });
+
+    it("keeps a meeting shown in that account's copy while a signed-in account has it too", async () => {
+      events.mockImplementation(async (id) => [{ ...ofAccount(`copy in ${id.split("\u0000")[1]}`, id), iCalUID: "meeting" }]);
+      allCalendars.mockResolvedValue({
+        calendars: [
+          calendar("primary", { accessRole: "reader" }),
+          calendar("theirs", { id: `${OTHER}\u0000theirs`, account: OTHER }),
+          calendar("left", { id: "left@example.com\u0000left", account: "left@example.com", accessRole: "reader" }),
+        ],
+        failed: [],
+        lost: [],
+      });
+      const scope = await started();
+      expect(titles(scope.getState($upcoming))).toEqual(["copy in theirs"]);
+      const release = heldCalendars();
+      authStatus.mockResolvedValue(onlyMe);
+      const signOut = allSettled(authChanged, { scope });
+      await vi.waitFor(() => expect(scope.getState($accounts)).toEqual([ME]));
+      expect(titles(scope.getState($upcoming))).toEqual(["copy in theirs"]);
+      expect(titles(scope.getState($monthEvents))).toEqual(["copy in theirs"]);
+      release();
+      await signOut;
+    });
+
+    it("does not show that account's events requested before it", async () => {
+      const scope = await started();
+      const held: (() => void)[] = [];
+      events.mockImplementation((id) => new Promise((ok) => held.push(() => ok([ofAccount("late", id)]))));
+      const refresh = allSettled(refreshRequested, { scope });
+      await vi.waitFor(() => expect(held).toHaveLength(4));
+      const release = heldCalendars();
+      authStatus.mockResolvedValue(onlyMe);
+      const signOut = allSettled(authChanged, { scope });
+      await vi.waitFor(() => expect(scope.getState($accounts)).toEqual([ME]));
+      held.forEach((answer) => answer());
+      await new Promise((tick) => setTimeout(tick));
+      expect(accountsOf(scope.getState($upcoming))).toEqual([ME]);
+      expect(accountsOf(scope.getState($monthEvents))).toEqual([ME]);
+      events.mockImplementation(async (id) => [ofAccount("fresh", id)]);
+      release();
+      await Promise.all([refresh, signOut]);
+    });
+  });
+
+  it("is not a status read again with the same account: the events on their way are kept, subscriptions' included", async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+    const scope = await started();
+    const held: (() => void)[] = [];
+    events.mockImplementation((id) => new Promise((ok) => held.push(() => ok([event(`late from ${id.split("\u0000")[1]}`, id)]))));
+    const refresh = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(held).toHaveLength(4));
+    const release = heldCalendars();
+    authStatus.mockResolvedValue({ ...signedIn });
+    const reread = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(authStatus).toHaveBeenCalledTimes(2));
+    held.forEach((answer) => answer());
+    await vi.waitFor(() => expect(titles(scope.getState($upcoming))).toEqual(["late from primary", "late from sport"]));
+    expect(titles(scope.getState($monthEvents))).toEqual(["late from primary", "late from sport"]);
+    expect(scope.getState($loading)).toBe(false);
+    events.mockImplementation(async (id) => [event("fresh", id)]);
+    release();
+    await Promise.all([refresh, reread]);
+  });
+
   it("does not happen while some account is still signed in", async () => {
     const scope = await started();
     allCalendars.mockRejectedValueOnce(error("network"));
