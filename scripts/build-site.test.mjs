@@ -212,6 +212,20 @@ describe("website: sitemap dates", () => {
   });
 });
 
+describe("website: privacy policy", () => {
+  it("its description names what a reader of the policy looks for: the Google data, the anonymous statistics, taking access back and deleting", () => {
+    const { privacy_description } = stringsOf("en");
+    for (const words of ["Google Calendar data", "anonymous usage statistics", "remove access", "delete your data"]) expect(privacy_description).toContain(words);
+  });
+
+  it.each(LANGS)("%s: its description is the page's own and a search result shows it whole", (lang) => {
+    const { privacy_description } = stringsOf(lang);
+    expect([...privacy_description].length).toBeLessThanOrEqual(LONGEST_DESCRIPTION);
+    expect(privacy_description).not.toContain("—");
+    expect(pageOf(lang, "privacy.html")).toContain(`<meta name="description" content="${privacy_description}">`);
+  });
+});
+
 describe("website: Telegram channel", () => {
   const LINK = `<li><a href="https://t.me/calmcalendar">Telegram</a></li>`;
 
