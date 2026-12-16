@@ -101,3 +101,27 @@ it("drops the warning of a cached month once another month is shown", async () =
   scopeBind(monthShifted, { scope })(1);
   expect(scope.getState($offlineText)).toBeNull();
 });
+
+it("keeps the warning while a temporarily failed account shows calendars from the saved copy", async () => {
+  let failure: unknown = null;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (!path.endsWith("calendarList")) return { items: [] };
+    if (account === "work@x" && failure) throw failure;
+    if (account !== "work@x") await new Promise((resolve) => setTimeout(resolve, 1));
+    return { items: [{ id: account, selected: true, accessRole: "owner" }] };
+  });
+  const scope = await started();
+  vi.setSystemTime(now.getTime() + 30_000);
+  failure = { kind: "network", message: "offline" };
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+
+  failure = { kind: "google", status: 503, message: "busy" };
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($calendars).map((c) => c.account)).toEqual(["work@x", "home@x"]);
+  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+
+  failure = null;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBeNull();
+});

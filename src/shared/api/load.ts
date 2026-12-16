@@ -14,12 +14,24 @@ export const composeCalendars = (google: Calendar[], holiday: Calendar | null, f
   ...feeds.map(feedCalendar),
 ];
 
+export type ListedCalendars = { calendars: Calendar[]; cachedAt: Record<string, number> };
+
+export const NOTHING_LISTED: ListedCalendars = { calendars: [], cachedAt: {} };
+
+/** An account that failed temporarily keeps its previous calendars and the age of their saved copy */
 export const keepTemporarilyFailed = (
-  previous: Calendar[], accounts: string[], { calendars, temporarilyFailed }: Pick<AllCalendars, "calendars" | "temporarilyFailed">,
-): Calendar[] =>
-  temporarilyFailed?.length
-    ? accounts.flatMap((account) => (temporarilyFailed.includes(account) ? previous : calendars).filter((c) => c.account === account))
-    : calendars;
+  previous: ListedCalendars, accounts: string[], loaded: Pick<AllCalendars, "calendars" | "cachedAt" | "temporarilyFailed">,
+): ListedCalendars => {
+  if (!loaded.temporarilyFailed?.length) return { calendars: loaded.calendars, cachedAt: loaded.cachedAt ?? {} };
+  const source = (account: string) => (loaded.temporarilyFailed?.includes(account) ? previous : loaded);
+  return {
+    calendars: accounts.flatMap((account) => source(account).calendars.filter((c) => c.account === account)),
+    cachedAt: Object.fromEntries(accounts.flatMap((account) => {
+      const at = source(account).cachedAt?.[account];
+      return at === undefined ? [] : [[account, at]];
+    })),
+  };
+};
 
 export type LoadedEvents = {
   cachedAt?: number;

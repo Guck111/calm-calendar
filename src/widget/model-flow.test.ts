@@ -194,7 +194,7 @@ describe("a late calendar list in the widget", () => {
     const first = allSettled(refreshRequested, { scope });
     const second = allSettled(refreshRequested, { scope });
     await vi.waitFor(() => expect(titles(scope.getState($upcoming))).toEqual(["from newer"]));
-    older.answer({ calendars: [calendar("older")], failed: [], lost: [], cachedAt: 1 });
+    older.answer({ calendars: [calendar("older")], failed: [], lost: [], cachedAt: { [ME]: 1 } });
     await Promise.all([first, second]);
     expect(googleIds(scope)).toEqual(["newer"]);
     expect(titles(scope.getState($upcoming))).toEqual(["from newer"]);
@@ -222,7 +222,7 @@ describe("a late calendar list in the widget", () => {
     await vi.waitFor(() => expect(allCalendars).toHaveBeenCalledTimes(2));
     const signOut = allSettled(authChanged, { scope });
     await vi.waitFor(() => expect(scope.getState($signedIn)).toBe(false));
-    late.answer({ calendars: [calendar("late")], failed: [], lost: [], cachedAt: 1 });
+    late.answer({ calendars: [calendar("late")], failed: [], lost: [], cachedAt: { [ME]: 1 } });
     await Promise.all([refresh, signOut]);
     expect(scope.getState($calendars)).toEqual([]);
     expect(scope.getState($calendarsTried)).toBe(false);

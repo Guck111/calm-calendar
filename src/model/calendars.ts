@@ -1,11 +1,11 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "../shared/api/calendar";
-import { composeCalendars, keepTemporarilyFailed } from "../shared/api/load";
-import type { AppError, Calendar } from "../shared/api/types";
+import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed } from "../shared/api/load";
+import type { AppError } from "../shared/api/types";
 import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
-import { $cachedCalendarsAt } from "./connection";
+import { $cachedCalendarsAt, oldest } from "./connection";
 import { $feeds, $holidayRegion } from "./display";
 import { $lang } from "./locale";
 
@@ -34,8 +34,6 @@ const calendarsLoaded = sample({
   fn: (_, { params, result }) => ({ ...result, accounts: params.accounts }),
 });
 
-$cachedCalendarsAt.on(calendarsLoaded, (_, r) => r.cachedAt ?? null).reset(signOutFx.finally);
-
 /** failure of the latest request */
 export const calendarsFailed = sample({
   clock: fetchCalendarsFx.fail,
@@ -44,9 +42,13 @@ export const calendarsFailed = sample({
   fn: (_, { error }) => error,
 });
 
-const $googleCalendars = createStore<Calendar[]>([])
+const $listed = createStore(NOTHING_LISTED)
   .on(calendarsLoaded, (previous, loaded) => keepTemporarilyFailed(previous, loaded.accounts, loaded))
   .reset(signOutFx.finally);
+
+const $googleCalendars = $listed.map((listed) => listed.calendars);
+
+sample({ source: $listed, fn: (listed) => oldest(...Object.values(listed.cachedAt)), target: $cachedCalendarsAt });
 
 const $holidayCalendar = combine($holidayRegion, $activeAccounts, $googleCalendars, $lang, (region, accounts, google) =>
   holidayCalendar(region, accounts, google),

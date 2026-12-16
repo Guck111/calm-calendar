@@ -7,7 +7,7 @@ import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast, inTauri } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import { composeCalendars, keepTemporarilyFailed, loadEvents, type LoadedEvents } from "../shared/api/load";
+import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, loadEvents, type ListedCalendars, type LoadedEvents } from "../shared/api/load";
 import { listTaskLists, listTasks, patchTask, type SharedTasks, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey } from "../shared/lib/date";
@@ -43,15 +43,12 @@ refreshRequested.watch(forgetFeeds);
 export const fetchStatusFx = createEffect<void, AuthStatus, AppError>(getAuthStatus);
 
 /** calendars of all accounts, holidays and subscriptions from settings, but only those enabled in the main window */
-// Stryker disable next-line ArrayDeclaration: the previous calendars are taken by account, and what Stryker puts in has none
-const $googleCalendars = createStore<Calendar[]>([]);
+const $listed = createStore(NOTHING_LISTED);
 const readCalendarsFx = attach({
-  source: $googleCalendars,
+  source: $listed,
   mapParams: (accounts: string[], previous) => ({ accounts, previous }),
-  effect: createEffect(async ({ accounts, previous }: { accounts: string[]; previous: Calendar[] }) => {
-    const loaded = await listAllCalendars(accounts);
-    return { calendars: keepTemporarilyFailed(previous, accounts, loaded), cachedAt: loaded.cachedAt };
-  }),
+  effect: createEffect(async ({ accounts, previous }: { accounts: string[]; previous: ListedCalendars }) =>
+    keepTemporarilyFailed(previous, accounts, await listAllCalendars(accounts))),
 });
 
 export const fetchCalendarsFx = createEffect<string[], Calendar[], AppError>(async (accounts) => {
@@ -127,8 +124,8 @@ const calendarsRead = ofLatest(readCalendarsFx.done, $calendarsRequest).map(({ r
 const calendarsLoaded = ofLatest(fetchCalendarsFx.done, $calendarsRequest).map(({ result }) => result);
 const calendarsFailed = ofLatest(fetchCalendarsFx.fail, $calendarsRequest).map(({ error }) => error);
 
-$googleCalendars.on(calendarsRead, (_, r) => r.calendars).reset(signedOut);
-$cachedCalendarsAt.on(calendarsRead, (_, r) => r.cachedAt ?? null).reset(signedOut);
+$listed.on(calendarsRead, (_, r) => r).reset(signedOut);
+sample({ source: $listed, fn: (listed) => oldest(...Object.values(listed.cachedAt)), target: $cachedCalendarsAt });
 export const $calendars = createStore<Calendar[]>([]).on(calendarsLoaded, (_, c) => c).reset(signedOut);
 /** the calendar list has already been requested (successfully or not): before that "no calendars" means nothing yet */
 export const $calendarsTried = createStore(false).on([calendarsLoaded, calendarsFailed], () => true).reset(signedOut);

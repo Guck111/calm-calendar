@@ -129,3 +129,28 @@ it("keeps live changes to healthy accounts and treats a permanent refusal as a f
   expect(scope.getState($loadError)).toBeTruthy();
   expect(wait).toHaveBeenCalledTimes(1);
 });
+
+it("keeps the warning while a temporarily failed account shows calendars from the saved copy", async () => {
+  let failure: unknown = null;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (!path.endsWith("calendarList")) return { items: [] };
+    if (account === "work@x" && failure) throw failure;
+    if (account !== "work@x") await new Promise((resolve) => setTimeout(resolve, 1));
+    return { items: [{ id: account, selected: true, accessRole: "owner" }] };
+  });
+  const { scope } = setup();
+  await allSettled(fetchStatusFx, { scope });
+  vi.setSystemTime(now.getTime() + 30_000);
+  failure = { kind: "network", message: "offline" };
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($displayedOfflineSince)).toBe(now.getTime());
+
+  failure = { kind: "google", status: 503, message: "busy" };
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($visibleCalendars).map((c) => c.account)).toEqual(["work@x", "home@x"]);
+  expect(scope.getState($displayedOfflineSince)).toBe(now.getTime());
+
+  failure = null;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($displayedOfflineSince)).toBeNull();
+});
