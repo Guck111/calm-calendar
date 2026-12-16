@@ -20,6 +20,7 @@ import {
   type RawEvent,
 } from "./calendar";
 import type { AppError, CalendarEvent, EventDraft, MeetingCopy, Scope } from "./types";
+import { t } from "../i18n";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./bridge")>()), googleRequest }));
@@ -467,7 +468,7 @@ describe("deleting", () => {
   it("a regular event or one occurrence is deleted by itself, guests get a cancellation", async () => {
     await deleteOccurrence(draft({ id: "e", guests: [GUEST], originalCalendarId: calendarRef(ME, "old") }), "following");
     await deleteOccurrence(draft({ id: "s_1", recurringEventId: "s" }), "this");
-    expect(requests()).toEqual([
+    expect(requests().filter(([method]) => method === "DELETE")).toEqual([
       ["DELETE", "/calendar/v3/calendars/old/events/e", { sendUpdates: "all" }, undefined],
       ["DELETE", `${EVENTS}/s_1`, undefined, undefined],
     ]);
@@ -516,10 +517,66 @@ describe("deleting", () => {
     ]);
   });
 
-  it("a series that already ends before the occurrence (trimmed earlier on another device) is not made longer", async () => {
-    const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261104T235959Z"] });
-    google(series);
-    await deleteOccurrence(occurrence(series, "2026-11-11", { guests: [GUEST] }), "following");
+  describe("a series changed elsewhere from an earlier day", () => {
+    const elsewhere = (scope: Scope) => ({
+      kind: "series_changed",
+      message: (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)("Встреча"),
+    });
+
+    it.each(["following", "this"] as const)("no longer has the occurrence: the %s deletion sends nothing and says so", async (scope) => {
+      const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] });
+      google(series);
+      await expect(deleteOccurrence(occurrence(series, "2026-11-18", { guests: [GUEST] }), scope)).rejects.toEqual(elsewhere(scope));
+      expect(requests()).toEqual([["GET", `${EVENTS}/s`, undefined, undefined]]);
+    });
+
+    it("is told from an all-day series this app trimmed before, by the day", async () => {
+      const allDay = { allDay: true, originalStart: { date: "2026-11-18" } };
+      const trimmedHere = master({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" }, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"] });
+      google(trimmedHere);
+      await deleteOccurrence(occurrence(trimmedHere, "2026-11-18", allDay), "following");
+      const trimmedElsewhere = { ...trimmedHere, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261116"] };
+      google(trimmedElsewhere);
+      await expect(deleteOccurrence(occurrence(trimmedElsewhere, "2026-11-18", allDay), "following")).rejects.toEqual(elsewhere("following"));
+      expect(requests().map(([method]) => method)).toEqual(["GET", "GET"]);
+    });
+
+    it("is told from a timed series this app trimmed before, by the second", async () => {
+      google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117T235958Z"] }));
+      await expect(deleteOccurrence(occurrence(master(), "2026-11-18"), "following")).rejects.toEqual(elsewhere("following"));
+      google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117T235959Z"] }));
+      await expect(deleteOccurrence(occurrence(master(), "2026-11-18"), "following")).resolves.toBeUndefined();
+    });
+  });
+
+  it("one occurrence still in its series is deleted after a look at the series", async () => {
+    google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261118T000000Z"] }));
+    await deleteOccurrence(occurrence(master(), "2026-11-18"), "this");
+    expect(requests()).toEqual([
+      ["GET", `${EVENTS}/s`, undefined, undefined],
+      ["DELETE", `${EVENTS}/s_2026-11-18`, undefined, undefined],
+    ]);
+  });
+
+  it("one occurrence of a series ended by a count, without a rule, gone or with an unreadable day is deleted without a judgment", async () => {
+    for (const recurrence of [["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=1"], [], undefined]) {
+      google(master({ recurrence }));
+      await deleteOccurrence(occurrence(master(), "2026-11-18"), "this");
+    }
+    google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] }));
+    await deleteOccurrence(occurrence(master(), "2026-11-18", { originalStart: { dateTime: "unreadable" } }), "this");
+    googleRequest.mockImplementation(async (_account, method: string) => {
+      if (method === "GET") throw { kind: "google", message: "404: Not Found", status: 404 };
+      return {};
+    });
+    await deleteOccurrence(occurrence(master(), "2026-11-18"), "this");
+    expect(requests().filter(([method]) => method === "DELETE")).toHaveLength(5);
+  });
+
+  it("one occurrence whose series cannot be read is left alone: the error comes back", async () => {
+    const offline = { kind: "network", message: "Can't reach Google" };
+    googleRequest.mockRejectedValue(offline);
+    await expect(deleteOccurrence(occurrence(master(), "2026-11-18"), "this")).rejects.toEqual(offline);
     expect(requests().map(([method]) => method)).toEqual(["GET"]);
   });
 
@@ -560,7 +617,7 @@ describe("deleting a meeting two accounts are invited to", () => {
     const readOnly = { calendarId: calendarRef(WORK, "team"), id: "t1", readOnly: true as const };
     const someoneElses = { calendarId: calendarRef(WORK, "kate@x"), id: "k1" };
     await deleteOccurrence(draft({ id: "e", recurringEventId: "s", alsoIn: [copy, readOnly, someoneElses] }), "this");
-    expect(sent()).toEqual([
+    expect(sent().filter(([, method]) => method === "DELETE")).toEqual([
       [ME, "DELETE", `${EVENTS}/e`, undefined],
       [WORK, "DELETE", `${EVENTS}/ws_1`, undefined],
     ]);
@@ -570,7 +627,7 @@ describe("deleting a meeting two accounts are invited to", () => {
     const organized = { ...copy, notifiesGuests: true as const };
     await deleteOccurrence(draft({ id: "e", alsoIn: [organized] }), "this");
     await deleteOccurrence(draft({ id: "e", guests: [GUEST], alsoIn: [copy] }), "this");
-    expect(sent()).toEqual([
+    expect(sent().filter(([, method]) => method === "DELETE")).toEqual([
       [ME, "DELETE", `${EVENTS}/e`, undefined],
       [WORK, "DELETE", `${EVENTS}/ws_1`, { sendUpdates: "all" }],
       [ME, "DELETE", `${EVENTS}/e`, { sendUpdates: "all" }],

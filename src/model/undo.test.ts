@@ -449,9 +449,10 @@ describe("deletion is not lost", () => {
     expect(scope.getState($deleteJournal).map((c) => c.draft.id)).toEqual([lunch.id, dentist.id]);
   });
 
+  const WORK = "me@example.com\u0000work";
+  const followingFrom = (day: number): Change => ({ draft: fromEvent(yoga(day)), scope: "following" });
+
   describe("a this-and-following save that splits a series with a failed deletion", () => {
-    const WORK = "me@example.com\u0000work";
-    const followingFrom = (day: number): Change => ({ draft: fromEvent(yoga(day)), scope: "following" });
     const splitScope = (journal: Change[], saved: { newSeries: true } | undefined) => {
       const persisted: Change[][] = [];
       const scope = fork({
@@ -656,6 +657,55 @@ describe("deletion is not lost", () => {
       await checked;
       expect(scope.getState($deleteJournal)).toEqual([]);
       expect(scope.getState($leftoverDeletes)).toEqual([]);
+    });
+  });
+
+  describe("a series changed elsewhere while its deletion waits", () => {
+    const signedIn = () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] });
+    const resendScope = (journal: Change[], resend: (c: Change) => unknown) =>
+      fork({
+        values: [
+          [$leftoverDeletes, journal],
+          [$deleteJournal, journal],
+        ],
+        handlers: [
+          [deleteFx, resend],
+          [persistDeleteFx, () => undefined],
+          [undoTimerFx, () => -1],
+          [fetchEventsFx, async () => ({ events: [], failed: [], lost: false, id: 0 })],
+          [fetchStatusFx, signedIn],
+        ],
+      });
+
+    it("drops the resent deletion and shows Google's note as it is", async () => {
+      const changed = { kind: "series_changed", message: t.errors.occurrenceDeleteDroppedBySplit("Yoga") };
+      const scope = resendScope([{ draft: fromEvent(yoga(4)), scope: "this" }], () => Promise.reject(changed));
+      await allSettled(fetchStatusFx, { scope });
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($leftoverDeletes)).toEqual([]);
+      expect(scope.getState($actionError)).toBe(changed.message);
+    });
+
+    it("resends the later days of a series first, so an earlier trim does not look like a change made elsewhere", async () => {
+      const sent: string[] = [];
+      const journal: Change[] = [followingFrom(2), { draft: fromEvent(dentist), scope: "this" }, { draft: fromEvent(yoga(4)), scope: "this" }, followingFrom(5)];
+      const scope = resendScope(journal, (c: Change) => void sent.push(c.draft.id as string));
+      await allSettled(fetchStatusFx, { scope });
+      expect(sent).toEqual([yoga(5).id, yoga(4).id, yoga(2).id, dentist.id]);
+    });
+
+    it("a deletion of a series from an earlier day that reached Google settles the waiting deletions of its later days", async () => {
+      const kept: Change[] = [
+        { draft: fromEvent(yoga(1)), scope: "this" },
+        { draft: { ...fromEvent(yoga(5)), calendarId: WORK, originalCalendarId: WORK }, scope: "this" },
+        { draft: fromEvent(dentist), scope: "this" },
+      ];
+      const scope = resendScope([{ draft: fromEvent(yoga(5)), scope: "this" }, followingFrom(6), ...kept], () => undefined);
+      await allSettled(deleteFx, { scope, params: followingFrom(4) });
+      expect(scope.getState($deleteJournal)).toEqual(kept);
+      expect(scope.getState($leftoverDeletes)).toEqual(kept);
+      await allSettled(deleteFx, { scope, params: { draft: fromEvent(yoga(0)), scope: "this" } });
+      expect(scope.getState($deleteJournal)).toEqual(kept);
     });
   });
 

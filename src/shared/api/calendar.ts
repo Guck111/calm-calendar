@@ -553,6 +553,8 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   return Boolean(at && first && at > first);
 };
 
+export const occurrenceTime = (draft: EventDraft): number => instant(draft.originalStart, seriesZone(draft, {}))?.getTime() || 0;
+
 export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
   const zone = seriesZone(d, {});
   const start = recurrenceEdited(d) ? null : readableWallInstant(d.originalStart, zone);
@@ -965,7 +967,8 @@ type DeletedCopy = { draft: EventDraft; query?: Record<string, string>; account?
  *  organizer's copy cancels it for everyone and emails its guests, an invited copy leaves that calendar. An event or
  *  copy Google has already removed counts as deleted, so a retry whose first answer was lost ends well and still
  *  reaches the rest; a copy that fails does not stop the others. Of several failures the one worth trying again comes
- *  back, so the deletion stays in the log */
+ *  back, so the deletion stays in the log. A series cut before the deleted days on another device or in Google is left
+ *  alone: those days may be in a new series now, so the person is asked to delete them again */
 export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<void> => {
   const copies = deletedCopies(draft);
   const targets: DeletedCopy[] = [
@@ -996,12 +999,25 @@ export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && 
 const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
   const calendarId = await currentCalendar(draft);
   const seriesId = draft.recurringEventId;
-  if (!seriesId || scope === "this") return deleteEvent(calendarId, draft.id as string, query);
-  return afterEarlierWrites(calendarId, seriesId, () => deleteFollowing(calendarId, seriesId, draft, query));
+  if (!seriesId) return deleteEvent(calendarId, draft.id as string, query);
+  return afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(calendarId, seriesId, draft, scope, query));
 };
 
-const deleteFollowing = async (
-  calendarId: string, seriesId: string, draft: EventDraft, query?: Record<string, string>,
+const cutElsewhere = (draft: EventDraft, scope: Scope): AppError => ({
+  kind: "series_changed",
+  message: (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)(draft.title),
+});
+
+const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string): boolean => {
+  const lines = master.recurrence ?? [];
+  return lines.length > 0 && sameLines(truncateBefore(lines, at, Boolean((master.start as EventTime).date), zone), lines);
+};
+
+const ownTrimEnd = (master: FullEvent, at: Date): Date =>
+  (master.start as EventTime).date ? addDays(at, -1) : new Date(at.getTime() - 1000);
+
+const deleteInSeries = async (
+  calendarId: string, seriesId: string, draft: EventDraft, scope: Scope, query?: Record<string, string>,
 ): Promise<void> => {
   const master = await getEvent(calendarId, seriesId).catch((e: unknown) => {
     if (alreadyGone(toAppError(e))) return null;
@@ -1010,9 +1026,15 @@ const deleteFollowing = async (
   // the account was invited to this occurrence alone and does not see the series
   if (!master) return deleteEvent(calendarId, draft.id as string, query);
   const zone = seriesZone(draft, master);
+  if (scope === "this") {
+    const at = instant(draft.originalStart, zone);
+    if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone)) throw cutElsewhere(draft, scope);
+    return deleteEvent(calendarId, draft.id as string, query);
+  }
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(calendarId, master.id, query);
   if (!master.recurrence) return;
+  if (noOccurrenceFrom(master, ownTrimEnd(master, split), zone)) throw cutElsewhere(draft, scope);
   const recurrence = truncateBefore(master.recurrence, split, Boolean((master.start as EventTime).date), zone);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });

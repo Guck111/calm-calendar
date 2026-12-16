@@ -8,7 +8,7 @@ import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
-import { deletedCopies, laterOccurrence, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
+import { deletedCopies, laterOccurrence, moveEvent, occurrenceStart, occurrenceTime, sendsNothing, splitRef } from "../shared/api/calendar";
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
@@ -224,10 +224,10 @@ const occurrenceEdit = (calendarId: string, id: string): Edit => ({ key: deleteK
 const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft.recurringEventId);
 const undoneBy = (edit: Edit) => (c: Change) => keyOf(c) === edit.key && (edit.fromHereOn || !spansFollowing(c));
 const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
-const movedToNewSeries = (splitFrom: EventDraft) => (c: Change) =>
-  c.draft.recurringEventId === splitFrom.recurringEventId &&
-  calendarOf(c.draft) === calendarOf(splitFrom) &&
-  laterOccurrence(c.draft, splitFrom.originalStart ?? null);
+const laterInSeries = (from: EventDraft) => (c: Change) =>
+  c.draft.recurringEventId === from.recurringEventId &&
+  calendarOf(c.draft) === calendarOf(from) &&
+  laterOccurrence(c.draft, from.originalStart ?? null);
 
 const confirmedEdit = sample({
   clock: [
@@ -254,7 +254,7 @@ const seriesSplit = saveFx.done.filterMap(({ params, result: { newSeries } = {} 
 const droppedBySplit = sample({
   clock: seriesSplit,
   source: $deleteJournal,
-  fn: (journal, splitFrom) => journal.filter(movedToNewSeries(splitFrom)),
+  fn: (journal, splitFrom) => journal.filter(laterInSeries(splitFrom)),
 }).filter({ fn: (dropped) => dropped.length > 0 });
 sample({
   clock: droppedBySplit,
@@ -264,7 +264,6 @@ sample({
   },
   target: actionFailed,
 });
-// the "Deleted" bar of a dropped deletion closes without sending it: the old series no longer has those days
 const barDroppedBySplit = sample({
   clock: droppedBySplit,
   source: $pending,
@@ -278,7 +277,11 @@ const settled = sample({
   clock: [
     retiredRetry,
     droppedBySplit.map((dropped) => dropped.map(keyOf)),
-    deleteFx.done.map(({ params }) => [keyOf(params)]),
+    sample({
+      clock: deleteFx.done,
+      source: $deleteJournal,
+      fn: (journal, { params }) => [keyOf(params), ...journal.filter((c) => spansFollowing(params) && laterInSeries(params.draft)(c)).map(keyOf)],
+    }),
     deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => [keyOf(params)]),
   ],
 });
@@ -305,6 +308,8 @@ $leftoverDeletes
   .on(undone, (left, p) => (p.kind === "deleted" ? left.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : left))
   .on(settled, (left, keys) => left.filter((c) => !keys.includes(keyOf(c))));
 
+const seriesLatestDayFirst = (a: Change, b: Change): number => occurrenceTime(b.draft) - occurrenceTime(a.draft);
+
 /** the deletion without the meeting's copies in accounts no longer in the app: nothing can reach them */
 const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
   ...c,
@@ -320,7 +325,8 @@ const leftoverDue = sample({
     left
       .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)))
       .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
-      .filter((c) => accountsOf(c).every((a) => active.includes(a))),
+      .filter((c) => accountsOf(c).every((a) => active.includes(a)))
+      .sort(seriesLatestDayFirst),
 }).filter({ fn: (due) => due.length > 0 });
 $leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.some((d) => keyOf(d) === keyOf(c))));
 $resending
