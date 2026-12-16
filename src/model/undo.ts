@@ -7,8 +7,8 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
-import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
-import { deletedCopies, moveEvent, occurrenceStart, splitRef } from "../shared/api/calendar";
+import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
+import { deletedCopies, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
@@ -219,11 +219,33 @@ const accountsOf = (c: Change) => [
   ...deletedCopies(c.draft).map((copy) => splitRef(copy.calendarId).account),
 ];
 
-/** Google gave a final answer: deleted, or nothing to delete (event already deleted, no access) */
+// A confirmed edit supersedes an earlier failed deletion. Only retire retries: a newer
+// deletion still in its Undo period must survive an older edit finishing late.
+const editedKey = sample({
+  clock: [
+    saveFx.done.filterMap(({ params }) =>
+      params.draft.id && !sendsNothing(params.draft, params.scope) ? keyOf(params) : undefined,
+    ),
+    patchFx.done.map(({ params: { draft } }) => deleteKey(draft.originalCalendarId ?? draft.calendarId, draft.id)),
+    sample({
+      clock: [moveFx.done, restoreMoveFx.done, rsvpFx.done],
+      fn: ({ params: { event } }) => deleteKey(event.calendarId, event.id),
+    }),
+  ],
+});
+const superseded = sample({
+  clock: editedKey,
+  source: $leftoverDeletes,
+  filter: (left, key) => left.some((c) => keyOf(c) === key),
+  fn: (_, key) => key,
+});
+
+/** Google gave a final answer or the person chose to keep the event. */
 const settled = sample({
   clock: [
-    deleteFx.done.map(({ params }) => params),
-    deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => params),
+    superseded,
+    deleteFx.done.map(({ params }) => keyOf(params)),
+    deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => keyOf(params)),
   ],
 });
 
@@ -231,7 +253,7 @@ $deleteJournal
   .on(deleteStarted, (list, { next }) => [...list.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)), (next as Deleted).change])
   .on(undone, (list, p) => (p.kind === "deleted" ? list.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : list))
   // a response to an old deletion erases only that one, not a newer one
-  .on(settled, (list, change) => list.filter((c) => keyOf(c) !== keyOf(change)));
+  .on(settled, (list, key) => list.filter((c) => keyOf(c) !== key));
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
 // the log didn't reach the disk: a deletion still waiting for Google would be lost if the app closed now
 sample({
@@ -247,7 +269,7 @@ persistDeleteFx.failData.watch((e) => logError("saving the deletion log failed",
 $leftoverDeletes
   .on(deleteStarted, (left, { next }) => left.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)))
   .on(undone, (left, p) => (p.kind === "deleted" ? left.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : left))
-  .on(settled, (left, change) => left.filter((c) => keyOf(c) !== keyOf(change)));
+  .on(settled, (left, key) => left.filter((c) => keyOf(c) !== key));
 
 /** the deletion without the meeting's copies in accounts no longer in the app: nothing can reach them */
 const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
