@@ -219,31 +219,37 @@ const accountsOf = (c: Change) => [
   ...deletedCopies(c.draft).map((copy) => splitRef(copy.calendarId).account),
 ];
 
-// A confirmed edit supersedes an earlier failed deletion. Only retire retries: a newer
-// deletion still in its Undo period must survive an older edit finishing late.
-const editedKey = sample({
+type Edit = { key: string; fromHereOn: boolean };
+const occurrenceEdit = (calendarId: string, id: string): Edit => ({ key: deleteKey(calendarId, id), fromHereOn: false });
+const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft.recurringEventId);
+const undoneBy = (edit: Edit) => (c: Change) => keyOf(c) === edit.key && (edit.fromHereOn || !spansFollowing(c));
+
+const confirmedEdit = sample({
   clock: [
     saveFx.done.filterMap(({ params }) =>
-      params.draft.id && !sendsNothing(params.draft, params.scope) ? keyOf(params) : undefined,
+      params.draft.id && !sendsNothing(params.draft, params.scope)
+        ? { key: keyOf(params), fromHereOn: spansFollowing(params) }
+        : undefined,
     ),
-    patchFx.done.map(({ params: { draft } }) => deleteKey(draft.originalCalendarId ?? draft.calendarId, draft.id)),
+    patchFx.done.map(({ params: { draft } }) => occurrenceEdit(draft.originalCalendarId ?? draft.calendarId, draft.id)),
     sample({
       clock: [moveFx.done, restoreMoveFx.done, rsvpFx.done],
-      fn: ({ params: { event } }) => deleteKey(event.calendarId, event.id),
+      fn: ({ params: { event } }) => occurrenceEdit(event.calendarId, event.id),
     }),
   ],
 });
-const superseded = sample({
-  clock: editedKey,
-  source: $leftoverDeletes,
-  filter: (left, key) => left.some((c) => keyOf(c) === key),
-  fn: (_, key) => key,
+const $resending = createStore<Change[]>([]);
+const retiredRetry = sample({
+  clock: confirmedEdit,
+  source: { left: $leftoverDeletes, resending: $resending },
+  filter: ({ left, resending }, edit) => [...left, ...resending].some(undoneBy(edit)),
+  fn: (_, edit) => edit.key,
 });
 
 /** Google gave a final answer or the person chose to keep the event. */
 const settled = sample({
   clock: [
-    superseded,
+    retiredRetry,
     deleteFx.done.map(({ params }) => keyOf(params)),
     deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => keyOf(params)),
   ],
@@ -289,6 +295,9 @@ const leftoverDue = sample({
       .filter((c) => accountsOf(c).every((a) => active.includes(a))),
 }).filter({ fn: (due) => due.length > 0 });
 $leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.some((d) => keyOf(d) === keyOf(c))));
+$resending
+  .on(leftoverDue, (list, due) => [...list, ...due])
+  .on(deleteFx.finally, (list, { params }) => list.filter((c) => keyOf(c) !== keyOf(params)));
 const replayFx = createEffect<Change[], void>(async (due) => {
   await Promise.allSettled(due.map((c) => deleteFx(c)));
 });
