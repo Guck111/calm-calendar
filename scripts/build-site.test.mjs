@@ -723,6 +723,12 @@ describe("website: guide to the calendar offline", () => {
 });
 
 describe("website: guide to an Outlook calendar", () => {
+  const PLANS = { en: "plan", es: "previst", pt: "plano", fr: "prévu", de: "geplant", ru: "план", uk: "план", be: "заплан", zh: "计划", ja: "予定", hi: "योजना", bn: "পরিকল্পনা", ar: "الخطط" };
+
+  it.each(LANGS)("%s: promises no Outlook accounts, which are not planned for now", (lang) => {
+    expect(stringsOf(lang).ol_a_2).not.toContain(PLANS[lang]);
+  });
+
   it.each(LANGS)("%s: says first that the calendar does not get into Google Calendar, and links Microsoft's help to publish it", (lang) => {
     const page = pageOf(lang, "outlook-calendar.html");
     expect(page).toContain('<a href="https://support.microsoft.com/en-us/office/share-your-calendar-in-outlook-on-the-web-7ecef8ae-139c-40d9-bae2-a23977ee58d5">');

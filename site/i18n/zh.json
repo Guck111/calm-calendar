@@ -405,7 +405,7 @@
   "ol_q_1": "Outlook 日历会显示在 Google 日历中吗？",
   "ol_a_1": "不会。它只保留在这台电脑上的 Calm Calendar 中。网页版和手机上的 Google 日历不会显示它。",
   "ol_q_2": "可以添加 Outlook 账号而不是链接吗？",
-  "ol_a_2": "暂时不行。Outlook 账号支持已在计划中。目前 Calm Calendar 通过 .ics 链接添加已发布的日历。",
+  "ol_a_2": "不可以。Calm Calendar 通过 .ics 链接添加已发布的 Outlook 日历。",
   "ol_q_3": "离线时能用吗？",
   "ol_a_3": "能，它最近的副本（最大 1.5 MB）会被保存，没有网络时也能显示。",
   "ol_q_4": "可以通过链接添加其他日历吗？",

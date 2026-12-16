@@ -405,7 +405,7 @@
   "ol_q_1": "L’agenda Outlook apparaîtra-t-il dans Google Agenda ?",
   "ol_a_1": "Non. Il reste dans Calm Calendar sur cet ordinateur. Google Agenda sur le web et sur votre téléphone ne l’afficheront pas.",
   "ol_q_2": "Puis-je ajouter un compte Outlook plutôt qu’un lien ?",
-  "ol_a_2": "Pas encore. Les comptes Outlook sont prévus. Aujourd’hui, Calm Calendar ajoute un agenda publié par son lien .ics.",
+  "ol_a_2": "Non. Calm Calendar ajoute un agenda Outlook publié par son lien .ics.",
   "ol_q_3": "Fonctionne-t-il hors ligne ?",
   "ol_a_3": "Oui, sa dernière copie jusqu’à 1,5 Mo est enregistrée et affichée sans connexion.",
   "ol_q_4": "Puis-je ajouter d’autres agendas par lien ?",

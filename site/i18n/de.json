@@ -405,7 +405,7 @@
   "ol_q_1": "Erscheint der Outlook-Kalender in Google Kalender?",
   "ol_a_1": "Nein. Er bleibt in Calm Calendar auf diesem Computer. Google Kalender im Web und auf Ihrem Handy zeigt ihn nicht.",
   "ol_q_2": "Kann ich statt eines Links ein Outlook-Konto hinzufügen?",
-  "ol_a_2": "Noch nicht. Outlook-Konten sind geplant. Heute fügt Calm Calendar einen veröffentlichten Kalender über seinen .ics-Link hinzu.",
+  "ol_a_2": "Nein. Calm Calendar fügt einen veröffentlichten Outlook-Kalender über seinen .ics-Link hinzu.",
   "ol_q_3": "Funktioniert er offline?",
   "ol_a_3": "Ja, seine letzte Kopie bis 1,5 MB wird gespeichert und ohne Verbindung angezeigt.",
   "ol_q_4": "Kann ich andere Kalender per Link hinzufügen?",

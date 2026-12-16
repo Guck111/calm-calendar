@@ -405,7 +405,7 @@
   "ol_q_1": "Will the Outlook calendar show in Google Calendar?",
   "ol_a_1": "No. It stays in Calm Calendar on this computer. Google Calendar on the web and on your phone won’t show it.",
   "ol_q_2": "Can I add an Outlook account instead of a link?",
-  "ol_a_2": "Not yet. Outlook accounts are planned. Today Calm Calendar adds a published calendar by its .ics link.",
+  "ol_a_2": "No. Calm Calendar adds a published Outlook calendar by its .ics link.",
   "ol_q_3": "Does it work offline?",
   "ol_a_3": "Yes, its last copy up to 1.5 MB is saved and shown without a connection.",
   "ol_q_4": "Can I add other calendars by link?",
