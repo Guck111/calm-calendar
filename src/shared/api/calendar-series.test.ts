@@ -225,7 +225,7 @@ describe("Google recurrence boundaries", () => {
   });
 });
 
-it.each([["18", "11"], ["11", "18"]])("serializes the whole read and trim of a series from the %s then the %s", async (a, b) => {
+it.each([["18", "11"], ["11", "18"]])("serializes the whole read and trim of a series from the %s then the %s; a series already trimmed before the later day is not trimmed again", async (a, b) => {
   const master = series();
   let release!: () => void;
   let entered!: () => void;
@@ -246,8 +246,9 @@ it.each([["18", "11"], ["11", "18"]])("serializes the whole read and trim of a s
   await Promise.resolve();
   const whileHeld = [...methods];
   release();
-  await Promise.all([first, second]);
+  const results = await Promise.allSettled([first, second]);
   expect(whileHeld).toEqual(["GET", "PATCH"]);
+  expect(results.map((r) => r.status)).toEqual(a === "11" ? ["fulfilled", "rejected"] : ["fulfilled", "fulfilled"]);
   expect(master.recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"]);
   expect(methods).toEqual(a === "11" ? ["GET", "PATCH", "GET"] : ["GET", "PATCH", "GET", "PATCH"]);
 });

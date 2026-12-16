@@ -227,6 +227,7 @@ type AppErrorKind =
   | "unsupported_file"
   | "google"
   | "network"
+  | "series_changed"
   | "other";
 
 /** status: Google response code for errors of kind "google"; account: the other account whose copy of a meeting failed;

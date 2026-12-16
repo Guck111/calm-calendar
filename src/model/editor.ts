@@ -600,8 +600,10 @@ sample({
   target: actionFailed,
 });
 // on delete error the event returns to the screen after reloading
-export const deleteFailure = (e: AppError): string =>
-  e.account ? t.errors.deleteCopyFailed(e.account, e.message) : t.errors.deleteFailed(e.message);
+export const deleteFailure = (e: AppError): string => {
+  if (e.account) return t.errors.deleteCopyFailed(e.account, e.message);
+  return e.kind === "series_changed" ? e.message : t.errors.deleteFailed(e.message);
+};
 sample({ clock: deleteFx.failData, fn: deleteFailure, target: actionFailed });
 sample({ clock: [saveFx.done, deleteFx.finally, moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
 const mayHaveChanged = saveFx.failData.filter({ fn: (e) => Boolean(e.draft) });
