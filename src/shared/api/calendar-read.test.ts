@@ -15,7 +15,7 @@ import {
   toCalendarEvent,
   type RawEvent,
 } from "./calendar";
-import { cacheKey, clearCache, remember } from "./cache";
+import { cacheKey, clearCache, markOnline, onConnectionChange, remember } from "./cache";
 import { loadEvents } from "./load";
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "./types";
 
@@ -25,9 +25,15 @@ vi.mock("./bridge", async (original) => ({ ...(await original<typeof import("./b
 beforeEach(() => {
   googleRequest.mockReset();
   clearCache();
+  markOnline();
 });
 
 const ME = "me@x";
+const offlineTimes = () => {
+  const seen: (number | null)[] = [];
+  const off = onConnectionChange((at) => seen.push(at));
+  return { stop: () => (off(), seen) };
+};
 const denied = { kind: "google", message: "403", status: 403 };
 const offline = { kind: "network", message: "" };
 const CAL = calendarRef(ME, "primary");
@@ -129,9 +135,12 @@ describe("calendar list", () => {
     const list = "/calendar/v3/users/me/calendarList";
     const query = { minAccessRole: "reader" };
     remember(`a@x|${cacheKey(list, query)}`, { items: [], nextPageToken: "2" }, 1000);
+    remember(`b@x|${cacheKey(list, query)}`, { items: [] }, 3000);
     googleRequest.mockImplementation((account: string, _method: string, _path: string, q: Record<string, string>) =>
-      account === "a@x" ? Promise.reject(q.pageToken ? denied : offline) : Promise.resolve({ items: [] }));
-    expect((await listAllCalendars(["a@x", "b@x"])).cachedAt).toBeUndefined();
+      Promise.reject(account === "a@x" && q.pageToken ? denied : offline));
+    const banner = offlineTimes();
+    expect((await listAllCalendars(["a@x", "b@x"])).cachedAt).toEqual({ "b@x": 3000 });
+    expect(banner.stop()).toEqual([3000]);
   });
 
   it("an account that failed for another reason than sign-in is not lost", async () => {
@@ -282,10 +291,13 @@ describe("event list", () => {
       maxResults: "2500",
     };
     remember(`${ME}|${cacheKey("/calendar/v3/calendars/team/events", query)}`, { items: [], nextPageToken: "2" }, 1000);
+    remember(`${ME}|${cacheKey("/calendar/v3/calendars/work/events", query)}`, { items: [] }, 3000);
     googleRequest.mockImplementation((_account: string, _method: string, path: string, q: Record<string, string>) =>
-      path.includes("team") ? Promise.reject(q.pageToken ? denied : offline) : Promise.resolve({ items: [] }));
+      Promise.reject(path.includes("team") && q.pageToken ? denied : offline));
     const calendar = (googleId: string) => ({ id: calendarRef(ME, googleId), name: googleId }) as Calendar;
-    expect((await loadEvents([calendar("team"), calendar("work")], range)).cachedAt).toBeUndefined();
+    const banner = offlineTimes();
+    expect((await loadEvents([calendar("team"), calendar("work")], range)).cachedAt).toBe(3000);
+    expect(banner.stop()).toEqual([3000]);
   });
 
   it("a subscription calendar doesn't go to Google", async () => {

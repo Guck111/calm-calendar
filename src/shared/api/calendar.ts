@@ -146,7 +146,8 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
   return at < 0 ? { account: "", googleId: ref } : { account: ref.slice(0, at), googleId: ref.slice(at + 1) };
 };
 
-/** Read with a fallback: remember the response, and without network return the last saved one */
+/** Read with a fallback: remember the response, and without network return the last saved one.
+ *  onSaved: the caller takes the saved answer's time and marks the app offline itself once it shows the answer */
 export const readWithCache = async <T>(
   account: string, path: string, query: Record<string, string>, onSaved?: (at: number) => void,
 ): Promise<T> => {
@@ -158,8 +159,8 @@ export const readWithCache = async <T>(
   } catch (e) {
     const saved = isAppError(e) && e.kind === "network" ? recall(key) : undefined;
     if (!saved) throw e;
-    onSaved?.(saved.at);
-    markOffline(saved.at);
+    if (onSaved) onSaved(saved.at);
+    else markOffline(saved.at);
     return saved.body as T;
   }
 };
@@ -174,7 +175,10 @@ export const pageBatch = () => {
     const saved: [string, number][] = [];
     const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => saved.push([account, at]));
     const result = await load(read);
-    for (const [account, at] of saved) oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
+    for (const [account, at] of saved) {
+      oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
+      markOffline(at);
+    }
     return result;
   };
   const times = () => Object.values(oldestByAccount);
