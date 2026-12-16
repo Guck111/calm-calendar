@@ -165,6 +165,29 @@ describe("website: how search engines name it", () => {
   });
 });
 
+describe("website: menus", () => {
+  const rootOf = (page) => (page.includes("/") ? "../" : "");
+  const hrefs = (html, selector) => [...new JSDOM(html).window.document.querySelectorAll(`${selector} a`)].map((link) => link.getAttribute("href"));
+
+  it.each(PAGES)("%s: the header leads to the features, the widget, the styles, What's new and the Store, and leaves the policy and the terms to the footer", (page) => {
+    const html = readFileSync(join(SITE, page), "utf8");
+    expect(hrefs(html, ".site-nav")).toEqual(["./#features", "widget.html", "styles.html", `${rootOf(page)}whats-new.html`, `${STORE_URL}?cid=website-nav`]);
+    expect(hrefs(html, ".site-footer")).toEqual(expect.arrayContaining(["privacy.html", "terms.html"]));
+  });
+
+  it.each(PAGES)("%s: the footer lists every guide", (page) => {
+    const html = readFileSync(join(SITE, page), "utf8");
+    expect(hrefs(html, ".site-footer .guide-links")).toEqual([GUIDE, ...GUIDE_FILES]);
+  });
+
+  it.each(LANGS)("%s: the menus name the guides in the language of the page", (lang) => {
+    const strings = stringsOf(lang);
+    const footer = new JSDOM(home(lang)).window.document.querySelector(".site-footer .guide-links");
+    expect(footer.getAttribute("aria-label")).toBe(strings.nav_guides_aria);
+    expect([...footer.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["gd", ...GUIDES.map((guide) => guide.key)].map((key) => strings[`${key}_nav`]));
+  });
+});
+
 describe("website: Telegram channel", () => {
   const LINK = `<li><a href="https://t.me/calmcalendar">Telegram</a></li>`;
 

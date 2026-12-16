@@ -7,8 +7,6 @@
   "skip_link": "跳到正文",
   "brand_aria": "Calm Calendar 首页",
   "nav_features": "功能",
-  "nav_privacy": "隐私",
-  "nav_terms": "条款",
   "lang_switch_label": "选择语言",
   "nav_main_aria": "主菜单",
   "nav_footer_aria": "页脚",
@@ -449,5 +447,10 @@
   "qa_a_4": "有，就在侧边栏“新建”下方的输入框和桌面小组件中。按 N 可直接跳到那里。",
   "qa_cta_title": "一行文字，一个活动",
 
-  "hero_h1_sub": "适用于 Google 日历的免费 Windows 桌面应用"
+  "hero_h1_sub": "适用于 Google 日历的免费 Windows 桌面应用",
+
+  "nav_widget": "小组件",
+  "nav_styles": "风格",
+  "nav_download": "下载",
+  "nav_guides_aria": "指南"
 }

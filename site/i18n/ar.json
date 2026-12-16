@@ -7,8 +7,6 @@
   "skip_link": "الانتقال إلى المحتوى",
   "brand_aria": "Calm Calendar، الصفحة الرئيسية",
   "nav_features": "الميزات",
-  "nav_privacy": "الخصوصية",
-  "nav_terms": "الشروط",
   "lang_switch_label": "اختيار اللغة",
   "nav_main_aria": "القائمة الرئيسية",
   "nav_footer_aria": "التذييل",
@@ -449,5 +447,10 @@
   "qa_a_4": "نعم، في الحقل تحت «إنشاء» في اللوحة الجانبية وفي أداة سطح المكتب. والمفتاح N ينقلك إليه.",
   "qa_cta_title": "سطر واحد، حدث واحد",
 
-  "hero_h1_sub": "تطبيق سطح مكتب مجاني لتقويم Google على Windows"
+  "hero_h1_sub": "تطبيق سطح مكتب مجاني لتقويم Google على Windows",
+
+  "nav_widget": "الأداة",
+  "nav_styles": "الأنماط",
+  "nav_download": "التنزيل",
+  "nav_guides_aria": "الأدلة"
 }

@@ -7,8 +7,6 @@
   "skip_link": "Ir para o conteúdo",
   "brand_aria": "Calm Calendar, início",
   "nav_features": "Recursos",
-  "nav_privacy": "Privacidade",
-  "nav_terms": "Termos",
   "lang_switch_label": "Escolher idioma",
   "nav_main_aria": "Menu principal",
   "nav_footer_aria": "Rodapé",
@@ -449,5 +447,10 @@
   "qa_a_4": "Sim, no campo abaixo de “Criar” no painel lateral e no widget da área de trabalho. N leva até ele.",
   "qa_cta_title": "Uma linha, um evento",
 
-  "hero_h1_sub": "App de desktop gratuito para o Google Agenda no Windows"
+  "hero_h1_sub": "App de desktop gratuito para o Google Agenda no Windows",
+
+  "nav_widget": "Widget",
+  "nav_styles": "Estilos",
+  "nav_download": "Baixar",
+  "nav_guides_aria": "Guias"
 }

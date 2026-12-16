@@ -7,8 +7,6 @@
   "skip_link": "Aller au contenu",
   "brand_aria": "Calm Calendar, accueil",
   "nav_features": "Fonctionnalités",
-  "nav_privacy": "Confidentialité",
-  "nav_terms": "Conditions",
   "lang_switch_label": "Choisir la langue",
   "nav_main_aria": "Menu principal",
   "nav_footer_aria": "Pied de page",
@@ -449,5 +447,10 @@
   "qa_a_4": "Oui, dans le champ sous « Créer » du panneau latéral et dans le widget de bureau. N y mène directement.",
   "qa_cta_title": "Une ligne, un événement",
 
-  "hero_h1_sub": "Application de bureau gratuite pour Google Agenda sous Windows"
+  "hero_h1_sub": "Application de bureau gratuite pour Google Agenda sous Windows",
+
+  "nav_widget": "Widget",
+  "nav_styles": "Styles",
+  "nav_download": "Télécharger",
+  "nav_guides_aria": "Guides"
 }

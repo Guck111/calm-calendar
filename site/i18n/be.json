@@ -7,8 +7,6 @@
   "skip_link": "Перайсці да змесціва",
   "brand_aria": "Calm Calendar, галоўная",
   "nav_features": "Магчымасці",
-  "nav_privacy": "Прыватнасць",
-  "nav_terms": "Умовы",
   "lang_switch_label": "Выбар мовы",
   "nav_main_aria": "Галоўнае меню",
   "nav_footer_aria": "Ніжняе меню",
@@ -449,5 +447,10 @@
   "qa_a_4": "Так, у полі пад «Стварыць» у бакавой панэлі і ў віджэце на працоўным стале. N пераводзіць да яго.",
   "qa_cta_title": "Адзін радок, адна падзея",
 
-  "hero_h1_sub": "Бясплатная праграма для Google Календара на Windows"
+  "hero_h1_sub": "Бясплатная праграма для Google Календара на Windows",
+
+  "nav_widget": "Віджэт",
+  "nav_styles": "Стылі",
+  "nav_download": "Спампаваць",
+  "nav_guides_aria": "Інструкцыі"
 }

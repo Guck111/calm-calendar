@@ -7,8 +7,6 @@
   "skip_link": "মূল বিষয়বস্তুতে যান",
   "brand_aria": "Calm Calendar, হোম",
   "nav_features": "ফিচার",
-  "nav_privacy": "গোপনীয়তা",
-  "nav_terms": "শর্তাবলি",
   "lang_switch_label": "ভাষা বেছে নিন",
   "nav_main_aria": "প্রধান মেনু",
   "nav_footer_aria": "ফুটার",
@@ -449,5 +447,10 @@
   "qa_a_4": "হ্যাঁ, সাইড প্যানেলে “তৈরি করুন”-এর নিচের ঘরে আর ডেস্কটপ উইজেটে। N চাপলে সরাসরি সেখানে যাওয়া যায়।",
   "qa_cta_title": "এক লাইন, একটি ইভেন্ট",
 
-  "hero_h1_sub": "Windows-এ Google Calendar-এর জন্য ফ্রি ডেস্কটপ অ্যাপ"
+  "hero_h1_sub": "Windows-এ Google Calendar-এর জন্য ফ্রি ডেস্কটপ অ্যাপ",
+
+  "nav_widget": "উইজেট",
+  "nav_styles": "স্টাইল",
+  "nav_download": "ডাউনলোড",
+  "nav_guides_aria": "গাইড"
 }

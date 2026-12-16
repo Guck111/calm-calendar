@@ -7,8 +7,6 @@
   "skip_link": "सामग्री पर जाएँ",
   "brand_aria": "Calm Calendar, होम",
   "nav_features": "सुविधाएँ",
-  "nav_privacy": "निजता",
-  "nav_terms": "शर्तें",
   "lang_switch_label": "भाषा चुनें",
   "nav_main_aria": "मुख्य मेन्यू",
   "nav_footer_aria": "फ़ुटर",
@@ -449,5 +447,10 @@
   "qa_a_4": "हाँ, साइड पैनल में “बनाएँ” के नीचे वाले फ़ील्ड में और डेस्कटॉप विजेट में। N दबाकर सीधे वहाँ पहुँचें।",
   "qa_cta_title": "एक पंक्ति, एक इवेंट",
 
-  "hero_h1_sub": "Windows पर Google Calendar के लिए मुफ़्त डेस्कटॉप ऐप"
+  "hero_h1_sub": "Windows पर Google Calendar के लिए मुफ़्त डेस्कटॉप ऐप",
+
+  "nav_widget": "विजेट",
+  "nav_styles": "शैलियाँ",
+  "nav_download": "डाउनलोड",
+  "nav_guides_aria": "गाइड"
 }

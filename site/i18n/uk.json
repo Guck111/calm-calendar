@@ -7,8 +7,6 @@
   "skip_link": "Перейти до вмісту",
   "brand_aria": "Calm Calendar, головна",
   "nav_features": "Можливості",
-  "nav_privacy": "Конфіденційність",
-  "nav_terms": "Умови",
   "lang_switch_label": "Вибір мови",
   "nav_main_aria": "Головне меню",
   "nav_footer_aria": "Нижнє меню",
@@ -449,5 +447,10 @@
   "qa_a_4": "Так, у полі під «Створити» на бічній панелі та у віджеті на робочому столі. N переводить до цього поля.",
   "qa_cta_title": "Один рядок, одна подія",
 
-  "hero_h1_sub": "Безкоштовна програма для Google Календаря на Windows"
+  "hero_h1_sub": "Безкоштовна програма для Google Календаря на Windows",
+
+  "nav_widget": "Віджет",
+  "nav_styles": "Стилі",
+  "nav_download": "Завантажити",
+  "nav_guides_aria": "Інструкції"
 }

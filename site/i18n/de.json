@@ -7,8 +7,6 @@
   "skip_link": "Zum Inhalt springen",
   "brand_aria": "Calm Calendar, Startseite",
   "nav_features": "Funktionen",
-  "nav_privacy": "Datenschutz",
-  "nav_terms": "Nutzungsbedingungen",
   "lang_switch_label": "Sprache wählen",
   "nav_main_aria": "Hauptmenü",
   "nav_footer_aria": "Fußzeile",
@@ -449,5 +447,10 @@
   "qa_a_4": "Ja, im Feld unter „Erstellen“ in der Seitenleiste und im Desktop-Widget. Mit N springen Sie dorthin.",
   "qa_cta_title": "Eine Zeile, ein Termin",
 
-  "hero_h1_sub": "Kostenlose Desktop-App für Google Kalender unter Windows"
+  "hero_h1_sub": "Kostenlose Desktop-App für Google Kalender unter Windows",
+
+  "nav_widget": "Widget",
+  "nav_styles": "Stile",
+  "nav_download": "Download",
+  "nav_guides_aria": "Anleitungen"
 }

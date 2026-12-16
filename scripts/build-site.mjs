@@ -368,7 +368,8 @@ const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), lan
     .replaceAll("{{STORE_ID}}", STORE_ID)
     .replaceAll("{{ANALYTICS}}", ANALYTICS)
     .replaceAll("{{HREFLANG_LINKS}}", alternates)
-    .replaceAll("{{LANG_SWITCH_LINKS}}", languages);
+    .replaceAll("{{LANG_SWITCH_LINKS}}", languages)
+    .replaceAll("{{GUIDE_LINKS}}", GUIDES.map((guide) => `          <li><a href="${guide.file}"${guide.file === file ? ' aria-current="page"' : ""}>{{${guide.key}_nav}}</a></li>`).join("\n"));
   for (const [key, value] of Object.entries(s)) html = html.replaceAll(`{{${key}}}`, value);
   html = html.replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, "\n\n"); // collapse blank lines left by empty slots
 

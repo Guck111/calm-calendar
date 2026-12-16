@@ -7,8 +7,6 @@
   "skip_link": "Ir al contenido",
   "brand_aria": "Calm Calendar, inicio",
   "nav_features": "Funciones",
-  "nav_privacy": "Privacidad",
-  "nav_terms": "Condiciones",
   "lang_switch_label": "Elegir idioma",
   "nav_main_aria": "Menú principal",
   "nav_footer_aria": "Pie de página",
@@ -449,5 +447,10 @@
   "qa_a_4": "Sí, en el campo bajo «Crear» del panel lateral y en el widget de escritorio. N te lleva a él.",
   "qa_cta_title": "Una línea, un evento",
 
-  "hero_h1_sub": "App de escritorio gratuita para Google Calendar en Windows"
+  "hero_h1_sub": "App de escritorio gratuita para Google Calendar en Windows",
+
+  "nav_widget": "Widget",
+  "nav_styles": "Estilos",
+  "nav_download": "Descargar",
+  "nav_guides_aria": "Guías"
 }

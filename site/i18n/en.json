@@ -7,8 +7,6 @@
   "skip_link": "Skip to content",
   "brand_aria": "Calm Calendar, home",
   "nav_features": "Features",
-  "nav_privacy": "Privacy",
-  "nav_terms": "Terms",
   "lang_switch_label": "Choose language",
   "nav_main_aria": "Main",
   "nav_footer_aria": "Footer",
@@ -449,5 +447,10 @@
   "qa_a_4": "Yes, in the field under “Create” in the side panel and in the desktop widget. N jumps to it.",
   "qa_cta_title": "One line, one event",
 
-  "hero_h1_sub": "Free desktop app for Google Calendar on Windows"
+  "hero_h1_sub": "Free desktop app for Google Calendar on Windows",
+
+  "nav_widget": "Widget",
+  "nav_styles": "Styles",
+  "nav_download": "Download",
+  "nav_guides_aria": "Guides"
 }

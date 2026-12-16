@@ -7,8 +7,6 @@
   "skip_link": "本文へスキップ",
   "brand_aria": "Calm Calendar ホーム",
   "nav_features": "機能",
-  "nav_privacy": "プライバシー",
-  "nav_terms": "利用規約",
   "lang_switch_label": "言語を選択",
   "nav_main_aria": "メイン メニュー",
   "nav_footer_aria": "フッター",
@@ -449,5 +447,10 @@
   "qa_a_4": "はい。サイドパネルの「作成」の下にある入力欄と、デスクトップ ウィジェットにあります。N でそこへ移動します。",
   "qa_cta_title": "1 行で 1 つの予定",
 
-  "hero_h1_sub": "Windows で使える Google カレンダー用の無料デスクトップ アプリ"
+  "hero_h1_sub": "Windows で使える Google カレンダー用の無料デスクトップ アプリ",
+
+  "nav_widget": "ウィジェット",
+  "nav_styles": "スタイル",
+  "nav_download": "ダウンロード",
+  "nav_guides_aria": "ガイド"
 }

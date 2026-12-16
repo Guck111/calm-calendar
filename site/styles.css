@@ -685,7 +685,7 @@ tbody th strong { display: block; margin-block-start: 4px; }
 .site-footer ul { display: flex; flex-wrap: wrap; gap: 0 22px; padding: 0; list-style: none; }
 .site-footer a { display: inline-block; padding-block: 11px; color: var(--di); text-decoration: none; }
 .site-footer :is(a:hover, a[aria-current]) { color: var(--hi); }
-.site-footer .lang-switch { flex-basis: 100%; }
+.site-footer :is(.guide-links, .lang-switch) { flex-basis: 100%; }
 
 /* ---------- language suggestion bar ---------- */
 
