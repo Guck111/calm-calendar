@@ -5,7 +5,7 @@ import { $cachedCalendarsAt, $cachedEventsAt, oldest } from "../model/connection
 import { $weekStart, languageChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast, inTauri } from "../shared/api/bus";
-import { VISIBILITY_KEY, calendarVisible, listAllCalendars } from "../shared/api/calendar";
+import { VISIBILITY_KEY, calendarVisible, listAllCalendars, splitRef } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
 import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, loadEvents, type ListedCalendars, type LoadedEvents } from "../shared/api/load";
 import { listTaskLists, listTasks, patchTask, type SharedTasks, type Task } from "../shared/api/tasks";
@@ -136,7 +136,8 @@ type UpcomingRequest = Parameters<typeof fetchUpcomingFx>[0];
 type MonthRequest = Parameters<typeof fetchMonthFx>[0];
 
 const signedInOrFeed = (account: string, accounts: string[]) => account === FEED_ACCOUNT || accounts.includes(account);
-const keepSignedIn = (events: CalendarEvent[], accounts: string[]) => events.filter((e) => signedInOrFeed(e.account, accounts));
+const keepSignedIn = (events: CalendarEvent[], accounts: string[]) =>
+  events.filter((e) => signedInOrFeed(e.account, accounts) || e.alsoIn?.some((c) => accounts.includes(splitRef(c.calendarId).account)));
 const unlessForSignedOut = <R extends { calendars: Calendar[] }>(request: R | null, accounts: string[]) =>
   // Stryker disable next-line OptionalChaining: with no request a reducer that throws leaves the store null as well
   request?.calendars.every((c) => signedInOrFeed(c.account, accounts)) ? request : null;

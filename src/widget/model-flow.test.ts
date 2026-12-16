@@ -552,6 +552,29 @@ describe("signing out in the widget", () => {
       await signOut;
     });
 
+    it("keeps a meeting shown in that account's copy while a signed-in account has it too", async () => {
+      events.mockImplementation(async (id) => [{ ...ofAccount(`copy in ${id.split("\u0000")[1]}`, id), iCalUID: "meeting" }]);
+      allCalendars.mockResolvedValue({
+        calendars: [
+          calendar("primary", { accessRole: "reader" }),
+          calendar("theirs", { id: `${OTHER}\u0000theirs`, account: OTHER }),
+          calendar("left", { id: "left@example.com\u0000left", account: "left@example.com", accessRole: "reader" }),
+        ],
+        failed: [],
+        lost: [],
+      });
+      const scope = await started();
+      expect(titles(scope.getState($upcoming))).toEqual(["copy in theirs"]);
+      const release = heldCalendars();
+      authStatus.mockResolvedValue(onlyMe);
+      const signOut = allSettled(authChanged, { scope });
+      await vi.waitFor(() => expect(scope.getState($accounts)).toEqual([ME]));
+      expect(titles(scope.getState($upcoming))).toEqual(["copy in theirs"]);
+      expect(titles(scope.getState($monthEvents))).toEqual(["copy in theirs"]);
+      release();
+      await signOut;
+    });
+
     it("does not show that account's events requested before it", async () => {
       const scope = await started();
       const held: (() => void)[] = [];
