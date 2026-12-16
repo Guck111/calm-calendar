@@ -23,7 +23,7 @@ A repository secret with the same name stays available to every workflow until i
 
 ## Routine checks
 
-- Review the monthly Dependabot pull requests: one for each npm project, one for Cargo and one for GitHub Actions. Each groups all updates, major versions included. Require normal CI and human review. Keep action revisions pinned. Check the repository's dependency alert settings separately. Version updates and alert delivery have separate controls.
+- Review the monthly Dependabot pull requests: one for both npm projects (the app and the Worker), one for Cargo and one for GitHub Actions. Each groups all updates, major versions included. Pull requests do not run `release.yml`, so the GitHub Actions one leaves the release path untried: merge it right after a release, or after merging it run the release workflow by hand on `main` before the next tag. Require normal CI and human review. Keep action revisions pinned. Check the repository's dependency alert settings separately. Version updates and alert delivery have separate controls.
 - For a change to window permissions, check the feature in the affected window and run the desktop tests. Keep the shared event and theme grants separate from window movement, resizing and link opening.
 - For a change to sign-in, review the exact consent scopes and the account status returned to the webview. Development and E2E use their own Google clients. The acceptance profile can use the release client. Only an official release profile sends usage statistics.
 - For a telemetry change, confirm both event catalogs agree and run the Worker tests. Follow the [Worker rollout order](../analytics/README.md#deploying). Keep calendar content out of support material.
