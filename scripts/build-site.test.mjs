@@ -467,6 +467,8 @@ describe("website: page about the desktop app for Google Calendar", () => {
   it.each(LANGS)("%s: the GitHub step links the installers and, while they are not signed for Windows, says what Windows shows", (lang) => {
     const tauri = readFileSync(join(ROOT, "src-tauri", "tauri.conf.json"), "utf8");
     expect(tauri).not.toMatch(/certificateThumbprint|signCommand/);
+    const release = readFileSync(join(ROOT, ".github", "workflows", "release.yml"), "utf8");
+    expect(release).not.toMatch(/signtool|AzureSignTool|trusted-signing|artifact-signing|Set-AuthenticodeSignature/i);
     const step = guide(lang).match(/<ol class="steps">\s*<li>([\s\S]*?)<\/li>/)[1];
     expect(step).toContain('href="https://github.com/Guck111/calm-calendar/releases"');
     expect(step).toContain(stringsOf(lang).gd_step_unsigned);
