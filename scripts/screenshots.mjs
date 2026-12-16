@@ -38,9 +38,8 @@ const typeQuickAdd = async () => {
   await browser.evaluate(`document.querySelector('input[aria-label="Quick add an event"]').focus()`);
   await browser.cdp("Input.insertText", { text: "Fri 7pm Movie night with Anna 2h #family" });
 };
-const clickButton = (start) => () =>
-  browser.evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.startsWith(${JSON.stringify(start)})).click()`);
-const openEvent = clickButton("Design sync");
+const openEvent = () => browser.evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("Design sync")).click()`);
+const openDentist = () => browser.evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("Dentist")).click()`);
 const goOffline = async () => {
   await browser.evaluate(`globalThis.calmMock.outage = "network"; document.querySelector('button[aria-label="Refresh"]').click()`);
   await sleep(1500);
@@ -64,7 +63,7 @@ const CALM = {
   widget: WIDGET,
   agenda: { path: "/?window=agenda", width: 340, height: 440, size: 600 },
   tasks: { ...WINDOW, view: "week", sidebar: "tasks" },
-  overlap: { ...WINDOW, view: "week", before: clickButton("Dentist") },
+  overlap: { ...WINDOW, view: "week", before: openDentist },
   offline: { ...WINDOW, view: "week", before: goOffline },
   feeds: { path: "/?window=settings", width: 720, height: 560, size: 1200, storage: { "calm.feeds": [FEED] }, before: openSubscriptions },
   alert: { path: "/?window=alert", width: 460, height: 400, clip: "[class*='card']", transparent: true, size: 690 },

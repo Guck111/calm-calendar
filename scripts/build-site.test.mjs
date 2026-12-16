@@ -254,7 +254,10 @@ describe("website: What's new", () => {
   });
 
   it("has a button to install the app from Microsoft Store", () => {
-    expect(page).toMatch(new RegExp(`<a class="btn btn-primary" href="${STORE_URL}\\?cid=website">\\s*<svg[\\s\\S]*?</svg>\\s*Get it from Microsoft Store\\s*</a>`));
+    const button = new JSDOM(page).window.document.querySelector(".doc-head a.btn-primary");
+    expect(button.getAttribute("href")).toBe(`${STORE_URL}?cid=website`);
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.textContent.trim()).toBe("Get it from Microsoft Store");
   });
 
   it("says nothing about what is not released yet", () => {
@@ -574,7 +577,7 @@ describe("website: page about the desktop app for Google Calendar", () => {
     const shown = [...guide(lang).matchAll(/<summary>([^<]*)<\/summary><div><p>(.*?)(?: <a [^>]*>[^<]*<\/a>)?<\/p><\/div>/g)].map(([, q, a]) => [q, a]);
     expect(shown.length).toBeGreaterThan(4);
     const told = data.find((item) => item["@type"] === "FAQPage").mainEntity.map((q) => [q.name, q.acceptedAnswer.text]);
-    expect(told).toEqual(shown.map(([q, a]) => [q, a.replace(/<[^>]+>/g, "")]));
+    expect(told).toEqual(shown.map(([q, a]) => [q, JSDOM.fragment(a).textContent]));
   });
 
   it.each(LANGS)("%s: names the views of the calendar as the app does", (lang) => {
