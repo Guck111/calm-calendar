@@ -71,6 +71,8 @@ export const hi: Dict = {
     otherAccount: "इवेंट को दूसरे Google खाते के कैलेंडर में नहीं ले जाया जा सकता",
     seriesNotConfirmed: "Google ने पुष्टि नहीं की कि पुरानी शृंखला छोटी हुई: इस दिन से उसके इवेंट दो बार दिख सकते हैं",
     deleteNotSaved: "हटाना डिस्क पर सहेजा नहीं जा सका। Google तक पहुँचने तक ऐप खुला रखें",
+    deleteDroppedBySplit: (title: string) =>
+      `“${title}” और उसके बाद के इवेंट नहीं हटाए गए: शृंखला को किसी पहले के दिन से बदला गया था। उन्हें फिर से हटाएँ`,
     accountsFailed: (emails: string) => `इस खाते के कैलेंडर लोड नहीं हुए: ${emails}`,
   },
   auth: {

@@ -332,7 +332,7 @@ describe("'this and following' when an answer is lost", () => {
 
   it("the old series was shortened and only the answer is lost: the save is done", async () => {
     faults = [["PATCH home", "lost"]];
-    expect(await saveEditedEvent(occurrence(), "following")).toBeUndefined();
+    expect(await saveEditedEvent(occurrence(), "following")).toEqual({ newSeries: true });
     expect(rules()).toEqual(SPLIT);
   });
 

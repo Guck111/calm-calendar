@@ -73,6 +73,8 @@ export const pt: Dict = {
     otherAccount: "Não é possível mover um evento para a agenda de outra conta do Google",
     seriesNotConfirmed: "O Google não confirmou que a série antiga foi encurtada: a partir deste dia, os eventos dela podem aparecer duas vezes",
     deleteNotSaved: "Não foi possível salvar a exclusão no disco. Mantenha o app aberto até ela chegar ao Google",
+    deleteDroppedBySplit: (title: string) =>
+      `“${title}” e os eventos seguintes não foram excluídos: a série foi alterada a partir de um dia anterior. Exclua-os de novo`,
     accountsFailed: (emails: string) => `Não foi possível carregar as agendas de: ${emails}`,
   },
   auth: {

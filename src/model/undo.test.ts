@@ -449,6 +449,127 @@ describe("deletion is not lost", () => {
     expect(scope.getState($deleteJournal).map((c) => c.draft.id)).toEqual([lunch.id, dentist.id]);
   });
 
+  describe("a this-and-following save that splits a series with a failed deletion", () => {
+    const WORK = "me@example.com\u0000work";
+    const followingFrom = (day: number): Change => ({ draft: fromEvent(yoga(day)), scope: "following" });
+    const splitScope = (journal: Change[], saved: { newSeries: true } | undefined) => {
+      const persisted: Change[][] = [];
+      const scope = fork({
+        values: [
+          [$leftoverDeletes, journal],
+          [$deleteJournal, journal],
+        ],
+        handlers: [[persistDeleteFx, (list: Change[]) => void persisted.push(list)], [saveFx, () => saved]],
+      });
+      return { scope, persisted };
+    };
+    const saveFollowingFrom = (scope: ReturnType<typeof fork>, day: number, draft: Partial<EventDraft> = {}) =>
+      allSettled(saveFx, { scope, params: { draft: { ...fromEvent(yoga(day)), title: "Keep", ...draft }, scope: "following" } });
+
+    it("from an earlier day drops the deletion, whose days moved to the new series, and says so", async () => {
+      const kept: Change[] = [
+        { draft: { ...fromEvent(yoga(6)), id: "z_20261116", recurringEventId: "z" }, scope: "following" },
+        { draft: { ...fromEvent(yoga(6)), calendarId: WORK, originalCalendarId: WORK }, scope: "following" },
+        { draft: fromEvent(dentist), scope: "this" },
+      ];
+      const { scope, persisted } = splitScope([followingFrom(4), ...kept], { newSeries: true });
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual(kept);
+      expect(scope.getState($leftoverDeletes)).toEqual(kept);
+      expect(persisted).toEqual([kept]);
+      expect(scope.getState($actionError)).toBe(t.errors.deleteDroppedBySplit("Yoga"));
+    });
+
+    it("also drops a deletion still waiting for Undo", async () => {
+      const scope = fork({
+        values: [[$events, [yoga(2), yoga(4), yoga(5)]]],
+        handlers: [
+          [deleteFx, () => undefined],
+          [persistDeleteFx, () => undefined],
+          [undoTimerFx, () => -1],
+          [saveFx, () => ({ newSeries: true })],
+          [fetchEventsFx, () => ({ events: [], failed: [] })],
+        ],
+      });
+      await allSettled(eventOpened, { scope, params: yoga(4) });
+      await allSettled(deleteClicked, { scope });
+      await allSettled(scopeChosen, { scope, params: "following" });
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($actionError)).toBe(t.errors.deleteDroppedBySplit("Yoga"));
+    });
+
+    it("matches the series by the calendar it is in, not the one picked in the form", async () => {
+      const { scope } = splitScope([{ draft: { ...fromEvent(yoga(4)), calendarId: WORK }, scope: "following" }], { newSeries: true });
+      await saveFollowingFrom(scope, 2, { calendarId: "me@example.com\u0000home" });
+      expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    it("from a later day keeps the deletion: the days before the split are still in the old series", async () => {
+      const journal = [followingFrom(4)];
+      const { scope, persisted } = splitScope(journal, { newSeries: true });
+      await saveFollowingFrom(scope, 6);
+      expect(scope.getState($deleteJournal)).toEqual(journal);
+      expect(scope.getState($leftoverDeletes)).toEqual(journal);
+      expect(persisted).toEqual([]);
+      expect(scope.getState($actionError)).toBeNull();
+    });
+
+    it("from the deletion's own day retires it without a note: the person edited the very days they had deleted", async () => {
+      const { scope } = splitScope([followingFrom(4)], { newSeries: true });
+      await saveFollowingFrom(scope, 4);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($actionError)).toBeNull();
+    });
+
+    it("from the first occurrence changes the whole series and keeps the deletion", async () => {
+      const journal = [followingFrom(4)];
+      const { scope } = splitScope(journal, undefined);
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual(journal);
+      expect(scope.getState($actionError)).toBeNull();
+    });
+
+    it("keeps a deletion whose day cannot be read", async () => {
+      const journal: Change[] = [{ draft: { ...fromEvent(yoga(4)), originalStart: undefined }, scope: "following" }];
+      const { scope } = splitScope(journal, { newSeries: true });
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual(journal);
+    });
+
+    it("leaves a deletion of one later occurrence to its own retry", async () => {
+      const journal: Change[] = [{ draft: fromEvent(yoga(4)), scope: "this" }];
+      const { scope } = splitScope(journal, { newSeries: true });
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual(journal);
+    });
+
+    it("drops the deletion the journal is resending, so a failed resend does not bring it back", async () => {
+      const journal = [followingFrom(4)];
+      let fail!: () => void;
+      const scope = fork({
+        values: [
+          [$leftoverDeletes, journal],
+          [$deleteJournal, journal],
+        ],
+        handlers: [
+          [deleteFx, () => new Promise<void>((_, reject) => (fail = () => reject({ kind: "network", message: "offline" })))],
+          [persistDeleteFx, () => undefined],
+          [saveFx, () => ({ newSeries: true })],
+          [fetchEventsFx, () => ({ events: [], failed: [] })],
+          [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+        ],
+      });
+      const checked = allSettled(fetchStatusFx, { scope });
+      await vi.waitFor(() => expect(fail).toBeTypeOf("function"));
+      await scopeBind(saveFx, { scope })({ draft: { ...fromEvent(yoga(2)), title: "Keep" }, scope: "following" });
+      fail();
+      await checked;
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($leftoverDeletes)).toEqual([]);
+    });
+  });
+
   it("deletion is in the log until Google responds; undo erases it", async () => {
     const saved: unknown[] = [];
     let answer = () => {};

@@ -198,7 +198,7 @@ describe("guests and an uploaded file", () => {
 
   it("sharing the file after the save keeps the error the save reported", async () => {
     const { scope, sent } = await form(draft({ guests }), [
-      [saveFx, async () => [{ account: "work@x", error: { kind: "google", message: "Can't reach Google" } }]],
+      [saveFx, async () => ({ notMarked: [{ account: "work@x", error: { kind: "google", message: "Can't reach Google" } }] })],
     ]);
     await allSettled(uploadClicked, { scope });
     await allSettled(saveRequested, { scope });
@@ -209,7 +209,7 @@ describe("guests and an uploaded file", () => {
 
   it("a save whose mark did not reach a copy and whose file could not be shared says both", async () => {
     const { scope } = await form(draft({ guests }), [
-      [saveFx, async () => [{ account: "work@x", error: { kind: "google", message: "Can't reach Google" } }]],
+      [saveFx, async () => ({ notMarked: [{ account: "work@x", error: { kind: "google", message: "Can't reach Google" } }] })],
       [shareFx, async () => Promise.reject({ kind: "google", message: "Google returned error 403" })],
     ]);
     await allSettled(uploadClicked, { scope });

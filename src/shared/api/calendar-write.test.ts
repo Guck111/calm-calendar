@@ -773,9 +773,9 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
       if (account === "work@x") throw { kind: "network", message: "Can't reach Google" };
       return {};
     });
-    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual([
-      { account: "work@x", error: { kind: "network", message: "Can't reach Google" } },
-    ]);
+    await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual({
+      notMarked: [{ account: "work@x", error: { kind: "network", message: "Can't reach Google" } }],
+    });
     expect(googleRequest.mock.calls.filter(([account]) => account === ME).map(([, method]) => method)).toEqual(["PATCH"]);
   });
 
@@ -793,11 +793,13 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
       if (account === "club@x") throw expired;
       return {};
     });
-    await expect(saveEditedEvent({ ...saved({ alsoIn: copies }), remindInQuiet: true })).resolves.toEqual([
-      { account: "work@x", error: offline },
-      { account: "work@x", error: offline },
-      { account: "club@x", error: expired },
-    ]);
+    await expect(saveEditedEvent({ ...saved({ alsoIn: copies }), remindInQuiet: true })).resolves.toEqual({
+      notMarked: [
+        { account: "work@x", error: offline },
+        { account: "work@x", error: offline },
+        { account: "club@x", error: expired },
+      ],
+    });
     expect(googleRequest.mock.calls.filter(([account]) => account === "home@x").map(([, method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/h1`]]);
   });
 
@@ -805,7 +807,7 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
     const series = master();
     google(series);
     const d = occurrence(series, "2026-11-04", { alsoIn: [...alsoIn, { calendarId: calendarRef("work@x", "primary"), id: "single" }] });
-    await saveEditedEvent({ ...d, baseline: bodyBaseline(d), remindInQuiet: true }, "following");
+    await expect(saveEditedEvent({ ...d, baseline: bodyBaseline(d), remindInQuiet: true }, "following")).resolves.toBeUndefined();
     expect(toCopies()).toEqual([
       ["PATCH", `${EVENTS}/ws`, quietly, mark("1")],
       ["PATCH", `${EVENTS}/single`, quietly, mark("1")],
@@ -816,7 +818,7 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
     const series = master();
     google(series);
     const d = occurrence(series, "2026-11-11", { alsoIn });
-    await saveEditedEvent({ ...d, baseline: bodyBaseline(d), remindInQuiet: true }, "following");
+    await expect(saveEditedEvent({ ...d, baseline: bodyBaseline(d), remindInQuiet: true }, "following")).resolves.toEqual({ newSeries: true });
     expect(toCopies()).toEqual([]);
   });
 });

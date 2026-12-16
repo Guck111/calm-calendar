@@ -63,6 +63,8 @@ export const ja: Dict = {
     otherAccount: "予定を別の Google アカウントのカレンダーに移動することはできません",
     seriesNotConfirmed: "元の繰り返しの予定が短縮されたことを Google から確認できませんでした。この日以降の予定が二重に表示されることがあります",
     deleteNotSaved: "削除をディスクに保存できませんでした。Google に届くまでアプリを閉じないでください",
+    deleteDroppedBySplit: (title: string) =>
+      `「${title}」とそれ以降の予定は削除されませんでした。それより前の日から繰り返しの予定が変更されたためです。もう一度削除してください`,
     accountsFailed: (emails: string) => `次のアカウントのカレンダーを読み込めませんでした: ${emails}`,
   },
   auth: {
