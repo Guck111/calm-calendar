@@ -15,6 +15,8 @@ mod oauth;
 mod proxy;
 mod quick;
 mod reminders;
+#[cfg(windows)]
+mod session_end;
 mod settings;
 mod sound;
 mod store;
@@ -577,6 +579,8 @@ pub fn run() {
         .manage(desktop::TrayItems::default())
         .manage(desktop::AgendaHidden::default())
         .setup(|app| {
+            #[cfg(windows)]
+            session_end::watch(app.handle());
             let details = format!("Calm Calendar {} on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
             logging::lifecycle(logging::Lifecycle::Started, &details);
             app.manage(Auth::new(app.config().identifier.clone()));
@@ -889,6 +893,13 @@ mod tests {
     #[test]
     fn every_window_ignores_f10_and_alt_pressed_alone() {
         assert!(run_source().contains(".plugin(system_menu::plugin())"));
+    }
+
+    #[test]
+    fn an_ending_windows_session_does_the_exit_work_and_quits_through_the_event_loop() {
+        assert!(run_source().contains(".setup(|app| {\n            #[cfg(windows)]\n            session_end::watch(app.handle());\n"));
+        let exit = include_str!("exit.rs").replace("\r\n", "\n");
+        assert!(exit.contains("pub(crate) fn end_session(app: &AppHandle) {\n    prepare(app, &app.state::<Auth>());\n    app.exit(0);\n}"));
     }
 
     /// Each source file as the app and its tests
