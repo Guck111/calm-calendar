@@ -165,6 +165,8 @@ const WEBSITE = {
 };
 
 const strip = (html) => html.replace(/<[^>]+>/g, "");
+// "<" escaped so text can never close the script element
+const ldScript = (data) => JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
 const jsonLd = (lang, s) => {
   const faq = [1, 2, 3, 4, 5].map((n) => [s[`faq_q_${n}`], s[`faq_a_${n}`]]);
   faq.push([s.faq_q_6, `${s.faq_a_6_pre} myaccount.google.com/permissions${s.faq_a_6_post}`]);
@@ -198,8 +200,7 @@ const jsonLd = (lang, s) => {
     },
   ];
   if (lang === "en") data.push(WEBSITE);
-  // "<" escaped so text can never close the script element
-  return JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
+  return ldScript(data);
 };
 
 // the install steps and the questions of the page about the desktop app, as the page shows them
@@ -220,7 +221,7 @@ const guideJsonLd = (lang, s, html) => {
       mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: strip(q), acceptedAnswer: { "@type": "Answer", text: strip(a) } })),
     },
   ];
-  return JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
+  return ldScript(data);
 };
 
 // fills the slots every page shares, checks nothing is left unresolved, writes the file.

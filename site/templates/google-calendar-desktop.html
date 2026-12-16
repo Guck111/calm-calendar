@@ -55,7 +55,8 @@
             <h3>{{gd_step_h_1}}</h3>
             <p>{{gd_step_p_1}}</p>
             <p>{{cta_terminal}} <code dir="ltr" translate="no">winget install {{STORE_ID}}</code></p>
-            <p>{{gd_step_github}}</p>
+            <p>{{gd_step_github}} {{gd_step_unsigned}}</p>
+            <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">{{cta_github}}</a>
           </li>
           <li><h3>{{gd_step_h_2}}</h3><p>{{gd_step_p_2}}</p></li>
           <li><h3>{{gd_step_h_3}}</h3><p>{{gd_step_p_3}}</p></li>
@@ -97,16 +98,16 @@
         <li><h3>{{gd_get_h_5}}</h3><p>{{gd_get_p_5}}</p></li>
         <li><h3>{{gd_get_h_6}}</h3><p>{{gd_get_p_6}}</p></li>
       </ul>
+      <a class="btn btn-secondary" href="widget.html">{{widget_link}} {{> arrow}}</a>
     </section>
 
     <section class="wrap section widget" aria-labelledby="guide-tray-title">
-      <div class="widget-shot">
+      <div class="widget-shot agenda-shot">
         {{shot agenda gd_agenda_alt}}
       </div>
       <div class="widget-about">
         <h2 id="guide-tray-title">{{gd_tray_title}}</h2>
-        <p class="muted">{{gd_tray_text}}</p>
-        <a class="btn btn-secondary" href="widget.html">{{widget_link}} {{> arrow}}</a>
+        <p class="muted">{{gd_tray_text}} {{gd_tray_hidden}}</p>
       </div>
     </section>
 

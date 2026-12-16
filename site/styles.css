@@ -515,6 +515,7 @@ code {
 .steps li { display: grid; align-content: start; gap: var(--space-xs); counter-increment: step; }
 .steps li::before { content: counter(step); font-size: 40px; font-weight: 200; line-height: 1; color: var(--ai); }
 .steps p { font-size: 16px; color: var(--mu); }
+.steps .btn { justify-self: start; }
 .steps code { display: inline-block; font-size: 13.5px; user-select: all; white-space: nowrap; }
 
 /* widget */
@@ -529,6 +530,7 @@ code {
   pointer-events: none;
 }
 .widget-shot img { position: relative; }
+.agenda-shot .shot { position: relative; border-radius: 7px; overflow: hidden; }
 .widget-hero { padding-block: 56px var(--space-section); }
 .widget-hero h1 { font-size: clamp(38px, 5vw, 72px); line-height: 1.08; text-wrap: balance; }
 .widget-side { display: grid; gap: var(--space-lg); justify-items: center; margin-inline: auto; }

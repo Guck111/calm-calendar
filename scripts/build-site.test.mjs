@@ -453,9 +453,46 @@ describe("website: page about the desktop app for Google Calendar", () => {
     const howTo = data.find((item) => item["@type"] === "HowTo");
     expect(howTo.name).toBe(strings.gd_steps_title);
     expect(howTo.step.map((step) => step.name)).toEqual([1, 2, 3].map((n) => strings[`gd_step_h_${n}`]));
-    const questions = [...guide(lang).matchAll(/<summary>([^<]*)<\/summary>/g)].map((m) => m[1]);
-    expect(questions.length).toBeGreaterThan(4);
-    expect(data.find((item) => item["@type"] === "FAQPage").mainEntity.map((q) => q.name)).toEqual(questions);
+    const shown = [...guide(lang).matchAll(/<summary>([^<]*)<\/summary><div><p>(.*?)(?: <a [^>]*>[^<]*<\/a>)?<\/p><\/div>/g)].map(([, q, a]) => [q, a]);
+    expect(shown.length).toBeGreaterThan(4);
+    const told = data.find((item) => item["@type"] === "FAQPage").mainEntity.map((q) => [q.name, q.acceptedAnswer.text]);
+    expect(told).toEqual(shown.map(([q, a]) => [q, a.replace(/<[^>]+>/g, "")]));
+  });
+
+  it.each(LANGS)("%s: names the views of the calendar as the app does", (lang) => {
+    const text = stringsOf(lang).gd_get_p_1.toLocaleLowerCase(lang);
+    for (const view of Object.values(dictOf(lang).toolbar.views)) expect(text, view).toContain(view.toLocaleLowerCase(lang));
+  });
+
+  it.each(LANGS)("%s: the GitHub step links the installers and, while they are not signed for Windows, says what Windows shows", (lang) => {
+    const tauri = readFileSync(join(ROOT, "src-tauri", "tauri.conf.json"), "utf8");
+    expect(tauri).not.toMatch(/certificateThumbprint|signCommand/);
+    const step = guide(lang).match(/<ol class="steps">\s*<li>([\s\S]*?)<\/li>/)[1];
+    expect(step).toContain('href="https://github.com/Guck111/calm-calendar/releases"');
+    expect(step).toContain(stringsOf(lang).gd_step_unsigned);
+  });
+
+  it.each(LANGS)("%s: the tray section says where a hidden icon is, the widget link stands by the widget", (lang) => {
+    const strings = stringsOf(lang);
+    const section = (text) => guide(lang).match(new RegExp(`<section[^>]*>(?:(?!</section>)[\\s\\S])*>${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}<[\\s\\S]*?</section>`))[0];
+    expect(section(strings.gd_tray_title)).toContain(strings.gd_tray_hidden);
+    expect(section(strings.gd_tray_title)).not.toContain('href="widget.html"');
+    expect(section(strings.gd_get_h_2)).toContain('href="widget.html"');
+  });
+
+  it.each([
+    ["uk", "gd_", /установ/i, "the app says «встанов-»"],
+    ["de", "gd_", /Google Kalender App/, "a compound takes hyphens"],
+    ["ja", "gd_", /この版/, "the app says バージョン"],
+    ["bn", "gd_", /এর এর/, "a doubled word"],
+    ["fr", "gd_tray_text", /ailleurs et il /, "«il» has nothing to stand for"],
+    ["ru", "gd_lead", /Calm Calendar: /, "a colon in place of a dash reads as a heading"],
+    ["uk", "gd_lead", /Calm Calendar: /, "a colon in place of a dash reads as a heading"],
+    ["be", "gd_lead", /Calm Calendar: /, "a colon in place of a dash reads as a heading"],
+  ])("%s: the guide has no %s text matching %s: %s", (lang, prefix, wrong) => {
+    const texts = Object.entries(stringsOf(lang)).filter(([key]) => key.startsWith(prefix));
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.filter(([, text]) => wrong.test(text)).map(([key]) => key)).toEqual([]);
   });
 
   it("shows the tray agenda in three palettes, dark and light, at the size of its files", () => {

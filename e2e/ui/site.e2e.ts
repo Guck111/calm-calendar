@@ -303,6 +303,21 @@ test.describe("website", () => {
     });
   }
 
+  test("the tray agenda of the install guide has the rounded corners of a Windows 11 window", async ({ page }) => {
+    await open(page, "google-calendar-desktop.html");
+    const shot = page.locator(".shot", { has: page.locator('img[src*="/agenda-"]') });
+    const { radius, overflow } = await shot.evaluate((e) => ({ radius: parseFloat(getComputedStyle(e).borderTopLeftRadius), overflow: getComputedStyle(e).overflow }));
+    expect(radius).toBeGreaterThanOrEqual(6);
+    expect(overflow).toBe("hidden");
+  });
+
+  test("the GitHub button of the install steps is as wide as its words need", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "google-calendar-desktop.html");
+    const [button, step] = await Promise.all([".steps .btn", ".steps li"].map((s) => page.locator(s).first().evaluate((e) => e.getBoundingClientRect().width)));
+    expect(button).toBeLessThan(step * 0.8);
+  });
+
   test("the button under the widget is as wide as its words need", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "index.html");

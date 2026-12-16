@@ -66,7 +66,7 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Gibt es eine offizielle Google Kalender App für Windows?",
+          "name": "Gibt es eine offizielle Google-Kalender-App für Windows?",
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Nein. Google hat keine Desktop-App für seinen Kalender und verweist auf den Browser. Calm Calendar ist eine unabhängige App, nicht von Google: Sie arbeitet mit Ihrem Kalender über die offizielle Google Calendar API."
@@ -161,7 +161,7 @@
       <div class="widget-about">
         <p class="eyebrow">Anleitung · Windows 10 und 11</p>
         <h1 id="guide-title">So bekommen Sie eine Desktop-App für Google Kalender unter Windows</h1>
-        <p class="lead">Google bietet keine Google Kalender App für Windows an. Calm Calendar ist eine kostenlose App, die Ihren Google Kalender in einem eigenen Fenster zeigt, neben der Uhr in der Taskleiste und auf dem Desktop. Die Einrichtung dauert drei Schritte.</p>
+        <p class="lead">Google bietet keine Google-Kalender-App für Windows an. Calm Calendar ist eine kostenlose App, die Ihren Google Kalender in einem eigenen Fenster zeigt, neben der Uhr in der Taskleiste und auf dem Desktop. Die Einrichtung dauert drei Schritte.</p>
         <div class="cta">
           <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
@@ -188,7 +188,8 @@
             <h3>Calm Calendar installieren</h3>
             <p>Klicken Sie auf „Im Microsoft Store herunterladen“. Der Store installiert die App und hält sie aktuell.</p>
             <p>Oder im Terminal: <code dir="ltr" translate="no">winget install 9N5HZ8P1QRMW</code></p>
-            <p>Oder nehmen Sie ein Installationsprogramm von GitHub: die .exe installiert die App nur für Sie, die .msi für alle Benutzer des Computers. Diese Version sucht einmal am Tag nach Updates und bietet an, sie zu installieren.</p>
+            <p>Oder nehmen Sie ein Installationsprogramm von GitHub: die .exe installiert die App nur für Sie, die .msi für alle Benutzer des Computers. Diese Version sucht einmal am Tag nach Updates und bietet an, sie zu installieren. Diese Installationsprogramme sind nicht signiert, daher kann Windows warnen, dass der Herausgeber unbekannt ist. Öffnen Sie in dieser Warnung die weiteren Informationen und wählen Sie, es trotzdem auszuführen.</p>
+            <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">Von GitHub herunterladen</a>
           </li>
           <li><h3>Mit Google anmelden</h3><p>Die Anmeldung öffnet sich im Browser, auf der Seite von Google, daher sieht die App Ihr Passwort nie. Setzen Sie dort die zwei Häkchen für den Kalender.</p></li>
           <li><h3>Einschalten, was Sie brauchen</h3><p>Nach der ersten Anmeldung bietet die Karte „Was Calm Calendar noch kann“ das Desktop-Widget, den Start mit Windows und eine unübersehbare Erinnerung an Anrufe an. Jedes davon können Sie später in den Einstellungen ändern.</p></li>
@@ -223,23 +224,23 @@
         <p>Was Sie ändern, geht direkt an Google Kalender, also zeigen Ihr Handy und die Website es auch.</p>
       </div>
       <ul class="features">
-        <li><h3>Ein Kalenderfenster</h3><p>Tag, Woche, Monat und Terminliste für alle Ihre Google-Konten. Wenn Sie das Fenster schließen, läuft die App neben der Uhr in der Taskleiste weiter.</p></li>
+        <li><h3>Ein Kalenderfenster</h3><p>Tag, Woche, Monat und Terminübersicht für alle Ihre Google-Konten. Wenn Sie das Fenster schließen, läuft die App neben der Uhr in der Taskleiste weiter.</p></li>
         <li><h3>Ein Widget auf dem Desktop</h3><p>Eine Uhr, die Zeit bis zum nächsten Termin, der Monat und die nächsten Termine.</p></li>
         <li><h3>Schnell hinzufügen aus jeder App</h3><p>Drücken Sie Strg+Alt+Leertaste, tippen Sie „morgen 19 Uhr Englischkurs 50 min“ und drücken Sie Enter.</p></li>
         <li><h3>Erinnerungen</h3><p>Die Erinnerungen aus Google Kalender kommen als Windows-Benachrichtigungen, auch bei geschlossenem Fenster. Für Anrufe kann eine Minute vor Beginn ein Fenster über allen anderen erscheinen.</p></li>
         <li><h3>Startet mit Windows</h3><p>Schalten Sie es ein, dann startet die App bei der Anmeldung an Windows, ohne ihr Fenster zu öffnen, und Erinnerungen kommen pünktlich.</p></li>
         <li><h3>Google Tasks</h3><p>Mit Zugriff auf Google Tasks erscheinen Ihre Aufgaben in der Seitenleiste und an ihrem Tag im Kalender.</p></li>
       </ul>
+      <a class="btn btn-secondary" href="widget.html">Mehr über das Widget <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     </section>
 
     <section class="wrap section widget" aria-labelledby="guide-tray-title">
-      <div class="widget-shot">
+      <div class="widget-shot agenda-shot">
         <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/agenda-dark.webp" width="600" height="776" alt="Tagesübersicht von Calm Calendar neben der Uhr in der Taskleiste: Termine und Aufgaben von heute und morgen und ein Link, der den Kalender öffnet" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/agenda-light.webp" width="600" height="776" alt="Tagesübersicht von Calm Calendar neben der Uhr in der Taskleiste: Termine und Aufgaben von heute und morgen und ein Link, der den Kalender öffnet" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/agenda-dark.webp" width="600" height="776" alt="Tagesübersicht von Calm Calendar neben der Uhr in der Taskleiste: Termine und Aufgaben von heute und morgen und ein Link, der den Kalender öffnet" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/agenda-light.webp" width="600" height="776" alt="Tagesübersicht von Calm Calendar neben der Uhr in der Taskleiste: Termine und Aufgaben von heute und morgen und ein Link, der den Kalender öffnet" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/agenda-dark.webp" width="600" height="776" alt="Tagesübersicht von Calm Calendar neben der Uhr in der Taskleiste: Termine und Aufgaben von heute und morgen und ein Link, der den Kalender öffnet" loading="lazy"><img class="on-light in-violet" src="../shots/violet/agenda-light.webp" width="600" height="776" alt="Tagesübersicht von Calm Calendar neben der Uhr in der Taskleiste: Termine und Aufgaben von heute und morgen und ein Link, der den Kalender öffnet" loading="lazy"></div>
       </div>
       <div class="widget-about">
         <h2 id="guide-tray-title">Heute und morgen neben der Uhr</h2>
-        <p class="muted">Klicken Sie auf das Kalendersymbol in der Ecke der Taskleiste: Sie sehen die Termine und Aufgaben von heute und morgen, mit „Beitreten“ für einen Anruf, der gleich beginnt. Ein Klick woanders blendet es aus.</p>
-        <a class="btn btn-secondary" href="widget.html">Mehr über das Widget <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <p class="muted">Klicken Sie auf das Kalendersymbol in der Ecke der Taskleiste: Sie sehen die Termine und Aufgaben von heute und morgen, mit „Beitreten“ für einen Anruf, der gleich beginnt. Ein Klick woanders blendet es aus. Fehlt das Symbol, hat Windows es ausgeblendet: Klicken Sie auf den Pfeil neben der Uhr, der ausgeblendete Symbole zeigt.</p>
       </div>
     </section>
 
@@ -248,7 +249,7 @@
         <h2 id="guide-faq-title">Fragen</h2>
       </div>
       <div class="faq">
-        <details class="glass" open><summary>Gibt es eine offizielle Google Kalender App für Windows?</summary><div><p>Nein. Google hat keine Desktop-App für seinen Kalender und verweist auf den Browser. Calm Calendar ist eine unabhängige App, nicht von Google: Sie arbeitet mit Ihrem Kalender über die offizielle Google Calendar API. <a href="https://support.google.com/calendar/answer/2465776">Google Kalender-Hilfe</a></p></div></details>
+        <details class="glass" open><summary>Gibt es eine offizielle Google-Kalender-App für Windows?</summary><div><p>Nein. Google hat keine Desktop-App für seinen Kalender und verweist auf den Browser. Calm Calendar ist eine unabhängige App, nicht von Google: Sie arbeitet mit Ihrem Kalender über die offizielle Google Calendar API. <a href="https://support.google.com/calendar/answer/2465776">Google Kalender-Hilfe</a></p></div></details>
         <details class="glass"><summary>Ist die App kostenlos?</summary><div><p>Ja. Calm Calendar ist kostenlos und werbefrei.</p></div></details>
         <details class="glass"><summary>Welche Windows-Versionen werden unterstützt?</summary><div><p>Windows 10 ab Version 1809 und Windows 11.</p></div></details>
         <details class="glass"><summary>Funktioniert sie offline?</summary><div><p>Teilweise. Ohne Verbindung öffnet sie sich und zeigt die zuletzt geladenen Wochen, mit einem Hinweis darauf. Um einen Termin hinzuzufügen oder zu ändern, brauchen Sie eine Verbindung.</p></div></details>
