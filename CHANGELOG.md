@@ -14,6 +14,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Updates no longer crash the app**: when Microsoft Store closed the app to install an update, or Windows closed it to shut down, the app often crashed instead of quitting. It then lost usage statistics and window positions not yet saved, and could leave a copied sign-in link in the clipboard. Now it finishes this work and quits normally.
 - **The Microsoft Store version opens again after an update**: when Windows closed the app to update it, the app stayed closed, and reminders did not come until you opened it yourself. Now it opens again by itself, as it was: with its window, or in the tray if the window was closed.
 - **The widget, the tray agenda and quick add keep the newest calendar list**: when two refreshes overlapped and the older one answered last, these windows could show the calendars from before the last refresh, or an error that no longer applied. After a sign-out, a late answer could also bring the calendars back. Now only the answer to the latest refresh is shown.
+- **No events of a signed-out account in the widget and the tray agenda**: when you signed out while these windows were still loading events, the late events of that account, and the month dots in the widget, could stay there and show up again after the next sign-in, until fresh ones loaded. A late failure could also show a loading error in the widget. Now an answer that comes after a sign-out is dropped.
 
 ## 0.20.2 — 2026-12-16
 
