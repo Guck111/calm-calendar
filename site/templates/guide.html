@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{HTML_LANG}}" dir="{{HTML_DIR}}" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{@title}}</title>
+  <meta name="description" content="{{@description}}">
+  <link rel="canonical" href="{{CANONICAL}}">
+{{HREFLANG_LINKS}}
+  <meta property="og:title" content="{{@title}}">
+  <meta property="og:description" content="{{@description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="{{OG_LOCALE}}">
+  <meta property="og:url" content="{{CANONICAL}}">
+  <meta property="og:site_name" content="Calm Calendar">
+{{> og-image}}
+  <script type="application/ld+json">
+{{JSON_LD}}
+  </script>
+{{> head}}
+</head>
+<body>
+{{> header}}
+
+  <main id="main">
+
+    <section class="wrap widget-hero" aria-labelledby="guide-title">
+      <div class="widget-about">
+        <p class="eyebrow">{{@eyebrow}}</p>
+        <h1 id="guide-title">{{@heading}}</h1>
+        <p class="lead">{{@lead}}</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+            {{> store-icon}}
+            {{cta_store}}
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            {{cta_github}}
+          </a>
+        </div>
+      </div>
+    </section>
+
+{{GUIDE_SHOT}}
+
+    <section class="wrap section" aria-labelledby="guide-steps-title">
+      <div class="glass panel">
+        <h2 id="guide-steps-title">{{@steps_title}}</h2>
+        <ol class="steps">
+{{GUIDE_STEPS}}
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-points-title">
+      <div class="section-head">
+        <h2 id="guide-points-title">{{@points_title}}</h2>
+      </div>
+      <ul class="features">
+{{GUIDE_POINTS}}
+      </ul>
+    </section>
+
+{{GUIDE_SIDE}}
+
+    <section class="wrap section" aria-labelledby="guide-faq-title">
+      <div class="section-head">
+        <h2 id="guide-faq-title">{{faq_title}}</h2>
+      </div>
+      <div class="faq">
+{{GUIDE_FAQ}}
+      </div>
+    </section>
+
+{{GUIDE_RELATED}}
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">{{@cta_title}}</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+          {{> store-icon}}
+          {{cta_store}}
+        </a>
+        <a class="btn btn-secondary" href="./">{{styles_home}}</a>
+      </div>
+    </section>
+
+  </main>
+
+{{> footer}}
+</body>
+</html>

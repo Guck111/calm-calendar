@@ -4,7 +4,8 @@ import { expect, test as base, type Page } from "@playwright/test";
 const SITE = "https://calmcalendar.test/";
 const BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
 const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "hi", "bn", "ar"];
-const PAGES = ["index.html", "styles.html", "widget.html", "privacy.html", "terms.html"];
+const GUIDES = ["google-calendar-desktop.html", "google-tasks.html", "multiple-accounts.html", "calendar-reminders.html", "offline-calendar.html", "outlook-calendar.html", "quick-add.html"];
+const PAGES = ["index.html", "styles.html", "widget.html", ...GUIDES, "privacy.html", "terms.html"];
 
 /** the site served from the folder; asked collects every address the pages asked for */
 const test = base.extend<{ asked: string[] }>({
@@ -157,7 +158,7 @@ test.describe("website", () => {
 
   for (const theme of ["dark", "light"]) {
     test(`${theme}: shows and loads the screenshots of its own theme and palette only`, async ({ page, asked }) => {
-      for (const file of ["index.html", "styles.html", "widget.html"]) {
+      for (const file of ["index.html", "styles.html", "widget.html", ...GUIDES]) {
         asked.length = 0;
         await open(page, file, theme, "violet");
         const all = await page.locator(".shot").all();
@@ -170,7 +171,8 @@ test.describe("website", () => {
         const shots = asked.filter((url) => url.endsWith(".webp"));
         expect(all.length, file).toBeGreaterThan(0);
         expect(shots.length, file).toBeGreaterThanOrEqual(all.length);
-        expect(shots.filter((url) => !url.endsWith(`-${theme}.webp`) || /yellow|scarlet/.test(url)), file).toEqual([]);
+        const firstShown = file === "index.html" ? /\/shots\/yellow\/week-dark\.webp$/ : /^$/;
+        expect(shots.filter((url) => !firstShown.test(url) && (!url.endsWith(`-${theme}.webp`) || /yellow|scarlet/.test(url))), file).toEqual([]);
       }
     });
   }
@@ -199,7 +201,7 @@ test.describe("website", () => {
   }
 
   test("the frame of a screenshot is as high as the screenshot, and a change of the theme moves nothing", async ({ page }) => {
-    for (const file of ["index.html", "styles.html", "widget.html"]) {
+    for (const file of ["index.html", "styles.html", "widget.html", ...GUIDES]) {
       await open(page, file);
       const heights = () =>
         page.locator(".shot").evaluateAll((shots) =>
@@ -303,6 +305,54 @@ test.describe("website", () => {
     });
   }
 
+  test("the tray agenda of the install guide has the rounded corners of a Windows 11 window", async ({ page }) => {
+    await open(page, "google-calendar-desktop.html");
+    const shot = page.locator(".shot", { has: page.locator('img[src*="/agenda-"]') });
+    const { radius, overflow } = await shot.evaluate((e) => ({ radius: parseFloat(getComputedStyle(e).borderTopLeftRadius), overflow: getComputedStyle(e).overflow }));
+    expect(radius).toBeGreaterThanOrEqual(6);
+    expect(overflow).toBe("hidden");
+  });
+
+  test("the reminder and the quick add windows of their guides are big enough to read", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [file, shot, least] of [["calendar-reminders.html", "alert", 440], ["quick-add.html", "quick", 500]] as const) {
+      await open(page, file);
+      const width = await page.locator(`img[src*="/${shot}-dark"]:visible, img[src*="/${shot}-light"]:visible`).evaluate((e) => e.getBoundingClientRect().width);
+      expect(width, file).toBeGreaterThanOrEqual(least);
+    }
+  });
+
+  test("the GitHub button of the install steps is as wide as its words need", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "google-calendar-desktop.html");
+    const [button, step] = await Promise.all([".steps .btn", ".steps li"].map((s) => page.locator(s).first().evaluate((e) => e.getBoundingClientRect().width)));
+    expect(button).toBeLessThan(step * 0.8);
+  });
+
+  test("the links to other guides are buttons in a row, without list markers", async ({ page }) => {
+    for (const file of GUIDES) {
+      await open(page, file);
+      const list = page.locator(".guides");
+      if (!(await list.count())) continue;
+      expect(await list.evaluate((e) => [getComputedStyle(e).listStyleType, getComputedStyle(e).paddingInlineStart]), file).toEqual(["none", "0px"]);
+    }
+  });
+
+  test("the line under the name in the main heading is smaller and on a line of its own", async ({ page }) => {
+    for (const file of ["index.html", "ar/index.html"]) {
+      await open(page, file);
+      const [name, sub] = await page.locator("#hero-title").evaluate((h1) => {
+        const range = document.createRange();
+        range.selectNodeContents(h1.firstChild as Node);
+        const line = range.getBoundingClientRect();
+        const span = (h1.querySelector(".hero-sub") as Element).getBoundingClientRect();
+        return [{ middle: (line.top + line.bottom) / 2, size: parseFloat(getComputedStyle(h1).fontSize) }, { top: span.top, size: parseFloat(getComputedStyle(h1.querySelector(".hero-sub") as Element).fontSize) }];
+      });
+      expect(sub.top, file).toBeGreaterThan(name.middle);
+      expect(sub.size, file).toBeLessThan(name.size / 2);
+    }
+  });
+
   test("the button under the widget is as wide as its words need", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "index.html");
@@ -312,7 +362,7 @@ test.describe("website", () => {
 
   test("on a wide screen the content takes the 1240 px of the design", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const file of ["index.html", "styles.html", "widget.html"]) {
+    for (const file of ["index.html", "styles.html", "widget.html", ...GUIDES]) {
       await open(page, file);
       const { left, right } = await page.locator(".site-header").evaluate((e) => {
         const { left, right } = e.getBoundingClientRect();

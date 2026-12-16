@@ -360,6 +360,7 @@ code {
 [dir="rtl"] .arrow { transform: scaleX(-1); }
 
 .cta { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.guides { padding: 0; list-style: none; }
 .cta-terminal { font-size: 14.5px; color: var(--di); }
 .cta-terminal code { font-size: 13.5px; user-select: all; white-space: nowrap; }
 
@@ -402,6 +403,7 @@ code {
 .hero { display: flex; align-items: center; gap: var(--space-xl); padding-block: 56px var(--space-2xl); }
 .hero-text { flex: 1; min-width: 0; display: grid; gap: var(--space-lg); justify-items: start; }
 .hero h1 { font-size: clamp(52px, 7.4vw, 104px); letter-spacing: 0.01em; }
+.hero-sub { display: block; margin-block-start: var(--space-sm); font-size: clamp(19px, 2vw, 24px); line-height: 1.35; letter-spacing: normal; color: var(--mu); text-shadow: none; }
 .hero h1, .styles-intro h1 { text-shadow: 0 0 46px color-mix(in srgb, var(--pale) 28%, transparent); }
 .hero .lead { max-width: 560px; }
 
@@ -515,6 +517,7 @@ code {
 .steps li { display: grid; align-content: start; gap: var(--space-xs); counter-increment: step; }
 .steps li::before { content: counter(step); font-size: 40px; font-weight: 200; line-height: 1; color: var(--ai); }
 .steps p { font-size: 16px; color: var(--mu); }
+.steps .btn { justify-self: start; }
 .steps code { display: inline-block; font-size: 13.5px; user-select: all; white-space: nowrap; }
 
 /* widget */
@@ -529,8 +532,11 @@ code {
   pointer-events: none;
 }
 .widget-shot img { position: relative; }
+.agenda-shot .shot { position: relative; border-radius: 7px; overflow: hidden; }
+.window-shot { width: min(100%, var(--window-width)); }
 .widget-hero { padding-block: 56px var(--space-section); }
 .widget-hero h1 { font-size: clamp(38px, 5vw, 72px); line-height: 1.08; text-wrap: balance; }
+.widget-hero h1 { hyphens: auto; overflow-wrap: anywhere; }
 .widget-side { display: grid; gap: var(--space-lg); justify-items: center; margin-inline: auto; }
 .widget-about { position: relative; flex: 1 1 420px; display: grid; gap: 20px; }
 .widget-about p { max-width: 520px; }
@@ -680,7 +686,7 @@ tbody th strong { display: block; margin-block-start: 4px; }
 .site-footer ul { display: flex; flex-wrap: wrap; gap: 0 22px; padding: 0; list-style: none; }
 .site-footer a { display: inline-block; padding-block: 11px; color: var(--di); text-decoration: none; }
 .site-footer :is(a:hover, a[aria-current]) { color: var(--hi); }
-.site-footer .lang-switch { flex-basis: 100%; }
+.site-footer :is(.guide-links, .lang-switch) { flex-basis: 100%; }
 
 /* ---------- language suggestion bar ---------- */
 

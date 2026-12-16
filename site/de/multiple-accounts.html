@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="de" dir="ltr" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mehrere Google-Kalender und -Konten in einer Ansicht unter Windows</title>
+  <meta name="description" content="Berufliche und private Google-Konten in einem Fenster, mit einer kostenlosen Desktop-App für Google Kalender unter Windows. Überschneidungen sind markiert.">
+  <link rel="canonical" href="https://calmcalendar.co.uk/de/multiple-accounts.html">
+  <link rel="alternate" hreflang="en" href="https://calmcalendar.co.uk/multiple-accounts.html">
+  <link rel="alternate" hreflang="es" href="https://calmcalendar.co.uk/es/multiple-accounts.html">
+  <link rel="alternate" hreflang="pt" href="https://calmcalendar.co.uk/pt/multiple-accounts.html">
+  <link rel="alternate" hreflang="fr" href="https://calmcalendar.co.uk/fr/multiple-accounts.html">
+  <link rel="alternate" hreflang="de" href="https://calmcalendar.co.uk/de/multiple-accounts.html">
+  <link rel="alternate" hreflang="ru" href="https://calmcalendar.co.uk/ru/multiple-accounts.html">
+  <link rel="alternate" hreflang="uk" href="https://calmcalendar.co.uk/uk/multiple-accounts.html">
+  <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/multiple-accounts.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/multiple-accounts.html">
+  <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/multiple-accounts.html">
+  <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/multiple-accounts.html">
+  <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/multiple-accounts.html">
+  <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/multiple-accounts.html">
+  <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/multiple-accounts.html">
+  <meta property="og:title" content="Mehrere Google-Kalender und -Konten in einer Ansicht unter Windows">
+  <meta property="og:description" content="Berufliche und private Google-Konten in einem Fenster, mit einer kostenlosen Desktop-App für Google Kalender unter Windows. Überschneidungen sind markiert.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:url" content="https://calmcalendar.co.uk/de/multiple-accounts.html">
+  <meta property="og:site_name" content="Calm Calendar">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Wochenansicht von Calm Calendar mit farbigen Terminen">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      "name": "So fügen Sie ein zweites Konto hinzu",
+      "inLanguage": "de",
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "Mit dem ersten Konto anmelden",
+          "text": "Installieren Sie Calm Calendar aus dem Microsoft Store und melden Sie sich mit Google an."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "Auf „Konto hinzufügen“ klicken",
+          "text": "Die Schaltfläche ist unten in der Seitenleiste. Die Seite von Google öffnet sich im Browser: Wählen Sie das andere Konto oder melden Sie sich damit an."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "Auswählen, was Sie sehen",
+          "text": "Die Kalender sind nach Konto gruppiert. Entfernen Sie das Häkchen bei einem Kalender, um ihn auszublenden. Jedes Konto hat sein eigenes „Abmelden“."
+        }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "inLanguage": "de",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Wie viele Konten kann ich hinzufügen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "So viele, wie Sie brauchen. Jedes meldet sich auf der Seite von Google selbst an, daher sieht die App nie ein Passwort."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Kann ich Outlook oder andere Kalender hinzufügen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nicht als Konten. Ein veröffentlichter Outlook-Kalender oder jeder andere lässt sich über seinen .ics-Link hinzufügen. Ein solcher Kalender ist schreibgeschützt."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Verschiebt die App etwas zwischen meinen Konten?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nein. Jeder Kalender bleibt in seinem Konto. Ein neuer Termin kommt in den Kalender, den Sie in seinem Formular wählen."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Was, wenn die Anmeldung bei einem Konto nicht mehr klappt?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Seine Gruppe zeigt das mit „Erneut anmelden“, und die anderen Konten funktionieren weiter."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, Startseite">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="Hauptmenü">
+      <ul>
+        <li><a href="./#features">Funktionen</a></li>
+        <li><a href="widget.html">Widget</a></li>
+        <li><a href="styles.html">Stile</a></li>
+        <li><a href="../whats-new.html" hreflang="en">Neuigkeiten</a></li>
+        <li><a href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website-nav">Download</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="Zum hellen Design wechseln" data-to-dark="Zum dunklen Design wechseln" aria-label="Zum hellen Design wechseln" title="Zum hellen Design wechseln">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <section class="wrap widget-hero" aria-labelledby="guide-title">
+      <div class="widget-about">
+        <p class="eyebrow">Mehrere Konten · Windows 10 und 11</p>
+        <h1 id="guide-title">Alle Ihre Google-Kalender in einer Ansicht</h1>
+        <p class="lead">Ein berufliches und ein privates Konto bedeuten meist zwei Browser-Tabs. Calm Calendar, eine kostenlose App für Google Kalender unter Windows, zeigt die Kalender aller hinzugefügten Konten in einer Woche und markiert ein Meeting, das sich mit einem Termin eines anderen Kontos überschneidet.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+            Im Microsoft Store herunterladen
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            Von GitHub herunterladen
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap week">
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/week-dark.webp" width="1600" height="1000" alt="Eine Woche in Calm Calendar mit den Kalendern eines privaten und eines beruflichen Google-Kontos in der Seitenleiste" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/week-light.webp" width="1600" height="1000" alt="Eine Woche in Calm Calendar mit den Kalendern eines privaten und eines beruflichen Google-Kontos in der Seitenleiste" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/week-dark.webp" width="1600" height="1000" alt="Eine Woche in Calm Calendar mit den Kalendern eines privaten und eines beruflichen Google-Kontos in der Seitenleiste" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/week-light.webp" width="1600" height="1000" alt="Eine Woche in Calm Calendar mit den Kalendern eines privaten und eines beruflichen Google-Kontos in der Seitenleiste" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/week-dark.webp" width="1600" height="1000" alt="Eine Woche in Calm Calendar mit den Kalendern eines privaten und eines beruflichen Google-Kontos in der Seitenleiste" loading="lazy"><img class="on-light in-violet" src="../shots/violet/week-light.webp" width="1600" height="1000" alt="Eine Woche in Calm Calendar mit den Kalendern eines privaten und eines beruflichen Google-Kontos in der Seitenleiste" loading="lazy"></div>
+      </figure>
+    </div>
+
+    <section class="wrap section" aria-labelledby="guide-steps-title">
+      <div class="glass panel">
+        <h2 id="guide-steps-title">So fügen Sie ein zweites Konto hinzu</h2>
+        <ol class="steps">
+          <li><h3>Mit dem ersten Konto anmelden</h3><p>Installieren Sie Calm Calendar aus dem Microsoft Store und melden Sie sich mit Google an.</p></li>
+          <li><h3>Auf „Konto hinzufügen“ klicken</h3><p>Die Schaltfläche ist unten in der Seitenleiste. Die Seite von Google öffnet sich im Browser: Wählen Sie das andere Konto oder melden Sie sich damit an.</p></li>
+          <li><h3>Auswählen, was Sie sehen</h3><p>Die Kalender sind nach Konto gruppiert. Entfernen Sie das Häkchen bei einem Kalender, um ihn auszublenden. Jedes Konto hat sein eigenes „Abmelden“.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-points-title">
+      <div class="section-head">
+        <h2 id="guide-points-title">Was Ihnen eine Ansicht bringt</h2>
+      </div>
+      <ul class="features">
+        <li><h3>Überschneidungen sind markiert</h3><p>Ein Termin mit Uhrzeit, der sich mit einem Termin eines anderen Kontos überschneidet, bekommt einen roten Rand und ein Warnzeichen. Ganztägige Termine, als frei markierte Termine und abgelehnte Meetings zählen nicht.</p></li>
+        <li><h3>Ein Meeting, einmal angezeigt</h3><p>Ein Meeting, zu dem zwei Ihrer Konten eingeladen sind, erscheint einmal, und seine Karte zeigt „Auch in“ und das andere Konto.</p></li>
+        <li><h3>Eine Erinnerung</h3><p>Ein solches Meeting erinnert Sie einmal, nicht einmal pro Konto.</p></li>
+        <li><h3>Auch im Widget</h3><p>Das Desktop-Widget zeigt die Termine aller Ihrer Konten in einer Liste.</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-side-title">
+      <div class="section-head">
+        <h2 id="guide-side-title">Eine Überschneidung im Detail</h2>
+        <p class="muted">Öffnen Sie einen Termin mit Überschneidung, und seine Karte zeigt „Überschneidet sich mit“ mit dem Termin des anderen Kontos, seiner Uhrzeit und seinem Konto.</p>
+      </div>
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/overlap-dark.webp" width="1600" height="1000" alt="Terminkarte eines Zahnarzttermins im privaten Konto mit der Warnung, dass er sich mit einem Bewerbungsgespräch im beruflichen Konto überschneidet" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/overlap-light.webp" width="1600" height="1000" alt="Terminkarte eines Zahnarzttermins im privaten Konto mit der Warnung, dass er sich mit einem Bewerbungsgespräch im beruflichen Konto überschneidet" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/overlap-dark.webp" width="1600" height="1000" alt="Terminkarte eines Zahnarzttermins im privaten Konto mit der Warnung, dass er sich mit einem Bewerbungsgespräch im beruflichen Konto überschneidet" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/overlap-light.webp" width="1600" height="1000" alt="Terminkarte eines Zahnarzttermins im privaten Konto mit der Warnung, dass er sich mit einem Bewerbungsgespräch im beruflichen Konto überschneidet" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/overlap-dark.webp" width="1600" height="1000" alt="Terminkarte eines Zahnarzttermins im privaten Konto mit der Warnung, dass er sich mit einem Bewerbungsgespräch im beruflichen Konto überschneidet" loading="lazy"><img class="on-light in-violet" src="../shots/violet/overlap-light.webp" width="1600" height="1000" alt="Terminkarte eines Zahnarzttermins im privaten Konto mit der Warnung, dass er sich mit einem Bewerbungsgespräch im beruflichen Konto überschneidet" loading="lazy"></div>
+      </figure>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-faq-title">
+      <div class="section-head">
+        <h2 id="guide-faq-title">Fragen</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>Wie viele Konten kann ich hinzufügen?</summary><div><p>So viele, wie Sie brauchen. Jedes meldet sich auf der Seite von Google selbst an, daher sieht die App nie ein Passwort.</p></div></details>
+        <details class="glass"><summary>Kann ich Outlook oder andere Kalender hinzufügen?</summary><div><p>Nicht als Konten. Ein veröffentlichter Outlook-Kalender oder jeder andere lässt sich über seinen .ics-Link hinzufügen. Ein solcher Kalender ist schreibgeschützt.</p></div></details>
+        <details class="glass"><summary>Verschiebt die App etwas zwischen meinen Konten?</summary><div><p>Nein. Jeder Kalender bleibt in seinem Konto. Ein neuer Termin kommt in den Kalender, den Sie in seinem Formular wählen.</p></div></details>
+        <details class="glass"><summary>Was, wenn die Anmeldung bei einem Konto nicht mehr klappt?</summary><div><p>Seine Gruppe zeigt das mit „Erneut anmelden“, und die anderen Konten funktionieren weiter.</p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guides-title">
+      <div class="section-head">
+        <h2 id="guides-title">Weitere Anleitungen</h2>
+      </div>
+      <ul class="cta guides">
+        <li><a class="btn btn-secondary" href="google-calendar-desktop.html">Installationsanleitung <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+        <li><a class="btn btn-secondary" href="outlook-calendar.html">Outlook-Kalender <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+        <li><a class="btn btn-secondary" href="calendar-reminders.html">Erinnerungen unter Windows <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+      </ul>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">Alle Ihre Kalender in einem Fenster</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Im Microsoft Store herunterladen
+        </a>
+        <a class="btn btn-secondary" href="./">Zur Startseite</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <nav class="guide-links" aria-label="Anleitungen">
+        <ul>
+          <li><a href="google-calendar-desktop.html">Installationsanleitung</a></li>
+          <li><a href="google-tasks.html">Google Tasks auf dem Desktop</a></li>
+          <li><a href="multiple-accounts.html" aria-current="page">Mehrere Google-Konten</a></li>
+          <li><a href="calendar-reminders.html">Erinnerungen unter Windows</a></li>
+          <li><a href="offline-calendar.html">Offline-Kalender</a></li>
+          <li><a href="outlook-calendar.html">Outlook-Kalender</a></li>
+          <li><a href="quick-add.html">Tastenkürzel zum Eintragen</a></li>
+        </ul>
+      </nav>
+      <p dir="ltr">© 2026 Hushwhale™</p>
+      <nav aria-label="Fußzeile">
+        <ul>
+          <li><a href="privacy.html">Datenschutzerklärung</a></li>
+          <li><a href="terms.html">Nutzungsbedingungen</a></li>
+          <li><a href="../whats-new.html" hreflang="en">Neuigkeiten</a></li>
+          <li><a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a></li>
+          <li><a href="https://github.com/Guck111/calm-calendar">GitHub</a></li>
+          <li><a href="https://t.me/calmcalendar">Telegram</a></li>
+        </ul>
+      </nav>
+      <nav class="lang-switch" aria-label="Sprache wählen">
+        <ul>
+          <li><a href="../multiple-accounts.html" lang="en" hreflang="en">English</a></li>
+          <li><a href="../es/multiple-accounts.html" lang="es" hreflang="es">Español</a></li>
+          <li><a href="../pt/multiple-accounts.html" lang="pt" hreflang="pt">Português</a></li>
+          <li><a href="../fr/multiple-accounts.html" lang="fr" hreflang="fr">Français</a></li>
+          <li><a href="../de/multiple-accounts.html" lang="de" hreflang="de" aria-current="page">Deutsch</a></li>
+          <li><a href="../ru/multiple-accounts.html" lang="ru" hreflang="ru">Русский</a></li>
+          <li><a href="../uk/multiple-accounts.html" lang="uk" hreflang="uk">Українська</a></li>
+          <li><a href="../be/multiple-accounts.html" lang="be" hreflang="be">Беларуская</a></li>
+          <li><a href="../zh/multiple-accounts.html" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
+          <li><a href="../ja/multiple-accounts.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../hi/multiple-accounts.html" lang="hi" hreflang="hi">हिन्दी</a></li>
+          <li><a href="../bn/multiple-accounts.html" lang="bn" hreflang="bn">বাংলা</a></li>
+          <li><a href="../ar/multiple-accounts.html" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>
+</body>
+</html>

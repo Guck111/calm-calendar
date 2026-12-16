@@ -3,14 +3,18 @@
 // - Privacy Policy and Terms of Use from site/templates/doc.html + site/i18n/docs/<doc>.<lang>.html
 // - the styles of the app from site/templates/styles.html + site/i18n/<lang>.json
 // - the desktop widget from site/templates/widget.html + site/i18n/<lang>.json
+// - how to install the app, site/templates/google-calendar-desktop.html + site/i18n/<lang>.json
+// - the other guides (GUIDES below), site/templates/guide.html + site/i18n/<lang>.json, keys of each start with its own prefix
 // - "What's new" (site/whats-new.html, English only) from CHANGELOG.md; the app links to its "#v<version>"
 // English goes to site/*.html, other languages to site/<lang>/*.html; plus site/sitemap.xml with hreflang alternates.
 // The parts every page shares are in site/templates/parts.
 // Run after editing a template, i18n/*.json or i18n/docs/*: node scripts/build-site.mjs
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { releasesHtml, releasesOf } from "./lib/changelog.mjs";
+import { datesOf } from "./lib/lastmod.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site");
@@ -23,8 +27,7 @@ const STORE_URL = `https://apps.microsoft.com/detail/${STORE_ID}`;
 const ANALYTICS_TOKEN = "61fef65b4cf44034bb3ba2fd8c5cfca5";
 const ANALYTICS = `  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${ANALYTICS_TOKEN}"}'></script>`;
 const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
-// SITE_TODAY: the date of the home page in the sitemap, fixed by the CI check that the site was built from its sources
-const TODAY = process.env.SITE_TODAY || new Date().toISOString().slice(0, 10);
+const TODAY = new Date().toISOString().slice(0, 10);
 
 // name: own-script name for the switcher; hreflang: code for search engines; locale: og:locale
 const LANGS = {
@@ -48,6 +51,63 @@ const WHATS_NEW = "whats-new.html";
 
 const STYLES_PAGE = "styles.html";
 const WIDGET_PAGE = "widget.html";
+const GUIDE_PAGE = "google-calendar-desktop.html";
+const GOOGLE_HELP = "https://support.google.com/calendar/answer/2465776";
+const OUTLOOK_PUBLISH = "https://support.microsoft.com/en-us/office/share-your-calendar-in-outlook-on-the-web-7ecef8ae-139c-40d9-bae2-a23977ee58d5";
+
+// Guides to one task each, built from site/templates/guide.html. key: prefix of their texts in i18n/<lang>.json;
+// shot: [screenshot, alt key] under the hero; side: a small window next to its text (keys <key>_side_*), wide: a
+// whole window under its text; steps, points and questions are numbered keys; sources: links after a text;
+// related: the guides it links to. The install guide has a template of its own and is listed here for its links
+const GUIDES = [
+  {
+    file: GUIDE_PAGE,
+    key: "gd",
+    related: ["google-tasks.html", "multiple-accounts.html", "calendar-reminders.html", "quick-add.html", "offline-calendar.html", "outlook-calendar.html"],
+  },
+  {
+    file: "google-tasks.html",
+    key: "gt",
+    shot: ["tasks", "gt_shot_alt"],
+    side: { shot: "widget", alt: "widget_alt", link: ["widget.html", "widget_link"] },
+    related: [GUIDE_PAGE, "multiple-accounts.html", "quick-add.html"],
+  },
+  {
+    file: "multiple-accounts.html",
+    key: "ma",
+    shot: ["week", "ma_shot_alt"],
+    wide: ["overlap", "ma_side_alt"],
+    related: [GUIDE_PAGE, "outlook-calendar.html", "calendar-reminders.html"],
+  },
+  {
+    file: "calendar-reminders.html",
+    key: "cr",
+    side: { shot: "alert", alt: "cr_side_alt", window: 460 },
+    related: [GUIDE_PAGE, "multiple-accounts.html", "quick-add.html"],
+  },
+  {
+    file: "offline-calendar.html",
+    key: "of",
+    shot: ["offline", "of_shot_alt"],
+    sources: { a_1: [GOOGLE_HELP, "wp_a_5_source"] },
+    related: [GUIDE_PAGE, "outlook-calendar.html", "calendar-reminders.html"],
+  },
+  {
+    file: "outlook-calendar.html",
+    key: "ol",
+    shot: ["feeds", "ol_shot_alt"],
+    sources: { step_1: [OUTLOOK_PUBLISH, "ol_step_1_source"] },
+    related: [GUIDE_PAGE, "multiple-accounts.html", "offline-calendar.html"],
+  },
+  {
+    file: "quick-add.html",
+    key: "qa",
+    shot: ["quick-add", "calm_quick_alt"],
+    side: { shot: "quick", alt: "qa_side_alt", window: 520 },
+    related: [GUIDE_PAGE, "google-tasks.html", "calendar-reminders.html"],
+  },
+];
+const guideOf = (file) => GUIDES.find((g) => g.file === file);
 
 // Jost has no "і", "ї", "є" and "ґ": these languages are set in Manrope, as in the app
 const WITHOUT_JOST = ["uk", "be"];
@@ -70,6 +130,8 @@ const homeTemplate = withParts(template("index.html"));
 const docTemplate = withParts(template("doc.html"));
 const stylesTemplate = withParts(template(STYLES_PAGE));
 const widgetTemplate = withParts(template(WIDGET_PAGE));
+const guideTemplate = withParts(template(GUIDE_PAGE));
+const genericGuideTemplate = withParts(template("guide.html"));
 const styleTemplate = withParts(template("parts/style.html"));
 const palettes = template("parts/palettes.html").trimEnd();
 const themeScript = template("parts/theme.js").trimEnd();
@@ -123,11 +185,12 @@ const langSuggest = () => {
 
 // Every variant of a screenshot is on the page and styles.css shows one: so it changes with the theme and the palette
 // without a script, and is right at the first paint. The browser loads a lazy image only when it is shown
-const shot = (name, alt) => {
+const shot = (name, alt, firstShown = false) => {
   const [folder] = name.split("/");
-  const [width, height] = { widget: [600, 1339], strips: [480, 1266] }[folder] ?? [1600, 1000];
+  const [width, height] = { widget: [600, 1339], agenda: [600, 776], feeds: [1200, 933], alert: [690, 244], quick: [780, 300], strips: [480, 1266] }[folder] ?? [1600, 1000];
+  const loading = (file) => (firstShown && file === `${PALETTES[0]}/${name}-dark` ? 'fetchpriority="high"' : 'loading="lazy"');
   const image = (file, variant) =>
-    `<img class="${variant}" src="{{ROOT}}shots/${file}.webp" width="${width}" height="${height}" alt="${alt === "-" ? "" : `{{${alt}}}`}" loading="lazy">`;
+    `<img class="${variant}" src="{{ROOT}}shots/${file}.webp" width="${width}" height="${height}" alt="${alt === "-" ? "" : `{{${alt}}}`}" ${loading(file)}>`;
   const images = ["styles", "strips"].includes(folder)
     ? ["dark", "light"].map((theme) => image(`${name}-${theme}`, `on-${theme}`))
     : PALETTES.flatMap((palette) => ["dark", "light"].map((theme) => image(`${palette}/${name}-${theme}`, `on-${theme} in-${palette}`)));
@@ -162,6 +225,8 @@ const WEBSITE = {
 };
 
 const strip = (html) => html.replace(/<[^>]+>/g, "");
+// "<" escaped so text can never close the script element
+const ldScript = (data) => JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
 const jsonLd = (lang, s) => {
   const faq = [1, 2, 3, 4, 5].map((n) => [s[`faq_q_${n}`], s[`faq_a_${n}`]]);
   faq.push([s.faq_q_6, `${s.faq_a_6_pre} myaccount.google.com/permissions${s.faq_a_6_post}`]);
@@ -195,16 +260,105 @@ const jsonLd = (lang, s) => {
     },
   ];
   if (lang === "en") data.push(WEBSITE);
-  // "<" escaped so text can never close the script element
-  return JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
+  return ldScript(data);
 };
+
+// the steps and the questions of a guide, as the page shows them
+const guideJsonLd = (lang, s, html, key) => {
+  const questions = [...html.matchAll(/<summary>\{\{(\w+)\}\}<\/summary><div><p>\{\{(\w+)\}\}/g)].map(([, q, a]) => [s[q], s[a]]);
+  const data = [
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      name: s[`${key}_steps_title`],
+      inLanguage: LANGS[lang].hreflang,
+      step: [1, 2, 3].map((n) => ({ "@type": "HowToStep", position: n, name: s[`${key}_step_h_${n}`], text: s[`${key}_step_p_${n}`] })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      inLanguage: LANGS[lang].hreflang,
+      mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: strip(q), acceptedAnswer: { "@type": "Answer", text: strip(a) } })),
+    },
+  ];
+  return ldScript(data);
+};
+
+const source = (n, sources = {}) => (sources[n] ? ` <a href="${sources[n][0]}">{{${sources[n][1]}}}</a>` : "");
+const related = (all) => {
+  const files = all.filter(guideOf);
+  return files.length
+    ? `    <section class="wrap section" aria-labelledby="guides-title">
+      <div class="section-head">
+        <h2 id="guides-title">{{guides_title}}</h2>
+      </div>
+      <ul class="cta guides">
+${files.map((file) => `        <li><a class="btn btn-secondary" href="${file}">{{${guideOf(file).key}_nav}} {{> arrow}}</a></li>`).join("\n")}
+      </ul>
+    </section>`
+    : "";
+};
+const guideShot = ({ shot }) =>
+  shot
+    ? `    <div class="wrap week">
+      <figure class="glass frame frame-large">
+        {{shot ${shot[0]} ${shot[1]}}}
+      </figure>
+    </div>`
+    : "";
+const guideSide = ({ key, side, wide }) => {
+  const head = `<h2 id="guide-side-title">{{${key}_side_title}}</h2>
+        <p class="muted">{{${key}_side_text}}</p>`;
+  if (wide)
+    return `    <section class="wrap section" aria-labelledby="guide-side-title">
+      <div class="section-head">
+        ${head}
+      </div>
+      <figure class="glass frame frame-large">
+        {{shot ${wide[0]} ${wide[1]}}}
+      </figure>
+    </section>`;
+  if (!side) return "";
+  return `    <section class="wrap section widget" aria-labelledby="guide-side-title">
+      <div class="widget-shot${side.window ? ` agenda-shot window-shot" style="--window-width: ${side.window}px` : ""}">
+        {{shot ${side.shot} ${side.alt}}}
+      </div>
+      <div class="widget-about">
+        ${head}${side.link ? `\n        <a class="btn btn-secondary" href="${side.link[0]}">{{${side.link[1]}}} {{> arrow}}</a>` : ""}
+      </div>
+    </section>`;
+};
+// the page of a guide with its slots filled, still with the {{keys}} of its texts
+const guidePage = (guide) =>
+  withParts(
+    genericGuideTemplate
+      .replaceAll("{{GUIDE_SHOT}}", guideShot(guide))
+      .replaceAll(
+        "{{GUIDE_STEPS}}",
+        [1, 2, 3].map((n) => `          <li><h3>{{${guide.key}_step_h_${n}}}</h3><p>{{${guide.key}_step_p_${n}}}${source(`step_${n}`, guide.sources)}</p></li>`).join("\n"),
+      )
+      .replaceAll(
+        "{{GUIDE_POINTS}}",
+        [1, 2, 3, 4].map((n) => `        <li><h3>{{${guide.key}_point_h_${n}}}</h3><p>{{${guide.key}_point_p_${n}}}</p></li>`).join("\n"),
+      )
+      .replaceAll("{{GUIDE_SIDE}}", guideSide(guide))
+      .replaceAll(
+        "{{GUIDE_FAQ}}",
+        [1, 2, 3, 4]
+          .map((n) => `        <details class="glass"${n === 1 ? " open" : ""}><summary>{{${guide.key}_q_${n}}}</summary><div><p>{{${guide.key}_a_${n}}}${source(`a_${n}`, guide.sources)}</p></div></details>`)
+          .join("\n"),
+      )
+      .replaceAll("{{GUIDE_RELATED}}", related(guide.related))
+      .replaceAll("{{@", `{{${guide.key}_`),
+  );
 
 // fills the slots every page shares, checks nothing is left unresolved, writes the file.
 // A page without translations passes its own alternates and language links
+const hashes = {};
 const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), languages = langSwitch(lang, file) } = {}) => {
   const info = LANGS[lang];
   html = html
-    .replace(/\{\{shot (\S+) (\S+)\}\}/g, (_, name, alt) => shot(name, alt))
+    .replace(/\{\{shot (\S+) (\S+)( first-shown)?\}\}/g, (_, name, alt, firstShown) => shot(name, alt, Boolean(firstShown)))
     .replace(/\{\{CURRENT_(\w+)\}\}/g, (_, name) => (file === `${name.replace("_", "-")}.html` ? ' aria-current="page"' : ""))
     .replaceAll("{{THEME_SCRIPT}}", themeScript.replace(/^/gm, "  "))
     .replaceAll("{{FONT}}", calmFont(lang).toLowerCase())
@@ -217,7 +371,8 @@ const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), lan
     .replaceAll("{{STORE_ID}}", STORE_ID)
     .replaceAll("{{ANALYTICS}}", ANALYTICS)
     .replaceAll("{{HREFLANG_LINKS}}", alternates)
-    .replaceAll("{{LANG_SWITCH_LINKS}}", languages);
+    .replaceAll("{{LANG_SWITCH_LINKS}}", languages)
+    .replaceAll("{{GUIDE_LINKS}}", GUIDES.map((guide) => `          <li><a href="${guide.file}"${guide.file === file ? ' aria-current="page"' : ""}>{{${guide.key}_nav}}</a></li>`).join("\n"));
   for (const [key, value] of Object.entries(s)) html = html.replaceAll(`{{${key}}}`, value);
   html = html.replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, "\n\n"); // collapse blank lines left by empty slots
 
@@ -226,6 +381,7 @@ const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), lan
 
   mkdirSync(dirname(join(SITE, outPath(lang, file))), { recursive: true });
   writeFileSync(join(SITE, outPath(lang, file)), html);
+  hashes[outPath(lang, file)] = createHash("sha256").update(html).digest("hex").slice(0, 16);
   console.log("wrote site/" + outPath(lang, file));
 };
 
@@ -249,6 +405,13 @@ for (const lang of CODES) {
 
   write(widgetTemplate, lang, s, WIDGET_PAGE);
 
+  const installGuide = withParts(guideTemplate.replaceAll("{{GUIDE_RELATED}}", related(guideOf(GUIDE_PAGE).related)));
+  write(installGuide.replaceAll("{{JSON_LD}}", guideJsonLd(lang, s, installGuide, "gd")), lang, s, GUIDE_PAGE);
+  for (const guide of GUIDES.filter((g) => g.file !== GUIDE_PAGE)) {
+    const page = guidePage(guide);
+    write(page.replaceAll("{{JSON_LD}}", guideJsonLd(lang, s, page, guide.key)), lang, s, guide.file);
+  }
+
   for (const doc of DOCS) {
     const file = `${doc}.html`;
     const body = readFileSync(join(SITE, "i18n", "docs", `${doc}.${lang}.html`), "utf8").trimEnd();
@@ -271,6 +434,12 @@ const releases = releasesOf(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"));
 const whatsNewBody = `<header class="doc-head" id="top">
   <h1>What's new in Calm Calendar</h1>
   <p class="doc-meta">What changed in each version of the app, newest first.</p>
+  <p class="cta">
+    <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+      {{> store-icon}}
+      {{cta_store}}
+    </a>
+  </p>
 </header>
 
 ${releasesHtml(releases)}`;
@@ -278,23 +447,32 @@ write(
   docTemplate
     .replaceAll("{{DOC_TITLE}}", "What's new")
     .replaceAll("{{DOC_DESCRIPTION}}", "What changed in each version of Calm Calendar for Windows: new features, changes and fixes.")
-    .replaceAll("{{DOC_BODY}}", whatsNewBody.replace(/^(?=.)/gm, "      ")),
+    .replaceAll("{{DOC_BODY}}", withParts(whatsNewBody).replace(/^(?=.)/gm, "      ")),
   "en", en, WHATS_NEW,
   {
     alternates: ["en", "x-default"].map((code) => `  <link rel="alternate" hreflang="${code}" href="${pageUrl("en", WHATS_NEW)}">`).join("\n"),
     languages: langSwitch("en", ""),
   });
 
+const LASTMOD = join(SITE, "lastmod.json");
+const BUILT = ["", STYLES_PAGE, WIDGET_PAGE, ...GUIDES.map((g) => g.file)];
+const dates = datesOf(
+  existsSync(LASTMOD) ? JSON.parse(readFileSync(LASTMOD, "utf8")) : {},
+  Object.fromEntries(BUILT.flatMap((file) => CODES.map((l) => [outPath(l, file), hashes[outPath(l, file)]]))),
+  TODAY,
+);
+writeFileSync(LASTMOD, `${JSON.stringify(dates, null, 2)}\n`);
+
 // sitemap: every language version of a page lists all its alternates
-const sitemapEntries = (file, lastmod) => {
+const sitemapEntries = (file, dateOf = (l) => dates[outPath(l, file)][1]) => {
   const alternates = CODES.map((l) => `    <xhtml:link rel="alternate" hreflang="${LANGS[l].hreflang}" href="${pageUrl(l, file)}"/>`)
     .concat(`    <xhtml:link rel="alternate" hreflang="x-default" href="${pageUrl("en", file)}"/>`)
     .join("\n");
-  return CODES.map((l) => `  <url>\n    <loc>${pageUrl(l, file)}</loc>\n    <lastmod>${lastmod}</lastmod>\n${alternates}\n  </url>`).join("\n");
+  return CODES.map((l) => `  <url>\n    <loc>${pageUrl(l, file)}</loc>\n    <lastmod>${dateOf(l)}</lastmod>\n${alternates}\n  </url>`).join("\n");
 };
 writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[sitemapEntries("", TODAY), sitemapEntries(STYLES_PAGE, TODAY), sitemapEntries(WIDGET_PAGE, TODAY), ...DOCS.map((d) => sitemapEntries(`${d}.html`, docDates[d]))].join("\n")}
+${[...BUILT.map((file) => sitemapEntries(file)), ...DOCS.map((d) => sitemapEntries(`${d}.html`, () => docDates[d]))].join("\n")}
   <url>
     <loc>${pageUrl("en", WHATS_NEW)}</loc>
     <lastmod>${releases[0].date}</lastmod>
