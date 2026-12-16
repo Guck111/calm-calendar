@@ -40,13 +40,13 @@ const show = async (found: string | null, install = vi.fn(async () => {})) => {
   return { scope, install };
 };
 
-const showFromStore = async (openPage = vi.fn(async () => {})) => {
-  const scope = fork({ handlers: [[readUpdateFx, async () => "0.19.3.0"], [checkStoreFx, async () => true], [installUpdateFx, openPage]] as never });
+const showFromStore = async (install = vi.fn(async () => {})) => {
+  const scope = fork({ handlers: [[readUpdateFx, async () => "0.19.3.0"], [checkStoreFx, async () => true], [installUpdateFx, install]] as never });
   await allSettled(welcomeClosed, { scope });
   await allSettled(checkStoreFx, { scope });
   renderIn(scope, <UpdateCard />);
   await vi.waitFor(() => expect(storeCard()).toBeTruthy());
-  return openPage;
+  return install;
 };
 
 const storeCard = () => screen.queryByRole("complementary", { name: "A new version is out" });
@@ -175,13 +175,13 @@ describe("update card", () => {
     await vi.waitFor(() => expect(card()).toBeNull());
   });
 
-  it("in the Store build says nothing about a version number, a restart or permission, and opens the Store", async () => {
-    const openPage = await showFromStore();
+  it("in the Store build says nothing about a version number or permission, and installs through Windows' question", async () => {
+    const install = await showFromStore();
     expect(storeCard()!.textContent).toBe(
-      "A new version is outOpen the app's page in Microsoft Store to update. The app may close while it updates.LaterOpen Microsoft Store",
+      "A new version is outWindows will ask you to confirm the update. The app will then close for a few seconds and reopen with the new version.LaterUpdate and restart",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Open Microsoft Store" }));
-    await vi.waitFor(() => expect(openPage).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Update and restart" }));
+    await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
     expect(storeCard()).toBeTruthy();
   });
 
@@ -191,7 +191,7 @@ describe("update card", () => {
         throw new Error("no Store");
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Open Microsoft Store" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update and restart" }));
     await vi.waitFor(() =>
       expect(screen.getByRole("alert").textContent).toBe("Couldn't open Microsoft Store. Open it yourself and search for Calm Calendar."),
     );
@@ -203,11 +203,11 @@ describe("update card", () => {
     await vi.waitFor(() => expect(storeCard()).toBeNull());
   });
 
-  it("while the Store opens the button keeps its words", async () => {
+  it("while the Store installs the button waits", async () => {
     let finish = () => {};
     await showFromStore(vi.fn(() => new Promise<void>((resolve) => (finish = resolve))));
-    fireEvent.click(screen.getByRole("button", { name: "Open Microsoft Store" }));
-    await vi.waitFor(() => expect((screen.getByRole("button", { name: "Open Microsoft Store" }) as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Update and restart" }));
+    await vi.waitFor(() => expect((screen.getByRole("button", { name: "Updating…" }) as HTMLButtonElement).disabled).toBe(true));
     finish();
   });
 });

@@ -25,6 +25,7 @@ import { $tier } from "../model/license";
 import { quickCreateFx, quickFocusRequested } from "../model/quick";
 import { $sidebarMode, narrowChanged, sidebarToggled, tasksPanelRequested } from "../model/sidebar";
 import { $lastSynced } from "../model/sync";
+import { $updateVersion } from "../model/update";
 import { soundPlayed } from "../model/ui-sound";
 import { $cursor, $now, $today, dateSelected, viewChanged } from "../model/view";
 import type { Account, Calendar } from "../shared/api/types";
@@ -656,6 +657,18 @@ describe("adding an account", () => {
     const { scope, container } = await show();
     await act(() => allSettled($lastSynced, { scope, params: null }));
     expect(container.querySelector("[class*=synced]")).toBeNull();
+  });
+
+  it("a newer version found puts Update in the line of the last update", async () => {
+    await show({ values: [[$updateVersion, "0.20.0"]] });
+    const line = screen.getByText(`Updated ${formatTime(new Date(2026, 10, 11, 12))}`).parentElement!;
+    expect(within(line).getByRole("button", { name: "Update" })).toBeTruthy();
+  });
+
+  it("Update shows before the first update of the calendar too", async () => {
+    const { scope } = await show({ values: [[$updateVersion, "0.20.0"]] });
+    await act(() => allSettled($lastSynced, { scope, params: null }));
+    expect(screen.getByRole("button", { name: "Update" })).toBeTruthy();
   });
 
   it("offline the dot goes out", async () => {

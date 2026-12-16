@@ -16,6 +16,8 @@ mod proxy;
 mod quick;
 mod reminders;
 #[cfg(windows)]
+mod restart;
+#[cfg(windows)]
 mod session_end;
 mod settings;
 mod sound;
@@ -596,6 +598,10 @@ pub fn run() {
             if let Err(e) = autostart {
                 autostart::failed(app.handle(), &e);
             }
+            #[cfg(windows)]
+            if autostart::is_packaged(app.handle()) {
+                restart::after_update();
+            }
             // the old version's sign-in (single account) moves into the account list. A first run has none and writes
             // no accounts file: ended before the window kept the style, it leaves the next start a first run too
             if !first_run {
@@ -888,6 +894,14 @@ mod tests {
         assert!(at("let autostart = autostart::setup(app.handle());") < at("updater::start(app.handle());"));
         assert!(at("telemetry::setup(app.handle()") < at("if let Err(e) = autostart {"));
         assert!(run.contains("if let Err(e) = autostart {\n                autostart::failed(app.handle(), &e);"));
+    }
+
+    #[test]
+    fn the_packaged_app_opens_again_after_windows_closed_it_for_an_update() {
+        let run = run_source();
+        let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
+        assert!(run.contains("#[cfg(windows)]\n            if autostart::is_packaged(app.handle()) {\n                restart::after_update();\n            }"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("restart::after_update();"));
     }
 
     #[test]

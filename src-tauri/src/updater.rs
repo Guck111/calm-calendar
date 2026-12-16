@@ -1,7 +1,7 @@
 //! Updates of the installers from GitHub releases (NSIS, MSI): a minute after the start and then once a day the app
 //! asks GitHub for latest.json, and the main window offers the newer version it names.
-//! The app installed from Microsoft Store asks only the Store, at the same times, and the window offers to open the
-//! app's page there: an app that replaced itself would break the package and the Store's rules. A package registered by
+//! The app installed from Microsoft Store asks only the Store, at the same times, and installs the update through the
+//! Store: an app that replaced itself would break the package and the Store's rules. A package registered by
 //! hand, development and test builds never ask anybody.
 
 use std::path::{Path, PathBuf};
@@ -582,7 +582,7 @@ fn settle<R: Runtime>(app: &AppHandle<R>, checked: Result<Option<Offer>>) -> boo
 }
 
 /// Downloads the found version and starts its installer, which ends this process and opens the new version; an update
-/// the Store has is left to the Store, whose page opens.
+/// the Store has is installed by Windows, which closes the app and opens it again (`restart`).
 /// A second click while the first one installs, from a window loaded again, leaves it to the first
 pub async fn install(app: &AppHandle) -> Result<()> {
     let installing = app.state::<Installing>();
@@ -599,7 +599,7 @@ async fn install_found(app: &AppHandle) -> Result<()> {
     let update = match app.state::<Found>().get() {
         Some(Offer::Release(update)) => update,
         Some(Offer::InStore(_)) => {
-            return crate::checked(app, crate::telemetry::Op::UpdateInstall, "open the page in Microsoft Store", crate::store::open_page(app));
+            return in_store(app, crate::store::install_update(app).await, || crate::store::open_page(app));
         }
         None => return Err(Error::other("no update was found".into())),
     };
@@ -615,6 +615,14 @@ async fn install_found(app: &AppHandle) -> Result<()> {
         tauri::process::restart(&env);
     }
     result
+}
+
+/// Windows installed the Store's update and closes the app for it, or the person cancelled in its dialogs. A Store that
+/// failed leaves the update to its page, which opens instead
+fn in_store(host: &impl crate::telemetry::Host, installed: Result<()>, open_page: impl FnOnce() -> Result<()>) -> Result<()> {
+    let Err(e) = installed else { return Ok(()) };
+    crate::failed(host, crate::telemetry::Op::UpdateInstall, "install the update from Microsoft Store", &e);
+    crate::checked(host, crate::telemetry::Op::UpdateInstall, "open the page in Microsoft Store", open_page())
 }
 
 /// A failed install is counted, and true: the app has let go of the tray and the windows and starts itself again,
@@ -792,11 +800,11 @@ mod tests {
     }
 
     #[test]
-    fn each_source_is_asked_its_own_way_and_the_store_version_only_opens_its_page() {
+    fn each_source_is_asked_its_own_way_and_the_store_installs_its_own_update() {
         let code = include_str!("updater.rs").replace("\r\n", "\n");
         let code = code.split("#[cfg(test)]\nmod tests").next().unwrap();
         assert!(code.contains("Source::GitHub => ask_github(updater(&app)).await,\n                Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,"));
-        assert!(code.contains("Some(Offer::InStore(_)) => {\n            return crate::checked(app, crate::telemetry::Op::UpdateInstall, \"open the page in Microsoft Store\", crate::store::open_page(app));\n        }\n"));
+        assert!(code.contains("Some(Offer::InStore(_)) => {\n            return in_store(app, crate::store::install_update(app).await, || crate::store::open_page(app));\n        }\n"));
     }
 
     const START: i64 = 1_000_000;
@@ -1457,6 +1465,41 @@ mod tests {
         drop(first);
         assert!(second.await.is_err());
         assert!(installing.begin().is_some());
+    }
+
+    fn installed_in_store(installed: Result<()>, page: Result<()>) -> (Result<()>, bool, Vec<String>) {
+        let app = crate::telemetry::FakeApp::new(&format!("in-store-{}-{}", installed.is_ok(), page.is_ok()));
+        let opened = std::cell::Cell::new(false);
+        let result = in_store(&app, installed, || {
+            opened.set(true);
+            page
+        });
+        app.work();
+        (result, opened.get(), app.queued())
+    }
+
+    #[test]
+    fn the_store_update_installed_or_cancelled_in_its_dialogs_opens_no_page_and_is_no_failure() {
+        let (result, opened, counted) = installed_in_store(Ok(()), Ok(()));
+        assert!(result.is_ok());
+        assert!(!opened);
+        assert!(counted.is_empty());
+    }
+
+    #[test]
+    fn a_store_that_fails_to_install_opens_the_apps_page_there_and_is_counted() {
+        let (result, opened, counted) = installed_in_store(Err(Error::other("0x80070005".into())), Ok(()));
+        assert!(result.is_ok());
+        assert!(opened);
+        assert_eq!(counted, ["error"]);
+    }
+
+    #[test]
+    fn a_page_that_does_not_open_after_the_store_failed_is_the_failure_the_card_shows() {
+        let (result, opened, counted) = installed_in_store(Err(Error::other("0x80070005".into())), Err(Error::other("no Store app".into())));
+        assert!(result.is_err());
+        assert!(opened);
+        assert_eq!(counted, ["error", "error"]);
     }
 
     #[tokio::test]

@@ -1,5 +1,5 @@
 // "Version 0.x is out": the corner card of the installers from GitHub, and "A new version is out" of the
-// Store build (the mockStore switch). In the app Rust finds the version; here the
+// Store build (the mockStore switch), and "Update" next to the time of the last sync. In the app Rust finds the version; here the
 // mockUpdate switch plays it. One corner card at a time: the statistics notice first, then the update, then the
 // first-start card left open.
 import type { Locator, Page } from "@playwright/test";
@@ -33,6 +33,22 @@ test.describe("a newer version was found", () => {
     await expect(page.locator("main header")).toBeVisible();
     await expect(page.locator("main [data-event-key]").first()).toBeVisible();
     await expect(card).toBeHidden();
+  });
+
+  test("Update next to the last sync stays after Later and asks before it updates", async ({ page, t }) => {
+    await openApp(page);
+    const card = page.getByRole("complementary", { name: t.update.title("0.20.0") });
+    await card.getByRole("button", { name: t.update.later, exact: true }).last().click();
+    await expect(card).toBeHidden();
+    const update = page.locator("aside").getByRole("button", { name: t.update.now, exact: true });
+    await expect(update).toBeVisible();
+    await update.click();
+    const question = page.getByRole("dialog", { name: t.update.confirmTitle });
+    await expect(question).toContainText(t.update.confirmText);
+    await inWindow(page, question);
+    await question.getByRole("button", { name: t.common.cancel }).click();
+    await expect(question).toBeHidden();
+    await expect(update).toBeVisible();
   });
 
   test("in a narrow window the card stays on screen", async ({ page, t }) => {
@@ -95,12 +111,12 @@ test.describe("a newer version and the statistics notice", () => {
 test.describe("the Store build has an update and the rating is due", () => {
   test.use({ storage: { mockUpdate: "0.19.3.0", mockStore: true, rating: { since: "2026-10-28", answered: false } } });
 
-  test("the card sends to Microsoft Store without a version number; the rating waits for Later", async ({ page, t }) => {
+  test("the card installs through Microsoft Store without a version number; the rating waits for Later", async ({ page, t }) => {
     await openApp(page);
     const update = page.getByRole("complementary", { name: t.update.storeTitle });
     const rating = page.getByRole("complementary", { name: t.rating.title });
     await expect(update).toContainText(t.update.storeText);
-    await expect(update.getByRole("button", { name: t.update.storeOpen })).toBeVisible();
+    await expect(update.getByRole("button", { name: t.update.install })).toBeVisible();
     await expect(update).not.toContainText("0.19.3");
     await inWindow(page, update);
     await expect(rating).toBeHidden();
