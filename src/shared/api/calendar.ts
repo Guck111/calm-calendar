@@ -146,7 +146,8 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
   return at < 0 ? { account: "", googleId: ref } : { account: ref.slice(0, at), googleId: ref.slice(at + 1) };
 };
 
-/** Read with a fallback: remember the response, and without network return the last saved one */
+/** Read with a fallback: remember the response, and without network return the last saved one.
+ *  onSaved: the caller takes the saved answer's time and marks the app offline itself once it shows the answer */
 export const readWithCache = async <T>(
   account: string, path: string, query: Record<string, string>, onSaved?: (at: number) => void,
 ): Promise<T> => {
@@ -158,8 +159,8 @@ export const readWithCache = async <T>(
   } catch (e) {
     const saved = isAppError(e) && e.kind === "network" ? recall(key) : undefined;
     if (!saved) throw e;
-    onSaved?.(saved.at);
-    markOffline(saved.at);
+    if (onSaved) onSaved(saved.at);
+    else markOffline(saved.at);
     return saved.body as T;
   }
 };
@@ -169,12 +170,20 @@ export type PageReader = <T>(account: string, path: string, query: Record<string
 
 export const pageBatch = () => {
   const oldestByAccount: Record<string, number> = {};
-  const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => {
-    oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
-  });
+  /** one read page by page: the age of its saved pages counts only when every page came, as only then it is shown */
+  const whole = async <T>(load: (read: PageReader) => Promise<T>): Promise<T> => {
+    const saved: [string, number][] = [];
+    const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => saved.push([account, at]));
+    const result = await load(read);
+    for (const [account, at] of saved) {
+      oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
+      markOffline(at);
+    }
+    return result;
+  };
   const times = () => Object.values(oldestByAccount);
   return {
-    read,
+    whole,
     age: () => times().length ? { cachedAt: Math.min(...times()) } : {},
     ageByAccount: () => times().length ? { cachedAt: { ...oldestByAccount } } : {},
   };
@@ -255,7 +264,7 @@ export type AllCalendars = {
 /** Calendars of all accounts. An error only if no account responded */
 export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars> => {
   const pages = pageBatch();
-  const results = await Promise.allSettled(accounts.map((a) => readCalendars(a, pages.read)));
+  const results = await Promise.allSettled(accounts.map((a) => pages.whole((read) => readCalendars(a, read))));
   const rejected = (i: number) => results[i].status === "rejected";
   const reason = (i: number) => (results[i] as PromiseRejectedResult).reason as unknown;
   if (accounts.length && accounts.every((_, i) => rejected(i))) {

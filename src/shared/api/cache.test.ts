@@ -41,7 +41,7 @@ describe("reading with a fallback", () => {
       const query = { pageToken: String(at) };
       remember(`me|${cacheKey("/events", query)}`, { items: [] }, at);
       googleRequest.mockRejectedValueOnce(network);
-      await pages.read("me", "/events", query);
+      await pages.whole((read) => read("me", "/events", query));
     }
     expect(pages.age()).toEqual({ cachedAt: 1000 });
     expect(pageBatch().age()).toStrictEqual({});
@@ -53,11 +53,27 @@ describe("reading with a fallback", () => {
       const query = { pageToken: String(at) };
       remember(`${account}|${cacheKey("/events", query)}`, { items: [] }, at);
       googleRequest.mockRejectedValueOnce(network);
-      await pages.read(account, "/events", query);
+      await pages.whole((read) => read(account, "/events", query));
     }
     expect(pages.ageByAccount()).toEqual({ cachedAt: { me: 1000, work: 3000 } });
     expect(pages.age()).toEqual({ cachedAt: 1000 });
     expect(pageBatch().ageByAccount()).toStrictEqual({});
+  });
+
+  it("leaves out the saved pages of a read that failed on a later page", async () => {
+    const pages = pageBatch();
+    remember(`me|${cacheKey("/events", { pageToken: "1" })}`, { items: [] }, 1000);
+    remember(`work|${cacheKey("/events", { pageToken: "1" })}`, { items: [] }, 3000);
+    googleRequest.mockRejectedValue(network);
+    const pageByPage = (account: string) => pages.whole(async (read) => {
+      await read(account, "/events", { pageToken: "1" });
+      return read(account, "/events", { pageToken: "2" });
+    });
+    await expect(pageByPage("me")).rejects.toEqual(network);
+    remember(`work|${cacheKey("/events", { pageToken: "2" })}`, { items: [] }, 2000);
+    await pageByPage("work");
+    expect(pages.ageByAccount()).toEqual({ cachedAt: { work: 2000 } });
+    expect(pages.age()).toEqual({ cachedAt: 2000 });
   });
 
   it("remembers a live answer", async () => {
