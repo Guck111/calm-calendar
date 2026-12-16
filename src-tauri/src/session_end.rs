@@ -21,10 +21,13 @@ type End = Box<dyn Fn(bool)>;
 pub fn watch(app: &AppHandle) {
     let app = app.clone();
     let end: End = Box::new(move |ended_on_return| crate::exit::end_session(&app, ended_on_return));
-    let watched = event_target_of(unsafe { GetCurrentThreadId() }).is_some_and(|hwnd| ends_through(hwnd, Box::leak(Box::new(end))));
-    if !watched {
+    if !ends_through_event_target_of(unsafe { GetCurrentThreadId() }, end) {
         log::error!("session end: tao's event target window is not subclassed");
     }
+}
+
+fn ends_through_event_target_of(thread: u32, end: End) -> bool {
+    event_target_of(thread).is_some_and(|hwnd| ends_through(hwnd, Box::leak(Box::new(end))))
 }
 
 fn event_target_of(thread: u32) -> Option<HWND> {
@@ -161,10 +164,14 @@ mod tests {
     }
 
     #[test]
-    fn tao_s_event_target_is_found_among_the_windows_of_its_thread() {
+    fn tao_s_event_target_among_the_windows_of_the_thread_ends_the_app_on_a_request_to_close() {
         let _other = HiddenWindow::of_class("STATIC");
         let target = HiddenWindow::like_tao_s_event_target();
-        assert_eq!(event_target_of(unsafe { GetCurrentThreadId() }), Some(target.0));
+        let end: End = Box::new(|ended_on_return| ENDED.with_borrow_mut(|ended| ended.push(ended_on_return)));
+        assert!(ends_through_event_target_of(unsafe { GetCurrentThreadId() }, end));
+        ENDED.take();
+        assert_eq!(unsafe { SendMessageW(target.0, WM_CLOSE, 0, 0) }, 0);
+        assert_eq!(ENDED.take(), vec![false]);
     }
 
     #[test]
@@ -178,7 +185,7 @@ mod tests {
             let _ = done.recv();
         });
         ready.recv().unwrap();
-        assert_eq!(event_target_of(unsafe { GetCurrentThreadId() }), None);
+        assert!(!ends_through_event_target_of(unsafe { GetCurrentThreadId() }, Box::new(|_| ())));
         drop(checked);
         elsewhere.join().unwrap();
     }

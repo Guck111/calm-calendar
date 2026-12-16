@@ -28,6 +28,8 @@ exclude_re = [
   '^src/telemetry/sender\.rs:.*(replace|in) (stats_key|build_sends|deliver)( |$)',
   # the Windows clipboard
   '^src/clipboard\.rs:.*(replace|in) (copy_privately|copy_link|sequence|take_off|holds|<impl Drop for Copied>::drop|<impl crate::oauth::CopiedLink for Copied>::take_off_now|open|empty|id|put)( |$)',
+  # tao's window on the app's own thread and the exit of the running app
+  '^src/session_end\.rs:.*(replace|in) watch( |$)',
   '^src/system_menu\.rs:.*(replace|in) plugin( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
   # GitHub's latest.json, the installer and the main window: what the updater plugin does with the running app
