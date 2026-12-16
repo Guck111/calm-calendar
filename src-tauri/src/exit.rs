@@ -1,11 +1,26 @@
 use crate::oauth::Auth;
 use crate::telemetry;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_window_state::AppHandleExt;
 
 /// The app quits, by Exit or by the installer of an update: the copied sign-in link, which carries the email, leaves
 /// the clipboard before the wait for the statistics, as Windows may end the process during that wait
 pub(crate) fn prepare(host: &impl telemetry::Host, auth: &Auth) {
     auth.take_off_copied_link();
     telemetry::save_waiting(host);
+}
+
+/// Windows ends the session or an installer closes the app: the exit work is done before Windows may end the process,
+/// then the app quits through its event loop, as by Exit. An installer waits for that, a shutdown or a sign-out may
+/// end the process as soon as the app answers, so then the places of the windows are saved here too. Not for an
+/// installer: it closes the windows first, and a window being destroyed holds the runtime's list of windows, which
+/// saving them reads
+pub(crate) fn end_session(app: &AppHandle, ended_on_return: bool) {
+    prepare(app, &app.state::<Auth>());
+    if ended_on_return && let Err(e) = app.save_window_state(crate::SAVED_WINDOW_STATE) {
+        log::warn!("the places of the windows were not saved before the session ended: {e}");
+    }
+    app.exit(0);
 }
 
 #[cfg(test)]

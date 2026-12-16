@@ -55,7 +55,7 @@ http = "1"
 
 [target.'cfg(windows)'.dependencies]
 # rounded corners and no border for the widget window (DWM)
-windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_Graphics_Dwm", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # autostart of the MSIX build via StartupTask, notifications with a "Join" button, the Store rating dialog and updates
 # the Windows version for the anonymous usage statistics
 windows-version = "0.101"
@@ -84,6 +84,6 @@ tauri = { version = "2.13", features = ["tray-icon", "test"] }
 rustls = "0.23"
 
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "0.101", features = ["Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Graphics_Gdi", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 # the sign-in as 0.19.1 saved it in the Windows password store
 keyring3 = { package = "keyring", version = "3", features = ["windows-native"] }

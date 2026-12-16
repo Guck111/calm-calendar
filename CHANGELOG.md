@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### Fixed
+
+- **Updates no longer crash the app**: when Microsoft Store closed the app to install an update, or Windows closed it to shut down, the app often crashed instead of quitting. It then lost usage statistics and window positions not yet saved, and could leave a copied sign-in link in the clipboard. Now it finishes this work and quits normally.
+
 ## 0.20.2 — 2026-12-16
 
 ### Changed
