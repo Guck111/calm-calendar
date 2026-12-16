@@ -412,6 +412,18 @@ describe("website: Styles page", () => {
 });
 
 describe("website: widget page", () => {
+  it("the answer about doing without an app says only what the Google help it links to says: no desktop app, the browser instead", () => {
+    const { wp_a_5 } = stringsOf("en");
+    expect(pageOf("en", "widget.html")).toContain(`${wp_a_5} <a href="https://support.google.com/calendar/answer/2465776">`);
+    expect(wp_a_5).toContain("no desktop app");
+    expect(wp_a_5).toContain("browser");
+    expect(wp_a_5).not.toMatch(/install/i);
+  });
+
+  it("uk: the install step says \"install\" in Ukrainian, as the guides do", () => {
+    expect(stringsOf("uk").wp_step_h_1).toBe(stringsOf("uk").gd_step_h_1);
+  });
+
   const COMMAND = `winget install ${STORE_URL.split("/").pop()}`;
 
   it.each(LANGS)("%s: has its own address, all its languages and a link from the widget section of the home page", (lang) => {

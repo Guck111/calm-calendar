@@ -181,7 +181,7 @@
   "wp_q_4": "Funciona sem internet?",
   "wp_a_4": "Sim, mostra a última agenda carregada. Para adicionar um evento é preciso ter conexão.",
   "wp_q_5": "Dá para ficar sem o app?",
-  "wp_a_5": "O Google não tem um app de desktop para Windows. Você pode abrir calendar.google.com no Chrome ou no Edge e instalar a página como aplicativo. Será uma janela comum com a agenda inteira, não um widget.",
+  "wp_a_5": "O Google não tem um app de desktop para Windows e indica o navegador. Lá você tem a agenda inteira em uma aba ou janela, não um widget.",
   "wp_a_5_source": "Ajuda do Google Agenda",
   "wp_get_title": "Coloque sua agenda na área de trabalho",
 

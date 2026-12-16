@@ -181,7 +181,7 @@
   "wp_q_4": "Does it work offline?",
   "wp_a_4": "Yes, it shows the last loaded schedule. Adding an event needs a connection.",
   "wp_q_5": "Can I do without an app?",
-  "wp_a_5": "Google has no desktop app for Windows. You can open calendar.google.com in Chrome or Edge and install the page as an app. That gives you a regular window with the whole calendar, not a widget.",
+  "wp_a_5": "Google has no desktop app for Windows and points you to the browser. There you get the whole calendar in a tab or a window, not a widget.",
   "wp_a_5_source": "Google Calendar Help",
   "wp_get_title": "Put your calendar on the desktop",
 

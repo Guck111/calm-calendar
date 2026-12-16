@@ -181,7 +181,7 @@
   "wp_q_4": "Fonctionne-t-il hors ligne ?",
   "wp_a_4": "Oui, il affiche le dernier planning chargé. Pour ajouter un événement, il faut une connexion.",
   "wp_q_5": "Peut-on se passer d’application ?",
-  "wp_a_5": "Google n’a pas d’application de bureau pour Windows. Vous pouvez ouvrir calendar.google.com dans Chrome ou Edge et installer la page en tant qu’application. Vous aurez une fenêtre ordinaire avec tout l’agenda, pas un widget.",
+  "wp_a_5": "Google n’a pas d’application de bureau pour Windows et renvoie au navigateur. Vous y avez tout l’agenda dans un onglet ou une fenêtre, pas un widget.",
   "wp_a_5_source": "Aide Google Agenda",
   "wp_get_title": "Mettez votre agenda sur le bureau",
 

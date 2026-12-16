@@ -181,7 +181,7 @@
   "wp_q_4": "Funktioniert es offline?",
   "wp_a_4": "Ja, es zeigt den zuletzt geladenen Terminplan. Zum Hinzufügen eines Termins brauchen Sie eine Verbindung.",
   "wp_q_5": "Geht es auch ohne App?",
-  "wp_a_5": "Google hat keine Desktop-App für Windows. Sie können calendar.google.com in Chrome oder Edge öffnen und die Seite als App installieren. Das ist dann ein normales Fenster mit dem ganzen Kalender, kein Widget.",
+  "wp_a_5": "Google hat keine Desktop-App für Windows und verweist auf den Browser. Dort haben Sie den ganzen Kalender in einem Tab oder Fenster, kein Widget.",
   "wp_a_5_source": "Google Kalender-Hilfe",
   "wp_get_title": "Holen Sie Ihren Kalender auf den Desktop",
 

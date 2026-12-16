@@ -181,7 +181,7 @@
   "wp_q_4": "¿Funciona sin conexión?",
   "wp_a_4": "Sí, muestra la última agenda cargada. Para añadir un evento hace falta conexión.",
   "wp_q_5": "¿Puedo prescindir de la app?",
-  "wp_a_5": "Google no tiene una app de escritorio para Windows. Puedes abrir calendar.google.com en Chrome o Edge e instalar la página como aplicación. Tendrás una ventana normal con todo el calendario, no un widget.",
+  "wp_a_5": "Google no tiene una app de escritorio para Windows y te remite al navegador. Allí tienes todo el calendario en una pestaña o una ventana, no un widget.",
   "wp_a_5_source": "Ayuda de Google Calendar",
   "wp_get_title": "Pon tu calendario en el escritorio",
 

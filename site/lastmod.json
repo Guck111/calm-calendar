@@ -36,7 +36,7 @@
     "2026-12-16"
   ],
   "ar/widget.html": [
-    "1d29d2d9a3cedb32",
+    "5c89294cce8701dc",
     "2026-12-16"
   ],
   "be/calendar-reminders.html": [
@@ -76,7 +76,7 @@
     "2026-12-16"
   ],
   "be/widget.html": [
-    "488bf5c86f8c94c1",
+    "e66c1b469c340870",
     "2026-12-16"
   ],
   "bn/calendar-reminders.html": [
@@ -116,7 +116,7 @@
     "2026-12-16"
   ],
   "bn/widget.html": [
-    "6c9e77d737c49f21",
+    "bccc3a6c88855f61",
     "2026-12-16"
   ],
   "calendar-reminders.html": [
@@ -160,7 +160,7 @@
     "2026-12-16"
   ],
   "de/widget.html": [
-    "d27b6879668fc1fd",
+    "368cae258bd35030",
     "2026-12-16"
   ],
   "es/calendar-reminders.html": [
@@ -200,7 +200,7 @@
     "2026-12-16"
   ],
   "es/widget.html": [
-    "dfc13b12bf985a11",
+    "d320099744c0d585",
     "2026-12-16"
   ],
   "fr/calendar-reminders.html": [
@@ -240,7 +240,7 @@
     "2026-12-16"
   ],
   "fr/widget.html": [
-    "5a95d65faa6f9f87",
+    "2cd98c35da79b170",
     "2026-12-16"
   ],
   "google-calendar-desktop.html": [
@@ -288,7 +288,7 @@
     "2026-12-16"
   ],
   "hi/widget.html": [
-    "2624a9bda579425a",
+    "1ed6cbd9be7768e2",
     "2026-12-16"
   ],
   "index.html": [
@@ -332,7 +332,7 @@
     "2026-12-16"
   ],
   "ja/widget.html": [
-    "fb06f76c379260e5",
+    "14af12cab33f0916",
     "2026-12-16"
   ],
   "multiple-accounts.html": [
@@ -384,7 +384,7 @@
     "2026-12-16"
   ],
   "pt/widget.html": [
-    "97679b3a8f0dc098",
+    "8ba55713a514497b",
     "2026-12-16"
   ],
   "quick-add.html": [
@@ -428,7 +428,7 @@
     "2026-12-16"
   ],
   "ru/widget.html": [
-    "28b7d3163a3f8558",
+    "fec52295115ed631",
     "2026-12-16"
   ],
   "styles.html": [
@@ -472,11 +472,11 @@
     "2026-12-16"
   ],
   "uk/widget.html": [
-    "fcbefa5755fb8268",
+    "6e20a033c1b53eee",
     "2026-12-16"
   ],
   "widget.html": [
-    "f49a694e328d737e",
+    "5441836decf1ce4c",
     "2026-12-16"
   ],
   "zh/calendar-reminders.html": [
@@ -516,7 +516,7 @@
     "2026-12-16"
   ],
   "zh/widget.html": [
-    "6459b248810a311a",
+    "2183ff84a01837ba",
     "2026-12-16"
   ]
 }
