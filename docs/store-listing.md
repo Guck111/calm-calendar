@@ -131,7 +131,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - More privacy: the app's diagnostic log no longer records email addresses or the text of error messages.
-> - Better protection: each window of the app may use only what its own features need.
+> - Better protection: each window of the app may use only the system functions its own features need.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -236,7 +236,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Больше приватности: журнал диагностики приложения больше не записывает адреса почты и текст сообщений об ошибках.
-> - Надёжнее защита: каждое окно приложения может делать только то, что нужно его функциям.
+> - Надёжнее защита: каждое окно приложения может пользоваться только теми системными функциями, которые нужны ему для работы.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -341,7 +341,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Більше приватності: журнал діагностики застосунку більше не записує адреси пошти й текст повідомлень про помилки.
-> - Надійніший захист: кожне вікно застосунку може робити лише те, що потрібно його функціям.
+> - Надійніший захист: кожне вікно застосунку може користуватися лише тими системними функціями, які потрібні йому для роботи.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -446,7 +446,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Больш прыватнасці: журнал дыягностыкі праграмы больш не запісвае адрасы пошты і тэкст паведамленняў пра памылкі.
-> - Надзейнейшая абарона: кожнае акно праграмы можа рабіць толькі тое, што патрэбна яго функцыям.
+> - Надзейнейшая абарона: кожнае акно праграмы можа карыстацца толькі тымі сістэмнымі функцыямі, якія патрэбныя яму для працы.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -551,7 +551,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Más privacidad: el registro de diagnóstico de la app ya no guarda direcciones de correo ni el texto de los mensajes de error.
-> - Más protección: cada ventana de la app solo puede usar lo que necesitan sus propias funciones.
+> - Más protección: cada ventana de la app solo puede usar las funciones del sistema que necesita para su trabajo.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -656,7 +656,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Plus de confidentialité : le journal de diagnostic de l’app n’enregistre plus les adresses e-mail ni le texte des messages d’erreur.
-> - Meilleure protection : chaque fenêtre de l’app ne peut utiliser que ce dont ses propres fonctions ont besoin.
+> - Meilleure protection : chaque fenêtre de l’app ne peut utiliser que les fonctions système dont elle a besoin.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -761,7 +761,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Mais privacidade: o registro de diagnóstico do app não grava mais endereços de e-mail nem o texto das mensagens de erro.
-> - Mais proteção: cada janela do app só pode usar o que os próprios recursos dela precisam.
+> - Mais proteção: cada janela do app só pode usar as funções do sistema de que precisa.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -866,7 +866,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - Mehr Privatsphäre: Das Diagnoseprotokoll der App speichert keine E-Mail-Adressen und keine Texte von Fehlermeldungen mehr.
-> - Besserer Schutz: Jedes Fenster der App darf nur das nutzen, was seine eigenen Funktionen brauchen.
+> - Besserer Schutz: Jedes Fenster der App darf nur die Systemfunktionen nutzen, die es selbst braucht.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -971,7 +971,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - プライバシーを強化：アプリの診断ログに、メールアドレスやエラーメッセージの本文を記録しなくなりました。
-> - 保護を強化：アプリの各ウィンドウは、それぞれの機能に必要なことだけを行えるようになりました。
+> - 保護を強化：アプリの各ウィンドウは、自分の機能に必要なシステム機能だけを使えるようになりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1076,7 +1076,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - 更注重隐私：应用的诊断日志不再记录电子邮件地址和错误消息的内容。
-> - 更安全：应用的每个窗口只能使用它自身功能所需的权限。
+> - 更安全：应用的每个窗口只能使用自身功能所需的系统功能。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1181,7 +1181,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - ज़्यादा निजता: ऐप का डायग्नोस्टिक लॉग अब ईमेल पते और गड़बड़ी के संदेशों का टेक्स्ट दर्ज नहीं करता।
-> - बेहतर सुरक्षा: ऐप की हर विंडो अब सिर्फ़ वही कर सकती है जो उसकी अपनी सुविधाओं के लिए ज़रूरी है।
+> - बेहतर सुरक्षा: ऐप की हर विंडो अब सिर्फ़ वही सिस्टम सुविधाएँ इस्तेमाल कर सकती है जो उसके काम के लिए ज़रूरी हैं।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1286,7 +1286,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - خصوصية أكبر: لم يعد سجل التشخيص في التطبيق يدوّن عناوين البريد الإلكتروني أو نص رسائل الأخطاء.
-> - حماية أفضل: صارت كل نافذة في التطبيق لا تستخدم إلا ما تحتاجه ميزاتها.
+> - حماية أفضل: صارت كل نافذة في التطبيق لا تستخدم من وظائف النظام إلا ما تحتاجه ميزاتها.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1391,7 +1391,7 @@ Expected rating: 3+ / Everyone.
 **What's new in this version:**
 
 > - আরও গোপনীয়তা: অ্যাপের ডায়াগনস্টিক লগে এখন আর ইমেল ঠিকানা বা ত্রুটির বার্তার লেখা রাখা হয় না।
-> - আরও সুরক্ষা: অ্যাপের প্রতিটি উইন্ডো এখন শুধু নিজের ফিচারের জন্য যা দরকার, সেটুকুই করতে পারে।
+> - আরও সুরক্ষা: অ্যাপের প্রতিটি উইন্ডো এখন শুধু সেই সিস্টেম ফাংশনগুলোই ব্যবহার করতে পারে, যা তার নিজের কাজের জন্য দরকার।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
