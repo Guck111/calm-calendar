@@ -534,6 +534,7 @@ code {
 .agenda-shot .shot { position: relative; border-radius: 7px; overflow: hidden; }
 .widget-hero { padding-block: 56px var(--space-section); }
 .widget-hero h1 { font-size: clamp(38px, 5vw, 72px); line-height: 1.08; text-wrap: balance; }
+.widget-hero h1 { hyphens: auto; overflow-wrap: anywhere; }
 .widget-side { display: grid; gap: var(--space-lg); justify-items: center; margin-inline: auto; }
 .widget-about { position: relative; flex: 1 1 420px; display: grid; gap: 20px; }
 .widget-about p { max-width: 520px; }

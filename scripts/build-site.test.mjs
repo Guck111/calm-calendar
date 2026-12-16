@@ -35,6 +35,20 @@ const GUIDES = [
     shots: ["week", "overlap"],
     words: { ma_step_h_2: ["accounts.add"], ma_step_p_3: ["sidebar.signOut"], ma_point_p_2: ["accounts.alsoIn"], ma_side_text: ["accounts.conflict"], ma_a_4: ["accounts.signInAgain"] },
   },
+  {
+    file: "calendar-reminders.html",
+    key: "cr",
+    shots: ["alert"],
+    words: {
+      cr_step_p_2: ["welcome.autostart"],
+      cr_step_p_3: ["common.settings", "settings.groupReminders"],
+      cr_point_p_2: ["meeting.join", "alert.snooze", "alert.dismiss"],
+      cr_point_p_3: ["remind.inQuiet"],
+      cr_point_p_4: ["settings.privateNotifications"],
+      cr_side_text: ["meeting.join"],
+      cr_a_4: ["common.settings", "settings.groupReminders"],
+    },
+  },
 ];
 const GUIDE_FILES = GUIDES.map((guide) => guide.file);
 const TRANSLATED = ["index.html", "styles.html", "widget.html", GUIDE, ...GUIDE_FILES, "privacy.html", "terms.html"];
