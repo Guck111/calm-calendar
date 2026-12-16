@@ -24,6 +24,7 @@ import {
   withResponse,
   type CopyNotMarked,
   type ResponseStatus,
+  type SaveOutcome,
   type SeriesInfo,
 } from "../shared/api/calendar";
 import { wallClock } from "../shared/lib/tz";
@@ -72,8 +73,8 @@ export const deleteArmed = createEvent();
 type Change = { draft: EventDraft; scope: Scope };
 
 /** done with the copies of the meeting its mark did not reach: the event itself is saved */
-export const saveFx = createEffect<Change, CopyNotMarked[] | undefined, AppError>(({ draft, scope }) => saveEditedEvent(draft, scope));
-const copiesNotMarked = saveFx.doneData.filterMap((r) => r);
+export const saveFx = createEffect<Change, SaveOutcome | undefined, AppError>(({ draft, scope }) => saveEditedEvent(draft, scope));
+const copiesNotMarked = saveFx.doneData.filterMap(({ notMarked }: SaveOutcome = {}) => notMarked);
 /** an expired sign-in first: it asks to sign in again */
 const shownError = (errors: AppError[]): AppError => errors.find((e) => e.kind === "not_signed_in") ?? errors[0];
 const markCopyError = copiesNotMarked.map((failed) => shownError(failed.map((f) => f.error)));

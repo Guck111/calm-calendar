@@ -73,6 +73,8 @@ export const de: Dict = {
     otherAccount: "Ein Termin kann nicht in einen Kalender eines anderen Google-Kontos verschoben werden",
     seriesNotConfirmed: "Google hat nicht bestätigt, dass die alte Serie gekürzt wurde: Ab diesem Tag werden ihre Termine möglicherweise doppelt angezeigt",
     deleteNotSaved: "Das Löschen konnte nicht auf dem Datenträger gespeichert werden. Lass die App offen, bis es bei Google ankommt",
+    deleteDroppedBySplit: (title: string) =>
+      `„${title}“ und die folgenden Termine wurden nicht gelöscht: Die Serie wurde ab einem früheren Tag geändert. Lösche sie noch einmal`,
     accountsFailed: (emails: string) => `Kalender dieses Kontos wurden nicht geladen: ${emails}`,
   },
   auth: {

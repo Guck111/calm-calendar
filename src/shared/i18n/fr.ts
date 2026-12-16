@@ -73,6 +73,8 @@ export const fr: Dict = {
     otherAccount: "Impossible de déplacer un événement vers un agenda d’un autre compte Google",
     seriesNotConfirmed: "Google n’a pas confirmé que l’ancienne série a été raccourcie : à partir de ce jour, ses événements peuvent s’afficher deux fois",
     deleteNotSaved: "Impossible d’enregistrer la suppression sur le disque. Gardez l’application ouverte jusqu’à ce que la suppression parvienne à Google",
+    deleteDroppedBySplit: (title: string) =>
+      `« ${title} » et les événements suivants n’ont pas été supprimés : la série a été modifiée à partir d’un jour antérieur. Supprimez-les à nouveau`,
     accountsFailed: (emails: string) => `Les agendas de ce compte n’ont pas été chargés : ${emails}`,
   },
   auth: {

@@ -8,7 +8,7 @@ import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
-import { deletedCopies, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
+import { deletedCopies, laterInSeries, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
@@ -223,6 +223,12 @@ type Edit = { key: string; fromHereOn: boolean };
 const occurrenceEdit = (calendarId: string, id: string): Edit => ({ key: deleteKey(calendarId, id), fromHereOn: false });
 const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft.recurringEventId);
 const undoneBy = (edit: Edit) => (c: Change) => keyOf(c) === edit.key && (edit.fromHereOn || !spansFollowing(c));
+const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
+const movedToNewSeries = (splitFrom: EventDraft) => (c: Change) =>
+  spansFollowing(c) &&
+  c.draft.recurringEventId === splitFrom.recurringEventId &&
+  calendarOf(c.draft) === calendarOf(splitFrom) &&
+  laterInSeries(c.draft, splitFrom);
 
 const confirmedEdit = sample({
   clock: [
@@ -243,15 +249,23 @@ const retiredRetry = sample({
   clock: confirmedEdit,
   source: { left: $leftoverDeletes, resending: $resending },
   filter: ({ left, resending }, edit) => [...left, ...resending].some(undoneBy(edit)),
-  fn: (_, edit) => edit.key,
+  fn: (_, edit) => [edit.key],
 });
+const seriesSplit = saveFx.done.filterMap(({ params, result: { newSeries } = {} }) => (newSeries ? params.draft : undefined));
+const droppedBySplit = sample({
+  clock: seriesSplit,
+  source: { left: $leftoverDeletes, resending: $resending },
+  fn: ({ left, resending }, splitFrom) => [...left, ...resending].filter(movedToNewSeries(splitFrom)),
+}).filter({ fn: (dropped) => dropped.length > 0 });
+sample({ clock: droppedBySplit, fn: ([first]) => t.errors.deleteDroppedBySplit(first.draft.title), target: actionFailed });
 
 /** Google gave a final answer or the person chose to keep the event. */
 const settled = sample({
   clock: [
     retiredRetry,
-    deleteFx.done.map(({ params }) => keyOf(params)),
-    deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => keyOf(params)),
+    droppedBySplit.map((dropped) => dropped.map(keyOf)),
+    deleteFx.done.map(({ params }) => [keyOf(params)]),
+    deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => [keyOf(params)]),
   ],
 });
 
@@ -259,7 +273,7 @@ $deleteJournal
   .on(deleteStarted, (list, { next }) => [...list.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)), (next as Deleted).change])
   .on(undone, (list, p) => (p.kind === "deleted" ? list.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : list))
   // a response to an old deletion erases only that one, not a newer one
-  .on(settled, (list, key) => list.filter((c) => keyOf(c) !== key));
+  .on(settled, (list, keys) => list.filter((c) => !keys.includes(keyOf(c))));
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
 // the log didn't reach the disk: a deletion still waiting for Google would be lost if the app closed now
 sample({
@@ -275,7 +289,7 @@ persistDeleteFx.failData.watch((e) => logError("saving the deletion log failed",
 $leftoverDeletes
   .on(deleteStarted, (left, { next }) => left.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)))
   .on(undone, (left, p) => (p.kind === "deleted" ? left.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : left))
-  .on(settled, (left, key) => left.filter((c) => keyOf(c) !== key));
+  .on(settled, (left, keys) => left.filter((c) => !keys.includes(keyOf(c))));
 
 /** the deletion without the meeting's copies in accounts no longer in the app: nothing can reach them */
 const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({

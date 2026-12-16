@@ -73,6 +73,8 @@ export const es: Dict = {
     otherAccount: "No se puede mover un evento a un calendario de otra cuenta de Google",
     seriesNotConfirmed: "Google no confirmó que la serie anterior se haya acortado: a partir de este día, sus eventos pueden aparecer dos veces",
     deleteNotSaved: "No se pudo guardar la eliminación en el disco. No cierres la app hasta que llegue a Google",
+    deleteDroppedBySplit: (title: string) =>
+      `«${title}» y los eventos siguientes no se eliminaron: la serie se cambió desde un día anterior. Vuelve a eliminarlos`,
     accountsFailed: (emails: string) => `No se cargaron los calendarios de: ${emails}`,
   },
   auth: {

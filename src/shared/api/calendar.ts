@@ -545,6 +545,15 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   return Boolean(at && first && at > first);
 };
 
+export const laterInSeries = (draft: EventDraft, than: EventDraft): boolean => {
+  const zone = seriesZone(draft, {});
+  const at = instant(draft.originalStart, zone);
+  const other = instant(than.originalStart, zone);
+  // Stryker disable next-line ConditionalExpression,LogicalOperator: a save splits a series only after reading the day it splits at, so other is always there and only a missing at matters
+  if (!at || !other) return false;
+  return at > other;
+};
+
 export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
   const zone = seriesZone(d, {});
   const start = recurrenceEdited(d) ? null : readableWallInstant(d.originalStart, zone);
@@ -772,6 +781,8 @@ export const savedInQuiet = (draft: EventDraft): boolean =>
 /** copies of a meeting the changed Do not disturb mark did not reach: their accounts and the error of each copy */
 export type CopyNotMarked = { account: string; error: AppError };
 
+export type SaveOutcome = { newSeries?: true; notMarked?: CopyNotMarked[] };
+
 /** A changed Do not disturb mark goes to the copies of the meeting in other accounts too, the ones that can be
  *  changed: any marked copy reminds. "This and following" from the first occurrence marks the whole series of a
  *  copy. The mark is private: guests get no email. A copy that fails does not stop the others */
@@ -798,9 +809,11 @@ export const saveEvent = async (draft: EventDraft, scope: Scope = "this"): Promi
 /** The form's save: the event, then its changed mark goes to the other copies of the meeting. A copy that could not be
  *  marked does not undo the save: it is returned, not thrown. A new series started by "This and following" is
  *  no longer the meeting of the other copies, so they are left alone */
-export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<CopyNotMarked[] | undefined> => {
-  const newSeries = await saveShown(draft, scope);
-  return newSeries ? undefined : markCopies(draft, scope);
+// Stryker disable next-line StringLiteral: only "following" changes what a save does, every other scope saves one event
+export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"): Promise<SaveOutcome | undefined> => {
+  if (await saveShown(draft, scope)) return { newSeries: true };
+  const notMarked = await markCopies(draft, scope);
+  return notMarked && { notMarked };
 };
 
 /** @returns the event as it is now and what the next save has to know about it */

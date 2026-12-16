@@ -13,6 +13,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Updates no longer crash the app**: when Microsoft Store closed the app to install an update, or Windows closed it to shut down, the app often crashed instead of quitting. It then lost usage statistics and window positions not yet saved, and could leave a copied sign-in link in the clipboard. Now it finishes this work and quits normally.
 - **The Microsoft Store version opens again after an update**: when Windows closed the app to update it, the app stayed closed, and reminders did not come until you opened it yourself. Now it opens again by itself, as it was: with its window, or in the tray if the window was closed.
+- **A pending deletion of a series no longer disappears silently**: if deleting an event and the following ones failed, for example offline, and the series was then edited "this and following" from an earlier day, the deletion later did nothing and those events stayed. Now the app says that the deletion was not sent, so you can delete them again.
 - **The widget, the tray agenda and quick add keep the newest calendar list**: when two refreshes overlapped and the older one answered last, these windows could show the calendars from before the last refresh, or an error that no longer applied. After a sign-out, a late answer could also bring the calendars back. Now only the answer to the latest refresh is shown.
 
 ## 0.20.2 — 2026-12-16
