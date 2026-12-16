@@ -64,13 +64,18 @@ describe("events of several calendars", () => {
     expect(loaded.events).toEqual([ev("shown copy", "shown", "a@x", { iCalUID: "meeting" })]);
   });
 
-  it("keep the calendars that answered and name the ones that did not", async () => {
+  it("keep the calendars that answered and name the ones that did not, telling temporary failures apart", async () => {
     events.mockImplementation(async (id) => {
       if (id === "team") throw error("network");
+      if (id === "shared") throw { ...error("google"), status: 403 };
       return [ev("kept", id, "me@x")];
     });
-    const loaded = await loadEvents([cal("work", "me@x"), cal("team", "me@x", { name: "Team" })], range);
-    expect(loaded).toEqual({ events: [ev("kept", "work", "me@x")], failed: ["Team"], lost: false });
+    const loaded = await loadEvents(
+      [cal("work", "me@x"), cal("team", "me@x", { name: "Team" }), cal("shared", "me@x", { name: "Shared" })], range,
+    );
+    expect(loaded).toEqual({
+      events: [ev("kept", "work", "me@x")], failed: ["Team", "Shared"], temporarilyFailed: ["Team"], lost: false,
+    });
   });
 
   it("tell when a calendar failed because its account is no longer signed in", async () => {

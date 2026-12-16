@@ -154,3 +154,20 @@ it("keeps the warning while a temporarily failed account shows calendars from th
   await allSettled(refreshRequested, { scope });
   expect(scope.getState($displayedOfflineSince)).toBeNull();
 });
+
+it("treats a permanent refusal to read a calendar's events as a finished sync and names the calendar", async () => {
+  let refused = false;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (path.endsWith("calendarList")) return { items: [{ id: account, summary: account, selected: true, accessRole: "owner" }] };
+    if (account === "work@x" && refused) throw { kind: "google", status: 403, message: "forbidden" };
+    return { items: [] };
+  });
+  const { scope, wait } = setup();
+  await allSettled(fetchStatusFx, { scope });
+  refused = true;
+  vi.setSystemTime(now.getTime() + 30_000);
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($lastSynced)).toBe(now.getTime() + 30_000);
+  expect(scope.getState($loadError)).toContain("work@x");
+  expect(wait).not.toHaveBeenCalled();
+});

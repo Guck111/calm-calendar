@@ -56,7 +56,7 @@ describe("retry on failure", () => {
     const scope = fork({
       handlers: [
         [retryFx, wait],
-        [fetchEventsFx, async () => ({ ...ok, failed: ["work"] })],
+        [fetchEventsFx, async () => ({ ...ok, failed: ["work"], temporarilyFailed: ["work"] })],
       ],
     });
     await allSettled(fetchEventsFx, { scope, params: request });
