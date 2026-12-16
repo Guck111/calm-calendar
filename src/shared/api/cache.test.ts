@@ -47,6 +47,19 @@ describe("reading with a fallback", () => {
     expect(pageBatch().age()).toStrictEqual({});
   });
 
+  it("reports the oldest saved page of each account", async () => {
+    const pages = pageBatch();
+    for (const [account, at] of [["me", 2000], ["work", 3000], ["me", 1000]] as const) {
+      const query = { pageToken: String(at) };
+      remember(`${account}|${cacheKey("/events", query)}`, { items: [] }, at);
+      googleRequest.mockRejectedValueOnce(network);
+      await pages.read(account, "/events", query);
+    }
+    expect(pages.ageByAccount()).toEqual({ cachedAt: { me: 1000, work: 3000 } });
+    expect(pages.age()).toEqual({ cachedAt: 1000 });
+    expect(pageBatch().ageByAccount()).toStrictEqual({});
+  });
+
   it("remembers a live answer", async () => {
     googleRequest.mockResolvedValueOnce({ items: ["live"] });
     expect(await readWithCache("me@example.com", "/calendar/v3/p", { q: "1" })).toEqual({ items: ["live"] });

@@ -18,11 +18,11 @@ export const retryClicked = createEvent();
 
 export const retryFx = createEffect<number, void>((ms) => new Promise<void>((done) => setTimeout(done, ms)));
 
-/** load succeeded: from Google, all calendars */
+/** load finished: from Google, every calendar answered or refused for good */
 const loaded = sample({
   clock: eventsLoaded,
   source: { offline: $displayedOfflineSince, retryList: $retryCalendarList },
-  filter: ({ offline, retryList }, r) => offline === null && !retryList && r.failed.length === 0,
+  filter: ({ offline, retryList }, r) => offline === null && !retryList && !r.temporarilyFailed?.length,
   fn: () => Date.now(),
 });
 
@@ -32,7 +32,7 @@ const trouble = merge([
   sample({
     clock: eventsLoaded,
     source: { offline: $displayedOfflineSince, retryList: $retryCalendarList },
-    filter: ({ offline, retryList }, r) => retryList || offline !== null || r.failed.length > 0,
+    filter: ({ offline, retryList }, r) => retryList || offline !== null || Boolean(r.temporarilyFailed?.length),
   }),
 ]);
 

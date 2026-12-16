@@ -168,11 +168,16 @@ export const readWithCache = async <T>(
 export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
 
 export const pageBatch = () => {
-  let oldest: number | undefined;
+  const oldestByAccount: Record<string, number> = {};
   const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => {
-    oldest = Math.min(oldest ?? at, at);
+    oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
   });
-  return { read, age: () => oldest === undefined ? {} : { cachedAt: oldest } };
+  const times = () => Object.values(oldestByAccount);
+  return {
+    read,
+    age: () => times().length ? { cachedAt: Math.min(...times()) } : {},
+    ageByAccount: () => times().length ? { cachedAt: { ...oldestByAccount } } : {},
+  };
 };
 
 const fetchPages = async <T>(
@@ -236,7 +241,8 @@ export const calendarVisible = (c: Calendar, visibility: Record<string, boolean>
   visibility[visibilityId(c)] ?? visibility[c.id] ?? visibility[c.googleId] ?? c.selected;
 
 export type AllCalendars = {
-  cachedAt?: number;
+  /** time of the oldest saved copy read, by account */
+  cachedAt?: Record<string, number>;
   /** by account in sign-in order */
   calendars: Calendar[];
   /** accounts whose calendars failed to load */
@@ -256,7 +262,7 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
   const temporarilyFailed = accounts.filter((_, i) => rejected(i) && isTransient(toAppError(reason(i))));
   return {
     calendars: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
-    ...pages.age(),
+    ...pages.ageByAccount(),
     ...(temporarilyFailed.length ? { temporarilyFailed } : {}),
     failed: accounts.filter((_, i) => rejected(i)),
     lost: accounts.filter((_, i) => rejected(i) && isAppError(reason(i)) && (reason(i) as AppError).kind === "not_signed_in"),

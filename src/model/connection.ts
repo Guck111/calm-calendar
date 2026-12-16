@@ -13,7 +13,7 @@ export const $offlineSince = createStore<number | null>(null).on(connectionChang
 export const $cachedCalendarsAt = createStore<number | null>(null);
 export const $cachedEventsAt = createStore<number | null>(null);
 
-export const oldest = (...times: (number | null)[]): number | null => {
+export const oldest = (...times: (number | null | undefined)[]): number | null => {
   const first = Math.min(...times.map((at) => at ?? Infinity));
   return first === Infinity ? null : first;
 };
