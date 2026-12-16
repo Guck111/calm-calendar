@@ -107,7 +107,6 @@ it("keeps the warning while a temporarily failed account shows calendars from th
   request.mockImplementation(async (account: string, _method: string, path: string) => {
     if (!path.endsWith("calendarList")) return { items: [] };
     if (account === "work@x" && failure) throw failure;
-    if (account !== "work@x") await new Promise((resolve) => setTimeout(resolve, 1));
     return { items: [{ id: account, selected: true, accessRole: "owner" }] };
   });
   const scope = await started();

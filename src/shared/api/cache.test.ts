@@ -56,6 +56,7 @@ describe("reading with a fallback", () => {
       await pages.read(account, "/events", query);
     }
     expect(pages.ageByAccount()).toEqual({ cachedAt: { me: 1000, work: 3000 } });
+    expect(pages.age()).toEqual({ cachedAt: 1000 });
     expect(pageBatch().ageByAccount()).toStrictEqual({});
   });
 
