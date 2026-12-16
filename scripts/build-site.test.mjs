@@ -6,6 +6,10 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { releasesOf } from "./lib/changelog.mjs";
 import { dictOf } from "../src/shared/i18n";
+import { parseQuick } from "../src/shared/lib/quick";
+import { isJoinable } from "../src/shared/lib/meeting";
+import { countdown } from "../src/widget/countdown";
+import { MAX_EVENTS, MAX_TASKS } from "../src/widget/limits";
 import { packageLetters } from "./lib/font-letters.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -184,6 +188,18 @@ describe("website: privacy policy", () => {
     expect(policy).toContain(" (<code>a***@gmail.com</code>)");
   });
 
+  it.each(LANGS)("%s: the log paragraph names the last version that wrote masked addresses and shows one", (lang) => {
+    const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
+    const paragraph = policy.match(/<li>(?:(?!<\/li>)[\s\S])*com\.arseni\.calmcalendar\\logs[\s\S]*?<\/li>/)[0];
+    expect(paragraph).toContain("0.20.1");
+    expect(paragraph).toContain("<code>a***@gmail.com</code>");
+  });
+
+  it.each(LANGS)("%s: the privacy policy takes effect on the date of the English one", (lang) => {
+    const effective = (code) => readFileSync(join(SITE, code === "en" ? "" : code, "privacy.html"), "utf8").match(/<p class="doc-meta">[^<]*<time datetime="([\d-]+)"/)[1];
+    expect(effective(lang)).toBe(effective("en"));
+  });
+
   it.each(LANGS)("%s: the privacy policy links GitHub's privacy statement, as GitHub serves the installers and their updates", (lang) => {
     const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
     expect(policy).toContain('<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">');
@@ -296,6 +312,55 @@ describe("website: widget page", () => {
     const typed = (text) => text.match(/[“«„「](.+?)[”»“」]/)[1].trim();
     expect(typed(strings.wp_shows_p_5)).toBe(typed(strings.feature_p_3));
     expect(typed(strings.wp_shows_p_4)).toBe(dictOf(lang).meeting.join);
+  });
+
+  const COUNTS = {
+    en: { 3: "three", 5: "five" },
+    es: { 3: "tres", 5: "cinco" },
+    pt: { 3: "três", 5: "cinco" },
+    fr: { 3: "trois", 5: "cinq" },
+    de: { 3: "drei", 5: "fünf" },
+    ru: { 3: "трёх", 5: "пять" },
+    uk: { 3: "трьох", 5: "п’ять" },
+    be: { 3: "тры", 5: "пяць" },
+    zh: { 3: "三", 5: "五" },
+    ja: { 3: "3 件", 5: "5 件" },
+    hi: { 3: "तीन", 5: "पाँच" },
+    bn: { 3: "তিনটি", 5: "পাঁচটি" },
+    ar: { 3: "ثلاث", 5: "الخمسة" },
+  };
+  const firstNumber = (text) => Number(text.match(/\d+/)[0]);
+  const HOUR = 3_600_000;
+  const MINUTE = 60_000;
+
+  it.each(LANGS)("%s: says how many events and tasks the widget shows, as many as it does", (lang) => {
+    const strings = stringsOf(lang);
+    expect(strings.wp_shows_h_2).toContain(COUNTS[lang][MAX_EVENTS]);
+    expect(strings.wp_shows_p_3).toContain(COUNTS[lang][MAX_TASKS]);
+  });
+
+  it.each(LANGS)("%s: the countdown and the Join button appear as early as the page says", (lang) => {
+    const strings = stringsOf(lang);
+    const now = new Date(2026, 11, 16, 9, 0);
+    const event = (start) => ({ title: "Meeting", start: new Date(start), end: new Date(start + HOUR), allDay: false });
+    const ahead = firstNumber(strings.wp_shows_p_1) * HOUR;
+    expect(countdown([event(now.getTime() + ahead)], now)).not.toBeNull();
+    expect(countdown([event(now.getTime() + ahead + MINUTE)], now)).toBeNull();
+    const start = new Date(2026, 11, 16, 10, 0);
+    const early = firstNumber(strings.wp_shows_p_4.replace(/Google Meet|Zoom|Teams/g, "")) * MINUTE;
+    expect(isJoinable(start, event(start.getTime()).end, new Date(start.getTime() - early))).toBe(true);
+    expect(isJoinable(start, event(start.getTime()).end, new Date(start.getTime() - early - 1))).toBe(false);
+  });
+
+  it.each(LANGS)("%s: the typed example makes a 50-minute event tomorrow with a title", (lang) => {
+    const strings = stringsOf(lang);
+    const typed = strings.wp_shows_p_5.match(/[“«„「](.+?)[”»“」]/)[1].trim();
+    const now = new Date(2026, 11, 16, 9, 0);
+    const event = parseQuick(typed, now, [], lang);
+    expect(event.allDay, typed).toBe(false);
+    expect(event.start.getDate(), typed).toBe(17);
+    expect(event.end.getTime() - event.start.getTime(), typed).toBe(50 * MINUTE);
+    expect(event.title, typed).not.toMatch(/\d/);
   });
 
   it.each(LANGS)("%s: leads to the Store and gives the command of the same app", (lang) => {

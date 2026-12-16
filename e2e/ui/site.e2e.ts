@@ -157,17 +157,19 @@ test.describe("website", () => {
 
   for (const theme of ["dark", "light"]) {
     test(`${theme}: shows and loads the screenshots of its own theme and palette only`, async ({ page, asked }) => {
-      for (const file of ["index.html", "styles.html"]) {
+      for (const file of ["index.html", "styles.html", "widget.html"]) {
         asked.length = 0;
         await open(page, file, theme, "violet");
-        for (const shot of await page.locator(".shot").all()) {
+        const all = await page.locator(".shot").all();
+        for (const shot of all) {
           await shot.scrollIntoViewIfNeeded();
           const shown = shot.locator("img:visible");
           await expect(shown).toHaveCount(1);
           await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
         }
         const shots = asked.filter((url) => url.endsWith(".webp"));
-        expect(shots.length, file).toBeGreaterThan(5);
+        expect(all.length, file).toBeGreaterThan(0);
+        expect(shots.length, file).toBeGreaterThanOrEqual(all.length);
         expect(shots.filter((url) => !url.endsWith(`-${theme}.webp`) || /yellow|scarlet/.test(url)), file).toEqual([]);
       }
     });
