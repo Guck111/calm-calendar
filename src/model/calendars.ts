@@ -60,7 +60,7 @@ export const $failedAccounts = createStore<string[]>([])
   .reset(signOutFx.finally);
 
 export const $retryCalendarList = createStore(false)
-  .on(calendarsLoaded, (_, r) => Boolean(r.temporary?.length))
+  .on(calendarsLoaded, (_, r) => Boolean(r.temporarilyFailed?.length))
   .reset(signOutFx.finally);
 
 const savedVisibility = (): Record<string, boolean> => {

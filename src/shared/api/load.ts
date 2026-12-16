@@ -15,10 +15,10 @@ export const composeCalendars = (google: Calendar[], holiday: Calendar | null, f
 ];
 
 export const keepTemporarilyFailed = (
-  previous: Calendar[], accounts: string[], { calendars, temporary }: Pick<AllCalendars, "calendars" | "temporary">,
+  previous: Calendar[], accounts: string[], { calendars, temporarilyFailed }: Pick<AllCalendars, "calendars" | "temporarilyFailed">,
 ): Calendar[] =>
-  temporary?.length
-    ? accounts.flatMap((account) => (temporary.includes(account) ? previous : calendars).filter((c) => c.account === account))
+  temporarilyFailed?.length
+    ? accounts.flatMap((account) => (temporarilyFailed.includes(account) ? previous : calendars).filter((c) => c.account === account))
     : calendars;
 
 export type LoadedEvents = {

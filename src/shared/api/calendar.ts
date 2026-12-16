@@ -167,7 +167,6 @@ export const readWithCache = async <T>(
 /** reads one page of an answer */
 export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
 
-/** Track the oldest fallback across a single load, including its parallel reads and later pages. */
 export const pageBatch = () => {
   let oldest: number | undefined;
   const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => {
@@ -242,8 +241,7 @@ export type AllCalendars = {
   calendars: Calendar[];
   /** accounts whose calendars failed to load */
   failed: string[];
-  /** Keep the previous calendars only for temporary failures. */
-  temporary?: string[];
+  temporarilyFailed?: string[];
   /** accounts where Google no longer accepts the sign-in */
   lost: string[];
 };
@@ -255,11 +253,11 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
   const rejected = (i: number) => results[i].status === "rejected";
   const reason = (i: number) => (results[i] as PromiseRejectedResult).reason as unknown;
   if (accounts.length && accounts.every((_, i) => rejected(i))) throw reason(0);
-  const temporary = accounts.filter((_, i) => rejected(i) && isTransient(toAppError(reason(i))));
+  const temporarilyFailed = accounts.filter((_, i) => rejected(i) && isTransient(toAppError(reason(i))));
   return {
     calendars: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
     ...pages.age(),
-    ...(temporary.length ? { temporary } : {}),
+    ...(temporarilyFailed.length ? { temporarilyFailed } : {}),
     failed: accounts.filter((_, i) => rejected(i)),
     lost: accounts.filter((_, i) => rejected(i) && isAppError(reason(i)) && (reason(i) as AppError).kind === "not_signed_in"),
   };
@@ -752,22 +750,20 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
   await api(draft.originalCalendarId ?? draft.calendarId, "PATCH", one(draft.id), saveQuery(draft), body);
 };
 
-// Order writes to one Google resource without holding up other events. Each caller
-// gets its own result, and a failed request still lets the next one run.
-const writes = new Map<string, Promise<void>>();
-const inOrder = (calendarId: string, id: string, write: () => Promise<void>): Promise<void> => {
+const lastWriteByEvent = new Map<string, Promise<void>>();
+const afterEarlierWrites = (calendarId: string, id: string, write: () => Promise<void>): Promise<void> => {
   const key = eventKey(calendarId, id);
-  const previous = writes.get(key);
+  const previous = lastWriteByEvent.get(key);
   const current = previous ? previous.then(write, write) : write();
-  writes.set(key, current);
+  lastWriteByEvent.set(key, current);
   return current.finally(() => {
-    if (writes.get(key) === current) writes.delete(key);
+    if (lastWriteByEvent.get(key) === current) lastWriteByEvent.delete(key);
   });
 };
 
-/** A drag sends the time pair. BODY_FIELDS.startDate selects both start and end. */
+/** a move without the form: only start and end */
 export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> =>
-  inOrder(draft.originalCalendarId ?? draft.calendarId, draft.id, () => patchEvent(draft, ["startDate"]));
+  afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, draft.id, () => patchEvent(draft, ["startDate"]));
 
 /** the event was opened with the Do not disturb mark */
 export const savedInQuiet = (draft: EventDraft): boolean =>
@@ -989,9 +985,7 @@ const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string
   const calendarId = await currentCalendar(draft);
   const seriesId = draft.recurringEventId;
   if (!seriesId || scope === "this") return deleteEvent(calendarId, draft.id as string, query);
-  // Different occurrences trim the same master. Read its latest boundary inside
-  // the queue, including when several journal entries are replayed together.
-  return inOrder(calendarId, seriesId, () => deleteFollowing(calendarId, seriesId, draft, query));
+  return afterEarlierWrites(calendarId, seriesId, () => deleteFollowing(calendarId, seriesId, draft, query));
 };
 
 const deleteFollowing = async (
