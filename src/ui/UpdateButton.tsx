@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { $installing, $updateVersion, updateInstallClicked } from "../model/update";
 import { t } from "../shared/i18n";
@@ -7,15 +7,20 @@ import { Button } from "./Button";
 import p from "./Popup.module.css";
 import s from "./UpdateButton.module.css";
 
-const Confirm = ({ onClose, onUpdate }: { onClose: () => void; onUpdate: () => void }) => {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return createPortal(
+const Confirm = ({ onClose, onUpdate }: { onClose: () => void; onUpdate: () => void }) =>
+  createPortal(
     <div className={p.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={p.dialog} role="dialog" aria-modal="true" aria-labelledby="update-confirm-title">
+      <div
+        className={p.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="update-confirm-title"
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.stopPropagation();
+          onClose();
+        }}
+      >
         <div className={p.head}>
           <h2 id="update-confirm-title">{t.update.confirmTitle}</h2>
         </div>
@@ -32,7 +37,6 @@ const Confirm = ({ onClose, onUpdate }: { onClose: () => void; onUpdate: () => v
     </div>,
     document.body,
   );
-};
 
 /** "Update" next to the sync time in the sidebar, in both builds, for as long as a newer version is found: "Later" on
  *  the corner card does not put it away, as updates often carry fixes that matter */

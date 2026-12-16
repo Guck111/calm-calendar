@@ -18,7 +18,7 @@ pub fn after_update() {
 #[cfg(test)]
 mod tests {
     use super::after_update;
-    use windows::Win32::System::Recovery::{GetApplicationRestartSettings, RESTART_NO_PATCH};
+    use windows::Win32::System::Recovery::GetApplicationRestartSettings;
     use windows::Win32::System::Threading::GetCurrentProcess;
 
     fn registered_flags() -> u32 {
@@ -30,8 +30,6 @@ mod tests {
     #[test]
     fn the_app_opens_again_only_after_windows_closed_it_for_an_update() {
         after_update();
-        let flags = registered_flags();
-        assert_eq!(flags & RESTART_NO_PATCH.0, 0);
-        assert_eq!(flags, 1 | 2 | 8);
+        assert_eq!(registered_flags(), 1 | 2 | 8);
     }
 }

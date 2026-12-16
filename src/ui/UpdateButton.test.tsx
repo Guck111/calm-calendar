@@ -4,9 +4,11 @@ import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkStoreFx } from "../model/store-build";
 import { installUpdateFx, readUpdateFx, updateLater, updateWanted } from "../model/update";
+import { welcomeClosed } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { UpdateButton } from "./UpdateButton";
+import { UpdateCard } from "./UpdateCard";
 
 beforeEach(() => setLang("en"));
 afterEach(() => {
@@ -49,7 +51,7 @@ describe("update button next to the sync time", () => {
 
   it.each([
     ["Cancel", () => fireEvent.click(screen.getByRole("button", { name: "Cancel" }))],
-    ["Esc", () => fireEvent.keyDown(window, { key: "Escape" })],
+    ["Esc", () => fireEvent.keyDown(dialog()!, { key: "Escape" })],
   ])("%s closes the question without updating", async (_, close) => {
     const { install } = await show("0.20.0");
     fireEvent.click(updateButton()!);
@@ -61,6 +63,34 @@ describe("update button next to the sync time", () => {
   it("stays after Later on the corner card, until the app is updated", async () => {
     const { scope } = await show("0.20.0");
     await allSettled(updateLater, { scope });
+    expect(updateButton()).toBeTruthy();
+  });
+
+  it.each([
+    [false, "Couldn't update. Try again later."],
+    [true, "Couldn't open Microsoft Store. Open it yourself and search for Calm Calendar."],
+  ])("an update that failed after Later brings the card back to say so (Store build: %s)", async (store, said) => {
+    const install = vi.fn(async () => {
+      throw new Error("download failed");
+    });
+    const scope = fork({ handlers: [[readUpdateFx, async () => "0.20.0"], [installUpdateFx, install], [checkStoreFx, async () => store]] as never });
+    await allSettled(checkStoreFx, { scope });
+    await allSettled(welcomeClosed, { scope });
+    await allSettled(updateWanted, { scope });
+    await allSettled(updateLater, { scope });
+    renderIn(
+      scope,
+      <>
+        <UpdateButton />
+        <UpdateCard />
+      </>,
+    );
+    expect(screen.queryByRole("complementary")).toBeNull();
+    fireEvent.click(updateButton()!);
+    fireEvent.click(confirm());
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toBe(said));
+    fireEvent.click(screen.getAllByRole("button", { name: "Later" })[1]);
+    await vi.waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
     expect(updateButton()).toBeTruthy();
   });
 

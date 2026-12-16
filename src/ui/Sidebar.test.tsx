@@ -143,6 +143,16 @@ describe("the panel", () => {
     expect(container.querySelector("[class*=scrim]")).toBeNull();
   });
 
+  it("Esc in the question about the update closes only the question, not the pulled-out panel", async () => {
+    const { scope, container } = await show({ narrow: true, values: [[$updateVersion, "0.20.0"]] });
+    const aside = container.querySelector("aside") as HTMLElement;
+    await act(() => allSettled(sidebarToggled, { scope }));
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(aside.className).not.toContain("hidden");
+  });
+
   it("Esc does nothing to a panel standing beside the calendar", async () => {
     const { container } = await show();
     fireEvent.keyDown(window, { key: "Escape" });
