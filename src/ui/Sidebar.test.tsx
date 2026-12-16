@@ -667,6 +667,7 @@ describe("adding an account", () => {
     const { scope, container } = await show();
     await act(() => allSettled($lastSynced, { scope, params: null }));
     expect(container.querySelector("[class*=synced]")).toBeNull();
+    expect(container.querySelector("[class*=status]")).toBeNull();
   });
 
   it("a newer version found puts Update in the line of the last update", async () => {
@@ -679,6 +680,7 @@ describe("adding an account", () => {
     const { scope } = await show({ values: [[$updateVersion, "0.20.0"]] });
     await act(() => allSettled($lastSynced, { scope, params: null }));
     expect(screen.getByRole("button", { name: "Update" })).toBeTruthy();
+    expect(screen.queryByText(/^Updated/)).toBeNull();
   });
 
   it("offline the dot goes out", async () => {

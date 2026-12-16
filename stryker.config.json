@@ -46,6 +46,7 @@
     "src/ui/TimeZoneSelect.tsx",
     "src/ui/Toolbar.tsx",
     "src/ui/UndoToast.tsx",
+    "src/ui/UpdateButton.tsx",
     "src/ui/UpdateCard.tsx",
     "src/ui/ViewMenu.tsx",
     "src/ui/Welcome.tsx",

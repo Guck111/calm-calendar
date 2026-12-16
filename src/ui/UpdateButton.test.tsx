@@ -60,6 +60,23 @@ describe("update button next to the sync time", () => {
     expect(install).not.toHaveBeenCalled();
   });
 
+  it("a click beside the question closes it, a click on it does not; keys but Esc leave it open", async () => {
+    const { install } = await show("0.20.0");
+    fireEvent.click(updateButton()!);
+    fireEvent.mouseDown(dialog()!);
+    fireEvent.keyDown(dialog()!, { key: "a" });
+    expect(dialog()).toBeTruthy();
+    fireEvent.mouseDown(dialog()!.parentElement!);
+    expect(dialog()).toBeNull();
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it("the question itself is not a stop of Tab, only its buttons are", async () => {
+    await show("0.20.0");
+    fireEvent.click(updateButton()!);
+    expect(dialog()!.tabIndex).toBe(-1);
+  });
+
   it("Esc closes the question also after a click on its text took the focus off its buttons", async () => {
     await show("0.20.0");
     fireEvent.click(updateButton()!);

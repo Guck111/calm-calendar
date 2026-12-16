@@ -4,16 +4,13 @@
 //! (`--hidden`) when it was not. Not after a crash, a hang or a restart of Windows.
 
 use tauri::{AppHandle, Manager};
-use windows::Win32::System::Recovery::{REGISTER_APPLICATION_RESTART_FLAGS, RESTART_NO_CRASH, RESTART_NO_HANG, RESTART_NO_REBOOT, RegisterApplicationRestart};
+use windows::Win32::System::Recovery::{RESTART_NO_CRASH, RESTART_NO_HANG, RESTART_NO_REBOOT, RegisterApplicationRestart};
 use windows::core::{HSTRING, PCWSTR};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::WM_SHOWWINDOW;
 
 use crate::windowing::HIDDEN_ARG;
-
-const AFTER_UPDATE_ONLY: REGISTER_APPLICATION_RESTART_FLAGS =
-    REGISTER_APPLICATION_RESTART_FLAGS(RESTART_NO_CRASH.0 | RESTART_NO_HANG.0 | RESTART_NO_REBOOT.0);
 
 /// Registered as the main window is now, then again each time it is shown or hidden
 pub fn after_update(app: &AppHandle) {
@@ -31,7 +28,8 @@ pub fn after_update(app: &AppHandle) {
 
 fn register(in_tray: bool) {
     let arguments = HSTRING::from(if in_tray { HIDDEN_ARG } else { "" });
-    if let Err(e) = unsafe { RegisterApplicationRestart(PCWSTR(arguments.as_ptr()), AFTER_UPDATE_ONLY) } {
+    let after_update_only = RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT;
+    if let Err(e) = unsafe { RegisterApplicationRestart(PCWSTR(arguments.as_ptr()), after_update_only) } {
         log::warn!("the app will not open again after an update of its package: {e}");
     }
 }

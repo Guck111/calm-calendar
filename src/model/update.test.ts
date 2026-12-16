@@ -253,6 +253,21 @@ describe("update card", () => {
   });
 });
 
+describe("a failed install, then a newer version", () => {
+  it("the failure belongs to the version that failed: a newer one found since was never tried", async () => {
+    const { scope } = await setup({
+      found: "0.20.0",
+      install: async () => {
+        throw new Error("download failed");
+      },
+    });
+    await allSettled(updateInstallClicked, { scope });
+    expect(scope.getState($installFailed)).toBe(true);
+    await allSettled(updateFound, { scope, params: "0.20.1" });
+    expect(scope.getState($installFailed)).toBe(false);
+  });
+});
+
 describe("a try that did not install, then a newer version", () => {
   it("the card of the newer version does not say the install failed", async () => {
     const { scope } = await setup({
