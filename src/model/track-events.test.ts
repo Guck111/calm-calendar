@@ -246,6 +246,22 @@ describe("usage statistics: a pending deletion meets a changed series", () => {
     await allSettled(deleteFx, { scope: journaled(async () => ({ seriesChanged: true })), params: { draft: yoga(15), scope: "following" } });
     expect(outcomes()).toEqual([["pending_delete", { outcome: "sent_to_changed_series" }]]);
   });
+
+  it("does not count a series this app trimmed itself from a later day", async () => {
+    let answer: unknown;
+    const scope = journaled(async () => answer);
+    const send = (day: number, scope_: "this" | "following") => allSettled(deleteFx, { scope, params: { draft: yoga(day), scope: scope_ } });
+    await send(20, "this");
+    await send(10, "following");
+    answer = { seriesChanged: true };
+    await send(15, "following");
+    expect(outcomes()).toEqual([["pending_delete", { outcome: "sent_to_changed_series" }]]);
+    answer = undefined;
+    await send(18, "following");
+    answer = { seriesChanged: true };
+    await send(12, "following");
+    expect(outcomes()).toHaveLength(1);
+  });
 });
 
 describe("usage statistics: the first load of the calendar", () => {

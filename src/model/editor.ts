@@ -631,7 +631,6 @@ moveFx.done.watch(() => track("event_changed", {}));
 patchFx.done.watch(() => track("event_changed", {}));
 deleteFx.done.watch(() => track("event_deleted", {}));
 deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_deleted", {}));
-deleteFx.doneData.filter({ fn: (result) => Boolean(result?.seriesChanged) }).watch(() => track("pending_delete", { outcome: "sent_to_changed_series" }));
 deleteFx.failData
   .filter({ fn: (e) => e.kind === "series_changed" && !e.account })
   .watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
