@@ -29,6 +29,12 @@ const GUIDE = "google-calendar-desktop.html";
 // dark and light; words: dictionary paths of the app whose words a text of the guide quotes
 const GUIDES = [
   { file: "google-tasks.html", key: "gt", shots: ["tasks", "widget"], words: { gt_step_p_2: ["access.give"], gt_point_p_1: ["tasks.add"] } },
+  {
+    file: "multiple-accounts.html",
+    key: "ma",
+    shots: ["week", "overlap"],
+    words: { ma_step_h_2: ["accounts.add"], ma_step_p_3: ["sidebar.signOut"], ma_point_p_2: ["accounts.alsoIn"], ma_side_text: ["accounts.conflict"], ma_a_4: ["accounts.signInAgain"] },
+  },
 ];
 const GUIDE_FILES = GUIDES.map((guide) => guide.file);
 const TRANSLATED = ["index.html", "styles.html", "widget.html", GUIDE, ...GUIDE_FILES, "privacy.html", "terms.html"];

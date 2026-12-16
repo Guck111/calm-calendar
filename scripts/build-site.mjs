@@ -66,6 +66,13 @@ const GUIDES = [
     side: { shot: "widget", alt: "widget_alt", link: ["widget.html", "widget_link"] },
     related: [GUIDE_PAGE, "multiple-accounts.html", "quick-add.html"],
   },
+  {
+    file: "multiple-accounts.html",
+    key: "ma",
+    shot: ["week", "ma_shot_alt"],
+    wide: ["overlap", "ma_side_alt"],
+    related: [GUIDE_PAGE, "outlook-calendar.html", "calendar-reminders.html"],
+  },
 ];
 const guideOf = (file) => GUIDES.find((g) => g.file === file);
 
