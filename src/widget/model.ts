@@ -1,6 +1,6 @@
 // Widget model. The widget window is a separate page with its own state,
 // so it has its own lightweight model on top of the same Google requests.
-import { attach, combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+import { attach, combine, createEffect, createEvent, createStore, merge, sample, type Event, type Store } from "effector";
 import { $cachedCalendarsAt, $cachedEventsAt, oldest } from "../model/connection";
 import { $weekStart, languageChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
@@ -111,35 +111,37 @@ const statusRead = merge([fetchStatusFx.doneData, signInsChanged]);
 $status.on(statusRead, (_, s) => s);
 
 const signedOut = statusRead.filter({ fn: (s) => activeAccounts(s).length === 0 });
-
-$googleCalendars.on(readCalendarsFx.doneData, (_, r) => r.calendars).reset(signedOut);
-$cachedCalendarsAt.on(readCalendarsFx.doneData, (_, r) => r.cachedAt ?? null).reset(signedOut);
-export const $calendars = createStore<Calendar[]>([]).on(fetchCalendarsFx.doneData, (_, c) => c).reset(signedOut);
-/** the calendar list has already been requested (successfully or not): before that "no calendars" means nothing yet */
-export const $calendarsTried = createStore(false).on(fetchCalendarsFx.finally, () => true).reset(signedOut);
-
-export const $colors = $calendars.map((list) => Object.fromEntries(list.map((c) => [c.id, c.color])));
+const separateRequest = (accounts: string[]) => [...accounts];
 
 // Responses are applied only for the latest request: two refreshes may finish in either order, and the month may
 // return to one shown before (A → B → A), so neither the order nor the month tells a stale response apart.
 // Effector hands the same params object to .done, so the latest one is kept and compared by reference.
+const ofLatest = <P, D extends { params: P }>(clock: Event<D>, latest: Store<P | null>) =>
+  sample({ clock, source: latest, filter: (last, done) => last === done.params, fn: (_, done) => done });
+
+const $calendarsRequest = createStore<string[] | null>(null)
+  .on(fetchCalendarsFx, (_, accounts) => accounts)
+  .reset(signedOut);
+
+const calendarsRead = ofLatest(readCalendarsFx.done, $calendarsRequest).map(({ result }) => result);
+const calendarsLoaded = ofLatest(fetchCalendarsFx.done, $calendarsRequest).map(({ result }) => result);
+const calendarsFailed = ofLatest(fetchCalendarsFx.fail, $calendarsRequest).map(({ error }) => error);
+
+$googleCalendars.on(calendarsRead, (_, r) => r.calendars).reset(signedOut);
+$cachedCalendarsAt.on(calendarsRead, (_, r) => r.cachedAt ?? null).reset(signedOut);
+export const $calendars = createStore<Calendar[]>([]).on(calendarsLoaded, (_, c) => c).reset(signedOut);
+/** the calendar list has already been requested (successfully or not): before that "no calendars" means nothing yet */
+export const $calendarsTried = createStore(false).on([calendarsLoaded, calendarsFailed], () => true).reset(signedOut);
+
+export const $colors = $calendars.map((list) => Object.fromEntries(list.map((c) => [c.id, c.color])));
+
 type UpcomingRequest = Parameters<typeof fetchUpcomingFx>[0];
 type MonthRequest = Parameters<typeof fetchMonthFx>[0];
 const $upcomingRequest = createStore<UpcomingRequest | null>(null, { serialize: "ignore" }).on(fetchUpcomingFx, (_, p) => p);
 const $monthRequest = createStore<MonthRequest | null>(null, { serialize: "ignore" }).on(fetchMonthFx, (_, p) => p);
 
-const upcomingLoaded = sample({
-  clock: fetchUpcomingFx.done,
-  source: $upcomingRequest,
-  filter: (latest, { params }) => latest === params,
-  fn: (_, { result }) => result,
-});
-const upcomingFailed = sample({
-  clock: fetchUpcomingFx.fail,
-  source: $upcomingRequest,
-  filter: (latest, { params }) => latest === params,
-  fn: (_, { error }) => error,
-});
+const upcomingLoaded = ofLatest(fetchUpcomingFx.done, $upcomingRequest).map(({ result }) => result);
+const upcomingFailed = ofLatest(fetchUpcomingFx.fail, $upcomingRequest).map(({ error }) => error);
 
 export const $upcoming = createStore<CalendarEvent[]>([])
   .on(upcomingLoaded, (_, r) => r.events)
@@ -152,7 +154,7 @@ sample({ clock: $month.updates, fn: () => [], target: $monthEvents });
 
 export const $error = createStore<string | null>(null)
   .on(upcomingLoaded, () => null)
-  .on([fetchCalendarsFx.failData, upcomingFailed], (_, e) => e.message);
+  .on([calendarsFailed, upcomingFailed], (_, e) => e.message);
 
 export const $loading = fetchUpcomingFx.pending;
 
@@ -162,11 +164,12 @@ sample({
   clock: [statusRead, refreshRequested],
   source: $accounts,
   filter: (accounts) => accounts.length > 0,
+  fn: separateRequest,
   target: fetchCalendarsFx,
 });
 
 sample({
-  clock: fetchCalendarsFx.doneData,
+  clock: calendarsLoaded,
   source: { today: $today, shows: $showsSchedule },
   filter: ({ shows }) => shows,
   fn: ({ today }, calendars) => ({ calendars, today }),
@@ -174,7 +177,7 @@ sample({
 });
 
 sample({
-  clock: [fetchCalendarsFx.doneData, $month.updates, $weekStart.updates],
+  clock: [calendarsLoaded, $month.updates, $weekStart.updates],
   source: { calendars: $calendars, month: $month, signedIn: $signedIn, shows: $showsMonth },
   filter: ({ signedIn, shows }) => signedIn && shows,
   fn: ({ calendars, month }) => ({ calendars, month }),
@@ -207,7 +210,7 @@ sample({
 });
 
 sample({
-  clock: [fetchCalendarsFx.failData, upcomingFailed],
+  clock: [calendarsFailed, upcomingFailed],
   filter: (e) => e.kind === "not_signed_in",
   target: recheckStatusFx,
 });

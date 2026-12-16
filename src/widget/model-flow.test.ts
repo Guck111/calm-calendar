@@ -2,6 +2,7 @@
 // The widget model end to end on mocked Google requests: sign-in status → calendars → nearest events and month dots
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { $cachedCalendarsAt } from "../model/connection";
 import { localeChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
 import { VISIBILITY_KEY, listAllCalendars, listEvents } from "../shared/api/calendar";
@@ -173,6 +174,60 @@ describe("calendars of the widget", () => {
       expect(scope.getState($calendarsTried)).toBe(false);
     }
     expect(allCalendars).not.toHaveBeenCalled();
+  });
+});
+
+describe("a late calendar list in the widget", () => {
+  type Loaded = Awaited<ReturnType<typeof listAllCalendars>>;
+  const held = () => {
+    let answer!: (loaded: Loaded) => void;
+    let refuse!: (e: AppError) => void;
+    allCalendars.mockImplementationOnce(() => new Promise<Loaded>((ok, reject) => ((answer = ok), (refuse = reject))));
+    return { answer: (loaded: Loaded) => answer(loaded), refuse: (e: AppError) => refuse(e) };
+  };
+  const googleIds = (scope: Scope) => scope.getState($calendars).map((c) => c.googleId);
+
+  it("of an older refresh does not replace the newer list, its events or its cache time", async () => {
+    const scope = await started();
+    const older = held();
+    allCalendars.mockResolvedValueOnce({ calendars: [calendar("newer")], failed: [], lost: [] });
+    const first = allSettled(refreshRequested, { scope });
+    const second = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(titles(scope.getState($upcoming))).toEqual(["from newer"]));
+    older.answer({ calendars: [calendar("older")], failed: [], lost: [], cachedAt: 1 });
+    await Promise.all([first, second]);
+    expect(googleIds(scope)).toEqual(["newer"]);
+    expect(titles(scope.getState($upcoming))).toEqual(["from newer"]);
+    expect(scope.getState($cachedCalendarsAt)).toBeNull();
+  });
+
+  it("failing after a newer one loaded shows no error", async () => {
+    const scope = await started();
+    const older = held();
+    allCalendars.mockResolvedValueOnce({ calendars: [calendar("newer")], failed: [], lost: [] });
+    const first = allSettled(refreshRequested, { scope });
+    const second = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(googleIds(scope)).toEqual(["newer"]));
+    older.refuse(error("not_signed_in", "late"));
+    await Promise.all([first, second]);
+    expect(scope.getState($error)).toBeNull();
+    expect(authStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("arriving after a sign-out is not shown", async () => {
+    const scope = await started();
+    const late = held();
+    const refresh = allSettled(refreshRequested, { scope });
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    await vi.waitFor(() => expect(allCalendars).toHaveBeenCalledTimes(2));
+    const signOut = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(scope.getState($signedIn)).toBe(false));
+    late.answer({ calendars: [calendar("late")], failed: [], lost: [], cachedAt: 1 });
+    await Promise.all([refresh, signOut]);
+    expect(scope.getState($calendars)).toEqual([]);
+    expect(scope.getState($calendarsTried)).toBe(false);
+    expect(scope.getState($upcoming)).toEqual([]);
+    expect(scope.getState($cachedCalendarsAt)).toBeNull();
   });
 });
 
