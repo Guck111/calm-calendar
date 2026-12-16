@@ -137,8 +137,14 @@ export const $colors = $calendars.map((list) => Object.fromEntries(list.map((c) 
 
 type UpcomingRequest = Parameters<typeof fetchUpcomingFx>[0];
 type MonthRequest = Parameters<typeof fetchMonthFx>[0];
-const $upcomingRequest = createStore<UpcomingRequest | null>(null, { serialize: "ignore" }).on(fetchUpcomingFx, (_, p) => p);
-const $monthRequest = createStore<MonthRequest | null>(null, { serialize: "ignore" }).on(fetchMonthFx, (_, p) => p);
+// Stryker disable next-line ObjectLiteral,StringLiteral: the widget's scope is never serialized
+const $upcomingRequest = createStore<UpcomingRequest | null>(null, { serialize: "ignore" })
+  .on(fetchUpcomingFx, (_, p) => p)
+  .reset(signedOut);
+// Stryker disable next-line ObjectLiteral,StringLiteral: the widget's scope is never serialized
+const $monthRequest = createStore<MonthRequest | null>(null, { serialize: "ignore" })
+  .on(fetchMonthFx, (_, p) => p)
+  .reset(signedOut);
 
 const upcomingLoaded = ofLatest(fetchUpcomingFx.done, $upcomingRequest).map(({ result }) => result);
 const upcomingFailed = ofLatest(fetchUpcomingFx.fail, $upcomingRequest).map(({ error }) => error);
