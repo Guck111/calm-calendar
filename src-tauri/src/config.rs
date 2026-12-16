@@ -113,8 +113,12 @@ fn client_of_build<R: Runtime>(app: &AppHandle<R>, id: Option<&str>, secret: Opt
     client_for_profile(&app.config().identifier, id, secret)
 }
 
+pub(crate) fn is_development_profile(identifier: &str) -> bool {
+    identifier.ends_with(".dev") || identifier.ends_with(".e2e")
+}
+
 fn client_for_profile(identifier: &str, id: Option<&str>, secret: Option<&str>) -> Option<ClientConfig> {
-    if identifier.ends_with(".dev") || identifier.ends_with(".e2e") {
+    if is_development_profile(identifier) {
         return None;
     }
     client_from_build(id, secret)

@@ -7,7 +7,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Changed
 
 - **More private diagnostic logs**: new log entries in release builds omit email addresses and message text. They still identify the operation, error type, window or location in the code to help diagnose problems. Entries written before this update, including those still in the current log file, may contain shortened email addresses and the text of error messages.
-- **Each window may do only what it needs**: the calendar, the widget, the reminder, the tray agenda, quick add and Settings each get only the permissions their own features use, and the windows load nothing from the internet. Google is reached through the app itself, as before.
+- **Tighter limits for the app's windows**: the calendar, the widget, the reminder, the tray agenda, quick add and Settings may each use only the window, message and link functions their own features need, and a page in a window can no longer load plugins or frames, post forms or change its base address. As before, the windows load nothing from the internet and Google is reached through the app itself.
 
 ## 0.20.1 — 2026-12-15
 
