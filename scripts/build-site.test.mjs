@@ -604,16 +604,15 @@ describe("website: page about the desktop app for Google Calendar", () => {
   });
 
   it.each([
-    ["uk", "gd_", /установ/i, "the app says «встанов-»"],
-    ["de", "gd_", /Google Kalender App/, "a compound takes hyphens"],
-    ["ja", "gd_", /この版/, "the app says バージョン"],
-    ["bn", "gd_", /এর এর/, "a doubled word"],
-    ["fr", "gd_tray_text", /ailleurs et il /, "«il» has nothing to stand for"],
-    ["ru", "gd_lead", /Calm Calendar: /, "a colon in place of a dash reads as a heading"],
-    ["uk", "gd_lead", /Calm Calendar: /, "a colon in place of a dash reads as a heading"],
-    ["be", "gd_lead", /Calm Calendar: /, "a colon in place of a dash reads as a heading"],
-  ])("%s: the guide has no %s text matching %s: %s", (lang, prefix, wrong) => {
-    const texts = Object.entries(stringsOf(lang)).filter(([key]) => key.startsWith(prefix));
+    ["uk", /^gd_/, /установ/i, "the app says «встанов-»"],
+    ["de", /^gd_/, /Google Kalender App/, "a compound takes hyphens"],
+    ["ja", /^gd_/, /この版/, "the app says バージョン"],
+    ["bn", /^gd_/, /এর এর/, "a doubled word"],
+    ["fr", /^gd_tray_text$/, /ailleurs et il /, "«il» has nothing to stand for"],
+    ...["ru", "uk", "be"].map((lang) => [lang, /_lead$/, /Calm Calendar: /, "a colon in place of a dash reads as a heading"]),
+    ...LANGS.map((lang) => [lang, /^(gd|gt|ma|cr|of|ol|qa)_/, /«[^»]*«/, "an app's words in quotes that hold quotes read as «…«…»»"]),
+  ])("%s: the guides have no %s text matching %s: %s", (lang, keys, wrong) => {
+    const texts = Object.entries(stringsOf(lang)).filter(([key]) => keys.test(key));
     expect(texts.length).toBeGreaterThan(0);
     expect(texts.filter(([, text]) => wrong.test(text)).map(([key]) => key)).toEqual([]);
   });

@@ -329,7 +329,7 @@
   "cr_point_h_2": "Une alerte difficile à manquer",
   "cr_point_p_2": "Désactivée par défaut. Pour les appels seulement ou pour chaque événement à heure fixe : une petite fenêtre au-dessus de toutes les autres une minute avant le début, avec « Rejoindre », « Reporter de 5 min » et « Fermer ».",
   "cr_point_h_3": "Ne pas déranger",
-  "cr_point_p_3": "Quand Windows met les notifications en sourdine, les rappels arrivent sans bruit dans le centre de notifications. Un événement marqué « Rappeler même en mode « Ne pas déranger » » reçoit quand même son alerte.",
+  "cr_point_p_3": "Quand Windows met les notifications en sourdine, les rappels arrivent sans bruit dans le centre de notifications. Un événement peut porter cette option : Rappeler même en mode « Ne pas déranger ». Il reçoit alors quand même son alerte.",
   "cr_point_h_4": "Titres masqués",
   "cr_point_p_4": "« Masquer les titres dans les notifications » n’affiche que l’heure de l’événement, pour l’écran de verrouillage.",
   "cr_side_title": "Une minute avant l’appel",

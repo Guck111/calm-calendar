@@ -329,7 +329,7 @@
   "cr_point_h_2": "Un aviso difícil de pasar por alto",
   "cr_point_p_2": "Desactivado por defecto. Solo para llamadas o para todo evento con hora: una ventana pequeña sobre todas las demás un minuto antes del inicio, con «Unirse», «Posponer 5 min» y «Cerrar».",
   "cr_point_h_3": "No molestar",
-  "cr_point_p_3": "Mientras Windows silencia las notificaciones, los recordatorios llegan sin sonido al centro de notificaciones. Un evento marcado «Recordar incluso en modo «No molestar»» sigue recibiendo su aviso.",
+  "cr_point_p_3": "Mientras Windows silencia las notificaciones, los recordatorios llegan sin sonido al centro de notificaciones. Un evento puede llevar esta marca: Recordar incluso en modo «No molestar». Entonces recibe su aviso igualmente.",
   "cr_point_h_4": "Títulos ocultos",
   "cr_point_p_4": "«Ocultar títulos en las notificaciones» muestra solo la hora del evento, pensando en la pantalla de bloqueo.",
   "cr_side_title": "Un minuto antes de la llamada",
