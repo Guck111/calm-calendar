@@ -258,10 +258,20 @@ const droppedBySplit = sample({
 }).filter({ fn: (dropped) => dropped.length > 0 });
 sample({
   clock: droppedBySplit,
-  fn: ([first]) =>
-    (first.scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)(first.draft.title),
+  fn: (dropped) => {
+    const following = dropped.find((c) => c.scope === "following");
+    return (following ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)((following ?? dropped[0]).draft.title);
+  },
   target: actionFailed,
 });
+// the "Deleted" bar of a dropped deletion closes without sending it: the old series no longer has those days
+const barDroppedBySplit = sample({
+  clock: droppedBySplit,
+  source: $pending,
+  filter: (p, dropped) => p?.kind === "deleted" && dropped.some((c) => keyOf(c) === keyOf(p.change)),
+});
+$pending.reset(barDroppedBySplit);
+sample({ clock: barDroppedBySplit, fn: (p) => keyOf((p as Deleted).change), target: hidingEnded });
 
 /** Google gave a final answer or the person chose to keep the event. */
 const settled = sample({

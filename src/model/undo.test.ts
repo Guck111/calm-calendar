@@ -480,20 +480,98 @@ describe("deletion is not lost", () => {
       expect(scope.getState($actionError)).toBe(t.errors.deleteDroppedBySplit("Yoga"));
     });
 
-    it("also drops a deletion still waiting for Undo", async () => {
+    it.each([
+      ["following", t.errors.deleteDroppedBySplit("Yoga")],
+      ["this", t.errors.occurrenceDeleteDroppedBySplit("Yoga")],
+    ] as const)("also drops a %s deletion still waiting for Undo, closes its bar and sends nothing", async (deleted, text) => {
+      const sent: Change[] = [];
       const scope = fork({
         values: [[$events, [yoga(2), yoga(4), yoga(5)]]],
         handlers: [
-          [deleteFx, () => undefined],
+          [deleteFx, (c: Change) => void sent.push(c)],
           [persistDeleteFx, () => undefined],
           [undoTimerFx, () => -1],
           [saveFx, () => ({ newSeries: true })],
-          [fetchEventsFx, () => ({ events: [], failed: [] })],
+          [fetchEventsFx, async () => ({ events: [yoga(4)], failed: [], lost: false, id: 0 })],
         ],
       });
       await allSettled(eventOpened, { scope, params: yoga(4) });
       await allSettled(deleteClicked, { scope });
-      await allSettled(scopeChosen, { scope, params: "following" });
+      await allSettled(scopeChosen, { scope, params: deleted });
+      const token = scope.getState($undo)?.id as number;
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($actionError)).toBe(text);
+      expect(scope.getState($undo)).toBeNull();
+      await allSettled(undoExpired, { scope, params: token });
+      await allSettled(undoDismissed, { scope });
+      expect(sent).toEqual([]);
+      await allSettled(fetchEventsFx, { scope, params: { calendars: [], range: { start: new Date(2026, 10, 9), end: new Date(2026, 10, 16) }, id: 0 } });
+      expect(scope.getState($events).map((e) => e.id)).toEqual([yoga(4).id]);
+    });
+
+    describe("with an Undo bar of another action", () => {
+      afterEach(() => vi.restoreAllMocks());
+      const leftover: Change = { draft: fromEvent(yoga(4)), scope: "this" };
+      const barScope = (sent: Change[] = []) =>
+        fork({
+          values: [
+            [$events, [dentist, yoga(5)]],
+            [$deleteJournal, [leftover]],
+            [$leftoverDeletes, [leftover]],
+          ],
+          handlers: [
+            [deleteFx, (c: Change) => void sent.push(c)],
+            [moveFx, () => undefined],
+            [persistDeleteFx, () => undefined],
+            [undoTimerFx, () => -1],
+            [saveFx, () => ({ newSeries: true })],
+          ],
+        });
+
+      it("keeps the bar of a deletion the split did not drop, which is sent when it closes", async () => {
+        const sent: Change[] = [];
+        const scope = barScope(sent);
+        await remove(scope, dentist);
+        await saveFollowingFrom(scope, 2);
+        expect(scope.getState($undo)).toMatchObject({ kind: "deleted", title: "Dentist" });
+        await allSettled(undoDismissed, { scope });
+        expect(sent.map((c) => c.draft.id)).toEqual([dentist.id]);
+      });
+
+      it("closes the bar of a deletion dropped together with an older one", async () => {
+        const sent: Change[] = [];
+        const scope = barScope(sent);
+        await remove(scope, yoga(5));
+        await allSettled(scopeChosen, { scope, params: "this" });
+        await saveFollowingFrom(scope, 2);
+        expect(scope.getState($deleteJournal)).toEqual([]);
+        expect(scope.getState($undo)).toBeNull();
+        await allSettled(undoDismissed, { scope });
+        expect(sent).toEqual([]);
+      });
+
+      it("keeps the bar of a move, without an error", async () => {
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const scope = barScope();
+        await allSettled(eventMoved, { scope, params: { event: dentist, start: dentist.start, end: dentist.end } });
+        await saveFollowingFrom(scope, 2);
+        expect(scope.getState($deleteJournal)).toEqual([]);
+        expect(scope.getState($undo)).toMatchObject({ kind: "moved", title: "Dentist" });
+        expect(errors).not.toHaveBeenCalled();
+      });
+
+      it("without a bar raises no error", async () => {
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const scope = barScope();
+        await saveFollowingFrom(scope, 2);
+        expect(scope.getState($deleteJournal)).toEqual([]);
+        expect(errors).not.toHaveBeenCalled();
+      });
+    });
+
+    it("names the following events when a deletion of one occurrence is dropped with them", async () => {
+      const { scope } = splitScope([{ draft: fromEvent(yoga(4)), scope: "this" }, followingFrom(6)], { newSeries: true });
       await saveFollowingFrom(scope, 2);
       expect(scope.getState($deleteJournal)).toEqual([]);
       expect(scope.getState($actionError)).toBe(t.errors.deleteDroppedBySplit("Yoga"));
