@@ -196,6 +196,22 @@ describe("website: the widget and the styles", () => {
   });
 });
 
+describe("website: sitemap dates", () => {
+  const sitemap = readFileSync(join(SITE, "sitemap.xml"), "utf8");
+  const dates = JSON.parse(readFileSync(join(SITE, "lastmod.json"), "utf8"));
+  const BUILT = LANGS.flatMap((lang) => ["index.html", "styles.html", "widget.html", GUIDE, ...GUIDE_FILES].map((file) => (lang === "en" ? file : `${lang}/${file}`)));
+  const lastmodOf = (path) => sitemap.match(new RegExp(`<loc>https://calmcalendar\\.co\\.uk/${path.replace(/index\.html$/, "")}</loc>\\s*<lastmod>([\\d-]+)</lastmod>`))[1];
+
+  it.each(BUILT)("%s: is dated the day its page last changed, kept with the hash of the page in site/lastmod.json", (path) => {
+    const html = readFileSync(join(SITE, path), "utf8").replaceAll("\r\n", "\n");
+    expect(dates[path]).toEqual([createHash("sha256").update(html).digest("hex").slice(0, 16), lastmodOf(path)]);
+  });
+
+  it("site/lastmod.json keeps only those pages", () => {
+    expect(Object.keys(dates).sort()).toEqual([...BUILT].sort());
+  });
+});
+
 describe("website: Telegram channel", () => {
   const LINK = `<li><a href="https://t.me/calmcalendar">Telegram</a></li>`;
 

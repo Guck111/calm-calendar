@@ -9,10 +9,12 @@
 // English goes to site/*.html, other languages to site/<lang>/*.html; plus site/sitemap.xml with hreflang alternates.
 // The parts every page shares are in site/templates/parts.
 // Run after editing a template, i18n/*.json or i18n/docs/*: node scripts/build-site.mjs
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { releasesHtml, releasesOf } from "./lib/changelog.mjs";
+import { datesOf } from "./lib/lastmod.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site");
@@ -25,8 +27,7 @@ const STORE_URL = `https://apps.microsoft.com/detail/${STORE_ID}`;
 const ANALYTICS_TOKEN = "61fef65b4cf44034bb3ba2fd8c5cfca5";
 const ANALYTICS = `  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${ANALYTICS_TOKEN}"}'></script>`;
 const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
-// SITE_TODAY: the date of the home page in the sitemap, fixed by the CI check that the site was built from its sources
-const TODAY = process.env.SITE_TODAY || new Date().toISOString().slice(0, 10);
+const TODAY = new Date().toISOString().slice(0, 10);
 
 // name: own-script name for the switcher; hreflang: code for search engines; locale: og:locale
 const LANGS = {
@@ -352,6 +353,7 @@ const guidePage = (guide) =>
 
 // fills the slots every page shares, checks nothing is left unresolved, writes the file.
 // A page without translations passes its own alternates and language links
+const hashes = {};
 const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), languages = langSwitch(lang, file) } = {}) => {
   const info = LANGS[lang];
   html = html
@@ -378,6 +380,7 @@ const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), lan
 
   mkdirSync(dirname(join(SITE, outPath(lang, file))), { recursive: true });
   writeFileSync(join(SITE, outPath(lang, file)), html);
+  hashes[outPath(lang, file)] = createHash("sha256").update(html).digest("hex").slice(0, 16);
   console.log("wrote site/" + outPath(lang, file));
 };
 
@@ -450,16 +453,25 @@ write(
     languages: langSwitch("en", ""),
   });
 
+const LASTMOD = join(SITE, "lastmod.json");
+const BUILT = ["", STYLES_PAGE, WIDGET_PAGE, ...GUIDES.map((g) => g.file)];
+const dates = datesOf(
+  existsSync(LASTMOD) ? JSON.parse(readFileSync(LASTMOD, "utf8")) : {},
+  Object.fromEntries(BUILT.flatMap((file) => CODES.map((l) => [outPath(l, file), hashes[outPath(l, file)]]))),
+  TODAY,
+);
+writeFileSync(LASTMOD, `${JSON.stringify(dates, null, 2)}\n`);
+
 // sitemap: every language version of a page lists all its alternates
-const sitemapEntries = (file, lastmod) => {
+const sitemapEntries = (file, dateOf = (l) => dates[outPath(l, file)][1]) => {
   const alternates = CODES.map((l) => `    <xhtml:link rel="alternate" hreflang="${LANGS[l].hreflang}" href="${pageUrl(l, file)}"/>`)
     .concat(`    <xhtml:link rel="alternate" hreflang="x-default" href="${pageUrl("en", file)}"/>`)
     .join("\n");
-  return CODES.map((l) => `  <url>\n    <loc>${pageUrl(l, file)}</loc>\n    <lastmod>${lastmod}</lastmod>\n${alternates}\n  </url>`).join("\n");
+  return CODES.map((l) => `  <url>\n    <loc>${pageUrl(l, file)}</loc>\n    <lastmod>${dateOf(l)}</lastmod>\n${alternates}\n  </url>`).join("\n");
 };
 writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[sitemapEntries("", TODAY), sitemapEntries(STYLES_PAGE, TODAY), sitemapEntries(WIDGET_PAGE, TODAY), ...GUIDES.map((g) => sitemapEntries(g.file, TODAY)), ...DOCS.map((d) => sitemapEntries(`${d}.html`, docDates[d]))].join("\n")}
+${[...BUILT.map((file) => sitemapEntries(file)), ...DOCS.map((d) => sitemapEntries(`${d}.html`, () => docDates[d]))].join("\n")}
   <url>
     <loc>${pageUrl("en", WHATS_NEW)}</loc>
     <lastmod>${releases[0].date}</lastmod>
