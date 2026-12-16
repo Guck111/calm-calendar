@@ -30,7 +30,7 @@ const calendarsLoaded = sample({
   clock: fetchCalendarsFx.done,
   source: $calendarsRequestId,
   filter: (id, { params }) => params.id === id,
-  fn: (_, { result }) => result,
+  fn: (_, { params, result }) => ({ ...result, accounts: params.accounts }),
 });
 
 /** failure of the latest request */
@@ -42,7 +42,14 @@ export const calendarsFailed = sample({
 });
 
 const $googleCalendars = createStore<Calendar[]>([])
-  .on(calendarsLoaded, (_, r) => r.calendars)
+  .on(calendarsLoaded, (previous, { calendars, accounts, temporary }) => {
+    // A missing list is not an empty list. Keep sign-in order for shared meetings and
+    // let reminder loading retain its previous schedule if the event read fails too.
+    if (!temporary) return calendars;
+    return accounts.flatMap((account) =>
+      (temporary.includes(account) ? previous : calendars).filter((c) => c.account === account),
+    );
+  })
   .reset(signOutFx.finally);
 
 const $holidayCalendar = combine($holidayRegion, $activeAccounts, $googleCalendars, $lang, (region, accounts, google) =>
@@ -54,6 +61,10 @@ export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, co
 /** accounts whose calendars failed to load right now */
 export const $failedAccounts = createStore<string[]>([])
   .on(calendarsLoaded, (_, r) => r.failed)
+  .reset(signOutFx.finally);
+
+export const $retryCalendarList = createStore(false)
+  .on(calendarsLoaded, (_, r) => Boolean(r.temporary?.length))
   .reset(signOutFx.finally);
 
 const savedVisibility = (): Record<string, boolean> => {

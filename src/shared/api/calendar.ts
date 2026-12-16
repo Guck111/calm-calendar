@@ -1,6 +1,6 @@
 import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
-import { googleRequest, isAppError, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
+import { googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
 import { cacheKey, markOffline, markOnline, recall, remember } from "./cache";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
@@ -228,6 +228,8 @@ export type AllCalendars = {
   calendars: Calendar[];
   /** accounts whose calendars failed to load */
   failed: string[];
+  /** Keep the previous calendars only for temporary failures. */
+  temporary?: string[];
   /** accounts where Google no longer accepts the sign-in */
   lost: string[];
 };
@@ -238,8 +240,10 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
   const rejected = (i: number) => results[i].status === "rejected";
   const reason = (i: number) => (results[i] as PromiseRejectedResult).reason as unknown;
   if (accounts.length && accounts.every((_, i) => rejected(i))) throw reason(0);
+  const temporary = accounts.filter((_, i) => rejected(i) && isTransient(toAppError(reason(i))));
   return {
     calendars: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+    ...(temporary.length ? { temporary } : {}),
     failed: accounts.filter((_, i) => rejected(i)),
     lost: accounts.filter((_, i) => rejected(i) && isAppError(reason(i)) && (reason(i) as AppError).kind === "not_signed_in"),
   };

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Calendar, EventDraft } from "./types";
 
 const googleRequest = vi.fn();
-vi.mock("./bridge", () => ({
+vi.mock("./bridge", async (original) => ({
+  ...(await original<typeof import("./bridge")>()),
   googleRequest: (...args: unknown[]) => googleRequest(...args),
   isAppError: (e: unknown) => typeof e === "object" && e !== null && "kind" in e,
 }));
