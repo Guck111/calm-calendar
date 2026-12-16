@@ -225,6 +225,7 @@ describe("a late calendar list in the widget", () => {
     late.answer({ calendars: [calendar("late")], failed: [], lost: [], cachedAt: 1 });
     await Promise.all([refresh, signOut]);
     expect(scope.getState($calendars)).toEqual([]);
+    expect(scope.getState($calendarsTried)).toBe(false);
     expect(scope.getState($upcoming)).toEqual([]);
     expect(scope.getState($cachedCalendarsAt)).toBeNull();
   });
