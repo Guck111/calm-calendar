@@ -82,7 +82,7 @@ const GUIDES = [
   {
     file: "calendar-reminders.html",
     key: "cr",
-    side: { shot: "alert", alt: "cr_side_alt", window: true },
+    side: { shot: "alert", alt: "cr_side_alt", window: 460 },
     related: [GUIDE_PAGE, "multiple-accounts.html", "quick-add.html"],
   },
   {
@@ -103,7 +103,7 @@ const GUIDES = [
     file: "quick-add.html",
     key: "qa",
     shot: ["quick-add", "calm_quick_alt"],
-    side: { shot: "quick", alt: "qa_side_alt", window: true },
+    side: { shot: "quick", alt: "qa_side_alt", window: 520 },
     related: [GUIDE_PAGE, "google-tasks.html", "calendar-reminders.html"],
   },
 ];
@@ -320,7 +320,7 @@ const guideSide = ({ key, side, wide }) => {
     </section>`;
   if (!side) return "";
   return `    <section class="wrap section widget" aria-labelledby="guide-side-title">
-      <div class="widget-shot${side.window ? " agenda-shot" : ""}">
+      <div class="widget-shot${side.window ? ` agenda-shot window-shot" style="--window-width: ${side.window}px` : ""}">
         {{shot ${side.shot} ${side.alt}}}
       </div>
       <div class="widget-about">

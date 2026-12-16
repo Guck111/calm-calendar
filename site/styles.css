@@ -533,6 +533,7 @@ code {
 }
 .widget-shot img { position: relative; }
 .agenda-shot .shot { position: relative; border-radius: 7px; overflow: hidden; }
+.window-shot { width: min(100%, var(--window-width)); }
 .widget-hero { padding-block: 56px var(--space-section); }
 .widget-hero h1 { font-size: clamp(38px, 5vw, 72px); line-height: 1.08; text-wrap: balance; }
 .widget-hero h1 { hyphens: auto; overflow-wrap: anywhere; }

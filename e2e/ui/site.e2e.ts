@@ -313,6 +313,15 @@ test.describe("website", () => {
     expect(overflow).toBe("hidden");
   });
 
+  test("the reminder and the quick add windows of their guides are big enough to read", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [file, shot, least] of [["calendar-reminders.html", "alert", 440], ["quick-add.html", "quick", 500]] as const) {
+      await open(page, file);
+      const width = await page.locator(`img[src*="/${shot}-dark"]:visible, img[src*="/${shot}-light"]:visible`).evaluate((e) => e.getBoundingClientRect().width);
+      expect(width, file).toBeGreaterThanOrEqual(least);
+    }
+  });
+
   test("the GitHub button of the install steps is as wide as its words need", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "google-calendar-desktop.html");
