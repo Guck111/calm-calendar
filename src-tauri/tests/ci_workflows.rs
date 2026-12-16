@@ -292,6 +292,15 @@ fn without_app_changes_the_test_check_still_checks_the_website() {
 }
 
 #[test]
+fn the_rust_tests_build_with_a_google_client_like_a_release() {
+    let workflow = workflow("ci.yml");
+    let checks = job(&workflow, "checks");
+    for variable in ["CALM_GOOGLE_CLIENT_ID", "CALM_GOOGLE_CLIENT_SECRET"] {
+        assert!(checks.iter().any(|line| line.starts_with(&format!("{variable}: ")) && !line.contains("secrets.")), "{variable}");
+    }
+}
+
+#[test]
 fn a_push_to_main_runs_the_tests_once_like_a_pull_request() {
     let workflow = workflow("ci.yml");
     assert!(!workflow.contains("matrix.run"));
