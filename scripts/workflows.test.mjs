@@ -10,13 +10,30 @@ const FILES = readdirSync(GITHUB, { recursive: true })
   .map((file) => file.replaceAll("\\", "/"));
 const NOT_PRINTABLE = /[^\t\n\r\x20-\x7E\x85\u{A0}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/u;
 
+const NAMES = [
+  "github", "env", "vars", "secrets", "needs", "steps", "matrix", "strategy", "inputs", "job", "jobs", "runner",
+  "always", "success", "failure", "cancelled", "contains", "startsWith", "endsWith", "format", "join", "toJSON", "fromJSON", "hashFiles",
+  "true", "false", "null",
+];
+const unknownNames = (expression) =>
+  [...expression.replace(/'(?:[^']|'')*'/g, "''").matchAll(/(?<![\w.-])([A-Za-z_][\w-]*)/g)].map(([, name]) => name).filter((name) => !NAMES.includes(name));
+const expressionProblems = (text) =>
+  text.split("\n").flatMap((line, i) => {
+    const at = `line ${i + 1}`;
+    const opened = line.split("${{").length - 1;
+    const closed = [...line.matchAll(/\$\{\{(.*?)\}\}/g)].map(([, expression]) => expression);
+    if (closed.length < opened) return [`${at}: unclosed expression`];
+    const condition = line.match(/^\s*(?:- )?if:\s*(?![\s$])(.+)$/)?.[1];
+    return [...closed, ...(condition ? [condition] : [])].flatMap(unknownNames).map((name) => `${at}: unknown name ${name}`);
+  });
+
 const problemsOf = (text) => {
   const document = parseDocument(text);
   const characters = [...text.matchAll(new RegExp(NOT_PRINTABLE, "gu"))].map(({ index }) => {
     const line = text.slice(0, index).split("\n").length;
     return `line ${line}: character U+${text.codePointAt(index).toString(16).toUpperCase().padStart(4, "0")}`;
   });
-  return [...document.errors.map((error) => error.message.split("\n")[0]), ...characters];
+  return [...document.errors.map((error) => error.message.split("\n")[0]), ...characters, ...expressionProblems(text)];
 };
 
 describe("GitHub configuration files", () => {
@@ -26,6 +43,14 @@ describe("GitHub configuration files", () => {
 
   it.each(FILES)("%s is YAML that GitHub can read", (file) => {
     expect(problemsOf(readFileSync(join(GITHUB, file), "utf8"))).toEqual([]);
+  });
+
+  it("finds an unclosed expression and an unknown name in an expression or a condition", () => {
+    expect(problemsOf("env:\n  A: ${{ env.X }\n")).toEqual(["line 2: unclosed expression"]);
+    expect(problemsOf("jobs:\n  a:\n    if: ${{ evn.X == 'y' }}\n")).toEqual(["line 3: unknown name evn"]);
+    expect(problemsOf("jobs:\n  a:\n    if: startswith(github.ref, 'refs/tags/v')\n")).toEqual(["line 3: unknown name startswith"]);
+    const good = "jobs:\n  a:\n    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'\n    steps:\n      - run: echo ${{ !cancelled() && needs.changes.outputs.app != 'false' }} ${{ matrix.shard }}\n";
+    expect(problemsOf(good)).toEqual([]);
   });
 
   it("finds a broken file and a control character in a comment, which YAML forbids even there", () => {

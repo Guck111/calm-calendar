@@ -1,4 +1,5 @@
 // Checks the built website pages (site/**/index.html): run `node scripts/build-site.mjs` after changing the site; CI fails when it was not run.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -200,6 +201,14 @@ describe("website: privacy policy", () => {
     expect(effective(lang)).toBe(effective("en"));
   });
 
+  it("a changed privacy policy takes a new effective date", () => {
+    const POLICY = { date: "2026-12-16", sha256: "caa9bdee6e85a6260cea2f95d799df133a8a4b2707e635c6a95a46bd3c921cc9" };
+    const texts = LANGS.map((lang) => readFileSync(join(SITE, "i18n", "docs", `privacy.${lang}.html`), "utf8").replaceAll("\r\n", "\n").replace(/<p class="doc-meta">.*<\/p>/, ""));
+    const sha256 = createHash("sha256").update(texts.join("\n")).digest("hex");
+    const date = readFileSync(join(SITE, "i18n", "docs", "privacy.en.html"), "utf8").match(/<time datetime="([\d-]+)"/)[1];
+    expect({ date, sha256 }, "the text changed: give the policy a new effective date in every language, then put both here").toEqual(POLICY);
+  });
+
   it.each(LANGS)("%s: the privacy policy links GitHub's privacy statement, as GitHub serves the installers and their updates", (lang) => {
     const policy = readFileSync(join(SITE, lang === "en" ? "" : lang, "privacy.html"), "utf8");
     expect(policy).toContain('<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">');
@@ -352,13 +361,13 @@ describe("website: widget page", () => {
     expect(isJoinable(start, event(start.getTime()).end, new Date(start.getTime() - early - 1))).toBe(false);
   });
 
-  it.each(LANGS)("%s: the typed example makes a 50-minute event tomorrow with a title", (lang) => {
+  it.each(LANGS)("%s: the typed example makes a 50-minute event tomorrow at the hour it names, with a title", (lang) => {
     const strings = stringsOf(lang);
     const typed = strings.wp_shows_p_5.match(/[“«„「](.+?)[”»“」]/)[1].trim();
     const now = new Date(2026, 11, 16, 9, 0);
     const event = parseQuick(typed, now, [], lang);
     expect(event.allDay, typed).toBe(false);
-    expect(event.start.getDate(), typed).toBe(17);
+    expect([event.start.getDate(), event.start.getHours(), event.start.getMinutes()], typed).toEqual([17, lang === "zh" ? 15 : 19, 0]);
     expect(event.end.getTime() - event.start.getTime(), typed).toBe(50 * MINUTE);
     expect(event.title, typed).not.toMatch(/\d/);
   });
