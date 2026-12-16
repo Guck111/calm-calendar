@@ -672,6 +672,7 @@ describe("deletion is not lost", () => {
           [deleteFx, resend],
           [moveFx, () => undefined],
           [restoreMoveFx, () => undefined],
+          [saveFx, () => undefined],
           [persistDeleteFx, () => undefined],
           [undoTimerFx, () => -1],
           [fetchEventsFx, async () => ({ events: [], failed: [], lost: false, id: 0 })],
@@ -708,6 +709,18 @@ describe("deletion is not lost", () => {
       await allSettled(fetchStatusFx, { scope });
       expect(sent).toEqual([yoga(2).id, yoga(5).id]);
       expect(scope.getState($deleteJournal)).toEqual([]);
+    });
+
+    it("sends the held later days at once when an edit of its own day retires the earlier deletion", async () => {
+      const sent: string[] = [];
+      const scope = resendScope([{ draft: fromEvent(yoga(5)), scope: "this" }, followingFrom(2)], (c: Change) => {
+        sent.push(c.draft.id as string);
+        return c.scope === "following" ? Promise.reject({ kind: "network", message: "offline" }) : undefined;
+      });
+      await allSettled(fetchStatusFx, { scope });
+      expect(sent).toEqual([yoga(2).id]);
+      await allSettled(saveFx, { scope, params: { draft: { ...fromEvent(yoga(2)), title: "Keep" }, scope: "following" } });
+      expect(sent).toEqual([yoga(2).id, yoga(5).id]);
     });
 
     it("sends the held later days at once when the earlier deletion is undone", async () => {

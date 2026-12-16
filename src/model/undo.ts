@@ -250,6 +250,11 @@ const retiredRetry = sample({
   filter: ({ left, resending }, edit) => [...left, ...resending].some(undoneBy(edit)),
   fn: (_, edit) => [edit.key],
 });
+const retiredHolder = sample({
+  clock: confirmedEdit,
+  source: { left: $leftoverDeletes, resending: $resending },
+  filter: ({ left, resending }, edit) => [...left, ...resending].some((c) => undoneBy(edit)(c) && spansFollowing(c)),
+});
 const seriesSplit = saveFx.done.filterMap(({ params, result: { newSeries } = {} }) => (newSeries ? params.draft : undefined));
 const droppedBySplit = sample({
   clock: seriesSplit,
@@ -320,6 +325,7 @@ const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
 const heldBy = (journal: Change[]) => (c: Change) => journal.some((d) => spansFollowing(d) && laterInSeries(d.draft)(c));
 const holdEnded = sample({
   clock: [
+    retiredHolder,
     deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
     undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
   ],
