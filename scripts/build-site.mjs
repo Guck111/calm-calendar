@@ -4,6 +4,7 @@
 // - the styles of the app from site/templates/styles.html + site/i18n/<lang>.json
 // - the desktop widget from site/templates/widget.html + site/i18n/<lang>.json
 // - how to install the app, site/templates/google-calendar-desktop.html + site/i18n/<lang>.json
+// - the other guides (GUIDES below), site/templates/guide.html + site/i18n/<lang>.json, keys of each start with its own prefix
 // - "What's new" (site/whats-new.html, English only) from CHANGELOG.md; the app links to its "#v<version>"
 // English goes to site/*.html, other languages to site/<lang>/*.html; plus site/sitemap.xml with hreflang alternates.
 // The parts every page shares are in site/templates/parts.
@@ -50,6 +51,23 @@ const WHATS_NEW = "whats-new.html";
 const STYLES_PAGE = "styles.html";
 const WIDGET_PAGE = "widget.html";
 const GUIDE_PAGE = "google-calendar-desktop.html";
+const GOOGLE_HELP = "https://support.google.com/calendar/answer/2465776";
+
+// Guides to one task each, built from site/templates/guide.html. key: prefix of their texts in i18n/<lang>.json;
+// shot: [screenshot, alt key] under the hero; side: a small window next to its text (keys <key>_side_*), wide: a
+// whole window under its text; steps, points and questions are numbered keys; sources: links after a text;
+// related: the guides it links to. The install guide has a template of its own and is listed here for its links
+const GUIDES = [
+  { file: GUIDE_PAGE, key: "gd", related: ["google-tasks.html", "multiple-accounts.html", "calendar-reminders.html", "quick-add.html"] },
+  {
+    file: "google-tasks.html",
+    key: "gt",
+    shot: ["tasks", "gt_shot_alt"],
+    side: { shot: "widget", alt: "widget_alt", link: ["widget.html", "widget_link"] },
+    related: [GUIDE_PAGE, "multiple-accounts.html", "quick-add.html"],
+  },
+];
+const guideOf = (file) => GUIDES.find((g) => g.file === file);
 
 // Jost has no "і", "ї", "є" and "ґ": these languages are set in Manrope, as in the app
 const WITHOUT_JOST = ["uk", "be"];
@@ -73,6 +91,7 @@ const docTemplate = withParts(template("doc.html"));
 const stylesTemplate = withParts(template(STYLES_PAGE));
 const widgetTemplate = withParts(template(WIDGET_PAGE));
 const guideTemplate = withParts(template(GUIDE_PAGE));
+const genericGuideTemplate = withParts(template("guide.html"));
 const styleTemplate = withParts(template("parts/style.html"));
 const palettes = template("parts/palettes.html").trimEnd();
 const themeScript = template("parts/theme.js").trimEnd();
@@ -128,7 +147,7 @@ const langSuggest = () => {
 // without a script, and is right at the first paint. The browser loads a lazy image only when it is shown
 const shot = (name, alt) => {
   const [folder] = name.split("/");
-  const [width, height] = { widget: [600, 1339], agenda: [600, 776], strips: [480, 1266] }[folder] ?? [1600, 1000];
+  const [width, height] = { widget: [600, 1339], agenda: [600, 776], feeds: [1200, 933], alert: [690, 244], quick: [780, 300], strips: [480, 1266] }[folder] ?? [1600, 1000];
   const image = (file, variant) =>
     `<img class="${variant}" src="{{ROOT}}shots/${file}.webp" width="${width}" height="${height}" alt="${alt === "-" ? "" : `{{${alt}}}`}" loading="lazy">`;
   const images = ["styles", "strips"].includes(folder)
@@ -203,16 +222,16 @@ const jsonLd = (lang, s) => {
   return ldScript(data);
 };
 
-// the install steps and the questions of the page about the desktop app, as the page shows them
-const guideJsonLd = (lang, s, html) => {
+// the steps and the questions of a guide, as the page shows them
+const guideJsonLd = (lang, s, html, key) => {
   const questions = [...html.matchAll(/<summary>\{\{(\w+)\}\}<\/summary><div><p>\{\{(\w+)\}\}/g)].map(([, q, a]) => [s[q], s[a]]);
   const data = [
     {
       "@context": "https://schema.org",
       "@type": "HowTo",
-      name: s.gd_steps_title,
+      name: s[`${key}_steps_title`],
       inLanguage: LANGS[lang].hreflang,
-      step: [1, 2, 3].map((n) => ({ "@type": "HowToStep", position: n, name: s[`gd_step_h_${n}`], text: s[`gd_step_p_${n}`] })),
+      step: [1, 2, 3].map((n) => ({ "@type": "HowToStep", position: n, name: s[`${key}_step_h_${n}`], text: s[`${key}_step_p_${n}`] })),
     },
     {
       "@context": "https://schema.org",
@@ -223,6 +242,74 @@ const guideJsonLd = (lang, s, html) => {
   ];
   return ldScript(data);
 };
+
+const source = (key, n, sources = {}) => (sources[n] ? ` <a href="${sources[n][0]}">{{${sources[n][1]}}}</a>` : "");
+const related = (all) => {
+  const files = all.filter(guideOf);
+  return files.length
+    ? `    <section class="wrap section" aria-labelledby="guides-title">
+      <div class="section-head">
+        <h2 id="guides-title">{{guides_title}}</h2>
+      </div>
+      <ul class="cta guides">
+${files.map((file) => `        <li><a class="btn btn-secondary" href="${file}">{{${guideOf(file).key}_nav}} {{> arrow}}</a></li>`).join("\n")}
+      </ul>
+    </section>`
+    : "";
+};
+const guideShot = ({ key, shot }) =>
+  shot
+    ? `    <div class="wrap week">
+      <figure class="glass frame frame-large">
+        {{shot ${shot[0]} ${shot[1]}}}
+      </figure>
+    </div>`
+    : "";
+const guideSide = ({ key, side, wide }) => {
+  const head = `<h2 id="guide-side-title">{{${key}_side_title}}</h2>
+        <p class="muted">{{${key}_side_text}}</p>`;
+  if (wide)
+    return `    <section class="wrap section" aria-labelledby="guide-side-title">
+      <div class="section-head">
+        ${head}
+      </div>
+      <figure class="glass frame frame-large">
+        {{shot ${wide[0]} ${wide[1]}}}
+      </figure>
+    </section>`;
+  if (!side) return "";
+  return `    <section class="wrap section widget" aria-labelledby="guide-side-title">
+      <div class="widget-shot${side.window ? " agenda-shot" : ""}">
+        {{shot ${side.shot} ${side.alt}}}
+      </div>
+      <div class="widget-about">
+        ${head}${side.link ? `\n        <a class="btn btn-secondary" href="${side.link[0]}">{{${side.link[1]}}} {{> arrow}}</a>` : ""}
+      </div>
+    </section>`;
+};
+// the page of a guide with its slots filled, still with the {{keys}} of its texts
+const guidePage = (guide) =>
+  withParts(
+    genericGuideTemplate
+      .replaceAll("{{GUIDE_SHOT}}", guideShot(guide))
+      .replaceAll(
+        "{{GUIDE_STEPS}}",
+        [1, 2, 3].map((n) => `          <li><h3>{{${guide.key}_step_h_${n}}}</h3><p>{{${guide.key}_step_p_${n}}}${source(guide.key, `step_${n}`, guide.sources)}</p></li>`).join("\n"),
+      )
+      .replaceAll(
+        "{{GUIDE_POINTS}}",
+        [1, 2, 3, 4].map((n) => `        <li><h3>{{${guide.key}_point_h_${n}}}</h3><p>{{${guide.key}_point_p_${n}}}</p></li>`).join("\n"),
+      )
+      .replaceAll("{{GUIDE_SIDE}}", guideSide(guide))
+      .replaceAll(
+        "{{GUIDE_FAQ}}",
+        [1, 2, 3, 4]
+          .map((n) => `        <details class="glass"${n === 1 ? " open" : ""}><summary>{{${guide.key}_q_${n}}}</summary><div><p>{{${guide.key}_a_${n}}}${source(guide.key, `a_${n}`, guide.sources)}</p></div></details>`)
+          .join("\n"),
+      )
+      .replaceAll("{{GUIDE_RELATED}}", related(guide.related))
+      .replaceAll("{{@", `{{${guide.key}_`),
+  );
 
 // fills the slots every page shares, checks nothing is left unresolved, writes the file.
 // A page without translations passes its own alternates and language links
@@ -274,7 +361,12 @@ for (const lang of CODES) {
 
   write(widgetTemplate, lang, s, WIDGET_PAGE);
 
-  write(guideTemplate.replaceAll("{{JSON_LD}}", guideJsonLd(lang, s, guideTemplate)), lang, s, GUIDE_PAGE);
+  const installGuide = withParts(guideTemplate.replaceAll("{{GUIDE_RELATED}}", related(guideOf(GUIDE_PAGE).related)));
+  write(installGuide.replaceAll("{{JSON_LD}}", guideJsonLd(lang, s, installGuide, "gd")), lang, s, GUIDE_PAGE);
+  for (const guide of GUIDES.filter((g) => g.file !== GUIDE_PAGE)) {
+    const page = guidePage(guide);
+    write(page.replaceAll("{{JSON_LD}}", guideJsonLd(lang, s, page, guide.key)), lang, s, guide.file);
+  }
 
   for (const doc of DOCS) {
     const file = `${doc}.html`;
@@ -321,7 +413,7 @@ const sitemapEntries = (file, lastmod) => {
 };
 writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[sitemapEntries("", TODAY), sitemapEntries(STYLES_PAGE, TODAY), sitemapEntries(WIDGET_PAGE, TODAY), sitemapEntries(GUIDE_PAGE, TODAY), ...DOCS.map((d) => sitemapEntries(`${d}.html`, docDates[d]))].join("\n")}
+${[sitemapEntries("", TODAY), sitemapEntries(STYLES_PAGE, TODAY), sitemapEntries(WIDGET_PAGE, TODAY), ...GUIDES.map((g) => sitemapEntries(g.file, TODAY)), ...DOCS.map((d) => sitemapEntries(`${d}.html`, docDates[d]))].join("\n")}
   <url>
     <loc>${pageUrl("en", WHATS_NEW)}</loc>
     <lastmod>${releases[0].date}</lastmod>

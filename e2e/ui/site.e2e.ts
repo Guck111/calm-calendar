@@ -4,7 +4,8 @@ import { expect, test as base, type Page } from "@playwright/test";
 const SITE = "https://calmcalendar.test/";
 const BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
 const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "hi", "bn", "ar"];
-const PAGES = ["index.html", "styles.html", "widget.html", "google-calendar-desktop.html", "privacy.html", "terms.html"];
+const GUIDES = ["google-calendar-desktop.html", "google-tasks.html"];
+const PAGES = ["index.html", "styles.html", "widget.html", ...GUIDES, "privacy.html", "terms.html"];
 
 /** the site served from the folder; asked collects every address the pages asked for */
 const test = base.extend<{ asked: string[] }>({
@@ -157,7 +158,7 @@ test.describe("website", () => {
 
   for (const theme of ["dark", "light"]) {
     test(`${theme}: shows and loads the screenshots of its own theme and palette only`, async ({ page, asked }) => {
-      for (const file of ["index.html", "styles.html", "widget.html", "google-calendar-desktop.html"]) {
+      for (const file of ["index.html", "styles.html", "widget.html", ...GUIDES]) {
         asked.length = 0;
         await open(page, file, theme, "violet");
         const all = await page.locator(".shot").all();
@@ -199,7 +200,7 @@ test.describe("website", () => {
   }
 
   test("the frame of a screenshot is as high as the screenshot, and a change of the theme moves nothing", async ({ page }) => {
-    for (const file of ["index.html", "styles.html", "widget.html", "google-calendar-desktop.html"]) {
+    for (const file of ["index.html", "styles.html", "widget.html", ...GUIDES]) {
       await open(page, file);
       const heights = () =>
         page.locator(".shot").evaluateAll((shots) =>
@@ -318,6 +319,15 @@ test.describe("website", () => {
     expect(button).toBeLessThan(step * 0.8);
   });
 
+  test("the links to other guides are buttons in a row, without list markers", async ({ page }) => {
+    for (const file of GUIDES) {
+      await open(page, file);
+      const list = page.locator(".guides");
+      if (!(await list.count())) continue;
+      expect(await list.evaluate((e) => [getComputedStyle(e).listStyleType, getComputedStyle(e).paddingInlineStart]), file).toEqual(["none", "0px"]);
+    }
+  });
+
   test("the button under the widget is as wide as its words need", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "index.html");
@@ -327,7 +337,7 @@ test.describe("website", () => {
 
   test("on a wide screen the content takes the 1240 px of the design", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const file of ["index.html", "styles.html", "widget.html", "google-calendar-desktop.html"]) {
+    for (const file of ["index.html", "styles.html", "widget.html", ...GUIDES]) {
       await open(page, file);
       const { left, right } = await page.locator(".site-header").evaluate((e) => {
         const { left, right } = e.getBoundingClientRect();

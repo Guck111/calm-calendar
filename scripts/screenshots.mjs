@@ -3,7 +3,7 @@
 // With the start of a name (strips, scarlet/week) only those are retaken
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { capture, launch } from "./lib/chrome.mjs";
+import { capture, launch, sleep } from "./lib/chrome.mjs";
 
 const [OUT, ONLY = ""] = process.argv.slice(2);
 const browser = await launch(9333);
@@ -38,8 +38,20 @@ const typeQuickAdd = async () => {
   await browser.evaluate(`document.querySelector('input[aria-label="Quick add an event"]').focus()`);
   await browser.cdp("Input.insertText", { text: "Fri 7pm Movie night with Anna 2h #family" });
 };
-const openEvent = () =>
-  browser.evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("Design sync")).click()`);
+const clickButton = (start) => () =>
+  browser.evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.startsWith(${JSON.stringify(start)})).click()`);
+const openEvent = clickButton("Design sync");
+const goOffline = async () => {
+  await browser.evaluate(`globalThis.calmMock.outage = "network"; document.querySelector('button[aria-label="Refresh"]').click()`);
+  await sleep(1500);
+};
+const openSubscriptions = async () => {
+  await browser.evaluate(`document.querySelector("#settings-tab-calendar").click()`);
+  await sleep(300);
+  await browser.evaluate(`[...document.querySelectorAll("h4, h3, label, span")].find((e) => e.textContent.trim() === "Calendar subscriptions").scrollIntoView({ block: "start" })`);
+};
+const typeQuickWindow = () => browser.cdp("Input.insertText", { text: "Fri 7pm Movie night with Anna 2h #family" });
+const FEED = { id: "outlook", url: "https://outlook.office365.com/owa/calendar/example/calendar.ics", name: "Studio schedule", color: "#8e63ce" };
 
 const WINDOW = { path: "/", width: 1440, height: 900, size: 1600 };
 const WIDGET = { path: "/?window=widget", width: 340, height: 760, clip: "[class*='card']", transparent: true, size: 600 };
@@ -51,6 +63,12 @@ const CALM = {
   "quick-add": { ...WINDOW, view: "week", before: typeQuickAdd },
   widget: WIDGET,
   agenda: { path: "/?window=agenda", width: 340, height: 440, size: 600 },
+  tasks: { ...WINDOW, view: "week", sidebar: "tasks" },
+  overlap: { ...WINDOW, view: "week", before: clickButton("Dentist") },
+  offline: { ...WINDOW, view: "week", before: goOffline },
+  feeds: { path: "/?window=settings", width: 720, height: 560, size: 1200, storage: { "calm.feeds": [FEED] }, before: openSubscriptions },
+  alert: { path: "/?window=alert", width: 460, height: 400, clip: "[class*='card']", transparent: true, size: 690 },
+  quick: { path: "/?window=quick", width: 520, height: 200, clip: "[class*='panel']", transparent: true, size: 780, before: typeQuickWindow },
 };
 /** x, y, width, height of the side panel and the beginning of the calendar */
 const LEFT_EDGE = [0, 0, 341.2, 900];

@@ -360,6 +360,7 @@ code {
 [dir="rtl"] .arrow { transform: scaleX(-1); }
 
 .cta { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.guides { padding: 0; list-style: none; }
 .cta-terminal { font-size: 14.5px; color: var(--di); }
 .cta-terminal code { font-size: 13.5px; user-select: all; white-space: nowrap; }
 
