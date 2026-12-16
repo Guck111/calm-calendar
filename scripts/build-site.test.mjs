@@ -69,6 +69,11 @@ const textOf = (html) => {
   return page.documentElement.textContent;
 };
 
+const constant = (file, name) => Number(readFileSync(join(ROOT, file), "utf8").match(new RegExp(`${name} = ([\\d_]+)`))[1].replaceAll("_", ""));
+const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0x9e6];
+const latinDigits = (text) =>
+  text.replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u09e6-\u09ef]/g, (d) => String(d.codePointAt(0) - DIGIT_ZEROS.findLast((zero) => d.codePointAt(0) >= zero)));
+
 const FOR_GOOGLE_CALENDAR = {
   en: "for Google Calendar",
   es: "para Google Calendar",
@@ -634,7 +639,6 @@ describe("website: guides", () => {
     const word = path.split(".").reduce((part, name) => part[name], dictOf(lang));
     return typeof word === "function" ? word("").replace(/\s*[:：]\s*$/, "") : word;
   };
-  const constant = (file, name) => Number(readFileSync(join(ROOT, file), "utf8").match(new RegExp(`${name} = ([\\d_]+)`))[1].replaceAll("_", ""));
 
   it.each(CASES)("%s, %s: has its own address, all its languages and a place in the sitemap", (file, lang) => {
     const address = `https://calmcalendar.co.uk/${lang === "en" ? "" : `${lang}/`}${file}`;
@@ -693,7 +697,6 @@ describe("website: guides", () => {
       for (const [, , picture, width, height] of images) expect(webpSize(`shots/${picture}.webp`), picture).toEqual([Number(width), Number(height)]);
     }
   });
-
 });
 
 describe("website: guide to Google Tasks", () => {
@@ -705,15 +708,19 @@ describe("website: guide to Google Tasks", () => {
   });
 });
 
+describe("site tests: numbers in any script", () => {
+  it("reads Arabic, Persian, Devanagari and Bengali digits as Latin ones", () => {
+    expect(latinDigits("٨٠ ۸۰ ८० ৮০ 80")).toBe("80 80 80 80 80");
+  });
+});
+
 describe("website: guide to the calendar offline", () => {
-  const constant = (file, name) => Number(readFileSync(join(ROOT, file), "utf8").match(new RegExp(`${name} = ([\\d_]+)`))[1].replaceAll("_", ""));
-  const digits = (text) => text.replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u09e6-\u09ef]/g, (d) => String(d.charCodeAt(0) & 0xf));
 
   it.each(LANGS)("%s: keeps as many answers of Google as the app does", (lang) => {
     const strings = stringsOf(lang);
     const kept = String(constant("src/shared/api/cache.ts", "MAX_ENTRIES"));
-    expect(digits(strings.of_step_p_2)).toContain(kept);
-    expect(digits(strings.of_a_4)).toContain(kept);
+    expect(latinDigits(strings.of_step_p_2)).toContain(kept);
+    expect(latinDigits(strings.of_a_4)).toContain(kept);
   });
 
   it.each(LANGS)("%s: the answer about Google Calendar offline links Google's help", (lang) => {
@@ -736,7 +743,7 @@ describe("website: guide to an Outlook calendar", () => {
 
   it.each(LANGS)("%s: keeps a downloaded copy as long as the app does", (lang) => {
     const minutes = Number(readFileSync(join(ROOT, "src", "shared", "api", "feeds.ts"), "utf8").match(/FRESH_MS = (\d+) \* 60_000/)[1]);
-    expect(stringsOf(lang).ol_point_p_3.replace(/[\u0966-\u096f\u09e6-\u09ef\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) & 0xf))).toContain(String(minutes));
+    expect(latinDigits(stringsOf(lang).ol_point_p_3)).toContain(String(minutes));
   });
 });
 
@@ -797,7 +804,7 @@ describe("website: files of its own", () => {
   it("every screenshot has its size and loads only when it is shown, but the one a first visit to a home page shows", () => {
     for (const page of PAGES) {
       for (const [img] of readFileSync(join(SITE, page), "utf8").matchAll(/<img[^>]*>/g)) {
-        if (!img.includes(FIRST_SHOWN)) expect(img, page).toMatch(/ width="\d+" height="\d+" alt="[^"]*" loading="lazy">/);
+        if (!(page.endsWith("index.html") && img.includes(FIRST_SHOWN))) expect(img, page).toMatch(/ width="\d+" height="\d+" alt="[^"]*" loading="lazy">/);
       }
     }
   });

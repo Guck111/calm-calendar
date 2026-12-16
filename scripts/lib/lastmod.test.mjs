@@ -20,6 +20,10 @@ describe("lastmod: the date each built page last changed", () => {
     expect(datesOf(before, { "index.html": "aaa" }, "2026-12-16")).not.toHaveProperty("gone.html");
   });
 
+  it("lists the pages in the same order on every machine, by code point", () => {
+    expect(Object.keys(datesOf({}, { "b.html": "1", "B.html": "2", "a.html": "3" }, "2026-12-16"))).toEqual(["B.html", "a.html", "b.html"]);
+  });
+
   it("starts from nothing on the first build", () => {
     expect(datesOf({}, { "index.html": "aaa" }, "2026-12-16")).toEqual({ "index.html": ["aaa", "2026-12-16"] });
   });

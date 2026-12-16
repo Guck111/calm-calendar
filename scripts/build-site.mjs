@@ -284,7 +284,7 @@ const guideJsonLd = (lang, s, html, key) => {
   return ldScript(data);
 };
 
-const source = (key, n, sources = {}) => (sources[n] ? ` <a href="${sources[n][0]}">{{${sources[n][1]}}}</a>` : "");
+const source = (n, sources = {}) => (sources[n] ? ` <a href="${sources[n][0]}">{{${sources[n][1]}}}</a>` : "");
 const related = (all) => {
   const files = all.filter(guideOf);
   return files.length
@@ -298,7 +298,7 @@ ${files.map((file) => `        <li><a class="btn btn-secondary" href="${file}">{
     </section>`
     : "";
 };
-const guideShot = ({ key, shot }) =>
+const guideShot = ({ shot }) =>
   shot
     ? `    <div class="wrap week">
       <figure class="glass frame frame-large">
@@ -335,7 +335,7 @@ const guidePage = (guide) =>
       .replaceAll("{{GUIDE_SHOT}}", guideShot(guide))
       .replaceAll(
         "{{GUIDE_STEPS}}",
-        [1, 2, 3].map((n) => `          <li><h3>{{${guide.key}_step_h_${n}}}</h3><p>{{${guide.key}_step_p_${n}}}${source(guide.key, `step_${n}`, guide.sources)}</p></li>`).join("\n"),
+        [1, 2, 3].map((n) => `          <li><h3>{{${guide.key}_step_h_${n}}}</h3><p>{{${guide.key}_step_p_${n}}}${source(`step_${n}`, guide.sources)}</p></li>`).join("\n"),
       )
       .replaceAll(
         "{{GUIDE_POINTS}}",
@@ -345,7 +345,7 @@ const guidePage = (guide) =>
       .replaceAll(
         "{{GUIDE_FAQ}}",
         [1, 2, 3, 4]
-          .map((n) => `        <details class="glass"${n === 1 ? " open" : ""}><summary>{{${guide.key}_q_${n}}}</summary><div><p>{{${guide.key}_a_${n}}}${source(guide.key, `a_${n}`, guide.sources)}</p></div></details>`)
+          .map((n) => `        <details class="glass"${n === 1 ? " open" : ""}><summary>{{${guide.key}_q_${n}}}</summary><div><p>{{${guide.key}_a_${n}}}${source(`a_${n}`, guide.sources)}</p></div></details>`)
           .join("\n"),
       )
       .replaceAll("{{GUIDE_RELATED}}", related(guide.related))
