@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-Hans" dir="ltr" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>在 Windows 上把 Outlook 日历与 Google 日历并排显示</title>
+  <meta name="description" content="在适用于 Google 日历的免费 Windows 桌面应用中，把已发布的 Outlook 日历显示在 Google 日历旁边。只读，仅保存在应用中。">
+  <link rel="canonical" href="https://calmcalendar.co.uk/zh/outlook-calendar.html">
+  <link rel="alternate" hreflang="en" href="https://calmcalendar.co.uk/outlook-calendar.html">
+  <link rel="alternate" hreflang="es" href="https://calmcalendar.co.uk/es/outlook-calendar.html">
+  <link rel="alternate" hreflang="pt" href="https://calmcalendar.co.uk/pt/outlook-calendar.html">
+  <link rel="alternate" hreflang="fr" href="https://calmcalendar.co.uk/fr/outlook-calendar.html">
+  <link rel="alternate" hreflang="de" href="https://calmcalendar.co.uk/de/outlook-calendar.html">
+  <link rel="alternate" hreflang="ru" href="https://calmcalendar.co.uk/ru/outlook-calendar.html">
+  <link rel="alternate" hreflang="uk" href="https://calmcalendar.co.uk/uk/outlook-calendar.html">
+  <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/outlook-calendar.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/outlook-calendar.html">
+  <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/outlook-calendar.html">
+  <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/outlook-calendar.html">
+  <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/outlook-calendar.html">
+  <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/outlook-calendar.html">
+  <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/outlook-calendar.html">
+  <meta property="og:title" content="在 Windows 上把 Outlook 日历与 Google 日历并排显示">
+  <meta property="og:description" content="在适用于 Google 日历的免费 Windows 桌面应用中，把已发布的 Outlook 日历显示在 Google 日历旁边。只读，仅保存在应用中。">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:url" content="https://calmcalendar.co.uk/zh/outlook-calendar.html">
+  <meta property="og:site_name" content="Calm Calendar">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Calm Calendar 的周视图，显示彩色活动">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      "name": "如何添加",
+      "inLanguage": "zh-Hans",
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "在 Outlook 中发布日历",
+          "text": "在 Outlook 网页版中，打开“设置”，然后打开“共享日历”，在“发布日历”下选择日历以及要显示的详细程度。点击“发布”，然后复制 ICS 链接。"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "将链接粘贴到 Calm Calendar",
+          "text": "设置 → 日历 → 日历订阅：粘贴链接，点击“添加”。应用会先检查它是否是日历。"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "在 Google 旁边查看",
+          "text": "该日历会显示在侧边栏的“订阅”分组、小组件和任务栏时钟旁的日程中。可以像其他日历一样隐藏它。"
+        }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "inLanguage": "zh-Hans",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Outlook 日历会显示在 Google 日历中吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "不会。它只保留在这台电脑上的 Calm Calendar 中。网页版和手机上的 Google 日历不会显示它。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "可以添加 Outlook 账号而不是链接吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "暂时不行。Outlook 账号支持已在计划中。目前 Calm Calendar 通过 .ics 链接添加已发布的日历。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "离线时能用吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "能，它最近的副本（最大 1.5 MB）会被保存，没有网络时也能显示。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "可以通过链接添加其他日历吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以，任何 .ics 链接都行，例如课程表或体育赛程。以 webcal:// 开头的链接也可以。"
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar 首页">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="主菜单">
+      <ul>
+        <li><a href="./#features">功能</a></li>
+        <li><a href="privacy.html">隐私</a></li>
+        <li><a href="terms.html">条款</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="切换到浅色主题" data-to-dark="切换到深色主题" aria-label="切换到浅色主题" title="切换到浅色主题">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <section class="wrap widget-hero" aria-labelledby="guide-title">
+      <div class="widget-about">
+        <p class="eyebrow">Outlook · Windows 10 和 11</p>
+        <h1 id="guide-title">Outlook 日历与你的 Google 日历并排</h1>
+        <p class="lead">先说明这不是什么：它不会把 Outlook 日历复制到 Google 日历，所以手机和 Google 日历网站上不会显示它。Calm Calendar 是一款适用于 Google 日历的免费 Windows 应用，它在应用中把已发布的 Outlook 日历以只读方式显示在你的 Google 日历旁边。</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+            从 Microsoft Store 获取
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            从 GitHub 下载
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap week">
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/feeds-dark.webp" width="1200" height="933" alt="Calm Calendar 设置的“日历”部分，“日历订阅”下有一个通过 .ics 链接添加的日历" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/feeds-light.webp" width="1200" height="933" alt="Calm Calendar 设置的“日历”部分，“日历订阅”下有一个通过 .ics 链接添加的日历" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/feeds-dark.webp" width="1200" height="933" alt="Calm Calendar 设置的“日历”部分，“日历订阅”下有一个通过 .ics 链接添加的日历" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/feeds-light.webp" width="1200" height="933" alt="Calm Calendar 设置的“日历”部分，“日历订阅”下有一个通过 .ics 链接添加的日历" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/feeds-dark.webp" width="1200" height="933" alt="Calm Calendar 设置的“日历”部分，“日历订阅”下有一个通过 .ics 链接添加的日历" loading="lazy"><img class="on-light in-violet" src="../shots/violet/feeds-light.webp" width="1200" height="933" alt="Calm Calendar 设置的“日历”部分，“日历订阅”下有一个通过 .ics 链接添加的日历" loading="lazy"></div>
+      </figure>
+    </div>
+
+    <section class="wrap section" aria-labelledby="guide-steps-title">
+      <div class="glass panel">
+        <h2 id="guide-steps-title">如何添加</h2>
+        <ol class="steps">
+          <li><h3>在 Outlook 中发布日历</h3><p>在 Outlook 网页版中，打开“设置”，然后打开“共享日历”，在“发布日历”下选择日历以及要显示的详细程度。点击“发布”，然后复制 ICS 链接。 <a href="https://support.microsoft.com/en-us/office/share-your-calendar-in-outlook-on-the-web-7ecef8ae-139c-40d9-bae2-a23977ee58d5">Microsoft 支持</a></p></li>
+          <li><h3>将链接粘贴到 Calm Calendar</h3><p>设置 → 日历 → 日历订阅：粘贴链接，点击“添加”。应用会先检查它是否是日历。</p></li>
+          <li><h3>在 Google 旁边查看</h3><p>该日历会显示在侧边栏的“订阅”分组、小组件和任务栏时钟旁的日程中。可以像其他日历一样隐藏它。</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-points-title">
+      <div class="section-head">
+        <h2 id="guide-points-title">需要了解的</h2>
+      </div>
+      <ul class="features">
+        <li><h3>只读</h3><p>这里不能修改 Outlook 活动。“创建副本”可将活动复制到你自己的 Google 日历中。</p></li>
+        <li><h3>仅在本应用中</h3><p>该日历保存在 Calm Calendar 中，而不是你的 Google 账号中：把它添加到 Google 需要另一项 Google 权限。</p></li>
+        <li><h3>及时更新的副本</h3><p>应用会把下载的副本保留 10 分钟，刷新会重新下载。</p></li>
+        <li><h3>时区和通话</h3><p>应用能识别 Outlook 的时区，活动中的 Teams 或 Zoom 链接会显示“加入”按钮。</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-faq-title">
+      <div class="section-head">
+        <h2 id="guide-faq-title">常见问题</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>Outlook 日历会显示在 Google 日历中吗？</summary><div><p>不会。它只保留在这台电脑上的 Calm Calendar 中。网页版和手机上的 Google 日历不会显示它。</p></div></details>
+        <details class="glass"><summary>可以添加 Outlook 账号而不是链接吗？</summary><div><p>暂时不行。Outlook 账号支持已在计划中。目前 Calm Calendar 通过 .ics 链接添加已发布的日历。</p></div></details>
+        <details class="glass"><summary>离线时能用吗？</summary><div><p>能，它最近的副本（最大 1.5 MB）会被保存，没有网络时也能显示。</p></div></details>
+        <details class="glass"><summary>可以通过链接添加其他日历吗？</summary><div><p>可以，任何 .ics 链接都行，例如课程表或体育赛程。以 webcal:// 开头的链接也可以。</p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guides-title">
+      <div class="section-head">
+        <h2 id="guides-title">更多指南</h2>
+      </div>
+      <ul class="cta guides">
+        <li><a class="btn btn-secondary" href="google-calendar-desktop.html">安装指南 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+        <li><a class="btn btn-secondary" href="multiple-accounts.html">多个 Google 账号 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+        <li><a class="btn btn-secondary" href="offline-calendar.html">离线日历 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+      </ul>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">Outlook 与 Google 并排</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          从 Microsoft Store 获取
+        </a>
+        <a class="btn btn-secondary" href="./">返回首页</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p dir="ltr">© 2026 Hushwhale™</p>
+      <nav aria-label="页脚">
+        <ul>
+          <li><a href="privacy.html">隐私政策</a></li>
+          <li><a href="terms.html">使用条款</a></li>
+          <li><a href="../whats-new.html" hreflang="en">更新内容</a></li>
+          <li><a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a></li>
+          <li><a href="https://github.com/Guck111/calm-calendar">GitHub</a></li>
+          <li><a href="https://t.me/calmcalendar">Telegram</a></li>
+        </ul>
+      </nav>
+      <nav class="lang-switch" aria-label="选择语言">
+        <ul>
+          <li><a href="../outlook-calendar.html" lang="en" hreflang="en">English</a></li>
+          <li><a href="../es/outlook-calendar.html" lang="es" hreflang="es">Español</a></li>
+          <li><a href="../pt/outlook-calendar.html" lang="pt" hreflang="pt">Português</a></li>
+          <li><a href="../fr/outlook-calendar.html" lang="fr" hreflang="fr">Français</a></li>
+          <li><a href="../de/outlook-calendar.html" lang="de" hreflang="de">Deutsch</a></li>
+          <li><a href="../ru/outlook-calendar.html" lang="ru" hreflang="ru">Русский</a></li>
+          <li><a href="../uk/outlook-calendar.html" lang="uk" hreflang="uk">Українська</a></li>
+          <li><a href="../be/outlook-calendar.html" lang="be" hreflang="be">Беларуская</a></li>
+          <li><a href="../zh/outlook-calendar.html" lang="zh-Hans" hreflang="zh-Hans" aria-current="page">中文（简体）</a></li>
+          <li><a href="../ja/outlook-calendar.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../hi/outlook-calendar.html" lang="hi" hreflang="hi">हिन्दी</a></li>
+          <li><a href="../bn/outlook-calendar.html" lang="bn" hreflang="bn">বাংলা</a></li>
+          <li><a href="../ar/outlook-calendar.html" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>
+</body>
+</html>

@@ -52,6 +52,7 @@ const STYLES_PAGE = "styles.html";
 const WIDGET_PAGE = "widget.html";
 const GUIDE_PAGE = "google-calendar-desktop.html";
 const GOOGLE_HELP = "https://support.google.com/calendar/answer/2465776";
+const OUTLOOK_PUBLISH = "https://support.microsoft.com/en-us/office/share-your-calendar-in-outlook-on-the-web-7ecef8ae-139c-40d9-bae2-a23977ee58d5";
 
 // Guides to one task each, built from site/templates/guide.html. key: prefix of their texts in i18n/<lang>.json;
 // shot: [screenshot, alt key] under the hero; side: a small window next to its text (keys <key>_side_*), wide: a
@@ -89,6 +90,13 @@ const GUIDES = [
     shot: ["offline", "of_shot_alt"],
     sources: { a_1: [GOOGLE_HELP, "wp_a_5_source"] },
     related: [GUIDE_PAGE, "outlook-calendar.html", "calendar-reminders.html"],
+  },
+  {
+    file: "outlook-calendar.html",
+    key: "ol",
+    shot: ["feeds", "ol_shot_alt"],
+    sources: { step_1: [OUTLOOK_PUBLISH, "ol_step_1_source"] },
+    related: [GUIDE_PAGE, "multiple-accounts.html", "offline-calendar.html"],
   },
 ];
 const guideOf = (file) => GUIDES.find((g) => g.file === file);

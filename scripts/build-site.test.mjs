@@ -50,6 +50,12 @@ const GUIDES = [
     },
   },
   { file: "offline-calendar.html", key: "of", shots: ["offline"], words: { of_a_3: ["sync.retry"] } },
+  {
+    file: "outlook-calendar.html",
+    key: "ol",
+    shots: ["feeds"],
+    words: { ol_step_p_2: ["common.settings", "settings.groupCalendar", "settings.feeds", "settings.feedAdd"], ol_step_p_3: ["sidebar.feeds"], ol_point_p_1: ["editor.duplicate"], ol_point_p_4: ["meeting.join"] },
+  },
 ];
 const GUIDE_FILES = GUIDES.map((guide) => guide.file);
 const TRANSLATED = ["index.html", "styles.html", "widget.html", GUIDE, ...GUIDE_FILES, "privacy.html", "terms.html"];
@@ -625,6 +631,19 @@ describe("website: guide to the calendar offline", () => {
 
   it.each(LANGS)("%s: the answer about Google Calendar offline links Google's help", (lang) => {
     expect(pageOf(lang, "offline-calendar.html")).toMatch(/<summary>[^<]*<\/summary><div><p>[^<]* <a href="https:\/\/support\.google\.com\/calendar\/answer\/2465776">/);
+  });
+});
+
+describe("website: guide to an Outlook calendar", () => {
+  it.each(LANGS)("%s: says first that the calendar does not get into Google Calendar, and links Microsoft's help to publish it", (lang) => {
+    const page = pageOf(lang, "outlook-calendar.html");
+    expect(page).toContain('<a href="https://support.microsoft.com/en-us/office/share-your-calendar-in-outlook-on-the-web-7ecef8ae-139c-40d9-bae2-a23977ee58d5">');
+    expect(page.indexOf(stringsOf(lang).ol_lead)).toBeLessThan(page.indexOf('<ol class="steps">'));
+  });
+
+  it.each(LANGS)("%s: keeps a downloaded copy as long as the app does", (lang) => {
+    const minutes = Number(readFileSync(join(ROOT, "src", "shared", "api", "feeds.ts"), "utf8").match(/FRESH_MS = (\d+) \* 60_000/)[1]);
+    expect(stringsOf(lang).ol_point_p_3.replace(/[\u0966-\u096f\u09e6-\u09ef\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) & 0xf))).toContain(String(minutes));
   });
 });
 
