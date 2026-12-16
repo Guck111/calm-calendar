@@ -43,6 +43,7 @@ refreshRequested.watch(forgetFeeds);
 export const fetchStatusFx = createEffect<void, AuthStatus, AppError>(getAuthStatus);
 
 /** calendars of all accounts, holidays and subscriptions from settings, but only those enabled in the main window */
+// Stryker disable next-line ArrayDeclaration: the previous calendars are taken by account, and what Stryker puts in has none
 const $googleCalendars = createStore<Calendar[]>([]);
 const readCalendarsFx = attach({
   source: $googleCalendars,

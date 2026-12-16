@@ -376,6 +376,58 @@ describe("deletion is not lost", () => {
     expect(scope.getState($leftoverDeletes)).toEqual([]);
   });
 
+  it("a resend that already failed does not let a late save cancel a newer deletion of the event", async () => {
+    let finish!: () => void;
+    const scope = fork({
+      values: [
+        [$events, [dentist, lunch]],
+        [$leftoverDeletes, [{ draft: fromEvent(dentist), scope: "this" }]],
+        [$deleteJournal, [{ draft: fromEvent(dentist), scope: "this" }]],
+      ],
+      handlers: [
+        [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
+        [saveFx, () => new Promise<undefined>((done) => { finish = () => done(undefined); })],
+        [persistDeleteFx, () => undefined],
+        [undoTimerFx, () => -1],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+      ],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    const saving = allSettled(saveFx, { scope, params: { draft: { ...fromEvent(dentist), title: "Keep" }, scope: "this" } });
+    scopeBind(deleteRequested, { scope })({ draft: fromEvent(dentist), event: dentist, scope: "this" });
+    finish();
+    await saving;
+    expect(scope.getState($deleteJournal).map((c) => c.draft.id)).toEqual([dentist.id]);
+  });
+
+  it("an edit during a resend retires it after another resend of the same batch has failed", async () => {
+    const fails: Record<string, () => void> = {};
+    const both = [dentist, lunch].map((e): Change => ({ draft: fromEvent(e), scope: "this" }));
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, both],
+        [$deleteJournal, both],
+      ],
+      handlers: [
+        [deleteFx, ({ draft }: Change) => new Promise<void>((_, reject) => (fails[draft.id as string] = () => reject({ kind: "network", message: "offline" })))],
+        [persistDeleteFx, () => undefined],
+        [saveFx, () => undefined],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+      ],
+    });
+    const checked = allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(Object.keys(fails)).toHaveLength(2));
+    fails[dentist.id]();
+    await vi.waitFor(() => expect(scope.getState($leftoverDeletes)).toHaveLength(1));
+    await scopeBind(saveFx, { scope })({ draft: { ...fromEvent(lunch), title: "Keep" }, scope: "this" });
+    fails[lunch.id]();
+    await checked;
+    expect(scope.getState($deleteJournal).map((c) => c.draft.id)).toEqual([dentist.id]);
+    expect(scope.getState($leftoverDeletes).map((c) => c.draft.id)).toEqual([dentist.id]);
+  });
+
   it("a late save cannot cancel a more recent deletion still waiting for Undo", async () => {
     let finish!: () => void;
     const scope = fork({
