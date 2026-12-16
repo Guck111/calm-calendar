@@ -5,7 +5,7 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 
 type Change = { draft: EventDraft; scope: Scope };
 import { toCalendarEvent } from "../shared/api/calendar";
-import { deleteClicked, deleteFx, eventMoved, eventOpened, fromEvent, moveFx, patchFx, saveFx, scopeChosen } from "./editor";
+import { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, fromEvent, moveFx, patchFx, saveFx, scopeChosen } from "./editor";
 import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
 import { $visibility } from "./calendars";
@@ -297,11 +297,35 @@ describe("deletion is not lost", () => {
     } else if (action === "move") {
       await allSettled(eventMoved, { scope, params: { event: dentist, start: lunch.start, end: lunch.end } });
     } else {
-      await allSettled(patchFx, { scope, params: { draft: { ...draft, colorId: "2" }, patch: { colorId: "2" } } });
+      await allSettled(patchFx, { scope, params: { draft: { ...draft, originalCalendarId: undefined, colorId: "2" }, patch: { colorId: "2" } } });
     }
     expect(journal(saved)).toEqual(["e2"]);
     expect(scope.getState($deleteJournal)).toEqual(saved.at(-1));
     expect(scope.getState($leftoverDeletes)).toEqual(saved.at(-1));
+    await allSettled(saveFx, { scope, params: { draft: { ...fromEvent(lunch), title: "Keep" }, scope: "this" } });
+    expect(journal(saved)).toEqual([]);
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+  });
+
+  it("a late save cannot cancel a more recent deletion still waiting for Undo", async () => {
+    let finish!: () => void;
+    const scope = fork({
+      values: [[$events, [dentist, lunch]]],
+      handlers: [
+        [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
+        [saveFx, () => new Promise<undefined>((done) => { finish = () => done(undefined); })],
+        [persistDeleteFx, () => undefined],
+        [undoTimerFx, () => -1],
+      ],
+    });
+    await remove(scope, lunch);
+    await allSettled(undoDismissed, { scope });
+    const draft = { ...fromEvent(dentist), title: "Keep" };
+    const saving = allSettled(saveFx, { scope, params: { draft, scope: "this" } });
+    scopeBind(deleteRequested, { scope })({ draft, event: dentist, scope: "this" });
+    finish();
+    await saving;
+    expect(scope.getState($deleteJournal).map((c) => c.draft.id)).toEqual([lunch.id, dentist.id]);
   });
 
   it("deletion is in the log until Google responds; undo erases it", async () => {

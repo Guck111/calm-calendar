@@ -822,6 +822,29 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
 });
 
 describe("consecutive drags", () => {
+  it("keeps the third drag behind the second and releases the queue after the last write", async () => {
+    const gates: (() => void)[] = [];
+    const hold = () => new Promise<void>((done) => gates.push(done));
+    googleRequest.mockImplementationOnce(hold).mockImplementationOnce(hold);
+    const drag = (calendarId = PRIMARY) => moveEvent({ ...draft({ calendarId }), id: "drag" });
+    const first = drag();
+    const second = moveEvent({ ...draft({ originalCalendarId: PRIMARY, calendarId: calendarRef(ME, "other") }), id: "drag" });
+    expect(gates).toHaveLength(1);
+    gates[0]();
+    await first;
+    expect(gates).toHaveLength(2);
+    const third = drag();
+    await drag(calendarRef(ME, "other"));
+    expect(requests().map(([, path]) => path)).toEqual([
+      EVENTS + "/drag", EVENTS + "/drag", "/calendar/v3/calendars/other/events/drag",
+    ]);
+    gates[1]();
+    await Promise.all([second, third]);
+    const next = drag();
+    expect(requests()).toHaveLength(5);
+    await next;
+  });
+
   it.each([true, false])("waits for the previous move of this event only, even on failure (%s)", async (fail) => {
     let finish!: () => void;
     const offline = { kind: "network", message: "offline" };

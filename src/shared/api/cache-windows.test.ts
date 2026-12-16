@@ -18,7 +18,10 @@ beforeEach(() => {
   shared.clear();
   vi.stubGlobal("localStorage", fakeStorage);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("saved responses in two windows", () => {
   it("a write from one window keeps what the other one saved", async () => {
@@ -36,10 +39,21 @@ describe("saved responses in two windows", () => {
   it("an older read in the widget cannot replace a fresher page from the main window", async () => {
     const widget = await openWindow();
     const main = await openWindow();
+    vi.spyOn(Date, "now").mockReturnValue(3);
     widget.remember("page", "first", 1);
     main.remember("page", "fresh", 3);
     widget.remember("page", "late", 2);
     expect(main.recall("page")).toEqual({ at: 3, body: "fresh" });
+  });
+
+  it("accepts a newer request when the clock rolled back or two reads share the same timestamp", async () => {
+    const cache = await openWindow();
+    const now = Date.now();
+    cache.remember("page", "future", now + 60_000);
+    cache.remember("page", "corrected", now);
+    expect(cache.recall("page")?.body).toBe("corrected");
+    cache.remember("page", "latest", now);
+    expect(cache.recall("page")?.body).toBe("latest");
   });
 
   it("a cache cleared in one window doesn't come back from the other window's copy", async () => {

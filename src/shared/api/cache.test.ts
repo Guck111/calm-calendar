@@ -8,7 +8,7 @@ vi.mock("./bridge", () => ({
 }));
 
 const { cacheKey, clearCache, markOnline, onConnectionChange, recall, remember } = await import("./cache");
-const { readWithCache } = await import("./calendar");
+const { pageBatch, readWithCache } = await import("./calendar");
 
 const network: AppError = { kind: "network", message: "offline" };
 
@@ -35,6 +35,18 @@ describe("saved responses", () => {
 });
 
 describe("reading with a fallback", () => {
+  it("reports the oldest saved page even when it is between two more recent pages", async () => {
+    const pages = pageBatch();
+    for (const at of [2000, 1000, 3000]) {
+      const query = { pageToken: String(at) };
+      remember(`me|${cacheKey("/events", query)}`, { items: [] }, at);
+      googleRequest.mockRejectedValueOnce(network);
+      await pages.read("me", "/events", query);
+    }
+    expect(pages.age()).toEqual({ cachedAt: 1000 });
+    expect(pageBatch().age()).toStrictEqual({});
+  });
+
   it("remembers a live answer", async () => {
     googleRequest.mockResolvedValueOnce({ items: ["live"] });
     expect(await readWithCache("me@example.com", "/calendar/v3/p", { q: "1" })).toEqual({ items: ["live"] });
@@ -99,6 +111,23 @@ describe("overlapping reads of the same page", () => {
     await first;
     googleRequest.mockRejectedValueOnce(network);
     expect(await read()).toBe("only answer");
+  });
+
+  it("keeps a replacement request alive when a pre-clear read finishes", async () => {
+    let finish!: (body: string) => void;
+    let replace!: (body: string) => void;
+    googleRequest
+      .mockImplementationOnce(() => new Promise<string>((done) => { finish = done; }))
+      .mockImplementationOnce(() => new Promise<string>((done) => { replace = done; }));
+    const first = read();
+    clearCache();
+    const second = read();
+    finish("old");
+    await first;
+    replace("replacement");
+    await second;
+    googleRequest.mockRejectedValueOnce(network);
+    expect(await read()).toBe("replacement");
   });
 
   it("does not restore a page cleared while its request was pending", async () => {

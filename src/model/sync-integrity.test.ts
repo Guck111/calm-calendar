@@ -107,3 +107,24 @@ it.each(["calendarList", "events", "second page"])("keeps the warning for a cach
   expect(scope.getState($lastSynced)).toBe(Date.now());
   expect(wait).toHaveBeenCalledTimes(1);
 });
+
+it("keeps live changes to healthy accounts and stops retaining calendars on a permanent refusal", async () => {
+  let status = 200;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (!path.endsWith("calendarList")) return { items: [] };
+    if (account === "work@x" && status !== 200) throw { kind: "google", status, message: "refused" };
+    return { items: [{ id: account, summary: String(status), selected: true, accessRole: "owner" }] };
+  });
+  const { scope, wait } = setup();
+  const names = () => scope.getState($visibleCalendars).map((c) => c.name);
+  await allSettled(fetchStatusFx, { scope });
+  status = 503;
+  await allSettled(refreshRequested, { scope });
+  expect(names()).toEqual(["200", "503"]);
+  status = 403;
+  vi.setSystemTime(now.getTime() + 30_000);
+  await allSettled(refreshRequested, { scope });
+  expect(names()).toEqual(["403"]);
+  expect(scope.getState($lastSynced)).toBe(now.getTime());
+  expect(wait).toHaveBeenCalledTimes(1);
+});
