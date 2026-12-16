@@ -447,5 +447,7 @@
   "qa_a_3": "Ja. Die Vorschau unter der Zeile zeigt Titel, Tag, Uhrzeit und Kalender. Ctrl+Enter öffnet das vollständige Formular, um mehr zu ändern.",
   "qa_q_4": "Gibt es schnelles Eintragen auch in der App?",
   "qa_a_4": "Ja, im Feld unter „Erstellen“ in der Seitenleiste und im Desktop-Widget. Mit N springen Sie dorthin.",
-  "qa_cta_title": "Eine Zeile, ein Termin"
+  "qa_cta_title": "Eine Zeile, ein Termin",
+
+  "hero_h1_sub": "Kostenlose Desktop-App für Google Kalender unter Windows"
 }

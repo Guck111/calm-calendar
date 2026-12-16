@@ -328,6 +328,21 @@ test.describe("website", () => {
     }
   });
 
+  test("the line under the name in the main heading is smaller and on a line of its own", async ({ page }) => {
+    for (const file of ["index.html", "ar/index.html"]) {
+      await open(page, file);
+      const [name, sub] = await page.locator("#hero-title").evaluate((h1) => {
+        const range = document.createRange();
+        range.selectNodeContents(h1.firstChild as Node);
+        const line = range.getBoundingClientRect();
+        const span = (h1.querySelector(".hero-sub") as Element).getBoundingClientRect();
+        return [{ middle: (line.top + line.bottom) / 2, size: parseFloat(getComputedStyle(h1).fontSize) }, { top: span.top, size: parseFloat(getComputedStyle(h1.querySelector(".hero-sub") as Element).fontSize) }];
+      });
+      expect(sub.top, file).toBeGreaterThan(name.middle);
+      expect(sub.size, file).toBeLessThan(name.size / 2);
+    }
+  });
+
   test("the button under the widget is as wide as its words need", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "index.html");

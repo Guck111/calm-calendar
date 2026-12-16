@@ -447,5 +447,7 @@
   "qa_a_3": "Yes. The preview under the line shows the title, the day, the time and the calendar. Ctrl+Enter opens the full form to change more.",
   "qa_q_4": "Is there quick add inside the app too?",
   "qa_a_4": "Yes, in the field under “Create” in the side panel and in the desktop widget. N jumps to it.",
-  "qa_cta_title": "One line, one event"
+  "qa_cta_title": "One line, one event",
+
+  "hero_h1_sub": "Free desktop app for Google Calendar on Windows"
 }

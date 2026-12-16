@@ -112,6 +112,13 @@ describe("website home page", () => {
     expect(afterButtons.slice(0, line.length)).toBe(line);
   });
 
+  it.each(LANGS)("%s: the main heading names the app and says what it is, an app for Google Calendar", (lang) => {
+    const sub = stringsOf(lang).hero_h1_sub;
+    expect(sub).toContain(FOR_GOOGLE_CALENDAR[lang]);
+    expect(home(lang)).toContain(`<h1 id="hero-title">Calm Calendar <span class="hero-sub">${sub}</span></h1>`);
+    expect(home(lang).match(/<h1[\s>]/g)).toHaveLength(1);
+  });
+
   it("the installers on GitHub stay as the download link", () => {
     expect(app(home("en")).downloadUrl).toBe("https://github.com/Guck111/calm-calendar/releases/latest");
   });

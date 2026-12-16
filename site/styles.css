@@ -403,6 +403,7 @@ code {
 .hero { display: flex; align-items: center; gap: var(--space-xl); padding-block: 56px var(--space-2xl); }
 .hero-text { flex: 1; min-width: 0; display: grid; gap: var(--space-lg); justify-items: start; }
 .hero h1 { font-size: clamp(52px, 7.4vw, 104px); letter-spacing: 0.01em; }
+.hero-sub { display: block; margin-block-start: var(--space-sm); font-size: clamp(19px, 2vw, 24px); line-height: 1.35; letter-spacing: normal; color: var(--mu); text-shadow: none; }
 .hero h1, .styles-intro h1 { text-shadow: 0 0 46px color-mix(in srgb, var(--pale) 28%, transparent); }
 .hero .lead { max-width: 560px; }
 

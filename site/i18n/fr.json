@@ -447,5 +447,7 @@
   "qa_a_3": "Oui. L’aperçu sous la ligne montre le titre, le jour, l’heure et l’agenda. Ctrl+Enter ouvre le formulaire complet pour modifier davantage.",
   "qa_q_4": "Y a-t-il aussi un ajout rapide dans l’application ?",
   "qa_a_4": "Oui, dans le champ sous « Créer » du panneau latéral et dans le widget de bureau. N y mène directement.",
-  "qa_cta_title": "Une ligne, un événement"
+  "qa_cta_title": "Une ligne, un événement",
+
+  "hero_h1_sub": "Application de bureau gratuite pour Google Agenda sous Windows"
 }

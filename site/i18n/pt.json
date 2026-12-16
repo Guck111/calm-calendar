@@ -447,5 +447,7 @@
   "qa_a_3": "Sim. A prévia abaixo da linha mostra o título, o dia, o horário e a agenda. Ctrl+Enter abre o formulário completo para mudar mais coisas.",
   "qa_q_4": "Também há criação rápida dentro do app?",
   "qa_a_4": "Sim, no campo abaixo de “Criar” no painel lateral e no widget da área de trabalho. N leva até ele.",
-  "qa_cta_title": "Uma linha, um evento"
+  "qa_cta_title": "Uma linha, um evento",
+
+  "hero_h1_sub": "App de desktop gratuito para o Google Agenda no Windows"
 }

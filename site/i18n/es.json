@@ -447,5 +447,7 @@
   "qa_a_3": "Sí. La vista previa bajo la línea muestra el título, el día, la hora y el calendario. Ctrl+Enter abre el formulario completo para cambiar más cosas.",
   "qa_q_4": "¿También hay creación rápida dentro de la app?",
   "qa_a_4": "Sí, en el campo bajo «Crear» del panel lateral y en el widget de escritorio. N te lleva a él.",
-  "qa_cta_title": "Una línea, un evento"
+  "qa_cta_title": "Una línea, un evento",
+
+  "hero_h1_sub": "App de escritorio gratuita para Google Calendar en Windows"
 }
