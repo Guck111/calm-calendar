@@ -971,14 +971,22 @@ export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && 
 
 const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
   const calendarId = await currentCalendar(draft);
-  const occurrence = () => deleteEvent(calendarId, draft.id as string, query);
-  if (!draft.recurringEventId || scope === "this") return occurrence();
-  const master = await getEvent(calendarId, draft.recurringEventId).catch((e: unknown) => {
+  const seriesId = draft.recurringEventId;
+  if (!seriesId || scope === "this") return deleteEvent(calendarId, draft.id as string, query);
+  // Different occurrences trim the same master. Read its latest boundary inside
+  // the queue, including when several journal entries are replayed together.
+  return inOrder(calendarId, seriesId, () => deleteFollowing(calendarId, seriesId, draft, query));
+};
+
+const deleteFollowing = async (
+  calendarId: string, seriesId: string, draft: EventDraft, query?: Record<string, string>,
+): Promise<void> => {
+  const master = await getEvent(calendarId, seriesId).catch((e: unknown) => {
     if (alreadyGone(toAppError(e))) return null;
     throw e;
   });
   // the account was invited to this occurrence alone and does not see the series
-  if (!master) return occurrence();
+  if (!master) return deleteEvent(calendarId, draft.id as string, query);
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(calendarId, master.id, query);

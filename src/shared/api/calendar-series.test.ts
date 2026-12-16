@@ -11,7 +11,7 @@ vi.mock("./bridge", async (original) => ({
   googleRequest,
 }));
 
-beforeEach(() => googleRequest.mockReset());
+beforeEach(() => { googleRequest.mockReset(); });
 
 const series = (over: Partial<RawEvent> = {}): RawEvent => ({
   id: "series",
@@ -223,4 +223,31 @@ describe("Google recurrence boundaries", () => {
       },
     });
   });
+});
+
+it.each([["18", "11"], ["11", "18"]])("serializes the whole read and trim of a series from the %s then the %s", async (a, b) => {
+  const master = series();
+  let release!: () => void;
+  let entered!: () => void;
+  const patchStarted = new Promise<void>((resolve) => { entered = resolve; });
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const methods: string[] = [];
+  googleRequest.mockImplementation(async (_account, method, _path, _query, body) => {
+    methods.push(method);
+    if (method === "GET") return { ...master };
+    entered();
+    await held;
+    master.recurrence = body.recurrence;
+  });
+  const remove = (day: string) => deleteOccurrence(draft(master, "2026-11-" + day, { id: "instance-" + day }), "following");
+  const first = remove(a);
+  await patchStarted;
+  const second = remove(b);
+  await Promise.resolve();
+  const whileHeld = [...methods];
+  release();
+  await Promise.all([first, second]);
+  expect(whileHeld).toEqual(["GET", "PATCH"]);
+  expect(master.recurrence).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"]);
+  expect(methods).toEqual(a === "11" ? ["GET", "PATCH", "GET"] : ["GET", "PATCH", "GET", "PATCH"]);
 });
