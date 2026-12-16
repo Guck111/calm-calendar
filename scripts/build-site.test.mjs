@@ -188,6 +188,14 @@ describe("website: menus", () => {
   });
 });
 
+describe("website: the widget and the styles", () => {
+  it.each(LANGS)("%s: the widget page leads to the styles it follows, and the styles page back to the widget", (lang) => {
+    const strings = stringsOf(lang);
+    expect(pageOf(lang, "widget.html")).toContain(`<a class="btn btn-secondary" href="styles.html">${strings.styles_link}`);
+    expect(pageOf(lang, "styles.html")).toContain(`<a class="btn btn-secondary" href="widget.html">${strings.widget_link}`);
+  });
+});
+
 describe("website: Telegram channel", () => {
   const LINK = `<li><a href="https://t.me/calmcalendar">Telegram</a></li>`;
 
@@ -213,6 +221,10 @@ describe("website: What's new", () => {
 
   it("has the section that the link in the app's Settings points to", () => {
     expect(page).toContain(`<section class="release" id="v${appVersion}">`);
+  });
+
+  it("has a button to install the app from Microsoft Store", () => {
+    expect(page).toMatch(new RegExp(`<a class="btn btn-primary" href="${STORE_URL}\\?cid=website">\\s*<svg[\\s\\S]*?</svg>\\s*Get it from Microsoft Store\\s*</a>`));
   });
 
   it("says nothing about what is not released yet", () => {

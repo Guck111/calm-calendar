@@ -430,6 +430,12 @@ const releases = releasesOf(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"));
 const whatsNewBody = `<header class="doc-head" id="top">
   <h1>What's new in Calm Calendar</h1>
   <p class="doc-meta">What changed in each version of the app, newest first.</p>
+  <p class="cta">
+    <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+      {{> store-icon}}
+      {{cta_store}}
+    </a>
+  </p>
 </header>
 
 ${releasesHtml(releases)}`;
@@ -437,7 +443,7 @@ write(
   docTemplate
     .replaceAll("{{DOC_TITLE}}", "What's new")
     .replaceAll("{{DOC_DESCRIPTION}}", "What changed in each version of Calm Calendar for Windows: new features, changes and fixes.")
-    .replaceAll("{{DOC_BODY}}", whatsNewBody.replace(/^(?=.)/gm, "      ")),
+    .replaceAll("{{DOC_BODY}}", withParts(whatsNewBody).replace(/^(?=.)/gm, "      ")),
   "en", en, WHATS_NEW,
   {
     alternates: ["en", "x-default"].map((code) => `  <link rel="alternate" hreflang="${code}" href="${pageUrl("en", WHATS_NEW)}">`).join("\n"),
