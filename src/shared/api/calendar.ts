@@ -1,8 +1,8 @@
 import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
-import { googleRequest, isAppError, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
+import { googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
-import { cacheKey, markOffline, markOnline, recall, remember } from "./cache";
+import { cacheKey, markOffline, markOnline, recall, rememberResponse } from "./cache";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { FEED_ACCOUNT } from "../lib/feeds";
 import { locale, t } from "../i18n";
@@ -147,16 +147,18 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
 };
 
 /** Read with a fallback: remember the response, and without network return the last saved one */
-export const readWithCache = async <T>(account: string, path: string, query: Record<string, string>): Promise<T> => {
+export const readWithCache = async <T>(
+  account: string, path: string, query: Record<string, string>, onSaved?: (at: number) => void,
+): Promise<T> => {
   const key = `${account}|${cacheKey(path, query)}`;
   try {
-    const body = await googleRequest<T>(account, "GET", path, query);
-    remember(key, body);
+    const body = await rememberResponse(key, () => googleRequest<T>(account, "GET", path, query));
     markOnline();
     return body;
   } catch (e) {
     const saved = isAppError(e) && e.kind === "network" ? recall(key) : undefined;
     if (!saved) throw e;
+    onSaved?.(saved.at);
     markOffline(saved.at);
     return saved.body as T;
   }
@@ -164,6 +166,14 @@ export const readWithCache = async <T>(account: string, path: string, query: Rec
 
 /** reads one page of an answer */
 export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
+
+export const pageBatch = () => {
+  let oldest: number | undefined;
+  const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => {
+    oldest = Math.min(oldest ?? at, at);
+  });
+  return { read, age: () => oldest === undefined ? {} : { cachedAt: oldest } };
+};
 
 const fetchPages = async <T>(
   account: string,
@@ -203,10 +213,12 @@ const toCalendar = (account: string, raw: RawCalendar): Calendar => ({
 
 const roleOrder = (c: Calendar): number => (c.primary ? 0 : c.accessRole === "owner" ? 1 : 2);
 
-export const listCalendars = async (account: string): Promise<Calendar[]> => {
+export const listCalendars = (account: string): Promise<Calendar[]> => readCalendars(account, readWithCache);
+
+const readCalendars = async (account: string, read: PageReader): Promise<Calendar[]> => {
   const raw = await fetchAllPages<RawCalendar>(account, "/calendar/v3/users/me/calendarList", {
     minAccessRole: "reader",
-  });
+  }, read);
   return raw
     .filter((c) => !c.hidden)
     .map((c) => toCalendar(account, c))
@@ -224,22 +236,28 @@ export const calendarVisible = (c: Calendar, visibility: Record<string, boolean>
   visibility[visibilityId(c)] ?? visibility[c.id] ?? visibility[c.googleId] ?? c.selected;
 
 export type AllCalendars = {
+  cachedAt?: number;
   /** by account in sign-in order */
   calendars: Calendar[];
   /** accounts whose calendars failed to load */
   failed: string[];
+  temporarilyFailed?: string[];
   /** accounts where Google no longer accepts the sign-in */
   lost: string[];
 };
 
 /** Calendars of all accounts. An error only if no account responded */
 export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars> => {
-  const results = await Promise.allSettled(accounts.map((a) => listCalendars(a)));
+  const pages = pageBatch();
+  const results = await Promise.allSettled(accounts.map((a) => readCalendars(a, pages.read)));
   const rejected = (i: number) => results[i].status === "rejected";
   const reason = (i: number) => (results[i] as PromiseRejectedResult).reason as unknown;
   if (accounts.length && accounts.every((_, i) => rejected(i))) throw reason(0);
+  const temporarilyFailed = accounts.filter((_, i) => rejected(i) && isTransient(toAppError(reason(i))));
   return {
     calendars: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+    ...pages.age(),
+    ...(temporarilyFailed.length ? { temporarilyFailed } : {}),
     failed: accounts.filter((_, i) => rejected(i)),
     lost: accounts.filter((_, i) => rejected(i) && isAppError(reason(i)) && (reason(i) as AppError).kind === "not_signed_in"),
   };
@@ -331,7 +349,7 @@ const api = <T = unknown>(
 /** path of a single event relative to the calendar's events */
 const one = (eventId: string) => `/${enc(eventId)}`;
 
-export const listEvents = async (calendarId: string, range: DateRange): Promise<CalendarEvent[]> => {
+export const listEvents = async (calendarId: string, range: DateRange, read?: PageReader): Promise<CalendarEvent[]> => {
   const { account, googleId } = splitRef(calendarId);
   // .ics subscription: a file by link, Google is not involved
   if (account === FEED_ACCOUNT) return listFeedEvents(calendarId, range);
@@ -341,7 +359,7 @@ export const listEvents = async (calendarId: string, range: DateRange): Promise<
     timeMin: range.start.toISOString(),
     timeMax: range.end.toISOString(),
     maxResults: "2500",
-  });
+  }, read);
   return items.flatMap((e) => toCalendarEvent(calendarId, e, timeZone) ?? []);
 };
 
@@ -732,8 +750,20 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
   await api(draft.originalCalendarId ?? draft.calendarId, "PATCH", one(draft.id), saveQuery(draft), body);
 };
 
+const lastWriteByEvent = new Map<string, Promise<void>>();
+const afterEarlierWrites = (calendarId: string, id: string, write: () => Promise<void>): Promise<void> => {
+  const key = eventKey(calendarId, id);
+  const previous = lastWriteByEvent.get(key);
+  const current = previous ? previous.then(write, write) : write();
+  lastWriteByEvent.set(key, current);
+  return current.finally(() => {
+    if (lastWriteByEvent.get(key) === current) lastWriteByEvent.delete(key);
+  });
+};
+
 /** a move without the form: only start and end */
-export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> => patchEvent(draft, ["startDate", "endDate"]);
+export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> =>
+  afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, draft.id, () => patchEvent(draft, ["startDate"]));
 
 /** the event was opened with the Do not disturb mark */
 export const savedInQuiet = (draft: EventDraft): boolean =>
@@ -953,14 +983,20 @@ export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && 
 
 const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
   const calendarId = await currentCalendar(draft);
-  const occurrence = () => deleteEvent(calendarId, draft.id as string, query);
-  if (!draft.recurringEventId || scope === "this") return occurrence();
-  const master = await getEvent(calendarId, draft.recurringEventId).catch((e: unknown) => {
+  const seriesId = draft.recurringEventId;
+  if (!seriesId || scope === "this") return deleteEvent(calendarId, draft.id as string, query);
+  return afterEarlierWrites(calendarId, seriesId, () => deleteFollowing(calendarId, seriesId, draft, query));
+};
+
+const deleteFollowing = async (
+  calendarId: string, seriesId: string, draft: EventDraft, query?: Record<string, string>,
+): Promise<void> => {
+  const master = await getEvent(calendarId, seriesId).catch((e: unknown) => {
     if (alreadyGone(toAppError(e))) return null;
     throw e;
   });
   // the account was invited to this occurrence alone and does not see the series
-  if (!master) return occurrence();
+  if (!master) return deleteEvent(calendarId, draft.id as string, query);
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(calendarId, master.id, query);

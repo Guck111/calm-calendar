@@ -26,7 +26,7 @@ describe("events of several calendars", () => {
   it("come from every calendar for the same range, in calendar order", async () => {
     events.mockImplementation(async (id) => [ev(`from ${id}`, id, "me@x")]);
     const loaded = await loadEvents([cal("work", "me@x"), cal("home", "me@x")], range);
-    expect(events.mock.calls).toEqual([["work", range], ["home", range]]);
+    expect(events.mock.calls).toEqual([["work", range, expect.any(Function)], ["home", range, expect.any(Function)]]);
     expect(loaded).toEqual({ events: [ev("from work", "work", "me@x"), ev("from home", "home", "me@x")], failed: [], lost: false });
   });
 

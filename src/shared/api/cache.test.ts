@@ -8,7 +8,7 @@ vi.mock("./bridge", () => ({
 }));
 
 const { cacheKey, clearCache, markOnline, onConnectionChange, recall, remember } = await import("./cache");
-const { readWithCache } = await import("./calendar");
+const { pageBatch, readWithCache } = await import("./calendar");
 
 const network: AppError = { kind: "network", message: "offline" };
 
@@ -35,6 +35,18 @@ describe("saved responses", () => {
 });
 
 describe("reading with a fallback", () => {
+  it("reports the oldest saved page even when it is between two more recent pages", async () => {
+    const pages = pageBatch();
+    for (const at of [2000, 1000, 3000]) {
+      const query = { pageToken: String(at) };
+      remember(`me|${cacheKey("/events", query)}`, { items: [] }, at);
+      googleRequest.mockRejectedValueOnce(network);
+      await pages.read("me", "/events", query);
+    }
+    expect(pages.age()).toEqual({ cachedAt: 1000 });
+    expect(pageBatch().age()).toStrictEqual({});
+  });
+
   it("remembers a live answer", async () => {
     googleRequest.mockResolvedValueOnce({ items: ["live"] });
     expect(await readWithCache("me@example.com", "/calendar/v3/p", { q: "1" })).toEqual({ items: ["live"] });
@@ -70,5 +82,78 @@ describe("reading with a fallback", () => {
       kind: "network",
     });
     expect(googleRequest).toHaveBeenLastCalledWith("work@example.com", "GET", "/calendar/v3/users/me/calendarList", {});
+  });
+});
+
+describe("overlapping reads of the same page", () => {
+  const read = () => readWithCache("me", "/events", { pageToken: "page" });
+
+  it("releases the page key only after the last outstanding read settles, including on failure", async () => {
+    const key = `me|${cacheKey("/events", { pageToken: "page" })}`;
+    const removed = vi.spyOn(Map.prototype, "delete");
+    let finish!: () => void;
+    googleRequest.mockImplementationOnce(() => new Promise<void>((done) => { finish = done; }));
+    const first = read();
+    googleRequest.mockRejectedValueOnce(network);
+    await expect(read()).rejects.toEqual(network);
+    expect(removed).not.toHaveBeenCalledWith(key);
+    finish();
+    await first;
+    expect(removed).toHaveBeenCalledWith(key);
+    removed.mockClear();
+    googleRequest.mockRejectedValueOnce(network);
+    await read();
+    expect(removed).toHaveBeenCalledWith(key);
+  });
+
+  it("keeps the newest successful request for offline use even in the same millisecond", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1234);
+    let resolve!: (body: string) => void;
+    googleRequest.mockImplementationOnce(() => new Promise<string>((done) => { resolve = done; }));
+    const first = read();
+    googleRequest.mockResolvedValueOnce("new");
+    expect(await read()).toBe("new");
+    resolve("old");
+    expect(await first).toBe("old");
+    googleRequest.mockRejectedValueOnce(network);
+    expect(await read()).toBe("new");
+  });
+
+  it("keeps the first successful response when the later request fails", async () => {
+    let resolve!: (body: string) => void;
+    googleRequest.mockImplementationOnce(() => new Promise<string>((done) => { resolve = done; }));
+    const first = read();
+    googleRequest.mockRejectedValueOnce(network);
+    await expect(read()).rejects.toEqual(network);
+    resolve("only answer");
+    await first;
+    googleRequest.mockRejectedValueOnce(network);
+    expect(await read()).toBe("only answer");
+  });
+
+  it("keeps a replacement request alive when a pre-clear read finishes", async () => {
+    let finish!: (body: string) => void;
+    let replace!: (body: string) => void;
+    googleRequest
+      .mockImplementationOnce(() => new Promise<string>((done) => { finish = done; }))
+      .mockImplementationOnce(() => new Promise<string>((done) => { replace = done; }));
+    const first = read();
+    clearCache();
+    const second = read();
+    finish("old");
+    await first;
+    replace("replacement");
+    await second;
+    googleRequest.mockRejectedValueOnce(network);
+    expect(await read()).toBe("replacement");
+  });
+
+  it("does not restore a page cleared while its request was pending", async () => {
+    googleRequest.mockResolvedValueOnce("old");
+    const pending = read();
+    clearCache();
+    await pending;
+    googleRequest.mockRejectedValueOnce(network);
+    await expect(read()).rejects.toEqual(network);
   });
 });

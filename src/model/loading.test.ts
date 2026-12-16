@@ -69,6 +69,7 @@ const ev = (key: string, calendarId: string, account: string, h = 9, over: Parti
 });
 /** retries after a failure would load again and again: in these tests a failure stays a failure */
 const noRetry: [typeof retryFx, () => Promise<never>] = [retryFx, async () => { throw new Error("no retries in tests"); }];
+const signedOut: [typeof fetchStatusFx, () => AuthStatus] = [fetchStatusFx, () => ({ clientSource: "file", accounts: [] })];
 const signedIn: AuthStatus = { clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] };
 const watch = (scope: Scope, unit: Parameters<typeof createWatch>[0]["unit"]) => {
   const fn = vi.fn();
@@ -86,7 +87,7 @@ describe("loading events from several calendars", () => {
       if (id === "personal") return [lunch];
       throw { kind: "not_signed_in", message: "expired" };
     });
-    const { value } = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry] }), params: { calendars: [personal, work], range, id: 7 } });
+    const { value } = await allSettled(fetchEventsFx, { scope: fork({ handlers: [noRetry, signedOut] }), params: { calendars: [personal, work], range, id: 7 } });
     expect(value).toEqual({ events: [lunch], failed: ["work"], lost: true, id: 7 });
   });
 
@@ -146,7 +147,7 @@ describe("what the events store shows", () => {
   const load = (scope: Scope, id = 1) =>
     allSettled(fetchEventsFx, { scope, params: { calendars: [], range, id } });
   const scopeWith = (events: CalendarEvent[]) =>
-    fork({ handlers: [noRetry, [fetchEventsFx, ({ id }: { id: number }) => ({ events, failed: [], lost: false, id })], [signOutFx, async () => undefined]] });
+    fork({ handlers: [noRetry, signedOut, [fetchEventsFx, ({ id }: { id: number }) => ({ events, failed: [], lost: false, id })], [signOutFx, async () => undefined]] });
   const a = ev("a", "c", "me@x");
   const copy = ev("a-copy", "d", "me@x", 9, { id: "a" });
   const hidden: Hidden = { key: "del", calendarId: "c", id: "a" };
@@ -239,7 +240,7 @@ describe("load errors", () => {
 
   it("an expired or missing sign-in ends the session, other failures don't; UI failures are logged", async () => {
     for (const [kind, lost] of [["not_signed_in", 1], ["not_configured", 1], ["network", 0], ["other", 0]] as const) {
-      const scope = fork({ handlers: [noRetry, [fetchEventsFx, () => Promise.reject({ kind, message: kind })]] });
+      const scope = fork({ handlers: [noRetry, signedOut, [fetchEventsFx, () => Promise.reject({ kind, message: kind })]] });
       const session = watch(scope, sessionLost);
       await allSettled(fetchEventsFx, { scope, params: { calendars: [], range, id: 1 } });
       expect(session).toHaveBeenCalledTimes(lost);

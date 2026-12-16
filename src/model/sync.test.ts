@@ -51,6 +51,19 @@ describe("retry on failure", () => {
     off();
   });
 
+  it("retries a partially failed event load without changing the last sync time", async () => {
+    const wait = vi.fn(async () => {});
+    const scope = fork({
+      handlers: [
+        [retryFx, wait],
+        [fetchEventsFx, async () => ({ ...ok, failed: ["work"] })],
+      ],
+    });
+    await allSettled(fetchEventsFx, { scope, params: request });
+    expect(scope.getState($lastSynced)).toBeNull();
+    expect(wait).toHaveBeenCalledWith(5_000);
+  });
+
   it("data shown from saved copies (offline): retry too", async () => {
     const waits: number[] = [];
     const scope = fork({
@@ -70,8 +83,10 @@ describe("time of the last load", () => {
   it("remembered after a successful load from Google", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 11, 10, 42));
-    const scope = fork({ handlers: [[fetchEventsFx, async () => ok]] });
+    const wait = vi.fn(async () => {});
+    const scope = fork({ handlers: [[fetchEventsFx, async () => ok], [retryFx, wait]] });
     await allSettled(fetchEventsFx, { scope, params: request });
+    expect(wait).not.toHaveBeenCalled();
     expect(scope.getState($lastSynced)).toBe(new Date(2026, 10, 11, 10, 42).getTime());
   });
 

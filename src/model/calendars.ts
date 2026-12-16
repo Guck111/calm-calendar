@@ -1,10 +1,11 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "../shared/api/calendar";
-import { composeCalendars } from "../shared/api/load";
+import { composeCalendars, keepTemporarilyFailed } from "../shared/api/load";
 import type { AppError, Calendar } from "../shared/api/types";
 import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
+import { $cachedCalendarsAt } from "./connection";
 import { $feeds, $holidayRegion } from "./display";
 import { $lang } from "./locale";
 
@@ -30,8 +31,10 @@ const calendarsLoaded = sample({
   clock: fetchCalendarsFx.done,
   source: $calendarsRequestId,
   filter: (id, { params }) => params.id === id,
-  fn: (_, { result }) => result,
+  fn: (_, { params, result }) => ({ ...result, accounts: params.accounts }),
 });
+
+$cachedCalendarsAt.on(calendarsLoaded, (_, r) => r.cachedAt ?? null).reset(signOutFx.finally);
 
 /** failure of the latest request */
 export const calendarsFailed = sample({
@@ -42,7 +45,7 @@ export const calendarsFailed = sample({
 });
 
 const $googleCalendars = createStore<Calendar[]>([])
-  .on(calendarsLoaded, (_, r) => r.calendars)
+  .on(calendarsLoaded, (previous, loaded) => keepTemporarilyFailed(previous, loaded.accounts, loaded))
   .reset(signOutFx.finally);
 
 const $holidayCalendar = combine($holidayRegion, $activeAccounts, $googleCalendars, $lang, (region, accounts, google) =>
@@ -54,6 +57,10 @@ export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, co
 /** accounts whose calendars failed to load right now */
 export const $failedAccounts = createStore<string[]>([])
   .on(calendarsLoaded, (_, r) => r.failed)
+  .reset(signOutFx.finally);
+
+export const $retryCalendarList = createStore(false)
+  .on(calendarsLoaded, (_, r) => Boolean(r.temporarilyFailed?.length))
   .reset(signOutFx.finally);
 
 const savedVisibility = (): Record<string, boolean> => {

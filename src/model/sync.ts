@@ -4,8 +4,8 @@ import { createEffect, createEvent, createStore, merge, sample } from "effector"
 import { isTransient } from "../shared/api/bridge";
 import { t } from "../shared/i18n";
 import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
-import { calendarsFailed } from "./calendars";
-import { $offlineSince } from "./connection";
+import { $retryCalendarList, calendarsFailed } from "./calendars";
+import { $displayedOfflineSince } from "./connection";
 import { eventsFailed, eventsLoaded, refreshRequested } from "./events";
 
 const DELAYS = [5_000, 15_000, 60_000];
@@ -21,8 +21,8 @@ export const retryFx = createEffect<number, void>((ms) => new Promise<void>((don
 /** load succeeded: from Google, all calendars */
 const loaded = sample({
   clock: eventsLoaded,
-  source: $offlineSince,
-  filter: (offline, r) => offline === null && r.failed.length === 0,
+  source: { offline: $displayedOfflineSince, retryList: $retryCalendarList },
+  filter: ({ offline, retryList }, r) => offline === null && !retryList && r.failed.length === 0,
   fn: () => Date.now(),
 });
 
@@ -31,8 +31,8 @@ const trouble = merge([
   sample({ clock: [eventsFailed, calendarsFailed], filter: isTransient }),
   sample({
     clock: eventsLoaded,
-    source: $offlineSince,
-    filter: (offline, r) => offline !== null || r.failed.length > 0,
+    source: { offline: $displayedOfflineSince, retryList: $retryCalendarList },
+    filter: ({ offline, retryList }, r) => retryList || offline !== null || r.failed.length > 0,
   }),
 ]);
 

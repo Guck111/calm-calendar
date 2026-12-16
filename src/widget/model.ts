@@ -1,15 +1,16 @@
 // Widget model. The widget window is a separate page with its own state,
 // so it has its own lightweight model on top of the same Google requests.
-import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+import { attach, combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+import { $cachedCalendarsAt, $cachedEventsAt, oldest } from "../model/connection";
 import { $weekStart, languageChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
 import { broadcast, inTauri } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import { composeCalendars, loadEvents } from "../shared/api/load";
+import { composeCalendars, keepTemporarilyFailed, loadEvents, type LoadedEvents } from "../shared/api/load";
 import { listTaskLists, listTasks, patchTask, type SharedTasks, type Task } from "../shared/api/tasks";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
-import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey, type DateRange } from "../shared/lib/date";
+import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey } from "../shared/lib/date";
 import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
 import { readJson } from "../shared/lib/storage";
 import { FEEDS_KEY, parseFeeds } from "../shared/lib/feeds";
@@ -42,31 +43,40 @@ refreshRequested.watch(forgetFeeds);
 export const fetchStatusFx = createEffect<void, AuthStatus, AppError>(getAuthStatus);
 
 /** calendars of all accounts, holidays and subscriptions from settings, but only those enabled in the main window */
+// Stryker disable next-line ArrayDeclaration: the previous calendars are taken by account, and what Stryker puts in has none
+const $googleCalendars = createStore<Calendar[]>([]);
+const readCalendarsFx = attach({
+  source: $googleCalendars,
+  mapParams: (accounts: string[], previous) => ({ accounts, previous }),
+  effect: createEffect(async ({ accounts, previous }: { accounts: string[]; previous: Calendar[] }) => {
+    const loaded = await listAllCalendars(accounts);
+    return { calendars: keepTemporarilyFailed(previous, accounts, loaded), cachedAt: loaded.cachedAt };
+  }),
+});
+
 export const fetchCalendarsFx = createEffect<string[], Calendar[], AppError>(async (accounts) => {
-  const { calendars } = await listAllCalendars(accounts);
+  const { calendars } = await readCalendarsFx(accounts);
   const holidays = holidayCalendar(readJson<string | null>(HOLIDAYS_KEY, null), accounts, calendars);
   const visibility = readJson<Record<string, boolean>>(VISIBILITY_KEY, {});
   const feeds = parseFeeds(readJson<unknown>(FEEDS_KEY, []));
   return composeCalendars(calendars, holidays, feeds).filter((c) => calendarVisible(c, visibility));
 });
 
-const loadRange = async (calendars: Calendar[], range: DateRange): Promise<CalendarEvent[]> =>
-  (await loadEvents(calendars, range)).events;
+type LoadedRange = Pick<LoadedEvents, "events" | "cachedAt">;
 
 /** nearest events for the list at the bottom */
-export const fetchUpcomingFx = createEffect<{ calendars: Calendar[]; today: Date }, CalendarEvent[], AppError>(
-  ({ calendars, today }) => loadRange(calendars, { start: today, end: addDays(today, LOOK_AHEAD_DAYS) }),
+export const fetchUpcomingFx = createEffect<{ calendars: Calendar[]; today: Date }, LoadedRange, AppError>(
+  ({ calendars, today }) => loadEvents(calendars, { start: today, end: addDays(today, LOOK_AHEAD_DAYS) }),
 );
 
 /** events of the shown month's grid — for the dots */
 export const fetchMonthFx = createEffect<
   { calendars: Calendar[]; month: Date },
-  { month: Date; events: CalendarEvent[] },
+  LoadedRange & { month: Date },
   AppError
 >(async ({ calendars, month }) => {
   const grid = monthGrid(month);
-  const events = await loadRange(calendars, { start: grid[0], end: addDays(grid[41], 1) });
-  return { month, events };
+  return { month, ...(await loadEvents(calendars, { start: grid[0], end: addDays(grid[41], 1) })) };
 });
 
 export const $now = createStore(new Date()).on(minuteTicked, (_, d) => d);
@@ -102,6 +112,8 @@ $status.on(statusRead, (_, s) => s);
 
 const signedOut = statusRead.filter({ fn: (s) => activeAccounts(s).length === 0 });
 
+$googleCalendars.on(readCalendarsFx.doneData, (_, r) => r.calendars).reset(signedOut);
+$cachedCalendarsAt.on(readCalendarsFx.doneData, (_, r) => r.cachedAt ?? null).reset(signedOut);
 export const $calendars = createStore<Calendar[]>([]).on(fetchCalendarsFx.doneData, (_, c) => c).reset(signedOut);
 /** the calendar list has already been requested (successfully or not): before that "no calendars" means nothing yet */
 export const $calendarsTried = createStore(false).on(fetchCalendarsFx.finally, () => true).reset(signedOut);
@@ -130,7 +142,7 @@ const upcomingFailed = sample({
 });
 
 export const $upcoming = createStore<CalendarEvent[]>([])
-  .on(upcomingLoaded, (_, e) => e)
+  .on(upcomingLoaded, (_, r) => r.events)
   .reset(signedOut);
 
 export const $monthEvents = createStore<CalendarEvent[]>([]).reset(signedOut);
@@ -170,13 +182,19 @@ sample({
 });
 
 // a response for a month already paged past, or for an older load of the same month, is not applied
-sample({
+const monthLoaded = sample({
   clock: fetchMonthFx.done,
   source: { month: $month, latest: $monthRequest },
   filter: ({ month, latest }, { params, result }) => latest === params && month.getTime() === result.month.getTime(),
-  fn: (_, { result }) => result.events,
-  target: $monthEvents,
+  fn: (_, { result }) => result,
 });
+sample({ clock: monthLoaded, fn: (r) => r.events, target: $monthEvents });
+
+const $upcomingCachedAt = createStore<number | null>(null).on(upcomingLoaded, (_, r) => r.cachedAt ?? null).reset(signedOut);
+const $monthCachedAt = createStore<number | null>(null)
+  .on(monthLoaded, (_, r) => r.cachedAt ?? null)
+  .reset([signedOut, $month.updates]);
+sample({ source: combine($upcomingCachedAt, $monthCachedAt, oldest), target: $cachedEventsAt });
 
 // when a new day starts, go back to the current month and reload
 sample({ clock: $today.updates, target: monthReset });

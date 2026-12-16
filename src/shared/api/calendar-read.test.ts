@@ -114,7 +114,7 @@ describe("calendar list", () => {
     googleRequest.mockImplementation((account: string) =>
       account === "a@x" ? Promise.reject({ kind: "network", message: "" }) : Promise.resolve({ items: [] }),
     );
-    expect(await listAllCalendars(["a@x", "b@x"])).toEqual({ calendars: [], failed: ["a@x"], lost: [] });
+    expect(await listAllCalendars(["a@x", "b@x"])).toEqual({ calendars: [], failed: ["a@x"], temporarilyFailed: ["a@x"], lost: [] });
   });
 });
 

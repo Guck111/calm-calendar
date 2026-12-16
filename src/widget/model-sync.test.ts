@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { allSettled, fork, scopeBind } from "effector";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { $offlineText, offlineText } from "../model/connection";
+import { clearCache, markOnline } from "../shared/api/cache";
+import { $calendars, $monthEvents, $upcoming, monthShifted, monthShown, refreshRequested, scheduleShown, widgetStarted } from "./model";
+
+const request = vi.hoisted(() => vi.fn());
+vi.mock("../shared/api/bridge", async (original) => ({
+  ...(await original<typeof import("../shared/api/bridge")>()),
+  googleRequest: request,
+  getAuthStatus: async () => ({
+    clientSource: "file",
+    accounts: ["work@x", "home@x"].map((email) => ({ email, signedIn: true, features: [] })),
+  }),
+}));
+
+const now = new Date("2026-11-04T10:00:00Z");
+const DAY = 86_400_000;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
+  clearCache();
+  markOnline();
+  request.mockReset();
+});
+afterEach(() => vi.useRealTimers());
+
+const started = async () => {
+  const scope = fork();
+  await allSettled(scheduleShown, { scope });
+  await allSettled(monthShown, { scope });
+  await allSettled(widgetStarted, { scope });
+  return scope;
+};
+
+const call = (account: string) => ({
+  id: `call-${account}`, summary: `Call ${account}`,
+  start: { dateTime: "2026-11-04T12:00:00Z" }, end: { dateTime: "2026-11-04T13:00:00Z" },
+});
+
+it("keeps a temporarily failed account's calendars and drops them on a permanent refusal", async () => {
+  let status = 200;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (!path.endsWith("calendarList")) return { items: [] };
+    if (account === "work@x" && status !== 200) throw { kind: "google", status, message: "refused" };
+    return { items: [{ id: account, summary: account, selected: true, accessRole: "owner" }] };
+  });
+  const scope = await started();
+  const accounts = () => scope.getState($calendars).map((c) => c.account);
+  expect(accounts()).toEqual(["work@x", "home@x"]);
+  status = 503;
+  await allSettled(refreshRequested, { scope });
+  expect(accounts()).toEqual(["work@x", "home@x"]);
+  status = 403;
+  await allSettled(refreshRequested, { scope });
+  expect(accounts()).toEqual(["home@x"]);
+});
+
+it.each(["calendarList", "upcoming", "month"])("keeps the warning for a cached %s read after another account answers live", async (cached) => {
+  let offline = false;
+  request.mockImplementation(async (account: string, _method: string, path: string, query: Record<string, string>) => {
+    const work = account === "work@x";
+    const list = path.endsWith("calendarList");
+    const read = list ? "calendarList" : Date.parse(query.timeMax) - Date.parse(query.timeMin) > 43 * DAY ? "upcoming" : "month";
+    if (offline && work && read === cached) throw { kind: "network", message: "offline" };
+    if (!work) await new Promise((resolve) => setTimeout(resolve, 1));
+    return list ? { items: [{ id: account, selected: true, accessRole: "owner" }] } : { items: [call(account)] };
+  });
+  const scope = await started();
+  expect(scope.getState($offlineText)).toBeNull();
+  vi.setSystemTime(now.getTime() + 30_000);
+  offline = true;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($upcoming).length + scope.getState($monthEvents).length).toBeGreaterThan(0);
+  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+
+  offline = false;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBeNull();
+});
+
+it("drops the warning of a cached month once another month is shown", async () => {
+  let offline = false;
+  let hang = false;
+  request.mockImplementation(async (account: string, _method: string, path: string, query: Record<string, string>) => {
+    if (path.endsWith("calendarList")) return { items: [{ id: account, selected: true, accessRole: "owner" }] };
+    const month = Date.parse(query.timeMax) - Date.parse(query.timeMin) <= 43 * DAY;
+    if (hang && month) return new Promise(() => {});
+    if (offline && month) throw { kind: "network", message: "offline" };
+    if (!month) await new Promise((resolve) => setTimeout(resolve, 1));
+    return { items: [call(account)] };
+  });
+  const scope = await started();
+  vi.setSystemTime(now.getTime() + 30_000);
+  offline = true;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+  hang = true;
+  scopeBind(monthShifted, { scope })(1);
+  expect(scope.getState($offlineText)).toBeNull();
+});

@@ -128,7 +128,7 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
         async () => {
           loads.upcoming();
           if (upcoming instanceof Error) throw { kind: "network", message: upcoming.message };
-          return upcoming;
+          return { events: upcoming };
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],

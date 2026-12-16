@@ -57,8 +57,13 @@ const current = (): Stored => {
   return load();
 };
 
+const savedByLaterRequest = (saved: CacheEntry | undefined, requestedAt: number): boolean =>
+  saved !== undefined && saved.at > requestedAt && saved.at <= Date.now();
+
 export const remember = (key: string, body: unknown, now = Date.now()): void => {
-  const data = { ...current(), [key]: { at: now, body } };
+  const previous = current();
+  if (savedByLaterRequest(previous[key], now)) return;
+  const data = { ...previous, [key]: { at: now, body } };
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
     keys
@@ -71,7 +76,28 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
 
 export const recall = (key: string): CacheEntry | undefined => current()[key];
 
+const overlappingReads = new Map<string, { nextVersion: number; oldestWritable: number; inFlight: number }>();
+
+export const rememberResponse = async <T>(key: string, read: () => Promise<T>): Promise<T> => {
+  const page = overlappingReads.get(key) ?? { nextVersion: 0, oldestWritable: 0, inFlight: 0 };
+  overlappingReads.set(key, page);
+  const version = page.nextVersion++;
+  page.inFlight++;
+  const at = Date.now();
+  try {
+    const body = await read();
+    if (overlappingReads.get(key) === page && version >= page.oldestWritable) {
+      remember(key, body, at);
+      page.oldestWritable = version + 1;
+    }
+    return body;
+  } finally {
+    if (--page.inFlight === 0 && overlappingReads.get(key) === page) overlappingReads.delete(key);
+  }
+};
+
 export const clearCache = (): void => {
+  overlappingReads.clear();
   memory = {};
   try {
     storage()?.removeItem(KEY);

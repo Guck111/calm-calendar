@@ -78,7 +78,7 @@ const show = async ({
           return Promise.resolve(calendars);
         },
       ],
-      [fetchUpcomingFx, async () => (eventReads(), [])],
+      [fetchUpcomingFx, async () => (eventReads(), { events: [] })],
       [fetchMonthFx, async ({ month }: { month: Date }) => (eventReads(), { month, events: [] })],
       [askTasksFx, async () => taskReads()],
     ] as never,

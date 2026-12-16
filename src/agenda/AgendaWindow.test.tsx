@@ -66,7 +66,7 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
     handlers: [
       [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
       [fetchCalendarsFx, async () => CALENDARS],
-      [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve(upcoming))],
+      [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve({ events: upcoming }))],
       [fetchMonthFx, async ({ month }: { month: Date }) => (monthReads(), { month, events: [] })],
       [
         completeTaskFx,

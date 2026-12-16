@@ -5,7 +5,7 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 
 type Change = { draft: EventDraft; scope: Scope };
 import { toCalendarEvent } from "../shared/api/calendar";
-import { deleteClicked, deleteFx, eventMoved, eventOpened, moveFx, scopeChosen } from "./editor";
+import { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, fromEvent, moveFx, patchFx, rsvpFx, saveFx, scopeChosen } from "./editor";
 import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
 import { $visibility } from "./calendars";
@@ -270,6 +270,184 @@ describe("deletion is not lost", () => {
 
   // deletion log on disk: a deletion is erased from it only when Google has responded
   const journal = (saved: unknown[]) => (saved.at(-1) as Change[] | undefined)?.map((c) => c.draft.id) ?? [];
+
+  it.each(["edit", "move", "patch"])("a successful %s retires only that event's failed deletion, including on disk", async (action) => {
+    const saved: Change[][] = [];
+    const scope = fork({
+      values: [[$events, [dentist, lunch]]],
+      handlers: [
+        [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
+        [persistDeleteFx, (list: Change[]) => void saved.push(list)],
+        [undoTimerFx, () => -1],
+        [saveFx, () => undefined],
+        [moveFx, () => undefined],
+        [patchFx, () => undefined],
+      ],
+    });
+    for (const event of [dentist, lunch]) {
+      await remove(scope, event);
+      await allSettled(undoDismissed, { scope });
+    }
+    expect(journal(saved)).toEqual(["e1", "e2"]);
+    const draft = { ...fromEvent(dentist), id: dentist.id };
+    if (action === "edit") {
+      await allSettled(saveFx, { scope, params: { draft, scope: "this" } });
+      expect(journal(saved)).toEqual(["e1", "e2"]); // unchanged form sends nothing
+      await allSettled(saveFx, { scope, params: { draft: { ...draft, title: "Keep" }, scope: "this" } });
+    } else if (action === "move") {
+      await allSettled(eventMoved, { scope, params: { event: dentist, start: lunch.start, end: lunch.end } });
+    } else {
+      await allSettled(patchFx, { scope, params: { draft: { ...draft, originalCalendarId: undefined, colorId: "2" }, patch: { colorId: "2" } } });
+    }
+    expect(journal(saved)).toEqual(["e2"]);
+    expect(scope.getState($deleteJournal)).toEqual(saved.at(-1));
+    expect(scope.getState($leftoverDeletes)).toEqual(saved.at(-1));
+    await allSettled(saveFx, { scope, params: { draft: { ...fromEvent(lunch), title: "Keep" }, scope: "this" } });
+    expect(journal(saved)).toEqual([]);
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+  });
+
+  it.each(["edit", "move", "patch", "rsvp"])("a single-occurrence %s keeps a failed deletion of the series from that occurrence", async (action) => {
+    const occurrence = yoga(2);
+    const series: Change = { draft: fromEvent(occurrence), scope: "following" };
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [series]],
+        [$deleteJournal, [series]],
+      ],
+      handlers: [
+        [persistDeleteFx, () => undefined],
+        [saveFx, () => undefined],
+        [moveFx, () => undefined],
+        [patchFx, () => undefined],
+        [rsvpFx, () => undefined],
+        [undoTimerFx, () => -1],
+      ],
+    });
+    const draft = { ...fromEvent(occurrence), id: occurrence.id };
+    if (action === "edit") await allSettled(saveFx, { scope, params: { draft: { ...draft, title: "Keep" }, scope: "this" } });
+    else if (action === "move") await allSettled(eventMoved, { scope, params: { event: occurrence, start: lunch.start, end: lunch.end } });
+    else if (action === "patch") await allSettled(patchFx, { scope, params: { draft: { ...draft, colorId: "2" }, patch: { colorId: "2" } } });
+    else await allSettled(rsvpFx, { scope, params: { event: occurrence, status: "accepted" } });
+    expect(scope.getState($deleteJournal)).toEqual([series]);
+    expect(scope.getState($leftoverDeletes)).toEqual([series]);
+
+    await allSettled(saveFx, { scope, params: { draft: { ...draft, title: "Keep" }, scope: "following" } });
+    expect(scope.getState($deleteJournal)).toEqual([]);
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+  });
+
+  it("an edit of one occurrence retires that occurrence's own failed deletion", async () => {
+    const occurrence = yoga(2);
+    const single: Change = { draft: fromEvent(occurrence), scope: "this" };
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [single]],
+        [$deleteJournal, [single]],
+      ],
+      handlers: [[persistDeleteFx, () => undefined], [saveFx, () => undefined]],
+    });
+    await allSettled(saveFx, { scope, params: { draft: { ...fromEvent(occurrence), title: "Keep" }, scope: "this" } });
+    expect(scope.getState($deleteJournal)).toEqual([]);
+  });
+
+  it("an edit finished while the journal resends the deletion retires it even if the resend fails", async () => {
+    const leftover: Change = { draft: fromEvent(dentist), scope: "this" };
+    let fail!: () => void;
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [leftover]],
+        [$deleteJournal, [leftover]],
+      ],
+      handlers: [
+        [deleteFx, () => new Promise<void>((_, reject) => (fail = () => reject({ kind: "network", message: "offline" })))],
+        [persistDeleteFx, () => undefined],
+        [saveFx, () => undefined],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+      ],
+    });
+    const checked = allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(fail).toBeTypeOf("function"));
+    await scopeBind(saveFx, { scope })({ draft: { ...fromEvent(dentist), title: "Keep" }, scope: "this" });
+    fail();
+    await checked;
+    expect(scope.getState($deleteJournal)).toEqual([]);
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
+  });
+
+  it("a resend that already failed does not let a late save cancel a newer deletion of the event", async () => {
+    let finish!: () => void;
+    const scope = fork({
+      values: [
+        [$events, [dentist, lunch]],
+        [$leftoverDeletes, [{ draft: fromEvent(dentist), scope: "this" }]],
+        [$deleteJournal, [{ draft: fromEvent(dentist), scope: "this" }]],
+      ],
+      handlers: [
+        [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
+        [saveFx, () => new Promise<undefined>((done) => { finish = () => done(undefined); })],
+        [persistDeleteFx, () => undefined],
+        [undoTimerFx, () => -1],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+      ],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    const saving = allSettled(saveFx, { scope, params: { draft: { ...fromEvent(dentist), title: "Keep" }, scope: "this" } });
+    scopeBind(deleteRequested, { scope })({ draft: fromEvent(dentist), event: dentist, scope: "this" });
+    finish();
+    await saving;
+    expect(scope.getState($deleteJournal).map((c) => c.draft.id)).toEqual([dentist.id]);
+  });
+
+  it("an edit during a resend retires it after another resend of the same batch has failed", async () => {
+    const fails: Record<string, () => void> = {};
+    const both = [dentist, lunch].map((e): Change => ({ draft: fromEvent(e), scope: "this" }));
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, both],
+        [$deleteJournal, both],
+      ],
+      handlers: [
+        [deleteFx, ({ draft }: Change) => new Promise<void>((_, reject) => (fails[draft.id as string] = () => reject({ kind: "network", message: "offline" })))],
+        [persistDeleteFx, () => undefined],
+        [saveFx, () => undefined],
+        [fetchEventsFx, () => ({ events: [], failed: [] })],
+        [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+      ],
+    });
+    const checked = allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(Object.keys(fails)).toHaveLength(2));
+    fails[dentist.id]();
+    await vi.waitFor(() => expect(scope.getState($leftoverDeletes)).toHaveLength(1));
+    await scopeBind(saveFx, { scope })({ draft: { ...fromEvent(lunch), title: "Keep" }, scope: "this" });
+    fails[lunch.id]();
+    await checked;
+    expect(scope.getState($deleteJournal).map((c) => c.draft.id)).toEqual([dentist.id]);
+    expect(scope.getState($leftoverDeletes).map((c) => c.draft.id)).toEqual([dentist.id]);
+  });
+
+  it("a late save cannot cancel a more recent deletion still waiting for Undo", async () => {
+    let finish!: () => void;
+    const scope = fork({
+      values: [[$events, [dentist, lunch]]],
+      handlers: [
+        [deleteFx, () => Promise.reject({ kind: "network", message: "offline" })],
+        [saveFx, () => new Promise<undefined>((done) => { finish = () => done(undefined); })],
+        [persistDeleteFx, () => undefined],
+        [undoTimerFx, () => -1],
+      ],
+    });
+    await remove(scope, lunch);
+    await allSettled(undoDismissed, { scope });
+    const draft = { ...fromEvent(dentist), title: "Keep" };
+    const saving = allSettled(saveFx, { scope, params: { draft, scope: "this" } });
+    scopeBind(deleteRequested, { scope })({ draft, event: dentist, scope: "this" });
+    finish();
+    await saving;
+    expect(scope.getState($deleteJournal).map((c) => c.draft.id)).toEqual([lunch.id, dentist.id]);
+  });
 
   it("deletion is in the log until Google responds; undo erases it", async () => {
     const saved: unknown[] = [];

@@ -8,8 +8,18 @@ import { $lang, $uses12h } from "./locale";
 
 export const connectionChanged = createEvent<number | null>();
 
-/** time of the oldest saved data shown; null — everything is fresh */
 export const $offlineSince = createStore<number | null>(null).on(connectionChanged, (_, at) => at);
+
+export const $cachedCalendarsAt = createStore<number | null>(null);
+export const $cachedEventsAt = createStore<number | null>(null);
+
+export const oldest = (...times: (number | null)[]): number | null => {
+  const first = Math.min(...times.map((at) => at ?? Infinity));
+  return first === Infinity ? null : first;
+};
+
+/** time of the oldest saved data shown; null — everything is fresh */
+export const $displayedOfflineSince = combine($offlineSince, $cachedCalendarsAt, $cachedEventsAt, oldest);
 
 onConnectionChange(connectionChanged);
 
@@ -18,4 +28,4 @@ export const offlineText = (at: number, now = new Date()): string => {
   return t.errors.offline(isSameDay(d, now) ? formatTime(d) : `${formatShortDate(d, now)}, ${formatTime(d)}`);
 };
 
-export const $offlineText = combine($offlineSince, $lang, $uses12h, (at) => (at === null ? null : offlineText(at)));
+export const $offlineText = combine($displayedOfflineSince, $lang, $uses12h, (at) => (at === null ? null : offlineText(at)));
