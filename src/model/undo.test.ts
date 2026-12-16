@@ -480,6 +480,25 @@ describe("deletion is not lost", () => {
       expect(scope.getState($actionError)).toBe(t.errors.deleteDroppedBySplit("Yoga"));
     });
 
+    it("also drops a deletion still waiting for Undo", async () => {
+      const scope = fork({
+        values: [[$events, [yoga(2), yoga(4), yoga(5)]]],
+        handlers: [
+          [deleteFx, () => undefined],
+          [persistDeleteFx, () => undefined],
+          [undoTimerFx, () => -1],
+          [saveFx, () => ({ newSeries: true })],
+          [fetchEventsFx, () => ({ events: [], failed: [] })],
+        ],
+      });
+      await allSettled(eventOpened, { scope, params: yoga(4) });
+      await allSettled(deleteClicked, { scope });
+      await allSettled(scopeChosen, { scope, params: "following" });
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($actionError)).toBe(t.errors.deleteDroppedBySplit("Yoga"));
+    });
+
     it("matches the series by the calendar it is in, not the one picked in the form", async () => {
       const { scope } = splitScope([{ draft: { ...fromEvent(yoga(4)), calendarId: WORK }, scope: "following" }], { newSeries: true });
       await saveFollowingFrom(scope, 2, { calendarId: "me@example.com\u0000home" });

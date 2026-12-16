@@ -8,7 +8,7 @@ import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked
 import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
-import { deletedCopies, laterInSeries, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
+import { deletedCopies, laterOccurrence, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
 import { triedAgainLater } from "../shared/api/bridge";
 import { $visibility } from "./calendars";
 import { logError } from "../shared/lib/log";
@@ -228,7 +228,7 @@ const movedToNewSeries = (splitFrom: EventDraft) => (c: Change) =>
   spansFollowing(c) &&
   c.draft.recurringEventId === splitFrom.recurringEventId &&
   calendarOf(c.draft) === calendarOf(splitFrom) &&
-  laterInSeries(c.draft, splitFrom);
+  laterOccurrence(c.draft, splitFrom.originalStart ?? null);
 
 const confirmedEdit = sample({
   clock: [
@@ -254,8 +254,8 @@ const retiredRetry = sample({
 const seriesSplit = saveFx.done.filterMap(({ params, result: { newSeries } = {} }) => (newSeries ? params.draft : undefined));
 const droppedBySplit = sample({
   clock: seriesSplit,
-  source: { left: $leftoverDeletes, resending: $resending },
-  fn: ({ left, resending }, splitFrom) => [...left, ...resending].filter(movedToNewSeries(splitFrom)),
+  source: $deleteJournal,
+  fn: (journal, splitFrom) => journal.filter(movedToNewSeries(splitFrom)),
 }).filter({ fn: (dropped) => dropped.length > 0 });
 sample({ clock: droppedBySplit, fn: ([first]) => t.errors.deleteDroppedBySplit(first.draft.title), target: actionFailed });
 

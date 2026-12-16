@@ -545,15 +545,6 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   return Boolean(at && first && at > first);
 };
 
-export const laterInSeries = (draft: EventDraft, than: EventDraft): boolean => {
-  const zone = seriesZone(draft, {});
-  const at = instant(draft.originalStart, zone);
-  const other = instant(than.originalStart, zone);
-  // Stryker disable next-line ConditionalExpression,LogicalOperator: a save splits a series only after reading the day it splits at, so other is always there and only a missing at matters
-  if (!at || !other) return false;
-  return at > other;
-};
-
 export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
   const zone = seriesZone(d, {});
   const start = recurrenceEdited(d) ? null : readableWallInstant(d.originalStart, zone);
