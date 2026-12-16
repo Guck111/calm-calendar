@@ -60,6 +60,15 @@ describe("update button next to the sync time", () => {
     expect(install).not.toHaveBeenCalled();
   });
 
+  it("Esc closes the question also after a click on its text took the focus off its buttons", async () => {
+    await show("0.20.0");
+    fireEvent.click(updateButton()!);
+    (document.activeElement as HTMLElement).blur();
+    dialog()!.focus();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(dialog()).toBeNull();
+  });
+
   it("stays after Later on the corner card, until the app is updated", async () => {
     const { scope } = await show("0.20.0");
     await allSettled(updateLater, { scope });

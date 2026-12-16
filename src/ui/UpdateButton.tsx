@@ -15,6 +15,7 @@ const Confirm = ({ onClose, onUpdate }: { onClose: () => void; onUpdate: () => v
         role="dialog"
         aria-modal="true"
         aria-labelledby="update-confirm-title"
+        tabIndex={-1}
         onKeyDown={(e) => {
           if (e.key !== "Escape") return;
           e.stopPropagation();
