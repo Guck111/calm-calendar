@@ -61,6 +61,15 @@
         <p class="doc-meta">What changed in each version of the app, newest first.</p>
       </header>
 
+      <section class="release" id="v0.20.2">
+        <h2>0.20.2 <time datetime="2026-12-16">16 December 2026</time></h2>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>More private diagnostic logs</strong>: new log entries in release builds omit email addresses and message text. They still identify the operation, error type, window or location in the code to help diagnose problems. Entries written before this update, including those still in the current log file, may contain shortened email addresses and the text of error messages.</li>
+          <li><strong>Tighter limits for the app's windows</strong>: the calendar, the widget, the reminder, the tray agenda, quick add and Settings may each use only the window, message and link functions their own features need, and a page in a window can no longer load plugins or frames, post forms or change its base address. As before, the windows load nothing from the internet and Google is reached through the app itself.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.20.1">
         <h2>0.20.1 <time datetime="2026-12-15">15 December 2026</time></h2>
         <h3>New</h3>
