@@ -12,7 +12,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 ### Fixed
 
 - **Updates no longer crash the app**: when Microsoft Store closed the app to install an update, or Windows closed it to shut down, the app often crashed instead of quitting. It then lost usage statistics and window positions not yet saved, and could leave a copied sign-in link in the clipboard. Now it finishes this work and quits normally.
-- **The Microsoft Store version opens again after an update**: when Windows closed the app to update it, the app stayed closed, and reminders did not come until you opened it yourself. Now it opens again by itself.
+- **The Microsoft Store version opens again after an update**: when Windows closed the app to update it, the app stayed closed, and reminders did not come until you opened it yourself. Now it opens again by itself, as it was: with its window, or in the tray if the window was closed.
 
 ## 0.20.2 — 2026-12-16
 

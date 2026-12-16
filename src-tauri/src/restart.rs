@@ -1,35 +1,93 @@
 //! Windows closes the packaged app to update it: an update the app asked the Store for, and the Store's own forced
 //! one. Without this the app stayed closed after the update, and the reminders with it, until opened by hand.
-//! Registered, it opens again by itself without arguments, with its main window, as after an update of the installer
-//! build. Not after a crash, a hang or a restart of Windows.
+//! Registered, it opens again by itself as it was: with its main window when that window was on screen, in the tray
+//! (`--hidden`) when it was not. Not after a crash, a hang or a restart of Windows.
 
+use tauri::{AppHandle, Manager};
 use windows::Win32::System::Recovery::{REGISTER_APPLICATION_RESTART_FLAGS, RESTART_NO_CRASH, RESTART_NO_HANG, RESTART_NO_REBOOT, RegisterApplicationRestart};
-use windows::core::PCWSTR;
+use windows::core::{HSTRING, PCWSTR};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SHOWWINDOW;
+
+use crate::windowing::HIDDEN_ARG;
 
 const AFTER_UPDATE_ONLY: REGISTER_APPLICATION_RESTART_FLAGS =
     REGISTER_APPLICATION_RESTART_FLAGS(RESTART_NO_CRASH.0 | RESTART_NO_HANG.0 | RESTART_NO_REBOOT.0);
 
-pub fn after_update() {
-    if let Err(e) = unsafe { RegisterApplicationRestart(PCWSTR::null(), AFTER_UPDATE_ONLY) } {
+/// Registered as the main window is now, then again each time it is shown or hidden
+pub fn after_update(app: &AppHandle) {
+    let Some(main) = app.get_webview_window(crate::desktop::MAIN) else {
+        log::warn!("the app will not open again after an update of its package: no main window");
+        return;
+    };
+    register(!main.is_visible().unwrap_or(false));
+    match main.hwnd() {
+        Ok(hwnd) if follow(hwnd.0 as _) => {}
+        Ok(_) => log::warn!("the app will open again after an update as it started, not as its main window is"),
+        Err(e) => log::warn!("the app will open again after an update as it started, not as its main window is: {e}"),
+    }
+}
+
+fn register(in_tray: bool) {
+    let arguments = HSTRING::from(if in_tray { HIDDEN_ARG } else { "" });
+    if let Err(e) = unsafe { RegisterApplicationRestart(PCWSTR(arguments.as_ptr()), AFTER_UPDATE_ONLY) } {
         log::warn!("the app will not open again after an update of its package: {e}");
     }
 }
 
+fn follow(main: HWND) -> bool {
+    unsafe { SetWindowSubclass(main, Some(shown_or_hidden), 0, 0) != 0 }
+}
+
+unsafe extern "system" fn shown_or_hidden(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, _: usize) -> LRESULT {
+    if message == WM_SHOWWINDOW {
+        register(wparam == 0);
+    }
+    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::after_update;
+    use super::{follow, register};
+    use std::ptr::{null, null_mut};
+    use std::sync::Mutex;
     use windows::Win32::System::Recovery::GetApplicationRestartSettings;
     use windows::Win32::System::Threading::GetCurrentProcess;
+    use windows::core::PWSTR;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, SW_HIDE, SW_SHOW, ShowWindow, WS_OVERLAPPEDWINDOW};
 
-    fn registered_flags() -> u32 {
-        let (mut size, mut flags) = (0u32, 0u32);
-        unsafe { GetApplicationRestartSettings(GetCurrentProcess(), None, &mut size, Some(&mut flags)) }.expect("a registration");
-        flags
+    /// One registration per process: the tests take turns
+    static REGISTRATION: Mutex<()> = Mutex::new(());
+
+    fn registered() -> (String, u32) {
+        let (mut text, mut size, mut flags) = ([0u16; 64], 64u32, 0u32);
+        unsafe { GetApplicationRestartSettings(GetCurrentProcess(), Some(PWSTR(text.as_mut_ptr())), &mut size, Some(&mut flags)) }.expect("a registration");
+        let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
+        (String::from_utf16_lossy(&text[..end]), flags)
     }
 
     #[test]
-    fn the_app_opens_again_only_after_windows_closed_it_for_an_update() {
-        after_update();
-        assert_eq!(registered_flags(), 1 | 2 | 8);
+    fn the_app_opens_again_only_after_windows_closed_it_for_an_update_with_its_window_or_in_the_tray() {
+        let _turn = REGISTRATION.lock().unwrap_or_else(|e| e.into_inner());
+        register(false);
+        assert_eq!(registered(), (String::new(), 1 | 2 | 8));
+        register(true);
+        assert_eq!(registered(), ("--hidden".into(), 1 | 2 | 8));
+    }
+
+    #[test]
+    fn the_registration_follows_the_main_window_shown_and_hidden() {
+        let _turn = REGISTRATION.lock().unwrap_or_else(|e| e.into_inner());
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        let main = unsafe { CreateWindowExW(0, class.as_ptr(), null(), WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, null_mut(), null_mut(), null_mut(), null()) };
+        assert!(!main.is_null());
+        assert!(follow(main));
+        register(true);
+        unsafe { ShowWindow(main, SW_SHOW) };
+        assert_eq!(registered().0, "");
+        unsafe { ShowWindow(main, SW_HIDE) };
+        assert_eq!(registered().0, "--hidden");
+        unsafe { DestroyWindow(main) };
     }
 }

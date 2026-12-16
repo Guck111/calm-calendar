@@ -598,10 +598,6 @@ pub fn run() {
             if let Err(e) = autostart {
                 autostart::failed(app.handle(), &e);
             }
-            #[cfg(windows)]
-            if autostart::is_packaged(app.handle()) {
-                restart::after_update();
-            }
             // the old version's sign-in (single account) moves into the account list. A first run has none and writes
             // no accounts file: ended before the window kept the style, it leaves the next start a first run too
             if !first_run {
@@ -610,6 +606,10 @@ pub fn run() {
             updater::start(app.handle());
             // the windows open here, after the state their pages ask for at once
             desktop::setup(app.handle(), start.hidden)?;
+            #[cfg(windows)]
+            if autostart::is_packaged(app.handle()) {
+                restart::after_update(app.handle());
+            }
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
             Ok(())
@@ -897,11 +897,12 @@ mod tests {
     }
 
     #[test]
-    fn the_packaged_app_opens_again_after_windows_closed_it_for_an_update() {
+    fn the_packaged_app_opens_again_after_windows_closed_it_for_an_update_as_its_main_window_was() {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
-        assert!(run.contains("#[cfg(windows)]\n            if autostart::is_packaged(app.handle()) {\n                restart::after_update();\n            }"));
-        assert!(at("let autostart = autostart::setup(app.handle());") < at("restart::after_update();"));
+        assert!(run.contains("#[cfg(windows)]\n            if autostart::is_packaged(app.handle()) {\n                restart::after_update(app.handle());\n            }"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("restart::after_update(app.handle());"));
+        assert!(at("desktop::setup(app.handle(), start.hidden)?;") < at("restart::after_update(app.handle());"));
     }
 
     #[test]
