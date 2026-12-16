@@ -28,7 +28,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir -p _site
-          cp site/*.html site/*.css site/*.js site/*.png site/*.ico site/robots.txt site/sitemap.xml site/pad_file.xml _site/
+          cp site/*.html site/*.css site/*.js site/*.png site/*.ico site/*.txt site/sitemap.xml site/pad_file.xml _site/
           cp -r site/shots site/fonts _site/
           for lang in es pt fr de ru uk be zh ja hi bn ar; do
             mkdir -p _site/$lang && cp site/$lang/*.html _site/$lang/
@@ -37,6 +37,29 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  # tells Bing and the other IndexNow search engines which pages changed since the last successful run; a manual run sends every page of the sitemap
+  indexnow:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Send changed pages to IndexNow
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          BASE=$(gh run list --workflow pages.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty') || BASE=
+          if [ "$MANUAL" != true ] && [ -n "$BASE" ] && git fetch --no-tags --depth=1 origin "$BASE"; then
+            git diff --name-only "$BASE" "$GITHUB_SHA" | node scripts/indexnow.mjs
+          else
+            node scripts/indexnow.mjs --all
+          fi
 
   # a separate job: deploy-pages right after the upload can miss the fresh artifact (actions/deploy-pages#451)
   deploy:
