@@ -26,9 +26,12 @@ export const submission = (urls) => ({
   urlList: urls,
 });
 
-const submit = async (urls) => {
+export const urlsToSend = (args, changed, sitemap) =>
+  args.includes("--all") ? sitemapUrls(sitemap) : changedPageUrls(changed.split(/\r?\n/), sitemap);
+
+export const submit = async (urls, post = fetch) => {
   if (urls.length === 0) return console.log("no changed pages, nothing to send");
-  const response = await fetch(ENDPOINT, {
+  const response = await post(ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json; charset=utf-8" },
     body: JSON.stringify(submission(urls)),
@@ -38,7 +41,6 @@ const submit = async (urls) => {
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const sitemap = readFileSync(SITEMAP, "utf8");
-  const urls = process.argv.includes("--all") ? sitemapUrls(sitemap) : changedPageUrls(readFileSync(0, "utf8").split(/\r?\n/), sitemap);
-  await submit(urls);
+  const args = process.argv.slice(2);
+  await submit(urlsToSend(args, args.includes("--all") ? "" : readFileSync(0, "utf8"), readFileSync(SITEMAP, "utf8")));
 }

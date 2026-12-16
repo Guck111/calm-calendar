@@ -1,9 +1,10 @@
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
-import { changedPageUrls, KEY, sitemapUrls, submission } from "./indexnow.mjs";
+import { changedPageUrls, KEY, sitemapUrls, submission, submit, urlsToSend } from "./indexnow.mjs";
 
 const SITE = join(dirname(fileURLToPath(import.meta.url)), "..", "site");
 const ORIGIN = "https://calmcalendar.co.uk";
@@ -72,6 +73,49 @@ describe("IndexNow submission", () => {
     const sitemap = readFileSync(join(SITE, "sitemap.xml"), "utf8");
     const pages = readdirSync(SITE, { recursive: true }).map((file) => `site/${file.replaceAll("\\", "/")}`);
     expect(changedPageUrls(pages, sitemap)).toEqual(sitemapUrls(sitemap));
+  });
+});
+
+describe("sending to IndexNow", () => {
+  const recorder = (status) => {
+    const calls = [];
+    const post = async (url, init) => {
+      calls.push({ url, init });
+      return new Response("answer", { status });
+    };
+    return { calls, post };
+  };
+
+  it("sends the pages changed in the push, or every page of the sitemap when asked for all", () => {
+    expect(urlsToSend([], "site/widget.html\nsite/styles.css\n", SITEMAP)).toEqual([`${ORIGIN}/widget.html`]);
+    expect(urlsToSend([], "site/de/widget.html\r\n", SITEMAP)).toEqual([`${ORIGIN}/de/widget.html`]);
+    expect(urlsToSend(["--all"], "", SITEMAP)).toEqual(sitemapUrls(SITEMAP));
+  });
+
+  it("makes no request when no page changed", async () => {
+    const { calls, post } = recorder(200);
+    await submit([], post);
+    expect(calls).toEqual([]);
+  });
+
+  it.each([200, 202])("posts the pages as JSON and takes answer %i as success", async (status) => {
+    const { calls, post } = recorder(status);
+    await submit([`${ORIGIN}/`], post);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe("https://api.indexnow.org/indexnow");
+    expect(calls[0].init.method).toBe("POST");
+    expect(calls[0].init.headers["Content-Type"]).toBe("application/json; charset=utf-8");
+    expect(JSON.parse(calls[0].init.body)).toEqual(submission([`${ORIGIN}/`]));
+  });
+
+  it.each([400, 403, 422, 429, 500])("fails on answer %i, naming it and what IndexNow said", async (status) => {
+    await expect(submit([`${ORIGIN}/`], recorder(status).post)).rejects.toThrow(`IndexNow answered ${status}: answer`);
+  });
+
+  it("run from the command line with no changed page, it ends well without a request", () => {
+    const run = spawnSync(process.execPath, ["scripts/indexnow.mjs"], { input: "site/styles.css\nsite/shots/day.png\n", encoding: "utf8" });
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("no changed pages, nothing to send");
   });
 });
 
