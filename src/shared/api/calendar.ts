@@ -736,8 +736,22 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
   await api(draft.originalCalendarId ?? draft.calendarId, "PATCH", one(draft.id), saveQuery(draft), body);
 };
 
+// Order writes to one Google resource without holding up other events. Each caller
+// gets its own result, and a failed request still lets the next one run.
+const writes = new Map<string, Promise<void>>();
+const inOrder = (calendarId: string, id: string, write: () => Promise<void>): Promise<void> => {
+  const key = eventKey(calendarId, id);
+  const previous = writes.get(key);
+  const current = previous ? previous.then(write, write) : write();
+  writes.set(key, current);
+  return current.finally(() => {
+    if (writes.get(key) === current) writes.delete(key);
+  });
+};
+
 /** a move without the form: only start and end */
-export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> => patchEvent(draft, ["startDate", "endDate"]);
+export const moveEvent = (draft: EventDraft & { id: string }): Promise<void> =>
+  inOrder(draft.originalCalendarId ?? draft.calendarId, draft.id, () => patchEvent(draft, ["startDate", "endDate"]));
 
 /** the event was opened with the Do not disturb mark */
 export const savedInQuiet = (draft: EventDraft): boolean =>

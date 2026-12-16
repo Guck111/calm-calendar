@@ -820,3 +820,28 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
     expect(toCopies()).toEqual([]);
   });
 });
+
+describe("consecutive drags", () => {
+  it.each([true, false])("waits for the previous move of this event only, even on failure (%s)", async (fail) => {
+    let finish!: () => void;
+    const offline = { kind: "network", message: "offline" };
+    googleRequest.mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
+      finish = () => fail ? reject(offline) : resolve();
+    }));
+    const drag = (id: string, startTime: string, endTime: string) => moveEvent({ ...draft({ startTime, endTime }), id });
+    const first = drag("e", "10:00", "11:00");
+    const second = drag("e", "11:00", "12:00");
+    await drag("other", "12:00", "13:00");
+    const sent = () => requests().map(([, path, , body]) => [path, (body as { start: { dateTime: string } }).start.dateTime]);
+    const before = sent();
+    finish();
+    if (fail) await expect(first).rejects.toEqual(offline);
+    else await first;
+    await second;
+    expect(before).toEqual([
+      [EVENTS + "/e", "2026-11-04T10:00:00.000Z"],
+      [EVENTS + "/other", "2026-11-04T12:00:00.000Z"],
+    ]);
+    expect(sent().at(-1)).toEqual([EVENTS + "/e", "2026-11-04T11:00:00.000Z"]);
+  });
+});
