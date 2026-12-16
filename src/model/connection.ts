@@ -30,7 +30,7 @@ const savedTime = (at: number, now: Date): string => {
 
 export const offlineText = (at: number, now = new Date()): string => t.errors.offline(savedTime(at, now));
 
-/** saved data is shown while the network works: Google failed for a while for its account */
+/** saved data is shown while the latest request was answered by Google: Google failed for a while for its account */
 export const savedDataText = (at: number, now = new Date()): string => t.errors.savedData(savedTime(at, now));
 
 export const $offlineText = combine($displayedOfflineSince, $offlineSince, $lang, $uses12h, (at, networkDown) =>
