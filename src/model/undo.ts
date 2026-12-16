@@ -264,14 +264,13 @@ sample({
   },
   target: actionFailed,
 });
-const coveredByDeletion = sample({
+const deletionConfirmed = sample({
   clock: deleteFx.done,
   source: $deleteJournal,
-  filter: (_, { params }) => spansFollowing(params),
-  fn: (journal, { params }) => journal.filter(laterInSeries(params.draft)),
+  fn: (journal, { params }) => ({ key: keyOf(params), covered: spansFollowing(params) ? journal.filter(laterInSeries(params.draft)) : [] }),
 });
 const barRetired = sample({
-  clock: [droppedBySplit, coveredByDeletion],
+  clock: [droppedBySplit, deletionConfirmed.map(({ covered }) => covered)],
   source: $pending,
   filter: (p, retired) => p?.kind === "deleted" && retired.some((c) => keyOf(c) === keyOf(p.change)),
 });
@@ -283,11 +282,7 @@ const settled = sample({
   clock: [
     retiredRetry,
     droppedBySplit.map((dropped) => dropped.map(keyOf)),
-    sample({
-      clock: deleteFx.done,
-      source: $deleteJournal,
-      fn: (journal, { params }) => [keyOf(params), ...journal.filter((c) => spansFollowing(params) && laterInSeries(params.draft)(c)).map(keyOf)],
-    }),
+    deletionConfirmed.map(({ key, covered }) => [key, ...covered.map(keyOf)]),
     deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => [keyOf(params)]),
   ],
 });
