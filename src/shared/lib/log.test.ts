@@ -45,9 +45,15 @@ describe("window log", () => {
     logError("save failed", { kind: "other", message: "x" });
     log("info", "started");
     expect(invoke.mock.calls).toEqual([
-      ["log_message", { level: "error", message: "save failed: other: x" }],
+      ["log_message", { level: "error", message: "save failed: other: x", errorType: "CommandError" }],
       ["log_message", { level: "info", message: "started" }],
     ]);
+  });
+
+  it("tells Rust the type of the error, which the release log keeps without the text", () => {
+    logError("render failed", new TypeError("private text"));
+    logError("plain failure", "private string");
+    expect(invoke.mock.calls.map(([, args]) => (args as { errorType?: string }).errorType)).toEqual(["TypeError", "other"]);
   });
 
   it("a log write failure doesn't crash the window", async () => {
