@@ -4,7 +4,7 @@ import { expect, test as base, type Page } from "@playwright/test";
 const SITE = "https://calmcalendar.test/";
 const BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
 const LANGS = ["en", "es", "pt", "fr", "de", "ru", "uk", "be", "zh", "ja", "hi", "bn", "ar"];
-const GUIDES = ["google-calendar-desktop.html", "google-tasks.html", "multiple-accounts.html", "calendar-reminders.html"];
+const GUIDES = ["google-calendar-desktop.html", "google-tasks.html", "multiple-accounts.html", "calendar-reminders.html", "offline-calendar.html"];
 const PAGES = ["index.html", "styles.html", "widget.html", ...GUIDES, "privacy.html", "terms.html"];
 
 /** the site served from the folder; asked collects every address the pages asked for */

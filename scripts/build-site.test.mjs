@@ -49,6 +49,7 @@ const GUIDES = [
       cr_a_4: ["common.settings", "settings.groupReminders"],
     },
   },
+  { file: "offline-calendar.html", key: "of", shots: ["offline"], words: { of_a_3: ["sync.retry"] } },
 ];
 const GUIDE_FILES = GUIDES.map((guide) => guide.file);
 const TRANSLATED = ["index.html", "styles.html", "widget.html", GUIDE, ...GUIDE_FILES, "privacy.html", "terms.html"];
@@ -608,6 +609,22 @@ describe("website: guide to Google Tasks", () => {
   it.each(LANGS)("%s: says how many tasks the widget shows, as many as it does", (lang) => {
     expect(MAX_TASKS).toBe(3);
     expect(stringsOf(lang).gt_side_text).toContain(THREE[lang]);
+  });
+});
+
+describe("website: guide to the calendar offline", () => {
+  const constant = (file, name) => Number(readFileSync(join(ROOT, file), "utf8").match(new RegExp(`${name} = ([\\d_]+)`))[1].replaceAll("_", ""));
+  const digits = (text) => text.replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u09e6-\u09ef]/g, (d) => String(d.charCodeAt(0) & 0xf));
+
+  it.each(LANGS)("%s: keeps as many answers of Google as the app does", (lang) => {
+    const strings = stringsOf(lang);
+    const kept = String(constant("src/shared/api/cache.ts", "MAX_ENTRIES"));
+    expect(digits(strings.of_step_p_2)).toContain(kept);
+    expect(digits(strings.of_a_4)).toContain(kept);
+  });
+
+  it.each(LANGS)("%s: the answer about Google Calendar offline links Google's help", (lang) => {
+    expect(pageOf(lang, "offline-calendar.html")).toMatch(/<summary>[^<]*<\/summary><div><p>[^<]* <a href="https:\/\/support\.google\.com\/calendar\/answer\/2465776">/);
   });
 });
 

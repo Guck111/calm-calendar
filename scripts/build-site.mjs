@@ -58,7 +58,11 @@ const GOOGLE_HELP = "https://support.google.com/calendar/answer/2465776";
 // whole window under its text; steps, points and questions are numbered keys; sources: links after a text;
 // related: the guides it links to. The install guide has a template of its own and is listed here for its links
 const GUIDES = [
-  { file: GUIDE_PAGE, key: "gd", related: ["google-tasks.html", "multiple-accounts.html", "calendar-reminders.html", "quick-add.html"] },
+  {
+    file: GUIDE_PAGE,
+    key: "gd",
+    related: ["google-tasks.html", "multiple-accounts.html", "calendar-reminders.html", "quick-add.html", "offline-calendar.html", "outlook-calendar.html"],
+  },
   {
     file: "google-tasks.html",
     key: "gt",
@@ -78,6 +82,13 @@ const GUIDES = [
     key: "cr",
     side: { shot: "alert", alt: "cr_side_alt", window: true },
     related: [GUIDE_PAGE, "multiple-accounts.html", "quick-add.html"],
+  },
+  {
+    file: "offline-calendar.html",
+    key: "of",
+    shot: ["offline", "of_shot_alt"],
+    sources: { a_1: [GOOGLE_HELP, "wp_a_5_source"] },
+    related: [GUIDE_PAGE, "outlook-calendar.html", "calendar-reminders.html"],
   },
 ];
 const guideOf = (file) => GUIDES.find((g) => g.file === file);

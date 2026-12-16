@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="de" dir="ltr" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline-Kalender für Windows: Google Kalender offline ansehen</title>
+  <meta name="description" content="Eine kostenlose Desktop-App für Google Kalender unter Windows, die die zuletzt geladenen Wochen ohne Verbindung öffnet. Was offline geht und was nicht.">
+  <link rel="canonical" href="https://calmcalendar.co.uk/de/offline-calendar.html">
+  <link rel="alternate" hreflang="en" href="https://calmcalendar.co.uk/offline-calendar.html">
+  <link rel="alternate" hreflang="es" href="https://calmcalendar.co.uk/es/offline-calendar.html">
+  <link rel="alternate" hreflang="pt" href="https://calmcalendar.co.uk/pt/offline-calendar.html">
+  <link rel="alternate" hreflang="fr" href="https://calmcalendar.co.uk/fr/offline-calendar.html">
+  <link rel="alternate" hreflang="de" href="https://calmcalendar.co.uk/de/offline-calendar.html">
+  <link rel="alternate" hreflang="ru" href="https://calmcalendar.co.uk/ru/offline-calendar.html">
+  <link rel="alternate" hreflang="uk" href="https://calmcalendar.co.uk/uk/offline-calendar.html">
+  <link rel="alternate" hreflang="be" href="https://calmcalendar.co.uk/be/offline-calendar.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://calmcalendar.co.uk/zh/offline-calendar.html">
+  <link rel="alternate" hreflang="ja" href="https://calmcalendar.co.uk/ja/offline-calendar.html">
+  <link rel="alternate" hreflang="hi" href="https://calmcalendar.co.uk/hi/offline-calendar.html">
+  <link rel="alternate" hreflang="bn" href="https://calmcalendar.co.uk/bn/offline-calendar.html">
+  <link rel="alternate" hreflang="ar" href="https://calmcalendar.co.uk/ar/offline-calendar.html">
+  <link rel="alternate" hreflang="x-default" href="https://calmcalendar.co.uk/offline-calendar.html">
+  <meta property="og:title" content="Offline-Kalender für Windows: Google Kalender offline ansehen">
+  <meta property="og:description" content="Eine kostenlose Desktop-App für Google Kalender unter Windows, die die zuletzt geladenen Wochen ohne Verbindung öffnet. Was offline geht und was nicht.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:url" content="https://calmcalendar.co.uk/de/offline-calendar.html">
+  <meta property="og:site_name" content="Calm Calendar">
+  <meta property="og:image" content="https://calmcalendar.co.uk/shots/week-og.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Wochenansicht von Calm Calendar mit farbigen Terminen">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      "name": "So haben Sie Ihren Kalender offline",
+      "inLanguage": "de",
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "Installieren und anmelden",
+          "text": "Laden Sie Calm Calendar aus dem Microsoft Store und melden Sie sich mit Google an, solange Sie online sind."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "Die benötigten Wochen öffnen",
+          "text": "Die App behält die letzten 80 Antworten von Google. Öffnen Sie die Wochen, die Sie brauchen werden, solange die Verbindung steht."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "Offline öffnen",
+          "text": "Ohne Verbindung öffnet sich der Kalender mit diesen Wochen, und eine Zeile darüber meldet, dass er offline ist und von wann die Daten stammen."
+        }
+      ]
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "inLanguage": "de",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Funktioniert Google Kalender selbst offline?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Laut Google können Sie Google Kalender im Browser offline nutzen, siehe die Google Kalender-Hilfe. Calm Calendar ist eine eigene App mit einer eigenen Kopie der Wochen, die sie geladen hat."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Wird eine offline gemachte Änderung später gesendet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nein. Ohne Verbindung wird eine Änderung nicht gespeichert. Nehmen Sie sie erneut vor, wenn Sie online sind."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Versucht es die App von selbst erneut?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ja. Wenn Google nicht antwortet, versucht sie es nach 5 Sekunden, 15 Sekunden und einer Minute erneut, danach mit der üblichen Aktualisierung. Die Zeile über dem Kalender hat eine Schaltfläche „Erneut versuchen“."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Wie viel behält sie?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Die letzten 80 Antworten von Google: die Wochen und Listen, die Sie zuletzt geöffnet haben."
+          }
+        }
+      ]
+    }
+  ]
+  </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A0805">
+  <script>
+  (function (root) {
+    var theme, palette;
+    try { theme = localStorage.getItem("theme"); palette = localStorage.getItem("palette"); } catch (e) {}
+    root.className = "js " + (theme === "light" ? "t-light" : "t-dark") + " p-" + (palette === "scarlet" || palette === "violet" ? palette : "yellow");
+  })(document.documentElement);
+  </script>
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Calm Calendar, Startseite">
+      <span class="lamp lamp-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M75.98 35 A30 30 0 1 0 75.98 65" fill="none" stroke="currentColor" stroke-linecap="round"/></svg><span class="lamp-line"></span><span class="lamp-glow"></span><span class="lamp-dot"></span>
+      </span>
+      <span>Calm Calendar</span>
+    </a>
+    <nav class="site-nav" aria-label="Hauptmenü">
+      <ul>
+        <li><a href="./#features">Funktionen</a></li>
+        <li><a href="privacy.html">Datenschutz</a></li>
+        <li><a href="terms.html">Nutzungsbedingungen</a></li>
+      </ul>
+      <button type="button" class="theme-button" data-to-light="Zum hellen Design wechseln" data-to-dark="Zum dunklen Design wechseln" aria-label="Zum hellen Design wechseln" title="Zum hellen Design wechseln">
+        <svg class="on-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="on-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <section class="wrap widget-hero" aria-labelledby="guide-title">
+      <div class="widget-about">
+        <p class="eyebrow">Offline · Windows 10 und 11</p>
+        <h1 id="guide-title">Ihren Google Kalender ohne Internet ansehen</h1>
+        <p class="lead">Calm Calendar, eine kostenlose App für Google Kalender unter Windows, behält die zuletzt geladenen Wochen und öffnet sie ohne Verbindung. Ihren Terminplan können Sie ansehen, aber um ihn zu ändern, brauchen Sie das Netz.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+            Im Microsoft Store herunterladen
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            Von GitHub herunterladen
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap week">
+      <figure class="glass frame frame-large">
+        <div class="shot"><img class="on-dark in-yellow" src="../shots/yellow/offline-dark.webp" width="1600" height="1000" alt="Woche in Calm Calendar mit einer Zeile darüber, die meldet, dass die App offline ist und Daten von 9:50 Uhr zeigt" loading="lazy"><img class="on-light in-yellow" src="../shots/yellow/offline-light.webp" width="1600" height="1000" alt="Woche in Calm Calendar mit einer Zeile darüber, die meldet, dass die App offline ist und Daten von 9:50 Uhr zeigt" loading="lazy"><img class="on-dark in-scarlet" src="../shots/scarlet/offline-dark.webp" width="1600" height="1000" alt="Woche in Calm Calendar mit einer Zeile darüber, die meldet, dass die App offline ist und Daten von 9:50 Uhr zeigt" loading="lazy"><img class="on-light in-scarlet" src="../shots/scarlet/offline-light.webp" width="1600" height="1000" alt="Woche in Calm Calendar mit einer Zeile darüber, die meldet, dass die App offline ist und Daten von 9:50 Uhr zeigt" loading="lazy"><img class="on-dark in-violet" src="../shots/violet/offline-dark.webp" width="1600" height="1000" alt="Woche in Calm Calendar mit einer Zeile darüber, die meldet, dass die App offline ist und Daten von 9:50 Uhr zeigt" loading="lazy"><img class="on-light in-violet" src="../shots/violet/offline-light.webp" width="1600" height="1000" alt="Woche in Calm Calendar mit einer Zeile darüber, die meldet, dass die App offline ist und Daten von 9:50 Uhr zeigt" loading="lazy"></div>
+      </figure>
+    </div>
+
+    <section class="wrap section" aria-labelledby="guide-steps-title">
+      <div class="glass panel">
+        <h2 id="guide-steps-title">So haben Sie Ihren Kalender offline</h2>
+        <ol class="steps">
+          <li><h3>Installieren und anmelden</h3><p>Laden Sie Calm Calendar aus dem Microsoft Store und melden Sie sich mit Google an, solange Sie online sind.</p></li>
+          <li><h3>Die benötigten Wochen öffnen</h3><p>Die App behält die letzten 80 Antworten von Google. Öffnen Sie die Wochen, die Sie brauchen werden, solange die Verbindung steht.</p></li>
+          <li><h3>Offline öffnen</h3><p>Ohne Verbindung öffnet sich der Kalender mit diesen Wochen, und eine Zeile darüber meldet, dass er offline ist und von wann die Daten stammen.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-points-title">
+      <div class="section-head">
+        <h2 id="guide-points-title">Was offline geht und was nicht</h2>
+      </div>
+      <ul class="features">
+        <li><h3>Geht: Ansehen</h3><p>Tag, Woche, Monat und Terminübersicht der vorher geladenen Wochen mit ihren Terminen und die Aufgabenlisten, wie sie zuletzt gespeichert wurden.</p></li>
+        <li><h3>Geht: Kalender per Link</h3><p>Ein über seinen .ics-Link hinzugefügter Kalender zeigt seine zuletzt gespeicherte Kopie, bis 1,5 MB.</p></li>
+        <li><h3>Geht nicht: Änderungen</h3><p>Um einen Termin zu erstellen, zu verschieben, zu bearbeiten oder zu löschen und um eine Aufgabe zu ändern, brauchen Sie eine Verbindung. Eine Änderung, die fehlschlägt, nennt den Grund.</p></li>
+        <li><h3>Geht nicht: nie geöffnete Wochen</h3><p>Wochen, die die App nicht geladen hat, bleiben leer. Die gespeicherten Wochen werden beim An- und Abmelden gelöscht.</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-faq-title">
+      <div class="section-head">
+        <h2 id="guide-faq-title">Fragen</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>Funktioniert Google Kalender selbst offline?</summary><div><p>Laut Google können Sie Google Kalender im Browser offline nutzen, siehe die Google Kalender-Hilfe. Calm Calendar ist eine eigene App mit einer eigenen Kopie der Wochen, die sie geladen hat. <a href="https://support.google.com/calendar/answer/2465776">Google Kalender-Hilfe</a></p></div></details>
+        <details class="glass"><summary>Wird eine offline gemachte Änderung später gesendet?</summary><div><p>Nein. Ohne Verbindung wird eine Änderung nicht gespeichert. Nehmen Sie sie erneut vor, wenn Sie online sind.</p></div></details>
+        <details class="glass"><summary>Versucht es die App von selbst erneut?</summary><div><p>Ja. Wenn Google nicht antwortet, versucht sie es nach 5 Sekunden, 15 Sekunden und einer Minute erneut, danach mit der üblichen Aktualisierung. Die Zeile über dem Kalender hat eine Schaltfläche „Erneut versuchen“.</p></div></details>
+        <details class="glass"><summary>Wie viel behält sie?</summary><div><p>Die letzten 80 Antworten von Google: die Wochen und Listen, die Sie zuletzt geöffnet haben.</p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guides-title">
+      <div class="section-head">
+        <h2 id="guides-title">Weitere Anleitungen</h2>
+      </div>
+      <ul class="cta guides">
+        <li><a class="btn btn-secondary" href="google-calendar-desktop.html">Installationsanleitung <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+        <li><a class="btn btn-secondary" href="calendar-reminders.html">Erinnerungen unter Windows <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></li>
+      </ul>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">Ihr Terminplan, auch ohne Internet</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://apps.microsoft.com/detail/9N5HZ8P1QRMW?cid=website">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
+          Im Microsoft Store herunterladen
+        </a>
+        <a class="btn btn-secondary" href="./">Zur Startseite</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p dir="ltr">© 2026 Hushwhale™</p>
+      <nav aria-label="Fußzeile">
+        <ul>
+          <li><a href="privacy.html">Datenschutzerklärung</a></li>
+          <li><a href="terms.html">Nutzungsbedingungen</a></li>
+          <li><a href="../whats-new.html" hreflang="en">Neuigkeiten</a></li>
+          <li><a href="mailto:support@calmcalendar.co.uk">support@calmcalendar.co.uk</a></li>
+          <li><a href="https://github.com/Guck111/calm-calendar">GitHub</a></li>
+          <li><a href="https://t.me/calmcalendar">Telegram</a></li>
+        </ul>
+      </nav>
+      <nav class="lang-switch" aria-label="Sprache wählen">
+        <ul>
+          <li><a href="../offline-calendar.html" lang="en" hreflang="en">English</a></li>
+          <li><a href="../es/offline-calendar.html" lang="es" hreflang="es">Español</a></li>
+          <li><a href="../pt/offline-calendar.html" lang="pt" hreflang="pt">Português</a></li>
+          <li><a href="../fr/offline-calendar.html" lang="fr" hreflang="fr">Français</a></li>
+          <li><a href="../de/offline-calendar.html" lang="de" hreflang="de" aria-current="page">Deutsch</a></li>
+          <li><a href="../ru/offline-calendar.html" lang="ru" hreflang="ru">Русский</a></li>
+          <li><a href="../uk/offline-calendar.html" lang="uk" hreflang="uk">Українська</a></li>
+          <li><a href="../be/offline-calendar.html" lang="be" hreflang="be">Беларуская</a></li>
+          <li><a href="../zh/offline-calendar.html" lang="zh-Hans" hreflang="zh-Hans">中文（简体）</a></li>
+          <li><a href="../ja/offline-calendar.html" lang="ja" hreflang="ja">日本語</a></li>
+          <li><a href="../hi/offline-calendar.html" lang="hi" hreflang="hi">हिन्दी</a></li>
+          <li><a href="../bn/offline-calendar.html" lang="bn" hreflang="bn">বাংলা</a></li>
+          <li><a href="../ar/offline-calendar.html" lang="ar" hreflang="ar" dir="rtl">العربية</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "61fef65b4cf44034bb3ba2fd8c5cfca5"}'></script>
+</body>
+</html>
