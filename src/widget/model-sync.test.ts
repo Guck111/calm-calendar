@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { allSettled, fork } from "effector";
+import { allSettled, fork, scopeBind } from "effector";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { $offlineText, offlineText } from "../model/connection";
 import { clearCache, markOnline } from "../shared/api/cache";
-import { $calendars, $monthEvents, $upcoming, monthShown, refreshRequested, scheduleShown, widgetStarted } from "./model";
+import { $calendars, $monthEvents, $upcoming, monthShifted, monthShown, refreshRequested, scheduleShown, widgetStarted } from "./model";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("../shared/api/bridge", async (original) => ({
@@ -78,5 +78,26 @@ it.each(["calendarList", "upcoming", "month"])("keeps the warning for a cached %
 
   offline = false;
   await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBeNull();
+});
+
+it("drops the warning of a cached month once another month is shown", async () => {
+  let offline = false;
+  let hang = false;
+  request.mockImplementation(async (account: string, _method: string, path: string, query: Record<string, string>) => {
+    if (path.endsWith("calendarList")) return { items: [{ id: account, selected: true, accessRole: "owner" }] };
+    const month = Date.parse(query.timeMax) - Date.parse(query.timeMin) <= 43 * DAY;
+    if (hang && month) return new Promise(() => {});
+    if (offline && month) throw { kind: "network", message: "offline" };
+    if (!month) await new Promise((resolve) => setTimeout(resolve, 1));
+    return { items: [call(account)] };
+  });
+  const scope = await started();
+  vi.setSystemTime(now.getTime() + 30_000);
+  offline = true;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+  hang = true;
+  scopeBind(monthShifted, { scope })(1);
   expect(scope.getState($offlineText)).toBeNull();
 });
