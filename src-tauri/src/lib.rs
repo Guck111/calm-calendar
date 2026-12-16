@@ -203,8 +203,7 @@ async fn upload_attachment(
     match &result {
         Ok(_) => log::info!("{what}: done"),
         Err(e) => {
-            logging::operation_failed("Drive upload", &what, e);
-            counted(&app, telemetry::Op::DriveUpload, e);
+            failed(&app, telemetry::Op::DriveUpload, &what, e);
         }
     }
     result.map(Some)
@@ -467,8 +466,7 @@ async fn choose_reminder_sound(app: AppHandle, window: tauri::WebviewWindow) -> 
     match &chosen {
         Ok(_) => log::info!("{what}: chosen"),
         Err(e) => {
-            logging::operation_failed("choose reminder sound", &what, e);
-            counted(&app, telemetry::Op::SoundChoose, e);
+            failed(&app, telemetry::Op::SoundChoose, &what, e);
         }
     }
     let name = chosen?;
@@ -735,6 +733,36 @@ mod tests {
         let bridge = include_str!("../../src/shared/api/bridge.ts");
         for (name, script) in [(command!(update_found), update), (command!(update_not_installed), update), (command!(install_update), update), (command!(copy_sign_in_link), bridge)] {
             assert!(script.contains(&format!("(\"{name}\")")), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_start_the_sign_in_and_out_and_google_failures_reach_the_release_log_by_name() {
+        let lib = include_str!("lib.rs");
+        for (signature, call) in [
+            ("pub fn run()", "logging::lifecycle(logging::Lifecycle::Started, "),
+            ("\nasync fn sign_in(", "logging::lifecycle(logging::Lifecycle::SignedIn, "),
+            ("\nasync fn sign_out(", "logging::lifecycle(logging::Lifecycle::SignedOut, "),
+            ("\nasync fn google_request(", "logging::operation_failed(telemetry::google_op(&method, &path), "),
+        ] {
+            assert!(function_source(lib, signature).contains(call), "{signature}");
+        }
+    }
+
+    #[test]
+    fn the_window_log_sends_each_argument_of_log_message_by_its_rust_name() {
+        let script = include_str!("../../src/shared/lib/log.ts").replace("\r\n", "\n");
+        let log = &script[script.find("export const log = ").unwrap()..];
+        let log = &log[..log.find("\n};\n").unwrap()];
+        let command = function_source(include_str!("lib.rs"), "\nfn log_message(");
+        let arguments = &command[command.find('(').unwrap() + 1..command.find(')').unwrap()];
+        let names: Vec<_> = arguments.split(", ").filter_map(|argument| argument.split_once(": ")).map(|(name, _)| name).filter(|name| *name != "window").collect();
+        assert_eq!(names.len(), 3, "{arguments}");
+        assert!(log.contains(&format!("invoke({:?}", command!(log_message))));
+        for name in names {
+            let mut words = name.split('_');
+            let camel: String = words.next().into_iter().map(str::to_owned).chain(words.map(|w| w[..1].to_uppercase() + &w[1..])).collect();
+            assert!(log.contains(&format!("{camel}:")) || log.contains(&format!("{{ {camel},")), "{camel}");
         }
     }
 

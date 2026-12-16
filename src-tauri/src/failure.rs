@@ -3,8 +3,8 @@ use crate::{logging, telemetry};
 
 /// A failed operation of the app: a line in the log and an error in the statistics. A sign-in that expired and a
 /// cancelled action are only noted in the log
-pub(crate) fn failed(app: &impl telemetry::Host, op: telemetry::Op, what: &'static str, e: &Error) {
-    logging::command_failed(what, e);
+pub(crate) fn failed(app: &impl telemetry::Host, op: telemetry::Op, what: &str, e: &Error) {
+    logging::operation_failed(op.code(), what, e);
     counted(app, op, e);
 }
 
@@ -14,8 +14,8 @@ pub(crate) fn counted(app: &impl telemetry::Host, op: telemetry::Op, e: &Error) 
 }
 
 /// A failed operation right before the app ends: counted and saved before this returns
-pub(crate) fn failed_before_exit(app: &impl telemetry::Host, op: telemetry::Op, what: &'static str, e: &Error) {
-    logging::command_failed(what, e);
+pub(crate) fn failed_before_exit(app: &impl telemetry::Host, op: telemetry::Op, what: &str, e: &Error) {
+    logging::operation_failed(op.code(), what, e);
     telemetry::record_before_exit(app, telemetry::Fact::Failed(op, e));
 }
 
@@ -31,6 +31,17 @@ pub(crate) fn checked<T>(app: &impl telemetry::Host, op: telemetry::Op, what: &'
 mod tests {
     use super::*;
     use crate::telemetry::FakeApp;
+
+    #[test]
+    fn the_release_log_names_a_counted_failure_by_its_statistics_code() {
+        use crate::test_log::{capture, release_lines};
+        capture();
+        let app = FakeApp::new("logged-by-code");
+        failed(&app, telemetry::Op::DriveUpload, "private upload of report.pdf", &Error::Timeout);
+        failed_before_exit(&app, telemetry::Op::UpdateInstall, "private update", &Error::Timeout);
+        assert_eq!(release_lines("private upload of report.pdf"), ["WARN drive_upload timeout"]);
+        assert_eq!(release_lines("private update"), ["WARN update_install timeout"]);
+    }
 
     #[test]
     fn a_failed_result_is_counted_and_returned_as_it_was() {

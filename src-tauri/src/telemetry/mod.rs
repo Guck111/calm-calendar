@@ -295,7 +295,7 @@ impl Op {
         Op::UpdateInstall,
     ];
 
-    fn code(self) -> &'static str {
+    pub(crate) fn code(self) -> &'static str {
         match self {
             Op::DriveUpload => "drive_upload",
             Op::ReminderSound => "reminder_sound",
