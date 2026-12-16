@@ -73,6 +73,8 @@ export const en: Dict = {
     deleteNotSaved: "Couldn't save the pending deletion to disk. Keep the app open until it reaches Google",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” and following events weren't deleted: the series was changed from an earlier day. Delete them again`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `“${title}” wasn't deleted: the series was changed from an earlier day. Delete it again`,
     accountsFailed: (emails: string) => `Couldn't load the calendars of: ${emails}`,
   },
   auth: {

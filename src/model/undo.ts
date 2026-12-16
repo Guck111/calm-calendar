@@ -225,7 +225,6 @@ const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft
 const undoneBy = (edit: Edit) => (c: Change) => keyOf(c) === edit.key && (edit.fromHereOn || !spansFollowing(c));
 const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
 const movedToNewSeries = (splitFrom: EventDraft) => (c: Change) =>
-  spansFollowing(c) &&
   c.draft.recurringEventId === splitFrom.recurringEventId &&
   calendarOf(c.draft) === calendarOf(splitFrom) &&
   laterOccurrence(c.draft, splitFrom.originalStart ?? null);
@@ -257,7 +256,12 @@ const droppedBySplit = sample({
   source: $deleteJournal,
   fn: (journal, splitFrom) => journal.filter(movedToNewSeries(splitFrom)),
 }).filter({ fn: (dropped) => dropped.length > 0 });
-sample({ clock: droppedBySplit, fn: ([first]) => t.errors.deleteDroppedBySplit(first.draft.title), target: actionFailed });
+sample({
+  clock: droppedBySplit,
+  fn: ([first]) =>
+    (first.scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)(first.draft.title),
+  target: actionFailed,
+});
 
 /** Google gave a final answer or the person chose to keep the event. */
 const settled = sample({

@@ -75,6 +75,8 @@ export const de: Dict = {
     deleteNotSaved: "Das Löschen konnte nicht auf dem Datenträger gespeichert werden. Lass die App offen, bis es bei Google ankommt",
     deleteDroppedBySplit: (title: string) =>
       `„${title}“ und die folgenden Termine wurden nicht gelöscht: Die Serie wurde ab einem früheren Tag geändert. Lösche sie noch einmal`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `„${title}“ wurde nicht gelöscht: Die Serie wurde ab einem früheren Tag geändert. Lösche den Termin noch einmal`,
     accountsFailed: (emails: string) => `Kalender dieses Kontos wurden nicht geladen: ${emails}`,
   },
   auth: {

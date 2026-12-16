@@ -537,11 +537,22 @@ describe("deletion is not lost", () => {
       expect(scope.getState($deleteJournal)).toEqual(journal);
     });
 
-    it("leaves a deletion of one later occurrence to its own retry", async () => {
-      const journal: Change[] = [{ draft: fromEvent(yoga(4)), scope: "this" }];
+    it("drops a deletion of one later occurrence too: its day moved to the new series", async () => {
+      const kept: Change[] = [{ draft: fromEvent(yoga(1)), scope: "this" }];
+      const { scope, persisted } = splitScope([{ draft: fromEvent(yoga(4)), scope: "this" }, ...kept], { newSeries: true });
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual(kept);
+      expect(scope.getState($leftoverDeletes)).toEqual(kept);
+      expect(persisted).toEqual([kept]);
+      expect(scope.getState($actionError)).toBe(t.errors.occurrenceDeleteDroppedBySplit("Yoga"));
+    });
+
+    it("keeps a deletion of one earlier occurrence: the old series still has it", async () => {
+      const journal: Change[] = [{ draft: fromEvent(yoga(1)), scope: "this" }];
       const { scope } = splitScope(journal, { newSeries: true });
       await saveFollowingFrom(scope, 2);
       expect(scope.getState($deleteJournal)).toEqual(journal);
+      expect(scope.getState($actionError)).toBeNull();
     });
 
     it("drops the deletion the journal is resending, so a failed resend does not bring it back", async () => {

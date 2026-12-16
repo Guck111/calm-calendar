@@ -65,6 +65,8 @@ export const zh: Dict = {
     deleteNotSaved: "无法将删除保存到磁盘。请保持应用打开，直到删除同步到 Google",
     deleteDroppedBySplit: (title: string) =>
       `“${title}”及之后的活动未删除：重复活动已从更早的一天起被更改。请重新删除`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `“${title}”未删除：重复活动已从更早的一天起被更改。请重新删除`,
     accountsFailed: (emails: string) => `以下账号的日历未能加载：${emails}`,
   },
   auth: {

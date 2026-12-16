@@ -75,6 +75,8 @@ export const es: Dict = {
     deleteNotSaved: "No se pudo guardar la eliminación en el disco. No cierres la app hasta que llegue a Google",
     deleteDroppedBySplit: (title: string) =>
       `«${title}» y los eventos siguientes no se eliminaron: la serie se cambió desde un día anterior. Vuelve a eliminarlos`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `El evento «${title}» no se eliminó: la serie se cambió desde un día anterior. Vuelve a eliminarlo`,
     accountsFailed: (emails: string) => `No se cargaron los calendarios de: ${emails}`,
   },
   auth: {

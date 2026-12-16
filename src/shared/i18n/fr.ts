@@ -75,6 +75,8 @@ export const fr: Dict = {
     deleteNotSaved: "Impossible d’enregistrer la suppression sur le disque. Gardez l’application ouverte jusqu’à ce que la suppression parvienne à Google",
     deleteDroppedBySplit: (title: string) =>
       `« ${title} » et les événements suivants n’ont pas été supprimés : la série a été modifiée à partir d’un jour antérieur. Supprimez-les à nouveau`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `L’événement « ${title} » n’a pas été supprimé : la série a été modifiée à partir d’un jour antérieur. Supprimez-le à nouveau`,
     accountsFailed: (emails: string) => `Les agendas de ce compte n’ont pas été chargés : ${emails}`,
   },
   auth: {

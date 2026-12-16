@@ -90,6 +90,8 @@ export const ar: Dict = {
     deleteNotSaved: "تعذّر حفظ الحذف على القرص. أبقِ التطبيق مفتوحًا حتى يصل إلى Google",
     deleteDroppedBySplit: (title: string) =>
       `لم يُحذف «${title}» والأحداث التالية: تم تغيير السلسلة بدءًا من يوم سابق. احذفها مرة أخرى`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `لم يُحذف «${title}»: تم تغيير السلسلة بدءًا من يوم سابق. احذفه مرة أخرى`,
     accountsFailed: (emails: string) => `تعذّر تحميل تقويمات الحساب: ${emails}`,
   },
   auth: {

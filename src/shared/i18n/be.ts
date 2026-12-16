@@ -146,6 +146,8 @@ export const be: Dict = {
     deleteNotSaved: "Не ўдалося захаваць выдаленне на дыску. Не закрывайце праграму, пакуль яно не дойдзе да Google",
     deleteDroppedBySplit: (title: string) =>
       `«${title}» і наступныя падзеі не выдалены: серыю змянілі з больш ранняга дня. Выдаліце іх яшчэ раз`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `Падзея «${title}» не выдалена: серыю змянілі з больш ранняга дня. Выдаліце яе яшчэ раз`,
     accountsFailed: (emails: string) => `Не загрузіліся календары ўліковага запісу: ${emails}`,
   },
   auth: {
