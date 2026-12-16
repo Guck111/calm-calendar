@@ -8,6 +8,7 @@ import { changedPageUrls, KEY, sitemapUrls, submission, submit, urlsToSend } fro
 
 const SITE = join(dirname(fileURLToPath(import.meta.url)), "..", "site");
 const ORIGIN = "https://calmcalendar.co.uk";
+const NO_NETWORK = ["--import", "data:text/javascript,globalThis.fetch=()=>{throw new Error('network in a test')}"];
 
 const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
@@ -113,7 +114,7 @@ describe("sending to IndexNow", () => {
   });
 
   it("run from the command line with no changed page, it ends well without a request", () => {
-    const run = spawnSync(process.execPath, ["scripts/indexnow.mjs"], { input: "site/styles.css\nsite/shots/day.png\n", encoding: "utf8" });
+    const run = spawnSync(process.execPath, [...NO_NETWORK, "scripts/indexnow.mjs"], { input: "site/styles.css\nsite/shots/day.png\n", encoding: "utf8" });
     expect(run.status).toBe(0);
     expect(run.stdout).toContain("no changed pages, nothing to send");
   });
