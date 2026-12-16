@@ -13,7 +13,7 @@ import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/ap
 import { addDays, addMonths, isSameMonth, monthGrid, startOfDay, startOfMonth, toDateKey } from "../shared/lib/date";
 import { HOLIDAYS_KEY, holidayCalendar } from "../shared/lib/holidays";
 import { readJson } from "../shared/lib/storage";
-import { FEEDS_KEY, parseFeeds } from "../shared/lib/feeds";
+import { FEEDS_KEY, FEED_ACCOUNT, parseFeeds } from "../shared/lib/feeds";
 import { dueTasks } from "./tasks";
 
 const LOOK_AHEAD_DAYS = 45;
@@ -134,13 +134,22 @@ export const $colors = $calendars.map((list) => Object.fromEntries(list.map((c) 
 
 type UpcomingRequest = Parameters<typeof fetchUpcomingFx>[0];
 type MonthRequest = Parameters<typeof fetchMonthFx>[0];
+
+const signedInOrFeed = (account: string, accounts: string[]) => account === FEED_ACCOUNT || accounts.includes(account);
+const keepSignedIn = (events: CalendarEvent[], accounts: string[]) => events.filter((e) => signedInOrFeed(e.account, accounts));
+const unlessForSignedOut = <R extends { calendars: Calendar[] }>(request: R | null, accounts: string[]) =>
+  // Stryker disable next-line OptionalChaining: with no request a reducer that throws leaves the store null as well
+  request?.calendars.every((c) => signedInOrFeed(c.account, accounts)) ? request : null;
+
 // Stryker disable next-line ObjectLiteral,StringLiteral: the widget's scope is never serialized
 const $upcomingRequest = createStore<UpcomingRequest | null>(null, { serialize: "ignore" })
   .on(fetchUpcomingFx, (_, p) => p)
+  .on($accounts.updates, unlessForSignedOut)
   .reset(signedOut);
 // Stryker disable next-line ObjectLiteral,StringLiteral: the widget's scope is never serialized
 const $monthRequest = createStore<MonthRequest | null>(null, { serialize: "ignore" })
   .on(fetchMonthFx, (_, p) => p)
+  .on($accounts.updates, unlessForSignedOut)
   .reset(signedOut);
 
 const upcomingLoaded = ofLatest(fetchUpcomingFx.done, $upcomingRequest).map(({ result }) => result);
@@ -148,18 +157,25 @@ const upcomingFailed = ofLatest(fetchUpcomingFx.fail, $upcomingRequest).map(({ e
 
 export const $upcoming = createStore<CalendarEvent[]>([])
   .on(upcomingLoaded, (_, r) => r.events)
+  .on($accounts.updates, keepSignedIn)
   .reset(signedOut);
 
-export const $monthEvents = createStore<CalendarEvent[]>([]).reset(signedOut);
+export const $monthEvents = createStore<CalendarEvent[]>([]).on($accounts.updates, keepSignedIn).reset(signedOut);
 
 // while a new month is loading, the old month's dots are not shown
 sample({ clock: $month.updates, fn: () => [], target: $monthEvents });
 
 export const $error = createStore<string | null>(null)
   .on(upcomingLoaded, () => null)
-  .on([calendarsFailed, upcomingFailed], (_, e) => e.message);
+  .on([calendarsFailed, upcomingFailed], (_, e) => e.message)
+  .reset(signedOut);
 
-export const $loading = fetchUpcomingFx.pending;
+// Stryker disable next-line ObjectLiteral,StringLiteral: the widget's scope is never serialized
+const $upcomingSettled = createStore<UpcomingRequest | null>(null, { serialize: "ignore" }).on(
+  ofLatest(fetchUpcomingFx.finally, $upcomingRequest),
+  (_, { params }) => params,
+);
+export const $loading = combine($upcomingRequest, $upcomingSettled, (request, settled) => request !== null && request !== settled);
 
 sample({ clock: [widgetStarted, authChanged], target: fetchStatusFx });
 
