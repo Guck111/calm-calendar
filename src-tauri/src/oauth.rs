@@ -216,9 +216,10 @@ struct TokenError {
     error_description: Option<String>,
 }
 
-/// invalid_grant: the token was revoked or expired — a new sign-in to this account is needed; the account stays in the list
+/// invalid_grant: the token was revoked or expired; unauthorized_client: another Google client issued it (a development
+/// profile that switched clients). A new sign-in to this account is needed; the account stays in the list
 fn token_failure(status: u16, err: TokenError) -> Error {
-    if err.error == "invalid_grant" {
+    if matches!(err.error.as_str(), "invalid_grant" | "unauthorized_client") {
         return Error::NotSignedIn;
     }
     Error::Google {
@@ -952,12 +953,13 @@ mod tests {
     }
 
     #[test]
-    fn invalid_grant_means_signing_in_again() {
+    fn a_revoked_token_or_one_of_another_client_means_signing_in_again() {
         let err = |error: &str, description: Option<&str>| TokenError {
             error: error.into(),
             error_description: description.map(str::to_owned),
         };
         assert!(matches!(token_failure(400, err("invalid_grant", None)), Error::NotSignedIn));
+        assert!(matches!(token_failure(401, err("unauthorized_client", Some("Unauthorized"))), Error::NotSignedIn));
         assert!(matches!(
             token_failure(401, err("invalid_client", Some("The OAuth client was not found."))),
             Error::Google { status: 401, message, reason } if message == "The OAuth client was not found." && reason.as_deref() == Some("invalid_client")

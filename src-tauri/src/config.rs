@@ -14,7 +14,7 @@ use crate::sound::Sound;
 use crate::tray_mark::Palette;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 const CLIENT_FILE: &str = "google-client.json";
 const LEGACY_ACCOUNT_FILE: &str = "account.json";
@@ -106,7 +106,11 @@ pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &
 }
 
 fn build_client(app: &AppHandle) -> Option<ClientConfig> {
-    client_for_profile(&app.config().identifier, option_env!("CALM_GOOGLE_CLIENT_ID"), option_env!("CALM_GOOGLE_CLIENT_SECRET"))
+    client_of_build(app, (option_env!("CALM_GOOGLE_CLIENT_ID"), option_env!("CALM_GOOGLE_CLIENT_SECRET")))
+}
+
+fn client_of_build<R: Runtime>(app: &AppHandle<R>, (id, secret): (Option<&str>, Option<&str>)) -> Option<ClientConfig> {
+    client_for_profile(&app.config().identifier, id, secret)
 }
 
 fn client_for_profile(identifier: &str, id: Option<&str>, secret: Option<&str>) -> Option<ClientConfig> {
@@ -705,6 +709,19 @@ mod tests {
         for identifier in ["com.arseni.calmcalendar", "com.arseni.calmcalendar.check", "com.arseni.calmcalendar.rc", "org.example.calendar"] {
             assert!(client_for_profile(identifier, Some("client"), Some("secret")).is_some());
         }
+    }
+
+    #[test]
+    fn the_app_profile_decides_whether_the_build_client_is_used() {
+        let app_with = |identifier: &str| {
+            let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+            context.config_mut().identifier = identifier.into();
+            tauri::test::mock_builder().build(context).unwrap()
+        };
+        let build = (Some("x.apps.googleusercontent.com"), Some("secret"));
+        assert!(client_of_build(app_with("com.arseni.calmcalendar.dev").handle(), build).is_none());
+        assert!(client_of_build(app_with("com.arseni.calmcalendar.e2e").handle(), build).is_none());
+        assert_eq!(client_of_build(app_with("com.arseni.calmcalendar").handle(), build).unwrap().client_id, "x.apps.googleusercontent.com");
     }
 
     #[test]
