@@ -2,6 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parse, stringify } from "yaml";
 import { describe, expect, it } from "vitest";
 import { MANIFEST, manifestFor, REPOSITORY, readBundles } from "./updater-manifest.mjs";
 
@@ -49,33 +50,41 @@ describe("where the installed apps look for the manifest", () => {
 
   it("the release workflow writes the manifest under that name and attaches it to the release", () => {
     expect(workflow).toContain(`node scripts/updater-manifest.mjs "$version" release-notes.md > ${MANIFEST}`);
-    const attached = workflow.slice(workflow.indexOf("softprops/action-gh-release")).split("\n");
-    expect(attached.map((line) => line.trim())).toContain(MANIFEST);
+    const [release] = parse(workflow).jobs.publish.steps.filter((step) => step.uses?.startsWith("softprops/action-gh-release@"));
+    expect(release.with.files.split("\n").map((line) => line.trim())).toContain(MANIFEST);
   });
 });
 
 describe("who in the release workflow holds the updater key and the right to publish", () => {
-  const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-  const jobs = Object.fromEntries(
-    workflow
-      .slice(workflow.indexOf("\njobs:\n"))
-      .split(/\n(?= {2}[a-z]+:\n)/)
-      .slice(1)
-      .map((job) => [job.slice(2, job.indexOf(":")), job]),
-  );
-  const steps = (job) => job.split(/\n(?= {6}- )/).slice(1);
+  const parsed = parse(readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"));
+  const text = (value) => stringify(value, { lineWidth: 0 });
+  const jobs = Object.fromEntries(Object.entries(parsed.jobs).map(([name, job]) => [name, text(job)]));
+  const steps = (name) => parsed.jobs[name].steps.map(text);
 
   it("builds, signs and publishes in separate jobs, each after the one before", () => {
     expect(Object.keys(jobs)).toEqual(["build", "inventory", "sign", "attest", "publish"]);
-    expect(jobs.sign).toContain("needs: build");
-    expect(jobs.attest).toContain("needs: [sign, inventory]");
-    expect(jobs.publish).toContain("needs: attest");
+    expect(parsed.jobs.sign.needs).toBe("build");
+    expect(parsed.jobs.attest.needs).toEqual(["sign", "inventory"]);
+    expect(parsed.jobs.publish.needs).toBe("attest");
   });
 
   it("includes the npm build tools in the inventory and checks a development-only package", () => {
-    const [inventory] = steps(jobs.inventory).filter((step) => step.includes("anchore/sbom-action@"));
-    expect(inventory).toContain('SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "true"');
+    const [inventory] = parsed.jobs.inventory.steps.filter((step) => step.run?.includes(" scan dir:. "));
+    expect(inventory.env.SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES).toBe("true");
     expect(jobs.inventory).toContain('index("@tauri-apps/cli") != null');
+  });
+
+  it("makes the inventory with a Syft release of a fixed version and hash, not an installer fetched from a branch", () => {
+    const [install] = parsed.jobs.inventory.steps.filter((step) => step.name === "Install Syft");
+    expect(install.env.SYFT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(install.env.SYFT_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    expect(install.run).toContain("https://github.com/anchore/syft/releases/download/v$SYFT_VERSION/");
+    expect(install.run).toContain('sha256sum -c -');
+    expect(jobs.inventory).not.toMatch(/sbom-action|install\.sh/);
+  });
+
+  it("attests a tag, and of manual runs only the rehearsal on main", () => {
+    expect(parsed.jobs.attest.if).toBe("startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'");
   });
 
   it("keeps the release environments and provenance separate from the build and updater key", () => {
@@ -84,8 +93,7 @@ describe("who in the release workflow holds the updater key and the right to pub
     expect(jobs.publish).toContain("environment: production");
     expect(jobs.inventory).toContain("/package-lock.json");
     expect(jobs.inventory).toContain("/src-tauri/Cargo.lock");
-    expect(jobs.inventory).toContain("upload-release-assets: false");
-    expect(jobs.inventory).toContain("format: spdx-json");
+    expect(jobs.inventory).toContain("-o spdx-json=calm-calendar.spdx.json");
     expect(jobs.publish).toContain("calm-calendar.spdx.json");
     expect(jobs.attest).toContain("name: calm-calendar-windows");
     expect(jobs.attest).toContain("name: calm-calendar-sbom");
@@ -94,7 +102,7 @@ describe("who in the release workflow holds the updater key and the right to pub
     for (const permission of ["id-token: write", "attestations: write"]) {
       expect(Object.keys(jobs).filter((key) => jobs[key].includes(permission))).toEqual(["attest"]);
     }
-    const attestations = steps(jobs.attest).filter((step) => /actions\/attest@[a-f0-9]{40}/.test(step));
+    const attestations = steps("attest").filter((step) => /actions\/attest@[a-f0-9]{40}/.test(step));
     expect(attestations).toHaveLength(2);
     for (const step of attestations) expect(step).toContain("env.INSTALLERS");
     expect(attestations[0]).toContain("latest.json");
@@ -102,8 +110,8 @@ describe("who in the release workflow holds the updater key and the right to pub
   });
 
   it("the key reaches only the step that signs, in a job that runs no code of the repository or its dependencies", () => {
-    const withKey = Object.entries(jobs).flatMap(([name, job]) =>
-      steps(job)
+    const withKey = Object.keys(jobs).flatMap((name) =>
+      steps(name)
         .filter((step) => step.includes("TAURI_SIGNING_PRIVATE_KEY"))
         .map((step) => [name, step]),
     );
@@ -120,25 +128,86 @@ describe("who in the release workflow holds the updater key and the right to pub
   });
 
   it("the signing step runs the Tauri CLI of the version the lock file pins, the same that builds", () => {
-    const [step] = steps(jobs.sign).filter((step) => step.includes("signer sign"));
+    const [step] = steps("sign").filter((step) => step.includes("signer sign"));
     expect(step).toContain('"$RUNNER_TEMP/tauri-cli/node_modules/.bin/tauri" signer sign --app-version "$version"');
     expect(step).not.toContain("npm");
   });
 
   it("only the publishing job may write to the repository, and no job keeps the token in its checkout", () => {
-    expect(workflow.slice(0, workflow.indexOf("\njobs:\n"))).toContain("permissions:\n  contents: read");
+    expect(parsed.permissions).toEqual({ contents: "read" });
     const writers = Object.entries(jobs).filter(([, job]) => job.includes("contents: write"));
     expect(writers.map(([name]) => name)).toEqual(["publish"]);
     expect(jobs.publish).not.toContain("actions/checkout");
-    for (const job of [jobs.build, jobs.sign]) {
-      const checkout = job.slice(job.indexOf("actions/checkout"));
-      expect(checkout.slice(0, checkout.indexOf("\n      - "))).toContain("persist-credentials: false");
-    }
+    const checkouts = Object.entries(parsed.jobs).flatMap(([name, job]) =>
+      job.steps.filter((step) => step.uses?.startsWith("actions/checkout@")).map((step) => [name, step.with?.["persist-credentials"]]),
+    );
+    expect(checkouts.map(([name]) => name)).toEqual(["build", "inventory", "sign"]);
+    for (const [name, persists] of checkouts) expect(persists, name).toBe(false);
   });
 
   it("a tag makes a draft release, which reaches the installs only once published by hand", () => {
     expect(jobs.publish).toContain("if: startsWith(github.ref, 'refs/tags/v')");
     expect(jobs.publish).toContain("draft: true");
+  });
+});
+
+describe("files that pass between the jobs of the release workflow", () => {
+  const { env, jobs } = parse(readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"));
+  const lines = (value) =>
+    String(value)
+      .split("\n")
+      .flatMap((line) => (line.trim() === "${{ env.INSTALLERS }}" ? env.INSTALLERS.split("\n") : [line]))
+      .map((line) => line.trim())
+      .filter(Boolean);
+  const using = (steps, action) => steps.filter((step) => step.uses?.startsWith(`actions/${action}@`));
+  const stepsOf = (job, action) => using(jobs[job].steps, action);
+  const needs = (job) => [jobs[job].needs ?? []].flat();
+  const before = (job) => needs(job).flatMap((earlier) => [earlier, ...before(earlier)]);
+  const upTo = (parts, end) => (end === -1 ? parts : parts.slice(0, end));
+  const folderOf = (pattern) => {
+    const parts = pattern.split("/").slice(0, -1);
+    return upTo(parts, parts.findIndex((part) => part.includes("*")));
+  };
+  const commonFolder = (patterns) => patterns.map(folderOf).reduce((common, folder) => upTo(common, common.findIndex((part, i) => folder[i] !== part)));
+  const uploads = Object.fromEntries(
+    Object.keys(jobs).flatMap((job) => stepsOf(job, "upload-artifact").map((step) => [step.with.name, { job, paths: lines(step.with.path) }])),
+  );
+  const received = (job, steps = jobs[job].steps) =>
+    using(steps, "download-artifact").flatMap((step) => {
+      const { paths } = uploads[step.with.name] ?? { paths: [] };
+      const root = commonFolder(paths).length;
+      const into = step.with.path ? [step.with.path] : [];
+      return paths.map((path) => [...into, ...path.split("/").slice(root)].join("/"));
+    });
+
+  it.each(Object.keys(jobs))("%s downloads only what a job it waits for uploaded", (job) => {
+    for (const step of stepsOf(job, "download-artifact")) {
+      expect(uploads[step.with.name], step.with.name).toBeDefined();
+      expect(before(job), step.with.name).toContain(uploads[step.with.name].job);
+    }
+  });
+
+  it("the release gets every file it lists from the artifacts its job downloads", () => {
+    const [release] = jobs.publish.steps.filter((step) => step.uses?.startsWith("softprops/action-gh-release@"));
+    expect(release.with.fail_on_unmatched_files).toBe(true);
+    expect(lines(release.with.files).filter((file) => !received("publish").includes(file))).toEqual([]);
+    expect(received("publish")).toContain(release.with.body_path);
+  });
+
+  it("the attestations name the files the attest job downloads", () => {
+    const named = stepsOf("attest", "attest").flatMap((step) => [...lines(step.with["subject-path"]), ...(step.with["sbom-path"] ? [step.with["sbom-path"]] : [])]);
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((file) => !received("attest").includes(file))).toEqual([]);
+  });
+
+  it("signing finds the unsigned installers where the build left them", () => {
+    expect(received("sign")).toEqual(expect.arrayContaining(lines(env.INSTALLERS)));
+  });
+
+  it("a missing download leaves a file of the release unmatched", () => {
+    const withoutInventory = jobs.publish.steps.filter((step) => step.with?.name !== "calm-calendar-sbom");
+    expect(received("publish")).toContain("calm-calendar.spdx.json");
+    expect(received("publish", withoutInventory)).not.toContain("calm-calendar.spdx.json");
   });
 });
 

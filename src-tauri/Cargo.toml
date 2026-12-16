@@ -34,6 +34,8 @@ rand = "0.10"
 url = "2"
 thiserror = "2"
 tauri-plugin-log = "2"
+# the time of a release log line
+time = { version = "0.3", features = ["formatting", "macros"] }
 # system-wide Windows hotkey for quick add
 tauri-plugin-global-shortcut = "2"
 log = { version = "0.4", features = ["kv"] }

@@ -13,16 +13,19 @@ const FILE_NAME: &str = "calm-calendar";
 const MAX_FILE_SIZE: u128 = 1_000_000;
 const KEEP_FILES: usize = 5;
 
+const RELEASE: bool = !cfg!(debug_assertions);
+
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
+    builder(RELEASE, [Target::new(TargetKind::LogDir { file_name: Some(FILE_NAME.into()) }), Target::new(TargetKind::Stdout)]).build()
+}
+
+fn builder(release: bool, targets: impl IntoIterator<Item = Target>) -> tauri_plugin_log::Builder {
     // verbose records — only from the app's code and only in a debug build; libraries get warnings
     // and errors: their debug lines may contain personal data (keyring writes the email in the entry name)
-    let own = if cfg!(debug_assertions) { log::LevelFilter::Debug } else { log::LevelFilter::Info };
+    let own = if release { log::LevelFilter::Info } else { log::LevelFilter::Debug };
     let builder = tauri_plugin_log::Builder::new()
         .clear_targets()
-        .targets([
-            Target::new(TargetKind::LogDir { file_name: Some(FILE_NAME.into()) }),
-            Target::new(TargetKind::Stdout),
-        ])
+        .targets(targets)
         .level(log::LevelFilter::Warn)
         .level_for(env!("CARGO_CRATE_NAME"), own)
         // window messages (log_message) come with target "ui"
@@ -30,14 +33,16 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .level_for("diagnostic", log::LevelFilter::Info)
         .max_file_size(MAX_FILE_SIZE)
         .rotation_strategy(RotationStrategy::KeepSome(KEEP_FILES))
-        .level_for("lifecycle", log::LevelFilter::Info)
         .timezone_strategy(TimezoneStrategy::UseLocal);
-    if cfg!(debug_assertions) {
-        return builder.build();
+    if !release {
+        return builder;
     }
-    builder.format(|out, _, record| {
-        out.finish(format_args!("[{}] Calm Calendar {} {}", TimezoneStrategy::UseLocal.get_now(), env!("CARGO_PKG_VERSION"), release_summary(record)));
-    }).build()
+    builder.format(|out, _, record| out.finish(format_args!("{}", release_line(TimezoneStrategy::UseLocal.get_now(), record))))
+}
+
+fn release_line(now: time::OffsetDateTime, record: &log::Record<'_>) -> String {
+    let stamp = now.format(time::macros::format_description!("[[[year]-[month]-[day]][[[hour]:[minute]:[second]]")).unwrap_or_default();
+    format!("{stamp} Calm Calendar {} {}", env!("CARGO_PKG_VERSION"), release_summary(record))
 }
 
 pub(crate) fn release_summary(record: &log::Record<'_>) -> String {
@@ -50,26 +55,43 @@ pub(crate) fn release_summary(record: &log::Record<'_>) -> String {
     if record.target() == "ui" {
         return format!("{level} ui");
     }
-    if record.target() == "lifecycle" && let Some(event @ ("started" | "signed in" | "signed out")) = record.args().as_str() {
-        return format!("{level} {event}");
-    }
     let module = record.module_path_static().unwrap_or("external");
     format!("{level} {module}:{}", record.line().unwrap_or_default())
 }
 
+pub enum Lifecycle {
+    Started,
+    SignedIn,
+    SignedOut,
+}
+
+pub fn lifecycle(event: Lifecycle, details: &str) {
+    let name = match event {
+        Lifecycle::Started => "started",
+        Lifecycle::SignedIn => "signed in",
+        Lifecycle::SignedOut => "signed out",
+    };
+    log::info!(target: "diagnostic", diagnostic = name; "{name}: {details}");
+}
+
+type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Sync + Send + 'static>;
+
 /// A panic in a release build closes the app (panic = "abort"); before that we manage to write it to the log
 pub fn install_panic_hook() {
-    let default = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
+    std::panic::set_hook(panic_hook(std::panic::take_hook(), RELEASE));
+}
+
+fn panic_hook(default: PanicHook, release: bool) -> PanicHook {
+    Box::new(move |info| {
         let place = info.location().map(|at| (at.file(), at.line()));
         log_panic(place, info);
         if let Some(location) = info.location() {
             crate::telemetry::panicked(location.file(), location.line());
         }
-        if cfg!(debug_assertions) {
+        if !release {
             default(info);
         }
-    }));
+    })
 }
 
 fn log_panic(location: Option<(&str, u32)>, info: &dyn std::fmt::Display) {
@@ -107,8 +129,8 @@ pub fn path_shape(path: &str) -> String {
     out.join("/")
 }
 
-/// Message from the UI: windows write their own errors to the log
-pub fn from_ui(level: &str, window: &str, message: &str) {
+/// Message from the UI: windows write their own errors to the log, with the type of the error when there is one
+pub fn from_ui(level: &str, window: &str, error_type: Option<&str>, message: &str) {
     // a string from the UI can be long (call stack): limit it
     let text: String = message.chars().take(4000).collect();
     let level = match level {
@@ -116,7 +138,11 @@ pub fn from_ui(level: &str, window: &str, message: &str) {
         "warn" => log::Level::Warn,
         _ => log::Level::Info,
     };
-    let diagnostic = format!("ui {}", crate::telemetry::window_label(window));
+    let mut diagnostic = format!("ui {}", crate::telemetry::window_label(window));
+    if let Some(error_type) = error_type {
+        diagnostic.push(' ');
+        diagnostic.push_str(crate::telemetry::window_error_type(error_type));
+    }
     log::log!(target: "ui", level, diagnostic = diagnostic.as_str(); "[{window}] {text}");
 }
 
@@ -135,6 +161,13 @@ pub fn command_failed(what: &'static str, e: &Error) {
 
 pub fn operation_failed(operation: &'static str, what: &str, e: &Error) {
     let mut diagnostic = format!("{operation} {}", e.kind());
+    if let Error::Google { status, reason, .. } = e {
+        diagnostic.push_str(&format!(" {status}"));
+        if let Some(reason) = reason {
+            diagnostic.push(' ');
+            diagnostic.push_str(crate::telemetry::google_reason(reason));
+        }
+    }
     if let Some(at) = e.place() {
         diagnostic.push(' ');
         diagnostic.push_str(&crate::telemetry::source_place(at.file(), at.line()));
@@ -151,8 +184,119 @@ pub fn operation_failed(operation: &'static str, what: &str, e: &Error) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_log::{capture, logged};
+    use crate::test_log::{capture, logged, release_lines};
     use log::Level;
+    use std::sync::{Arc, Mutex};
+    use tauri_plugin_log::fern;
+
+    const LOGGING: &str = "calm_calendar_lib::logging";
+
+    fn written(release: bool, write: impl FnOnce(&dyn log::Log)) -> Vec<String> {
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let sink = lines.clone();
+        let target = fern::Dispatch::new().chain(fern::Output::call(move |record| sink.lock().unwrap().push(record.args().to_string())));
+        let app = tauri::test::mock_app();
+        let (_, _, logger) = builder(release, [Target::new(TargetKind::Dispatch(target))]).split(app.handle()).unwrap();
+        write(logger.as_ref());
+        lines.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn the_release_log_writes_a_dated_line_of_codes_for_what_passes_its_levels() {
+        let line = regex::Regex::new(r"^\[\d{4}-\d{2}-\d{2}\]\[\d{2}:\d{2}:\d{2}\] Calm Calendar (\S+) (.+)$").unwrap();
+        let lines = written(true, |log| {
+            let started = [("diagnostic", "started")];
+            let ui = [("diagnostic", "ui main")];
+            let own = Some(LOGGING);
+            let records = [
+                (Level::Info, "diagnostic", own, None, &started[..], format_args!("started: private details")),
+                (Level::Info, "ui", own, None, &ui[..], format_args!("[main] private window text")),
+                (Level::Info, "calm_calendar_lib::google", Some("calm_calendar_lib::google"), Some(12), &[], format_args!("private request")),
+                (Level::Debug, "calm_calendar_lib::google", Some("calm_calendar_lib::google"), Some(13), &[], format_args!("private debug")),
+                (Level::Info, "reqwest::connect", Some("reqwest::connect"), Some(4), &[], format_args!("private library info")),
+                (Level::Warn, "reqwest::connect", Some("reqwest::connect"), Some(5), &[], format_args!("private library warning")),
+            ];
+            for (level, target, module, at, fields, args) in records {
+                log.log(&log::Record::builder().level(level).target(target).module_path_static(module).line(at).key_values(&fields).args(args).build());
+            }
+        });
+        let parts: Vec<_> = lines.iter().map(|text| line.captures(text).map(|c| (c[1].to_owned(), c[2].to_owned()))).collect();
+        let version = || env!("CARGO_PKG_VERSION").to_owned();
+        assert_eq!(
+            parts,
+            [
+                Some((version(), "INFO started".to_owned())),
+                Some((version(), "INFO ui main".to_owned())),
+                Some((version(), "INFO calm_calendar_lib::google:12".to_owned())),
+                Some((version(), "WARN reqwest::connect:5".to_owned())),
+            ],
+            "{lines:?}"
+        );
+    }
+
+    #[test]
+    fn a_debug_build_like_the_tests_keeps_the_text_and_the_debug_records_of_the_app() {
+        let lines = written(RELEASE, |log| {
+            log.log(&log::Record::builder().level(Level::Debug).target("calm_calendar_lib::google").args(format_args!("loaded 3 calendars")).build());
+            log.log(&log::Record::builder().level(Level::Info).target("reqwest::connect").args(format_args!("library info")).build());
+        });
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].ends_with("loaded 3 calendars"), "{lines:?}");
+    }
+
+    #[test]
+    fn a_release_line_starts_with_a_sortable_local_time_and_the_version() {
+        let fields = [("diagnostic", "started")];
+        let record = log::Record::builder().level(Level::Info).target("diagnostic").module_path_static(Some(LOGGING)).key_values(&fields).build();
+        let now = time::macros::datetime!(2026-12-16 0:29:53.123456789 +1);
+        assert_eq!(release_line(now, &record), format!("[2026-12-16][00:29:53] Calm Calendar {} INFO started", env!("CARGO_PKG_VERSION")));
+    }
+
+    #[test]
+    fn the_start_and_the_sign_in_and_out_are_written_by_name_without_their_details() {
+        capture();
+        lifecycle(Lifecycle::Started, "private start details");
+        lifecycle(Lifecycle::SignedIn, "private signed-in account");
+        lifecycle(Lifecycle::SignedOut, "private signed-out account");
+        assert_eq!(release_lines("private start details"), ["INFO started"]);
+        assert_eq!(release_lines("private signed-in account"), ["INFO signed in"]);
+        assert_eq!(release_lines("private signed-out account"), ["INFO signed out"]);
+    }
+
+    #[test]
+    fn the_panic_hook_logs_the_place_and_calls_the_default_hook_only_in_a_debug_build() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        capture();
+        for (release, marker) in [(true, "private release panic"), (false, "private debug panic")] {
+            let called = Arc::new(AtomicBool::new(false));
+            let seen = called.clone();
+            let previous: Arc<PanicHook> = Arc::new(std::panic::take_hook());
+            let ours = panic_hook(Box::new(move |_| seen.store(true, Ordering::SeqCst)), release);
+            let others = previous.clone();
+            std::panic::set_hook(Box::new(move |info| match info.payload_as_str() {
+                Some(text) if text.contains(marker) => ours(info),
+                _ => others(info),
+            }));
+            let line = line!() + 1;
+            let _ = std::panic::catch_unwind(|| panic!("{marker}"));
+            std::panic::set_hook(Box::new(move |info| previous(info)));
+            assert_eq!(release_lines(marker), [format!("ERROR panic src/logging.rs:{line}")]);
+            assert_eq!(called.load(Ordering::SeqCst), !release);
+        }
+    }
+
+    #[test]
+    fn release_logs_tell_google_failures_apart_by_status_and_reason() {
+        capture();
+        let operation = crate::telemetry::google_op("GET", "/calendar/v3/calendars/private/events");
+        let google = |status, reason: Option<&str>, message: &str| Error::Google { status, message: message.into(), reason: reason.map(str::to_owned) };
+        operation_failed(operation, "Google", &google(429, Some("rateLimitExceeded"), "private rate limit text"));
+        operation_failed(operation, "Google", &google(401, Some("private@example.com"), "private unknown reason text"));
+        operation_failed(operation, "Google", &google(500, None, "private server text"));
+        assert_eq!(release_lines("private rate limit text"), ["WARN events_list google 429 rateLimitExceeded"]);
+        assert_eq!(release_lines("private unknown reason text"), ["WARN events_list google 401 other"]);
+        assert_eq!(release_lines("private server text"), ["WARN events_list google 500"]);
+    }
 
     #[test]
     fn release_records_exclude_message_text_paths_and_dynamic_targets() {
@@ -172,38 +316,30 @@ mod tests {
         assert_eq!(release_summary(&foreign), "WARN external:0");
         let ui = log::Record::builder().args(format_args!("Private appointment")).target("ui").level(Level::Error).build();
         assert_eq!(release_summary(&ui), "ERROR ui");
-        for (message, expected) in [
-            (format_args!("started"), "INFO started"),
-            (format_args!("signed in"), "INFO signed in"),
-            (format_args!("signed out"), "INFO signed out"),
-        ] {
-            let record = log::Record::builder().target("lifecycle").args(message).level(Level::Info).build();
-            assert_eq!(release_summary(&record), expected);
-        }
         let external = log::Record::builder().target("other").args(format_args!("started")).level(Level::Info).build();
         assert_eq!(release_summary(&external), "INFO external:0");
-        let other = log::Record::builder().target("lifecycle").args(format_args!("unexpected")).level(Level::Info).build();
-        assert_eq!(release_summary(&other), "INFO external:0");
     }
 
     #[test]
     fn release_logs_distinguish_operations_and_windows_without_their_messages() {
-        use crate::test_log::release_lines;
         capture();
         let line = line!() + 1;
         command_failed("sign-in", &Error::other("private command text".into()));
         assert_eq!(release_lines("private command text"), [format!("WARN sign-in other src/logging.rs:{line}")]);
         command_failed("open the sign-in page", &Error::Timeout);
         assert_eq!(release_lines("open the sign-in page:"), ["WARN open the sign-in page timeout"]);
-        from_ui("warn", "widget", "private widget message");
-        from_ui("error", "private label", "private unknown window message");
+        from_ui("warn", "widget", None, "private widget message");
+        from_ui("error", "private label", None, "private unknown window message");
+        from_ui("error", "main", Some("TypeError"), "private type error message");
+        from_ui("error", "agenda", Some("private@example.com"), "private unknown type message");
         assert_eq!(release_lines("private widget message"), ["WARN ui widget"]);
         assert_eq!(release_lines("private unknown window message"), ["ERROR ui other"]);
+        assert_eq!(release_lines("private type error message"), ["ERROR ui main TypeError"]);
+        assert_eq!(release_lines("private unknown type message"), ["ERROR ui agenda other"]);
     }
 
     #[test]
     fn release_logs_use_operation_codes_and_panic_locations_without_private_details() {
-        use crate::test_log::release_lines;
         capture();
         let operation = crate::telemetry::google_op("GET", "/calendar/v3/calendars/private/events");
         operation_failed(operation, "Google private@example.com", &Error::Timeout);
@@ -221,9 +357,9 @@ mod tests {
     #[test]
     fn interface_messages_keep_their_level() {
         capture();
-        from_ui("error", "main", "ui-level-error");
-        from_ui("warn", "main", "ui-level-warn");
-        from_ui("debug", "main", "ui-level-other");
+        from_ui("error", "main", None, "ui-level-error");
+        from_ui("warn", "main", None, "ui-level-warn");
+        from_ui("debug", "main", None, "ui-level-other");
         assert_eq!(logged("ui-level-error"), [(Level::Error, String::from("ui"), String::from("[main] ui-level-error"))]);
         assert_eq!(logged("ui-level-warn")[0].0, Level::Warn);
         assert_eq!(logged("ui-level-other")[0].0, Level::Info);
@@ -232,7 +368,7 @@ mod tests {
     #[test]
     fn long_interface_message_is_cut() {
         capture();
-        from_ui("error", "w", &format!("ui-long{}", "x".repeat(5000)));
+        from_ui("error", "w", None, &format!("ui-long{}", "x".repeat(5000)));
         assert_eq!(logged("ui-long")[0].2.chars().count(), "[w] ".len() + 4000);
     }
 

@@ -90,8 +90,7 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
         telemetry::record(&app, fact);
     }
     match &result {
-        Ok(email) if cfg!(debug_assertions) => log::info!("signed in: {}", logging::mask(email)),
-        Ok(_) => log::info!(target: "lifecycle", "signed in"),
+        Ok(email) => logging::lifecycle(logging::Lifecycle::SignedIn, &logging::mask(email)),
         Err(e) => logging::command_failed("sign-in", e),
     }
     result
@@ -151,11 +150,7 @@ fn sign_in_cancel(auth: State<'_, Auth>) {
 #[tauri::command]
 async fn sign_out(app: AppHandle, auth: State<'_, Auth>, account: Option<String>) -> Result<()> {
     auth.sign_out(&app, account.as_deref()).await;
-    if cfg!(debug_assertions) {
-        log::info!("signed out: {}", account.as_deref().map(logging::mask).unwrap_or_else(|| "all accounts".into()));
-    } else {
-        log::info!(target: "lifecycle", "signed out");
-    }
+    logging::lifecycle(logging::Lifecycle::SignedOut, &account.as_deref().map(logging::mask).unwrap_or_else(|| "all accounts".into()));
     Ok(())
 }
 
@@ -217,8 +212,8 @@ async fn upload_attachment(
 
 /// Errors and important window events are written to the shared log
 #[tauri::command]
-fn log_message(window: tauri::Window, level: String, message: String) {
-    logging::from_ui(&level, window.label(), &message);
+fn log_message(window: tauri::Window, level: String, message: String, error_type: Option<String>) {
+    logging::from_ui(&level, window.label(), error_type.as_deref(), &message);
 }
 
 /// An error the window did not handle, for the statistics: its type and positions in the built script file only.
@@ -584,11 +579,8 @@ pub fn run() {
         .manage(desktop::TrayItems::default())
         .manage(desktop::AgendaHidden::default())
         .setup(|app| {
-            if cfg!(debug_assertions) {
-                log::info!("Calm Calendar {} started on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
-            } else {
-                log::info!(target: "lifecycle", "started");
-            }
+            let details = format!("Calm Calendar {} on {} {}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH);
+            logging::lifecycle(logging::Lifecycle::Started, &details);
             app.manage(Auth::new(app.config().identifier.clone()));
             // before the sign-in migration below writes the accounts file. Version 0.4 had no such file
             // but kept its one account elsewhere: an update from it is not a first run

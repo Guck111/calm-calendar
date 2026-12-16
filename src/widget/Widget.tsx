@@ -55,10 +55,9 @@ import {
 } from "./model";
 import { DueTasks, TaskError } from "./DueTasks";
 import { useSmallWindow } from "./useSmallWindow";
+import { MAX_EVENTS, MAX_TASKS } from "./limits";
 import s from "./Widget.module.css";
 
-const MAX_EVENTS = 5;
-const MAX_TASKS = 3;
 const REFRESH_MS = 5 * 60_000;
 const WIDTH = 300;
 const PLACE_KEY = "calm.widgetPlace";

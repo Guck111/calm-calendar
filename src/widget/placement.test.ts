@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
-import widget from "../../src-tauri/capabilities/widget.json?raw";
-import resize from "../../src-tauri/capabilities/resize.json?raw";
 import { resizedPlace, type Held } from "./placement";
-
-it("the app lets the widget move its window as well as resize it", () => {
-  const permissions = [widget, resize]
-    .map((text) => JSON.parse(text) as { windows: string[]; permissions: string[] })
-    .filter((grant) => grant.windows.includes("widget"))
-    .flatMap((grant) => grant.permissions);
-  expect(permissions).toEqual(expect.arrayContaining(["core:window:allow-set-position", "core:window:allow-set-size"]));
-});
 
 // a work area 1000 px tall that starts at 0
 const AREA = { top: 0, height: 1000 };

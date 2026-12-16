@@ -4,7 +4,7 @@
 
 The release workflow runs `build` in the `release-build` environment, `sign` in `release-signing` and `publish` in `production`. GitHub creates a missing environment on the first run, without rules, and the jobs keep reading the repository secrets. Releases need no approval.
 
-Before the first tag with the `inventory` and `attest` jobs, run the workflow by hand on `main`. It builds, signs, inventories and attests without creating a release. Fix any failing job before tagging.
+Before a tag that follows a change to `release.yml`, run the workflow by hand on `main`. It builds, signs, inventories and attests without creating a release. A manual run on another branch skips the attestations, which are public. Fix any failing job before tagging.
 
 To keep the secrets away from workflows on other branches, the owner can later move them into the environments and limit each environment to these refs:
 
@@ -31,7 +31,7 @@ A repository secret with the same name stays available to every workflow until i
 ## Each release
 
 1. Check the version, commit, test results and [acceptance steps](../README.md#releases).
-2. Inspect the signed Windows artifact and `calm-calendar.spdx.json`. This SPDX inventory covers desktop npm and Cargo build inputs, including development packages. It excludes the separately deployed Worker. It is not a byte-level list of code linked into each binary.
+2. Inspect the signed Windows artifact and `calm-calendar.spdx.json`. Syft makes it, a fixed release checked by its SHA-256 in `release.yml`; update both together. This SPDX inventory covers desktop npm and Cargo build inputs, including development packages. It excludes the separately deployed Worker. It is not a byte-level list of code linked into each binary.
 3. Verify the downloaded installers against the expected repository and tag with GitHub CLI. Repeat for each installer. For example, in PowerShell, with the actual installer path in `$file` and the version tag in `$tag`:
 
    ```powershell

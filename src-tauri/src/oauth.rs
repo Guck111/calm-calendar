@@ -216,9 +216,11 @@ struct TokenError {
     error_description: Option<String>,
 }
 
-/// invalid_grant: the token was revoked or expired — a new sign-in to this account is needed; the account stays in the list
-fn token_failure(status: u16, err: TokenError) -> Error {
-    if err.error == "invalid_grant" {
+/// invalid_grant: the token was revoked or expired; unauthorized_client on a refresh: another Google client issued it
+/// (a development profile that switched clients). A new sign-in to this account is needed; the account stays in the list
+fn token_failure(status: u16, err: TokenError, form: &[(&str, &str)]) -> Error {
+    let refreshing = form.contains(&("grant_type", "refresh_token"));
+    if err.error == "invalid_grant" || (refreshing && err.error == "unauthorized_client") {
         return Error::NotSignedIn;
     }
     Error::Google {
@@ -510,7 +512,7 @@ impl Auth {
             error: "unknown".into(),
             error_description: None,
         });
-        Err(token_failure(status, err))
+        Err(token_failure(status, err, form))
     }
 
     /// Sign in to one more account (or again to an already added one). Returns the email.
@@ -952,18 +954,25 @@ mod tests {
     }
 
     #[test]
-    fn invalid_grant_means_signing_in_again() {
+    fn a_revoked_token_or_one_of_another_client_means_signing_in_again() {
         let err = |error: &str, description: Option<&str>| TokenError {
             error: error.into(),
             error_description: description.map(str::to_owned),
         };
-        assert!(matches!(token_failure(400, err("invalid_grant", None)), Error::NotSignedIn));
+        let code = [("grant_type", "authorization_code")];
+        let refresh = [("grant_type", "refresh_token")];
+        assert!(matches!(token_failure(400, err("invalid_grant", None), &refresh), Error::NotSignedIn));
+        assert!(matches!(token_failure(401, err("unauthorized_client", Some("Unauthorized")), &refresh), Error::NotSignedIn));
         assert!(matches!(
-            token_failure(401, err("invalid_client", Some("The OAuth client was not found."))),
+            token_failure(401, err("unauthorized_client", Some("Unauthorized")), &code),
+            Error::Google { status: 401, reason, .. } if reason.as_deref() == Some("unauthorized_client")
+        ));
+        assert!(matches!(
+            token_failure(401, err("invalid_client", Some("The OAuth client was not found.")), &refresh),
             Error::Google { status: 401, message, reason } if message == "The OAuth client was not found." && reason.as_deref() == Some("invalid_client")
         ));
         assert!(matches!(
-            token_failure(500, err("server_error", None)),
+            token_failure(500, err("server_error", None), &refresh),
             Error::Google { status: 500, message, reason } if message == "server_error" && reason.as_deref() == Some("server_error")
         ));
     }
