@@ -530,6 +530,19 @@ describe("deleting", () => {
       expect(requests()).toEqual([["GET", `${EVENTS}/s`, undefined, undefined]]);
     });
 
+    it("from a later day keeps the deletion of the days before it: the part edited there stays", async () => {
+      const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261124T235959Z"] });
+      google(series);
+      await deleteOccurrence(occurrence(series, "2026-11-04", { originalRecurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] }), "following");
+      await deleteOccurrence(occurrence(series, "2026-11-11", { originalRecurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] }), "following");
+      await deleteOccurrence(occurrence(series, "2026-11-18"), "this");
+      expect(requests().filter(([method]) => method !== "GET")).toEqual([
+        ["DELETE", `${EVENTS}/s`, undefined, undefined],
+        ["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] }],
+        ["DELETE", `${EVENTS}/s_2026-11-18`, undefined, undefined],
+      ]);
+    });
+
     it("is told from an all-day series this app trimmed before, by the day", async () => {
       const allDay = { allDay: true, originalStart: { date: "2026-11-18" } };
       const trimmedHere = master({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" }, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"] });
