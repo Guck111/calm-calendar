@@ -270,11 +270,16 @@ mod tests {
         for (release, marker) in [(true, "private release panic"), (false, "private debug panic")] {
             let called = Arc::new(AtomicBool::new(false));
             let seen = called.clone();
-            let previous = std::panic::take_hook();
-            std::panic::set_hook(panic_hook(Box::new(move |_| seen.store(true, Ordering::SeqCst)), release));
+            let previous: Arc<PanicHook> = Arc::new(std::panic::take_hook());
+            let ours = panic_hook(Box::new(move |_| seen.store(true, Ordering::SeqCst)), release);
+            let others = previous.clone();
+            std::panic::set_hook(Box::new(move |info| match info.payload_as_str() {
+                Some(text) if text.contains(marker) => ours(info),
+                _ => others(info),
+            }));
             let line = line!() + 1;
             let _ = std::panic::catch_unwind(|| panic!("{marker}"));
-            std::panic::set_hook(previous);
+            std::panic::set_hook(Box::new(move |info| previous(info)));
             assert_eq!(release_lines(marker), [format!("ERROR panic src/logging.rs:{line}")]);
             assert_eq!(called.load(Ordering::SeqCst), !release);
         }

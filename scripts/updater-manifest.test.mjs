@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import { describe, expect, it } from "vitest";
 import { MANIFEST, manifestFor, REPOSITORY, readBundles } from "./updater-manifest.mjs";
 
@@ -50,28 +50,22 @@ describe("where the installed apps look for the manifest", () => {
 
   it("the release workflow writes the manifest under that name and attaches it to the release", () => {
     expect(workflow).toContain(`node scripts/updater-manifest.mjs "$version" release-notes.md > ${MANIFEST}`);
-    const attached = workflow.slice(workflow.indexOf("softprops/action-gh-release")).split("\n");
-    expect(attached.map((line) => line.trim())).toContain(MANIFEST);
+    const [release] = parse(workflow).jobs.publish.steps.filter((step) => step.uses?.startsWith("softprops/action-gh-release@"));
+    expect(release.with.files.split("\n").map((line) => line.trim())).toContain(MANIFEST);
   });
 });
 
 describe("who in the release workflow holds the updater key and the right to publish", () => {
-  const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-  const jobs = Object.fromEntries(
-    workflow
-      .slice(workflow.indexOf("\njobs:\n"))
-      .split(/\n(?= {2}[a-z]+:\n)/)
-      .slice(1)
-      .map((job) => [job.slice(2, job.indexOf(":")), job]),
-  );
-  const steps = (job) => job.split(/\n(?= {6}- )/).slice(1);
-  const parsed = parse(workflow);
+  const parsed = parse(readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"));
+  const text = (value) => stringify(value, { lineWidth: 0 });
+  const jobs = Object.fromEntries(Object.entries(parsed.jobs).map(([name, job]) => [name, text(job)]));
+  const steps = (name) => parsed.jobs[name].steps.map(text);
 
   it("builds, signs and publishes in separate jobs, each after the one before", () => {
     expect(Object.keys(jobs)).toEqual(["build", "inventory", "sign", "attest", "publish"]);
-    expect(jobs.sign).toContain("needs: build");
-    expect(jobs.attest).toContain("needs: [sign, inventory]");
-    expect(jobs.publish).toContain("needs: attest");
+    expect(parsed.jobs.sign.needs).toBe("build");
+    expect(parsed.jobs.attest.needs).toEqual(["sign", "inventory"]);
+    expect(parsed.jobs.publish.needs).toBe("attest");
   });
 
   it("includes the npm build tools in the inventory and checks a development-only package", () => {
@@ -108,7 +102,7 @@ describe("who in the release workflow holds the updater key and the right to pub
     for (const permission of ["id-token: write", "attestations: write"]) {
       expect(Object.keys(jobs).filter((key) => jobs[key].includes(permission))).toEqual(["attest"]);
     }
-    const attestations = steps(jobs.attest).filter((step) => /actions\/attest@[a-f0-9]{40}/.test(step));
+    const attestations = steps("attest").filter((step) => /actions\/attest@[a-f0-9]{40}/.test(step));
     expect(attestations).toHaveLength(2);
     for (const step of attestations) expect(step).toContain("env.INSTALLERS");
     expect(attestations[0]).toContain("latest.json");
@@ -116,8 +110,8 @@ describe("who in the release workflow holds the updater key and the right to pub
   });
 
   it("the key reaches only the step that signs, in a job that runs no code of the repository or its dependencies", () => {
-    const withKey = Object.entries(jobs).flatMap(([name, job]) =>
-      steps(job)
+    const withKey = Object.keys(jobs).flatMap((name) =>
+      steps(name)
         .filter((step) => step.includes("TAURI_SIGNING_PRIVATE_KEY"))
         .map((step) => [name, step]),
     );
@@ -134,13 +128,13 @@ describe("who in the release workflow holds the updater key and the right to pub
   });
 
   it("the signing step runs the Tauri CLI of the version the lock file pins, the same that builds", () => {
-    const [step] = steps(jobs.sign).filter((step) => step.includes("signer sign"));
+    const [step] = steps("sign").filter((step) => step.includes("signer sign"));
     expect(step).toContain('"$RUNNER_TEMP/tauri-cli/node_modules/.bin/tauri" signer sign --app-version "$version"');
     expect(step).not.toContain("npm");
   });
 
   it("only the publishing job may write to the repository, and no job keeps the token in its checkout", () => {
-    expect(workflow.slice(0, workflow.indexOf("\njobs:\n"))).toContain("permissions:\n  contents: read");
+    expect(parsed.permissions).toEqual({ contents: "read" });
     const writers = Object.entries(jobs).filter(([, job]) => job.includes("contents: write"));
     expect(writers.map(([name]) => name)).toEqual(["publish"]);
     expect(jobs.publish).not.toContain("actions/checkout");

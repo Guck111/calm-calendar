@@ -4,7 +4,7 @@
 
 The release workflow runs `build` in the `release-build` environment, `sign` in `release-signing` and `publish` in `production`. GitHub creates a missing environment on the first run, without rules, and the jobs keep reading the repository secrets. Releases need no approval.
 
-Before the first tag with the `inventory` and `attest` jobs, run the workflow by hand on `main`. It builds, signs, inventories and attests without creating a release. A manual run on another branch skips the attestations, which are public. Fix any failing job before tagging.
+Before a tag that follows a change to `release.yml`, run the workflow by hand on `main`. It builds, signs, inventories and attests without creating a release. A manual run on another branch skips the attestations, which are public. Fix any failing job before tagging.
 
 To keep the secrets away from workflows on other branches, the owner can later move them into the environments and limit each environment to these refs:
 

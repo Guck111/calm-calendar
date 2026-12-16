@@ -61,7 +61,14 @@ const tauriImports = (text) => {
     ...[...text.matchAll(/import\(\s*["'](@tauri-apps\/[^"']+)["']\s*\)\.then\(\s*\(\s*\{([^{}]*)\}/g)].map(([, module, names]) => [module, names]),
   ];
   return lists.flatMap(([module, names]) =>
-    names.split(",").map((name) => name.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter(Boolean).map((name) => [module, name]),
+    names
+      .split(",")
+      .map((name) => name.trim().replace(/^type\s+/, ""))
+      .filter(Boolean)
+      .map((name) => {
+        const [exported, local = exported] = name.split(/\s+as\s+/);
+        return [module, exported, local];
+      }),
   );
 };
 
@@ -97,46 +104,55 @@ const permissionsOf = (module, command) => {
   return [permission, ...(SCOPES[permission] ?? [])];
 };
 
-const commandsIn = async (text) => {
-  const found = [];
-  for (const [module, name] of tauriImports(text)) {
-    const value = (await import(module))[name];
-    if (typeof value !== "function" || isClass(value) || !calls(text, `\\b${name}`)) continue;
-    const made = value();
-    if (made instanceof Promise) {
+const neededBy = async (texts) => {
+  const needed = new Set();
+  const take = (module, commands) => {
+    const pluginCommands = commands.filter((command) => String(command).startsWith("plugin:"));
+    for (const command of pluginCommands) for (const permission of permissionsOf(module, command)) needed.add(permission);
+  };
+  const windowMethods = new Map();
+  for (const text of texts) {
+    expect(text).not.toMatch(/import\s*\*\s*as\s+\w+\s+from\s*["']@tauri-apps\//);
+    if (text.includes("@tauri-apps/")) expect(tauriImports(text).length).toBeGreaterThan(0);
+    for (const [module, name, local] of tauriImports(text)) {
+      const value = (await import(module))[name];
+      if (typeof value !== "function" || isClass(value) || !calls(text, `\\b${local}`)) continue;
+      const made = value();
+      if (!(made instanceof Promise)) {
+        for (const method of methodsOf(made)) windowMethods.set(method, [module, value]);
+        continue;
+      }
       await made.catch(() => {});
       const direct = await commandsOf(() => value());
       expect(direct.length, name).toBeGreaterThan(0);
-      found.push(...direct.map((command) => [module, command]));
-      continue;
-    }
-    for (const method of methodsOf(made)) {
-      if (!calls(text, `\\.${method}`)) continue;
-      const called = await commandsOf(() => value()[method]());
-      expect(called.length, `${name}().${method}`).toBeGreaterThan(0);
-      found.push(...called.map((command) => [module, command]));
+      take(module, direct);
     }
   }
-  return found;
-};
-
-const neededBy = async (files) => {
-  const needed = new Set();
-  for (const file of files) {
-    const text = sourceOf(file);
-    if (text.includes("@tauri-apps/")) expect(tauriImports(text).length, file).toBeGreaterThan(0);
-    for (const [module, command] of await commandsIn(text)) for (const permission of permissionsOf(module, command)) needed.add(permission);
+  for (const [method, [module, factory]] of windowMethods) {
+    if (!texts.some((text) => calls(text, `(?<!\\bt\\.[\\w.]*)\\.${method}`))) continue;
+    const called = await commandsOf(() => factory()[method]());
+    expect(called.length, method).toBeGreaterThan(0);
+    take(module, called);
   }
   return [...needed].sort();
 };
 
+const neededByWindow = (name) => neededBy([...codeOf(name)].map(sourceOf));
+
 it.each(windows)("gives %s exactly the permissions of the Tauri calls its code makes", async (name) => {
   const granted = grants.filter((grant) => grant.windows.includes(name)).flatMap((grant) => grant.permissions);
-  expect(await neededBy(codeOf(name))).toEqual(granted.sort());
+  expect(await neededByWindow(name)).toEqual(granted.sort());
+});
+
+it("finds a window method called in a helper the window is passed to, under any import name, but not a text of the dictionary", async () => {
+  const window = 'import { getCurrentWindow as current } from "@tauri-apps/api/window";\nconst win = current();\nvoid heightOf(win);';
+  const helper = "export const heightOf = (w) => w.innerSize();\nexport const label = () => t.update.title(1);";
+  expect(await neededBy([window, helper])).toEqual(["core:window:allow-inner-size"]);
+  await expect(neededBy(['import * as tauri from "@tauri-apps/api/window";\nimport { emit } from "@tauri-apps/api/event";'])).rejects.toThrow();
 });
 
 it("reads the Tauri calls of a window from its code: the widget resizes and moves its own window", async () => {
-  const widget = await neededBy(codeOf("widget"));
+  const widget = await neededByWindow("widget");
   expect(widget).toEqual(expect.arrayContaining(["core:window:allow-set-size", "core:window:allow-set-position", "core:window:allow-current-monitor"]));
   expect(Object.keys(WINDOW_CODE).sort()).toEqual([...windows].sort());
 });
