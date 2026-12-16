@@ -17,8 +17,10 @@
       <Contact_Email>support@calmcalendar.co.uk</Contact_Email>
     </Contact_Info>
     <Support_Info>
+      <Sales_Email>support@calmcalendar.co.uk</Sales_Email>
       <Support_Email>support@calmcalendar.co.uk</Support_Email>
       <General_Email>support@calmcalendar.co.uk</General_Email>
+      <Support_URL>https://github.com/Guck111/calm-calendar/issues</Support_URL>
     </Support_Info>
   </Company_Info>
   <Program_Info>
@@ -31,8 +33,8 @@
     <Program_Type>Freeware</Program_Type>
     <Program_Release_Status>Minor Update</Program_Release_Status>
     <Program_Install_Support>Install and Uninstall</Program_Install_Support>
-    <Program_OS_Support>Windows 10,Windows 11</Program_OS_Support>
-    <Program_Language>English,Spanish,Portuguese,French,German,Russian,Ukrainian,Belarusian,Chinese,Japanese,Hindi,Bengali,Arabic</Program_Language>
+    <Program_OS_Support>WinOther</Program_OS_Support>
+    <Program_Language>English,Spanish,Portuguese,French,German,Russian,Ukrainian,Byelorussian,ChineseSimplified,Japanese,Hindi,Bengali,Arabic</Program_Language>
     <Program_Change_Info>More private diagnostic logs: new entries omit email addresses and message text. Each app window may use only the functions its own features need.</Program_Change_Info>
     <Program_Specific_Category>Business</Program_Specific_Category>
     <Program_Category_Class>Business::PIMS &amp; Calendars</Program_Category_Class>
