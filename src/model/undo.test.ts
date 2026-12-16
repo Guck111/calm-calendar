@@ -616,6 +616,13 @@ describe("deletion is not lost", () => {
       expect(scope.getState($deleteJournal)).toEqual(journal);
     });
 
+    it("from a deletion's own day retires it and drops the later ones in one save", async () => {
+      const { scope } = splitScope([{ draft: fromEvent(yoga(5)), scope: "this" }, { draft: fromEvent(yoga(2)), scope: "this" }], { newSeries: true });
+      await saveFollowingFrom(scope, 2);
+      expect(scope.getState($deleteJournal)).toEqual([]);
+      expect(scope.getState($leftoverDeletes)).toEqual([]);
+    });
+
     it("drops a deletion of one later occurrence too: its day moved to the new series", async () => {
       const kept: Change[] = [{ draft: fromEvent(yoga(1)), scope: "this" }];
       const { scope, persisted } = splitScope([{ draft: fromEvent(yoga(4)), scope: "this" }, ...kept], { newSeries: true });

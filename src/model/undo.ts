@@ -1,7 +1,7 @@
 // "Undo" after move and delete. A move is already saved in Google: undo saves the previous time.
 // A deletion first only hides the event on screen and goes to Google when the "Undo" bar has disappeared,
 // the next action came or the window is closing — so undo doesn't recreate the event and doesn't email guests
-import { createEffect, createEvent, createStore, sample } from "effector";
+import { createEffect, createEvent, createStore, merge, sample } from "effector";
 import { t } from "../shared/i18n";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
@@ -248,13 +248,12 @@ const retiredRetry = sample({
   clock: confirmedEdit,
   source: { left: $leftoverDeletes, resending: $resending },
   filter: ({ left, resending }, edit) => [...left, ...resending].some(undoneBy(edit)),
-  fn: (_, edit) => [edit.key],
+  fn: ({ left, resending }, edit) => ({
+    keys: [edit.key],
+    holder: [...left, ...resending].some((c) => undoneBy(edit)(c) && spansFollowing(c)),
+  }),
 });
-const retiredHolder = sample({
-  clock: confirmedEdit,
-  source: { left: $leftoverDeletes, resending: $resending },
-  filter: ({ left, resending }, edit) => [...left, ...resending].some((c) => undoneBy(edit)(c) && spansFollowing(c)),
-});
+const retiredHolder = retiredRetry.filter({ fn: ({ holder }) => holder });
 const seriesSplit = saveFx.done.filterMap(({ params, result: { newSeries } = {} }) => (newSeries ? params.draft : undefined));
 const droppedBySplit = sample({
   clock: seriesSplit,
@@ -283,14 +282,12 @@ $pending.reset(barRetired);
 sample({ clock: barRetired, fn: (p) => keyOf((p as Deleted).change), target: hidingEnded });
 
 /** Google gave a final answer or the person chose to keep the event. */
-const settled = sample({
-  clock: [
-    retiredRetry,
-    droppedBySplit.map((dropped) => dropped.map(keyOf)),
-    deletionConfirmed.map(({ key, covered }) => [key, ...covered.map(keyOf)]),
-    deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => [keyOf(params)]),
-  ],
-});
+const settled = merge([
+  retiredRetry.map(({ keys }) => keys),
+  droppedBySplit.map((dropped) => dropped.map(keyOf)),
+  deletionConfirmed.map(({ key, covered }) => [key, ...covered.map(keyOf)]),
+  deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => [keyOf(params)]),
+]);
 
 $deleteJournal
   .on(deleteStarted, (list, { next }) => [...list.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)), (next as Deleted).change])
@@ -323,13 +320,11 @@ const withoutRemovedAccounts = (c: Change, known: string[]): Change => ({
 // resend: when the sign-in to every account of the deletion is valid (not just any account); one still signed out
 // would answer "not signed in" again, and each status check that follows would resend it again
 const heldBy = (journal: Change[]) => (c: Change) => journal.some((d) => spansFollowing(d) && laterInSeries(d.draft)(c));
-const holdEnded = sample({
-  clock: [
-    retiredHolder,
-    deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
-    undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
-  ],
-});
+const holdEnded = merge([
+  retiredHolder,
+  deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
+  undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
+]);
 const leftoverDue = sample({
   clock: [$activeAccounts.updates, signedInAgain, holdEnded],
   source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts },
