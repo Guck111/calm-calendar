@@ -10,13 +10,13 @@ const FILES = readdirSync(GITHUB, { recursive: true })
   .map((file) => file.replaceAll("\\", "/"));
 const NOT_PRINTABLE = /[^\t\n\r\x20-\x7E\x85\u{A0}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/u;
 
-const NAMES = [
+const NAMES_IN_ANY_CASE = [
   "github", "env", "vars", "secrets", "needs", "steps", "matrix", "strategy", "inputs", "job", "jobs", "runner",
   "always", "success", "failure", "cancelled", "contains", "startsWith", "endsWith", "format", "join", "toJSON", "fromJSON", "hashFiles",
-  "true", "false", "null",
-];
+].map((name) => name.toLowerCase());
+const LITERALS = ["true", "false", "null"];
 const unknownNames = (expression) =>
-  [...expression.replace(/'(?:[^']|'')*'/g, "''").matchAll(/(?<![\w.-])([A-Za-z_][\w-]*)/g)].map(([, name]) => name).filter((name) => !NAMES.includes(name));
+  [...expression.replace(/'(?:[^']|'')*'/g, "''").matchAll(/(?<![\w.-])([A-Za-z_][\w-]*)/g)].map(([, name]) => name).filter((name) => !LITERALS.includes(name) && !NAMES_IN_ANY_CASE.includes(name.toLowerCase()));
 const expressionProblems = (text) =>
   text.split("\n").flatMap((line, i) => {
     const at = `line ${i + 1}`;
@@ -45,10 +45,12 @@ describe("GitHub configuration files", () => {
     expect(problemsOf(readFileSync(join(GITHUB, file), "utf8"))).toEqual([]);
   });
 
-  it("finds an unclosed expression and an unknown name in an expression or a condition", () => {
+  it("finds an unclosed expression and an unknown name in an expression or a condition, reading names as GitHub does, in any case", () => {
     expect(problemsOf("env:\n  A: ${{ env.X }\n")).toEqual(["line 2: unclosed expression"]);
     expect(problemsOf("jobs:\n  a:\n    if: ${{ evn.X == 'y' }}\n")).toEqual(["line 3: unknown name evn"]);
-    expect(problemsOf("jobs:\n  a:\n    if: startswith(github.ref, 'refs/tags/v')\n")).toEqual(["line 3: unknown name startswith"]);
+    expect(problemsOf("jobs:\n  a:\n    if: startwith(github.ref, 'refs/tags/v')\n")).toEqual(["line 3: unknown name startwith"]);
+    expect(problemsOf("jobs:\n  a:\n    if: STARTSWITH(GitHub.ref, 'refs/tags/v') && toJson(Env) != null\n")).toEqual([]);
+    expect(problemsOf("jobs:\n  a:\n    if: ${{ TRUE }}\n")).toEqual(["line 3: unknown name TRUE"]);
     const good = "jobs:\n  a:\n    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'\n    steps:\n      - run: echo ${{ !cancelled() && needs.changes.outputs.app != 'false' }} ${{ matrix.shard }}\n";
     expect(problemsOf(good)).toEqual([]);
   });

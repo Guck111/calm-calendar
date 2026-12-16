@@ -153,6 +153,10 @@ jobs:
     if: ${{ !cancelled() && github.event_name != 'push' && needs.changes.outputs.app != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 180
+    # the same stand-in Google client as in ci.yml, so a mutant of build_client fails the tests
+    env:
+      CALM_GOOGLE_CLIENT_ID: ci.apps.googleusercontent.com
+      CALM_GOOGLE_CLIENT_SECRET: ci-secret
     strategy:
       fail-fast: false
       matrix:
