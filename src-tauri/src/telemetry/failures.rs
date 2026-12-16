@@ -56,7 +56,7 @@ pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static 
 
 /// Why a network, system or credential store failure happened, by the codes and the English words the libraries put
 /// in its text. The text is read here and never leaves the computer; what the system adds is in its own language
-fn error_cause(error: &Error) -> &'static str {
+pub(super) fn error_cause(error: &Error) -> &'static str {
     match error {
         Error::Network { text, .. } => network_cause(text),
         Error::Other { text, .. } => match text.strip_prefix("Credential store: ") {

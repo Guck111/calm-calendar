@@ -105,7 +105,7 @@ pub(crate) fn write_json<T: Serialize + ?Sized>(dir: &Path, file: &str, value: &
     Ok(())
 }
 
-fn build_client(app: &AppHandle) -> Option<ClientConfig> {
+fn build_client<R: Runtime>(app: &AppHandle<R>) -> Option<ClientConfig> {
     client_of_build(app, option_env!("CALM_GOOGLE_CLIENT_ID"), option_env!("CALM_GOOGLE_CLIENT_SECRET"))
 }
 
@@ -113,8 +113,12 @@ fn client_of_build<R: Runtime>(app: &AppHandle<R>, id: Option<&str>, secret: Opt
     client_for_profile(&app.config().identifier, id, secret)
 }
 
+pub(crate) fn is_development_profile(identifier: &str) -> bool {
+    identifier.ends_with(".dev") || identifier.ends_with(".e2e")
+}
+
 fn client_for_profile(identifier: &str, id: Option<&str>, secret: Option<&str>) -> Option<ClientConfig> {
-    if identifier.ends_with(".dev") || identifier.ends_with(".e2e") {
+    if is_development_profile(identifier) {
         return None;
     }
     client_from_build(id, secret)
@@ -718,6 +722,9 @@ mod tests {
             context.config_mut().identifier = identifier.into();
             tauri::test::mock_builder().build(context).unwrap()
         };
+        let built = option_env!("CALM_GOOGLE_CLIENT_ID").filter(|id| !id.is_empty()).map(str::to_owned);
+        assert!(build_client(app_with("com.arseni.calmcalendar.dev").handle()).is_none());
+        assert_eq!(build_client(app_with("com.arseni.calmcalendar").handle()).map(|c| c.client_id), built);
         let (id, secret) = (Some("x.apps.googleusercontent.com"), Some("secret"));
         assert!(client_of_build(app_with("com.arseni.calmcalendar.dev").handle(), id, secret).is_none());
         assert_eq!(client_of_build(app_with("com.arseni.calmcalendar").handle(), id, secret).unwrap().client_id, "x.apps.googleusercontent.com");

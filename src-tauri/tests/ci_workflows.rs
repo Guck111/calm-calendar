@@ -292,6 +292,17 @@ fn without_app_changes_the_test_check_still_checks_the_website() {
 }
 
 #[test]
+fn the_rust_tests_and_their_mutants_build_with_a_google_client_like_a_release() {
+    for (file, name) in [("ci.yml", "checks"), ("mutation.yml", "rust-shard")] {
+        let workflow = workflow(file);
+        let lines = job(&workflow, name);
+        for variable in ["CALM_GOOGLE_CLIENT_ID", "CALM_GOOGLE_CLIENT_SECRET"] {
+            assert!(lines.iter().any(|line| line.starts_with(&format!("{variable}: ")) && !line.contains("secrets.")), "{file} {variable}");
+        }
+    }
+}
+
+#[test]
 fn a_push_to_main_runs_the_tests_once_like_a_pull_request() {
     let workflow = workflow("ci.yml");
     assert!(!workflow.contains("matrix.run"));

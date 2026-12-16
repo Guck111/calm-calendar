@@ -45,6 +45,10 @@ jobs:
     needs: changes
     if: ${{ !cancelled() }}
     runs-on: windows-latest
+    # a stand-in for the Google client a release build has built in: the Rust tests check that only a release profile takes it
+    env:
+      CALM_GOOGLE_CLIENT_ID: ci.apps.googleusercontent.com
+      CALM_GOOGLE_CLIENT_SECRET: ci-secret
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
