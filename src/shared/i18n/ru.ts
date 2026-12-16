@@ -98,6 +98,8 @@ export const ru = {
     deleteNotSaved: "Не удалось сохранить удаление на диске. Не закрывайте приложение, пока оно не дойдёт до Google",
     deleteDroppedBySplit: (title: string) =>
       `«${title}» и следующие события не удалены: серию изменили с более раннего дня. Удалите их ещё раз`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `Событие «${title}» не удалено: серию изменили с более раннего дня. Удалите его ещё раз`,
     accountsFailed: (emails: string) => `Не загрузились календари аккаунта: ${emails}`,
   },
   auth: {

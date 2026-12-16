@@ -75,6 +75,8 @@ export const pt: Dict = {
     deleteNotSaved: "Não foi possível salvar a exclusão no disco. Mantenha o app aberto até ela chegar ao Google",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” e os eventos seguintes não foram excluídos: a série foi alterada a partir de um dia anterior. Exclua-os de novo`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `O evento “${title}” não foi excluído: a série foi alterada a partir de um dia anterior. Exclua-o de novo`,
     accountsFailed: (emails: string) => `Não foi possível carregar as agendas de: ${emails}`,
   },
   auth: {

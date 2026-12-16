@@ -65,6 +65,8 @@ export const ja: Dict = {
     deleteNotSaved: "削除をディスクに保存できませんでした。Google に届くまでアプリを閉じないでください",
     deleteDroppedBySplit: (title: string) =>
       `「${title}」とそれ以降の予定は削除されませんでした。それより前の日から繰り返しの予定が変更されたためです。もう一度削除してください`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `「${title}」は削除されませんでした。それより前の日から繰り返しの予定が変更されたためです。もう一度削除してください`,
     accountsFailed: (emails: string) => `次のアカウントのカレンダーを読み込めませんでした: ${emails}`,
   },
   auth: {

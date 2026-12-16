@@ -98,6 +98,8 @@ export const uk: Dict = {
     deleteNotSaved: "Не вдалося зберегти видалення на диску. Не закривайте застосунок, доки воно не дійде до Google",
     deleteDroppedBySplit: (title: string) =>
       `«${title}» і наступні події не видалено: серію змінили з ранішого дня. Видаліть їх ще раз`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `Подію «${title}» не видалено: серію змінили з ранішого дня. Видаліть її ще раз`,
     accountsFailed: (emails: string) => `Не завантажилися календарі облікового запису: ${emails}`,
   },
   auth: {

@@ -73,6 +73,8 @@ export const hi: Dict = {
     deleteNotSaved: "हटाना डिस्क पर सहेजा नहीं जा सका। Google तक पहुँचने तक ऐप खुला रखें",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” और उसके बाद के इवेंट नहीं हटाए गए: शृंखला को किसी पहले के दिन से बदला गया था। उन्हें फिर से हटाएँ`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `“${title}” नहीं हटाया गया: शृंखला को किसी पहले के दिन से बदला गया था। इसे फिर से हटाएँ`,
     accountsFailed: (emails: string) => `इस खाते के कैलेंडर लोड नहीं हुए: ${emails}`,
   },
   auth: {

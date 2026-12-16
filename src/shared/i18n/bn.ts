@@ -71,6 +71,8 @@ export const bn: Dict = {
     deleteNotSaved: "মোছার কাজটি ডিস্কে সংরক্ষণ করা যায়নি। সেটি Google-এ না পৌঁছানো পর্যন্ত অ্যাপটি খোলা রাখুন",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” এবং পরের ইভেন্টগুলো মোছা হয়নি: সিরিজটি আগের কোনো দিন থেকে বদলানো হয়েছে। সেগুলো আবার মুছুন`,
+    occurrenceDeleteDroppedBySplit: (title: string) =>
+      `“${title}” মোছা হয়নি: সিরিজটি আগের কোনো দিন থেকে বদলানো হয়েছে। এটি আবার মুছুন`,
     accountsFailed: (emails: string) => `এই অ্যাকাউন্টের ক্যালেন্ডার লোড হয়নি: ${emails}`,
   },
   auth: {
