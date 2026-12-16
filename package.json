@@ -1,7 +1,7 @@
 {
   "name": "calm-calendar",
   "private": true,
-  "version": "0.20.1",
+  "version": "0.20.2",
   "license": "LicenseRef-PolyForm-Shield-1.0.0",
   "type": "module",
   "scripts": {
