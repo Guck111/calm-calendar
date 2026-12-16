@@ -58,7 +58,12 @@ const current = (): Stored => {
 };
 
 export const remember = (key: string, body: unknown, now = Date.now()): void => {
-  const data = { ...current(), [key]: { at: now, body } };
+  const previous = current();
+  // Another window may already have saved a request started later. Ignore
+  // timestamps in the future after a system clock correction.
+  const at = previous[key]?.at;
+  if (at > now && at <= Date.now()) return;
+  const data = { ...previous, [key]: { at: now, body } };
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
     keys
@@ -71,7 +76,30 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
 
 export const recall = (key: string): CacheEntry | undefined => current()[key];
 
+// A per-page sequence also orders requests started in the same millisecond.
+// Keep it only while they overlap, and only advance the saved version on success.
+const reads = new Map<string, { started: number; saved: number; pending: number }>();
+
+export const rememberResponse = async <T>(key: string, read: () => Promise<T>): Promise<T> => {
+  const state = reads.get(key) ?? { started: 0, saved: 0, pending: 0 };
+  reads.set(key, state);
+  const version = ++state.started;
+  state.pending++;
+  const at = Date.now();
+  try {
+    const body = await read();
+    if (reads.get(key) === state && version > state.saved) {
+      remember(key, body, at);
+      state.saved = version;
+    }
+    return body;
+  } finally {
+    if (--state.pending === 0 && reads.get(key) === state) reads.delete(key);
+  }
+};
+
 export const clearCache = (): void => {
+  reads.clear();
   memory = {};
   try {
     storage()?.removeItem(KEY);

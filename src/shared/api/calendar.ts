@@ -2,7 +2,7 @@ import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
 import { googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
-import { cacheKey, markOffline, markOnline, recall, remember } from "./cache";
+import { cacheKey, markOffline, markOnline, recall, rememberResponse } from "./cache";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { FEED_ACCOUNT } from "../lib/feeds";
 import { locale, t } from "../i18n";
@@ -150,8 +150,7 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
 export const readWithCache = async <T>(account: string, path: string, query: Record<string, string>): Promise<T> => {
   const key = `${account}|${cacheKey(path, query)}`;
   try {
-    const body = await googleRequest<T>(account, "GET", path, query);
-    remember(key, body);
+    const body = await rememberResponse(key, () => googleRequest<T>(account, "GET", path, query));
     markOnline();
     return body;
   } catch (e) {

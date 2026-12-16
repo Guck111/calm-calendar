@@ -33,6 +33,15 @@ describe("saved responses in two windows", () => {
     expect(main.recall("c")?.body).toBe("widget");
   });
 
+  it("an older read in the widget cannot replace a fresher page from the main window", async () => {
+    const widget = await openWindow();
+    const main = await openWindow();
+    widget.remember("page", "first", 1);
+    main.remember("page", "fresh", 3);
+    widget.remember("page", "late", 2);
+    expect(main.recall("page")).toEqual({ at: 3, body: "fresh" });
+  });
+
   it("a cache cleared in one window doesn't come back from the other window's copy", async () => {
     const main = await openWindow();
     const widget = await openWindow();
