@@ -410,7 +410,7 @@ describe("time in the widget", () => {
     expect(scope.getState($month)).toEqual(startOfMonth(new Date()));
     expect(forgetFeeds).toHaveBeenCalledTimes(1);
     expect(allCalendars).toHaveBeenCalledTimes(2);
-    expect(events).toHaveBeenCalledWith(expect.anything(), { start: tomorrow, end: addDays(tomorrow, 45) });
+    expect(events).toHaveBeenCalledWith(expect.anything(), { start: tomorrow, end: addDays(tomorrow, 45) }, expect.any(Function));
   });
 
   it("a new day reloads nothing while signed out", async () => {
@@ -432,7 +432,7 @@ describe("paging months in the widget", () => {
     finish([event("next month")]);
     await paging;
     const grid = monthGrid(addMonths(startOfMonth(new Date()), 1));
-    expect(events).toHaveBeenLastCalledWith(expect.anything(), { start: grid[0], end: addDays(grid[41], 1) });
+    expect(events).toHaveBeenLastCalledWith(expect.anything(), { start: grid[0], end: addDays(grid[41], 1) }, expect.any(Function));
     expect(titles(scope.getState($monthEvents))).toEqual(["next month"]);
   });
 
@@ -471,7 +471,7 @@ describe("a setting changed while the widget is open", () => {
     await allSettled(localeChanged, { scope });
     const grid = monthGrid(scope.getState($month));
     expect(grid[0].getDay()).toBe(6);
-    expect(events.mock.calls).toEqual([[calendar("primary").id, { start: grid[0], end: addDays(grid[41], 1) }]]);
+    expect(events.mock.calls).toEqual([[calendar("primary").id, { start: grid[0], end: addDays(grid[41], 1) }, expect.any(Function)]]);
   });
 
   it("another language reads the calendars again: the holidays have their own in each language", async () => {

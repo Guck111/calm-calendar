@@ -10,6 +10,7 @@ import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
 import { $signedIn, sessionLost, signOutFx } from "./auth";
 import { $calendarById, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
+import { $cachedEventsAt } from "./connection";
 import { $lang, languageChanged } from "./locale";
 import { $range } from "./view";
 
@@ -75,6 +76,8 @@ export const eventsLoaded = sample({
   filter: (id, r) => r.id === id,
   fn: (_, r) => r,
 });
+
+$cachedEventsAt.on(eventsLoaded, (_, r) => r.cachedAt ?? null).reset(signOutFx.finally);
 
 /** failure of the latest request; a late failure of an older one must not cover a week that already loaded */
 export const eventsFailed = sample({

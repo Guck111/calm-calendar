@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { clearCache, markOnline } from "../shared/api/cache";
 import { fetchStatusFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
-import { $loadError, refreshRequested } from "./events";
+import { $displayedOfflineSince, $offlineText, offlineText } from "./connection";
+import { $events, $loadError, refreshRequested } from "./events";
 import { sendRemindersFx } from "./reminders";
 import { $lastSynced, retryFx } from "./sync";
 
@@ -72,4 +73,37 @@ it.each([true, false])("keeps a failed account's schedule and retries until conf
   expect(scheduled.at(-1)).toBe(0);
   expect(scope.getState($lastSynced)).toBe(Date.now());
   expect(scope.getState($loadError)).toBeNull();
+});
+
+it.each(["calendarList", "events", "second page"])("keeps the warning for a cached %s through later live reads", async (cached) => {
+  let offline = false;
+  request.mockImplementation(async (account: string, _method: string, path: string, query: Record<string, string>) => {
+    const work = account === "work@x";
+    const list = path.endsWith("calendarList");
+    const page = list ? "calendarList" : query.pageToken ? "second page" : "events";
+    if (offline && work && page === cached) throw { kind: "network", message: "offline" };
+    // Finish the other account's live read last.
+    if (!work) await new Promise((resolve) => setTimeout(resolve, 1));
+    if (list) return { items: [{ id: account, selected: true, accessRole: "owner" }] };
+    if (work && !query.pageToken) return { items: [], nextPageToken: "next" };
+    return { items: work ? [call] : [] };
+  });
+  const { scope, wait } = setup();
+  await allSettled(fetchStatusFx, { scope });
+  expect(scope.getState($lastSynced)).toBe(now.getTime());
+  vi.setSystemTime(now.getTime() + 30_000);
+  offline = true;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($events).map((e) => e.title)).toEqual(["Call"]);
+  expect(scope.getState($displayedOfflineSince)).toBe(now.getTime());
+  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+  expect(scope.getState($lastSynced)).toBe(now.getTime());
+  expect(wait).toHaveBeenCalledWith(5000);
+
+  offline = false;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($displayedOfflineSince)).toBeNull();
+  expect(scope.getState($offlineText)).toBeNull();
+  expect(scope.getState($lastSynced)).toBe(Date.now());
+  expect(wait).toHaveBeenCalledTimes(1);
 });

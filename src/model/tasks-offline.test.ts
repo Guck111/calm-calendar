@@ -7,6 +7,7 @@ import type { Account } from "../shared/api/types";
 import { fetchStatusFx } from "./auth";
 import { connectionChanged } from "./connection";
 import { $tasks } from "./tasks";
+import { retryFx } from "./sync";
 
 const googleRequest = vi.hoisted(() => vi.fn());
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original<typeof import("../shared/api/bridge")>()), googleRequest }));
@@ -24,7 +25,11 @@ const online =
 const offline = async () => Promise.reject({ kind: "network", message: "offline" });
 
 const start = async () => {
-  const scope = fork({ handlers: [[fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [me] })]] as never });
+  const scope = fork({ handlers: [
+    [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [me] })],
+    // The test drives reconnection explicitly, before the calendar's first retry.
+    [retryFx, async () => { throw new Error("stay offline"); }],
+  ] });
   await allSettled(fetchStatusFx, { scope });
   return scope;
 };

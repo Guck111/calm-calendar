@@ -147,7 +147,9 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
 };
 
 /** Read with a fallback: remember the response, and without network return the last saved one */
-export const readWithCache = async <T>(account: string, path: string, query: Record<string, string>): Promise<T> => {
+export const readWithCache = async <T>(
+  account: string, path: string, query: Record<string, string>, onSaved?: (at: number) => void,
+): Promise<T> => {
   const key = `${account}|${cacheKey(path, query)}`;
   try {
     const body = await rememberResponse(key, () => googleRequest<T>(account, "GET", path, query));
@@ -156,6 +158,7 @@ export const readWithCache = async <T>(account: string, path: string, query: Rec
   } catch (e) {
     const saved = isAppError(e) && e.kind === "network" ? recall(key) : undefined;
     if (!saved) throw e;
+    onSaved?.(saved.at);
     markOffline(saved.at);
     return saved.body as T;
   }
@@ -163,6 +166,15 @@ export const readWithCache = async <T>(account: string, path: string, query: Rec
 
 /** reads one page of an answer */
 export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
+
+/** Track the oldest fallback across a single load, including its parallel reads and later pages. */
+export const pageBatch = () => {
+  let oldest: number | undefined;
+  const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => {
+    oldest = Math.min(oldest ?? at, at);
+  });
+  return { read, age: () => oldest === undefined ? {} : { cachedAt: oldest } };
+};
 
 const fetchPages = async <T>(
   account: string,
@@ -202,10 +214,12 @@ const toCalendar = (account: string, raw: RawCalendar): Calendar => ({
 
 const roleOrder = (c: Calendar): number => (c.primary ? 0 : c.accessRole === "owner" ? 1 : 2);
 
-export const listCalendars = async (account: string): Promise<Calendar[]> => {
+export const listCalendars = (account: string): Promise<Calendar[]> => readCalendars(account, readWithCache);
+
+const readCalendars = async (account: string, read: PageReader): Promise<Calendar[]> => {
   const raw = await fetchAllPages<RawCalendar>(account, "/calendar/v3/users/me/calendarList", {
     minAccessRole: "reader",
-  });
+  }, read);
   return raw
     .filter((c) => !c.hidden)
     .map((c) => toCalendar(account, c))
@@ -223,6 +237,7 @@ export const calendarVisible = (c: Calendar, visibility: Record<string, boolean>
   visibility[visibilityId(c)] ?? visibility[c.id] ?? visibility[c.googleId] ?? c.selected;
 
 export type AllCalendars = {
+  cachedAt?: number;
   /** by account in sign-in order */
   calendars: Calendar[];
   /** accounts whose calendars failed to load */
@@ -235,13 +250,15 @@ export type AllCalendars = {
 
 /** Calendars of all accounts. An error only if no account responded */
 export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars> => {
-  const results = await Promise.allSettled(accounts.map((a) => listCalendars(a)));
+  const pages = pageBatch();
+  const results = await Promise.allSettled(accounts.map((a) => readCalendars(a, pages.read)));
   const rejected = (i: number) => results[i].status === "rejected";
   const reason = (i: number) => (results[i] as PromiseRejectedResult).reason as unknown;
   if (accounts.length && accounts.every((_, i) => rejected(i))) throw reason(0);
   const temporary = accounts.filter((_, i) => rejected(i) && isTransient(toAppError(reason(i))));
   return {
     calendars: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+    ...pages.age(),
     ...(temporary.length ? { temporary } : {}),
     failed: accounts.filter((_, i) => rejected(i)),
     lost: accounts.filter((_, i) => rejected(i) && isAppError(reason(i)) && (reason(i) as AppError).kind === "not_signed_in"),
@@ -334,7 +351,7 @@ const api = <T = unknown>(
 /** path of a single event relative to the calendar's events */
 const one = (eventId: string) => `/${enc(eventId)}`;
 
-export const listEvents = async (calendarId: string, range: DateRange): Promise<CalendarEvent[]> => {
+export const listEvents = async (calendarId: string, range: DateRange, read?: PageReader): Promise<CalendarEvent[]> => {
   const { account, googleId } = splitRef(calendarId);
   // .ics subscription: a file by link, Google is not involved
   if (account === FEED_ACCOUNT) return listFeedEvents(calendarId, range);
@@ -344,7 +361,7 @@ export const listEvents = async (calendarId: string, range: DateRange): Promise<
     timeMin: range.start.toISOString(),
     timeMax: range.end.toISOString(),
     maxResults: "2500",
-  });
+  }, read);
   return items.flatMap((e) => toCalendarEvent(calendarId, e, timeZone) ?? []);
 };
 

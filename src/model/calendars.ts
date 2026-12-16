@@ -5,6 +5,7 @@ import type { AppError, Calendar } from "../shared/api/types";
 import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
+import { $cachedCalendarsAt } from "./connection";
 import { $feeds, $holidayRegion } from "./display";
 import { $lang } from "./locale";
 
@@ -32,6 +33,8 @@ const calendarsLoaded = sample({
   filter: (id, { params }) => params.id === id,
   fn: (_, { params, result }) => ({ ...result, accounts: params.accounts }),
 });
+
+$cachedCalendarsAt.on(calendarsLoaded, (_, r) => r.cachedAt ?? null).reset(signOutFx.finally);
 
 /** failure of the latest request */
 export const calendarsFailed = sample({
