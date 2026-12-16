@@ -3,6 +3,7 @@
 // - Privacy Policy and Terms of Use from site/templates/doc.html + site/i18n/docs/<doc>.<lang>.html
 // - the styles of the app from site/templates/styles.html + site/i18n/<lang>.json
 // - the desktop widget from site/templates/widget.html + site/i18n/<lang>.json
+// - how to install the app, site/templates/google-calendar-desktop.html + site/i18n/<lang>.json
 // - "What's new" (site/whats-new.html, English only) from CHANGELOG.md; the app links to its "#v<version>"
 // English goes to site/*.html, other languages to site/<lang>/*.html; plus site/sitemap.xml with hreflang alternates.
 // The parts every page shares are in site/templates/parts.
@@ -48,6 +49,7 @@ const WHATS_NEW = "whats-new.html";
 
 const STYLES_PAGE = "styles.html";
 const WIDGET_PAGE = "widget.html";
+const GUIDE_PAGE = "google-calendar-desktop.html";
 
 // Jost has no "і", "ї", "є" and "ґ": these languages are set in Manrope, as in the app
 const WITHOUT_JOST = ["uk", "be"];
@@ -70,6 +72,7 @@ const homeTemplate = withParts(template("index.html"));
 const docTemplate = withParts(template("doc.html"));
 const stylesTemplate = withParts(template(STYLES_PAGE));
 const widgetTemplate = withParts(template(WIDGET_PAGE));
+const guideTemplate = withParts(template(GUIDE_PAGE));
 const styleTemplate = withParts(template("parts/style.html"));
 const palettes = template("parts/palettes.html").trimEnd();
 const themeScript = template("parts/theme.js").trimEnd();
@@ -125,7 +128,7 @@ const langSuggest = () => {
 // without a script, and is right at the first paint. The browser loads a lazy image only when it is shown
 const shot = (name, alt) => {
   const [folder] = name.split("/");
-  const [width, height] = { widget: [600, 1339], strips: [480, 1266] }[folder] ?? [1600, 1000];
+  const [width, height] = { widget: [600, 1339], agenda: [600, 776], strips: [480, 1266] }[folder] ?? [1600, 1000];
   const image = (file, variant) =>
     `<img class="${variant}" src="{{ROOT}}shots/${file}.webp" width="${width}" height="${height}" alt="${alt === "-" ? "" : `{{${alt}}}`}" loading="lazy">`;
   const images = ["styles", "strips"].includes(folder)
@@ -199,6 +202,27 @@ const jsonLd = (lang, s) => {
   return JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
 };
 
+// the install steps and the questions of the page about the desktop app, as the page shows them
+const guideJsonLd = (lang, s, html) => {
+  const questions = [...html.matchAll(/<summary>\{\{(\w+)\}\}<\/summary><div><p>\{\{(\w+)\}\}/g)].map(([, q, a]) => [s[q], s[a]]);
+  const data = [
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      name: s.gd_steps_title,
+      inLanguage: LANGS[lang].hreflang,
+      step: [1, 2, 3].map((n) => ({ "@type": "HowToStep", position: n, name: s[`gd_step_h_${n}`], text: s[`gd_step_p_${n}`] })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      inLanguage: LANGS[lang].hreflang,
+      mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: strip(q), acceptedAnswer: { "@type": "Answer", text: strip(a) } })),
+    },
+  ];
+  return JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
+};
+
 // fills the slots every page shares, checks nothing is left unresolved, writes the file.
 // A page without translations passes its own alternates and language links
 const write = (html, lang, s, file = "", { alternates = hreflangLinks(file), languages = langSwitch(lang, file) } = {}) => {
@@ -249,6 +273,8 @@ for (const lang of CODES) {
 
   write(widgetTemplate, lang, s, WIDGET_PAGE);
 
+  write(guideTemplate.replaceAll("{{JSON_LD}}", guideJsonLd(lang, s, guideTemplate)), lang, s, GUIDE_PAGE);
+
   for (const doc of DOCS) {
     const file = `${doc}.html`;
     const body = readFileSync(join(SITE, "i18n", "docs", `${doc}.${lang}.html`), "utf8").trimEnd();
@@ -294,7 +320,7 @@ const sitemapEntries = (file, lastmod) => {
 };
 writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[sitemapEntries("", TODAY), sitemapEntries(STYLES_PAGE, TODAY), sitemapEntries(WIDGET_PAGE, TODAY), ...DOCS.map((d) => sitemapEntries(`${d}.html`, docDates[d]))].join("\n")}
+${[sitemapEntries("", TODAY), sitemapEntries(STYLES_PAGE, TODAY), sitemapEntries(WIDGET_PAGE, TODAY), sitemapEntries(GUIDE_PAGE, TODAY), ...DOCS.map((d) => sitemapEntries(`${d}.html`, docDates[d]))].join("\n")}
   <url>
     <loc>${pageUrl("en", WHATS_NEW)}</loc>
     <lastmod>${releases[0].date}</lastmod>

@@ -11,6 +11,7 @@ import { parseQuick } from "../src/shared/lib/quick";
 import { isJoinable } from "../src/shared/lib/meeting";
 import { countdown } from "../src/widget/countdown";
 import { MAX_EVENTS, MAX_TASKS } from "../src/widget/limits";
+import { DEFAULT_QUICK_HOTKEY, hotkeyLabel } from "../src/shared/lib/hotkeys";
 import { packageLetters } from "./lib/font-letters.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -23,7 +24,8 @@ const home = (lang) => pageOf(lang, "index.html");
 const structuredData = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
 const app = (html) => structuredData(html).find((item) => item["@type"] === "SoftwareApplication");
 
-const TRANSLATED = ["index.html", "styles.html", "widget.html", "privacy.html", "terms.html"];
+const GUIDE = "google-calendar-desktop.html";
+const TRANSLATED = ["index.html", "styles.html", "widget.html", GUIDE, "privacy.html", "terms.html"];
 const PAGES = [...LANGS.flatMap((lang) => TRANSLATED.map((name) => (lang === "en" ? name : `${lang}/${name}`))), "whats-new.html"];
 const LANGUAGE_NAMES = ["Русский", "Українська", "Беларуская"];
 const stringsOf = (lang) => JSON.parse(readFileSync(join(SITE, "i18n", `${lang}.json`), "utf8"));
@@ -376,6 +378,92 @@ describe("website: widget page", () => {
     const page = pageOf(lang, "widget.html");
     expect(page.split(`href="${STORE_URL}?cid=website"`)).toHaveLength(3);
     expect(page).toContain(`<code dir="ltr" translate="no">${COMMAND}</code>`);
+  });
+});
+
+describe("website: page about the desktop app for Google Calendar", () => {
+  const guide = (lang) => pageOf(lang, GUIDE);
+  const typed = (text) => text.match(/[“«„「](.+?)[”»“」]/)[1].trim();
+  const webpSize = (file) => {
+    const bytes = readFileSync(join(SITE, file));
+    const chunk = bytes.toString("latin1", 12, 16);
+    if (chunk === "VP8X") return [1 + bytes.readUIntLE(24, 3), 1 + bytes.readUIntLE(27, 3)];
+    if (chunk === "VP8 ") return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
+    const bits = bytes.readUInt32LE(21);
+    return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
+  };
+
+  it.each(LANGS)("%s: has its own address, all its languages, a place in the sitemap and a link from the download section of the home page", (lang) => {
+    const address = `https://calmcalendar.co.uk/${lang === "en" ? "" : `${lang}/`}${GUIDE}`;
+    expect(guide(lang)).toContain(`<link rel="canonical" href="${address}">`);
+    expect(guide(lang).match(new RegExp(`<link rel="alternate" hreflang="[^"]+" href="[^"]+/${GUIDE}">`, "g"))).toHaveLength(LANGS.length + 1);
+    expect(readFileSync(join(SITE, "sitemap.xml"), "utf8")).toContain(`<loc>${address}</loc>`);
+    expect(home(lang).match(/<section[^>]* id="get"[\s\S]*?<\/section>/)[0]).toContain(`href="${GUIDE}"`);
+  });
+
+  it.each(LANGS)("%s: calls it an app for Google Calendar, in a title and a description of its own that a search result shows whole, without an em dash", (lang) => {
+    const strings = stringsOf(lang);
+    for (const key of ["gd_title", "gd_heading", "gd_description"]) expect(strings[key], key).toContain(FOR_GOOGLE_CALENDAR[lang]);
+    expect([...strings.gd_title].length).toBeLessThanOrEqual(LONGEST_TITLE);
+    expect([...strings.gd_description].length).toBeLessThanOrEqual(LONGEST_DESCRIPTION);
+    expect([strings.title, strings.wp_title, strings.styles_page_title]).not.toContain(strings.gd_title);
+    expect([strings.meta_description, strings.wp_description, strings.styles_page_description]).not.toContain(strings.gd_description);
+    expect(guide(lang)).toContain(`<title>${strings.gd_title}</title>`);
+    expect(guide(lang)).toContain(`<meta name="description" content="${strings.gd_description}">`);
+    const texts = Object.entries(strings).filter(([key]) => key.startsWith("gd_"));
+    expect(texts.filter(([, text]) => text.includes("—")).map(([key]) => key)).toEqual([]);
+  });
+
+  it.each(LANGS)("%s: has one main heading", (lang) => {
+    expect(guide(lang).match(/<h1[\s>]/g)).toHaveLength(1);
+  });
+
+  it.each(LANGS)("%s: leads to the Store, to the installers on GitHub and gives the command of the same Store app", (lang) => {
+    const page = guide(lang);
+    expect(page.split(`href="${STORE_URL}?cid=website"`)).toHaveLength(3);
+    expect(page).toContain('href="https://github.com/Guck111/calm-calendar/releases"');
+    expect(page).toContain(`<code dir="ltr" translate="no">winget install ${STORE_URL.split("/").pop()}</code>`);
+  });
+
+  it.each(LANGS)("%s: quotes the two calendar boxes of Google and the button that tries again as the app does", (lang) => {
+    const strings = stringsOf(lang);
+    const { calendarAccess } = dictOf(lang);
+    expect(strings.gd_box_1).toBe(calendarAccess.calendarList);
+    expect(strings.gd_box_2).toBe(calendarAccess.events);
+    expect(strings.gd_consent_missing).toContain(calendarAccess.retry);
+  });
+
+  it.each(LANGS)("%s: names the Store button, the first-start card, the account button, the settings section, the shortcut and the typed example as the app does", (lang) => {
+    const strings = stringsOf(lang);
+    const dict = dictOf(lang);
+    expect(strings.gd_step_p_1).toContain(strings.cta_store);
+    expect(strings.gd_step_p_3).toContain(dict.welcome.title);
+    expect(strings.gd_a_5).toContain(dict.accounts.add);
+    expect(strings.gd_a_6).toContain(`${dict.common.settings} ${lang === "ar" ? "←" : "→"} ${dict.settings.groupHelp}`);
+    const shortcut = (text) => text.match(/(?:Ctrl|Strg)\+Alt\+\p{L}+/u)[0];
+    expect(shortcut(strings.gd_get_p_3)).toBe(shortcut(strings.feature_p_3));
+    if (lang === "en") expect(shortcut(strings.gd_get_p_3)).toBe(hotkeyLabel(DEFAULT_QUICK_HOTKEY));
+    expect(typed(strings.gd_get_p_3)).toBe(typed(strings.feature_p_3));
+    expect(strings.gd_tray_text).toContain(dict.meeting.join);
+  });
+
+  it.each(LANGS)("%s: the structured data gives the steps and the questions of the page", (lang) => {
+    const strings = stringsOf(lang);
+    const data = structuredData(guide(lang));
+    const howTo = data.find((item) => item["@type"] === "HowTo");
+    expect(howTo.name).toBe(strings.gd_steps_title);
+    expect(howTo.step.map((step) => step.name)).toEqual([1, 2, 3].map((n) => strings[`gd_step_h_${n}`]));
+    const questions = [...guide(lang).matchAll(/<summary>([^<]*)<\/summary>/g)].map((m) => m[1]);
+    expect(questions.length).toBeGreaterThan(4);
+    expect(data.find((item) => item["@type"] === "FAQPage").mainEntity.map((q) => q.name)).toEqual(questions);
+  });
+
+  it("shows the tray agenda in three palettes, dark and light, at the size of its files", () => {
+    const images = [...guide("en").matchAll(/<img class="([^"]+)" src="shots\/(\w+\/agenda-\w+)\.webp" width="(\d+)" height="(\d+)"/g)];
+    expect(images.map((m) => `${m[1]}: ${m[2]}`).sort()).toEqual(
+      ["yellow", "scarlet", "violet"].flatMap((p) => ["dark", "light"].map((t) => `on-${t} in-${p}: ${p}/agenda-${t}`)).sort(),
+    );
+    for (const [, , file, width, height] of images) expect(webpSize(`shots/${file}.webp`), file).toEqual([Number(width), Number(height)]);
   });
 });
 

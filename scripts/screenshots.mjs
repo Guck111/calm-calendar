@@ -50,6 +50,7 @@ const CALM = {
   schedule: { ...WINDOW, view: "agenda" },
   "quick-add": { ...WINDOW, view: "week", before: typeQuickAdd },
   widget: WIDGET,
+  agenda: { path: "/?window=agenda", width: 340, height: 440, size: 600 },
 };
 /** x, y, width, height of the side panel and the beginning of the calendar */
 const LEFT_EDGE = [0, 0, 341.2, 900];

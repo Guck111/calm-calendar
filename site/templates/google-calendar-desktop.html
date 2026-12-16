@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="{{HTML_LANG}}" dir="{{HTML_DIR}}" class="t-dark p-yellow">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{gd_title}}</title>
+  <meta name="description" content="{{gd_description}}">
+  <link rel="canonical" href="{{CANONICAL}}">
+{{HREFLANG_LINKS}}
+  <meta property="og:title" content="{{gd_title}}">
+  <meta property="og:description" content="{{gd_description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="{{OG_LOCALE}}">
+  <meta property="og:url" content="{{CANONICAL}}">
+  <meta property="og:site_name" content="Calm Calendar">
+{{> og-image}}
+  <script type="application/ld+json">
+{{JSON_LD}}
+  </script>
+{{> head}}
+</head>
+<body>
+{{> header}}
+
+  <main id="main">
+
+    <section class="wrap widget-hero" aria-labelledby="guide-title">
+      <div class="widget-about">
+        <p class="eyebrow">{{gd_eyebrow}}</p>
+        <h1 id="guide-title">{{gd_heading}}</h1>
+        <p class="lead">{{gd_lead}}</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+            {{> store-icon}}
+            {{cta_store}}
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Guck111/calm-calendar/releases">
+            {{cta_github}}
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap week">
+      <figure class="glass frame frame-large">
+        {{shot week gd_week_alt}}
+      </figure>
+    </div>
+
+    <section class="wrap section" aria-labelledby="guide-steps-title">
+      <div class="glass panel">
+        <h2 id="guide-steps-title">{{gd_steps_title}}</h2>
+        <ol class="steps">
+          <li>
+            <h3>{{gd_step_h_1}}</h3>
+            <p>{{gd_step_p_1}}</p>
+            <p>{{cta_terminal}} <code dir="ltr" translate="no">winget install {{STORE_ID}}</code></p>
+            <p>{{gd_step_github}}</p>
+          </li>
+          <li><h3>{{gd_step_h_2}}</h3><p>{{gd_step_p_2}}</p></li>
+          <li><h3>{{gd_step_h_3}}</h3><p>{{gd_step_p_3}}</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-consent-title">
+      <div class="glass panel">
+        <div class="section-head">
+          <h2 id="guide-consent-title">{{gd_consent_title}}</h2>
+          <p>{{gd_consent_lead}}</p>
+        </div>
+        <ul class="points">
+          <li>{{gd_box_1}}</li>
+          <li>{{gd_box_2}}</li>
+        </ul>
+        <p>{{gd_consent_missing}}</p>
+        <p>{{gd_optional_lead}}</p>
+        <ul class="points">
+          <li>{{gd_optional_1}}</li>
+          <li>{{gd_optional_2}}</li>
+          <li>{{gd_optional_3}}</li>
+        </ul>
+        <p><a href="./#google-data">{{google_data_title}}</a></p>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-get-title">
+      <div class="section-head">
+        <h2 id="guide-get-title">{{gd_you_get_title}}</h2>
+        <p>{{gd_you_get_lead}}</p>
+      </div>
+      <ul class="features">
+        <li><h3>{{gd_get_h_1}}</h3><p>{{gd_get_p_1}}</p></li>
+        <li><h3>{{gd_get_h_2}}</h3><p>{{gd_get_p_2}}</p></li>
+        <li><h3>{{gd_get_h_3}}</h3><p>{{gd_get_p_3}}</p></li>
+        <li><h3>{{gd_get_h_4}}</h3><p>{{gd_get_p_4}}</p></li>
+        <li><h3>{{gd_get_h_5}}</h3><p>{{gd_get_p_5}}</p></li>
+        <li><h3>{{gd_get_h_6}}</h3><p>{{gd_get_p_6}}</p></li>
+      </ul>
+    </section>
+
+    <section class="wrap section widget" aria-labelledby="guide-tray-title">
+      <div class="widget-shot">
+        {{shot agenda gd_agenda_alt}}
+      </div>
+      <div class="widget-about">
+        <h2 id="guide-tray-title">{{gd_tray_title}}</h2>
+        <p class="muted">{{gd_tray_text}}</p>
+        <a class="btn btn-secondary" href="widget.html">{{widget_link}} {{> arrow}}</a>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="guide-faq-title">
+      <div class="section-head">
+        <h2 id="guide-faq-title">{{faq_title}}</h2>
+      </div>
+      <div class="faq">
+        <details class="glass" open><summary>{{gd_q_1}}</summary><div><p>{{gd_a_1}} <a href="https://support.google.com/calendar/answer/2465776">{{wp_a_5_source}}</a></p></div></details>
+        <details class="glass"><summary>{{faq_q_1}}</summary><div><p>{{faq_a_1}}</p></div></details>
+        <details class="glass"><summary>{{faq_q_2}}</summary><div><p>{{faq_a_2}}</p></div></details>
+        <details class="glass"><summary>{{gd_q_4}}</summary><div><p>{{gd_a_4}}</p></div></details>
+        <details class="glass"><summary>{{faq_q_5}}</summary><div><p>{{gd_a_5}}</p></div></details>
+        <details class="glass"><summary>{{gd_q_6}}</summary><div><p>{{gd_a_6}}</p></div></details>
+      </div>
+    </section>
+
+    <section class="wrap section get" aria-labelledby="get-title">
+      <h2 id="get-title">{{gd_cta_title}}</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="{{STORE_URL}}?cid=website">
+          {{> store-icon}}
+          {{cta_store}}
+        </a>
+        <a class="btn btn-secondary" href="./">{{styles_home}}</a>
+      </div>
+    </section>
+
+  </main>
+
+{{> footer}}
+</body>
+</html>
