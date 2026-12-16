@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<XML_DIZ_INFO>
+  <MASTER_PAD_VERSION_INFO>
+    <MASTER_PAD_VERSION>3.11</MASTER_PAD_VERSION>
+    <MASTER_PAD_EDITOR>Calm Calendar</MASTER_PAD_EDITOR>
+    <MASTER_PAD_INFO>Portable Application Description for Calm Calendar</MASTER_PAD_INFO>
+  </MASTER_PAD_VERSION_INFO>
+  <Company_Info>
+    <Company_Name>Hushwhale</Company_Name>
+    <Company_WebSite_URL>https://calmcalendar.co.uk/</Company_WebSite_URL>
+    <Contact_Info>
+      <Author_First_Name>Arseni</Author_First_Name>
+      <Author_Last_Name>Shmialiou</Author_Last_Name>
+      <Author_Email>support@calmcalendar.co.uk</Author_Email>
+      <Contact_First_Name>Arseni</Contact_First_Name>
+      <Contact_Last_Name>Shmialiou</Contact_Last_Name>
+      <Contact_Email>support@calmcalendar.co.uk</Contact_Email>
+    </Contact_Info>
+    <Support_Info>
+      <Sales_Email>support@calmcalendar.co.uk</Sales_Email>
+      <Support_Email>support@calmcalendar.co.uk</Support_Email>
+      <General_Email>support@calmcalendar.co.uk</General_Email>
+      <Support_URL>https://github.com/Guck111/calm-calendar/issues</Support_URL>
+    </Support_Info>
+  </Company_Info>
+  <Program_Info>
+    <Program_Name>Calm Calendar</Program_Name>
+    <Program_Version>0.20.2</Program_Version>
+    <Program_Release_Month>12</Program_Release_Month>
+    <Program_Release_Day>16</Program_Release_Day>
+    <Program_Release_Year>2026</Program_Release_Year>
+    <Program_Cost_Dollars>0.00</Program_Cost_Dollars>
+    <Program_Type>Freeware</Program_Type>
+    <Program_Release_Status>Minor Update</Program_Release_Status>
+    <Program_Install_Support>Install and Uninstall</Program_Install_Support>
+    <Program_OS_Support>WinOther</Program_OS_Support>
+    <Program_Language>English,Spanish,Portuguese,French,German,Russian,Ukrainian,Byelorussian,ChineseSimplified,Japanese,Hindi,Bengali,Arabic</Program_Language>
+    <Program_Change_Info>More private diagnostic logs: new entries omit email addresses and message text. Each app window may use only the functions its own features need.</Program_Change_Info>
+    <Program_Specific_Category>Business</Program_Specific_Category>
+    <Program_Category_Class>Business::PIMS &amp; Calendars</Program_Category_Class>
+    <Program_System_Requirements>Windows 10 1809 or later or Windows 11 (x64). Google account and internet for sign-in and sync.</Program_System_Requirements>
+    <File_Info>
+      <File_Size_Bytes>5174583</File_Size_Bytes>
+      <File_Size_K>5053.30</File_Size_K>
+      <File_Size_MB>4.93</File_Size_MB>
+    </File_Info>
+    <Expire_Info>
+      <Has_Expire_Info>N</Has_Expire_Info>
+    </Expire_Info>
+  </Program_Info>
+  <Program_Descriptions>
+    <English>
+      <Keywords>Google Calendar,Windows 11,Windows 10,desktop calendar,calendar widget,Google Tasks,meeting reminders,multiple accounts,agenda,quick add,task planner,Calm Calendar</Keywords>
+      <Char_Desc_45>Free Google Calendar client for Windows</Char_Desc_45>
+      <Char_Desc_80>Free desktop app for Google Calendar on Windows with a widget and reminders.</Char_Desc_80>
+      <Char_Desc_250>Calm Calendar brings Google Calendar and Google Tasks to Windows 10 and 11. See multiple accounts together, add events from any app and join meetings from a desktop widget. Free, with no ads.</Char_Desc_250>
+      <Char_Desc_450>Calm Calendar is a free, ad-free Windows app for Google Calendar. View work and personal calendars together and spot scheduling conflicts. A desktop widget shows upcoming meetings and today's Google Tasks. Press Ctrl+Alt+Space in any app to add an event in one line. Get Windows reminders and join Google Meet, Zoom or Teams calls with one click.</Char_Desc_450>
+      <Char_Desc_2000>Calm Calendar is a free desktop app for Google Calendar on Windows 10 and 11. Connect your work and personal Google accounts to see your full schedule in one window. Switch between day, week, month and agenda views, drag events to reschedule them and see when meetings overlap across accounts.
+
+Keep the desktop widget open to see the time left until your next meeting, upcoming events and today's tasks. You can tick off a task or join a Google Meet, Zoom or Teams call directly from the widget. For a smaller view, fold it down to a clock and countdown.
+
+Press Ctrl+Alt+Space from any app and type an event such as "Lunch with Anna tomorrow 1pm". Check the preview before saving it to Google Calendar. Quick add understands 13 languages.
+
+Drag a Google task onto an open time slot to reserve time for it. When planning a meeting, check guests' availability and find a time that works for everyone. You can also add read-only calendars through .ics subscriptions.
+
+Windows notifications remind you about meetings even when your browser is closed. Offline, you can still view previously loaded weeks. Sign-in and syncing require an internet connection.
+
+Choose from six visual styles, each with light and dark modes. Calm Calendar has no ads and requires no separate Calm Calendar account. Calendar data travels directly between your computer and Google. You can turn off anonymous usage statistics in Settings.</Char_Desc_2000>
+    </English>
+  </Program_Descriptions>
+  <Web_Info>
+    <Application_URLs>
+      <Application_Info_URL>https://calmcalendar.co.uk/</Application_Info_URL>
+      <Application_Order_URL>https://apps.microsoft.com/detail/9N5HZ8P1QRMW</Application_Order_URL>
+      <Application_Screenshot_URL>https://calmcalendar.co.uk/shots/week-og.jpg</Application_Screenshot_URL>
+      <Application_Icon_URL>https://calmcalendar.co.uk/icon.png</Application_Icon_URL>
+      <Application_XML_File_URL>https://calmcalendar.co.uk/pad_file.xml</Application_XML_File_URL>
+    </Application_URLs>
+    <Download_URLs>
+      <Primary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.20.2/Calm.Calendar_0.20.2_x64-setup.exe</Primary_Download_URL>
+      <Secondary_Download_URL>https://github.com/Guck111/calm-calendar/releases/download/v0.20.2/Calm.Calendar_0.20.2_x64_en-US.msi</Secondary_Download_URL>
+    </Download_URLs>
+  </Web_Info>
+  <Permissions>
+    <Distribution_Permissions>For the official installers, link to https://github.com/Guck111/calm-calendar/releases/latest. For redistribution inquiries, contact support@calmcalendar.co.uk.</Distribution_Permissions>
+    <EULA>Calm Calendar Terms of Use: https://calmcalendar.co.uk/terms.html</EULA>
+  </Permissions>
+</XML_DIZ_INFO>
