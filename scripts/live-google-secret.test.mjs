@@ -135,14 +135,16 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(calls).toEqual([]);
   });
 
-  it("checks the sign-in with the client in the build's own settings when none is set", async () => {
-    const { status, output } = await run({ client: null, appData: join(folder, "appdata") });
-    expect(status).toBe(0);
-    expect(output).toContain(SUCCESS);
-    expect(refreshes.at(-1)).toMatchObject({ refresh_token: TOKEN, client_id: FILE_CLIENT.id, client_secret: FILE_CLIENT.secret });
+  it("never checks the sign-in with a client from the build's settings, which may be another project's, and calls no gh", async () => {
+    const before = refreshes.length;
+    const { status, output, calls } = await run({ client: null, appData: join(folder, "appdata") });
+    expect(status).not.toBe(0);
+    expect(output).toContain("Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the release client");
+    expect(refreshes.length).toBe(before);
+    expect(calls).toEqual([]);
   });
 
-  it("checks the sign-in with the client set for the build before the one in its settings", async () => {
+  it("checks the sign-in with the release client set for the run, not the one in the build's settings", async () => {
     const { status } = await run({ appData: join(folder, "appdata") });
     expect(status).toBe(0);
     expect(refreshes.at(-1)).toMatchObject({ refresh_token: TOKEN, client_id: CLIENT.id, client_secret: CLIENT.secret });
@@ -151,14 +153,14 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
   it("asks for the build's client when it has none to check the sign-in with, and calls no gh", async () => {
     const { status, output, calls } = await run({ client: null });
     expect(status).not.toBe(0);
-    expect(output).toContain(`Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the client ${SIGNED_IN} was built with`);
+    expect(output).toContain("Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the release client, the one the live-google workflow uses");
     expect(calls).toEqual([]);
   });
 
-  it("refuses the acceptance build named as the source of the token, and calls no gh", async () => {
-    const { status, output, calls } = await run({ identifier: ACCEPTANCE });
+  it.each([ACCEPTANCE, ACCEPTANCE.replace(".check", ".CHECK")])("refuses the acceptance build named as the source of the token, as %s, and calls no gh", async (identifier) => {
+    const { status, output, calls } = await run({ identifier });
     expect(status).not.toBe(0);
-    expect(output).toContain(`The live checks take the sign-in of a build of their own, not of the acceptance build ${ACCEPTANCE}`);
+    expect(output).toContain(`The live checks take the sign-in of a build of their own, not of the acceptance build ${identifier}`);
     expect(output).not.toContain("1//acceptance-fake-token");
     expect(calls).toEqual([]);
   });
