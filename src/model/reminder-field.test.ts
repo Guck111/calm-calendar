@@ -113,10 +113,7 @@ describe("reminders outside one event", () => {
 
   it("this and following: the new series keeps the reminders of the old one", () => {
     const plan = planFollowing(occurrence(), master, 0);
-    expect(plan.kind === "split" && plan.create.reminders).toEqual({
-      useDefault: false,
-      overrides: [{ method: "popup", minutes: 30 }, { method: "popup", minutes: 1440 }, { method: "email", minutes: 60 }],
-    });
+    expect(plan.kind === "split" && plan.create.reminders).toEqual(own);
   });
 
   it("this and following: reminders changed in the form go to the new series", () => {

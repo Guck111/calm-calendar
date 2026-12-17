@@ -347,6 +347,96 @@ describe("'this and following'", () => {
     ]);
   });
 
+  describe("keeps what another device changed in the series after the form opened", () => {
+    const phoneGuest = { email: "phone@x" };
+    const opened = (date: string) => {
+      const d = occurrence(master(), date, { location: "Room 1", guests: [] });
+      return { ...d, baseline: bodyBaseline(d) };
+    };
+    const changedOnPhone = () => google(master({ summary: "Встреча", location: "Room 2", attendees: [phoneGuest] }));
+
+    it("from the first occurrence only the renamed title goes to the series", async () => {
+      changedOnPhone();
+      await saveEvent({ ...opened("2026-11-04"), title: "Renamed" }, "following");
+      expect(requests().slice(1).map(([method, path, , body]) => [method, path, body])).toEqual([
+        ["PATCH", `${EVENTS}/s`, { summary: "Renamed" }],
+      ]);
+    });
+
+    it("from the first occurrence a new time also sends the rule that follows it", async () => {
+      changedOnPhone();
+      await saveEvent({ ...opened("2026-11-04"), startDate: "2026-11-05", endDate: "2026-11-05" }, "following");
+      expect(requests()[1][3]).toEqual({
+        start: { dateTime: "2026-11-05T00:00:00.000Z", timeZone: "UTC", date: null },
+        end: { dateTime: "2026-11-05T01:00:00.000Z", timeZone: "UTC", date: null },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TH"],
+      });
+    });
+
+    it("from the first occurrence with nothing changed nothing is sent, so guests get no empty update", async () => {
+      changedOnPhone();
+      await expect(saveEditedEvent(opened("2026-11-04"), "following")).resolves.toBeUndefined();
+      expect(requests().map(([method]) => method)).toEqual(["GET"]);
+    });
+
+    it("from a later occurrence of a series Google gives without an end the new series keeps the form's time", async () => {
+      google(master({ start: { dateTime: "2026-11-04T05:00:00Z", timeZone: "UTC" }, end: undefined }));
+      await saveEvent({ ...opened("2026-11-11"), title: "Renamed" }, "following");
+      expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({
+        start: { dateTime: "2026-11-11T00:00:00.000Z" },
+        end: { dateTime: "2026-11-11T01:00:00.000Z" },
+      });
+    });
+
+    it("from a later occurrence the new series takes the series' fresh place and guests with the new title", async () => {
+      changedOnPhone();
+      await saveEvent({ ...opened("2026-11-11"), title: "Renamed" }, "following");
+      const created = requests().find(([method]) => method === "POST")?.[3];
+      expect(created).toMatchObject({
+        summary: "Renamed",
+        location: "Room 2",
+        attendees: [phoneGuest],
+        start: { dateTime: "2026-11-11T00:00:00.000Z" },
+        end: { dateTime: "2026-11-11T01:00:00.000Z" },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"],
+      });
+    });
+
+    it("from a later occurrence the new series keeps the series' time and length set on another device", async () => {
+      google(master({
+        start: { dateTime: "2026-11-04T05:00:00Z", timeZone: "UTC" },
+        end: { dateTime: "2026-11-04T07:00:00Z", timeZone: "Asia/Tokyo" },
+      }));
+      await saveEvent({ ...opened("2026-11-11"), title: "Renamed" }, "following");
+      expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({
+        start: { dateTime: "2026-11-11T05:00:00.000Z", timeZone: "UTC" },
+        end: { dateTime: "2026-11-11T07:00:00.000Z", timeZone: "Asia/Tokyo" },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"],
+      });
+    });
+
+    it("from a later occurrence an all-day series made longer on another device stays longer", async () => {
+      const allDay = master({ start: { date: "2026-11-04" }, end: { date: "2026-11-06" } });
+      google(allDay);
+      const d = occurrence(allDay, "2026-11-11", { allDay: true, originalStart: { date: "2026-11-11" } });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following");
+      expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({
+        start: { date: "2026-11-11" },
+        end: { date: "2026-11-13" },
+      });
+    });
+
+    it.each([
+      ["a rule Google keeps without its weekday", ["RRULE:FREQ=WEEKLY"]],
+      ["an excluded date before the rule", ["EXDATE:20261118T000000Z", "RRULE:FREQ=WEEKLY;BYDAY=WE"]],
+    ])("from the first occurrence %s is not sent again when only the title changed", async (_, recurrence) => {
+      google(master({ recurrence }));
+      const d = occurrence(master({ recurrence }), "2026-11-04");
+      await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following");
+      expect(requests()[1][3]).toEqual({ summary: "Renamed" });
+    });
+  });
+
   it("from a date added after a rule ended by a count, the old series keeps its count", () => {
     const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RDATE:20261202T000000Z"] });
     expect(planFollowing(occurrence(series, "2026-12-02"), series, 2)).toMatchObject({

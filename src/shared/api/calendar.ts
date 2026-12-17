@@ -21,7 +21,7 @@ import type {
   MeetingCopy,
   Scope,
 } from "./types";
-import { addDays, combineDateTime, fromDateKey, localTimeZone, toDateKey, type DateRange } from "../lib/date";
+import { addCalendarDays, addDays, combineDateTime, daysBetween, fromDateKey, localTimeZone, toDateKey, toTimeKey, type DateRange } from "../lib/date";
 import { fromZoned, fromZonedParts, isTimeZone, wallClock } from "../lib/tz";
 import { isColorId } from "../lib/colors";
 import { logError } from "../lib/log";
@@ -631,11 +631,38 @@ export type FollowingPlan =
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] } };
 
+const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): EventDraft => {
+  const day = wallInstant(draft.originalStart, zone) as Date;
+  const start = parseTime(master.start, zone) as NonNullable<ReturnType<typeof parseTime>>;
+  const end = instant(master.end, zone);
+  if (!end) return draft;
+  const startDate = toDateKey(day);
+  const length = end.getTime() - start.date.getTime();
+  if (start.allDay) return { ...draft, allDay: true, startDate, endDate: toDateKey(addCalendarDays(day, daysBetween(start.date, end) - 1)) };
+  const startTime = toTimeKey(wallClock(start.date, zone));
+  const ends = wallClock(new Date(fromZoned(startDate, startTime, zone).getTime() + length), zone);
+  return {
+    ...draft,
+    allDay: false,
+    timeZone: zone,
+    endTimeZone: knownZone((master.end as EventTime).timeZone) ?? zone,
+    originalTimes: undefined,
+    startDate,
+    startTime,
+    endDate: toDateKey(ends),
+    endTime: toTimeKey(ends),
+  };
+};
+
 export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore: number): FollowingPlan => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
-  const body = { ...draftToBody(draft), recurrence: followingRecurrence(draft, master, countBefore) };
-  if (!split) return { kind: "series", patch: body };
+  const changed = changedFields(draftToBody(draft), draft.baseline);
+  const timed = "start" in changed ? draft : atSeriesTime(draft, master, zone);
+  const recurrence = followingRecurrence(timed, master, countBefore);
+  if (!split) return { kind: "series", patch: { ...changed, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
+  const { start, end } = draftToBody(timed);
+  const body = { ...changed, start, end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
   const props = body.extendedProperties
@@ -684,6 +711,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
   const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0);
   if (plan.kind === "series") {
+    if (!Object.keys(plan.patch).length) return false;
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
     return false;
   }
@@ -732,9 +760,9 @@ export const bodyBaseline = (draft: EventDraft): Record<string, string> =>
 
 /** Only fields changed in the form: a change made in Google meanwhile (another field) isn't overwritten
  *  with the old value. Start and end go together, Google checks them as a pair */
-export const changedFields = (body: Record<string, unknown>, baseline?: Record<string, string>): Record<string, unknown> => {
+export const changedFields = <T extends Record<string, unknown>>(body: T, baseline?: Record<string, string>): Partial<T> => {
   if (!baseline) return body;
-  const out = Object.fromEntries(Object.entries(body).filter(([k, v]) => baseline[k] !== JSON.stringify(v)));
+  const out = Object.fromEntries(Object.entries(body).filter(([k, v]) => baseline[k] !== JSON.stringify(v))) as Partial<T>;
   if ("start" in out || "end" in out) Object.assign(out, { start: body.start, end: body.end });
   return out;
 };
