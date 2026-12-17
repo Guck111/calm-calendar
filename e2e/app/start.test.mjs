@@ -38,7 +38,23 @@ describe("waiting for the app's start", () => {
 
   it("fails at once when the app exits before its port opens, with its exit code", async () => {
     const { result, ms } = await timed(waitForStart(app({ timeout: 10_000, exited: () => 1, portOpen: async () => false })));
-    expect(result).toBe("the app exited (1) before it opened port 9339");
+    expect(result).toBe("the app exited (1) before its windows loaded");
+    expect(ms).toBeLessThan(1_000);
+  });
+
+  it("fails at once when the app exits after its port opened, with its exit code", async () => {
+    const gone = after(100);
+    const { result, ms } = await timed(
+      waitForStart(
+        app({
+          timeout: 10_000,
+          exited: () => (gone() ? 1 : null),
+          portOpen: async () => !gone(),
+          listTargets: async () => [],
+        }),
+      ),
+    );
+    expect(result).toBe("the app exited (1) before its windows loaded");
     expect(ms).toBeLessThan(1_000);
   });
 

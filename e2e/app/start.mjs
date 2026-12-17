@@ -19,12 +19,12 @@ export const waitForStart = async ({ port, timeout, exited, portOpen, listTarget
     () => `the app opened no remote debugging port ${port} in ${waited()}`,
     deadline,
   );
-  if (exited() !== null) throw new Error(`the app exited (${exited()}) before it opened port ${port}`);
   // a window the driver attaches to while it is still about:blank never loads the app's page
   let targets = [];
   await waitFor(
-    async () => startWindowsLoaded((targets = await listTargets())),
+    async () => exited() !== null || startWindowsLoaded((targets = await listTargets())),
     () => `the app's windows did not load their pages in ${waited()}: ${startWindowsSeen(targets)}`,
     deadline,
   );
+  if (exited() !== null) throw new Error(`the app exited (${exited()}) before its windows loaded`);
 };
