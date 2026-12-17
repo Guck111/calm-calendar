@@ -53,17 +53,20 @@ export const titled = (text: string): string => `[live-check] ${started.toISOStr
 
 export type Series = { calendar: string; ref: string; tag: string; id: string };
 
+/** start: "2027-01-06T09:00" in New York, or "2027-01-06" for a series of all-day events, which Google keeps without a zone */
 export const createSeries = async (
   calendar: string,
   { start, recurrence, title, minutes = 60, extra = {} }: { start: string; recurrence: string[]; title: string; minutes?: number; extra?: Record<string, unknown> },
 ): Promise<Series> => {
   const tag = `${run}-${++cases}`;
   const [date, time] = start.split("T");
-  const end = new Date(Date.parse(`${date}T${time}:00Z`) + minutes * 60_000).toISOString().slice(0, 19);
+  const end = new Date(Date.parse(`${date}T${time ?? "00:00"}:00Z`) + (time ? minutes * 60_000 : DAY_MS)).toISOString();
+  const span = time
+    ? { start: { dateTime: `${date}T${time}:00`, timeZone: ZONE }, end: { dateTime: end.slice(0, 19), timeZone: ZONE } }
+    : { start: { date }, end: { date: end.slice(0, 10) } };
   const created = await raw<RawEvent>(calendar, "POST", "", undefined, {
     summary: title,
-    start: { dateTime: `${date}T${time}:00`, timeZone: ZONE },
-    end: { dateTime: end, timeZone: ZONE },
+    ...span,
     recurrence,
     extendedProperties: { private: { [MARK]: "1", [CASE]: tag } },
     ...extra,
@@ -94,6 +97,9 @@ export const shift = (s: Series, occurrence: RawEvent, minutes: number): Promise
 
 export const patchSeries = (s: Series, body: Record<string, unknown>): Promise<RawEvent> =>
   raw<RawEvent>(s.calendar, "PATCH", `/${encodeURIComponent(s.id)}`, undefined, body);
+
+export const patchOccurrence = (s: Series, occurrence: RawEvent, body: Record<string, unknown>): Promise<RawEvent> =>
+  raw<RawEvent>(s.calendar, "PATCH", `/${encodeURIComponent(occurrence.id)}`, undefined, body);
 
 export type Shown = { at: string; title: string; planned: string };
 

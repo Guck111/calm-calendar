@@ -605,7 +605,8 @@ export const deleteFailure = (e: AppError): string => {
   if (e.kind === "series_changed") return e.account ? t.errors.copySeriesChanged(e.account, e.message) : e.message;
   return e.account ? t.errors.deleteCopyFailed(e.account, e.message) : t.errors.deleteFailed(e.message);
 };
-sample({ clock: deleteFx.failData, fn: deleteFailure, target: actionFailed });
+const toldBySplit = (e: AppError): boolean => e.splitHere === true;
+sample({ clock: deleteFx.failData.filter({ fn: (e) => !toldBySplit(e) }), fn: deleteFailure, target: actionFailed });
 sample({ clock: [saveFx.done, deleteFx.finally, moveFx.finally, rsvpFx.done, patchFx.finally], target: reloadRequested });
 const mayHaveChanged = saveFx.failData.filter({ fn: (e) => Boolean(e.draft) });
 sample({ clock: mayHaveChanged, fn: () => undefined, target: reloadRequested });
@@ -632,7 +633,7 @@ patchFx.done.watch(() => track("event_changed", {}));
 deleteFx.done.watch(() => track("event_deleted", {}));
 deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_deleted", {}));
 deleteFx.failData
-  .filter({ fn: (e) => e.kind === "series_changed" && !e.account })
+  .filter({ fn: (e) => e.kind === "series_changed" && !e.account && !toldBySplit(e) })
   .watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 const someCopyMayBeGone = ({ params }: { params: Change }): boolean => deletedCopies(params.draft).length > 0;

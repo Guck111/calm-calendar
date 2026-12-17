@@ -2,9 +2,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setLang } from "../i18n";
 import {
   buildRecurrence,
+  countBeyondRule,
   describeRule,
   followStart,
   formatRule,
+  nthOccurrence,
+  occurrencePlace,
   occurrences,
   parseRecurrence,
   presetOf,
@@ -157,12 +160,38 @@ describe("trimming a series before an occurrence", () => {
     ]);
   });
 
-  it("an all-day rule ended by a count is judged by the series clock", () => {
-    const tokyo = (day: number) => new Date(Date.UTC(2026, 10, day - 1, 15));
-    expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], tokyo(10), true, "Asia/Tokyo", tokyo(4))).toEqual(["RRULE:FREQ=DAILY;COUNT=3"]);
-    expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], tokyo(6), true, "Asia/Tokyo", tokyo(4))[0]).toMatch(/^RRULE:FREQ=DAILY;UNTIL=\d{8}$/);
-    for (const weekly of ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RRULE:FREQ=WEEKLY;COUNT=2"]) {
-      expect(truncateBefore([weekly], tokyo(11), true, "Asia/Tokyo", tokyo(4))[0]).toMatch(/;UNTIL=\d{8}$/);
+  it("a counted rule the app cannot follow is judged by its last occurrence from Google", () => {
+    const start = new Date(2026, 10, 4, 9, 0);
+    const split = new Date(2026, 10, 25, 9, 0);
+    const until = `UNTIL=${utcStamp(new Date(2026, 10, 25, 8, 59, 59))}`;
+    const trim = (line: string, last?: Date) => truncateBefore([line], split, false, undefined, start, last);
+    expect(trim("RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2", new Date(2026, 10, 11, 9, 0))).toEqual(["RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2"]);
+    expect(trim("RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2", split)).toEqual([`RRULE:FREQ=WEEKLY;BYSETPOS=1;${until}`]);
+    expect(trim("RRULE:FREQ=WEEKLY;BYSETPOS=1", new Date(2026, 10, 11, 9, 0))).toEqual([`RRULE:FREQ=WEEKLY;BYSETPOS=1;${until}`]);
+  });
+
+  it("tells a counted rule the app cannot follow", () => {
+    const start = new Date(2026, 10, 4, 9, 0);
+    expect(countBeyondRule(["RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2"], start, false)).toBe(true);
+    expect(countBeyondRule(["EXDATE:20261111T090000Z", "RRULE:FREQ=WEEKLY;BYSETPOS=1;count=2"], start, false)).toBe(true);
+    expect(countBeyondRule(["RRULE:FREQ=WEEKLY;COUNT=2", "RDATE:20261111T090000Z"], start, false)).toBe(false);
+    expect(countBeyondRule(["RRULE:FREQ=WEEKLY;BYSETPOS=1"], start, false)).toBe(false);
+    expect(countBeyondRule(["RRULE:FREQ=MONTHLY;BYMONTHDAY=4;COUNT=2"], new Date(2026, 10, 4), true, "Pacific/Pago_Pago")).toBe(false);
+  });
+
+  it("a timed rule ended by a count is judged by the series clock", () => {
+    const pagoPago = (day: number) => new Date(Date.UTC(2026, 10, day + 1, 10, 30));
+    expect(truncateBefore(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"], pagoPago(11), false, "Pacific/Pago_Pago", pagoPago(4))).toEqual([
+      `RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=${utcStamp(new Date(pagoPago(11).getTime() - 1000))}`,
+    ]);
+  });
+
+  it("an all-day rule ended by a count is judged by its days, whatever the series zone", () => {
+    const day = (n: number) => new Date(2026, 10, n);
+    for (const zone of ["Pacific/Pago_Pago", "Pacific/Kiritimati", undefined]) {
+      expect(truncateBefore(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"], day(18), true, zone, day(4))).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"]);
+      expect(truncateBefore(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"], day(25), true, zone, day(4))).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"]);
+      expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], day(6), true, zone, day(4))).toEqual(["RRULE:FREQ=DAILY;UNTIL=20261105"]);
     }
   });
 
@@ -191,6 +220,33 @@ describe("occurrences", () => {
       "2026-01-31",
       "2026-03-31",
     ]);
+  });
+});
+
+describe("the place of an occurrence", () => {
+  const weekly = rule(["RRULE:FREQ=WEEKLY;BYDAY=MO,WE"], new Date(2026, 10, 2)) as Rule;
+
+  it("counts the occurrences from a day on before it; a day the rule skips has none", () => {
+    const from = new Date(2026, 10, 9, 9, 0);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), from, new Date(2026, 10, 9))).toBe(0);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), from, new Date(2026, 10, 18, 9, 0))).toBe(3);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), from, new Date(2026, 10, 17))).toBeNull();
+  });
+
+  it("counts from a date added to the series as from its first occurrence", () => {
+    const thursday = new Date(2026, 10, 12, 9, 0);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), thursday, new Date(2026, 10, 12))).toBe(0);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), thursday, new Date(2026, 10, 16, 9, 0))).toBe(1);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), thursday, new Date(2026, 10, 18))).toBe(2);
+  });
+
+  it("finds the occurrence at a place, the start first, until the rule ends", () => {
+    const tuesday = new Date(2026, 10, 10, 9, 0);
+    expect(keys([0, 1, 2, 3].map((n) => nthOccurrence(weekly, tuesday, n) as Date))).toEqual(["2026-11-10", "2026-11-11", "2026-11-16", "2026-11-18"]);
+    expect(nthOccurrence(weekly, tuesday, 3)?.getHours()).toBe(9);
+    const twice = { ...weekly, end: { kind: "count", count: 2 } } satisfies Rule;
+    expect(nthOccurrence(twice, tuesday, 1)).toEqual(new Date(2026, 10, 11, 9, 0));
+    expect(nthOccurrence(twice, tuesday, 2)).toBeNull();
   });
 });
 
