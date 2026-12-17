@@ -273,8 +273,9 @@ export const countBeyondRule = (lines: string[], start: Date, allDay: boolean, z
 const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Date, zone?: string, last?: Date): boolean => {
   if (!start) return false;
   const rule = parseRule(line, seriesClock(start, allDay, zone), zone);
-  if (!rule) return isCounted(line) && last !== undefined && last < split;
+  if (!rule) return isCounted(line) && (last ?? split) < split;
   const clock = (d: Date) => seriesClock(d, allDay, zone);
+  // Stryker disable next-line ConditionalExpression: a rule with no count has no count to reach
   return rule.end.kind === "count" && occurrences(rule, clock(start), clock(split)).length === rule.end.count;
 };
 

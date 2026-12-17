@@ -657,21 +657,22 @@ const LEFT_OUT: Record<string, unknown> = {
 
 const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEFT_OUT[key]);
 
-/** in days for an all-day event: a day the clocks change is no shorter than the others */
-const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number =>
-  e.start?.date && e.end?.date
-    ? daysBetween(fromDateKey(e.start.date), fromDateKey(e.end.date))
-    : Number(instant(e.end, zone)) - Number(instant(e.start, zone));
+/** an all-day day is counted by the calendar, not the clock: a day the clocks change is no shorter than the others */
+const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number => {
+  const at = (time: EventTime | undefined) => (time?.date ? Date.parse(time.date) : Number(instant(time, zone)));
+  return at(e.end) - at(e.start);
+};
 
 /** The rules of the old series and of the new one: a changed day goes to the occurrence at its place in the new
- *  series. Without them it moves as many days as the start did */
+ *  series. Without them, an edited rule or one this app cannot follow, it moves as many days as the start did */
 type Rules = { old: Rule; oldStart: Date; next: Rule };
 
 const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[], to: Date, zone: string): Rules | undefined => {
+  if (recurrenceEdited(draft)) return undefined;
   const oldStart = wallInstant(master.start, zone) as Date;
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
   const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
-  const next = parseRecurrence(recurrence, to, draftZone(draft)).rule;
-  return old && next && !recurrenceEdited(draft) ? { old, oldStart, next } : undefined;
+  return old ? { old, oldStart, next: parseRecurrence(recurrence, to, draftZone(draft)).rule as Rule } : undefined;
 };
 
 const carriedDays = (
@@ -687,15 +688,15 @@ const carriedDays = (
   const from = wallInstant(draft.originalStart, zone) as Date;
   const to = draftStart(timed);
   const rules = seriesRules(timed, master, recurrence, to, zone);
-  const newDay = (day: Date): Date | null => {
-    const place = rules ? occurrencePlace(rules.old, rules.oldStart, from, day) : null;
-    return rules && place !== null ? nthOccurrence(rules.next, to, place) : addCalendarDays(day, daysBetween(from, to));
-  };
   const onNewSeries = (original: EventTime): EventTime | null => {
-    const at = newDay(wallInstant(original, zone) as Date);
+    const day = wallInstant(original, zone) as Date;
+    const place = rules && occurrencePlace(rules.old, rules.oldStart, from, day);
+    const addedDate = place === null;
+    if (addedDate) return original;
+    const at = rules ? nthOccurrence(rules.next, to, place as number) : addCalendarDays(day, daysBetween(from, to));
     if (!at) return null;
-    const day = toDateKey(at);
-    return timed.allDay ? { date: day } : { dateTime: fromZoned(day, timed.startTime, draftZone(timed)).toISOString() };
+    const date = toDateKey(at);
+    return timed.allDay ? { date } : { dateTime: fromZoned(date, timed.startTime, draftZone(timed)).toISOString() };
   };
   return days.flatMap((d): CarriedDay[] => {
     const original = d.originalStartTime as EventTime;
@@ -780,10 +781,10 @@ const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: stri
       maxResults: "2500",
       ...(pageToken ? { pageToken } : {}),
     });
-    for (const e of page.items ?? []) {
+    page.items?.forEach((e) => {
       const at = instant(e.originalStartTime ?? e.start, master.start?.timeZone ?? page.timeZone ?? zone);
       if (at && !added.has(at.getTime())) starts.push(at);
-    }
+    });
     pageToken = page.nextPageToken;
   } while (pageToken);
   return starts;
@@ -793,7 +794,8 @@ const lastOf = (starts: Date[]): Date | undefined => (starts.length ? new Date(M
 
 const countFromGoogle = (master: FullEvent, zone: string): boolean => {
   const start = instant(master.start, zone);
-  return Boolean(start) && countBeyondRule(master.recurrence ?? [], start as Date, Boolean(master.start?.date), zone);
+  // Stryker disable next-line ArrayDeclaration: a line that is no rule has no count, like no lines
+  return Boolean(start) && countBeyondRule(master.recurrence ?? [], start as Date, Boolean((master.start as EventTime).date), zone);
 };
 
 /** The last occurrence of a counted rule this app cannot follow, by Google; undefined for any other series */
@@ -841,14 +843,15 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
+  // Stryker disable next-line ArrayDeclaration: lines with no rule differ from a counted rule saved before either way
   const googleShowsThisRule = sameLines(read.recurrence ?? [], master.recurrence ?? []);
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
   const carriedBefore = Boolean(draft.splitSeries);
   const days = split && !carriedBefore ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
-  const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : [];
-  const countBefore = starts.filter((at) => at < (split as Date)).length;
-  const last = needLast ? lastOf(starts) : undefined;
-  const plan = planFollowing(draft, master, needCount ? countBefore : 0, days, last);
+  const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
+  const countBefore = needCount ? (starts as Date[]).filter((at) => at < (split as Date)).length : 0;
+  const last = needLast ? lastOf(starts as Date[]) : undefined;
+  const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
     return false;
