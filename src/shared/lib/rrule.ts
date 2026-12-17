@@ -355,15 +355,12 @@ export const occurrenceOn = (rule: Rule, start: Date, day: Date): Date | null =>
   return place === null ? null : nthOccurrence(rule, start, place);
 };
 
-const sameDays = (a: Rule, b: Rule): boolean =>
-  a.freq === b.freq && a.interval === b.interval && a.nth === b.nth && a.days.join() === b.days.join();
-
-/** Whether the rule started at `to` keeps the days it had from `oldStart`: the same rule, whose first occurrence after
- *  the new start is one of the old rule. Otherwise its days move with the start, also when "the last Friday" becomes
- *  "the 4th Friday", which often falls on the same day */
+/** Whether the rule started at `to` keeps the days it had from `oldStart`: its first occurrence after the new start is
+ *  one of the old rule, and a monthly rule keeps its place of the weekday. Otherwise its days move with the start,
+ *  also when "the last Friday" becomes "the 4th Friday", which often falls on the same day */
 export const keepsDays = (old: Rule, oldStart: Date, next: Rule, to: Date): boolean => {
   const after = nthOccurrence(next, to, 1);
-  return sameDays(old, next) && after !== null && matches(old, oldStart, startOfDay(after));
+  return old.nth === next.nth && after !== null && matches(old, oldStart, startOfDay(after));
 };
 
 // labels in the UI language

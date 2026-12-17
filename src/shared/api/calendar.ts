@@ -791,6 +791,7 @@ export const planFollowing = (
   return {
     kind: "split",
     create: askedAgain(
+      // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
       { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
       master.attendees?.find((a) => a.self)?.email,
     ),
