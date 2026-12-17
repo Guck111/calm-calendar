@@ -27,6 +27,10 @@
     "23d5de77210509dc",
     "2026-12-16"
   ],
+  "ar/privacy.html": [
+    "b92b5138a5c0624d",
+    "2026-12-17"
+  ],
   "ar/quick-add.html": [
     "5a6b52e7d680f1c2",
     "2026-12-16"
@@ -34,6 +38,10 @@
   "ar/styles.html": [
     "386eec50b8945f86",
     "2026-12-16"
+  ],
+  "ar/terms.html": [
+    "0d90fc37cbff8ec1",
+    "2026-12-17"
   ],
   "ar/widget.html": [
     "5c89294cce8701dc",
@@ -67,6 +75,10 @@
     "2b5dd3f267e5bc60",
     "2026-12-16"
   ],
+  "be/privacy.html": [
+    "6463144668ca9945",
+    "2026-12-17"
+  ],
   "be/quick-add.html": [
     "00f955e2ab580305",
     "2026-12-16"
@@ -74,6 +86,10 @@
   "be/styles.html": [
     "076aeacb59e61094",
     "2026-12-16"
+  ],
+  "be/terms.html": [
+    "e61488d8e66a3ed8",
+    "2026-12-17"
   ],
   "be/widget.html": [
     "e66c1b469c340870",
@@ -107,6 +123,10 @@
     "de3b3ad5c197af54",
     "2026-12-16"
   ],
+  "bn/privacy.html": [
+    "f4e2fa4a78b4e793",
+    "2026-12-17"
+  ],
   "bn/quick-add.html": [
     "c1a2101dc453a7e1",
     "2026-12-16"
@@ -114,6 +134,10 @@
   "bn/styles.html": [
     "9d7f668c9813eab9",
     "2026-12-16"
+  ],
+  "bn/terms.html": [
+    "b0c0686e595a238a",
+    "2026-12-17"
   ],
   "bn/widget.html": [
     "bccc3a6c88855f61",
@@ -151,6 +175,10 @@
     "dee1cde12d3c9d08",
     "2026-12-16"
   ],
+  "de/privacy.html": [
+    "f827519c14d5edd8",
+    "2026-12-17"
+  ],
   "de/quick-add.html": [
     "b52a07ff72fc2abd",
     "2026-12-16"
@@ -158,6 +186,10 @@
   "de/styles.html": [
     "37705ec95bdc9c9f",
     "2026-12-16"
+  ],
+  "de/terms.html": [
+    "107dfee51f5d6782",
+    "2026-12-17"
   ],
   "de/widget.html": [
     "368cae258bd35030",
@@ -191,6 +223,10 @@
     "c76826bd64930c82",
     "2026-12-16"
   ],
+  "es/privacy.html": [
+    "35bd7a2508ecd9c9",
+    "2026-12-17"
+  ],
   "es/quick-add.html": [
     "ba44ce45b17de71e",
     "2026-12-16"
@@ -198,6 +234,10 @@
   "es/styles.html": [
     "d6db42ef934dd136",
     "2026-12-16"
+  ],
+  "es/terms.html": [
+    "611b216f10e8885e",
+    "2026-12-17"
   ],
   "es/widget.html": [
     "d320099744c0d585",
@@ -231,6 +271,10 @@
     "2b9535340a9e3352",
     "2026-12-16"
   ],
+  "fr/privacy.html": [
+    "10a05763e81e2246",
+    "2026-12-17"
+  ],
   "fr/quick-add.html": [
     "53c5bef24cb8061f",
     "2026-12-16"
@@ -238,6 +282,10 @@
   "fr/styles.html": [
     "e6f3256bcb2c1104",
     "2026-12-16"
+  ],
+  "fr/terms.html": [
+    "70ffb741b6c1d2fb",
+    "2026-12-17"
   ],
   "fr/widget.html": [
     "2cd98c35da79b170",
@@ -279,6 +327,10 @@
     "ac5afa16736ad977",
     "2026-12-16"
   ],
+  "hi/privacy.html": [
+    "25c2191ccf990bce",
+    "2026-12-17"
+  ],
   "hi/quick-add.html": [
     "1f73dbd35fbb0b32",
     "2026-12-16"
@@ -286,6 +338,10 @@
   "hi/styles.html": [
     "ef07bc05a5d23b62",
     "2026-12-16"
+  ],
+  "hi/terms.html": [
+    "6ff614d2f6478e9c",
+    "2026-12-17"
   ],
   "hi/widget.html": [
     "1ed6cbd9be7768e2",
@@ -323,6 +379,10 @@
     "e287bc742f56b87b",
     "2026-12-16"
   ],
+  "ja/privacy.html": [
+    "844a18297a83db49",
+    "2026-12-17"
+  ],
   "ja/quick-add.html": [
     "e2657d3b3d9bec63",
     "2026-12-16"
@@ -330,6 +390,10 @@
   "ja/styles.html": [
     "2b4a71a77efcfdf9",
     "2026-12-16"
+  ],
+  "ja/terms.html": [
+    "3a78c452bcecddd1",
+    "2026-12-17"
   ],
   "ja/widget.html": [
     "14af12cab33f0916",
@@ -346,6 +410,10 @@
   "outlook-calendar.html": [
     "cd9a500ac935f4fa",
     "2026-12-16"
+  ],
+  "privacy.html": [
+    "b50fcd95fbe55cef",
+    "2026-12-17"
   ],
   "pt/calendar-reminders.html": [
     "96c769ecc74811a4",
@@ -375,6 +443,10 @@
     "a466d05894b7140b",
     "2026-12-16"
   ],
+  "pt/privacy.html": [
+    "08d2ac485b28fbcd",
+    "2026-12-17"
+  ],
   "pt/quick-add.html": [
     "cf03192bf8810ad4",
     "2026-12-16"
@@ -382,6 +454,10 @@
   "pt/styles.html": [
     "0e589f2c96fdd653",
     "2026-12-16"
+  ],
+  "pt/terms.html": [
+    "fc2a402b0eef9030",
+    "2026-12-17"
   ],
   "pt/widget.html": [
     "8ba55713a514497b",
@@ -419,6 +495,10 @@
     "b38d798f81d02177",
     "2026-12-16"
   ],
+  "ru/privacy.html": [
+    "5c53ff6e3d42ac25",
+    "2026-12-17"
+  ],
   "ru/quick-add.html": [
     "9fd8424db5f1ddaf",
     "2026-12-16"
@@ -427,6 +507,10 @@
     "4868f61f70829439",
     "2026-12-16"
   ],
+  "ru/terms.html": [
+    "7d15c8f59899158c",
+    "2026-12-17"
+  ],
   "ru/widget.html": [
     "fec52295115ed631",
     "2026-12-16"
@@ -434,6 +518,10 @@
   "styles.html": [
     "ebeaa10772b6a18a",
     "2026-12-16"
+  ],
+  "terms.html": [
+    "3c664a573a837fc0",
+    "2026-12-17"
   ],
   "uk/calendar-reminders.html": [
     "396becfb5597ea05",
@@ -463,6 +551,10 @@
     "c894f8decd956648",
     "2026-12-16"
   ],
+  "uk/privacy.html": [
+    "b9a16f6623bab541",
+    "2026-12-17"
+  ],
   "uk/quick-add.html": [
     "9753cf6d0b8de472",
     "2026-12-16"
@@ -471,9 +563,17 @@
     "324248d01abbd271",
     "2026-12-16"
   ],
+  "uk/terms.html": [
+    "fc818ad414637a0b",
+    "2026-12-17"
+  ],
   "uk/widget.html": [
     "6e20a033c1b53eee",
     "2026-12-16"
+  ],
+  "whats-new.html": [
+    "316bb3d7cbb26473",
+    "2026-12-17"
   ],
   "widget.html": [
     "5441836decf1ce4c",
@@ -507,6 +607,10 @@
     "5cae004cd26b7ccd",
     "2026-12-16"
   ],
+  "zh/privacy.html": [
+    "934995793496bd7b",
+    "2026-12-17"
+  ],
   "zh/quick-add.html": [
     "23c08da0f4d92f27",
     "2026-12-16"
@@ -514,6 +618,10 @@
   "zh/styles.html": [
     "4835749cb02a7486",
     "2026-12-16"
+  ],
+  "zh/terms.html": [
+    "c6e88242d89226f4",
+    "2026-12-17"
   ],
   "zh/widget.html": [
     "2183ff84a01837ba",

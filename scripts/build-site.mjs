@@ -414,7 +414,7 @@ for (const lang of CODES) {
 
   for (const doc of DOCS) {
     const file = `${doc}.html`;
-    const body = readFileSync(join(SITE, "i18n", "docs", `${doc}.${lang}.html`), "utf8").trimEnd();
+    const body = readFileSync(join(SITE, "i18n", "docs", `${doc}.${lang}.html`), "utf8").replace(/\r\n/g, "\n").trimEnd();
     // translations must carry the same effective date as the English original
     const date = body.match(/<time datetime="([\d-]+)"/)?.[1];
     if (!date) problems.push(`docs/${doc}.${lang}.html: no <time datetime>`);
@@ -455,27 +455,30 @@ write(
   });
 
 const LASTMOD = join(SITE, "lastmod.json");
-const BUILT = ["", STYLES_PAGE, WIDGET_PAGE, ...GUIDES.map((g) => g.file)];
+const BUILT = ["", STYLES_PAGE, WIDGET_PAGE, ...GUIDES.map((g) => g.file), ...DOCS.map((d) => `${d}.html`)];
 const dates = datesOf(
   existsSync(LASTMOD) ? JSON.parse(readFileSync(LASTMOD, "utf8")) : {},
-  Object.fromEntries(BUILT.flatMap((file) => CODES.map((l) => [outPath(l, file), hashes[outPath(l, file)]]))),
+  Object.fromEntries([
+    ...BUILT.flatMap((file) => CODES.map((l) => [outPath(l, file), hashes[outPath(l, file)]])),
+    [outPath("en", WHATS_NEW), hashes[outPath("en", WHATS_NEW)]],
+  ]),
   TODAY,
 );
 writeFileSync(LASTMOD, `${JSON.stringify(dates, null, 2)}\n`);
 
 // sitemap: every language version of a page lists all its alternates
-const sitemapEntries = (file, dateOf = (l) => dates[outPath(l, file)][1]) => {
+const sitemapEntries = (file) => {
   const alternates = CODES.map((l) => `    <xhtml:link rel="alternate" hreflang="${LANGS[l].hreflang}" href="${pageUrl(l, file)}"/>`)
     .concat(`    <xhtml:link rel="alternate" hreflang="x-default" href="${pageUrl("en", file)}"/>`)
     .join("\n");
-  return CODES.map((l) => `  <url>\n    <loc>${pageUrl(l, file)}</loc>\n    <lastmod>${dateOf(l)}</lastmod>\n${alternates}\n  </url>`).join("\n");
+  return CODES.map((l) => `  <url>\n    <loc>${pageUrl(l, file)}</loc>\n    <lastmod>${dates[outPath(l, file)][1]}</lastmod>\n${alternates}\n  </url>`).join("\n");
 };
 writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[...BUILT.map((file) => sitemapEntries(file)), ...DOCS.map((d) => sitemapEntries(`${d}.html`, () => docDates[d]))].join("\n")}
+${BUILT.map(sitemapEntries).join("\n")}
   <url>
     <loc>${pageUrl("en", WHATS_NEW)}</loc>
-    <lastmod>${releases[0].date}</lastmod>
+    <lastmod>${dates[outPath("en", WHATS_NEW)][1]}</lastmod>
   </url>
 </urlset>
 `);
