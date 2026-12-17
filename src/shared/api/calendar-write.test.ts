@@ -510,7 +510,7 @@ describe("'this and following'", () => {
         ["POST", EVENTS, { conferenceDataVersion: "1", supportsAttachments: "true" }],
         ["DELETE", `${EVENTS}/${created()}_1`, { sendUpdates: "externalOnly" }],
         ["PATCH", `${EVENTS}/${created()}_2`, outside],
-        ["PATCH", `${EVENTS}/s`, undefined],
+        ["PATCH", `${EVENTS}/s`, { sendUpdates: "externalOnly" }],
       ]);
       expect(writes()[0][3]).toMatchObject({ summary: "Renamed", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] });
       expect(writes()[2][3]).toEqual(slot("2026-11-26"));
@@ -909,14 +909,14 @@ describe("'this and following'", () => {
     });
   });
 
-  it("from the middle a new series is created and the old one is trimmed", async () => {
+  it("from the middle a new series is created and the old one is trimmed, with an email to guests outside Google", async () => {
     const series = master();
     google(series);
     await saveEvent(occurrence(series, "2026-11-11", { originalCalendarId: PRIMARY, calendarId: calendarRef(ME, "sport") }), "following");
     expect(requests().map(([method, path, query]) => [method, path, query])).toEqual([
       ["GET", `${EVENTS}/s`, undefined],
       ["POST", EVENTS, { conferenceDataVersion: "1", supportsAttachments: "true" }],
-      ["PATCH", `${EVENTS}/s`, undefined],
+      ["PATCH", `${EVENTS}/s`, { sendUpdates: "externalOnly" }],
     ]);
     expect(requests()[2][3]).toEqual({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] });
   });

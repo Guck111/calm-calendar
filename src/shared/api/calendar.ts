@@ -827,13 +827,15 @@ const withRetries = async (attempt: () => Promise<void>, pauses = PAUSES_BEFORE_
   }
 };
 
+/** guests with a Google account see a change in their calendar; others only by email */
+const emailOutsideGoogle = { sendUpdates: "externalOnly" };
+
 const carryDay = async (calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
   const at = instant(original) as Date;
   const near = (days: number) => addDays(at, days).toISOString();
   const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2) });
   const day = page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
   if (!day) return;
-  const emailOutsideGoogle = { sendUpdates: "externalOnly" };
   if (patch) await api(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
   else await api(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
 };
@@ -876,7 +878,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
     );
   }
   try {
-    await api(calendarId, "PATCH", one(master.id), undefined, plan.truncate);
+    await api(calendarId, "PATCH", one(master.id), emailOutsideGoogle, plan.truncate);
   } catch (e) {
     const shortened = await endsBeforeSplit(calendarId, master.id, split as Date, zone, last);
     if (shortened) return splitDone();
