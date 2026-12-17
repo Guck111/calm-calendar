@@ -958,6 +958,16 @@ describe("'this and following'", () => {
     expect(requests().filter(([method]) => method === "PATCH").map(([, , , body]) => body)).toEqual([{ recurrence: [rule] }]);
   });
 
+  it("saved again after the trim that took the added date off went unconfirmed, a counted rule the form cannot edit keeps its count", async () => {
+    const rule = "RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;COUNT=2";
+    const before = [rule, "RDATE:20261202T000000Z"];
+    const day = (date: string) => ({ id: date, originalStartTime: { dateTime: `${date}T00:00:00Z` } });
+    google(master({ recurrence: [rule] }), { items: ["2026-11-04", "2026-11-11"].map(day) });
+    const again = { ...occurrence(master({ recurrence: before }), "2026-12-02", { recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] }), creation: { id: "made", calendarId: PRIMARY, tried: [] }, splitSeries: before };
+    await saveEvent(again, "following");
+    expect(requests().filter(([method]) => method === "PATCH").map(([, , , body]) => body)).toEqual([{ recurrence: [rule] }]);
+  });
+
   it("saved again after the trim of a counted rule the form cannot edit went unconfirmed, the old series is not made longer again", async () => {
     const rule = "RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;COUNT=5";
     const trimmed = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;UNTIL=20261110T235959Z"] });

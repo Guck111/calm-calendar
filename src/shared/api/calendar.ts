@@ -540,8 +540,10 @@ const sameLines = (a: string[], b: string[]) => a.join("\n") === b.join("\n");
 export const recurrenceEdited = (d: EventDraft): boolean =>
   d.originalRecurrence !== undefined && (d.recurrenceChosen || !sameLines(d.recurrence, d.originalRecurrence));
 
+const ruleLines = (lines: string[]) => lines.filter((line) => /^RRULE:/i.test(line));
+
 const hasCount = (lines: string[]) => {
-  const rules = lines.filter((line) => /^RRULE:/i.test(line));
+  const rules = ruleLines(lines);
   return rules.length === 1 && /(?:^RRULE:|;)COUNT=\d+(?:;|$)/i.test(rules[0]);
 };
 
@@ -846,7 +848,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
   // Stryker disable next-line ArrayDeclaration: lines with no rule differ from a counted rule saved before either way
-  const googleShowsThisRule = sameLines(read.recurrence ?? [], master.recurrence ?? []);
+  const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
   const carriedBefore = Boolean(draft.splitSeries);
   const days = split && !carriedBefore ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
