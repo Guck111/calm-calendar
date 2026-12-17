@@ -7,6 +7,7 @@ import {
   followStart,
   formatRule,
   isLastWeekday,
+  lowerCount,
   monthlyNth,
   occurrences,
   orderedWeekdays,
@@ -14,6 +15,7 @@ import {
   parseUntil,
   presetOf,
   presetRule,
+  rdateInstants,
   weekdayLabel,
   weekdayLongName,
   type Rule,
@@ -158,6 +160,28 @@ describe("splitting RDATE lines", () => {
   it("an unreadable value stays with the original series, a line left empty is dropped", () => {
     expect(filterRDates(["RDATE:soon,20261101T090000Z"], split, "before")).toEqual(["RDATE:soon,20261101T090000Z"]);
     expect(filterRDates(["RDATE:soon,20261101T090000Z"], split, "following")).toEqual([]);
+  });
+});
+
+describe("dates added by RDATE", () => {
+  it("are read from every RDATE line, each value with its zone; other lines and unreadable values give none", () => {
+    expect(rdateInstants([
+      "RRULE:FREQ=DAILY;COUNT=3",
+      "RDATE;TZID=Asia/Tokyo:20261111T170000,soon",
+      "RDATE:20261101T090000Z/PT1H",
+      "EXDATE:20261102T090000Z",
+    ])).toEqual([new Date("2026-11-11T08:00:00Z"), new Date("2026-11-01T09:00:00Z")]);
+    expect(rdateInstants(["RDATE:20261111T170000"], "Asia/Tokyo")).toEqual([new Date("2026-11-11T08:00:00Z")]);
+    expect(rdateInstants(["RDATE:20261111T170000"])).toEqual([new Date(2026, 10, 11, 17, 0)]);
+  });
+});
+
+describe("lowering a count", () => {
+  it("lowers COUNT wherever it stands in the rule, never below one, and leaves other lines alone", () => {
+    expect(lowerCount(["RRULE:COUNT=4;FREQ=DAILY", "RDATE:20261101T090000Z"], 1)).toEqual(["RRULE:COUNT=3;FREQ=DAILY", "RDATE:20261101T090000Z"]);
+    expect(lowerCount(["RRULE:FREQ=DAILY;BYSETPOS=1;COUNT=2"], 5)).toEqual(["RRULE:FREQ=DAILY;BYSETPOS=1;COUNT=1"]);
+    expect(lowerCount(["RRULE:FREQ=DAILY;COUNT=12"], 1)).toEqual(["RRULE:FREQ=DAILY;COUNT=11"]);
+    expect(lowerCount(["RRULE:FREQ=DAILY;UNTIL=20261201T000000Z", "X-COUNT=4"], 2)).toEqual(["RRULE:FREQ=DAILY;UNTIL=20261201T000000Z", "X-COUNT=4"]);
   });
 });
 
