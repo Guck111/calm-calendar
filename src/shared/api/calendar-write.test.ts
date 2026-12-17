@@ -375,8 +375,17 @@ describe("'this and following'", () => {
 
     it("from the first occurrence with nothing changed nothing is sent, so guests get no empty update", async () => {
       changedOnPhone();
-      await saveEvent(opened("2026-11-04"), "following");
+      await expect(saveEditedEvent(opened("2026-11-04"), "following")).resolves.toBeUndefined();
       expect(requests().map(([method]) => method)).toEqual(["GET"]);
+    });
+
+    it("from a later occurrence of a series Google gives without an end the new series keeps the form's time", async () => {
+      google(master({ start: { dateTime: "2026-11-04T05:00:00Z", timeZone: "UTC" }, end: undefined }));
+      await saveEvent({ ...opened("2026-11-11"), title: "Renamed" }, "following");
+      expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({
+        start: { dateTime: "2026-11-11T00:00:00.000Z" },
+        end: { dateTime: "2026-11-11T01:00:00.000Z" },
+      });
     });
 
     it("from a later occurrence the new series takes the series' fresh place and guests with the new title", async () => {

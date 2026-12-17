@@ -632,20 +632,20 @@ export type FollowingPlan =
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] } };
 
 const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): EventDraft => {
-  const day = wallInstant(draft.originalStart, zone);
-  const start = instant(master.start, zone);
+  const day = wallInstant(draft.originalStart, zone) as Date;
+  const start = parseTime(master.start, zone) as NonNullable<ReturnType<typeof parseTime>>;
   const end = instant(master.end, zone);
-  if (!day || !start || !end) return draft;
+  if (!end) return draft;
   const startDate = toDateKey(day);
-  if (master.start?.date) return { ...draft, allDay: true, startDate, endDate: toDateKey(addCalendarDays(day, daysBetween(start, end) - 1)) };
-  const startTime = toTimeKey(wallClock(start, zone));
-  const endZone = knownZone(master.end?.timeZone) ?? zone;
-  const ends = wallClock(new Date(fromZoned(startDate, startTime, zone).getTime() + end.getTime() - start.getTime()), zone);
+  const length = end.getTime() - start.date.getTime();
+  if (start.allDay) return { ...draft, allDay: true, startDate, endDate: toDateKey(addCalendarDays(day, daysBetween(start.date, end) - 1)) };
+  const startTime = toTimeKey(wallClock(start.date, zone));
+  const ends = wallClock(new Date(fromZoned(startDate, startTime, zone).getTime() + length), zone);
   return {
     ...draft,
     allDay: false,
     timeZone: zone,
-    endTimeZone: endZone === zone ? undefined : endZone,
+    endTimeZone: knownZone((master.end as EventTime).timeZone) ?? zone,
     originalTimes: undefined,
     startDate,
     startTime,
