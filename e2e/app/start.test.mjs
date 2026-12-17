@@ -64,12 +64,18 @@ describe("waiting for the app's start", () => {
     expect(ms).toBeLessThan(1_000);
   });
 
+  const clean = { exitCode: 0, signalCode: null };
+  const signal = { exitCode: null, signalCode: "SIGTERM" };
   it.each([
-    ["a clean exit", { exitCode: 0, signalCode: null }, "0"],
-    ["a signal", { exitCode: null, signalCode: "SIGTERM" }, "SIGTERM"],
-  ])("fails at once when the app exits with %s", async (_, child, code) => {
+    ["a clean exit", "before its port opens", clean, "0", false],
+    ["a signal", "before its port opens", signal, "SIGTERM", false],
+    ["a clean exit", "after its port opened", clean, "0", true],
+    ["a signal", "after its port opened", signal, "SIGTERM", true],
+  ])("fails at once when the app exits with %s %s", async (_, __, child, code, portOpen) => {
     const { result, ms } = await timed(
-      waitForStart(app({ timeout: 10_000, exited: () => exitOf(child), portOpen: async () => false })),
+      waitForStart(
+        app({ timeout: 10_000, exited: () => exitOf(child), portOpen: async () => portOpen, listTargets: async () => [] }),
+      ),
     );
     expect(result).toBe(`the app exited (${code}) before its windows loaded`);
     expect(ms).toBeLessThan(1_000);

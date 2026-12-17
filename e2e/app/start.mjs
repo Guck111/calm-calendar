@@ -17,7 +17,7 @@ export const startOrStop = (start, stop) =>
   start().catch(async (e) => {
     throw await stop().then(
       () => e,
-      (failed) => new Error(`${e.message}; then ${failed.message}`, { cause: e }),
+      (failed) => new Error(`${e.message}; then ${failed.message}`),
     );
   });
 
