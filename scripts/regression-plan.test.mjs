@@ -35,8 +35,14 @@ const problemsOf = (line, read) => {
 
 const QUOTED_CALL = /(?<![\w.$])(?:it|test|describe)(?:\.\w+)*(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:\\.|(?!\1).)+)\1/g;
 
+const RUST_TEST = /#\[(?:\w+::)*test\]\s*(?:#\[[^\]]*\]\s*)*(?:async\s+)?fn (\w+)/g;
+
 const testTitles = (path, text) =>
-  path.endsWith(".rs") ? [...text.matchAll(/\bfn (\w+)/g)].map(([, name]) => name) : [...text.matchAll(QUOTED_CALL)].map(([, , title]) => title.replace(/\\(.)/g, "$1"));
+  path.endsWith(".rs")
+    ? [...text.matchAll(RUST_TEST)].map(([, name]) => name)
+    : [...text.replace(/^\s*\/\/.*$/gm, "").matchAll(QUOTED_CALL)]
+        .filter(([call]) => !/\.(?:skip|todo)\b/.test(call.split("(")[0]))
+        .map(([, , title]) => title.replace(/\\(.)/g, "$1"));
 
 const quoteProblem = (path, text, quote) => {
   const fits = testTitles(path, text).filter((title) => title.includes(quote));
@@ -91,14 +97,18 @@ describe("the regression plan", () => {
   it("takes a quote only as the title, or part of the title, of one test or block", () => {
     const read = (path) =>
       ({
-        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n  it.each<[string, Scope]>([["a", "b"]])("a deletion of %s waits", f);\n});\n// keeps the event',
-        "src-tauri/src/a.rs": "#[test]\nfn keeps_the_token() {}",
+        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n  it.each<[string, Scope]>([["a", "b"]])("a deletion of %s waits", f);\n  // it("an old title", f);\n  it.skip("a skipped title", f);\n  it.todo("a planned title");\n});\n// keeps the event',
+        "src-tauri/src/a.rs": "fn helper_of_tests() {}\n#[test]\nfn keeps_the_token() {}\n#[tokio::test]\n#[ignore = \"slow\"]\nasync fn waits_for_the_store() {}",
       })[path] ?? null;
     expect(problemsOf('- L. Auto: `src/a.test.ts` "a rate limit".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "waits".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "the log".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "names".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "keeps_the_token".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "waits_for_the_store".', read)).toEqual([]);
+    for (const [path, quote] of [["src/a.test.ts", "an old title"], ["src/a.test.ts", "a skipped title"], ["src/a.test.ts", "a planned title"], ["src-tauri/src/a.rs", "helper_of_tests"]]) {
+      expect(problemsOf(`- L. Auto: \`${path}\` "${quote}".`, read)).toEqual([`no "${quote}" in ${path}`]);
+    }
     expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the deletion".', read)).toEqual(['"keeps the deletion" fits 2 tests in src/a.test.ts: quote one in full']);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the event".', read)).toEqual(['no "keeps the event" in src/a.test.ts']);
   });

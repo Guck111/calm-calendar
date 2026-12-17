@@ -8,7 +8,7 @@ Every check the app must pass before a release, grouped by feature. Each check s
 - Each check runs the cheapest way that can be trusted, in this order: Auto, Live, Claude, User. A check goes to a dearer way only when a cheaper one cannot prove it. A mock behaves the way we wrote it, so what Google really stores (series, exceptions, guests) goes to Live.
 - A check that is not automated yet but can be is marked Gap. The pre-release review lists the Gaps of the features the release touched; closing one means writing the test and changing the line.
 - A failing Live check stops the release like a failing CI test.
-- `scripts/regression-plan.test.mjs` (in CI) checks this file: every check names a way, every named test file exists and has exactly one test or block whose title contains the quote, or one whose title is the quote in full, and every live Google check is listed here.
+- `scripts/regression-plan.test.mjs` (in CI) checks this file: every check names a way, every named test file exists and has exactly one test or block whose title contains the quote, or one whose title is the quote in full (a test that is commented out, skipped or only planned does not count; in Rust a `#[test]` function by its name), and every live Google check is listed here.
 
 ## Ways
 
