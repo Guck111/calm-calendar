@@ -803,7 +803,10 @@ const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: stri
   return starts;
 };
 
-const lastOf = (starts: Date[]): Date | undefined => (starts.length ? new Date(Math.max(...starts.map(Number))) : undefined);
+/** a rule Google gives no occurrence of, every day of it excluded, ends before any day */
+const NO_OCCURRENCE = new Date(-8.64e15);
+
+const lastOf = (starts: Date[]): Date => (starts.length ? new Date(Math.max(...starts.map(Number))) : NO_OCCURRENCE);
 
 const countFromGoogle = (master: FullEvent, zone: string): boolean => {
   const start = instant(master.start, zone);

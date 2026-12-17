@@ -1249,10 +1249,13 @@ describe("deleting", () => {
         ]);
       });
 
-      it("a series Google gives no occurrences of is trimmed before the deleted day", async () => {
-        google(counted, {});
-        await deleteOccurrence(occurrence(counted, "2026-11-25"), "following");
-        expect(requests().filter(([method]) => method === "PATCH")).toHaveLength(1);
+      it("a rule Google gives no occurrences of, every day excluded, stays as it is; the added dates from the deleted day go", async () => {
+        const series = master({ recurrence: [rule, "EXDATE:20261104T000000Z,20261111T000000Z", "RDATE:20261125T000000Z"] });
+        google(series, {});
+        await deleteOccurrence(occurrence(series, "2026-11-25"), "following");
+        expect(requests().filter(([method]) => method === "PATCH").map(([, , , body]) => body)).toEqual([
+          { recurrence: [rule, "EXDATE:20261104T000000Z,20261111T000000Z"] },
+        ]);
       });
     });
 
