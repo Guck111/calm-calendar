@@ -40,7 +40,7 @@ Settings (environment variables, never in the repository):
 
 Locally, through the near-production build (no token leaves the computer):
 
-1. Build the release candidate as for the acceptance check, with the identifier `com.arseni.calmcalendar.live`. Its sign-in stays in the Windows credential store under that identifier, so the user signs in to account A once, not every release.
+1. Build the release candidate as for the acceptance check, with an identifier of its own, such as `com.arseni.calmcalendar.live`, never the acceptance build's `com.arseni.calmcalendar.check`: signing out gets tried there, and that revokes the token. Its sign-in stays in the Windows credential store under that identifier, so the user signs in to account A once, not every release.
 2. Start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9360`.
 3. First time only: the user signs in to account A in it. Never sign out of account A there: signing out revokes the token, the CI one too.
 4. `npm run test:live` with `CALM_LIVE_ACCOUNT` and `CALM_LIVE_GUESTS` set.
@@ -51,7 +51,7 @@ In CI: `.github/workflows/live-google.yml`, every Monday and by hand, only on ma
 .\scripts\live-google-secret.ps1 -Account <test account A> -Guests <test account 2>
 ```
 
-Without `-Identifier` it lists the builds on this computer that have a sign-in of account A, newest first with the time of the sign-in, and takes the newest: the build the user signed in to last, usually the one the live checks run against. A token from an older sign-in may already be revoked. `-Identifier` names the build instead; with no sign-in of account A there, the script stops and lists the builds that have one. It can run again over an environment that already exists. It stops at the first `gh` call that fails and prints the success line only when the environment and all three secrets are set. Signing out of account A in the build the token came from revokes the CI token too: run the script again after the next sign-in.
+Without `-Identifier` it lists the builds on this computer that have a sign-in of account A, newest first with the time of the sign-in, and takes the newest, saying which: a token from an older sign-in may already be revoked. If the newest is not the build of step 1 (say, the acceptance build), pass that build with `-Identifier`. `-Identifier` names the build instead; with no sign-in of account A there, the script stops and lists the builds that have one. It can run again over an environment that already exists. It stops at the first `gh` call that fails and prints the success line only when the environment and all three secrets are set. Signing out of account A in the build the token came from revokes the CI token too: run the script again after the next sign-in.
 
 - Who can use the secret: workflows of this repository that run on main. Nobody can read it back in GitHub; a pull request from a fork gets no secrets.
 - What the token can do: what account A allowed the app: its calendars and events, its tasks, the Drive files the app made, free/busy. Nothing of the user's own account.

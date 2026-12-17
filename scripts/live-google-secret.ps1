@@ -51,7 +51,7 @@ public static SignIn[] SignIns(string filter) {
 $prefix = "google-refresh-token:$($Account.ToLowerInvariant())."
 $signIns = @([LiveGoogle.Credentials]::SignIns("$prefix*") | Sort-Object Written -Descending | ForEach-Object { [pscustomobject]@{ Build = $_.Target.Substring($prefix.Length); Written = $_.Written } })
 if (-not $signIns) { throw "No build on this computer has a sign-in of ${Account}: sign in to it first in the build the live checks use" }
-$listed = ($signIns | ForEach-Object { "$($_.Build) (signed in $($_.Written.ToString('yyyy-MM-dd HH:mm')) UTC)" }) -join ", "
+$listed = ($signIns | ForEach-Object { "$($_.Build) (signed in $($_.Written.ToString('yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture)) UTC)" }) -join ", "
 if (-not $Identifier) {
     $Identifier = $signIns[0].Build
     "Builds with a sign-in of ${Account}: $listed; using the newest, $Identifier"

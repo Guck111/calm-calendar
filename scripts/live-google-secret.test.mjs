@@ -32,7 +32,7 @@ beforeAll(() => {
   writeFileSync(join(folder, "fake-gh.mjs"), FAKE_GH);
   writeFileSync(join(folder, "gh.cmd"), `@node "%~dp0fake-gh.mjs" %*\r\n@exit /b %errorlevel%\r\n`);
   execFileSync("cmdkey", [`/generic:${target(OLDER)}`, "/user:calm", "/pass:1//older-fake-token"]);
-  execFileSync("powershell", ["-NoProfile", "-Command", "Start-Sleep -Milliseconds 100"]);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   execFileSync("cmdkey", [`/generic:${target(SIGNED_IN)}`, "/user:calm", `/pass:${TOKEN}`]);
 });
 afterAll(() => {
@@ -43,7 +43,7 @@ afterAll(() => {
 
 const run = ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = "" } = {}) => {
   const log = join(folder, `gh-${Math.random().toString(36).slice(2)}.log`);
-  const command = `$OutputEncoding = [Text.Encoding]::UTF8; $PSNativeCommandUseErrorActionPreference = $true; & '${SCRIPT}' -Account '${account}' -Guests 'guest@example.invalid' ${identifier ? `-Identifier '${identifier}'` : ""} -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}'`;
+  const command = `$OutputEncoding = [Text.Encoding]::UTF8; $PSNativeCommandUseErrorActionPreference = $true; [cultureinfo]::CurrentCulture = 'fi-FI'; & '${SCRIPT}' -Account '${account}' -Guests 'guest@example.invalid' ${identifier ? `-Identifier '${identifier}'` : ""} -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}'`;
   const result = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command], {
     encoding: "utf8",
     env: { ...process.env, FAKE_GH_LOG: log, FAKE_GH_FAIL: fail, FAKE_GH_BRANCHES: branches },
