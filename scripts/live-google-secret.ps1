@@ -54,12 +54,12 @@ $signIns = @([LiveGoogle.Credentials]::SignIns("$prefix*") | Sort-Object Written
 if (-not $signIns) { throw "No build on this computer has a sign-in of ${Account}: sign in to it first in the build the live checks use" }
 $listed = ($signIns | ForEach-Object { "$($_.Build) (signed in $($_.Written.ToString('yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture)) UTC)" }) -join ", "
 if (-not $Identifier) {
-    $own = @($signIns | Where-Object { -not $_.Build.EndsWith(".check") })
+    $own = @($signIns | Where-Object { $_.Build -notlike "*.check" })
     if (-not $own) { throw "Only the acceptance build has a sign-in of ${Account}: $listed. The live checks take theirs from a build of their own: sign in to $Account in the build of the live checks" }
     $Identifier = $own[0].Build
     "Builds with a sign-in of ${Account}: $listed; using the newest outside the acceptance build, $Identifier"
 }
-if ($Identifier.EndsWith(".check")) { throw "The live checks take the sign-in of a build of their own, not of the acceptance build $Identifier; builds with a sign-in of ${Account}: $listed" }
+if ($Identifier -like "*.check") { throw "The live checks take the sign-in of a build of their own, not of the acceptance build $Identifier; builds with a sign-in of ${Account}: $listed" }
 $blob = [LiveGoogle.Credentials]::Read("$prefix$Identifier")
 if (-not $blob) { throw "No sign-in of $Account in the build $Identifier; builds that have one: $listed; signing out of the account in any build with a client of the release project revokes the CI token" }
 $utf16 = $blob.Length % 2 -eq 0 -and @(for ($i = 1; $i -lt $blob.Length; $i += 2) { if ($blob[$i]) { $i } }).Count -eq 0
@@ -68,14 +68,7 @@ $blob = $null
 
 $clientId = $env:CALM_GOOGLE_CLIENT_ID
 $clientSecret = $env:CALM_GOOGLE_CLIENT_SECRET
-$clientFile = Join-Path $env:APPDATA "$Identifier\google-client.json"
-if (-not ($clientId -and $clientSecret) -and (Test-Path $clientFile)) {
-    $client = Get-Content $clientFile -Raw | ConvertFrom-Json
-    if ($client.installed) { $client = $client.installed }
-    $clientId = $client.client_id
-    $clientSecret = $client.client_secret
-}
-if (-not ($clientId -and $clientSecret)) { throw "Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the client $Identifier was built with: the script checks with it that Google still accepts the sign-in" }
+if (-not ($clientId -and $clientSecret)) { throw "Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the release client, the one the live-google workflow uses: the script checks with it that Google still accepts the sign-in" }
 try {
     Invoke-RestMethod -Method Post -Uri $TokenUrl -Body @{ grant_type = "refresh_token"; refresh_token = $token; client_id = $clientId; client_secret = $clientSecret } | Out-Null
 } catch {

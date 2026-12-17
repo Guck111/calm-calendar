@@ -58,6 +58,23 @@ describe("the fence of live Google checks", () => {
     expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move"), query }, scope)).toThrow(/only to the test calendars/);
   });
 
+  it.each([
+    ["a trailing slash", "/abc/move/"],
+    ["a trailing dot", "/abc/move/."],
+    ["an escaped letter", "/abc/mov%65"],
+  ])("refuses a write past an event's own path, as a move with %s", (_, rest) => {
+    expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", rest) }, scope)).toThrow(/only to the test calendars/);
+  });
+
+  it("refuses a move that names a second destination", () => {
+    const query: [string, string][] = [["destination", "team@group.calendar.google.com"], ["destination", "family@group.calendar.google.com"]];
+    expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move"), query }, scope)).toThrow(/move events only to the test calendars/);
+  });
+
+  it("refuses a path that the URL parser takes for another host", () => {
+    expect(() => fenced({ account: "a@test", method: "POST", path: `//evil.example${events("a@test")}` }, scope)).toThrow(/only to the test calendars/);
+  });
+
   it("refuses a move the URL parser finds only after the fence looked", () => {
     expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move#x") }, scope)).toThrow(/move events only to the test calendars/);
   });

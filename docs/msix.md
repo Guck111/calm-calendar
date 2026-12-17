@@ -92,3 +92,4 @@ The app is in the Store: https://apps.microsoft.com/detail/9N5HZ8P1QRMW. The ide
 2. Partner Center → Calm Calendar → Start update → Packages: upload the `.msixupload` (not the `.msix`: only the upload file carries the symbols) and save. The older package leaves the submission on Save.
 3. Store listings: put "What's new in this version" and any changed texts from `docs/store-listing.md` into each of the 13 languages.
 4. Submit for certification. It usually takes a few hours; after it the update is published by itself.
+5. Once the new version is live in the Store: on this computer, with the Store build of the version before it still installed, go through "Update from the app" above. It checks the version before, whose code installs the update, so it cannot run at the acceptance of the new one.

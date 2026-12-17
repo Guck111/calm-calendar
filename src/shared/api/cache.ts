@@ -65,12 +65,18 @@ const savedByLaterRequest = (saved: CacheEntry | undefined, requestedAt: number)
 
 const clearedAt = (): number => Number(storage()?.getItem(CLEARED_KEY) ?? 0);
 
+const forgetClear = (): void => {
+  try {
+    // Stryker disable next-line OptionalChaining: a clear time to forget comes only from storage
+    storage()?.removeItem(CLEARED_KEY);
+  } catch {}
+};
+
 export const remember = (key: string, body: unknown, now = Date.now()): void => {
   const previous = current();
   const cleared = clearedAt();
   if (savedByLaterRequest(previous[key], now) || isLater(cleared, now)) return;
-  // Stryker disable next-line EqualityOperator,OptionalChaining: at the same time the clear time stays as it is, and a clear time comes only from storage
-  if (cleared > now) storage()?.setItem(CLEARED_KEY, String(now));
+  if (cleared > now) forgetClear();
   const data = { ...previous, [key]: { at: now, body } };
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
