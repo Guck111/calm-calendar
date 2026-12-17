@@ -28,9 +28,20 @@ const problemsOf = (line, read) => {
     return files.flatMap(({ path, title }) => {
       const text = read(path);
       if (text === null) return [`no file ${path}`];
-      return title && !text.includes(title) ? [`no "${title}" in ${path}`] : [];
+      return title ? quoteProblem(path, text, title) : [];
     });
   });
+};
+
+const QUOTED_CALL = /(?<![\w.$])(?:it|test|describe)(?:\.\w+)*(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:\\.|(?!\1).)+)\1/g;
+
+const testTitles = (path, text) =>
+  path.endsWith(".rs") ? [...text.matchAll(/\bfn (\w+)/g)].map(([, name]) => name) : [...text.matchAll(QUOTED_CALL)].map(([, , title]) => title.replace(/\\(.)/g, "$1"));
+
+const quoteProblem = (path, text, quote) => {
+  const fits = testTitles(path, text).filter((title) => title.includes(quote));
+  if (!fits.length) return [`no "${quote}" in ${path}`];
+  return fits.length > 1 && !fits.includes(quote) ? [`"${quote}" fits ${fits.length} tests in ${path}: quote one in full`] : [];
 };
 
 const readFromRepo = (path) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : null);
@@ -75,6 +86,20 @@ describe("the regression plan", () => {
     expect(problemsOf("- Saves. Live: none yet.", read)).toEqual(["Live names no test: - Saves. Live: none yet."]);
     expect(problemsOf("- Sounds right. Claude: peak meter. User: listens.", read)).toEqual([]);
     expect(problemsOf("- Saves. Auto: `src/a.test.ts` \"saves the event\". Gap: on Google.", read)).toEqual([]);
+  });
+
+  it("takes a quote only as the title, or part of the title, of one test or block", () => {
+    const read = (path) =>
+      ({
+        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n});\n// keeps the event',
+        "src-tauri/src/a.rs": "#[test]\nfn keeps_the_token() {}",
+      })[path] ?? null;
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "a rate limit".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "the log".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "names".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "keeps_the_token".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the deletion".', read)).toEqual(['"keeps the deletion" fits 2 tests in src/a.test.ts: quote one in full']);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the event".', read)).toEqual(['no "keeps the event" in src/a.test.ts']);
   });
 
   it("reads the title of every form of a test, and says when one cannot be read", () => {

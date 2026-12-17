@@ -85,7 +85,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The Google sign-in itself: browser, account choice, consent screen. User: signs in to the near-production build.
 
 ### Views
-- Week and Day grid with the now line. Auto: `e2e/ui/views.e2e.ts` "the now line".
+- Week and Day grid with the now line. Auto: `e2e/ui/views.e2e.ts` "the now line crosses events on other days", `e2e/ui/views.e2e.ts` "the now line's glow keeps the week from scrolling sideways or past midnight", `e2e/ui/views.e2e.ts` "the now line's glow keeps the Day view from scrolling sideways".
 - Today's head label, "· Today" dropped when narrow. Gap: no test yet.
 - Past is dimmed, ended events are flat. Auto: `e2e/ui/views.e2e.ts` "past events are flat in Week and dimmed in Month and Schedule".
 - Month fills six weeks. Auto: `src/shared/lib/date-edges.test.ts` "the month view shows six weeks".
@@ -126,7 +126,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Delete at once with Undo, sent to Google when the line closes. Auto: `e2e/ui/events.e2e.ts` "delete at once, Undo brings the event back", `e2e/ui/events.e2e.ts` "delete goes to Google when the Undo line closes", `e2e/app/ux.app.mjs` "Ctrl+Z in WebView2 brings a deleted event back".
 - A pending delete is dropped when the series is split. Auto: `src/model/undo.test.ts` "names the following events when a deletion of one occurrence is dropped with them".
 - A failed delete leaves the journal once an edit, a move, a Ctrl+K change, an answer to the invitation or an Undo of a move of that event reaches Google; a change of one occurrence keeps a failed delete of the series. Auto: `src/model/undo.test.ts` "retires only that event's failed deletion, including on disk", `src/model/undo.test.ts` "keeps a failed deletion of the series from that occurrence".
-- A delete Google answers with a 403 for a rate limit stays in the journal. Auto: `src/model/undo.test.ts` "keeps the deletion in the log".
+- A delete Google answers with a 403 for a rate limit stays in the journal. Auto: `src/model/undo.test.ts` "a 403 for a rate limit (%s) keeps the deletion in the log".
 - Google's reason crosses the bridge, so a 403 rate limit is retried. Auto: `src/shared/api/bridge.test.ts` "Google's reason crosses the bridge".
 - Two quick moves of one event reach Google in order, the last one wins. Auto: `src/shared/api/calendar-write.test.ts` "keeps the third drag behind the second and releases the queue after the last write", `src/shared/api/calendar-write.test.ts` "waits for the previous move of this event only, even on failure".
 - Attach a Drive file by link, other links refused. Auto: `e2e/ui/attachments.e2e.ts` "attach a Drive file by its link, refuse other links, remove one".
