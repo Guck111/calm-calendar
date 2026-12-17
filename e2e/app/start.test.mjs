@@ -1,5 +1,6 @@
+import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { waitForStart } from "./start.mjs";
+import { listTargets, waitForStart } from "./start.mjs";
 
 const MAIN = { type: "page", url: "http://tauri.localhost/", title: "Calm Calendar" };
 const WIDGET = { type: "page", url: "http://tauri.localhost/index.html?window=widget", title: "Calm Calendar" };
@@ -84,4 +85,65 @@ describe("waiting for the app's start", () => {
       "http://tauri.localhost/ (Calm Calendar), http://tauri.localhost/index.html?window=widget (about:blank)",
     );
   });
+});
+
+describe("asking the app for its windows", () => {
+  const serving = async (handler) => {
+    const server = createServer(handler);
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    return { port: server.address().port, close: () => (server.closeAllConnections(), server.close()) };
+  };
+
+  it("gets the windows the port lists", async () => {
+    const server = await serving((req, res) => res.end(JSON.stringify(req.url === "/json/list" ? [MAIN, WIDGET] : [])));
+    try {
+      expect(await listTargets(server.port)).toEqual([MAIN, WIDGET]);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("says what failed when the port answers with no list", async () => {
+    const server = await serving((req, res) => res.end("<html>"));
+    try {
+      await expect(listTargets(server.port)).rejects.toThrow(`http://127.0.0.1:${server.port}/json/list failed: `);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("counts a request that failed as windows not loaded yet and goes on asking", async () => {
+    let asked = 0;
+    const listing = async () => {
+      if (++asked === 1) throw new Error("http://127.0.0.1:9339/json/list did not answer in 5 s");
+      return [MAIN, WIDGET];
+    };
+    const { result } = await timed(waitForStart(app({ listTargets: listing })));
+    expect(result).toBe("ready");
+  });
+
+  it("names no failed request when the last one answered", async () => {
+    let asked = 0;
+    const listing = async () => {
+      if (++asked === 1) throw new Error("http://127.0.0.1:9339/json/list did not answer in 5 s");
+      return [MAIN, BLANK_WIDGET];
+    };
+    const { result } = await timed(waitForStart(app({ timeout: 500, listTargets: listing })));
+    expect(result).not.toContain("did not answer");
+    expect(result).toContain("(about:blank)");
+  });
+
+  it("keeps the start budget when the port takes the request and never answers, and names that request", async () => {
+    const server = await serving(() => {});
+    try {
+      const { result, ms } = await timed(
+        waitForStart(app({ port: server.port, timeout: 1_000, listTargets: () => listTargets(server.port, 200) })),
+      );
+      expect(result).toMatch(/^the app's windows did not load their pages in \d+ s: no windows; /);
+      expect(result).toContain(`http://127.0.0.1:${server.port}/json/list did not answer in 0.2 s`);
+      expect(ms).toBeLessThan(2_000);
+    } finally {
+      server.close();
+    }
+  }, 10_000);
 });

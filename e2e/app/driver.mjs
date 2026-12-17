@@ -12,7 +12,7 @@ import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
-import { waitFor, waitForStart } from "./start.mjs";
+import { listTargets, waitFor, waitForStart } from "./start.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const APP = join(ROOT, "src-tauri", "target", "debug", "calm-calendar.exe");
@@ -34,11 +34,6 @@ const portOpen = (port) =>
     socket.once("connect", () => (socket.end(), done(true)));
     socket.once("error", () => done(false));
   });
-
-const listTargets = () =>
-  fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)
-    .then((r) => r.json())
-    .catch(() => []);
 
 /** The app with its WebView2 processes: they outlive it otherwise and hold its WebView2 data */
 const killTree = (pid) =>
@@ -80,7 +75,7 @@ export const startApp = async (env = {}) => {
       timeout: START_TIMEOUT,
       exited: () => app.exitCode ?? app.signalCode,
       portOpen: () => portOpen(DEBUG_PORT),
-      listTargets,
+      listTargets: () => listTargets(DEBUG_PORT),
     });
     await waitFor(() => portOpen(DRIVER_PORT), "msedgedriver did not start");
     return remote({
