@@ -662,20 +662,54 @@ const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEF
 
 /** what guests answer is theirs, and the new series asks them again (Google keeps an answer sent with a new event):
  *  it takes none, a day that differs from the series only there keeps the series' guests, and a day carried for
- *  other reasons takes no answer of a guest along. The account's own answer stays; `me` names it where the form
- *  sent the guests without the mark */
+ *  other reasons takes no answer of a guest along. The account's own answer stays: the new series takes its answer
+ *  to the series, and a day it answered otherwise keeps that answer */
 const ANSWERS = ["responseStatus", "comment", "additionalGuests"];
 
-const withoutAnswer = (me?: string) => (a: Attendee): Attendee =>
-  a.self || a.email === me ? a : (Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k))) as Attendee);
+type Answer = Record<string, unknown>;
+type Mine = (a: Attendee) => boolean;
 
-const organizerSide = (key: string, value: unknown): unknown => (key === "attendees" ? (value as Attendee[]).map(withoutAnswer()) : value);
+/** the calendar's own guest, by address in any case: the one Google marks in the series, as the form sends guests
+ *  without the mark, and the account, which in a team calendar is a guest Google does not mark */
+const mineIn = (calendarId: string, master: FullEvent): Mine => {
+  const emails = [splitRef(calendarId).account, master.attendees?.find((a) => a.self)?.email].map((email) => email?.toLowerCase());
+  return (a) => emails.includes(a.email.toLowerCase());
+};
 
-const askedAgain = (fields: Record<string, unknown>, me?: string): Record<string, unknown> =>
-  fields.attendees ? { ...fields, attendees: (fields.attendees as Attendee[]).map(withoutAnswer(me)) } : fields;
+const answerOf = (a: Attendee, keep: boolean): Answer => Object.fromEntries(Object.entries(a).filter(([k]) => ANSWERS.includes(k) === keep));
 
-const ownOnDay = (day: FullEvent, master: FullEvent, key: string): boolean =>
-  JSON.stringify(organizerSide(key, fieldOf(day, key))) !== JSON.stringify(organizerSide(key, fieldOf(master, key)));
+const answerTo = (e: FullEvent, mine: Mine): Answer | undefined => {
+  const own = e.attendees?.find(mine);
+  return own && answerOf(own, true);
+};
+
+/** the guests without their answers; the account's own answer is `answer`, if given */
+const withAnswers = (attendees: Attendee[], mine: Mine, answer?: Answer): Attendee[] =>
+  attendees.map((a) => (!mine(a) ? (answerOf(a, false) as Attendee) : answer ? { ...(answerOf(a, false) as Attendee), ...answer } : a));
+
+const organizerSide = (key: string, value: unknown, mine: Mine): unknown => (key === "attendees" ? withAnswers(value as Attendee[], mine) : value);
+
+const askedAgain = (fields: Record<string, unknown>, master: FullEvent, mine: Mine): Record<string, unknown> =>
+  fields.attendees ? { ...fields, attendees: withAnswers(fields.attendees as Attendee[], mine, answerTo(master, mine)) } : fields;
+
+const ownOnDay = (day: FullEvent, master: FullEvent, key: string, mine: Mine): boolean =>
+  JSON.stringify(organizerSide(key, fieldOf(day, key), mine)) !== JSON.stringify(organizerSide(key, fieldOf(master, key), mine));
+
+/** the account's answer to a day where it differs from its answer to the series */
+const ownAnswerOnDay = (day: FullEvent, master: FullEvent, mine: Mine): Answer | undefined => {
+  const own = answerTo(day, mine);
+  const series = answerTo(master, mine) ?? {};
+  return own && ANSWERS.some((k) => own[k] !== series[k]) ? own : undefined;
+};
+
+/** the new series' guests: the guests edited in the form, if they were, and who among them is the account */
+type NewGuests = { mine: Mine; edited?: Attendee[] };
+
+/** with the guests edited in the form a day keeps the account's own answer to it, on the new guest list */
+const answeredOnDay = (day: FullEvent, master: FullEvent, guests: NewGuests): Record<string, unknown> => {
+  const answer = guests.edited?.some(guests.mine) && ownAnswerOnDay(day, master, guests.mine);
+  return answer ? { attendees: withAnswers(guests.edited as Attendee[], guests.mine, answer) } : {};
+};
 
 const A_DAY = 24 * 60 * 60 * 1000;
 
@@ -711,6 +745,7 @@ const carriedDays = (
   split: Date,
   zone: string,
   recurrence: string[],
+  guests: NewGuests,
 ): CarriedDay[] => {
   const from = wallInstant(draft.originalStart, zone) as Date;
   const to = draftStart(timed);
@@ -733,12 +768,16 @@ const carriedDays = (
     if (d.status === "cancelled") return [{ original: onNew }];
     const splitDay = Number(instant(original, zone)) === split.getTime();
     const own = COPIED.filter(
-      (k) => (k in d || k in LEFT_OUT) && !(k in changed) && ownOnDay(d, master, k),
+      (k) => (k in d || k in LEFT_OUT) && !(k in changed) && ownOnDay(d, master, k, guests.mine),
     );
     const ownTime =
       !(splitDay && "start" in changed) &&
       (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== (lengthOf(master, zone) ?? lengthOf(d, zone)));
-    const patch = { ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k))])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
+    const patch = {
+      ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k), guests.mine)])),
+      ...answeredOnDay(d, master, guests),
+      ...(ownTime ? { start: d.start, end: d.end } : {}),
+    };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
   });
 };
@@ -788,15 +827,19 @@ export const planFollowing = (
         },
       }
     : {};
+  const mine = mineIn(draft.calendarId, master);
+  const create = askedAgain(
+    // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
+    { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
+    master,
+    mine,
+  );
+  const guests = { mine, edited: "attendees" in changed ? (create.attendees as Attendee[]) : undefined };
   return {
     kind: "split",
-    create: askedAgain(
-      // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
-      { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
-      master.attendees?.find((a) => a.self)?.email,
-    ),
+    create,
     truncate: { recurrence: trimBefore(master, split, zone, last) },
-    days: carriedDays(draft, timed, master, changed, changedDays, split, zone, recurrence),
+    days: carriedDays(draft, timed, master, changed, changedDays, split, zone, recurrence, guests),
   };
 };
 
