@@ -241,10 +241,19 @@ export const filterRDates = (
     return kept.length ? [`${header}:${kept.join(",")}`] : [];
   });
 
-/** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following" */
-export const truncateBefore = (lines: string[], split: Date, allDay: boolean, zone?: string): string[] =>
+/** A rule ended by a count whose last occurrence comes before split; start — the series start, an instant */
+const countEndsBefore = (line: string, split: Date, start?: Date, zone?: string): boolean => {
+  if (!start) return false;
+  const clock = (d: Date) => addDays(zone ? wallClock(d, zone) : d, 0);
+  const rule = parseRule(line, clock(start), zone);
+  return rule?.end.kind === "count" && occurrences(rule, clock(start), clock(split)).length === rule.end.count;
+};
+
+/** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following".
+ *  start — the series start: without it a rule ended by a count is always ended by a date instead */
+export const truncateBefore = (lines: string[], split: Date, allDay: boolean, zone?: string, start?: Date): string[] =>
   filterRDates(lines, split, "before", zone).map((line) => {
-    if (!isRRule(line) || endsBefore(line, split, allDay)) return line;
+    if (!isRRule(line) || endsBefore(line, split, allDay) || countEndsBefore(line, split, start, zone)) return line;
     const kept = line
       .slice(6)
       .split(";")

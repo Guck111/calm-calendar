@@ -247,20 +247,36 @@ describe("usage statistics: a pending deletion meets a changed series", () => {
     expect(outcomes()).toEqual([["pending_delete", { outcome: "sent_to_changed_series" }]]);
   });
 
-  it("does not count a series this app trimmed itself from a later day", async () => {
+  it("does not count a series this app trimmed itself from a later day while an earlier deletion waited", async () => {
     let answer: unknown;
-    const scope = journaled(async () => answer);
+    const scope = journaled(async () => answer, [{ draft: yoga(10), scope: "this" }]);
     const send = (day: number, scope_: "this" | "following") => allSettled(deleteFx, { scope, params: { draft: yoga(day), scope: scope_ } });
     await send(20, "this");
-    await send(10, "following");
+    await send(12, "following");
     answer = { seriesChanged: true };
     await send(15, "following");
     expect(outcomes()).toEqual([["pending_delete", { outcome: "sent_to_changed_series" }]]);
     answer = undefined;
     await send(18, "following");
     answer = { seriesChanged: true };
-    await send(12, "following");
+    await send(14, "following");
     expect(outcomes()).toHaveLength(1);
+  });
+
+  it("does not count a series this app split itself from a later day", async () => {
+    const scope = journaled(async () => ({ seriesChanged: true }), [{ draft: yoga(10), scope: "following" }]);
+    await allSettled(saveFx, { scope, params: { draft: { ...yoga(18), title: "Yoga at 8" }, scope: "following" } });
+    await allSettled(deleteFx, { scope, params: { draft: yoga(10), scope: "following" } });
+    expect(outcomes()).toEqual([]);
+  });
+
+  it("counts a change met by a deletion chosen after this app's own trim of a later day", async () => {
+    let answer: unknown;
+    const scope = journaled(async () => answer);
+    await allSettled(deleteFx, { scope, params: { draft: yoga(18), scope: "following" } });
+    answer = { seriesChanged: true };
+    await allSettled(deleteFx, { scope, params: { draft: yoga(10), scope: "following" } });
+    expect(outcomes()).toEqual([["pending_delete", { outcome: "sent_to_changed_series" }]]);
   });
 });
 

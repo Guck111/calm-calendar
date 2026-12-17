@@ -60,6 +60,7 @@ export const pt: Dict = {
     },
     deleteFailed: (message: string) => `Não foi possível excluir o evento: ${message}`,
     deleteCopyFailed: (account: string, message: string) => `Não foi possível excluir a cópia do evento em ${account}: ${message}`,
+    copySeriesChanged: (account: string, message: string) => `Em ${account}: ${message}`,
     noWritableCalendar: "Nenhuma agenda permite adicionar eventos",
     checkDateTime: "Verifique a data e a hora",
     endBeforeStart: "O evento termina antes de começar",
@@ -75,9 +76,9 @@ export const pt: Dict = {
     seriesNotConfirmed: "O Google não confirmou que a série antiga foi encurtada: a partir deste dia, os eventos dela podem aparecer duas vezes",
     deleteNotSaved: "Não foi possível salvar a exclusão no disco. Mantenha o app aberto até ela chegar ao Google",
     deleteDroppedBySplit: (title: string) =>
-      `“${title}” e os eventos seguintes não foram excluídos: a série foi alterada a partir de um dia anterior. Exclua-os de novo`,
+      `“${title}” e os eventos seguintes não foram excluídos: a série foi alterada a partir deste dia ou de um dia anterior. Exclua-os de novo`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
-      `O evento “${title}” não foi excluído: a série foi alterada a partir de um dia anterior. Exclua-o de novo`,
+      `O evento “${title}” não foi excluído: a série foi alterada a partir deste dia ou de um dia anterior. Exclua-o de novo`,
     accountsFailed: (emails: string) => `Não foi possível carregar as agendas de: ${emails}`,
   },
   auth: {
@@ -347,7 +348,7 @@ export const pt: Dict = {
     logsText: "Se algo não funcionar, anexe os arquivos desta pasta a um e-mail para o suporte. O log não contém títulos de eventos, senhas nem endereços completos.",
     openLogs: "Abrir pasta de log",
     usageStats: "Enviar estatísticas de uso anônimas",
-    usageStatsText: "Mostram quantas pessoas concluem o login e continuam usando o app, e onde ele falha. São enviados: um número aleatório desta instalação, a versão do app, o idioma, a versão do Windows, o país, algumas ações de uma lista fixa (o app esteve em execução, o login deu certo ou falhou, um evento foi criado), a aparência escolhida (estilo, paleta, tema, sons discretos, widget na área de trabalho: completo ou compacto), o uso das tarefas (uma tarefa foi criada, concluída, alterada ou excluída, e se uma tarefa nova é uma subtarefa; o painel de tarefas foi aberto; aproximadamente quantas tarefas estão abertas: nenhuma, 1–9 ou 10 ou mais; e se o painel lateral mostra tarefas ou agendas), os códigos das operações que falharam e o ponto do código onde algo falhou ou o app foi encerrado por uma falha. Nunca o texto dos erros nem nada da sua agenda ou da sua conta. Ao desativá-las, é enviada uma última mensagem informando isso.",
+    usageStatsText: "Mostram quantas pessoas concluem o login e continuam usando o app, e onde ele falha. São enviados: um número aleatório desta instalação, a versão do app, o idioma, a versão do Windows, o país, algumas ações de uma lista fixa (o app esteve em execução, o login deu certo ou falhou, um evento foi criado), a aparência escolhida (estilo, paleta, tema, sons discretos, widget na área de trabalho: completo ou compacto), o uso das tarefas (uma tarefa foi criada, concluída, alterada ou excluída, e se uma tarefa nova é uma subtarefa; o painel de tarefas foi aberto; aproximadamente quantas tarefas estão abertas: nenhuma, 1–9 ou 10 ou mais; e se o painel lateral mostra tarefas ou agendas), uma exclusão pendente que encontrou uma série alterada (apenas se foi enviada e, se não, por quê), os códigos das operações que falharam e o ponto do código onde algo falhou ou o app foi encerrado por uma falha. Nunca o texto dos erros nem nada da sua agenda ou da sua conta. Ao desativá-las, é enviada uma última mensagem informando isso.",
     trayHint: "O widget, “sempre visível” e a inicialização com o Windows ficam no menu do ícone da bandeja.",
     quickHotkey: "Criação rápida de qualquer lugar",
     quickHotkeyText: "Abre a criação rápida sobre qualquer janela, mesmo com a agenda na bandeja.",

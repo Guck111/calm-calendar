@@ -50,6 +50,7 @@ export const zh: Dict = {
     markNotCopied: (accounts: string[], message: string) => `活动已保存，但 ${accounts.join(", ")} 中的副本仍保留之前的“‘请勿打扰’时也提醒”设置：${message}`,
     deleteFailed: (message: string) => `无法删除活动：${message}`,
     deleteCopyFailed: (account: string, message: string) => `无法删除 ${account} 中的活动副本：${message}`,
+    copySeriesChanged: (account: string, message: string) => `在 ${account} 中：${message}`,
     noWritableCalendar: "没有可以添加活动的日历",
     checkDateTime: "请检查日期和时间",
     endBeforeStart: "结束时间早于开始时间",
@@ -65,9 +66,9 @@ export const zh: Dict = {
     seriesNotConfirmed: "Google 未确认原有的重复活动已缩短：从这一天起，其中的活动可能会显示两次",
     deleteNotSaved: "无法将删除保存到磁盘。请保持应用打开，直到删除同步到 Google",
     deleteDroppedBySplit: (title: string) =>
-      `“${title}”及之后的活动未删除：重复活动已从更早的一天起被更改。请重新删除`,
+      `“${title}”及之后的活动未删除：重复活动已从这一天或更早的一天起被更改。请重新删除`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
-      `“${title}”未删除：重复活动已从更早的一天起被更改。请重新删除`,
+      `“${title}”未删除：重复活动已从这一天或更早的一天起被更改。请重新删除`,
     accountsFailed: (emails: string) => `以下账号的日历未能加载：${emails}`,
   },
   auth: {
@@ -326,7 +327,7 @@ export const zh: Dict = {
     logsText: "如果某些功能无法使用，请将此文件夹中的文件附在发给技术支持的邮件中。日志中不包含活动标题、密码或完整的电子邮件地址。",
     openLogs: "打开日志文件夹",
     usageStats: "发送匿名使用统计",
-    usageStatsText: "帮助我们了解有多少人完成登录并继续使用本应用，以及应用在哪里出错。发送的内容：为本次安装随机生成的编号、应用版本、语言、Windows 版本、国家/地区、固定列表中的几项操作（应用运行过、登录成功或失败、创建了活动）、所选外观（风格、配色、主题、轻柔音效、桌面小组件是完整还是紧凑）、任务的使用情况（创建、完成、修改或删除了任务，以及新任务是否为子任务；打开了任务面板；大约有多少未完成的任务：没有、1–9 个或 10 个及以上；以及侧边栏显示的是任务还是日历），以及失败操作的错误代码和出错或崩溃的代码位置。从不包含错误信息的文字，也不包含日历或账号中的任何内容。关闭后会发送最后一条消息说明此事。",
+    usageStatsText: "帮助我们了解有多少人完成登录并继续使用本应用，以及应用在哪里出错。发送的内容：为本次安装随机生成的编号、应用版本、语言、Windows 版本、国家/地区、固定列表中的几项操作（应用运行过、登录成功或失败、创建了活动）、所选外观（风格、配色、主题、轻柔音效、桌面小组件是完整还是紧凑）、任务的使用情况（创建、完成、修改或删除了任务，以及新任务是否为子任务；打开了任务面板；大约有多少未完成的任务：没有、1–9 个或 10 个及以上；以及侧边栏显示的是任务还是日历）、待发送的删除遇到了已更改的重复活动（仅记录是否已发送，以及未发送的原因），以及失败操作的错误代码和出错或崩溃的代码位置。从不包含错误信息的文字，也不包含日历或账号中的任何内容。关闭后会发送最后一条消息说明此事。",
     trayHint: "小组件、“始终置顶”和开机启动位于托盘图标的菜单中。",
     quickHotkey: "随处快速添加",
     quickHotkeyText: "在任意窗口上方打开快速添加，即使日历在托盘中。",

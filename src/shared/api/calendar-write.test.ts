@@ -347,6 +347,14 @@ describe("'this and following'", () => {
     ]);
   });
 
+  it("from a date added after a rule ended by a count, the old series keeps its count", () => {
+    const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RDATE:20261202T000000Z"] });
+    expect(planFollowing(occurrence(series, "2026-12-02"), series, 2)).toMatchObject({
+      kind: "split",
+      truncate: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"] },
+    });
+  });
+
   it("from the middle a new series is created and the old one is trimmed", async () => {
     const series = master();
     google(series);
@@ -569,11 +577,90 @@ describe("deleting", () => {
       expect(requests().map(([method]) => method)).toEqual(["GET", "GET"]);
     });
 
+    it("ended by a count before the deleted days is not made longer", async () => {
+      const counted = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"] });
+      google(counted);
+      await expect(deleteOccurrence(occurrence(counted, "2026-11-25"), "following")).rejects.toEqual(elsewhere("following"));
+      await expect(deleteOccurrence(occurrence(counted, "2026-11-25"), "this")).rejects.toEqual(elsewhere("this"));
+      expect(requests().map(([method]) => method)).toEqual(["GET", "GET"]);
+    });
+
+    it("ended by a count and followed by an added date loses only that date: no new days appear", async () => {
+      const counted = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RDATE:20261202T000000Z"] });
+      google(counted);
+      await expect(deleteOccurrence(occurrence(counted, "2026-12-02"), "following")).resolves.toBeUndefined();
+      expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+        ["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"] }],
+      ]);
+    });
+
+    it("ended by a count after the deleted day is trimmed before it", async () => {
+      const counted = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=10"] });
+      google(counted);
+      await deleteOccurrence(occurrence(counted, "2026-11-25"), "following");
+      expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+        ["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261124T235959Z"] }],
+      ]);
+    });
+
+    it("is told for one day of an all-day series cut before it, by the day", async () => {
+      const allDay = { allDay: true, originalStart: { date: "2026-11-18" } };
+      const cutTo = (until: string) => master({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" }, recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=${until}`] });
+      google(cutTo("20261116"));
+      await expect(deleteOccurrence(occurrence(cutTo("20261116"), "2026-11-18", allDay), "this")).rejects.toEqual(elsewhere("this"));
+      expect(requests()).toEqual([["GET", `${EVENTS}/s`, undefined, undefined]]);
+      google(cutTo("20261118"));
+      await deleteOccurrence(occurrence(cutTo("20261118"), "2026-11-18", allDay), "this");
+      expect(requests().at(-1)).toEqual(["DELETE", `${EVENTS}/s_2026-11-18`, undefined, undefined]);
+    });
+
     it("is told from a timed series this app trimmed before, by the second", async () => {
       google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117T235958Z"] }));
       await expect(deleteOccurrence(occurrence(master(), "2026-11-18"), "following")).rejects.toEqual(elsewhere("following"));
       google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117T235959Z"] }));
       await expect(deleteOccurrence(occurrence(master(), "2026-11-18"), "following")).resolves.toBeUndefined();
+    });
+  });
+
+  describe("a deletion waiting behind this app's own trim of its series", () => {
+    const trimmedOnPatch = () => {
+      let series = master();
+      googleRequest.mockImplementation(async (_account, method: string, _path: string, _query: unknown, body?: RawEvent) => {
+        if (method === "GET") return series;
+        if (method === "PATCH") series = { ...series, ...body };
+        return {};
+      });
+    };
+
+    it.each([
+      ["2026-11-18", "this"],
+      ["2026-11-18", "following"],
+      ["2026-11-11", "this"],
+    ] as const)("on %s, the day of the trim or later, counts as done: the %s deletion sends nothing more", async (day, scope) => {
+      trimmedOnPatch();
+      const first = deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
+      const later = deleteOccurrence(occurrence(master(), day), scope);
+      await first;
+      await expect(later).resolves.toBeUndefined();
+      expect(requests().map(([method]) => method)).toEqual(["GET", "PATCH", "GET"]);
+    });
+
+    it("of an earlier day is still deleted", async () => {
+      trimmedOnPatch();
+      const first = deleteOccurrence(occurrence(master(), "2026-11-18"), "following");
+      const earlier = deleteOccurrence(occurrence(master(), "2026-11-11"), "this");
+      await first;
+      await earlier;
+      expect(requests().filter(([method]) => method !== "GET").map(([method, path]) => [method, path])).toEqual([
+        ["PATCH", `${EVENTS}/s`],
+        ["DELETE", `${EVENTS}/s_2026-11-11`],
+      ]);
+    });
+
+    it("is forgotten once no write of the series waits behind it", async () => {
+      trimmedOnPatch();
+      await deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
+      await expect(deleteOccurrence(occurrence(master(), "2026-11-18"), "this")).rejects.toMatchObject({ kind: "series_changed" });
     });
   });
 
@@ -586,8 +673,8 @@ describe("deleting", () => {
     ]);
   });
 
-  it("one occurrence of a series ended by a count, without a rule, gone or with an unreadable day is deleted without a judgment", async () => {
-    for (const recurrence of [["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=1"], [], undefined]) {
+  it("one occurrence of a series without a rule, gone or with an unreadable day is deleted without a judgment", async () => {
+    for (const recurrence of [[], undefined]) {
       google(master({ recurrence }));
       await deleteOccurrence(occurrence(master(), "2026-11-18"), "this");
     }
@@ -598,7 +685,7 @@ describe("deleting", () => {
       return {};
     });
     await deleteOccurrence(occurrence(master(), "2026-11-18"), "this");
-    expect(requests().filter(([method]) => method === "DELETE")).toHaveLength(5);
+    expect(requests().filter(([method]) => method === "DELETE")).toHaveLength(4);
   });
 
   it("one occurrence whose series cannot be read is left alone: the error comes back", async () => {

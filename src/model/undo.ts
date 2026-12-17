@@ -225,10 +225,11 @@ const occurrenceEdit = (calendarId: string, id: string): Edit => ({ key: deleteK
 const spansFollowing = (c: Change) => c.scope === "following" && Boolean(c.draft.recurringEventId);
 const undoneBy = (edit: Edit) => (c: Change) => keyOf(c) === edit.key && (edit.fromHereOn || !spansFollowing(c));
 const calendarOf = (draft: EventDraft) => draft.originalCalendarId ?? draft.calendarId;
-const laterInSeries = (from: EventDraft) => (c: Change) =>
-  c.draft.recurringEventId === from.recurringEventId &&
-  calendarOf(c.draft) === calendarOf(from) &&
-  laterOccurrence(c.draft, from.originalStart ?? null);
+const isLaterInSeries = (draft: EventDraft, from: EventDraft) =>
+  draft.recurringEventId === from.recurringEventId &&
+  calendarOf(draft) === calendarOf(from) &&
+  laterOccurrence(draft, from.originalStart ?? null);
+const laterInSeries = (from: EventDraft) => (c: Change) => isLaterInSeries(c.draft, from);
 
 const confirmedEdit = sample({
   clock: [
@@ -262,11 +263,19 @@ const droppedBySplit = sample({
   fn: (journal, splitFrom) => journal.filter(laterInSeries(splitFrom)),
 }).filter({ fn: (dropped) => dropped.length > 0 });
 droppedBySplit.watch((dropped) => dropped.forEach(() => track("pending_delete", { outcome: "dropped_after_split" })));
-const $trimmedHere = createStore<Change[]>([]).on(deleteFx.done, (trimmed, { params }) => (spansFollowing(params) ? [...trimmed, params] : trimmed));
+const trimmedHere = merge([deleteFx.done.filterMap(({ params }) => (spansFollowing(params) ? params.draft : undefined)), seriesSplit]);
+/** where this app cut a series itself, kept while an earlier deletion of that series still waits to meet it */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is in no series, so no deletion is ever later than it
+const $trimmedHere = createStore<EventDraft[]>([])
+  .on(trimmedHere, (trimmed, from) => [...trimmed, from])
+  .on($deleteJournal.updates, (trimmed, journal) =>
+    trimmed.filter((from) => journal.some((waiting) => isLaterInSeries(from, waiting.draft))),
+  );
 sample({
   clock: deleteFx.done,
   source: $trimmedHere,
-  filter: (trimmed, { params, result }) => Boolean(result?.seriesChanged) && !trimmed.some(laterInSeries(params.draft)),
+  filter: (trimmed, { params, result }) =>
+    Boolean(result?.seriesChanged) && !trimmed.some((from) => isLaterInSeries(from, params.draft)),
 }).watch(() => track("pending_delete", { outcome: "sent_to_changed_series" }));
 sample({
   clock: droppedBySplit,

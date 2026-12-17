@@ -60,6 +60,7 @@ export const de: Dict = {
     },
     deleteFailed: (message: string) => `Termin konnte nicht gelöscht werden: ${message}`,
     deleteCopyFailed: (account: string, message: string) => `Die Kopie des Termins in ${account} konnte nicht gelöscht werden: ${message}`,
+    copySeriesChanged: (account: string, message: string) => `In ${account}: ${message}`,
     noWritableCalendar: "Kein Kalender, in den Termine eingetragen werden können",
     checkDateTime: "Prüfe Datum und Uhrzeit",
     endBeforeStart: "Der Termin endet, bevor er beginnt",
@@ -75,9 +76,9 @@ export const de: Dict = {
     seriesNotConfirmed: "Google hat nicht bestätigt, dass die alte Serie gekürzt wurde: Ab diesem Tag werden ihre Termine möglicherweise doppelt angezeigt",
     deleteNotSaved: "Das Löschen konnte nicht auf dem Datenträger gespeichert werden. Lass die App offen, bis es bei Google ankommt",
     deleteDroppedBySplit: (title: string) =>
-      `„${title}“ und die folgenden Termine wurden nicht gelöscht: Die Serie wurde ab einem früheren Tag geändert. Lösche sie noch einmal`,
+      `„${title}“ und die folgenden Termine wurden nicht gelöscht: Die Serie wurde ab diesem oder einem früheren Tag geändert. Lösche sie noch einmal`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
-      `„${title}“ wurde nicht gelöscht: Die Serie wurde ab einem früheren Tag geändert. Lösche den Termin noch einmal`,
+      `„${title}“ wurde nicht gelöscht: Die Serie wurde ab diesem oder einem früheren Tag geändert. Lösche den Termin noch einmal`,
     accountsFailed: (emails: string) => `Kalender dieses Kontos wurden nicht geladen: ${emails}`,
   },
   auth: {
@@ -341,7 +342,7 @@ export const de: Dict = {
     logsText: "Wenn etwas nicht funktioniert, häng die Dateien aus diesem Ordner an eine E-Mail an den Support. Das Protokoll enthält keine Termintitel, Passwörter oder vollständigen E-Mail-Adressen.",
     openLogs: "Protokollordner öffnen",
     usageStats: "Anonyme Nutzungsstatistik senden",
-    usageStatsText: "Zeigt uns, wie viele Menschen die Anmeldung schaffen und die App weiter nutzen und wo Fehler auftreten. Gesendet werden: eine zufällige Nummer dieser Installation, die App-Version, die Sprache, die Windows-Version, das Land, einige Aktionen aus einer festen Liste (die App lief, die Anmeldung hat geklappt oder ist fehlgeschlagen, ein Termin wurde erstellt), das gewählte Aussehen (Stil, Palette, Design, leise Töne, Desktop-Widget: voll oder kompakt), die Nutzung der Aufgaben (eine Aufgabe wurde erstellt, abgehakt, geändert oder gelöscht, und ob eine neue Aufgabe eine Unteraufgabe ist; der Aufgabenbereich wurde geöffnet; ungefähr wie viele Aufgaben offen sind: keine, 1–9 oder 10 und mehr; und ob die Seitenleiste Aufgaben oder Kalender zeigt), die Codes fehlgeschlagener Vorgänge und die Stelle im Code, an der etwas fehlgeschlagen oder abgestürzt ist. Nie der Fehlertext und nichts aus deinem Kalender oder Konto. Beim Ausschalten wird noch eine letzte Nachricht gesendet, die das meldet.",
+    usageStatsText: "Zeigt uns, wie viele Menschen die Anmeldung schaffen und die App weiter nutzen und wo Fehler auftreten. Gesendet werden: eine zufällige Nummer dieser Installation, die App-Version, die Sprache, die Windows-Version, das Land, einige Aktionen aus einer festen Liste (die App lief, die Anmeldung hat geklappt oder ist fehlgeschlagen, ein Termin wurde erstellt), das gewählte Aussehen (Stil, Palette, Design, leise Töne, Desktop-Widget: voll oder kompakt), die Nutzung der Aufgaben (eine Aufgabe wurde erstellt, abgehakt, geändert oder gelöscht, und ob eine neue Aufgabe eine Unteraufgabe ist; der Aufgabenbereich wurde geöffnet; ungefähr wie viele Aufgaben offen sind: keine, 1–9 oder 10 und mehr; und ob die Seitenleiste Aufgaben oder Kalender zeigt), eine wartende Löschung, die auf eine geänderte Serie traf (nur ob sie gesendet wurde und, falls nicht, warum), die Codes fehlgeschlagener Vorgänge und die Stelle im Code, an der etwas fehlgeschlagen oder abgestürzt ist. Nie der Fehlertext und nichts aus deinem Kalender oder Konto. Beim Ausschalten wird noch eine letzte Nachricht gesendet, die das meldet.",
     trayHint: "Widget, „immer im Vordergrund“ und Autostart findest du im Menü des Infobereich-Symbols.",
     quickHotkey: "Schnell hinzufügen von überall",
     quickHotkeyText: "Öffnet das schnelle Hinzufügen über jedem Fenster, auch wenn der Kalender im Infobereich ist.",

@@ -143,6 +143,29 @@ describe("trimming a series before an occurrence", () => {
     ]);
   });
 
+  it("a rule ended by a count before the split is left as it is: only its later dates go", () => {
+    const start = new Date(2026, 10, 4, 9, 0);
+    const trim = (lines: string[], split: Date) => truncateBefore(lines, split, false, undefined, start);
+    const december = new Date(2026, 11, 2, 9, 0);
+    expect(trim(["RRULE:FREQ=WEEKLY;COUNT=2", `RDATE:${utcStamp(december)}`], december)).toEqual(["RRULE:FREQ=WEEKLY;COUNT=2"]);
+    expect(trim(["RRULE:FREQ=WEEKLY;COUNT=2"], new Date(2026, 10, 25, 9, 0))).toEqual(["RRULE:FREQ=WEEKLY;COUNT=2"]);
+    expect(trim(["RRULE:FREQ=WEEKLY;COUNT=2"], new Date(2026, 10, 11, 9, 0))).toEqual([
+      `RRULE:FREQ=WEEKLY;UNTIL=${utcStamp(new Date(2026, 10, 11, 8, 59, 59))}`,
+    ]);
+    expect(trim(["RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2"], december)).toEqual([
+      `RRULE:FREQ=WEEKLY;BYSETPOS=1;UNTIL=${utcStamp(new Date(2026, 11, 2, 8, 59, 59))}`,
+    ]);
+  });
+
+  it("an all-day rule ended by a count is judged by the series clock", () => {
+    const tokyo = (day: number) => new Date(Date.UTC(2026, 10, day - 1, 15));
+    expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], tokyo(10), true, "Asia/Tokyo", tokyo(4))).toEqual(["RRULE:FREQ=DAILY;COUNT=3"]);
+    expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], tokyo(6), true, "Asia/Tokyo", tokyo(4))[0]).toMatch(/^RRULE:FREQ=DAILY;UNTIL=\d{8}$/);
+    for (const weekly of ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RRULE:FREQ=WEEKLY;COUNT=2"]) {
+      expect(truncateBefore([weekly], tokyo(11), true, "Asia/Tokyo", tokyo(4))[0]).toMatch(/;UNTIL=\d{8}$/);
+    }
+  });
+
   it("all-day event: UNTIL is the previous day", () => {
     expect(truncateBefore(["RRULE:FREQ=DAILY;UNTIL=20270101"], new Date(2026, 10, 10), true)).toEqual([
       "RRULE:FREQ=DAILY;UNTIL=20261109",
