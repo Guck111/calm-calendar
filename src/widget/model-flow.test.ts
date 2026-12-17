@@ -435,6 +435,15 @@ describe("signing out in the widget", () => {
     expect(scope.getState($calendarsTried)).toBe(false);
   });
 
+  it("clears the subscriptions too, so quick add waits for the calendars of the next sign-in", async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+    const scope = await started();
+    expect(scope.getState($calendars).map((c) => c.googleId)).toEqual(["primary", "sport"]);
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    await allSettled(authChanged, { scope });
+    expect(scope.getState($calendars)).toEqual([]);
+  });
+
   it("keeps the events and month dots that arrive after it empty", async () => {
     const scope = await started();
     const held: (() => void)[] = [];
@@ -446,6 +455,25 @@ describe("signing out in the widget", () => {
     authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
     const signOut = allSettled(authChanged, { scope });
     await vi.waitFor(() => expect(scope.getState($signedIn)).toBe(false));
+    held.forEach((answer) => answer());
+    await Promise.all([refresh, signOut]);
+    expect(scope.getState($upcoming)).toEqual([]);
+    expect(scope.getState($monthEvents)).toEqual([]);
+  });
+
+  it("keeps the events of a subscription that arrive after it empty and stops loading them", async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+    localStorage.setItem(VISIBILITY_KEY, JSON.stringify({ [calendar("primary").id]: false }));
+    const scope = await started();
+    expect(titles(scope.getState($upcoming))).toEqual(["from sport"]);
+    const held: (() => void)[] = [];
+    events.mockImplementation((id) => new Promise((ok) => held.push(() => ok([event("late", id)]))));
+    const refresh = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    const signOut = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(scope.getState($signedIn)).toBe(false));
+    expect(scope.getState($loading)).toBe(false);
     held.forEach((answer) => answer());
     await Promise.all([refresh, signOut]);
     expect(scope.getState($upcoming)).toEqual([]);
@@ -548,6 +576,37 @@ describe("signing out in the widget", () => {
       await vi.waitFor(() => expect(scope.getState($accounts)).toEqual([ME]));
       expect(titles(scope.getState($upcoming))).toEqual(["from primary", "from sport"]);
       expect(titles(scope.getState($monthEvents))).toEqual(["from primary", "from sport"]);
+      release();
+      await signOut;
+    });
+
+    it("after a sign-out of both, keeps no calendars from before it for an account Google is busy for", async () => {
+      const scope = await started();
+      authStatus.mockResolvedValue(status([
+        { email: ME, signedIn: false, features: [] },
+        { email: OTHER, signedIn: false, features: [] },
+      ]));
+      await allSettled(authChanged, { scope });
+      allCalendars.mockResolvedValue({
+        calendars: [calendar("theirs", { id: `${OTHER}\u0000theirs`, account: OTHER })],
+        failed: [ME],
+        temporarilyFailed: [ME],
+        lost: [],
+      });
+      authStatus.mockResolvedValue(both);
+      await allSettled(authChanged, { scope });
+      expect(scope.getState($calendars).map((c) => c.googleId)).toEqual(["theirs"]);
+    });
+
+    it("drops that account's calendars at once, so quick add does not offer them before the next load", async () => {
+      localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+      const scope = await started();
+      expect(scope.getState($calendars).map((c) => c.account)).toEqual([ME, OTHER, "ics"]);
+      const release = heldCalendars();
+      authStatus.mockResolvedValue(onlyMe);
+      const signOut = allSettled(authChanged, { scope });
+      await vi.waitFor(() => expect(scope.getState($accounts)).toEqual([ME]));
+      expect(scope.getState($calendars).map((c) => c.googleId)).toEqual(["primary", "sport"]);
       release();
       await signOut;
     });
