@@ -812,7 +812,8 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
-  const days = split ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
+  const carriedBefore = Boolean(draft.splitSeries);
+  const days = split && !carriedBefore ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
   const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0, days);
   if (plan.kind === "series") {
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);

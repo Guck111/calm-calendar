@@ -665,6 +665,18 @@ describe("'this and following'", () => {
       expect(writes()[1].slice(0, 2)).toEqual(["PATCH", `${EVENTS}/${created()}_1`]);
     });
 
+    it("a save again after the old series' shortening was not confirmed carries nothing more: the days went over before it", async () => {
+      const trimmed = master({ iCalUID: UID, summary: "Встреча", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] });
+      googleWith(trimmed, [cancelled("2026-11-25")], [slot("2026-11-11").start, slot("2026-11-18").start, slot("2026-11-25").start]);
+      const again = { ...renamed(master()), creation: { id: "made", calendarId: PRIMARY, tried: [] }, splitSeries: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] };
+      await saveEvent(again, "following");
+      expect(requests().map(([method, path]) => [method, path])).toEqual([
+        ["GET", `${EVENTS}/s`],
+        ["POST", EVENTS],
+        ["PATCH", `${EVENTS}/s`],
+      ]);
+    });
+
     it("a day the new series does not have is left out", async () => {
       const series = master({ iCalUID: UID, summary: "Встреча" });
       googleWith(series, [changedDay("2026-11-25", { location: "Room 5" })]);
