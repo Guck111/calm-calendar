@@ -7,6 +7,7 @@ const TEAM_CALENDAR = "Calm test team";
 const ZONE = "America/New_York";
 const MARK = "calmLiveCheck";
 const CASE = "calmLiveCase";
+const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW = { start: new Date("2026-12-01T00:00:00Z"), end: new Date("2028-01-01T00:00:00Z") };
 
 type Page<T> = { items?: T[]; nextPageToken?: string };
@@ -111,7 +112,8 @@ export const timeline = async (s: Series): Promise<Shown[]> => {
 };
 
 export const opened = async (s: Series, occurrence: RawEvent): Promise<EventDraft> => {
-  const shown = await listEvents(s.ref, WINDOW);
+  const at = Date.parse(occurrence.start?.dateTime ?? occurrence.start?.date ?? "");
+  const shown = await listEvents(s.ref, { start: new Date(at - DAY_MS), end: new Date(at + DAY_MS) });
   const event = shown.find((e: CalendarEvent) => e.id === occurrence.id);
   if (!event) throw new Error(`the app does not show ${occurrence.id}`);
   const series = await loadSeries(s.ref, s.id);

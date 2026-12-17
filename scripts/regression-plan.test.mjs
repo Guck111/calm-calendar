@@ -35,8 +35,8 @@ const problemsOf = (line, read) => {
 
 const readFromRepo = (path) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : null);
 
-const TEST_CALL = /\b(?:it|test)(?:\.\w+)*\(/g;
-const TITLED_CALL = /\b(?:it|test)(?:\.\w+)*(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:(?!\1).)+)\1/g;
+const TEST_CALL = /(?<![\w.$])(?:it|test)(?:\.\w+)*\(/g;
+const TITLED_CALL = /(?<![\w.$])(?:it|test)(?:\.\w+)*(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:(?!\1).)+)\1/g;
 
 const titlesIn = (text) => {
   const titles = [...text.matchAll(TITLED_CALL)].map(([, , title]) => title.split(/\$\{?\w+\}?|%s/).sort((a, b) => b.length - a.length)[0].replace(/^\W+|\W+$/g, ""));
@@ -87,5 +87,6 @@ describe("the regression plan", () => {
     ].join("\n");
     expect(titlesIn(text)).toEqual(["keeps the series", "moves the event", "all-day series", "of an occurrence", "series"]);
     expect(titlesIn("it(name, f);")).toBeNull();
+    expect(titlesIn('it("finds the day", () => expect(/\\d/.test(day)).toBe(true));')).toEqual(["finds the day"]);
   });
 });

@@ -34,7 +34,7 @@ Safety fence (`e2e/live/fence.ts`, its test runs in CI): requests act only as `C
 Settings (environment variables, never in the repository):
 
 - `CALM_LIVE_ACCOUNT`: test account A of the Google test setup.
-- `CALM_LIVE_GUESTS`: guests the checks may add, comma separated: the test group.
+- `CALM_LIVE_GUESTS`: guests the checks may add, comma separated: test account 2. Not the test group: the user's own account is in it, and a guest keeps a copy of the meeting in its own calendar.
 - `CALM_LIVE_CDP_PORT`: debug port of the near-production build, 9360 by default.
 - In CI instead of the build: `CALM_LIVE_REFRESH_TOKEN` with `CALM_GOOGLE_CLIENT_ID` and `CALM_GOOGLE_CLIENT_SECRET`.
 
@@ -154,8 +154,8 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Busy unless declined in all accounts. Auto: `src/shared/lib/conflicts.test.ts` "declined in one, the other only sees it".
 - Delete removes the meeting in every account. Auto: `src/shared/api/shared-delete.test.ts` "removes it from both accounts".
 - An attendee's own comment and extra guests survive adding another guest. Gap: a live check.
-- Guests really get Google's emails about a new meeting, a change and a cancellation. User: the inbox of test account 2 after a Claude check with the test group.
-- Free/busy of real accounts and the test group. Gap: a live check.
+- Guests really get Google's emails about a new meeting, a change and a cancellation. User: the inbox of test account 2 after a Claude check that invites it.
+- Free/busy of real accounts. Gap: a live check.
 - A meeting of both test accounts: the guest deletes its copy, the organizer cancels. Claude: the near-production build signed in to both test accounts. Gap: a live check with test account 2.
 
 ### Tasks

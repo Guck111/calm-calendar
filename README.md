@@ -170,7 +170,7 @@ Tests are in `e2e/app/*.app.mjs`. In CI (`app-tests` workflow): on pull requests
 The app's own code against real Google with a test account: what Google really stores after a series is edited or deleted "this and following". Mocks behave the way we wrote them, these do not.
 
 ```powershell
-$env:CALM_LIVE_ACCOUNT = "<test account A>"; $env:CALM_LIVE_GUESTS = "<test group>"
+$env:CALM_LIVE_ACCOUNT = "<test account A>"; $env:CALM_LIVE_GUESTS = "<test account 2>"
 npm run test:live   # through a signed-in near-production build on debug port 9360 (CALM_LIVE_CDP_PORT)
 ```
 

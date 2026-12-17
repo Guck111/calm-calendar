@@ -43,7 +43,7 @@ if ($Check) {
     return
 }
 
-if (-not $Guests) { throw "Give -Guests: the test group the live checks may add as a guest" }
+if (-not $Guests) { throw "Give -Guests: test account 2, the guest the live checks may add" }
 
 $environment = "repos/$Repo/environments/live-google"
 '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' | & $Gh api --method PUT $environment --input - | Out-Null
