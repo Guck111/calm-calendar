@@ -28,7 +28,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore, utcStamp, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
+import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -631,7 +631,7 @@ export type FollowingPlan =
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
-type CarriedDay = { original: EventTime; patch: Record<string, unknown> };
+type CarriedDay = { original: EventTime; patch?: Record<string, unknown> };
 
 const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number =>
   (instant(e.end, zone)?.getTime() ?? 0) - (instant(e.start, zone)?.getTime() ?? 0);
@@ -644,21 +644,17 @@ const carriedDays = (
   days: FullEvent[],
   split: Date,
   zone: string,
-): { exdates: string[]; carried: CarriedDay[] } => {
+): CarriedDay[] => {
   const from = wallInstant(draft.originalStart, zone) as Date;
   const to = draftStart(timed);
   const onNewSeries = (original: EventTime): EventTime => {
     const day = toDateKey(addCalendarDays(wallInstant(original, zone) as Date, daysBetween(from, to)));
     return timed.allDay ? { date: day } : { dateTime: fromZoned(day, toTimeKey(to), draftZone(timed)).toISOString() };
   };
-  const exdates = days
-    .filter((d) => d.status === "cancelled")
-    .map((d) => onNewSeries(d.originalStartTime as EventTime))
-    .map(({ date, dateTime }) => (date ? `EXDATE;VALUE=DATE:${date.replaceAll("-", "")}` : `EXDATE:${utcStamp(new Date(dateTime as string))}`));
-  const carried = days
-    .filter((d) => d.status !== "cancelled")
+  return days
     .map((d) => {
       const original = d.originalStartTime as EventTime;
+      if (d.status === "cancelled") return { original: onNewSeries(original) };
       const splitDay = instant(original, zone)?.getTime() === split.getTime();
       const own = COPIED.filter((k) => k in d && !(k in changed) && JSON.stringify(d[k]) !== JSON.stringify(master[k]));
       const ownTime =
@@ -667,8 +663,7 @@ const carriedDays = (
       const patch = { ...Object.fromEntries(own.map((k) => [k, d[k]])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
       return { original: onNewSeries(original), patch };
     })
-    .filter(({ patch }) => Object.keys(patch).length);
-  return { exdates, carried };
+    .filter(({ patch }) => !patch || Object.keys(patch).length);
 };
 
 const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): EventDraft => {
@@ -713,12 +708,11 @@ export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore:
         },
       }
     : {};
-  const { exdates, carried } = carriedDays(draft, timed, master, changed, changedDays, split, zone);
   return {
     kind: "split",
-    create: { ...copied, ...body, ...props, recurrence: [...filterRDates(body.recurrence, split, "following", zone), ...exdates] },
+    create: { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
     truncate: { recurrence: trimBefore(master, split, zone) },
-    days: carried,
+    days: carriedDays(draft, timed, master, changed, changedDays, split, zone),
   };
 };
 
@@ -742,12 +736,10 @@ const countBefore = async (calendarId: string, master: FullEvent, split: Date, z
   return count;
 };
 
-const fresh: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
-
 const changedDaysFrom = async (calendarId: string, master: FullEvent, split: Date, zone: string): Promise<FullEvent[]> => {
   if (!master.iCalUID) return [];
   const { account, googleId } = splitRef(calendarId);
-  const items = await fetchAllPages<FullEvent>(account, eventsPath(googleId), { iCalUID: master.iCalUID, showDeleted: "true" }, fresh);
+  const items = await fetchAllPages<FullEvent>(account, eventsPath(googleId), { iCalUID: master.iCalUID, showDeleted: "true" }, readFresh);
   return items.filter((e) => {
     const at = instant(e.originalStartTime, zone);
     return e.recurringEventId === master.id && at !== null && at >= split;
@@ -759,7 +751,9 @@ const carryDay = async (calendarId: string, seriesId: string, { original, patch 
   const near = (days: number) => addDays(at, days).toISOString();
   const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2) });
   const day = page.items?.find((e) => instant(e.originalStartTime, page.timeZone)?.getTime() === at.getTime());
-  if (day) await api(calendarId, "PATCH", one(day.id), { sendUpdates: "none" }, patch);
+  if (!day) return;
+  if (patch) await api(calendarId, "PATCH", one(day.id), { sendUpdates: "none", conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
+  else await api(calendarId, "DELETE", one(day.id), { sendUpdates: "none" });
 };
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
@@ -786,7 +780,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   } catch (e) {
     throw await removeCreated(api, created.now).then(
       () => withProgress(e, { creation: undefined, splitSeries: undefined }),
-      () => withProgress(e, { creation: created.creation }),
+      () => withProgress(e, { creation: created.creation }, t.errors.seriesNotTakenBack),
     );
   }
   try {

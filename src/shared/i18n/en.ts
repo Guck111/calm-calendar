@@ -72,6 +72,7 @@ export const en: Dict = {
     savedData: (when: string) => `Showing data from ${when}`,
     otherAccount: "An event can't be moved to a calendar of another Google account",
     seriesNotConfirmed: "Google didn't confirm that the old series was shortened: from this day on its events may show twice",
+    seriesNotTakenBack: "The new series could not be removed: from this day on events may show twice",
     deleteNotSaved: "Couldn't save the pending deletion to disk. Keep the app open until it reaches Google",
     deleteDroppedBySplit: (title: string) =>
       `“${title}” and following events weren't deleted: the series was changed from this day or an earlier one. Delete them again`,
