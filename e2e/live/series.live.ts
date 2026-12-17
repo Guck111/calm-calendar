@@ -272,6 +272,20 @@ describe("“This and following” carries a field cleared on one day, against r
   });
 });
 
+describe("“This and following” moved to another day of a series of several weekdays, against real Google", () => {
+  it("a cancelled and a moved day stay on their own dates", async () => {
+    const title = titled("moved from a Monday to the Wednesday: Mondays, Wednesdays and Fridays, a Friday cancelled, a Wednesday moved");
+    const series = await createSeries(calendars.primary, { start: "2027-01-04T09:00", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20270122T235959Z"], title });
+    const occurrences = await instances(series);
+    await cancel(series, occurrences[5]);
+    await shift(series, occurrences[7], DAY);
+
+    await saveEditedEvent(applyChange(await opened(series, occurrences[3]), { startDate: "2027-01-13", endDate: "2027-01-13" }), "following");
+
+    expect((await timeline(series)).map((s) => s.at.slice(0, 10))).toEqual(["2027-01-04", "2027-01-06", "2027-01-08", "2027-01-13", "2027-01-18", "2027-01-21", "2027-01-22"]);
+  });
+});
+
 describe("a pending deletion meets a counted rule the app cannot follow, cut elsewhere, against real Google", () => {
   it("deleting from an occurrence the shorter series no longer has deletes nothing and says so", async () => {
     const title = titled("pending deletion of occurrence 5 of the third weekday of a month, COUNT cut to 3 elsewhere");
