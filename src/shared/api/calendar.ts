@@ -659,6 +659,15 @@ const LEFT_OUT: Record<string, unknown> = {
 
 const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEFT_OUT[key]);
 
+/** what guests answer is theirs: a day that differs from the series only there keeps the series' guests */
+const ANSWERS = ["responseStatus", "comment", "additionalGuests"];
+
+const organizerSide = (key: string, value: unknown): unknown =>
+  key === "attendees" ? (value as Attendee[]).map((a) => Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k)))) : value;
+
+const ownOnDay = (day: FullEvent, master: FullEvent, key: string): boolean =>
+  JSON.stringify(organizerSide(key, fieldOf(day, key))) !== JSON.stringify(organizerSide(key, fieldOf(master, key)));
+
 /** an all-day day is counted by the calendar, not the clock: a day the clocks change is no shorter than the others */
 const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number => {
   const at = (time: EventTime | undefined) => (time?.date ? Date.parse(time.date) : Number(instant(time, zone)));
@@ -710,7 +719,7 @@ const carriedDays = (
     if (d.status === "cancelled") return [{ original: onNew }];
     const splitDay = Number(instant(original, zone)) === split.getTime();
     const own = COPIED.filter(
-      (k) => (k in d || k in LEFT_OUT) && !(k in changed) && JSON.stringify(fieldOf(d, k)) !== JSON.stringify(fieldOf(master, k)),
+      (k) => (k in d || k in LEFT_OUT) && !(k in changed) && ownOnDay(d, master, k),
     );
     const ownTime =
       !(splitDay && "start" in changed) &&

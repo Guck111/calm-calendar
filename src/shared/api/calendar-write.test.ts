@@ -542,6 +542,16 @@ describe("'this and following'", () => {
       expect(writes()[1][3]).toEqual({ location: "Room 5" });
     });
 
+    it("a day where guests only answered otherwise is not carried: the new series asks them again; a day with another guest is", async () => {
+      const ann = { email: "ann@outlook.com", responseStatus: "needsAction" as const };
+      const series = master({ iCalUID: UID, summary: "Meeting", attendees: [ann] });
+      const answered = [{ ...ann, responseStatus: "declined" as const, comment: "Away", additionalGuests: 1 }];
+      const more = [ann, { email: "bob@outlook.com", responseStatus: "needsAction" as const }];
+      const created = googleWith(series, [changedDay("2026-11-18", { attendees: answered }), changedDay("2026-11-25", { attendees: more })], [slot("2026-11-18").start, slot("2026-11-25").start]);
+      await saveEvent(renamed(series), "following");
+      expect(writes().slice(1, -1).map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/${created()}_1`, { attendees: more }]]);
+    });
+
     it("a day keeps a field cleared on it, which Google leaves out; a field neither has sends nothing", async () => {
       const series = master({ iCalUID: UID, summary: "Meeting", location: "Room 1", attendees: [GUEST], guestsCanModify: true, transparency: "transparent" });
       const same = { location: "Room 1", attendees: [GUEST], guestsCanModify: true, transparency: "transparent" };
