@@ -33,7 +33,7 @@ export const keepTemporarilyFailed = (
 
 export type LoadedEvents = {
   cachedAt?: number;
-  /** the oldest saved copy shown, by account: what a window that signs one account out keeps */
+  /** the age of the oldest saved copy shown, by account */
   cachedAtByAccount?: Partial<Record<string, number>>;
   events: CalendarEvent[];
   /** names of the calendars that failed to load */
