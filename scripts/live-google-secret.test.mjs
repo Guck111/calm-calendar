@@ -36,14 +36,14 @@ beforeAll(() => {
   execFileSync("cmdkey", [`/generic:${target(SIGNED_IN)}`, "/user:calm", `/pass:${TOKEN}`]);
 });
 afterAll(() => {
-  if (process.platform !== "win32") return;
-  for (const identifier of [OLDER, SIGNED_IN]) execFileSync("cmdkey", [`/delete:${target(identifier)}`]);
+  if (!folder) return;
+  for (const identifier of [OLDER, SIGNED_IN]) spawnSync("cmdkey", [`/delete:${target(identifier)}`]);
   rmSync(folder, { recursive: true, force: true });
 });
 
 const run = ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = "" } = {}) => {
   const log = join(folder, `gh-${Math.random().toString(36).slice(2)}.log`);
-  const command = `$OutputEncoding = [Text.Encoding]::UTF8; & '${SCRIPT}' -Account '${account}'-Guests 'guest@example.invalid' ${identifier ? `-Identifier '${identifier}'` : ""} -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}'`;
+  const command = `$OutputEncoding = [Text.Encoding]::UTF8; $PSNativeCommandUseErrorActionPreference = $true; & '${SCRIPT}' -Account '${account}' -Guests 'guest@example.invalid' ${identifier ? `-Identifier '${identifier}'` : ""} -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}'`;
   const result = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command], {
     encoding: "utf8",
     env: { ...process.env, FAKE_GH_LOG: log, FAKE_GH_FAIL: fail, FAKE_GH_BRANCHES: branches },
@@ -59,6 +59,7 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", () => {
     const { status, output, calls } = run();
     expect(status).toBe(0);
     expect(output).toContain(SUCCESS);
+    expect(output).toContain(`signing out of ${ACCOUNT} in ${SIGNED_IN} revokes it`);
     expect(output).not.toContain(TOKEN);
     const put = calls.find(({ args }) => args.includes("PUT")).args;
     expect(put).not.toContain("--input");
@@ -98,6 +99,7 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", () => {
     expect(status).not.toBe(0);
     expect(output).toContain(`No sign-in of ${ACCOUNT} in the build com.example.calm.other`);
     expect(output).toMatch(new RegExp(`${SIGNED_IN} \\(signed in \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC\\), ${OLDER} \\(signed in`));
+    expect(output).toContain("signing out of the account in the build you pass revokes the CI token");
     expect(output).not.toContain(TOKEN);
     expect(calls).toEqual([]);
   });
