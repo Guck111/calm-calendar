@@ -776,8 +776,9 @@ const carryDay = async (calendarId: string, seriesId: string, { original, patch 
   const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2) });
   const day = page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
   if (!day) return;
-  if (patch) await api(calendarId, "PATCH", one(day.id), { sendUpdates: "none", conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
-  else await api(calendarId, "DELETE", one(day.id), { sendUpdates: "none" });
+  const emailOutsideGoogle = { sendUpdates: "externalOnly" };
+  if (patch) await api(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
+  else await api(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
 };
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */

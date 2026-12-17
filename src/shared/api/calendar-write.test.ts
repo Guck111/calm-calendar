@@ -499,11 +499,11 @@ describe("'this and following'", () => {
         { timeMin: "2026-11-16T00:00:00.000Z", timeMax: "2026-11-20T00:00:00.000Z" },
         { timeMin: "2026-11-23T00:00:00.000Z", timeMax: "2026-11-27T00:00:00.000Z" },
       ]);
-      const quiet = { sendUpdates: "none", conferenceDataVersion: "1", supportsAttachments: "true" };
+      const outside = { sendUpdates: "externalOnly", conferenceDataVersion: "1", supportsAttachments: "true" };
       expect(writes().map(([method, path, query]) => [method, path, query])).toEqual([
         ["POST", EVENTS, { conferenceDataVersion: "1", supportsAttachments: "true" }],
-        ["DELETE", `${EVENTS}/${created()}_1`, { sendUpdates: "none" }],
-        ["PATCH", `${EVENTS}/${created()}_2`, quiet],
+        ["DELETE", `${EVENTS}/${created()}_1`, { sendUpdates: "externalOnly" }],
+        ["PATCH", `${EVENTS}/${created()}_2`, outside],
         ["PATCH", `${EVENTS}/s`, undefined],
       ]);
       expect(writes()[0][3]).toMatchObject({ summary: "Renamed", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] });
