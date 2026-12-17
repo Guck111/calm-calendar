@@ -58,7 +58,7 @@ To check by hand at the acceptance of the first release after 0.20.3 (0.20.4): o
 3. Cancel in Windows' dialog: the log has state 4 (`Canceled`), the card stays, no Store page opens.
 4. Closed to the tray before the update, the app comes back in the tray; with its window open, it comes back with the window.
 5. A restart on a new UTC day sends `app_started` with the launch of the run it replaced: `manual` for a run started by hand, `startup` for a run started at sign-in to Windows (query the statistics database by install id).
-6. Wait in Windows' dialog for over 10 minutes: the dialog closes and the Store page opens.
+6. Leave Windows' dialog open for over 10 minutes: the app gives up and the Store page opens. Note whether Windows' dialog closes too: the app only cancels the Store's operation, and Microsoft does not say what that does to the dialog.
 
 ## Release build
 

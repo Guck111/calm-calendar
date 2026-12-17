@@ -57,7 +57,7 @@ if (-not $Identifier) {
     "Builds with a sign-in of ${Account}: $listed; using the newest, $Identifier"
 }
 $blob = [LiveGoogle.Credentials]::Read("$prefix$Identifier")
-if (-not $blob) { throw "No sign-in of $Account in the build $Identifier; builds that have one: $listed; signing out of the account in the build you pass revokes the CI token" }
+if (-not $blob) { throw "No sign-in of $Account in the build $Identifier; builds that have one: $listed; signing out of the account in any release build may revoke the CI token" }
 $utf16 = $blob.Length % 2 -eq 0 -and @(for ($i = 1; $i -lt $blob.Length; $i += 2) { if ($blob[$i]) { $i } }).Count -eq 0
 $token = $(if ($utf16) { [Text.Encoding]::Unicode.GetString($blob) } else { [Text.Encoding]::UTF8.GetString($blob) }).Trim()
 $blob = $null
@@ -84,4 +84,4 @@ Invoke-Gh "set CALM_LIVE_REFRESH_TOKEN" @("secret", "set", "CALM_LIVE_REFRESH_TO
 $token = $null
 Invoke-Gh "set CALM_LIVE_ACCOUNT" @("secret", "set", "CALM_LIVE_ACCOUNT", "--env", "live-google", "--repo", $Repo, "--body", $Account)
 Invoke-Gh "set CALM_LIVE_GUESTS" @("secret", "set", "CALM_LIVE_GUESTS", "--env", "live-google", "--repo", $Repo, "--body", $Guests)
-"The environment live-google of $Repo has the sign-in of $Account from $Identifier; only main can use it, and signing out of $Account in $Identifier revokes it"
+"The environment live-google of $Repo has the sign-in of $Account from $Identifier; only main can use it, and signing out of $Account in any release build may revoke it"
