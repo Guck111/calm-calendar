@@ -353,6 +353,17 @@ describe("'this and following' when an answer is lost", () => {
     expect(titles("home")).toContain("Short standup");
   });
 
+  it("from a date added after a rule ended by a count, a lost answer of the shortening keeps the new series", async () => {
+    const COUNTED = "RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2";
+    const added = [COUNTED, "RDATE:20261202T100000Z"];
+    calendars.home.set("s", series(added));
+    faults = [["PATCH home", "lost"]];
+    const december = { id: "s_20261202", originalStart: { dateTime: "2026-12-02T10:00:00Z" }, startDate: "2026-12-02", endDate: "2026-12-02" };
+    await saveEvent(occurrence({ ...december, recurrence: added, originalRecurrence: added }), "following");
+    expect(log).not.toContain("DELETE home");
+    expect(rules().map(([title, rule]) => [title, rule])).toEqual([["Standup", COUNTED], ["Short standup", expect.any(String)]]);
+  });
+
   it("the old series was deleted meanwhile: the new one stays", async () => {
     faults = [["PATCH home", "lost"]];
     beforeShortening(() => void calendars.home.set("s", { id: "s", status: "cancelled" }));

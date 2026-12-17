@@ -161,6 +161,9 @@ describe("trimming a series before an occurrence", () => {
     const tokyo = (day: number) => new Date(Date.UTC(2026, 10, day - 1, 15));
     expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], tokyo(10), true, "Asia/Tokyo", tokyo(4))).toEqual(["RRULE:FREQ=DAILY;COUNT=3"]);
     expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], tokyo(6), true, "Asia/Tokyo", tokyo(4))[0]).toMatch(/^RRULE:FREQ=DAILY;UNTIL=\d{8}$/);
+    for (const weekly of ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RRULE:FREQ=WEEKLY;COUNT=2"]) {
+      expect(truncateBefore([weekly], tokyo(11), true, "Asia/Tokyo", tokyo(4))[0]).toMatch(/;UNTIL=\d{8}$/);
+    }
   });
 
   it("all-day event: UNTIL is the previous day", () => {
