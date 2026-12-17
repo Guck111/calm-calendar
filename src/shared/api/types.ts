@@ -128,6 +128,8 @@ export type Attendee = {
   self?: boolean;
   organizer?: boolean;
   optional?: boolean;
+  comment?: string;
+  additionalGuests?: number;
 };
 
 /** Draft for the event create and edit form */

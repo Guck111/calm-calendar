@@ -129,6 +129,8 @@ const cleanAttendee = (a: Attendee): Attendee => ({
   ...(a.displayName ? { displayName: a.displayName } : {}),
   ...(a.responseStatus ? { responseStatus: a.responseStatus } : {}),
   ...(a.optional ? { optional: true } : {}),
+  ...(a.comment ? { comment: a.comment } : {}),
+  ...(a.additionalGuests ? { additionalGuests: a.additionalGuests } : {}),
 });
 
 /** whether there is anyone to send invitations to: someone other than the account itself */
