@@ -44,7 +44,10 @@ const Confirm = ({ onClose, onUpdate }: { onClose: () => void; onUpdate: () => v
 export const UpdateButton = () => {
   const [version, installing, install] = useUnit([$updateVersion, $installing, updateInstallClicked]);
   const [asking, setAsking] = useState(false);
-  if (version === null) return null;
+  if (version === null) {
+    if (asking) setAsking(false);
+    return null;
+  }
   return (
     <>
       <button type="button" className={s.update} disabled={installing} onClick={() => setAsking(true)}>
