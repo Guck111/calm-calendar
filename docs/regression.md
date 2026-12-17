@@ -379,7 +379,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The GitHub updater finds, downloads and installs an update. Claude: a local update server (acceptance tooling).
 - The app opens again after Windows closes it for a package update. Claude: a dev-registered MSIX updated by hand.
 - The release .msix installs and starts as a package, with launch with Windows as a StartupTask. Claude: the package registered under its own development identity (`scripts/build-msix.ps1` with `-Register`), apart from the user's Store app.
-- Install and update from Microsoft Store, the rating dialog, the update from the app. User: the Store-signed package exists only through the Store, and on this computer it is the user's own app with their settings and sign-in, so Claude does not install it. Steps: "Rating dialog" and "Update from the app" in `docs/msix.md`.
+- Install and update from Microsoft Store, the rating dialog, the update from the app. User: the Store-signed package exists only through the Store, and on this computer it is the user's own app with their settings and sign-in, so Claude does not install it. Steps: "Rating dialog" and "Update from the app" in `docs/msix.md`; the update from the app is checked after the next version is live in the Store, with the version before it installed.
 - Launch with Windows after a real sign-in to Windows. User: restarts Windows and signs in.
 
 ## Added by release
