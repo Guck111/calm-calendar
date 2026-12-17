@@ -601,6 +601,20 @@ describe("'this and following'", () => {
       expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual(deleted.map((n) => `${EVENTS}/${created()}${n}`));
     });
 
+    it("a series at a time the computer's clock skips on the split day still finds its days", async () => {
+      vi.stubEnv("TZ", "Europe/Berlin");
+      const tokyo = (dateTime: string) => ({ dateTime, timeZone: "Asia/Tokyo" });
+      const series = master({ iCalUID: UID, summary: "Встреча", start: tokyo("2026-03-01T02:30:00+09:00"), end: tokyo("2026-03-01T03:30:00+09:00"), recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=SU"] });
+      const created = googleWith(
+        series,
+        [{ ...cancelled("2026-04-05"), originalStartTime: tokyo("2026-04-05T02:30:00+09:00") }],
+        [{ dateTime: "2026-03-28T17:30:00Z" }, { dateTime: "2026-04-04T17:30:00Z" }],
+      );
+      const d = occurrence(series, "2026-03-29", { timeZone: "Asia/Tokyo", startTime: "02:30", endTime: "03:30", originalStart: tokyo("2026-03-29T02:30:00+09:00") });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following").finally(() => vi.unstubAllEnvs());
+      expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual([`${EVENTS}/${created()}_1`]);
+    });
+
     it("a day the new series does not have is left out", async () => {
       const series = master({ iCalUID: UID, summary: "Встреча" });
       googleWith(series, [changedDay("2026-11-25", { location: "Room 5" })]);

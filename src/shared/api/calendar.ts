@@ -670,7 +670,7 @@ const carriedDays = (
     const at = newDay(wallInstant(original, zone) as Date);
     if (!at) return null;
     const day = toDateKey(at);
-    return timed.allDay ? { date: day } : { dateTime: fromZoned(day, toTimeKey(to), draftZone(timed)).toISOString() };
+    return timed.allDay ? { date: day } : { dateTime: fromZoned(day, timed.startTime, draftZone(timed)).toISOString() };
   };
   return days.flatMap((d): CarriedDay[] => {
     const original = d.originalStartTime as EventTime;
