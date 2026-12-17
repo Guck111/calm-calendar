@@ -12,6 +12,7 @@ const OLDER = "com.example.calm.older";
 const SIGNED_IN = "com.example.calm.signed-in";
 const ACCEPTANCE = "com.example.calm.check";
 const ONLY_ACCEPTANCE = `live-secret-acceptance-${process.pid}@example.invalid`;
+const UPPER_ACCEPTANCE = `live-secret-upper-acceptance-${process.pid}@example.invalid`;
 const REVOKED = `live-secret-revoked-${process.pid}@example.invalid`;
 const REVOKED_TOKEN = `1//revoked-fake-token-${process.pid}`;
 const ACCESS_TOKEN = "ya29.fake-access-token";
@@ -66,10 +67,12 @@ beforeAll(async () => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   execFileSync("cmdkey", [`/generic:${target(ACCEPTANCE)}`, "/user:calm", "/pass:1//acceptance-fake-token"]);
   execFileSync("cmdkey", [`/generic:${target(ACCEPTANCE, ONLY_ACCEPTANCE)}`, "/user:calm", "/pass:1//acceptance-fake-token"]);
+  execFileSync("cmdkey", [`/generic:${target(SIGNED_IN, UPPER_ACCEPTANCE)}`, "/user:calm", `/pass:${TOKEN}`]);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  execFileSync("cmdkey", [`/generic:${target(ACCEPTANCE.replace(".check", ".CHECK"), UPPER_ACCEPTANCE)}`, "/user:calm", "/pass:1//acceptance-fake-token"]);
   execFileSync("cmdkey", [`/generic:${target(SIGNED_IN, REVOKED)}`, "/user:calm", `/pass:${REVOKED_TOKEN}`]);
   mkdirSync(join(folder, "appdata", SIGNED_IN), { recursive: true });
   writeFileSync(join(folder, "appdata", SIGNED_IN, "google-client.json"), JSON.stringify({ installed: { client_id: FILE_CLIENT.id, client_secret: FILE_CLIENT.secret } }));
-  mkdirSync(join(folder, "empty-appdata"));
 }, 60_000);
 afterAll(() => {
   google.close();
@@ -77,13 +80,14 @@ afterAll(() => {
   for (const identifier of [OLDER, SIGNED_IN, ACCEPTANCE]) spawnSync("cmdkey", [`/delete:${target(identifier)}`]);
   spawnSync("cmdkey", [`/delete:${target(ACCEPTANCE, ONLY_ACCEPTANCE)}`]);
   spawnSync("cmdkey", [`/delete:${target(SIGNED_IN, REVOKED)}`]);
+  for (const identifier of [SIGNED_IN, ACCEPTANCE.replace(".check", ".CHECK")]) spawnSync("cmdkey", [`/delete:${target(identifier, UPPER_ACCEPTANCE)}`]);
   rmSync(folder, { recursive: true, force: true });
 });
 
-const run = async ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = "", client = CLIENT, appData = join(folder, "empty-appdata") } = {}) => {
+const run = async ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = "", client = CLIENT, appData } = {}) => {
   const log = join(folder, `gh-${Math.random().toString(36).slice(2)}.log`);
   const command = `$OutputEncoding = [Text.Encoding]::UTF8; $PSNativeCommandUseErrorActionPreference = $true; [cultureinfo]::CurrentCulture = 'fi-FI'; & '${SCRIPT}' -Account '${account}' -Guests 'guest@example.invalid' ${identifier ? `-Identifier '${identifier}'` : ""} -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}' -TokenUrl '${tokenUrl}'`;
-  const env = { ...process.env, FAKE_GH_LOG: log, FAKE_GH_FAIL: fail, FAKE_GH_BRANCHES: branches, APPDATA: appData };
+  const env = { ...process.env, FAKE_GH_LOG: log, FAKE_GH_FAIL: fail, FAKE_GH_BRANCHES: branches, ...(appData && { APPDATA: appData }) };
   delete env.CALM_GOOGLE_CLIENT_ID;
   delete env.CALM_GOOGLE_CLIENT_SECRET;
   if (client) Object.assign(env, { CALM_GOOGLE_CLIENT_ID: client.id, CALM_GOOGLE_CLIENT_SECRET: client.secret });
@@ -204,6 +208,14 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(status).toBe(0);
     expect(output).toContain(`using the newest outside the acceptance build, ${SIGNED_IN}`);
     expect(output).toContain(SUCCESS);
+    const piped = Buffer.from(calls.find(({ args }) => args[2] === "CALM_LIVE_REFRESH_TOKEN").piped).toString("utf8");
+    expect(piped.trimEnd()).toBe(TOKEN);
+  });
+
+  it("passes over a newer sign-in of the acceptance build stored in capitals when no build is named", async () => {
+    const { status, output, calls } = await run({ account: UPPER_ACCEPTANCE, identifier: "" });
+    expect(status).toBe(0);
+    expect(output).toContain(`using the newest outside the acceptance build, ${SIGNED_IN}`);
     const piped = Buffer.from(calls.find(({ args }) => args[2] === "CALM_LIVE_REFRESH_TOKEN").piped).toString("utf8");
     expect(piped.trimEnd()).toBe(TOKEN);
   });
