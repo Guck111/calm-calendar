@@ -452,6 +452,25 @@ describe("signing out in the widget", () => {
     expect(scope.getState($monthEvents)).toEqual([]);
   });
 
+  it("keeps the events of a subscription that arrive after it empty and stops loading them", async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+    localStorage.setItem(VISIBILITY_KEY, JSON.stringify({ [calendar("primary").id]: false }));
+    const scope = await started();
+    expect(titles(scope.getState($upcoming))).toEqual(["from sport"]);
+    const held: (() => void)[] = [];
+    events.mockImplementation((id) => new Promise((ok) => held.push(() => ok([event("late", id)]))));
+    const refresh = allSettled(refreshRequested, { scope });
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    const signOut = allSettled(authChanged, { scope });
+    await vi.waitFor(() => expect(scope.getState($signedIn)).toBe(false));
+    expect(scope.getState($loading)).toBe(false);
+    held.forEach((answer) => answer());
+    await Promise.all([refresh, signOut]);
+    expect(scope.getState($upcoming)).toEqual([]);
+    expect(scope.getState($monthEvents)).toEqual([]);
+  });
+
   it("shows no error from the events that fail after it", async () => {
     const scope = await started();
     const held: (() => void)[] = [];
