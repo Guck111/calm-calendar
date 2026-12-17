@@ -435,6 +435,15 @@ describe("signing out in the widget", () => {
     expect(scope.getState($calendarsTried)).toBe(false);
   });
 
+  it("clears the subscriptions too, so quick add waits for the calendars of the next sign-in", async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+    const scope = await started();
+    expect(scope.getState($calendars).map((c) => c.googleId)).toEqual(["primary", "sport"]);
+    authStatus.mockResolvedValue(status([{ email: ME, signedIn: false, features: [] }]));
+    await allSettled(authChanged, { scope });
+    expect(scope.getState($calendars)).toEqual([]);
+  });
+
   it("keeps the events and month dots that arrive after it empty", async () => {
     const scope = await started();
     const held: (() => void)[] = [];
@@ -569,6 +578,24 @@ describe("signing out in the widget", () => {
       expect(titles(scope.getState($monthEvents))).toEqual(["from primary", "from sport"]);
       release();
       await signOut;
+    });
+
+    it("after a sign-out of both, keeps no calendars from before it for an account Google is busy for", async () => {
+      const scope = await started();
+      authStatus.mockResolvedValue(status([
+        { email: ME, signedIn: false, features: [] },
+        { email: OTHER, signedIn: false, features: [] },
+      ]));
+      await allSettled(authChanged, { scope });
+      allCalendars.mockResolvedValue({
+        calendars: [calendar("theirs", { id: `${OTHER}\u0000theirs`, account: OTHER })],
+        failed: [ME],
+        temporarilyFailed: [ME],
+        lost: [],
+      });
+      authStatus.mockResolvedValue(both);
+      await allSettled(authChanged, { scope });
+      expect(scope.getState($calendars).map((c) => c.googleId)).toEqual(["theirs"]);
     });
 
     it("drops that account's calendars at once, so quick add does not offer them before the next load", async () => {

@@ -125,6 +125,14 @@ it.each(["calendarList", "upcoming", "month"])("drops the warning for a cached %
   expect(scope.getState($offlineText)).toBeNull();
 });
 
+it.each(["calendarList", "upcoming", "month"])("keeps the warning for a cached %s read of an account that stays signed in", async (cached) => {
+  const scope = await workCached(cached);
+  signedIn.accounts = ["work@x"];
+  scopeBind(authChanged, { scope })();
+  await vi.waitFor(() => expect(scope.getState($accounts)).toEqual(["work@x"]));
+  expect(scope.getState($offlineText)).toBe(savedDataText(now.getTime()));
+});
+
 it("says the network is down only while no read answers live", async () => {
   let offline = false;
   request.mockImplementation(async (account: string, _method: string, path: string) => {
