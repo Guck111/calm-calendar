@@ -569,6 +569,17 @@ describe("deleting", () => {
       expect(requests().map(([method]) => method)).toEqual(["GET", "GET"]);
     });
 
+    it("is told for one day of an all-day series cut before it, by the day", async () => {
+      const allDay = { allDay: true, originalStart: { date: "2026-11-18" } };
+      const cutTo = (until: string) => master({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" }, recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=${until}`] });
+      google(cutTo("20261116"));
+      await expect(deleteOccurrence(occurrence(cutTo("20261116"), "2026-11-18", allDay), "this")).rejects.toEqual(elsewhere("this"));
+      expect(requests()).toEqual([["GET", `${EVENTS}/s`, undefined, undefined]]);
+      google(cutTo("20261118"));
+      await deleteOccurrence(occurrence(cutTo("20261118"), "2026-11-18", allDay), "this");
+      expect(requests().at(-1)).toEqual(["DELETE", `${EVENTS}/s_2026-11-18`, undefined, undefined]);
+    });
+
     it("is told from a timed series this app trimmed before, by the second", async () => {
       google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117T235958Z"] }));
       await expect(deleteOccurrence(occurrence(master(), "2026-11-18"), "following")).rejects.toEqual(elsewhere("following"));
