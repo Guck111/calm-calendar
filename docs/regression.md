@@ -27,9 +27,9 @@ Every check the app must pass before a release, grouped by feature. Each check s
 
 ## Live Google checks
 
-`e2e/live/*.live.ts`, run with `npm run test:live` (Vitest, config `e2e/live/vitest.config.ts`, not part of `npm test`). The tests call the app's own code (`saveEditedEvent`, `deleteOccurrence`, `listEvents`, the editor's `fromEvent` and `applyChange`); only the request to Google is real. Each test creates its own events, compares what Google then shows with what the user expects, and everything created is deleted at the end.
+`e2e/live/*.live.ts`, run with `npm run test:live` (Vitest, config `e2e/live/vitest.config.ts`, not part of `npm test`). The tests call the app's own code (`saveEditedEvent`, `deleteOccurrence`, `listEvents`, the editor's `fromEvent` and `applyChange`); only the request to Google is real. Each test creates its own events and compares what Google then shows with what the user expects. Nothing is deleted afterwards: the test accounts keep the data for later checks. Titles start with `[live-check] <date of the run>` and say what was checked; the private fields `calmLiveCheck` and `calmLiveCase` mark the events too. A series edited or deleted by a check is used up, so each run creates new ones (about 20 series).
 
-Safety fence (`e2e/live/fence.ts`, its test runs in CI): requests act only as `CALM_LIVE_ACCOUNT`; writes go only to that account's primary calendar and its own calendar "Calm test team"; a guest must be the account itself or in `CALM_LIVE_GUESTS`; every write is sent with `sendUpdates=none`, so no email reaches anyone. Account B (the user's own) is never used here.
+Safety fence (`e2e/live/fence.ts`, its test runs in CI): requests act only as `CALM_LIVE_ACCOUNT`; writes go only to that account's primary calendar and its own calendar "Calm test team"; a guest must be the account itself or in `CALM_LIVE_GUESTS`; a write may change or delete only events the same run created, so the data of earlier runs and anything else in the account stay as they are; every write is sent with `sendUpdates=none`, so no email reaches anyone. The user's own account is never used here: checks of two accounts use test account 2 of the Google test setup.
 
 Settings (environment variables, never in the repository):
 
@@ -48,7 +48,7 @@ Locally, through the near-production build (no token leaves the computer):
 In CI: `.github/workflows/live-google.yml`, every Monday and by hand, only on main, never for pull requests. It calls Google directly with account A's refresh token (`e2e/live/direct.ts` answers and fails the way the app's own request does). The token lives in the GitHub environment `live-google`, which only main may use. The user puts it there with `scripts/live-google-secret.ps1`: it reads the token of account A from the build's entry in the Windows credential store and passes it straight to `gh secret set`, so it never shows on screen, in a file or in a log.
 
 - Who can use the secret: workflows of this repository that run on main. Nobody can read it back in GitHub; a pull request from a fork gets no secrets.
-- What the token can do: what account A allowed the app: its calendars and events, its tasks, the Drive files the app made, free/busy. Nothing of account B.
+- What the token can do: what account A allowed the app: its calendars and events, its tasks, the Drive files the app made, free/busy. Nothing of the user's own account.
 - How to revoke it: in account A, Google Account → Security → Third-party apps → Calm Calendar → Remove access, or sign out of account A in the build. Either ends the local sign-in too; sign in again and run the script again.
 
 Not provoked on purpose: Google's 403 "rate limit exceeded". The test account shares the app's Google project quota with every user, so a burst of requests could slow the app for real people.
@@ -154,9 +154,9 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Busy unless declined in all accounts. Auto: `src/shared/lib/conflicts.test.ts` "declined in one, the other only sees it".
 - Delete removes the meeting in every account. Auto: `src/shared/api/shared-delete.test.ts` "removes it from both accounts".
 - An attendee's own comment and extra guests survive adding another guest. Gap: a live check.
-- Guests really get Google's emails about a new meeting, a change and a cancellation. User: the inbox of account B after a Claude check with the test group.
+- Guests really get Google's emails about a new meeting, a change and a cancellation. User: the inbox of test account 2 after a Claude check with the test group.
 - Free/busy of real accounts and the test group. Gap: a live check.
-- A meeting of both test accounts: the guest deletes its copy, the organizer cancels. Claude: the near-production build signed in to both accounts.
+- A meeting of both test accounts: the guest deletes its copy, the organizer cancels. Claude: the near-production build signed in to both test accounts. Gap: a live check with test account 2.
 
 ### Tasks
 - Calendar/Tasks switch in the side panel, remembered. Auto: `e2e/ui/tasks.e2e.ts` "the tasks tab shows the lists of every account and is remembered".
@@ -309,7 +309,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Only Calendar, Tasks and Drive paths go to Google. Auto: `src-tauri/src/google.rs` "rejects_foreign_paths", `src-tauri/src/google.rs` "allows_tasks_drive_files_and_free_busy".
 - Window permissions and content policy. Auto: `scripts/desktop-permissions.test.mjs` "enables only the reviewed local capabilities".
 - Calendar data never in statistics. Auto: `src-tauri/src/telemetry/catalog.rs` "props_that_are_not_on_the_list_are_dropped".
-- Live checks act only as test account A, write only to its test calendars and send no email. Auto: `e2e/live/fence.test.ts` "refuses any other account, reads included", `e2e/live/fence.test.ts` "sends no email to guests, whatever the app asked".
+- Live checks act only as test account A, write only to its test calendars, change only what their own run created and send no email. Auto: `e2e/live/fence.test.ts` "refuses any other account, reads included", `e2e/live/fence.test.ts` "leaves events of earlier runs and of anyone else alone", `e2e/live/fence.test.ts` "sends no email to guests, whatever the app asked".
 - Only the live checks get the test account's token, only on main, never for pull requests. Auto: `scripts/workflows.test.mjs` "gives the test account's Google token only to the live checks".
 - Live checks in CI answer and fail the way the app's own request does. Auto: `e2e/live/direct.test.ts` "fails as the app's own request does".
 

@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { deleteOccurrence, saveEditedEvent } from "../../src/shared/api/calendar";
 import { applyChange } from "../../src/model/editor";
 import type { EventDraft } from "../../src/shared/api/types";
 import { scope } from "./bridge";
 import {
   cancel,
-  cleanUp,
   createSeries,
   instances,
   master,
@@ -15,6 +14,7 @@ import {
   shift,
   testCalendars,
   timeline,
+  titled,
   type Calendars,
   type Series,
   type Shown,
@@ -24,7 +24,6 @@ let calendars: Calendars;
 beforeAll(async () => {
   calendars = await testCalendars();
 });
-afterAll(() => cleanUp(calendars));
 
 type Layout = {
   name: string;
@@ -77,15 +76,18 @@ const LAYOUTS: Layout[] = [
   },
 ];
 
-const OLD = "Live check";
-const NEW = "Live check renamed";
+const renamed = (title: string): string => `${title} (renamed)`;
 
-const laidOut = async (layout: Layout): Promise<{ series: Series; occurrences: Awaited<ReturnType<typeof instances>> }> => {
-  const series = await createSeries(calendars[layout.calendar ?? "primary"], { start: layout.start, recurrence: layout.recurrence, title: OLD });
+const laidOut = async (
+  layout: Layout,
+  what: string,
+): Promise<{ series: Series; title: string; occurrences: Awaited<ReturnType<typeof instances>> }> => {
+  const title = titled(`${what}: ${layout.name}`);
+  const series = await createSeries(calendars[layout.calendar ?? "primary"], { start: layout.start, recurrence: layout.recurrence, title });
   const occurrences = await instances(series);
   for (const i of layout.movedADay ?? []) await shift(series, occurrences[i], DAY);
   for (const i of layout.cancelled ?? []) await cancel(series, occurrences[i]);
-  return { series, occurrences };
+  return { series, title, occurrences };
 };
 
 const fromPlanned = (shown: Shown[], split: string): Shown[] => shown.filter((s) => s.planned >= split);
@@ -96,19 +98,19 @@ const plannedAt = (occurrence: { originalStartTime?: { dateTime?: string } }) =>
 
 describe("“This and following” against real Google", () => {
   it.each(LAYOUTS)("a new title from an occurrence keeps every occurrence where it was: $name", async (layout) => {
-    const { series, occurrences } = await laidOut(layout);
+    const { series, title, occurrences } = await laidOut(layout, "rename from an occurrence");
     const before = await timeline(series);
     const split = plannedAt(occurrences[layout.from]);
     const draft = await opened(series, occurrences[layout.from]);
 
-    await saveEditedEvent(applyChange(draft, { title: NEW }), "following");
+    await saveEditedEvent(applyChange(draft, { title: renamed(title) }), "following");
 
-    const renamed = fromPlanned(before, split).map((s) => ({ ...s, title: NEW }));
-    expect(seen(await timeline(series))).toEqual(seen([...beforePlanned(before, split), ...renamed]));
+    const after = fromPlanned(before, split).map((s) => ({ ...s, title: renamed(title) }));
+    expect(seen(await timeline(series))).toEqual(seen([...beforePlanned(before, split), ...after]));
   });
 
   it.each(LAYOUTS)("deleting from an occurrence leaves exactly the occurrences before it: $name", async (layout) => {
-    const { series, occurrences } = await laidOut(layout);
+    const { series, occurrences } = await laidOut(layout, "delete from an occurrence");
     const before = await timeline(series);
     const split = plannedAt(occurrences[layout.from]);
     const draft = await opened(series, occurrences[layout.from]);
@@ -119,10 +121,11 @@ describe("“This and following” against real Google", () => {
   });
 
   it("a new title from the first occurrence keeps what another device changed in the series meanwhile", async () => {
+    const title = titled("rename from the first occurrence after a change on another device");
     const series = await createSeries(calendars.primary, {
       start: "2027-01-06T09:00",
       recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4"],
-      title: OLD,
+      title,
       extra: { location: "Room 1" },
     });
     const [first] = await instances(series);
@@ -130,34 +133,35 @@ describe("“This and following” against real Google", () => {
     const guests = [...scope.guests].slice(0, 1).map((email) => ({ email }));
     await patchSeries(series, { location: "Room 2", ...(guests.length ? { attendees: guests } : {}) });
 
-    await saveEditedEvent(applyChange(draft, { title: NEW }), "following");
+    await saveEditedEvent(applyChange(draft, { title: renamed(title) }), "following");
 
     const now = await master(series);
     expect({ title: now.summary, location: now.location, guests: (now.attendees ?? []).map((a) => a.email) }).toEqual({
-      title: NEW,
+      title: renamed(title),
       location: "Room 2",
       guests: guests.map((g) => g.email),
     });
   });
 
   it("a new title from a later occurrence starts the new series with what another device changed meanwhile", async () => {
+    const title = titled("rename from a later occurrence after a change on another device");
     const series = await createSeries(calendars.primary, {
       start: "2027-01-06T09:00",
       recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4"],
-      title: OLD,
+      title,
       extra: { location: "Room 1" },
     });
     const occurrences = await instances(series);
     const draft = await opened(series, occurrences[2]);
     await patchSeries(series, { location: "Room 2" });
 
-    await saveEditedEvent(applyChange(draft, { title: NEW }), "following");
+    await saveEditedEvent(applyChange(draft, { title: renamed(title) }), "following");
 
     const [started] = (await masters(series)).filter((m) => m.id !== series.id);
     const after = await instances({ ...series, id: started.id });
     expect(after.map((o) => [o.summary, o.location])).toEqual([
-      [NEW, "Room 2"],
-      [NEW, "Room 2"],
+      [renamed(title), "Room 2"],
+      [renamed(title), "Room 2"],
     ]);
   });
 });
@@ -167,7 +171,8 @@ describe("a pending deletion meets a series changed elsewhere, against real Goog
   const cutAfter = (lastDay: string) => ({ recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=${lastDay}T235959Z`] });
 
   const openedThenCut = async (index: number, lastDay: string): Promise<{ series: Series; draft: EventDraft; before: Shown[] }> => {
-    const series = await createSeries(calendars.primary, { start: "2027-01-06T09:00", recurrence: weekly, title: OLD });
+    const title = titled(`pending deletion of occurrence ${index + 1}, series cut after ${lastDay}`);
+    const series = await createSeries(calendars.primary, { start: "2027-01-06T09:00", recurrence: weekly, title });
     const occurrences = await instances(series);
     const draft = await opened(series, occurrences[index]);
     await patchSeries(series, cutAfter(lastDay));

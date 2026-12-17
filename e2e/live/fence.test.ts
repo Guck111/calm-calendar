@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { fenced, type Scope } from "./fence";
 
-const scope: Scope = { account: "a@test", calendars: new Set(["a@test", "team@group.calendar.google.com"]), guests: new Set(["group@test"]) };
+const scope: Scope = {
+  account: "a@test",
+  calendars: new Set(["a@test", "team@group.calendar.google.com"]),
+  guests: new Set(["group@test"]),
+  events: new Set(["abc"]),
+};
 const events = (calendar: string, rest = "") => `/calendar/v3/calendars/${encodeURIComponent(calendar)}/events${rest}`;
 
 describe("the fence of live Google checks", () => {
@@ -34,6 +39,16 @@ describe("the fence of live Google checks", () => {
     ["a move", "POST", events("a@test", "/abc/move")],
   ])("lets a write to %s through", (_, method, path) => {
     expect(fenced({ account: "a@test", method, path }, scope).path).toBe(path);
+  });
+
+  it.each([
+    ["a change", "PATCH", events("a@test", "/kept")],
+    ["a deletion", "DELETE", events("a@test", "/kept")],
+    ["a deletion of an occurrence", "DELETE", events("a@test", "/kept_20270106T140000Z")],
+    ["a move", "POST", events("a@test", "/kept/move")],
+    ["an event whose id only starts like an own one", "DELETE", events("a@test", "/abcd")],
+  ])("leaves events of earlier runs and of anyone else alone: %s", (_, method, path) => {
+    expect(() => fenced({ account: "a@test", method, path }, scope)).toThrow(/only events this run created/);
   });
 
   it("refuses a guest outside the allowed ones", () => {

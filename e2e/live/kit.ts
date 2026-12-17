@@ -1,17 +1,15 @@
 import { calendarRef, listEvents, loadSeries, type RawEvent } from "../../src/shared/api/calendar";
 import { fromEvent } from "../../src/model/editor";
 import type { CalendarEvent, EventDraft } from "../../src/shared/api/types";
-import { createdEvents, google, scope } from "./bridge";
+import { google, scope } from "./bridge";
 
 const TEAM_CALENDAR = "Calm test team";
 const ZONE = "America/New_York";
 const MARK = "calmLiveCheck";
 const CASE = "calmLiveCase";
-const LEFT_OVER_AFTER_MS = 60 * 60 * 1000;
 const WINDOW = { start: new Date("2026-12-01T00:00:00Z"), end: new Date("2028-01-01T00:00:00Z") };
 
 type Page<T> = { items?: T[]; nextPageToken?: string };
-type Listed = RawEvent & { created?: string };
 export type Calendars = { primary: string; team: string };
 
 const eventsPath = (calendar: string, suffix = "") => `/calendar/v3/calendars/${encodeURIComponent(calendar)}/events${suffix}`;
@@ -30,25 +28,6 @@ const all = async <T>(calendar: string, suffix: string, query: Record<string, st
   return items;
 };
 
-const gone = (e: unknown): boolean => [404, 410].includes(Number(/^(\d{3}):/.exec((e as { message?: string }).message ?? "")?.[1]));
-
-const remove = (calendar: string, id: string): Promise<void> =>
-  raw(calendar, "DELETE", `/${encodeURIComponent(id)}`).then(
-    () => undefined,
-    (e: unknown) => {
-      if (!gone(e)) throw e;
-    },
-  );
-
-const marked = (calendar: string): Promise<Listed[]> =>
-  all<Listed>(calendar, "", { privateExtendedProperty: `${MARK}=1`, showDeleted: "false", maxResults: "2500" });
-
-const sweep = async (calendars: Calendars, keep: (e: Listed) => boolean): Promise<void> => {
-  for (const calendar of [calendars.primary, calendars.team]) {
-    for (const e of await marked(calendar)) if (!keep(e)) await remove(calendar, e.id);
-  }
-};
-
 export const testCalendars = async (): Promise<Calendars> => {
   const list = await google<Page<{ id: string; summary?: string; primary?: boolean; accessRole?: string }>>({
     account: scope.account,
@@ -62,24 +41,20 @@ export const testCalendars = async (): Promise<Calendars> => {
   if (!team) throw new Error(`${scope.account} owns no calendar "${TEAM_CALENDAR}": see the Google test setup`);
   scope.calendars.add(primary);
   scope.calendars.add(team);
-  const calendars = { primary, team };
-  await sweep(calendars, (e) => Date.now() - Date.parse(e.created ?? "") < LEFT_OVER_AFTER_MS);
-  return calendars;
-};
-
-export const cleanUp = async (calendars: Calendars | undefined): Promise<void> => {
-  if (calendars) await sweep(calendars, () => false);
-  for (const { calendar, id } of createdEvents()) await remove(calendar, id);
+  return { primary, team };
 };
 
 let cases = 0;
-const run = Date.now().toString(36);
+const started = new Date();
+const run = started.getTime().toString(36);
+
+export const titled = (text: string): string => `[live-check] ${started.toISOString().slice(0, 10)} ${text}`;
 
 export type Series = { calendar: string; ref: string; tag: string; id: string };
 
 export const createSeries = async (
   calendar: string,
-  { start, recurrence, title = "Live check", minutes = 60, extra = {} }: { start: string; recurrence: string[]; title?: string; minutes?: number; extra?: Record<string, unknown> },
+  { start, recurrence, title, minutes = 60, extra = {} }: { start: string; recurrence: string[]; title: string; minutes?: number; extra?: Record<string, unknown> },
 ): Promise<Series> => {
   const tag = `${run}-${++cases}`;
   const [date, time] = start.split("T");
@@ -103,7 +78,7 @@ export const master = (s: Series): Promise<RawEvent> => raw<RawEvent>(s.calendar
 export const masters = async (s: Series): Promise<RawEvent[]> =>
   (await all<RawEvent>(s.calendar, "", { privateExtendedProperty: `${CASE}=${s.tag}`, maxResults: "2500" })).filter((e) => e.recurrence);
 
-export const cancel = (s: Series, occurrence: RawEvent): Promise<void> => remove(s.calendar, occurrence.id);
+export const cancel = (s: Series, occurrence: RawEvent): Promise<void> => raw(s.calendar, "DELETE", `/${encodeURIComponent(occurrence.id)}`);
 
 export const shift = (s: Series, occurrence: RawEvent, minutes: number): Promise<RawEvent> => {
   const moved = (t: RawEvent["start"]) => ({
