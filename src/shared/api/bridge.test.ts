@@ -223,6 +223,7 @@ describe("commands", () => {
     await signOut("Work@x");
     failWith({ kind: "other", message: "x" });
     await caught(signOut("home@x"));
+    expect(seen).toEqual([800, 1000]);
     await signOut();
     off();
     markOnline();
