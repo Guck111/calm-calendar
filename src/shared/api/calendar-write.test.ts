@@ -615,6 +615,24 @@ describe("'this and following'", () => {
       expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual([`${EVENTS}/${created()}_1`]);
     });
 
+    it("a day of an all-day series on the day the clocks change keeps only what it changed", async () => {
+      vi.stubEnv("TZ", "America/Los_Angeles");
+      const series = master({ iCalUID: UID, summary: "Встреча", start: { date: "2026-01-04" }, end: { date: "2026-01-05" }, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=SU"] });
+      const titled = { id: "s_20260308", recurringEventId: "s", status: "confirmed", summary: "Особая", originalStartTime: { date: "2026-03-08" }, start: { date: "2026-03-08" }, end: { date: "2026-03-09" } };
+      const saturdays = ["2026-01-31", "2026-02-07", "2026-02-14", "2026-02-21", "2026-02-28", "2026-03-07"];
+      const created = googleWith(series, [titled], saturdays.map((date) => ({ date })));
+      const d = occurrence(series, "2026-02-01", { allDay: true, originalStart: { date: "2026-02-01" } });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: "2026-01-31", endDate: "2026-01-31" }, "following").finally(() => vi.unstubAllEnvs());
+      expect(writes().slice(1, -1).map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/${created()}_5`, { summary: "Особая" }]]);
+    });
+
+    it("an all-day series Google gives without its end still carries its days", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча", start: { date: "2026-11-04" }, end: undefined });
+      const created = googleWith(series, [{ ...changedDay("2026-11-18"), originalStartTime: { date: "2026-11-18" }, start: { date: "2026-11-18" }, end: { date: "2026-11-19" }, location: "Room 5" }], [{ date: "2026-11-11" }, { date: "2026-11-18" }]);
+      await saveEvent(renamed(series, "2026-11-11", { allDay: true, originalStart: { date: "2026-11-11" } }), "following");
+      expect(writes()[1].slice(0, 2)).toEqual(["PATCH", `${EVENTS}/${created()}_1`]);
+    });
+
     it("a day the new series does not have is left out", async () => {
       const series = master({ iCalUID: UID, summary: "Встреча" });
       googleWith(series, [changedDay("2026-11-25", { location: "Room 5" })]);

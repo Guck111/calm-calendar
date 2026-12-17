@@ -635,8 +635,11 @@ export type FollowingPlan =
 
 type CarriedDay = { original: EventTime; patch?: Record<string, unknown> };
 
+/** in days for an all-day event: a day the clocks change is no shorter than the others */
 const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number =>
-  Number(instant(e.end, zone)) - Number(instant(e.start, zone));
+  e.start?.date && e.end?.date
+    ? daysBetween(fromDateKey(e.start.date), fromDateKey(e.end.date))
+    : Number(instant(e.end, zone)) - Number(instant(e.start, zone));
 
 /** The rules of the old series and of the new one: a changed day goes to the occurrence at its place in the new
  *  series. Without them it moves as many days as the start did */
