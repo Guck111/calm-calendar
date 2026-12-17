@@ -1,4 +1,4 @@
-import { allSettled, fork } from "effector";
+import { allSettled, createWatch, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 
@@ -8,7 +8,7 @@ vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broad
 
 const { deleteClicked, deleteFx, eventMoved, eventOpened, eventPatched, fromEvent, moveFx, patchFx, saveFx } = await import("./editor");
 const { quickCreateFx } = await import("./quick");
-const { $events, fetchEventsFx } = await import("./events");
+const { $events, actionFailed, fetchEventsFx } = await import("./events");
 const { $deleteJournal, $leftoverDeletes, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");
 const { fetchStatusFx } = await import("./auth");
 const { toCalendarEvent } = await import("../shared/api/calendar");
@@ -270,6 +270,17 @@ describe("usage statistics: a pending deletion meets a changed series", () => {
     answer = { seriesChanged: true };
     await send(14, "following");
     expect(outcomes()).toHaveLength(1);
+  });
+
+  it("counts once, as dropped by the split, a deletion that waited for this app's split of its series", async () => {
+    const splitHere = { kind: "series_changed", message: "not deleted", splitHere: true };
+    const scope = journaled(() => Promise.reject(splitHere), [{ draft: yoga(25), scope: "this" }]);
+    const banners: string[] = [];
+    createWatch({ unit: actionFailed, scope, fn: (text) => banners.push(text) });
+    await allSettled(saveFx, { scope, params: { draft: { ...yoga(11), title: "Yoga at 8" }, scope: "following" } });
+    await allSettled(deleteFx, { scope, params: { draft: yoga(25), scope: "this" } });
+    expect(outcomes()).toEqual([["pending_delete", { outcome: "dropped_after_split" }]]);
+    expect(banners).toHaveLength(1);
   });
 
   it("does not count a series this app split itself from a later day", async () => {

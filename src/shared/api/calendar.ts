@@ -860,6 +860,10 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
   const created = await createFromDraft(draft, calendarId, plan.create, query);
+  const splitDone = (): true => {
+    splitInQueue.set(eventKey(calendarId, master.id), (split as Date).getTime());
+    return true;
+  };
   try {
     for (const day of plan.days) await withRetries(() => carryDay(calendarId, created.now.id, day));
   } catch (e) {
@@ -872,7 +876,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
     await api(calendarId, "PATCH", one(master.id), undefined, plan.truncate);
   } catch (e) {
     const shortened = await endsBeforeSplit(calendarId, master.id, split as Date, zone, last);
-    if (shortened) return true;
+    if (shortened) return splitDone();
     // the old series goes on: without the new one no occurrence shows twice
     const removed = shortened === false && (await removeCreated(api, created.now).then(
       () => true,
@@ -883,7 +887,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
     // an occurrence shown twice is seen, a lost one is not: the new series stays
     throw withProgress(e, { creation: created.creation, splitSeries: master.recurrence }, t.errors.seriesNotConfirmed);
   }
-  return true;
+  return splitDone();
 };
 
 /** Whether the old series ends before the split; null when Google does not tell */
@@ -950,6 +954,8 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
 const lastWriteByEvent = new Map<string, Promise<unknown>>();
 /** where this app's own deletion cut a series, known to the writes queued behind it */
 const cutInQueue = new Map<string, number>();
+/** where this app's own "this and following" save split a series, known to the deletions queued behind it */
+const splitInQueue = new Map<string, number>();
 const afterEarlierWrites = <T>(calendarId: string, id: string, write: () => Promise<T>): Promise<T> => {
   const key = eventKey(calendarId, id);
   const previous = lastWriteByEvent.get(key);
@@ -959,6 +965,7 @@ const afterEarlierWrites = <T>(calendarId: string, id: string, write: () => Prom
     if (lastWriteByEvent.get(key) !== current) return;
     lastWriteByEvent.delete(key);
     cutInQueue.delete(key);
+    splitInQueue.delete(key);
   });
 };
 
@@ -1203,9 +1210,10 @@ const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string
   return afterEarlierWrites(calendarId, seriesId, () => deleteInSeries(calendarId, seriesId, draft, scope, query));
 };
 
-const cutElsewhere = (draft: EventDraft, scope: Scope): AppError => ({
+const cutElsewhere = (draft: EventDraft, scope: Scope, splitHere: boolean): AppError => ({
   kind: "series_changed",
   message: (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)(draft.title),
+  ...(splitHere ? { splitHere: true } : {}),
 });
 
 const trimBefore = (master: FullEvent, at: Date, zone: string, last?: Date): string[] =>
@@ -1232,12 +1240,14 @@ const deleteInSeries = async (
   // the account was invited to this occurrence alone and does not see the series
   if (!master) return deleteEvent(calendarId, draft.id as string, query);
   const zone = seriesZone(draft, master);
-  const cutHereBy = (at: Date) => (cutInQueue.get(eventKey(calendarId, seriesId)) ?? Infinity) <= at.getTime();
+  const by = (queue: Map<string, number>) => (at: Date) => (queue.get(eventKey(calendarId, seriesId)) ?? Infinity) <= at.getTime();
+  const cutHereBy = by(cutInQueue);
+  const splitHereBy = by(splitInQueue);
   if (scope === "this") {
     const at = instant(draft.originalStart, zone);
     if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone, await lastFromGoogle(calendarId, master, zone))) {
       if (cutHereBy(at)) return;
-      throw cutElsewhere(draft, scope);
+      throw cutElsewhere(draft, scope, splitHereBy(at));
     }
     return deleteEvent(calendarId, draft.id as string, query);
   }
@@ -1247,7 +1257,7 @@ const deleteInSeries = async (
   const last = await lastFromGoogle(calendarId, master, zone);
   if (noOccurrenceFrom(master, ownTrimEnd(master, split), zone, last)) {
     if (cutHereBy(split)) return;
-    throw cutElsewhere(draft, scope);
+    throw cutElsewhere(draft, scope, splitHereBy(split));
   }
   const recurrence = trimBefore(master, split, zone, last);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;

@@ -853,7 +853,7 @@ describe("'this and following'", () => {
     const saving = saveEvent({ ...occurrence(series, "2026-11-11"), title: "Renamed" }, "following");
     const deleting = deleteOccurrence(occurrence(series, "2026-11-25"), "this").catch((e: AppError) => e);
     await saving;
-    expect(await deleting).toMatchObject({ kind: "series_changed" });
+    expect(await deleting).toMatchObject({ kind: "series_changed", splitHere: true });
     expect(requests().filter(([method]) => method === "DELETE")).toEqual([]);
   });
 
