@@ -649,7 +649,7 @@ export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore:
   return {
     kind: "split",
     create: { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
-    truncate: { recurrence: truncateBefore(master.recurrence ?? [], split, Boolean(master.start?.date), zone) },
+    truncate: { recurrence: truncateBefore(master.recurrence ?? [], split, Boolean(master.start?.date), zone, instant(master.start, zone) ?? undefined) },
   };
 };
 
@@ -711,9 +711,9 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
 /** Whether the old series ends before the split; null when Google does not tell */
 const endsBeforeSplit = async (calendarId: string, id: string, split: Date, zone: string): Promise<boolean | null> => {
   try {
+    const series = await getEvent(calendarId, id);
     // Stryker disable next-line ArrayDeclaration: a line that is no rule is never cut, so it reads as ended, like no lines
-    const { status, recurrence = [], start } = await getEvent(calendarId, id);
-    return status === "cancelled" || sameLines(truncateBefore(recurrence, split, Boolean((start as EventTime).date), zone), recurrence);
+    return series.status === "cancelled" || sameLines(trimBefore(series, split, zone), series.recurrence ?? []);
   } catch (e) {
     return alreadyGone(toAppError(e)) || null;
   }
@@ -1024,15 +1024,12 @@ const cutElsewhere = (draft: EventDraft, scope: Scope): AppError => ({
   message: (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)(draft.title),
 });
 
+const trimBefore = (master: FullEvent, at: Date, zone: string): string[] =>
+  truncateBefore(master.recurrence ?? [], at, Boolean((master.start as EventTime).date), zone, instant(master.start, zone) ?? undefined);
+
 const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string): boolean => {
   const lines = master.recurrence ?? [];
-  return lines.length > 0 && sameLines(truncateBefore(lines, at, Boolean((master.start as EventTime).date), zone), lines);
-};
-
-/** a rule ended by a count does not tell its last day: Google does */
-const occursFrom = async (calendarId: string, master: FullEvent, at: Date): Promise<boolean> => {
-  const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(master.id)}/instances`, { timeMin: at.toISOString(), maxResults: "1" });
-  return (page.items ?? []).length > 0;
+  return lines.length > 0 && sameLines(trimBefore(master, at, zone), lines);
 };
 
 const ownTrimEnd = (master: FullEvent, at: Date): Date =>
@@ -1067,8 +1064,7 @@ const deleteInSeries = async (
     if (cutHereBy(split)) return;
     throw cutElsewhere(draft, scope);
   }
-  if (hasCount(master.recurrence) && !(await occursFrom(calendarId, master, split))) throw cutElsewhere(draft, scope);
-  const recurrence = truncateBefore(master.recurrence, split, Boolean((master.start as EventTime).date), zone);
+  const recurrence = trimBefore(master, split, zone);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
   cutInQueue.set(eventKey(calendarId, seriesId), split.getTime());
