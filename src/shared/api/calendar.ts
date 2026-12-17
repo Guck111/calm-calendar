@@ -792,6 +792,20 @@ const changedDaysFrom = async (calendarId: string, master: FullEvent, split: Dat
   return items.filter((e) => e.recurringEventId === master.id && Number(instant(e.originalStartTime, zone)) >= split.getTime());
 };
 
+const PAUSES_BEFORE_RETRY = [1000, 2000, 4000, 8000];
+
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+const withRetries = async (attempt: () => Promise<void>, pauses = PAUSES_BEFORE_RETRY): Promise<void> => {
+  try {
+    await attempt();
+  } catch (e) {
+    if (!pauses.length || !isTransient(toAppError(e))) throw e;
+    await pause(pauses[0]);
+    await withRetries(attempt, pauses.slice(1));
+  }
+};
+
 const carryDay = async (calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
   const at = instant(original) as Date;
   const near = (days: number) => addDays(at, days).toISOString();
@@ -823,7 +837,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
   const created = await createFromDraft(draft, calendarId, plan.create, query);
   try {
-    for (const day of plan.days) await carryDay(calendarId, created.now.id, day);
+    for (const day of plan.days) await withRetries(() => carryDay(calendarId, created.now.id, day));
   } catch (e) {
     throw await removeCreated(api, created.now).then(
       () => withProgress(e, { creation: undefined, splitSeries: undefined }),

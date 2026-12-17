@@ -708,6 +708,46 @@ describe("'this and following'", () => {
       ]);
     });
 
+    describe("a day Google refuses for a while", () => {
+      const rateLimit = { kind: "google", status: 403, message: "403: Rate Limit Exceeded", reason: "rateLimitExceeded" };
+      const refusing = (times: number) => {
+        const series = master({ iCalUID: UID, summary: "Встреча" });
+        const created = googleWith(series, [cancelled("2026-11-18"), changedDay("2026-11-25", { location: "Room 5" })], [slot("2026-11-18").start, slot("2026-11-25").start]);
+        const base = googleRequest.getMockImplementation()!;
+        let refused = 0;
+        googleRequest.mockImplementation(async (...args: unknown[]) => {
+          if (args[1] === "PATCH" && String(args[2]).endsWith("_1") && refused++ < times) throw rateLimit;
+          return base(...args);
+        });
+        return { series, created };
+      };
+      const saved = async (series: RawEvent) => {
+        vi.useFakeTimers({ toFake: ["setTimeout"] });
+        const saving = saveEvent(renamed(series), "following").catch((e: unknown) => e);
+        await vi.runAllTimersAsync();
+        vi.useRealTimers();
+        return saving;
+      };
+
+      it("is tried again, and the split goes on", async () => {
+        const { series, created } = refusing(2);
+        expect(await saved(series)).toBeUndefined();
+        expect(writes().map(([method, path]) => [method, path])).toEqual([
+          ["POST", EVENTS],
+          ["DELETE", `${EVENTS}/${created()}_0`],
+          ...Array(3).fill(["PATCH", `${EVENTS}/${created()}_1`]),
+          ["PATCH", `${EVENTS}/s`],
+        ]);
+      });
+
+      it("is given up after a few tries: the new series is taken back", async () => {
+        const { series, created } = refusing(Infinity);
+        expect(await saved(series)).toMatchObject({ ...rateLimit, draft: { creation: undefined } });
+        expect(writes().filter(([, path]) => String(path).endsWith("_1"))).toHaveLength(5);
+        expect(writes().at(-1)?.slice(0, 2)).toEqual(["DELETE", `${EVENTS}/${created()}`]);
+      });
+    });
+
     it("if the new series cannot be taken back either, the form says that events may show twice and the next save reuses it", async () => {
       const series = master({ iCalUID: UID, summary: "Встреча" });
       const created = googleWith(series, [changedDay("2026-11-25", { location: "Room 5" })], [slot("2026-11-25").start]);
