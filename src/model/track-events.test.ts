@@ -100,6 +100,15 @@ describe("usage statistics: a changed event", () => {
     expect(changed()).toEqual([["event_changed", {}]]);
   });
 
+  it("does not count 'this and following' that changed nothing, from any day of a series", async () => {
+    const scope = editing();
+    for (const day of ["2026-11-04", "2026-11-11"]) {
+      const occurrence = { ...dentist, id: `s_${day}`, recurringEventId: "s", originalStart: { dateTime: `${day}T16:00:00+01:00` } };
+      await allSettled(saveFx, { scope, params: { draft: fromEvent(occurrence, ["RRULE:FREQ=WEEKLY"]), scope: "following" } });
+    }
+    expect(changed()).toEqual([]);
+  });
+
   it("counts an event dragged or moved from the command menu", async () => {
     await allSettled(eventMoved, { scope: editing(), params: { event: dentist, ...later } });
     expect(changed()).toEqual([["event_changed", {}]]);

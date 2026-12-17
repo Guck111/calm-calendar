@@ -343,6 +343,21 @@ describe("deletion is not lost", () => {
     expect(scope.getState($leftoverDeletes)).toEqual([]);
   });
 
+  it("'this and following' that changed nothing keeps a failed deletion of that occurrence", async () => {
+    const occurrence = yoga(2);
+    const single: Change = { draft: fromEvent(occurrence), scope: "this" };
+    const scope = fork({
+      values: [
+        [$leftoverDeletes, [single]],
+        [$deleteJournal, [single]],
+      ],
+      handlers: [[persistDeleteFx, () => undefined], [saveFx, () => undefined]],
+    });
+    await allSettled(saveFx, { scope, params: { draft: fromEvent(occurrence, ["RRULE:FREQ=WEEKLY"]), scope: "following" } });
+    expect(scope.getState($deleteJournal)).toEqual([single]);
+    expect(scope.getState($leftoverDeletes)).toEqual([single]);
+  });
+
   it("an edit of one occurrence retires that occurrence's own failed deletion", async () => {
     const occurrence = yoga(2);
     const single: Change = { draft: fromEvent(occurrence), scope: "this" };

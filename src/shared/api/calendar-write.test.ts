@@ -237,6 +237,9 @@ describe("saving an event", () => {
       [opened, "this"],
       [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)) }, "this"],
       [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)) }, "following"],
+      [{ ...occurrence(series, "2026-11-04"), baseline: bodyBaseline(occurrence(series, "2026-11-04")) }, "following"],
+      [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)), recurrence: ["RRULE:FREQ=DAILY"] }, "following"],
+      [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)), title: "Новое" }, "following"],
     ];
     const sent = [];
     for (const [shown, scope] of saves) {
@@ -245,7 +248,7 @@ describe("saving an event", () => {
       await saveEvent(shown, scope);
       sent.push(googleRequest.mock.calls.length > 0);
     }
-    expect(sent).toEqual([false, false, true, true, true, false, true]);
+    expect(sent).toEqual([false, false, true, true, true, false, false, false, true, true]);
     expect(saves.map(([shown, scope]) => !sendsNothing(shown, scope))).toEqual(sent);
   });
 
@@ -381,10 +384,10 @@ describe("'this and following'", () => {
       });
     });
 
-    it("from the first occurrence with nothing changed nothing is sent, so guests get no empty update", async () => {
+    it.each(["2026-11-04", "2026-11-11"])("from %s with nothing changed nothing is sent, so guests get no empty update", async (day) => {
       changedOnPhone();
-      await expect(saveEditedEvent(opened("2026-11-04"), "following")).resolves.toBeUndefined();
-      expect(requests().map(([method]) => method)).toEqual(["GET"]);
+      await expect(saveEditedEvent(opened(day), "following")).resolves.toBeUndefined();
+      expect(requests()).toEqual([]);
     });
 
     it("from a later occurrence of a series Google gives without an end the new series keeps the form's time", async () => {

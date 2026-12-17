@@ -815,7 +815,6 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const days = split ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
   const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0, days);
   if (plan.kind === "series") {
-    if (!Object.keys(plan.patch).length) return false;
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
     return false;
   }
@@ -1002,7 +1001,7 @@ const currentCalendar = async (draft: EventDraft): Promise<string> => {
 };
 
 const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
-  if (draft.recurringEventId && scope === "following") return saveFollowing(draft);
+  if (draft.recurringEventId && scope === "following") return !sendsNothing(draft, scope) && saveFollowing(draft);
   const body = eventBody(draft);
   if (!draft.id) {
     await createFromDraft(draft, draft.calendarId, body, saveQuery(draft));
@@ -1031,11 +1030,14 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   return false;
 };
 
-/** a save of an opened event that changed nothing in it: no request goes to Google */
+const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(eventBody(draft), draft.baseline)).length > 0;
+
+/** a save of an opened event that changed nothing in it: no request goes to Google. "This and following" keeps the
+ *  series' calendar, so only its fields and its rule count */
 export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
-  !(draft.recurringEventId && scope === "following") &&
-  (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId &&
-  !Object.keys(changedFields(eventBody(draft), draft.baseline)).length;
+  draft.recurringEventId && scope === "following"
+    ? !recurrenceEdited(draft) && !fieldsChanged(draft)
+    : (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId && !fieldsChanged(draft);
 
 export type ResponseStatus = NonNullable<Attendee["responseStatus"]>;
 
