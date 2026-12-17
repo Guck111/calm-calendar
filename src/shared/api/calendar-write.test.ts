@@ -1002,6 +1002,13 @@ describe("'this and following'", () => {
       expect(plan.create.attendees).toEqual([{ email: "bob@x", responseStatus: "declined" }, { email: "ann@x" }, { email: "carl@x" }]);
     });
 
+    it("guests added in the form to a series that had none keep what the form sent", () => {
+      const series = master();
+      const d = occurrence(series, "2026-11-11", { guests: [] });
+      const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }] }, series, 0));
+      expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }]);
+    });
+
     it("a day the account declined is not carried when the form took the account off the guests", () => {
       const series = master({ attendees: [me, ann] });
       const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
