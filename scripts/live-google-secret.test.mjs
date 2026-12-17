@@ -150,7 +150,7 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(refreshes.at(-1)).toMatchObject({ refresh_token: TOKEN, client_id: CLIENT.id, client_secret: CLIENT.secret });
   });
 
-  it("asks for the build's client when it has none to check the sign-in with, and calls no gh", async () => {
+  it("asks for the release client when none is set to check the sign-in with, and calls no gh", async () => {
     const { status, output, calls } = await run({ client: null });
     expect(status).not.toBe(0);
     expect(output).toContain("Set CALM_GOOGLE_CLIENT_ID and CALM_GOOGLE_CLIENT_SECRET to the release client, the one the live-google workflow uses");
