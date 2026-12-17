@@ -671,13 +671,15 @@ const organizerSide = (key: string, value: unknown): unknown => (key === "attend
 const ownOnDay = (day: FullEvent, master: FullEvent, key: string): boolean =>
   JSON.stringify(organizerSide(key, fieldOf(day, key))) !== JSON.stringify(organizerSide(key, fieldOf(master, key)));
 
-/** an all-day event Google gives without its end lasts a day */
 const A_DAY = 24 * 60 * 60 * 1000;
 
-/** an all-day day is counted by the calendar, not the clock: a day the clocks change is no shorter than the others */
-const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number => {
+/** an all-day day is counted by the calendar, not the clock: a day the clocks change is no shorter than the others.
+ *  Without its end an all-day event lasts a day, and a timed one has no length to compare */
+const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number | undefined => {
   const at = (time: EventTime | undefined) => (time?.date ? Date.parse(time.date) : Number(instant(time, zone)));
-  return e.end ? at(e.end) - at(e.start) : A_DAY;
+  if (e.end) return at(e.end) - at(e.start);
+  // Stryker disable next-line OptionalChaining: a split is refused before it gets here when the series has no start
+  return e.start?.date ? A_DAY : undefined;
 };
 
 /** The rules of the old series and of the new one. A rule that keeps its days keeps a changed day on its date; one
@@ -729,7 +731,7 @@ const carriedDays = (
     );
     const ownTime =
       !(splitDay && "start" in changed) &&
-      (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== lengthOf(master, zone));
+      (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== (lengthOf(master, zone) ?? lengthOf(d, zone)));
     const patch = { ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k))])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
   });

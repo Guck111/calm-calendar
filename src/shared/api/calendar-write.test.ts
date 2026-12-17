@@ -723,6 +723,14 @@ describe("'this and following'", () => {
       expect(writes().slice(1, -1).map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/${created()}_1`, { location: "Room 5" }]]);
     });
 
+    it("a timed series Google gives without its end moved a day later leaves its changed day on the new weekday", async () => {
+      const series = master({ iCalUID: UID, summary: "Meeting", end: undefined });
+      const created = googleWith(series, [changedDay("2026-11-18", { location: "Room 5" })], [slot("2026-11-12").start, slot("2026-11-19").start]);
+      const d = occurrence(series, "2026-11-11");
+      await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: "2026-11-12", endDate: "2026-11-12" }, "following");
+      expect(writes().slice(1, -1).map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/${created()}_1`, { location: "Room 5" }]]);
+    });
+
     it("an all-day series Google gives without its end, a day of one: a day stretched to two keeps its length", async () => {
       const series = master({ iCalUID: UID, summary: "Meeting", start: { date: "2026-11-04" }, end: undefined });
       const created = googleWith(series, [{ ...changedDay("2026-11-18"), originalStartTime: { date: "2026-11-18" }, start: { date: "2026-11-18" }, end: { date: "2026-11-20" } }], [{ date: "2026-11-18" }]);
