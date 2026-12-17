@@ -51,7 +51,7 @@ To check after a release reaches the Store: install from the Store, set `calm.ra
 
 `install_update` in `src-tauri/src/store.rs` asks the Store for the app's updates and installs them (`RequestDownloadAndInstallStorePackageUpdatesAsync`, with the owner window as for the rating). Its unit tests cover what the app does with the result, not the Store call itself: an empty list of updates, `StoreContext` handed to the window's thread and `OverallState` read back need an install licensed by the Store, so a package registered with `-Register` cannot check them.
 
-To check by hand at the acceptance of the first release after 0.20.3 (0.20.4): on this computer, with the Store build of the previous version installed and the new one live in the Store.
+To check by hand once 0.20.4 is live in the Store, on this computer, with the Store build of 0.20.3 still installed: the code that installs the update is the installed version's, so this is a check of 0.20.3 that runs after the 0.20.4 release, not at its acceptance, when 0.20.4 is not in the Store yet.
 
 1. Press "Update" next to the time of the last sync, confirm, allow in Windows' dialog. Expected: the app closes, installs the new version and opens again by itself. The log has "Microsoft Store update ended with state 3" (`Completed`), or the app closed before that line.
 2. The same from "Update and restart" on the update card.

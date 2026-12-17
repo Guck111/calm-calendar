@@ -167,4 +167,21 @@ describe("offline notice", () => {
     vi.useRealTimers();
     expect(seen).toEqual([1000]);
   });
+
+  it("takes the time of a copy saved after the clock was put back past a sign-out", async () => {
+    vi.stubGlobal("localStorage", storageWith());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(2000);
+    const cache = await freshCache();
+    const seen: (number | null)[] = [];
+    cache.onConnectionChange((at) => seen.push(at));
+    cache.clearCache();
+    vi.setSystemTime(1500);
+    cache.remember("work@x|k", "saved", 1500);
+    vi.setSystemTime(2100);
+    cache.markOffline("work@x", 1500);
+    vi.useRealTimers();
+    expect(cache.recall("work@x|k")?.at).toBe(1500);
+    expect(seen).toEqual([1500]);
+  });
 });

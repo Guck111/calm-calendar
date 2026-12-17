@@ -17,19 +17,21 @@ const strangers = (body: unknown, scope: Scope): string[] =>
     .map((a) => (a.email ?? "").toLowerCase())
     .filter((email) => email !== scope.account && !scope.guests.has(email));
 
-export const fenced = (call: GoogleCall, scope: Scope): GoogleCall => {
+export const fenced = (asked: GoogleCall, scope: Scope): GoogleCall => {
+  const call = { ...asked, method: asked.method.toUpperCase() };
   if (call.account.toLowerCase() !== scope.account) throw new Error(`live checks act only as ${scope.account}, not ${call.account}`);
   if (call.method === "GET") return call;
-  const calendar = calendarOf(call.path);
+  const path = new URL(call.path, "https://fence.invalid").pathname;
+  const calendar = calendarOf(path);
   if (!calendar || !scope.calendars.has(calendar)) {
     throw new Error(`live checks write only to the test calendars: ${call.method} ${call.path}`);
   }
-  const event = eventOf(call.path);
+  const event = eventOf(path);
   if (event !== undefined && !scope.events.has(event)) {
     throw new Error(`live checks change only events this run created: ${call.method} ${call.path}`);
   }
   const destination = call.query?.find(([key]) => key === "destination")?.[1];
-  if (/\/move$/.test(call.path) && !(destination && scope.calendars.has(destination))) {
+  if (/\/move$/.test(path) && !(destination && scope.calendars.has(destination))) {
     throw new Error(`live checks move events only to the test calendars: ${destination ?? "no destination"}`);
   }
   const outside = strangers(call.body, scope);

@@ -31,6 +31,22 @@ describe("Google without the app, for live checks in CI", () => {
     expect(init).toMatchObject({ method: "GET", headers: { authorization: "Bearer t1" } });
   });
 
+  it("sends a method in any letter case as the app does", async () => {
+    const { fetch, google } = through(token("t1"), json(200, {}));
+
+    await google({ ...call, method: "patch", body: {} });
+
+    expect(fetch.mock.calls[1][1]).toMatchObject({ method: "PATCH" });
+  });
+
+  it.each(["HEAD", "options", "TRACE"])("refuses the method %s as the app does, and sends nothing", async (method) => {
+    const { fetch, google } = through(token("t1"), json(200, {}));
+
+    await expect(google({ ...call, method })).rejects.toEqual({ kind: "other", message: `Method ${method.toUpperCase()} is not supported` });
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("sends a body as JSON", async () => {
     const { fetch, google } = through(token("t1"), json(200, { id: "e1" }));
 
@@ -74,6 +90,7 @@ describe("Google without the app, for live checks in CI", () => {
 
   it.each([
     ["a newer API's detail", { message: "Quota", details: [{ reason: "RATE_LIMIT_EXCEEDED" }] }, { reason: "RATE_LIMIT_EXCEEDED" }],
+    ["the older list when both have one", { message: "Quota", errors: [{ reason: "rateLimitExceeded" }], details: [{ reason: "RATE_LIMIT_EXCEEDED" }] }, { reason: "rateLimitExceeded" }],
     ["no reason", { message: "Busy" }, {}],
   ])("takes Google's reason from %s as the app does", async (_, error, reason) => {
     const { google } = through(token("t1"), json(429, { error }));
