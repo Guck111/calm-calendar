@@ -649,7 +649,7 @@ export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore:
   return {
     kind: "split",
     create: { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
-    truncate: { recurrence: truncateBefore(master.recurrence ?? [], split, Boolean(master.start?.date), zone, instant(master.start, zone) ?? undefined) },
+    truncate: { recurrence: trimBefore(master, split, zone) },
   };
 };
 
