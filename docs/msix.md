@@ -47,6 +47,19 @@ Verified in the package: the tray item turns the task on (`State = Enabled`), no
 
 To check after a release reaches the Store: install from the Store, set `calm.rating` in the main window's localStorage to `{"since":"2026-01-01","answered":false}` (WebView2 developer tools are off in release builds, so either wait two weeks or check in a Store flight build), restart, press "Rate in Store".
 
+## Update from the app
+
+`install_update` in `src-tauri/src/store.rs` asks the Store for the app's updates and installs them (`RequestDownloadAndInstallStorePackageUpdatesAsync`, with the owner window as for the rating). Its unit tests cover what the app does with the result, not the Store call itself: an empty list of updates, `StoreContext` handed to the window's thread and `OverallState` read back need an install licensed by the Store, so a package registered with `-Register` cannot check them.
+
+To check by hand at the acceptance of the first release after 0.20.3 (0.20.4): on this computer, with the Store build of the previous version installed and the new one live in the Store.
+
+1. Press "Update" next to the time of the last sync, confirm, allow in Windows' dialog. Expected: the app closes, installs the new version and opens again by itself. The log has "Microsoft Store update ended with state 3" (`Completed`), or the app closed before that line.
+2. The same from "Update and restart" on the update card.
+3. Cancel in Windows' dialog: the log has state 4 (`Canceled`), the card stays, no Store page opens.
+4. Closed to the tray before the update, the app comes back in the tray; with its window open, it comes back with the window.
+5. A restart on a new UTC day sends `app_started` with the launch of the run it replaced: `manual` for a run started by hand, `startup` for a run started at sign-in to Windows (query the statistics database by install id).
+6. Wait in Windows' dialog for over 10 minutes: the dialog closes and the Store page opens.
+
 ## Release build
 
 The `release` workflow builds the MSIX next to the `.exe` and `.msi` when the repository has these variables (Settings → Secrets and variables → Actions → Variables), all taken from Partner Center → Product identity:
