@@ -10,9 +10,9 @@ export const isAppError = (e: unknown): e is AppError =>
   typeof e === "object" && e !== null && "kind" in e && "message" in e;
 
 /** Google's reasons for a 403 that passes after waiting: it limits the rate, as with a 429 */
-const RATE_LIMITS = ["rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED"];
+const RATE_LIMITS = new Set<string | undefined>(["rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED"]);
 
-const rateLimited = (e: AppError): boolean => e.status === 403 && RATE_LIMITS.includes(e.reason ?? "");
+const rateLimited = (e: AppError): boolean => e.status === 403 && RATE_LIMITS.has(e.reason);
 
 /** a failure that passes by itself: offline, Google overloaded, limiting the rate or temporarily unavailable */
 export const isTransient = (e: AppError): boolean =>

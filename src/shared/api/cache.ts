@@ -64,13 +64,7 @@ const isLater = (at: number, requestedAt: number): boolean => at > requestedAt &
 const savedByLaterRequest = (saved: CacheEntry | undefined, requestedAt: number): boolean =>
   saved !== undefined && isLater(saved.at, requestedAt);
 
-const clearedAt = (): number => {
-  try {
-    return Number(storage()?.getItem(CLEARED_KEY) ?? 0);
-  } catch {
-    return 0;
-  }
-};
+const clearedAt = (): number => Number(storage()?.getItem(CLEARED_KEY) ?? 0);
 
 export const remember = (key: string, body: unknown, now = Date.now()): void => {
   const previous = current();
@@ -113,6 +107,7 @@ export const clearCache = (): void => {
   memory = {};
   try {
     storage()?.removeItem(KEY);
+    // Stryker disable next-line OptionalChaining: without storage the call throws inside this try, which ends the same way
     storage()?.setItem(CLEARED_KEY, String(Date.now()));
   } catch {
     // storage is unavailable — memory is already empty
