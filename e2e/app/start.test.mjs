@@ -36,6 +36,12 @@ describe("waiting for the app's start", () => {
     expect(result).toBe("ready");
   });
 
+  it("waits for a window that is still about:blank to get its page", async () => {
+    const loaded = after(300);
+    const { result } = await timed(waitForStart(app({ listTargets: async () => [MAIN, loaded() ? WIDGET : BLANK_WIDGET] })));
+    expect(result).toBe("ready");
+  });
+
   it("fails at once when the app exits before its port opens, with its exit code", async () => {
     const { result, ms } = await timed(waitForStart(app({ timeout: 10_000, exited: () => 1, portOpen: async () => false })));
     expect(result).toBe("the app exited (1) before its windows loaded");
