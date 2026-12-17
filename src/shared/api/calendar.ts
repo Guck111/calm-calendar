@@ -672,7 +672,8 @@ const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[],
   const oldStart = wallInstant(master.start, zone) as Date;
   // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
   const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
-  return old ? { old, oldStart, next: parseRecurrence(recurrence, to, draftZone(draft)).rule as Rule } : undefined;
+  const next = parseRecurrence(recurrence, to, draftZone(draft)).rule;
+  return old && next ? { old, oldStart, next } : undefined;
 };
 
 const carriedDays = (

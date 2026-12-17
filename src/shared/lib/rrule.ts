@@ -334,11 +334,13 @@ export const occurrences = (rule: Rule, start: Date, before: Date, limit = 1000)
   return out;
 };
 
-/** How many occurrences of the rule come from `from` on before `day`; null — `day` is not one of them */
+/** The place of `day` counted from `from`, which is place 0 even as a date added to the series: one more than the
+ *  occurrences of the rule between them; null — `day` is no occurrence of the rule */
 export const occurrencePlace = (rule: Rule, start: Date, from: Date, day: Date): number | null => {
+  if (startOfDay(day).getTime() === startOfDay(from).getTime()) return 0;
   if (!matches(rule, start, startOfDay(day))) return null;
-  let place = 0;
-  for (let d = startOfDay(from); d < startOfDay(day); d = addCalendarDays(d, 1)) if (matches(rule, start, d)) place++;
+  let place = 1;
+  for (let d = addCalendarDays(from, 1); d < startOfDay(day); d = addCalendarDays(d, 1)) if (matches(rule, start, d)) place++;
   return place;
 };
 

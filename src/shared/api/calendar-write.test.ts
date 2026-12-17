@@ -687,6 +687,20 @@ describe("'this and following'", () => {
       expect(writes()[1].slice(0, 2)).toEqual(["PATCH", `${EVENTS}/${created()}_2`]);
     });
 
+    it("from a date added to the series, the days after it keep their place", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE", "RDATE:20261126T000000Z"] });
+      const created = googleWith(series, [cancelled("2026-12-02")], ["2026-11-26", "2026-12-02"].map((day) => slot(day).start));
+      await saveEvent(renamed(series, "2026-11-26"), "following");
+      expect(writes().slice(1).map(([method, path]) => [method, path])).toEqual([["DELETE", `${EVENTS}/${created()}_1`], ["PATCH", `${EVENTS}/s`]]);
+    });
+
+    it("from a date added to a series whose rule does not fit that date, a changed day moves as many days as the start", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча", ...slot("2026-11-10"), recurrence: ["RRULE:FREQ=MONTHLY;BYDAY=2TU", "RDATE:20261126T000000Z"] });
+      const created = googleWith(series, [cancelled("2027-01-12")], ["2026-11-26", "2026-12-08", "2027-01-12"].map((day) => slot(day).start));
+      await saveEvent(renamed(series, "2026-11-26"), "following");
+      expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual([`${EVENTS}/${created()}_2`]);
+    });
+
     it.each([
       ["a rule the form cannot edit", ["RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1"], {}],
       ["a rule edited in the form", ["RRULE:FREQ=WEEKLY;BYDAY=WE"], { recurrence: ["RRULE:FREQ=DAILY"] }],

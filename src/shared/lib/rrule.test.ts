@@ -233,6 +233,13 @@ describe("the place of an occurrence", () => {
     expect(occurrencePlace(weekly, new Date(2026, 10, 2), from, new Date(2026, 10, 17))).toBeNull();
   });
 
+  it("counts from a date added to the series as from its first occurrence", () => {
+    const thursday = new Date(2026, 10, 12, 9, 0);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), thursday, new Date(2026, 10, 12))).toBe(0);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), thursday, new Date(2026, 10, 16, 9, 0))).toBe(1);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), thursday, new Date(2026, 10, 18))).toBe(2);
+  });
+
   it("finds the occurrence at a place, the start first, until the rule ends", () => {
     const tuesday = new Date(2026, 10, 10, 9, 0);
     expect(keys([0, 1, 2, 3].map((n) => nthOccurrence(weekly, tuesday, n) as Date))).toEqual(["2026-11-10", "2026-11-11", "2026-11-16", "2026-11-18"]);
