@@ -402,6 +402,7 @@ const ru: Texts = {
     task_changed: "Изменена или удалена задача",
     tasks_panel_opened: "Открыта панель задач",
     tasks_state: "Задачи (раз в день)",
+    pending_delete: "Ожидающее удаление и изменённая серия",
     error: "Ошибка",
     panic: "Падение Rust",
     window_error: "Ошибка окна",
@@ -442,6 +443,11 @@ const ru: Texts = {
     calm_hint: { shown: "показана", open: "открыты настройки", close: "закрыта" },
     task_created: { task: "задача", subtask: "подзадача" },
     tasks_state: { none: "открытых нет", "1-9": "открытых 1–9", "10+": "открытых 10 и больше", tasks: "панель на задачах", calendars: "панель на календарях" },
+    pending_delete: {
+      dropped_after_split: "снято: серию разделили здесь",
+      dropped_series_cut: "снято: серию обрезали в другом месте",
+      sent_to_changed_series: "отправлено в изменённую серию",
+    },
     stats_off: { settings: "в настройках", notice: "в карточке после обновления", sign_in: "на экране входа" },
     window_error: {
       main: "Главное окно",
@@ -753,6 +759,7 @@ const en: Texts = {
     task_changed: "Task changed or deleted",
     tasks_panel_opened: "Tasks panel opened",
     tasks_state: "Tasks (once a day)",
+    pending_delete: "Pending deletion and a changed series",
     error: "Error",
     panic: "Rust panic",
     window_error: "Window error",
@@ -793,6 +800,11 @@ const en: Texts = {
     calm_hint: { shown: "shown", open: "Settings opened", close: "closed" },
     task_created: { task: "task", subtask: "subtask" },
     tasks_state: { none: "none open", "1-9": "1–9 open", "10+": "10 or more open", tasks: "panel on tasks", calendars: "panel on calendars" },
+    pending_delete: {
+      dropped_after_split: "dropped: series split here",
+      dropped_series_cut: "dropped: series cut elsewhere",
+      sent_to_changed_series: "sent to a changed series",
+    },
     stats_off: { settings: "in Settings", notice: "in the notice after an update", sign_in: "on the sign-in screen" },
     window_error: {
       main: "Main window",

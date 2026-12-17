@@ -100,7 +100,7 @@ pub(super) const DAILY: [&str; 2] = [LOOK, TASKS_STATE];
 
 /// Every event the app sends, with the props it must carry and their values.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-static EVENTS: [(&str, &[Prop]); 26] = [
+static EVENTS: [(&str, &[Prop]); 27] = [
     ("app_started", &[("autostart", Listed(&["on", "off"])), ("launch", Listed(&["startup", "manual"]))]),
     ("first_launch", &[]),
     ("window_opened", &[]),
@@ -126,6 +126,7 @@ static EVENTS: [(&str, &[Prop]); 26] = [
     ("task_changed", &[]),
     ("tasks_panel_opened", &[]),
     (TASKS_STATE, &[("open", Listed(&["none", "1-9", "10+"])), ("panel", Listed(&["tasks", "calendars"]))]),
+    ("pending_delete", &[("outcome", Listed(&["dropped_after_split", "dropped_series_cut", "sent_to_changed_series"]))]),
     (
         "error",
         &[
@@ -427,6 +428,15 @@ mod tests {
         assert_eq!(quoted_on(appearance, "export const STYLES = "), STYLES);
         assert_eq!(quoted_on(appearance, "export const ACCENTS = "), PALETTES);
         assert_eq!(quoted_on(theme, "export type Theme = "), THEMES);
+    }
+
+    #[test]
+    fn a_pending_deletion_tells_only_how_a_changed_series_met_it() {
+        for outcome in ["dropped_after_split", "dropped_series_cut", "sent_to_changed_series"] {
+            assert_eq!(clean("pending_delete", &[("outcome", outcome), ("title", "Yoga")]).map(|props| props.len()), Some(1), "{outcome}");
+        }
+        assert_eq!(clean("pending_delete", &[("outcome", "Yoga")]), None);
+        assert_eq!(clean("pending_delete", &[]), None);
     }
 
     #[test]

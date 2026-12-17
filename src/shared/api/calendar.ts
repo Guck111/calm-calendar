@@ -767,8 +767,8 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
   await api(draft.originalCalendarId ?? draft.calendarId, "PATCH", one(draft.id), saveQuery(draft), body);
 };
 
-const lastWriteByEvent = new Map<string, Promise<void>>();
-const afterEarlierWrites = (calendarId: string, id: string, write: () => Promise<void>): Promise<void> => {
+const lastWriteByEvent = new Map<string, Promise<unknown>>();
+const afterEarlierWrites = <T>(calendarId: string, id: string, write: () => Promise<T>): Promise<T> => {
   const key = eventKey(calendarId, id);
   const previous = lastWriteByEvent.get(key);
   const current = previous ? previous.then(write, write) : write();
@@ -949,8 +949,8 @@ export const withResponse = (e: CalendarEvent, status: ResponseStatus): Calendar
   alsoIn: e.alsoIn?.map((copy) => (copy.attendance && sameGoogleEvent(copy, e) ? { ...copy, attendance: attendanceOf(status) } : copy)),
 });
 
-const deleteEvent = (calendarId: string, eventId: string, query?: Record<string, string>): Promise<void> =>
-  api(calendarId, "DELETE", one(eventId), query);
+const deleteEvent = (calendarId: string, eventId: string, query?: Record<string, string>): Promise<undefined> =>
+  api(calendarId, "DELETE", one(eventId), query).then(() => undefined);
 
 const deletedBefore = (e: AppError): boolean => e.status === 410;
 const alreadyGone = (e: AppError): boolean => deletedBefore(e) || e.status === 404;
@@ -975,7 +975,9 @@ type DeletedCopy = { draft: EventDraft; query?: Record<string, string>; account?
  *  copy Google has already removed counts as deleted, so a retry whose first answer was lost ends well and still
  *  reaches the rest; a copy that fails does not stop the others. Of several failures the one worth trying again comes
  *  back, so the deletion stays in the log */
-export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<void> => {
+export type DeleteResult = { seriesChanged?: true };
+
+export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise<DeleteResult | undefined> => {
   const copies = deletedCopies(draft);
   const targets: DeletedCopy[] = [
     { draft, query: notify(draft) },
@@ -985,7 +987,8 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
       account: splitRef(c.calendarId).account,
     })),
   ];
-  const settled = await Promise.allSettled(targets.map((c) => deleteCopy(c.draft, scope, c.query)));
+  const attempts = targets.map((c) => deleteCopy(c.draft, scope, c.query));
+  const settled = await Promise.allSettled(attempts);
   const failed = targets.flatMap(({ account }, i) => {
     const result = settled[i];
     if (result.status === "fulfilled") return [];
@@ -996,13 +999,14 @@ export const deleteOccurrence = async (draft: EventDraft, scope: Scope): Promise
   const thrown = failed.find(triedAgainLater) ?? failed[0];
   for (const e of failed) if (e !== thrown && e.kind === "other") logError("delete of a meeting copy failed", e);
   if (thrown) throw thrown;
+  return attempts[0].catch(() => undefined);
 };
 
 /** The deletion removed the event itself and failed for good only in a copy of the meeting: it will not be tried
  *  again. deleteOccurrence throws the event's own error before a copy's unless the copy's will be tried again */
 export const onlyCopiesFailed = (e: AppError): boolean => Boolean(e.account) && !triedAgainLater(e);
 
-const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<void> => {
+const deleteCopy = async (draft: EventDraft, scope: Scope, query?: Record<string, string>): Promise<DeleteResult | undefined> => {
   const calendarId = await currentCalendar(draft);
   const seriesId = draft.recurringEventId;
   if (!seriesId) return deleteEvent(calendarId, draft.id as string, query);
@@ -1022,9 +1026,12 @@ const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string): boolean =>
 const ownTrimEnd = (master: FullEvent, at: Date): Date =>
   (master.start as EventTime).date ? addDays(at, -1) : new Date(at.getTime() - 1000);
 
+const changedSinceChosen = (draft: EventDraft, master: FullEvent): DeleteResult | undefined =>
+  draft.originalRecurrence && !sameLines(draft.originalRecurrence, master.recurrence ?? []) ? { seriesChanged: true } : undefined;
+
 const deleteInSeries = async (
   calendarId: string, seriesId: string, draft: EventDraft, scope: Scope, query?: Record<string, string>,
-): Promise<void> => {
+): Promise<DeleteResult | undefined> => {
   const master = await getEvent(calendarId, seriesId).catch((e: unknown) => {
     if (alreadyGone(toAppError(e))) return null;
     throw e;
@@ -1038,10 +1045,11 @@ const deleteInSeries = async (
     return deleteEvent(calendarId, draft.id as string, query);
   }
   const split = splitPoint(draft, master, zone);
-  if (!split) return deleteEvent(calendarId, master.id, query);
+  if (!split) return deleteEvent(calendarId, master.id, query).then(() => changedSinceChosen(draft, master));
   if (!master.recurrence) return;
   if (noOccurrenceFrom(master, ownTrimEnd(master, split), zone)) throw cutElsewhere(draft, scope);
   const recurrence = truncateBefore(master.recurrence, split, Boolean((master.start as EventTime).date), zone);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
+  return changedSinceChosen(draft, master);
 };

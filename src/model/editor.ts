@@ -23,6 +23,7 @@ import {
   withChosenRecurrence,
   withResponse,
   type CopyNotMarked,
+  type DeleteResult,
   type ResponseStatus,
   type SaveOutcome,
   type SeriesInfo,
@@ -94,7 +95,7 @@ export const eventMoved = createEvent<{ event: CalendarEvent; start: Date; end: 
 export const moveFx = createEffect<{ event: CalendarEvent; start: Date; end: Date }, void, AppError>(
   ({ event, start, end }) => moveEvent({ ...fromEvent({ ...event, start, end }), id: event.id }),
 );
-export const deleteFx = createEffect<Change, void, AppError>(({ draft, scope }) => deleteOccurrence(draft, scope));
+export const deleteFx = createEffect<Change, DeleteResult | undefined, AppError>(({ draft, scope }) => deleteOccurrence(draft, scope));
 /** Deletion chosen: the card closes, the event disappears from the screen, and goes to Google
  *  when the "Undo" bar disappears (model/undo.ts) */
 export const deleteRequested = createEvent<Change & { event: CalendarEvent }>();
@@ -630,6 +631,9 @@ moveFx.done.watch(() => track("event_changed", {}));
 patchFx.done.watch(() => track("event_changed", {}));
 deleteFx.done.watch(() => track("event_deleted", {}));
 deleteFx.failData.filter({ fn: onlyCopiesFailed }).watch(() => track("event_deleted", {}));
+deleteFx.failData
+  .filter({ fn: (e) => e.kind === "series_changed" && !e.account })
+  .watch(() => track("pending_delete", { outcome: "dropped_series_cut" }));
 deleteFx.done.watch(() => broadcast("events-changed", { from: "main" }));
 const someCopyMayBeGone = ({ params }: { params: Change }): boolean => deletedCopies(params.draft).length > 0;
 deleteFx.fail.filter({ fn: someCopyMayBeGone }).watch(() => broadcast("events-changed", { from: "main" }));
