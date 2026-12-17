@@ -608,6 +608,13 @@ describe("what follows each action", () => {
     expect(scope.getState($actionError)).toBe(t.errors.deleteCopyFailed("work@x", "offline"));
   });
 
+  it("a copy of a meeting whose series was cut elsewhere is named once, with the words of the cut", async () => {
+    const cut = t.errors.deleteDroppedBySplit("Yoga");
+    const scope = fork({ handlers: [[deleteFx, () => Promise.reject({ kind: "series_changed", message: cut, account: "work@x" })]] });
+    await allSettled(deleteFx, { scope, params: { draft: base, scope: "following" } });
+    expect(scope.getState($actionError)).toBe(t.errors.copySeriesChanged("work@x", cut));
+  });
+
   it("a failed deletion of a meeting with copies in other accounts tells the other windows: some copies may be gone", async () => {
     const meeting: EventDraft = { ...base, alsoIn: [{ calendarId: "work@x\u0000primary", id: "w1", own: true }] };
     const failures: AppError[] = [

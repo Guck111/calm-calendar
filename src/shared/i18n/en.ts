@@ -58,6 +58,7 @@ export const en: Dict = {
     },
     deleteFailed: (message: string) => `Couldn't delete the event: ${message}`,
     deleteCopyFailed: (account: string, message: string) => `Couldn't delete the event's copy in ${account}: ${message}`,
+    copySeriesChanged: (account: string, message: string) => `In ${account}: ${message}`,
     noWritableCalendar: "No calendar you can add events to",
     checkDateTime: "Check the date and time",
     endBeforeStart: "The event ends before it starts",
@@ -73,9 +74,9 @@ export const en: Dict = {
     seriesNotConfirmed: "Google didn't confirm that the old series was shortened: from this day on its events may show twice",
     deleteNotSaved: "Couldn't save the pending deletion to disk. Keep the app open until it reaches Google",
     deleteDroppedBySplit: (title: string) =>
-      `“${title}” and following events weren't deleted: the series was changed from an earlier day. Delete them again`,
+      `“${title}” and following events weren't deleted: the series was changed from this day or an earlier one. Delete them again`,
     occurrenceDeleteDroppedBySplit: (title: string) =>
-      `“${title}” wasn't deleted: the series was changed from an earlier day. Delete it again`,
+      `“${title}” wasn't deleted: the series was changed from this day or an earlier one. Delete it again`,
     accountsFailed: (emails: string) => `Couldn't load the calendars of: ${emails}`,
   },
   auth: {
@@ -339,7 +340,7 @@ export const en: Dict = {
     logsText: "If something doesn't work, attach the files from this folder to an email to support. The log has no event titles, passwords or full email addresses.",
     openLogs: "Open log folder",
     usageStats: "Send anonymous usage statistics",
-    usageStatsText: "Shows us how many people get through sign-in and keep using the app, and what goes wrong. Sent: a random number for this install, the app version, language, Windows version, country, a few actions from a fixed list (the app was running, sign-in worked or failed, an event was created), the look you chose (style, palette, theme, quiet sounds, desktop widget: full or compact), the use of tasks (a task was created, completed, changed or deleted, and whether a new task is a subtask; the tasks panel was opened; roughly how many tasks are open: none, 1–9 or 10 or more; and whether the side panel shows tasks or calendars), the codes of failed operations and the place in the code where something failed or crashed. Never the error text and nothing from your calendar or account. Turning this off sends one last message that says so.",
+    usageStatsText: "Shows us how many people get through sign-in and keep using the app, and what goes wrong. Sent: a random number for this install, the app version, language, Windows version, country, a few actions from a fixed list (the app was running, sign-in worked or failed, an event was created), the look you chose (style, palette, theme, quiet sounds, desktop widget: full or compact), the use of tasks (a task was created, completed, changed or deleted, and whether a new task is a subtask; the tasks panel was opened; roughly how many tasks are open: none, 1–9 or 10 or more; and whether the side panel shows tasks or calendars), a deletion waiting to be sent that met a changed series (only whether it was sent and, if not, why), the codes of failed operations and the place in the code where something failed or crashed. Never the error text and nothing from your calendar or account. Turning this off sends one last message that says so.",
     trayHint: "The widget, \"always on top\" and launch at sign-in are in the tray icon menu.",
     quickHotkey: "Quick add from anywhere",
     quickHotkeyText: "Opens quick add over any window, even when the calendar is in the tray.",

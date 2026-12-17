@@ -67,6 +67,49 @@ describe("dictionaries", () => {
     expect(sent).toContain(subtask);
     expect(sent).toContain(toolbar.sidebar.toLowerCase());
   });
+  it.each([
+    ["en", "a changed series"],
+    ["ru", "изменённую серию"],
+    ["uk", "змінену серію"],
+    ["be", "змененую серыю"],
+    ["de", "geänderte serie"],
+    ["es", "serie cambiada"],
+    ["fr", "série modifiée"],
+    ["pt", "série alterada"],
+    ["ar", "سلسلة متغيّرة"],
+    ["hi", "बदली हुई शृंखला"],
+    ["bn", "বদলানো সিরিজ"],
+    ["ja", "変更された繰り返し"],
+    ["zh", "已更改的重复活动"],
+  ] as const)("%s tells in Settings that the statistics send how a pending deletion met a changed series", (l, changedSeries) => {
+    expect(dictOf(l).settings.usageStatsText.toLowerCase()).toContain(changedSeries);
+  });
+  it.each([
+    ["en", "this day or an earlier one"],
+    ["ru", "с этого или более раннего дня"],
+    ["uk", "з цього або ранішого дня"],
+    ["be", "з гэтага або больш ранняга дня"],
+    ["de", "ab diesem oder einem früheren Tag"],
+    ["es", "desde este día o uno anterior"],
+    ["fr", "à partir de ce jour ou d’un jour antérieur"],
+    ["pt", "a partir deste dia ou de um dia anterior"],
+    ["ar", "بدءًا من هذا اليوم أو يوم سابق"],
+    ["hi", "इसी दिन या किसी पहले के दिन से"],
+    ["bn", "এই দিন বা আগের কোনো দিন থেকে"],
+    ["ja", "この日またはそれより前の日から"],
+    ["zh", "从这一天或更早的一天起"],
+  ] as const)("%s does not claim an earlier day when the series was changed from the deleted day itself", (l, fromDay) => {
+    const { deleteDroppedBySplit, occurrenceDeleteDroppedBySplit } = dictOf(l).errors;
+    for (const text of [deleteDroppedBySplit("Yoga"), occurrenceDeleteDroppedBySplit("Yoga")]) expect(text).toContain(fromDay);
+  });
+  it.each(LANGS)("%s names the account of a copy whose series changed without saying twice that it was not deleted", (l) => {
+    const { copySeriesChanged, deleteCopyFailed, occurrenceDeleteDroppedBySplit } = dictOf(l).errors;
+    const cut = occurrenceDeleteDroppedBySplit("Yoga");
+    const text = copySeriesChanged("work@x", cut);
+    expect(text).toContain("work@x");
+    expect(text).toContain(cut);
+    expect(text.length).toBeLessThan(deleteCopyFailed("work@x", cut).length);
+  });
   it.each(LANGS)("%s names every account whose copy kept the old Do not disturb mark, and the error", (l) => {
     const text = dictOf(l).errors.markNotCopied(["a@x", "b@x"], "Offline", 2);
     expect(text).toContain("a@x, b@x");

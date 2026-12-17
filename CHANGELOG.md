@@ -8,7 +8,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **An Update button that stays in view**: once a new version is out, "Update" appears at the bottom left, next to the time of the last sync, and stays there until the app is updated, also after "Later" on the update card. It asks first, as the app will close, update and open again, which takes a little time.
 - **The Microsoft Store version updates from the app**: "Update and restart" on the update card and the Update button install the update through Microsoft Store. Windows asks you to confirm, then closes the app and opens it updated. Before, the card only opened the app's page in the Store. If the Store cannot install the update, its page opens as before.
-- **Usage statistics count how a pending deletion meets a changed series**: when a deletion waiting to be sent is dropped because the series was split here or cut elsewhere, or is sent to a series changed since, the statistics say only which of these happened, never the event or the series. The privacy policy lists it.
+- **Usage statistics count how a pending deletion meets a changed series**: when a deletion waiting to be sent is dropped because the series was split here or cut elsewhere, or is sent to a series changed since, the statistics say only which of these happened, never the event or the series. The privacy policy and the text in Settings list it.
 
 ### Fixed
 
