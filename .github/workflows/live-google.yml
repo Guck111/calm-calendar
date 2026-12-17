@@ -1,0 +1,43 @@
+name: live-google
+
+# Live checks against real Google with test account A (docs/regression.md, "Live Google checks").
+# Never on pull requests: the token stays with the code of main. Every Monday and by hand
+# (Actions → live-google → Run workflow). The secrets live in the environment "live-google",
+# which only main may use.
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-google
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: live-google
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run test:live
+        env:
+          CALM_LIVE_ACCOUNT: ${{ secrets.CALM_LIVE_ACCOUNT }}
+          CALM_LIVE_GUESTS: ${{ secrets.CALM_LIVE_GUESTS }}
+          CALM_LIVE_REFRESH_TOKEN: ${{ secrets.CALM_LIVE_REFRESH_TOKEN }}
+          CALM_GOOGLE_CLIENT_ID: ${{ secrets.CALM_GOOGLE_CLIENT_ID }}
+          CALM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALM_GOOGLE_CLIENT_SECRET }}

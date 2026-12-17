@@ -60,4 +60,12 @@ describe("GitHub configuration files", () => {
     expect(problemsOf("# Actions \x1A release\non: push\n")).toEqual(["line 1: character U+001A"]);
     expect(problemsOf("# Actions → release\non: push\n")).toEqual([]);
   });
+
+  it("gives the test account's Google token only to the live checks, run on schedule or by hand from main", () => {
+    const live = parseDocument(readFileSync(join(GITHUB, "workflows/live-google.yml"), "utf8")).toJS();
+    expect(Object.keys(live.on).sort()).toEqual(["schedule", "workflow_dispatch"]);
+    expect(Object.values(live.jobs).map((job) => [job.environment, job.if])).toEqual([["live-google", "github.ref == 'refs/heads/main'"]]);
+    const others = FILES.filter((file) => file !== "workflows/live-google.yml").map((file) => readFileSync(join(GITHUB, file), "utf8"));
+    expect(others.filter((text) => text.includes("CALM_LIVE_"))).toEqual([]);
+  });
 });

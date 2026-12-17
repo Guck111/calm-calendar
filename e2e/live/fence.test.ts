@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { fenced, type Scope } from "./fence";
+
+const scope: Scope = { account: "a@test", calendars: new Set(["a@test", "team@group.calendar.google.com"]), guests: new Set(["group@test"]) };
+const events = (calendar: string, rest = "") => `/calendar/v3/calendars/${encodeURIComponent(calendar)}/events${rest}`;
+
+describe("the fence of live Google checks", () => {
+  it("lets any read of the test account through unchanged", () => {
+    const call = { account: "a@test", method: "GET", path: "/calendar/v3/users/me/calendarList" };
+    expect(fenced(call, scope)).toEqual(call);
+  });
+
+  it("refuses any other account, reads included", () => {
+    expect(() => fenced({ account: "b@test", method: "GET", path: events("b@test") }, scope)).toThrow(/only as a@test/);
+  });
+
+  it("takes the account in any letter case", () => {
+    expect(fenced({ account: "A@Test", method: "GET", path: events("a@test") }, scope).account).toBe("A@Test");
+  });
+
+  it.each([
+    ["another calendar", "POST", events("family@group.calendar.google.com")],
+    ["the calendar list", "POST", "/calendar/v3/users/me/calendarList"],
+    ["a task list", "POST", "/tasks/v1/lists/x/tasks"],
+    ["a calendar that only starts like a test one", "DELETE", "/calendar/v3/calendars/a%40test.evil/events/1"],
+  ])("refuses a write to %s", (_, method, path) => {
+    expect(() => fenced({ account: "a@test", method, path }, scope)).toThrow(/only to the test calendars/);
+  });
+
+  it.each([
+    ["the primary calendar", "PATCH", events("a@test", "/abc")],
+    ["the team calendar", "POST", events("team@group.calendar.google.com")],
+    ["an occurrence", "DELETE", events("a@test", "/abc_20270106T140000Z")],
+    ["a move", "POST", events("a@test", "/abc/move")],
+  ])("lets a write to %s through", (_, method, path) => {
+    expect(fenced({ account: "a@test", method, path }, scope).path).toBe(path);
+  });
+
+  it("refuses a guest outside the allowed ones", () => {
+    const body = { attendees: [{ email: "a@test" }, { email: "Group@Test" }, { email: "stranger@test" }] };
+    expect(() => fenced({ account: "a@test", method: "PATCH", path: events("a@test", "/abc"), body }, scope)).toThrow(/stranger@test/);
+  });
+
+  it("lets the account itself and the allowed guests through", () => {
+    const body = { attendees: [{ email: "a@test" }, { email: "group@test" }] };
+    expect(fenced({ account: "a@test", method: "PATCH", path: events("a@test", "/abc"), body }, scope).body).toEqual(body);
+  });
+
+  it("sends no email to guests, whatever the app asked", () => {
+    const call = { account: "a@test", method: "PATCH", path: events("a@test", "/abc"), query: [["sendUpdates", "all"], ["conferenceDataVersion", "1"]] as [string, string][] };
+    expect(fenced(call, scope).query).toEqual([["conferenceDataVersion", "1"], ["sendUpdates", "none"]]);
+  });
+
+  it("sends no email on a write that asked nothing", () => {
+    expect(fenced({ account: "a@test", method: "DELETE", path: events("a@test", "/abc") }, scope).query).toEqual([["sendUpdates", "none"]]);
+  });
+});
