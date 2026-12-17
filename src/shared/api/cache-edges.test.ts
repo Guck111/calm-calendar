@@ -153,4 +153,18 @@ describe("offline notice", () => {
     cache.keepOfflineOf(() => false);
     expect(seen).toEqual([500, 700, null]);
   });
+
+  it("takes no time of a copy saved before the cache was cleared, as for a read begun before a sign-out", async () => {
+    vi.stubGlobal("localStorage", storageWith());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(1000);
+    const cache = await freshCache();
+    const seen: (number | null)[] = [];
+    cache.onConnectionChange((at) => seen.push(at));
+    cache.clearCache();
+    cache.markOffline("work@x", 500);
+    cache.markOffline("work@x", 1000);
+    vi.useRealTimers();
+    expect(seen).toEqual([1000]);
+  });
 });

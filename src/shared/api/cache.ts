@@ -142,10 +142,10 @@ export const markOnline = (): void => {
 export const markOffline = (account: string, at: number): void => {
   // Stryker disable next-line UpdateOperator: a read only compares it with what it was, and any step tells a saved answer came
   savedShown++;
+  if (isLater(clearedAt(), at)) return;
   offlineByAccount.set(account, Math.min(offlineByAccount.get(account) ?? at, at));
   tellOldest();
 };
-/** a sign-out takes the saved data of the accounts gone off the screen, and their age with it */
 export const keepOfflineOf = (signedIn: (account: string) => boolean): void => {
   for (const account of [...offlineByAccount.keys()]) if (!signedIn(account)) offlineByAccount.delete(account);
   tellOldest();
