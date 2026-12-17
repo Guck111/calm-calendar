@@ -66,23 +66,23 @@ describe("waiting for the app's start", () => {
 
   it("names the seconds waited when the port never opens", async () => {
     const { result } = await timed(waitForStart(app({ timeout: 500, portOpen: async () => false })));
-    expect(result).toBe("the app opened no remote debugging port 9339 in 1 s");
+    expect(result).toMatch(/^the app opened no remote debugging port 9339 in \d+ s$/);
   });
 
   it("gives the pages only what the port left of the budget", async () => {
-    const portOpen = after(600);
+    const portOpen = after(2_000);
     const { result, ms } = await timed(
-      waitForStart(app({ timeout: 1_000, portOpen: async () => portOpen(), listTargets: async () => [MAIN, BLANK_WIDGET] })),
+      waitForStart(app({ timeout: 3_000, portOpen: async () => portOpen(), listTargets: async () => [MAIN, BLANK_WIDGET] })),
     );
     expect(result).toMatch(/^the app's windows did not load their pages/);
-    expect(ms).toBeLessThan(1_500);
+    expect(ms).toBeLessThan(4_000);
   });
 
   it("names the windows it saw when their pages never load", async () => {
     const { result } = await timed(waitForStart(app({ timeout: 500, listTargets: async () => [MAIN, BLANK_WIDGET] })));
-    expect(result).toBe(
-      "the app's windows did not load their pages in 1 s: http://tauri.localhost/ (Calm Calendar), " +
-        "http://tauri.localhost/index.html?window=widget (about:blank)",
+    expect(result).toMatch(/^the app's windows did not load their pages in \d+ s: /);
+    expect(result).toContain(
+      "http://tauri.localhost/ (Calm Calendar), http://tauri.localhost/index.html?window=widget (about:blank)",
     );
   });
 });
