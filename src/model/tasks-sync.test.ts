@@ -529,7 +529,7 @@ describe("two accounts", () => {
     ]);
     clearRequests();
     await allSettled(retryClicked, { scope });
-    expect(api.listTaskLists.mock.calls).toEqual([[WORK]]);
+    expect(api.listTaskLists.mock.calls.map(([account]) => account)).toEqual([WORK]);
   });
 
   it("an account signed out and in again while Google refuses is read whole once it answers", async () => {

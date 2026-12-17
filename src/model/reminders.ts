@@ -2,9 +2,8 @@
 import { invoke } from "../shared/api/invoke";
 import { t } from "../shared/i18n";
 import { createEffect, createStore, sample } from "effector";
-import { googleRequest } from "../shared/api/bridge";
 import { inTauri } from "../shared/api/bus";
-import { listEvents, type PageReader } from "../shared/api/calendar";
+import { listEvents, readFresh } from "../shared/api/calendar";
 import { canWrite } from "../shared/api/load";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { eventColor } from "../shared/lib/colors";
@@ -143,13 +142,11 @@ type ReminderRequest = { calendars: Calendar[]; id: number };
 /** events of each calendar that answered; failed — calendars that didn't */
 type ReminderLoad = { byCalendar: Record<string, CalendarEvent[]>; failed: string[] };
 
-/** The range starts at this moment, so a saved answer would never be read again and would push the calendar's out */
-const readUnsaved: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
-
 export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(async ({ calendars }) => {
   const now = Date.now();
   const range = { start: new Date(now - 60_000), end: new Date(now + WINDOW_MS) };
-  const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range, readUnsaved)));
+  // the range starts at this moment: a saved answer would never be asked for again and would push the calendar's out
+  const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range, readFresh)));
   const byCalendar: Record<string, CalendarEvent[]> = {};
   const failed: string[] = [];
   results.forEach((r, i) => (r.status === "fulfilled" ? (byCalendar[calendars[i].id] = r.value) : failed.push(calendars[i].id)));

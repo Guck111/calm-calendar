@@ -3,6 +3,7 @@
 import { combine, createEffect, createEvent, createStore, merge, sample, type Effect, type Event } from "effector";
 import { isTransient, toAppError } from "../shared/api/bridge";
 import { savedAnswersShown } from "../shared/api/cache";
+import { pageBatch } from "../shared/api/calendar";
 import { broadcast } from "../shared/api/bus";
 import {
   clearCompleted,
@@ -72,11 +73,14 @@ type Loaded = { lists: TaskList[]; tasks: Task[]; failed: string[]; id: number; 
 
 type AccountRead = { lists: TaskList[]; tasks: Task[]; mark?: string };
 
-/** Without a network the saved answers are shown: then the account gets no mark and counts as not read */
+/** Without a network the saved answers are shown: then the account gets no mark and counts as not read.
+ *  Their age counts only once the whole account is read, as only then its tasks are shown */
 const readAccount = async (account: string): Promise<AccountRead> => {
   const saved = savedAnswersShown();
-  const lists = await listTaskLists(account);
-  const tasks = (await Promise.all(lists.map((l) => listTasks(l)))).flat();
+  const { lists, tasks } = await pageBatch().whole(async (read) => {
+    const lists = await listTaskLists(account, read);
+    return { lists, tasks: (await Promise.all(lists.map((l) => listTasks(l, new Date(), read)))).flat() };
+  });
   const fresh = savedAnswersShown() === saved;
   return { lists, tasks, mark: fresh ? latestOf([...lists, ...tasks].map((x) => x.updated)) : undefined };
 };
@@ -115,18 +119,20 @@ const syncAccount = async (account: string, known: Known | undefined, withLists:
   const whole = async (): Promise<AccountSync> => ({ account, ...(await readAccount(account)) });
   if (!known) return whole();
   try {
-    const lists = withLists ? await listTaskLists(account) : known.lists;
-    const isKnown = (list: TaskList) => known.lists.some((x) => x.id === list.id);
-    const reads = await Promise.all(
-      lists.map(async (list) => {
-        if (isKnown(list)) return listChangedTasks(list, known.mark);
-        const tasks = await listTasks(list);
-        // Stryker disable next-line ArrayDeclaration: no task has the key Stryker puts in, so nothing more goes
-        return { changed: tasks, gone: [], mark: latestOf(tasks.map((x) => x.updated)) };
-      }),
-    );
-    const mark = latestOf([known.mark, ...lists.map((x) => x.updated), ...reads.map((r) => r.mark)]);
-    return { account, lists, tasks: reads.flatMap((r) => r.changed), gone: reads.flatMap((r) => r.gone), mark };
+    return await pageBatch().whole(async (read) => {
+      const lists = withLists ? await listTaskLists(account, read) : known.lists;
+      const isKnown = (list: TaskList) => known.lists.some((x) => x.id === list.id);
+      const reads = await Promise.all(
+        lists.map(async (list) => {
+          if (isKnown(list)) return listChangedTasks(list, known.mark);
+          const tasks = await listTasks(list, new Date(), read);
+          // Stryker disable next-line ArrayDeclaration: no task has the key Stryker puts in, so nothing more goes
+          return { changed: tasks, gone: [], mark: latestOf(tasks.map((x) => x.updated)) };
+        }),
+      );
+      const mark = latestOf([known.mark, ...lists.map((x) => x.updated), ...reads.map((r) => r.mark)]);
+      return { account, lists, tasks: reads.flatMap((r) => r.changed), gone: reads.flatMap((r) => r.gone), mark };
+    });
   } catch (e) {
     if (isNotFound(e)) return whole();
     throw e;
