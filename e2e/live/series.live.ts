@@ -286,6 +286,27 @@ describe("“This and following” moved to another day of a series of several w
   });
 });
 
+describe("“This and following” asks the guests of the new series again, against real Google", () => {
+  it("a guest who declined the series has not answered the new one", async () => {
+    const [guest] = [...scope.guests];
+    expect(guest, "set CALM_LIVE_GUESTS: this check adds a guest").toBeDefined();
+    const title = titled("rename from an occurrence of a series a guest declined");
+    const series = await createSeries(calendars.primary, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"],
+      title,
+      extra: { attendees: [{ email: guest, responseStatus: "declined", comment: "Away" }] },
+    });
+
+    await saveEditedEvent(applyChange(await opened(series, (await instances(series))[1]), { title: renamed(title) }), "following");
+
+    const [started] = (await masters(series)).filter((m) => m.id !== series.id);
+    expect(started.attendees?.map(({ email, responseStatus, comment }) => ({ email, responseStatus, comment }))).toEqual([
+      { email: guest, responseStatus: "needsAction", comment: undefined },
+    ]);
+  });
+});
+
 describe("a pending deletion meets a counted rule the app cannot follow, cut elsewhere, against real Google", () => {
   it("deleting from an occurrence the shorter series no longer has deletes nothing and says so", async () => {
     const title = titled("pending deletion of occurrence 5 of the third weekday of a month, COUNT cut to 3 elsewhere");

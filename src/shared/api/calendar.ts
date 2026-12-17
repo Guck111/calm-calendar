@@ -660,13 +660,19 @@ const LEFT_OUT: Record<string, unknown> = {
 
 const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEFT_OUT[key]);
 
-/** what guests answer is theirs, and the new series asks them again: a day that differs from the series only there
- *  keeps the series' guests, and a day carried for other reasons takes no answer of a guest along */
+/** what guests answer is theirs, and the new series asks them again (Google keeps an answer sent with a new event):
+ *  it takes none, a day that differs from the series only there keeps the series' guests, and a day carried for
+ *  other reasons takes no answer of a guest along. The account's own answer stays; `me` names it where the form
+ *  sent the guests without the mark */
 const ANSWERS = ["responseStatus", "comment", "additionalGuests"];
 
-const withoutAnswer = (a: Attendee): Attendee => (a.self ? a : (Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k))) as Attendee));
+const withoutAnswer = (me?: string) => (a: Attendee): Attendee =>
+  a.self || a.email === me ? a : (Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k))) as Attendee);
 
-const organizerSide = (key: string, value: unknown): unknown => (key === "attendees" ? (value as Attendee[]).map(withoutAnswer) : value);
+const organizerSide = (key: string, value: unknown): unknown => (key === "attendees" ? (value as Attendee[]).map(withoutAnswer()) : value);
+
+const askedAgain = (fields: Record<string, unknown>, me?: string): Record<string, unknown> =>
+  fields.attendees ? { ...fields, attendees: (fields.attendees as Attendee[]).map(withoutAnswer(me)) } : fields;
 
 const ownOnDay = (day: FullEvent, master: FullEvent, key: string): boolean =>
   JSON.stringify(organizerSide(key, fieldOf(day, key))) !== JSON.stringify(organizerSide(key, fieldOf(master, key)));
@@ -784,7 +790,10 @@ export const planFollowing = (
     : {};
   return {
     kind: "split",
-    create: { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
+    create: askedAgain(
+      { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
+      master.attendees?.find((a) => a.self)?.email,
+    ),
     truncate: { recurrence: trimBefore(master, split, zone, last) },
     days: carriedDays(draft, timed, master, changed, changedDays, split, zone, recurrence),
   };

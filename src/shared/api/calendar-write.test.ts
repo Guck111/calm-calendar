@@ -952,6 +952,28 @@ describe("'this and following'", () => {
     });
   });
 
+  describe("the new series asks its guests again: it takes none of their answers, only the organizer's own", () => {
+    const me = { email: ME, self: true, responseStatus: "accepted" as const };
+    const ann = { email: "ann@x", responseStatus: "declined" as const, comment: "Away", additionalGuests: 1 };
+    const created = () => requests().find(([method]) => method === "POST")?.[3] as { attendees?: unknown };
+
+    it("with the guests of the series", async () => {
+      const series = master({ attendees: [me, ann] });
+      google(series);
+      const d = occurrence(series, "2026-11-11");
+      await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following");
+      expect(created().attendees).toEqual([me, { email: "ann@x" }]);
+    });
+
+    it("with guests changed in the form", async () => {
+      const series = master({ attendees: [me, ann] });
+      google(series);
+      const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [me, ann, { email: "bob@x" }] }, "following");
+      expect(created().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, { email: "bob@x" }]);
+    });
+  });
+
   it("from the middle a new series is created and the old one is trimmed, with an email to guests outside Google", async () => {
     const series = master();
     google(series);
