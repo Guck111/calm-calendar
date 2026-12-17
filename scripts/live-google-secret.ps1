@@ -7,6 +7,7 @@ param(
     [switch] $Check
 )
 $ErrorActionPreference = "Stop"
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
 
 Add-Type -Namespace LiveGoogle -Name Credentials -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -29,11 +30,29 @@ public static byte[] Read(string target) {
         return blob;
     } finally { CredFree(found); }
 }
+[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern bool CredEnumerateW(string filter, int flags, out int count, out IntPtr credentials);
+public static string[] Targets(string filter) {
+    int count; IntPtr list;
+    if (!CredEnumerateW(filter, 0, out count, out list)) return new string[0];
+    try {
+        var names = new string[count];
+        for (int i = 0; i < count; i++) {
+            var c = (Credential)Marshal.PtrToStructure(Marshal.ReadIntPtr(list, i * IntPtr.Size), typeof(Credential));
+            names[i] = c.TargetName;
+        }
+        return names;
+    } finally { CredFree(list); }
+}
 '@
 
-$target = "google-refresh-token:$($Account.ToLowerInvariant()).$Identifier"
-$blob = [LiveGoogle.Credentials]::Read($target)
-if (-not $blob) { throw "No sign-in of $Account in the build $Identifier on this computer: sign in there first" }
+$prefix = "google-refresh-token:$($Account.ToLowerInvariant())."
+$blob = [LiveGoogle.Credentials]::Read("$prefix$Identifier")
+if (-not $blob) {
+    $signedIn = [LiveGoogle.Credentials]::Targets("$prefix*") | ForEach-Object { "-Identifier $($_.Substring($prefix.Length))" }
+    $hint = if ($signedIn) { "builds on this computer that have it: $($signedIn -join ', ')" } else { "sign in to it in that build first" }
+    throw "No sign-in of $Account in the build $Identifier; $hint"
+}
 $utf16 = $blob.Length % 2 -eq 0 -and @(for ($i = 1; $i -lt $blob.Length; $i += 2) { if ($blob[$i]) { $i } }).Count -eq 0
 $token = $(if ($utf16) { [Text.Encoding]::Unicode.GetString($blob) } else { [Text.Encoding]::UTF8.GetString($blob) }).Trim()
 $blob = $null
@@ -45,13 +64,19 @@ if ($Check) {
 
 if (-not $Guests) { throw "Give -Guests: test account 2, the guest the live checks may add" }
 
-$environment = "repos/$Repo/environments/live-google"
-'{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' | & $Gh api --method PUT $environment --input - | Out-Null
-$branches = & $Gh api "$environment/deployment-branch-policies" --jq '.branch_policies[].name'
-if ($branches -notcontains "main") { & $Gh api --method POST "$environment/deployment-branch-policies" -f name=main -f type=branch | Out-Null }
+function Invoke-Gh([string] $Step, [string[]] $Arguments, [string] $Piped) {
+    $output = if ($Piped) { $Piped | & $Gh @Arguments } else { & $Gh @Arguments }
+    if ($LASTEXITCODE) { throw "gh could not $Step (exit code $LASTEXITCODE); the steps after it were not done" }
+    $output
+}
 
-$token | & $Gh secret set CALM_LIVE_REFRESH_TOKEN --env live-google --repo $Repo
+$environment = "repos/$Repo/environments/live-google"
+Invoke-Gh "create the environment live-google" @("api", "--method", "PUT", $environment, "-F", "deployment_branch_policy[protected_branches]=false", "-F", "deployment_branch_policy[custom_branch_policies]=true") | Out-Null
+$branches = Invoke-Gh "read the branches of live-google" @("api", "$environment/deployment-branch-policies", "--jq", ".branch_policies[].name")
+if ($branches -notcontains "main") { Invoke-Gh "let main use live-google" @("api", "--method", "POST", "$environment/deployment-branch-policies", "-f", "name=main", "-f", "type=branch") | Out-Null }
+
+Invoke-Gh "set CALM_LIVE_REFRESH_TOKEN" @("secret", "set", "CALM_LIVE_REFRESH_TOKEN", "--env", "live-google", "--repo", $Repo) $token
 $token = $null
-& $Gh secret set CALM_LIVE_ACCOUNT --env live-google --repo $Repo --body $Account
-& $Gh secret set CALM_LIVE_GUESTS --env live-google --repo $Repo --body $Guests
+Invoke-Gh "set CALM_LIVE_ACCOUNT" @("secret", "set", "CALM_LIVE_ACCOUNT", "--env", "live-google", "--repo", $Repo, "--body", $Account)
+Invoke-Gh "set CALM_LIVE_GUESTS" @("secret", "set", "CALM_LIVE_GUESTS", "--env", "live-google", "--repo", $Repo, "--body", $Guests)
 "The environment live-google of $Repo has the sign-in of $Account; only main can use it"

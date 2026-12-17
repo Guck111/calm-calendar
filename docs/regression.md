@@ -47,6 +47,12 @@ Locally, through the near-production build (no token leaves the computer):
 
 In CI: `.github/workflows/live-google.yml`, every Monday and by hand, only on main, never for pull requests. It calls Google directly with account A's refresh token (`e2e/live/direct.ts` answers and fails the way the app's own request does). The token lives in the GitHub environment `live-google`, which only main may use. The user puts it there with `scripts/live-google-secret.ps1`: it reads the token of account A from the build's entry in the Windows credential store and passes it straight to `gh secret set`, so it never shows on screen, in a file or in a log.
 
+```powershell
+.\scripts\live-google-secret.ps1 -Account <test account A> -Guests <test account 2>
+```
+
+It reads the build `com.arseni.calmcalendar.live` unless `-Identifier` names another; with no sign-in of account A there it stops and names the builds on this computer that have one. It can run again over an environment that already exists. It stops at the first `gh` call that fails and prints the success line only when the environment and all three secrets are set. If the token came from the acceptance build (`com.arseni.calmcalendar.check`), signing out of account A there revokes the CI token too.
+
 - Who can use the secret: workflows of this repository that run on main. Nobody can read it back in GitHub; a pull request from a fork gets no secrets.
 - What the token can do: what account A allowed the app: its calendars and events, its tasks, the Drive files the app made, free/busy. Nothing of the user's own account.
 - How to revoke it: in account A, Google Account → Security → Third-party apps → Calm Calendar → Remove access, or sign out of account A in the build. Either ends the local sign-in too; sign in again and run the script again.
