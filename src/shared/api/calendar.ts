@@ -775,7 +775,6 @@ const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: stri
   const added = new Set(rdateInstants(master.recurrence as string[], zone).map((at) => at.getTime()));
   const starts: Date[] = [];
   let pageToken: string | undefined;
-  // timeMax looks at the actual start: moved occurrences may start after split.
   do {
     const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(master.id)}/instances`, {
       showDeleted: "true",
