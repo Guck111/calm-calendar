@@ -85,6 +85,7 @@ describe("waiting for the app's start", () => {
       "http://tauri.localhost/ (Calm Calendar), http://tauri.localhost/index.html?window=widget (about:blank)",
     );
   });
+
   it("counts a request that failed as windows not loaded yet and goes on asking", async () => {
     let asked = 0;
     const listing = async () => {
