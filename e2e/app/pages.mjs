@@ -10,3 +10,9 @@ export const startWindowsLoaded = (targets) => {
   const pages = targets.filter((t) => t.type === "page");
   return pages.length >= START_WINDOWS && pages.every((t) => t.title === TITLE);
 };
+
+export const startWindowsSeen = (targets) =>
+  targets
+    .filter((t) => t.type === "page")
+    .map((t) => `${t.url || "no address"} (${t.title || "no title"})`)
+    .join(", ") || "no windows";

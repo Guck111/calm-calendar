@@ -12,7 +12,7 @@ import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
-import { startWindowsLoaded } from "./pages.mjs";
+import { waitFor, waitForStart } from "./start.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const APP = join(ROOT, "src-tauri", "target", "debug", "calm-calendar.exe");
@@ -20,6 +20,7 @@ const EDGE_DRIVER = join(ROOT, "e2e", ".drivers", "msedgedriver.exe");
 const IDENTIFIER = "com.arseni.calmcalendar.e2e";
 const DRIVER_PORT = 4444;
 const DEBUG_PORT = 9339;
+const START_TIMEOUT = 120_000;
 /** CALM_DRIVER_LOG: a file for msedgedriver's verbose log (CI keeps it when the tests fail) */
 const DRIVER_LOG = process.env.CALM_DRIVER_LOG;
 
@@ -34,20 +35,10 @@ const portOpen = (port) =>
     socket.once("error", () => done(false));
   });
 
-const waitFor = async (check, what, timeout = 30_000) => {
-  const deadline = Date.now() + timeout;
-  while (!(await check())) {
-    if (Date.now() > deadline) throw new Error(what);
-    await sleep(200);
-  }
-};
-
-const pagesLoaded = async () => {
-  const targets = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)
+const listTargets = () =>
+  fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)
     .then((r) => r.json())
     .catch(() => []);
-  return startWindowsLoaded(targets);
-};
 
 /** The app with its WebView2 processes: they outlive it otherwise and hold its WebView2 data */
 const killTree = (pid) =>
@@ -80,16 +71,17 @@ export const startApp = async (env = {}) => {
   const kill = async () => {
     driver.kill();
     await killTree(app.pid);
-    await waitFor(async () => !(await portOpen(DEBUG_PORT)), "the test app did not stop", 10_000);
+    await waitFor(async () => !(await portOpen(DEBUG_PORT)), "the test app did not stop", Date.now() + 10_000);
   };
 
   const session = async () => {
-    await waitFor(
-      async () => app.exitCode === null && (await portOpen(DEBUG_PORT)),
-      `the app opened no remote debugging port ${DEBUG_PORT} (exit code ${app.exitCode})`,
-    );
-    // a window the driver attaches to while it is still about:blank never loads the app's page
-    await waitFor(pagesLoaded, "the app's windows did not load their pages");
+    await waitForStart({
+      port: DEBUG_PORT,
+      timeout: START_TIMEOUT,
+      exited: () => app.exitCode ?? app.signalCode,
+      portOpen: () => portOpen(DEBUG_PORT),
+      listTargets,
+    });
     await waitFor(() => portOpen(DRIVER_PORT), "msedgedriver did not start");
     return remote({
       hostname: "127.0.0.1",
