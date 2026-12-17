@@ -222,10 +222,11 @@ export const followStart = (rule: Rule, from: Date, to: Date): Rule => {
 };
 
 const rdateLine = (line: string, zone?: string): { header: string; values: { value: string; at: Date | null }[] } | null => {
-  const property = /^(RDATE(?:;[^:]*)?):(.*)$/i.exec(line);
+  const property = /^(RDATE(?:;[^:]*)?):(.*)/i.exec(line);
   if (!property) return null;
   const [, header, values] = property;
-  const tzid = /(?:^|;)TZID=(?:"([^"]+)"|([^;]+))/i.exec(header);
+  const tzid = /;TZID=(?:"([^"]+)"|([^;]+))/i.exec(header);
+  // Stryker disable next-line StringLiteral: a TZID the time zone data does not know reads as no TZID, the floating time
   const params = { TZID: tzid?.[1] ?? tzid?.[2] ?? zone ?? "" };
   return {
     header,
@@ -255,7 +256,7 @@ export const rdateInstants = (lines: string[], zone?: string): Date[] =>
 
 export const lowerCount = (lines: string[], by: number): string[] =>
   lines.map((line) =>
-    isRRule(line) ? line.replace(/((?:^RRULE:|;)COUNT=)(\d+)/i, (_, key: string, n: string) => `${key}${Math.max(1, Number(n) - by)}`) : line,
+    isRRule(line) ? line.replace(/([:;]COUNT=)(\d+)/i, (_, key: string, n: string) => `${key}${Math.max(1, Number(n) - by)}`) : line,
   );
 
 /** A rule ended by a count whose last occurrence comes before split; start — the series start, an instant */

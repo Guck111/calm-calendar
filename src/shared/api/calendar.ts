@@ -718,7 +718,7 @@ export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore:
 
 /** How many series occurrences there were before split, including deleted ones: they count in COUNT too */
 const countBefore = async (calendarId: string, master: FullEvent, split: Date, zone: string): Promise<number> => {
-  const added = new Set(rdateInstants(master.recurrence ?? [], zone).map((at) => at.getTime()));
+  const added = new Set(rdateInstants(master.recurrence as string[], zone).map((at) => at.getTime()));
   let count = 0;
   let pageToken: string | undefined;
   // timeMax looks at the actual start: moved occurrences may start after split.

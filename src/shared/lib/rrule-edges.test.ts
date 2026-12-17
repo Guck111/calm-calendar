@@ -172,6 +172,7 @@ describe("dates added by RDATE", () => {
       "EXDATE:20261102T090000Z",
     ])).toEqual([new Date("2026-11-11T08:00:00Z"), new Date("2026-11-01T09:00:00Z")]);
     expect(rdateInstants(["RDATE:20261111T170000"], "Asia/Tokyo")).toEqual([new Date("2026-11-11T08:00:00Z")]);
+    expect(rdateInstants(["RDATE:20261111T170000"])).toEqual([new Date(2026, 10, 11, 17, 0)]);
   });
 });
 
@@ -179,6 +180,7 @@ describe("lowering a count", () => {
   it("lowers COUNT wherever it stands in the rule, never below one, and leaves other lines alone", () => {
     expect(lowerCount(["RRULE:COUNT=4;FREQ=DAILY", "RDATE:20261101T090000Z"], 1)).toEqual(["RRULE:COUNT=3;FREQ=DAILY", "RDATE:20261101T090000Z"]);
     expect(lowerCount(["RRULE:FREQ=DAILY;BYSETPOS=1;COUNT=2"], 5)).toEqual(["RRULE:FREQ=DAILY;BYSETPOS=1;COUNT=1"]);
+    expect(lowerCount(["RRULE:FREQ=DAILY;COUNT=12"], 1)).toEqual(["RRULE:FREQ=DAILY;COUNT=11"]);
     expect(lowerCount(["RRULE:FREQ=DAILY;UNTIL=20261201T000000Z", "X-COUNT=4"], 2)).toEqual(["RRULE:FREQ=DAILY;UNTIL=20261201T000000Z", "X-COUNT=4"]);
   });
 });
