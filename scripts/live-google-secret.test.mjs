@@ -9,8 +9,10 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "live-google-secret
 const ACCOUNT = `live-secret-test-${process.pid}@example.invalid`;
 const OLDER = "com.example.calm.older";
 const SIGNED_IN = "com.example.calm.signed-in";
+const ACCEPTANCE = "com.example.calm.check";
+const ONLY_ACCEPTANCE = `live-secret-acceptance-${process.pid}@example.invalid`;
 const TOKEN = `1//fake-token-${process.pid}`;
-const target = (identifier) => `google-refresh-token:${ACCOUNT}.${identifier}`;
+const target = (identifier, account = ACCOUNT) => `google-refresh-token:${account}.${identifier}`;
 
 const FAKE_GH = `
 import { appendFileSync, readFileSync } from "node:fs";
@@ -34,10 +36,14 @@ beforeAll(() => {
   execFileSync("cmdkey", [`/generic:${target(OLDER)}`, "/user:calm", "/pass:1//older-fake-token"]);
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   execFileSync("cmdkey", [`/generic:${target(SIGNED_IN)}`, "/user:calm", `/pass:${TOKEN}`]);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  execFileSync("cmdkey", [`/generic:${target(ACCEPTANCE)}`, "/user:calm", "/pass:1//acceptance-fake-token"]);
+  execFileSync("cmdkey", [`/generic:${target(ACCEPTANCE, ONLY_ACCEPTANCE)}`, "/user:calm", "/pass:1//acceptance-fake-token"]);
 }, 60_000);
 afterAll(() => {
   if (!folder) return;
-  for (const identifier of [OLDER, SIGNED_IN]) spawnSync("cmdkey", [`/delete:${target(identifier)}`]);
+  for (const identifier of [OLDER, SIGNED_IN, ACCEPTANCE]) spawnSync("cmdkey", [`/delete:${target(identifier)}`]);
+  spawnSync("cmdkey", [`/delete:${target(ACCEPTANCE, ONLY_ACCEPTANCE)}`]);
   rmSync(folder, { recursive: true, force: true });
 });
 
@@ -49,7 +55,8 @@ const run = ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = 
     env: { ...process.env, FAKE_GH_LOG: log, FAKE_GH_FAIL: fail, FAKE_GH_BRANCHES: branches },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
-  return { status: result.status, output: result.stdout + result.stderr, calls };
+  const unwrapped = (result.stdout + result.stderr).replace(/\x1b\[[0-9;]*m/g, "").replace(/\s*\n\s*\|\s*/g, " ");
+  return { status: result.status, output: unwrapped, calls };
 };
 const SUCCESS = "The environment live-google of owner/repo has the sign-in";
 const secretsSet = (calls) => calls.filter(({ args }) => args[0] === "secret").map(({ args }) => args[2]);
@@ -104,13 +111,21 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(calls).toEqual([]);
   });
 
-  it("takes the newest sign-in of the account when no build is named, and says which", () => {
+  it("takes the newest sign-in of the account outside the acceptance build when no build is named, and says which", () => {
     const { status, output, calls } = run({ identifier: "" });
     expect(status).toBe(0);
-    expect(output).toContain(`using the newest, ${SIGNED_IN}`);
+    expect(output).toContain(`using the newest outside the acceptance build, ${SIGNED_IN}`);
     expect(output).toContain(SUCCESS);
     const piped = Buffer.from(calls.find(({ args }) => args[2] === "CALM_LIVE_REFRESH_TOKEN").piped).toString("utf8");
     expect(piped.trimEnd()).toBe(TOKEN);
+  });
+
+  it("asks for a build of its own when only the acceptance build has a sign-in of the account, and calls no gh", () => {
+    const { status, output, calls } = run({ account: ONLY_ACCEPTANCE, identifier: "" });
+    expect(status).not.toBe(0);
+    expect(output).toContain(`Only the acceptance build has a sign-in of ${ONLY_ACCEPTANCE}`);
+    expect(output).not.toContain("1//acceptance-fake-token");
+    expect(calls).toEqual([]);
   });
 
   it("asks to sign in first when no build on this computer has a sign-in of the account", () => {

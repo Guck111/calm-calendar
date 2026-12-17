@@ -53,8 +53,10 @@ $signIns = @([LiveGoogle.Credentials]::SignIns("$prefix*") | Sort-Object Written
 if (-not $signIns) { throw "No build on this computer has a sign-in of ${Account}: sign in to it first in the build the live checks use" }
 $listed = ($signIns | ForEach-Object { "$($_.Build) (signed in $($_.Written.ToString('yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture)) UTC)" }) -join ", "
 if (-not $Identifier) {
-    $Identifier = $signIns[0].Build
-    "Builds with a sign-in of ${Account}: $listed; using the newest, $Identifier"
+    $own = @($signIns | Where-Object { -not $_.Build.EndsWith(".check") })
+    if (-not $own) { throw "Only the acceptance build has a sign-in of ${Account}: $listed. Its sign-out revokes the CI token; sign in to a build of its own" }
+    $Identifier = $own[0].Build
+    "Builds with a sign-in of ${Account}: $listed; using the newest outside the acceptance build, $Identifier"
 }
 $blob = [LiveGoogle.Credentials]::Read("$prefix$Identifier")
 if (-not $blob) { throw "No sign-in of $Account in the build $Identifier; builds that have one: $listed; signing out of the account in any release build may revoke the CI token" }
