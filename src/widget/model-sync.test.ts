@@ -3,15 +3,16 @@ import { allSettled, fork, scopeBind } from "effector";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { $offlineText, connectionChanged, offlineText, savedDataText } from "../model/connection";
 import { clearCache, markOnline, onConnectionChange } from "../shared/api/cache";
-import { $calendars, $monthEvents, $upcoming, monthShifted, monthShown, refreshRequested, scheduleShown, widgetStarted } from "./model";
+import { $accounts, $calendars, $monthEvents, $upcoming, authChanged, monthShifted, monthShown, refreshRequested, scheduleShown, widgetStarted } from "./model";
 
 const request = vi.hoisted(() => vi.fn());
+const signedIn = vi.hoisted(() => ({ accounts: ["work@x", "home@x"] }));
 vi.mock("../shared/api/bridge", async (original) => ({
   ...(await original<typeof import("../shared/api/bridge")>()),
   googleRequest: request,
   getAuthStatus: async () => ({
     clientSource: "file",
-    accounts: ["work@x", "home@x"].map((email) => ({ email, signedIn: true, features: [] })),
+    accounts: ["work@x", "home@x"].map((email) => ({ email, signedIn: signedIn.accounts.includes(email), features: [] })),
   }),
 }));
 
@@ -24,6 +25,7 @@ beforeEach(() => {
   clearCache();
   markOnline();
   request.mockReset();
+  signedIn.accounts = ["work@x", "home@x"];
 });
 afterEach(() => vi.useRealTimers());
 
@@ -82,6 +84,44 @@ it.each(["calendarList", "upcoming", "month"])("keeps the warning for a cached %
 
   offline = false;
   await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBeNull();
+});
+
+const readOf = (path: string, query: Record<string, string>) =>
+  path.endsWith("calendarList") ? "calendarList" : Date.parse(query.timeMax) - Date.parse(query.timeMin) > 43 * DAY ? "upcoming" : "month";
+
+/** work@x answers the given read from the saved copy, home@x answers live; the calendar lists asked after it never answer */
+const workCached = async (cached: string) => {
+  let offline = false;
+  let listsHeld = false;
+  request.mockImplementation(async (account: string, _method: string, path: string, query: Record<string, string>) => {
+    const read = readOf(path, query);
+    if (listsHeld && read === "calendarList") return new Promise(() => {});
+    if (offline && account === "work@x" && read === cached) throw { kind: "network", message: "offline" };
+    if (account !== "work@x") await new Promise((resolve) => setTimeout(resolve, 1));
+    return read === "calendarList" ? { items: [{ id: account, selected: true, accessRole: "owner" }] } : { items: [call(account)] };
+  });
+  const scope = await started();
+  vi.setSystemTime(now.getTime() + 30_000);
+  offline = true;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBe(savedDataText(now.getTime()));
+  listsHeld = true;
+  return scope;
+};
+
+it.each(["calendarList", "upcoming", "month"])("drops the warning for a cached %s read once every account signs out", async (cached) => {
+  const scope = await workCached(cached);
+  signedIn.accounts = [];
+  await allSettled(authChanged, { scope });
+  expect(scope.getState($offlineText)).toBeNull();
+});
+
+it.each(["calendarList", "upcoming", "month"])("drops the warning for a cached %s read of an account that signs out", async (cached) => {
+  const scope = await workCached(cached);
+  signedIn.accounts = ["home@x"];
+  scopeBind(authChanged, { scope })();
+  await vi.waitFor(() => expect(scope.getState($accounts)).toEqual(["home@x"]));
   expect(scope.getState($offlineText)).toBeNull();
 });
 
