@@ -35,15 +35,21 @@ const problemsOf = (line, read) => {
 
 const readFromRepo = (path) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : null);
 
+const TEST_CALL = /\b(?:it|test)(?:\.\w+)*\(/g;
+const TITLED_CALL = /\b(?:it|test)(?:\.\w+)*(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:(?!\1).)+)\1/g;
+
+const titlesIn = (text) => {
+  const titles = [...text.matchAll(TITLED_CALL)].map(([, , title]) => title.split(/\$\{?\w+\}?|%s/).sort((a, b) => b.length - a.length)[0].replace(/^\W+|\W+$/g, ""));
+  return titles.length === [...text.matchAll(TEST_CALL)].length ? titles : null;
+};
+
 const liveTitles = () =>
   readdirSync(join(ROOT, "e2e/live"))
     .filter((file) => file.endsWith(".live.ts"))
-    .flatMap((file) =>
-      [...readFileSync(join(ROOT, "e2e/live", file), "utf8").matchAll(/\bit(?:\.each\([^)]*\))?\(\s*"([^"]+)"/g)].map(([, title]) => ({
-        file: `e2e/live/${file}`,
-        title: title.split(/\$\w+|%s/).sort((a, b) => b.length - a.length)[0].replace(/^\W+|\W+$/g, ""),
-      })),
-    );
+    .flatMap((file) => {
+      const titles = titlesIn(readFileSync(join(ROOT, "e2e/live", file), "utf8"));
+      return titles ? titles.map((title) => ({ file: `e2e/live/${file}`, title })) : [{ file: `e2e/live/${file}`, title: "a test whose title is not plain text" }];
+    });
 
 describe("the regression plan", () => {
   const plan = readFileSync(join(ROOT, PLAN), "utf8");
@@ -69,5 +75,17 @@ describe("the regression plan", () => {
     expect(problemsOf("- Saves. Live: none yet.", read)).toEqual(["Live names no test: - Saves. Live: none yet."]);
     expect(problemsOf("- Sounds right. Claude: peak meter. User: listens.", read)).toEqual([]);
     expect(problemsOf("- Saves. Auto: `src/a.test.ts` \"saves the event\". Gap: on Google.", read)).toEqual([]);
+  });
+
+  it("reads the title of every form of a test, and says when one cannot be read", () => {
+    const text = [
+      'it("keeps the series", f);',
+      "test('moves the event', f);",
+      "it.each(LAYOUTS.filter((l) => l.allDay))(\"all-day series: $name\", f);",
+      'it.skip(`deleting “%s” of an occurrence`, f);',
+      "it.each([[1, 2]])('a ${kind} series', f);",
+    ].join("\n");
+    expect(titlesIn(text)).toEqual(["keeps the series", "moves the event", "all-day series", "of an occurrence", "series"]);
+    expect(titlesIn("it(name, f);")).toBeNull();
   });
 });

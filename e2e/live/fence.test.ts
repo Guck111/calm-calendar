@@ -36,9 +36,20 @@ describe("the fence of live Google checks", () => {
     ["the primary calendar", "PATCH", events("a@test", "/abc")],
     ["the team calendar", "POST", events("team@group.calendar.google.com")],
     ["an occurrence", "DELETE", events("a@test", "/abc_20270106T140000Z")],
-    ["a move", "POST", events("a@test", "/abc/move")],
   ])("lets a write to %s through", (_, method, path) => {
     expect(fenced({ account: "a@test", method, path }, scope).path).toBe(path);
+  });
+
+  it("lets a move to the other test calendar through", () => {
+    const call = { account: "a@test", method: "POST", path: events("a@test", "/abc/move"), query: [["destination", "team@group.calendar.google.com"]] as [string, string][] };
+    expect(fenced(call, scope).path).toBe(call.path);
+  });
+
+  it.each([
+    ["another calendar", [["destination", "shared-by-b@group.calendar.google.com"]]],
+    ["no calendar named", []],
+  ] as [string, [string, string][]][])("refuses a move to %s", (_, query) => {
+    expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move"), query }, scope)).toThrow(/only to the test calendars/);
   });
 
   it.each([

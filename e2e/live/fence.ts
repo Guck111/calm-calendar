@@ -28,6 +28,10 @@ export const fenced = (call: GoogleCall, scope: Scope): GoogleCall => {
   if (event !== undefined && !scope.events.has(event)) {
     throw new Error(`live checks change only events this run created: ${call.method} ${call.path}`);
   }
+  const destination = call.query?.find(([key]) => key === "destination")?.[1];
+  if (/\/move$/.test(call.path) && !(destination && scope.calendars.has(destination))) {
+    throw new Error(`live checks move events only to the test calendars: ${destination ?? "no destination"}`);
+  }
   const outside = strangers(call.body, scope);
   if (outside.length) throw new Error(`live checks invite only allowed guests, not ${outside.join(", ")}`);
   const query = (call.query ?? []).filter(([key]) => key !== "sendUpdates");

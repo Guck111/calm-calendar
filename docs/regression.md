@@ -327,7 +327,8 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The Store build asks only the Store. Auto: `src-tauri/src/updater.rs` "the_app_installed_from_the_store_asks_only_the_store".
 - Update card. Auto: `e2e/ui/update.e2e.ts` "the card sits in the corner without taking the focus".
 - A failed install says so. Auto: `src/model/update.test.ts` "a failed install says so and can be tried again".
-- Windows session end quits the app. Auto: `src-tauri/src/session_end.rs`.
+- Windows session end quits the app. Auto: `src-tauri/src/session_end.rs` "an_ending_session_or_a_request_to_close_ends_the_app_without_reaching_the_window", `src-tauri/src/session_end.rs` "a_cancelled_session_end_and_other_messages_reach_the_window_and_leave_the_app_running".
+- The running build quits cleanly when Windows really ends the session or an installer closes it: the process ends without a crash report, statistics waiting to be sent and window places are saved. Claude: WM_QUERYENDSESSION and WM_ENDSESSION from PowerShell to the app's event window, and an installer run over the running build (Restart Manager closes it).
 - Opens again after a package update. Auto: `src-tauri/src/lib.rs` "the_packaged_app_opens_again_after_windows_closed_it_for_an_update".
 - Autostart: StartupTask or Run key. Auto: `src-tauri/src/autostart.rs`.
 - Store rating card after two weeks. Auto: `e2e/ui/rating.e2e.ts` "Store build, in use for two weeks".
@@ -335,7 +336,8 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The installers install over the previous version. Claude: on a temporary GitHub Actions Windows machine, never on this computer.
 - The GitHub updater finds, downloads and installs an update. Claude: a local update server (acceptance tooling).
 - The app opens again after Windows closes it for a package update. Claude: a dev-registered MSIX updated by hand.
-- Install and update from Microsoft Store, the rating dialog. User: the Store-signed package on their computer.
+- The release .msix installs and starts as a package, with launch with Windows as a StartupTask. Claude: the package registered under its own development identity (`scripts/build-msix.ps1` with `-Register`), apart from the user's Store app.
+- Install and update from Microsoft Store, the rating dialog. User: the Store-signed package exists only through the Store, and on this computer it is the user's own app with their settings and sign-in, so Claude does not install it.
 - Launch with Windows after a real sign-in to Windows. User: restarts Windows and signs in.
 
 ## Added by release

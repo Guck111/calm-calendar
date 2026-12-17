@@ -6,6 +6,14 @@ type Failure = { error?: { message?: string; errors?: { reason?: string }[]; det
 
 const API = "https://www.googleapis.com";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const CALENDAR = "/calendar/v3/";
+
+const urlOf = (call: GoogleCall): URL => {
+  if (!call.path.startsWith(CALENDAR) || /[?#\\]|\.\.|%2e/i.test(call.path)) throw new Error(`refused: ${call.path} is not a Calendar API path`);
+  const url = new URL(`${API}${call.path}`);
+  for (const [key, value] of call.query ?? []) url.searchParams.append(key, value);
+  return url;
+};
 
 const lacksPermission = (status: number, body: Failure): boolean =>
   status === 403 &&
@@ -54,9 +62,7 @@ export const directGoogle = (client: Client, fetch: typeof globalThis.fetch = gl
     return answer.access_token;
   };
 
-  const send = async (call: GoogleCall, token: string): Promise<Response> => {
-    const url = new URL(`${API}${call.path}`);
-    for (const [key, value] of call.query ?? []) url.searchParams.append(key, value);
+  const send = async (url: URL, call: GoogleCall, token: string): Promise<Response> => {
     const body = call.body === undefined ? {} : { body: JSON.stringify(call.body), headers: { "content-type": "application/json" } };
     return reached(() =>
       fetch(url.toString(), {
@@ -68,11 +74,12 @@ export const directGoogle = (client: Client, fetch: typeof globalThis.fetch = gl
   };
 
   return async (call: GoogleCall): Promise<unknown> => {
+    const url = urlOf(call);
     access ??= newAccess();
-    let resp = await send(call, await access);
+    let resp = await send(url, call, await access);
     if (resp.status === 401) {
       access = newAccess();
-      resp = await send(call, await access);
+      resp = await send(url, call, await access);
     }
     if (!resp.ok) throw await failureOf(resp);
     const text = resp.status === 204 ? "" : await resp.text();

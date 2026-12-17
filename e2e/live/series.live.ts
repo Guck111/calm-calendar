@@ -131,7 +131,8 @@ describe("“This and following” against real Google", () => {
     const [first] = await instances(series);
     const draft = await opened(series, first);
     const guests = [...scope.guests].slice(0, 1).map((email) => ({ email }));
-    await patchSeries(series, { location: "Room 2", ...(guests.length ? { attendees: guests } : {}) });
+    expect(guests, "set CALM_LIVE_GUESTS: this check adds a guest").not.toHaveLength(0);
+    await patchSeries(series, { location: "Room 2", attendees: guests });
 
     await saveEditedEvent(applyChange(draft, { title: renamed(title) }), "following");
 

@@ -43,6 +43,8 @@ if ($Check) {
     return
 }
 
+if (-not $Guests) { throw "Give -Guests: the test group the live checks may add as a guest" }
+
 $environment = "repos/$Repo/environments/live-google"
 '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' | & $Gh api --method PUT $environment --input - | Out-Null
 $branches = & $Gh api "$environment/deployment-branch-policies" --jq '.branch_policies[].name'
@@ -51,5 +53,5 @@ if ($branches -notcontains "main") { & $Gh api --method POST "$environment/deplo
 $token | & $Gh secret set CALM_LIVE_REFRESH_TOKEN --env live-google --repo $Repo
 $token = $null
 & $Gh secret set CALM_LIVE_ACCOUNT --env live-google --repo $Repo --body $Account
-if ($Guests) { & $Gh secret set CALM_LIVE_GUESTS --env live-google --repo $Repo --body $Guests }
+& $Gh secret set CALM_LIVE_GUESTS --env live-google --repo $Repo --body $Guests
 "The environment live-google of $Repo has the sign-in of $Account; only main can use it"

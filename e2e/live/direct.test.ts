@@ -92,4 +92,20 @@ describe("Google without the app, for live checks in CI", () => {
 
     await expect(directGoogle(client, fetch)(call)).rejects.toEqual({ kind: "network", message: "Network: fetch failed" });
   });
+
+  it.each([
+    ["another host", "@evil.com/x"],
+    ["a path without a leading slash", "calendar/v3/x"],
+    ["another Google API", "/gmail/v1/users/me/messages"],
+    ["a way out of the calendar API", "/calendar/v3/../../gmail/v1/users/me/messages"],
+    ["an escaped way out", "/calendar/v3/%2e%2e/%2e%2e/gmail/v1/x"],
+    ["a query in the path", "/calendar/v3/x?key=1"],
+    ["a backslash", "/calendar/v3\\..\\x"],
+  ])("never sends the token to %s, as the app does not", async (_, path) => {
+    const { fetch, google } = through(token("t1"), json(200, {}));
+
+    await expect(google({ ...call, path })).rejects.toThrow(/refused/);
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
