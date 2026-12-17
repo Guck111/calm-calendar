@@ -59,7 +59,7 @@ export const fetchCalendarsFx = createEffect<string[], Calendar[], AppError>(asy
   return composeCalendars(calendars, holidays, feeds).filter((c) => calendarVisible(c, visibility));
 });
 
-type LoadedRange = Pick<LoadedEvents, "events" | "cachedAt">;
+type LoadedRange = Pick<LoadedEvents, "events" | "cachedAtByAccount">;
 
 /** nearest events for the list at the bottom */
 export const fetchUpcomingFx = createEffect<{ calendars: Calendar[]; today: Date }, LoadedRange, AppError>(
@@ -108,6 +108,10 @@ const statusRead = merge([fetchStatusFx.doneData, signInsChanged]);
 $status.on(statusRead, (_, s) => s);
 
 const signedOut = statusRead.filter({ fn: (s) => activeAccounts(s).length === 0 });
+const signedInOrFeed = (account: string, accounts: string[]) => account === FEED_ACCOUNT || accounts.includes(account);
+type Ages = Partial<Record<string, number>>;
+const agesOfSignedIn = (ages: Ages, accounts: string[]): Ages =>
+  Object.fromEntries(Object.entries(ages).filter(([account]) => signedInOrFeed(account, accounts)));
 const separateRequest = (accounts: string[]) => [...accounts];
 
 // Responses are applied only for the latest request: two refreshes may finish in either order, and the month may
@@ -124,9 +128,15 @@ const calendarsRead = ofLatest(readCalendarsFx.done, $calendarsRequest).map(({ r
 const calendarsLoaded = ofLatest(fetchCalendarsFx.done, $calendarsRequest).map(({ result }) => result);
 const calendarsFailed = ofLatest(fetchCalendarsFx.fail, $calendarsRequest).map(({ error }) => error);
 
-$listed.on(calendarsRead, (_, r) => r).reset(signedOut);
+$listed
+  .on(calendarsRead, (_, r) => r)
+  .on($accounts.updates, (listed, accounts) => ({ ...listed, cachedAt: agesOfSignedIn(listed.cachedAt, accounts) }))
+  .reset(signedOut);
 sample({ source: $listed, fn: (listed) => oldest(...Object.values(listed.cachedAt)), target: $cachedCalendarsAt });
-export const $calendars = createStore<Calendar[]>([]).on(calendarsLoaded, (_, c) => c).reset(signedOut);
+export const $calendars = createStore<Calendar[]>([])
+  .on(calendarsLoaded, (_, c) => c)
+  .on($accounts.updates, (list, accounts) => list.filter((c) => signedInOrFeed(c.account, accounts)))
+  .reset(signedOut);
 /** the calendar list has already been requested (successfully or not): before that "no calendars" means nothing yet */
 export const $calendarsTried = createStore(false).on([calendarsLoaded, calendarsFailed], () => true).reset(signedOut);
 
@@ -135,7 +145,6 @@ export const $colors = $calendars.map((list) => Object.fromEntries(list.map((c) 
 type UpcomingRequest = Parameters<typeof fetchUpcomingFx>[0];
 type MonthRequest = Parameters<typeof fetchMonthFx>[0];
 
-const signedInOrFeed = (account: string, accounts: string[]) => account === FEED_ACCOUNT || accounts.includes(account);
 const keepSignedIn = (events: CalendarEvent[], accounts: string[]) =>
   events.filter((e) => signedInOrFeed(e.account, accounts) || e.alsoIn?.some((c) => accounts.includes(splitRef(c.calendarId).account)));
 const unlessForSignedOut = <R extends { calendars: Calendar[] }>(request: R | null, accounts: string[]) =>
@@ -213,11 +222,17 @@ const monthLoaded = sample({
 });
 sample({ clock: monthLoaded, fn: (r) => r.events, target: $monthEvents });
 
-const $upcomingCachedAt = createStore<number | null>(null).on(upcomingLoaded, (_, r) => r.cachedAt ?? null).reset(signedOut);
-const $monthCachedAt = createStore<number | null>(null)
-  .on(monthLoaded, (_, r) => r.cachedAt ?? null)
-  .reset([signedOut, $month.updates]);
-sample({ source: combine($upcomingCachedAt, $monthCachedAt, oldest), target: $cachedEventsAt });
+const $upcomingCachedAt = createStore<Ages>({})
+  .on(upcomingLoaded, (_, r) => r.cachedAtByAccount ?? {})
+  .on($accounts.updates, agesOfSignedIn);
+const $monthCachedAt = createStore<Ages>({})
+  .on(monthLoaded, (_, r) => r.cachedAtByAccount ?? {})
+  .on($accounts.updates, agesOfSignedIn)
+  .reset($month.updates);
+sample({
+  source: combine($upcomingCachedAt, $monthCachedAt, (upcoming, month) => oldest(...Object.values(upcoming), ...Object.values(month))),
+  target: $cachedEventsAt,
+});
 
 // when a new day starts, go back to the current month and reload
 sample({ clock: $today.updates, target: monthReset });

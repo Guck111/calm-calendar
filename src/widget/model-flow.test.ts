@@ -552,6 +552,19 @@ describe("signing out in the widget", () => {
       await signOut;
     });
 
+    it("drops that account's calendars at once, so quick add does not offer them before the next load", async () => {
+      localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+      const scope = await started();
+      expect(scope.getState($calendars).map((c) => c.account)).toEqual([ME, OTHER, "ics"]);
+      const release = heldCalendars();
+      authStatus.mockResolvedValue(onlyMe);
+      const signOut = allSettled(authChanged, { scope });
+      await vi.waitFor(() => expect(scope.getState($accounts)).toEqual([ME]));
+      expect(scope.getState($calendars).map((c) => c.googleId)).toEqual(["primary", "sport"]);
+      release();
+      await signOut;
+    });
+
     it("keeps a meeting shown in that account's copy while a signed-in account has it too", async () => {
       events.mockImplementation(async (id) => [{ ...ofAccount(`copy in ${id.split("\u0000")[1]}`, id), iCalUID: "meeting" }]);
       allCalendars.mockResolvedValue({
