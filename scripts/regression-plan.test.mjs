@@ -33,7 +33,7 @@ const problemsOf = (line, read) => {
   });
 };
 
-const QUOTED_CALL = /(?<![\w.$])(?:it|test|describe)(?:\.\w+)*(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:\\.|(?!\1).)+)\1/g;
+const QUOTED_CALL = /(?<![\w.$])(?:it|test|describe)(?:\.\w+)*(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:\\.|(?!\1).)+)\1/g;
 
 const testTitles = (path, text) =>
   path.endsWith(".rs") ? [...text.matchAll(/\bfn (\w+)/g)].map(([, name]) => name) : [...text.matchAll(QUOTED_CALL)].map(([, , title]) => title.replace(/\\(.)/g, "$1"));
@@ -91,10 +91,11 @@ describe("the regression plan", () => {
   it("takes a quote only as the title, or part of the title, of one test or block", () => {
     const read = (path) =>
       ({
-        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n});\n// keeps the event',
+        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n  it.each<[string, Scope]>([["a", "b"]])("a deletion of %s waits", f);\n});\n// keeps the event',
         "src-tauri/src/a.rs": "#[test]\nfn keeps_the_token() {}",
       })[path] ?? null;
     expect(problemsOf('- L. Auto: `src/a.test.ts` "a rate limit".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "waits".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "the log".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "names".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "keeps_the_token".', read)).toEqual([]);
