@@ -78,4 +78,11 @@ describe("the release", () => {
     expect(rustTests).toBeLessThan(steps.findIndex((step) => step.name === "Build installers"));
     expect(Object.values(steps[rustTests].env).join()).not.toContain("secrets.");
   });
+
+  it("builds the Rust tests without debug info, as CI does", () => {
+    const workflow = (name) => parseDocument(readFileSync(join(GITHUB, `workflows/${name}`), "utf8")).toJS();
+    const rustTests = workflow("release.yml").jobs.build.steps.find((step) => step.run === "cargo test --locked");
+    const { CARGO_PROFILE_DEV_DEBUG, CARGO_PROFILE_TEST_DEBUG } = workflow("ci.yml").env;
+    expect(rustTests.env).toMatchObject({ CARGO_PROFILE_DEV_DEBUG, CARGO_PROFILE_TEST_DEBUG });
+  });
 });

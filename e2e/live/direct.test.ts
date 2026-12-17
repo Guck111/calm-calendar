@@ -66,10 +66,19 @@ describe("Google without the app, for live checks in CI", () => {
     await expect(google({ ...call, method: "DELETE" })).resolves.toBeNull();
   });
 
-  it("fails as the app's own request does: the code and Google's text", async () => {
+  it("fails as the app's own request does: the code, Google's text and its reason", async () => {
     const { google } = through(token("t1"), json(410, { error: { message: "Resource has been deleted", errors: [{ reason: "deleted" }] } }));
 
-    await expect(google(call)).rejects.toEqual({ kind: "google", message: "410: Resource has been deleted" });
+    await expect(google(call)).rejects.toEqual({ kind: "google", message: "410: Resource has been deleted", reason: "deleted" });
+  });
+
+  it.each([
+    ["a newer API's detail", { message: "Quota", details: [{ reason: "RATE_LIMIT_EXCEEDED" }] }, { reason: "RATE_LIMIT_EXCEEDED" }],
+    ["no reason", { message: "Busy" }, {}],
+  ])("takes Google's reason from %s as the app does", async (_, error, reason) => {
+    const { google } = through(token("t1"), json(429, { error }));
+
+    await expect(google(call)).rejects.toEqual({ kind: "google", message: `429: ${error.message}`, ...reason });
   });
 
   it("fails as the app does when the account did not give the permission", async () => {
@@ -101,6 +110,7 @@ describe("Google without the app, for live checks in CI", () => {
     ["an escaped way out", "/calendar/v3/%2e%2e/%2e%2e/gmail/v1/x"],
     ["a query in the path", "/calendar/v3/x?key=1"],
     ["a backslash", "/calendar/v3\\..\\x"],
+    ["a way out hidden by a tab the parser drops", "/calendar/v3/.\t./.\t./drive/v3/files"],
   ])("never sends the token to %s, as the app does not", async (_, path) => {
     const { fetch, google } = through(token("t1"), json(200, {}));
 

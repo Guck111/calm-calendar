@@ -264,13 +264,17 @@ const droppedBySplit = sample({
 }).filter({ fn: (dropped) => dropped.length > 0 });
 droppedBySplit.watch((dropped) => dropped.forEach(() => track("pending_delete", { outcome: "dropped_after_split" })));
 const trimmedHere = merge([deleteFx.done.filterMap(({ params }) => (spansFollowing(params) ? params.draft : undefined)), seriesSplit]);
+const keptWhileEarlierWaits = (trimmed: EventDraft[], journal: Change[]) =>
+  trimmed.filter((from) => journal.some((waiting) => isLaterInSeries(from, waiting.draft)));
 /** where this app cut a series itself, kept while an earlier deletion of that series still waits to meet it */
 // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is in no series, so no deletion is ever later than it
-const $trimmedHere = createStore<EventDraft[]>([])
-  .on(trimmedHere, (trimmed, from) => [...trimmed, from])
-  .on($deleteJournal.updates, (trimmed, journal) =>
-    trimmed.filter((from) => journal.some((waiting) => isLaterInSeries(from, waiting.draft))),
-  );
+const $trimmedHere = createStore<EventDraft[]>([]).on($deleteJournal.updates, keptWhileEarlierWaits);
+sample({
+  clock: trimmedHere,
+  source: { trimmed: $trimmedHere, journal: $deleteJournal },
+  fn: ({ trimmed, journal }, from) => keptWhileEarlierWaits([...trimmed, from], journal),
+  target: $trimmedHere,
+});
 sample({
   clock: deleteFx.done,
   source: $trimmedHere,

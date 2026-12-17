@@ -278,6 +278,13 @@ describe("usage statistics: a pending deletion meets a changed series", () => {
     await allSettled(deleteFx, { scope, params: { draft: yoga(10), scope: "following" } });
     expect(outcomes()).toEqual([["pending_delete", { outcome: "sent_to_changed_series" }]]);
   });
+
+  it("counts a change met by a deletion chosen after this app's own split of a later day", async () => {
+    const scope = journaled(async () => ({ seriesChanged: true }));
+    await allSettled(saveFx, { scope, params: { draft: { ...yoga(18), title: "Yoga at 8" }, scope: "following" } });
+    await allSettled(deleteFx, { scope, params: { draft: yoga(10), scope: "following" } });
+    expect(outcomes()).toEqual([["pending_delete", { outcome: "sent_to_changed_series" }]]);
+  });
 });
 
 describe("usage statistics: the first load of the calendar", () => {

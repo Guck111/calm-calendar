@@ -131,13 +131,40 @@ describe("offline notice", () => {
     const cache = await freshCache();
     const seen: (number | null)[] = [];
     const off = cache.onConnectionChange((at) => seen.push(at));
-    cache.markOffline(500);
-    cache.markOffline(700);
-    cache.markOffline(300);
+    cache.markOffline("me@x", 500);
+    cache.markOffline("me@x", 700);
+    cache.markOffline("me@x", 300);
     cache.markOnline();
     cache.markOnline();
     off();
-    cache.markOffline(100);
+    cache.markOffline("me@x", 100);
     expect(seen).toEqual([500, 300, null]);
+  });
+
+  it("keeps the oldest time of every account until a sign-out takes that account's away", async () => {
+    const cache = await freshCache();
+    const seen: (number | null)[] = [];
+    cache.onConnectionChange((at) => seen.push(at));
+    cache.markOffline("work@x", 500);
+    cache.markOffline("home@x", 700);
+    cache.markOffline("home@x", 900);
+    expect(seen).toEqual([500]);
+    cache.keepOfflineOf((account) => account === "home@x");
+    cache.keepOfflineOf(() => false);
+    expect(seen).toEqual([500, 700, null]);
+  });
+
+  it("takes no time of a copy saved before the cache was cleared, as for a read begun before a sign-out", async () => {
+    vi.stubGlobal("localStorage", storageWith());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(1000);
+    const cache = await freshCache();
+    const seen: (number | null)[] = [];
+    cache.onConnectionChange((at) => seen.push(at));
+    cache.clearCache();
+    cache.markOffline("work@x", 500);
+    cache.markOffline("work@x", 1000);
+    vi.useRealTimers();
+    expect(seen).toEqual([1000]);
   });
 });

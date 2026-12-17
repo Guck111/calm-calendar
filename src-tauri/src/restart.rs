@@ -18,12 +18,16 @@ pub fn after_update(app: &AppHandle, at_sign_in: bool) {
         log::warn!("the app will not open again after an update of its package: no main window");
         return;
     };
-    register(!main.is_visible().unwrap_or(false), at_sign_in);
+    register_as_main_is(main.is_visible(), at_sign_in);
     match main.hwnd() {
         Ok(hwnd) if follow(hwnd.0 as _, at_sign_in) => {}
         Ok(_) => log::warn!("the app will open again after an update as it started, not as its main window is"),
         Err(e) => log::warn!("the app will open again after an update as it started, not as its main window is: {e}"),
     }
+}
+
+fn register_as_main_is(visible: tauri::Result<bool>, at_sign_in: bool) {
+    register(!visible.unwrap_or(false), at_sign_in);
 }
 
 fn register(in_tray: bool, at_sign_in: bool) {
@@ -47,7 +51,7 @@ unsafe extern "system" fn shown_or_hidden(hwnd: HWND, message: u32, wparam: WPAR
 
 #[cfg(test)]
 mod tests {
-    use super::{follow, register};
+    use super::{follow, register, register_as_main_is};
     use std::ptr::{null, null_mut};
     use std::sync::Mutex;
     use windows::Win32::System::Recovery::GetApplicationRestartSettings;
@@ -72,6 +76,19 @@ mod tests {
         assert_eq!(registered(), ("--shown".into(), 1 | 2 | 8));
         register(true, true);
         assert_eq!(registered(), ("--hidden --in-tray".into(), 1 | 2 | 8));
+    }
+
+    #[test]
+    fn the_first_registration_is_as_the_main_window_is_now_and_as_the_app_started() {
+        let _turn = REGISTRATION.lock().unwrap_or_else(|e| e.into_inner());
+        register_as_main_is(Ok(true), true);
+        assert_eq!(registered().0, "--hidden --shown");
+        register_as_main_is(Ok(false), false);
+        assert_eq!(registered().0, "--in-tray");
+        register_as_main_is(Err(tauri::Error::WindowNotFound), false);
+        assert_eq!(registered().0, "--in-tray");
+        register_as_main_is(Ok(true), false);
+        assert_eq!(registered().0, "--shown");
     }
 
     #[test]

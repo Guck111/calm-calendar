@@ -133,6 +133,36 @@ it.each(["calendarList", "upcoming", "month"])("keeps the warning for a cached %
   expect(scope.getState($offlineText)).toBe(savedDataText(now.getTime()));
 });
 
+it("without network a sign-out takes the age of that account's saved data off the warning", async () => {
+  const down = new Set<string>();
+  let held = false;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (held) return new Promise(() => {});
+    if (down.has(account)) throw { kind: "network", message: "offline" };
+    return path.endsWith("calendarList") ? { items: [{ id: account, selected: true, accessRole: "owner" }] } : { items: [call(account)] };
+  });
+  const scope = await started();
+  const homeSavedAt = now.getTime() + 5 * 60_000;
+  vi.setSystemTime(homeSavedAt);
+  down.add("work@x");
+  await allSettled(refreshRequested, { scope });
+  vi.setSystemTime(now.getTime() + 10 * 60_000);
+  down.add("home@x");
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+
+  held = true;
+  signedIn.accounts = ["home@x"];
+  scopeBind(authChanged, { scope })();
+  await vi.waitFor(() => expect(scope.getState($accounts)).toEqual(["home@x"]));
+  expect(scope.getState($offlineText)).toBe(offlineText(homeSavedAt));
+
+  signedIn.accounts = [];
+  scopeBind(authChanged, { scope })();
+  await vi.waitFor(() => expect(scope.getState($accounts)).toEqual([]));
+  expect(scope.getState($offlineText)).toBeNull();
+});
+
 it("says the network is down only while no read answers live", async () => {
   let offline = false;
   request.mockImplementation(async (account: string, _method: string, path: string) => {

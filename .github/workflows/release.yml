@@ -55,6 +55,8 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked
         env:
+          CARGO_PROFILE_DEV_DEBUG: 0
+          CARGO_PROFILE_TEST_DEBUG: 0
           CALM_GOOGLE_CLIENT_ID: ci.apps.googleusercontent.com
           CALM_GOOGLE_CLIENT_SECRET: ci-secret
 

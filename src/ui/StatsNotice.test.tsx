@@ -95,7 +95,7 @@ describe("notice about usage statistics", () => {
     expect(answer).not.toHaveBeenCalled();
   });
 
-  it("gives the corner to the update installed from the side panel, so a failed install is seen", async () => {
+  it("gives the corner to the update installed from the side panel, so a failed install is seen, and takes it back on Later", async () => {
     const scope: Scope = fork({
       values: [[$statsNoticeOpen, true], [$updateVersion, "0.20.0"]] as never,
       handlers: [[installUpdateFx, () => Promise.reject(new Error("download failed"))]] as never,
@@ -112,5 +112,9 @@ describe("notice about usage statistics", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Update" }));
     await vi.waitFor(() => expect(screen.getAllByRole("complementary")).toHaveLength(1));
     expect(card()).toBeNull();
+
+    const update = screen.getByRole("complementary");
+    fireEvent.click(within(update).getAllByRole("button", { name: "Later" })[0]);
+    expect(card()).not.toBeNull();
   });
 });

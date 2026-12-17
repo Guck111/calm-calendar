@@ -162,7 +162,7 @@ export const readWithCache = async <T>(
     const saved = isAppError(e) && e.kind === "network" ? recall(key) : undefined;
     if (!saved) throw e;
     if (onSaved) onSaved(saved.at);
-    else markOffline(saved.at);
+    else markOffline(account, saved.at);
     return saved.body as T;
   }
 };
@@ -181,7 +181,7 @@ export const pageBatch = () => {
     const result = await load(read);
     for (const [account, at] of saved) {
       oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
-      markOffline(at);
+      markOffline(account, at);
     }
     return result;
   };
