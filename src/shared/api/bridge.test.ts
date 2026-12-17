@@ -74,6 +74,13 @@ describe("errors from Rust", () => {
     });
   });
 
+  it("Google's reason crosses the bridge, so a rate limit with 403 is retried", async () => {
+    failWith({ kind: "google", message: "403: Rate Limit Exceeded", reason: "rateLimitExceeded" });
+    const error = await caught(googleRequest("me@x", "GET", "/p"));
+    expect(error.reason).toBe("rateLimitExceeded");
+    expect(bridge.isTransient(error)).toBe(true);
+  });
+
   it("an error in the language of the interface keeps the place in the window code that asked for it", async () => {
     failWith({ kind: "network", message: "dns error" });
     const error = await caught(googleRequest("me@x", "GET", "/p"));
