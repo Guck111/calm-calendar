@@ -85,6 +85,7 @@ export const ar: Dict = {
     notificationsFailed: "تعذّر تغيير الإشعارات",
     glassFailed: "تعذّر تغيير تأثير الزجاج",
     offline: (when: string) => `لا يوجد اتصال. تُعرض بيانات ${when}`,
+    savedData: (when: string) => `تُعرض بيانات ${when}`,
     otherAccount: "لا يمكن نقل حدث إلى تقويم في حساب Google آخر",
     seriesNotConfirmed: "لم يؤكد Google تقصير السلسلة القديمة: قد تظهر أحداثها مرتين بدءًا من هذا اليوم",
     deleteNotSaved: "تعذّر حفظ الحذف على القرص. أبقِ التطبيق مفتوحًا حتى يصل إلى Google",

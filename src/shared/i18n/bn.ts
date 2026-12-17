@@ -66,6 +66,7 @@ export const bn: Dict = {
     notificationsFailed: "বিজ্ঞপ্তি পরিবর্তন করা যায়নি",
     glassFailed: "গ্লাস ইফেক্ট পরিবর্তন করা যায়নি",
     offline: (when: string) => `অফলাইন। ${when}-এর ডেটা দেখানো হচ্ছে`,
+    savedData: (when: string) => `${when}-এর ডেটা দেখানো হচ্ছে`,
     otherAccount: "ইভেন্ট অন্য Google অ্যাকাউন্টের ক্যালেন্ডারে সরানো যায় না",
     seriesNotConfirmed: "পুরোনো সিরিজটি ছোট হয়েছে কি না Google নিশ্চিত করেনি: এই দিন থেকে এর ইভেন্টগুলো দুবার দেখা যেতে পারে",
     deleteNotSaved: "মোছার কাজটি ডিস্কে সংরক্ষণ করা যায়নি। সেটি Google-এ না পৌঁছানো পর্যন্ত অ্যাপটি খোলা রাখুন",

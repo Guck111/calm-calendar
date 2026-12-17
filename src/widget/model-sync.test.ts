@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { allSettled, fork, scopeBind } from "effector";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { $offlineText, offlineText } from "../model/connection";
-import { clearCache, markOnline } from "../shared/api/cache";
+import { $offlineText, connectionChanged, offlineText, savedDataText } from "../model/connection";
+import { clearCache, markOnline, onConnectionChange } from "../shared/api/cache";
 import { $calendars, $monthEvents, $upcoming, monthShifted, monthShown, refreshRequested, scheduleShown, widgetStarted } from "./model";
 
 const request = vi.hoisted(() => vi.fn());
@@ -27,8 +27,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+let unbind = () => {};
+afterEach(() => unbind());
+
 const started = async () => {
   const scope = fork();
+  unbind = onConnectionChange(scopeBind(connectionChanged, { scope }));
   await allSettled(scheduleShown, { scope });
   await allSettled(monthShown, { scope });
   await allSettled(widgetStarted, { scope });
@@ -74,11 +78,24 @@ it.each(["calendarList", "upcoming", "month"])("keeps the warning for a cached %
   offline = true;
   await allSettled(refreshRequested, { scope });
   expect(scope.getState($upcoming).length + scope.getState($monthEvents).length).toBeGreaterThan(0);
-  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+  expect(scope.getState($offlineText)).toBe(savedDataText(now.getTime()));
 
   offline = false;
   await allSettled(refreshRequested, { scope });
   expect(scope.getState($offlineText)).toBeNull();
+});
+
+it("says the network is down only while no read answers live", async () => {
+  let offline = false;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (offline) throw { kind: "network", message: "offline" };
+    return path.endsWith("calendarList") ? { items: [{ id: account, selected: true, accessRole: "owner" }] } : { items: [call(account)] };
+  });
+  const scope = await started();
+  vi.setSystemTime(now.getTime() + 30_000);
+  offline = true;
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
 });
 
 it("drops the warning of a cached month once another month is shown", async () => {
@@ -96,7 +113,7 @@ it("drops the warning of a cached month once another month is shown", async () =
   vi.setSystemTime(now.getTime() + 30_000);
   offline = true;
   await allSettled(refreshRequested, { scope });
-  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+  expect(scope.getState($offlineText)).toBe(savedDataText(now.getTime()));
   hang = true;
   scopeBind(monthShifted, { scope })(1);
   expect(scope.getState($offlineText)).toBeNull();
@@ -113,12 +130,12 @@ it("keeps the warning while a temporarily failed account shows calendars from th
   vi.setSystemTime(now.getTime() + 30_000);
   failure = { kind: "network", message: "offline" };
   await allSettled(refreshRequested, { scope });
-  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+  expect(scope.getState($offlineText)).toBe(savedDataText(now.getTime()));
 
   failure = { kind: "google", status: 503, message: "busy" };
   await allSettled(refreshRequested, { scope });
   expect(scope.getState($calendars).map((c) => c.account)).toEqual(["work@x", "home@x"]);
-  expect(scope.getState($offlineText)).toBe(offlineText(now.getTime()));
+  expect(scope.getState($offlineText)).toBe(savedDataText(now.getTime()));
 
   failure = null;
   await allSettled(refreshRequested, { scope });

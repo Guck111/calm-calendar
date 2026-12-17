@@ -166,6 +166,16 @@ describe("offline note", () => {
     expect(connection.$offlineText.getState()).toBeNull();
   });
 
+  it("says only how old the data is when saved data is shown with the network working", async () => {
+    const connection = await import("./connection");
+    const at = new Date(2026, 10, 4, 9, 30).getTime();
+    const scope = fork({ values: [[connection.$cachedCalendarsAt, at]] });
+    expect(scope.getState(connection.$offlineText)).toBe(connection.savedDataText(at));
+    const now = new Date(2026, 10, 4, 12);
+    expect(connection.savedDataText(at, now)).toBe(t.errors.savedData("09:30"));
+    expect(connection.savedDataText(new Date(2026, 10, 2, 9, 30).getTime(), now)).toMatch(/, 09:30/);
+  });
+
   it("names the day when it isn't today", async () => {
     const { offlineText } = await import("./connection");
     const now = new Date(2026, 10, 4, 12);

@@ -70,6 +70,7 @@ export const pt: Dict = {
     notificationsFailed: "Não foi possível alterar as notificações",
     glassFailed: "Não foi possível alterar o efeito de vidro",
     offline: (when: string) => `Sem conexão. Dados de ${when}`,
+    savedData: (when: string) => `Dados de ${when}`,
     otherAccount: "Não é possível mover um evento para a agenda de outra conta do Google",
     seriesNotConfirmed: "O Google não confirmou que a série antiga foi encurtada: a partir deste dia, os eventos dela podem aparecer duas vezes",
     deleteNotSaved: "Não foi possível salvar a exclusão no disco. Mantenha o app aberto até ela chegar ao Google",

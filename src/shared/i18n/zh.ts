@@ -60,6 +60,7 @@ export const zh: Dict = {
     notificationsFailed: "无法更改通知设置",
     glassFailed: "无法更改玻璃效果",
     offline: (when: string) => `离线中，显示的是 ${when} 的数据`,
+    savedData: (when: string) => `显示的是 ${when} 的数据`,
     otherAccount: "无法将活动移到另一个 Google 账号的日历中",
     seriesNotConfirmed: "Google 未确认原有的重复活动已缩短：从这一天起，其中的活动可能会显示两次",
     deleteNotSaved: "无法将删除保存到磁盘。请保持应用打开，直到删除同步到 Google",

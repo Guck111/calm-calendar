@@ -68,6 +68,7 @@ export const en: Dict = {
     notificationsFailed: "Couldn't change notifications",
     glassFailed: "Couldn't change the glass effect",
     offline: (when: string) => `Offline. Showing data from ${when}`,
+    savedData: (when: string) => `Showing data from ${when}`,
     otherAccount: "An event can't be moved to a calendar of another Google account",
     seriesNotConfirmed: "Google didn't confirm that the old series was shortened: from this day on its events may show twice",
     deleteNotSaved: "Couldn't save the pending deletion to disk. Keep the app open until it reaches Google",

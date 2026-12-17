@@ -23,9 +23,15 @@ export const $displayedOfflineSince = combine($offlineSince, $cachedCalendarsAt,
 
 onConnectionChange(connectionChanged);
 
-export const offlineText = (at: number, now = new Date()): string => {
+const savedTime = (at: number, now: Date): string => {
   const d = new Date(at);
-  return t.errors.offline(isSameDay(d, now) ? formatTime(d) : `${formatShortDate(d, now)}, ${formatTime(d)}`);
+  return isSameDay(d, now) ? formatTime(d) : `${formatShortDate(d, now)}, ${formatTime(d)}`;
 };
 
-export const $offlineText = combine($displayedOfflineSince, $lang, $uses12h, (at) => (at === null ? null : offlineText(at)));
+export const offlineText = (at: number, now = new Date()): string => t.errors.offline(savedTime(at, now));
+
+/** saved data is shown while the latest request was answered by Google: Google failed for a while for its account */
+export const savedDataText = (at: number, now = new Date()): string => t.errors.savedData(savedTime(at, now));
+
+export const $offlineText = combine($displayedOfflineSince, $offlineSince, $lang, $uses12h, (at, networkDown) =>
+  at === null ? null : networkDown === null ? savedDataText(at) : offlineText(at));

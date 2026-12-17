@@ -68,6 +68,7 @@ export const hi: Dict = {
     notificationsFailed: "सूचनाएँ बदली नहीं जा सकीं",
     glassFailed: "ग्लास इफ़ेक्ट बदला नहीं जा सका",
     offline: (when: string) => `ऑफ़लाइन। ${when} का डेटा दिख रहा है`,
+    savedData: (when: string) => `${when} का डेटा दिख रहा है`,
     otherAccount: "इवेंट को दूसरे Google खाते के कैलेंडर में नहीं ले जाया जा सकता",
     seriesNotConfirmed: "Google ने पुष्टि नहीं की कि पुरानी शृंखला छोटी हुई: इस दिन से उसके इवेंट दो बार दिख सकते हैं",
     deleteNotSaved: "हटाना डिस्क पर सहेजा नहीं जा सका। Google तक पहुँचने तक ऐप खुला रखें",

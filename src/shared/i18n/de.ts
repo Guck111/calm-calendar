@@ -70,6 +70,7 @@ export const de: Dict = {
     notificationsFailed: "Benachrichtigungen konnten nicht geändert werden",
     glassFailed: "Glaseffekt konnte nicht geändert werden",
     offline: (when: string) => `Offline. Stand: ${when}`,
+    savedData: (when: string) => `Stand: ${when}`,
     otherAccount: "Ein Termin kann nicht in einen Kalender eines anderen Google-Kontos verschoben werden",
     seriesNotConfirmed: "Google hat nicht bestätigt, dass die alte Serie gekürzt wurde: Ab diesem Tag werden ihre Termine möglicherweise doppelt angezeigt",
     deleteNotSaved: "Das Löschen konnte nicht auf dem Datenträger gespeichert werden. Lass die App offen, bis es bei Google ankommt",
