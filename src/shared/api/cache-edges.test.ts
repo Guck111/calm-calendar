@@ -168,6 +168,52 @@ describe("offline notice", () => {
     expect(seen).toEqual([1000]);
   });
 
+  it("saves no answer of a read begun before a sign-out, also after a read begun as the cache was cleared saved its own", async () => {
+    vi.stubGlobal("localStorage", storageWith());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(1000);
+    const cache = await freshCache();
+    cache.clearCache();
+    cache.remember("home@x|k", "home", 1000);
+    cache.remember("work@x|k", "work", 900);
+    vi.useRealTimers();
+    expect(cache.recall("home@x|k")?.body).toBe("home");
+    expect(cache.recall("work@x|k")).toBeUndefined();
+  });
+
+  it("keeps the answers of every read begun after the clock was put back past a sign-out, whichever answers first", async () => {
+    vi.stubGlobal("localStorage", storageWith());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(2000);
+    const cache = await freshCache();
+    cache.clearCache();
+    vi.setSystemTime(1515);
+    cache.remember("home@x|k", "home", 1510);
+    cache.remember("work@x|k", "work", 1500);
+    vi.useRealTimers();
+    expect(cache.recall("work@x|k")?.body).toBe("work");
+  });
+
+  it("saves an answer after the clock was put back even when storage refuses to forget the time of the sign-out", async () => {
+    let broken = false;
+    const refusing = (k: string) => {
+      if (broken && k === "calm.cache.cleared") throw new Error("storage refused");
+    };
+    vi.stubGlobal("localStorage", storageWith({
+      setItem: (k, v) => { refusing(k); stored.set(k, v); },
+      removeItem: (k) => { refusing(k); stored.delete(k); },
+    }));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(2000);
+    const cache = await freshCache();
+    cache.clearCache();
+    broken = true;
+    vi.setSystemTime(1500);
+    expect(() => cache.remember("work@x|k", "work", 1500)).not.toThrow();
+    vi.useRealTimers();
+    expect(cache.recall("work@x|k")?.body).toBe("work");
+  });
+
   it("takes the time of a copy saved after the clock was put back past a sign-out", async () => {
     vi.stubGlobal("localStorage", storageWith());
     vi.useFakeTimers({ toFake: ["Date"] });
