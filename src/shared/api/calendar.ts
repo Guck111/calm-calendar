@@ -629,7 +629,42 @@ export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
   | { kind: "series"; patch: Record<string, unknown> }
   /** otherwise a new series from this occurrence, and the old one ends before it */
-  | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] } };
+  | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
+
+type CarriedDay = { original: EventTime; patch?: Record<string, unknown> };
+
+const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number =>
+  Number(instant(e.end, zone)) - Number(instant(e.start, zone));
+
+const carriedDays = (
+  draft: EventDraft,
+  timed: EventDraft,
+  master: FullEvent,
+  changed: Record<string, unknown>,
+  days: FullEvent[],
+  split: Date,
+  zone: string,
+): CarriedDay[] => {
+  const from = wallInstant(draft.originalStart, zone) as Date;
+  const to = draftStart(timed);
+  const onNewSeries = (original: EventTime): EventTime => {
+    const day = toDateKey(addCalendarDays(wallInstant(original, zone) as Date, daysBetween(from, to)));
+    return timed.allDay ? { date: day } : { dateTime: fromZoned(day, toTimeKey(to), draftZone(timed)).toISOString() };
+  };
+  return days
+    .map((d) => {
+      const original = d.originalStartTime as EventTime;
+      if (d.status === "cancelled") return { original: onNewSeries(original) };
+      const splitDay = Number(instant(original, zone)) === split.getTime();
+      const own = COPIED.filter((k) => k in d && !(k in changed) && JSON.stringify(d[k]) !== JSON.stringify(master[k]));
+      const ownTime =
+        !(splitDay && "start" in changed) &&
+        (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== lengthOf(master, zone));
+      const patch = { ...Object.fromEntries(own.map((k) => [k, d[k]])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
+      return { original: onNewSeries(original), patch };
+    })
+    .filter(({ patch }) => !patch || Object.keys(patch).length);
+};
 
 const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): EventDraft => {
   const day = wallInstant(draft.originalStart, zone) as Date;
@@ -654,7 +689,7 @@ const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): Event
   };
 };
 
-export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore: number): FollowingPlan => {
+export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore: number, changedDays: FullEvent[] = []): FollowingPlan => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   const changed = changedFields(draftToBody(draft), draft.baseline);
@@ -677,6 +712,7 @@ export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore:
     kind: "split",
     create: { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
     truncate: { recurrence: trimBefore(master, split, zone) },
+    days: carriedDays(draft, timed, master, changed, changedDays, split, zone),
   };
 };
 
@@ -700,6 +736,23 @@ const countBefore = async (calendarId: string, master: FullEvent, split: Date, z
   return count;
 };
 
+const changedDaysFrom = async (calendarId: string, master: FullEvent, split: Date, zone: string): Promise<FullEvent[]> => {
+  if (!master.iCalUID) return [];
+  const { account, googleId } = splitRef(calendarId);
+  const items = await fetchAllPages<FullEvent>(account, eventsPath(googleId), { iCalUID: master.iCalUID, showDeleted: "true" }, readFresh);
+  return items.filter((e) => e.recurringEventId === master.id && Number(instant(e.originalStartTime, zone)) >= split.getTime());
+};
+
+const carryDay = async (calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
+  const at = instant(original) as Date;
+  const near = (days: number) => addDays(at, days).toISOString();
+  const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2) });
+  const day = page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
+  if (!day) return;
+  if (patch) await api(calendarId, "PATCH", one(day.id), { sendUpdates: "none", conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
+  else await api(calendarId, "DELETE", one(day.id), { sendUpdates: "none" });
+};
+
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
@@ -709,7 +762,8 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
-  const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0);
+  const days = split ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
+  const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0, days);
   if (plan.kind === "series") {
     if (!Object.keys(plan.patch).length) return false;
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
@@ -718,6 +772,14 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   // the master event's attachments carry over to the new series
   const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) };
   const created = await createFromDraft(draft, calendarId, plan.create, query);
+  try {
+    for (const day of plan.days) await carryDay(calendarId, created.now.id, day);
+  } catch (e) {
+    throw await removeCreated(api, created.now).then(
+      () => withProgress(e, { creation: undefined, splitSeries: undefined }),
+      () => withProgress(e, { creation: created.creation }, t.errors.seriesNotTakenBack),
+    );
+  }
   try {
     await api(calendarId, "PATCH", one(master.id), undefined, plan.truncate);
   } catch (e) {

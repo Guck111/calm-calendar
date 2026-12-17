@@ -437,6 +437,179 @@ describe("'this and following'", () => {
     });
   });
 
+  describe("carries the days changed one by one to the new series", () => {
+    const UID = "uid@google.com";
+    const slot = (day: string, time = "00:00", length = 1) => {
+      const start = new Date(`${day}T${time}:00Z`);
+      return {
+        start: { dateTime: start.toISOString().replace(".000", ""), timeZone: "UTC" },
+        end: { dateTime: new Date(start.getTime() + length * 3_600_000).toISOString().replace(".000", ""), timeZone: "UTC" },
+      };
+    };
+    const changedDay = (original: string, over: Partial<RawEvent> & Record<string, unknown> = {}): RawEvent => ({
+      id: `s_${original}`,
+      recurringEventId: "s",
+      status: "confirmed",
+      summary: "Встреча",
+      originalStartTime: slot(original).start,
+      ...slot(original),
+      ...over,
+    });
+    const cancelled = (original: string): RawEvent =>
+      ({ id: `s_${original}`, recurringEventId: "s", status: "cancelled", originalStartTime: slot(original).start });
+
+    const googleWith = (series: RawEvent, changed: RawEvent[], newDays: RawEvent["originalStartTime"][] = []) => {
+      let created = "";
+      googleRequest.mockImplementation(async (_account, method: string, path: string, _query, body?: { id?: string }) => {
+        if (method === "GET" && path === EVENTS) return { items: [series, ...changed] };
+        if (method === "GET" && path.endsWith("/instances")) {
+          return newDays.length ? { items: newDays.map((originalStartTime, i) => ({ id: `${created}_${i}`, recurringEventId: created, originalStartTime })) } : {};
+        }
+        if (method === "GET") return series;
+        if (method === "POST") created = body?.id ?? "";
+        return { id: created };
+      });
+      return () => created;
+    };
+    const renamed = (series: RawEvent, date = "2026-11-11", over: Partial<EventDraft> = {}) => {
+      const d = occurrence(series, date, over);
+      return { ...d, baseline: bodyBaseline(d), title: "Renamed" };
+    };
+    const writes = () => requests().filter(([method]) => method !== "GET");
+
+    it("a cancelled day stays cancelled and a moved day stays moved; days before the split are left alone", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча" });
+      const created = googleWith(
+        series,
+        [cancelled("2026-11-04"), cancelled("2026-11-18"), changedDay("2026-11-25", slot("2026-11-26")), changedDay("2026-12-02")],
+        [slot("2026-11-11").start, slot("2026-11-18").start, slot("2026-11-25").start, slot("2026-12-02").start],
+      );
+      await saveEvent(renamed(series), "following");
+      expect(requests()[1].slice(0, 3)).toEqual(["GET", EVENTS, { iCalUID: UID, showDeleted: "true" }]);
+      expect(requests().filter(([method, path]) => method === "GET" && String(path).endsWith("/instances")).map(([, , query]) => query)).toEqual([
+        { timeMin: "2026-11-16T00:00:00.000Z", timeMax: "2026-11-20T00:00:00.000Z" },
+        { timeMin: "2026-11-23T00:00:00.000Z", timeMax: "2026-11-27T00:00:00.000Z" },
+      ]);
+      const quiet = { sendUpdates: "none", conferenceDataVersion: "1", supportsAttachments: "true" };
+      expect(writes().map(([method, path, query]) => [method, path, query])).toEqual([
+        ["POST", EVENTS, { conferenceDataVersion: "1", supportsAttachments: "true" }],
+        ["DELETE", `${EVENTS}/${created()}_1`, { sendUpdates: "none" }],
+        ["PATCH", `${EVENTS}/${created()}_2`, quiet],
+        ["PATCH", `${EVENTS}/s`, undefined],
+      ]);
+      expect(writes()[0][3]).toMatchObject({ summary: "Renamed", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] });
+      expect(writes()[2][3]).toEqual(slot("2026-11-26"));
+    });
+
+    it("a day with only another length keeps it; a day with its own Meet call keeps the call", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча" });
+      const meet = { entryPoints: [{ entryPointType: "video", uri: "https://meet.google.com/own-call" }] };
+      googleWith(
+        series,
+        [changedDay("2026-11-18", slot("2026-11-18", "00:00", 2)), changedDay("2026-11-25", { conferenceData: meet })],
+        [slot("2026-11-18").start, slot("2026-11-25").start],
+      );
+      await saveEvent(renamed(series), "following");
+      expect(writes().slice(1, 3).map(([, , , body]) => body)).toEqual([slot("2026-11-18", "00:00", 2), { conferenceData: meet }]);
+    });
+
+    it("a series Google gives without its iCalendar id carries nothing", async () => {
+      const series = master({ summary: "Встреча" });
+      googleWith(series, [cancelled("2026-11-18")], [slot("2026-11-18").start]);
+      await saveEvent(renamed(series), "following");
+      expect(requests().map(([method]) => method)).toEqual(["GET", "POST", "PATCH"]);
+    });
+
+    it("a day keeps its own fields, except the ones edited in the form", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча", location: "Room 1" });
+      googleWith(series, [changedDay("2026-11-25", { summary: "Особая", location: "Room 5" })], [slot("2026-11-25").start]);
+      await saveEvent(renamed(series, "2026-11-11", { location: "Room 1" }), "following");
+      expect(writes()[1][3]).toEqual({ location: "Room 5" });
+    });
+
+    it("the split day moved to another day keeps its own time when only the title changed", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча" });
+      googleWith(series, [changedDay("2026-11-11", slot("2026-11-12", "14:00"))], [slot("2026-11-11").start]);
+      await saveEvent(renamed(series, "2026-11-11", { startDate: "2026-11-12", endDate: "2026-11-12", startTime: "14:00", endTime: "15:00" }), "following");
+      expect(writes()[0][3]).toMatchObject({ start: { dateTime: "2026-11-11T00:00:00.000Z" } });
+      expect(writes()[1][3]).toEqual(slot("2026-11-12", "14:00"));
+    });
+
+    it("the split day takes the time edited in the form; other days follow the new time, a moved one keeps its own", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча" });
+      const moved = changedDay("2026-11-11", slot("2026-11-12", "14:00"));
+      googleWith(
+        series,
+        [moved, cancelled("2026-11-18"), changedDay("2026-11-25", { location: "Room 5", ...slot("2026-11-26") })],
+        [slot("2026-11-11", "02:00").start, slot("2026-11-18", "02:00").start, slot("2026-11-25", "02:00").start],
+      );
+      const d = occurrence(series, "2026-11-11", { startDate: "2026-11-12", endDate: "2026-11-12", startTime: "14:00", endTime: "15:00" });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), startTime: "02:00", endTime: "03:00", startDate: "2026-11-11", endDate: "2026-11-11" }, "following");
+      expect(writes()[0][3]).toMatchObject({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"] });
+      expect(writes().slice(1).map(([method, path, , body]) => [method, String(path).slice(-2), body])).toEqual([
+        ["DELETE", "_1", undefined],
+        ["PATCH", "_2", { location: "Room 5", ...slot("2026-11-26") }],
+        ["PATCH", "/s", { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] }],
+      ]);
+    });
+
+    it("a cancelled day of an all-day series stays cancelled", async () => {
+      const series = master({ iCalUID: UID, start: { date: "2026-11-04" }, end: { date: "2026-11-05" } });
+      const created = googleWith(
+        series,
+        [{ id: "s_20261118", recurringEventId: "s", status: "cancelled", originalStartTime: { date: "2026-11-18" } }],
+        [{ date: "2026-11-11" }, { date: "2026-11-18" }],
+      );
+      await saveEvent(renamed(series, "2026-11-11", { allDay: true, originalStart: { date: "2026-11-11" } }), "following");
+      expect(writes()[1].slice(0, 2)).toEqual(["DELETE", `${EVENTS}/${created()}_1`]);
+    });
+
+    it("a day the new series does not have is left out", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча" });
+      googleWith(series, [changedDay("2026-11-25", { location: "Room 5" })]);
+      await saveEvent(renamed(series), "following");
+      expect(writes().map(([method]) => method)).toEqual(["POST", "PATCH"]);
+    });
+
+    it("a day of another series is ignored", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча" });
+      googleWith(series, [changedDay("2026-12-02", { recurringEventId: "other", location: "Room 7" })], [slot("2026-12-02").start]);
+      await saveEvent(renamed(series), "following");
+      expect(writes().map(([method]) => method)).toEqual(["POST", "PATCH"]);
+    });
+
+    it("if a day cannot be carried, the new series is taken back and the old one is left whole", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча" });
+      const failure = { kind: "google", message: "500" };
+      const created = googleWith(series, [changedDay("2026-11-25", { location: "Room 5" })], [slot("2026-11-25").start]);
+      const base = googleRequest.getMockImplementation()!;
+      googleRequest.mockImplementation(async (...args: unknown[]) => {
+        if (args[1] === "PATCH" && String(args[2]).endsWith("_0")) throw failure;
+        return base(...args);
+      });
+      await expect(saveEvent(renamed(series), "following")).rejects.toMatchObject({ ...failure, draft: { creation: undefined } });
+      expect(writes().map(([method, path]) => [method, path])).toEqual([
+        ["POST", EVENTS],
+        ["PATCH", `${EVENTS}/${created()}_0`],
+        ["DELETE", `${EVENTS}/${created()}`],
+      ]);
+    });
+
+    it("if the new series cannot be taken back either, the form says that events may show twice and the next save reuses it", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча" });
+      const created = googleWith(series, [changedDay("2026-11-25", { location: "Room 5" })], [slot("2026-11-25").start]);
+      const base = googleRequest.getMockImplementation()!;
+      googleRequest.mockImplementation(async (...args: unknown[]) => {
+        if (args[1] === "PATCH" && String(args[2]).endsWith("_0")) throw { kind: "google", message: "500" };
+        if (args[1] === "DELETE") throw { kind: "google", message: "503" };
+        return base(...args);
+      });
+      const error = await saveEvent(renamed(series), "following").catch((e: AppError) => e);
+      expect(error).toMatchObject({ message: t.errors.seriesNotTakenBack, draft: { creation: { id: created(), calendarId: PRIMARY } } });
+      expect(writes().map(([method]) => method)).toEqual(["POST", "PATCH", "DELETE"]);
+    });
+  });
+
   it("from a date added after a rule ended by a count, the old series keeps its count", () => {
     const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RDATE:20261202T000000Z"] });
     expect(planFollowing(occurrence(series, "2026-12-02"), series, 2)).toMatchObject({
