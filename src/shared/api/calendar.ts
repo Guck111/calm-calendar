@@ -634,8 +634,13 @@ export type FollowingPlan =
 export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore: number): FollowingPlan => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
-  const body = { ...draftToBody(draft), recurrence: followingRecurrence(draft, master, countBefore) };
-  if (!split) return { kind: "series", patch: body };
+  const full = draftToBody(draft);
+  const recurrence = followingRecurrence(draft, master, countBefore);
+  const changed = changedFields(full, draft.baseline);
+  if (!split) {
+    return { kind: "series", patch: { ...changed, ...(sameLines(recurrence, master.recurrence ?? []) ? {} : { recurrence }) } };
+  }
+  const body = { ...changed, start: full.start, end: full.end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
   const props = body.extendedProperties
@@ -684,6 +689,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
   const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0);
   if (plan.kind === "series") {
+    if (!Object.keys(plan.patch).length) return false;
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
     return false;
   }
@@ -732,9 +738,9 @@ export const bodyBaseline = (draft: EventDraft): Record<string, string> =>
 
 /** Only fields changed in the form: a change made in Google meanwhile (another field) isn't overwritten
  *  with the old value. Start and end go together, Google checks them as a pair */
-export const changedFields = (body: Record<string, unknown>, baseline?: Record<string, string>): Record<string, unknown> => {
+export const changedFields = <T extends Record<string, unknown>>(body: T, baseline?: Record<string, string>): Partial<T> => {
   if (!baseline) return body;
-  const out = Object.fromEntries(Object.entries(body).filter(([k, v]) => baseline[k] !== JSON.stringify(v)));
+  const out = Object.fromEntries(Object.entries(body).filter(([k, v]) => baseline[k] !== JSON.stringify(v))) as Partial<T>;
   if ("start" in out || "end" in out) Object.assign(out, { start: body.start, end: body.end });
   return out;
 };

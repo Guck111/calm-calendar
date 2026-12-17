@@ -29,6 +29,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Two quick moves of one event keep the last one**: when an event was dragged twice before Google answered the first move, the first move could reach Google last and win. Now the moves of one event go one after another.
 - **Offline data is the newest you had**: when two reads of the same week overlapped and the older one answered last, it replaced the newer saved copy, so without a network the calendar could show older events. Now an older answer does not replace a newer saved one.
 - **Retries come back when only part of the trouble is permanent**: when no calendar loaded because one was refused (for example, 403) and another one was busy at Google, the app did not try again, and the busy one stayed empty until the next refresh. Now it tries again, as it does when Google is busy for all of them.
+- **"This and following" keeps changes made on another device**: when you renamed a series "this and following" while it was open, and meanwhile its place or guests were changed on your phone, the app put back the old place and guest list. Now it sends only what you changed in the form.
 
 ## 0.20.2 — 2026-12-16
 

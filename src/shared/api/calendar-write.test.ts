@@ -347,6 +347,53 @@ describe("'this and following'", () => {
     ]);
   });
 
+  describe("keeps what another device changed in the series after the form opened", () => {
+    const phoneGuest = { email: "phone@x" };
+    const opened = (date: string) => {
+      const d = occurrence(master(), date, { location: "Room 1", guests: [] });
+      return { ...d, baseline: bodyBaseline(d) };
+    };
+    const changedOnPhone = () => google(master({ summary: "Встреча", location: "Room 2", attendees: [phoneGuest] }));
+
+    it("from the first occurrence only the renamed title goes to the series", async () => {
+      changedOnPhone();
+      await saveEvent({ ...opened("2026-11-04"), title: "Renamed" }, "following");
+      expect(requests().slice(1).map(([method, path, , body]) => [method, path, body])).toEqual([
+        ["PATCH", `${EVENTS}/s`, { summary: "Renamed" }],
+      ]);
+    });
+
+    it("from the first occurrence a new time also sends the rule that follows it", async () => {
+      changedOnPhone();
+      await saveEvent({ ...opened("2026-11-04"), startDate: "2026-11-05", endDate: "2026-11-05" }, "following");
+      expect(requests()[1][3]).toEqual({
+        start: { dateTime: "2026-11-05T00:00:00.000Z", timeZone: "UTC", date: null },
+        end: { dateTime: "2026-11-05T01:00:00.000Z", timeZone: "UTC", date: null },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TH"],
+      });
+    });
+
+    it("from the first occurrence with nothing changed nothing is sent, so guests get no empty update", async () => {
+      changedOnPhone();
+      await saveEvent(opened("2026-11-04"), "following");
+      expect(requests().map(([method]) => method)).toEqual(["GET"]);
+    });
+
+    it("from a later occurrence the new series takes the series' fresh place and guests with the new title", async () => {
+      changedOnPhone();
+      await saveEvent({ ...opened("2026-11-11"), title: "Renamed" }, "following");
+      const created = requests().find(([method]) => method === "POST")?.[3];
+      expect(created).toMatchObject({
+        summary: "Renamed",
+        location: "Room 2",
+        attendees: [phoneGuest],
+        start: { dateTime: "2026-11-11T00:00:00.000Z" },
+        end: { dateTime: "2026-11-11T01:00:00.000Z" },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"],
+      });
+    });
+  });
+
   it("from a date added after a rule ended by a count, the old series keeps its count", () => {
     const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RDATE:20261202T000000Z"] });
     expect(planFollowing(occurrence(series, "2026-12-02"), series, 2)).toMatchObject({
