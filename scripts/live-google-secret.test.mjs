@@ -11,6 +11,7 @@ const ACCOUNT = `live-secret-test-${process.pid}@example.invalid`;
 const OLDER = "com.example.calm.older";
 const SIGNED_IN = "com.example.calm.signed-in";
 const ACCEPTANCE = "com.example.calm.check";
+const ACCEPTANCE_IN_CAPITALS = "com.example.calm.CHECK";
 const ONLY_ACCEPTANCE = `live-secret-acceptance-${process.pid}@example.invalid`;
 const UPPER_ACCEPTANCE = `live-secret-upper-acceptance-${process.pid}@example.invalid`;
 const REVOKED = `live-secret-revoked-${process.pid}@example.invalid`;
@@ -69,7 +70,7 @@ beforeAll(async () => {
   execFileSync("cmdkey", [`/generic:${target(ACCEPTANCE, ONLY_ACCEPTANCE)}`, "/user:calm", "/pass:1//acceptance-fake-token"]);
   execFileSync("cmdkey", [`/generic:${target(SIGNED_IN, UPPER_ACCEPTANCE)}`, "/user:calm", `/pass:${TOKEN}`]);
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-  execFileSync("cmdkey", [`/generic:${target(ACCEPTANCE.replace(".check", ".CHECK"), UPPER_ACCEPTANCE)}`, "/user:calm", "/pass:1//acceptance-fake-token"]);
+  execFileSync("cmdkey", [`/generic:${target(ACCEPTANCE_IN_CAPITALS, UPPER_ACCEPTANCE)}`, "/user:calm", "/pass:1//acceptance-fake-token"]);
   execFileSync("cmdkey", [`/generic:${target(SIGNED_IN, REVOKED)}`, "/user:calm", `/pass:${REVOKED_TOKEN}`]);
   mkdirSync(join(folder, "appdata", SIGNED_IN), { recursive: true });
   writeFileSync(join(folder, "appdata", SIGNED_IN, "google-client.json"), JSON.stringify({ installed: { client_id: FILE_CLIENT.id, client_secret: FILE_CLIENT.secret } }));
@@ -80,7 +81,7 @@ afterAll(() => {
   for (const identifier of [OLDER, SIGNED_IN, ACCEPTANCE]) spawnSync("cmdkey", [`/delete:${target(identifier)}`]);
   spawnSync("cmdkey", [`/delete:${target(ACCEPTANCE, ONLY_ACCEPTANCE)}`]);
   spawnSync("cmdkey", [`/delete:${target(SIGNED_IN, REVOKED)}`]);
-  for (const identifier of [SIGNED_IN, ACCEPTANCE.replace(".check", ".CHECK")]) spawnSync("cmdkey", [`/delete:${target(identifier, UPPER_ACCEPTANCE)}`]);
+  for (const identifier of [SIGNED_IN, ACCEPTANCE_IN_CAPITALS]) spawnSync("cmdkey", [`/delete:${target(identifier, UPPER_ACCEPTANCE)}`]);
   rmSync(folder, { recursive: true, force: true });
 });
 
@@ -161,7 +162,7 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(calls).toEqual([]);
   });
 
-  it.each([ACCEPTANCE, ACCEPTANCE.replace(".check", ".CHECK")])("refuses the acceptance build named as the source of the token, as %s, and calls no gh", async (identifier) => {
+  it.each([ACCEPTANCE, ACCEPTANCE_IN_CAPITALS])("refuses the acceptance build named as the source of the token, as %s, and calls no gh", async (identifier) => {
     const { status, output, calls } = await run({ identifier });
     expect(status).not.toBe(0);
     expect(output).toContain(`The live checks take the sign-in of a build of their own, not of the acceptance build ${identifier}`);

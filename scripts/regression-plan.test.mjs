@@ -28,17 +28,17 @@ const problemsOf = (line, read) => {
     return files.flatMap(({ path, title }) => {
       const text = read(path);
       if (text === null) return [`no file ${path}`];
-      return title ? quoteProblem(path, text, title) : [];
+      return title ? quoteProblem(path, text, title, read) : [];
     });
   });
 };
 
 const blank = (code) => code.replace(/[^\n]/g, " ");
 
-const JS_NOISE = /\/\/.*|\/\*[\s\S]*?\*\/|(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|(?<=(?:^|[(,=:[!&|?{};]|\breturn)\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//gm;
+const JS_NOISE = /\/\/.*|\/\*[\s\S]*?\*\/|(["'])(?:\\.|(?!\1)[^\\\n])*\1|(`)(?:\\[\s\S]|[^\\`])*`|(?<=(?:^|[(,=:[!&|?{};>]|\breturn)\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//gm;
 const RUST_NOISE = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|b?"(?:\\[\s\S]|[^\\"])*"|b?'(?:\\.|[^\\'\n])'/g;
 
-const maskJs = (text) => text.replace(JS_NOISE, (noise, quote) => (quote ? quote + blank(noise.slice(1, -1)) + quote : blank(noise)));
+const maskJs = (text) => text.replace(JS_NOISE, (noise, quote, backtick) => (quote || backtick ? noise[0] + blank(noise.slice(1, -1)) + noise[0] : blank(noise)));
 
 const closeOf = (mask, open) => {
   const close = { "(": ")", "<": ">" }[mask[open]];
@@ -73,20 +73,25 @@ const callsIn = (text) => {
 
 const RUST_TEST = /((?:#\[[^\]]*\]\s*)+)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn (\w+)/g;
 
-const rustTests = (text) =>
+const IGNORED_IN_CI = /cargo test\b.*?--(lib|test) (\w+).*-- --ignored/g;
+
+const runsIgnoredInCi = (path, read) =>
+  [...(read(".github/workflows/ci.yml") ?? "").matchAll(IGNORED_IN_CI)].some(([, kind, name]) => path === `src-tauri/${kind === "lib" ? "src" : "tests"}/${name}.rs`);
+
+const rustTests = (path, text, read) =>
   [...text.replace(RUST_NOISE, blank).matchAll(RUST_TEST)]
-    .filter(([, attributes]) => /#\[(?:\w+::)*test\b/.test(attributes) && !/#\[ignore\b/.test(attributes))
+    .filter(([, attributes]) => /#\[(?:\w+::)*test\b/.test(attributes) && (!/#\[ignore\b/.test(attributes) || runsIgnoredInCi(path, read)))
     .map(([, , name]) => name);
 
-const testTitles = (path, text) =>
+const testTitles = (path, text, read) =>
   path.endsWith(".rs")
-    ? rustTests(text)
+    ? rustTests(path, text, read)
     : callsIn(text)
         .map(({ title }) => title)
         .filter((title) => title !== null);
 
-const quoteProblem = (path, text, quote) => {
-  const fits = testTitles(path, text).filter((title) => title.includes(quote));
+const quoteProblem = (path, text, quote, read) => {
+  const fits = testTitles(path, text, read).filter((title) => title.includes(quote));
   if (!fits.length) return [`no "${quote}" in ${path}`];
   return fits.length > 1 && !fits.includes(quote) ? [`"${quote}" fits ${fits.length} tests in ${path}: quote one in full`] : [];
 };
@@ -136,7 +141,10 @@ describe("the regression plan", () => {
   it("takes a quote only as the title, or part of the title, of one test or block", () => {
     const read = (path) =>
       ({
-        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n  it.each<[string, Scope]>([["a", "b"]])("a deletion of %s waits", f);\n  it.each<[string, (a: X) => void]>([["a", f]])("calls %s", f);\n  // it("an old title", f);\n  it.skip("a skipped title", f);\n  it.todo("a planned title");\n  /* it(\"a title in a block comment\", f); */\n  f(); // it(\"a title after code\", f);\n  it.skipIf(onLinux)(\"a test skipped on Linux\", f);\n  it.each<[string, Partial<Record<K, V>>]>([[\"a\", {}]])(\"reads %s with nested generics\", f);\n});\ndescribe.skip(\"a skipped block\", () => {\n  it(\"a test in a skipped block\", f);\n});\n// keeps the event',
+        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n  it.each<[string, Scope]>([["a", "b"]])("a deletion of %s waits", f);\n  it.each<[string, (a: X) => void]>([["a", f]])("calls %s", f);\n  // it("an old title", f);\n  it.skip("a skipped title", f);\n  it.todo("a planned title");\n  /* it(\"a title in a block comment\", f); */\n  f(); // it(\"a title after code\", f);\n  it.skipIf(onLinux)(\"a test skipped on Linux\", f);\n  it.each<[string, Partial<Record<K, V>>]>([[\"a\", {}]])(\"reads %s with nested generics\", f);\n});\ndescribe.skip(\"a skipped block\", () => {\n  it(\"a test in a skipped block\", f);\n});\ndescribe(\"a block with a regex after an arrow\", () => {\n  it(\"finds links\", () => [s].filter((s) => /^a\\/\\//.test(s)));\n  it(\"knows a regex\", () => expect(typeof /\'/).toBe(\"object\"));\n});\ndescribe(\"a block after a lone quote\", () => it(\"isn\'t lost\", f));\n// keeps the event',
+        ".github/workflows/ci.yml": "      - run: cargo test --locked\n      - run: cargo test --locked --lib clip -- --ignored --test-threads=1\n      - run: cargo test --locked --test roots -- --ignored",
+        "src-tauri/src/clip.rs": "#[test]\n#[ignore = \"opens the clipboard\"]\nfn copies_the_link() {}",
+        "src-tauri/tests/roots.rs": "#[test]\n#[ignore]\nfn adds_a_root() {}",
         "src-tauri/src/a.rs": "fn helper_of_tests() {}\n#[test]\nfn keeps_the_token() {}\n#[tokio::test]\n#[should_panic = \"slow\"]\nasync fn waits_for_the_store() {}\n// #[test]\nfn commented_out_test() {}\n#[test]\n/// Says what it checks.\npub fn documented_public_test() {}\n#[test]\n#[ignore = \"opens the clipboard\"]\nfn ignored_test() {}\n#[tokio::test(flavor = \"current_thread\")]\nasync fn runs_on_one_thread() {}",
       })[path] ?? null;
     expect(problemsOf('- L. Auto: `src/a.test.ts` "a rate limit".', read)).toEqual([]);
@@ -150,6 +158,10 @@ describe("the regression plan", () => {
     expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "documented_public_test".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "a test skipped on Linux".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "with nested generics".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "a block with a regex after an arrow".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "a block after a lone quote".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src-tauri/src/clip.rs` "copies_the_link".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src-tauri/tests/roots.rs` "adds_a_root".', read)).toEqual([]);
     for (const [path, quote] of [["src/a.test.ts", "an old title"], ["src/a.test.ts", "a skipped title"], ["src/a.test.ts", "a planned title"], ["src/a.test.ts", "a title in a block comment"], ["src/a.test.ts", "a title after code"], ["src/a.test.ts", "a skipped block"], ["src/a.test.ts", "a test in a skipped block"], ["src-tauri/src/a.rs", "helper_of_tests"], ["src-tauri/src/a.rs", "commented_out_test"], ["src-tauri/src/a.rs", "ignored_test"]]) {
       expect(problemsOf(`- L. Auto: \`${path}\` "${quote}".`, read)).toEqual([`no "${quote}" in ${path}`]);
     }
