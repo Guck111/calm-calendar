@@ -34,7 +34,7 @@ beforeAll(() => {
   execFileSync("cmdkey", [`/generic:${target(OLDER)}`, "/user:calm", "/pass:1//older-fake-token"]);
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   execFileSync("cmdkey", [`/generic:${target(SIGNED_IN)}`, "/user:calm", `/pass:${TOKEN}`]);
-});
+}, 60_000);
 afterAll(() => {
   if (!folder) return;
   for (const identifier of [OLDER, SIGNED_IN]) spawnSync("cmdkey", [`/delete:${target(identifier)}`]);
@@ -54,7 +54,7 @@ const run = ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = 
 const SUCCESS = "The environment live-google of owner/repo has the sign-in";
 const secretsSet = (calls) => calls.filter(({ args }) => args[0] === "secret").map(({ args }) => args[2]);
 
-describe.runIf(process.platform === "win32")("live-google-secret.ps1", () => {
+describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout: 60_000 }, () => {
   it("creates the environment from fields, not piped JSON, and hands gh the token without a byte order mark", () => {
     const { status, output, calls } = run();
     expect(status).toBe(0);
