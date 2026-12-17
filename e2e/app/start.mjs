@@ -8,8 +8,6 @@ export const waitFor = async (check, what, deadline = Date.now() + 30_000) => {
   }
 };
 
-/** The started app has its debugging port and every window its page, within one budget for both.
- *  exited() is null while the app runs, its exit code or signal after */
 export const waitForStart = async ({ port, timeout, exited, portOpen, listTargets }) => {
   const started = Date.now();
   const deadline = started + timeout;

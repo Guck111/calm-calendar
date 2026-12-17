@@ -1,4 +1,3 @@
-// Waiting for a started app: its debugging port, then the pages of its windows, within one budget
 import { describe, expect, it } from "vitest";
 import { waitForStart } from "./start.mjs";
 

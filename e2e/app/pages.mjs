@@ -11,7 +11,6 @@ export const startWindowsLoaded = (targets) => {
   return pages.length >= START_WINDOWS && pages.every((t) => t.title === TITLE);
 };
 
-/** The windows a start lists at its DevTools port, for the error of a start that never got ready */
 export const startWindowsSeen = (targets) =>
   targets
     .filter((t) => t.type === "page")
