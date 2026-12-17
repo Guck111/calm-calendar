@@ -591,7 +591,7 @@ pub fn run() {
             let first_run = config::is_first_run(app.handle());
             app.manage(FirstRun(first_run));
             let restarted = updater::restarted_after_update(app.handle());
-            let start = windowing::start(windowing::starts_hidden(std::env::args(), autostart::launched_at_startup()), restarted);
+            let start = windowing::start(std::env::args(), autostart::launched_at_startup(), restarted);
             // statistics read the autostart switch of this run and count its failure once they are set up
             let autostart = autostart::setup(app.handle());
             telemetry::setup(app.handle(), first_run, start.at_sign_in);
@@ -608,7 +608,7 @@ pub fn run() {
             desktop::setup(app.handle(), start.hidden)?;
             #[cfg(windows)]
             if autostart::is_packaged(app.handle()) {
-                restart::after_update(app.handle());
+                restart::after_update(app.handle(), start.at_sign_in);
             }
             quick::setup(app.handle());
             reminders::start(app.handle().clone());
@@ -889,7 +889,7 @@ mod tests {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
         assert!(run.contains("let restarted = updater::restarted_after_update(app.handle());"));
-        assert!(run.contains("autostart::launched_at_startup()), restarted);"));
+        assert!(run.contains("windowing::start(std::env::args(), autostart::launched_at_startup(), restarted);"));
         assert!(at("let autostart = autostart::setup(app.handle());") < at("telemetry::setup(app.handle()"));
         assert!(at("let autostart = autostart::setup(app.handle());") < at("updater::start(app.handle());"));
         assert!(at("telemetry::setup(app.handle()") < at("if let Err(e) = autostart {"));
@@ -900,9 +900,9 @@ mod tests {
     fn the_packaged_app_opens_again_after_windows_closed_it_for_an_update_as_its_main_window_was() {
         let run = run_source();
         let at = |line: &str| run.find(line).unwrap_or_else(|| panic!("{line}"));
-        assert!(run.contains("#[cfg(windows)]\n            if autostart::is_packaged(app.handle()) {\n                restart::after_update(app.handle());\n            }"));
-        assert!(at("let autostart = autostart::setup(app.handle());") < at("restart::after_update(app.handle());"));
-        assert!(at("desktop::setup(app.handle(), start.hidden)?;") < at("restart::after_update(app.handle());"));
+        assert!(run.contains("#[cfg(windows)]\n            if autostart::is_packaged(app.handle()) {\n                restart::after_update(app.handle(), start.at_sign_in);\n            }"));
+        assert!(at("let autostart = autostart::setup(app.handle());") < at("restart::after_update(app.handle(), start.at_sign_in);"));
+        assert!(at("desktop::setup(app.handle(), start.hidden)?;") < at("restart::after_update(app.handle(), start.at_sign_in);"));
     }
 
     #[test]
@@ -915,7 +915,7 @@ mod tests {
         assert!(run_source().contains("app.manage(Auth::new(app.config().identifier.clone()));\n            #[cfg(windows)]\n            session_end::watch(app.handle());\n"));
         let exit = include_str!("exit.rs").replace("\r\n", "\n");
         assert!(exit.contains(
-            "pub(crate) fn end_session(app: &AppHandle, ended_on_return: bool) {\n    prepare(app, &app.state::<Auth>());\n    if ended_on_return && let Err(e) = app.save_window_state(crate::SAVED_WINDOW_STATE) {\n        log::warn!(\"the places of the windows were not saved before the session ended: {e}\");\n    }\n    app.exit(0);\n}"
+            "        || prepare(app, &app.state::<Auth>()),\n        || app.save_window_state(crate::SAVED_WINDOW_STATE),\n        || app.exit(0),\n"
         ));
     }
 

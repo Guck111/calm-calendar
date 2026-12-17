@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, fork } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkStoreFx } from "../model/store-build";
-import { installUpdateFx, readUpdateFx, updateLater, updateWanted } from "../model/update";
+import { installUpdateFx, readUpdateFx, updateFound, updateLater, updateWanted } from "../model/update";
 import { welcomeClosed } from "../model/welcome";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
@@ -69,6 +69,15 @@ describe("update button next to the sync time", () => {
     fireEvent.mouseDown(dialog()!.parentElement!);
     expect(dialog()).toBeNull();
     expect(install).not.toHaveBeenCalled();
+  });
+
+  it("a question left open when the update was taken back does not pop up by itself with the next one found", async () => {
+    const { scope } = await show("0.20.0");
+    fireEvent.click(updateButton()!);
+    await act(() => allSettled(updateFound, { scope, params: null }));
+    await act(() => allSettled(updateFound, { scope, params: "0.21.0" }));
+    expect(updateButton()).toBeTruthy();
+    expect(dialog()).toBeNull();
   });
 
   it("the question itself is not a stop of Tab, only its buttons are", async () => {

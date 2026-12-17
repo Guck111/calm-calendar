@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $statsNoticeOpen, answerFx, turnOffFx } from "../model/stats-notice";
+import { $updateVersion, installUpdateFx } from "../model/update";
 import { setLang } from "../shared/i18n";
 import { renderIn } from "./app-scope.test-utils";
 import { StatsNotice } from "./StatsNotice";
+import { UpdateButton } from "./UpdateButton";
+import { UpdateCard } from "./UpdateCard";
 
 const bus = vi.hoisted(() => ({ listeners: new Map<string, () => void>() }));
 vi.mock("../shared/api/bus", async (real) => ({
@@ -90,5 +93,24 @@ describe("notice about usage statistics", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("Couldn't save the setting");
     expect(card()).not.toBeNull();
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("gives the corner to the update installed from the side panel, so a failed install is seen", async () => {
+    const scope: Scope = fork({
+      values: [[$statsNoticeOpen, true], [$updateVersion, "0.20.0"]] as never,
+      handlers: [[installUpdateFx, () => Promise.reject(new Error("download failed"))]] as never,
+    });
+    renderIn(
+      scope,
+      <>
+        <UpdateButton />
+        <UpdateCard />
+        <StatsNotice />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Update" }));
+    await vi.waitFor(() => expect(screen.getAllByRole("complementary")).toHaveLength(1));
+    expect(card()).toBeNull();
   });
 });
