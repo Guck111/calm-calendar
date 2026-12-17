@@ -67,7 +67,10 @@ const clearedAt = (): number => Number(storage()?.getItem(CLEARED_KEY) ?? 0);
 
 export const remember = (key: string, body: unknown, now = Date.now()): void => {
   const previous = current();
-  if (savedByLaterRequest(previous[key], now) || isLater(clearedAt(), now)) return;
+  const cleared = clearedAt();
+  if (savedByLaterRequest(previous[key], now) || isLater(cleared, now)) return;
+  // Stryker disable next-line EqualityOperator,OptionalChaining: at the same time the clear time stays as it is, and a clear time comes only from storage
+  if (cleared > now) storage()?.setItem(CLEARED_KEY, String(now));
   const data = { ...previous, [key]: { at: now, body } };
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
