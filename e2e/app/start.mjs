@@ -11,6 +11,16 @@ export const fetchTargets = async (port, timeout = 5_000) => {
   }
 };
 
+export const exitOf = (child) => child.exitCode ?? child.signalCode;
+
+export const startOrStop = (start, stop) =>
+  start().catch(async (e) => {
+    throw await stop().then(
+      () => e,
+      (failed) => new Error(`${e.message}; then ${failed.message}`, { cause: e }),
+    );
+  });
+
 export const waitFor = async (check, what, deadline = Date.now() + 30_000) => {
   while (!(await check())) {
     if (Date.now() > deadline) throw new Error(typeof what === "function" ? what() : what);

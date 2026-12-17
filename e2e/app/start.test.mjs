@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { fetchTargets, waitForStart } from "./start.mjs";
+import { exitOf, fetchTargets, startOrStop, waitForStart } from "./start.mjs";
 
 const MAIN = { type: "page", url: "http://tauri.localhost/", title: "Calm Calendar" };
 const WIDGET = { type: "page", url: "http://tauri.localhost/index.html?window=widget", title: "Calm Calendar" };
@@ -61,6 +61,17 @@ describe("waiting for the app's start", () => {
       ),
     );
     expect(result).toBe("the app exited (1) before its windows loaded");
+    expect(ms).toBeLessThan(1_000);
+  });
+
+  it.each([
+    ["a clean exit", { exitCode: 0, signalCode: null }, "0"],
+    ["a signal", { exitCode: null, signalCode: "SIGTERM" }, "SIGTERM"],
+  ])("fails at once when the app exits with %s", async (_, child, code) => {
+    const { result, ms } = await timed(
+      waitForStart(app({ timeout: 10_000, exited: () => exitOf(child), portOpen: async () => false })),
+    );
+    expect(result).toBe(`the app exited (${code}) before its windows loaded`);
     expect(ms).toBeLessThan(1_000);
   });
 
@@ -166,4 +177,33 @@ describe("asking the app for its windows", () => {
       server.close();
     }
   }, 10_000);
+});
+
+describe("stopping the app when its session can't start", () => {
+  it("stops it and gives the reason the session failed", async () => {
+    let stopped = false;
+    const start = async () => {
+      throw new Error("the app exited (1) before its windows loaded");
+    };
+    const { result } = await timed(startOrStop(start, async () => (stopped = true)));
+    expect(result).toBe("the app exited (1) before its windows loaded");
+    expect(stopped).toBe(true);
+  });
+
+  it("keeps the reason the session failed when the app does not stop either", async () => {
+    const start = async () => {
+      throw new Error("the app exited (1) before its windows loaded");
+    };
+    const stop = async () => {
+      throw new Error("the test app did not stop");
+    };
+    const { result } = await timed(startOrStop(start, stop));
+    expect(result).toBe("the app exited (1) before its windows loaded; then the test app did not stop");
+  });
+
+  it("gives the session when it starts", async () => {
+    let stopped = false;
+    expect(await startOrStop(async () => "session", async () => (stopped = true))).toBe("session");
+    expect(stopped).toBe(false);
+  });
 });

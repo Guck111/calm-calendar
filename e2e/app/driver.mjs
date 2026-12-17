@@ -12,7 +12,7 @@ import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
-import { fetchTargets, waitFor, waitForStart } from "./start.mjs";
+import { exitOf, fetchTargets, startOrStop, waitFor, waitForStart } from "./start.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const APP = join(ROOT, "src-tauri", "target", "debug", "calm-calendar.exe");
@@ -73,7 +73,7 @@ export const startApp = async (env = {}) => {
     await waitForStart({
       port: DEBUG_PORT,
       timeout: START_TIMEOUT,
-      exited: () => app.exitCode ?? app.signalCode,
+      exited: () => exitOf(app),
       portOpen: () => portOpen(DEBUG_PORT),
       listTargets: () => fetchTargets(DEBUG_PORT),
     });
@@ -92,10 +92,7 @@ export const startApp = async (env = {}) => {
     });
   };
   // a driver or app left running keeps the test process alive for good: stop them when the session can't start
-  const browser = await session().catch(async (e) => {
-    await kill();
-    throw e;
-  });
+  const browser = await startOrStop(session, kill);
   const stop = async () => {
     await browser.deleteSession().catch(() => {});
     await kill();
