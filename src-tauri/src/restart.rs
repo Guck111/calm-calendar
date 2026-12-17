@@ -78,14 +78,16 @@ mod tests {
     fn the_registration_follows_the_main_window_shown_and_hidden() {
         let _turn = REGISTRATION.lock().unwrap_or_else(|e| e.into_inner());
         let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
-        let main = unsafe { CreateWindowExW(0, class.as_ptr(), null(), WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, null_mut(), null_mut(), null_mut(), null()) };
-        assert!(!main.is_null());
-        assert!(follow(main, true));
-        register(true, true);
-        unsafe { ShowWindow(main, SW_SHOW) };
-        assert_eq!(registered().0, "--hidden --shown");
-        unsafe { ShowWindow(main, SW_HIDE) };
-        assert_eq!(registered().0, "--hidden --in-tray");
-        unsafe { DestroyWindow(main) };
+        for (at_sign_in, shown, in_tray) in [(true, "--hidden --shown", "--hidden --in-tray"), (false, "--shown", "--in-tray")] {
+            let main = unsafe { CreateWindowExW(0, class.as_ptr(), null(), WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, null_mut(), null_mut(), null_mut(), null()) };
+            assert!(!main.is_null());
+            assert!(follow(main, at_sign_in));
+            register(true, !at_sign_in);
+            unsafe { ShowWindow(main, SW_SHOW) };
+            assert_eq!(registered().0, shown);
+            unsafe { ShowWindow(main, SW_HIDE) };
+            assert_eq!(registered().0, in_tray);
+            unsafe { DestroyWindow(main) };
+        }
     }
 }
