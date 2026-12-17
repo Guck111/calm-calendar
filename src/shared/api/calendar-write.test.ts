@@ -569,6 +569,25 @@ describe("deleting", () => {
       expect(requests().map(([method]) => method)).toEqual(["GET", "GET"]);
     });
 
+    it("ended by a count before the deleted days is not made longer: Google has no occurrence from there", async () => {
+      const counted = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"] });
+      google(counted, {});
+      await expect(deleteOccurrence(occurrence(counted, "2026-11-25"), "following")).rejects.toEqual(elsewhere("following"));
+      expect(requests()).toEqual([
+        ["GET", `${EVENTS}/s`, undefined, undefined],
+        ["GET", `${EVENTS}/s/instances`, { timeMin: "2026-11-25T00:00:00.000Z", maxResults: "1" }, undefined],
+      ]);
+    });
+
+    it("ended by a count after the deleted day is trimmed before it", async () => {
+      const counted = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=10"] });
+      google(counted, { items: [master({ id: "s_2026-11-25", start: { dateTime: "2026-11-25T00:00:00Z" } })] });
+      await deleteOccurrence(occurrence(counted, "2026-11-25"), "following");
+      expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+        ["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261124T235959Z"] }],
+      ]);
+    });
+
     it("is told for one day of an all-day series cut before it, by the day", async () => {
       const allDay = { allDay: true, originalStart: { date: "2026-11-18" } };
       const cutTo = (until: string) => master({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" }, recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=${until}`] });

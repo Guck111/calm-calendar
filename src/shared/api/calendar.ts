@@ -1029,6 +1029,12 @@ const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string): boolean =>
   return lines.length > 0 && sameLines(truncateBefore(lines, at, Boolean((master.start as EventTime).date), zone), lines);
 };
 
+/** a rule ended by a count does not tell its last day: Google does */
+const occursFrom = async (calendarId: string, master: FullEvent, at: Date): Promise<boolean> => {
+  const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(master.id)}/instances`, { timeMin: at.toISOString(), maxResults: "1" });
+  return (page.items ?? []).length > 0;
+};
+
 const ownTrimEnd = (master: FullEvent, at: Date): Date =>
   (master.start as EventTime).date ? addDays(at, -1) : new Date(at.getTime() - 1000);
 
@@ -1061,6 +1067,7 @@ const deleteInSeries = async (
     if (cutHereBy(split)) return;
     throw cutElsewhere(draft, scope);
   }
+  if (hasCount(master.recurrence) && !(await occursFrom(calendarId, master, split))) throw cutElsewhere(draft, scope);
   const recurrence = truncateBefore(master.recurrence, split, Boolean((master.start as EventTime).date), zone);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
