@@ -773,6 +773,22 @@ describe("'this and following'", () => {
     expect(planFollowing(last, counted, 2)).toMatchObject({ kind: "split", truncate: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"] } });
   });
 
+  it("a deletion of a later day that comes during a split waits for it and does not delete that day of the old series", async () => {
+    let series = master({ iCalUID: "uid@google.com" });
+    googleRequest.mockImplementation(async (_account, method: string, path: string, _query: unknown, body?: RawEvent) => {
+      if (method === "GET" && path === EVENTS) return { items: [series] };
+      if (method === "GET" && path.endsWith("/instances")) return {};
+      if (method === "GET") return series;
+      if (method === "PATCH" && path === `${EVENTS}/s`) series = { ...series, ...body };
+      return { id: "created" };
+    });
+    const saving = saveEvent({ ...occurrence(series, "2026-11-11"), title: "Renamed" }, "following");
+    const deleting = deleteOccurrence(occurrence(series, "2026-11-25"), "this").catch((e: AppError) => e);
+    await saving;
+    expect(await deleting).toMatchObject({ kind: "series_changed" });
+    expect(requests().filter(([method]) => method === "DELETE")).toEqual([]);
+  });
+
   it("from a date added after a rule ended by a count, the old series keeps its count", () => {
     const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RDATE:20261202T000000Z"] });
     expect(planFollowing(occurrence(series, "2026-12-02"), series, 2)).toMatchObject({

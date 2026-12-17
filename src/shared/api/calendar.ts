@@ -1036,7 +1036,10 @@ const currentCalendar = async (draft: EventDraft): Promise<string> => {
 };
 
 const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
-  if (draft.recurringEventId && scope === "following") return !sendsNothing(draft, scope) && saveFollowing(draft);
+  const seriesId = draft.recurringEventId;
+  if (seriesId && scope === "following") {
+    return !sendsNothing(draft, scope) && afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, seriesId, () => saveFollowing(draft));
+  }
   const body = eventBody(draft);
   if (!draft.id) {
     await createFromDraft(draft, draft.calendarId, body, saveQuery(draft));
