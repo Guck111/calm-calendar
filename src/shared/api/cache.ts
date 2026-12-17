@@ -3,7 +3,6 @@
 // Stored in localStorage (shared by the main window and widget), erased on sign-in and sign-out.
 
 const KEY = "calm.cache.v1";
-/** when a window last cleared the cache: another window's read sent before it must not save its answer */
 const CLEARED_KEY = "calm.cache.cleared";
 /** how many recent requests we remember: views over several weeks and months for all calendars */
 const MAX_ENTRIES = 80;

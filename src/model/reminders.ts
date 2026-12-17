@@ -145,7 +145,6 @@ type ReminderLoad = { byCalendar: Record<string, CalendarEvent[]>; failed: strin
 export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(async ({ calendars }) => {
   const now = Date.now();
   const range = { start: new Date(now - 60_000), end: new Date(now + WINDOW_MS) };
-  // the range starts at this moment: a saved answer would never be asked for again and would push the calendar's out
   const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range, readFresh)));
   const byCalendar: Record<string, CalendarEvent[]> = {};
   const failed: string[] = [];

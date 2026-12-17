@@ -134,7 +134,6 @@ const MARK_MARGIN_MS = 2 * 60_000;
 // Stryker disable next-line StringLiteral: any text that is no time parses to no time
 const completedAt = (t: RawTask) => Date.parse(t.completed ?? "");
 
-/** never saved for a read without a network: the next read asks from another moment anyway */
 export type ChangedTasks = {
   changed: Task[];
   /** keys of tasks deleted, or completed before the last 30 days */

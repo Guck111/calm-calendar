@@ -73,8 +73,7 @@ type Loaded = { lists: TaskList[]; tasks: Task[]; failed: string[]; id: number; 
 
 type AccountRead = { lists: TaskList[]; tasks: Task[]; mark?: string };
 
-/** Without a network the saved answers are shown: then the account gets no mark and counts as not read.
- *  Their age counts only once the whole account is read, as only then its tasks are shown */
+/** Without a network the saved answers are shown: then the account gets no mark and counts as not read */
 const readAccount = async (account: string): Promise<AccountRead> => {
   const saved = savedAnswersShown();
   const { lists, tasks } = await pageBatch().whole(async (read) => {

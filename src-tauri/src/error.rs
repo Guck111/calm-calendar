@@ -27,7 +27,7 @@ pub enum Error {
     #[error("The file is not a WAV or MP3 sound")]
     UnsupportedFile,
     // the UI parses "403: text" and writes its own message with the code
-    // reason: Google's own code for the refusal ("rateLimitExceeded"), never shown, tells a rate limit from a refusal
+    // reason: Google's own code for the refusal ("rateLimitExceeded"), never shown
     #[error("{status}: {message}")]
     Google { status: u16, message: String, reason: Option<String> },
     #[error("Network: {text}")]

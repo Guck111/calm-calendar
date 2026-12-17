@@ -168,7 +168,6 @@ export const readWithCache = async <T>(
 /** reads one page of an answer */
 export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
 
-/** reads from Google only, for an answer that would never be asked for again */
 export const readFresh: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
 
 export const pageBatch = () => {
