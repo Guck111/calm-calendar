@@ -915,7 +915,7 @@ mod tests {
         assert!(run_source().contains("app.manage(Auth::new(app.config().identifier.clone()));\n            #[cfg(windows)]\n            session_end::watch(app.handle());\n"));
         let exit = include_str!("exit.rs").replace("\r\n", "\n");
         assert!(exit.contains(
-            "pub(crate) fn end_session(app: &AppHandle, ended_on_return: bool) {\n    prepare(app, &app.state::<Auth>());\n    if ended_on_return && let Err(e) = app.save_window_state(crate::SAVED_WINDOW_STATE) {\n        log::warn!(\"the places of the windows were not saved before the session ended: {e}\");\n    }\n    app.exit(0);\n}"
+            "        || prepare(app, &app.state::<Auth>()),\n        || app.save_window_state(crate::SAVED_WINDOW_STATE),\n        || app.exit(0),\n"
         ));
     }
 

@@ -16,11 +16,25 @@ pub(crate) fn prepare(host: &impl telemetry::Host, auth: &Auth) {
 /// installer: it closes the windows first, and a window being destroyed holds the runtime's list of windows, which
 /// saving them reads
 pub(crate) fn end_session(app: &AppHandle, ended_on_return: bool) {
-    prepare(app, &app.state::<Auth>());
-    if ended_on_return && let Err(e) = app.save_window_state(crate::SAVED_WINDOW_STATE) {
+    end_in_order(
+        ended_on_return,
+        || prepare(app, &app.state::<Auth>()),
+        || app.save_window_state(crate::SAVED_WINDOW_STATE),
+        || app.exit(0),
+    );
+}
+
+fn end_in_order<E: std::fmt::Display>(
+    ended_on_return: bool,
+    prepare: impl FnOnce(),
+    save_windows: impl FnOnce() -> Result<(), E>,
+    exit: impl FnOnce(),
+) {
+    prepare();
+    if ended_on_return && let Err(e) = save_windows() {
         log::warn!("the places of the windows were not saved before the session ended: {e}");
     }
-    app.exit(0);
+    exit();
 }
 
 #[cfg(test)]
@@ -39,6 +53,35 @@ mod tests {
         fn take_off_now(self: Box<Self>) {
             *self.saved_when_taken_off.lock().unwrap() = Some(self.app.saved());
         }
+    }
+
+    fn ended(ended_on_return: bool, saved: Result<(), &str>) -> Vec<&'static str> {
+        let done = std::cell::RefCell::new(Vec::new());
+        end_in_order(
+            ended_on_return,
+            || done.borrow_mut().push("exit work"),
+            || {
+                done.borrow_mut().push("windows saved");
+                saved
+            },
+            || done.borrow_mut().push("quit"),
+        );
+        done.into_inner()
+    }
+
+    #[test]
+    fn a_session_ending_on_return_does_the_exit_work_saves_the_windows_and_then_quits() {
+        assert_eq!(ended(true, Ok(())), ["exit work", "windows saved", "quit"]);
+    }
+
+    #[test]
+    fn windows_that_were_not_saved_do_not_keep_the_app_from_quitting() {
+        assert_eq!(ended(true, Err("no window")), ["exit work", "windows saved", "quit"]);
+    }
+
+    #[test]
+    fn an_installer_closing_the_app_leaves_the_windows_unsaved() {
+        assert_eq!(ended(false, Ok(())), ["exit work", "quit"]);
     }
 
     #[test]
