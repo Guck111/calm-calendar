@@ -178,7 +178,8 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - An attendee's own comment and extra guests survive adding another guest. Auto: `src/shared/api/calendar-write.test.ts` "adding a guest keeps the note and the extra guests the other guests gave". Claude: in the near-production build signed in to both test accounts, test account 2 answers with a note and one extra guest, the organizer adds a guest, the note and the number stay in Google. A live check cannot do it: the note is written by the guest, and the live checks act only as account A.
 - Guests really get Google's emails about a new meeting, a change and a cancellation. User: the inbox of test account 2 after a Claude check that invites it.
 - Free/busy of real accounts. Gap: a live check.
-- A meeting of both test accounts: the guest deletes its copy, the organizer cancels. Claude: the near-production build signed in to both test accounts. Gap: a live check with test account 2.
+- A meeting of both test accounts: the guest deletes its copy, the organizer cancels. Claude: the near-production build signed in to both test accounts. Not Live yet: acting as test account 2 needs its own token and a safety fence that lets a run act as two accounts.
+- A note a guest changes while the organizer's form is open is not replaced by the older one when the organizer then changes the guest list. Claude: the near-production build signed in to both test accounts: account A opens the meeting, test account 2 answers with a new note, account A adds a guest and saves, the note in Google is the new one. No live check: the note is written by the guest.
 - A copy of a meeting whose series was cut elsewhere is named once in the banner. Auto: `src/model/editor-edges.test.ts` "a copy of a meeting whose series was cut elsewhere is named once".
 
 ### Tasks

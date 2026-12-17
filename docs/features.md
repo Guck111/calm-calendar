@@ -122,7 +122,7 @@ Last updated: 2026-12-17 (Unreleased: a change of the guest list keeps the notes
 
 ## Guests and shared meetings
 
-- Guests field in the form: add by email with Enter or a comma, a wrong address is refused, remove with ×. Each guest shows the answer: going, not going, maybe, no reply yet; the organizer is marked. A save sends back what each guest told the organizer with the answer (a note, the number of people they bring), so adding or removing a guest does not erase it for the others (`cleanAttendee` in `src/shared/api/calendar.ts`).
+- Guests field in the form: add by email with Enter or a comma, a wrong address is refused, remove with ×. Each guest shows the answer: going, not going, maybe, no reply yet; the organizer is marked. A save sends back what each guest told the organizer with the answer (a note, the number of people they bring), so adding or removing a guest does not erase it for the others (`cleanAttendee` in `src/shared/api/calendar.ts`). It sends them as they were when the form opened: whether Google keeps a note or an answer the guest changed after that is not checked yet (the acceptance check does it with two test accounts).
 - A long guest list in the event card scrolls inside the card, with the mouse or with Tab and the arrow keys, so it does not push the buttons away.
 - Google emails the guests about the new meeting, its changes and its cancellation, as on the Google Calendar website.
 - Answer an invitation in its card: "Going? Yes · No · Maybe", shown for someone else's meeting that this account is invited to. Only your own answer goes to Google (`attendeesOmitted`), the organizer gets Google's email; in a series the answer is for that occurrence.
