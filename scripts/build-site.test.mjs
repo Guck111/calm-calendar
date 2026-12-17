@@ -204,16 +204,15 @@ describe("website: the widget and the styles", () => {
 describe("website: sitemap dates", () => {
   const sitemap = readFileSync(join(SITE, "sitemap.xml"), "utf8");
   const dates = JSON.parse(readFileSync(join(SITE, "lastmod.json"), "utf8"));
-  const BUILT = LANGS.flatMap((lang) => ["index.html", "styles.html", "widget.html", GUIDE, ...GUIDE_FILES].map((file) => (lang === "en" ? file : `${lang}/${file}`)));
   const lastmodOf = (path) => sitemap.match(new RegExp(`<loc>https://calmcalendar\\.co\\.uk/${path.replace(/index\.html$/, "")}</loc>\\s*<lastmod>([\\d-]+)</lastmod>`))[1];
 
-  it.each(BUILT)("%s: is dated the day its page last changed, kept with the hash of the page in site/lastmod.json", (path) => {
+  it.each(PAGES)("%s: is dated the day its page last changed, kept with the hash of the page in site/lastmod.json", (path) => {
     const html = readFileSync(join(SITE, path), "utf8").replaceAll("\r\n", "\n");
     expect(dates[path]).toEqual([createHash("sha256").update(html).digest("hex").slice(0, 16), lastmodOf(path)]);
   });
 
   it("site/lastmod.json keeps only those pages", () => {
-    expect(Object.keys(dates).sort()).toEqual([...BUILT].sort());
+    expect(Object.keys(dates).sort()).toEqual([...PAGES].sort());
   });
 });
 
@@ -669,10 +668,11 @@ describe("website: guides", () => {
     expect(texts.filter(([, text]) => text.includes("—")).map(([name]) => name)).toEqual([]);
   });
 
-  it.each(CASES)("%s, %s: leads to the Store and to the installers on GitHub", (file, lang) => {
+  it.each(CASES)("%s, %s: leads to the Store, to the installers on GitHub and gives the winget command of the same Store app", (file, lang) => {
     const page = pageOf(lang, file);
     expect(page.split(`href="${STORE_URL}?cid=website"`)).toHaveLength(3);
     expect(page).toContain('href="https://github.com/Guck111/calm-calendar/releases"');
+    expect(page).toContain(`<p class="cta-terminal">${stringsOf(lang).cta_terminal} <code dir="ltr" translate="no">winget install ${STORE_URL.split("/").pop()}</code></p>`);
   });
 
   it.each(CASES)("%s, %s: the structured data gives the steps and the questions with the answers of the page", (file, lang, { key }) => {
@@ -792,6 +792,11 @@ describe("website: files of its own", () => {
     expect(files.size).toBeGreaterThan(50);
     expect([...files].filter((file) => !existsSync(join(ROOT, file)))).toEqual([]);
     expect([...files].filter((file) => !covered(file))).toEqual([]);
+  });
+
+  it("the PAD descriptor goes online at the address it gives for itself", () => {
+    const address = readFileSync(join(SITE, "pad_file.xml"), "utf8").match(/<Application_XML_File_URL>https:\/\/calmcalendar\.co\.uk\/([^<]+)<\/Application_XML_File_URL>/)[1];
+    expect(covered(`site/${address}`)).toBe(true);
   });
 
   it("no page and no style sheet loads fonts or styles from another site", () => {

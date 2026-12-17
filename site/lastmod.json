@@ -1,38 +1,46 @@
 {
   "ar/calendar-reminders.html": [
-    "8b7a1cfc87913306",
-    "2026-12-16"
+    "cded798c6e90a60e",
+    "2026-12-17"
   ],
   "ar/google-calendar-desktop.html": [
     "030232035485e42c",
     "2026-12-16"
   ],
   "ar/google-tasks.html": [
-    "10cee1c1eec5dfbd",
-    "2026-12-16"
+    "e05c6dd4039f7999",
+    "2026-12-17"
   ],
   "ar/index.html": [
     "a788ec826db1bf5b",
     "2026-12-16"
   ],
   "ar/multiple-accounts.html": [
-    "2678356c12982e1d",
-    "2026-12-16"
+    "518eeb6a9331f202",
+    "2026-12-17"
   ],
   "ar/offline-calendar.html": [
-    "c6d2fc742975b458",
-    "2026-12-16"
+    "46b3211139f3297f",
+    "2026-12-17"
   ],
   "ar/outlook-calendar.html": [
-    "23d5de77210509dc",
-    "2026-12-16"
+    "e3b529d0df43e275",
+    "2026-12-17"
+  ],
+  "ar/privacy.html": [
+    "b92b5138a5c0624d",
+    "2026-12-17"
   ],
   "ar/quick-add.html": [
-    "5a6b52e7d680f1c2",
-    "2026-12-16"
+    "57b7393e8ba51149",
+    "2026-12-17"
   ],
   "ar/styles.html": [
     "386eec50b8945f86",
+    "2026-12-16"
+  ],
+  "ar/terms.html": [
+    "0d90fc37cbff8ec1",
     "2026-12-16"
   ],
   "ar/widget.html": [
@@ -40,39 +48,47 @@
     "2026-12-16"
   ],
   "be/calendar-reminders.html": [
-    "d52d06ad1514481b",
-    "2026-12-16"
+    "d93d79c73368f7a8",
+    "2026-12-17"
   ],
   "be/google-calendar-desktop.html": [
     "b85def5535905f8b",
     "2026-12-16"
   ],
   "be/google-tasks.html": [
-    "24867295c5fa95eb",
-    "2026-12-16"
+    "669f83e41c113738",
+    "2026-12-17"
   ],
   "be/index.html": [
     "6c328216d6386d91",
     "2026-12-16"
   ],
   "be/multiple-accounts.html": [
-    "394b9b643adf656b",
-    "2026-12-16"
+    "47e9bfbbe3fc6cbf",
+    "2026-12-17"
   ],
   "be/offline-calendar.html": [
-    "726506e74ad83374",
-    "2026-12-16"
+    "39f3fe8537797bb9",
+    "2026-12-17"
   ],
   "be/outlook-calendar.html": [
-    "2b5dd3f267e5bc60",
-    "2026-12-16"
+    "4e4eefb9d67b4053",
+    "2026-12-17"
+  ],
+  "be/privacy.html": [
+    "6463144668ca9945",
+    "2026-12-17"
   ],
   "be/quick-add.html": [
-    "00f955e2ab580305",
-    "2026-12-16"
+    "aff896060f8816e5",
+    "2026-12-17"
   ],
   "be/styles.html": [
     "076aeacb59e61094",
+    "2026-12-16"
+  ],
+  "be/terms.html": [
+    "e61488d8e66a3ed8",
     "2026-12-16"
   ],
   "be/widget.html": [
@@ -80,39 +96,47 @@
     "2026-12-16"
   ],
   "bn/calendar-reminders.html": [
-    "a8a3e39617715ea5",
-    "2026-12-16"
+    "4eae0478973a0645",
+    "2026-12-17"
   ],
   "bn/google-calendar-desktop.html": [
     "b96caf45a7d4048d",
     "2026-12-16"
   ],
   "bn/google-tasks.html": [
-    "81fd638a22e91c5a",
-    "2026-12-16"
+    "43bb9e20777e490b",
+    "2026-12-17"
   ],
   "bn/index.html": [
     "bbdedb7e773891c0",
     "2026-12-16"
   ],
   "bn/multiple-accounts.html": [
-    "97b1235481ae1d50",
-    "2026-12-16"
+    "8d639ce00cab88d0",
+    "2026-12-17"
   ],
   "bn/offline-calendar.html": [
-    "56b61da6edcf08ef",
-    "2026-12-16"
+    "0084c96aefde64be",
+    "2026-12-17"
   ],
   "bn/outlook-calendar.html": [
-    "de3b3ad5c197af54",
-    "2026-12-16"
+    "910c3447d1bc8c57",
+    "2026-12-17"
+  ],
+  "bn/privacy.html": [
+    "f4e2fa4a78b4e793",
+    "2026-12-17"
   ],
   "bn/quick-add.html": [
-    "c1a2101dc453a7e1",
-    "2026-12-16"
+    "c540818125b2fbcf",
+    "2026-12-17"
   ],
   "bn/styles.html": [
     "9d7f668c9813eab9",
+    "2026-12-16"
+  ],
+  "bn/terms.html": [
+    "b0c0686e595a238a",
     "2026-12-16"
   ],
   "bn/widget.html": [
@@ -120,43 +144,51 @@
     "2026-12-16"
   ],
   "calendar-reminders.html": [
-    "02970d3c798acde8",
-    "2026-12-16"
+    "401dd771c085caaa",
+    "2026-12-17"
   ],
   "de/calendar-reminders.html": [
-    "e6b4a04f857d1934",
-    "2026-12-16"
+    "64ef72707735c406",
+    "2026-12-17"
   ],
   "de/google-calendar-desktop.html": [
     "a6adcea55216b492",
     "2026-12-16"
   ],
   "de/google-tasks.html": [
-    "8984da6da6ec9dbc",
-    "2026-12-16"
+    "ad2df47c699cb5c9",
+    "2026-12-17"
   ],
   "de/index.html": [
     "45b07b77358ca920",
     "2026-12-16"
   ],
   "de/multiple-accounts.html": [
-    "b529d6e5afe3b30b",
-    "2026-12-16"
+    "f9ed0ae766dc7ecc",
+    "2026-12-17"
   ],
   "de/offline-calendar.html": [
-    "05eddbc57c146ab6",
-    "2026-12-16"
+    "076d347080d6bbb8",
+    "2026-12-17"
   ],
   "de/outlook-calendar.html": [
-    "dee1cde12d3c9d08",
-    "2026-12-16"
+    "7cf552ac711c93ce",
+    "2026-12-17"
+  ],
+  "de/privacy.html": [
+    "f827519c14d5edd8",
+    "2026-12-17"
   ],
   "de/quick-add.html": [
-    "b52a07ff72fc2abd",
-    "2026-12-16"
+    "dc34ce3d40e4492d",
+    "2026-12-17"
   ],
   "de/styles.html": [
     "37705ec95bdc9c9f",
+    "2026-12-16"
+  ],
+  "de/terms.html": [
+    "107dfee51f5d6782",
     "2026-12-16"
   ],
   "de/widget.html": [
@@ -164,39 +196,47 @@
     "2026-12-16"
   ],
   "es/calendar-reminders.html": [
-    "a62804384117e2c9",
-    "2026-12-16"
+    "e543cbfc90c4b96c",
+    "2026-12-17"
   ],
   "es/google-calendar-desktop.html": [
     "b225ac45713690da",
     "2026-12-16"
   ],
   "es/google-tasks.html": [
-    "c2ec8f4f5684f201",
-    "2026-12-16"
+    "e0fb06dcffcb8444",
+    "2026-12-17"
   ],
   "es/index.html": [
     "27a9a96485bcc84c",
     "2026-12-16"
   ],
   "es/multiple-accounts.html": [
-    "69f799ec13d7ca0e",
-    "2026-12-16"
+    "ae4ef4753d014923",
+    "2026-12-17"
   ],
   "es/offline-calendar.html": [
-    "dca0bbc362c325c5",
-    "2026-12-16"
+    "a1e8012c513aed6d",
+    "2026-12-17"
   ],
   "es/outlook-calendar.html": [
-    "c76826bd64930c82",
-    "2026-12-16"
+    "2c4e37e6022953ba",
+    "2026-12-17"
+  ],
+  "es/privacy.html": [
+    "35bd7a2508ecd9c9",
+    "2026-12-17"
   ],
   "es/quick-add.html": [
-    "ba44ce45b17de71e",
-    "2026-12-16"
+    "43a738c37ec655e4",
+    "2026-12-17"
   ],
   "es/styles.html": [
     "d6db42ef934dd136",
+    "2026-12-16"
+  ],
+  "es/terms.html": [
+    "611b216f10e8885e",
     "2026-12-16"
   ],
   "es/widget.html": [
@@ -204,39 +244,47 @@
     "2026-12-16"
   ],
   "fr/calendar-reminders.html": [
-    "9108d389b4725ebc",
-    "2026-12-16"
+    "342dc659dd74acf6",
+    "2026-12-17"
   ],
   "fr/google-calendar-desktop.html": [
     "85b30cf959ed0b1c",
     "2026-12-16"
   ],
   "fr/google-tasks.html": [
-    "95880e7f064c90dd",
-    "2026-12-16"
+    "2f9ca70185892657",
+    "2026-12-17"
   ],
   "fr/index.html": [
     "8854bc4972cd259d",
     "2026-12-16"
   ],
   "fr/multiple-accounts.html": [
-    "e8b022e626c669b6",
-    "2026-12-16"
+    "b50d7d2dc9a5602b",
+    "2026-12-17"
   ],
   "fr/offline-calendar.html": [
-    "3e16b5eeaf3f1376",
-    "2026-12-16"
+    "1127044a65f09c8f",
+    "2026-12-17"
   ],
   "fr/outlook-calendar.html": [
-    "2b9535340a9e3352",
-    "2026-12-16"
+    "566edcc84d0918e5",
+    "2026-12-17"
+  ],
+  "fr/privacy.html": [
+    "10a05763e81e2246",
+    "2026-12-17"
   ],
   "fr/quick-add.html": [
-    "53c5bef24cb8061f",
-    "2026-12-16"
+    "c99ae8b8542c4648",
+    "2026-12-17"
   ],
   "fr/styles.html": [
     "e6f3256bcb2c1104",
+    "2026-12-16"
+  ],
+  "fr/terms.html": [
+    "70ffb741b6c1d2fb",
     "2026-12-16"
   ],
   "fr/widget.html": [
@@ -248,43 +296,51 @@
     "2026-12-16"
   ],
   "google-tasks.html": [
-    "6fd1f6bbffdbbe98",
-    "2026-12-16"
+    "b7263c6e512c6926",
+    "2026-12-17"
   ],
   "hi/calendar-reminders.html": [
-    "669fcb3c01e602af",
-    "2026-12-16"
+    "202c0acaa1d6a03d",
+    "2026-12-17"
   ],
   "hi/google-calendar-desktop.html": [
     "2c04c38f8f6ec14f",
     "2026-12-16"
   ],
   "hi/google-tasks.html": [
-    "59dc98668b345688",
-    "2026-12-16"
+    "67bfadf3d2d351df",
+    "2026-12-17"
   ],
   "hi/index.html": [
     "3639c5e2f19c9662",
     "2026-12-16"
   ],
   "hi/multiple-accounts.html": [
-    "e1238197545bcbf2",
-    "2026-12-16"
+    "ee40c71bd9f809c5",
+    "2026-12-17"
   ],
   "hi/offline-calendar.html": [
-    "81c81a77a2f1e5d1",
-    "2026-12-16"
+    "0021bca1e87643fc",
+    "2026-12-17"
   ],
   "hi/outlook-calendar.html": [
-    "ac5afa16736ad977",
-    "2026-12-16"
+    "d98d7e4f6fb3829f",
+    "2026-12-17"
+  ],
+  "hi/privacy.html": [
+    "25c2191ccf990bce",
+    "2026-12-17"
   ],
   "hi/quick-add.html": [
-    "1f73dbd35fbb0b32",
-    "2026-12-16"
+    "d327e4b543ec12ed",
+    "2026-12-17"
   ],
   "hi/styles.html": [
     "ef07bc05a5d23b62",
+    "2026-12-16"
+  ],
+  "hi/terms.html": [
+    "6ff614d2f6478e9c",
     "2026-12-16"
   ],
   "hi/widget.html": [
@@ -296,39 +352,47 @@
     "2026-12-16"
   ],
   "ja/calendar-reminders.html": [
-    "b209aed58e44ff46",
-    "2026-12-16"
+    "9e1f1339ddc95296",
+    "2026-12-17"
   ],
   "ja/google-calendar-desktop.html": [
     "2513180d2f8d5402",
     "2026-12-16"
   ],
   "ja/google-tasks.html": [
-    "27983add2355bb01",
-    "2026-12-16"
+    "11979078f39ca984",
+    "2026-12-17"
   ],
   "ja/index.html": [
     "de7f0ae72e58eb78",
     "2026-12-16"
   ],
   "ja/multiple-accounts.html": [
-    "2c346e5bed8c6dbc",
-    "2026-12-16"
+    "3b752fbfd6221a29",
+    "2026-12-17"
   ],
   "ja/offline-calendar.html": [
-    "94a94be82fe38aae",
-    "2026-12-16"
+    "57fe5ea68af13dde",
+    "2026-12-17"
   ],
   "ja/outlook-calendar.html": [
-    "e287bc742f56b87b",
-    "2026-12-16"
+    "f5bfd384eced1a57",
+    "2026-12-17"
+  ],
+  "ja/privacy.html": [
+    "844a18297a83db49",
+    "2026-12-17"
   ],
   "ja/quick-add.html": [
-    "e2657d3b3d9bec63",
-    "2026-12-16"
+    "0f2ebbb0b02dcf27",
+    "2026-12-17"
   ],
   "ja/styles.html": [
     "2b4a71a77efcfdf9",
+    "2026-12-16"
+  ],
+  "ja/terms.html": [
+    "3a78c452bcecddd1",
     "2026-12-16"
   ],
   "ja/widget.html": [
@@ -336,51 +400,63 @@
     "2026-12-16"
   ],
   "multiple-accounts.html": [
-    "9297ea5a4ab289f5",
-    "2026-12-16"
+    "2c34dcfd1debaa27",
+    "2026-12-17"
   ],
   "offline-calendar.html": [
-    "12ddb1448e4d8887",
-    "2026-12-16"
+    "a7d12747b0fee55a",
+    "2026-12-17"
   ],
   "outlook-calendar.html": [
-    "cd9a500ac935f4fa",
-    "2026-12-16"
+    "c910179c172abecb",
+    "2026-12-17"
+  ],
+  "privacy.html": [
+    "b50fcd95fbe55cef",
+    "2026-12-17"
   ],
   "pt/calendar-reminders.html": [
-    "96c769ecc74811a4",
-    "2026-12-16"
+    "68ef4fc768ea400b",
+    "2026-12-17"
   ],
   "pt/google-calendar-desktop.html": [
     "43830f8521a0105f",
     "2026-12-16"
   ],
   "pt/google-tasks.html": [
-    "aef5e52010b53fc9",
-    "2026-12-16"
+    "3c81e4dc7541b1e0",
+    "2026-12-17"
   ],
   "pt/index.html": [
     "29eb007f2c1f3bf5",
     "2026-12-16"
   ],
   "pt/multiple-accounts.html": [
-    "3909f48b5588925a",
-    "2026-12-16"
+    "0d04a5f20edc8c23",
+    "2026-12-17"
   ],
   "pt/offline-calendar.html": [
-    "6e3b17b7a0c1a414",
-    "2026-12-16"
+    "2af2a9151965fa5b",
+    "2026-12-17"
   ],
   "pt/outlook-calendar.html": [
-    "a466d05894b7140b",
-    "2026-12-16"
+    "ea044e91a448e7d7",
+    "2026-12-17"
+  ],
+  "pt/privacy.html": [
+    "08d2ac485b28fbcd",
+    "2026-12-17"
   ],
   "pt/quick-add.html": [
-    "cf03192bf8810ad4",
-    "2026-12-16"
+    "2ae7b7802492a98a",
+    "2026-12-17"
   ],
   "pt/styles.html": [
     "0e589f2c96fdd653",
+    "2026-12-16"
+  ],
+  "pt/terms.html": [
+    "fc2a402b0eef9030",
     "2026-12-16"
   ],
   "pt/widget.html": [
@@ -388,43 +464,51 @@
     "2026-12-16"
   ],
   "quick-add.html": [
-    "aeb488f750f11b1f",
-    "2026-12-16"
+    "d834327e2c83dca5",
+    "2026-12-17"
   ],
   "ru/calendar-reminders.html": [
-    "5886294e4338b1b7",
-    "2026-12-16"
+    "79fa2825b48ef7bf",
+    "2026-12-17"
   ],
   "ru/google-calendar-desktop.html": [
     "28dadfd37535a6d4",
     "2026-12-16"
   ],
   "ru/google-tasks.html": [
-    "b0814556fc7b65e1",
-    "2026-12-16"
+    "596c5fec2f33ddd4",
+    "2026-12-17"
   ],
   "ru/index.html": [
     "52698e363567f173",
     "2026-12-16"
   ],
   "ru/multiple-accounts.html": [
-    "6f43920d56194050",
-    "2026-12-16"
+    "f614c278363f2475",
+    "2026-12-17"
   ],
   "ru/offline-calendar.html": [
-    "b179a207f68943e5",
-    "2026-12-16"
+    "4e2e7db7fe49ac5b",
+    "2026-12-17"
   ],
   "ru/outlook-calendar.html": [
-    "b38d798f81d02177",
-    "2026-12-16"
+    "102fdf78d173c4dd",
+    "2026-12-17"
+  ],
+  "ru/privacy.html": [
+    "5c53ff6e3d42ac25",
+    "2026-12-17"
   ],
   "ru/quick-add.html": [
-    "9fd8424db5f1ddaf",
-    "2026-12-16"
+    "c21bd5e069f57613",
+    "2026-12-17"
   ],
   "ru/styles.html": [
     "4868f61f70829439",
+    "2026-12-16"
+  ],
+  "ru/terms.html": [
+    "7d15c8f59899158c",
     "2026-12-16"
   ],
   "ru/widget.html": [
@@ -435,44 +519,60 @@
     "ebeaa10772b6a18a",
     "2026-12-16"
   ],
-  "uk/calendar-reminders.html": [
-    "396becfb5597ea05",
+  "terms.html": [
+    "3c664a573a837fc0",
     "2026-12-16"
+  ],
+  "uk/calendar-reminders.html": [
+    "566f4091b344dcf4",
+    "2026-12-17"
   ],
   "uk/google-calendar-desktop.html": [
     "6424b35e966895a7",
     "2026-12-16"
   ],
   "uk/google-tasks.html": [
-    "98d5d7ab0002d979",
-    "2026-12-16"
+    "ddcdab6d26a9b4b7",
+    "2026-12-17"
   ],
   "uk/index.html": [
     "ea1a3c087902ed3e",
     "2026-12-16"
   ],
   "uk/multiple-accounts.html": [
-    "d0d03969f0837f5e",
-    "2026-12-16"
+    "0d00dcfdb4c5bab1",
+    "2026-12-17"
   ],
   "uk/offline-calendar.html": [
-    "a562f9b6ab6678e1",
-    "2026-12-16"
+    "92ed97e167c2ac46",
+    "2026-12-17"
   ],
   "uk/outlook-calendar.html": [
-    "c894f8decd956648",
-    "2026-12-16"
+    "33d47404d8b17d25",
+    "2026-12-17"
+  ],
+  "uk/privacy.html": [
+    "b9a16f6623bab541",
+    "2026-12-17"
   ],
   "uk/quick-add.html": [
-    "9753cf6d0b8de472",
-    "2026-12-16"
+    "4d993c3c25130601",
+    "2026-12-17"
   ],
   "uk/styles.html": [
     "324248d01abbd271",
     "2026-12-16"
   ],
+  "uk/terms.html": [
+    "fc818ad414637a0b",
+    "2026-12-16"
+  ],
   "uk/widget.html": [
     "6e20a033c1b53eee",
+    "2026-12-16"
+  ],
+  "whats-new.html": [
+    "316bb3d7cbb26473",
     "2026-12-16"
   ],
   "widget.html": [
@@ -480,39 +580,47 @@
     "2026-12-16"
   ],
   "zh/calendar-reminders.html": [
-    "132eb5aab4978d33",
-    "2026-12-16"
+    "da21be6a1bf8b4c2",
+    "2026-12-17"
   ],
   "zh/google-calendar-desktop.html": [
     "5ef85680060e74b1",
     "2026-12-16"
   ],
   "zh/google-tasks.html": [
-    "8a0f9a337078a3d9",
-    "2026-12-16"
+    "950a81132335ee2d",
+    "2026-12-17"
   ],
   "zh/index.html": [
     "94d176163735589b",
     "2026-12-16"
   ],
   "zh/multiple-accounts.html": [
-    "bc0cc39ecdc912f9",
-    "2026-12-16"
+    "616a0b05c28f971f",
+    "2026-12-17"
   ],
   "zh/offline-calendar.html": [
-    "29a048dd54f8b98f",
-    "2026-12-16"
+    "a054b378433c9418",
+    "2026-12-17"
   ],
   "zh/outlook-calendar.html": [
-    "5cae004cd26b7ccd",
-    "2026-12-16"
+    "56c0421d18484075",
+    "2026-12-17"
+  ],
+  "zh/privacy.html": [
+    "934995793496bd7b",
+    "2026-12-17"
   ],
   "zh/quick-add.html": [
-    "23c08da0f4d92f27",
-    "2026-12-16"
+    "cbc9ad867549a929",
+    "2026-12-17"
   ],
   "zh/styles.html": [
     "4835749cb02a7486",
+    "2026-12-16"
+  ],
+  "zh/terms.html": [
+    "c6e88242d89226f4",
     "2026-12-16"
   ],
   "zh/widget.html": [

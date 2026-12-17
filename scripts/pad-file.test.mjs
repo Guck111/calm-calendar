@@ -1,21 +1,22 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LANGS } from "../src/shared/i18n/index.ts";
+import { releasesOf } from "./lib/changelog.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const pad = read("site/pad_file.xml");
 const field = (name) => pad.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1];
-const { version } = JSON.parse(read("package.json"));
+const releases = releasesOf(read("CHANGELOG.md"));
+const version = field("Program_Version");
 
 describe("the PAD descriptor on the website", () => {
-  it("describes the version in package.json", () => {
-    expect(field("Program_Version")).toBe(version);
+  // the release PR leaves it be: it links installers that exist only once that release is published
+  it("describes the newest release in CHANGELOG.md, or the one before until the newest is published", () => {
+    expect(releases.slice(0, 2).map((release) => release.version)).toContain(version);
   });
 
   it("has the release date of that version in CHANGELOG.md", () => {
-    const date = read("CHANGELOG.md").match(new RegExp(`^## ${version.replaceAll(".", "\\.")} — (\\d{4})-(\\d{2})-(\\d{2})`, "m"));
-    expect(date).not.toBeNull();
-    const [, year, month, day] = date;
+    const [year, month, day] = releases.find((release) => release.version === version).date.split("-");
     expect([field("Program_Release_Year"), field("Program_Release_Month"), field("Program_Release_Day")]).toEqual([year, month, day]);
   });
 
