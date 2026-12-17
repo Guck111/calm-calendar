@@ -17,7 +17,8 @@ const strangers = (body: unknown, scope: Scope): string[] =>
     .map((a) => (a.email ?? "").toLowerCase())
     .filter((email) => email !== scope.account && !scope.guests.has(email));
 
-export const fenced = (call: GoogleCall, scope: Scope): GoogleCall => {
+export const fenced = (asked: GoogleCall, scope: Scope): GoogleCall => {
+  const call = { ...asked, method: asked.method.toUpperCase() };
   if (call.account.toLowerCase() !== scope.account) throw new Error(`live checks act only as ${scope.account}, not ${call.account}`);
   if (call.method === "GET") return call;
   const path = new URL(call.path, "https://fence.invalid").pathname;

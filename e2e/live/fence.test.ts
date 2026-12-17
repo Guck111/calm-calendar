@@ -19,6 +19,11 @@ describe("the fence of live Google checks", () => {
     expect(() => fenced({ account: "b@test", method: "GET", path: events("b@test") }, scope)).toThrow(/only as a@test/);
   });
 
+  it("takes a method in any letter case and passes it on in capitals, so a read stays a read and a write a write", () => {
+    expect(fenced({ account: "a@test", method: "get", path: events("b@test") }, scope).method).toBe("GET");
+    expect(fenced({ account: "a@test", method: "post", path: events("a@test") }, scope).method).toBe("POST");
+  });
+
   it("takes the account in any letter case", () => {
     expect(fenced({ account: "A@Test", method: "GET", path: events("a@test") }, scope).account).toBe("A@Test");
   });
