@@ -51,7 +51,7 @@ In CI: `.github/workflows/live-google.yml`, every Monday and by hand, only on ma
 .\scripts\live-google-secret.ps1 -Account <test account A> -Guests <test account 2>
 ```
 
-It reads the build `com.arseni.calmcalendar.live` unless `-Identifier` names another; with no sign-in of account A there it stops and names the builds on this computer that have one. It can run again over an environment that already exists. It stops at the first `gh` call that fails and prints the success line only when the environment and all three secrets are set. If the token came from the acceptance build (`com.arseni.calmcalendar.check`), signing out of account A there revokes the CI token too.
+Without `-Identifier` it lists the builds on this computer that have a sign-in of account A, newest first with the time of the sign-in, and takes the newest: the build the user signed in to last, usually the one the live checks run against. A token from an older sign-in may already be revoked. `-Identifier` names the build instead; with no sign-in of account A there, the script stops and lists the builds that have one. It can run again over an environment that already exists. It stops at the first `gh` call that fails and prints the success line only when the environment and all three secrets are set. Signing out of account A in the build the token came from revokes the CI token too: run the script again after the next sign-in.
 
 - Who can use the secret: workflows of this repository that run on main. Nobody can read it back in GitHub; a pull request from a fork gets no secrets.
 - What the token can do: what account A allowed the app: its calendars and events, its tasks, the Drive files the app made, free/busy. Nothing of the user's own account.

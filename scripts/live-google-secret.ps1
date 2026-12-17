@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)] [string] $Account,
     [string] $Guests = "",
-    [string] $Identifier = "com.arseni.calmcalendar.live",
+    [string] $Identifier = "",
     [string] $Repo = "Guck111/calm-calendar",
     [string] $Gh = "C:\Program Files\GitHub CLI\gh.exe",
     [switch] $Check
@@ -32,27 +32,31 @@ public static byte[] Read(string target) {
 }
 [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
 public static extern bool CredEnumerateW(string filter, int flags, out int count, out IntPtr credentials);
-public static string[] Targets(string filter) {
+public class SignIn { public string Target; public DateTime Written; }
+public static SignIn[] SignIns(string filter) {
     int count; IntPtr list;
-    if (!CredEnumerateW(filter, 0, out count, out list)) return new string[0];
+    if (!CredEnumerateW(filter, 0, out count, out list)) return new SignIn[0];
     try {
-        var names = new string[count];
+        var found = new SignIn[count];
         for (int i = 0; i < count; i++) {
             var c = (Credential)Marshal.PtrToStructure(Marshal.ReadIntPtr(list, i * IntPtr.Size), typeof(Credential));
-            names[i] = c.TargetName;
+            found[i] = new SignIn { Target = c.TargetName, Written = DateTime.FromFileTimeUtc(c.LastWritten) };
         }
-        return names;
+        return found;
     } finally { CredFree(list); }
 }
 '@
 
 $prefix = "google-refresh-token:$($Account.ToLowerInvariant())."
-$blob = [LiveGoogle.Credentials]::Read("$prefix$Identifier")
-if (-not $blob) {
-    $signedIn = [LiveGoogle.Credentials]::Targets("$prefix*") | ForEach-Object { "-Identifier $($_.Substring($prefix.Length))" }
-    $hint = if ($signedIn) { "builds on this computer that have it: $($signedIn -join ', ')" } else { "sign in to it in that build first" }
-    throw "No sign-in of $Account in the build $Identifier; $hint"
+$signIns = @([LiveGoogle.Credentials]::SignIns("$prefix*") | Sort-Object Written -Descending | ForEach-Object { [pscustomobject]@{ Build = $_.Target.Substring($prefix.Length); Written = $_.Written } })
+if (-not $signIns) { throw "No build on this computer has a sign-in of ${Account}: sign in to it first in the build the live checks use" }
+$listed = ($signIns | ForEach-Object { "$($_.Build) (signed in $($_.Written.ToString('yyyy-MM-dd HH:mm')) UTC)" }) -join ", "
+if (-not $Identifier) {
+    $Identifier = $signIns[0].Build
+    "Builds with a sign-in of ${Account}: $listed; using the newest, $Identifier"
 }
+$blob = [LiveGoogle.Credentials]::Read("$prefix$Identifier")
+if (-not $blob) { throw "No sign-in of $Account in the build $Identifier; builds that have one: $listed" }
 $utf16 = $blob.Length % 2 -eq 0 -and @(for ($i = 1; $i -lt $blob.Length; $i += 2) { if ($blob[$i]) { $i } }).Count -eq 0
 $token = $(if ($utf16) { [Text.Encoding]::Unicode.GetString($blob) } else { [Text.Encoding]::UTF8.GetString($blob) }).Trim()
 $blob = $null

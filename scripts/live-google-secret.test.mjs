@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "live-google-secret.ps1");
 const ACCOUNT = `live-secret-test-${process.pid}@example.invalid`;
+const OLDER = "com.example.calm.older";
 const SIGNED_IN = "com.example.calm.signed-in";
 const TOKEN = `1//fake-token-${process.pid}`;
 const target = (identifier) => `google-refresh-token:${ACCOUNT}.${identifier}`;
@@ -30,17 +31,19 @@ beforeAll(() => {
   folder = mkdtempSync(join(tmpdir(), "live-secret-"));
   writeFileSync(join(folder, "fake-gh.mjs"), FAKE_GH);
   writeFileSync(join(folder, "gh.cmd"), `@node "%~dp0fake-gh.mjs" %*\r\n@exit /b %errorlevel%\r\n`);
+  execFileSync("cmdkey", [`/generic:${target(OLDER)}`, "/user:calm", "/pass:1//older-fake-token"]);
+  execFileSync("powershell", ["-NoProfile", "-Command", "Start-Sleep -Milliseconds 100"]);
   execFileSync("cmdkey", [`/generic:${target(SIGNED_IN)}`, "/user:calm", `/pass:${TOKEN}`]);
 });
 afterAll(() => {
   if (process.platform !== "win32") return;
-  execFileSync("cmdkey", [`/delete:${target(SIGNED_IN)}`]);
+  for (const identifier of [OLDER, SIGNED_IN]) execFileSync("cmdkey", [`/delete:${target(identifier)}`]);
   rmSync(folder, { recursive: true, force: true });
 });
 
 const run = ({ account = ACCOUNT, identifier = SIGNED_IN, fail = "", branches = "" } = {}) => {
   const log = join(folder, `gh-${Math.random().toString(36).slice(2)}.log`);
-  const command = `$OutputEncoding = [Text.Encoding]::UTF8; & '${SCRIPT}' -Account '${account}'-Guests 'guest@example.invalid' -Identifier '${identifier}' -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}'`;
+  const command = `$OutputEncoding = [Text.Encoding]::UTF8; & '${SCRIPT}' -Account '${account}'-Guests 'guest@example.invalid' ${identifier ? `-Identifier '${identifier}'` : ""} -Repo 'owner/repo' -Gh '${join(folder, "gh.cmd")}'`;
   const result = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command], {
     encoding: "utf8",
     env: { ...process.env, FAKE_GH_LOG: log, FAKE_GH_FAIL: fail, FAKE_GH_BRANCHES: branches },
@@ -94,16 +97,24 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", () => {
     const { status, output, calls } = run({ identifier: "com.example.calm.other" });
     expect(status).not.toBe(0);
     expect(output).toContain(`No sign-in of ${ACCOUNT} in the build com.example.calm.other`);
-    expect(output).toContain(`-Identifier ${SIGNED_IN}`);
+    expect(output).toMatch(new RegExp(`${SIGNED_IN} \\(signed in \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC\\), ${OLDER} \\(signed in`));
     expect(output).not.toContain(TOKEN);
     expect(calls).toEqual([]);
+  });
+
+  it("takes the newest sign-in of the account when no build is named, and says which", () => {
+    const { status, output, calls } = run({ identifier: "" });
+    expect(status).toBe(0);
+    expect(output).toContain(`using the newest, ${SIGNED_IN}`);
+    expect(output).toContain(SUCCESS);
+    const piped = Buffer.from(calls.find(({ args }) => args[2] === "CALM_LIVE_REFRESH_TOKEN").piped).toString("utf8");
+    expect(piped.trimEnd()).toBe(TOKEN);
   });
 
   it("asks to sign in first when no build on this computer has a sign-in of the account", () => {
     const { status, output, calls } = run({ account: "nobody@example.invalid" });
     expect(status).not.toBe(0);
-    expect(output).toContain("No sign-in of nobody@example.invalid in the build");
-    expect(output).toContain("sign in to it in that build first");
+    expect(output).toContain("No build on this computer has a sign-in of nobody@example.invalid: sign in to it first");
     expect(calls).toEqual([]);
   });
 });
