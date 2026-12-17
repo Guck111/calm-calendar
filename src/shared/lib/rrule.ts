@@ -348,6 +348,19 @@ export const occurrencePlace = (rule: Rule, start: Date, from: Date, day: Date):
 export const nthOccurrence = (rule: Rule, start: Date, place: number): Date | null =>
   occurrences(rule, start, new Date(start.getFullYear() + 100, 0, 1), place + 1)[place] ?? null;
 
+/** The occurrence on `day`, after the start; null — none there */
+export const occurrenceOn = (rule: Rule, start: Date, day: Date): Date | null => {
+  const place = startOfDay(day) > startOfDay(start) ? occurrencePlace(rule, start, start, day) : null;
+  return place === null ? null : nthOccurrence(rule, start, place);
+};
+
+/** Whether the rule started at `to` keeps the days it had from `oldStart`: its first occurrence after the new start is
+ *  one of the old rule. Otherwise its days move with the start */
+export const keepsDays = (old: Rule, oldStart: Date, next: Rule, to: Date): boolean => {
+  const after = nthOccurrence(next, to, 1);
+  return after !== null && matches(old, oldStart, startOfDay(after));
+};
+
 // labels in the UI language
 
 const weekdayName = (d: Weekday, style: "short" | "long"): string => {

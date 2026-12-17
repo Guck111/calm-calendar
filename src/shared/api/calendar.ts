@@ -28,7 +28,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, countBeyondRule, filterRDates, followStart, lowerCount, nthOccurrence, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
+import { buildRecurrence, countBeyondRule, filterRDates, followStart, keepsDays, lowerCount, nthOccurrence, occurrenceOn, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -663,9 +663,10 @@ const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number => {
   return at(e.end) - at(e.start);
 };
 
-/** The rules of the old series and of the new one: a changed day goes to the occurrence at its place in the new
- *  series. Without them, an edited rule or one this app cannot follow, it moves as many days as the start did */
-type Rules = { old: Rule; oldStart: Date; next: Rule };
+/** The rules of the old series and of the new one. A rule that keeps its days keeps a changed day on its date; one
+ *  whose days move with the start takes it to the occurrence at its place in the new series. Without them, an edited
+ *  rule or one this app cannot follow, it moves as many days as the start did */
+type Rules = { old: Rule; oldStart: Date; next: Rule; keepsDays: boolean };
 
 const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[], to: Date, zone: string): Rules | undefined => {
   if (recurrenceEdited(draft)) return undefined;
@@ -673,7 +674,7 @@ const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[],
   // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
   const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
   const next = parseRecurrence(recurrence, to, draftZone(draft)).rule;
-  return old && next ? { old, oldStart, next } : undefined;
+  return old && next ? { old, oldStart, next, keepsDays: keepsDays(old, oldStart, next, to) } : undefined;
 };
 
 const carriedDays = (
@@ -694,7 +695,8 @@ const carriedDays = (
     const place = rules && occurrencePlace(rules.old, rules.oldStart, from, day);
     const addedDate = place === null;
     if (addedDate) return original;
-    const at = rules ? nthOccurrence(rules.next, to, place as number) : addCalendarDays(day, daysBetween(from, to));
+    const onItsDate = rules?.keepsDays && place !== 0;
+    const at = !rules ? addCalendarDays(day, daysBetween(from, to)) : onItsDate ? occurrenceOn(rules.next, to, day) : nthOccurrence(rules.next, to, place as number);
     if (!at) return null;
     const date = toDateKey(at);
     return timed.allDay ? { date } : { dateTime: fromZoned(date, timed.startTime, draftZone(timed)).toISOString() };

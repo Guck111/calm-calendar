@@ -636,6 +636,27 @@ describe("'this and following'", () => {
       expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual(deleted.map((n) => `${EVENTS}/${created()}${n}`));
     });
 
+    it.each([
+      ["Mondays, Wednesdays and Fridays from a Monday moved to the Wednesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR", ["2026-11-09", "2026-11-11"], ["2026-11-13"], ["2026-11-11", "2026-11-13", "2026-11-16"], ["_1"]],
+      ["Mondays and Wednesdays from a Wednesday moved to the Tuesday before", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", ["2026-11-11", "2026-11-10"], ["2026-11-16"], ["2026-11-10", "2026-11-11", "2026-11-16"], ["_2"]],
+      ["Mondays, Wednesdays and Fridays from a Monday moved past the Wednesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR", ["2026-11-09", "2026-11-12"], ["2026-11-11", "2026-11-16"], ["2026-11-12", "2026-11-13", "2026-11-16", "2026-11-18"], ["_2"]],
+      ["every day from a Monday moved to the Wednesday", "RRULE:FREQ=DAILY", ["2026-11-09", "2026-11-11"], ["2026-11-10", "2026-11-11", "2026-11-13"], ["2026-11-11", "2026-11-12", "2026-11-13"], ["_2"]],
+    ])("%s: a cancelled day of a rule that keeps its days stays on its date, and one before the new start is gone", async (_, rule, [from, to], cancelledDays, newDays, deleted) => {
+      const series = master({ iCalUID: UID, summary: "Meeting", ...slot("2026-11-02"), recurrence: [rule] });
+      const created = googleWith(series, cancelledDays.map(cancelled), newDays.map((day) => slot(day).start));
+      const d = occurrence(series, from);
+      await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: to, endDate: to }, "following");
+      expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual(deleted.map((n) => `${EVENTS}/${created()}${n}`));
+    });
+
+    it("a moved day of a rule that keeps its days moves the occurrence on its own date", async () => {
+      const series = master({ iCalUID: UID, summary: "Meeting", ...slot("2026-11-02"), recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"] });
+      const created = googleWith(series, [changedDay("2026-11-13", { start: slot("2026-11-14").start, end: slot("2026-11-14").end })], ["2026-11-11", "2026-11-13", "2026-11-16"].map((day) => slot(day).start));
+      const d = occurrence(series, "2026-11-09");
+      await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: "2026-11-11", endDate: "2026-11-11" }, "following");
+      expect(writes()[1].slice(0, 2)).toEqual(["PATCH", `${EVENTS}/${created()}_1`]);
+    });
+
     it("a series at a time the computer's clock skips on the split day still finds its days", async () => {
       vi.stubEnv("TZ", "Europe/Berlin");
       const tokyo = (dateTime: string) => ({ dateTime, timeZone: "Asia/Tokyo" });
