@@ -28,6 +28,7 @@ describe("the fence of live Google checks", () => {
     ["the calendar list", "POST", "/calendar/v3/users/me/calendarList"],
     ["a task list", "POST", "/tasks/v1/lists/x/tasks"],
     ["a calendar that only starts like a test one", "DELETE", "/calendar/v3/calendars/a%40test.evil/events/1"],
+    ["a calendar behind dots the URL parser joins after the fence looked", "POST", events("a@test", "/abc/.\t./.\t./.\t./family%40group.calendar.google.com/events")],
   ])("refuses a write to %s", (_, method, path) => {
     expect(() => fenced({ account: "a@test", method, path }, scope)).toThrow(/only to the test calendars/);
   });
@@ -52,12 +53,17 @@ describe("the fence of live Google checks", () => {
     expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move"), query }, scope)).toThrow(/only to the test calendars/);
   });
 
+  it("refuses a move the URL parser finds only after the fence looked", () => {
+    expect(() => fenced({ account: "a@test", method: "POST", path: events("a@test", "/abc/move#x") }, scope)).toThrow(/move events only to the test calendars/);
+  });
+
   it.each([
     ["a change", "PATCH", events("a@test", "/kept")],
     ["a deletion", "DELETE", events("a@test", "/kept")],
     ["a deletion of an occurrence", "DELETE", events("a@test", "/kept_20270106T140000Z")],
     ["a move", "POST", events("a@test", "/kept/move")],
     ["an event whose id only starts like an own one", "DELETE", events("a@test", "/abcd")],
+    ["an event behind dots the URL parser joins after the fence looked", "DELETE", events("a@test", "/abc/.\t./kept")],
   ])("leaves events of earlier runs and of anyone else alone: %s", (_, method, path) => {
     expect(() => fenced({ account: "a@test", method, path }, scope)).toThrow(/only events this run created/);
   });
