@@ -117,13 +117,15 @@ export const clearCache = (): void => {
 type Listener = (offlineSince: number | null) => void;
 const listeners = new Set<Listener>();
 let offlineSince: number | null = null;
+const offlineByAccount = new Map<string, number>();
 
 export const onConnectionChange = (listener: Listener): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
 
-const setOffline = (value: number | null) => {
+const tellOldest = () => {
+  const value = offlineByAccount.size ? Math.min(...offlineByAccount.values()) : null;
   if (value === offlineSince) return;
   offlineSince = value;
   listeners.forEach((l) => l(value));
@@ -133,9 +135,18 @@ const setOffline = (value: number | null) => {
 let savedShown = 0;
 export const savedAnswersShown = (): number => savedShown;
 
-export const markOnline = (): void => setOffline(null);
-export const markOffline = (at: number): void => {
+export const markOnline = (): void => {
+  offlineByAccount.clear();
+  tellOldest();
+};
+export const markOffline = (account: string, at: number): void => {
   // Stryker disable next-line UpdateOperator: a read only compares it with what it was, and any step tells a saved answer came
   savedShown++;
-  setOffline(offlineSince === null ? at : Math.min(offlineSince, at));
+  offlineByAccount.set(account, Math.min(offlineByAccount.get(account) ?? at, at));
+  tellOldest();
+};
+/** a sign-out takes the saved data of the accounts gone off the screen, and their age with it */
+export const keepOfflineOf = (signedIn: (account: string) => boolean): void => {
+  for (const account of [...offlineByAccount.keys()]) if (!signedIn(account)) offlineByAccount.delete(account);
+  tellOldest();
 };

@@ -2,7 +2,7 @@ import { invoke, withCallSite } from "./invoke";
 import { t } from "../i18n";
 import type { AppError, AuthStatus, Feature } from "./types";
 import { inTauri } from "./bus";
-import { clearCache } from "./cache";
+import { clearCache, keepOfflineOf } from "./cache";
 import { logWarn } from "../lib/log";
 import { isExpected } from "./expected";
 
@@ -122,8 +122,12 @@ export const copySignInLink = (): Promise<boolean | null> => call<boolean | null
 export const cancelSignIn = (): Promise<void> => call("sign_in_cancel");
 
 /** Sign out of one account, without account — of all. Saved responses are erased too */
-export const signOut = (account?: string): Promise<void> =>
-  call<void>("sign_out", account ? { account } : {}).finally(clearCache);
+export const signOut = (account?: string): Promise<void> => {
+  const signedOut = account?.toLowerCase();
+  return call<void>("sign_out", account ? { account } : {})
+    .then(() => keepOfflineOf((other) => Boolean(signedOut) && other.toLowerCase() !== signedOut))
+    .finally(clearCache);
+};
 
 /** the file as Google Drive saved it */
 export type UploadedFile = { id: string; name: string; mime_type: string; web_view_link: string };

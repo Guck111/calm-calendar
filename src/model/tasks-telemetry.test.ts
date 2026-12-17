@@ -55,7 +55,7 @@ beforeEach(() => {
 /** a saved answer stands in for Google's (a time), or Google answers again (null), as the calendar is told */
 const connection = (at: number | null) => {
   if (at === null) markOnline();
-  else markOffline(at);
+  else markOffline("me@x", at);
   scopeBind(connectionChanged)(at);
 };
 
@@ -217,7 +217,7 @@ describe("usage statistics: the tasks of the day", () => {
           [
             fetchTasksFx,
             async ({ id }: { id: number }) => {
-              markOffline(SAVED_AT);
+              markOffline("me@x", SAVED_AT);
               connection(null);
               return { lists: [list], tasks: open(3), failed: [], id };
             },

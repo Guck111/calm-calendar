@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
-import { recall, remember } from "./cache";
+import { markOffline, markOnline, onConnectionChange, recall, remember } from "./cache";
 import { callSite } from "./invoke";
 import type { AppError } from "./types";
 
@@ -205,6 +205,21 @@ describe("commands", () => {
     await caught(signOut());
     expect(invoke).toHaveBeenLastCalledWith("sign_out", {});
     expect(recall("k")).toBeUndefined();
+  });
+
+  it("a sign-out without network takes only that account's saved data off the offline notice, a sign-out of all every one", async () => {
+    const seen: (number | null)[] = [];
+    const off = onConnectionChange((at) => seen.push(at));
+    markOffline("work@x", 800);
+    markOffline("home@x", 1000);
+    invoke.mockResolvedValue(null);
+    await signOut("Work@x");
+    failWith({ kind: "other", message: "x" });
+    await caught(signOut("home@x"));
+    await signOut();
+    off();
+    markOnline();
+    expect(seen).toEqual([800, 1000, null]);
   });
 });
 

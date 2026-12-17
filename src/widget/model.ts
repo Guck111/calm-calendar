@@ -4,6 +4,7 @@ import { attach, combine, createEffect, createEvent, createStore, merge, sample,
 import { $cachedCalendarsAt, $cachedEventsAt, oldest } from "../model/connection";
 import { $weekStart, languageChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
+import { keepOfflineOf } from "../shared/api/cache";
 import { broadcast, inTauri } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars, splitRef } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
@@ -113,6 +114,9 @@ type Ages = Partial<Record<string, number>>;
 const agesOfSignedIn = (ages: Ages, accounts: string[]): Ages =>
   Object.fromEntries(Object.entries(ages).filter(([account]) => signedInOrFeed(account, accounts)));
 const separateRequest = (accounts: string[]) => [...accounts];
+
+const keepOfflineOfFx = createEffect((accounts: string[]) => keepOfflineOf((account) => accounts.includes(account)));
+sample({ clock: $accounts.updates, target: keepOfflineOfFx });
 
 // Responses are applied only for the latest request: two refreshes may finish in either order, and the month may
 // return to one shown before (A → B → A), so neither the order nor the month tells a stale response apart.
