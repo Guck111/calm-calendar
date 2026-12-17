@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setLang } from "../i18n";
 import {
   buildRecurrence,
+  countBeyondRule,
   describeRule,
   followStart,
   formatRule,
@@ -157,6 +158,25 @@ describe("trimming a series before an occurrence", () => {
     expect(trim(["RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2"], december)).toEqual([
       `RRULE:FREQ=WEEKLY;BYSETPOS=1;UNTIL=${utcStamp(new Date(2026, 11, 2, 8, 59, 59))}`,
     ]);
+  });
+
+  it("a counted rule the app cannot follow is judged by its last occurrence from Google", () => {
+    const start = new Date(2026, 10, 4, 9, 0);
+    const split = new Date(2026, 10, 25, 9, 0);
+    const until = `UNTIL=${utcStamp(new Date(2026, 10, 25, 8, 59, 59))}`;
+    const trim = (line: string, last?: Date) => truncateBefore([line], split, false, undefined, start, last);
+    expect(trim("RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2", new Date(2026, 10, 11, 9, 0))).toEqual(["RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2"]);
+    expect(trim("RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2", split)).toEqual([`RRULE:FREQ=WEEKLY;BYSETPOS=1;${until}`]);
+    expect(trim("RRULE:FREQ=WEEKLY;BYSETPOS=1", new Date(2026, 10, 11, 9, 0))).toEqual([`RRULE:FREQ=WEEKLY;BYSETPOS=1;${until}`]);
+  });
+
+  it("tells a counted rule the app cannot follow", () => {
+    const start = new Date(2026, 10, 4, 9, 0);
+    expect(countBeyondRule(["RRULE:FREQ=WEEKLY;BYSETPOS=1;COUNT=2"], start, false)).toBe(true);
+    expect(countBeyondRule(["EXDATE:20261111T090000Z", "RRULE:FREQ=WEEKLY;BYSETPOS=1;count=2"], start, false)).toBe(true);
+    expect(countBeyondRule(["RRULE:FREQ=WEEKLY;COUNT=2", "RDATE:20261111T090000Z"], start, false)).toBe(false);
+    expect(countBeyondRule(["RRULE:FREQ=WEEKLY;BYSETPOS=1"], start, false)).toBe(false);
+    expect(countBeyondRule(["RRULE:FREQ=MONTHLY;BYMONTHDAY=4;COUNT=2"], new Date(2026, 10, 4), true, "Pacific/Pago_Pago")).toBe(false);
   });
 
   it("an all-day rule ended by a count is judged by its days, whatever the series zone", () => {

@@ -836,6 +836,26 @@ describe("'this and following'", () => {
     expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"] });
   });
 
+  it("from a date added after a counted rule the form cannot edit ended, the old series keeps its count", async () => {
+    const rule = "RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;COUNT=2";
+    const series = master({ recurrence: [rule, "RDATE:20261202T000000Z"] });
+    const day = (date: string) => ({ id: date, originalStartTime: { dateTime: `${date}T00:00:00Z` } });
+    google(series, { items: ["2026-11-04", "2026-11-11", "2026-12-02"].map(day) });
+    await saveEvent(occurrence(series, "2026-12-02", { recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] }), "following");
+    expect(requests().filter(([method]) => method === "PATCH").map(([, , , body]) => body)).toEqual([{ recurrence: [rule] }]);
+  });
+
+  it("saved again after the trim of a counted rule the form cannot edit went unconfirmed, the old series is not made longer again", async () => {
+    const rule = "RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;COUNT=5";
+    const trimmed = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;UNTIL=20261110T235959Z"] });
+    const day = (date: string) => ({ id: date, originalStartTime: { dateTime: `${date}T00:00:00Z` } });
+    google(trimmed, { items: [day("2026-11-04")] });
+    await saveEvent({ ...occurrence(master({ recurrence: [rule] }), "2026-11-11"), creation: { id: "made", calendarId: PRIMARY, tried: [] }, splitSeries: [rule] }, "following");
+    expect(requests().filter(([method]) => method === "PATCH").map(([, , , body]) => body)).toEqual([
+      { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;UNTIL=20261110T235959Z"] },
+    ]);
+  });
+
   it("a counted rule the form cannot edit still loses the occurrences before the split", async () => {
     const rule = "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=3;COUNT=4";
     const series = master({ start: { dateTime: "2027-01-05T00:00:00Z", timeZone: "UTC" }, end: { dateTime: "2027-01-05T01:00:00Z", timeZone: "UTC" }, recurrence: [rule] });
@@ -1056,6 +1076,36 @@ describe("deleting", () => {
         ["DELETE", `${EVENTS}/s_2026-11-18`, undefined, undefined],
         ["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"] }],
       ]);
+    });
+
+    describe("with a counted rule the form cannot edit, asks Google where it ends", () => {
+      const rule = "RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;COUNT=2";
+      const counted = master({ recurrence: [rule] });
+      const day = (date: string) => ({ id: `s_${date}`, originalStartTime: { dateTime: `${date}T00:00:00Z` } });
+      const instances = { items: [day("2026-11-04"), { id: "broken" }, { ...day("2026-11-11"), status: "cancelled" }] };
+
+      it.each(["following", "this"] as const)("ended before the deleted day: the %s deletion sends nothing and says so", async (scope) => {
+        google(counted, instances);
+        await expect(deleteOccurrence(occurrence(counted, "2026-11-25"), scope)).rejects.toEqual(elsewhere(scope));
+        expect(requests().map(([method, path, query]) => [method, path, query])).toEqual([
+          ["GET", `${EVENTS}/s`, undefined],
+          ["GET", `${EVENTS}/s/instances`, { showDeleted: "true", maxResults: "2500" }],
+        ]);
+      });
+
+      it("going on to the deleted day: the series is trimmed before it", async () => {
+        google(counted, instances);
+        await deleteOccurrence(occurrence(counted, "2026-11-11"), "following");
+        expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+          ["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;BYSETPOS=1;UNTIL=20261110T235959Z"] }],
+        ]);
+      });
+
+      it("a series Google gives no occurrences of is trimmed before the deleted day", async () => {
+        google(counted, {});
+        await deleteOccurrence(occurrence(counted, "2026-11-25"), "following");
+        expect(requests().filter(([method]) => method === "PATCH")).toHaveLength(1);
+      });
     });
 
     it("ended by a count after the deleted day is trimmed before it", async () => {

@@ -259,20 +259,30 @@ export const lowerCount = (lines: string[], by: number): string[] =>
     isRRule(line) ? line.replace(/([:;]COUNT=)(\d+)/i, (_, key: string, n: string) => `${key}${Math.max(1, Number(n) - by)}`) : line,
   );
 
-/** A rule ended by a count whose last occurrence comes before split; start — the series start, an instant.
- *  All-day days are local midnights already: the series zone does not move them */
-const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Date, zone?: string): boolean => {
+const isCounted = (line: string) => /[:;]COUNT=/i.test(line);
+
+/** All-day days are local midnights already: the series zone does not move them */
+const seriesClock = (d: Date, allDay: boolean, zone?: string): Date => addDays(zone && !allDay ? wallClock(d, zone) : d, 0);
+
+/** A rule ended by a count that this app cannot follow: where it ends, only Google can tell */
+export const countBeyondRule = (lines: string[], start: Date, allDay: boolean, zone?: string): boolean =>
+  lines.some((line) => isRRule(line) && isCounted(line) && !parseRule(line, seriesClock(start, allDay, zone), zone));
+
+/** A rule ended by a count whose last occurrence comes before split; start — the series start, an instant;
+ *  last — the start of its last occurrence by Google, for a rule this app cannot follow */
+const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Date, zone?: string, last?: Date): boolean => {
   if (!start) return false;
-  const clock = (d: Date) => addDays(zone && !allDay ? wallClock(d, zone) : d, 0);
-  const rule = parseRule(line, clock(start), zone);
-  return rule?.end.kind === "count" && occurrences(rule, clock(start), clock(split)).length === rule.end.count;
+  const rule = parseRule(line, seriesClock(start, allDay, zone), zone);
+  if (!rule) return isCounted(line) && last !== undefined && last < split;
+  const clock = (d: Date) => seriesClock(d, allDay, zone);
+  return rule.end.kind === "count" && occurrences(rule, clock(start), clock(split)).length === rule.end.count;
 };
 
 /** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following".
  *  start — the series start: without it a rule ended by a count is always ended by a date instead */
-export const truncateBefore = (lines: string[], split: Date, allDay: boolean, zone?: string, start?: Date): string[] =>
+export const truncateBefore = (lines: string[], split: Date, allDay: boolean, zone?: string, start?: Date, last?: Date): string[] =>
   filterRDates(lines, split, "before", zone).map((line) => {
-    if (!isRRule(line) || endsBefore(line, split, allDay) || countEndsBefore(line, split, allDay, start, zone)) return line;
+    if (!isRRule(line) || endsBefore(line, split, allDay) || countEndsBefore(line, split, allDay, start, zone, last)) return line;
     const kept = line
       .slice(6)
       .split(";")

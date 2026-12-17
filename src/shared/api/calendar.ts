@@ -28,7 +28,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, filterRDates, followStart, lowerCount, nthOccurrence, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
+import { buildRecurrence, countBeyondRule, filterRDates, followStart, lowerCount, nthOccurrence, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -737,7 +737,10 @@ const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): Event
   };
 };
 
-export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore: number, changedDays: FullEvent[] = []): FollowingPlan => {
+/** last — the start of the series' last occurrence by Google, for a counted rule this app cannot follow */
+export const planFollowing = (
+  draft: EventDraft, master: FullEvent, countBefore: number, changedDays: FullEvent[] = [], last?: Date,
+): FollowingPlan => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   const changed = changedFields(draftToBody(draft), draft.baseline);
@@ -759,15 +762,16 @@ export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore:
   return {
     kind: "split",
     create: { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
-    truncate: { recurrence: trimBefore(master, split, zone) },
+    truncate: { recurrence: trimBefore(master, split, zone, last) },
     days: carriedDays(draft, timed, master, changed, changedDays, split, zone, recurrence),
   };
 };
 
-/** How many series occurrences there were before split, including deleted ones: they count in COUNT too */
-const countBefore = async (calendarId: string, master: FullEvent, split: Date, zone: string): Promise<number> => {
+/** Where the occurrences of the series' rule were planned, deleted ones too: they count in COUNT. Dates added to the
+ *  series (RDATE) do not */
+const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: string): Promise<Date[]> => {
   const added = new Set(rdateInstants(master.recurrence as string[], zone).map((at) => at.getTime()));
-  let count = 0;
+  const starts: Date[] = [];
   let pageToken: string | undefined;
   // timeMax looks at the actual start: moved occurrences may start after split.
   do {
@@ -776,14 +780,25 @@ const countBefore = async (calendarId: string, master: FullEvent, split: Date, z
       maxResults: "2500",
       ...(pageToken ? { pageToken } : {}),
     });
-    count += (page.items ?? []).filter((e) => {
+    for (const e of page.items ?? []) {
       const at = instant(e.originalStartTime ?? e.start, master.start?.timeZone ?? page.timeZone ?? zone);
-      return at !== null && at < split && !added.has(at.getTime());
-    }).length;
+      if (at && !added.has(at.getTime())) starts.push(at);
+    }
     pageToken = page.nextPageToken;
   } while (pageToken);
-  return count;
+  return starts;
 };
+
+const lastOf = (starts: Date[]): Date | undefined => (starts.length ? new Date(Math.max(...starts.map(Number))) : undefined);
+
+const countFromGoogle = (master: FullEvent, zone: string): boolean => {
+  const start = instant(master.start, zone);
+  return Boolean(start) && countBeyondRule(master.recurrence ?? [], start as Date, Boolean(master.start?.date), zone);
+};
+
+/** The last occurrence of a counted rule this app cannot follow, by Google; undefined for any other series */
+const lastFromGoogle = async (calendarId: string, master: FullEvent, zone: string): Promise<Date | undefined> =>
+  countFromGoogle(master, zone) ? lastOf(await ruleOccurrences(calendarId, master, zone)) : undefined;
 
 const changedDaysFrom = async (calendarId: string, master: FullEvent, split: Date, zone: string): Promise<FullEvent[]> => {
   if (!master.iCalUID) return [];
@@ -826,9 +841,14 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
+  const googleShowsThisRule = sameLines(read.recurrence ?? [], master.recurrence ?? []);
+  const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
   const carriedBefore = Boolean(draft.splitSeries);
   const days = split && !carriedBefore ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
-  const plan = planFollowing(draft, master, needCount ? await countBefore(calendarId, master, split, zone) : 0, days);
+  const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : [];
+  const countBefore = starts.filter((at) => at < (split as Date)).length;
+  const last = needLast ? lastOf(starts) : undefined;
+  const plan = planFollowing(draft, master, needCount ? countBefore : 0, days, last);
   if (plan.kind === "series") {
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
     return false;
@@ -847,7 +867,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   try {
     await api(calendarId, "PATCH", one(master.id), undefined, plan.truncate);
   } catch (e) {
-    const shortened = await endsBeforeSplit(calendarId, master.id, split as Date, zone);
+    const shortened = await endsBeforeSplit(calendarId, master.id, split as Date, zone, last);
     if (shortened) return true;
     // the old series goes on: without the new one no occurrence shows twice
     const removed = shortened === false && (await removeCreated(api, created.now).then(
@@ -863,11 +883,11 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
 };
 
 /** Whether the old series ends before the split; null when Google does not tell */
-const endsBeforeSplit = async (calendarId: string, id: string, split: Date, zone: string): Promise<boolean | null> => {
+const endsBeforeSplit = async (calendarId: string, id: string, split: Date, zone: string, last?: Date): Promise<boolean | null> => {
   try {
     const series = await getEvent(calendarId, id);
     // Stryker disable next-line ArrayDeclaration: a line that is no rule is never cut, so it reads as ended, like no lines
-    return series.status === "cancelled" || sameLines(trimBefore(series, split, zone), series.recurrence ?? []);
+    return series.status === "cancelled" || sameLines(trimBefore(series, split, zone, last), series.recurrence ?? []);
   } catch (e) {
     return alreadyGone(toAppError(e)) || null;
   }
@@ -1181,12 +1201,12 @@ const cutElsewhere = (draft: EventDraft, scope: Scope): AppError => ({
   message: (scope === "following" ? t.errors.deleteDroppedBySplit : t.errors.occurrenceDeleteDroppedBySplit)(draft.title),
 });
 
-const trimBefore = (master: FullEvent, at: Date, zone: string): string[] =>
-  truncateBefore(master.recurrence ?? [], at, Boolean((master.start as EventTime).date), zone, instant(master.start, zone) ?? undefined);
+const trimBefore = (master: FullEvent, at: Date, zone: string, last?: Date): string[] =>
+  truncateBefore(master.recurrence ?? [], at, Boolean((master.start as EventTime).date), zone, instant(master.start, zone) ?? undefined, last);
 
-const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string): boolean => {
+const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string, last?: Date): boolean => {
   const lines = master.recurrence ?? [];
-  return lines.length > 0 && sameLines(trimBefore(master, at, zone), lines);
+  return lines.length > 0 && sameLines(trimBefore(master, at, zone, last), lines);
 };
 
 const ownTrimEnd = (master: FullEvent, at: Date): Date =>
@@ -1208,7 +1228,7 @@ const deleteInSeries = async (
   const cutHereBy = (at: Date) => (cutInQueue.get(eventKey(calendarId, seriesId)) ?? Infinity) <= at.getTime();
   if (scope === "this") {
     const at = instant(draft.originalStart, zone);
-    if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone)) {
+    if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone, await lastFromGoogle(calendarId, master, zone))) {
       if (cutHereBy(at)) return;
       throw cutElsewhere(draft, scope);
     }
@@ -1217,11 +1237,12 @@ const deleteInSeries = async (
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(calendarId, master.id, query).then(() => changedSinceChosen(draft, master));
   if (!master.recurrence) return;
-  if (noOccurrenceFrom(master, ownTrimEnd(master, split), zone)) {
+  const last = await lastFromGoogle(calendarId, master, zone);
+  if (noOccurrenceFrom(master, ownTrimEnd(master, split), zone, last)) {
     if (cutHereBy(split)) return;
     throw cutElsewhere(draft, scope);
   }
-  const recurrence = trimBefore(master, split, zone);
+  const recurrence = trimBefore(master, split, zone, last);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
   cutInQueue.set(eventKey(calendarId, seriesId), split.getTime());
