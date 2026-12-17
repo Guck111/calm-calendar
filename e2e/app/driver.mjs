@@ -12,7 +12,7 @@ import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
-import { listTargets, waitFor, waitForStart } from "./start.mjs";
+import { fetchTargets, waitFor, waitForStart } from "./start.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const APP = join(ROOT, "src-tauri", "target", "debug", "calm-calendar.exe");
@@ -75,7 +75,7 @@ export const startApp = async (env = {}) => {
       timeout: START_TIMEOUT,
       exited: () => app.exitCode ?? app.signalCode,
       portOpen: () => portOpen(DEBUG_PORT),
-      listTargets: () => listTargets(DEBUG_PORT),
+      listTargets: () => fetchTargets(DEBUG_PORT),
     });
     await waitFor(() => portOpen(DRIVER_PORT), "msedgedriver did not start");
     return remote({
