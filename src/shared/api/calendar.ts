@@ -1075,10 +1075,10 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
 const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(eventBody(draft), draft.baseline)).length > 0;
 
 /** a save of an opened event that changed nothing in it: no request goes to Google. "This and following" keeps the
- *  series' calendar, so only its fields and its rule count */
+ *  series' calendar, so only its fields and its rule count, unless a split it began earlier is to be finished */
 export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
   draft.recurringEventId && scope === "following"
-    ? !recurrenceEdited(draft) && !fieldsChanged(draft)
+    ? !draft.creation && !recurrenceEdited(draft) && !fieldsChanged(draft)
     : (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId && !fieldsChanged(draft);
 
 export type ResponseStatus = NonNullable<Attendee["responseStatus"]>;

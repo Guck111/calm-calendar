@@ -242,6 +242,7 @@ describe("saving an event", () => {
       [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)), title: "Новое" }, "following"],
       [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)), originalCalendarId: PRIMARY, calendarId: calendarRef(ME, "sport") }, "this"],
       [{ ...unchanged, originalCalendarId: PRIMARY, calendarId: calendarRef(ME, "sport") }, "following"],
+      [{ ...occurrence(series), baseline: bodyBaseline(occurrence(series)), creation: { id: "made", calendarId: PRIMARY, tried: [] } }, "following"],
     ];
     const sent = [];
     for (const [shown, scope] of saves) {
@@ -250,7 +251,7 @@ describe("saving an event", () => {
       await saveEvent(shown, scope);
       sent.push(googleRequest.mock.calls.length > 0);
     }
-    expect(sent).toEqual([false, false, true, true, true, false, false, false, true, true, true, true]);
+    expect(sent).toEqual([false, false, true, true, true, false, false, false, true, true, true, true, true]);
     expect(saves.map(([shown, scope]) => !sendsNothing(shown, scope))).toEqual(sent);
   });
 
