@@ -131,4 +131,46 @@ describe("pages workflow", () => {
   it("tells IndexNow only after the deploy, so the search engines find the new pages", () => {
     expect(jobs.indexnow.needs).toBe("deploy");
   });
+
+  it("keeps no GitHub token in the checkout, as it pushes nothing", () => {
+    const checkout = jobs.indexnow.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+    expect(checkout.with?.["persist-credentials"]).toBe(false);
+  });
+
+  describe("chooses what to send", () => {
+    const send = jobs.indexnow.steps.find((step) => step.name === "Send changed pages to IndexNow");
+    const STUBS = `
+gh() { echo "gh $*" >&2; [ -z "$GH_FAILS" ] || return 1; printf '%s' "$LAST_RUN"; }
+git() { echo "git $*" >&2; case "$1" in fetch) [ -z "$FETCH_FAILS" ];; diff) echo site/index.html;; esac; }
+node() { echo "node $* <$(tr '\\n' ' ')>"; }
+`;
+    const run = (env) => {
+      const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", STUBS + send.run], {
+        env: { ...process.env, MANUAL: "false", GITHUB_SHA: "head", LAST_RUN: "base", ...env },
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      return { sent: result.stdout.trim(), calls: result.stderr };
+    };
+
+    it("after a push, the pages changed since the last successful run on main", () => {
+      const { sent, calls } = run({});
+      expect(sent).toBe("node scripts/indexnow.mjs <site/index.html >");
+      expect(calls).toContain("gh run list --workflow pages.yml --branch main --status success --limit 1");
+      expect(calls).toContain("git fetch --no-tags --depth=1 origin base");
+      expect(calls).toContain("git diff --name-only base head");
+    });
+
+    it("on a manual run, every page, whatever ran before", () => {
+      expect(run({ MANUAL: "true" }).sent).toBe("node scripts/indexnow.mjs --all <>");
+    });
+
+    it.each([
+      ["no successful run before", { LAST_RUN: "" }],
+      ["the list of runs failed", { GH_FAILS: "1" }],
+      ["the commit of that run cannot be fetched", { FETCH_FAILS: "1" }],
+    ])("every page when %s", (_, env) => {
+      expect(run(env).sent).toBe("node scripts/indexnow.mjs --all <>");
+    });
+  });
 });
