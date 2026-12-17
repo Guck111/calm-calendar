@@ -51,6 +51,13 @@ jobs:
       - run: npm ci
       - run: npm test
 
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --locked
+        env:
+          CALM_GOOGLE_CLIENT_ID: ci.apps.googleusercontent.com
+          CALM_GOOGLE_CLIENT_SECRET: ci-secret
+
       # the OAuth client can be baked into the build via repository secrets; without them the app asks for it on start.
       # Both end up inside the published app anyway, unlike the updater key, which `sign` alone gets
       - name: Build installers
