@@ -540,6 +540,7 @@ const sameLines = (a: string[], b: string[]) => a.join("\n") === b.join("\n");
 export const recurrenceEdited = (d: EventDraft): boolean =>
   d.originalRecurrence !== undefined && (d.recurrenceChosen || !sameLines(d.recurrence, d.originalRecurrence));
 
+// Stryker disable next-line Regex: no other line of a recurrence holds "RRULE:" inside it
 const ruleLines = (lines: string[]) => lines.filter((line) => /^RRULE:/i.test(line));
 
 const hasCount = (lines: string[]) => {

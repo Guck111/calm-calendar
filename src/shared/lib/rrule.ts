@@ -351,6 +351,7 @@ export const nthOccurrence = (rule: Rule, start: Date, place: number): Date | nu
 /** The occurrence on `day`, after the start; null — none there */
 export const occurrenceOn = (rule: Rule, start: Date, day: Date): Date | null => {
   const place = startOfDay(day) > startOfDay(start) ? occurrencePlace(rule, start, start, day) : null;
+  // Stryker disable next-line ConditionalExpression: no place is no index of the occurrences either, so none comes back
   return place === null ? null : nthOccurrence(rule, start, place);
 };
 
