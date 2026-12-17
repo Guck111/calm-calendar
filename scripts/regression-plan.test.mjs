@@ -35,7 +35,7 @@ const problemsOf = (line, read) => {
 
 const QUOTED_CALL = /(?<![\w.$])(?:it|test|describe)(?:\.\w+)*(?:<[^<>]*(?:<[^<>]*>[^<>]*)*>)?(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:\\.|(?!\1).)+)\1/g;
 
-const RUST_TEST = /#\[(?:\w+::)*test\]\s*(?:#\[[^\]]*\]\s*)*(?:async\s+)?fn (\w+)/g;
+const RUST_TEST = /#\[(?:\w+::)*test(?:\([^)]*\))?\]\s*(?:#\[[^\]]*\]\s*)*(?:async\s+)?fn (\w+)/g;
 
 const testTitles = (path, text) =>
   path.endsWith(".rs")
@@ -98,7 +98,7 @@ describe("the regression plan", () => {
     const read = (path) =>
       ({
         "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n  it.each<[string, Scope]>([["a", "b"]])("a deletion of %s waits", f);\n  // it("an old title", f);\n  it.skip("a skipped title", f);\n  it.todo("a planned title");\n});\n// keeps the event',
-        "src-tauri/src/a.rs": "fn helper_of_tests() {}\n#[test]\nfn keeps_the_token() {}\n#[tokio::test]\n#[ignore = \"slow\"]\nasync fn waits_for_the_store() {}",
+        "src-tauri/src/a.rs": "fn helper_of_tests() {}\n#[test]\nfn keeps_the_token() {}\n#[tokio::test]\n#[ignore = \"slow\"]\nasync fn waits_for_the_store() {}\n#[tokio::test(flavor = \"current_thread\")]\nasync fn runs_on_one_thread() {}",
       })[path] ?? null;
     expect(problemsOf('- L. Auto: `src/a.test.ts` "a rate limit".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "waits".', read)).toEqual([]);
@@ -106,6 +106,7 @@ describe("the regression plan", () => {
     expect(problemsOf('- L. Auto: `src/a.test.ts` "names".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "keeps_the_token".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "waits_for_the_store".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "runs_on_one_thread".', read)).toEqual([]);
     for (const [path, quote] of [["src/a.test.ts", "an old title"], ["src/a.test.ts", "a skipped title"], ["src/a.test.ts", "a planned title"], ["src-tauri/src/a.rs", "helper_of_tests"]]) {
       expect(problemsOf(`- L. Auto: \`${path}\` "${quote}".`, read)).toEqual([`no "${quote}" in ${path}`]);
     }
