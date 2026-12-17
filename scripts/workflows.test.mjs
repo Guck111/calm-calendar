@@ -61,3 +61,13 @@ describe("GitHub configuration files", () => {
     expect(problemsOf("# Actions → release\non: push\n")).toEqual([]);
   });
 });
+
+describe("the release", () => {
+  it("runs the Rust tests of the tagged commit before it builds the installers", () => {
+    const steps = parseDocument(readFileSync(join(GITHUB, "workflows/release.yml"), "utf8")).toJS().jobs.build.steps;
+    const rustTests = steps.findIndex((step) => step["working-directory"] === "src-tauri" && step.run === "cargo test --locked");
+    expect(rustTests).toBeGreaterThanOrEqual(0);
+    expect(rustTests).toBeLessThan(steps.findIndex((step) => step.name === "Build installers"));
+    expect(Object.values(steps[rustTests].env).join()).not.toContain("secrets.");
+  });
+});
