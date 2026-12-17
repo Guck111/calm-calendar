@@ -577,6 +577,48 @@ describe("deleting", () => {
     });
   });
 
+  describe("a deletion waiting behind this app's own trim of its series", () => {
+    const trimmedOnPatch = () => {
+      let series = master();
+      googleRequest.mockImplementation(async (_account, method: string, _path: string, _query: unknown, body?: RawEvent) => {
+        if (method === "GET") return series;
+        if (method === "PATCH") series = { ...series, ...body };
+        return {};
+      });
+    };
+
+    it.each([
+      ["2026-11-18", "this"],
+      ["2026-11-18", "following"],
+      ["2026-11-11", "this"],
+    ] as const)("on %s, the day of the trim or later, counts as done: the %s deletion sends nothing more", async (day, scope) => {
+      trimmedOnPatch();
+      const first = deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
+      const later = deleteOccurrence(occurrence(master(), day), scope);
+      await first;
+      await expect(later).resolves.toBeUndefined();
+      expect(requests().map(([method]) => method)).toEqual(["GET", "PATCH", "GET"]);
+    });
+
+    it("of an earlier day is still deleted", async () => {
+      trimmedOnPatch();
+      const first = deleteOccurrence(occurrence(master(), "2026-11-18"), "following");
+      const earlier = deleteOccurrence(occurrence(master(), "2026-11-11"), "this");
+      await first;
+      await earlier;
+      expect(requests().filter(([method]) => method !== "GET").map(([method, path]) => [method, path])).toEqual([
+        ["PATCH", `${EVENTS}/s`],
+        ["DELETE", `${EVENTS}/s_2026-11-11`],
+      ]);
+    });
+
+    it("is forgotten once no write of the series waits behind it", async () => {
+      trimmedOnPatch();
+      await deleteOccurrence(occurrence(master(), "2026-11-11"), "following");
+      await expect(deleteOccurrence(occurrence(master(), "2026-11-18"), "this")).rejects.toMatchObject({ kind: "series_changed" });
+    });
+  });
+
   it("one occurrence still in its series is deleted after a look at the series", async () => {
     google(master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261118T000000Z"] }));
     await deleteOccurrence(occurrence(master(), "2026-11-18"), "this");

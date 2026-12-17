@@ -770,13 +770,17 @@ export const patchEvent = async (draft: EventDraft & { id: string }, changed: (k
 };
 
 const lastWriteByEvent = new Map<string, Promise<unknown>>();
+/** where this app's own deletion cut a series, known to the writes queued behind it */
+const cutInQueue = new Map<string, number>();
 const afterEarlierWrites = <T>(calendarId: string, id: string, write: () => Promise<T>): Promise<T> => {
   const key = eventKey(calendarId, id);
   const previous = lastWriteByEvent.get(key);
   const current = previous ? previous.then(write, write) : write();
   lastWriteByEvent.set(key, current);
   return current.finally(() => {
-    if (lastWriteByEvent.get(key) === current) lastWriteByEvent.delete(key);
+    if (lastWriteByEvent.get(key) !== current) return;
+    lastWriteByEvent.delete(key);
+    cutInQueue.delete(key);
   });
 };
 
@@ -1041,17 +1045,25 @@ const deleteInSeries = async (
   // the account was invited to this occurrence alone and does not see the series
   if (!master) return deleteEvent(calendarId, draft.id as string, query);
   const zone = seriesZone(draft, master);
+  const cutHereBy = (at: Date) => (cutInQueue.get(eventKey(calendarId, seriesId)) ?? Infinity) <= at.getTime();
   if (scope === "this") {
     const at = instant(draft.originalStart, zone);
-    if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone)) throw cutElsewhere(draft, scope);
+    if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone)) {
+      if (cutHereBy(at)) return;
+      throw cutElsewhere(draft, scope);
+    }
     return deleteEvent(calendarId, draft.id as string, query);
   }
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(calendarId, master.id, query).then(() => changedSinceChosen(draft, master));
   if (!master.recurrence) return;
-  if (noOccurrenceFrom(master, ownTrimEnd(master, split), zone)) throw cutElsewhere(draft, scope);
+  if (noOccurrenceFrom(master, ownTrimEnd(master, split), zone)) {
+    if (cutHereBy(split)) return;
+    throw cutElsewhere(draft, scope);
+  }
   const recurrence = truncateBefore(master.recurrence, split, Boolean((master.start as EventTime).date), zone);
   if (JSON.stringify(recurrence) === JSON.stringify(master.recurrence)) return;
   await api(calendarId, "PATCH", one(master.id), query, { recurrence });
+  cutInQueue.set(eventKey(calendarId, seriesId), split.getTime());
   return changedSinceChosen(draft, master);
 };
