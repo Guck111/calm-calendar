@@ -9,8 +9,10 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CALENDAR = "/calendar/v3/";
 
 const urlOf = (call: GoogleCall): URL => {
-  if (!call.path.startsWith(CALENDAR) || /[?#\\]|\.\.|%2e/i.test(call.path)) throw new Error(`refused: ${call.path} is not a Calendar API path`);
+  const refused = () => new Error(`refused: ${call.path} is not a Calendar API path`);
+  if (!call.path.startsWith(CALENDAR) || /[?#\\]|\.\.|%2e/i.test(call.path)) throw refused();
   const url = new URL(`${API}${call.path}`);
+  if (!url.pathname.startsWith(CALENDAR)) throw refused();
   for (const [key, value] of call.query ?? []) url.searchParams.append(key, value);
   return url;
 };
@@ -22,10 +24,11 @@ const lacksPermission = (status: number, body: Failure): boolean =>
       body.error?.details?.some((e) => e.reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT"),
   );
 
-const failureOf = async (resp: Response): Promise<{ kind: string; message: string }> => {
+const failureOf = async (resp: Response): Promise<{ kind: string; message: string; reason?: string }> => {
   const body = (await resp.json().catch(() => ({}))) as Failure;
   if (lacksPermission(resp.status, body)) return { kind: "no_access", message: "No access" };
-  return { kind: "google", message: `${resp.status}: ${body.error?.message ?? "unknown error"}` };
+  const reason = body.error?.errors?.[0]?.reason ?? body.error?.details?.[0]?.reason;
+  return { kind: "google", message: `${resp.status}: ${body.error?.message ?? "unknown error"}`, ...(reason ? { reason } : {}) };
 };
 
 const reached = async (send: () => Promise<Response>): Promise<Response> => {
