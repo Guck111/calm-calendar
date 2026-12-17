@@ -110,6 +110,7 @@ const laidOut = async (
 const fromPlanned = (shown: Shown[], split: string): Shown[] => shown.filter((s) => s.planned >= split);
 const beforePlanned = (shown: Shown[], split: string): Shown[] => shown.filter((s) => s.planned < split);
 const seen = (shown: Shown[]) => shown.map(({ at, title }) => ({ at, title }));
+const answers = (e: RawEvent) => (e.attendees ?? []).map(({ email, responseStatus, comment }) => ({ email, responseStatus, comment }));
 const plannedAt = (occurrence: { originalStartTime?: { dateTime?: string; date?: string } }) =>
   occurrence.originalStartTime?.date ?? new Date(occurrence.originalStartTime?.dateTime ?? "").toISOString();
 
@@ -297,13 +298,50 @@ describe("“This and following” asks the guests of the new series again, agai
       title,
       extra: { attendees: [{ email: guest, responseStatus: "declined", comment: "Away" }] },
     });
+    expect(answers(await master(series)), "Google keeps the answer sent with the series").toEqual([{ email: guest, responseStatus: "declined", comment: "Away" }]);
 
     await saveEditedEvent(applyChange(await opened(series, (await instances(series))[1]), { title: renamed(title) }), "following");
 
     const [started] = (await masters(series)).filter((m) => m.id !== series.id);
-    expect(started.attendees?.map(({ email, responseStatus, comment }) => ({ email, responseStatus, comment }))).toEqual([
-      { email: guest, responseStatus: "needsAction", comment: undefined },
+    expect(answers(started)).toEqual([{ email: guest, responseStatus: "needsAction", comment: undefined }]);
+  });
+});
+
+describe("“This and following” keeps the account's own answer in the team calendar, where the account is a guest, against real Google", () => {
+  const teamSeries = async (what: string, responseStatus: string) => {
+    const series = await createSeries(calendars.team, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4"],
+      title: titled(what),
+      extra: { attendees: [{ email: scope.account, responseStatus }] },
+    });
+    expect(answers(await master(series)), "Google keeps the account's answer sent with the series").toEqual([
+      { email: scope.account, responseStatus, comment: undefined },
     ]);
+    return { series, occurrences: await instances(series) };
+  };
+  const renamedFrom = async (series: Series, occurrence: RawEvent) => {
+    await saveEditedEvent(applyChange(await opened(series, occurrence), { title: renamed(occurrence.summary ?? "") }), "following");
+    const [started] = (await masters(series)).filter((m) => m.id !== series.id);
+    return started;
+  };
+
+  it("a series the account declined stays declined in the new one", async () => {
+    const { series, occurrences } = await teamSeries("rename from an occurrence of a team series the account declined", "declined");
+
+    const started = await renamedFrom(series, occurrences[1]);
+
+    expect(answers(started)).toEqual([{ email: scope.account, responseStatus: "declined", comment: undefined }]);
+  });
+
+  it("a day the account declined stays declined in the new series", async () => {
+    const { series, occurrences } = await teamSeries("rename from an occurrence of a team series, one later day declined by the account", "accepted");
+    await patchOccurrence(series, occurrences[2], { attendees: [{ email: scope.account, responseStatus: "declined" }] });
+
+    const started = await renamedFrom(series, occurrences[1]);
+
+    const after = byPlannedDay(await instances({ ...series, id: started.id }));
+    expect(after.map((o) => answers(o)[0].responseStatus)).toEqual(["accepted", "declined", "accepted"]);
   });
 });
 
