@@ -1,6 +1,6 @@
 // Last Google responses to read requests. Without network the calendar and widget show them,
 // and the UI says how old this data is.
-// Stored in localStorage (shared by the main window and widget), erased on sign-in and sign-out.
+// Stored in localStorage (shared by the main window and widget), erased at every sign-out.
 
 const KEY = "calm.cache.v1";
 const CLEARED_KEY = "calm.cache.cleared";
