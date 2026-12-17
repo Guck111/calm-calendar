@@ -637,6 +637,26 @@ export type FollowingPlan =
 
 type CarriedDay = { original: EventTime; patch?: Record<string, unknown> };
 
+/** what a copied field is when Google leaves it out of an event: empty or its default */
+const LEFT_OUT: Record<string, unknown> = {
+  summary: "",
+  description: "",
+  location: "",
+  colorId: null,
+  attachments: [],
+  attendees: [],
+  conferenceData: null,
+  visibility: "default",
+  transparency: "opaque",
+  guestsCanInviteOthers: true,
+  guestsCanModify: false,
+  guestsCanSeeOtherGuests: true,
+  anyoneCanAddSelf: false,
+  source: null,
+};
+
+const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEFT_OUT[key]);
+
 /** in days for an all-day event: a day the clocks change is no shorter than the others */
 const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number =>
   e.start?.date && e.end?.date
@@ -683,11 +703,13 @@ const carriedDays = (
     if (!onNew) return [];
     if (d.status === "cancelled") return [{ original: onNew }];
     const splitDay = Number(instant(original, zone)) === split.getTime();
-    const own = COPIED.filter((k) => k in d && !(k in changed) && JSON.stringify(d[k]) !== JSON.stringify(master[k]));
+    const own = COPIED.filter(
+      (k) => (k in d || k in LEFT_OUT) && !(k in changed) && JSON.stringify(fieldOf(d, k)) !== JSON.stringify(fieldOf(master, k)),
+    );
     const ownTime =
       !(splitDay && "start" in changed) &&
       (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== lengthOf(master, zone));
-    const patch = { ...Object.fromEntries(own.map((k) => [k, d[k]])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
+    const patch = { ...Object.fromEntries(own.map((k) => [k, fieldOf(d, k)])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
   });
 };

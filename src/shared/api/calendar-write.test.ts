@@ -536,6 +536,34 @@ describe("'this and following'", () => {
       expect(writes()[1][3]).toEqual({ location: "Room 5" });
     });
 
+    it("a day keeps a field cleared on it, which Google leaves out; a field neither has sends nothing", async () => {
+      const series = master({ iCalUID: UID, summary: "Встреча", location: "Room 1", attendees: [GUEST], guestsCanModify: true, transparency: "transparent" });
+      const same = { location: "Room 1", attendees: [GUEST], guestsCanModify: true, transparency: "transparent" };
+      googleWith(series, [changedDay("2026-11-25"), changedDay("2026-12-02", same)], [slot("2026-11-25").start, slot("2026-12-02").start]);
+      await saveEvent(renamed(series), "following");
+      expect(writes().slice(1, -1).map(([, , , body]) => body)).toEqual([{ location: "", attendees: [], guestsCanModify: false, transparency: "opaque" }]);
+    });
+
+    it.each([
+      ["summary", "Встреча", ""],
+      ["description", "Agenda", ""],
+      ["colorId", "2", null],
+      ["attachments", [{ fileUrl: "https://drive/1", title: "План" }], []],
+      ["conferenceData", { conferenceId: "abc" }, null],
+      ["visibility", "private", "default"],
+      ["guestsCanInviteOthers", false, true],
+      ["guestsCanSeeOtherGuests", false, true],
+      ["anyoneCanAddSelf", true, false],
+      ["source", { url: "https://x" }, null],
+    ])("a day without the series' %s had it cleared: the new series' day is cleared too", async (key, value, cleared) => {
+      const series = master({ iCalUID: UID, [key]: value });
+      const { [key]: _, ...day } = { ...changedDay("2026-11-25"), [key]: value } as RawEvent & Record<string, unknown>;
+      googleWith(series, [day as RawEvent], [slot("2026-11-25").start]);
+      const d = occurrence(series, "2026-11-11");
+      await saveEvent({ ...d, baseline: bodyBaseline(d), ...(key === "summary" ? { location: "Room 9" } : { title: "Renamed" }) }, "following");
+      expect(writes()[1][3]).toEqual({ [key]: cleared });
+    });
+
     it("the split day moved to another day keeps its own time when only the title changed", async () => {
       const series = master({ iCalUID: UID, summary: "Встреча" });
       googleWith(series, [changedDay("2026-11-11", slot("2026-11-12", "14:00"))], [slot("2026-11-11").start]);
