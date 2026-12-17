@@ -10,7 +10,7 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::WM_SHOWWINDOW;
 
-use crate::windowing::restart_args;
+use crate::windowing::args_after_package_update;
 
 /// Registered as the main window is now, then again each time it is shown or hidden
 pub fn after_update(app: &AppHandle, at_sign_in: bool) {
@@ -27,7 +27,7 @@ pub fn after_update(app: &AppHandle, at_sign_in: bool) {
 }
 
 fn register(in_tray: bool, at_sign_in: bool) {
-    let arguments = HSTRING::from(restart_args(in_tray, at_sign_in));
+    let arguments = HSTRING::from(args_after_package_update(in_tray, at_sign_in));
     let after_update_only = RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT;
     if let Err(e) = unsafe { RegisterApplicationRestart(PCWSTR(arguments.as_ptr()), after_update_only) } {
         log::warn!("the app will not open again after an update of its package: {e}");

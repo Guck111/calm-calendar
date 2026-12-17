@@ -25,7 +25,7 @@ const SETTINGS_MIN_HEIGHT: f64 = 320.0;
 /// How the app started: by Windows at sign-in (by the flag of the Run key or by the activation kind of MSIX) or by hand,
 /// and whether the main window waits in the tray.
 /// The installer of an update restarts the app with the arguments of the old one, and Windows a packaged app updated
-/// with `restart_args`: the launch stays the old one's. The window the person updated from is shown, a packaged app's
+/// with `args_after_package_update`: the launch stays the old one's. The window the person updated from is shown, a packaged app's
 /// main window as it was
 #[derive(Debug, PartialEq)]
 pub struct Start {
@@ -46,7 +46,7 @@ pub fn start(args: impl Iterator<Item = String>, at_startup: bool, restarted_aft
     Start { at_sign_in, hidden }
 }
 
-pub fn restart_args(in_tray: bool, at_sign_in: bool) -> String {
+pub fn args_after_package_update(in_tray: bool, at_sign_in: bool) -> String {
     let window = if in_tray { IN_TRAY_ARG } else { SHOWN_ARG };
     if at_sign_in { format!("{HIDDEN_ARG} {window}") } else { window.to_owned() }
 }
@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn a_restart_after_an_update_of_the_package_keeps_the_launch_of_the_old_app_and_its_main_window_as_it_was() {
         for (in_tray, at_sign_in) in [(true, false), (true, true), (false, false), (false, true)] {
-            let registered = restart_args(in_tray, at_sign_in);
+            let registered = args_after_package_update(in_tray, at_sign_in);
             let restarted = start(std::iter::once("calm.exe".to_owned()).chain(registered.split(' ').map(str::to_owned)), false, false);
             assert_eq!(restarted, Start { at_sign_in, hidden: in_tray }, "{registered}");
         }
