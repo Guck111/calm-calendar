@@ -271,7 +271,7 @@ describe("deletion is not lost", () => {
   // deletion log on disk: a deletion is erased from it only when Google has responded
   const journal = (saved: unknown[]) => (saved.at(-1) as Change[] | undefined)?.map((c) => c.draft.id) ?? [];
 
-  it.each(["edit", "move", "patch"])("a successful %s retires only that event's failed deletion, including on disk", async (action) => {
+  it.each(["edit", "move", "patch", "rsvp", "undone move"])("a successful %s retires only that event's failed deletion, including on disk", async (action) => {
     const saved: Change[][] = [];
     const scope = fork({
       values: [[$events, [dentist, lunch]]],
@@ -282,6 +282,8 @@ describe("deletion is not lost", () => {
         [saveFx, () => undefined],
         [moveFx, () => undefined],
         [patchFx, () => undefined],
+        [rsvpFx, () => undefined],
+        [restoreMoveFx, () => undefined],
       ],
     });
     for (const event of [dentist, lunch]) {
@@ -296,6 +298,10 @@ describe("deletion is not lost", () => {
       await allSettled(saveFx, { scope, params: { draft: { ...draft, title: "Keep" }, scope: "this" } });
     } else if (action === "move") {
       await allSettled(eventMoved, { scope, params: { event: dentist, start: lunch.start, end: lunch.end } });
+    } else if (action === "rsvp") {
+      await allSettled(rsvpFx, { scope, params: { event: dentist, status: "accepted" } });
+    } else if (action === "undone move") {
+      await allSettled(restoreMoveFx, { scope, params: { event: dentist, start: dentist.start, end: dentist.end } });
     } else {
       await allSettled(patchFx, { scope, params: { draft: { ...draft, originalCalendarId: undefined, colorId: "2" }, patch: { colorId: "2" } } });
     }
