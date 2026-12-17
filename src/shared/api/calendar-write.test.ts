@@ -618,6 +618,16 @@ describe("'this and following'", () => {
     });
   });
 
+  it("from the last day of an all-day series counted in a zone west of the computer's, the old series ends the day before", () => {
+    const counted = master({
+      start: { date: "2026-11-04", timeZone: "Pacific/Pago_Pago" },
+      end: { date: "2026-11-05", timeZone: "Pacific/Pago_Pago" },
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"],
+    });
+    const last = occurrence(counted, "2026-11-18", { allDay: true, originalStart: { date: "2026-11-18" } });
+    expect(planFollowing(last, counted, 2)).toMatchObject({ kind: "split", truncate: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"] } });
+  });
+
   it("from a date added after a rule ended by a count, the old series keeps its count", () => {
     const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RDATE:20261202T000000Z"] });
     expect(planFollowing(occurrence(series, "2026-12-02"), series, 2)).toMatchObject({
@@ -884,6 +894,22 @@ describe("deleting", () => {
       await expect(deleteOccurrence(occurrence(counted, "2026-12-02"), "following")).resolves.toBeUndefined();
       expect(requests().filter(([method]) => method === "PATCH")).toEqual([
         ["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"] }],
+      ]);
+    });
+
+    it("an all-day series counted in a zone west of the computer's still has its last day", async () => {
+      const counted = master({
+        start: { date: "2026-11-04", timeZone: "Pacific/Pago_Pago" },
+        end: { date: "2026-11-05", timeZone: "Pacific/Pago_Pago" },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"],
+      });
+      google(counted);
+      const last = occurrence(counted, "2026-11-18", { allDay: true, originalStart: { date: "2026-11-18" } });
+      await deleteOccurrence(last, "this");
+      await deleteOccurrence(last, "following");
+      expect(requests().filter(([method]) => method !== "GET")).toEqual([
+        ["DELETE", `${EVENTS}/s_2026-11-18`, undefined, undefined],
+        ["PATCH", `${EVENTS}/s`, undefined, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"] }],
       ]);
     });
 

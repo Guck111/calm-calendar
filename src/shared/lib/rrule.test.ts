@@ -157,12 +157,12 @@ describe("trimming a series before an occurrence", () => {
     ]);
   });
 
-  it("an all-day rule ended by a count is judged by the series clock", () => {
-    const tokyo = (day: number) => new Date(Date.UTC(2026, 10, day - 1, 15));
-    expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], tokyo(10), true, "Asia/Tokyo", tokyo(4))).toEqual(["RRULE:FREQ=DAILY;COUNT=3"]);
-    expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], tokyo(6), true, "Asia/Tokyo", tokyo(4))[0]).toMatch(/^RRULE:FREQ=DAILY;UNTIL=\d{8}$/);
-    for (const weekly of ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2", "RRULE:FREQ=WEEKLY;COUNT=2"]) {
-      expect(truncateBefore([weekly], tokyo(11), true, "Asia/Tokyo", tokyo(4))[0]).toMatch(/;UNTIL=\d{8}$/);
+  it("an all-day rule ended by a count is judged by its days, whatever the series zone", () => {
+    const day = (n: number) => new Date(2026, 10, n);
+    for (const zone of ["Pacific/Pago_Pago", "Pacific/Kiritimati", undefined]) {
+      expect(truncateBefore(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"], day(18), true, zone, day(4))).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"]);
+      expect(truncateBefore(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"], day(25), true, zone, day(4))).toEqual(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"]);
+      expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=3"], day(6), true, zone, day(4))).toEqual(["RRULE:FREQ=DAILY;UNTIL=20261105"]);
     }
   });
 
