@@ -5,6 +5,8 @@ import {
   describeRule,
   followStart,
   formatRule,
+  nthOccurrence,
+  occurrencePlace,
   occurrences,
   parseRecurrence,
   presetOf,
@@ -191,6 +193,26 @@ describe("occurrences", () => {
       "2026-01-31",
       "2026-03-31",
     ]);
+  });
+});
+
+describe("the place of an occurrence", () => {
+  const weekly = rule(["RRULE:FREQ=WEEKLY;BYDAY=MO,WE"], new Date(2026, 10, 2)) as Rule;
+
+  it("counts the occurrences from a day on before it; a day the rule skips has none", () => {
+    const from = new Date(2026, 10, 9, 9, 0);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), from, new Date(2026, 10, 9))).toBe(0);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), from, new Date(2026, 10, 18, 9, 0))).toBe(3);
+    expect(occurrencePlace(weekly, new Date(2026, 10, 2), from, new Date(2026, 10, 17))).toBeNull();
+  });
+
+  it("finds the occurrence at a place, the start first, until the rule ends", () => {
+    const tuesday = new Date(2026, 10, 10, 9, 0);
+    expect(keys([0, 1, 2, 3].map((n) => nthOccurrence(weekly, tuesday, n) as Date))).toEqual(["2026-11-10", "2026-11-11", "2026-11-16", "2026-11-18"]);
+    expect(nthOccurrence(weekly, tuesday, 3)?.getHours()).toBe(9);
+    const twice = { ...weekly, end: { kind: "count", count: 2 } } satisfies Rule;
+    expect(nthOccurrence(twice, tuesday, 1)).toEqual(new Date(2026, 10, 11, 9, 0));
+    expect(nthOccurrence(twice, tuesday, 2)).toBeNull();
   });
 });
 

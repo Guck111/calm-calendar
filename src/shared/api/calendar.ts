@@ -28,7 +28,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, filterRDates, followStart, lowerCount, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
+import { buildRecurrence, filterRDates, followStart, lowerCount, nthOccurrence, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -638,6 +638,17 @@ type CarriedDay = { original: EventTime; patch?: Record<string, unknown> };
 const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number =>
   Number(instant(e.end, zone)) - Number(instant(e.start, zone));
 
+/** The rules of the old series and of the new one: a changed day goes to the occurrence at its place in the new
+ *  series. Without them it moves as many days as the start did */
+type Rules = { old: Rule; oldStart: Date; next: Rule };
+
+const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[], to: Date, zone: string): Rules | undefined => {
+  const oldStart = wallInstant(master.start, zone) as Date;
+  const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
+  const next = parseRecurrence(recurrence, to, draftZone(draft)).rule;
+  return old && next && !recurrenceEdited(draft) ? { old, oldStart, next } : undefined;
+};
+
 const carriedDays = (
   draft: EventDraft,
   timed: EventDraft,
@@ -646,26 +657,34 @@ const carriedDays = (
   days: FullEvent[],
   split: Date,
   zone: string,
+  recurrence: string[],
 ): CarriedDay[] => {
   const from = wallInstant(draft.originalStart, zone) as Date;
   const to = draftStart(timed);
-  const onNewSeries = (original: EventTime): EventTime => {
-    const day = toDateKey(addCalendarDays(wallInstant(original, zone) as Date, daysBetween(from, to)));
+  const rules = seriesRules(timed, master, recurrence, to, zone);
+  const newDay = (day: Date): Date | null => {
+    const place = rules ? occurrencePlace(rules.old, rules.oldStart, from, day) : null;
+    return rules && place !== null ? nthOccurrence(rules.next, to, place) : addCalendarDays(day, daysBetween(from, to));
+  };
+  const onNewSeries = (original: EventTime): EventTime | null => {
+    const at = newDay(wallInstant(original, zone) as Date);
+    if (!at) return null;
+    const day = toDateKey(at);
     return timed.allDay ? { date: day } : { dateTime: fromZoned(day, toTimeKey(to), draftZone(timed)).toISOString() };
   };
-  return days
-    .map((d) => {
-      const original = d.originalStartTime as EventTime;
-      if (d.status === "cancelled") return { original: onNewSeries(original) };
-      const splitDay = Number(instant(original, zone)) === split.getTime();
-      const own = COPIED.filter((k) => k in d && !(k in changed) && JSON.stringify(d[k]) !== JSON.stringify(master[k]));
-      const ownTime =
-        !(splitDay && "start" in changed) &&
-        (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== lengthOf(master, zone));
-      const patch = { ...Object.fromEntries(own.map((k) => [k, d[k]])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
-      return { original: onNewSeries(original), patch };
-    })
-    .filter(({ patch }) => !patch || Object.keys(patch).length);
+  return days.flatMap((d): CarriedDay[] => {
+    const original = d.originalStartTime as EventTime;
+    const onNew = onNewSeries(original);
+    if (!onNew) return [];
+    if (d.status === "cancelled") return [{ original: onNew }];
+    const splitDay = Number(instant(original, zone)) === split.getTime();
+    const own = COPIED.filter((k) => k in d && !(k in changed) && JSON.stringify(d[k]) !== JSON.stringify(master[k]));
+    const ownTime =
+      !(splitDay && "start" in changed) &&
+      (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== lengthOf(master, zone));
+    const patch = { ...Object.fromEntries(own.map((k) => [k, d[k]])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
+    return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
+  });
 };
 
 const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): EventDraft => {
@@ -714,7 +733,7 @@ export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore:
     kind: "split",
     create: { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
     truncate: { recurrence: trimBefore(master, split, zone) },
-    days: carriedDays(draft, timed, master, changed, changedDays, split, zone),
+    days: carriedDays(draft, timed, master, changed, changedDays, split, zone, recurrence),
   };
 };
 

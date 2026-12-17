@@ -323,6 +323,18 @@ export const occurrences = (rule: Rule, start: Date, before: Date, limit = 1000)
   return out;
 };
 
+/** How many occurrences of the rule come from `from` on before `day`; null — `day` is not one of them */
+export const occurrencePlace = (rule: Rule, start: Date, from: Date, day: Date): number | null => {
+  if (!matches(rule, start, startOfDay(day))) return null;
+  let place = 0;
+  for (let d = startOfDay(from); d < startOfDay(day); d = addCalendarDays(d, 1)) if (matches(rule, start, d)) place++;
+  return place;
+};
+
+/** The occurrence at this place of the rule, 0 — the start, within a century; null — the rule ends before it */
+export const nthOccurrence = (rule: Rule, start: Date, place: number): Date | null =>
+  occurrences(rule, start, new Date(start.getFullYear() + 100, 0, 1), place + 1)[place] ?? null;
+
 // labels in the UI language
 
 const weekdayName = (d: Weekday, style: "short" | "long"): string => {

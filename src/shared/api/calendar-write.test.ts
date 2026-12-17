@@ -590,6 +590,17 @@ describe("'this and following'", () => {
       ]);
     });
 
+    it.each([
+      ["the 2nd Tuesday of a month moved to the 2nd Wednesday", "2025-12-09", "RRULE:FREQ=MONTHLY;BYDAY=2TU", ["2026-01-13", "2026-01-14"], ["2026-04-14"], ["2026-01-14", "2026-02-11", "2026-03-11", "2026-04-08"], ["_3"]],
+      ["Mondays and Wednesdays from a Monday moved to Tuesday", "2026-11-02", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", ["2026-11-09", "2026-11-10"], ["2026-11-16", "2026-11-18"], ["2026-11-10", "2026-11-11", "2026-11-16", "2026-11-18"], ["_2", "_3"]],
+    ])("%s: a cancelled day stays cancelled at its place in the new series", async (_, first, rule, [from, to], cancelledDays, newDays, deleted) => {
+      const series = master({ iCalUID: UID, summary: "Встреча", ...slot(first), recurrence: [rule] });
+      const created = googleWith(series, cancelledDays.map(cancelled), newDays.map((day) => slot(day).start));
+      const d = occurrence(series, from);
+      await saveEvent({ ...d, baseline: bodyBaseline(d), startDate: to, endDate: to }, "following");
+      expect(writes().filter(([method]) => method === "DELETE").map(([, path]) => path)).toEqual(deleted.map((n) => `${EVENTS}/${created()}${n}`));
+    });
+
     it("a day the new series does not have is left out", async () => {
       const series = master({ iCalUID: UID, summary: "Встреча" });
       googleWith(series, [changedDay("2026-11-25", { location: "Room 5" })]);
