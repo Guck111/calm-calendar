@@ -135,6 +135,24 @@ mod tests {
         }
     }
 
+    fn locked_version_of(package: &str) -> String {
+        let lock = include_str!("../Cargo.lock").replace("\r\n", "\n");
+        let entry = &lock[lock.find(&format!("name = \"{package}\"\n")).unwrap()..];
+        entry.lines().nth(1).unwrap().trim_start_matches("version = \"").trim_end_matches('"').to_owned()
+    }
+
+    #[test]
+    fn the_event_target_is_found_by_the_class_name_of_the_tao_the_app_is_built_with() {
+        let cargo_home = std::env::var_os("CARGO_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::env::home_dir().unwrap().join(".cargo"));
+        let tao = format!("tao-{}", locked_version_of("tao"));
+        let event_loop = std::fs::read_dir(cargo_home.join("registry").join("src"))
+            .unwrap()
+            .map(|index| index.unwrap().path().join(&tao).join("src/platform_impl/windows/event_loop.rs"))
+            .find(|path| path.exists())
+            .unwrap_or_else(|| panic!("the source of {tao} is not in the cargo registry"));
+        assert!(std::fs::read_to_string(event_loop).unwrap().contains(&format!("w!(\"{TAO_EVENT_TARGET}\")")));
+    }
+
     #[test]
     fn an_ending_session_or_a_request_to_close_ends_the_app_without_reaching_the_window() {
         let watched = Watched::new();
