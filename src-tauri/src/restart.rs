@@ -1,7 +1,7 @@
 //! Windows closes the packaged app to update it: an update the app asked the Store for, and the Store's own forced
 //! one. Without this the app stayed closed after the update, and the reminders with it, until opened by hand.
 //! Registered, it opens again by itself as it was: with its main window when that window was on screen, in the tray
-//! (`--hidden`) when it was not. Not after a crash, a hang or a restart of Windows.
+//! when it was not, and started at sign-in or by hand as the run it replaced. Not after a crash, a hang or a restart of Windows.
 
 use tauri::{AppHandle, Manager};
 use windows::Win32::System::Recovery::{RESTART_NO_CRASH, RESTART_NO_HANG, RESTART_NO_REBOOT, RegisterApplicationRestart};
@@ -10,37 +10,37 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::WM_SHOWWINDOW;
 
-use crate::windowing::HIDDEN_ARG;
+use crate::windowing::restart_args;
 
 /// Registered as the main window is now, then again each time it is shown or hidden
-pub fn after_update(app: &AppHandle) {
+pub fn after_update(app: &AppHandle, at_sign_in: bool) {
     let Some(main) = app.get_webview_window(crate::desktop::MAIN) else {
         log::warn!("the app will not open again after an update of its package: no main window");
         return;
     };
-    register(!main.is_visible().unwrap_or(false));
+    register(!main.is_visible().unwrap_or(false), at_sign_in);
     match main.hwnd() {
-        Ok(hwnd) if follow(hwnd.0 as _) => {}
+        Ok(hwnd) if follow(hwnd.0 as _, at_sign_in) => {}
         Ok(_) => log::warn!("the app will open again after an update as it started, not as its main window is"),
         Err(e) => log::warn!("the app will open again after an update as it started, not as its main window is: {e}"),
     }
 }
 
-fn register(in_tray: bool) {
-    let arguments = HSTRING::from(if in_tray { HIDDEN_ARG } else { "" });
+fn register(in_tray: bool, at_sign_in: bool) {
+    let arguments = HSTRING::from(restart_args(in_tray, at_sign_in));
     let after_update_only = RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT;
     if let Err(e) = unsafe { RegisterApplicationRestart(PCWSTR(arguments.as_ptr()), after_update_only) } {
         log::warn!("the app will not open again after an update of its package: {e}");
     }
 }
 
-fn follow(main: HWND) -> bool {
-    unsafe { SetWindowSubclass(main, Some(shown_or_hidden), 0, 0) != 0 }
+fn follow(main: HWND, at_sign_in: bool) -> bool {
+    unsafe { SetWindowSubclass(main, Some(shown_or_hidden), 0, at_sign_in as usize) != 0 }
 }
 
-unsafe extern "system" fn shown_or_hidden(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, _: usize) -> LRESULT {
+unsafe extern "system" fn shown_or_hidden(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, at_sign_in: usize) -> LRESULT {
     if message == WM_SHOWWINDOW {
-        register(wparam == 0);
+        register(wparam == 0, at_sign_in != 0);
     }
     unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
 }
@@ -68,10 +68,10 @@ mod tests {
     #[test]
     fn the_app_opens_again_only_after_windows_closed_it_for_an_update_with_its_window_or_in_the_tray() {
         let _turn = REGISTRATION.lock().unwrap_or_else(|e| e.into_inner());
-        register(false);
-        assert_eq!(registered(), (String::new(), 1 | 2 | 8));
-        register(true);
-        assert_eq!(registered(), ("--hidden".into(), 1 | 2 | 8));
+        register(false, false);
+        assert_eq!(registered(), ("--shown".into(), 1 | 2 | 8));
+        register(true, true);
+        assert_eq!(registered(), ("--hidden --in-tray".into(), 1 | 2 | 8));
     }
 
     #[test]
@@ -80,12 +80,12 @@ mod tests {
         let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
         let main = unsafe { CreateWindowExW(0, class.as_ptr(), null(), WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, null_mut(), null_mut(), null_mut(), null()) };
         assert!(!main.is_null());
-        assert!(follow(main));
-        register(true);
+        assert!(follow(main, true));
+        register(true, true);
         unsafe { ShowWindow(main, SW_SHOW) };
-        assert_eq!(registered().0, "");
+        assert_eq!(registered().0, "--hidden --shown");
         unsafe { ShowWindow(main, SW_HIDE) };
-        assert_eq!(registered().0, "--hidden");
+        assert_eq!(registered().0, "--hidden --in-tray");
         unsafe { DestroyWindow(main) };
     }
 }

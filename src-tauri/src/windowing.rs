@@ -10,6 +10,9 @@ pub type Area = PhysicalRect<i32, u32>;
 
 /// with this flag the app starts at Windows sign-in: without the main window
 pub const HIDDEN_ARG: &str = "--hidden";
+/// Windows opens the packaged app again after an update of its package with one of these, as its main window was
+const IN_TRAY_ARG: &str = "--in-tray";
+const SHOWN_ARG: &str = "--shown";
 /// agenda size in logical pixels and the margin from the work area corner
 pub const AGENDA_SIZE: (f64, f64) = (340.0, 440.0);
 const AGENDA_MARGIN: f64 = 12.0;
@@ -19,22 +22,33 @@ const REOPEN_PAUSE: Duration = Duration::from_millis(400);
 const SETTINGS_MARGIN: f64 = 48.0;
 const SETTINGS_MIN_HEIGHT: f64 = 320.0;
 
-/// Started by Windows at sign-in: by the flag (Run key) or by the activation kind (MSIX)
-pub fn starts_hidden(mut args: impl Iterator<Item = String>, at_startup: bool) -> bool {
-    args.any(|a| a == HIDDEN_ARG) || at_startup
-}
-
-/// How the app started: by Windows at sign-in or by hand, and whether the main window waits in the tray.
-/// The installer of an update restarts the app with the arguments of the old one: the launch stays the old one's,
-/// and the window the person updated from is shown
+/// How the app started: by Windows at sign-in (by the flag of the Run key or by the activation kind of MSIX) or by hand,
+/// and whether the main window waits in the tray.
+/// The installer of an update restarts the app with the arguments of the old one, and Windows a packaged app updated
+/// with `restart_args`: the launch stays the old one's. The window the person updated from is shown, a packaged app's
+/// main window as it was
 #[derive(Debug, PartialEq)]
 pub struct Start {
     pub at_sign_in: bool,
     pub hidden: bool,
 }
 
-pub fn start(at_sign_in: bool, restarted_after_update: bool) -> Start {
-    Start { at_sign_in, hidden: at_sign_in && !restarted_after_update }
+pub fn start(args: impl Iterator<Item = String>, at_startup: bool, restarted_after_update: bool) -> Start {
+    let args: Vec<String> = args.collect();
+    let at_sign_in = args.iter().any(|a| a == HIDDEN_ARG) || at_startup;
+    let hidden = if args.iter().any(|a| a == IN_TRAY_ARG) {
+        true
+    } else if args.iter().any(|a| a == SHOWN_ARG) {
+        false
+    } else {
+        at_sign_in && !restarted_after_update
+    };
+    Start { at_sign_in, hidden }
+}
+
+pub fn restart_args(in_tray: bool, at_sign_in: bool) -> String {
+    let window = if in_tray { IN_TRAY_ARG } else { SHOWN_ARG };
+    if at_sign_in { format!("{HIDDEN_ARG} {window}") } else { window.to_owned() }
 }
 
 /// What the focus rule asks of a window
@@ -119,20 +133,32 @@ mod tests {
         PhysicalSize::new(width, height)
     }
 
+    fn args(list: &[&str]) -> impl Iterator<Item = String> {
+        list.iter().map(|a| a.to_string()).collect::<Vec<_>>().into_iter()
+    }
+
     #[test]
     fn sign_in_launch_starts_without_the_main_window() {
-        let args = |list: &[&str]| list.iter().map(|a| a.to_string()).collect::<Vec<_>>().into_iter();
-        assert!(starts_hidden(args(&["calm.exe", "--hidden"]), false));
-        assert!(starts_hidden(args(&["calm.exe"]), true));
-        assert!(!starts_hidden(args(&["calm.exe", "--hidden-not"]), false));
+        assert_eq!(start(args(&["calm.exe", "--hidden"]), false, false), Start { at_sign_in: true, hidden: true });
+        assert_eq!(start(args(&["calm.exe"]), true, false), Start { at_sign_in: true, hidden: true });
+        assert_eq!(start(args(&["calm.exe", "--hidden-not"]), false, false), Start { at_sign_in: false, hidden: false });
     }
 
     #[test]
     fn a_restart_by_the_installer_of_an_update_shows_the_window_and_keeps_the_launch_of_the_old_app() {
-        assert_eq!(start(true, false), Start { at_sign_in: true, hidden: true });
-        assert_eq!(start(true, true), Start { at_sign_in: true, hidden: false });
-        assert_eq!(start(false, true), Start { at_sign_in: false, hidden: false });
-        assert_eq!(start(false, false), Start { at_sign_in: false, hidden: false });
+        assert_eq!(start(args(&["calm.exe", "--hidden"]), false, true), Start { at_sign_in: true, hidden: false });
+        assert_eq!(start(args(&["calm.exe"]), true, true), Start { at_sign_in: true, hidden: false });
+        assert_eq!(start(args(&["calm.exe"]), false, true), Start { at_sign_in: false, hidden: false });
+        assert_eq!(start(args(&["calm.exe"]), false, false), Start { at_sign_in: false, hidden: false });
+    }
+
+    #[test]
+    fn a_restart_after_an_update_of_the_package_keeps_the_launch_of_the_old_app_and_its_main_window_as_it_was() {
+        for (in_tray, at_sign_in) in [(true, false), (true, true), (false, false), (false, true)] {
+            let registered = restart_args(in_tray, at_sign_in);
+            let restarted = start(std::iter::once("calm.exe".to_owned()).chain(registered.split(' ').map(str::to_owned)), false, false);
+            assert_eq!(restarted, Start { at_sign_in, hidden: in_tray }, "{registered}");
+        }
     }
 
     /// A window by its label and what Windows says of its visibility; None: the question failed.
