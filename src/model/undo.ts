@@ -262,7 +262,14 @@ const droppedBySplit = sample({
   fn: (journal, splitFrom) => journal.filter(laterInSeries(splitFrom)),
 }).filter({ fn: (dropped) => dropped.length > 0 });
 droppedBySplit.watch((dropped) => dropped.forEach(() => track("pending_delete", { outcome: "dropped_after_split" })));
-const $trimmedHere = createStore<Change[]>([]).on(deleteFx.done, (trimmed, { params }) => (spansFollowing(params) ? [...trimmed, params] : trimmed));
+const trimmedHere = merge([
+  deleteFx.done.filterMap(({ params }) => (spansFollowing(params) ? params : undefined)),
+  seriesSplit.map((draft): Change => ({ draft, scope: "following" })),
+]);
+/** this app's own cuts of a series, kept while an earlier deletion of that series still waits to meet them */
+const $trimmedHere = createStore<Change[]>([])
+  .on(trimmedHere, (trimmed, change) => [...trimmed, change])
+  .on($deleteJournal.updates, (trimmed, journal) => trimmed.filter((c) => journal.some((waiting) => laterInSeries(waiting.draft)(c))));
 sample({
   clock: deleteFx.done,
   source: $trimmedHere,
