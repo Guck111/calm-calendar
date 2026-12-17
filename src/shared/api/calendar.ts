@@ -712,7 +712,7 @@ const carriedDays = (
     );
     const ownTime =
       !(splitDay && "start" in changed) &&
-      (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== lengthOf(master, zone));
+      (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || (Boolean(master.end) && lengthOf(d, zone) !== lengthOf(master, zone)));
     const patch = { ...Object.fromEntries(own.map((k) => [k, fieldOf(d, k)])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
   });
