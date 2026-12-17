@@ -545,18 +545,27 @@ describe("'this and following'", () => {
     it("a day where guests only answered otherwise is not carried: the new series asks them again; a day with other guests is", async () => {
       const ann = { email: "ann@outlook.com", responseStatus: "needsAction" as const };
       const bob = { email: "bob@outlook.com", responseStatus: "needsAction" as const };
-      const series = master({ iCalUID: UID, summary: "Meeting", attendees: [ann] });
-      const answered = [{ ...ann, responseStatus: "declined" as const, comment: "Away", additionalGuests: 1 }];
+      const me = { email: ME, self: true, responseStatus: "accepted" as const };
+      const series = master({ iCalUID: UID, summary: "Meeting", attendees: [me, ann] });
+      const answered = { ...ann, responseStatus: "declined" as const, comment: "Away", additionalGuests: 1 };
       const created = googleWith(
         series,
-        [changedDay("2026-11-18", { attendees: answered }), changedDay("2026-11-25", { attendees: [ann, bob] }), changedDay("2026-12-02", { attendees: [bob] })],
+        [changedDay("2026-11-18", { attendees: [me, answered] }), changedDay("2026-11-25", { attendees: [me, answered, bob] }), changedDay("2026-12-02", { attendees: [me, bob] })],
         ["2026-11-18", "2026-11-25", "2026-12-02"].map((day) => slot(day).start),
       );
       await saveEvent(renamed(series), "following");
       expect(writes().slice(1, -1).map(([method, path, , body]) => [method, path, body])).toEqual([
-        ["PATCH", `${EVENTS}/${created()}_1`, { attendees: [ann, bob] }],
-        ["PATCH", `${EVENTS}/${created()}_2`, { attendees: [bob] }],
+        ["PATCH", `${EVENTS}/${created()}_1`, { attendees: [me, { email: ann.email }, { email: bob.email }] }],
+        ["PATCH", `${EVENTS}/${created()}_2`, { attendees: [me, { email: bob.email }] }],
       ]);
+    });
+
+    it("a day the organizer answered otherwise keeps that answer", async () => {
+      const me = { email: ME, self: true, responseStatus: "accepted" as const };
+      const series = master({ iCalUID: UID, summary: "Meeting", attendees: [me, GUEST] });
+      const created = googleWith(series, [changedDay("2026-11-25", { attendees: [{ ...me, responseStatus: "declined" }, GUEST] })], [slot("2026-11-25").start]);
+      await saveEvent(renamed(series), "following");
+      expect(writes()[1].slice(1, 2).concat(writes()[1][3])).toEqual([`${EVENTS}/${created()}_0`, { attendees: [{ ...me, responseStatus: "declined" }, GUEST] }]);
     });
 
     it("a day keeps a field cleared on it, which Google leaves out; a field neither has sends nothing", async () => {

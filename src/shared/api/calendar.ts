@@ -660,11 +660,13 @@ const LEFT_OUT: Record<string, unknown> = {
 
 const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEFT_OUT[key]);
 
-/** what guests answer is theirs: a day that differs from the series only there keeps the series' guests */
+/** what guests answer is theirs, and the new series asks them again: a day that differs from the series only there
+ *  keeps the series' guests, and a day carried for other reasons takes no answer of a guest along */
 const ANSWERS = ["responseStatus", "comment", "additionalGuests"];
 
-const organizerSide = (key: string, value: unknown): unknown =>
-  key === "attendees" ? (value as Attendee[]).map((a) => Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k)))) : value;
+const withoutAnswer = (a: Attendee): Attendee => (a.self ? a : (Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k))) as Attendee));
+
+const organizerSide = (key: string, value: unknown): unknown => (key === "attendees" ? (value as Attendee[]).map(withoutAnswer) : value);
 
 const ownOnDay = (day: FullEvent, master: FullEvent, key: string): boolean =>
   JSON.stringify(organizerSide(key, fieldOf(day, key))) !== JSON.stringify(organizerSide(key, fieldOf(master, key)));
@@ -725,7 +727,7 @@ const carriedDays = (
     const ownTime =
       !(splitDay && "start" in changed) &&
       (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || (Boolean(master.end) && lengthOf(d, zone) !== lengthOf(master, zone)));
-    const patch = { ...Object.fromEntries(own.map((k) => [k, fieldOf(d, k)])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
+    const patch = { ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k))])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
   });
 };
