@@ -28,7 +28,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, countBeyondRule, filterRDates, followStart, lowerCount, nthOccurrence, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
+import { buildRecurrence, countBeyondRule, filterRDates, followStart, keepsDays, lowerCount, nthOccurrence, occurrenceOn, occurrencePlace, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -540,8 +540,11 @@ const sameLines = (a: string[], b: string[]) => a.join("\n") === b.join("\n");
 export const recurrenceEdited = (d: EventDraft): boolean =>
   d.originalRecurrence !== undefined && (d.recurrenceChosen || !sameLines(d.recurrence, d.originalRecurrence));
 
+// Stryker disable next-line Regex: no other line of a recurrence holds "RRULE:" inside it
+const ruleLines = (lines: string[]) => lines.filter((line) => /^RRULE:/i.test(line));
+
 const hasCount = (lines: string[]) => {
-  const rules = lines.filter((line) => /^RRULE:/i.test(line));
+  const rules = ruleLines(lines);
   return rules.length === 1 && /(?:^RRULE:|;)COUNT=\d+(?:;|$)/i.test(rules[0]);
 };
 
@@ -657,15 +660,32 @@ const LEFT_OUT: Record<string, unknown> = {
 
 const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEFT_OUT[key]);
 
-/** an all-day day is counted by the calendar, not the clock: a day the clocks change is no shorter than the others */
-const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number => {
+/** what guests answer is theirs, and the new series asks them again: a day that differs from the series only there
+ *  keeps the series' guests, and a day carried for other reasons takes no answer of a guest along */
+const ANSWERS = ["responseStatus", "comment", "additionalGuests"];
+
+const withoutAnswer = (a: Attendee): Attendee => (a.self ? a : (Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k))) as Attendee));
+
+const organizerSide = (key: string, value: unknown): unknown => (key === "attendees" ? (value as Attendee[]).map(withoutAnswer) : value);
+
+const ownOnDay = (day: FullEvent, master: FullEvent, key: string): boolean =>
+  JSON.stringify(organizerSide(key, fieldOf(day, key))) !== JSON.stringify(organizerSide(key, fieldOf(master, key)));
+
+const A_DAY = 24 * 60 * 60 * 1000;
+
+/** an all-day day is counted by the calendar, not the clock: a day the clocks change is no shorter than the others.
+ *  Without its end an all-day event lasts a day, and a timed one has no length to compare */
+const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number | undefined => {
   const at = (time: EventTime | undefined) => (time?.date ? Date.parse(time.date) : Number(instant(time, zone)));
-  return at(e.end) - at(e.start);
+  if (e.end) return at(e.end) - at(e.start);
+  // Stryker disable next-line OptionalChaining: a split is refused before it gets here when the series has no start
+  return e.start?.date ? A_DAY : undefined;
 };
 
-/** The rules of the old series and of the new one: a changed day goes to the occurrence at its place in the new
- *  series. Without them, an edited rule or one this app cannot follow, it moves as many days as the start did */
-type Rules = { old: Rule; oldStart: Date; next: Rule };
+/** The rules of the old series and of the new one. A rule that keeps its days keeps a changed day on its date; one
+ *  whose days move with the start takes it to the occurrence at its place in the new series. Without them, an edited
+ *  rule or one this app cannot follow, it moves as many days as the start did */
+type Rules = { old: Rule; oldStart: Date; next: Rule; keepsDays: boolean };
 
 const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[], to: Date, zone: string): Rules | undefined => {
   if (recurrenceEdited(draft)) return undefined;
@@ -673,7 +693,7 @@ const seriesRules = (draft: EventDraft, master: FullEvent, recurrence: string[],
   // Stryker disable next-line ArrayDeclaration: a line that is no rule parses as no rule, like no lines
   const old = parseRecurrence(master.recurrence ?? [], oldStart, zone).rule;
   const next = parseRecurrence(recurrence, to, draftZone(draft)).rule;
-  return old && next ? { old, oldStart, next } : undefined;
+  return old && next ? { old, oldStart, next, keepsDays: keepsDays(old, oldStart, next, to) } : undefined;
 };
 
 const carriedDays = (
@@ -694,7 +714,8 @@ const carriedDays = (
     const place = rules && occurrencePlace(rules.old, rules.oldStart, from, day);
     const addedDate = place === null;
     if (addedDate) return original;
-    const at = rules ? nthOccurrence(rules.next, to, place as number) : addCalendarDays(day, daysBetween(from, to));
+    const onItsDate = rules?.keepsDays && place !== 0;
+    const at = !rules ? addCalendarDays(day, daysBetween(from, to)) : onItsDate ? occurrenceOn(rules.next, to, day) : nthOccurrence(rules.next, to, place as number);
     if (!at) return null;
     const date = toDateKey(at);
     return timed.allDay ? { date } : { dateTime: fromZoned(date, timed.startTime, draftZone(timed)).toISOString() };
@@ -706,12 +727,12 @@ const carriedDays = (
     if (d.status === "cancelled") return [{ original: onNew }];
     const splitDay = Number(instant(original, zone)) === split.getTime();
     const own = COPIED.filter(
-      (k) => (k in d || k in LEFT_OUT) && !(k in changed) && JSON.stringify(fieldOf(d, k)) !== JSON.stringify(fieldOf(master, k)),
+      (k) => (k in d || k in LEFT_OUT) && !(k in changed) && ownOnDay(d, master, k),
     );
     const ownTime =
       !(splitDay && "start" in changed) &&
-      (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== lengthOf(master, zone));
-    const patch = { ...Object.fromEntries(own.map((k) => [k, fieldOf(d, k)])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
+      (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== (lengthOf(master, zone) ?? lengthOf(d, zone)));
+    const patch = { ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k))])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
   });
 };
@@ -790,7 +811,10 @@ const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: stri
   return starts;
 };
 
-const lastOf = (starts: Date[]): Date | undefined => (starts.length ? new Date(Math.max(...starts.map(Number))) : undefined);
+/** a rule Google gives no occurrence of, every day of it excluded, ends before any day */
+const NO_OCCURRENCE = new Date(-8.64e15);
+
+const lastOf = (starts: Date[]): Date => (starts.length ? new Date(Math.max(...starts.map(Number))) : NO_OCCURRENCE);
 
 const countFromGoogle = (master: FullEvent, zone: string): boolean => {
   const start = instant(master.start, zone);
@@ -823,13 +847,15 @@ const withRetries = async (attempt: () => Promise<void>, pauses = PAUSES_BEFORE_
   }
 };
 
+/** guests with a Google account see a change in their calendar; others only by email */
+const emailOutsideGoogle = { sendUpdates: "externalOnly" };
+
 const carryDay = async (calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
   const at = instant(original) as Date;
   const near = (days: number) => addDays(at, days).toISOString();
   const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2) });
   const day = page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
   if (!day) return;
-  const emailOutsideGoogle = { sendUpdates: "externalOnly" };
   if (patch) await api(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
   else await api(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
 };
@@ -844,7 +870,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const split = splitPoint(draft, master, zone);
   const needCount = split && !recurrenceEdited(draft) && hasCount(master.recurrence ?? []);
   // Stryker disable next-line ArrayDeclaration: lines with no rule differ from a counted rule saved before either way
-  const googleShowsThisRule = sameLines(read.recurrence ?? [], master.recurrence ?? []);
+  const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
   const carriedBefore = Boolean(draft.splitSeries);
   const days = split && !carriedBefore ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
@@ -872,7 +898,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
     );
   }
   try {
-    await api(calendarId, "PATCH", one(master.id), undefined, plan.truncate);
+    await api(calendarId, "PATCH", one(master.id), emailOutsideGoogle, plan.truncate);
   } catch (e) {
     const shortened = await endsBeforeSplit(calendarId, master.id, split as Date, zone, last);
     if (shortened) return splitDone();
