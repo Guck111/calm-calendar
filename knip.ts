@@ -12,7 +12,7 @@ const config: KnipConfig = {
   workspaces: {
     ".": {
       entry: ["scripts/*.mjs", "e2e/app/*.mjs", "site/*.{js,css}", "site/templates/parts/theme.js"],
-      ignoreBinaries: ["reg"],
+      ignoreBinaries: ["reg", "cmdkey", "pwsh"],
     },
     analytics: {},
   },
