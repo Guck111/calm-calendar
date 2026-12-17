@@ -668,10 +668,11 @@ describe("website: guides", () => {
     expect(texts.filter(([, text]) => text.includes("—")).map(([name]) => name)).toEqual([]);
   });
 
-  it.each(CASES)("%s, %s: leads to the Store and to the installers on GitHub", (file, lang) => {
+  it.each(CASES)("%s, %s: leads to the Store, to the installers on GitHub and gives the winget command of the same Store app", (file, lang) => {
     const page = pageOf(lang, file);
     expect(page.split(`href="${STORE_URL}?cid=website"`)).toHaveLength(3);
     expect(page).toContain('href="https://github.com/Guck111/calm-calendar/releases"');
+    expect(page).toContain(`<p class="cta-terminal">${stringsOf(lang).cta_terminal} <code dir="ltr" translate="no">winget install ${STORE_URL.split("/").pop()}</code></p>`);
   });
 
   it.each(CASES)("%s, %s: the structured data gives the steps and the questions with the answers of the page", (file, lang, { key }) => {
@@ -791,6 +792,11 @@ describe("website: files of its own", () => {
     expect(files.size).toBeGreaterThan(50);
     expect([...files].filter((file) => !existsSync(join(ROOT, file)))).toEqual([]);
     expect([...files].filter((file) => !covered(file))).toEqual([]);
+  });
+
+  it("the PAD descriptor goes online at the address it gives for itself", () => {
+    const address = readFileSync(join(SITE, "pad_file.xml"), "utf8").match(/<Application_XML_File_URL>https:\/\/calmcalendar\.co\.uk\/([^<]+)<\/Application_XML_File_URL>/)[1];
+    expect(covered(`site/${address}`)).toBe(true);
   });
 
   it("no page and no style sheet loads fonts or styles from another site", () => {
