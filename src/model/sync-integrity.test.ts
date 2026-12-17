@@ -175,3 +175,21 @@ it("treats a permanent refusal to read a calendar's events as a finished sync an
   expect(scope.getState($loadError)).toContain("work@x");
   expect(wait).not.toHaveBeenCalled();
 });
+
+it("retries when Google limits the rate of one calendar's events with a 403", async () => {
+  let limited = false;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (path.endsWith("calendarList")) return { items: [{ id: account, summary: account, selected: true, accessRole: "owner" }] };
+    if (account === "work@x" && limited) {
+      throw { kind: "google", status: 403, reason: "rateLimitExceeded", message: "Ошибка Google 403. Rate Limit Exceeded" };
+    }
+    return { items: [] };
+  });
+  const { scope, wait } = setup();
+  await allSettled(fetchStatusFx, { scope });
+  limited = true;
+  vi.setSystemTime(now.getTime() + 30_000);
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($lastSynced)).toBe(now.getTime());
+  expect(wait).toHaveBeenCalledWith(5000);
+});

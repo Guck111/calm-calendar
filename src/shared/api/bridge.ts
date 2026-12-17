@@ -9,9 +9,14 @@ import { isExpected } from "./expected";
 export const isAppError = (e: unknown): e is AppError =>
   typeof e === "object" && e !== null && "kind" in e && "message" in e;
 
-/** a failure that passes by itself: offline, Google overloaded or temporarily unavailable */
+/** Google's reasons for a 403 that passes after waiting: it limits the rate, as with a 429 */
+const RATE_LIMITS = ["rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED"];
+
+const rateLimited = (e: AppError): boolean => e.status === 403 && RATE_LIMITS.includes(e.reason ?? "");
+
+/** a failure that passes by itself: offline, Google overloaded, limiting the rate or temporarily unavailable */
 export const isTransient = (e: AppError): boolean =>
-  e.kind === "network" || (e.kind === "google" && [429, 500, 502, 503, 504].includes(e.status ?? 0));
+  e.kind === "network" || (e.kind === "google" && ([429, 500, 502, 503, 504].includes(e.status ?? 0) || rateLimited(e)));
 
 /** The error of a load where nothing answered: the first one, marked for a retry when another part failed only for a while */
 export const firstFailure = (errors: AppError[]): AppError =>
