@@ -484,8 +484,10 @@ const requestId = (): string =>
 const sendsAttachments = (draft: EventDraft): boolean => Boolean(draft.attachmentsChanged && draft.attachments);
 
 /** Guests get an email about a new meeting, a move or a cancellation, as in Google Calendar */
-const notify = (draft: EventDraft): Record<string, string> | undefined =>
-  hasGuests(draft.guests) ? { sendUpdates: "all" } : undefined;
+const invite = (guests: Attendee[] | undefined): Record<string, string> | undefined =>
+  hasGuests(guests) ? { sendUpdates: "all" } : undefined;
+
+const notify = (draft: EventDraft): Record<string, string> | undefined => invite(draft.guests);
 
 /** save parameters: emails to guests and, for a new video meeting, conferenceData support */
 const saveQuery = (draft: EventDraft): Record<string, string> | undefined => {
@@ -794,8 +796,8 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
     return false;
   }
-  // the master event's attachments carry over to the new series
-  const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) };
+  // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
+  const query = { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.create.attendees as Attendee[] | undefined) };
   const created = await createFromDraft(draft, calendarId, plan.create, query);
   try {
     for (const day of plan.days) await carryDay(calendarId, created.now.id, day);

@@ -399,7 +399,8 @@ describe("'this and following'", () => {
     it("from a later occurrence the new series takes the series' fresh place and guests with the new title", async () => {
       changedOnPhone();
       await saveEvent({ ...opened("2026-11-11"), title: "Renamed" }, "following");
-      const created = requests().find(([method]) => method === "POST")?.[3];
+      const [, , query, created] = requests().find(([method]) => method === "POST") ?? [];
+      expect(query).toEqual({ conferenceDataVersion: "1", supportsAttachments: "true", sendUpdates: "all" });
       expect(created).toMatchObject({
         summary: "Renamed",
         location: "Room 2",
