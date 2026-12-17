@@ -48,6 +48,29 @@ pub async fn install_update(app: &AppHandle) -> Result<()> {
     dialog::install_update(app).await
 }
 
+#[cfg(windows)]
+pub(crate) struct CancelledUnlessDone<F: FnOnce()>(Option<F>);
+
+#[cfg(windows)]
+impl<F: FnOnce()> CancelledUnlessDone<F> {
+    pub(crate) fn new(cancel: F) -> Self {
+        Self(Some(cancel))
+    }
+
+    pub(crate) fn done(mut self) {
+        self.0 = None;
+    }
+}
+
+#[cfg(windows)]
+impl<F: FnOnce()> Drop for CancelledUnlessDone<F> {
+    fn drop(&mut self) {
+        if let Some(cancel) = self.0.take() {
+            cancel();
+        }
+    }
+}
+
 pub fn open_page(app: &AppHandle) -> Result<()> {
     app.opener().open_url(page_uri(), None::<&str>).map_err(|e| Error::other(e.to_string()))
 }
@@ -135,7 +158,15 @@ mod dialog {
         }
         let install = move |_: &AppHandle| context.RequestDownloadAndInstallStorePackageUpdatesAsync(&IIterable::from(updates)).map_err(store_error);
         let installing = on_main_thread(app, install).await?;
-        outcome(installing.await.and_then(|result| result.OverallState()).map_err(store_error)?)
+        let operation = installing.clone();
+        let given_up = super::CancelledUnlessDone::new(move || {
+            if let Err(e) = operation.Cancel() {
+                log::warn!("the Microsoft Store update was not cancelled: {e}");
+            }
+        });
+        let ended = installing.await;
+        given_up.done();
+        outcome(ended.and_then(|result| result.OverallState()).map_err(store_error)?)
     }
 
     /// Installed, or cancelled by the person in Windows' dialogs. A low battery, a connection Windows wants Wi-Fi for
@@ -220,6 +251,17 @@ mod tests {
         for failed in [State::OtherError, State::ErrorLowBattery, State::ErrorWiFiRecommended, State::ErrorWiFiRequired] {
             assert!(outcome(failed).is_err(), "{}", failed.0);
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_operation_given_up_on_is_cancelled_once_and_a_finished_one_is_not() {
+        use super::CancelledUnlessDone;
+        let cancelled = std::cell::Cell::new(0);
+        drop(CancelledUnlessDone::new(|| cancelled.set(cancelled.get() + 1)));
+        assert_eq!(cancelled.get(), 1);
+        CancelledUnlessDone::new(|| cancelled.set(cancelled.get() + 1)).done();
+        assert_eq!(cancelled.get(), 1);
     }
 
     #[test]

@@ -787,6 +787,22 @@ mod tests {
         assert!(install_store(std::future::pending(), Duration::from_millis(1)).await.is_err());
     }
 
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_store_install_given_up_on_is_cancelled() {
+        let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = cancelled.clone();
+        let given_up = crate::store::CancelledUnlessDone::new(move || {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        let installing = async move {
+            let _given_up = given_up;
+            std::future::pending::<Result<()>>().await
+        };
+        assert!(install_store(installing, Duration::from_millis(1)).await.is_err());
+        assert_eq!(cancelled.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
     #[tokio::test]
     async fn a_store_that_fails_or_never_answers_is_asked_again_soon() {
         let failed = ask_store(async { Err(Error::other("0x80070002".into())) }, Duration::from_secs(5)).await.err().unwrap();
