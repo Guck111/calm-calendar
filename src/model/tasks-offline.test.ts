@@ -2,11 +2,11 @@
 // Tasks of the main window shown from saved answers at a start without a network
 import { allSettled, fork } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCache } from "../shared/api/cache";
+import { clearCache, onConnectionChange } from "../shared/api/cache";
 import type { Account } from "../shared/api/types";
 import { fetchStatusFx } from "./auth";
 import { connectionChanged } from "./connection";
-import { $tasks } from "./tasks";
+import { $tasks, syncTasksFx } from "./tasks";
 import { retryFx } from "./sync";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -52,5 +52,40 @@ describe("a start without a network", () => {
     googleRequest.mockImplementation(online("Call the bank today"));
     await allSettled(connectionChanged, { scope, params: null });
     expect(scope.getState($tasks).map((x) => x.title)).toEqual(["Call the bank today"]);
+  });
+
+  it("gives no age of saved tasks it could not show", async () => {
+    const refused = { kind: "google", status: 403, message: "forbidden" };
+    googleRequest.mockImplementation(async (_account: string, _method: string, path: string, query: Record<string, string>) => {
+      if (!path.startsWith("/tasks/")) throw refused;
+      if (path === "/tasks/v1/users/@me/lists") return { items: [{ id: "mine", title: "My Tasks" }] };
+      if (query.pageToken) throw refused;
+      return { items: [{ id: "bank", title: "Call the bank", status: "needsAction", position: "1" }], nextPageToken: "next" };
+    });
+    await start();
+    googleRequest.mockImplementation(async (_account: string, _method: string, path: string) => {
+      if (!path.startsWith("/tasks/")) throw refused;
+      return offline();
+    });
+    const told: (number | null)[] = [];
+    const stop = onConnectionChange((at) => told.push(at));
+    const scope = await start();
+    stop();
+    expect(scope.getState($tasks)).toEqual([]);
+    expect(told).toEqual([]);
+  });
+
+  it("gives no age of a saved list of lists when the changes in them could not be read", async () => {
+    googleRequest.mockImplementation(online());
+    await start();
+    googleRequest.mockImplementation(offline);
+    const told: (number | null)[] = [];
+    const stop = onConnectionChange((at) => told.push(at));
+    const mine = { id: `${ME}\u0000mine`, googleId: "mine", account: ME, title: "My Tasks" };
+    const known = { [ME]: { lists: [mine], mark: "2026-12-15T08:00:00.000Z" } };
+    const synced = await allSettled(syncTasksFx, { scope: fork(), params: { accounts: [ME], known, withLists: true, id: 1 } });
+    stop();
+    expect(synced.status).toBe("fail");
+    expect(told).toEqual([]);
   });
 });

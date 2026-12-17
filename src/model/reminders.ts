@@ -3,7 +3,7 @@ import { invoke } from "../shared/api/invoke";
 import { t } from "../shared/i18n";
 import { createEffect, createStore, sample } from "effector";
 import { inTauri } from "../shared/api/bus";
-import { listEvents } from "../shared/api/calendar";
+import { listEvents, readFresh } from "../shared/api/calendar";
 import { canWrite } from "../shared/api/load";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { eventColor } from "../shared/lib/colors";
@@ -145,7 +145,7 @@ type ReminderLoad = { byCalendar: Record<string, CalendarEvent[]>; failed: strin
 export const loadReminderEventsFx = createEffect<ReminderRequest, ReminderLoad>(async ({ calendars }) => {
   const now = Date.now();
   const range = { start: new Date(now - 60_000), end: new Date(now + WINDOW_MS) };
-  const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range)));
+  const results = await Promise.allSettled(calendars.map((c) => listEvents(c.id, range, readFresh)));
   const byCalendar: Record<string, CalendarEvent[]> = {};
   const failed: string[] = [];
   results.forEach((r, i) => (r.status === "fulfilled" ? (byCalendar[calendars[i].id] = r.value) : failed.push(calendars[i].id)));

@@ -63,7 +63,7 @@ describe("schedule sent to the app", () => {
     });
     const { value } = await allSettled(loadReminderEventsFx, { scope: fork(), params: { calendars: [{ id: "c" }, { id: "bad" }] as Calendar[], id: 1 } });
     expect(value).toEqual({ byCalendar: { c: [ev(30)] }, failed: ["bad"] });
-    expect(vi.mocked(api.listEvents)).toHaveBeenCalledWith("c", { start: new Date(now.getTime() - 60_000), end: new Date(now.getTime() + 48 * 3_600_000) });
+    expect(vi.mocked(api.listEvents)).toHaveBeenCalledWith("c", { start: new Date(now.getTime() - 60_000), end: new Date(now.getTime() + 48 * 3_600_000) }, expect.any(Function));
   });
 
   it("reminders and alerts go to Rust with its field names", async () => {

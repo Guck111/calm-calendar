@@ -168,6 +168,8 @@ export const readWithCache = async <T>(
 /** reads one page of an answer */
 export type PageReader = <T>(account: string, path: string, query: Record<string, string>) => Promise<T>;
 
+export const readFresh: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
+
 export const pageBatch = () => {
   const oldestByAccount: Record<string, number> = {};
   /** one read page by page: the age of its saved pages counts only when every page came, as only then it is shown */

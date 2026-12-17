@@ -879,6 +879,21 @@ describe("deletion is not lost", () => {
     expect(journal(saved)).toEqual(["e1"]);
   });
 
+  it.each(["rateLimitExceeded", "userRateLimitExceeded"])("a 403 for a rate limit (%s) keeps the deletion in the log", async (reason) => {
+    const saved: unknown[] = [];
+    const scope = fork({
+      values: [[$events, [dentist]]],
+      handlers: [
+        [deleteFx, () => Promise.reject({ kind: "google", message: "403: Rate Limit Exceeded", status: 403, reason })],
+        [persistDeleteFx, (c: unknown) => void saved.push(c)],
+        [undoTimerFx, () => -1],
+      ],
+    });
+    await remove(scope, dentist);
+    await allSettled(undoDismissed, { scope });
+    expect(journal(saved)).toEqual(["e1"]);
+  });
+
   it("after a restart the deletion is resent when signed in to exactly its account", async () => {
     const deleted: Deleted[] = [];
     let fail: AppError | null = { kind: "not_signed_in", message: "" };

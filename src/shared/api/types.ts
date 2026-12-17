@@ -234,5 +234,5 @@ type AppErrorKind =
  *  draft: what the failed save has already done or may have done, the next save of the draft starts from it;
  *  retry: another part of the same load failed only for a while, so trying again may load it */
 export type AppError = {
-  kind: AppErrorKind; message: string; status?: number; account?: string; draft?: Partial<EventDraft>; retry?: boolean;
+  kind: AppErrorKind; message: string; status?: number; reason?: string; account?: string; draft?: Partial<EventDraft>; retry?: boolean;
 };

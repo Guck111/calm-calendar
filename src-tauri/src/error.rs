@@ -73,12 +73,16 @@ impl Error {
     }
 }
 
-// The error goes to the frontend as a { kind, message } object
+// The error goes to the frontend as a { kind, message } object, with Google's reason when it gave one
 impl Serialize for Error {
     fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
-        let mut st = s.serialize_struct("Error", 2)?;
+        let mut st = s.serialize_struct("Error", 3)?;
         st.serialize_field("kind", self.kind())?;
         st.serialize_field("message", &self.to_string())?;
+        match self {
+            Error::Google { reason: Some(reason), .. } => st.serialize_field("reason", reason)?,
+            _ => st.skip_field("reason")?,
+        }
         st.end()
     }
 }
@@ -207,11 +211,13 @@ mod tests {
     }
 
     #[test]
-    fn reaches_the_interface_as_kind_and_message() {
+    fn reaches_the_interface_as_kind_message_and_googles_reason() {
         let error = Error::Google { status: 403, message: "Rate limit".into(), reason: Some("rateLimitExceeded".into()) };
         assert_eq!(
             serde_json::to_value(&error).unwrap(),
-            serde_json::json!({ "kind": "google", "message": "403: Rate limit" })
+            serde_json::json!({ "kind": "google", "message": "403: Rate limit", "reason": "rateLimitExceeded" })
         );
+        let without = Error::Google { status: 404, message: "Not Found".into(), reason: None };
+        assert_eq!(serde_json::to_value(&without).unwrap(), serde_json::json!({ "kind": "google", "message": "404: Not Found" }));
     }
 }

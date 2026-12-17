@@ -1,7 +1,7 @@
 // Google Tasks: the task lists of an account and their tasks. Needs the optional "tasks" permission
 // (the "tasks" feature of the account); without it Rust answers "no_access" and nothing reaches Google.
 import { googleRequest } from "./bridge";
-import { calendarRef, fetchAllPages, type PageReader } from "./calendar";
+import { calendarRef, fetchAllPages, readFresh, type PageReader } from "./calendar";
 import { addCalendarDays, startOfDay } from "../lib/date";
 
 export type TaskList = {
@@ -87,8 +87,8 @@ const toTask = (list: Pick<TaskList, "id" | "account">, raw: RawTask): Task => (
   ...(raw.updated ? { updated: raw.updated } : {}),
 });
 
-export const listTaskLists = async (account: string): Promise<TaskList[]> => {
-  const raw = await fetchAllPages<RawTaskList>(account, "/tasks/v1/users/@me/lists", { maxResults: "100" });
+export const listTaskLists = async (account: string, read?: PageReader): Promise<TaskList[]> => {
+  const raw = await fetchAllPages<RawTaskList>(account, "/tasks/v1/users/@me/lists", { maxResults: "100" }, read);
   return raw.map((l) => ({
     id: calendarRef(account, l.id),
     googleId: l.id,
@@ -102,17 +102,17 @@ const completedSince = (now: Date): Date => addCalendarDays(startOfDay(now), -CO
 
 /** Open tasks and the ones completed in the last 30 days. Two requests: a task completed in Google's own apps
  *  is "hidden" and comes only when asked for, and the date limit must not cut open tasks */
-export const listTasks = async (list: TaskList, now = new Date()): Promise<Task[]> => {
+export const listTasks = async (list: TaskList, now = new Date(), read?: PageReader): Promise<Task[]> => {
   const path = tasksPath(list);
   const [open, done] = await Promise.all([
-    fetchAllPages<RawTask>(list.account, path, { showCompleted: "false", maxResults: "100" }),
+    fetchAllPages<RawTask>(list.account, path, { showCompleted: "false", maxResults: "100" }, read),
     fetchAllPages<RawTask>(list.account, path, {
       showCompleted: "true",
       showHidden: "true",
       maxResults: "100",
       // the start of a day, so the saved answer is found again without a network
       completedMin: completedSince(now).toISOString(),
-    }),
+    }, read),
   ]);
   return [
     ...open.filter((t) => !t.deleted && t.status !== "completed"),
@@ -133,9 +133,6 @@ const MARK_MARGIN_MS = 2 * 60_000;
 /** no time for a completed task without its day: it stays */
 // Stryker disable next-line StringLiteral: any text that is no time parses to no time
 const completedAt = (t: RawTask) => Date.parse(t.completed ?? "");
-
-/** never saved for a read without a network: the next read asks from another moment anyway */
-const readFresh: PageReader = (account, path, query) => googleRequest(account, "GET", path, query);
 
 export type ChangedTasks = {
   changed: Task[];

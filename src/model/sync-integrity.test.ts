@@ -175,3 +175,39 @@ it("treats a permanent refusal to read a calendar's events as a finished sync an
   expect(scope.getState($loadError)).toContain("work@x");
   expect(wait).not.toHaveBeenCalled();
 });
+
+it("retries when Google limits the rate of one calendar's events with a 403", async () => {
+  let limited = false;
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (path.endsWith("calendarList")) return { items: [{ id: account, summary: account, selected: true, accessRole: "owner" }] };
+    if (account === "work@x" && limited) {
+      throw { kind: "google", status: 403, reason: "rateLimitExceeded", message: "Ошибка Google 403. Rate Limit Exceeded" };
+    }
+    return { items: [] };
+  });
+  const { scope, wait } = setup();
+  await allSettled(fetchStatusFx, { scope });
+  limited = true;
+  vi.setSystemTime(now.getTime() + 30_000);
+  await allSettled(refreshRequested, { scope });
+  expect(scope.getState($lastSynced)).toBe(now.getTime());
+  expect(wait).toHaveBeenCalledWith(5000);
+});
+
+it("stops retrying once every account refuses its calendar list for good after one was busy", async () => {
+  let phase = "busy";
+  request.mockImplementation(async (account: string, _method: string, path: string) => {
+    if (path.endsWith("calendarList")) {
+      if (phase === "refused") throw { kind: "google", status: 403, message: "forbidden" };
+      if (account === "work@x") throw { kind: "google", status: 503, message: "busy" };
+      return { items: [{ id: account, selected: true, accessRole: "owner" }] };
+    }
+    return { items: [] };
+  });
+  const { scope, wait } = setup();
+  await allSettled(fetchStatusFx, { scope });
+  expect(wait).toHaveBeenCalledTimes(1);
+  phase = "refused";
+  await allSettled(refreshRequested, { scope });
+  expect(wait).toHaveBeenCalledTimes(1);
+});

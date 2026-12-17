@@ -63,7 +63,7 @@ export const $failedAccounts = createStore<string[]>([])
 
 export const $retryCalendarList = createStore(false)
   .on(calendarsLoaded, (_, r) => Boolean(r.temporarilyFailed?.length))
-  .reset(signOutFx.finally);
+  .reset([calendarsFailed, signOutFx.finally]);
 
 const savedVisibility = (): Record<string, boolean> => {
   const saved = readJson<Record<string, boolean>>(VISIBILITY_KEY, {});

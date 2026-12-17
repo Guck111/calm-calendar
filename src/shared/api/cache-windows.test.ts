@@ -59,11 +59,37 @@ describe("saved responses in two windows", () => {
   it("a cache cleared in one window doesn't come back from the other window's copy", async () => {
     const main = await openWindow();
     const widget = await openWindow();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(2);
     main.remember("old", "data", 1);
     widget.recall("old");
     main.clearCache();
-    widget.remember("new", "data", 2);
+    clock.mockReturnValue(3);
+    widget.remember("new", "data", 3);
     expect(main.recall("old")).toBeUndefined();
     expect(main.recall("new")?.body).toBe("data");
+  });
+
+  it("a read the widget sent before the main window cleared the cache saves nothing when it answers", async () => {
+    const main = await openWindow();
+    const widget = await openWindow();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1);
+    let answer = (_body: string) => {};
+    const reading = widget.rememberResponse("page", () => new Promise<string>((resolve) => (answer = resolve)));
+    clock.mockReturnValue(2);
+    main.clearCache();
+    answer("signed out account's page");
+    await reading;
+    expect(main.recall("page")).toBeUndefined();
+    expect(widget.recall("page")).toBeUndefined();
+  });
+
+  it("a clear the clock now puts in the future does not stop new writes", async () => {
+    const main = await openWindow();
+    const widget = await openWindow();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(10);
+    main.clearCache();
+    clock.mockReturnValue(5);
+    widget.remember("page", "after the clock went back", 5);
+    expect(main.recall("page")?.body).toBe("after the clock went back");
   });
 });

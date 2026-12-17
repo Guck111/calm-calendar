@@ -3,6 +3,7 @@
 // Stored in localStorage (shared by the main window and widget), erased on sign-in and sign-out.
 
 const KEY = "calm.cache.v1";
+const CLEARED_KEY = "calm.cache.cleared";
 /** how many recent requests we remember: views over several weeks and months for all calendars */
 const MAX_ENTRIES = 80;
 
@@ -57,12 +58,16 @@ const current = (): Stored => {
   return load();
 };
 
+const isLater = (at: number, requestedAt: number): boolean => at > requestedAt && at <= Date.now();
+
 const savedByLaterRequest = (saved: CacheEntry | undefined, requestedAt: number): boolean =>
-  saved !== undefined && saved.at > requestedAt && saved.at <= Date.now();
+  saved !== undefined && isLater(saved.at, requestedAt);
+
+const clearedAt = (): number => Number(storage()?.getItem(CLEARED_KEY) ?? 0);
 
 export const remember = (key: string, body: unknown, now = Date.now()): void => {
   const previous = current();
-  if (savedByLaterRequest(previous[key], now)) return;
+  if (savedByLaterRequest(previous[key], now) || isLater(clearedAt(), now)) return;
   const data = { ...previous, [key]: { at: now, body } };
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
@@ -101,6 +106,8 @@ export const clearCache = (): void => {
   memory = {};
   try {
     storage()?.removeItem(KEY);
+    // Stryker disable next-line OptionalChaining: without storage the call throws inside this try, which ends the same way
+    storage()?.setItem(CLEARED_KEY, String(Date.now()));
   } catch {
     // storage is unavailable — memory is already empty
   }
