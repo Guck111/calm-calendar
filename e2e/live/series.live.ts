@@ -71,6 +71,21 @@ const LAYOUTS: Layout[] = [
     from: 2,
   },
   {
+    name: "weekly across the change of clocks",
+    start: "2027-03-03T09:00",
+    recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5"],
+    cancelled: [3],
+    movedADay: [4],
+    from: 1,
+  },
+  {
+    name: "all-day, weekly with COUNT",
+    start: "2027-01-06",
+    recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5"],
+    cancelled: [3],
+    from: 1,
+  },
+  {
     name: "monthly on the third weekday (BYSETPOS) with COUNT",
     start: "2027-01-05T09:00",
     recurrence: ["RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=3;COUNT=4"],
@@ -95,8 +110,8 @@ const laidOut = async (
 const fromPlanned = (shown: Shown[], split: string): Shown[] => shown.filter((s) => s.planned >= split);
 const beforePlanned = (shown: Shown[], split: string): Shown[] => shown.filter((s) => s.planned < split);
 const seen = (shown: Shown[]) => shown.map(({ at, title }) => ({ at, title }));
-const plannedAt = (occurrence: { originalStartTime?: { dateTime?: string } }) =>
-  new Date(occurrence.originalStartTime?.dateTime ?? "").toISOString();
+const plannedAt = (occurrence: { originalStartTime?: { dateTime?: string; date?: string } }) =>
+  occurrence.originalStartTime?.date ?? new Date(occurrence.originalStartTime?.dateTime ?? "").toISOString();
 
 describe("“This and following” against real Google", () => {
   it.each(LAYOUTS)("a new title from an occurrence keeps every occurrence where it was: $name", async (layout) => {
