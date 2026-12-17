@@ -26,7 +26,6 @@ pub fn after_update(app: &AppHandle, at_sign_in: bool) {
     }
 }
 
-/// a visibility Windows did not tell counts as hidden
 fn register_as_main_is(visible: tauri::Result<bool>, at_sign_in: bool) {
     register(!visible.unwrap_or(false), at_sign_in);
 }

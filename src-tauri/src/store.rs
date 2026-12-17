@@ -48,7 +48,6 @@ pub async fn install_update(app: &AppHandle) -> Result<()> {
     dialog::install_update(app).await
 }
 
-/// The operation runs to its end, or is cancelled when the wait for it is given up, as on a timeout
 #[cfg(windows)]
 pub(crate) async fn cancelled_if_given_up<T>(operation: impl std::future::IntoFuture<Output = T>, cancel: impl FnOnce()) -> T {
     let given_up = CancelledUnlessDone::new(cancel);
@@ -283,10 +282,9 @@ mod tests {
         assert_eq!(cancelled.get(), 1);
     }
 
-    /// Read from the source: a real install needs the Store and a newer version of the app in it
     #[cfg(windows)]
     #[test]
-    fn the_store_install_is_waited_for_only_through_its_cancel() {
+    fn the_store_install_read_from_the_source_is_waited_for_only_through_its_cancel() {
         let source = include_str!("store.rs").replace("\r\n", "\n");
         let install = &source[source.find("    pub async fn install_update(app: &AppHandle)").unwrap()..];
         let install = &install[..install.find("\n    }\n").unwrap()];
