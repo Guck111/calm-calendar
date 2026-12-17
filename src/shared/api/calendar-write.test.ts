@@ -653,7 +653,8 @@ describe("'this and following'", () => {
 
     it.each([
       ["the 2nd Tuesday of a month moved to the 2nd Wednesday", "2025-12-09", "RRULE:FREQ=MONTHLY;BYDAY=2TU", ["2026-01-13", "2026-01-14"], ["2026-04-14"], ["2026-01-14", "2026-02-11", "2026-03-11", "2026-04-08"], ["_3"]],
-      ["Mondays and Wednesdays from a Monday moved to Tuesday", "2026-11-02", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", ["2026-11-09", "2026-11-10"], ["2026-11-16", "2026-11-18"], ["2026-11-10", "2026-11-11", "2026-11-16", "2026-11-18"], ["_2", "_3"]],
+      ["the last Friday of a month moved to the 4th Friday", "2027-01-29", "RRULE:FREQ=MONTHLY;BYDAY=-1FR", ["2027-04-30", "2027-04-23"], ["2027-07-30"], ["2027-04-23", "2027-05-28", "2027-06-25", "2027-07-23"], ["_3"]],
+      ["the 4th Friday of a month moved to the last Friday", "2027-01-22", "RRULE:FREQ=MONTHLY;BYDAY=4FR", ["2027-04-23", "2027-04-30"], ["2027-07-23"], ["2027-04-30", "2027-05-28", "2027-06-25", "2027-07-30"], ["_3"]],
     ])("%s: a cancelled day stays cancelled at its place in the new series", async (_, first, rule, [from, to], cancelledDays, newDays, deleted) => {
       const series = master({ iCalUID: UID, summary: "Meeting", ...slot(first), recurrence: [rule] });
       const created = googleWith(series, cancelledDays.map(cancelled), newDays.map((day) => slot(day).start));
@@ -666,6 +667,8 @@ describe("'this and following'", () => {
       ["Mondays, Wednesdays and Fridays from a Monday moved to the Wednesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR", ["2026-11-09", "2026-11-11"], ["2026-11-13"], ["2026-11-11", "2026-11-13", "2026-11-16"], ["_1"]],
       ["Mondays and Wednesdays from a Wednesday moved to the Tuesday before", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", ["2026-11-11", "2026-11-10"], ["2026-11-16"], ["2026-11-10", "2026-11-11", "2026-11-16"], ["_2"]],
       ["Mondays, Wednesdays and Fridays from a Monday moved past the Wednesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR", ["2026-11-09", "2026-11-12"], ["2026-11-11", "2026-11-16"], ["2026-11-12", "2026-11-13", "2026-11-16", "2026-11-18"], ["_2"]],
+      ["Mondays and Wednesdays from a Monday moved to Tuesday", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", ["2026-11-09", "2026-11-10"], ["2026-11-16", "2026-11-18"], ["2026-11-10", "2026-11-11", "2026-11-16", "2026-11-18"], ["_2", "_3"]],
+      ["Wednesdays from a Wednesday moved a week later", "RRULE:FREQ=WEEKLY;BYDAY=WE", ["2026-11-11", "2026-11-18"], ["2026-11-25"], ["2026-11-18", "2026-11-25", "2026-12-02"], ["_1"]],
       ["every day from a Monday moved to the Wednesday", "RRULE:FREQ=DAILY", ["2026-11-09", "2026-11-11"], ["2026-11-10", "2026-11-11", "2026-11-13"], ["2026-11-11", "2026-11-12", "2026-11-13"], ["_2"]],
     ])("%s: a cancelled day of a rule that keeps its days stays on its date, and one before the new start is gone", async (_, rule, [from, to], cancelledDays, newDays, deleted) => {
       const series = master({ iCalUID: UID, summary: "Meeting", ...slot("2026-11-02"), recurrence: [rule] });
@@ -949,6 +952,28 @@ describe("'this and following'", () => {
     expect(planFollowing(occurrence(series, "2026-12-02"), series, 2)).toMatchObject({
       kind: "split",
       truncate: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"] },
+    });
+  });
+
+  describe("the new series asks its guests again: it takes none of their answers, only the organizer's own", () => {
+    const me = { email: ME, self: true, responseStatus: "accepted" as const };
+    const ann = { email: "ann@x", responseStatus: "declined" as const, comment: "Away", additionalGuests: 1 };
+    const created = () => requests().find(([method]) => method === "POST")?.[3] as { attendees?: unknown };
+
+    it("with the guests of the series", async () => {
+      const series = master({ attendees: [me, ann] });
+      google(series);
+      const d = occurrence(series, "2026-11-11");
+      await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following");
+      expect(created().attendees).toEqual([me, { email: "ann@x" }]);
+    });
+
+    it("with guests changed in the form", async () => {
+      const series = master({ attendees: [me, ann] });
+      google(series);
+      const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [me, ann, { email: "bob@x" }] }, "following");
+      expect(created().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, { email: "bob@x" }]);
     });
   });
 
