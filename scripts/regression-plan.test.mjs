@@ -33,7 +33,7 @@ const problemsOf = (line, read) => {
   });
 };
 
-const QUOTED_CALL = /(?<![\w.$])(?:it|test|describe)(?:\.\w+)*(?:<(?:[^<>=]|=>|=(?!>)|<(?:[^<>=]|=>|=(?!>))*>)*>)?(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:\\.|(?!\1).)+)\1/g;
+const QUOTED_CALL = /(?<![\w.$])(?:it|test|describe)(?:\.\w+)*(?:<(?:[^<>=]|=>|=(?!>)|<(?:[^<>=]|=>|=(?!>))*>)*>)?(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:\\.|(?!\1)[^\\])+)\1/g;
 
 const RUST_TEST = /#\[(?:\w+::)*test(?:\([^)]*\))?\]\s*(?:#\[[^\]]*\]\s*)*(?:async\s+)?fn (\w+)/g;
 
@@ -113,6 +113,13 @@ describe("the regression plan", () => {
     }
     expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the deletion".', read)).toEqual(['"keeps the deletion" fits 2 tests in src/a.test.ts: quote one in full']);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the event".', read)).toEqual(['no "keeps the event" in src/a.test.ts']);
+  });
+
+  it("reads a title with many backslashes and no closing quote at once", () => {
+    const read = () => `it("${"\\".repeat(40)}`;
+    const started = performance.now();
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "x".', read)).toEqual(['no "x" in src/a.test.ts']);
+    expect(performance.now() - started).toBeLessThan(200);
   });
 
   it("reads the title of every form of a test, and says when one cannot be read", () => {
