@@ -723,6 +723,15 @@ describe("'this and following'", () => {
       expect(writes().slice(1, -1).map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/${created()}_1`, { location: "Room 5" }]]);
     });
 
+    it("an all-day series Google gives without its end, a day of one: a day stretched to two keeps its length", async () => {
+      const series = master({ iCalUID: UID, summary: "Meeting", start: { date: "2026-11-04" }, end: undefined });
+      const created = googleWith(series, [{ ...changedDay("2026-11-18"), originalStartTime: { date: "2026-11-18" }, start: { date: "2026-11-18" }, end: { date: "2026-11-20" } }], [{ date: "2026-11-18" }]);
+      await saveEvent(renamed(series, "2026-11-11", { allDay: true, originalStart: { date: "2026-11-11" } }), "following");
+      expect(writes().slice(1, -1).map(([method, path, , body]) => [method, path, body])).toEqual([
+        ["PATCH", `${EVENTS}/${created()}_0`, { start: { date: "2026-11-18" }, end: { date: "2026-11-20" } }],
+      ]);
+    });
+
     it("a save again after the old series' shortening was not confirmed carries nothing more: the days went over before it", async () => {
       const trimmed = master({ iCalUID: UID, summary: "Meeting", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261110T235959Z"] });
       googleWith(trimmed, [cancelled("2026-11-25")], [slot("2026-11-11").start, slot("2026-11-18").start, slot("2026-11-25").start]);
