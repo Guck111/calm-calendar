@@ -634,7 +634,7 @@ export type FollowingPlan =
 type CarriedDay = { original: EventTime; patch?: Record<string, unknown> };
 
 const lengthOf = (e: Pick<RawEvent, "start" | "end">, zone: string): number =>
-  (instant(e.end, zone)?.getTime() ?? 0) - (instant(e.start, zone)?.getTime() ?? 0);
+  Number(instant(e.end, zone)) - Number(instant(e.start, zone));
 
 const carriedDays = (
   draft: EventDraft,
@@ -655,11 +655,11 @@ const carriedDays = (
     .map((d) => {
       const original = d.originalStartTime as EventTime;
       if (d.status === "cancelled") return { original: onNewSeries(original) };
-      const splitDay = instant(original, zone)?.getTime() === split.getTime();
+      const splitDay = Number(instant(original, zone)) === split.getTime();
       const own = COPIED.filter((k) => k in d && !(k in changed) && JSON.stringify(d[k]) !== JSON.stringify(master[k]));
       const ownTime =
         !(splitDay && "start" in changed) &&
-        (instant(d.start, zone)?.getTime() !== instant(original, zone)?.getTime() || lengthOf(d, zone) !== lengthOf(master, zone));
+        (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== lengthOf(master, zone));
       const patch = { ...Object.fromEntries(own.map((k) => [k, d[k]])), ...(ownTime ? { start: d.start, end: d.end } : {}) };
       return { original: onNewSeries(original), patch };
     })
@@ -740,17 +740,14 @@ const changedDaysFrom = async (calendarId: string, master: FullEvent, split: Dat
   if (!master.iCalUID) return [];
   const { account, googleId } = splitRef(calendarId);
   const items = await fetchAllPages<FullEvent>(account, eventsPath(googleId), { iCalUID: master.iCalUID, showDeleted: "true" }, readFresh);
-  return items.filter((e) => {
-    const at = instant(e.originalStartTime, zone);
-    return e.recurringEventId === master.id && at !== null && at >= split;
-  });
+  return items.filter((e) => e.recurringEventId === master.id && Number(instant(e.originalStartTime, zone)) >= split.getTime());
 };
 
 const carryDay = async (calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
   const at = instant(original) as Date;
   const near = (days: number) => addDays(at, days).toISOString();
   const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2) });
-  const day = page.items?.find((e) => instant(e.originalStartTime, page.timeZone)?.getTime() === at.getTime());
+  const day = page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
   if (!day) return;
   if (patch) await api(calendarId, "PATCH", one(day.id), { sendUpdates: "none", conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
   else await api(calendarId, "DELETE", one(day.id), { sendUpdates: "none" });
