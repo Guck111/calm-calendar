@@ -92,6 +92,14 @@ describe("request body", () => {
     ]);
   });
 
+  it("adding a guest keeps the note and the extra guests the other guests gave", async () => {
+    const opened = draft({ id: "e", guests: [{ email: "guest@example.com", comment: "I'll bring colleagues", additionalGuests: 2 }, { email: "b@x" }] });
+    await saveEvent({ ...opened, baseline: bodyBaseline(opened), guests: [...(opened.guests ?? []), { email: "new@x" }] });
+    expect(requests()[0][3]).toStrictEqual({
+      attendees: [{ email: "guest@example.com", comment: "I'll bring colleagues", additionalGuests: 2 }, { email: "b@x" }, { email: "new@x" }],
+    });
+  });
+
   it("calendar color resets the event's color only for an existing event", () => {
     expect(draftToBody(draft({ colorId: "5" }))).toHaveProperty("colorId", "5");
     expect(draftToBody(draft({ colorId: "", id: "e" }))).toHaveProperty("colorId", null);
