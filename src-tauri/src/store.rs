@@ -48,16 +48,25 @@ pub async fn install_update(app: &AppHandle) -> Result<()> {
     dialog::install_update(app).await
 }
 
+/// The operation runs to its end, or is cancelled when the wait for it is given up, as on a timeout
 #[cfg(windows)]
-pub(crate) struct CancelledUnlessDone<F: FnOnce()>(Option<F>);
+pub(crate) async fn cancelled_if_given_up<T>(operation: impl std::future::IntoFuture<Output = T>, cancel: impl FnOnce()) -> T {
+    let given_up = CancelledUnlessDone::new(cancel);
+    let ended = operation.await;
+    given_up.done();
+    ended
+}
+
+#[cfg(windows)]
+struct CancelledUnlessDone<F: FnOnce()>(Option<F>);
 
 #[cfg(windows)]
 impl<F: FnOnce()> CancelledUnlessDone<F> {
-    pub(crate) fn new(cancel: F) -> Self {
+    fn new(cancel: F) -> Self {
         Self(Some(cancel))
     }
 
-    pub(crate) fn done(mut self) {
+    fn done(mut self) {
         self.0 = None;
     }
 }
@@ -159,13 +168,12 @@ mod dialog {
         let install = move |_: &AppHandle| context.RequestDownloadAndInstallStorePackageUpdatesAsync(&IIterable::from(updates)).map_err(store_error);
         let installing = on_main_thread(app, install).await?;
         let operation = installing.clone();
-        let given_up = super::CancelledUnlessDone::new(move || {
+        let ended = super::cancelled_if_given_up(installing, move || {
             if let Err(e) = operation.Cancel() {
                 log::warn!("the Microsoft Store update was not cancelled: {e}");
             }
-        });
-        let ended = installing.await;
-        given_up.done();
+        })
+        .await;
         outcome(ended.and_then(|result| result.OverallState()).map_err(store_error)?)
     }
 
@@ -255,13 +263,36 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn an_operation_given_up_on_is_cancelled_once_and_a_finished_one_is_not() {
-        use super::CancelledUnlessDone;
+    fn an_operation_given_up_on_while_it_runs_is_cancelled_once_and_a_finished_one_is_not() {
+        use super::cancelled_if_given_up;
+        use std::future::Future;
+        use std::pin::pin;
+        use std::task::{Context, Poll, Waker};
         let cancelled = std::cell::Cell::new(0);
-        drop(CancelledUnlessDone::new(|| cancelled.set(cancelled.get() + 1)));
+        let cancel = || cancelled.set(cancelled.get() + 1);
+        let mut context = Context::from_waker(Waker::noop());
+
+        let mut running = Box::pin(cancelled_if_given_up(std::future::pending::<()>(), cancel));
+        assert!(running.as_mut().poll(&mut context).is_pending());
+        assert_eq!(cancelled.get(), 0);
+        drop(running);
         assert_eq!(cancelled.get(), 1);
-        CancelledUnlessDone::new(|| cancelled.set(cancelled.get() + 1)).done();
+
+        let finished = pin!(cancelled_if_given_up(std::future::ready(7), cancel));
+        assert_eq!(finished.poll(&mut context), Poll::Ready(7));
         assert_eq!(cancelled.get(), 1);
+    }
+
+    /// Read from the source: a real install needs the Store and a newer version of the app in it
+    #[cfg(windows)]
+    #[test]
+    fn the_store_install_is_waited_for_only_through_its_cancel() {
+        let source = include_str!("store.rs").replace("\r\n", "\n");
+        let install = &source[source.find("    pub async fn install_update(app: &AppHandle)").unwrap()..];
+        let install = &install[..install.find("\n    }\n").unwrap()];
+        assert!(install.contains("let ended = super::cancelled_if_given_up(installing, move || {"));
+        assert!(install.contains("operation.Cancel()"));
+        assert_eq!(install.matches(".await").count(), 4, "{install}");
     }
 
     #[test]

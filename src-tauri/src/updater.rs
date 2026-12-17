@@ -792,13 +792,9 @@ mod tests {
     async fn a_store_install_given_up_on_is_cancelled() {
         let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let counted = cancelled.clone();
-        let given_up = crate::store::CancelledUnlessDone::new(move || {
+        let installing = crate::store::cancelled_if_given_up(std::future::pending::<Result<()>>(), move || {
             counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         });
-        let installing = async move {
-            let _given_up = given_up;
-            std::future::pending::<Result<()>>().await
-        };
         assert!(install_store(installing, Duration::from_millis(1)).await.is_err());
         assert_eq!(cancelled.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
