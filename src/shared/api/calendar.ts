@@ -28,7 +28,7 @@ import { logError } from "../lib/log";
 
 /** time zone whose clock defines the date and time in the draft */
 export const draftZone = (d: EventDraft): string => d.timeZone ?? localTimeZone();
-import { buildRecurrence, filterRDates, followStart, parseRecurrence, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
+import { buildRecurrence, filterRDates, followStart, lowerCount, parseRecurrence, rdateInstants, truncateBefore, withWeekStart, type Recurrence, type Rule } from "../lib/rrule";
 
 export const draftInstant = (draft: EventDraft, bound: "start" | "end"): Date => {
   const zone = draftZone(draft);
@@ -599,7 +599,7 @@ export const followingRecurrence = (draft: EventDraft, master: RawEvent, countBe
   const from = wallInstant(draft.originalStart, originalZone) ?? draftStart(draft);
   const to = draftStart(draft);
   const { rule, extra } = parseRecurrence(original, from, originalZone);
-  if (!rule) return original;
+  if (!rule) return lowerCount(original, countBefore);
   let next = followStart(rule, from, to);
   if (next.end.kind === "count") next = { ...next, end: { kind: "count", count: Math.max(1, next.end.count - countBefore) } };
   return buildRecurrence(next, extra, to, draft.allDay, zone);
@@ -718,6 +718,7 @@ export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore:
 
 /** How many series occurrences there were before split, including deleted ones: they count in COUNT too */
 const countBefore = async (calendarId: string, master: FullEvent, split: Date, zone: string): Promise<number> => {
+  const added = new Set(rdateInstants(master.recurrence ?? [], zone).map((at) => at.getTime()));
   let count = 0;
   let pageToken: string | undefined;
   // timeMax looks at the actual start: moved occurrences may start after split.
@@ -729,7 +730,7 @@ const countBefore = async (calendarId: string, master: FullEvent, split: Date, z
     });
     count += (page.items ?? []).filter((e) => {
       const at = instant(e.originalStartTime ?? e.start, master.start?.timeZone ?? page.timeZone ?? zone);
-      return at !== null && at < split;
+      return at !== null && at < split && !added.has(at.getTime());
     }).length;
     pageToken = page.nextPageToken;
   } while (pageToken);

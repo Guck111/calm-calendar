@@ -662,6 +662,28 @@ describe("'this and following'", () => {
     });
   });
 
+  it.each([
+    ["in UTC", "RDATE:20261106T000000Z"],
+    ["with its zone", "RDATE;TZID=Europe/Warsaw:20261106T010000"],
+  ])("a date added to a counted series %s is not one of its count", async (_, rdate) => {
+    const series = master({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4", rdate] });
+    const day = (date: string) => ({ id: date, originalStartTime: { dateTime: `${date}T00:00:00Z` }, start: { dateTime: `${date}T00:00:00Z` } });
+    google(series, { items: ["2026-11-04", "2026-11-06", "2026-11-11", "2026-11-18", "2026-11-25"].map(day) });
+    await saveEvent(occurrence(series, "2026-11-11"), "following");
+    expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"] });
+  });
+
+  it("a counted rule the form cannot edit still loses the occurrences before the split", async () => {
+    const rule = "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=3;COUNT=4";
+    const series = master({ start: { dateTime: "2027-01-05T00:00:00Z", timeZone: "UTC" }, end: { dateTime: "2027-01-05T01:00:00Z", timeZone: "UTC" }, recurrence: [rule] });
+    const day = (date: string) => ({ id: date, originalStartTime: { dateTime: `${date}T00:00:00Z` } });
+    google(series, { items: ["2027-01-05", "2027-02-03", "2027-03-03", "2027-04-05"].map(day) });
+    await saveEvent(occurrence(series, "2027-02-03"), "following");
+    expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({
+      recurrence: ["RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=3;COUNT=3"],
+    });
+  });
+
   it("an edited rule or an endless rule needs no count", async () => {
     const series = master();
     google(series);
