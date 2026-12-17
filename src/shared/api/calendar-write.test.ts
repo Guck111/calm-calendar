@@ -870,19 +870,34 @@ describe("'this and following'", () => {
     expect(planFollowing(last, counted, 2)).toMatchObject({ kind: "split", truncate: { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20261117"] } });
   });
 
-  it("a deletion of a later day that comes during a split waits for it and does not delete that day of the old series", async () => {
+  const splitWithDeletion = async (scope: Scope, trimAnswerLost = false) => {
     let series = master({ iCalUID: "uid@google.com" });
     googleRequest.mockImplementation(async (_account, method: string, path: string, _query: unknown, body?: RawEvent) => {
       if (method === "GET" && path === EVENTS) return { items: [series] };
       if (method === "GET" && path.endsWith("/instances")) return {};
       if (method === "GET") return series;
-      if (method === "PATCH" && path === `${EVENTS}/s`) series = { ...series, ...body };
+      if (method === "PATCH" && path === `${EVENTS}/s`) {
+        series = { ...series, ...body };
+        if (trimAnswerLost) throw { kind: "network", message: "offline" };
+      }
       return { id: "created" };
     });
     const saving = saveEvent({ ...occurrence(series, "2026-11-11"), title: "Renamed" }, "following");
-    const deleting = deleteOccurrence(occurrence(series, "2026-11-25"), "this").catch((e: AppError) => e);
+    const deleting = deleteOccurrence(occurrence(series, "2026-11-25"), scope).catch((e: AppError) => e);
     await saving;
-    expect(await deleting).toMatchObject({ kind: "series_changed", splitHere: true });
+    return deleting;
+  };
+
+  it.each<[string, Scope]>([
+    ["a later day", "this"],
+    ["a later day and the following ones", "following"],
+  ])("a deletion of %s that comes during a split waits for it and is told the split was here", async (_, scope) => {
+    expect(await splitWithDeletion(scope)).toMatchObject({ kind: "series_changed", splitHere: true });
+    expect(requests().filter(([method]) => method !== "GET").map(([method, path]) => [method, path])).toEqual([["POST", EVENTS], ["PATCH", `${EVENTS}/s`]]);
+  });
+
+  it("a deletion that waited for a split whose trim reached Google but lost its answer is told the split was here", async () => {
+    expect(await splitWithDeletion("this", true)).toMatchObject({ kind: "series_changed", splitHere: true });
     expect(requests().filter(([method]) => method === "DELETE")).toEqual([]);
   });
 
