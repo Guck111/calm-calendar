@@ -599,7 +599,7 @@ async fn install_found(app: &AppHandle) -> Result<()> {
     let update = match app.state::<Found>().get() {
         Some(Offer::Release(update)) => update,
         Some(Offer::InStore(_)) => {
-            return in_store(app, crate::store::install_update(app).await, || crate::store::open_page(app));
+            return in_store(app, install_store(crate::store::install_update(app), REQUEST_TIMEOUT).await, || crate::store::open_page(app));
         }
         None => return Err(Error::other("no update was found".into())),
     };
@@ -615,6 +615,10 @@ async fn install_found(app: &AppHandle) -> Result<()> {
         tauri::process::restart(&env);
     }
     result
+}
+
+async fn install_store(installed: impl Future<Output = Result<()>>, limit: Duration) -> Result<()> {
+    tokio::time::timeout(limit, installed).await.unwrap_or_else(|_| Err(Error::other("Microsoft Store did not finish the update".into())))
 }
 
 /// Windows installed the Store's update and closes the app for it, or the person cancelled in its dialogs. A Store that
@@ -776,6 +780,14 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_store_install_that_never_ends_fails_so_its_page_opens_instead() {
+        assert!(install_store(async { Ok(()) }, Duration::from_secs(5)).await.is_ok());
+        let failed = install_store(async { Err(Error::other("0x80070005".into())) }, Duration::from_secs(5)).await.err().unwrap();
+        assert!(failed.to_string().contains("0x80070005"));
+        assert!(install_store(std::future::pending(), Duration::from_millis(1)).await.is_err());
+    }
+
+    #[tokio::test]
     async fn a_store_that_fails_or_never_answers_is_asked_again_soon() {
         let failed = ask_store(async { Err(Error::other("0x80070002".into())) }, Duration::from_secs(5)).await.err().unwrap();
         assert!(retried_soon(&failed));
@@ -804,7 +816,7 @@ mod tests {
         let code = include_str!("updater.rs").replace("\r\n", "\n");
         let code = code.split("#[cfg(test)]\nmod tests").next().unwrap();
         assert!(code.contains("Source::GitHub => ask_github(updater(&app)).await,\n                Source::Store => ask_store(crate::store::newer_version(&app), STALL_TIMEOUT).await,"));
-        assert!(code.contains("Some(Offer::InStore(_)) => {\n            return in_store(app, crate::store::install_update(app).await, || crate::store::open_page(app));\n        }\n"));
+        assert!(code.contains("Some(Offer::InStore(_)) => {\n            return in_store(app, install_store(crate::store::install_update(app), REQUEST_TIMEOUT).await, || crate::store::open_page(app));\n        }\n"));
     }
 
     const START: i64 = 1_000_000;
