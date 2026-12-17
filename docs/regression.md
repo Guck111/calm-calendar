@@ -1,0 +1,345 @@
+# Regression plan
+
+Every check the app must pass before a release, grouped by feature. Each check says how it runs.
+
+## Rules
+
+- Every release adds checks for what it changed: a line in its feature's section, written in the pull request of the change or, at the latest, in the pre-release review. "Added by release" at the end lists them.
+- Each check runs the cheapest way that can be trusted, in this order: Auto, Live, Claude, User. A check goes to a dearer way only when a cheaper one cannot prove it. A mock behaves the way we wrote it, so what Google really stores (series, exceptions, guests) goes to Live.
+- A check that is not automated yet but can be is marked Gap. The pre-release review lists the Gaps of the features the release touched; closing one means writing the test and changing the line.
+- A failing Live check stops the release like a failing CI test.
+- `scripts/regression-plan.test.mjs` (in CI) checks this file: every check names a way, every named test file exists and contains the quoted title, and every live Google check is listed here.
+
+## Ways
+
+- **Auto**: a test in CI. Unit tests (Vitest, Google mocked) and Rust tests run on every pull request in `ci.yml`, the unit tests also in three more time zones; `e2e/ui` (Playwright, the web build on mock data) in `ci.yml`; `e2e/app` (the real app, Google mocked) in `app-tests.yml`.
+- **Live**: `npm run test:live`, the app's own code against real Google with test account A (see "Live Google checks").
+- **Claude**: by hand on the near-production build: the pre-release acceptance check, driven over the WebView2 debug port with screenshots as proof.
+- **User**: only the user can do it: the Google sign-in, how a sound sounds, anything that needs the Store-signed package or a real Windows sign-in.
+
+## Before a release
+
+1. CI is green on the release commit: every Auto check.
+2. Live: run the live Google checks on the release commit (locally through the near-production build, or Actions → live-google → Run workflow on main). Every one must pass.
+3. Claude: the acceptance check of every Claude line of the features the release touched, plus the whole Claude list for a minor or major version.
+4. User: ask the user, step by step, for every User line the release touched.
+5. The report names each check that ran and its result, and the Gaps that are left.
+
+## Live Google checks
+
+`e2e/live/*.live.ts`, run with `npm run test:live` (Vitest, config `e2e/live/vitest.config.ts`, not part of `npm test`). The tests call the app's own code (`saveEditedEvent`, `deleteOccurrence`, `listEvents`, the editor's `fromEvent` and `applyChange`); only the request to Google is real. Each test creates its own events and compares what Google then shows with what the user expects. Nothing is deleted afterwards: the test accounts keep the data for later checks. Titles start with `[live-check] <date of the run>` and say what was checked; the private fields `calmLiveCheck` and `calmLiveCase` mark the events too. A series edited or deleted by a check is used up, so each run creates new ones (about 20 series).
+
+Safety fence (`e2e/live/fence.ts`, its test runs in CI): requests act only as `CALM_LIVE_ACCOUNT`; writes go only to that account's primary calendar and its own calendar "Calm test team"; a guest must be the account itself or in `CALM_LIVE_GUESTS`; a write may change or delete only events the same run created, so the data of earlier runs and anything else in the account stay as they are; every write is sent with `sendUpdates=none`, so no email reaches anyone. The user's own account is never used here: checks of two accounts use test account 2 of the Google test setup. Account A shares its primary calendar and "Calm test team" with test account 2 only, never with the user's own account: the kept data would show up there.
+
+Settings (environment variables, never in the repository):
+
+- `CALM_LIVE_ACCOUNT`: test account A of the Google test setup.
+- `CALM_LIVE_GUESTS`: guests the checks may add, comma separated: test account 2. Not the test group: the user's own account is in it, and a guest keeps a copy of the meeting in its own calendar.
+- `CALM_LIVE_CDP_PORT`: debug port of the near-production build, 9360 by default.
+- In CI instead of the build: `CALM_LIVE_REFRESH_TOKEN` with `CALM_GOOGLE_CLIENT_ID` and `CALM_GOOGLE_CLIENT_SECRET`.
+
+Locally, through the near-production build (no token leaves the computer):
+
+1. Build the release candidate as for the acceptance check, with the identifier `com.arseni.calmcalendar.live`. Its sign-in stays in the Windows credential store under that identifier, so the user signs in to account A once, not every release.
+2. Start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9360`.
+3. First time only: the user signs in to account A in it. Never sign out of account A there: signing out revokes the token, the CI one too.
+4. `npm run test:live` with `CALM_LIVE_ACCOUNT` and `CALM_LIVE_GUESTS` set.
+
+In CI: `.github/workflows/live-google.yml`, every Monday and by hand, only on main, never for pull requests. It calls Google directly with account A's refresh token (`e2e/live/direct.ts` answers and fails the way the app's own request does). The token lives in the GitHub environment `live-google`, which only main may use. The user puts it there with `scripts/live-google-secret.ps1`: it reads the token of account A from the build's entry in the Windows credential store and passes it straight to `gh secret set`, so it never shows on screen, in a file or in a log.
+
+- Who can use the secret: workflows of this repository that run on main. Nobody can read it back in GitHub; a pull request from a fork gets no secrets.
+- What the token can do: what account A allowed the app: its calendars and events, its tasks, the Drive files the app made, free/busy. Nothing of the user's own account.
+- How to revoke it: in account A, Google Account → Security → Third-party apps → Calm Calendar → Remove access, or sign out of account A in the build. Either ends the local sign-in too; sign in again and run the script again.
+
+Not provoked on purpose: Google's 403 "rate limit exceeded". The test account shares the app's Google project quota with every user, so a burst of requests could slow the app for real people.
+
+A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/kit.ts` (`createSeries`, `timeline`, `opened`), asserting what the user would see, and a line here.
+
+## Checks by feature
+
+
+### Google accounts and sign-in
+- Sign-in with PKCE, wait is cancellable or times out. Auto: `src-tauri/src/oauth.rs` "pkce_challenge_matches_rfc_example", `src-tauri/src/oauth.rs` "sign_in_wait_returns_code_or_times_out", `src-tauri/src/oauth.rs` "sign_in_wait_can_be_cancelled", `e2e/ui/app.e2e.ts` "while waiting for the browser: open the page again or cancel".
+- Copy the sign-in link while waiting. Auto: `e2e/ui/app.e2e.ts` "the sign-in link can be copied", `src/ui/Sidebar.test.tsx` "while waiting the sign-in link can be copied".
+- Client taken from google-client.json in dev and e2e profiles. Auto: `src-tauri/src/config.rs` "development_and_e2e_use_their_own_client_even_with_a_build_client".
+- Several accounts grouped, per-account Sign out asks twice. Auto: `e2e/ui/app.e2e.ts` "sign out", `src/shared/api/accounts.test.ts` "the same Google calendar in two accounts".
+- Sign out revokes the token at Google. Gap: no test yet.
+- Dead sign-in shows "Sign in again", other accounts keep working. Auto: `src-tauri/src/oauth.rs` "a_revoked_token_or_".
+- Signing in to a new account loads calendars once. Auto: `src/model/loading.test.ts` "signing in to a new account loads calendars once".
+- Overlap between accounts: red edge and "Overlaps with" note. Auto: `src/ui/ScheduleView.test.tsx` "overlaps with another account are marked and named", `e2e/ui/events.e2e.ts` "shows the time, calendar, location and overlap".
+- Tokens per account, the 0.4 sign-in is migrated. Auto: `src-tauri/src/oauth.rs` "a_sign_in_saved_by_the_version_before_the_update_is_still_read", `src-tauri/src/oauth.rs` "keyring_key_per_account_ignores_case".
+- Two calendar permissions are required, explanatory screen. Auto: `src-tauri/src/oauth.rs` "sign_in_needs_both_calendar_permissions", `e2e/ui/app.e2e.ts` "sign-in without the calendar boxes shows what to tick, and Try again signs in".
+- Optional permissions each get their own checkbox. Auto: `src-tauri/src/oauth.rs` "consent_page_asks_for_every_permission_with_its_own_checkbox", `src-tauri/src/oauth.rs` "optional_permissions_become_features".
+- First-start card with widget, autostart and alert switches. Auto: `e2e/app/ux.app.mjs` "first start: the card shows the real state and turns the widget on", `e2e/ui/welcome.e2e.ts` "the card shows once".
+- Refused consent ends the sign-in, success page. Auto: `src-tauri/src/oauth.rs` "refused_consent_ends_the_sign_in", `src-tauri/src/oauth.rs` "browser_gets_the_success_page_with_the_code".
+- Sign-in page follows language direction. Auto: `src-tauri/src/oauth.rs` "sign_in_page_follows_the_language_direction".
+- The Google sign-in itself: browser, account choice, consent screen. User: signs in to the near-production build.
+
+### Views
+- Week and Day grid with the now line. Auto: `e2e/ui/views.e2e.ts` "the now line".
+- Today's head label, "· Today" dropped when narrow. Gap: no test yet.
+- Past is dimmed, ended events are flat. Auto: `e2e/ui/views.e2e.ts` "past events are flat in Week and dimmed in Month and Schedule".
+- Month fills six weeks. Auto: `src/shared/lib/date-edges.test.ts` "the month view shows six weeks".
+- Month: a click on an empty spot creates an event at 9:00. Auto: `src/ui/MonthView.test.tsx` "a click on an empty spot of a day creates an event at 9:00 that day".
+- A multi-day event is one bar on one line. Auto: `src/shared/lib/month.test.ts` "a bar over several days starts, goes on and ends", `src/shared/lib/month.test.ts` "a bar keeps one line".
+- Month shows as many lines as fit. Auto: `e2e/ui/month.e2e.ts` "the last line of every day is whole".
+- Schedule: four weeks, empty days skipped. Auto: `e2e/ui/views.e2e.ts` "schedule: four weeks by day, days without events skipped".
+- Schedule: Join from 15 minutes before a call. Auto: `src/ui/ScheduleView.test.tsx` "Join appears from 15 minutes before a call until its end".
+- A declined meeting is struck through in Month and Schedule. Auto: `src/ui/MonthView.test.tsx` "a meeting I declined is struck out".
+- A declined meeting is struck through in Day and Week. Gap: no test yet.
+- Mini month picks a day and shows the range. Gap: no test yet.
+- Toolbar folds search and view tabs when narrow. Auto: `e2e/ui/narrow.e2e.ts` "1000 px: the period title is whole and the views are one menu".
+- Side panel hide and show is remembered. Auto: `e2e/ui/narrow.e2e.ts` "wide window: the button hides the side panel, the choice survives a restart".
+- Smallest window keeps the title whole. Auto: `e2e/ui/narrow.e2e.ts` "760 px: the toolbar fits, the period title is whole".
+- Hide and show a calendar. Auto: `e2e/ui/views.e2e.ts` "hiding a calendar hides its events".
+- "Updated 10:42" line. Auto: `e2e/ui/sync.e2e.ts` "the sidebar says when the calendar was updated".
+- Data refreshes every 5 minutes and when the window comes to front. Gap: no test yet.
+- Retry after 5 s, 15 s, 1 min, Retry button. Auto: `src/model/sync.test.ts` "retry network failures and temporary Google errors, but not access denied", `e2e/ui/sync.e2e.ts` "without a network: the saved weeks, a Retry button".
+- Refusals (403, 404) are named and not retried. Auto: `src/model/sync.test.ts` "events refused for good still retry while", `src/app/App.test.tsx` "shows a load error with Retry".
+- Google's 403 "rate limit exceeded" on one calendar is retried. Gap: an Auto test of the retry; not provoked live (shared quota).
+
+### Events
+- Create with the button, an empty slot or quick add. Auto: `e2e/ui/events.e2e.ts` "Create opens an empty form; Save adds the event", `src/model/editor-edges.test.ts` "a clicked slot gives an hour in the first writable calendar".
+- A repeated save makes no second event. Auto: `src/shared/api/lost-answers.test.ts`, `src/shared/api/calendar-write.test.ts` "a retry of a trim that already went through sends nothing".
+- Card shows time, calendar, location, guests, overlaps. Auto: `e2e/ui/events.e2e.ts` "shows the time, calendar, location and overlap; Esc closes it".
+- Location opens Google Maps. Auto: `src/ui/EventEditor.test.tsx` "the place opens in Google Maps", `e2e/ui/feeds.e2e.ts` "the location opens Google Maps".
+- Card next to its event, right to left too. Auto: `e2e/ui/card-place.e2e.ts` "the card opens right after its event", `src/shared/lib/beside.test.ts`.
+- Edit moves the card to the form in the middle. Auto: `e2e/ui/card-place.e2e.ts` "Edit moves to the form in the middle of the window".
+- Reminder rows, up to five, own time. Auto: `e2e/ui/reminder.e2e.ts` "an event shows its own reminders; a third one with a custom time is saved".
+- "More" opens by itself when used. Auto: `src/ui/EventEditor.test.tsx` "More is open at once for travel time".
+- Move to another calendar of the same account. Auto: `src/shared/api/calendar-write.test.ts` "after a move to another calendar the event is patched in its new calendar".
+- A failed save after a move repeats without the move. Auto: `src/shared/api/lost-answers.test.ts` "nothing fails: the move, then the changed fields".
+- Save sends only changed fields, nothing when unchanged. Auto: `src/shared/api/calendar-write.test.ts` "only changed fields are sent; start and end always go together".
+- "Check the date and time" for bad dates and the DST gap. Auto: `src/model/edge-cases.test.ts` "the hour skipped by the switch to summer time is an error", `e2e/ui/format.e2e.ts` "does not save a wrong date or time".
+- Delete at once with Undo, sent to Google when the line closes. Auto: `e2e/ui/events.e2e.ts` "delete at once, Undo brings the event back", `e2e/ui/events.e2e.ts` "delete goes to Google when the Undo line closes", `e2e/app/ux.app.mjs` "Ctrl+Z in WebView2 brings a deleted event back".
+- A pending delete is dropped when the series is split. Auto: `src/model/undo.test.ts` "names the following events when a deletion of one occurrence is dropped with them".
+- Attach a Drive file by link, other links refused. Auto: `e2e/ui/attachments.e2e.ts` "attach a Drive file by its link, refuse other links, remove one".
+- Upload from the computer. Auto: `src/ui/EventEditorUpload.test.tsx`, `src/model/upload.test.ts`, `e2e/ui/upload.e2e.ts`.
+- The Windows file dialog of Upload from computer. Claude: the file name goes into the dialog with WM_SETTEXT (acceptance tooling).
+- One event's color. Auto: `e2e/ui/color.e2e.ts` "pick Tomato for one event, then go back to the calendar color".
+- Duplicate. Auto: `e2e/ui/duplicate.e2e.ts` "an occurrence of a series is copied as a single event", `e2e/app/keys.app.mjs` "Ctrl+D on an event opens the form of a copy".
+- Drag to move, bottom edge resizes, Esc cancels. Auto: `src/ui/TimeGrid.test.tsx` "the bottom edge changes the length only", `src/ui/TimeGrid.test.tsx` "Esc cancels the drag".
+- A read-only calendar and a holiday open the card only. Auto: `src/model/keyboard.test.ts` "duplicate on a holiday of the country from the settings".
+
+### Recurring events
+- Presets and an own rule. Auto: `e2e/ui/recurring.e2e.ts` "custom rule: every 2 weeks, 3 times".
+- A weekly event repeats. Auto: `e2e/ui/recurring.e2e.ts` "a new weekly event from the form repeats next week".
+- One occurrence asks "This event / This and following". Auto: `e2e/ui/recurring.e2e.ts` "edit one occurrence: only that day changes", `e2e/ui/recurring.e2e.ts` "delete one occurrence".
+- "This and following" splits the series. Auto: `e2e/ui/recurring.e2e.ts` "change the time of this and following: the series splits", `e2e/ui/recurring.e2e.ts` "delete this and following".
+- Weekdays and the end date counted in the event's zone. Auto: `src/shared/api/calendar-series.test.ts` "splits a series whose zone the system does not know".
+- A series ending before its start is refused. Auto: `e2e/ui/format.e2e.ts` "a series that ends before its start is not saved and the form says why".
+- "This and following" with a new title keeps every occurrence where it was: cancelled and moved ones, COUNT, an extra date (RDATE), the third weekday of a month (BYSETPOS), in the primary and in a team calendar. Live: `e2e/live/series.live.ts` "a new title from an occurrence keeps every occurrence where it was".
+- Deleting "this and following" leaves exactly the occurrences before it, for the same series. Live: `e2e/live/series.live.ts` "deleting from an occurrence leaves exactly the occurrences before it".
+- "This and following" keeps what another device changed in the series meanwhile: from the first occurrence and from a later one. Live: `e2e/live/series.live.ts` "a new title from the first occurrence keeps what another device changed in the series meanwhile", `e2e/live/series.live.ts` "a new title from a later occurrence starts the new series with what another device changed meanwhile".
+- A pending deletion meets a series cut elsewhere: nothing is deleted and the app says so; when the shorter series still has the occurrence, the ones before it stay. Live: `e2e/live/series.live.ts` "of an occurrence the series no longer has deletes nothing and says so", `e2e/live/series.live.ts` "deleting from an occurrence the shorter series still has leaves the ones before it and says the series changed".
+- Series over a daylight saving change and all-day series against Google. Gap: live checks.
+
+### Time zones
+- Form time zone field, "Your time". Auto: `e2e/ui/features.e2e.ts` "an event in New York time: the form shows your time".
+- Zone kept on edit and drag. Auto: `src/model/timezones.test.ts` "dragging keeps the event", `src/model/timezones.test.ts` "saving without edits changes neither the instant nor the time zone".
+- A different end zone is kept until the zone changes. Auto: `src/model/timezones.test.ts` "the end time zone is kept as long as".
+- Second time zone column in Week and Day. Auto: `e2e/ui/features.e2e.ts` "second time zone: an extra hour column in Week and Day".
+
+### Guests and shared meetings
+- Add a guest, refuse a bad address, remove. Auto: `e2e/ui/features.e2e.ts` "add, refuse a wrong address, remove; the card lists the guests".
+- Answers shown, the declined guest struck out. Auto: `e2e/ui/features.e2e.ts` "answers are shown, the declined guest is crossed out".
+- A long guest list scrolls inside the card. Auto: `e2e/ui/card-place.e2e.ts` "a long guest list scrolls inside the card, also from the keyboard".
+- Google emails guests on create, change, delete. Auto: `src/model/travel-guests.test.ts` "new meeting with a guest and deleting a meeting with guests".
+- Answer an invitation, only the own answer is sent. Auto: `e2e/ui/rsvp.e2e.ts` "answer an invitation: the answer is kept in Google".
+- Only the organizer edits the guest list. Auto: `e2e/ui/features.e2e.ts` "guests of someone else".
+- Guests' busy, free or no data. Auto: `src/ui/FindTime.test.tsx` "says free, busy with the busy time, or that there is no data", `e2e/ui/find-time.e2e.ts` "each guest shows whether they are busy".
+- "Find a time" lists the nearest free times. Auto: `src/ui/FindTime.test.tsx` "a click on a time sets the time of the event".
+- Missing free/busy permission offers Give access. Auto: `e2e/ui/find-time.e2e.ts` "is asked for access when a time is looked for".
+- A meeting in two accounts is shown once, "Also in". Auto: `src/model/loading.test.ts` "of a meeting in two accounts the copy in an owned or writable calendar is kept".
+- Busy unless declined in all accounts. Auto: `src/shared/lib/conflicts.test.ts` "declined in one, the other only sees it".
+- Delete removes the meeting in every account. Auto: `src/shared/api/shared-delete.test.ts` "removes it from both accounts".
+- An attendee's own comment and extra guests survive adding another guest. Gap: a live check.
+- Guests really get Google's emails about a new meeting, a change and a cancellation. User: the inbox of test account 2 after a Claude check that invites it.
+- Free/busy of real accounts. Gap: a live check.
+- A meeting of both test accounts: the guest deletes its copy, the organizer cancels. Claude: the near-production build signed in to both test accounts. Gap: a live check with test account 2.
+
+### Tasks
+- Calendar/Tasks switch in the side panel, remembered. Auto: `e2e/ui/tasks.e2e.ts` "the tasks tab shows the lists of every account and is remembered".
+- Subtasks indented, Add a subtask. Auto: `e2e/ui/tasks.e2e.ts` "a subtask stands indented under its task".
+- "New task" adds first in the list. Auto: `e2e/ui/tasks.e2e.ts` "adds the task first in its list".
+- Tick moves to Completed, delete one, Clear completed. Auto: `e2e/ui/tasks.e2e.ts` "a ticked task moves to Completed", `e2e/ui/tasks.e2e.ts` "completed tasks: delete one, clear them all".
+- Edit in place, Delete asks twice. Auto: `e2e/ui/tasks.e2e.ts` "a click on a task opens it for editing", `e2e/ui/tasks.e2e.ts` "Delete asks a second time".
+- A failure rolls the task back and says why. Auto: `e2e/ui/tasks.e2e.ts` "without a network a tick goes back and the reason is shown".
+- Offline shows the saved lists. Auto: `src/model/tasks-offline.test.ts`.
+- An account without permission shows "Give access". Auto: `e2e/ui/tasks.e2e.ts` "an account that has not allowed tasks".
+- A list's checkbox hides its tasks, remembered. Auto: `e2e/ui/tasks.e2e.ts` "the switch of a list hides its tasks in the calendar and is remembered".
+- Tasks in Week, Day, Month and Schedule. Auto: `e2e/ui/tasks.e2e.ts` "Week: a task stands in the all-day row", `e2e/ui/tasks.e2e.ts` "Month and Schedule show the tasks of each day".
+- Tick and click on a task in the calendar. Auto: `e2e/ui/tasks.e2e.ts` "a tick in the calendar completes the task there and in the panel".
+- Drag a task onto a day. Auto: `src/model/task-drag.test.ts`, `e2e/app/tasks.app.mjs` "a task dragged from the panel onto a day gets that day".
+- The log has no task titles. Auto: `e2e/app/tasks.app.mjs` "the log has no task titles".
+- Tasks against the real Tasks API: create, tick, move, delete, changes read back. Gap: live checks.
+
+### Travel time
+- Hatched strip before the event and a line in the card. Auto: `e2e/ui/features.e2e.ts` "a hatched strip before the event and a line in the card".
+- Travel counts as busy in free time and overlaps. Auto: `src/model/travel-guests.test.ts` "travel is busy: in free time and in overlaps between accounts".
+- Stored in the event's hidden fields. Auto: `src/model/travel-guests.test.ts` "saved to a hidden field".
+
+### Free time
+- Gaps of the days on screen from now, Copy. Auto: `e2e/ui/features.e2e.ts` "the gaps of the week from now on, weekends on and off, Copy".
+- Weekend follows the region. Auto: `src/shared/lib/free.test.ts` "Saturday and Sunday in Britain, Friday and Saturday in Saudi Arabia".
+- Nothing free: says why, no Copy. Auto: `e2e/ui/features.e2e.ts` "nothing free: says why, no Copy, a way to the next days".
+- Opens from the clock button and Ctrl+K. Auto: `src/ui/FreeSlots.test.tsx` "the clock button opens it".
+
+### Holidays and week numbers
+- Holiday countries named in the app's language. Auto: `src/shared/lib/own-words.test.ts` "the countries of the holidays are named as in CLDR".
+- Holidays of a country are shown, read-only. Auto: `e2e/ui/views.e2e.ts` "holidays: a country".
+- ISO week numbers in the title, the mini month and Month. Auto: `e2e/ui/views.e2e.ts` "week numbers in the title, the mini month and Month".
+
+### Calendar subscriptions (.ics)
+- Add by link (webcal too), a web page is refused. Auto: `e2e/ui/feeds.e2e.ts` "a subscription by link", `src-tauri/src/feeds.rs` "webcal_becomes_https", `src/shared/api/feeds.test.ts` "a calendar file is recognized in any letter case, a web page is not".
+- Search finds events of the subscription. Auto: `e2e/ui/feeds.e2e.ts` "search finds events of the subscription".
+- Subscriptions in the widget and the tray agenda. Gap: no test yet.
+- Download limits. Auto: `src-tauri/src/feeds.rs` "refuses_a_file_announced_as_too_large", `src-tauri/src/feeds.rs` "only_web_links_pass".
+- Offline copy of a subscription. Auto: `e2e/ui/feeds.e2e.ts` "without a network the subscription shows the last downloaded copy".
+- Recurrence and zones in .ics files. Auto: `src/shared/lib/ics.test.ts`, `src/shared/lib/ics-edges.test.ts`, `src/shared/lib/tz-feeds.test.ts`.
+
+### Quick add
+- Ctrl+Enter opens the form, N focuses the field. Auto: `e2e/ui/quick-add.e2e.ts` "Ctrl+Enter opens the full form filled in", `e2e/ui/quick-add.e2e.ts` "N focuses the field".
+- Dates in words, weekdays, "in 3 days". Auto: `src/shared/lib/quick-en.test.ts`, `src/shared/lib/quick-core.test.ts`.
+- Time forms and ranges. Auto: `src/shared/lib/quick-draft.test.ts`, `src/shared/lib/quick-core-edges.test.ts`.
+- Length, one hour by default, all-day without a time. Auto: `src/shared/lib/quick-units.test.ts`.
+- `#calendar` and `@place`. Auto: `src/shared/lib/quick-draft.test.ts` "a timed event with its own calendar and place".
+- Each language. Auto: `src/shared/lib/quick-slavic.test.ts`, `src/shared/lib/quick-uk.test.ts`, `src/shared/lib/quick-be.test.ts`, `src/shared/lib/quick-es.test.ts`, `src/shared/lib/quick-fr.test.ts`, `src/shared/lib/quick-pt.test.ts`, `src/shared/lib/quick-de.test.ts`, `src/shared/lib/quick-ja.test.ts`, `src/shared/lib/quick-zh.test.ts`, `src/shared/lib/quick-hi.test.ts`, `src/shared/lib/quick-ar.test.ts`, `src/shared/lib/quick-bn.test.ts`.
+- A Russian phrase in the English interface. Auto: `src/shared/lib/quick-detect.test.ts`, `e2e/ui/quick-add.e2e.ts` "a Russian phrase in the English interface".
+- Quick add in the widget and the shortcut window. Auto: `e2e/ui/hotkey.e2e.ts` "the quick add window: type, Enter, the field is empty again", `e2e/app/main.app.mjs` "quick add creates an event for tomorrow".
+
+### Search
+- Ctrl+F or /, a click opens the event on its day. Auto: `e2e/ui/views.e2e.ts` "search: Ctrl+F, results, a click opens the event on its day".
+- Upcoming first, then the past newest first. Auto: `src/shared/api/calendar-read.test.ts` "upcoming results first, nearest first; then past ones, newest first".
+- One meeting in several accounts found once. Auto: `src/model/search.test.ts` "keeps the copies of one meeting together within the 40 results".
+- A late answer for an older text is not shown. Auto: `src/model/search.test.ts` "a late answer for the previous text is not shown either".
+
+### Video calls
+- Join from 15 minutes before the start until the end. Auto: `src/shared/lib/meeting.test.ts` "from 15 minutes before the start until the end", `e2e/ui/events.e2e.ts` "a call has Join with the provider".
+- Meet opens in the event's account. Auto: `src/shared/api/calendar.test.ts` "a Google Meet call opens in the account the event comes from".
+- Add a Google Meet call. Auto: `e2e/ui/meet.e2e.ts` "a new event with Google Meet gets Join in the card", `e2e/ui/meet.e2e.ts` "Meet can be added to an event without a call".
+- Links of Meet, Zoom, Teams in the location or description. Auto: `src/shared/lib/meeting.test.ts`, `src/shared/lib/meeting-edges.test.ts`.
+
+### Reminders and the hard-to-miss alert
+- Notifications from own or the calendar's reminders. Auto: `src/model/reminders-app.test.ts` "an event without its own reminders uses the calendar".
+- A click on the notification opens the event's day. Auto: `src-tauri/src/toast.rs` "only_a_click_on_the_notification_itself_opens_the_app".
+- A meeting in two accounts reminds once. Auto: `src/model/reminders-app.test.ts` "a meeting two accounts were invited to goes to Rust once".
+- Schedule after sleep, late reminders skipped. Auto: `src-tauri/src/reminders.rs` "scheduler_sleeps_until_the_next_reminder_but_at_most_a_minute", `src-tauri/src/reminders.rs` "reminder_late_after_sleep_is_skipped_for_good".
+- Own sound file: WAV or MP3, 5 MB. Auto: `src-tauri/src/sound.rs` "the_first_bytes_must_be_those_of_a_sound", `src-tauri/src/sound.rs` "the_limit_for_the_users_file_is_five_megabytes".
+- Built-in sounds are short mono WAVs. Auto: `src-tauri/src/sound.rs` "built_in_sounds_are_short_mono_wav_files_that_end_in_silence".
+- Do not disturb: silent. Auto: `src-tauri/src/sound.rs` "notifications_play_nothing_while_windows_keeps_them_quiet".
+- "Remind even in Do not disturb". Auto: `src-tauri/src/reminders.rs` "an_event_marked_to_remind_while_windows_is_quiet_opens_the_window_instead".
+- "Hide titles in notifications". Auto: `src-tauri/src/reminders.rs` "private_mode_hides_the_event_title".
+- Alert: Join, Snooze, Dismiss, Enter and Esc. Auto: `src/alert/AlertWindow.test.tsx` "Enter joins the first call", `e2e/app/alert.app.mjs` "the alert shows the meeting with Join, Snooze and Dismiss", `e2e/app/alert.app.mjs` "Dismiss closes the alert".
+- A snoozed alert comes back once. Auto: `src-tauri/src/reminders.rs` "snoozed_reminder_comes_back_once_whatever_the_setting".
+- Notifications off keeps only alerts. Auto: `src-tauri/src/reminders.rs` "turning_notifications_off_keeps_only_prominent_reminders".
+- A notification is really shown, with its title, silent when asked. Claude: the toast history of the build from PowerShell (acceptance tooling).
+- The reminder sound plays. Claude: the app's own peak meter (per audio session). User: how it sounds.
+- The alert window shows above a full-screen app. Claude: screenshot with a full-screen window in front.
+- An own sound file picked through the Windows dialog. Claude: the file name goes into the dialog with WM_SETTEXT.
+
+### Desktop widget
+- Clock, month, next events and quick add. Auto: `e2e/ui/app.e2e.ts` "clock, month, the next events and quick add", `e2e/app/main.app.mjs` "the widget window shows the clock, the month and the next events".
+- Countdown. Auto: `src/widget/countdown.test.ts`.
+- Tasks under events, three at most. Auto: `src/widget/tasks.test.ts`.
+- Month arrows, the title brings today back. Auto: `src/widget/Widget.test.tsx` "arrows page the months and load each; the title brings the current month back".
+- Compact view and Join under the countdown. Auto: `e2e/ui/views.e2e.ts` "the widget puts Join under the countdown, in the full and the compact view".
+- Place remembered. Auto: `src/widget/placement.test.ts`.
+- Only the widget when Windows starts. Auto: `src-tauri/src/windowing.rs` "sign_in_launch_starts_without_the_main_window".
+- The widget on another monitor and at another scale keeps its place and look. Claude: screenshots.
+
+### Tray
+- Left click: agenda of today and tomorrow. Auto: `e2e/app/agenda.app.mjs` "the agenda lists today and tomorrow with Open calendar", `src/agenda/agenda.test.ts`.
+- Agenda in the bottom right corner. Auto: `src-tauri/src/windowing.rs` "agenda_sits_in_the_bottom_right_corner_of_the_work_area", `src-tauri/src/windowing.rs` "click_that_hid_the_agenda_does_not_reopen_it".
+- Right-click menu entries. Claude: the menu opened through the tray window, screenshot.
+- Closing the main window hides it to the tray. Claude: close the window, the process and the tray icon stay.
+- Tray icon colors. Auto: `src-tauri/src/tray_mark.rs`, `src/shared/lib/appearance-tray.test.ts`.
+
+### Look and feel
+- Theme system, light, dark. Auto: `e2e/ui/app.e2e.ts` "theme: Dark and Light are applied and remembered".
+- Styles and fonts applied at once. Auto: `e2e/ui/app.e2e.ts` "style and fonts: applied at once, remembered".
+- Calm palettes. Auto: `e2e/ui/calm-style.e2e.ts` "starts on Calm in yellow, a palette is picked and kept".
+- A new install starts on Calm, an update keeps the old style. Auto: `e2e/ui/calm-style.e2e.ts` "a new install", `src-tauri/src/config.rs` "a_new_install_starts_solid_as_calm_and_an_update_keeps_the_glass_until_a_style_is_sent".
+- Windows contrast themes. Auto: `e2e/ui/contrast.e2e.ts`, `e2e/ui/panels.e2e.ts` "in forced colors the glass keys keep an edge".
+- Glass on and off. Auto: `src/ui/Settings.test.tsx` "glass: turned on and off", `src-tauri/src/config.rs` "the_main_window_has_glass_only_when_it_is_on_and_the_style_is_not_solid".
+- Right to left for Arabic. Auto: `e2e/ui/app.e2e.ts` "Arabic, right to left".
+- Nothing moves at rest. Auto: `e2e/ui/idle.e2e.ts`.
+- Reduce motion. Auto: `src/ui/TimeGrid.test.tsx` "with reduce motion the event steps from slot to slot".
+- App icon in installers, window and taskbar. Claude: screenshots of the installer, the window and the taskbar.
+
+### Languages and regions
+- The language switches at once. Auto: `e2e/ui/app.e2e.ts` "language: German changes the interface at once".
+- Long titles cut at their own end. Auto: `e2e/ui/titles-rtl.e2e.ts`.
+- Region sets the first day, 12 or 24 hours. Auto: `e2e/ui/format.e2e.ts` "Sunday first and 12 hours", `e2e/ui/format.e2e.ts` "Saturday first and 12 hours".
+- Belarusian dates from the app's own words. Auto: `e2e/ui/belarusian-dates.e2e.ts`, `src/shared/lib/own-words.test.ts`.
+
+### Offline
+- Saved answers and "Offline. Showing data from…". Auto: `src/shared/api/cache-edges.test.ts` "over the limit the oldest responses go first", `src/app/App.test.tsx` "says the calendar is offline when no error covers it".
+- Proxy from the Windows settings. Auto: `src-tauri/src/proxy.rs`, `src-tauri/tests/system_proxy.rs`.
+- Windows certificate roots. Auto: `src-tauri/tests/windows_roots.rs`.
+- Every HTTP client is on the checked list. Auto: `src-tauri/src/lib.rs` "every_http_client_the_app_builds_is_on_the_list_the_proxy_and_certificate_tests_check".
+- A company proxy that inspects TLS with its own root certificate. Gap: no environment yet.
+
+### Settings
+- Own window, Esc closes it. Auto: `e2e/app/settings.app.mjs` "the gear opens Settings in a separate window", `e2e/app/settings.app.mjs` "Esc closes the Settings window", `src-tauri/src/windowing.rs` "settings_open_centered_on_the_main_window".
+- Changes reach the other windows without a reload. Auto: `e2e/app/settings.app.mjs` "another language and time format reach the main window and the widget without a reload".
+- Launch with Windows. Auto: `e2e/app/ux.app.mjs` "launch with Windows writes and removes the Run entry", `src/ui/Settings.test.tsx` "launch with Windows shows what really happened".
+- Version and "What's new". Auto: `src/ui/Settings.test.tsx` "the version and What".
+- A low window scrolls the section. Auto: `e2e/ui/settings-sections.e2e.ts` "a low window: the open section scrolls".
+
+### Keyboard shortcuts
+- View keys D, W, M, A. Auto: `e2e/ui/views.e2e.ts` "view switch: buttons and keys D, W, M, A".
+- Ctrl+K command menu. Auto: `e2e/ui/commands.e2e.ts` "go to a date written in words", `e2e/app/keys.app.mjs` "Ctrl+K opens the command menu, Esc closes it".
+- ? shows the list. Auto: `e2e/ui/shortcuts.e2e.ts` "? opens the list of shortcuts, Esc closes it", `e2e/app/keys.app.mjs` "? opens the list of shortcuts".
+- Events without the mouse. Auto: `e2e/ui/keyboard.e2e.ts`, `src/app/useEventKeys.test.tsx`.
+- Global quick add shortcut. Auto: `e2e/app/quick.app.mjs` "a shortcut from the list is registered".
+- A busy shortcut falls back to another. Auto: `src-tauri/src/config.rs` "hotkey_candidates_start_with_the_chosen_one".
+- F10 and Alt alone do nothing. Auto: `src-tauri/src/system_menu.rs` "f10_or_alt_alone_does_not_open_the_system_menu".
+- Event commands in Ctrl+K. Auto: `e2e/ui/command-event.e2e.ts` "move to tomorrow", `e2e/ui/command-event.e2e.ts` "an hour later".
+- The global quick add shortcut works while another app is in front. Claude: WM_HOTKEY to the app's hotkey window.
+
+### Errors and the log
+- Load problems name the failed calendars. Auto: `e2e/ui/sync.e2e.ts` "Google answers 503: an error with Retry".
+- A window crash offers Restart. Auto: `e2e/ui/app.e2e.ts` "the main window offers to restart instead of a blank page".
+- The log has no personal data. Auto: `e2e/app/main.app.mjs` "the log has the app start and no personal data", `src-tauri/src/logging.rs` "masks_emails".
+- Google status and reason in the log. Auto: `src-tauri/src/logging.rs` "release_logs_tell_google_failures_apart_by_status_and_reason".
+
+### Privacy and permissions
+- Two required permissions only. Auto: `src-tauri/src/oauth.rs` "sign_in_needs_both_calendar_permissions_and_nothing_else".
+- Only Calendar, Tasks and Drive paths go to Google. Auto: `src-tauri/src/google.rs` "rejects_foreign_paths", `src-tauri/src/google.rs` "allows_tasks_drive_files_and_free_busy".
+- Window permissions and content policy. Auto: `scripts/desktop-permissions.test.mjs` "enables only the reviewed local capabilities".
+- Calendar data never in statistics. Auto: `src-tauri/src/telemetry/catalog.rs` "props_that_are_not_on_the_list_are_dropped".
+- Live checks act only as test account A, write only to its test calendars, change only what their own run created and send no email. Auto: `e2e/live/fence.test.ts` "refuses any other account, reads included", `e2e/live/fence.test.ts` "leaves events of earlier runs and of anyone else alone", `e2e/live/fence.test.ts` "sends no email to guests, whatever the app asked".
+- Only the live checks get the test account's token, only on main, never for pull requests. Auto: `scripts/workflows.test.mjs` "gives the test account's Google token only to the live checks".
+- Live checks in CI answer and fail the way the app's own request does. Auto: `e2e/live/direct.test.ts` "fails as the app's own request does".
+
+### Usage statistics
+- On by default, off drops the queue. Auto: `src-tauri/src/config.rs` "usage_statistics_are_on_until_turned_off", `e2e/ui/usage-stats.e2e.ts`.
+- Notices. Auto: `e2e/ui/stats-notice.e2e.ts`.
+- The server knows every event the app sends. Auto: `src-tauri/src/telemetry/catalog.rs` "the_server_knows_every_event_and_value_the_app_sends".
+- Damaged settings never turn statistics on. Auto: `src-tauri/src/config.rs` "a_damaged_settings_file_never_turns_statistics_on".
+- A test build sends no statistics. Claude: built without the statistics key, no request to the statistics host.
+- The statistics server gets the release's batches. User: the dashboard after the release.
+
+### Installation and updates
+- Installers. Auto: `src-tauri/tests/installers.rs`.
+- Update check timing. Auto: `src-tauri/src/updater.rs` "the_first_check_waits_a_minute_after_the_start", `src-tauri/src/updater.rs` "a_failed_check_is_tried_again_in_an_hour_not_a_day".
+- The Store build asks only the Store. Auto: `src-tauri/src/updater.rs` "the_app_installed_from_the_store_asks_only_the_store".
+- Update card. Auto: `e2e/ui/update.e2e.ts` "the card sits in the corner without taking the focus".
+- A failed install says so. Auto: `src/model/update.test.ts` "a failed install says so and can be tried again".
+- Windows session end quits the app. Auto: `src-tauri/src/session_end.rs` "an_ending_session_or_a_request_to_close_ends_the_app_without_reaching_the_window", `src-tauri/src/session_end.rs` "a_cancelled_session_end_and_other_messages_reach_the_window_and_leave_the_app_running".
+- The running build quits cleanly when Windows really ends the session or an installer closes it: the process ends without a crash report, statistics waiting to be sent and window places are saved. Claude: WM_QUERYENDSESSION and WM_ENDSESSION from PowerShell to the app's event window, and an installer run over the running build (Restart Manager closes it).
+- Opens again after a package update. Auto: `src-tauri/src/lib.rs` "the_packaged_app_opens_again_after_windows_closed_it_for_an_update".
+- Autostart: StartupTask or Run key. Auto: `src-tauri/src/autostart.rs`.
+- Store rating card after two weeks. Auto: `e2e/ui/rating.e2e.ts` "Store build, in use for two weeks".
+- Versions equal in all files. Auto: `src/shared/lib/version.test.ts`.
+- The installers install over the previous version. Claude: on a temporary GitHub Actions Windows machine, never on this computer.
+- The GitHub updater finds, downloads and installs an update. Claude: a local update server (acceptance tooling).
+- The app opens again after Windows closes it for a package update. Claude: a dev-registered MSIX updated by hand.
+- The release .msix installs and starts as a package, with launch with Windows as a StartupTask. Claude: the package registered under its own development identity (`scripts/build-msix.ps1` with `-Register`), apart from the user's Store app.
+- Install and update from Microsoft Store, the rating dialog. User: the Store-signed package exists only through the Store, and on this computer it is the user's own app with their settings and sign-in, so Claude does not install it.
+- Launch with Windows after a real sign-in to Windows. User: restarts Windows and signs in.
+
+## Added by release
+
+- 0.20.3: this plan; live Google checks of recurring series (`e2e/live/series.live.ts`) and their safety fence; the live-google workflow.

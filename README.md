@@ -165,6 +165,17 @@ npm run test:app                                                     # main wind
 
 Tests are in `e2e/app/*.app.mjs`. In CI (`app-tests` workflow): on pull requests that change the app, every Monday, and by hand (Actions → app-tests → Run workflow). The workflow starts on every pull request: one that doesn't change the app skips the tests, and its `app` check still counts as passed, so `app` can be a required check; on a failure the test app's log is saved as the `app-log` artifact. The tests open windows and take focus, so locally run them when the computer is free.
 
+#### Live Google checks
+
+The app's own code against real Google with a test account: what Google really stores after a series is edited or deleted "this and following". Mocks behave the way we wrote them, these do not.
+
+```powershell
+$env:CALM_LIVE_ACCOUNT = "<test account A>"; $env:CALM_LIVE_GUESTS = "<test account 2>"
+npm run test:live   # through a signed-in near-production build on debug port 9360 (CALM_LIVE_CDP_PORT)
+```
+
+Tests are in `e2e/live/*.live.ts`. In CI (`live-google` workflow): every Monday and by hand, only on `main`, with the test account's token from the `live-google` environment. Setup, the safety fence and the release checklist: `docs/regression.md`.
+
 #### Mutation tests
 
 They check the unit tests themselves: small bugs (mutants) are planted in the code one at a time, and a mutant the tests do not notice points to a gap.
