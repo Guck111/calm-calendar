@@ -392,6 +392,40 @@ describe("'this and following'", () => {
         recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"],
       });
     });
+
+    it("from a later occurrence the new series keeps the series' time and length set on another device", async () => {
+      google(master({
+        start: { dateTime: "2026-11-04T05:00:00Z", timeZone: "UTC" },
+        end: { dateTime: "2026-11-04T07:00:00Z", timeZone: "Asia/Tokyo" },
+      }));
+      await saveEvent({ ...opened("2026-11-11"), title: "Renamed" }, "following");
+      expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({
+        start: { dateTime: "2026-11-11T05:00:00.000Z", timeZone: "UTC" },
+        end: { dateTime: "2026-11-11T07:00:00.000Z", timeZone: "Asia/Tokyo" },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE"],
+      });
+    });
+
+    it("from a later occurrence an all-day series made longer on another device stays longer", async () => {
+      const allDay = master({ start: { date: "2026-11-04" }, end: { date: "2026-11-06" } });
+      google(allDay);
+      const d = occurrence(allDay, "2026-11-11", { allDay: true, originalStart: { date: "2026-11-11" } });
+      await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following");
+      expect(requests().find(([method]) => method === "POST")?.[3]).toMatchObject({
+        start: { date: "2026-11-11" },
+        end: { date: "2026-11-13" },
+      });
+    });
+
+    it.each([
+      ["a rule Google keeps without its weekday", ["RRULE:FREQ=WEEKLY"]],
+      ["an excluded date before the rule", ["EXDATE:20261118T000000Z", "RRULE:FREQ=WEEKLY;BYDAY=WE"]],
+    ])("from the first occurrence %s is not sent again when only the title changed", async (_, recurrence) => {
+      google(master({ recurrence }));
+      const d = occurrence(master({ recurrence }), "2026-11-04");
+      await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following");
+      expect(requests()[1][3]).toEqual({ summary: "Renamed" });
+    });
   });
 
   it("from a date added after a rule ended by a count, the old series keeps its count", () => {

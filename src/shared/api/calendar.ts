@@ -21,7 +21,7 @@ import type {
   MeetingCopy,
   Scope,
 } from "./types";
-import { addDays, combineDateTime, fromDateKey, localTimeZone, toDateKey, type DateRange } from "../lib/date";
+import { addCalendarDays, addDays, combineDateTime, daysBetween, fromDateKey, localTimeZone, toDateKey, toTimeKey, type DateRange } from "../lib/date";
 import { fromZoned, fromZonedParts, isTimeZone, wallClock } from "../lib/tz";
 import { isColorId } from "../lib/colors";
 import { logError } from "../lib/log";
@@ -631,16 +631,38 @@ export type FollowingPlan =
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] } };
 
+const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): EventDraft => {
+  const day = wallInstant(draft.originalStart, zone);
+  const start = instant(master.start, zone);
+  const end = instant(master.end, zone);
+  if (!day || !start || !end) return draft;
+  const startDate = toDateKey(day);
+  if (master.start?.date) return { ...draft, allDay: true, startDate, endDate: toDateKey(addCalendarDays(day, daysBetween(start, end) - 1)) };
+  const startTime = toTimeKey(wallClock(start, zone));
+  const endZone = knownZone(master.end?.timeZone) ?? zone;
+  const ends = wallClock(new Date(fromZoned(startDate, startTime, zone).getTime() + end.getTime() - start.getTime()), zone);
+  return {
+    ...draft,
+    allDay: false,
+    timeZone: zone,
+    endTimeZone: endZone === zone ? undefined : endZone,
+    originalTimes: undefined,
+    startDate,
+    startTime,
+    endDate: toDateKey(ends),
+    endTime: toTimeKey(ends),
+  };
+};
+
 export const planFollowing = (draft: EventDraft, master: FullEvent, countBefore: number): FollowingPlan => {
   const zone = seriesZone(draft, master);
   const split = splitPoint(draft, master, zone);
-  const full = draftToBody(draft);
-  const recurrence = followingRecurrence(draft, master, countBefore);
-  const changed = changedFields(full, draft.baseline);
-  if (!split) {
-    return { kind: "series", patch: { ...changed, ...(sameLines(recurrence, master.recurrence ?? []) ? {} : { recurrence }) } };
-  }
-  const body = { ...changed, start: full.start, end: full.end, recurrence };
+  const changed = changedFields(draftToBody(draft), draft.baseline);
+  const timed = "start" in changed ? draft : atSeriesTime(draft, master, zone);
+  const recurrence = followingRecurrence(timed, master, countBefore);
+  if (!split) return { kind: "series", patch: { ...changed, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
+  const { start, end } = draftToBody(timed);
+  const body = { ...changed, start, end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
   const props = body.extendedProperties
