@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { deleteOccurrence, saveEditedEvent } from "../../src/shared/api/calendar";
 import { applyChange } from "../../src/model/editor";
+import type { RawEvent } from "../../src/shared/api/calendar";
 import type { EventDraft } from "../../src/shared/api/types";
 import { scope } from "./bridge";
 import {
@@ -10,6 +11,7 @@ import {
   master,
   masters,
   opened,
+  patchOccurrence,
   patchSeries,
   shift,
   testCalendars,
@@ -198,5 +200,74 @@ describe("a pending deletion meets a series changed elsewhere, against real Goog
     await expect(deleteOccurrence(draft, "following")).resolves.toEqual({ seriesChanged: true });
 
     expect(seen(await timeline(series))).toEqual(seen(beforePlanned(before, split)));
+  });
+});
+
+describe("an all-day series ended by a count, chosen while the computer was in a zone far west, against real Google", () => {
+  /** Google keeps no zone for an all-day series: the form's zone is the computer's when the event was opened, and a
+   *  waiting deletion keeps it after the computer moves east */
+  const openedFarWest = async (series: Series, occurrence: RawEvent): Promise<EventDraft> => ({
+    ...(await opened(series, occurrence)),
+    timeZone: "Pacific/Pago_Pago",
+  });
+  const allDay = async (what: string) => {
+    const title = titled(`all-day, weekly with COUNT, chosen far west: ${what}`);
+    const series = await createSeries(calendars.primary, { start: "2027-01-06", recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"], title });
+    const occurrences = await instances(series);
+    return { series, title, last: occurrences[2], before: await timeline(series) };
+  };
+
+  it("deleting only its last day deletes that day", async () => {
+    const { series, last, before } = await allDay("delete only the last day");
+
+    await deleteOccurrence(await openedFarWest(series, last), "this");
+
+    expect(seen(await timeline(series))).toEqual(seen(before.slice(0, 2)));
+  });
+
+  it("a new title from its last day shows that day once, renamed", async () => {
+    const { series, title, last, before } = await allDay("rename from the last day");
+
+    await saveEditedEvent(applyChange(await openedFarWest(series, last), { title: renamed(title) }), "following");
+
+    expect(seen(await timeline(series))).toEqual(seen([...before.slice(0, 2), { ...before[2], title: renamed(title) }]));
+  });
+});
+
+/** Google lists a changed occurrence after the others */
+const byPlannedDay = (list: RawEvent[]): RawEvent[] => [...list].sort((a, b) => plannedAt(a).localeCompare(plannedAt(b)));
+
+describe("“This and following” carries a field cleared on one day, against real Google", () => {
+  it("a place and a description cleared on a later day stay cleared in the new series", async () => {
+    const title = titled("rename after a place and a description were cleared on one day");
+    const series = await createSeries(calendars.primary, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4"],
+      title,
+      extra: { location: "Room 1", description: "Agenda" },
+    });
+    const occurrences = await instances(series);
+    await patchOccurrence(series, occurrences[2], { location: "", description: "" });
+
+    await saveEditedEvent(applyChange(await opened(series, occurrences[1]), { title: renamed(title) }), "following");
+
+    const [started] = (await masters(series)).filter((m) => m.id !== series.id);
+    const after = await instances({ ...series, id: started.id });
+    expect(byPlannedDay(after).map((o) => [o.location ?? "", o.description ?? ""])).toEqual([["Room 1", "Agenda"], ["", ""], ["Room 1", "Agenda"]]);
+  });
+});
+
+describe("a pending deletion meets a counted rule the app cannot follow, cut elsewhere, against real Google", () => {
+  it("deleting from an occurrence the shorter series no longer has deletes nothing and says so", async () => {
+    const title = titled("pending deletion of occurrence 5 of the third weekday of a month, COUNT cut to 3 elsewhere");
+    const rule = "RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=3";
+    const series = await createSeries(calendars.primary, { start: "2027-01-05T09:00", recurrence: [`${rule};COUNT=6`], title });
+    const draft = await opened(series, (await instances(series))[4]);
+    await patchSeries(series, { recurrence: [`${rule};COUNT=3`] });
+    const before = await timeline(series);
+
+    await expect(deleteOccurrence(draft, "following")).rejects.toMatchObject({ kind: "series_changed" });
+
+    expect(seen(await timeline(series))).toEqual(seen(before));
   });
 });
