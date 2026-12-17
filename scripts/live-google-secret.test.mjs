@@ -142,6 +142,12 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(refreshes.at(-1)).toMatchObject({ refresh_token: TOKEN, client_id: FILE_CLIENT.id, client_secret: FILE_CLIENT.secret });
   });
 
+  it("checks the sign-in with the client set for the build before the one in its settings", async () => {
+    const { status } = await run({ appData: join(folder, "appdata") });
+    expect(status).toBe(0);
+    expect(refreshes.at(-1)).toMatchObject({ refresh_token: TOKEN, client_id: CLIENT.id, client_secret: CLIENT.secret });
+  });
+
   it("asks for the build's client when it has none to check the sign-in with, and calls no gh", async () => {
     const { status, output, calls } = await run({ client: null });
     expect(status).not.toBe(0);
