@@ -66,7 +66,7 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     const { status, output, calls } = run();
     expect(status).toBe(0);
     expect(output).toContain(SUCCESS);
-    expect(output).toContain(`signing out of ${ACCOUNT} in any build that is not a development profile revokes it`);
+    expect(output).toContain(`signing out of ${ACCOUNT} in any build with a client of the release project revokes it`);
     expect(output).not.toContain(TOKEN);
     const put = calls.find(({ args }) => args.includes("PUT")).args;
     expect(put).not.toContain("--input");
@@ -106,7 +106,7 @@ describe.runIf(process.platform === "win32")("live-google-secret.ps1", { timeout
     expect(status).not.toBe(0);
     expect(output).toContain(`No sign-in of ${ACCOUNT} in the build com.example.calm.other`);
     expect(output).toMatch(new RegExp(`${SIGNED_IN} \\(signed in \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC\\), ${OLDER} \\(signed in`));
-    expect(output).toContain("signing out of the account in any build that is not a development profile revokes the CI token");
+    expect(output).toContain("signing out of the account in any build with a client of the release project revokes the CI token");
     expect(output).not.toContain(TOKEN);
     expect(calls).toEqual([]);
   });
