@@ -85,7 +85,7 @@ describe("Google recurrence boundaries", () => {
     const unreadable = draft(master, "2026-11-11", { originalStart: { dateTime: "2026-13-45T99:00:00Z" } });
     googleRequest.mockImplementation(async (_account, method) => (method === "GET" ? master : {}));
     await saveEvent(unreadable, "this");
-    expect(googleRequest.mock.calls.map(([, method, path]) => [method, path.split("/").pop()])).toEqual([["GET", "occurrence"], ["PATCH", "occurrence"]]);
+    expect(googleRequest.mock.calls.map(([, method, path]) => [method, path.split("/").pop()])).toEqual([["PATCH", "occurrence"]]);
     googleRequest.mockClear();
     await expect(saveEvent(unreadable, "following")).rejects.toEqual(refusal);
     expect(googleRequest.mock.calls.map(([, method]) => method)).toEqual(["GET"]);

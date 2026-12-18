@@ -168,7 +168,7 @@ describe("reminders in the request body", () => {
     await saveEvent({ ...opened, baseline });
     expect(googleRequest).not.toHaveBeenCalled();
     await saveEvent({ ...opened, baseline, reminders: [30] });
-    expect(requests().filter(([method]) => method === "PATCH")).toEqual([
+    expect(requests()).toEqual([
       ["PATCH", `${EVENTS}/e`, undefined, { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 30 }] } }],
     ]);
   });
@@ -207,12 +207,12 @@ describe("saving an event", () => {
   it("one occurrence of a series is saved by itself, without a rule", async () => {
     const occurrence = draft({ id: "s_1", recurringEventId: "s", recurrence: ["RRULE:FREQ=DAILY"] });
     await saveEvent(occurrence, "this");
-    expect(requests().filter(([method]) => method === "PATCH")).toEqual([["PATCH", `${EVENTS}/s_1`, undefined, expect.not.objectContaining({ recurrence: expect.anything() })]]);
+    expect(requests()).toEqual([["PATCH", `${EVENTS}/s_1`, undefined, expect.not.objectContaining({ recurrence: expect.anything() })]]);
   });
 
   it("a regular event saved with 'following' is a regular save", async () => {
     await saveEvent(draft({ id: "e" }), "following");
-    expect(requests().map(([method, path]) => [method, path])).toEqual([["GET", `${EVENTS}/e`], ["PATCH", `${EVENTS}/e`]]);
+    expect(requests().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/e`]]);
   });
 
   it("only changed fields are sent; start and end always go together", async () => {
@@ -223,8 +223,7 @@ describe("saving an event", () => {
 
     await saveEvent({ ...opened, baseline, title: "Новое" });
     await saveEvent({ ...opened, baseline, startTime: "09:30" });
-    const patches = requests().filter(([method]) => method === "PATCH");
-    expect(patches.map(([, , , body]) => Object.keys(body as object).sort())).toEqual([["summary"], ["end", "start"]]);
+    expect(requests().map(([, , , body]) => Object.keys(body as object).sort())).toEqual([["summary"], ["end", "start"]]);
   });
 
   it("tells a save of an event that sends nothing to Google from one that sends something", async () => {
@@ -261,7 +260,6 @@ describe("saving an event", () => {
     await saveEvent(draft({ id: "e", originalCalendarId: PRIMARY, calendarId: calendarRef(ME, "sport"), title: "Новое" }));
     expect(requests().map(([method, path]) => [method, path])).toEqual([
       ["POST", `${EVENTS}/e/move`],
-      ["GET", "/calendar/v3/calendars/sport/events/e"],
       ["PATCH", "/calendar/v3/calendars/sport/events/e"],
     ]);
   });
@@ -1808,7 +1806,7 @@ describe("the Do not disturb mark of a meeting two accounts are invited to", () 
     await expect(saveEditedEvent({ ...saved(), remindInQuiet: true })).resolves.toEqual({
       notMarked: [{ account: "work@x", error: { kind: "network", message: "Can't reach Google" } }],
     });
-    expect(googleRequest.mock.calls.filter(([account]) => account === ME).map(([, method]) => method)).toEqual(["GET", "PATCH"]);
+    expect(googleRequest.mock.calls.filter(([account]) => account === ME).map(([, method]) => method)).toEqual(["PATCH"]);
   });
 
   it("every copy that failed comes back with its account and error, while the other copies are marked", async () => {
@@ -2054,13 +2052,6 @@ describe("a guest-list change keeps the guests added in Google while the form wa
     expect(patchQuery()).toEqual({ sendUpdates: "all" });
   });
 
-  it("the organizer alone gets no email, also when Google lists them and the form did not", async () => {
-    onGoogle({ id: "e", attendees: [{ ...me, organizer: true }] });
-    const d = draft({ id: "e", guests: [ann] });
-    await saveEvent(withGuests(d, []));
-    expect(patchQuery()).toBeUndefined();
-  });
-
   it("'this and following' from the first occurrence emails a guest added to the series", async () => {
     const series = master({ attendees: [me, ann, addedSince] });
     google(series);
@@ -2078,10 +2069,12 @@ describe("a guest-list change keeps the guests added in Google while the form wa
   });
 });
 
-describe("Google emails everyone a save concerns, by the guests Google has at save", () => {
+describe("a change of one's own meeting asks Google to email its guests, whoever the form shows", () => {
   const me = { email: ME, self: true, organizer: true, responseStatus: "accepted" as const };
   const ann = { email: "ann@x", responseStatus: "accepted" as const };
   const zoe = { email: "zoe@x", responseStatus: "needsAction" as const };
+  const ALL = { sendUpdates: "all" };
+  const SERIES = { conferenceDataVersion: "1", supportsAttachments: "true" };
   const patchQuery = () => requests().find(([method]) => method === "PATCH")?.[2];
   const onGoogle = (event: RawEvent) =>
     googleRequest.mockImplementation(async (_account, method: string) => (method === "GET" ? event : { id: "created" }));
@@ -2091,27 +2084,21 @@ describe("Google emails everyone a save concerns, by the guests Google has at sa
     onGoogle({ id: "e", attendees: [me, ann] });
     const d = draft({ id: "e", guests: [ann] });
     await saveEvent(opened(d, { guests: [] }));
-    expect(patchQuery()).toEqual({ sendUpdates: "all" });
+    expect(patchQuery()).toEqual(ALL);
   });
 
-  it("a guest added in Google while the form was open hears of a new time when the form had no guests", async () => {
+  it("a guest added in Google while the form showed none hears of a new time, with no read first", async () => {
     onGoogle({ id: "e", attendees: [me, zoe] });
     const d = draft({ id: "e", guests: [] });
     await saveEvent(opened(d, { startTime: "11:00", endTime: "12:00" }));
-    expect(patchQuery()).toEqual({ sendUpdates: "all" });
+    expect(requests().map(([method, , query]) => [method, query])).toEqual([["PATCH", ALL]]);
   });
 
-  it("a meeting without guests in Google sends no email about a new time", async () => {
-    onGoogle({ id: "e", attendees: [me] });
-    const d = draft({ id: "e", guests: [] });
-    await saveEvent(opened(d, { startTime: "11:00", endTime: "12:00" }));
-    expect(patchQuery()).toBeUndefined();
-  });
-
-  it("a new time of a meeting with guests in the form is not read from Google first", async () => {
-    const d = draft({ id: "e", guests: [ann] });
-    await saveEvent(opened(d, { startTime: "11:00", endTime: "12:00" }));
-    expect(requests().map(([method, , query]) => [method, query])).toEqual([["PATCH", { sendUpdates: "all" }]]);
+  it("someone else's meeting: a change of one's own reminder emails no one", async () => {
+    onGoogle({ id: "e", attendees: [{ email: "bob@x", organizer: true }, { email: ME, self: true }, ann] });
+    const d = draft({ id: "e", reminders: [10] });
+    await saveEvent(opened(d, { reminders: [30] }));
+    expect(requests().map(([method, , query]) => [method, query])).toEqual([["PATCH", undefined]]);
   });
 
   it("'this and following' from the first occurrence: the guests removed from the series get the cancellation", async () => {
@@ -2119,7 +2106,7 @@ describe("Google emails everyone a save concerns, by the guests Google has at sa
     google(series);
     const d = occurrence(series, "2026-11-04", { guests: [ann] });
     await saveEvent(opened(d, { guests: [] }), "following");
-    expect(patchQuery()).toEqual({ conferenceDataVersion: "1", supportsAttachments: "true", sendUpdates: "all" });
+    expect(patchQuery()).toEqual({ ...SERIES, ...ALL });
   });
 
   it("'this and following' from the first occurrence: a guest added to the series hears of a new time", async () => {
@@ -2127,6 +2114,15 @@ describe("Google emails everyone a save concerns, by the guests Google has at sa
     google(series);
     const d = occurrence(series, "2026-11-04", { guests: [] });
     await saveEvent(opened(d, { startTime: "02:00", endTime: "03:00" }), "following");
-    expect(patchQuery()).toEqual({ conferenceDataVersion: "1", supportsAttachments: "true", sendUpdates: "all" });
+    expect(patchQuery()).toEqual({ ...SERIES, ...ALL });
+  });
+
+  it("'this and following' from the first occurrence of someone else's series emails no one", async () => {
+    const series = master({ attendees: [{ email: "bob@x", organizer: true }, { email: ME, self: true }, ann] });
+    google(series);
+    const d = occurrence(series, "2026-11-04", { reminders: [10] });
+    await saveEvent(opened(d, { reminders: [30] }), "following");
+    expect(patchQuery()).toEqual(SERIES);
   });
 });
+
