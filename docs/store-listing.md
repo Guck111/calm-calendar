@@ -130,12 +130,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - An Update button: when a new version is out, "Update" stays at the bottom left, next to the time of the last sync.
+> - An Update button: when a new version is out, "Update" appears at the bottom left, next to the time of the last sync, and stays there until you update.
 > - The Microsoft Store version installs updates right from the app and opens again by itself afterwards. Updates no longer make the app crash.
 > - Recurring meetings: "This and following events" keeps cancelled and moved days, each guest's answer and changes made on other devices.
-> - Guests: a guest added or removed in Google Calendar while you had the meeting open here stays that way, and guests get Google's emails.
+> - Guests: a guest added or removed in Google Calendar while you had the meeting open here stays that way, the others' notes stay when you change the list, and guests get Google's emails even when you remove all of them.
 > - The widget and the tray always show the latest calendars, and nothing from an account you signed out of.
-> - Offline: more weeks stay available, and a deletion waiting for the network no longer disappears silently.
+> - Offline: more weeks stay available, and a deletion waiting for the network no longer disappears silently or removes an event you changed since.
+> - Anonymous statistics now also count when a deletion waiting for the network meets a changed series, never the event itself. You can turn them off in Settings.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -239,12 +240,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Кнопка «Обновить»: когда выходит новая версия, она остаётся внизу слева, рядом со временем последней синхронизации.
+> - Кнопка «Обновить»: когда выходит новая версия, кнопка появляется внизу слева, рядом со временем последней синхронизации, и остаётся там до обновления.
 > - Версия из Microsoft Store ставит обновления прямо из приложения и потом сама открывается снова. Обновления больше не приводят к сбою приложения.
 > - Повторяющиеся встречи: «Это и следующие» сохраняет отменённые и перенесённые дни, ответы гостей и изменения, сделанные на других устройствах.
-> - Гости: если гостя добавили или убрали в Google Календаре, пока встреча была открыта здесь, так и останется, а гости получат письма от Google.
+> - Гости: если гостя добавили или убрали в Google Календаре, пока встреча была открыта здесь, так и останется; заметки других гостей сохраняются, когда вы меняете список, а письма от Google гости получают, даже если вы убрали всех.
 > - Виджет и трей всегда показывают свежие календари и ничего из аккаунта, из которого вы вышли.
-> - Без сети: доступно больше недель, а удаление, которое ждёт сети, больше не пропадает молча.
+> - Без сети: доступно больше недель, а удаление, которое ждёт сети, больше не пропадает молча и не удаляет событие, которое вы потом изменили.
+> - Анонимная статистика теперь учитывает и случаи, когда удаление, которое ждёт сети, встречает изменённую серию, но не само событие. Её можно выключить в настройках.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -348,12 +350,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Кнопка «Оновити»: коли виходить нова версія, вона лишається внизу ліворуч, поруч із часом останньої синхронізації.
+> - Кнопка «Оновити»: коли виходить нова версія, кнопка з’являється внизу ліворуч, поруч із часом останньої синхронізації, і лишається там до оновлення.
 > - Версія з Microsoft Store встановлює оновлення просто із застосунку й потім сама відкривається знову. Оновлення більше не спричиняють збоїв застосунку.
 > - Повторювані зустрічі: «Цю й наступні» зберігає скасовані й перенесені дні, відповіді гостей і зміни, зроблені на інших пристроях.
-> - Гості: якщо гостя додали чи прибрали в Google Календарі, поки зустріч була відкрита тут, так і залишиться, а гості отримають листи від Google.
+> - Гості: якщо гостя додали чи прибрали в Google Календарі, поки зустріч була відкрита тут, так і залишиться; нотатки інших гостей зберігаються, коли ви змінюєте список, а листи від Google гості отримують, навіть якщо ви прибрали всіх.
 > - Віджет і трей завжди показують свіжі календарі й нічого з облікового запису, з якого ви вийшли.
-> - Без мережі: доступно більше тижнів, а видалення, яке чекає на мережу, більше не зникає мовчки.
+> - Без мережі: доступно більше тижнів, а видалення, яке чекає на мережу, більше не зникає мовчки й не видаляє подію, яку ви потім змінили.
+> - Анонімна статистика тепер враховує й випадки, коли видалення, яке чекає на мережу, натрапляє на змінену серію, але не саму подію. Її можна вимкнути в налаштуваннях.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -457,12 +460,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Кнопка «Абнавіць»: калі выходзіць новая версія, яна застаецца ўнізе злева, побач з часам апошняй сінхранізацыі.
+> - Кнопка «Абнавіць»: калі выходзіць новая версія, кнопка з’яўляецца ўнізе злева, побач з часам апошняй сінхранізацыі, і застаецца там да абнаўлення.
 > - Версія з Microsoft Store усталёўвае абнаўленні проста з праграмы і потым сама адкрываецца зноў. Абнаўленні больш не выклікаюць збояў праграмы.
 > - Паўторныя сустрэчы: «Гэтую і наступныя» захоўвае адмененыя і перанесеныя дні, адказы гасцей і змены, зробленыя на іншых прыладах.
-> - Госці: калі госця дадалі ці прыбралі ў Google Календары, пакуль сустрэча была адкрытая тут, так і застанецца, а госці атрымаюць лісты ад Google.
+> - Госці: калі госця дадалі ці прыбралі ў Google Календары, пакуль сустрэча была адкрытая тут, так і застанецца; нататкі іншых гасцей захоўваюцца, калі вы мяняеце спіс, а лісты ад Google госці атрымліваюць, нават калі вы прыбралі ўсіх.
 > - Віджэт і трэй заўсёды паказваюць свежыя календары і нічога з уліковага запісу, з якога вы выйшлі.
-> - Без сеткі: даступна больш тыдняў, а выдаленне, якое чакае сеткі, больш не знікае моўчкі.
+> - Без сеткі: даступна больш тыдняў, а выдаленне, якое чакае сеткі, больш не знікае моўчкі і не выдаляе падзею, якую вы потым змянілі.
+> - Ананімная статыстыка цяпер улічвае і выпадкі, калі выдаленне, якое чакае сеткі, сустракае змененую серыю, але не саму падзею. Яе можна выключыць у наладах.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -566,12 +570,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Botón Actualizar: cuando sale una versión nueva, «Actualizar» se queda abajo a la izquierda, junto a la hora de la última sincronización.
+> - Botón Actualizar: cuando sale una versión nueva, «Actualizar» aparece abajo a la izquierda, junto a la hora de la última sincronización, y se queda ahí hasta que actualizas.
 > - La versión de Microsoft Store instala las actualizaciones desde la propia app y después vuelve a abrirse sola. Las actualizaciones ya no hacen que la app falle.
 > - Reuniones periódicas: «Este y los siguientes» conserva los días cancelados y movidos, la respuesta de cada invitado y los cambios hechos en otros dispositivos.
-> - Invitados: si alguien añade o quita un invitado en Google Calendar mientras tienes la reunión abierta aquí, el cambio se respeta, y los invitados reciben los correos de Google.
+> - Invitados: si alguien añade o quita un invitado en Google Calendar mientras tienes la reunión abierta aquí, el cambio se respeta; las notas de los demás invitados se conservan cuando cambias la lista, y los invitados reciben los correos de Google aunque los quites a todos.
 > - El widget y la bandeja muestran siempre los calendarios más recientes y nada de una cuenta en la que has cerrado sesión.
-> - Sin conexión: hay más semanas disponibles, y una eliminación que espera a la red ya no desaparece sin avisar.
+> - Sin conexión: hay más semanas disponibles, y una eliminación que espera a la red ya no desaparece sin avisar ni borra un evento que cambiaste después.
+> - Las estadísticas anónimas cuentan ahora también cuándo una eliminación que espera a la red se encuentra con una serie cambiada, nunca el evento en sí. Puedes desactivarlas en los ajustes.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -675,12 +680,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Bouton Mettre à jour : quand une nouvelle version sort, « Mettre à jour » reste en bas à gauche, à côté de l’heure de la dernière synchronisation.
+> - Bouton Mettre à jour : quand une nouvelle version sort, « Mettre à jour » apparaît en bas à gauche, à côté de l’heure de la dernière synchronisation, et y reste jusqu’à la mise à jour.
 > - La version Microsoft Store installe ses mises à jour depuis l’app et se rouvre ensuite toute seule. Les mises à jour ne font plus planter l’app.
 > - Réunions périodiques : « Cet événement et les suivants » garde les jours annulés ou déplacés, la réponse de chaque invité et les modifications faites sur d’autres appareils.
-> - Invités : un invité ajouté ou retiré dans Google Agenda pendant que la réunion était ouverte ici le reste, et les invités reçoivent les e-mails de Google.
+> - Invités : un invité ajouté ou retiré dans Google Agenda pendant que la réunion était ouverte ici le reste ; les notes des autres invités sont conservées quand vous modifiez la liste, et les invités reçoivent les e-mails de Google même si vous les retirez tous.
 > - Le widget et la zone de notification affichent toujours les agendas les plus récents, et plus rien d’un compte dont vous vous êtes déconnecté.
-> - Hors ligne : plus de semaines restent disponibles, et une suppression qui attend le réseau ne disparaît plus en silence.
+> - Hors ligne : plus de semaines restent disponibles, et une suppression qui attend le réseau ne disparaît plus en silence et n’efface plus un événement modifié entre-temps.
+> - Les statistiques anonymes comptent désormais aussi les cas où une suppression en attente du réseau rencontre une série modifiée, jamais l’événement lui-même. Vous pouvez les désactiver dans les paramètres.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -784,12 +790,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Botão Atualizar: quando sai uma versão nova, Atualizar fica no canto inferior esquerdo, ao lado do horário da última sincronização.
+> - Botão “Atualizar”: quando sai uma versão nova, ele aparece no canto inferior esquerdo, ao lado do horário da última sincronização, e fica lá até você atualizar.
 > - A versão da Microsoft Store instala as atualizações pelo próprio app e depois abre de novo sozinha. As atualizações não fazem mais o app fechar com erro.
-> - Reuniões recorrentes: Este e os seguintes mantém os dias cancelados e remarcados, a resposta de cada convidado e as alterações feitas em outros dispositivos.
-> - Convidados: quem foi adicionado ou removido no Google Agenda enquanto a reunião estava aberta aqui continua assim, e os convidados recebem os e-mails do Google.
+> - Reuniões recorrentes: “Este e os seguintes” mantém os dias cancelados e remarcados, a resposta de cada convidado e as alterações feitas em outros dispositivos.
+> - Convidados: quem foi adicionado ou removido no Google Agenda enquanto a reunião estava aberta aqui continua assim; as observações dos outros convidados ficam quando você muda a lista, e os convidados recebem os e-mails do Google mesmo se você remover todos.
 > - O widget e a bandeja mostram sempre as agendas mais recentes e nada de uma conta da qual você saiu.
-> - Sem internet: mais semanas ficam disponíveis, e uma exclusão que espera a conexão não some mais sem aviso.
+> - Sem internet: mais semanas ficam disponíveis, e uma exclusão que espera a conexão não some mais sem aviso nem apaga um evento que você alterou depois.
+> - As estatísticas anônimas agora contam também quando uma exclusão que espera a conexão encontra uma série alterada, nunca o evento em si. Você pode desativá-las nas configurações.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -893,12 +900,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Schaltfläche „Aktualisieren“: Sobald eine neue Version da ist, bleibt sie unten links neben der Zeit der letzten Synchronisierung.
+> - Schaltfläche „Aktualisieren“: Sobald eine neue Version da ist, erscheint die Schaltfläche unten links neben der Zeit der letzten Synchronisierung und bleibt dort bis zum Update.
 > - Die Version aus dem Microsoft Store installiert Updates direkt aus der App und öffnet sich danach von selbst wieder. Updates bringen die App nicht mehr zum Absturz.
 > - Serientermine: „Dieser und alle folgenden“ behält abgesagte und verschobene Tage, die Antwort jedes Gastes und Änderungen von anderen Geräten.
-> - Gäste: Wer in Google Kalender hinzugefügt oder entfernt wurde, während der Termin hier offen war, bleibt es, und die Gäste bekommen die E-Mails von Google.
+> - Gäste: Wer in Google Kalender hinzugefügt oder entfernt wurde, während der Termin hier offen war, bleibt es; die Notizen der anderen Gäste bleiben erhalten, wenn du die Liste änderst, und die Gäste bekommen die E-Mails von Google auch dann, wenn du alle entfernst.
 > - Widget und Infobereich zeigen immer die neuesten Kalender und nichts mehr aus einem Konto, von dem du dich abgemeldet hast.
-> - Offline: Mehr Wochen bleiben verfügbar, und eine Löschung, die auf das Netz wartet, geht nicht mehr unbemerkt verloren.
+> - Offline: Mehr Wochen bleiben verfügbar, und eine Löschung, die auf das Netz wartet, geht nicht mehr unbemerkt verloren und löscht keinen Termin mehr, den du inzwischen geändert hast.
+> - Die anonyme Statistik zählt jetzt auch, wenn eine Löschung, die auf das Netz wartet, auf eine geänderte Serie trifft, nie den Termin selbst. Du kannst sie in den Einstellungen ausschalten.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1002,12 +1010,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 「更新」ボタン：新しいバージョンが出ると、左下の最終同期時刻の横に表示され続けます。
-> - Microsoft Store 版は、アプリから直接アップデートをインストールし、終わると自動でまた開きます。アップデートでアプリがクラッシュすることもなくなりました。
+> - 「更新」ボタン：新しいバージョンが出ると、左下の最終同期時刻の横にボタンが表示され、更新するまで表示され続けます。
+> - Microsoft Store 版は、アプリから直接更新をインストールし、終わると自動でまた開きます。更新でアプリがクラッシュすることもなくなりました。
 > - 繰り返しの予定：「これ以降のすべての予定」で変更しても、キャンセルした日や移動した日、ゲストごとの返答、ほかのデバイスでの変更がそのまま残ります。
-> - ゲスト：ここで予定を開いている間に Google カレンダーでゲストが追加・削除されても、その状態が保たれます。ゲストには Google からメールが届きます。
+> - ゲスト：ここで予定を開いている間に Google カレンダーでゲストが追加・削除されても、その状態が保たれます。リストを変更してもほかのゲストのメモは残り、ゲストを全員削除したときも Google からメールが届きます。
 > - ウィジェットとタスクトレイには常に最新のカレンダーが表示され、ログアウトしたアカウントの内容は表示されません。
-> - オフライン：表示できる週が増え、ネットワーク待ちの削除が知らないうちに消えることもなくなりました。
+> - オフライン：表示できる週が増えました。ネットワーク待ちの削除が知らないうちに消えたり、あとで変更した予定を削除したりすることもなくなりました。
+> - 匿名の統計に、ネットワーク待ちの削除が変更された繰り返しの予定とぶつかったケースも含まれるようになりました。予定の内容は含みません。設定でオフにできます。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1111,12 +1120,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “更新”按钮：有新版本时，它会一直显示在左下角上次同步时间旁边。
+> - “更新”按钮：有新版本时，按钮会出现在左下角上次同步时间旁边，并一直保留到你更新为止。
 > - Microsoft Store 版本可直接在应用内安装更新，更新后会自动重新打开。更新时应用也不会再崩溃。
 > - 重复会议：使用“此活动和后续活动”修改时，会保留已取消和已改期的日子、每位邀请对象的答复以及在其他设备上所做的更改。
-> - 邀请对象：在这里打开会议期间，如果有人在 Google 日历中添加或移除了邀请对象，这一更改会被保留，邀请对象也会收到 Google 的邮件。
+> - 邀请对象：在这里打开会议期间，如果有人在 Google 日历中添加或移除了邀请对象，这一更改会被保留；你修改名单时，其他邀请对象的备注也会保留；即使你移除了所有邀请对象，他们也会收到 Google 的邮件。
 > - 小组件和系统托盘始终显示最新的日历，不再显示已退出登录的账号的内容。
-> - 离线时：可查看的周数更多，等待联网的删除操作也不会再悄无声息地消失。
+> - 离线时：可查看的周数更多，等待联网的删除操作不会再悄无声息地消失，也不会再删除你之后修改过的活动。
+> - 匿名统计现在也会记录等待联网的删除操作遇到已更改的重复活动的情况，但绝不记录活动本身。你可以在设置中关闭统计。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1220,12 +1230,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “अपडेट करें” बटन: नया वर्शन आने पर यह नीचे बाईं ओर, आख़िरी सिंक के समय के पास बना रहता है।
+> - “अपडेट करें” बटन: नया वर्शन आने पर यह बटन नीचे बाईं ओर, आख़िरी सिंक के समय के पास दिखता है और अपडेट करने तक वहीं रहता है।
 > - Microsoft Store वाला वर्शन अब अपडेट सीधे ऐप से इंस्टॉल करता है और उसके बाद अपने-आप फिर खुल जाता है। अपडेट के समय ऐप अब क्रैश नहीं होता।
 > - दोहराई जाने वाली मीटिंग: “यह और इसके बाद के इवेंट” से बदलने पर रद्द किए गए और खिसकाए गए दिन, हर मेहमान का जवाब और दूसरे डिवाइस पर किए गए बदलाव बने रहते हैं।
-> - मेहमान: मीटिंग यहाँ खुली रहते हुए अगर Google Calendar में किसी मेहमान को जोड़ा या हटाया गया, तो वह वैसा ही रहता है, और मेहमानों को Google के ईमेल मिलते हैं।
+> - मेहमान: मीटिंग यहाँ खुली रहते हुए अगर Google Calendar में किसी मेहमान को जोड़ा या हटाया गया, तो वह वैसा ही रहता है; सूची बदलने पर दूसरे मेहमानों के नोट बने रहते हैं, और सभी मेहमानों को हटाने पर भी उन्हें Google के ईमेल मिलते हैं।
 > - विजेट और ट्रे में हमेशा कैलेंडर की ताज़ा सूची दिखती है, और जिस खाते से आपने साइन आउट किया, उसका कुछ भी नहीं दिखता।
-> - ऑफ़लाइन: ज़्यादा हफ़्ते उपलब्ध रहते हैं, और नेटवर्क के इंतज़ार में रुका डिलीट अब चुपचाप गायब नहीं होता।
+> - ऑफ़लाइन: ज़्यादा हफ़्ते उपलब्ध रहते हैं, और नेटवर्क के इंतज़ार में रुका डिलीट अब न चुपचाप गायब होता है, न उस इवेंट को मिटाता है जिसे आपने बाद में बदला।
+> - अनाम उपयोग के आँकड़ों में अब यह भी गिना जाता है कि नेटवर्क के इंतज़ार में रुका डिलीट किसी बदली हुई सीरीज़ से टकराया, पर इवेंट की कोई जानकारी नहीं। इन्हें सेटिंग में बंद कर सकते हैं।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1329,12 +1340,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - زر «تحديث»: عند صدور إصدار جديد يبقى الزر ظاهرًا في أسفل النافذة بجانب وقت آخر مزامنة.
+> - زر «تحديث»: عند صدور إصدار جديد يظهر الزر في أسفل النافذة بجانب وقت آخر مزامنة، ويبقى هناك حتى تحدّث التطبيق.
 > - نسخة Microsoft Store تثبّت التحديثات من داخل التطبيق مباشرة، ثم تفتح من جديد تلقائيًا. ولم تعد التحديثات تتسبب في تعطّل التطبيق.
 > - الاجتماعات المتكررة: عند التعديل بخيار «هذا الحدث والأحداث التالية» تبقى الأيام الملغاة والمنقولة وردّ كل مدعوّ والتغييرات التي أُجريت على أجهزة أخرى.
-> - المدعوّون: إذا أُضيف مدعوّ أو أُزيل في تقويم Google بينما كان الاجتماع مفتوحًا هنا، يبقى الأمر كذلك، ويتلقى المدعوّون رسائل Google.
-> - تعرض الأداة وعلبة النظام دائمًا أحدث التقويمات، ولا شيء من حساب سجّلت الخروج منه.
-> - دون اتصال: تتوفر أسابيع أكثر، ولم يعد الحذف الذي ينتظر الاتصال يختفي بصمت.
+> - المدعوّون: إذا أُضيف مدعوّ أو أُزيل في تقويم Google بينما كان الاجتماع مفتوحًا هنا، يبقى الأمر كذلك؛ وتبقى ملاحظات المدعوّين الآخرين عند تغيير القائمة، ويتلقى المدعوّون رسائل Google حتى إذا أزلتهم جميعًا.
+> - تعرض الأداة وعلبة النظام دائمًا أحدث التقويمات، ولا تعرض شيئًا من حساب سجّلت الخروج منه.
+> - دون اتصال: تتوفر أسابيع أكثر، ولم يعد الحذف الذي ينتظر الاتصال يختفي بصمت أو يحذف حدثًا عدّلته بعد ذلك.
+> - تشمل إحصاءات الاستخدام مجهولة الهوية الآن أيضًا الحالات التي يلتقي فيها حذف ينتظر الاتصال بسلسلة تغيّرت، دون الحدث نفسه أبدًا. يمكنك إيقافها من الإعدادات.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1438,12 +1450,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “আপডেট করুন” বোতাম: নতুন সংস্করণ এলে এটি নিচে বাঁ দিকে, শেষ সিঙ্কের সময়ের পাশে থেকে যায়।
+> - “আপডেট করুন” বোতাম: নতুন সংস্করণ এলে বোতামটি নিচে বাঁ দিকে, শেষ সিঙ্কের সময়ের পাশে দেখা যায় এবং আপডেট না করা পর্যন্ত সেখানেই থাকে।
 > - Microsoft Store-এর সংস্করণ এখন অ্যাপ থেকেই আপডেট ইনস্টল করে, তারপর নিজে থেকেই আবার খোলে। আপডেটের সময় অ্যাপ আর ক্র্যাশ করে না।
 > - পুনরাবৃত্ত মিটিং: “এটি এবং পরবর্তী ইভেন্ট” দিয়ে বদলালে বাতিল ও সরানো দিন, প্রত্যেক অতিথির উত্তর আর অন্য ডিভাইসে করা পরিবর্তন থেকে যায়।
-> - অতিথি: মিটিং এখানে খোলা থাকার সময় Google Calendar-এ কোনো অতিথিকে যোগ বা বাদ দেওয়া হলে তা সেভাবেই থাকে, আর অতিথিরা Google-এর ইমেল পান।
+> - অতিথি: মিটিং এখানে খোলা থাকার সময় Google Calendar-এ কোনো অতিথিকে যোগ বা বাদ দেওয়া হলে তা সেভাবেই থাকে; তালিকা বদলালেও অন্য অতিথিদের নোট থেকে যায়, আর সব অতিথিকে বাদ দিলেও তাঁরা Google-এর ইমেল পান।
 > - উইজেট আর ট্রে সবসময় সবচেয়ে নতুন ক্যালেন্ডার দেখায়, আর যে অ্যাকাউন্ট থেকে সাইন আউট করেছেন তার কিছুই দেখায় না।
-> - অফলাইনে: আরও বেশি সপ্তাহ দেখা যায়, আর নেটওয়ার্কের অপেক্ষায় থাকা মুছে ফেলা আর চুপচাপ হারিয়ে যায় না।
+> - অফলাইনে: আরও বেশি সপ্তাহ দেখা যায়, আর নেটওয়ার্কের অপেক্ষায় থাকা মুছে ফেলা আর চুপচাপ হারিয়ে যায় না, পরে বদলানো ইভেন্টও মুছে দেয় না।
+> - বেনামি পরিসংখ্যানে এখন এটাও গোনা হয় যে নেটওয়ার্কের অপেক্ষায় থাকা মুছে ফেলা কোনো বদলানো সিরিজের মুখে পড়েছে কি না, তবে ইভেন্টের কিছু নয়। সেটিংসে এটি বন্ধ করা যায়।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
