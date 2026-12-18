@@ -192,7 +192,8 @@ export type EventDraft = {
   /** Google was asked to move the event to this calendar and did not answer: it is there or still where it was */
   movingTo?: string;
   /** days of the series whose guests' answers Google changed with a change of the series, and an earlier save did not
-   *  give back */
+   *  give back. Set, even empty, once a save changed the whole series or may have: the opened day was its first one,
+   *  wherever the series starts now */
   answersBack?: DayAnswers[];
 };
 

@@ -566,7 +566,7 @@ const splitPoint = (draft: EventDraft, master: Pick<RawEvent, "start">, zone: st
   if (!at || !first || Number.isNaN(at.getTime()) || Number.isNaN(first.getTime())) {
     throw { kind: "other", message: t.scope.unreadableDate } satisfies AppError;
   }
-  return at > first ? at : null;
+  return at > first && !draft.answersBack ? at : null;
 };
 
 /** The occurrence comes after the series' first one by its place in the series, wherever it was moved, as
@@ -575,7 +575,7 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   const zone = seriesZone(draft, { start: seriesStart ?? undefined });
   const at = instant(draft.originalStart, zone);
   const first = instant(seriesStart ?? undefined, zone);
-  return Boolean(at && first && at > first);
+  return Boolean(at && first && at > first && !draft.answersBack);
 };
 
 export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
@@ -1029,10 +1029,16 @@ const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayA
   }
 };
 
-/** the form as the series has it after a change: the next save sends only what changed since */
+/** the form as the series has it after a change: the next save sends only what changed since. The hidden fields stay as
+ *  opened: the copies of the meeting in other accounts still wait for a changed Do not disturb mark */
 const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial<EventDraft> => {
   const rule = patch.recurrence as string[] | undefined;
-  return { baseline: bodyBaseline(draft), ...(rule ? { recurrence: rule, originalRecurrence: rule, recurrenceChosen: false } : {}) };
+  return {
+    // Stryker disable next-line StringLiteral: any text without the mark reads as not marked
+    baseline: { ...bodyBaseline(draft), extendedProperties: draft.baseline?.extendedProperties ?? "" },
+    ...(rule ? { recurrence: rule, originalRecurrence: rule, recurrenceChosen: false } : {}),
+    ...(draft.addMeet ? { addMeet: undefined } : {}),
+  };
 };
 
 /** the guests sent to a series take its answers, so the same addresses, each optional or not, are the same guests */
@@ -1041,13 +1047,35 @@ const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
   return sent.length === now.length && sent.every((a) => optional.get(addressOf(a)) === Boolean(a.optional));
 };
 
-/** a field the series already has, as after a change Google applied while its answer was lost, is not sent again */
-const notInSeries = (master: FullEvent, patch: Record<string, unknown>): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(patch).filter(([k, v]) =>
-      k === "attendees" ? !sameGuests(v as Attendee[], master.attendees ?? []) : JSON.stringify(v) !== JSON.stringify(master[k]),
-    ),
-  );
+const sameTime = (sent: EventTime, now: EventTime | undefined): boolean =>
+  sent.date ? sent.date === now?.date : sent.timeZone === now?.timeZone && Number(instant(sent)) === Number(instant(now));
+
+/** Google keeps the lines of a recurrence and the parts of a line in its own order */
+const sameRecurrence = (sent: string[], now: string[]): boolean => {
+  const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).sort().join()).sort();
+  return sameLines(parts(sent), parts(now));
+};
+
+/** Google leaves out what is empty and adds fields of its own */
+const holds = (now: unknown, sent: unknown): boolean => {
+  if (!sent || typeof sent !== "object") return (now || null) === (sent || null);
+  const kept = (now ?? {}) as Record<string, unknown>;
+  return (!Array.isArray(sent) || (kept.length ?? 0) === sent.length) && Object.entries(sent).every(([k, v]) => holds(kept[k], v));
+};
+
+/** a field the series already has, as after a change Google applied while its answer was lost, is not sent again. Start
+ *  and end go together; a video meeting is asked for by a new id every time, so any the series has is the one */
+const notInSeries = (master: FullEvent, patch: Record<string, unknown>): Record<string, unknown> => {
+  const { start, end } = patch as { start: EventTime; end: EventTime };
+  const has = (k: string, v: unknown): boolean => {
+    if (k === "attendees") return sameGuests(v as Attendee[], master.attendees ?? []);
+    if (k === "recurrence") return sameRecurrence(v as string[], master.recurrence ?? []);
+    if (k === "start" || k === "end") return sameTime(start, master.start) && sameTime(end, master.end);
+    if (k === "conferenceData") return Boolean(master.conferenceData);
+    return holds(master[k], v);
+  };
+  return Object.fromEntries(Object.entries(patch).filter(([k, v]) => !has(k, v)));
+};
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
@@ -1313,11 +1341,14 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
 const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(eventBody(draft), draft.baseline)).length > 0;
 
 /** a save of an opened event that changed nothing in it: no request goes to Google. "This and following" keeps the
- *  series' calendar, so only its fields and its rule count, unless a split it began earlier is to be finished */
+ *  series' calendar, so only its fields and its rule count, unless a split it began earlier is to be finished. Answers
+ *  an earlier save did not give back go to Google with any save */
 export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
-  draft.recurringEventId && scope === "following"
-    ? !draft.creation && !draft.answersBack && !recurrenceEdited(draft) && !fieldsChanged(draft)
-    : (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId && !fieldsChanged(draft);
+  !draft.answersBack &&
+  !fieldsChanged(draft) &&
+  (draft.recurringEventId && scope === "following"
+    ? !draft.creation && !recurrenceEdited(draft)
+    : (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId);
 
 export type ResponseStatus = NonNullable<Attendee["responseStatus"]>;
 
