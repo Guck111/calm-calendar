@@ -33,7 +33,7 @@ Safety fence (`e2e/live/fence.ts`, its test runs in CI): requests act only as `C
 
 Settings (environment variables, never in the repository):
 
-- `CALM_LIVE_ACCOUNT`: test account A of the Google test setup, or test account 2 with its own "Calm test team 2" when Google limits account A.
+- `CALM_LIVE_ACCOUNT`: test account A of the Google test setup, or test account 2 with its own "Calm test team 2" when Google limits account A; `CALM_LIVE_GUESTS` is then account A.
 - `CALM_LIVE_GUESTS`: guests the checks may add, comma separated: test account 2. Not the test group: the user's own account is in it, and a guest keeps a copy of the meeting in its own calendar.
 - `CALM_LIVE_CDP_PORT`: debug port of the near-production build, 9360 by default.
 - In CI instead of the build: `CALM_LIVE_REFRESH_TOKEN` with `CALM_GOOGLE_CLIENT_ID` and `CALM_GOOGLE_CLIENT_SECRET`.
