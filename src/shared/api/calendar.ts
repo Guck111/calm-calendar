@@ -684,6 +684,18 @@ const answerOf = (a: Attendee): Answer => Object.fromEntries(Object.entries(a).f
 
 const withoutAnswer = (a: Attendee): Attendee => Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k))) as Attendee;
 
+/** the form holds each guest's answer as it was when the form opened: a guest Google has takes the answer it has now */
+const withAnswersNow = (guests: Attendee[], now: Attendee[] = []): Attendee[] => {
+  const answers = new Map(now.map((a) => [addressOf(a), answerOf(a)]));
+  return guests.map((a) => {
+    const answer = answers.get(addressOf(a));
+    return answer ? { ...withoutAnswer(a), ...answer } : a;
+  });
+};
+
+const answersNowIn = <T extends Record<string, unknown>>(patch: T, event: Pick<RawEvent, "attendees">): T =>
+  patch.attendees ? { ...patch, attendees: withAnswersNow(patch.attendees as Attendee[], event.attendees) } : patch;
+
 /** the answers of the calendar's own guests to an event, by address */
 const ownAnswers = (e: FullEvent, mine: Mine): Map<string, Answer> =>
   new Map((e.attendees ?? []).filter(mine).map((a) => [addressOf(a), answerOf(a)]));
@@ -827,7 +839,7 @@ export const planFollowing = (
   const changed = changedFields(draftToBody(draft), draft.baseline);
   const timed = "start" in changed ? draft : atSeriesTime(draft, master, zone);
   const recurrence = followingRecurrence(timed, master, countBefore);
-  if (!split) return { kind: "series", patch: { ...changed, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
+  if (!split) return { kind: "series", patch: { ...answersNowIn(changed, master), ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
   const { start, end } = draftToBody(timed);
   const body = { ...changed, start, end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
@@ -1165,7 +1177,9 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   const patch = changedFields(body, draft.baseline);
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(patch).length) return false;
-  await api(calendarId, "PATCH", one(draft.id), saveQuery(draft), patch).catch((e: unknown) => {
+  const id = draft.id;
+  const send = async () => api(calendarId, "PATCH", one(id), saveQuery(draft), patch.attendees ? answersNowIn(patch, await getEvent(calendarId, id)) : patch);
+  await send().catch((e: unknown) => {
     throw calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
   });
   return false;
