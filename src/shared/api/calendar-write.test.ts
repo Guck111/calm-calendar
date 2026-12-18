@@ -2052,13 +2052,6 @@ describe("a guest-list change keeps the guests added in Google while the form wa
     expect(patchQuery()).toEqual({ sendUpdates: "all" });
   });
 
-  it("the organizer alone gets no email, also when Google lists them and the form did not", async () => {
-    onGoogle({ id: "e", attendees: [{ ...me, organizer: true }, ann] });
-    const d = draft({ id: "e", guests: [ann] });
-    await saveEvent(withGuests(d, []));
-    expect(patchQuery()).toBeUndefined();
-  });
-
   it("'this and following' from the first occurrence emails a guest added to the series", async () => {
     const series = master({ attendees: [me, ann, addedSince] });
     google(series);
@@ -2075,3 +2068,61 @@ describe("a guest-list change keeps the guests added in Google while the form wa
     expect(created().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "new@x" }, { email: "Zoe@X" }]);
   });
 });
+
+describe("a change of one's own meeting asks Google to email its guests, whoever the form shows", () => {
+  const me = { email: ME, self: true, organizer: true, responseStatus: "accepted" as const };
+  const ann = { email: "ann@x", responseStatus: "accepted" as const };
+  const zoe = { email: "zoe@x", responseStatus: "needsAction" as const };
+  const ALL = { sendUpdates: "all" };
+  const SERIES = { conferenceDataVersion: "1", supportsAttachments: "true" };
+  const patchQuery = () => requests().find(([method]) => method === "PATCH")?.[2];
+  const onGoogle = (event: RawEvent) =>
+    googleRequest.mockImplementation(async (_account, method: string) => (method === "GET" ? event : { id: "created" }));
+  const opened = (d: EventDraft, over: Partial<EventDraft>): EventDraft => ({ ...d, baseline: bodyBaseline(d), ...over });
+
+  it("the guests the organizer removed, all of them, get the cancellation", async () => {
+    onGoogle({ id: "e", attendees: [me, ann] });
+    const d = draft({ id: "e", guests: [ann] });
+    await saveEvent(opened(d, { guests: [] }));
+    expect(patchQuery()).toEqual(ALL);
+  });
+
+  it("a guest added in Google while the form showed none hears of a new time, with no read first", async () => {
+    onGoogle({ id: "e", attendees: [me, zoe] });
+    const d = draft({ id: "e", guests: [] });
+    await saveEvent(opened(d, { startTime: "11:00", endTime: "12:00" }));
+    expect(requests().map(([method, , query]) => [method, query])).toEqual([["PATCH", ALL]]);
+  });
+
+  it("someone else's meeting: a change of one's own reminder emails no one", async () => {
+    onGoogle({ id: "e", attendees: [{ email: "bob@x", organizer: true }, { email: ME, self: true }, ann] });
+    const d = draft({ id: "e", reminders: [10] });
+    await saveEvent(opened(d, { reminders: [30] }));
+    expect(requests().map(([method, , query]) => [method, query])).toEqual([["PATCH", undefined]]);
+  });
+
+  it("'this and following' from the first occurrence: the guests removed from the series get the cancellation", async () => {
+    const series = master({ attendees: [me, ann] });
+    google(series);
+    const d = occurrence(series, "2026-11-04", { guests: [ann] });
+    await saveEvent(opened(d, { guests: [] }), "following");
+    expect(patchQuery()).toEqual({ ...SERIES, ...ALL });
+  });
+
+  it("'this and following' from the first occurrence: a guest added to the series hears of a new time", async () => {
+    const series = master({ attendees: [me, zoe] });
+    google(series);
+    const d = occurrence(series, "2026-11-04", { guests: [] });
+    await saveEvent(opened(d, { startTime: "02:00", endTime: "03:00" }), "following");
+    expect(patchQuery()).toEqual({ ...SERIES, ...ALL });
+  });
+
+  it("'this and following' from the first occurrence of someone else's series emails no one", async () => {
+    const series = master({ attendees: [{ email: "bob@x", organizer: true }, { email: ME, self: true }, ann] });
+    google(series);
+    const d = occurrence(series, "2026-11-04", { reminders: [10] });
+    await saveEvent(opened(d, { reminders: [30] }), "following");
+    expect(patchQuery()).toEqual(SERIES);
+  });
+});
+

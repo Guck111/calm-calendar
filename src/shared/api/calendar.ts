@@ -489,13 +489,19 @@ const invite = (guests: Attendee[] | undefined): Record<string, string> | undefi
 
 const notify = (draft: EventDraft): Record<string, string> | undefined => invite(draft.guests);
 
+/** a change of one's own meeting asks for the emails whoever the form shows: Google writes to the guests the meeting
+ *  has then, added elsewhere too, and to the ones the change removed, and to no one when there are none. Someone
+ *  else's meeting (no guest list in the form) emails no one */
+const notifyOfChange = (draft: EventDraft): Record<string, string> | undefined =>
+  draft.guests === undefined ? undefined : { sendUpdates: "all" };
+
 /** save parameters: emails to guests and, for a new video meeting, conferenceData support */
-const saveQuery = (draft: EventDraft): Record<string, string> | undefined => {
+const saveQuery = (draft: EventDraft, emails = notify(draft)): Record<string, string> | undefined => {
   const query = {
     ...(draft.addMeet ? { conferenceDataVersion: "1" } : {}),
     // without this Google doesn't change attachments
     ...(sendsAttachments(draft) ? { supportsAttachments: "true" } : {}),
-    ...notify(draft),
+    ...emails,
   };
   return Object.keys(query).length ? query : undefined;
 };
@@ -634,7 +640,7 @@ const COPIED = [
 
 export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
-  | { kind: "series"; patch: Record<string, unknown>; invited?: Attendee[] }
+  | { kind: "series"; patch: Record<string, unknown> }
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
@@ -696,13 +702,13 @@ const withAnswersNow = (guests: Attendee[], now: Attendee[] = []): Attendee[] =>
 const openedGuests = (draft: EventDraft): Attendee[] => JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[];
 
 /** the form's guest list with the answers Google has now and the guests added elsewhere while the form was open,
- *  who are neither in the form nor were when it opened; who to email about it: the form's guests and the added ones */
-const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): { patch: T; invited?: Attendee[] } => {
+ *  who are neither in the form nor were when it opened */
+const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): T => {
   const guests = patch.attendees as Attendee[] | undefined;
-  if (!guests) return { patch, invited: draft.guests };
+  if (!guests) return patch;
   const known = new Set([...openedGuests(draft), ...guests].map(addressOf));
   const added = now.filter((a) => !known.has(addressOf(a)));
-  return { patch: { ...patch, attendees: [...withAnswersNow(guests, now), ...added.map(cleanAttendee)] }, invited: [...(draft.guests as Attendee[]), ...added] };
+  return { ...patch, attendees: [...withAnswersNow(guests, now), ...added.map(cleanAttendee)] };
 };
 
 /** the answers of the calendar's own guests to an event, by address */
@@ -849,9 +855,9 @@ export const planFollowing = (
   const timed = "start" in changed ? draft : atSeriesTime(draft, master, zone);
   const recurrence = followingRecurrence(timed, master, countBefore);
   const now = guestsNowIn(draft, changed, master.attendees);
-  if (!split) return { kind: "series", patch: { ...now.patch, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) }, invited: now.invited };
+  if (!split) return { kind: "series", patch: { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
   const { start, end } = draftToBody(timed);
-  const body = { ...now.patch, start, end, recurrence };
+  const body = { ...now, start, end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
   const props = body.extendedProperties
@@ -968,7 +974,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.invited) }, plan.patch);
+    await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
@@ -1190,7 +1196,7 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   const id = draft.id;
   const send = async () => {
     const now = guestsNowIn(draft, patch, patch.attendees ? (await getEvent(calendarId, id)).attendees : undefined);
-    return api(calendarId, "PATCH", one(id), saveQuery({ ...draft, guests: now.invited }), now.patch);
+    return api(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), now);
   };
   await send().catch((e: unknown) => {
     throw calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
