@@ -33,6 +33,10 @@ describe("the team calendar of a live check account", () => {
     expect(teamCalendarOf([...list].reverse().filter((c) => c.id !== "t0"))).toBe("t2");
   });
 
+  it("takes the plain name over a number zero, whatever the ids", () => {
+    expect(teamCalendarOf([owned("a", "Calm test team 0"), owned("z", "Calm test team")])).toBe("z");
+  });
+
   it("of two owned calendars with one name takes the smaller id, whatever the list order", () => {
     const list = [owned("b", "Calm test team 2"), owned("a", "Calm test team 2")];
     expect(teamCalendarOf(list)).toBe("a");

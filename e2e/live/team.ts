@@ -2,7 +2,7 @@ export type ListedCalendar = { id: string; summary?: string; primary?: boolean; 
 
 export const TEAM_CALENDAR = /^Calm test team(?: (\d+))?$/;
 
-const numberOf = (calendar: ListedCalendar): number => Number(TEAM_CALENDAR.exec(calendar.summary ?? "")?.[1] ?? 0);
+const numberOf = (calendar: ListedCalendar): number => Number(TEAM_CALENDAR.exec(calendar.summary ?? "")?.[1] ?? -1);
 
 export const teamCalendarOf = (items: ListedCalendar[]): string | undefined =>
   items
