@@ -15,6 +15,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { releasesHtml, releasesOf } from "./lib/changelog.mjs";
 import { datesOf } from "./lib/lastmod.mjs";
+import { stripTags } from "./lib/strip-tags.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site");
@@ -224,7 +225,6 @@ const WEBSITE = {
   url: pageUrl("en"),
 };
 
-const strip = (html) => html.replace(/<[^>]+>/g, "");
 // "<" escaped so text can never close the script element
 const ldScript = (data) => JSON.stringify(data, null, 2).replace(/</g, "\\u003c").replace(/^/gm, "  ");
 const jsonLd = (lang, s) => {
@@ -256,7 +256,7 @@ const jsonLd = (lang, s) => {
       "@context": "https://schema.org",
       "@type": "FAQPage",
       inLanguage: LANGS[lang].hreflang,
-      mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: strip(q), acceptedAnswer: { "@type": "Answer", text: strip(a) } })),
+      mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: stripTags(q), acceptedAnswer: { "@type": "Answer", text: stripTags(a) } })),
     },
   ];
   if (lang === "en") data.push(WEBSITE);
@@ -278,7 +278,7 @@ const guideJsonLd = (lang, s, html, key) => {
       "@context": "https://schema.org",
       "@type": "FAQPage",
       inLanguage: LANGS[lang].hreflang,
-      mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: strip(q), acceptedAnswer: { "@type": "Answer", text: strip(a) } })),
+      mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: stripTags(q), acceptedAnswer: { "@type": "Answer", text: stripTags(a) } })),
     },
   ];
   return ldScript(data);
