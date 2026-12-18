@@ -174,7 +174,7 @@ $env:CALM_LIVE_ACCOUNT = "<test account A>"; $env:CALM_LIVE_GUESTS = "<test acco
 npm run test:live   # through a signed-in near-production build on debug port 9360 (CALM_LIVE_CDP_PORT)
 ```
 
-Tests are in `e2e/live/*.live.ts`. In CI (`live-google` workflow): every Monday and by hand, only on `main`, with the test account's token from the `live-google` environment. Setup, the safety fence and the release checklist: `docs/regression.md`.
+Tests are in `e2e/live/*.live.ts`. In CI (`live-google` workflow): every Monday and by hand, only on `main`, with the test account's token from the `live-google` environment. To run as test account 2 instead, swap the two addresses. Setup, the safety fence and the release checklist: `docs/regression.md`.
 
 #### Mutation tests
 
