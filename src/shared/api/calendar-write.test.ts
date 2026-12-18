@@ -2303,9 +2303,9 @@ describe("'this and following' from the first occurrence with guests edited give
       if (method === "GET") return series;
       return {};
     });
-  const save = () => {
+  const save = (over: Partial<EventDraft> = {}) => {
     const d = first([declined, ann]);
-    return saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] }, "following");
+    return saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl], ...over }, "following");
   };
   const writes = () => requests().filter(([method]) => method !== "GET");
 
@@ -2384,6 +2384,7 @@ describe("'this and following' from the first occurrence with guests edited give
   it.each([
     ["another guest in place of one sent", [accepted, ann, { email: "dan@x", responseStatus: "needsAction" as const }]],
     ["a guest the series has as optional", [accepted, ann, { ...carl, responseStatus: "needsAction" as const, optional: true }]],
+    ["no guests", undefined],
   ])("a series with %s is sent the guests", async (_, attendees) => {
     onGoogle(day("2026-11-04", [accepted, ann, carl]));
     const seriesNow = { ...series, attendees };
@@ -2392,14 +2393,20 @@ describe("'this and following' from the first occurrence with guests edited give
       if (method === "GET") return seriesNow;
       return {};
     });
-    await save();
+    await save({ answersBack: [] });
     expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`]]);
+  });
+
+  it("a guest removed in the form whom the series still has is removed by the next save", async () => {
+    google({ ...series, attendees: [accepted, ann] });
+    await save({ guests: [declined], answersBack: [] });
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/s`, { attendees: [{ email: ME, responseStatus: "accepted" }] }]]);
   });
 
   it("a field the series already has is not sent again", async () => {
     google({ ...series, summary: "Renamed" });
     const d = first([declined, ann]);
-    await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed", location: "Room 2" }, "following");
+    await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed", location: "Room 2", answersBack: [] }, "following");
     expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/s`, { location: "Room 2" }]]);
   });
 
@@ -2675,13 +2682,23 @@ describe("a save of the whole series repeated after a failure sends the series o
     const series = weekly({ recurrence: ["RRULE:FREQ=WEEKLY;COUNT=3;BYDAY=WE"] });
     google({ ...series, ...now });
     const recurrence = ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5"];
-    await saveEvent({ ...firstOf(series), recurrence }, "following");
+    await saveEvent({ ...firstOf(series), recurrence, answersBack: [] }, "following");
     expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), { recurrence }]]);
+  });
+
+  it.each<[string, Record<string, unknown>, Partial<EventDraft>, Partial<EventDraft>, string[]]>([
+    ["title", { summary: "Standup" }, { title: "Party" }, { title: "Standup" }, ["summary"]],
+    ["time", {}, { startTime: "12:00", endTime: "13:00" }, { startTime: "10:00", endTime: "11:00" }, ["start", "end", "recurrence"]],
+    ["video meeting", { conferenceData: { conferenceId: "abc" } }, { addMeet: false }, { addMeet: true }, ["conferenceData"]],
+  ])("a first save that gives a day changed alone the %s of its series is sent to the series", async (_, now, ofDay, edit, sent) => {
+    google(weekly(now));
+    await saveEvent({ ...firstOf(weekly(now), ofDay), ...edit }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, Object.keys(body as object).sort()])).toEqual([["PATCH", `${EVENTS}/s`, [...sent].sort()]]);
   });
 
   it("a meeting whose repeat was removed already is not sent that again", async () => {
     google(weekly({ recurrence: undefined }));
-    await saveEvent({ ...firstOf(weekly()), recurrence: [] }, "following");
+    await saveEvent({ ...firstOf(weekly()), recurrence: [], answersBack: [] }, "following");
     expect(writes()).toEqual([]);
   });
 
@@ -2692,14 +2709,14 @@ describe("a save of the whole series repeated after a failure sends the series o
     google(weekly({ start: { date: "2026-11-04" }, ...now }));
     const opened = firstOf(weekly(), { allDay: true, originalStart: { date: "2026-11-04" } });
     await saveEvent({ ...opened, startDate: "2026-11-05", endDate: "2026-11-05", answersBack: [] }, "following");
-    expect(writes()).toHaveLength(1);
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), expect.objectContaining({ start: { date: "2026-11-05", dateTime: null, timeZone: null } })]]);
   });
 
   it("fields Google keeps in its own form are not sent again: an emptied place, no color, no reminders, a file with its icon", async () => {
     const file = { fileUrl: "https://drive.google.com/f", title: "Plan" };
     google(weekly({ reminders: { useDefault: false }, attachments: [{ ...file, iconLink: "https://icon" }] }));
     const opened = firstOf(weekly(), { location: "Room 1", colorId: "5", reminders: [10] });
-    await saveEvent({ ...opened, location: "", colorId: "", reminders: [], attachments: [file], attachmentsChanged: true }, "following");
+    await saveEvent({ ...opened, location: "", colorId: "", reminders: [], attachments: [file], attachmentsChanged: true, answersBack: [] }, "following");
     expect(writes()).toEqual([]);
   });
 
@@ -2709,7 +2726,7 @@ describe("a save of the whole series repeated after a failure sends the series o
     ["no files", {}],
   ])("a series with %s is sent the files", async (_, now) => {
     google(weekly(now));
-    await saveEvent({ ...firstOf(weekly()), attachments: [{ fileUrl: "https://a", title: "a" }], attachmentsChanged: true }, "following");
+    await saveEvent({ ...firstOf(weekly()), attachments: [{ fileUrl: "https://a", title: "a" }], attachmentsChanged: true, answersBack: [] }, "following");
     expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), { attachments: [{ fileUrl: "https://a", title: "a" }] }]]);
   });
 });

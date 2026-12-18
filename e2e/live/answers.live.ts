@@ -62,7 +62,7 @@ describe("“This and following” from the first day gives back the answers giv
     await saveEditedEvent(edited, "following");
     const saved = await updated(series);
 
-    await saveEditedEvent(edited, "following");
+    await saveEditedEvent({ ...edited, answersBack: [] }, "following");
 
     expect(await updated(series), "the series is not written again").toBe(saved);
     expect(answerOf(byPlannedDay(await instances(series))[0], scope.account)?.responseStatus).toBe("declined");

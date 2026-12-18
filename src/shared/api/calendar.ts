@@ -1063,7 +1063,8 @@ const holds = (now: unknown, sent: unknown): boolean => {
   return (!Array.isArray(sent) || (kept.length ?? 0) === sent.length) && Object.entries(sent).every(([k, v]) => holds(kept[k], v));
 };
 
-/** a field the series already has, as after a change Google applied while its answer was lost, is not sent again. Start
+/** a field the series already has, as after a change Google applied while its answer was lost, is not sent again. Only
+ *  for a repeated save: on a first one the opened day may differ from the series in that field. Start
  *  and end go together; a video meeting is asked for by a new id every time, so any the series has is the one */
 const notInSeries = (master: FullEvent, patch: Record<string, unknown>): Record<string, unknown> => {
   const { start, end } = patch as { start: EventTime; end: EventTime };
@@ -1098,7 +1099,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    const patch = notInSeries(master, plan.patch);
+    const patch = draft.answersBack ? notInSeries(master, plan.patch) : plan.patch;
     if (Object.keys(patch).length) {
       await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
         (e: unknown) => {
