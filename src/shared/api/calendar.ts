@@ -634,7 +634,7 @@ const COPIED = [
 
 export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
-  | { kind: "series"; patch: Record<string, unknown> }
+  | { kind: "series"; patch: Record<string, unknown>; invited?: Attendee[] }
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
@@ -693,19 +693,17 @@ const withAnswersNow = (guests: Attendee[], now: Attendee[] = []): Attendee[] =>
   });
 };
 
-/** the guests Google has now that the form had neither when it opened nor at save: added elsewhere meanwhile */
-const addedElsewhere = (guests: Attendee[], opened: Attendee[], now: Attendee[] = []): Attendee[] => {
-  const known = new Set([...opened, ...guests].map(addressOf));
-  return now.filter((a) => !known.has(addressOf(a))).map(cleanAttendee);
-};
-
-/** the form's guest list with the answers Google has now, and the guests added elsewhere while the form was open */
-const guestsNowIn = <T extends Record<string, unknown>>(patch: T, event: Pick<RawEvent, "attendees">, opened: Attendee[]): T => {
-  const guests = patch.attendees as Attendee[] | undefined;
-  return guests ? { ...patch, attendees: [...withAnswersNow(guests, event.attendees), ...addedElsewhere(guests, opened, event.attendees)] } : patch;
-};
-
 const openedGuests = (draft: EventDraft): Attendee[] => JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[];
+
+/** the form's guest list with the answers Google has now and the guests added elsewhere while the form was open,
+ *  who are neither in the form nor were when it opened; who to email about it: the form's guests and the added ones */
+const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): { patch: T; invited?: Attendee[] } => {
+  const guests = patch.attendees as Attendee[] | undefined;
+  if (!guests) return { patch, invited: draft.guests };
+  const known = new Set([...openedGuests(draft), ...guests].map(addressOf));
+  const added = now.filter((a) => !known.has(addressOf(a)));
+  return { patch: { ...patch, attendees: [...withAnswersNow(guests, now), ...added.map(cleanAttendee)] }, invited: [...(draft.guests as Attendee[]), ...added] };
+};
 
 /** the answers of the calendar's own guests to an event, by address */
 const ownAnswers = (e: FullEvent, mine: Mine): Map<string, Answer> =>
@@ -850,10 +848,10 @@ export const planFollowing = (
   const changed = changedFields(draftToBody(draft), draft.baseline);
   const timed = "start" in changed ? draft : atSeriesTime(draft, master, zone);
   const recurrence = followingRecurrence(timed, master, countBefore);
-  const opened = openedGuests(draft);
-  if (!split) return { kind: "series", patch: { ...guestsNowIn(changed, master, opened), ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
+  const now = guestsNowIn(draft, changed, master.attendees);
+  if (!split) return { kind: "series", patch: { ...now.patch, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) }, invited: now.invited };
   const { start, end } = draftToBody(timed);
-  const body = { ...guestsNowIn(changed, master, opened), start, end, recurrence };
+  const body = { ...now.patch, start, end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
   const props = body.extendedProperties
@@ -869,7 +867,7 @@ export const planFollowing = (
     // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
     { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
     master,
-    opened,
+    openedGuests(draft),
     mine,
   );
   const guests = { mine, edited: "attendees" in changed ? (create.attendees as Attendee[]) : undefined };
@@ -970,7 +968,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notify(draft) }, plan.patch);
+    await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...invite(plan.invited) }, plan.patch);
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
@@ -1190,7 +1188,10 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(patch).length) return false;
   const id = draft.id;
-  const send = async () => api(calendarId, "PATCH", one(id), saveQuery(draft), patch.attendees ? guestsNowIn(patch, await getEvent(calendarId, id), openedGuests(draft)) : patch);
+  const send = async () => {
+    const now = guestsNowIn(draft, patch, patch.attendees ? (await getEvent(calendarId, id)).attendees : undefined);
+    return api(calendarId, "PATCH", one(id), saveQuery({ ...draft, guests: now.invited }), now.patch);
+  };
   await send().catch((e: unknown) => {
     throw calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
   });

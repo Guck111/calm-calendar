@@ -2043,6 +2043,30 @@ describe("a guest-list change keeps the guests added in Google while the form wa
     ]);
   });
 
+  const patchQuery = () => requests().find(([method]) => method === "PATCH")?.[2];
+
+  it("a guest added in Google gets Google's email about the change even when the organizer removed all the others", async () => {
+    onGoogle({ id: "e", attendees: [{ ...me, organizer: true }, ann, addedSince] });
+    const d = draft({ id: "e", guests: [me, ann] });
+    await saveEvent(withGuests(d, [me]));
+    expect(patchQuery()).toEqual({ sendUpdates: "all" });
+  });
+
+  it("the organizer alone gets no email, also when Google lists them and the form did not", async () => {
+    onGoogle({ id: "e", attendees: [{ ...me, organizer: true }, ann] });
+    const d = draft({ id: "e", guests: [ann] });
+    await saveEvent(withGuests(d, []));
+    expect(patchQuery()).toBeUndefined();
+  });
+
+  it("'this and following' from the first occurrence emails a guest added to the series", async () => {
+    const series = master({ attendees: [me, ann, addedSince] });
+    google(series);
+    const d = occurrence(series, "2026-11-04", { guests: [me, ann] });
+    await saveEvent(withGuests(d, [me]), "following");
+    expect(patchQuery()).toEqual({ conferenceDataVersion: "1", supportsAttachments: "true", sendUpdates: "all" });
+  });
+
   it("'this and following' from a later occurrence gives the new series a guest added to the series, asked again", async () => {
     const series = master({ attendees: [me, ann, addedSince] });
     google(series);
