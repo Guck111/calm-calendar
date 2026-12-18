@@ -994,11 +994,25 @@ const withRetries = async (attempt: () => Promise<void>, pauses = PAUSES_BEFORE_
 /** guests with a Google account see a change in their calendar; others only by email */
 const emailOutsideGoogle = { sendUpdates: "externalOnly" };
 
-const carryDay = async (calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
-  const at = instant(original) as Date;
+const occurrenceAt = async (calendarId: string, seriesId: string, at: Date, query?: Record<string, string>): Promise<FullEvent | undefined> => {
   const near = (days: number) => addDays(at, days).toISOString();
-  const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2) });
-  const day = page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
+  const page = await api<Page<FullEvent>>(calendarId, "GET", `${one(seriesId)}/instances`, { timeMin: near(-2), timeMax: near(2), ...query });
+  return page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
+};
+
+/** The opened day after a save that changed the whole series or may have. It is the day the series starts with; Google
+ *  gives the days of a series moved to another time new ids, and refuses a change or a deletion by the old one */
+const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undefined> => {
+  if (!draft.answersBack || !draft.recurringEventId) return undefined;
+  const calendarId = draft.originalCalendarId ?? draft.calendarId;
+  const { id, start } = await getEvent(calendarId, draft.recurringEventId);
+  return occurrenceAt(calendarId, id, instant(start) as Date, { showDeleted: "true" });
+};
+
+const openedDayId = async (draft: EventDraft): Promise<string> => (await openedDayNow(draft))?.id ?? (draft.id as string);
+
+const carryDay = async (calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
+  const day = await occurrenceAt(calendarId, seriesId, instant(original) as Date);
   if (!day) return;
   if (patch) await api(calendarId, "PATCH", one(day.id), { ...emailOutsideGoogle, conferenceDataVersion: "1", supportsAttachments: "true" }, patch);
   else await api(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
@@ -1067,19 +1081,19 @@ const holds = (now: unknown, sent: unknown): boolean => {
   return Object.entries(sent).every(([k, v]) => holds((now as Record<string, unknown> | undefined)?.[k], v));
 };
 
-/** a field the series already has, as after a change Google applied while its answer was lost, is not sent again. Only
- *  for a repeated save: on a first one the opened day may differ from the series in that field. Start
- *  and end go together; a video meeting is asked for by a new id every time, so any the series has is the one */
-const notInSeries = (master: FullEvent, patch: Record<string, unknown>): Record<string, unknown> => {
-  const { start, end } = patch as { start: EventTime; end: EventTime };
+/** a field the series or the day already has, as after a change Google applied while its answer was lost, is not sent
+ *  again. Only for a repeated save: on a first one the opened day may differ from the series in that field. Start
+ *  and end go together; a video meeting is asked for by a new id every time, so any Google has is the one */
+const notInGoogle = <T extends Record<string, unknown>>(event: FullEvent, patch: T): Partial<T> => {
+  const { start, end } = patch as unknown as { start: EventTime; end: EventTime };
   const has = (k: string, v: unknown): boolean => {
-    if (k === "attendees") return sameGuests(v as Attendee[], master.attendees ?? []);
-    if (k === "recurrence") return sameRecurrence(v as string[], master.recurrence ?? []);
-    if (k === "start" || k === "end") return sameTime(start, master.start) && sameTime(end, master.end);
-    if (k === "conferenceData") return Boolean(master.conferenceData);
-    return holds(master[k], v);
+    if (k === "attendees") return sameGuests(v as Attendee[], event.attendees ?? []);
+    if (k === "recurrence") return sameRecurrence(v as string[], event.recurrence ?? []);
+    if (k === "start" || k === "end") return sameTime(start, event.start) && sameTime(end, event.end);
+    if (k === "conferenceData") return Boolean(event.conferenceData);
+    return holds(event[k], v);
   };
-  return Object.fromEntries(Object.entries(patch).filter(([k, v]) => !has(k, v)));
+  return Object.fromEntries(Object.entries(patch).filter(([k, v]) => !has(k, v))) as Partial<T>;
 };
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
@@ -1103,7 +1117,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    const patch = draft.answersBack ? notInSeries(master, plan.patch) : plan.patch;
+    const patch = draft.answersBack ? notInGoogle(master, plan.patch) : plan.patch;
     if (Object.keys(patch).length) {
       await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
         (e: unknown) => {
@@ -1247,9 +1261,10 @@ const markCopies = async (draft: EventDraft, scope: Scope): Promise<CopyNotMarke
   const body = { extendedProperties: { private: { [REMIND_IN_QUIET_KEY]: draft.remindInQuiet ? "1" : "0" } } };
   const copies = (draft.alsoIn ?? []).filter((c) => !c.readOnly);
   const settled = await Promise.allSettled(
-    copies.map((c) =>
-      api(c.calendarId, "PATCH", one(scope === "following" ? (c.recurringEventId ?? c.id) : c.id), { sendUpdates: "none" }, body),
-    ),
+    copies.map(async (c) => {
+      const id = scope === "following" ? (c.recurringEventId ?? c.id) : await openedDayId(copyDraft(draft, c));
+      return api(c.calendarId, "PATCH", one(id), { sendUpdates: "none" }, body);
+    }),
   );
   const failed = copies.flatMap((c, i) => {
     const r = settled[i];
@@ -1328,10 +1343,12 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
     });
     calendarId = draft.calendarId;
   }
-  const patch = changedFields(body, draft.baseline);
+  const day = await openedDayNow(draft);
+  const changed = changedFields(body, draft.baseline);
+  const patch = day ? notInGoogle(day, changed) : changed;
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(patch).length) return false;
-  const id = draft.id;
+  const id = day?.id ?? draft.id;
   const send = async () => {
     const attendees = patch.attendees ? (await getEvent(calendarId, id)).attendees : undefined;
     const now = guestsNowIn(draft, keptInGoogle(draft, patch, attendees), attendees);
@@ -1516,7 +1533,7 @@ const deleteInSeries = async (
       if (cutHereBy(at)) return;
       throw cutElsewhere(draft, scope, splitHereBy(at));
     }
-    return deleteEvent(calendarId, draft.id as string, query);
+    return deleteEvent(calendarId, await openedDayId(draft), query);
   }
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(calendarId, master.id, query).then(() => changedSinceChosen(draft, master));

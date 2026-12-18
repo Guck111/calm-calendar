@@ -2767,3 +2767,104 @@ describe("a save of the whole series repeated after a failure sends the series o
     expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), { attachments: [{ fileUrl: "https://a", title: "a" }] }]]);
   });
 });
+
+describe("'this event' after a save of the whole series that failed or had its answer lost goes to the opened day as Google has it now", () => {
+  const at = (time: string) => ({ dateTime: `2026-11-04T${time}:00Z`, timeZone: "UTC" });
+  const accepted = { email: ME, responseStatus: "accepted" as const, organizer: true, self: true };
+  const carl = { email: "carl@x" };
+  const seriesAt = (start: string, end: string, over: Record<string, unknown> = {}) => master({ start: at(start), end: at(end), ...over });
+  const newDay = { id: "s_new", recurringEventId: "s", originalStartTime: at("09:00"), start: at("09:00"), end: at("10:00") };
+  const opened = (over: Partial<EventDraft> = {}): EventDraft => {
+    const d = occurrence(master(), "2026-11-04", { startTime: "10:00", endTime: "11:00", originalStart: at("10:00"), ...over });
+    return { ...d, baseline: bodyBaseline(d), answersBack: [] };
+  };
+  const earlier = { startTime: "09:00", endTime: "10:00" };
+  const writes = () => requests().filter(([method]) => method !== "GET").map(([method, path, , body]) => [method, path, body]);
+
+  /** Google after the series moved to 09:00: the opened day has a new id, the old one takes no change */
+  const movedSeries = (day: Record<string, unknown> = {}, status = 400) =>
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path.endsWith("/instances")) {
+        const later = { ...newDay, id: "s_later", originalStartTime: { dateTime: "2026-11-05T09:00:00Z", timeZone: "UTC" } };
+        return { items: [later, { ...newDay, ...day }] };
+      }
+      if (path.endsWith("/s_2026-11-04")) {
+        if (method === "GET") return { id: "s_2026-11-04", status: "cancelled" };
+        throw { kind: "google", status, message: "Bad Request" };
+      }
+      if (method === "GET" && path.endsWith("/s_new")) return { ...newDay, ...day };
+      return method === "GET" ? seriesAt("09:00", "10:00") : {};
+    });
+
+  it.each([400, 404, 410])("the time the series already has is not sent, whatever the old id answers (%i)", async (status) => {
+    movedSeries({}, status);
+    await expect(saveEditedEvent({ ...opened(), ...earlier }, "this")).resolves.toBeUndefined();
+    expect(writes()).toEqual([]);
+  });
+
+  it("what the day lacks goes to its new id", async () => {
+    movedSeries();
+    await saveEditedEvent({ ...opened(), ...earlier, location: "Room 2" }, "this");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s_new`, { location: "Room 2" }]]);
+  });
+
+  it("the guests the day already has are not sent again, a guest it lacks is", async () => {
+    const edited = { ...opened({ guests: [accepted] }), ...earlier, guests: [accepted, carl] };
+    movedSeries({ attendees: [{ ...carl, responseStatus: "needsAction" }, accepted] });
+    await saveEditedEvent(edited, "this");
+    expect(writes()).toEqual([]);
+    movedSeries({ attendees: [accepted] });
+    await saveEditedEvent(edited, "this");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s_new`, { attendees: [{ email: ME, responseStatus: "accepted" }, carl] }]]);
+  });
+
+  it("answers of a day Google cancelled with the move are dropped, and the change goes to the new day", async () => {
+    movedSeries();
+    const answersBack = [{ id: "s_2026-11-04", guests: [{ email: ME, responseStatus: "declined" as const }], series: [{ email: ME, responseStatus: "accepted" as const }] }];
+    await saveEditedEvent({ ...opened(), ...earlier, location: "Room 2", answersBack }, "this");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s_new`, { location: "Room 2" }]]);
+  });
+
+  it("a series Google did not change leaves the day its id and gets the whole change there", async () => {
+    const day = { ...newDay, id: "s_2026-11-04", originalStartTime: at("10:00"), start: at("10:00"), end: at("11:00") };
+    googleRequest.mockImplementation(async (_account, method: string, path: string) =>
+      path.endsWith("/instances") ? { items: [day] } : method === "GET" ? seriesAt("10:00", "11:00") : {});
+    await saveEditedEvent({ ...opened(), ...earlier }, "this");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s_2026-11-04`, expect.objectContaining({ start: expect.anything(), end: expect.anything() })]]);
+  });
+
+  it("a day Google does not show at the start of the series keeps its id", async () => {
+    google(seriesAt("10:00", "11:00"));
+    await saveEditedEvent({ ...opened(), location: "Room 2" }, "this");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s_2026-11-04`, { location: "Room 2" }]]);
+  });
+
+  it("the day is looked for around the start of the series, a deleted one too", async () => {
+    movedSeries();
+    await saveEditedEvent({ ...opened(), ...earlier }, "this");
+    expect(requests().find(([, path]) => path.endsWith("/instances"))?.slice(1, 3)).toEqual([
+      `${EVENTS}/s/instances`, { timeMin: "2026-11-02T09:00:00.000Z", timeMax: "2026-11-06T09:00:00.000Z", showDeleted: "true" },
+    ]);
+  });
+
+  const copy: MeetingCopy = { calendarId: calendarRef("home@x", "primary"), id: "s_2026-11-04", recurringEventId: "s", own: true } as MeetingCopy;
+  const accounts = (method: string) => googleRequest.mock.calls.filter((c) => c[1] === method).map((c) => [c[0], c[2]]);
+
+  it("a deletion deletes the day at its new id, in the copies of the meeting too", async () => {
+    movedSeries();
+    await deleteOccurrence({ ...opened(), ...earlier, alsoIn: [copy] }, "this");
+    expect(accounts("DELETE").sort()).toEqual([["home@x", `${EVENTS}/s_new`], [ME, `${EVENTS}/s_new`]]);
+  });
+
+  it("a changed Do not disturb mark reaches the day at its new id in the copies of the meeting", async () => {
+    movedSeries({ extendedProperties: { private: { calmRemindInQuiet: "1" } } });
+    await expect(saveEditedEvent({ ...opened({ alsoIn: [copy] }), ...earlier, remindInQuiet: true }, "this")).resolves.toBeUndefined();
+    expect(accounts("PATCH")).toEqual([["home@x", `${EVENTS}/s_new`]]);
+  });
+
+  it("a copy that is a single invitation keeps its id", async () => {
+    movedSeries();
+    await deleteOccurrence({ ...opened(), alsoIn: [{ ...copy, id: "single", recurringEventId: undefined }] }, "this");
+    expect(accounts("DELETE")).toContainEqual(["home@x", `${EVENTS}/single`]);
+  });
+});
