@@ -95,6 +95,7 @@ describe("request body", () => {
 
   it("adding a guest keeps the note and the extra guests the other guests gave", async () => {
     const opened = draft({ id: "e", guests: [{ email: "guest@example.com", comment: "I'll bring colleagues", additionalGuests: 2 }, { email: "b@x" }] });
+    googleRequest.mockImplementation(async (_account, method: string) => (method === "GET" ? { attendees: opened.guests } : {}));
     await saveEvent({ ...opened, baseline: bodyBaseline(opened), guests: [...(opened.guests ?? []), { email: "new@x" }] });
     expect(requests().find(([method]) => method === "PATCH")?.[3]).toStrictEqual({
       attendees: [{ email: "guest@example.com", comment: "I'll bring colleagues", additionalGuests: 2 }, { email: "b@x" }, { email: "new@x" }],
@@ -1929,13 +1930,6 @@ describe("a guest-list change keeps the answers guests gave in Google while the 
     expect(patched().attendees).toEqual([{ email: "guest@x", responseStatus: "tentative" }]);
   });
 
-  it("a guest Google no longer has keeps what the form holds", async () => {
-    onGoogle({ id: "e", attendees: [] });
-    const d = draft({ id: "e", guests: [opened] });
-    await saveEvent(withGuests(d, [opened, { email: "new@x" }]));
-    expect(patched().attendees).toEqual([opened, { email: "new@x" }]);
-  });
-
   it("one occurrence of a series reads that occurrence", async () => {
     onGoogle({ id: "s_1", attendees: [answeredSince] });
     const d = draft({ id: "s_1", recurringEventId: "s", guests: [opened] });
@@ -2123,6 +2117,44 @@ describe("a change of one's own meeting asks Google to email its guests, whoever
     const d = occurrence(series, "2026-11-04", { reminders: [10] });
     await saveEvent(opened(d, { reminders: [30] }), "following");
     expect(patchQuery()).toEqual(SERIES);
+  });
+});
+
+describe("a guest-list change keeps out the guests removed in Google while the form was open", () => {
+  const me = { email: ME, self: true, organizer: true, responseStatus: "accepted" as const };
+  const ann = { email: "ann@x", responseStatus: "accepted" as const };
+  const patched = () => requests().find(([method]) => method === "PATCH")?.[3] as { attendees?: Attendee[] };
+  const onGoogle = (event: RawEvent) =>
+    googleRequest.mockImplementation(async (_account, method: string) => (method === "GET" ? event : { id: "created" }));
+  const withGuests = (d: EventDraft, guests: Attendee[]): EventDraft => ({ ...d, baseline: bodyBaseline(d), guests });
+
+  it("a guest removed in Google stays removed, a guest added in the form is sent", async () => {
+    onGoogle({ id: "e", attendees: [me] });
+    const d = draft({ id: "e", guests: [me, { email: "Ann@X" }] });
+    await saveEvent(withGuests(d, [me, { email: "Ann@X" }, { email: "new@x" }]));
+    expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "new@x" }]);
+  });
+
+  it("removing the last guest elsewhere leaves only the ones added in the form", async () => {
+    onGoogle({ id: "e" });
+    const d = draft({ id: "e", guests: [ann] });
+    await saveEvent(withGuests(d, [ann, { email: "new@x" }]));
+    expect(patched().attendees).toEqual([{ email: "new@x" }]);
+  });
+
+  it("one occurrence of a series keeps out a guest removed from that occurrence", async () => {
+    onGoogle({ id: "s_1", attendees: [me] });
+    const d = draft({ id: "s_1", recurringEventId: "s", guests: [me, ann] });
+    await saveEvent(withGuests(d, [me, ann, { email: "new@x" }]), "this");
+    expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "new@x" }]);
+  });
+
+  it("'this and following' from the first occurrence keeps a guest of that day the series lacks", async () => {
+    const series = master({ attendees: [me] });
+    google(series);
+    const d = occurrence(series, "2026-11-04", { guests: [me, ann] });
+    await saveEvent(withGuests(d, [me, ann, { email: "new@x" }]), "following");
+    expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, ann, { email: "new@x" }]);
   });
 });
 

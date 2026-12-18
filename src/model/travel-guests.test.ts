@@ -186,6 +186,7 @@ describe("guests", () => {
   });
 
   it("new guest: attendees without service fields and emails to all guests", async () => {
+    googleRequest.mockImplementation(async (_account, method: string) => (method === "GET" ? { attendees: meeting().attendees } : {}));
     const draft = applyChange(fromEvent(meeting()), {
       guests: [...(fromEvent(meeting()).guests ?? []), { email: "bob@example.com" }],
     });
