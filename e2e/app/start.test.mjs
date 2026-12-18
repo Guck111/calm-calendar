@@ -123,6 +123,16 @@ describe("waiting for the app's start", () => {
     expect(result).not.toContain("did not answer");
     expect(result).toContain("(about:blank)");
   });
+
+  it("names the windows of the last answer and the request that failed after it", async () => {
+    let asked = 0;
+    const listing = async () => {
+      if (++asked === 1) return [MAIN, BLANK_WIDGET];
+      throw new Error("http://127.0.0.1:9339/json/list did not answer in 5 s");
+    };
+    const { result } = await timed(waitForStart(app({ timeout: 500, listTargets: listing })));
+    expect(result).toMatch(/: http:\/\/tauri\.localhost\/ \(Calm Calendar\), .*\(about:blank\); http:\/\/127\.0\.0\.1:9339\/json\/list did not answer in 5 s$/);
+  });
 });
 
 describe("asking the app for its windows", () => {
@@ -144,7 +154,23 @@ describe("asking the app for its windows", () => {
   it("says what failed when the port answers with no list", async () => {
     const server = await serving((req, res) => res.end("<html>"));
     try {
-      await expect(fetchTargets(server.port)).rejects.toThrow(`http://127.0.0.1:${server.port}/json/list failed: `);
+      await expect(fetchTargets(server.port)).rejects.toThrow(`http://127.0.0.1:${server.port}/json/list failed: Unexpected token '<', "<html>" is not valid JSON`);
+    } finally {
+      server.close();
+    }
+  });
+
+  it.each([
+    ["is not a list", 200, "{}", "the answer is not a list"],
+    ["is null", 200, "null", "the answer is not a list"],
+    ["is an error status", 500, "[]", "status 500"],
+  ])("says what failed when the answer %s", async (_, status, body, reason) => {
+    const server = await serving((req, res) => {
+      res.writeHead(status);
+      res.end(body);
+    });
+    try {
+      await expect(fetchTargets(server.port)).rejects.toThrow(`http://127.0.0.1:${server.port}/json/list failed: ${reason}`);
     } finally {
       server.close();
     }
@@ -170,15 +196,28 @@ describe("asking the app for its windows", () => {
     }
   });
 
+  it("waits for an answer no longer than 5 s, whatever budget is left", async () => {
+    const server = await serving((req, res) => {
+      res.writeHead(200);
+      res.write("[{");
+    });
+    try {
+      const { result } = await timed(fetchTargets(server.port, 60_000));
+      expect(result).toBe(`http://127.0.0.1:${server.port}/json/list did not answer in 5 s`);
+    } finally {
+      server.close();
+    }
+  }, 10_000);
+
   it("keeps the start budget when the port takes the request and never answers, and names that request", async () => {
     const server = await serving(() => {});
     try {
       const { result, ms } = await timed(
-        waitForStart(app({ timeout: 1_000, listTargets: () => fetchTargets(server.port, 200) })),
+        waitForStart(app({ timeout: 1_000, listTargets: (left) => fetchTargets(server.port, left) })),
       );
       expect(result).toMatch(/^the app's windows did not load their pages in \d+ s: no windows; /);
-      expect(result).toContain(`http://127.0.0.1:${server.port}/json/list did not answer in 0.2 s`);
-      expect(ms).toBeLessThan(2_000);
+      expect(result).toMatch(new RegExp(`http://127\\.0\\.0\\.1:${server.port}/json/list did not answer in [\\d.]+ s$`));
+      expect(ms).toBeLessThan(1_500);
     } finally {
       server.close();
     }
