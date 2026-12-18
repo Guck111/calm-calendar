@@ -1052,6 +1052,34 @@ describe("'this and following'", () => {
       expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }]);
     });
 
+    describe("with guests changed in the form, the organizer, a guest of the opened day only, has accepted the new series, as Google answers a new meeting for its organizer", () => {
+      const organizedBy = (organizer: string, email: string, responseStatus: Attendee["responseStatus"], calendarId = "primary") => {
+        const series = master({ organizer: { email: organizer, self: true } });
+        const answered = { email, responseStatus };
+        const d = occurrence(series, "2026-11-11", { calendarId: calendarRef(ME, calendarId), guests: [answered, ann] });
+        const days = [day("2026-11-11", [{ ...answered, organizer: true, self: true }, ann])];
+        return split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [answered, ann, { email: "carl@x" }] }, series, 0, days));
+      };
+
+      it.each([
+        ["the account", ME, ME, "primary"],
+        ["the account written in another case", ME, "Me@X", "primary"],
+        ["another person in their calendar shared with the account", "bob@x", "Bob@X", "bob@x"],
+      ])("%s", (_, organizer, email, calendarId) => {
+        const plan = organizedBy(organizer, email, "accepted", calendarId);
+        expect(plan.create.attendees).toEqual([{ email, responseStatus: "accepted" }, { email: "ann@x" }, { email: "carl@x" }]);
+        expect(plan.days).toEqual([]);
+      });
+
+      it("and the opened day it declined keeps that answer", () => {
+        const plan = organizedBy(ME, ME, "declined");
+        expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, { email: "carl@x" }]);
+        expect(plan.days.map((carried) => carried.patch)).toEqual([
+          { attendees: [{ email: ME, responseStatus: "declined" }, { email: "ann@x" }, { email: "carl@x" }] },
+        ]);
+      });
+    });
+
     it("a day the account declined is not carried when the form took the account off the guests", () => {
       const series = master({ attendees: [me, ann] });
       const d = occurrence(series, "2026-11-11", { guests: [me, ann] });

@@ -670,7 +670,8 @@ const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEF
  *  it takes none, a day that differs from the series only there keeps the series' guests, and a day carried for
  *  other reasons takes no answer of a guest along. The calendar's own guests keep their own answers: the new series
  *  takes each one's answer to the series, none for one that was a guest of the opened day only, and a day one of them
- *  answered otherwise keeps that answer */
+ *  answered otherwise keeps that answer. The calendar that organizes the series, a guest of the opened day only, has
+ *  accepted it, as Google answers a new meeting for its organizer */
 const ANSWERS = ["responseStatus", "comment", "additionalGuests"];
 
 type Answer = Record<string, unknown>;
@@ -678,11 +679,13 @@ type Mine = (a: Attendee) => boolean;
 
 const addressOf = (a: Attendee): string => a.email.toLowerCase();
 
+const organizerIn = (master: FullEvent): string | undefined => (master.organizer?.self ? master.organizer.email : undefined);
+
 /** the calendar's own guests, by address in any case: the one Google marks in the series, as the form sends guests
- *  without the mark, and the account, which in a team calendar or another person's calendar is a guest Google does
- *  not mark */
+ *  without the mark, the calendar when it organizes the series, and the account, which in a team calendar or another
+ *  person's calendar is a guest Google does not mark */
 const mineIn = (calendarId: string, master: FullEvent): Mine => {
-  const emails = [splitRef(calendarId).account, master.attendees?.find((a) => a.self)?.email].map((email) => email?.toLowerCase());
+  const emails = [splitRef(calendarId).account, master.attendees?.find((a) => a.self)?.email, organizerIn(master)].map((email) => email?.toLowerCase());
   return (a) => emails.includes(addressOf(a));
 };
 
@@ -736,7 +739,8 @@ const withoutGuestAnswers = (attendees: Attendee[], mine: Mine, answers?: Map<st
 const organizerSide = (key: string, value: unknown, mine: Mine): unknown => (key === "attendees" ? withoutGuestAnswers(value as Attendee[], mine) : value);
 
 const seriesAnswers = (master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Map<string, Answer> => {
-  const noAnswerToSeries = openedDayGuests.map((a): [string, Answer] => [addressOf(a), {}]);
+  const organizer = organizerIn(master)?.toLowerCase();
+  const noAnswerToSeries = openedDayGuests.map((a): [string, Answer] => [addressOf(a), addressOf(a) === organizer ? { responseStatus: "accepted" } : {}]);
   return new Map([...noAnswerToSeries, ...ownAnswers(master, mine)]);
 };
 
