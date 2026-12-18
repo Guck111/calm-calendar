@@ -1050,17 +1050,21 @@ const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
 const sameTime = (sent: EventTime, now: EventTime | undefined): boolean =>
   sent.date ? sent.date === now?.date : sent.timeZone === now?.timeZone && Number(instant(sent)) === Number(instant(now));
 
-/** Google keeps the lines of a recurrence and the parts of a line in its own order */
+/** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order */
 const sameRecurrence = (sent: string[], now: string[]): boolean => {
-  const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).sort().join()).sort();
+  const values = (part: string) => part.split(/[=,]/).sort().join();
+  const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).map(values).sort().join()).sort();
   return sameLines(parts(sent), parts(now));
 };
 
-/** Google leaves out what is empty and adds fields of its own */
+/** Google leaves out what is empty, adds fields of its own and keeps a list, of reminders or files, in its own order */
 const holds = (now: unknown, sent: unknown): boolean => {
   if (!sent || typeof sent !== "object") return (now || null) === (sent || null);
-  const kept = (now ?? {}) as Record<string, unknown>;
-  return (!Array.isArray(sent) || (kept.length ?? 0) === sent.length) && Object.entries(sent).every(([k, v]) => holds(kept[k], v));
+  if (Array.isArray(sent)) {
+    const list = (now ?? []) as unknown[];
+    return list.length === sent.length && sent.every((v) => list.some((kept) => holds(kept, v)));
+  }
+  return Object.entries(sent).every(([k, v]) => holds((now as Record<string, unknown> | undefined)?.[k], v));
 };
 
 /** a field the series already has, as after a change Google applied while its answer was lost, is not sent again. Only

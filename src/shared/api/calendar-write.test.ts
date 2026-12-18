@@ -2675,6 +2675,24 @@ describe("a save of the whole series repeated after a failure sends the series o
     expect(writes()).toEqual([]);
   });
 
+  it("a series without reminders and hidden fields is sent them", async () => {
+    google(weekly());
+    await saveEvent({ ...firstOf(weekly(), { reminders: [10] }), reminders: [30], travelMinutes: 15, answersBack: [] }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, Object.keys(body as object).sort()])).toEqual([["PATCH", `${EVENTS}/s`, ["extendedProperties", "reminders"]]]);
+  });
+
+  it("the days of a rule Google keeps in another order are not sent again", async () => {
+    google(weekly({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=FR,MO,WE"] }));
+    await saveEvent({ ...firstOf(weekly()), recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"], answersBack: [] }, "following");
+    expect(writes()).toEqual([]);
+  });
+
+  it("a rule with the same numbers in other places is sent", async () => {
+    google(weekly({ recurrence: ["RRULE:FREQ=WEEKLY;INTERVAL=3;BYDAY=WE;COUNT=2"] }));
+    await saveEvent({ ...firstOf(weekly()), recurrence: ["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;COUNT=3"], answersBack: [] }, "following");
+    expect(writes()).toHaveLength(1);
+  });
+
   it.each([
     ["another rule", { recurrence: ["RRULE:FREQ=WEEKLY;COUNT=4;BYDAY=WE"] }],
     ["no rule", { recurrence: undefined }],
@@ -2718,6 +2736,25 @@ describe("a save of the whole series repeated after a failure sends the series o
     const opened = firstOf(weekly(), { location: "Room 1", colorId: "5", reminders: [10] });
     await saveEvent({ ...opened, location: "", colorId: "", reminders: [], attachments: [file], attachmentsChanged: true, answersBack: [] }, "following");
     expect(writes()).toEqual([]);
+  });
+
+  it("reminders and files Google keeps in another order are not sent again", async () => {
+    const [plan, notes] = ["plan", "notes"].map((title) => ({ fileUrl: `https://${title}`, title }));
+    const overrides = [{ method: "email", minutes: 60 }, { method: "popup", minutes: 30 }, { method: "popup", minutes: 10 }];
+    google(weekly({ reminders: { useDefault: false, overrides }, attachments: [notes, plan] }));
+    const opened = firstOf(weekly(), { reminders: [10], emailReminders: [60] });
+    await saveEvent({ ...opened, reminders: [10, 30], attachments: [plan, notes], attachmentsChanged: true, answersBack: [] }, "following");
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ["another time", [{ method: "popup", minutes: 10 }, { method: "popup", minutes: 45 }]],
+    ["another kind", [{ method: "popup", minutes: 10 }, { method: "email", minutes: 30 }]],
+    ["one more", [{ method: "popup", minutes: 10 }, { method: "popup", minutes: 30 }, { method: "popup", minutes: 45 }]],
+  ])("a series with a reminder of %s is sent the reminders", async (_, overrides) => {
+    google(weekly({ reminders: { useDefault: false, overrides } }));
+    await saveEvent({ ...firstOf(weekly(), { reminders: [10] }), reminders: [10, 30], answersBack: [] }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, Object.keys(body as object)])).toEqual([["PATCH", `${EVENTS}/s`, ["reminders"]]]);
   });
 
   it.each([
