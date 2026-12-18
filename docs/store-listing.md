@@ -130,8 +130,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - More privacy: the app's diagnostic log no longer records email addresses or the text of error messages.
-> - Better protection: each window of the app may use only the system functions its own features need.
+> - An Update button: when a new version is out, "Update" stays at the bottom left, next to the time of the last sync.
+> - The Microsoft Store version installs updates right from the app and opens again by itself afterwards. Updates no longer make the app crash.
+> - Recurring meetings: "This and following events" keeps cancelled and moved days, each guest's answer and changes made on other devices.
+> - Guests: a guest added or removed in Google Calendar while you had the meeting open here stays that way, and guests get Google's emails.
+> - The widget and the tray always show the latest calendars, and nothing from an account you signed out of.
+> - Offline: more weeks stay available, and a deletion waiting for the network no longer disappears silently.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -235,8 +239,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Больше приватности: журнал диагностики приложения больше не записывает адреса почты и текст сообщений об ошибках.
-> - Надёжнее защита: каждое окно приложения может пользоваться только теми системными функциями, которые нужны ему для работы.
+> - Кнопка «Обновить»: когда выходит новая версия, она остаётся внизу слева, рядом со временем последней синхронизации.
+> - Версия из Microsoft Store ставит обновления прямо из приложения и потом сама открывается снова. Обновления больше не приводят к сбою приложения.
+> - Повторяющиеся встречи: «Это и следующие» сохраняет отменённые и перенесённые дни, ответы гостей и изменения, сделанные на других устройствах.
+> - Гости: если гостя добавили или убрали в Google Календаре, пока встреча была открыта здесь, так и останется, а гости получат письма от Google.
+> - Виджет и трей всегда показывают свежие календари и ничего из аккаунта, из которого вы вышли.
+> - Без сети: доступно больше недель, а удаление, которое ждёт сети, больше не пропадает молча.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -340,8 +348,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Більше приватності: журнал діагностики застосунку більше не записує адреси пошти й текст повідомлень про помилки.
-> - Надійніший захист: кожне вікно застосунку може користуватися лише тими системними функціями, які потрібні йому для роботи.
+> - Кнопка «Оновити»: коли виходить нова версія, вона лишається внизу ліворуч, поруч із часом останньої синхронізації.
+> - Версія з Microsoft Store встановлює оновлення просто із застосунку й потім сама відкривається знову. Оновлення більше не спричиняють збоїв застосунку.
+> - Повторювані зустрічі: «Цю й наступні» зберігає скасовані й перенесені дні, відповіді гостей і зміни, зроблені на інших пристроях.
+> - Гості: якщо гостя додали чи прибрали в Google Календарі, поки зустріч була відкрита тут, так і залишиться, а гості отримають листи від Google.
+> - Віджет і трей завжди показують свіжі календарі й нічого з облікового запису, з якого ви вийшли.
+> - Без мережі: доступно більше тижнів, а видалення, яке чекає на мережу, більше не зникає мовчки.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -445,8 +457,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Больш прыватнасці: журнал дыягностыкі праграмы больш не запісвае адрасы пошты і тэкст паведамленняў пра памылкі.
-> - Надзейнейшая абарона: кожнае акно праграмы можа карыстацца толькі тымі сістэмнымі функцыямі, якія патрэбныя яму для працы.
+> - Кнопка «Абнавіць»: калі выходзіць новая версія, яна застаецца ўнізе злева, побач з часам апошняй сінхранізацыі.
+> - Версія з Microsoft Store усталёўвае абнаўленні проста з праграмы і потым сама адкрываецца зноў. Абнаўленні больш не выклікаюць збояў праграмы.
+> - Паўторныя сустрэчы: «Гэтую і наступныя» захоўвае адмененыя і перанесеныя дні, адказы гасцей і змены, зробленыя на іншых прыладах.
+> - Госці: калі госця дадалі ці прыбралі ў Google Календары, пакуль сустрэча была адкрытая тут, так і застанецца, а госці атрымаюць лісты ад Google.
+> - Віджэт і трэй заўсёды паказваюць свежыя календары і нічога з уліковага запісу, з якога вы выйшлі.
+> - Без сеткі: даступна больш тыдняў, а выдаленне, якое чакае сеткі, больш не знікае моўчкі.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -550,8 +566,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Más privacidad: el registro de diagnóstico de la app ya no guarda direcciones de correo ni el texto de los mensajes de error.
-> - Más protección: cada ventana de la app solo puede usar las funciones del sistema que necesita para su trabajo.
+> - Botón Actualizar: cuando sale una versión nueva, «Actualizar» se queda abajo a la izquierda, junto a la hora de la última sincronización.
+> - La versión de Microsoft Store instala las actualizaciones desde la propia app y después vuelve a abrirse sola. Las actualizaciones ya no hacen que la app falle.
+> - Reuniones periódicas: «Este y los siguientes» conserva los días cancelados y movidos, la respuesta de cada invitado y los cambios hechos en otros dispositivos.
+> - Invitados: si alguien añade o quita un invitado en Google Calendar mientras tienes la reunión abierta aquí, el cambio se respeta, y los invitados reciben los correos de Google.
+> - El widget y la bandeja muestran siempre los calendarios más recientes y nada de una cuenta en la que has cerrado sesión.
+> - Sin conexión: hay más semanas disponibles, y una eliminación que espera a la red ya no desaparece sin avisar.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -655,8 +675,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Plus de confidentialité : le journal de diagnostic de l’app n’enregistre plus les adresses e-mail ni le texte des messages d’erreur.
-> - Meilleure protection : chaque fenêtre de l’app ne peut utiliser que les fonctions système dont elle a besoin.
+> - Bouton Mettre à jour : quand une nouvelle version sort, « Mettre à jour » reste en bas à gauche, à côté de l’heure de la dernière synchronisation.
+> - La version Microsoft Store installe ses mises à jour depuis l’app et se rouvre ensuite toute seule. Les mises à jour ne font plus planter l’app.
+> - Réunions périodiques : « Cet événement et les suivants » garde les jours annulés ou déplacés, la réponse de chaque invité et les modifications faites sur d’autres appareils.
+> - Invités : un invité ajouté ou retiré dans Google Agenda pendant que la réunion était ouverte ici le reste, et les invités reçoivent les e-mails de Google.
+> - Le widget et la zone de notification affichent toujours les agendas les plus récents, et plus rien d’un compte dont vous vous êtes déconnecté.
+> - Hors ligne : plus de semaines restent disponibles, et une suppression qui attend le réseau ne disparaît plus en silence.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -760,8 +784,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Mais privacidade: o registro de diagnóstico do app não grava mais endereços de e-mail nem o texto das mensagens de erro.
-> - Mais proteção: cada janela do app só pode usar as funções do sistema de que precisa.
+> - Botão Atualizar: quando sai uma versão nova, Atualizar fica no canto inferior esquerdo, ao lado do horário da última sincronização.
+> - A versão da Microsoft Store instala as atualizações pelo próprio app e depois abre de novo sozinha. As atualizações não fazem mais o app fechar com erro.
+> - Reuniões recorrentes: Este e os seguintes mantém os dias cancelados e remarcados, a resposta de cada convidado e as alterações feitas em outros dispositivos.
+> - Convidados: quem foi adicionado ou removido no Google Agenda enquanto a reunião estava aberta aqui continua assim, e os convidados recebem os e-mails do Google.
+> - O widget e a bandeja mostram sempre as agendas mais recentes e nada de uma conta da qual você saiu.
+> - Sem internet: mais semanas ficam disponíveis, e uma exclusão que espera a conexão não some mais sem aviso.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -865,8 +893,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Mehr Privatsphäre: Das Diagnoseprotokoll der App speichert keine E-Mail-Adressen und keine Texte von Fehlermeldungen mehr.
-> - Besserer Schutz: Jedes Fenster der App darf nur die Systemfunktionen nutzen, die es selbst braucht.
+> - Schaltfläche „Aktualisieren“: Sobald eine neue Version da ist, bleibt sie unten links neben der Zeit der letzten Synchronisierung.
+> - Die Version aus dem Microsoft Store installiert Updates direkt aus der App und öffnet sich danach von selbst wieder. Updates bringen die App nicht mehr zum Absturz.
+> - Serientermine: „Dieser und alle folgenden“ behält abgesagte und verschobene Tage, die Antwort jedes Gastes und Änderungen von anderen Geräten.
+> - Gäste: Wer in Google Kalender hinzugefügt oder entfernt wurde, während der Termin hier offen war, bleibt es, und die Gäste bekommen die E-Mails von Google.
+> - Widget und Infobereich zeigen immer die neuesten Kalender und nichts mehr aus einem Konto, von dem du dich abgemeldet hast.
+> - Offline: Mehr Wochen bleiben verfügbar, und eine Löschung, die auf das Netz wartet, geht nicht mehr unbemerkt verloren.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -970,8 +1002,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - プライバシーを強化：アプリの診断ログに、メールアドレスやエラーメッセージの本文を記録しなくなりました。
-> - 保護を強化：アプリの各ウィンドウは、自分の機能に必要なシステム機能だけを使えるようになりました。
+> - 「更新」ボタン：新しいバージョンが出ると、左下の最終同期時刻の横に表示され続けます。
+> - Microsoft Store 版は、アプリから直接アップデートをインストールし、終わると自動でまた開きます。アップデートでアプリがクラッシュすることもなくなりました。
+> - 繰り返しの予定：「これ以降のすべての予定」で変更しても、キャンセルした日や移動した日、ゲストごとの返答、ほかのデバイスでの変更がそのまま残ります。
+> - ゲスト：ここで予定を開いている間に Google カレンダーでゲストが追加・削除されても、その状態が保たれます。ゲストには Google からメールが届きます。
+> - ウィジェットとタスクトレイには常に最新のカレンダーが表示され、ログアウトしたアカウントの内容は表示されません。
+> - オフライン：表示できる週が増え、ネットワーク待ちの削除が知らないうちに消えることもなくなりました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1075,8 +1111,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 更注重隐私：应用的诊断日志不再记录电子邮件地址和错误消息的内容。
-> - 更安全：应用的每个窗口只能使用自身功能所需的系统功能。
+> - “更新”按钮：有新版本时，它会一直显示在左下角上次同步时间旁边。
+> - Microsoft Store 版本可直接在应用内安装更新，更新后会自动重新打开。更新时应用也不会再崩溃。
+> - 重复会议：使用“此活动和后续活动”修改时，会保留已取消和已改期的日子、每位邀请对象的答复以及在其他设备上所做的更改。
+> - 邀请对象：在这里打开会议期间，如果有人在 Google 日历中添加或移除了邀请对象，这一更改会被保留，邀请对象也会收到 Google 的邮件。
+> - 小组件和系统托盘始终显示最新的日历，不再显示已退出登录的账号的内容。
+> - 离线时：可查看的周数更多，等待联网的删除操作也不会再悄无声息地消失。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1180,8 +1220,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ज़्यादा निजता: ऐप का डायग्नोस्टिक लॉग अब ईमेल पते और गड़बड़ी के संदेशों का टेक्स्ट दर्ज नहीं करता।
-> - बेहतर सुरक्षा: ऐप की हर विंडो अब सिर्फ़ वही सिस्टम सुविधाएँ इस्तेमाल कर सकती है जो उसके काम के लिए ज़रूरी हैं।
+> - “अपडेट करें” बटन: नया वर्शन आने पर यह नीचे बाईं ओर, आख़िरी सिंक के समय के पास बना रहता है।
+> - Microsoft Store वाला वर्शन अब अपडेट सीधे ऐप से इंस्टॉल करता है और उसके बाद अपने-आप फिर खुल जाता है। अपडेट के समय ऐप अब क्रैश नहीं होता।
+> - दोहराई जाने वाली मीटिंग: “यह और इसके बाद के इवेंट” से बदलने पर रद्द किए गए और खिसकाए गए दिन, हर मेहमान का जवाब और दूसरे डिवाइस पर किए गए बदलाव बने रहते हैं।
+> - मेहमान: मीटिंग यहाँ खुली रहते हुए अगर Google Calendar में किसी मेहमान को जोड़ा या हटाया गया, तो वह वैसा ही रहता है, और मेहमानों को Google के ईमेल मिलते हैं।
+> - विजेट और ट्रे में हमेशा कैलेंडर की ताज़ा सूची दिखती है, और जिस खाते से आपने साइन आउट किया, उसका कुछ भी नहीं दिखता।
+> - ऑफ़लाइन: ज़्यादा हफ़्ते उपलब्ध रहते हैं, और नेटवर्क के इंतज़ार में रुका डिलीट अब चुपचाप गायब नहीं होता।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1285,8 +1329,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - خصوصية أكبر: لم يعد سجل التشخيص في التطبيق يدوّن عناوين البريد الإلكتروني أو نص رسائل الأخطاء.
-> - حماية أفضل: صارت كل نافذة في التطبيق لا تستخدم من وظائف النظام إلا ما تحتاجه ميزاتها.
+> - زر «تحديث»: عند صدور إصدار جديد يبقى الزر ظاهرًا في أسفل النافذة بجانب وقت آخر مزامنة.
+> - نسخة Microsoft Store تثبّت التحديثات من داخل التطبيق مباشرة، ثم تفتح من جديد تلقائيًا. ولم تعد التحديثات تتسبب في تعطّل التطبيق.
+> - الاجتماعات المتكررة: عند التعديل بخيار «هذا الحدث والأحداث التالية» تبقى الأيام الملغاة والمنقولة وردّ كل مدعوّ والتغييرات التي أُجريت على أجهزة أخرى.
+> - المدعوّون: إذا أُضيف مدعوّ أو أُزيل في تقويم Google بينما كان الاجتماع مفتوحًا هنا، يبقى الأمر كذلك، ويتلقى المدعوّون رسائل Google.
+> - تعرض الأداة وعلبة النظام دائمًا أحدث التقويمات، ولا شيء من حساب سجّلت الخروج منه.
+> - دون اتصال: تتوفر أسابيع أكثر، ولم يعد الحذف الذي ينتظر الاتصال يختفي بصمت.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1390,8 +1438,12 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - আরও গোপনীয়তা: অ্যাপের ডায়াগনস্টিক লগে এখন আর ইমেল ঠিকানা বা ত্রুটির বার্তার লেখা রাখা হয় না।
-> - আরও সুরক্ষা: অ্যাপের প্রতিটি উইন্ডো এখন শুধু সেই সিস্টেম ফাংশনগুলোই ব্যবহার করতে পারে, যা তার নিজের কাজের জন্য দরকার।
+> - “আপডেট করুন” বোতাম: নতুন সংস্করণ এলে এটি নিচে বাঁ দিকে, শেষ সিঙ্কের সময়ের পাশে থেকে যায়।
+> - Microsoft Store-এর সংস্করণ এখন অ্যাপ থেকেই আপডেট ইনস্টল করে, তারপর নিজে থেকেই আবার খোলে। আপডেটের সময় অ্যাপ আর ক্র্যাশ করে না।
+> - পুনরাবৃত্ত মিটিং: “এটি এবং পরবর্তী ইভেন্ট” দিয়ে বদলালে বাতিল ও সরানো দিন, প্রত্যেক অতিথির উত্তর আর অন্য ডিভাইসে করা পরিবর্তন থেকে যায়।
+> - অতিথি: মিটিং এখানে খোলা থাকার সময় Google Calendar-এ কোনো অতিথিকে যোগ বা বাদ দেওয়া হলে তা সেভাবেই থাকে, আর অতিথিরা Google-এর ইমেল পান।
+> - উইজেট আর ট্রে সবসময় সবচেয়ে নতুন ক্যালেন্ডার দেখায়, আর যে অ্যাকাউন্ট থেকে সাইন আউট করেছেন তার কিছুই দেখায় না।
+> - অফলাইনে: আরও বেশি সপ্তাহ দেখা যায়, আর নেটওয়ার্কের অপেক্ষায় থাকা মুছে ফেলা আর চুপচাপ হারিয়ে যায় না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
