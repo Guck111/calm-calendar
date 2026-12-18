@@ -74,6 +74,7 @@ export const fr: Dict = {
     savedData: (when: string) => `Dernière mise à jour : ${when}`,
     otherAccount: "Impossible de déplacer un événement vers un agenda d’un autre compte Google",
     seriesNotConfirmed: "Google n’a pas confirmé que l’ancienne série a été raccourcie : à partir de ce jour, ses événements peuvent s’afficher deux fois",
+    answersNotBack: "La série a été modifiée, mais les réponses des invités à certains jours n’ont pas été rétablies : enregistrer à nouveau les rétablira",
     seriesNotTakenBack: "Impossible de retirer la nouvelle série : à partir de ce jour, des événements peuvent s’afficher deux fois",
     deleteNotSaved: "Impossible d’enregistrer la suppression sur le disque. Gardez l’application ouverte jusqu’à ce que la suppression parvienne à Google",
     deleteDroppedBySplit: (title: string) =>

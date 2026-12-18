@@ -89,6 +89,7 @@ export const ar: Dict = {
     savedData: (when: string) => `تُعرض بيانات ${when}`,
     otherAccount: "لا يمكن نقل حدث إلى تقويم في حساب Google آخر",
     seriesNotConfirmed: "لم يؤكد Google تقصير السلسلة القديمة: قد تظهر أحداثها مرتين بدءًا من هذا اليوم",
+    answersNotBack: "تم تغيير السلسلة، لكن لم تُستعَد ردود المدعوّين على بعض الأيام: الحفظ مرة أخرى يستعيدها",
     seriesNotTakenBack: "تعذّرت إزالة السلسلة الجديدة: قد تظهر الأحداث مرتين بدءًا من هذا اليوم",
     deleteNotSaved: "تعذّر حفظ الحذف على القرص. أبقِ التطبيق مفتوحًا حتى يصل إلى Google",
     deleteDroppedBySplit: (title: string) =>

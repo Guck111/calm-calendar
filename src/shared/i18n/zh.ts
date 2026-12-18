@@ -64,6 +64,7 @@ export const zh: Dict = {
     savedData: (when: string) => `显示的是 ${when} 的数据`,
     otherAccount: "无法将活动移到另一个 Google 账号的日历中",
     seriesNotConfirmed: "Google 未确认原有的重复活动已缩短：从这一天起，其中的活动可能会显示两次",
+    answersNotBack: "重复活动已更改，但部分日期的邀请对象回复未能恢复：再次保存即可恢复",
     seriesNotTakenBack: "无法移除新的重复活动：从这一天起，活动可能会显示两次",
     deleteNotSaved: "无法将删除保存到磁盘。请保持应用打开，直到删除同步到 Google",
     deleteDroppedBySplit: (title: string) =>

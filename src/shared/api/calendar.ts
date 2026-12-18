@@ -16,6 +16,7 @@ import type {
   Calendar,
   CalendarEvent,
   Creation,
+  DayAnswers,
   EventDraft,
   EventTime,
   MeetingCopy,
@@ -640,7 +641,7 @@ const COPIED = [
 
 export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
-  | { kind: "series"; patch: Record<string, unknown> }
+  | { kind: "series"; patch: Record<string, unknown>; days: DayAnswers[] }
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
@@ -693,35 +694,36 @@ const answerOf = (a: Attendee): Answer => Object.fromEntries(Object.entries(a).f
 
 const withoutAnswer = (a: Attendee): Attendee => Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k))) as Attendee;
 
-/** the form holds each guest's answer as it was when the form opened: a guest Google has takes the answer it has now */
-const withAnswersNow = (guests: Attendee[], now: Attendee[] = []): Attendee[] => {
-  const answers = new Map(now.map((a) => [addressOf(a), answerOf(a)]));
-  return guests.map((a) => {
-    const answer = answers.get(addressOf(a));
-    return answer ? { ...withoutAnswer(a), ...answer } : a;
-  });
+const answersOf = (guests: Attendee[]): Map<string, Answer> => new Map(guests.map((a) => [addressOf(a), answerOf(a)]));
+
+/** the guest with the answer `answers` has for its address, or with its own when there is none */
+const answered = (a: Attendee, answers?: Map<string, Answer>): Attendee => {
+  const answer = answers?.get(addressOf(a));
+  return answer ? { ...withoutAnswer(a), ...answer } : a;
 };
 
 const openedGuests = (draft: EventDraft): Attendee[] => JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[];
 
 /** the form's guest list with the answers Google has now and the guests added elsewhere while the form was open,
- *  who are neither in the form nor were when it opened */
-const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): T => {
+ *  who are neither in the form nor were when it opened. The form holds each guest's answer as it was when the form
+ *  opened: a guest Google has takes the answer it has now */
+const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = [], answers = answersOf(now)): T => {
   const guests = patch.attendees as Attendee[] | undefined;
   if (!guests) return patch;
   const known = new Set([...openedGuests(draft), ...guests].map(addressOf));
   const added = now.filter((a) => !known.has(addressOf(a)));
-  return { ...patch, attendees: [...withAnswersNow(guests, now), ...added.map(cleanAttendee)] };
+  return { ...patch, attendees: [...guests.map((a) => answered(a, answers)), ...added.map(cleanAttendee)] };
 };
 
 /** the form's guests without the ones removed in Google while it was open: the form had them when it opened and
- *  kept them, Google has them no more. Only against the opened event itself: a series lacks a guest of one day */
+ *  kept them as they were, Google has them no more. A guest removed in the form and added again there is new to it,
+ *  without an answer, and is sent. Only against the opened event itself: a series lacks a guest of one day */
 const keptInGoogle = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): T => {
   const guests = patch.attendees as Attendee[] | undefined;
   if (!guests) return patch;
-  const opened = new Set(openedGuests(draft).map(addressOf));
+  const opened = new Set(openedGuests(draft).map((a) => JSON.stringify(a)));
   const inGoogle = new Set(now.map(addressOf));
-  return { ...patch, attendees: guests.filter((a) => inGoogle.has(addressOf(a)) || !opened.has(addressOf(a))) };
+  return { ...patch, attendees: guests.filter((a) => inGoogle.has(addressOf(a)) || !opened.has(JSON.stringify(a))) };
 };
 
 /** the answers of the calendar's own guests to an event, by address */
@@ -730,40 +732,68 @@ const ownAnswers = (e: FullEvent, mine: Mine): Map<string, Answer> =>
 
 /** the guests without their answers; an own guest keeps its answer, or takes the one `answers` has for its address */
 const withoutGuestAnswers = (attendees: Attendee[], mine: Mine, answers?: Map<string, Answer>): Attendee[] =>
-  attendees.map((a) => {
-    if (!mine(a)) return withoutAnswer(a);
-    const answer = answers?.get(addressOf(a));
-    return answer ? { ...withoutAnswer(a), ...answer } : a;
-  });
+  attendees.map((a) => (mine(a) ? answered(a, answers) : withoutAnswer(a)));
 
 const organizerSide = (key: string, value: unknown, mine: Mine): unknown => (key === "attendees" ? withoutGuestAnswers(value as Attendee[], mine) : value);
 
-const seriesAnswers = (master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Map<string, Answer> => {
+/** a guest of the opened day only has no answer to the series, which asks it, but the series' organizer has accepted it */
+const newToSeries = (master: FullEvent, opened: Attendee[]): [string, Answer][] => {
   const organizer = organizerIn(master)?.toLowerCase();
-  const noAnswerToSeries = openedDayGuests.map((a): [string, Answer] => [addressOf(a), addressOf(a) === organizer ? { responseStatus: "accepted" } : {}]);
-  return new Map([...noAnswerToSeries, ...ownAnswers(master, mine)]);
+  return opened.map((a) => [addressOf(a), addressOf(a) === organizer ? { responseStatus: "accepted" } : {}]);
 };
 
-const askedAgain = (fields: Record<string, unknown>, master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Record<string, unknown> =>
-  fields.attendees ? { ...fields, attendees: withoutGuestAnswers(fields.attendees as Attendee[], mine, seriesAnswers(master, openedDayGuests, mine)) } : fields;
+const askedAgain = (fields: Record<string, unknown>, mine: Mine): Record<string, unknown> =>
+  fields.attendees ? { ...fields, attendees: withoutGuestAnswers(fields.attendees as Attendee[], mine) } : fields;
 
 const ownOnDay = (day: FullEvent, master: FullEvent, key: string, mine: Mine): boolean =>
   JSON.stringify(organizerSide(key, fieldOf(day, key), mine)) !== JSON.stringify(organizerSide(key, fieldOf(master, key), mine));
 
-/** the new series' guests: the guests edited in the form, if they were, and who among them are the calendar's own */
-type NewGuests = { mine: Mine; edited?: Attendee[] };
+/** the new series' guests: who among them are the calendar's own and, when the guests were edited in the form, the
+ *  form's list and the new series' one */
+type NewGuests = { mine: Mine; edited?: { form: Attendee[]; newSeries: Attendee[] } };
 
-/** with the guests edited in the form a day keeps its own guests' answers to it, on the new guest list, when one of
- *  them on that list answered the day otherwise than the new series */
-const answeredOnDay = (day: FullEvent, guests: NewGuests): Record<string, unknown> => {
-  const own = ownAnswers(day, guests.mine);
-  const answeredOtherwise = guests.edited?.some((a) => {
-    const answer = own.get(addressOf(a));
-    const inNewSeries: Answer = { responseStatus: "needsAction", ...answerOf(a) };
-    return answer && ANSWERS.some((k) => answer[k] !== inNewSeries[k]);
-  });
-  return answeredOtherwise ? { attendees: withoutGuestAnswers(guests.edited as Attendee[], guests.mine, own) } : {};
+const addresses = (guests: Attendee[]): string => JSON.stringify(guests.map(addressOf));
+
+const differs = (a: Answer | undefined, b: Answer | undefined): boolean => {
+  const [x, y] = [a, b].map((answer): Answer => ({ responseStatus: "needsAction", ...answer }));
+  return ANSWERS.some((k) => x[k] !== y[k]);
 };
+
+const answeredOtherwise = (own: Map<string, Answer>, onDay: Attendee[], newSeries: Attendee[]): boolean => {
+  const inNewSeries = answersOf(newSeries);
+  return onDay.some((a) => {
+    const answer = own.get(addressOf(a));
+    return answer && differs(answer, inNewSeries.get(addressOf(a)));
+  });
+};
+
+/** with the guests edited in the form a day gets its guest list, with the answers of the calendar's own guests to that
+ *  day, when the list differs from the new series' one or one of the calendar's own guests answered the day otherwise */
+const guestsOnDay = (day: FullEvent, mine: Mine, onDay: Attendee[], newSeries: Attendee[]): Record<string, unknown> => {
+  const own = ownAnswers(day, mine);
+  const otherGuests = addresses(onDay) !== addresses(newSeries);
+  return answeredOtherwise(own, onDay, newSeries) || otherGuests ? { attendees: withoutGuestAnswers(onDay, mine, own) } : {};
+};
+
+/** Google gives every day of a series a guest added to the series or changed there, with its answer: a day such a
+ *  guest answered otherwise is read again after the change and gets that guest's answer back */
+const answeredOtherDays = (days: FullEvent[], master: FullEvent, sent?: Attendee[]): DayAnswers[] => {
+  if (!sent) return [];
+  const before = answersOf(master.attendees ?? []);
+  const given = sent.filter((a) => !before.has(addressOf(a)) || differs(before.get(addressOf(a)), answerOf(a)));
+  return days.flatMap((d) => {
+    const onDay = answersOf(d.attendees ?? []);
+    const replaced = given.filter((a) => onDay.has(addressOf(a)) && differs(onDay.get(addressOf(a)), answerOf(a)));
+    if (d.status === "cancelled" || !replaced.length) return [];
+    const guests = replaced.map((a) => ({ email: a.email, ...onDay.get(addressOf(a)) }));
+    return [{ id: d.id, guests, series: replaced.map((a) => ({ email: a.email, ...answerOf(a) })) }];
+  });
+};
+
+/** the opened day's list is the one a save of that day alone gives it, as the form showed that day's guests; a later
+ *  day takes the new series' list */
+const splitDayGuests = (draft: EventDraft, form: Attendee[], day: FullEvent): Attendee[] =>
+  guestsNowIn(draft, keptInGoogle(draft, { attendees: form }, day.attendees), day.attendees).attendees;
 
 const A_DAY = 24 * 60 * 60 * 1000;
 
@@ -829,7 +859,9 @@ const carriedDays = (
       (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== (lengthOf(master, zone) ?? lengthOf(d, zone)));
     const patch = {
       ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k), guests.mine)])),
-      ...answeredOnDay(d, guests),
+      ...(guests.edited
+        ? guestsOnDay(d, guests.mine, splitDay ? splitDayGuests(draft, guests.edited.form, d) : guests.edited.newSeries, guests.edited.newSeries)
+        : {}),
       ...(ownTime ? { start: d.start, end: d.end } : {}),
     };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
@@ -868,8 +900,13 @@ export const planFollowing = (
   const changed = changedFields(draftToBody(draft), draft.baseline);
   const timed = "start" in changed ? draft : atSeriesTime(draft, master, zone);
   const recurrence = followingRecurrence(timed, master, countBefore);
-  const now = guestsNowIn(draft, changed, master.attendees);
-  if (!split) return { kind: "series", patch: { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
+  const answers = new Map([...newToSeries(master, openedGuests(draft)), ...answersOf(master.attendees ?? [])]);
+  const now = guestsNowIn(draft, changed, master.attendees, answers);
+  const mine = mineIn(draft.calendarId, master);
+  if (!split) {
+    const patch = { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) };
+    return { kind: "series", patch, days: answeredOtherDays(changedDays, master, now.attendees) };
+  }
   const { start, end } = draftToBody(timed);
   const body = { ...now, start, end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
@@ -882,15 +919,13 @@ export const planFollowing = (
         },
       }
     : {};
-  const mine = mineIn(draft.calendarId, master);
   const create = askedAgain(
     // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
     { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
-    master,
-    openedGuests(draft),
     mine,
   );
-  const guests = { mine, edited: "attendees" in changed ? (create.attendees as Attendee[]) : undefined };
+  const edited = changed.attendees && { form: changed.attendees, newSeries: create.attendees as Attendee[] };
+  const guests = { mine, edited };
   return {
     kind: "split",
     create,
@@ -969,6 +1004,27 @@ const carryDay = async (calendarId: string, seriesId: string, { original, patch 
   else await api(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
 };
 
+/** only the answers go back, of the guests the day still shows with the series' answer: the day's guests stay as
+ *  Google has them, a guest who answered again keeps that answer, and no one gets an email */
+const answerAgain = async (calendarId: string, { id, guests, series }: DayAnswers): Promise<void> => {
+  const now = ((await getEvent(calendarId, id)).attendees ?? []).map(cleanAttendee);
+  const answers = answersOf(guests);
+  const toSeries = answersOf(series);
+  const back = now.map((a) => (toSeries.has(addressOf(a)) && !differs(answerOf(a), toSeries.get(addressOf(a))) ? answered(a, answers) : a));
+  if (JSON.stringify(back) !== JSON.stringify(now)) await api(calendarId, "PATCH", one(id), { sendUpdates: "none" }, { attendees: back });
+};
+
+/** the days an earlier save did not give back go first: Google already shows them answered as the series. A day that
+ *  fails is left to the next save, with the ones after it */
+const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayAnswers[]): Promise<void> => {
+  const all = [...(draft.answersBack ?? []), ...days];
+  for (const [i, day] of all.entries()) {
+    await withRetries(() => answerAgain(calendarId, day)).catch((e: unknown) => {
+      throw withProgress(e, { answersBack: all.slice(i) }, t.errors.answersNotBack);
+    });
+  }
+};
+
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
@@ -982,13 +1038,18 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
   const carriedBefore = Boolean(draft.splitSeries);
-  const days = split && !carriedBefore ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
+  const guestsEdited = "attendees" in changedFields(draftToBody(draft), draft.baseline);
+  const from = split ?? (guestsEdited ? NO_OCCURRENCE : undefined);
+  const days = from && !carriedBefore ? await changedDaysFrom(calendarId, master, from, zone) : undefined;
   const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
   const countBefore = needCount ? (starts as Date[]).filter((at) => at < (split as Date)).length : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
+    if (Object.keys(plan.patch).length) {
+      await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
+    }
+    await giveAnswersBack(calendarId, draft, plan.days);
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
@@ -1225,7 +1286,7 @@ const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(
  *  series' calendar, so only its fields and its rule count, unless a split it began earlier is to be finished */
 export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
   draft.recurringEventId && scope === "following"
-    ? !draft.creation && !recurrenceEdited(draft) && !fieldsChanged(draft)
+    ? !draft.creation && !draft.answersBack && !recurrenceEdited(draft) && !fieldsChanged(draft)
     : (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId && !fieldsChanged(draft);
 
 export type ResponseStatus = NonNullable<Attendee["responseStatus"]>;

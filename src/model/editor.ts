@@ -440,7 +440,7 @@ sample({
 
 /** what earlier saves left in Google: the form needs it, whatever is typed there */
 const leftInGoogle = (d: EventDraft | null): Partial<EventDraft> =>
-  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo } : {};
+  d ? { creation: d.creation, splitSeries: d.splitSeries, movingTo: d.movingTo, answersBack: d.answersBack } : {};
 
 // "Cancel" in the form of an existing event restores the original values
 sample({

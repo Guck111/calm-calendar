@@ -64,6 +64,7 @@ export const ja: Dict = {
     savedData: (when: string) => `${when} 時点のデータを表示しています`,
     otherAccount: "予定を別の Google アカウントのカレンダーに移動することはできません",
     seriesNotConfirmed: "元の繰り返しの予定が短縮されたことを Google から確認できませんでした。この日以降の予定が二重に表示されることがあります",
+    answersNotBack: "繰り返しの予定は変更されましたが、一部の日へのゲストの返答を元に戻せませんでした。もう一度保存すると元に戻ります",
     seriesNotTakenBack: "新しい繰り返しの予定を削除できませんでした。この日以降の予定が二重に表示されることがあります",
     deleteNotSaved: "削除をディスクに保存できませんでした。Google に届くまでアプリを閉じないでください",
     deleteDroppedBySplit: (title: string) =>

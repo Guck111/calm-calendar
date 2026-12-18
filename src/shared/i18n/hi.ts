@@ -72,6 +72,7 @@ export const hi: Dict = {
     savedData: (when: string) => `${when} का डेटा दिख रहा है`,
     otherAccount: "इवेंट को दूसरे Google खाते के कैलेंडर में नहीं ले जाया जा सकता",
     seriesNotConfirmed: "Google ने पुष्टि नहीं की कि पुरानी शृंखला छोटी हुई: इस दिन से उसके इवेंट दो बार दिख सकते हैं",
+    answersNotBack: "शृंखला बदल दी गई, लेकिन कुछ दिनों के लिए मेहमानों के जवाब वापस नहीं आए: फिर से सहेजने पर वे वापस आ जाएंगे",
     seriesNotTakenBack: "नई शृंखला हटाई नहीं जा सकी: इस दिन से इवेंट दो बार दिख सकते हैं",
     deleteNotSaved: "हटाना डिस्क पर सहेजा नहीं जा सका। Google तक पहुँचने तक ऐप खुला रखें",
     deleteDroppedBySplit: (title: string) =>
