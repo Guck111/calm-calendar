@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { saveEditedEvent, type RawEvent } from "../../src/shared/api/calendar";
+import { deleteOccurrence, saveEditedEvent, type RawEvent } from "../../src/shared/api/calendar";
 import { applyChange } from "../../src/model/editor";
 import { scope } from "./bridge";
 import { createSeries, instances, master, masters, opened, patchOccurrence, primaryCalendar, timeline, titled, type Series } from "./kit";
@@ -84,5 +84,25 @@ describe("“This and following” from the first day gives back the answers giv
     expect(await masters(series), "one series").toHaveLength(1);
     expect(await updated(series), "the series is not written again").toBe(saved);
     expect((await timeline(series)).map((e) => e.at)).toEqual(["2027-01-06T13:00:00.000Z", "2027-01-13T13:00:00.000Z", "2027-01-20T13:00:00.000Z"]);
+  });
+
+  it("after a move of the series whose answer was lost, this event alone is saved and deleted at its new id", async () => {
+    const series = await createSeries(primary, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"],
+      title: titled("a series moved from the first day, then this event alone"),
+    });
+    const day = await patchOccurrence(series, byPlannedDay(await instances(series))[0], { location: "Room 1" });
+    const edited = { ...applyChange(await opened(series, day), { startTime: "08:00", endTime: "09:00" }), answersBack: [] };
+    await saveEditedEvent(edited, "following");
+    const saved = await updated(series);
+
+    await saveEditedEvent(edited, "this");
+    expect(await updated(series), "the series is not written again").toBe(saved);
+    await saveEditedEvent(applyChange(edited, { location: "Room 2" }), "this");
+    expect(byPlannedDay(await instances(series)).map((d) => d.location), "the place of each day").toEqual(["Room 2", undefined, undefined]);
+
+    await deleteOccurrence(edited, "this");
+    expect((await timeline(series)).map((e) => e.at)).toEqual(["2027-01-13T13:00:00.000Z", "2027-01-20T13:00:00.000Z"]);
   });
 });
