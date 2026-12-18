@@ -697,8 +697,13 @@ const withoutGuestAnswers = (attendees: Attendee[], mine: Mine, answers?: Map<st
 
 const organizerSide = (key: string, value: unknown, mine: Mine): unknown => (key === "attendees" ? withoutGuestAnswers(value as Attendee[], mine) : value);
 
-const askedAgain = (fields: Record<string, unknown>, master: FullEvent, mine: Mine): Record<string, unknown> =>
-  fields.attendees ? { ...fields, attendees: withoutGuestAnswers(fields.attendees as Attendee[], mine, ownAnswers(master, mine)) } : fields;
+const seriesAnswers = (master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Map<string, Answer> => {
+  const noAnswerToSeries = openedDayGuests.map((a): [string, Answer] => [addressOf(a), {}]);
+  return new Map([...noAnswerToSeries, ...ownAnswers(master, mine)]);
+};
+
+const askedAgain = (fields: Record<string, unknown>, master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Record<string, unknown> =>
+  fields.attendees ? { ...fields, attendees: withoutGuestAnswers(fields.attendees as Attendee[], mine, seriesAnswers(master, openedDayGuests, mine)) } : fields;
 
 const ownOnDay = (day: FullEvent, master: FullEvent, key: string, mine: Mine): boolean =>
   JSON.stringify(organizerSide(key, fieldOf(day, key), mine)) !== JSON.stringify(organizerSide(key, fieldOf(master, key), mine));
@@ -839,6 +844,7 @@ export const planFollowing = (
     // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
     { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
     master,
+    JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[],
     mine,
   );
   const guests = { mine, edited: "attendees" in changed ? (create.attendees as Attendee[]) : undefined };

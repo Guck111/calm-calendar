@@ -956,7 +956,7 @@ describe("'this and following'", () => {
     });
   });
 
-  describe("the new series asks its guests again: it takes none of their answers, only the organizer's own", () => {
+  describe("the new series asks its guests again: it takes none of their answers, only the account's own", () => {
     const me = { email: ME, self: true, responseStatus: "accepted" as const };
     const ann = { email: "ann@x", responseStatus: "declined" as const, comment: "Away", additionalGuests: 1 };
     const created = () => requests().find(([method]) => method === "POST")?.[3] as { attendees?: unknown };
@@ -992,6 +992,35 @@ describe("'this and following'", () => {
       expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, { email: "bob@x" }]);
       const withNewGuests = { attendees: [{ email: ME, responseStatus: "declined" }, { email: "ann@x" }, { email: "bob@x" }] };
       expect(plan.days.map((carried) => carried.patch)).toEqual([withNewGuests, withNewGuests]);
+    });
+
+    it.each([
+      ["a note", { comment: "Late" }],
+      ["a number of extra guests", { additionalGuests: 2 }],
+    ])("with guests changed in the form, a day where the account added %s to the series' answer keeps it", (_, added) => {
+      const series = master({ attendees: [me, ann] });
+      const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
+      const days = [day("2026-11-18", [{ ...me, ...added }, ann])];
+      const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [me, ann, { email: "bob@x" }] }, series, 0, days));
+      expect(plan.days.map((carried) => carried.patch)).toEqual([
+        { attendees: [{ email: ME, responseStatus: "accepted", ...added }, { email: "ann@x" }, { email: "bob@x" }] },
+      ]);
+    });
+
+    it("with guests changed in the form, a day the account was no guest of is not carried", () => {
+      const series = master({ attendees: [me, ann] });
+      const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
+      const days = [day("2026-11-18", [ann])];
+      expect(split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [me, ann, { email: "bob@x" }] }, series, 0, days)).days).toEqual([]);
+    });
+
+    it("with the guests of the series, a day with a guest of its own that the account declined keeps that guest", () => {
+      const series = master({ attendees: [me, ann] });
+      const d = occurrence(series, "2026-11-11");
+      const declined = { ...me, responseStatus: "declined" as const };
+      const days = [day("2026-11-18", [declined, ann, { email: "carl@x" }])];
+      const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, series, 0, days));
+      expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: [declined, { email: "ann@x" }, { email: "carl@x" }] }]);
     });
 
     describe("in a calendar of another person shared with the account, that person and the account each keep their own answer", () => {
@@ -1061,6 +1090,16 @@ describe("'this and following'", () => {
         expect(split(planFollowing(renamed, series, 0, days)).days.map((carried) => carried.patch)).toEqual([
           { attendees: [{ email: ME, responseStatus: "declined" }, { email: "ann@x" }] },
         ]);
+      });
+
+      it("with guests changed in the form, an account that is a guest of the opened day only has no answer in the new series, and that day keeps its own", () => {
+        const series = master({ organizer: { email: TEAM, self: true }, attendees: [ann] });
+        const declined = { email: ME, responseStatus: "declined" as const };
+        const d = occurrence(series, "2026-11-11", { calendarId: calendarRef(ME, TEAM), guests: [ann, declined] });
+        const days = [day("2026-11-11", [ann, declined])];
+        const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [ann, declined, { email: "bob@x" }] }, series, 0, days));
+        expect(plan.create.attendees).toEqual([{ email: "ann@x" }, { email: ME }, { email: "bob@x" }]);
+        expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: [{ email: "ann@x" }, declined, { email: "bob@x" }] }]);
       });
     });
   });
