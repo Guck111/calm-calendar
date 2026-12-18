@@ -2373,6 +2373,23 @@ describe("'this and following' from the first occurrence with guests edited give
     expect(writes()).toEqual([]);
   });
 
+  it.each([404, 410])("a day Google no longer has (%i) has no answers to give back: the save is done", async (status) => {
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, day("2026-11-04", [declined, ann])] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-04`) throw { kind: "google", status, message: "gone" };
+      if (method === "GET") return series;
+      return {};
+    });
+    await expect(save()).resolves.toBeUndefined();
+    expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`]]);
+  });
+
+  it("a day Google cancelled with the series' change, as it does when the series' time changes, is not written", async () => {
+    onGoogle(day("2026-11-04", [accepted, ann, carl], "cancelled"));
+    await save();
+    expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`]]);
+  });
+
   it("a day Google gives without guests is not written", async () => {
     onGoogle({ ...day("2026-11-04", []), attendees: undefined });
     await save();

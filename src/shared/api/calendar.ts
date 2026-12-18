@@ -1007,19 +1007,23 @@ const carryDay = async (calendarId: string, seriesId: string, { original, patch 
 /** only the answers go back, of the guests the day still shows with the series' answer: the day's guests stay as
  *  Google has them, a guest who answered again keeps that answer, and no one gets an email */
 const answerAgain = async (calendarId: string, { id, guests, series }: DayAnswers): Promise<void> => {
-  const now = ((await getEvent(calendarId, id)).attendees ?? []).map(cleanAttendee);
+  const day = await getEvent(calendarId, id);
+  if (day.status === "cancelled") return;
+  const now = (day.attendees ?? []).map(cleanAttendee);
   const answers = answersOf(guests);
   const toSeries = answersOf(series);
   const back = now.map((a) => (toSeries.has(addressOf(a)) && !differs(answerOf(a), toSeries.get(addressOf(a))) ? answered(a, answers) : a));
   if (JSON.stringify(back) !== JSON.stringify(now)) await api(calendarId, "PATCH", one(id), { sendUpdates: "none" }, { attendees: back });
 };
 
-/** the days an earlier save did not give back go first: Google already shows them answered as the series. A day that
- *  fails is left to the next save, with the ones after it */
+/** the days an earlier save did not give back go first: Google already shows them answered as the series. A day Google
+ *  no longer has, or cancelled with the series' change (as when the series' time changes), has nothing to give back. A
+ *  day that fails otherwise is left to the next save, with the ones after it */
 const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayAnswers[]): Promise<void> => {
   const all = [...(draft.answersBack ?? []), ...days];
   for (const [i, day] of all.entries()) {
     await withRetries(() => answerAgain(calendarId, day)).catch((e: unknown) => {
+      if (alreadyGone(toAppError(e))) return;
       throw withProgress(e, { answersBack: all.slice(i) }, t.errors.answersNotBack);
     });
   }
