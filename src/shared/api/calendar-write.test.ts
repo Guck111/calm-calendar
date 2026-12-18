@@ -2332,13 +2332,113 @@ describe("'this and following' from the first occurrence with guests edited give
     const d = first([declined, ann]);
     const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
     const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
-    expect(failed).toMatchObject({ status: 403, message: t.errors.answersNotBack, draft: { answersBack: [meBack] } });
+    expect(failed).toMatchObject({ status: 403, message: t.errors.answersNotBack, draft: { answersBack: [meBack], baseline: bodyBaseline(edited) } });
     googleRequest.mockClear();
     await saveEvent({ ...edited, ...failed?.draft }, "following");
     expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
-      ["PATCH", `${EVENTS}/s`, { attendees: [{ email: ME, responseStatus: "accepted" }, ann, carl] }],
       ["PATCH", `${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, ann, carl] }],
     ]);
+  });
+
+  it("a series whose rule changed with the guests counts as having it: the next save sends the series nothing again", async () => {
+    const rule = ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5"];
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, day("2026-11-04", [declined, ann])] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-04`) throw { kind: "google", status: 403, message: "forbidden" };
+      if (method === "GET") return series;
+      return {};
+    });
+    const d = first([declined, ann]);
+    const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl], recurrence: rule };
+    const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
+    expect(failed?.draft).toMatchObject({ recurrence: rule, originalRecurrence: rule, recurrenceChosen: false });
+    googleRequest.mockClear();
+    await saveEvent({ ...edited, ...failed?.draft }, "following").catch(() => undefined);
+    expect(writes()).toEqual([]);
+  });
+
+  it("a series change whose answer was lost keeps the days to give back; the next save sends the series nothing Google already has", async () => {
+    let seriesNow: RawEvent = series;
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [seriesNow, day("2026-11-04", seriesNow === series ? [declined, ann] : [accepted, ann, carl])] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-04`) return day("2026-11-04", [accepted, ann, carl]);
+      if (method === "GET") return seriesNow;
+      if (method === "PATCH" && path === `${EVENTS}/s`) {
+        seriesNow = { ...series, attendees: [{ ...carl, responseStatus: "needsAction" }, { ...ann, displayName: "Ann" }, accepted] };
+        throw { kind: "network", message: "offline" };
+      }
+      return {};
+    });
+    const d = first([declined, ann]);
+    const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
+    const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
+    expect(failed).toMatchObject({ kind: "network", draft: { answersBack: [meBack] } });
+    googleRequest.mockClear();
+    await saveEvent({ ...edited, ...failed?.draft }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, ann, carl] }],
+    ]);
+  });
+
+  it.each([
+    ["another guest in place of one sent", [accepted, ann, { email: "dan@x", responseStatus: "needsAction" as const }]],
+    ["a guest the series has as optional", [accepted, ann, { ...carl, responseStatus: "needsAction" as const, optional: true }]],
+  ])("a series with %s is sent the guests", async (_, attendees) => {
+    onGoogle(day("2026-11-04", [accepted, ann, carl]));
+    const seriesNow = { ...series, attendees };
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [seriesNow] };
+      if (method === "GET") return seriesNow;
+      return {};
+    });
+    await save();
+    expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`]]);
+  });
+
+  it("a field the series already has is not sent again", async () => {
+    google({ ...series, summary: "Renamed" });
+    const d = first([declined, ann]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed", location: "Room 2" }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/s`, { location: "Room 2" }]]);
+  });
+
+  it("a series change Google refused keeps no days to give back", async () => {
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, day("2026-11-04", [declined, ann])] };
+      if (method === "GET") return series;
+      throw { kind: "google", status: 403, message: "forbidden" };
+    });
+    const failed = await save().then(() => undefined, (e: AppError) => e);
+    expect(failed).toMatchObject({ status: 403 });
+    expect(failed?.draft).toBeUndefined();
+  });
+
+  it("a save of this event alone gives the answers waiting from an earlier save back first", async () => {
+    onGoogle(day("2026-11-04", [accepted, ann, carl]));
+    const d = first([declined, ann]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), answersBack: [meBack], title: "Renamed" }, "this");
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, ann, carl] }],
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { summary: "Renamed" }],
+    ]);
+  });
+
+  it("a save of this event alone after Cancel, with nothing changed, only gives the answers back", async () => {
+    onGoogle(day("2026-11-04", [accepted, ann, carl]));
+    const d = first([declined, ann]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), answersBack: [meBack] }, "this");
+    expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s_2026-11-04`]]);
+  });
+
+  it("a save of this event alone whose answers cannot go back keeps them waiting and changes nothing", async () => {
+    googleRequest.mockImplementation(async (_account, method: string) => {
+      if (method === "GET") throw { kind: "google", status: 403, message: "forbidden" };
+      return {};
+    });
+    const d = first([declined, ann]);
+    const failed = await saveEvent({ ...d, baseline: bodyBaseline(d), answersBack: [meBack], title: "Renamed" }, "this").then(() => undefined, (e: AppError) => e);
+    expect(failed).toMatchObject({ status: 403, message: t.errors.answersNotBack, draft: { answersBack: [meBack] } });
+    expect(writes()).toEqual([]);
   });
 
   it("a day that cannot be read after the ones before it were given back is left to the next save alone", async () => {
@@ -2350,8 +2450,9 @@ describe("'this and following' from the first occurrence with guests edited give
       return {};
     });
     const d = first([declined, ann]);
-    const failed = await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] }, "following").then(() => undefined, (e: AppError) => e);
-    expect(failed?.draft).toEqual({ answersBack: [{ ...meBack, id: "s_2026-11-11" }] });
+    const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
+    const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
+    expect(failed?.draft).toEqual({ answersBack: [{ ...meBack, id: "s_2026-11-11" }], baseline: bodyBaseline(edited) });
     expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`], ["PATCH", `${EVENTS}/s_2026-11-04`]]);
   });
 

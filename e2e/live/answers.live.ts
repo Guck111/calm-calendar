@@ -45,4 +45,26 @@ describe("“This and following” from the first day gives back the answers giv
     await pause(10_000);
     await asExpected();
   });
+
+  it("saving the same change again, as after a lost answer, sends the series nothing: Google keeps the guests as they were sent", async () => {
+    const [guest] = [...scope.guests];
+    expect(guest, "set CALM_LIVE_GUESTS: this check adds a guest").toBeDefined();
+    const series = await createSeries(primary, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"],
+      title: titled("the same guest change saved twice from the first day"),
+    });
+    const [first] = byPlannedDay(await instances(series));
+    const day = await patchOccurrence(series, first, { attendees: [{ email: scope.account, responseStatus: "declined" }, { email: guest }] });
+    const draft = await opened(series, day);
+    const edited = applyChange(draft, { guests: (draft.guests ?? []).map((a) => (a.email === guest ? { ...a, optional: true } : a)) });
+    await saveEditedEvent(edited, "following");
+    const updated = async () => (await master(series) as RawEvent & { updated?: string }).updated;
+    const saved = await updated();
+
+    await saveEditedEvent(edited, "following");
+
+    expect(await updated(), "the series is not written again").toBe(saved);
+    expect(answerOf(byPlannedDay(await instances(series))[0], scope.account)?.responseStatus).toBe("declined");
+  });
 });

@@ -1018,16 +1018,36 @@ const answerAgain = async (calendarId: string, { id, guests, series }: DayAnswer
 
 /** the days an earlier save did not give back go first: Google already shows them answered as the series. A day Google
  *  no longer has, or cancelled with the series' change (as when the series' time changes), has nothing to give back. A
- *  day that fails otherwise is left to the next save, with the ones after it */
-const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayAnswers[]): Promise<void> => {
+ *  day that fails otherwise is left to the next save, with the ones after it and what this save already sent */
+const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayAnswers[], sent: Partial<EventDraft>): Promise<void> => {
   const all = [...(draft.answersBack ?? []), ...days];
   for (const [i, day] of all.entries()) {
     await withRetries(() => answerAgain(calendarId, day)).catch((e: unknown) => {
       if (alreadyGone(toAppError(e))) return;
-      throw withProgress(e, { answersBack: all.slice(i) }, t.errors.answersNotBack);
+      throw withProgress(e, { answersBack: all.slice(i), ...sent }, t.errors.answersNotBack);
     });
   }
 };
+
+/** the form as the series has it after a change: the next save sends only what changed since */
+const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial<EventDraft> => {
+  const rule = patch.recurrence as string[] | undefined;
+  return { baseline: bodyBaseline(draft), ...(rule ? { recurrence: rule, originalRecurrence: rule, recurrenceChosen: false } : {}) };
+};
+
+/** the guests sent to a series take its answers, so the same addresses, each optional or not, are the same guests */
+const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
+  const optional = new Map(now.map((a) => [addressOf(a), Boolean(a.optional)]));
+  return sent.length === now.length && sent.every((a) => optional.get(addressOf(a)) === Boolean(a.optional));
+};
+
+/** a field the series already has, as after a change Google applied while its answer was lost, is not sent again */
+const notInSeries = (master: FullEvent, patch: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(patch).filter(([k, v]) =>
+      k === "attendees" ? !sameGuests(v as Attendee[], master.attendees ?? []) : JSON.stringify(v) !== JSON.stringify(master[k]),
+    ),
+  );
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
@@ -1050,10 +1070,15 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    if (Object.keys(plan.patch).length) {
-      await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
+    const patch = notInSeries(master, plan.patch);
+    if (Object.keys(patch).length) {
+      await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
+        (e: unknown) => {
+          throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days] }) : e;
+        },
+      );
     }
-    await giveAnswersBack(calendarId, draft, plan.days);
+    await giveAnswersBack(calendarId, draft, plan.days, seriesSaved(draft, plan.patch));
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
@@ -1250,6 +1275,7 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   if (seriesId && scope === "following") {
     return !sendsNothing(draft, scope) && afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, seriesId, () => saveFollowing(draft));
   }
+  await giveAnswersBack(draft.originalCalendarId ?? draft.calendarId, draft, [], {});
   const body = eventBody(draft);
   if (!draft.id) {
     await createFromDraft(draft, draft.calendarId, body, saveQuery(draft));
