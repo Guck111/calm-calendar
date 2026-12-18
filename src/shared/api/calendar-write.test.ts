@@ -2862,6 +2862,27 @@ describe("'this event' after a save of the whole series that failed or had its a
     expect(accounts("PATCH")).toEqual([["home@x", `${EVENTS}/s_new`]]);
   });
 
+  it.each([404, 410])("a copy invited to the opened day alone, whose account does not see the series (%i), is marked at its own id", async (status) => {
+    googleRequest.mockImplementation(async (account: string, method: string, path: string) => {
+      if (method === "PATCH") return {};
+      if (account === "home@x") throw { kind: "google", status, message: "Not Found" };
+      return path.endsWith("/instances") ? { items: [{ ...newDay, extendedProperties: { private: { calmRemindInQuiet: "1" } } }] } : seriesAt("09:00", "10:00");
+    });
+    await expect(saveEditedEvent({ ...opened({ alsoIn: [copy] }), ...earlier, remindInQuiet: true }, "this")).resolves.toBeUndefined();
+    expect(accounts("PATCH")).toEqual([["home@x", `${EVENTS}/s_2026-11-04`]]);
+  });
+
+  it("a series that cannot be read now stops the save: the old id may be gone", async () => {
+    googleRequest.mockRejectedValue({ kind: "google", status: 403, message: "forbidden" });
+    await expect(saveEditedEvent({ ...opened(), ...earlier }, "this")).rejects.toMatchObject({ status: 403 });
+    expect(writes()).toEqual([]);
+  });
+
+  it("with nothing changed, as after Cancel, Google is not asked", async () => {
+    await expect(saveEditedEvent(opened(), "this")).resolves.toBeUndefined();
+    expect(googleRequest).not.toHaveBeenCalled();
+  });
+
   it("a copy that is a single invitation keeps its id", async () => {
     movedSeries();
     await deleteOccurrence({ ...opened(), alsoIn: [{ ...copy, id: "single", recurringEventId: undefined }] }, "this");

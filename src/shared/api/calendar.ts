@@ -1000,13 +1000,20 @@ const occurrenceAt = async (calendarId: string, seriesId: string, at: Date, quer
   return page.items?.find((e) => Number(instant(e.originalStartTime, page.timeZone)) === at.getTime());
 };
 
+/** undefined: the series is gone, or the account was invited to one occurrence alone and does not see the series */
+const seriesIfSeen = (calendarId: string, seriesId: string): Promise<FullEvent | undefined> =>
+  getEvent(calendarId, seriesId).catch((e: unknown) => {
+    if (alreadyGone(toAppError(e))) return undefined;
+    throw e;
+  });
+
 /** The opened day after a save that changed the whole series or may have. It is the day the series starts with; Google
  *  gives the days of a series moved to another time new ids, and refuses a change or a deletion by the old one */
 const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undefined> => {
   if (!draft.answersBack || !draft.recurringEventId) return undefined;
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
-  const { id, start } = await getEvent(calendarId, draft.recurringEventId);
-  return occurrenceAt(calendarId, id, instant(start) as Date, { showDeleted: "true" });
+  const series = await seriesIfSeen(calendarId, draft.recurringEventId);
+  return series && occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
 };
 
 const openedDayId = async (draft: EventDraft): Promise<string> => (await openedDayNow(draft))?.id ?? (draft.id as string);
@@ -1343,10 +1350,11 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
     });
     calendarId = draft.calendarId;
   }
-  const day = await openedDayNow(draft);
   const changed = changedFields(body, draft.baseline);
-  const patch = day ? notInGoogle(day, changed) : changed;
   // nothing changed: no request, so guests don't get an empty update
+  if (!Object.keys(changed).length) return false;
+  const day = await openedDayNow(draft);
+  const patch = day ? notInGoogle(day, changed) : changed;
   if (!Object.keys(patch).length) return false;
   const id = day?.id ?? draft.id;
   const send = async () => {
@@ -1517,11 +1525,7 @@ const changedSinceChosen = (draft: EventDraft, master: FullEvent): DeleteResult 
 const deleteInSeries = async (
   calendarId: string, seriesId: string, draft: EventDraft, scope: Scope, query?: Record<string, string>,
 ): Promise<DeleteResult | undefined> => {
-  const master = await getEvent(calendarId, seriesId).catch((e: unknown) => {
-    if (alreadyGone(toAppError(e))) return null;
-    throw e;
-  });
-  // the account was invited to this occurrence alone and does not see the series
+  const master = await seriesIfSeen(calendarId, seriesId);
   if (!master) return deleteEvent(calendarId, draft.id as string, query);
   const zone = seriesZone(draft, master);
   const by = (queue: Map<string, number>) => (at: Date) => (queue.get(eventKey(calendarId, seriesId)) ?? Infinity) <= at.getTime();
