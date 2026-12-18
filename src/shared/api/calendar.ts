@@ -610,7 +610,8 @@ export const followingRecurrence = (draft: EventDraft, master: RawEvent, countBe
   if (recurrenceEdited(draft)) return draft.recurrence;
   const zone = draftZone(draft);
   const originalZone = seriesZone(draft, master);
-  const from = wallInstant(draft.originalStart, originalZone) ?? draftStart(draft);
+  // a save that changed the whole series may have moved its first day, the opened one
+  const from = wallInstant(draft.answersBack ? master.start : draft.originalStart, originalZone) ?? draftStart(draft);
   const to = draftStart(draft);
   const { rule, extra } = parseRecurrence(original, from, originalZone);
   if (!rule) return lowerCount(original, countBefore);
@@ -1016,8 +1017,6 @@ const openedDayNow = async (draft: EventDraft): Promise<FullEvent | undefined> =
   return series && occurrenceAt(calendarId, series.id, instant(series.start) as Date, { showDeleted: "true" });
 };
 
-const openedDayId = async (draft: EventDraft): Promise<string> => (await openedDayNow(draft))?.id ?? (draft.id as string);
-
 const carryDay = async (calendarId: string, seriesId: string, { original, patch }: CarriedDay): Promise<void> => {
   const day = await occurrenceAt(calendarId, seriesId, instant(original) as Date);
   if (!day) return;
@@ -1269,7 +1268,7 @@ const markCopies = async (draft: EventDraft, scope: Scope): Promise<CopyNotMarke
   const copies = (draft.alsoIn ?? []).filter((c) => !c.readOnly);
   const settled = await Promise.allSettled(
     copies.map(async (c) => {
-      const id = scope === "following" ? (c.recurringEventId ?? c.id) : await openedDayId(copyDraft(draft, c));
+      const id = scope === "following" ? (c.recurringEventId ?? c.id) : ((await openedDayNow(copyDraft(draft, c)))?.id ?? c.id);
       return api(c.calendarId, "PATCH", one(id), { sendUpdates: "none" }, body);
     }),
   );
@@ -1354,13 +1353,12 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(changed).length) return false;
   const day = await openedDayNow(draft);
-  const patch = day ? notInGoogle(day, changed) : changed;
-  if (!Object.keys(patch).length) return false;
   const id = day?.id ?? draft.id;
   const send = async () => {
-    const attendees = patch.attendees ? (await getEvent(calendarId, id)).attendees : undefined;
-    const now = guestsNowIn(draft, keptInGoogle(draft, patch, attendees), attendees);
-    return api(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), now);
+    const attendees = changed.attendees ? (await getEvent(calendarId, id)).attendees : undefined;
+    const now = guestsNowIn(draft, keptInGoogle(draft, changed, attendees), attendees);
+    const patch = day ? notInGoogle({ ...day, attendees }, now) : now;
+    if (Object.keys(patch).length) await api(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), patch);
   };
   await send().catch((e: unknown) => {
     throw calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
@@ -1532,12 +1530,13 @@ const deleteInSeries = async (
   const cutHereBy = by(cutInQueue);
   const splitHereBy = by(splitInQueue);
   if (scope === "this") {
-    const at = instant(draft.originalStart, zone);
+    const day = await openedDayNow(draft);
+    const at = instant(day?.originalStartTime ?? draft.originalStart, zone);
     if (at && !Number.isNaN(at.getTime()) && noOccurrenceFrom(master, at, zone, await lastFromGoogle(calendarId, master, zone))) {
       if (cutHereBy(at)) return;
       throw cutElsewhere(draft, scope, splitHereBy(at));
     }
-    return deleteEvent(calendarId, await openedDayId(draft), query);
+    return deleteEvent(calendarId, day?.id ?? (draft.id as string), query);
   }
   const split = splitPoint(draft, master, zone);
   if (!split) return deleteEvent(calendarId, master.id, query).then(() => changedSinceChosen(draft, master));

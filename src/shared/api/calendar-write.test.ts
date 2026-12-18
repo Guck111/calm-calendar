@@ -2818,6 +2818,16 @@ describe("'this event' after a save of the whole series that failed or had its a
     expect(writes()).toEqual([["PATCH", `${EVENTS}/s_new`, { attendees: [{ email: ME, responseStatus: "accepted" }, carl] }]]);
   });
 
+  it("the guests are compared as they would be sent: a guest added or removed elsewhere since does not send the list again", async () => {
+    const ann = { email: "ann@x", responseStatus: "accepted" as const };
+    const edited = { ...opened({ guests: [accepted, ann] }), ...earlier, guests: [accepted, ann, carl] };
+    movedSeries({ attendees: [accepted, ann, carl, { email: "dan@x", responseStatus: "needsAction" }] });
+    await saveEditedEvent(edited, "this");
+    movedSeries({ attendees: [accepted, carl] });
+    await saveEditedEvent(edited, "this");
+    expect(writes()).toEqual([]);
+  });
+
   it("answers of a day Google cancelled with the move are dropped, and the change goes to the new day", async () => {
     movedSeries();
     const answersBack = [{ id: "s_2026-11-04", guests: [{ email: ME, responseStatus: "declined" as const }], series: [{ email: ME, responseStatus: "accepted" as const }] }];
@@ -2854,6 +2864,23 @@ describe("'this event' after a save of the whole series that failed or had its a
     movedSeries();
     await deleteOccurrence({ ...opened(), ...earlier, alsoIn: [copy] }, "this");
     expect(accounts("DELETE").sort()).toEqual([["home@x", `${EVENTS}/s_new`], [ME, `${EVENTS}/s_new`]]);
+  });
+
+  it("a deletion finds the day also when the moved series ends before the day's old date, in the copies of the meeting too", async () => {
+    const start = { dateTime: "2026-10-28T10:00:00Z", timeZone: "UTC" };
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (path.endsWith("/instances")) return { items: [{ ...newDay, originalStartTime: start, start }] };
+      return method === "GET" ? seriesAt("10:00", "11:00", { start, end: { ...start, dateTime: "2026-10-28T11:00:00Z" }, recurrence: ["RRULE:FREQ=DAILY;COUNT=3"] }) : undefined;
+    });
+    await expect(deleteOccurrence({ ...opened(), startDate: "2026-10-28", endDate: "2026-10-28", alsoIn: [copy] }, "this")).resolves.toBeUndefined();
+    expect(accounts("DELETE").sort()).toEqual([["home@x", `${EVENTS}/s_new`], [ME, `${EVENTS}/s_new`]]);
+  });
+
+  it("a series moved to another weekday, then to a third one by the next save of the whole series, follows it", async () => {
+    const thursday = (time: string) => ({ dateTime: `2026-11-05T${time}:00Z`, timeZone: "UTC" });
+    google(master({ start: thursday("10:00"), end: thursday("11:00"), recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TH"] }));
+    await saveEditedEvent({ ...opened(), startDate: "2026-11-06", endDate: "2026-11-06" }, "following");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.objectContaining({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=FR"] })]]);
   });
 
   it("a changed Do not disturb mark reaches the day at its new id in the copies of the meeting", async () => {
