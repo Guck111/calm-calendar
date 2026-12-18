@@ -28,36 +28,80 @@ const problemsOf = (line, read) => {
     return files.flatMap(({ path, title }) => {
       const text = read(path);
       if (text === null) return [`no file ${path}`];
-      return title ? quoteProblem(path, text, title) : [];
+      return title ? quoteProblem(path, text, title, read) : [];
     });
   });
 };
 
-const QUOTED_CALL = /(?<![\w.$])(?:it|test|describe)(?:\.\w+)*(?:<(?:[^<>=]|=>|=(?!>)|<(?:[^<>=]|=>|=(?!>))*>)*>)?(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:\\.|(?!\1)[^\\])+)\1/g;
+const blank = (code) => code.replace(/[^\n]/g, " ");
 
-const RUST_TEST = /#\[(?:\w+::)*test(?:\([^)]*\))?\]\s*(?:#\[[^\]]*\]\s*)*(?:async\s+)?fn (\w+)/g;
+const JS_NOISE = /\/\/.*|\/\*[\s\S]*?\*\/|(["'])(?:\\.|(?!\1)[^\\\n])*\1|(`)(?:\\[\s\S]|[^\\`])*`|(?<=(?:^|[(,=:[!&|?{};>]|\breturn)\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//gm;
+const RUST_NOISE = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|b?"(?:\\[\s\S]|[^\\"])*"|b?'(?:\\.|[^\\'\n])'/g;
 
-const testTitles = (path, text) =>
+const maskJs = (text) => text.replace(JS_NOISE, (noise, quote, backtick) => (quote || backtick ? noise[0] + blank(noise.slice(1, -1)) + noise[0] : blank(noise)));
+
+const closeOf = (mask, open) => {
+  const close = { "(": ")", "<": ">" }[mask[open]];
+  let depth = 0;
+  for (let at = open; at < mask.length; at++) {
+    if (mask[at] === mask[open]) depth++;
+    else if (mask[at] === close && mask[at - 1] !== "=" && --depth === 0) return at;
+  }
+  return -1;
+};
+
+const nextCode = (mask, at) => at + (mask.slice(at).match(/^\s*/)[0].length);
+
+const CALL_HEAD = /(?<![\w.$])(it|test|describe)((?:\.\w+)*)\s*(?=[(<])/g;
+const NEVER_RUNS = ["skip", "todo"];
+
+const callsIn = (text) => {
+  const mask = maskJs(text);
+  const calls = [...mask.matchAll(CALL_HEAD)].map(({ 0: head, 1: kind, 2: chain, index }) => {
+    let at = index + head.length;
+    if (mask[at] === "<") at = nextCode(mask, closeOf(mask, at) + 1);
+    let args = -1;
+    while (mask[at] === "(" && closeOf(mask, at) > 0) [args, at] = [at, nextCode(mask, closeOf(mask, at) + 1)];
+    const quote = args < 0 ? -1 : nextCode(mask, args + 1);
+    const closing = quote < 0 || !"\"'`".includes(mask[quote]) ? -1 : mask.indexOf(mask[quote], quote + 1);
+    const title = closing < 0 ? null : text.slice(quote + 1, closing).replace(/\\(.)/g, "$1");
+    return { kind, title, start: index, end: at, skipped: chain.split(".").some((part) => NEVER_RUNS.includes(part)) };
+  });
+  const skipped = calls.filter((call) => call.skipped);
+  return calls.filter(({ start }) => !skipped.some((call) => start >= call.start && start < call.end));
+};
+
+const RUST_TEST = /((?:#\[[^\]]*\]\s*)+)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn (\w+)/g;
+
+const IGNORED_IN_CI = /cargo test\b.*?--(lib|test) (\w+).*-- --ignored/g;
+
+const runsIgnoredInCi = (path, read) =>
+  [...(read(".github/workflows/ci.yml") ?? "").matchAll(IGNORED_IN_CI)].some(([, kind, name]) => path === `src-tauri/${kind === "lib" ? "src" : "tests"}/${name}.rs`);
+
+const rustTests = (path, text, read) =>
+  [...text.replace(RUST_NOISE, blank).matchAll(RUST_TEST)]
+    .filter(([, attributes]) => /#\[(?:\w+::)*test\b/.test(attributes) && (!/#\[ignore\b/.test(attributes) || runsIgnoredInCi(path, read)))
+    .map(([, , name]) => name);
+
+const testTitles = (path, text, read) =>
   path.endsWith(".rs")
-    ? [...text.matchAll(RUST_TEST)].map(([, name]) => name)
-    : [...text.replace(/^\s*\/\/.*$/gm, "").matchAll(QUOTED_CALL)]
-        .filter(([call]) => !/\.(?:skip|todo)\b/.test(call.split("(")[0]))
-        .map(([, , title]) => title.replace(/\\(.)/g, "$1"));
+    ? rustTests(path, text, read)
+    : callsIn(text)
+        .map(({ title }) => title)
+        .filter((title) => title !== null);
 
-const quoteProblem = (path, text, quote) => {
-  const fits = testTitles(path, text).filter((title) => title.includes(quote));
+const quoteProblem = (path, text, quote, read) => {
+  const fits = testTitles(path, text, read).filter((title) => title.includes(quote));
   if (!fits.length) return [`no "${quote}" in ${path}`];
   return fits.length > 1 && !fits.includes(quote) ? [`"${quote}" fits ${fits.length} tests in ${path}: quote one in full`] : [];
 };
 
 const readFromRepo = (path) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : null);
 
-const TEST_CALL = /(?<![\w.$])(?:it|test)(?:\.\w+)*\(/g;
-const TITLED_CALL = /(?<![\w.$])(?:it|test)(?:\.\w+)*(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\(\s*(["'`])((?:(?!\1).)+)\1/g;
-
 const titlesIn = (text) => {
-  const titles = [...text.matchAll(TITLED_CALL)].map(([, , title]) => title.split(/\$\{?\w+\}?|%s/).sort((a, b) => b.length - a.length)[0].replace(/^\W+|\W+$/g, ""));
-  return titles.length === [...text.matchAll(TEST_CALL)].length ? titles : null;
+  const tests = callsIn(text).filter(({ kind }) => kind !== "describe");
+  if (tests.some(({ title }) => title === null)) return null;
+  return tests.map(({ title }) => title.split(/\$\{?\w+\}?|%s/).sort((a, b) => b.length - a.length)[0].replace(/^\W+|\W+$/g, ""));
 };
 
 const liveTitles = () =>
@@ -97,8 +141,11 @@ describe("the regression plan", () => {
   it("takes a quote only as the title, or part of the title, of one test or block", () => {
     const read = (path) =>
       ({
-        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n  it.each<[string, Scope]>([["a", "b"]])("a deletion of %s waits", f);\n  it.each<[string, (a: X) => void]>([["a", f]])("calls %s", f);\n  // it("an old title", f);\n  it.skip("a skipped title", f);\n  it.todo("a planned title");\n});\n// keeps the event',
-        "src-tauri/src/a.rs": "fn helper_of_tests() {}\n#[test]\nfn keeps_the_token() {}\n#[tokio::test]\n#[ignore = \"slow\"]\nasync fn waits_for_the_store() {}\n#[tokio::test(flavor = \"current_thread\")]\nasync fn runs_on_one_thread() {}",
+        "src/a.test.ts": 'describe("the log", () => {\n  it("a network failure keeps the deletion", f);\n  it.each(["x"])("a rate limit (%s) keeps the deletion", f);\n  it("names \\"Today\\"", f);\n  it.each<[string, Scope]>([["a", "b"]])("a deletion of %s waits", f);\n  it.each<[string, (a: X) => void]>([["a", f]])("calls %s", f);\n  // it("an old title", f);\n  it.skip("a skipped title", f);\n  it.todo("a planned title");\n  /* it(\"a title in a block comment\", f); */\n  f(); // it(\"a title after code\", f);\n  it.skipIf(onLinux)(\"a test skipped on Linux\", f);\n  it.each<[string, Partial<Record<K, V>>]>([[\"a\", {}]])(\"reads %s with nested generics\", f);\n});\ndescribe.skip(\"a skipped block\", () => {\n  it(\"a test in a skipped block\", f);\n});\ndescribe(\"a block with a regex after an arrow\", () => {\n  it(\"finds links\", () => [s].filter((s) => /^a\\/\\//.test(s)));\n  it(\"knows a regex\", () => expect(typeof /\'/).toBe(\"object\"));\n});\ndescribe(\"a block after a lone quote\", () => it(\"isn\'t lost\", f));\n// keeps the event',
+        ".github/workflows/ci.yml": "      - run: cargo test --locked\n      - run: cargo test --locked --lib clip -- --ignored --test-threads=1\n      - run: cargo test --locked --test roots -- --ignored",
+        "src-tauri/src/clip.rs": "#[test]\n#[ignore = \"opens the clipboard\"]\nfn copies_the_link() {}",
+        "src-tauri/tests/roots.rs": "#[test]\n#[ignore]\nfn adds_a_root() {}",
+        "src-tauri/src/a.rs": "fn helper_of_tests() {}\n#[test]\nfn keeps_the_token() {}\n#[tokio::test]\n#[should_panic = \"slow\"]\nasync fn waits_for_the_store() {}\n// #[test]\nfn commented_out_test() {}\n#[test]\n/// Says what it checks.\npub fn documented_public_test() {}\n#[test]\n#[ignore = \"opens the clipboard\"]\nfn ignored_test() {}\n#[tokio::test(flavor = \"current_thread\")]\nasync fn runs_on_one_thread() {}",
       })[path] ?? null;
     expect(problemsOf('- L. Auto: `src/a.test.ts` "a rate limit".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "waits".', read)).toEqual([]);
@@ -108,7 +155,14 @@ describe("the regression plan", () => {
     expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "keeps_the_token".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "waits_for_the_store".', read)).toEqual([]);
     expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "runs_on_one_thread".', read)).toEqual([]);
-    for (const [path, quote] of [["src/a.test.ts", "an old title"], ["src/a.test.ts", "a skipped title"], ["src/a.test.ts", "a planned title"], ["src-tauri/src/a.rs", "helper_of_tests"]]) {
+    expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "documented_public_test".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "a test skipped on Linux".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "with nested generics".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "a block with a regex after an arrow".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "a block after a lone quote".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src-tauri/src/clip.rs` "copies_the_link".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src-tauri/tests/roots.rs` "adds_a_root".', read)).toEqual([]);
+    for (const [path, quote] of [["src/a.test.ts", "an old title"], ["src/a.test.ts", "a skipped title"], ["src/a.test.ts", "a planned title"], ["src/a.test.ts", "a title in a block comment"], ["src/a.test.ts", "a title after code"], ["src/a.test.ts", "a skipped block"], ["src/a.test.ts", "a test in a skipped block"], ["src-tauri/src/a.rs", "helper_of_tests"], ["src-tauri/src/a.rs", "commented_out_test"], ["src-tauri/src/a.rs", "ignored_test"]]) {
       expect(problemsOf(`- L. Auto: \`${path}\` "${quote}".`, read)).toEqual([`no "${quote}" in ${path}`]);
     }
     expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the deletion".', read)).toEqual(['"keeps the deletion" fits 2 tests in src/a.test.ts: quote one in full']);
@@ -127,11 +181,12 @@ describe("the regression plan", () => {
       'it("keeps the series", f);',
       "test('moves the event', f);",
       "it.each(LAYOUTS.filter((l) => l.allDay))(\"all-day series: $name\", f);",
-      'it.skip(`deleting “%s” of an occurrence`, f);',
+      'it(`deleting “%s” of an occurrence`, f);',
       "it.each([[1, 2]])('a ${kind} series', f);",
     ].join("\n");
     expect(titlesIn(text)).toEqual(["keeps the series", "moves the event", "all-day series", "of an occurrence", "series"]);
     expect(titlesIn("it(name, f);")).toBeNull();
+    expect(titlesIn('it("runs", f);\nit.skip("is skipped", f);\ndescribe.skip("a block", () => it(name, f));\n/* it("is commented out", f); */\nf(); // it("is after code", f);')).toEqual(["runs"]);
     expect(titlesIn('it("finds the day", () => expect(/\\d/.test(day)).toBe(true));')).toEqual(["finds the day"]);
   });
 });
