@@ -2,8 +2,8 @@ import { calendarRef, listEvents, loadSeries, type RawEvent } from "../../src/sh
 import { fromEvent } from "../../src/model/editor";
 import type { CalendarEvent, EventDraft } from "../../src/shared/api/types";
 import { google, scope } from "./bridge";
+import { TEAM_CALENDAR, teamCalendarOf, type ListedCalendar } from "./team";
 
-const TEAM_CALENDAR = "Calm test team";
 const ZONE = "America/New_York";
 const MARK = "calmLiveCheck";
 const CASE = "calmLiveCase";
@@ -31,14 +31,14 @@ const all = async <T>(calendar: string, suffix: string, query: Record<string, st
 
 const calendarList = async () =>
   (
-    await google<Page<{ id: string; summary?: string; primary?: boolean; accessRole?: string }>>({
+    await google<Page<ListedCalendar>>({
       account: scope.account,
       method: "GET",
       path: "/calendar/v3/users/me/calendarList",
     })
   ).items ?? [];
 
-const primaryOf = (items: Awaited<ReturnType<typeof calendarList>>): string => {
+const primaryOf = (items: ListedCalendar[]): string => {
   const primary = items.find((c) => c.primary)?.id;
   if (primary?.toLowerCase() !== scope.account) throw new Error(`the primary calendar of ${scope.account} is not in its list`);
   scope.calendars.add(primary);
@@ -51,8 +51,8 @@ export const primaryCalendar = async (): Promise<string> => primaryOf(await cale
 export const testCalendars = async (): Promise<Calendars> => {
   const items = await calendarList();
   const primary = primaryOf(items);
-  const team = items.find((c) => c.summary === TEAM_CALENDAR && c.accessRole === "owner")?.id;
-  if (!team) throw new Error(`${scope.account} owns no calendar "${TEAM_CALENDAR}": see the Google test setup`);
+  const team = teamCalendarOf(items);
+  if (!team) throw new Error(`${scope.account} owns no calendar named like ${TEAM_CALENDAR}: see the Google test setup`);
   scope.calendars.add(team);
   return { primary, team };
 };
