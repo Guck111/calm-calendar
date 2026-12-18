@@ -2234,13 +2234,59 @@ describe("a guest-list change keeps out the guests removed in Google while the f
     expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, { email: "new@x" }]);
   });
 
-  it("'this and following' from the first occurrence: its organizer, a guest of that day only, has accepted the series, and that day is left alone", async () => {
+  it("'this and following' from the first occurrence: its organizer, a guest of that day only, has accepted the series", async () => {
     const series = master({ organizer: { email: ME, self: true }, attendees: [ann] });
     google(series);
     const d = occurrence(series, "2026-11-04", { guests: [{ email: ME, responseStatus: "declined" }, { ...ann, responseStatus: "declined" }] });
     await saveEvent(withGuests(d, [...(d.guests as Attendee[]), { email: "new@x" }]), "following");
     expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, ann, { email: "new@x" }]);
-    expect(requests().filter(([method]) => method !== "GET").map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`]]);
   });
 });
 
+
+describe("'this and following' from the first occurrence with guests edited gives each day the account answered otherwise its answer back, as Google gives every day the series' guests", () => {
+  const UID = "uid@google.com";
+  const ann = { email: "ann@x", responseStatus: "accepted" as const };
+  const at = (date: string) => ({ dateTime: `${date}T00:00:00Z`, timeZone: "UTC" });
+  const day = (date: string, attendees: Attendee[], status = "confirmed"): RawEvent =>
+    ({ id: `s_${date}`, recurringEventId: "s", status, originalStartTime: at(date), start: at(date), end: { dateTime: `${date}T01:00:00Z`, timeZone: "UTC" }, attendees });
+  const declined = { email: ME, responseStatus: "declined" as const, organizer: true, self: true };
+  const series = master({ iCalUID: UID, organizer: { email: ME, self: true }, attendees: [{ email: ME, responseStatus: "accepted" as const, organizer: true, self: true }, ann] });
+  const first = (guests: Attendee[]) => occurrence(series, "2026-11-04", { guests });
+  const series_ = (plan: FollowingPlan) => plan as Extract<FollowingPlan, { kind: "series" }>;
+
+  it("the day it declined keeps its answer on the new guest list; a day answered as the series and a cancelled day are left alone", () => {
+    const d = first([declined, ann]);
+    const days = [day("2026-11-04", [declined, ann]), day("2026-11-11", [{ ...declined, responseStatus: "accepted" }, ann]), day("2026-11-18", [declined, ann], "cancelled")];
+    const plan = series_(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, { email: "carl@x" }] }, series, 0, days));
+    expect(plan.patch.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, ann, { email: "carl@x" }]);
+    expect(plan.days).toEqual([{ id: "s_2026-11-04", patch: { attendees: [{ email: ME, responseStatus: "declined" }, ann, { email: "carl@x" }] } }]);
+  });
+
+  it("a change that leaves the guests alone gives no day back", () => {
+    const d = first([declined, ann]);
+    expect(series_(planFollowing({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, series, 0, [day("2026-11-04", [declined, ann])])).days).toEqual([]);
+  });
+
+  it("the series is patched first, then the day, with no email: only the answer goes back", async () => {
+    const opened = day("2026-11-04", [declined, ann]);
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, opened] };
+      if (method === "GET") return series;
+      return {};
+    });
+    const d = first([declined, ann]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, { email: "carl@x" }] }, "following");
+    expect(requests().filter(([method]) => method !== "GET").map(([method, path, query]) => [method, path, query])).toEqual([
+      ["PATCH", `${EVENTS}/s`, { conferenceDataVersion: "1", supportsAttachments: "true", sendUpdates: "all" }],
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { sendUpdates: "none" }],
+    ]);
+  });
+
+  it("a series without guest changes reads no days", async () => {
+    google(series);
+    const d = first([declined, ann]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following");
+    expect(requests().map(([method, path]) => [method, path])).toEqual([["GET", `${EVENTS}/s`], ["PATCH", `${EVENTS}/s`]]);
+  });
+});

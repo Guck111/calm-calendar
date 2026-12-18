@@ -640,7 +640,7 @@ const COPIED = [
 
 export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
-  | { kind: "series"; patch: Record<string, unknown> }
+  | { kind: "series"; patch: Record<string, unknown>; days: DayPatch[] }
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
@@ -736,9 +736,9 @@ const withoutGuestAnswers = (attendees: Attendee[], mine: Mine, answers?: Map<st
 const organizerSide = (key: string, value: unknown, mine: Mine): unknown => (key === "attendees" ? withoutGuestAnswers(value as Attendee[], mine) : value);
 
 /** a guest of the opened day only has no answer to the series, which asks it, but the series' organizer has accepted it */
-const newToSeries = (master: FullEvent, openedDayGuests: Attendee[]): [string, Answer][] => {
+const newToSeries = (master: FullEvent, opened: Attendee[]): [string, Answer][] => {
   const organizer = organizerIn(master)?.toLowerCase();
-  return openedDayGuests.map((a) => [addressOf(a), addressOf(a) === organizer ? { responseStatus: "accepted" } : {}]);
+  return opened.map((a) => [addressOf(a), addressOf(a) === organizer ? { responseStatus: "accepted" } : {}]);
 };
 
 const askedAgain = (fields: Record<string, unknown>, mine: Mine): Record<string, unknown> =>
@@ -747,29 +747,45 @@ const askedAgain = (fields: Record<string, unknown>, mine: Mine): Record<string,
 const ownOnDay = (day: FullEvent, master: FullEvent, key: string, mine: Mine): boolean =>
   JSON.stringify(organizerSide(key, fieldOf(day, key), mine)) !== JSON.stringify(organizerSide(key, fieldOf(master, key), mine));
 
-/** the new series' guests: the guests edited in the form, if they were, and who among them are the calendar's own */
-type NewGuests = { mine: Mine; edited?: Attendee[] };
+/** the new series' guests: who among them are the calendar's own and, when the guests were edited in the form, the
+ *  form's list and the new series' one */
+type NewGuests = { mine: Mine; edited?: { form: Attendee[]; newSeries: Attendee[] } };
 
 const addresses = (guests: Attendee[]): string => JSON.stringify(guests.map(addressOf));
 
-/** with the guests edited in the form a day keeps its own guests' answers to it, on its guest list, when that list
- *  differs from the new series' one or one of the calendar's own guests answered the day otherwise. The list is the
- *  new series' one, and on the opened day the one a save of that day alone gives it: the form showed that day's guests */
-const answeredOnDay = (day: FullEvent, guests: NewGuests, onDay?: Attendee[]): Record<string, unknown> => {
-  if (!onDay) return {};
-  const own = ownAnswers(day, guests.mine);
-  const inNewSeries = answersOf(guests.edited as Attendee[]);
-  const answeredOtherwise = onDay.some((a) => {
+/** with the guests edited in the form a day gets its guest list, with the answers of the calendar's own guests to that
+ *  day, when the list differs from the new series' one or one of the calendar's own guests answered the day otherwise */
+const answeredOtherwise = (own: Map<string, Answer>, onDay: Attendee[], newSeries: Attendee[]): boolean => {
+  const inNewSeries = answersOf(newSeries);
+  return onDay.some((a) => {
     const answer = own.get(addressOf(a));
     const toSeries: Answer = { responseStatus: "needsAction", ...inNewSeries.get(addressOf(a)) };
     return answer && ANSWERS.some((k) => answer[k] !== toSeries[k]);
   });
-  const otherGuests = addresses(onDay) !== addresses(guests.edited as Attendee[]);
-  return answeredOtherwise || otherGuests ? { attendees: withoutGuestAnswers(onDay, guests.mine, own) } : {};
 };
 
-const openedDayGuests = (draft: EventDraft, changed: Record<string, unknown>, day: FullEvent): Attendee[] | undefined =>
-  guestsNowIn(draft, keptInGoogle(draft, changed, day.attendees), day.attendees).attendees as Attendee[] | undefined;
+const guestsOnDay = (day: FullEvent, mine: Mine, onDay: Attendee[], newSeries: Attendee[]): Record<string, unknown> => {
+  const own = ownAnswers(day, mine);
+  const otherGuests = addresses(onDay) !== addresses(newSeries);
+  return answeredOtherwise(own, onDay, newSeries) || otherGuests ? { attendees: withoutGuestAnswers(onDay, mine, own) } : {};
+};
+
+type DayPatch = { id: string; patch: Record<string, unknown> };
+
+/** Google gives every day of a series the guests the series is given, with their answers: a day one of the calendar's
+ *  own guests answered otherwise gets them back with its own answer */
+const ownAnswersBack = (days: FullEvent[], mine: Mine, guests?: Attendee[]): DayPatch[] => {
+  if (!guests) return [];
+  return days.filter((d) => d.status !== "cancelled").flatMap((d) => {
+    const own = ownAnswers(d, mine);
+    return answeredOtherwise(own, guests, guests) ? [{ id: d.id, patch: { attendees: guests.map((a) => (mine(a) ? answered(a, own) : a)) } }] : [];
+  });
+};
+
+/** the opened day's list is the one a save of that day alone gives it, as the form showed that day's guests; a later
+ *  day takes the new series' list */
+const splitDayGuests = (draft: EventDraft, form: Attendee[], day: FullEvent): Attendee[] =>
+  guestsNowIn(draft, keptInGoogle(draft, { attendees: form }, day.attendees), day.attendees).attendees;
 
 const A_DAY = 24 * 60 * 60 * 1000;
 
@@ -835,7 +851,9 @@ const carriedDays = (
       (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== (lengthOf(master, zone) ?? lengthOf(d, zone)));
     const patch = {
       ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k), guests.mine)])),
-      ...answeredOnDay(d, guests, splitDay ? openedDayGuests(draft, changed, d) : guests.edited),
+      ...(guests.edited
+        ? guestsOnDay(d, guests.mine, splitDay ? splitDayGuests(draft, guests.edited.form, d) : guests.edited.newSeries, guests.edited.newSeries)
+        : {}),
       ...(ownTime ? { start: d.start, end: d.end } : {}),
     };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
@@ -876,7 +894,11 @@ export const planFollowing = (
   const recurrence = followingRecurrence(timed, master, countBefore);
   const answers = new Map([...newToSeries(master, openedGuests(draft)), ...answersOf(master.attendees ?? [])]);
   const now = guestsNowIn(draft, changed, master.attendees, answers);
-  if (!split) return { kind: "series", patch: { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
+  const mine = mineIn(draft.calendarId, master);
+  if (!split) {
+    const patch = { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) };
+    return { kind: "series", patch, days: ownAnswersBack(changedDays, mine, now.attendees) };
+  }
   const { start, end } = draftToBody(timed);
   const body = { ...now, start, end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
@@ -889,13 +911,13 @@ export const planFollowing = (
         },
       }
     : {};
-  const mine = mineIn(draft.calendarId, master);
   const create = askedAgain(
     // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
     { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
     mine,
   );
-  const guests = { mine, edited: "attendees" in changed ? (create.attendees as Attendee[]) : undefined };
+  const edited = changed.attendees && { form: changed.attendees, newSeries: create.attendees as Attendee[] };
+  const guests = { mine, edited };
   return {
     kind: "split",
     create,
@@ -987,13 +1009,16 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const googleShowsThisRule = sameLines(ruleLines(read.recurrence ?? []), ruleLines(master.recurrence ?? []));
   const needLast = split && countFromGoogle(master, zone) && googleShowsThisRule;
   const carriedBefore = Boolean(draft.splitSeries);
-  const days = split && !carriedBefore ? await changedDaysFrom(calendarId, master, split, zone) : undefined;
+  const guestsEdited = "attendees" in changedFields(draftToBody(draft), draft.baseline);
+  const from = split ?? (guestsEdited ? NO_OCCURRENCE : undefined);
+  const days = from && !carriedBefore ? await changedDaysFrom(calendarId, master, from, zone) : undefined;
   const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
   const countBefore = needCount ? (starts as Date[]).filter((at) => at < (split as Date)).length : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
+    for (const day of plan.days) await withRetries(() => api(calendarId, "PATCH", one(day.id), { sendUpdates: "none" }, day.patch));
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
