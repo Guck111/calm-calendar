@@ -771,13 +771,23 @@ const guestsOnDay = (day: FullEvent, mine: Mine, onDay: Attendee[], newSeries: A
   return answeredOtherwise(own, onDay, newSeries) || otherGuests ? { attendees: withoutGuestAnswers(onDay, mine, own) } : {};
 };
 
-/** Google gives every day of a series a guest added to the series or changed there, with its answer: a day a guest
- *  answered otherwise than the series is read again after the change and gets the answers of its guests back */
-const answeredOtherDays = (days: FullEvent[], guests?: Attendee[]): DayAnswers[] => {
-  if (!guests) return [];
+const differs = (a: Answer | undefined, b: Answer | undefined): boolean => {
+  const [x, y] = [a, b].map((answer): Answer => ({ responseStatus: "needsAction", ...answer }));
+  return ANSWERS.some((k) => x[k] !== y[k]);
+};
+
+/** Google gives every day of a series a guest added to the series or changed there, with its answer: a day such a
+ *  guest answered otherwise is read again after the change and gets that guest's answer back */
+const answeredOtherDays = (days: FullEvent[], master: FullEvent, sent?: Attendee[]): DayAnswers[] => {
+  if (!sent) return [];
+  const before = answersOf(master.attendees ?? []);
+  const given = sent.filter((a) => !before.has(addressOf(a)) || differs(before.get(addressOf(a)), answerOf(a)));
   return days.flatMap((d) => {
-    const onDay = d.attendees ?? [];
-    return d.status !== "cancelled" && answeredOtherwise(answersOf(onDay), guests, guests) ? [{ id: d.id, guests: onDay }] : [];
+    const onDay = answersOf(d.attendees ?? []);
+    const replaced = given.filter((a) => onDay.has(addressOf(a)) && differs(onDay.get(addressOf(a)), answerOf(a)));
+    if (d.status === "cancelled" || !replaced.length) return [];
+    const guests = replaced.map((a) => ({ email: a.email, ...onDay.get(addressOf(a)) }));
+    return [{ id: d.id, guests, series: replaced.map((a) => ({ email: a.email, ...answerOf(a) })) }];
   });
 };
 
@@ -896,7 +906,7 @@ export const planFollowing = (
   const mine = mineIn(draft.calendarId, master);
   if (!split) {
     const patch = { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) };
-    return { kind: "series", patch, days: answeredOtherDays(changedDays, now.attendees) };
+    return { kind: "series", patch, days: answeredOtherDays(changedDays, master, now.attendees) };
   }
   const { start, end } = draftToBody(timed);
   const body = { ...now, start, end, recurrence };
@@ -995,11 +1005,13 @@ const carryDay = async (calendarId: string, seriesId: string, { original, patch 
   else await api(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
 };
 
-/** only the answers go back: the day's guests stay as Google has them, and no one gets an email */
-const answerAgain = async (calendarId: string, { id, guests }: DayAnswers): Promise<void> => {
+/** only the answers go back, of the guests the day still shows with the series' answer: the day's guests stay as
+ *  Google has them, a guest who answered again keeps that answer, and no one gets an email */
+const answerAgain = async (calendarId: string, { id, guests, series }: DayAnswers): Promise<void> => {
   const now = ((await getEvent(calendarId, id)).attendees ?? []).map(cleanAttendee);
   const answers = answersOf(guests);
-  const back = now.map((a) => answered(a, answers));
+  const toSeries = answersOf(series);
+  const back = now.map((a) => (toSeries.has(addressOf(a)) && !differs(answerOf(a), toSeries.get(addressOf(a))) ? answered(a, answers) : a));
   if (JSON.stringify(back) !== JSON.stringify(now)) await api(calendarId, "PATCH", one(id), { sendUpdates: "none" }, { attendees: back });
 };
 
@@ -1035,7 +1047,9 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
+    if (Object.keys(plan.patch).length) {
+      await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
+    }
     await giveAnswersBack(calendarId, draft, plan.days);
     return false;
   }
@@ -1273,7 +1287,7 @@ const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(
  *  series' calendar, so only its fields and its rule count, unless a split it began earlier is to be finished */
 export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
   draft.recurringEventId && scope === "following"
-    ? !draft.creation && !recurrenceEdited(draft) && !fieldsChanged(draft)
+    ? !draft.creation && !draft.answersBack && !recurrenceEdited(draft) && !fieldsChanged(draft)
     : (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId && !fieldsChanged(draft);
 
 export type ResponseStatus = NonNullable<Attendee["responseStatus"]>;

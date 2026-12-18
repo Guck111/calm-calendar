@@ -20,7 +20,7 @@ import {
   type FollowingPlan,
   type RawEvent,
 } from "./calendar";
-import type { AppError, Attendee, CalendarEvent, EventDraft, MeetingCopy, Scope } from "./types";
+import type { AppError, Attendee, CalendarEvent, DayAnswers, EventDraft, MeetingCopy, Scope } from "./types";
 import { t } from "../i18n";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -2256,7 +2256,9 @@ describe("'this and following' from the first occurrence with guests edited give
   const seriesPlan = (plan: FollowingPlan) => plan as Extract<FollowingPlan, { kind: "series" }>;
   const carl = { email: "carl@x" };
 
-  it("a day the account or another guest answered otherwise is read again; a day answered as the series, one without guests and a cancelled day are not", () => {
+  const meBack: DayAnswers = { id: "s_2026-11-04", guests: [{ email: ME, responseStatus: "declined", comment: "away" }], series: [{ email: ME, responseStatus: "accepted" }] };
+
+  it("a day a guest answered otherwise than the series is given is read again; a guest the series keeps as it was, a day without guests and a cancelled day are not", () => {
     const d = first([declined, ann]);
     const annDeclined = { ...ann, responseStatus: "declined" as const };
     const days = [
@@ -2268,7 +2270,7 @@ describe("'this and following' from the first occurrence with guests edited give
     ];
     const plan = seriesPlan(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] }, series, 0, days));
     expect(plan.patch.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, ann, carl]);
-    expect(plan.days).toEqual([{ id: "s_2026-11-04", guests: [declined, ann] }, { id: "s_2026-11-18", guests: [accepted, annDeclined] }]);
+    expect(plan.days).toEqual([meBack]);
   });
 
   it("a guest of that day only, who declined it, is given that answer back on that day", async () => {
@@ -2330,7 +2332,7 @@ describe("'this and following' from the first occurrence with guests edited give
     const d = first([declined, ann]);
     const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
     const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
-    expect(failed).toMatchObject({ status: 403, draft: { answersBack: [{ id: "s_2026-11-04", guests: [declined, ann] }] } });
+    expect(failed).toMatchObject({ status: 403, draft: { answersBack: [meBack] } });
     googleRequest.mockClear();
     await saveEvent({ ...edited, ...failed?.draft }, "following");
     expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
@@ -2349,8 +2351,26 @@ describe("'this and following' from the first occurrence with guests edited give
     });
     const d = first([declined, ann]);
     const failed = await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] }, "following").then(() => undefined, (e: AppError) => e);
-    expect(failed?.draft).toEqual({ answersBack: [{ id: "s_2026-11-11", guests: [declined, ann] }] });
+    expect(failed?.draft).toEqual({ answersBack: [{ ...meBack, id: "s_2026-11-11" }] });
     expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`], ["PATCH", `${EVENTS}/s_2026-11-04`]]);
+  });
+
+  it("a save after Cancel, with nothing changed in the form, only gives the answers back", async () => {
+    onGoogle(day("2026-11-04", [accepted, ann, carl]));
+    const d = first([declined, ann]);
+    const opened = { ...d, baseline: bodyBaseline(d), answersBack: [meBack] };
+    expect(sendsNothing(opened, "following")).toBe(false);
+    await saveEvent(opened, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, ann, carl] }],
+    ]);
+  });
+
+  it("a guest who answered again in Google before the answers went back keeps that answer", async () => {
+    onGoogle(day("2026-11-04", [{ ...accepted, responseStatus: "tentative" }, ann, carl]));
+    const d = first([declined, ann]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), answersBack: [meBack] }, "following");
+    expect(writes()).toEqual([]);
   });
 
   it("a day Google gives without guests is not written", async () => {
