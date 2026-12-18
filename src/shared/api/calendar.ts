@@ -754,12 +754,16 @@ type NewGuests = { mine: Mine; edited?: { form: Attendee[]; newSeries: Attendee[
 
 const addresses = (guests: Attendee[]): string => JSON.stringify(guests.map(addressOf));
 
+const differs = (a: Answer | undefined, b: Answer | undefined): boolean => {
+  const [x, y] = [a, b].map((answer): Answer => ({ responseStatus: "needsAction", ...answer }));
+  return ANSWERS.some((k) => x[k] !== y[k]);
+};
+
 const answeredOtherwise = (own: Map<string, Answer>, onDay: Attendee[], newSeries: Attendee[]): boolean => {
   const inNewSeries = answersOf(newSeries);
   return onDay.some((a) => {
     const answer = own.get(addressOf(a));
-    const toSeries: Answer = { responseStatus: "needsAction", ...inNewSeries.get(addressOf(a)) };
-    return answer && ANSWERS.some((k) => answer[k] !== toSeries[k]);
+    return answer && differs(answer, inNewSeries.get(addressOf(a)));
   });
 };
 
@@ -769,11 +773,6 @@ const guestsOnDay = (day: FullEvent, mine: Mine, onDay: Attendee[], newSeries: A
   const own = ownAnswers(day, mine);
   const otherGuests = addresses(onDay) !== addresses(newSeries);
   return answeredOtherwise(own, onDay, newSeries) || otherGuests ? { attendees: withoutGuestAnswers(onDay, mine, own) } : {};
-};
-
-const differs = (a: Answer | undefined, b: Answer | undefined): boolean => {
-  const [x, y] = [a, b].map((answer): Answer => ({ responseStatus: "needsAction", ...answer }));
-  return ANSWERS.some((k) => x[k] !== y[k]);
 };
 
 /** Google gives every day of a series a guest added to the series or changed there, with its answer: a day such a
@@ -1021,7 +1020,7 @@ const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayA
   const all = [...(draft.answersBack ?? []), ...days];
   for (const [i, day] of all.entries()) {
     await withRetries(() => answerAgain(calendarId, day)).catch((e: unknown) => {
-      throw withProgress(e, { answersBack: all.slice(i) });
+      throw withProgress(e, { answersBack: all.slice(i) }, t.errors.answersNotBack);
     });
   }
 };

@@ -74,6 +74,7 @@ export const es: Dict = {
     savedData: (when: string) => `Última actualización: ${when}`,
     otherAccount: "No se puede mover un evento a un calendario de otra cuenta de Google",
     seriesNotConfirmed: "Google no confirmó que la serie anterior se haya acortado: a partir de este día, sus eventos pueden aparecer dos veces",
+    answersNotBack: "La serie se modificó, pero no se restauraron las respuestas de los invitados a algunos días: al guardar de nuevo se restaurarán",
     seriesNotTakenBack: "No se pudo quitar la serie nueva: a partir de este día, los eventos pueden aparecer dos veces",
     deleteNotSaved: "No se pudo guardar la eliminación en el disco. No cierres la app hasta que llegue a Google",
     deleteDroppedBySplit: (title: string) =>

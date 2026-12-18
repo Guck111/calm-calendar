@@ -2332,7 +2332,7 @@ describe("'this and following' from the first occurrence with guests edited give
     const d = first([declined, ann]);
     const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
     const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
-    expect(failed).toMatchObject({ status: 403, draft: { answersBack: [meBack] } });
+    expect(failed).toMatchObject({ status: 403, message: t.errors.answersNotBack, draft: { answersBack: [meBack] } });
     googleRequest.mockClear();
     await saveEvent({ ...edited, ...failed?.draft }, "following");
     expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
