@@ -17,9 +17,10 @@ import {
   saveEvent,
   sendsNothing,
   withResponse,
+  type FollowingPlan,
   type RawEvent,
 } from "./calendar";
-import type { AppError, CalendarEvent, EventDraft, MeetingCopy, Scope } from "./types";
+import type { AppError, Attendee, CalendarEvent, EventDraft, MeetingCopy, Scope } from "./types";
 import { t } from "../i18n";
 
 const googleRequest = vi.hoisted(() => vi.fn());
@@ -974,6 +975,93 @@ describe("'this and following'", () => {
       const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
       await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [me, ann, { email: "bob@x" }] }, "following");
       expect(created().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, { email: "bob@x" }]);
+    });
+
+    const split = (plan: FollowingPlan) => plan as Extract<FollowingPlan, { kind: "split" }>;
+    const day = (date: string, attendees: Attendee[]) => {
+      const at = { dateTime: `${date}T00:00:00Z`, timeZone: "UTC" };
+      return { id: `s_${date}`, recurringEventId: "s", status: "confirmed", originalStartTime: at, start: at, end: { dateTime: `${date}T01:00:00Z`, timeZone: "UTC" }, attendees };
+    };
+
+    it("with guests changed in the form on a day the account answered otherwise, the new series takes the series' answer and each such day keeps its own", () => {
+      const declined = { ...me, responseStatus: "declined" as const };
+      const series = master({ attendees: [me, ann] });
+      const d = occurrence(series, "2026-11-11", { guests: [declined, ann] });
+      const days = [day("2026-11-11", [declined, ann]), day("2026-11-18", [declined, ann]), day("2026-11-25", [me, { ...ann, responseStatus: "accepted" }])];
+      const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, { email: "bob@x" }] }, series, 0, days));
+      expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, { email: "bob@x" }]);
+      const withNewGuests = { attendees: [{ email: ME, responseStatus: "declined" }, { email: "ann@x" }, { email: "bob@x" }] };
+      expect(plan.days.map((carried) => carried.patch)).toEqual([withNewGuests, withNewGuests]);
+    });
+
+    describe("in a calendar of another person shared with the account, that person and the account each keep their own answer", () => {
+      const bob = { email: "bob@x", self: true, responseStatus: "declined" as const };
+      const mine = { email: ME, responseStatus: "accepted" as const };
+      const series = master({ attendees: [bob, mine, ann] });
+      const inBobs = (over: Partial<EventDraft> = {}) => occurrence(series, "2026-11-11", { calendarId: calendarRef(ME, "bob@x"), ...over });
+
+      it("with the guests of the series", () => {
+        const d = inBobs();
+        expect(split(planFollowing({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, series, 0)).create.attendees).toEqual([bob, mine, { email: "ann@x" }]);
+      });
+
+      it("with guests changed in the form, and a day only the account declined keeps that", () => {
+        const d = inBobs({ guests: [bob, mine, ann] });
+        const days = [day("2026-11-18", [bob, { ...mine, responseStatus: "declined" }, ann])];
+        const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [bob, mine, ann, { email: "carl@x" }] }, series, 0, days));
+        const guests = (answer: string) => [{ email: "bob@x", responseStatus: "declined" }, { email: ME, responseStatus: answer }, { email: "ann@x" }, { email: "carl@x" }];
+        expect(plan.create.attendees).toEqual(guests("accepted"));
+        expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: guests("declined") }]);
+      });
+    });
+
+    it("guests added in the form to a series that had none keep what the form sent", () => {
+      const series = master();
+      const d = occurrence(series, "2026-11-11", { guests: [] });
+      const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }] }, series, 0));
+      expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }]);
+    });
+
+    it("a day the account declined is not carried when the form took the account off the guests", () => {
+      const series = master({ attendees: [me, ann] });
+      const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
+      const days = [day("2026-11-18", [{ ...me, responseStatus: "declined" }, ann])];
+      expect(split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [ann] }, series, 0, days)).days).toEqual([]);
+    });
+
+    it("the account added to the guests in the form keeps its answer there, and a day it declined before keeps that", () => {
+      const series = master({ attendees: [ann] });
+      const d = occurrence(series, "2026-11-11", { guests: [ann] });
+      const days = [day("2026-11-18", [{ email: ME, responseStatus: "declined" }, ann])];
+      const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [ann, { email: ME, responseStatus: "accepted" }] }, series, 0, days));
+      expect(plan.create.attendees).toEqual([{ email: "ann@x" }, { email: ME, responseStatus: "accepted" }]);
+      expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: [{ email: "ann@x" }, { email: ME, responseStatus: "declined" }] }]);
+    });
+
+    describe("in a team calendar, where the calendar organizes and the account is a guest without Google's mark", () => {
+      const TEAM = "team@group.calendar.google.com";
+      const inTeam = (attendees: Attendee[], account = ME) => {
+        const series = master({ organizer: { email: TEAM, self: true }, attendees });
+        const d = occurrence(series, "2026-11-11", { calendarId: calendarRef(account, TEAM) });
+        return { series, renamed: { ...d, baseline: bodyBaseline(d), title: "Renamed" } };
+      };
+
+      it.each([
+        [ME, ME],
+        [ME, "Me@X"],
+        ["Me@X", ME],
+      ])("the new series keeps the answer of the account %s written as %s", (account, email) => {
+        const { series, renamed } = inTeam([{ email, responseStatus: "declined", comment: "Away" }, ann], account);
+        expect(split(planFollowing(renamed, series, 0)).create.attendees).toEqual([{ email, responseStatus: "declined", comment: "Away" }, { email: "ann@x" }]);
+      });
+
+      it("a day the account declined is carried with that answer", () => {
+        const { series, renamed } = inTeam([{ email: ME, responseStatus: "accepted" }, ann]);
+        const days = [day("2026-11-25", [{ email: ME, responseStatus: "declined" }, ann])];
+        expect(split(planFollowing(renamed, series, 0, days)).days.map((carried) => carried.patch)).toEqual([
+          { attendees: [{ email: ME, responseStatus: "declined" }, { email: "ann@x" }] },
+        ]);
+      });
     });
   });
 
