@@ -35,6 +35,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **Your answer to one meeting stays with that meeting**: when you changed the guests of a series "this and following" from a meeting you had declined, all the following meetings showed as declined too. Now they keep your answer to the series, and only the meetings you declined stay declined.
 - **"This and following" keeps the number of repeats**: in a series ended by its number of repeats, changing "this and following" could lose a meeting at the end when a date had been added to the series, or add one when the rule was one the app cannot edit, such as "every third weekday of the month". Now the new series has exactly the repeats left.
 - **Adding a guest keeps what the others wrote**: when a guest had answered with a note or said they would bring more people, adding or removing another guest erased that note and the number of extra people. Now they stay. A guest who answered or changed their note while you had the event open also keeps the new answer, note and number of people they bring: before, saving put back the ones from when you opened the event.
+- **A guest added elsewhere stays invited**: when someone added a guest to a meeting in Google Calendar while you had it open here, and you then changed the guests and saved, that guest was dropped. Now they stay, unless you removed them in the form.
 
 ## 0.20.2 — 2026-12-16
 

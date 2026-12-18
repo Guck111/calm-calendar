@@ -1985,3 +1985,69 @@ describe("a guest-list change keeps the answers guests gave in Google while the 
     ]);
   });
 });
+
+describe("a guest-list change keeps the guests added in Google while the form was open", () => {
+  const me = { email: ME, self: true, responseStatus: "accepted" as const };
+  const ann = { email: "ann@x", responseStatus: "accepted" as const };
+  const addedSince = { email: "Zoe@X", responseStatus: "tentative" as const, comment: "maybe", id: "google-id", organizer: false };
+  const patched = () => requests().find(([method]) => method === "PATCH")?.[3] as { attendees?: Attendee[] };
+  const created = () => requests().find(([method]) => method === "POST")?.[3] as { attendees?: Attendee[] };
+  const onGoogle = (event: RawEvent) =>
+    googleRequest.mockImplementation(async (_account, method: string) => (method === "GET" ? event : { id: "created" }));
+  const withGuests = (d: EventDraft, guests: Attendee[]): EventDraft => ({ ...d, baseline: bodyBaseline(d), guests });
+
+  it("a guest added in Google stays, after the form's guests, with the answer Google has", async () => {
+    onGoogle({ id: "e", attendees: [me, ann, addedSince] });
+    const d = draft({ id: "e", guests: [me, ann] });
+    await saveEvent(withGuests(d, [me, ann, { email: "new@x" }]));
+    expect(patched().attendees).toEqual([
+      { email: ME, responseStatus: "accepted" },
+      ann,
+      { email: "new@x" },
+      { email: "Zoe@X", responseStatus: "tentative", comment: "maybe" },
+    ]);
+  });
+
+  it("a guest removed in the form stays removed even if Google still has it", async () => {
+    onGoogle({ id: "e", attendees: [me, ann, addedSince] });
+    const d = draft({ id: "e", guests: [me, ann, { email: "zoe@x" }] });
+    await saveEvent(withGuests(d, [me]));
+    expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }]);
+  });
+
+  it("a guest added both in the form and in Google meanwhile is sent once", async () => {
+    onGoogle({ id: "e", attendees: [me, addedSince] });
+    const d = draft({ id: "e", guests: [me] });
+    await saveEvent(withGuests(d, [me, { email: "zoe@x" }]));
+    expect(patched().attendees).toEqual([
+      { email: ME, responseStatus: "accepted" },
+      { email: "zoe@x", responseStatus: "tentative", comment: "maybe" },
+    ]);
+  });
+
+  it("one occurrence of a series keeps a guest added to that occurrence", async () => {
+    onGoogle({ id: "s_1", attendees: [ann, addedSince] });
+    const d = draft({ id: "s_1", recurringEventId: "s", guests: [ann] });
+    await saveEvent(withGuests(d, []), "this");
+    expect(patched().attendees).toEqual([{ email: "Zoe@X", responseStatus: "tentative", comment: "maybe" }]);
+  });
+
+  it("'this and following' from the first occurrence keeps a guest added to the series", async () => {
+    const series = master({ attendees: [me, ann, addedSince] });
+    google(series);
+    const d = occurrence(series, "2026-11-04", { guests: [me, ann] });
+    await saveEvent(withGuests(d, [me]), "following");
+    expect(patched().attendees).toEqual([
+      { email: ME, responseStatus: "accepted" },
+      { email: "Zoe@X", responseStatus: "tentative", comment: "maybe" },
+    ]);
+  });
+
+  it("'this and following' from a later occurrence gives the new series a guest added to the series, asked again", async () => {
+    const series = master({ attendees: [me, ann, addedSince] });
+    google(series);
+    const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
+    await saveEvent(withGuests(d, [me, { email: "new@x" }]), "following");
+    expect(created().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "new@x" }, { email: "Zoe@X" }]);
+  });
+});

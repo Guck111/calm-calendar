@@ -693,8 +693,19 @@ const withAnswersNow = (guests: Attendee[], now: Attendee[] = []): Attendee[] =>
   });
 };
 
-const answersNowIn = <T extends Record<string, unknown>>(patch: T, event: Pick<RawEvent, "attendees">): T =>
-  patch.attendees ? { ...patch, attendees: withAnswersNow(patch.attendees as Attendee[], event.attendees) } : patch;
+/** the guests Google has now that the form had neither when it opened nor at save: added elsewhere meanwhile */
+const addedElsewhere = (guests: Attendee[], opened: Attendee[], now: Attendee[] = []): Attendee[] => {
+  const known = new Set([...opened, ...guests].map(addressOf));
+  return now.filter((a) => !known.has(addressOf(a))).map(cleanAttendee);
+};
+
+/** the form's guest list with the answers Google has now, and the guests added elsewhere while the form was open */
+const guestsNowIn = <T extends Record<string, unknown>>(patch: T, event: Pick<RawEvent, "attendees">, opened: Attendee[]): T => {
+  const guests = patch.attendees as Attendee[] | undefined;
+  return guests ? { ...patch, attendees: [...withAnswersNow(guests, event.attendees), ...addedElsewhere(guests, opened, event.attendees)] } : patch;
+};
+
+const openedGuests = (draft: EventDraft): Attendee[] => JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[];
 
 /** the answers of the calendar's own guests to an event, by address */
 const ownAnswers = (e: FullEvent, mine: Mine): Map<string, Answer> =>
@@ -839,9 +850,10 @@ export const planFollowing = (
   const changed = changedFields(draftToBody(draft), draft.baseline);
   const timed = "start" in changed ? draft : atSeriesTime(draft, master, zone);
   const recurrence = followingRecurrence(timed, master, countBefore);
-  if (!split) return { kind: "series", patch: { ...answersNowIn(changed, master), ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
+  const opened = openedGuests(draft);
+  if (!split) return { kind: "series", patch: { ...guestsNowIn(changed, master, opened), ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
   const { start, end } = draftToBody(timed);
-  const body = { ...changed, start, end, recurrence };
+  const body = { ...guestsNowIn(changed, master, opened), start, end, recurrence };
   const copied = Object.fromEntries(COPIED.filter((k) => k in master).map((k) => [k, master[k]]));
   // the new series also keeps the master event's foreign hidden fields, not only travel time
   const props = body.extendedProperties
@@ -857,7 +869,7 @@ export const planFollowing = (
     // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
     { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
     master,
-    JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[],
+    opened,
     mine,
   );
   const guests = { mine, edited: "attendees" in changed ? (create.attendees as Attendee[]) : undefined };
@@ -1178,7 +1190,7 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(patch).length) return false;
   const id = draft.id;
-  const send = async () => api(calendarId, "PATCH", one(id), saveQuery(draft), patch.attendees ? answersNowIn(patch, await getEvent(calendarId, id)) : patch);
+  const send = async () => api(calendarId, "PATCH", one(id), saveQuery(draft), patch.attendees ? guestsNowIn(patch, await getEvent(calendarId, id), openedGuests(draft)) : patch);
   await send().catch((e: unknown) => {
     throw calendarId === draft.originalCalendarId ? e : withProgress(e, { originalCalendarId: calendarId, movingTo: undefined });
   });
