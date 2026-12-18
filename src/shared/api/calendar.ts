@@ -634,7 +634,7 @@ const COPIED = [
 
 export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
-  | { kind: "series"; patch: Record<string, unknown>; invited?: Attendee[] }
+  | { kind: "series"; patch: Record<string, unknown>; invited: Attendee[] }
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
@@ -696,13 +696,15 @@ const withAnswersNow = (guests: Attendee[], now: Attendee[] = []): Attendee[] =>
 const openedGuests = (draft: EventDraft): Attendee[] => JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[];
 
 /** the form's guest list with the answers Google has now and the guests added elsewhere while the form was open,
- *  who are neither in the form nor were when it opened; who to email about it: the form's guests and the added ones */
-const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): { patch: T; invited?: Attendee[] } => {
+ *  who are neither in the form nor were when it opened. Who to email about it: the form's guests and the guests
+ *  Google has now, among them the ones added elsewhere and the ones removed in the form, who get the cancellation */
+const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): { patch: T; invited: Attendee[] } => {
+  const invited = [...(draft.guests ?? []), ...now];
   const guests = patch.attendees as Attendee[] | undefined;
-  if (!guests) return { patch, invited: draft.guests };
+  if (!guests) return { patch, invited };
   const known = new Set([...openedGuests(draft), ...guests].map(addressOf));
   const added = now.filter((a) => !known.has(addressOf(a)));
-  return { patch: { ...patch, attendees: [...withAnswersNow(guests, now), ...added.map(cleanAttendee)] }, invited: [...(draft.guests as Attendee[]), ...added] };
+  return { patch: { ...patch, attendees: [...withAnswersNow(guests, now), ...added.map(cleanAttendee)] }, invited };
 };
 
 /** the answers of the calendar's own guests to an event, by address */
@@ -1188,8 +1190,10 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   // nothing changed: no request, so guests don't get an empty update
   if (!Object.keys(patch).length) return false;
   const id = draft.id;
+  // the guests Google has now: for the guest list sent and, when the form has no guests, whether anyone is to be emailed
+  const readsGuests = Boolean(patch.attendees) || !hasGuests(draft.guests);
   const send = async () => {
-    const now = guestsNowIn(draft, patch, patch.attendees ? (await getEvent(calendarId, id)).attendees : undefined);
+    const now = guestsNowIn(draft, patch, readsGuests ? (await getEvent(calendarId, id)).attendees : undefined);
     return api(calendarId, "PATCH", one(id), saveQuery({ ...draft, guests: now.invited }), now.patch);
   };
   await send().catch((e: unknown) => {

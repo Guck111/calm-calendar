@@ -38,12 +38,14 @@ beforeEach(() => void (requests.length = 0));
 describe("saving sends only the changed fields", () => {
   it("a new title doesn't send the old time back to Google", async () => {
     await saveEvent({ ...editor.fromEvent(event), title: "Новое" });
-    expect(requests).toEqual([{ method: "PATCH", path: "/calendar/v3/calendars/c/events/e1", body: { summary: "Новое" } }]);
+    expect(requests.filter((r) => r.method === "PATCH")).toEqual([
+      { method: "PATCH", path: "/calendar/v3/calendars/c/events/e1", body: { summary: "Новое" } },
+    ]);
   });
 
   it("start and end go together", async () => {
     await saveEvent(editor.applyChange(editor.fromEvent(event), { endTime: "17:00" }));
-    expect(Object.keys(requests[0].body as object).sort()).toEqual(["end", "start"]);
+    expect(Object.keys(requests.find((r) => r.method === "PATCH")?.body as object).sort()).toEqual(["end", "start"]);
   });
 
   it("nothing changed — no request", async () => {
