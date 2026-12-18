@@ -194,8 +194,8 @@ describe("the regression plan", () => {
   });
 
   it("fails when a bracket closes a skipped block too early", () => {
-    const read = () => 'describe.skip("a skipped block", () => {\n  it("smiles", () => <p>:)</p>);\n  it("runs", f);\n});';
-    expect(() => problemsOf('- L. Auto: `src/a.test.ts` "runs".', read)).toThrow("cannot match the brackets around describe.skip at line 1");
+    const read = () => 'it("runs", f);\ndescribe.skip("a skipped block", () => {\n  it("smiles", () => <p>:)</p>);\n  it("is skipped", f);\n});';
+    expect(() => problemsOf('- L. Auto: `src/a.test.ts` "runs".', read)).toThrow("cannot match the brackets around describe.skip at line 2");
   });
 
   it("reads a title with many backslashes and no closing quote at once", () => {
