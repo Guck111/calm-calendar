@@ -994,12 +994,25 @@ describe("'this and following'", () => {
       expect(plan.days.map((carried) => carried.patch)).toEqual([withNewGuests, withNewGuests]);
     });
 
-    it("in a calendar of another person shared with the account, the answer of that person, the calendar's own guest, stays", () => {
+    describe("in a calendar of another person shared with the account, that person and the account each keep their own answer", () => {
       const bob = { email: "bob@x", self: true, responseStatus: "declined" as const };
-      const series = master({ attendees: [bob, ann] });
-      const d = occurrence(series, "2026-11-11", { calendarId: calendarRef(ME, "bob@x"), guests: [bob, ann] });
-      const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [bob, ann, { email: "carl@x" }] }, series, 0));
-      expect(plan.create.attendees).toEqual([{ email: "bob@x", responseStatus: "declined" }, { email: "ann@x" }, { email: "carl@x" }]);
+      const mine = { email: ME, responseStatus: "accepted" as const };
+      const series = master({ attendees: [bob, mine, ann] });
+      const inBobs = (over: Partial<EventDraft> = {}) => occurrence(series, "2026-11-11", { calendarId: calendarRef(ME, "bob@x"), ...over });
+
+      it("with the guests of the series", () => {
+        const d = inBobs();
+        expect(split(planFollowing({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, series, 0)).create.attendees).toEqual([bob, mine, { email: "ann@x" }]);
+      });
+
+      it("with guests changed in the form, and a day only the account declined keeps that", () => {
+        const d = inBobs({ guests: [bob, mine, ann] });
+        const days = [day("2026-11-18", [bob, { ...mine, responseStatus: "declined" }, ann])];
+        const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [bob, mine, ann, { email: "carl@x" }] }, series, 0, days));
+        const guests = (answer: string) => [{ email: "bob@x", responseStatus: "declined" }, { email: ME, responseStatus: answer }, { email: "ann@x" }, { email: "carl@x" }];
+        expect(plan.create.attendees).toEqual(guests("accepted"));
+        expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: guests("declined") }]);
+      });
     });
 
     it("guests added in the form to a series that had none keep what the form sent", () => {
