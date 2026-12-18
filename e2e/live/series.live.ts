@@ -312,7 +312,7 @@ describe("“This and following” asks the guests of the new series again, agai
     const series = await createSeries(calendars.primary, {
       start: "2027-01-06T09:00",
       recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4"],
-      title: titled("guests edited on the one day of a series with guests, where the organizer accepted"),
+      title: titled("guests edited on the one day with guests of a series without them, where the organizer accepted"),
     });
     const occurrences = await instances(series);
     const day = await patchOccurrence(series, occurrences[1], { attendees: [{ email: scope.account, responseStatus: "accepted" }, { email: guest }] });
