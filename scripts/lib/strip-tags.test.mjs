@@ -17,6 +17,12 @@ describe("stripTags: plain text of a dictionary string for structured data", () 
   it("drops the opening bracket of an unclosed tag", () => {
     expect(stripTags("text <script")).toBe("text script");
     expect(stripTags("text </b")).toBe("text /b");
+    expect(stripTags("text <<script")).toBe("text script");
+    expect(stripTags("text <SCRIPT, <!-- or <?php")).toBe("text SCRIPT, !-- or ?php");
+  });
+
+  it("removes tags in capitals, comments and processing instructions", () => {
+    expect(stripTags("<B>Yes</B> <!-- note -->always<?php echo 1 ?>")).toBe("Yes always");
   });
 
   it("keeps a lone angle bracket of the text", () => {

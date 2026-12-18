@@ -1,5 +1,5 @@
 const TAG = /<[a-z!/?][^<>]*>/gi;
-const TAG_START = /<(?=[a-z!/?])/gi;
+const TAG_START = /<+(?=[a-z!/?])/gi;
 
 export const stripTags = (html) => {
   let text = html;
