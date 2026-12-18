@@ -1,4 +1,5 @@
-const TAG = /<[^<>]*>/g;
+const TAG = /<[a-z!/?][^<>]*>/gi;
+const TAG_START = /<(?=[a-z!/?])/gi;
 
 export const stripTags = (html) => {
   let text = html;
@@ -6,5 +7,5 @@ export const stripTags = (html) => {
     previous = text;
     text = text.replace(TAG, "");
   }
-  return text.replace(/[<>]/g, "");
+  return text.replace(TAG_START, "");
 };

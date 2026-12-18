@@ -14,9 +14,14 @@ describe("stripTags: plain text of a dictionary string for structured data", () 
     expect(stripTags("<<<b>b>b>text</<b>b>")).toBe("text");
   });
 
-  it("drops the brackets of broken tags", () => {
+  it("drops the opening bracket of an unclosed tag", () => {
     expect(stripTags("text <script")).toBe("text script");
-    expect(stripTags("text script>")).toBe("text script");
+    expect(stripTags("text </b")).toBe("text /b");
+  });
+
+  it("keeps a lone angle bracket of the text", () => {
+    expect(stripTags("Open Settings > Sync")).toBe("Open Settings > Sync");
+    expect(stripTags("a < b, b > c")).toBe("a < b, b > c");
   });
 
   it("keeps text without tags as it is", () => {
