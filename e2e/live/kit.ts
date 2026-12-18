@@ -29,18 +29,30 @@ const all = async <T>(calendar: string, suffix: string, query: Record<string, st
   return items;
 };
 
-export const testCalendars = async (): Promise<Calendars> => {
-  const list = await google<Page<{ id: string; summary?: string; primary?: boolean; accessRole?: string }>>({
-    account: scope.account,
-    method: "GET",
-    path: "/calendar/v3/users/me/calendarList",
-  });
-  const items = list.items ?? [];
+const calendarList = async () =>
+  (
+    await google<Page<{ id: string; summary?: string; primary?: boolean; accessRole?: string }>>({
+      account: scope.account,
+      method: "GET",
+      path: "/calendar/v3/users/me/calendarList",
+    })
+  ).items ?? [];
+
+const primaryOf = (items: Awaited<ReturnType<typeof calendarList>>): string => {
   const primary = items.find((c) => c.primary)?.id;
-  const team = items.find((c) => c.summary === TEAM_CALENDAR && c.accessRole === "owner")?.id;
   if (primary?.toLowerCase() !== scope.account) throw new Error(`the primary calendar of ${scope.account} is not in its list`);
-  if (!team) throw new Error(`${scope.account} owns no calendar "${TEAM_CALENDAR}": see the Google test setup`);
   scope.calendars.add(primary);
+  return primary;
+};
+
+/** the account's primary calendar alone: a check that needs no team calendar runs with either test account */
+export const primaryCalendar = async (): Promise<string> => primaryOf(await calendarList());
+
+export const testCalendars = async (): Promise<Calendars> => {
+  const items = await calendarList();
+  const primary = primaryOf(items);
+  const team = items.find((c) => c.summary === TEAM_CALENDAR && c.accessRole === "owner")?.id;
+  if (!team) throw new Error(`${scope.account} owns no calendar "${TEAM_CALENDAR}": see the Google test setup`);
   scope.calendars.add(team);
   return { primary, team };
 };
