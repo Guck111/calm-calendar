@@ -305,6 +305,27 @@ describe("“This and following” asks the guests of the new series again, agai
     const [started] = (await masters(series)).filter((m) => m.id !== series.id);
     expect(answers(started)).toEqual([{ email: guest, responseStatus: "needsAction", comment: undefined }]);
   });
+
+  it("the organizer, a guest of the opened day only, has accepted the new series when the guests are edited there", async () => {
+    const [guest] = [...scope.guests];
+    expect(guest, "set CALM_LIVE_GUESTS: this check adds a guest").toBeDefined();
+    const series = await createSeries(calendars.primary, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4"],
+      title: titled("guests edited on the one day with guests of a series without them, where the organizer accepted"),
+    });
+    const occurrences = await instances(series);
+    const day = await patchOccurrence(series, occurrences[1], { attendees: [{ email: scope.account, responseStatus: "accepted" }, { email: guest }] });
+    expect(day.attendees?.find((a) => a.email === scope.account), "Google marks the account the day's organizer").toMatchObject({ organizer: true, responseStatus: "accepted" });
+    const draft = await opened(series, day);
+
+    await saveEditedEvent(applyChange(draft, { guests: (draft.guests ?? []).map((a) => (a.email === guest ? { ...a, optional: true } : a)) }), "following");
+
+    const [started] = (await masters(series)).filter((m) => m.id !== series.id);
+    const accountOn = (e: RawEvent) => answers(e).find((a) => a.email === scope.account)?.responseStatus;
+    expect(accountOn(started)).toBe("accepted");
+    expect(byPlannedDay(await instances({ ...series, id: started.id })).map(accountOn)).toEqual(["accepted", "accepted", "accepted"]);
+  });
 });
 
 describe("“This and following” keeps the account's own answer in the team calendar, where the account is a guest, against real Google", () => {
