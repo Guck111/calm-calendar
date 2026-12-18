@@ -75,7 +75,7 @@ export const startApp = async (env = {}) => {
       timeout: START_TIMEOUT,
       exited: () => exitOf(app),
       portOpen: () => portOpen(DEBUG_PORT),
-      listTargets: () => fetchTargets(DEBUG_PORT),
+      listTargets: (left) => fetchTargets(DEBUG_PORT, left),
     });
     await waitFor(() => portOpen(DRIVER_PORT), "msedgedriver did not start");
     return remote({

@@ -1,11 +1,15 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { startWindowsLoaded, startWindowsSeen } from "./pages.mjs";
 
-export const fetchTargets = async (port, timeout = 5_000) => {
+export const fetchTargets = async (port, budget = Infinity) => {
   const url = `http://127.0.0.1:${port}/json/list`;
+  const timeout = Math.min(5_000, Math.max(100, budget));
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
-    return await response.json();
+    if (!response.ok) throw new Error(`status ${response.status}`);
+    const targets = await response.json();
+    if (!Array.isArray(targets)) throw new Error("the answer is not a list");
+    return targets;
   } catch (e) {
     throw new Error(e.name === "TimeoutError" ? `${url} did not answer in ${timeout / 1000} s` : `${url} failed: ${e.cause?.code ?? e.message}`);
   }
@@ -42,7 +46,7 @@ export const waitForStart = async ({ port, timeout, exited, portOpen, listTarget
   let failure = "";
   const loaded = async () => {
     try {
-      targets = await listTargets();
+      targets = await listTargets(deadline - Date.now());
       failure = "";
     } catch (e) {
       failure = `; ${e.message}`;
