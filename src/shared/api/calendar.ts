@@ -711,6 +711,16 @@ const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch
   return { ...patch, attendees: [...withAnswersNow(guests, now), ...added.map(cleanAttendee)] };
 };
 
+/** the form's guests without the ones removed in Google while it was open: the form had them when it opened and
+ *  kept them, Google has them no more. Only against the opened event itself: a series lacks a guest of one day */
+const keptInGoogle = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): T => {
+  const guests = patch.attendees as Attendee[] | undefined;
+  if (!guests) return patch;
+  const opened = new Set(openedGuests(draft).map(addressOf));
+  const inGoogle = new Set(now.map(addressOf));
+  return { ...patch, attendees: guests.filter((a) => inGoogle.has(addressOf(a)) || !opened.has(addressOf(a))) };
+};
+
 /** the answers of the calendar's own guests to an event, by address */
 const ownAnswers = (e: FullEvent, mine: Mine): Map<string, Answer> =>
   new Map((e.attendees ?? []).filter(mine).map((a) => [addressOf(a), answerOf(a)]));
@@ -1195,7 +1205,8 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   if (!Object.keys(patch).length) return false;
   const id = draft.id;
   const send = async () => {
-    const now = guestsNowIn(draft, patch, patch.attendees ? (await getEvent(calendarId, id)).attendees : undefined);
+    const attendees = patch.attendees ? (await getEvent(calendarId, id)).attendees : undefined;
+    const now = guestsNowIn(draft, keptInGoogle(draft, patch, attendees), attendees);
     return api(calendarId, "PATCH", one(id), saveQuery(draft, notifyOfChange(draft)), now);
   };
   await send().catch((e: unknown) => {
