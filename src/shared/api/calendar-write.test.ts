@@ -1911,7 +1911,7 @@ describe("a guest-list change keeps the answers guests gave in Google while the 
   const withGuests = (d: EventDraft, guests: Attendee[]): EventDraft => ({ ...d, baseline: bodyBaseline(d), guests });
 
   it("adding a guest sends each guest's answer, note and extra guests as Google has them now", async () => {
-    onGoogle({ id: "e", attendees: [{ ...me, organizer: true } as Attendee, answeredSince, { email: "gone@x", responseStatus: "declined" }] });
+    onGoogle({ id: "e", attendees: [{ ...me, organizer: true }, answeredSince, { email: "gone@x", responseStatus: "declined" }] });
     const d = draft({ id: "e", guests: [me, opened, { email: "gone@x", responseStatus: "declined" }] });
     await saveEvent(withGuests(d, [me, opened, { email: "new@x" }]));
     expect(requests().map(([method, path]) => [method, path])).toEqual([["GET", `${EVENTS}/e`], ["PATCH", `${EVENTS}/e`]]);
