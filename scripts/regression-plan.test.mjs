@@ -52,6 +52,8 @@ const closeOf = (mask, open) => {
 
 const nextCode = (mask, at) => at + (mask.slice(at).match(/^\s*/)[0].length);
 
+const lineOf = (text, at) => text.slice(0, at).split("\n").length;
+
 const CALL_HEAD = /(?<![\w.$])(it|test|describe)((?:\.\w+)*)\s*(?=[(<])/g;
 const NEVER_RUNS = ["skip", "todo"];
 
@@ -60,12 +62,14 @@ const callsIn = (text) => {
   const calls = [...mask.matchAll(CALL_HEAD)].map(({ 0: head, 1: kind, 2: chain, index }) => {
     let at = index + head.length;
     if (mask[at] === "<") at = nextCode(mask, closeOf(mask, at) + 1);
+    const skipped = chain.split(".").some((part) => NEVER_RUNS.includes(part));
     let args = -1;
     while (mask[at] === "(" && closeOf(mask, at) > 0) [args, at] = [at, nextCode(mask, closeOf(mask, at) + 1)];
+    if (skipped && mask[at] === "(") throw new Error(`cannot find where ${kind}${chain} at line ${lineOf(text, index)} ends`);
     const quote = args < 0 ? -1 : nextCode(mask, args + 1);
     const closing = quote < 0 || !"\"'`".includes(mask[quote]) ? -1 : mask.indexOf(mask[quote], quote + 1);
     const title = closing < 0 ? null : text.slice(quote + 1, closing).replace(/\\(.)/g, "$1");
-    return { kind, title, start: index, end: at, skipped: chain.split(".").some((part) => NEVER_RUNS.includes(part)) };
+    return { kind, title, start: index, end: at, skipped };
   });
   const skipped = calls.filter((call) => call.skipped);
   return calls.filter(({ start }) => !skipped.some((call) => start >= call.start && start < call.end));
@@ -73,7 +77,7 @@ const callsIn = (text) => {
 
 const RUST_TEST = /((?:#\[[^\]]*\]\s*)+)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn (\w+)/g;
 
-const IGNORED_IN_CI = /cargo test\b.*?--(lib|test) (\w+).*-- --ignored/g;
+const IGNORED_IN_CI = /^[^#\n]*?cargo test\b.*?--(lib|test) (\w+).*-- --ignored/gm;
 
 const runsIgnoredInCi = (path, read) =>
   [...(read(".github/workflows/ci.yml") ?? "").matchAll(IGNORED_IN_CI)].some(([, kind, name]) => path === `src-tauri/${kind === "lib" ? "src" : "tests"}/${name}.rs`);
@@ -167,6 +171,26 @@ describe("the regression plan", () => {
     }
     expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the deletion".', read)).toEqual(['"keeps the deletion" fits 2 tests in src/a.test.ts: quote one in full']);
     expect(problemsOf('- L. Auto: `src/a.test.ts` "keeps the event".', read)).toEqual(['no "keeps the event" in src/a.test.ts']);
+  });
+
+  it("skips what only looks like a test: in comments, strings, regexes and attributes that are not #[test]", () => {
+    const read = (path) =>
+      ({
+        "src/a.test.ts": 'it("runs", f);\n/*\n  it("a title in a comment of many lines", f);\n*/\ndescribe.skip("a skipped block", () => {\n  it("a test behind a regex after return", () => {\n    return /\\(/.test(s);\n  });\n});',
+        ".github/workflows/ci.yml": "      - run: cargo test --locked\n      # - run: cargo test --locked --lib old -- --ignored",
+        "src-tauri/src/old.rs": "#[test]\n#[ignore]\nfn ignored_and_commented_out_in_ci() {}",
+        "src-tauri/src/a.rs": "#[cfg(test)]\nfn helper_in_tests() {}\n#[testable]\nfn marked_testable() {}\n/*\n#[test]\nfn in_a_block_comment() {}\n*/\nconst S: &str = \"\n#[test]\nfn in_a_string() {}\n\";\nconst R: &str = r#\"say \"hi\n#[test]\nfn in_a_raw_string() {}\n\"#;\nconst Q: char = '\"';\n#[test]\nfn after_a_quote_char() {}\nconst T: &str = \"x\";",
+      })[path] ?? null;
+    expect(problemsOf('- L. Auto: `src/a.test.ts` "runs".', read)).toEqual([]);
+    expect(problemsOf('- L. Auto: `src-tauri/src/a.rs` "after_a_quote_char".', read)).toEqual([]);
+    for (const [path, quote] of [["src/a.test.ts", "a title in a comment of many lines"], ["src/a.test.ts", "a test behind a regex after return"], ["src-tauri/src/old.rs", "ignored_and_commented_out_in_ci"], ["src-tauri/src/a.rs", "helper_in_tests"], ["src-tauri/src/a.rs", "marked_testable"], ["src-tauri/src/a.rs", "in_a_block_comment"], ["src-tauri/src/a.rs", "in_a_string"], ["src-tauri/src/a.rs", "in_a_raw_string"]]) {
+      expect(problemsOf(`- L. Auto: \`${path}\` "${quote}".`, read)).toEqual([`no "${quote}" in ${path}`]);
+    }
+  });
+
+  it("fails when it cannot find where a call ends", () => {
+    const read = () => 'describe.skip("a skipped block", () => {\n  it("links", () => <a>http://x</a>);\n});\nit("runs", f);';
+    expect(() => problemsOf('- L. Auto: `src/a.test.ts` "runs".', read)).toThrow("cannot find where describe.skip at line 1 ends");
   });
 
   it("reads a title with many backslashes and no closing quote at once", () => {
