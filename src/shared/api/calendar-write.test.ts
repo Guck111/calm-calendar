@@ -6,6 +6,7 @@ import {
   deleteOccurrence,
   draftToBody,
   followingRecurrence,
+  laterOccurrence,
   moveEvent,
   myResponse,
   occurrenceStart,
@@ -2302,9 +2303,9 @@ describe("'this and following' from the first occurrence with guests edited give
       if (method === "GET") return series;
       return {};
     });
-  const save = () => {
+  const save = (over: Partial<EventDraft> = {}) => {
     const d = first([declined, ann]);
-    return saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] }, "following");
+    return saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl], ...over }, "following");
   };
   const writes = () => requests().filter(([method]) => method !== "GET");
 
@@ -2332,13 +2333,122 @@ describe("'this and following' from the first occurrence with guests edited give
     const d = first([declined, ann]);
     const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
     const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
-    expect(failed).toMatchObject({ status: 403, message: t.errors.answersNotBack, draft: { answersBack: [meBack] } });
+    expect(failed).toMatchObject({ status: 403, message: t.errors.answersNotBack, draft: { answersBack: [meBack], baseline: bodyBaseline(edited) } });
     googleRequest.mockClear();
     await saveEvent({ ...edited, ...failed?.draft }, "following");
     expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
-      ["PATCH", `${EVENTS}/s`, { attendees: [{ email: ME, responseStatus: "accepted" }, ann, carl] }],
       ["PATCH", `${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, ann, carl] }],
     ]);
+  });
+
+  it("a series whose rule changed with the guests counts as having it: the next save sends the series nothing again", async () => {
+    const rule = ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5"];
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, day("2026-11-04", [declined, ann])] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-04`) throw { kind: "google", status: 403, message: "forbidden" };
+      if (method === "GET") return series;
+      return {};
+    });
+    const d = first([declined, ann]);
+    const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl], recurrence: rule };
+    const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
+    expect(failed?.draft).toMatchObject({ recurrence: rule, originalRecurrence: rule, recurrenceChosen: false });
+    googleRequest.mockClear();
+    await saveEvent({ ...edited, ...failed?.draft }, "following").catch(() => undefined);
+    expect(writes()).toEqual([]);
+  });
+
+  it("a series change whose answer was lost keeps the days to give back; the next save sends the series nothing Google already has", async () => {
+    let seriesNow: RawEvent = series;
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [seriesNow, day("2026-11-04", seriesNow === series ? [declined, ann] : [accepted, ann, carl])] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-04`) return day("2026-11-04", [accepted, ann, carl]);
+      if (method === "GET") return seriesNow;
+      if (method === "PATCH" && path === `${EVENTS}/s`) {
+        seriesNow = { ...series, attendees: [{ ...carl, responseStatus: "needsAction" }, { ...ann, displayName: "Ann" }, accepted] };
+        throw { kind: "network", message: "offline" };
+      }
+      return {};
+    });
+    const d = first([declined, ann]);
+    const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
+    const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
+    expect(failed).toMatchObject({ kind: "network", draft: { answersBack: [meBack] } });
+    googleRequest.mockClear();
+    await saveEvent({ ...edited, ...failed?.draft }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, ann, carl] }],
+    ]);
+  });
+
+  it.each([
+    ["another guest in place of one sent", [accepted, ann, { email: "dan@x", responseStatus: "needsAction" as const }]],
+    ["a guest the series has as optional", [accepted, ann, { ...carl, responseStatus: "needsAction" as const, optional: true }]],
+    ["no guests", undefined],
+  ])("a series with %s is sent the guests", async (_, attendees) => {
+    onGoogle(day("2026-11-04", [accepted, ann, carl]));
+    const seriesNow = { ...series, attendees };
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [seriesNow] };
+      if (method === "GET") return seriesNow;
+      return {};
+    });
+    await save({ answersBack: [] });
+    expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`]]);
+  });
+
+  it("a guest removed in the form whom the series still has is removed by the next save", async () => {
+    google({ ...series, attendees: [accepted, ann] });
+    await save({ guests: [declined], answersBack: [] });
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/s`, { attendees: [{ email: ME, responseStatus: "accepted" }] }]]);
+  });
+
+  it("a field the series already has is not sent again", async () => {
+    google({ ...series, summary: "Renamed" });
+    const d = first([declined, ann]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed", location: "Room 2", answersBack: [] }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([["PATCH", `${EVENTS}/s`, { location: "Room 2" }]]);
+  });
+
+  it("a series change Google refused keeps no days to give back", async () => {
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, day("2026-11-04", [declined, ann])] };
+      if (method === "GET") return series;
+      throw { kind: "google", status: 403, message: "forbidden" };
+    });
+    const failed = await save().then(() => undefined, (e: AppError) => e);
+    expect(failed).toMatchObject({ status: 403 });
+    expect(failed?.draft).toBeUndefined();
+  });
+
+  it("a save of this event alone gives the answers waiting from an earlier save back first", async () => {
+    onGoogle(day("2026-11-04", [accepted, ann, carl]));
+    const d = first([declined, ann]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), answersBack: [meBack], title: "Renamed" }, "this");
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, ann, carl] }],
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { summary: "Renamed" }],
+    ]);
+  });
+
+  it("a save of this event alone after Cancel, with nothing changed, only gives the answers back", async () => {
+    onGoogle(day("2026-11-04", [accepted, ann, carl]));
+    const d = first([declined, ann]);
+    const opened = { ...d, baseline: bodyBaseline(d), answersBack: [meBack] };
+    expect(sendsNothing(opened, "this")).toBe(false);
+    await saveEvent(opened, "this");
+    expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s_2026-11-04`]]);
+  });
+
+  it("a save of this event alone whose answers cannot go back keeps them waiting and changes nothing", async () => {
+    googleRequest.mockImplementation(async (_account, method: string) => {
+      if (method === "GET") throw { kind: "google", status: 403, message: "forbidden" };
+      return {};
+    });
+    const d = first([declined, ann]);
+    const failed = await saveEvent({ ...d, baseline: bodyBaseline(d), answersBack: [meBack], title: "Renamed" }, "this").then(() => undefined, (e: AppError) => e);
+    expect(failed).toMatchObject({ status: 403, message: t.errors.answersNotBack, draft: { answersBack: [meBack] } });
+    expect(writes()).toEqual([]);
   });
 
   it("a day that cannot be read after the ones before it were given back is left to the next save alone", async () => {
@@ -2350,8 +2460,9 @@ describe("'this and following' from the first occurrence with guests edited give
       return {};
     });
     const d = first([declined, ann]);
-    const failed = await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] }, "following").then(() => undefined, (e: AppError) => e);
-    expect(failed?.draft).toEqual({ answersBack: [{ ...meBack, id: "s_2026-11-11" }] });
+    const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
+    const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
+    expect(failed?.draft).toMatchObject({ answersBack: [{ ...meBack, id: "s_2026-11-11" }], baseline: bodyBaseline(edited) });
     expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`], ["PATCH", `${EVENTS}/s_2026-11-04`]]);
   });
 
@@ -2407,5 +2518,252 @@ describe("'this and following' from the first occurrence with guests edited give
     const d = first([declined, ann]);
     await saveEvent({ ...d, baseline: bodyBaseline(d), title: "Renamed" }, "following");
     expect(requests().map(([method, path]) => [method, path])).toEqual([["GET", `${EVENTS}/s`], ["PATCH", `${EVENTS}/s`]]);
+  });
+});
+
+describe("a save of the whole series repeated after a failure sends the series only what it lacks", () => {
+  const at = (date: string, time: string) => ({ dateTime: `${date}T${time}:00Z`, timeZone: "UTC" });
+  const accepted = { email: ME, responseStatus: "accepted" as const, organizer: true, self: true };
+  const declined = { ...accepted, responseStatus: "declined" as const };
+  const carl = { email: "carl@x" };
+  const weekly = (over: Record<string, unknown> = {}) =>
+    master({ iCalUID: "uid@google.com", organizer: { email: ME, self: true }, start: at("2026-11-04", "10:00"), end: at("2026-11-04", "11:00"), ...over });
+  const firstOf = (series: RawEvent, over: Partial<EventDraft> = {}): EventDraft => {
+    const d = occurrence(series, "2026-11-04", { startTime: "10:00", endTime: "11:00", originalStart: at("2026-11-04", "10:00"), guests: [declined], ...over });
+    return { ...d, baseline: bodyBaseline(d) };
+  };
+
+  /** Google that remembers the series. "day": the first day cannot be read once; "answer": the answer to the first change of the series is lost */
+  const failing = (series: RawEvent & Record<string, unknown>, fails: "day" | "answer", asKept: (body: Record<string, unknown>) => Record<string, unknown> = (body) => body) => {
+    let now = series;
+    let failed = false;
+    const once = (e: unknown) => {
+      if (failed) return;
+      failed = true;
+      throw e;
+    };
+    const firstDay = () => ({
+      id: "s_2026-11-04", recurringEventId: "s", originalStartTime: at("2026-11-04", "10:00"), start: at("2026-11-04", "10:00"), end: at("2026-11-04", "11:00"),
+      attendees: now === series ? [declined] : [accepted, carl],
+    });
+    googleRequest.mockImplementation(async (_account, method: string, path: string, _query: unknown, body: Record<string, unknown>) => {
+      if (method === "GET" && path === EVENTS) return { items: [now, firstDay()] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-04`) {
+        if (fails === "day") once({ kind: "google", status: 403, message: "forbidden" });
+        return firstDay();
+      }
+      if (method === "GET" && path.endsWith("/instances")) return { items: [] };
+      if (method === "GET") return now;
+      if (method === "PATCH" && path === `${EVENTS}/s`) {
+        now = { ...now, ...asKept(body) };
+        if (fails === "answer") once({ kind: "network", message: "offline" });
+      }
+      return { id: "created" };
+    });
+  };
+  const failedSave = async (draft: EventDraft): Promise<EventDraft> => {
+    const { draft: left } = await saveEditedEvent(draft, "following").then(() => ({}) as AppError, (e: AppError) => e);
+    expect(left?.answersBack).toBeDefined();
+    googleRequest.mockClear();
+    return { ...draft, ...left };
+  };
+  const writes = () => requests().filter(([method]) => method !== "GET");
+  const seriesWrites = () => writes().filter(([, path]) => path !== `${EVENTS}/s_2026-11-04`);
+
+  const asGoogleKeeps = (body: Record<string, unknown>) => {
+    const kept = ({ date, dateTime, timeZone }: Record<string, string | null>) =>
+      date ? { date } : { dateTime: dateTime?.replace(".000Z", "Z"), timeZone };
+    return body.start ? { ...body, start: kept(body.start as Record<string, string>), end: kept(body.end as Record<string, string>) } : body;
+  };
+
+  describe("moved to an earlier time", () => {
+    const earlier = { startTime: "09:00", endTime: "10:00" };
+
+    it.each(["day", "answer"] as const)("with a guest added, the first day stays the first: no second series (the %s failed)", async (fails) => {
+      const series = weekly();
+      failing(series, fails, asGoogleKeeps);
+      const again = await failedSave({ ...firstOf(series), ...earlier, guests: [declined, carl] });
+      await saveEditedEvent(again, "following");
+      expect(seriesWrites()).toEqual([]);
+      expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s_2026-11-04`]]);
+    });
+
+    it("with the time alone and its answer lost, nothing is written again", async () => {
+      const series = weekly();
+      failing(series, "answer", asGoogleKeeps);
+      await saveEditedEvent(await failedSave({ ...firstOf(series), ...earlier }), "following");
+      expect(writes()).toEqual([]);
+    });
+
+    it("after Cancel, with nothing changed, the answers alone go back", async () => {
+      const series = weekly();
+      failing(series, "day", asGoogleKeeps);
+      const { answersBack } = await failedSave({ ...firstOf(series), ...earlier, guests: [declined, carl] });
+      await saveEditedEvent({ ...firstOf(series), answersBack }, "following");
+      expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s_2026-11-04`]]);
+    });
+
+    it("a deletion of this and the following events deletes the whole series", async () => {
+      const series = weekly();
+      failing(series, "day", asGoogleKeeps);
+      const again = await failedSave({ ...firstOf(series), ...earlier, guests: [declined, carl] });
+      await deleteOccurrence(again, "following");
+      expect(writes().map(([method, path]) => [method, path])).toEqual([["DELETE", `${EVENTS}/s`]]);
+    });
+
+    it("the opened day does not become a later one", () => {
+      const moved = at("2026-11-04", "09:00");
+      expect(laterOccurrence(firstOf(weekly()), moved)).toBe(true);
+      expect(laterOccurrence({ ...firstOf(weekly()), answersBack: [] }, moved)).toBe(false);
+    });
+  });
+
+  it.each([
+    ["on", true, "1"],
+    ["off", false, "0"],
+  ])("a Do not disturb mark turned %s still goes to the copies of the meeting in other accounts, and not to the series again", async (_, remindInQuiet, mark) => {
+    const series = weekly({ extendedProperties: { private: { other: "app" } } });
+    failing(series, "day", (body) => ({ ...body, extendedProperties: { private: { other: "app", calmRemindInQuiet: mark } } }));
+    const copy = { calendarId: calendarRef("home@x", "home@x"), id: "c_1", recurringEventId: "c" } as NonNullable<EventDraft["alsoIn"]>[number];
+    const again = await failedSave({ ...firstOf(series, { alsoIn: [copy], ...(remindInQuiet ? {} : { remindInQuiet: true }) }), remindInQuiet, guests: [declined, carl] });
+    await saveEditedEvent(again, "following");
+    expect(seriesWrites().map(([method, path, , body]) => [method, path, body])).toEqual([
+      ["PATCH", expect.stringMatching(/home.*\/c$/), { extendedProperties: { private: { calmRemindInQuiet: mark } } }],
+    ]);
+  });
+
+  it.each(["day", "answer"] as const)("a video meeting is asked for once (the %s failed)", async (fails) => {
+    const series = weekly();
+    failing(series, fails, (body) => ({ ...body, conferenceData: { conferenceId: "abc" } }));
+    const again = await failedSave({ ...firstOf(series, { addMeet: false }), addMeet: true, guests: [declined, carl] });
+    await saveEditedEvent(again, "following");
+    expect(seriesWrites()).toEqual([]);
+  });
+
+  it("the form shows the video meeting the series got as there, and one not asked for as still offered", async () => {
+    const series = weekly();
+    failing(series, "day");
+    expect((await failedSave({ ...firstOf(series, { addMeet: false }), addMeet: true, guests: [declined, carl] })).addMeet).toBeUndefined();
+    failing(series, "day");
+    expect((await failedSave({ ...firstOf(series, { addMeet: false }), guests: [declined, carl] })).addMeet).toBe(false);
+  });
+
+  it("a whole-day series whose days changed is not written again after a lost answer", async () => {
+    const series = weekly({ start: { date: "2026-11-04" }, end: { date: "2026-11-05" } });
+    failing(series, "answer", asGoogleKeeps);
+    const opened = firstOf(series, { allDay: true, originalStart: { date: "2026-11-04" } });
+    await saveEditedEvent(await failedSave({ ...opened, endDate: "2026-11-05" }), "following");
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ["starts at another time", { start: at("2026-11-04", "12:30") }],
+    ["ends at another time", { end: at("2026-11-04", "13:30") }],
+    ["is in another time zone", { start: { dateTime: "2026-11-04T12:00:00Z", timeZone: "Europe/London" } }],
+    ["has no end", { end: undefined }],
+    ["is all-day", { start: { date: "2026-11-04" }, end: { date: "2026-11-05" } }],
+  ])("a series that %s is sent the start and the end together", async (_, now) => {
+    google(weekly({ start: at("2026-11-04", "12:00"), end: at("2026-11-04", "13:00"), ...now }));
+    await saveEvent({ ...firstOf(weekly()), startTime: "12:00", endTime: "13:00", answersBack: [] }, "following");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), expect.objectContaining({ start: expect.anything(), end: expect.anything() })]]);
+  });
+
+  it("a rule Google keeps in its own order, of its lines and of the parts of a line, is not sent again with a new time", async () => {
+    const series = weekly({ recurrence: ["EXDATE;TZID=UTC:20261111T120000", "RRULE:FREQ=WEEKLY;COUNT=3;BYDAY=WE"] });
+    google({ ...series, start: at("2026-11-04", "12:00"), end: at("2026-11-04", "13:00") });
+    await saveEvent({ ...firstOf(series), startTime: "12:00", endTime: "13:00", answersBack: [] }, "following");
+    expect(writes()).toEqual([]);
+  });
+
+  it("a series without reminders and hidden fields is sent them", async () => {
+    google(weekly());
+    await saveEvent({ ...firstOf(weekly(), { reminders: [10] }), reminders: [30], travelMinutes: 15, answersBack: [] }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, Object.keys(body as object).sort()])).toEqual([["PATCH", `${EVENTS}/s`, ["extendedProperties", "reminders"]]]);
+  });
+
+  it("the days of a rule Google keeps in another order are not sent again", async () => {
+    google(weekly({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=FR,MO,WE"] }));
+    await saveEvent({ ...firstOf(weekly()), recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"], answersBack: [] }, "following");
+    expect(writes()).toEqual([]);
+  });
+
+  it("a rule with the same numbers in other places is sent", async () => {
+    google(weekly({ recurrence: ["RRULE:FREQ=WEEKLY;INTERVAL=3;BYDAY=WE;COUNT=2"] }));
+    await saveEvent({ ...firstOf(weekly()), recurrence: ["RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=WE;COUNT=3"], answersBack: [] }, "following");
+    expect(writes()).toHaveLength(1);
+  });
+
+  it.each([
+    ["another rule", { recurrence: ["RRULE:FREQ=WEEKLY;COUNT=4;BYDAY=WE"] }],
+    ["no rule", { recurrence: undefined }],
+  ])("a series with %s is sent the rule chosen in the form", async (_, now) => {
+    const series = weekly({ recurrence: ["RRULE:FREQ=WEEKLY;COUNT=3;BYDAY=WE"] });
+    google({ ...series, ...now });
+    const recurrence = ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5"];
+    await saveEvent({ ...firstOf(series), recurrence, answersBack: [] }, "following");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), { recurrence }]]);
+  });
+
+  it.each<[string, Record<string, unknown>, Partial<EventDraft>, Partial<EventDraft>, string[]]>([
+    ["title", { summary: "Standup" }, { title: "Party" }, { title: "Standup" }, ["summary"]],
+    ["time", {}, { startTime: "12:00", endTime: "13:00" }, { startTime: "10:00", endTime: "11:00" }, ["start", "end", "recurrence"]],
+    ["video meeting", { conferenceData: { conferenceId: "abc" } }, { addMeet: false }, { addMeet: true }, ["conferenceData"]],
+  ])("a first save that gives a day changed alone the %s of its series is sent to the series", async (_, now, ofDay, edit, sent) => {
+    google(weekly(now));
+    await saveEvent({ ...firstOf(weekly(now), ofDay), ...edit }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, Object.keys(body as object).sort()])).toEqual([["PATCH", `${EVENTS}/s`, [...sent].sort()]]);
+  });
+
+  it("a meeting whose repeat was removed already is not sent that again", async () => {
+    google(weekly({ recurrence: undefined }));
+    await saveEvent({ ...firstOf(weekly()), recurrence: [], answersBack: [] }, "following");
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ["on another day", { end: { date: "2026-11-05" } }],
+    ["without an end", { start: { date: "2026-11-05" }, end: undefined }],
+  ])("a whole-day series %s is sent its day", async (_, now) => {
+    google(weekly({ start: { date: "2026-11-04" }, ...now }));
+    const opened = firstOf(weekly(), { allDay: true, originalStart: { date: "2026-11-04" } });
+    await saveEvent({ ...opened, startDate: "2026-11-05", endDate: "2026-11-05", answersBack: [] }, "following");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), expect.objectContaining({ start: { date: "2026-11-05", dateTime: null, timeZone: null } })]]);
+  });
+
+  it("fields Google keeps in its own form are not sent again: an emptied place, no color, no reminders, a file with its icon", async () => {
+    const file = { fileUrl: "https://drive.google.com/f", title: "Plan" };
+    google(weekly({ reminders: { useDefault: false }, attachments: [{ ...file, iconLink: "https://icon" }] }));
+    const opened = firstOf(weekly(), { location: "Room 1", colorId: "5", reminders: [10] });
+    await saveEvent({ ...opened, location: "", colorId: "", reminders: [], attachments: [file], attachmentsChanged: true, answersBack: [] }, "following");
+    expect(writes()).toEqual([]);
+  });
+
+  it("reminders and files Google keeps in another order are not sent again", async () => {
+    const [plan, notes] = ["plan", "notes"].map((title) => ({ fileUrl: `https://${title}`, title }));
+    const overrides = [{ method: "email", minutes: 60 }, { method: "popup", minutes: 30 }, { method: "popup", minutes: 10 }];
+    google(weekly({ reminders: { useDefault: false, overrides }, attachments: [notes, plan] }));
+    const opened = firstOf(weekly(), { reminders: [10], emailReminders: [60] });
+    await saveEvent({ ...opened, reminders: [10, 30], attachments: [plan, notes], attachmentsChanged: true, answersBack: [] }, "following");
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ["another time", [{ method: "popup", minutes: 10 }, { method: "popup", minutes: 45 }]],
+    ["another kind", [{ method: "popup", minutes: 10 }, { method: "email", minutes: 30 }]],
+    ["one more", [{ method: "popup", minutes: 10 }, { method: "popup", minutes: 30 }, { method: "popup", minutes: 45 }]],
+  ])("a series with a reminder of %s is sent the reminders", async (_, overrides) => {
+    google(weekly({ reminders: { useDefault: false, overrides } }));
+    await saveEvent({ ...firstOf(weekly(), { reminders: [10] }), reminders: [10, 30], answersBack: [] }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, Object.keys(body as object)])).toEqual([["PATCH", `${EVENTS}/s`, ["reminders"]]]);
+  });
+
+  it.each([
+    ["one file more", { attachments: [{ fileUrl: "https://a", title: "a" }, { fileUrl: "https://b", title: "b" }] }],
+    ["another file", { attachments: [{ fileUrl: "https://b", title: "a" }] }],
+    ["no files", {}],
+  ])("a series with %s is sent the files", async (_, now) => {
+    google(weekly(now));
+    await saveEvent({ ...firstOf(weekly()), attachments: [{ fileUrl: "https://a", title: "a" }], attachmentsChanged: true, answersBack: [] }, "following");
+    expect(writes()).toEqual([["PATCH", `${EVENTS}/s`, expect.anything(), { attachments: [{ fileUrl: "https://a", title: "a" }] }]]);
   });
 });

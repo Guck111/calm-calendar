@@ -566,7 +566,7 @@ const splitPoint = (draft: EventDraft, master: Pick<RawEvent, "start">, zone: st
   if (!at || !first || Number.isNaN(at.getTime()) || Number.isNaN(first.getTime())) {
     throw { kind: "other", message: t.scope.unreadableDate } satisfies AppError;
   }
-  return at > first ? at : null;
+  return at > first && !draft.answersBack ? at : null;
 };
 
 /** The occurrence comes after the series' first one by its place in the series, wherever it was moved, as
@@ -575,7 +575,7 @@ export const laterOccurrence = (draft: EventDraft, seriesStart: EventTime | null
   const zone = seriesZone(draft, { start: seriesStart ?? undefined });
   const at = instant(draft.originalStart, zone);
   const first = instant(seriesStart ?? undefined, zone);
-  return Boolean(at && first && at > first);
+  return Boolean(at && first && at > first && !draft.answersBack);
 };
 
 export const seriesRule = (d: EventDraft): Recurrence & { start: Date } => {
@@ -1018,15 +1018,68 @@ const answerAgain = async (calendarId: string, { id, guests, series }: DayAnswer
 
 /** the days an earlier save did not give back go first: Google already shows them answered as the series. A day Google
  *  no longer has, or cancelled with the series' change (as when the series' time changes), has nothing to give back. A
- *  day that fails otherwise is left to the next save, with the ones after it */
-const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayAnswers[]): Promise<void> => {
+ *  day that fails otherwise is left to the next save, with the ones after it and what this save already sent */
+const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayAnswers[], sent: Partial<EventDraft>): Promise<void> => {
   const all = [...(draft.answersBack ?? []), ...days];
   for (const [i, day] of all.entries()) {
     await withRetries(() => answerAgain(calendarId, day)).catch((e: unknown) => {
       if (alreadyGone(toAppError(e))) return;
-      throw withProgress(e, { answersBack: all.slice(i) }, t.errors.answersNotBack);
+      throw withProgress(e, { answersBack: all.slice(i), ...sent }, t.errors.answersNotBack);
     });
   }
+};
+
+/** the form as the series has it after a change: the next save sends only what changed since. The hidden fields stay as
+ *  opened: the copies of the meeting in other accounts still wait for a changed Do not disturb mark */
+const seriesSaved = (draft: EventDraft, patch: Record<string, unknown>): Partial<EventDraft> => {
+  const rule = patch.recurrence as string[] | undefined;
+  return {
+    // Stryker disable next-line StringLiteral: any text without the mark reads as not marked
+    baseline: { ...bodyBaseline(draft), extendedProperties: draft.baseline?.extendedProperties ?? "" },
+    ...(rule ? { recurrence: rule, originalRecurrence: rule, recurrenceChosen: false } : {}),
+    ...(draft.addMeet ? { addMeet: undefined } : {}),
+  };
+};
+
+/** the guests sent to a series take its answers, so the same addresses, each optional or not, are the same guests */
+const sameGuests = (sent: Attendee[], now: Attendee[]): boolean => {
+  const optional = new Map(now.map((a) => [addressOf(a), Boolean(a.optional)]));
+  return sent.length === now.length && sent.every((a) => optional.get(addressOf(a)) === Boolean(a.optional));
+};
+
+const sameTime = (sent: EventTime, now: EventTime | undefined): boolean =>
+  sent.date ? sent.date === now?.date : sent.timeZone === now?.timeZone && Number(instant(sent)) === Number(instant(now));
+
+/** Google keeps the lines of a recurrence, the parts of a line and the values of a part in its own order */
+const sameRecurrence = (sent: string[], now: string[]): boolean => {
+  const values = (part: string) => part.split(/[=,]/).sort().join();
+  const parts = (lines: string[]) => lines.map((line) => line.split(/[:;]/).map(values).sort().join()).sort();
+  return sameLines(parts(sent), parts(now));
+};
+
+/** Google leaves out what is empty, adds fields of its own and keeps a list, of reminders or files, in its own order */
+const holds = (now: unknown, sent: unknown): boolean => {
+  if (!sent || typeof sent !== "object") return (now || null) === (sent || null);
+  if (Array.isArray(sent)) {
+    const list = (now ?? []) as unknown[];
+    return list.length === sent.length && sent.every((v) => list.some((kept) => holds(kept, v)));
+  }
+  return Object.entries(sent).every(([k, v]) => holds((now as Record<string, unknown> | undefined)?.[k], v));
+};
+
+/** a field the series already has, as after a change Google applied while its answer was lost, is not sent again. Only
+ *  for a repeated save: on a first one the opened day may differ from the series in that field. Start
+ *  and end go together; a video meeting is asked for by a new id every time, so any the series has is the one */
+const notInSeries = (master: FullEvent, patch: Record<string, unknown>): Record<string, unknown> => {
+  const { start, end } = patch as { start: EventTime; end: EventTime };
+  const has = (k: string, v: unknown): boolean => {
+    if (k === "attendees") return sameGuests(v as Attendee[], master.attendees ?? []);
+    if (k === "recurrence") return sameRecurrence(v as string[], master.recurrence ?? []);
+    if (k === "start" || k === "end") return sameTime(start, master.start) && sameTime(end, master.end);
+    if (k === "conferenceData") return Boolean(master.conferenceData);
+    return holds(master[k], v);
+  };
+  return Object.fromEntries(Object.entries(patch).filter(([k, v]) => !has(k, v)));
 };
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
@@ -1050,10 +1103,15 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
-    if (Object.keys(plan.patch).length) {
-      await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
+    const patch = draft.answersBack ? notInSeries(master, plan.patch) : plan.patch;
+    if (Object.keys(patch).length) {
+      await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, patch).catch(
+        (e: unknown) => {
+          throw answerLost(toAppError(e)) ? withProgress(e, { answersBack: [...(draft.answersBack ?? []), ...plan.days] }) : e;
+        },
+      );
     }
-    await giveAnswersBack(calendarId, draft, plan.days);
+    await giveAnswersBack(calendarId, draft, plan.days, seriesSaved(draft, plan.patch));
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
@@ -1250,6 +1308,7 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
   if (seriesId && scope === "following") {
     return !sendsNothing(draft, scope) && afterEarlierWrites(draft.originalCalendarId ?? draft.calendarId, seriesId, () => saveFollowing(draft));
   }
+  await giveAnswersBack(draft.originalCalendarId ?? draft.calendarId, draft, [], {});
   const body = eventBody(draft);
   if (!draft.id) {
     await createFromDraft(draft, draft.calendarId, body, saveQuery(draft));
@@ -1287,11 +1346,14 @@ const saveShown = async (draft: EventDraft, scope: Scope): Promise<boolean> => {
 const fieldsChanged = (draft: EventDraft): boolean => Object.keys(changedFields(eventBody(draft), draft.baseline)).length > 0;
 
 /** a save of an opened event that changed nothing in it: no request goes to Google. "This and following" keeps the
- *  series' calendar, so only its fields and its rule count, unless a split it began earlier is to be finished */
+ *  series' calendar, so only its fields and its rule count, unless a split it began earlier is to be finished. Answers
+ *  an earlier save did not give back go to Google with any save */
 export const sendsNothing = (draft: EventDraft, scope: Scope): boolean =>
-  draft.recurringEventId && scope === "following"
-    ? !draft.creation && !draft.answersBack && !recurrenceEdited(draft) && !fieldsChanged(draft)
-    : (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId && !fieldsChanged(draft);
+  !draft.answersBack &&
+  !fieldsChanged(draft) &&
+  (draft.recurringEventId && scope === "following"
+    ? !draft.creation && !recurrenceEdited(draft)
+    : (draft.originalCalendarId ?? draft.calendarId) === draft.calendarId);
 
 export type ResponseStatus = NonNullable<Attendee["responseStatus"]>;
 

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { saveEditedEvent, type RawEvent } from "../../src/shared/api/calendar";
 import { applyChange } from "../../src/model/editor";
 import { scope } from "./bridge";
-import { createSeries, instances, master, opened, patchOccurrence, primaryCalendar, titled } from "./kit";
+import { createSeries, instances, master, masters, opened, patchOccurrence, primaryCalendar, timeline, titled, type Series } from "./kit";
 
 let primary: string;
 beforeAll(async () => {
@@ -15,6 +15,7 @@ const answerOf = (e: RawEvent, email: string) => {
 };
 const plannedAt = (e: RawEvent): string => new Date(e.originalStartTime?.dateTime ?? "").toISOString();
 const byPlannedDay = (list: RawEvent[]): RawEvent[] => [...list].sort((a, b) => plannedAt(a).localeCompare(plannedAt(b)));
+const updated = async (series: Series) => (await master(series) as RawEvent & { updated?: string }).updated;
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 describe("“This and following” from the first day gives back the answers given to that day alone, against real Google", () => {
@@ -44,5 +45,44 @@ describe("“This and following” from the first day gives back the answers giv
     await asExpected();
     await pause(10_000);
     await asExpected();
+  });
+
+  it("saving the same change again, as after a lost answer, sends the series nothing: Google keeps the guests as they were sent", async () => {
+    const [guest] = [...scope.guests];
+    expect(guest, "set CALM_LIVE_GUESTS: this check adds a guest").toBeDefined();
+    const series = await createSeries(primary, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"],
+      title: titled("the same guest change saved twice from the first day"),
+    });
+    const [first] = byPlannedDay(await instances(series));
+    const day = await patchOccurrence(series, first, { attendees: [{ email: scope.account, responseStatus: "declined" }, { email: guest }] });
+    const draft = await opened(series, day);
+    const edited = applyChange(draft, { guests: (draft.guests ?? []).map((a) => (a.email === guest ? { ...a, optional: true } : a)) });
+    await saveEditedEvent(edited, "following");
+    const saved = await updated(series);
+
+    await saveEditedEvent({ ...edited, answersBack: [] }, "following");
+
+    expect(await updated(series), "the series is not written again").toBe(saved);
+    expect(answerOf(byPlannedDay(await instances(series))[0], scope.account)?.responseStatus).toBe("declined");
+  });
+
+  it("saving a move to an earlier time again, as after a lost answer, starts no second series and sends the series nothing", async () => {
+    const series = await createSeries(primary, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=3"],
+      title: titled("the same move to an earlier time saved twice from the first day"),
+    });
+    const [first] = byPlannedDay(await instances(series));
+    const edited = applyChange(await opened(series, first), { startTime: "08:00", endTime: "09:00" });
+    await saveEditedEvent(edited, "following");
+    const saved = await updated(series);
+
+    await saveEditedEvent({ ...edited, answersBack: [] }, "following");
+
+    expect(await masters(series), "one series").toHaveLength(1);
+    expect(await updated(series), "the series is not written again").toBe(saved);
+    expect((await timeline(series)).map((e) => e.at)).toEqual(["2027-01-06T13:00:00.000Z", "2027-01-13T13:00:00.000Z", "2027-01-20T13:00:00.000Z"]);
   });
 });
