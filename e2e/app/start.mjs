@@ -3,7 +3,7 @@ import { startWindowsLoaded, startWindowsSeen } from "./pages.mjs";
 
 export const fetchTargets = async (port, budget = Infinity) => {
   const url = `http://127.0.0.1:${port}/json/list`;
-  const timeout = Math.max(1, Math.min(5_000, budget));
+  const timeout = Math.min(5_000, Math.max(100, budget));
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
     if (!response.ok) throw new Error(`status ${response.status}`);

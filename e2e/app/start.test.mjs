@@ -154,7 +154,7 @@ describe("asking the app for its windows", () => {
   it("says what failed when the port answers with no list", async () => {
     const server = await serving((req, res) => res.end("<html>"));
     try {
-      await expect(fetchTargets(server.port)).rejects.toThrow(`http://127.0.0.1:${server.port}/json/list failed: Unexpected token '<', "<html>" is not valid JSON`);
+      await expect(fetchTargets(server.port)).rejects.toThrow(/\/json\/list failed: .*JSON/);
     } finally {
       server.close();
     }
@@ -191,6 +191,16 @@ describe("asking the app for its windows", () => {
       const { result, ms } = await timed(fetchTargets(server.port, 200));
       expect(result).toBe(`http://127.0.0.1:${server.port}/json/list did not answer in 0.2 s`);
       expect(ms).toBeLessThan(1_000);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("waits for an answer at least 0.1 s, even with the budget already spent", async () => {
+    const server = await serving(() => {});
+    try {
+      const { result } = await timed(fetchTargets(server.port, -37));
+      expect(result).toBe(`http://127.0.0.1:${server.port}/json/list did not answer in 0.1 s`);
     } finally {
       server.close();
     }

@@ -65,13 +65,13 @@ const callsIn = (text) => {
     const skipped = chain.split(".").some((part) => NEVER_RUNS.includes(part));
     let args = -1;
     while (mask[at] === "(" && closeOf(mask, at) > 0) [args, at] = [at, nextCode(mask, closeOf(mask, at) + 1)];
-    if (skipped && mask[at] === "(") throw new Error(`cannot find where ${kind}${chain} at line ${lineOf(text, index)} ends`);
     const quote = args < 0 ? -1 : nextCode(mask, args + 1);
     const closing = quote < 0 || !"\"'`".includes(mask[quote]) ? -1 : mask.indexOf(mask[quote], quote + 1);
     const title = closing < 0 ? null : text.slice(quote + 1, closing).replace(/\\(.)/g, "$1");
-    return { kind, title, start: index, end: at, skipped };
+    return { kind, head: kind + chain, title, start: index, end: at, skipped };
   });
   const skipped = calls.filter((call) => call.skipped);
+  if (skipped.length && mask.split("(").length !== mask.split(")").length) throw new Error(`cannot match the brackets around ${skipped[0].head} at line ${lineOf(text, skipped[0].start)}`);
   return calls.filter(({ start }) => !skipped.some((call) => start >= call.start && start < call.end));
 };
 
@@ -190,7 +190,12 @@ describe("the regression plan", () => {
 
   it("fails when it cannot find where a call ends", () => {
     const read = () => 'describe.skip("a skipped block", () => {\n  it("links", () => <a>http://x</a>);\n});\nit("runs", f);';
-    expect(() => problemsOf('- L. Auto: `src/a.test.ts` "runs".', read)).toThrow("cannot find where describe.skip at line 1 ends");
+    expect(() => problemsOf('- L. Auto: `src/a.test.ts` "runs".', read)).toThrow("cannot match the brackets around describe.skip at line 1");
+  });
+
+  it("fails when a bracket closes a skipped block too early", () => {
+    const read = () => 'describe.skip("a skipped block", () => {\n  it("smiles", () => <p>:)</p>);\n  it("runs", f);\n});';
+    expect(() => problemsOf('- L. Auto: `src/a.test.ts` "runs".', read)).toThrow("cannot match the brackets around describe.skip at line 1");
   });
 
   it("reads a title with many backslashes and no closing quote at once", () => {
