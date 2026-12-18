@@ -693,35 +693,36 @@ const answerOf = (a: Attendee): Answer => Object.fromEntries(Object.entries(a).f
 
 const withoutAnswer = (a: Attendee): Attendee => Object.fromEntries(Object.entries(a).filter(([k]) => !ANSWERS.includes(k))) as Attendee;
 
-/** the form holds each guest's answer as it was when the form opened: a guest Google has takes the answer it has now */
-const withAnswersNow = (guests: Attendee[], now: Attendee[] = []): Attendee[] => {
-  const answers = new Map(now.map((a) => [addressOf(a), answerOf(a)]));
-  return guests.map((a) => {
-    const answer = answers.get(addressOf(a));
-    return answer ? { ...withoutAnswer(a), ...answer } : a;
-  });
+const answersOf = (guests: Attendee[]): Map<string, Answer> => new Map(guests.map((a) => [addressOf(a), answerOf(a)]));
+
+/** the guest with the answer `answers` has for its address, or with its own when there is none */
+const answered = (a: Attendee, answers?: Map<string, Answer>): Attendee => {
+  const answer = answers?.get(addressOf(a));
+  return answer ? { ...withoutAnswer(a), ...answer } : a;
 };
 
 const openedGuests = (draft: EventDraft): Attendee[] => JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[];
 
 /** the form's guest list with the answers Google has now and the guests added elsewhere while the form was open,
- *  who are neither in the form nor were when it opened */
-const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): T => {
+ *  who are neither in the form nor were when it opened. The form holds each guest's answer as it was when the form
+ *  opened: a guest Google has takes the answer it has now */
+const guestsNowIn = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = [], answers = answersOf(now)): T => {
   const guests = patch.attendees as Attendee[] | undefined;
   if (!guests) return patch;
   const known = new Set([...openedGuests(draft), ...guests].map(addressOf));
   const added = now.filter((a) => !known.has(addressOf(a)));
-  return { ...patch, attendees: [...withAnswersNow(guests, now), ...added.map(cleanAttendee)] };
+  return { ...patch, attendees: [...guests.map((a) => answered(a, answers)), ...added.map(cleanAttendee)] };
 };
 
 /** the form's guests without the ones removed in Google while it was open: the form had them when it opened and
- *  kept them, Google has them no more. Only against the opened event itself: a series lacks a guest of one day */
+ *  kept them as they were, Google has them no more. A guest removed in the form and added again there is new to it,
+ *  without an answer, and is sent. Only against the opened event itself: a series lacks a guest of one day */
 const keptInGoogle = <T extends Record<string, unknown>>(draft: EventDraft, patch: T, now: Attendee[] = []): T => {
   const guests = patch.attendees as Attendee[] | undefined;
   if (!guests) return patch;
-  const opened = new Set(openedGuests(draft).map(addressOf));
+  const opened = new Set(openedGuests(draft).map((a) => JSON.stringify(a)));
   const inGoogle = new Set(now.map(addressOf));
-  return { ...patch, attendees: guests.filter((a) => inGoogle.has(addressOf(a)) || !opened.has(addressOf(a))) };
+  return { ...patch, attendees: guests.filter((a) => inGoogle.has(addressOf(a)) || !opened.has(JSON.stringify(a))) };
 };
 
 /** the answers of the calendar's own guests to an event, by address */
@@ -730,22 +731,18 @@ const ownAnswers = (e: FullEvent, mine: Mine): Map<string, Answer> =>
 
 /** the guests without their answers; an own guest keeps its answer, or takes the one `answers` has for its address */
 const withoutGuestAnswers = (attendees: Attendee[], mine: Mine, answers?: Map<string, Answer>): Attendee[] =>
-  attendees.map((a) => {
-    if (!mine(a)) return withoutAnswer(a);
-    const answer = answers?.get(addressOf(a));
-    return answer ? { ...withoutAnswer(a), ...answer } : a;
-  });
+  attendees.map((a) => (mine(a) ? answered(a, answers) : withoutAnswer(a)));
 
 const organizerSide = (key: string, value: unknown, mine: Mine): unknown => (key === "attendees" ? withoutGuestAnswers(value as Attendee[], mine) : value);
 
-const seriesAnswers = (master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Map<string, Answer> => {
+/** a guest of the opened day only has no answer to the series, which asks it, but the series' organizer has accepted it */
+const newToSeries = (master: FullEvent, openedDayGuests: Attendee[]): [string, Answer][] => {
   const organizer = organizerIn(master)?.toLowerCase();
-  const noAnswerToSeries = openedDayGuests.map((a): [string, Answer] => [addressOf(a), addressOf(a) === organizer ? { responseStatus: "accepted" } : {}]);
-  return new Map([...noAnswerToSeries, ...ownAnswers(master, mine)]);
+  return openedDayGuests.map((a) => [addressOf(a), addressOf(a) === organizer ? { responseStatus: "accepted" } : {}]);
 };
 
-const askedAgain = (fields: Record<string, unknown>, master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Record<string, unknown> =>
-  fields.attendees ? { ...fields, attendees: withoutGuestAnswers(fields.attendees as Attendee[], mine, seriesAnswers(master, openedDayGuests, mine)) } : fields;
+const askedAgain = (fields: Record<string, unknown>, mine: Mine): Record<string, unknown> =>
+  fields.attendees ? { ...fields, attendees: withoutGuestAnswers(fields.attendees as Attendee[], mine) } : fields;
 
 const ownOnDay = (day: FullEvent, master: FullEvent, key: string, mine: Mine): boolean =>
   JSON.stringify(organizerSide(key, fieldOf(day, key), mine)) !== JSON.stringify(organizerSide(key, fieldOf(master, key), mine));
@@ -753,17 +750,26 @@ const ownOnDay = (day: FullEvent, master: FullEvent, key: string, mine: Mine): b
 /** the new series' guests: the guests edited in the form, if they were, and who among them are the calendar's own */
 type NewGuests = { mine: Mine; edited?: Attendee[] };
 
-/** with the guests edited in the form a day keeps its own guests' answers to it, on the new guest list, when one of
- *  them on that list answered the day otherwise than the new series */
-const answeredOnDay = (day: FullEvent, guests: NewGuests): Record<string, unknown> => {
+const addresses = (guests: Attendee[]): string => JSON.stringify(guests.map(addressOf));
+
+/** with the guests edited in the form a day keeps its own guests' answers to it, on its guest list, when that list
+ *  differs from the new series' one or one of the calendar's own guests answered the day otherwise. The list is the
+ *  new series' one, and on the opened day the one a save of that day alone gives it: the form showed that day's guests */
+const answeredOnDay = (day: FullEvent, guests: NewGuests, onDay?: Attendee[]): Record<string, unknown> => {
+  if (!onDay) return {};
   const own = ownAnswers(day, guests.mine);
-  const answeredOtherwise = guests.edited?.some((a) => {
+  const inNewSeries = answersOf(guests.edited as Attendee[]);
+  const answeredOtherwise = onDay.some((a) => {
     const answer = own.get(addressOf(a));
-    const inNewSeries: Answer = { responseStatus: "needsAction", ...answerOf(a) };
-    return answer && ANSWERS.some((k) => answer[k] !== inNewSeries[k]);
+    const toSeries: Answer = { responseStatus: "needsAction", ...inNewSeries.get(addressOf(a)) };
+    return answer && ANSWERS.some((k) => answer[k] !== toSeries[k]);
   });
-  return answeredOtherwise ? { attendees: withoutGuestAnswers(guests.edited as Attendee[], guests.mine, own) } : {};
+  const otherGuests = addresses(onDay) !== addresses(guests.edited as Attendee[]);
+  return answeredOtherwise || otherGuests ? { attendees: withoutGuestAnswers(onDay, guests.mine, own) } : {};
 };
+
+const openedDayGuests = (draft: EventDraft, changed: Record<string, unknown>, day: FullEvent): Attendee[] | undefined =>
+  guestsNowIn(draft, keptInGoogle(draft, changed, day.attendees), day.attendees).attendees as Attendee[] | undefined;
 
 const A_DAY = 24 * 60 * 60 * 1000;
 
@@ -829,7 +835,7 @@ const carriedDays = (
       (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== (lengthOf(master, zone) ?? lengthOf(d, zone)));
     const patch = {
       ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k), guests.mine)])),
-      ...answeredOnDay(d, guests),
+      ...answeredOnDay(d, guests, splitDay ? openedDayGuests(draft, changed, d) : guests.edited),
       ...(ownTime ? { start: d.start, end: d.end } : {}),
     };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
@@ -868,7 +874,8 @@ export const planFollowing = (
   const changed = changedFields(draftToBody(draft), draft.baseline);
   const timed = "start" in changed ? draft : atSeriesTime(draft, master, zone);
   const recurrence = followingRecurrence(timed, master, countBefore);
-  const now = guestsNowIn(draft, changed, master.attendees);
+  const answers = new Map([...newToSeries(master, openedGuests(draft)), ...answersOf(master.attendees ?? [])]);
+  const now = guestsNowIn(draft, changed, master.attendees, answers);
   if (!split) return { kind: "series", patch: { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) } };
   const { start, end } = draftToBody(timed);
   const body = { ...now, start, end, recurrence };
@@ -886,8 +893,6 @@ export const planFollowing = (
   const create = askedAgain(
     // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
     { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
-    master,
-    openedGuests(draft),
     mine,
   );
   const guests = { mine, edited: "attendees" in changed ? (create.attendees as Attendee[]) : undefined };

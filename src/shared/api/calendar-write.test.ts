@@ -1080,6 +1080,47 @@ describe("'this and following'", () => {
       });
     });
 
+    it("with guests changed in the form, a later day Google gives without guests takes the new series' guests", () => {
+      const series = master({ attendees: [me, ann] });
+      const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
+      const days = [{ ...day("2026-11-18", []), attendees: undefined }];
+      expect(split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [me] }, series, 0, days)).days).toEqual([]);
+    });
+
+    describe("with guests changed in the form, the opened day gets the guests a save of that day alone gives it", () => {
+      const bob = { email: "bob@x", responseStatus: "accepted" as const };
+      const carl = { email: "carl@x" };
+      const planned = (seriesGuests: Attendee[], openedGuests: Attendee[], dayGuests: Attendee[], formGuests: Attendee[]) => {
+        const series = master({ attendees: seriesGuests });
+        const d = occurrence(series, "2026-11-11", { guests: openedGuests });
+        return split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: formGuests }, series, 0, [day("2026-11-11", dayGuests)]));
+      };
+
+      it("a guest of the series removed from that day only stays in the new series and stays off that day", () => {
+        const plan = planned([me, ann, bob], [me, ann], [me, ann], [me, ann, carl]);
+        expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, carl, { email: "bob@x" }]);
+        expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: [{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, carl] }]);
+      });
+
+      it("a guest added to that day in Google while the form was open stays on that day", () => {
+        const plan = planned([me, ann], [me, ann], [me, ann, bob], [me, ann, carl]);
+        expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, carl]);
+        expect(plan.days.map((carried) => carried.patch)).toEqual([
+          { attendees: [{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, carl, { email: "bob@x" }] },
+        ]);
+      });
+
+      it("a guest removed from that day in Google while the form was open stays off that day", () => {
+        const plan = planned([me, ann], [me, ann], [me], [me, ann, carl]);
+        expect(plan.create.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, carl]);
+        expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: [{ email: ME, responseStatus: "accepted" }, carl] }]);
+      });
+
+      it("a day with the same guests as the new series is not carried", () => {
+        expect(planned([me, ann], [me, ann], [me, ann], [me, ann, carl]).days).toEqual([]);
+      });
+    });
+
     it("a day the account declined is not carried when the form took the account off the guests", () => {
       const series = master({ attendees: [me, ann] });
       const d = occurrence(series, "2026-11-11", { guests: [me, ann] });
@@ -2177,12 +2218,29 @@ describe("a guest-list change keeps out the guests removed in Google while the f
     expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "new@x" }]);
   });
 
-  it("'this and following' from the first occurrence keeps a guest of that day the series lacks", async () => {
+  it("a guest removed in Google and added again in the form is sent", async () => {
+    const yan = { email: "yan@x", responseStatus: "accepted" as const, comment: "fine" };
+    onGoogle({ id: "e", attendees: [me, ann] });
+    const d = draft({ id: "e", guests: [me, yan, ann] });
+    await saveEvent(withGuests(d, [me, ann, { email: "yan@x" }, { email: "new@x" }]));
+    expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, ann, { email: "yan@x" }, { email: "new@x" }]);
+  });
+
+  it("'this and following' from the first occurrence keeps a guest of that day the series lacks, asked again", async () => {
     const series = master({ attendees: [me] });
     google(series);
     const d = occurrence(series, "2026-11-04", { guests: [me, ann] });
     await saveEvent(withGuests(d, [me, ann, { email: "new@x" }]), "following");
+    expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, { email: "ann@x" }, { email: "new@x" }]);
+  });
+
+  it("'this and following' from the first occurrence: its organizer, a guest of that day only, has accepted the series, and that day is left alone", async () => {
+    const series = master({ organizer: { email: ME, self: true }, attendees: [ann] });
+    google(series);
+    const d = occurrence(series, "2026-11-04", { guests: [{ email: ME, responseStatus: "declined" }, { ...ann, responseStatus: "declined" }] });
+    await saveEvent(withGuests(d, [...(d.guests as Attendee[]), { email: "new@x" }]), "following");
     expect(patched().attendees).toEqual([{ email: ME, responseStatus: "accepted" }, ann, { email: "new@x" }]);
+    expect(requests().filter(([method]) => method !== "GET").map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`]]);
   });
 });
 
