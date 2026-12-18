@@ -191,7 +191,13 @@ export type EventDraft = {
   splitSeries?: string[];
   /** Google was asked to move the event to this calendar and did not answer: it is there or still where it was */
   movingTo?: string;
+  /** days of the series whose guests' answers Google changed with a change of the series, and an earlier save did not
+   *  give back */
+  answersBack?: DayAnswers[];
 };
+
+/** a day of a series and its guests with their answers to it */
+export type DayAnswers = { id: string; guests: Attendee[] };
 
 /** A new event on its way to Google: every save of the draft asks for the same id */
 export type Creation = {

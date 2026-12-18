@@ -16,6 +16,7 @@ import type {
   Calendar,
   CalendarEvent,
   Creation,
+  DayAnswers,
   EventDraft,
   EventTime,
   MeetingCopy,
@@ -640,7 +641,7 @@ const COPIED = [
 
 export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
-  | { kind: "series"; patch: Record<string, unknown>; days: OwnAnswers[] }
+  | { kind: "series"; patch: Record<string, unknown>; days: DayAnswers[] }
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
@@ -753,8 +754,6 @@ type NewGuests = { mine: Mine; edited?: { form: Attendee[]; newSeries: Attendee[
 
 const addresses = (guests: Attendee[]): string => JSON.stringify(guests.map(addressOf));
 
-/** with the guests edited in the form a day gets its guest list, with the answers of the calendar's own guests to that
- *  day, when the list differs from the new series' one or one of the calendar's own guests answered the day otherwise */
 const answeredOtherwise = (own: Map<string, Answer>, onDay: Attendee[], newSeries: Attendee[]): boolean => {
   const inNewSeries = answersOf(newSeries);
   return onDay.some((a) => {
@@ -764,22 +763,21 @@ const answeredOtherwise = (own: Map<string, Answer>, onDay: Attendee[], newSerie
   });
 };
 
+/** with the guests edited in the form a day gets its guest list, with the answers of the calendar's own guests to that
+ *  day, when the list differs from the new series' one or one of the calendar's own guests answered the day otherwise */
 const guestsOnDay = (day: FullEvent, mine: Mine, onDay: Attendee[], newSeries: Attendee[]): Record<string, unknown> => {
   const own = ownAnswers(day, mine);
   const otherGuests = addresses(onDay) !== addresses(newSeries);
   return answeredOtherwise(own, onDay, newSeries) || otherGuests ? { attendees: withoutGuestAnswers(onDay, mine, own) } : {};
 };
 
-/** a day of the series and the answers of the calendar's own guests to it */
-type OwnAnswers = { id: string; own: Map<string, Answer> };
-
-/** Google gives every day of a series a guest added to the series or changed there, with its answer: a day one of the
- *  calendar's own guests answered otherwise than the series is read again after the change and gets that answer back */
-const answeredOtherDays = (days: FullEvent[], mine: Mine, guests?: Attendee[]): OwnAnswers[] => {
+/** Google gives every day of a series a guest added to the series or changed there, with its answer: a day a guest
+ *  answered otherwise than the series is read again after the change and gets the answers of its guests back */
+const answeredOtherDays = (days: FullEvent[], guests?: Attendee[]): DayAnswers[] => {
   if (!guests) return [];
   return days.flatMap((d) => {
-    const own = ownAnswers(d, mine);
-    return d.status !== "cancelled" && answeredOtherwise(own, guests, guests) ? [{ id: d.id, own }] : [];
+    const onDay = d.attendees ?? [];
+    return d.status !== "cancelled" && answeredOtherwise(answersOf(onDay), guests, guests) ? [{ id: d.id, guests: onDay }] : [];
   });
 };
 
@@ -898,7 +896,7 @@ export const planFollowing = (
   const mine = mineIn(draft.calendarId, master);
   if (!split) {
     const patch = { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) };
-    return { kind: "series", patch, days: answeredOtherDays(changedDays, mine, now.attendees) };
+    return { kind: "series", patch, days: answeredOtherDays(changedDays, now.attendees) };
   }
   const { start, end } = draftToBody(timed);
   const body = { ...now, start, end, recurrence };
@@ -998,10 +996,22 @@ const carryDay = async (calendarId: string, seriesId: string, { original, patch 
 };
 
 /** only the answers go back: the day's guests stay as Google has them, and no one gets an email */
-const answerAgain = async (calendarId: string, { id, own }: OwnAnswers): Promise<void> => {
+const answerAgain = async (calendarId: string, { id, guests }: DayAnswers): Promise<void> => {
   const now = ((await getEvent(calendarId, id)).attendees ?? []).map(cleanAttendee);
-  const back = now.map((a) => answered(a, own));
+  const answers = answersOf(guests);
+  const back = now.map((a) => answered(a, answers));
   if (JSON.stringify(back) !== JSON.stringify(now)) await api(calendarId, "PATCH", one(id), { sendUpdates: "none" }, { attendees: back });
+};
+
+/** the days an earlier save did not give back go first: Google already shows them answered as the series. A day that
+ *  fails is left to the next save, with the ones after it */
+const giveAnswersBack = async (calendarId: string, draft: EventDraft, days: DayAnswers[]): Promise<void> => {
+  const all = [...(draft.answersBack ?? []), ...days];
+  for (const [i, day] of all.entries()) {
+    await withRetries(() => answerAgain(calendarId, day)).catch((e: unknown) => {
+      throw withProgress(e, { answersBack: all.slice(i) });
+    });
+  }
 };
 
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
@@ -1026,7 +1036,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
-    for (const day of plan.days) await withRetries(() => answerAgain(calendarId, day));
+    await giveAnswersBack(calendarId, draft, plan.days);
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added

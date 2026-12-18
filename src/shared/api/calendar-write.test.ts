@@ -2243,8 +2243,7 @@ describe("a guest-list change keeps out the guests removed in Google while the f
   });
 });
 
-
-describe("'this and following' from the first occurrence with guests edited gives each day the account answered otherwise its answer back, as Google gives every day a guest added to the series with its answer", () => {
+describe("'this and following' from the first occurrence with guests edited gives each day a guest answered otherwise its answers back, as Google gives every day a guest added to the series with its answer", () => {
   const UID = "uid@google.com";
   const ann = { email: "ann@x", responseStatus: "accepted" as const };
   const at = (date: string) => ({ dateTime: `${date}T00:00:00Z`, timeZone: "UTC" });
@@ -2257,12 +2256,36 @@ describe("'this and following' from the first occurrence with guests edited give
   const seriesPlan = (plan: FollowingPlan) => plan as Extract<FollowingPlan, { kind: "series" }>;
   const carl = { email: "carl@x" };
 
-  it("a day it answered otherwise is read again; a day answered as the series and a cancelled day are not", () => {
+  it("a day the account or another guest answered otherwise is read again; a day answered as the series, one without guests and a cancelled day are not", () => {
     const d = first([declined, ann]);
-    const days = [day("2026-11-04", [declined, ann]), day("2026-11-11", [accepted, ann]), day("2026-11-18", [declined, ann], "cancelled")];
+    const annDeclined = { ...ann, responseStatus: "declined" as const };
+    const days = [
+      day("2026-11-04", [declined, ann]),
+      day("2026-11-11", [accepted, ann]),
+      day("2026-11-18", [accepted, annDeclined]),
+      { ...day("2026-11-25", []), attendees: undefined },
+      day("2026-12-02", [declined, ann], "cancelled"),
+    ];
     const plan = seriesPlan(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] }, series, 0, days));
     expect(plan.patch.attendees).toEqual([{ email: ME, responseStatus: "accepted" }, ann, carl]);
-    expect(plan.days).toEqual([{ id: "s_2026-11-04", own: new Map([[ME, { responseStatus: "declined", comment: "away" }]]) }]);
+    expect(plan.days).toEqual([{ id: "s_2026-11-04", guests: [declined, ann] }, { id: "s_2026-11-18", guests: [accepted, annDeclined] }]);
+  });
+
+  it("a guest of that day only, who declined it, is given that answer back on that day", async () => {
+    const dan = { email: "dan@x", responseStatus: "declined" as const, comment: "not that day" };
+    const opened = day("2026-11-04", [accepted, ann, dan]);
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, opened] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-04`) return day("2026-11-04", [accepted, ann, { email: "dan@x", responseStatus: "needsAction" }, carl]);
+      if (method === "GET") return series;
+      return {};
+    });
+    const d = first([accepted, ann, dan]);
+    await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [accepted, ann, dan, carl] }, "following");
+    expect(requests().filter(([method]) => method === "PATCH").map(([, path, , body]) => [path, body])).toEqual([
+      [`${EVENTS}/s`, { attendees: [{ email: ME, responseStatus: "accepted" }, ann, { email: "dan@x" }, carl] }],
+      [`${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "accepted" }, ann, dan, carl] }],
+    ]);
   });
 
   it("a change that leaves the guests alone reads no day again", () => {
@@ -2290,6 +2313,44 @@ describe("'this and following' from the first occurrence with guests edited give
       ["PATCH", `${EVENTS}/s`, { conferenceDataVersion: "1", supportsAttachments: "true", sendUpdates: "all" }, { attendees: [{ email: ME, responseStatus: "accepted" }, ann, carl] }],
       ["PATCH", `${EVENTS}/s_2026-11-04`, { sendUpdates: "none" }, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, { email: "Bob@X", responseStatus: "tentative" }, carl] }],
     ]);
+  });
+
+  it("a day that cannot be read after the series changed is left to the next save, which gives its answers back", async () => {
+    const after = day("2026-11-04", [accepted, ann, carl]);
+    let dayRead = 0;
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, dayRead ? after : day("2026-11-04", [declined, ann])] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-04`) {
+        if (!dayRead++) throw { kind: "google", status: 403, message: "forbidden" };
+        return after;
+      }
+      if (method === "GET") return series;
+      return {};
+    });
+    const d = first([declined, ann]);
+    const edited = { ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] };
+    const failed = await saveEvent(edited, "following").then(() => undefined, (e: AppError) => e);
+    expect(failed).toMatchObject({ status: 403, draft: { answersBack: [{ id: "s_2026-11-04", guests: [declined, ann] }] } });
+    googleRequest.mockClear();
+    await saveEvent({ ...edited, ...failed?.draft }, "following");
+    expect(writes().map(([method, path, , body]) => [method, path, body])).toEqual([
+      ["PATCH", `${EVENTS}/s`, { attendees: [{ email: ME, responseStatus: "accepted" }, ann, carl] }],
+      ["PATCH", `${EVENTS}/s_2026-11-04`, { attendees: [{ email: ME, responseStatus: "declined", comment: "away" }, ann, carl] }],
+    ]);
+  });
+
+  it("a day that cannot be read after the ones before it were given back is left to the next save alone", async () => {
+    googleRequest.mockImplementation(async (_account, method: string, path: string) => {
+      if (method === "GET" && path === EVENTS) return { items: [series, day("2026-11-04", [declined, ann]), day("2026-11-11", [declined, ann])] };
+      if (method === "GET" && path === `${EVENTS}/s_2026-11-11`) throw { kind: "google", status: 403, message: "forbidden" };
+      if (method === "GET" && path.startsWith(`${EVENTS}/s_`)) return day("2026-11-04", [accepted, ann, carl]);
+      if (method === "GET") return series;
+      return {};
+    });
+    const d = first([declined, ann]);
+    const failed = await saveEvent({ ...d, baseline: bodyBaseline(d), guests: [declined, ann, carl] }, "following").then(() => undefined, (e: AppError) => e);
+    expect(failed?.draft).toEqual({ answersBack: [{ id: "s_2026-11-11", guests: [declined, ann] }] });
+    expect(writes().map(([method, path]) => [method, path])).toEqual([["PATCH", `${EVENTS}/s`], ["PATCH", `${EVENTS}/s_2026-11-04`]]);
   });
 
   it("a day Google gives without guests is not written", async () => {

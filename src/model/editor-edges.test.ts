@@ -683,7 +683,7 @@ describe("a save whose answer is lost", () => {
   });
 
   it("Cancel takes back what the person wrote, not what may be in Google", async () => {
-    const draft = { creation, splitSeries: ["RRULE:FREQ=DAILY"] };
+    const draft = { creation, splitSeries: ["RRULE:FREQ=DAILY"], answersBack: [{ id: "s_1", guests: [{ email: "ann@x", responseStatus: "declined" as const }] }] };
     const scope = failing({ ...lost, draft });
     await allSettled(eventOpened, { scope, params: ev() });
     const opened = scope.getState($draft);
