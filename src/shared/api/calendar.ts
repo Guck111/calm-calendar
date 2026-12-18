@@ -663,7 +663,8 @@ const fieldOf = (e: FullEvent, key: string): unknown => (key in e ? e[key] : LEF
 /** what guests answer is theirs, and the new series asks them again (Google keeps an answer sent with a new event):
  *  it takes none, a day that differs from the series only there keeps the series' guests, and a day carried for
  *  other reasons takes no answer of a guest along. The calendar's own guests keep their own answers: the new series
- *  takes each one's answer to the series, and a day one of them answered otherwise keeps that answer */
+ *  takes each one's answer to the series, none for one that was a guest of the opened day only, and a day one of them
+ *  answered otherwise keeps that answer */
 const ANSWERS = ["responseStatus", "comment", "additionalGuests"];
 
 type Answer = Record<string, unknown>;
@@ -697,8 +698,13 @@ const withoutGuestAnswers = (attendees: Attendee[], mine: Mine, answers?: Map<st
 
 const organizerSide = (key: string, value: unknown, mine: Mine): unknown => (key === "attendees" ? withoutGuestAnswers(value as Attendee[], mine) : value);
 
-const askedAgain = (fields: Record<string, unknown>, master: FullEvent, mine: Mine): Record<string, unknown> =>
-  fields.attendees ? { ...fields, attendees: withoutGuestAnswers(fields.attendees as Attendee[], mine, ownAnswers(master, mine)) } : fields;
+const seriesAnswers = (master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Map<string, Answer> => {
+  const noAnswerToSeries = openedDayGuests.map((a): [string, Answer] => [addressOf(a), {}]);
+  return new Map([...noAnswerToSeries, ...ownAnswers(master, mine)]);
+};
+
+const askedAgain = (fields: Record<string, unknown>, master: FullEvent, openedDayGuests: Attendee[], mine: Mine): Record<string, unknown> =>
+  fields.attendees ? { ...fields, attendees: withoutGuestAnswers(fields.attendees as Attendee[], mine, seriesAnswers(master, openedDayGuests, mine)) } : fields;
 
 const ownOnDay = (day: FullEvent, master: FullEvent, key: string, mine: Mine): boolean =>
   JSON.stringify(organizerSide(key, fieldOf(day, key), mine)) !== JSON.stringify(organizerSide(key, fieldOf(master, key), mine));
@@ -707,13 +713,13 @@ const ownOnDay = (day: FullEvent, master: FullEvent, key: string, mine: Mine): b
 type NewGuests = { mine: Mine; edited?: Attendee[] };
 
 /** with the guests edited in the form a day keeps its own guests' answers to it, on the new guest list, when one of
- *  them on that list answered the day otherwise than the series */
-const answeredOnDay = (day: FullEvent, master: FullEvent, guests: NewGuests): Record<string, unknown> => {
+ *  them on that list answered the day otherwise than the new series */
+const answeredOnDay = (day: FullEvent, guests: NewGuests): Record<string, unknown> => {
   const own = ownAnswers(day, guests.mine);
-  const series = ownAnswers(master, guests.mine);
   const answeredOtherwise = guests.edited?.some((a) => {
     const answer = own.get(addressOf(a));
-    return answer && ANSWERS.some((k) => answer[k] !== series.get(addressOf(a))?.[k]);
+    const inNewSeries: Answer = { responseStatus: "needsAction", ...answerOf(a) };
+    return answer && ANSWERS.some((k) => answer[k] !== inNewSeries[k]);
   });
   return answeredOtherwise ? { attendees: withoutGuestAnswers(guests.edited as Attendee[], guests.mine, own) } : {};
 };
@@ -782,7 +788,7 @@ const carriedDays = (
       (Number(instant(d.start, zone)) !== Number(instant(original, zone)) || lengthOf(d, zone) !== (lengthOf(master, zone) ?? lengthOf(d, zone)));
     const patch = {
       ...Object.fromEntries(own.map((k) => [k, organizerSide(k, fieldOf(d, k), guests.mine)])),
-      ...answeredOnDay(d, master, guests),
+      ...answeredOnDay(d, guests),
       ...(ownTime ? { start: d.start, end: d.end } : {}),
     };
     return Object.keys(patch).length ? [{ original: onNew, patch }] : [];
@@ -839,6 +845,7 @@ export const planFollowing = (
     // Stryker disable next-line StringLiteral: filterRDates takes any part but "before" as the following one
     { ...copied, ...body, ...props, recurrence: filterRDates(body.recurrence, split, "following", zone) },
     master,
+    JSON.parse(draft.baseline?.attendees ?? "[]") as Attendee[],
     mine,
   );
   const guests = { mine, edited: "attendees" in changed ? (create.attendees as Attendee[]) : undefined };

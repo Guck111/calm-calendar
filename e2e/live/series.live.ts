@@ -336,12 +336,37 @@ describe("“This and following” keeps the account's own answer in the team ca
 
   it("a day the account declined stays declined in the new series", async () => {
     const { series, occurrences } = await teamSeries("rename from an occurrence of a team series, one later day declined by the account", "accepted");
-    await patchOccurrence(series, occurrences[2], { attendees: [{ email: scope.account, responseStatus: "declined" }] });
+    const declined = await patchOccurrence(series, occurrences[2], { attendees: [{ email: scope.account, responseStatus: "declined" }] });
+    expect(answers(declined), "Google keeps the account's answer sent with the day").toEqual([
+      { email: scope.account, responseStatus: "declined", comment: undefined },
+    ]);
 
     const started = await renamedFrom(series, occurrences[1]);
 
     const after = byPlannedDay(await instances({ ...series, id: started.id }));
     expect(after.map((o) => answers(o)[0].responseStatus)).toEqual(["accepted", "declined", "accepted"]);
+  });
+
+  it("an account invited to the opened day only, which it declined, has not answered the new series when the guests are edited there", async () => {
+    const [guest] = [...scope.guests];
+    expect(guest, "set CALM_LIVE_GUESTS: this check adds a guest").toBeDefined();
+    const series = await createSeries(calendars.team, {
+      start: "2027-01-06T09:00",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4"],
+      title: titled("guests edited on the one day of a team series the account was invited to and declined"),
+    });
+    const occurrences = await instances(series);
+    const day = await patchOccurrence(series, occurrences[1], { attendees: [{ email: scope.account, responseStatus: "declined" }] });
+    expect(answers(day), "Google keeps the account's answer sent with the day").toEqual([{ email: scope.account, responseStatus: "declined", comment: undefined }]);
+    const draft = await opened(series, day);
+    expect(draft.guests, "the form opens with the account's answer to the day").toEqual([expect.objectContaining({ email: scope.account, responseStatus: "declined" })]);
+
+    await saveEditedEvent(applyChange(draft, { guests: [...(draft.guests ?? []), { email: guest }] }), "following");
+
+    const [started] = (await masters(series)).filter((m) => m.id !== series.id);
+    const accountOn = (e: RawEvent) => answers(e).find((a) => a.email === scope.account)?.responseStatus;
+    expect(accountOn(started)).toBe("needsAction");
+    expect(byPlannedDay(await instances({ ...series, id: started.id })).map(accountOn)).toEqual(["declined", "needsAction", "needsAction"]);
   });
 });
 
