@@ -1092,14 +1092,22 @@ describe("'this and following'", () => {
         ]);
       });
 
-      it("with guests changed in the form, an account that is a guest of the opened day only has no answer in the new series, and that day keeps its own", () => {
+      const onTheOpenedDayOnly = (email: string, responseStatus: Attendee["responseStatus"]) => {
         const series = master({ organizer: { email: TEAM, self: true }, attendees: [ann] });
-        const declined = { email: ME, responseStatus: "declined" as const };
-        const d = occurrence(series, "2026-11-11", { calendarId: calendarRef(ME, TEAM), guests: [ann, declined] });
-        const days = [day("2026-11-11", [ann, declined])];
-        const plan = split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [ann, declined, { email: "bob@x" }] }, series, 0, days));
-        expect(plan.create.attendees).toEqual([{ email: "ann@x" }, { email: ME }, { email: "bob@x" }]);
-        expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: [{ email: "ann@x" }, declined, { email: "bob@x" }] }]);
+        const answered = { email, responseStatus };
+        const d = occurrence(series, "2026-11-11", { calendarId: calendarRef(ME, TEAM), guests: [ann, answered] });
+        const days = [day("2026-11-11", [ann, answered])];
+        return { answered, plan: split(planFollowing({ ...d, baseline: bodyBaseline(d), guests: [ann, answered, { email: "bob@x" }] }, series, 0, days)) };
+      };
+
+      it.each([ME, "Me@X"])("with guests changed in the form, an account that is a guest of the opened day only, as %s, has no answer in the new series, and that day keeps its own", (email) => {
+        const { answered, plan } = onTheOpenedDayOnly(email, "declined");
+        expect(plan.create.attendees).toEqual([{ email: "ann@x" }, { email }, { email: "bob@x" }]);
+        expect(plan.days.map((carried) => carried.patch)).toEqual([{ attendees: [{ email: "ann@x" }, answered, { email: "bob@x" }] }]);
+      });
+
+      it("with guests changed in the form, the opened day is not carried when the account, a guest of that day only, has not answered it", () => {
+        expect(onTheOpenedDayOnly(ME, "needsAction").plan.days).toEqual([]);
       });
     });
   });
