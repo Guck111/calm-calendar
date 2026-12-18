@@ -640,7 +640,7 @@ const COPIED = [
 
 export type FollowingPlan =
   /** editing from the first occurrence means editing the whole series */
-  | { kind: "series"; patch: Record<string, unknown>; days: DayPatch[] }
+  | { kind: "series"; patch: Record<string, unknown>; days: OwnAnswers[] }
   /** otherwise a new series from this occurrence, and the old one ends before it */
   | { kind: "split"; create: Record<string, unknown>; truncate: { recurrence: string[] }; days: CarriedDay[] };
 
@@ -770,15 +770,16 @@ const guestsOnDay = (day: FullEvent, mine: Mine, onDay: Attendee[], newSeries: A
   return answeredOtherwise(own, onDay, newSeries) || otherGuests ? { attendees: withoutGuestAnswers(onDay, mine, own) } : {};
 };
 
-type DayPatch = { id: string; patch: Record<string, unknown> };
+/** a day of the series and the answers of the calendar's own guests to it */
+type OwnAnswers = { id: string; own: Map<string, Answer> };
 
-/** Google gives every day of a series the guests the series is given, with their answers: a day one of the calendar's
- *  own guests answered otherwise gets them back with its own answer */
-const ownAnswersBack = (days: FullEvent[], mine: Mine, guests?: Attendee[]): DayPatch[] => {
+/** Google gives every day of a series a guest added to the series or changed there, with its answer: a day one of the
+ *  calendar's own guests answered otherwise than the series is read again after the change and gets that answer back */
+const answeredOtherDays = (days: FullEvent[], mine: Mine, guests?: Attendee[]): OwnAnswers[] => {
   if (!guests) return [];
-  return days.filter((d) => d.status !== "cancelled").flatMap((d) => {
+  return days.flatMap((d) => {
     const own = ownAnswers(d, mine);
-    return answeredOtherwise(own, guests, guests) ? [{ id: d.id, patch: { attendees: guests.map((a) => (mine(a) ? answered(a, own) : a)) } }] : [];
+    return d.status !== "cancelled" && answeredOtherwise(own, guests, guests) ? [{ id: d.id, own }] : [];
   });
 };
 
@@ -897,7 +898,7 @@ export const planFollowing = (
   const mine = mineIn(draft.calendarId, master);
   if (!split) {
     const patch = { ...now, ...(recurrenceEdited(draft) || "start" in changed ? { recurrence } : {}) };
-    return { kind: "series", patch, days: ownAnswersBack(changedDays, mine, now.attendees) };
+    return { kind: "series", patch, days: answeredOtherDays(changedDays, mine, now.attendees) };
   }
   const { start, end } = draftToBody(timed);
   const body = { ...now, start, end, recurrence };
@@ -996,6 +997,13 @@ const carryDay = async (calendarId: string, seriesId: string, { original, patch 
   else await api(calendarId, "DELETE", one(day.id), emailOutsideGoogle);
 };
 
+/** only the answers go back: the day's guests stay as Google has them, and no one gets an email */
+const answerAgain = async (calendarId: string, { id, own }: OwnAnswers): Promise<void> => {
+  const now = ((await getEvent(calendarId, id)).attendees ?? []).map(cleanAttendee);
+  const back = now.map((a) => answered(a, own));
+  if (JSON.stringify(back) !== JSON.stringify(now)) await api(calendarId, "PATCH", one(id), { sendUpdates: "none" }, { attendees: back });
+};
+
 /** true when a new series was started: from the first occurrence the whole series is changed instead */
 const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const calendarId = draft.originalCalendarId ?? draft.calendarId;
@@ -1018,7 +1026,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const plan = planFollowing(draft, master, countBefore, days, last);
   if (plan.kind === "series") {
     await api(calendarId, "PATCH", one(master.id), { conferenceDataVersion: "1", supportsAttachments: "true", ...notifyOfChange(draft) }, plan.patch);
-    for (const day of plan.days) await withRetries(() => api(calendarId, "PATCH", one(day.id), { sendUpdates: "none" }, day.patch));
+    for (const day of plan.days) await withRetries(() => answerAgain(calendarId, day));
     return false;
   }
   // the master event's attachments carry over to the new series; its guests are the series' ones, wherever added
