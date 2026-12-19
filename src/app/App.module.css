@@ -131,3 +131,36 @@
   font-size: 15px;
   font-weight: var(--strong-weight);
 }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgb(0 0 0 / 24%);
+}
+
+.intro {
+  position: relative;
+  width: min(440px, 100%);
+}
+
+.close {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 24px;
+}
+
+.demo {
+  padding: 3px 12px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+}

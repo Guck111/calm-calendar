@@ -115,6 +115,29 @@ describe("overview", () => {
     ]);
   });
 
+  it("splits installs that tried the demo after dismissing the card by their first subsequent sign-in", async () => {
+    await seed([
+      ...["trial", "joined", "old"].flatMap((install) => ["demo_closed", "demo_used", "demo_used"].map((name, i) => ({ install, name, day: TODAY, at: 100 + i }))),
+      { install: "never", name: "demo_used", day: TODAY, at: 100 },
+      { install: "early", name: "demo_used", day: TODAY, at: 99 },
+      { install: "early", name: "demo_closed", day: TODAY, at: 100 },
+      { install: "early", name: "sign_in_ok", day: TODAY, at: 101 },
+      { install: "old", name: "sign_in_ok", day: "2026-09-10", at: 1 },
+      { install: "joined", name: "sign_in_ok", day: TODAY, at: 103 },
+      { install: "other", name: "sign_in_ok", day: TODAY, at: 104 },
+      { install: "trial", name: "sign_in_ok", day: "2026-12-01", at: 105 },
+    ]);
+    expect((await loadOverview(env.DB, TODAY, "30")).demo).toEqual({ joined: 1, unsigned: 1 });
+  });
+
+  it("counts preview actions by install separately from Google sign-ins", async () => {
+    await seed(["demo_closed", "demo_used", "demo_used"].map((name, i) => ({ install: "trial", name, day: TODAY, at: 100 + i })));
+    expect((await loadOverview(env.DB, TODAY, "30")).signIn).toEqual(expect.arrayContaining([
+      { name: "demo_closed", detail: "", count: 1, installs: 1 },
+      { name: "demo_used", detail: "", count: 2, installs: 1 },
+    ]));
+  });
+
   it("counts the sign-in events of the period by name and detail", async () => {
     expect((await loadOverview(env.DB, TODAY, "30")).signIn).toEqual([
       { name: "sign_in_failed", detail: "timeout", count: 1, installs: 1 },

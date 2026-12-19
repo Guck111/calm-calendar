@@ -297,7 +297,14 @@ describe("overview", () => {
   it("lists the sign-in failures by reason and the sign-in steps in the order they happen", async () => {
     const html = text(await page());
     expect(html).toContain("Sign-in failures Reason Times Installs timed out 1 1");
-    expect(html).toContain("Step Times Installs Sign-in started 3 3 Sign-in step: browser opened 0 0");
+    expect(html).toContain("Step Times Installs Sign-in card dismissed 0 0 Tried the demo 0 0 Sign-in started 3 3 Sign-in step: browser opened 0 0");
+  });
+
+  it("separates demo installs by whether they signed in later", async () => {
+    const overview = await loadOverview(env.DB, TODAY, "30");
+    overview.demo = { joined: 2, unsigned: 1 };
+    const html = text(renderOverview(overview, at("overview")));
+    expect(html).toContain("Dismissed the card and tried the demo before first sign-in Step Installs Signed in later 2 Still signed out at the end of the period 1");
   });
 
   it("shades the retention cells by their share", async () => {

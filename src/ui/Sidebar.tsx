@@ -1,7 +1,8 @@
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { useEffect, useRef, useState } from "react";
-import { $accounts, $authError, $calendarAccessMissing, $calendarAccessUnderAddAccount, $signingIn, signInClicked, signOutClicked } from "../model/auth";
+import { AuthScreen } from "./AuthScreen";
+import { $demo, $accounts, $authError, $calendarAccessMissing, $calendarAccessUnderAddAccount, $signingIn, signInClicked, signOutClicked } from "../model/auth";
 import type { Calendar } from "../shared/api/types";
 import { $calendarsWithVisibility, $writableCalendars, calendarToggled } from "../model/calendars";
 import { createClicked, draftOpened } from "../model/editor";
@@ -288,7 +289,8 @@ const SidebarQuickAdd = () => {
   );
 };
 
-export const Sidebar = () => {
+export const Sidebar = ({ intro = false }: { intro?: boolean }) => {
+  const demo = useUnit($demo);
   const [create, { shown, over }, close, mode] = useUnit([createClicked, $sidebar, sidebarClosed, $sidebarMode]);
   const pulledOut = shown && over;
 
@@ -312,9 +314,9 @@ export const Sidebar = () => {
           <MiniMonth />
           <div className={s.lists}>
             <ModeSwitch />
-            {mode === "tasks" ? <TaskPanel /> : <CalendarList />}
+            {mode === "tasks" ? <TaskPanel /> : demo ? !intro && <AuthScreen compact /> : <CalendarList />}
           </div>
-          <AddAccount />
+          {!demo && <AddAccount />}
         </PanelHidden.Provider>
       </aside>
     </>

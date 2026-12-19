@@ -10,8 +10,17 @@ import {
   sidebarModeChanged,
   sidebarToggled,
   tasksPanelRequested,
+  signInPanelRequested,
 } from "./sidebar";
 import { taskOpened } from "./tasks";
+
+it("a widget sign-in request reveals calendars even on a narrow screen with tasks selected", async () => {
+  const { scope } = await setup(true);
+  await allSettled(sidebarModeChanged, { scope, params: "tasks" });
+  await allSettled(signInPanelRequested, { scope });
+  expect(scope.getState($sidebarMode)).toBe("calendars");
+  expect(scope.getState($sidebar).shown).toBe(true);
+});
 
 const setup = async (narrow: boolean) => {
   const scope = fork();

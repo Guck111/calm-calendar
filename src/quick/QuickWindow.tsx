@@ -1,5 +1,6 @@
 // Quick add window: opens with a system-wide Windows hotkey (Ctrl+Alt+Space)
 // on top of any windows. The input is the same as in the sidebar and the widget; data is the widget's model.
+import { isDemo } from "../shared/api/demo";
 import { useUnit } from "effector-react";
 import { useEffect, useRef } from "react";
 import { invoke } from "../shared/api/invoke";
@@ -50,6 +51,7 @@ export const QuickWindow = () => {
 
   return (
     <div className={cx(g.glass, s.panel)}>
+      {isDemo(status) && <p className={s.note}>{t.demo.label}</p>}
       {!status ? null : !signedIn ? (
         <p className={s.note}>{t.widget.signInHint}</p>
       ) : !ready ? (

@@ -87,6 +87,7 @@ export interface Overview {
   versions: Count[];
   packages: Count[];
   signIn: EventCount[];
+  demo: { joined: number; unsigned: number };
   updates: Update[];
   newEvents: NewEvents;
   tasks: TaskUse;
@@ -164,7 +165,21 @@ const COUNTRIES = `
   FROM active a LEFT JOIN launched l ON l.install_id = a.install_id
   GROUP BY a.value ORDER BY COUNT(*) DESC, a.value`;
 
-const SIGN_IN = eventCounts("name IN ('sign_in_started', 'sign_in_step', 'sign_in_ok', 'sign_in_failed')");
+const PREVIEW = `
+  WITH history AS (
+    SELECT install_id,
+      MIN(CASE WHEN name = 'demo_closed' THEN at END) AS closed,
+      MIN(CASE WHEN name = 'sign_in_ok' THEN at END) AS joined
+    FROM events WHERE day <= ?1 AND name IN ('demo_closed', 'sign_in_ok') GROUP BY install_id
+  ), tried AS (
+    SELECT DISTINCT e.install_id, h.joined
+    FROM events e JOIN history h ON h.install_id = e.install_id
+    WHERE e.name = 'demo_used' AND e.day BETWEEN ?2 AND ?1
+      AND e.at >= h.closed AND (h.joined IS NULL OR e.at < h.joined)
+  )
+  SELECT COUNT(joined) AS joined, COUNT(*) - COUNT(joined) AS unsigned FROM tried`;
+
+const SIGN_IN = eventCounts("name IN ('demo_closed', 'demo_used', 'sign_in_started', 'sign_in_step', 'sign_in_ok', 'sign_in_failed')");
 
 // an install is updated on a version that is not the first it was seen on. Reads the whole history, like COHORTS
 const UPDATES = `
@@ -270,9 +285,9 @@ export async function loadOverview(db: D1Database, today: string, period: Period
   const span = await loadSpan(db, today, period);
   const { current, previous } = span;
   const cohortsFrom = cohortStart(span);
-  const now = [SUMMARY, WEEKS, DAILY, COUNTRIES, breakdown("version", NOT_STATS_OFF), breakdown("pkg", NOT_STATS_OFF), SIGN_IN, UPDATES, NEW_EVENTS, TIME_TO_VALUE];
+  const now = [SUMMARY, WEEKS, DAILY, COUNTRIES, breakdown("version", NOT_STATS_OFF), breakdown("pkg", NOT_STATS_OFF), SIGN_IN, PREVIEW, UPDATES, NEW_EVENTS, TIME_TO_VALUE];
   const before = previous ? [SUMMARY, WEEKS].map((sql) => bound(db, sql, previous)) : [];
-  const [cohorts, tasks, totals, weeks, daily, countries, versions, packages, signIn, updates, counted, waits, ...earlier] = await results(db, [
+  const [cohorts, tasks, totals, weeks, daily, countries, versions, packages, signIn, demo, updates, counted, waits, ...earlier] = await results(db, [
     bound(db, COHORTS, { from: cohortsFrom, to: current.to }),
     bound(db, TASK_USE(VERSION_NUMBER), current, versionNumber(TASKS_SINCE)),
     ...now.map((sql) => bound(db, sql, current, versionNumber(NEW_EVENTS_SINCE))),
@@ -294,6 +309,7 @@ export async function loadOverview(db: D1Database, today: string, period: Period
     versions: versions.map(count),
     packages: packages.map(count),
     signIn: signIn.map(eventCount),
+    demo: { joined: Number(demo[0].joined), unsigned: Number(demo[0].unsigned) },
     // SQL compares versions as text, so they are put in order and cut here
     updates: updates
       .map(update)

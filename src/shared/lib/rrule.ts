@@ -6,7 +6,7 @@ import { dateFormat } from "./date-format";
 import { addCalendarDays, addDays, daysBetween, fromDateKey, minutesOfDay, startOfDay, startOfWeek, toDateKey } from "./date";
 import { formatList } from "./own-words";
 import { parseTime as parseIcsTime, toInstant } from "./ics";
-import { fromZonedParts, wallClock } from "./tz";
+import { fromZoned, fromZonedParts, wallClock } from "./tz";
 
 export type Freq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 export const FREQS: Freq[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
@@ -270,20 +270,22 @@ export const countBeyondRule = (lines: string[], start: Date, allDay: boolean, z
 
 /** A rule ended by a count whose last occurrence comes before split; start — the series start, an instant;
  *  last — the start of its last occurrence by Google, for a rule this app cannot follow */
-const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Date, zone?: string, last?: Date): boolean => {
+const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Date, zone?: string, last?: Date, wallTime?: string): boolean => {
   if (!start) return false;
   const rule = parseRule(line, seriesClock(start, allDay, zone), zone);
   if (!rule) return isCounted(line) && (last ?? split) < split;
   const clock = (d: Date) => seriesClock(d, allDay, zone);
-  // Stryker disable next-line ConditionalExpression: a rule with no count has no count to reach
-  return rule.end.kind === "count" && occurrences(rule, clock(start), clock(split)).length === rule.end.count;
+  if (rule.end.kind !== "count") return false;
+  const dates = occurrences(rule, clock(start), clock(split));
+  if (dates.length !== rule.end.count) return false;
+  return !wallTime || !zone || fromZoned(toDateKey(dates[dates.length - 1]), wallTime, zone, start) < split;
 };
 
 /** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following".
  *  start — the series start: without it a rule ended by a count is always ended by a date instead */
-export const truncateBefore = (lines: string[], split: Date, allDay: boolean, zone?: string, start?: Date, last?: Date): string[] =>
+export const truncateBefore = (lines: string[], split: Date, allDay: boolean, zone?: string, start?: Date, last?: Date, wallTime?: string): string[] =>
   filterRDates(lines, split, "before", zone).map((line) => {
-    if (!isRRule(line) || endsBefore(line, split, allDay) || countEndsBefore(line, split, allDay, start, zone, last)) return line;
+    if (!isRRule(line) || endsBefore(line, split, allDay) || countEndsBefore(line, split, allDay, start, zone, last, wallTime)) return line;
     const kept = line
       .slice(6)
       .split(";")

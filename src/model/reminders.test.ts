@@ -19,6 +19,12 @@ const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
   ...over,
 });
 const calendars = [{ id: "c", defaultReminders: [10, 30] }];
+
+it("keeps examples out of reminders, alerts and the tray schedule", () => {
+  const events = [ev({ account: "demo", reminders: [10], remindInQuiet: true })];
+  expect(buildReminders(events, calendars, now)).toEqual([]);
+  expect(buildAlerts(events, [], now)).toEqual([]);
+});
 const copy = (calendarId: string, account: string, over: Partial<CalendarEvent> = {}) =>
   ev({ key: `${calendarId}\u0000e`, calendarId, account, iCalUID: "meet", ...over });
 

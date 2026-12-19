@@ -12,6 +12,53 @@ vi.mock(import("../api/invoke"), async (importOriginal) => ({
   },
 }));
 
+const session = vi.hoisted(() => ({ demo: false }));
+vi.mock("../api/active-account", () => ({ inDemo: () => session.demo }));
+
+it("distinguishes preview use from account activity and sends no event details", () => {
+  session.demo = true;
+  try {
+    track("demo_closed", {});
+    track("tasks_state", { open: "1-9", panel: "tasks" });
+    track("event_created", { via: "form" });
+    track("event_deleted", {});
+    expect(mocks.invoke.mock.calls).toEqual([
+      ["track", { name: "demo_closed", props: {} }],
+      ["track", { name: "demo_used", props: {} }],
+    ]);
+  } finally {
+    session.demo = false;
+  }
+});
+
+it.each(["tasks_panel_opened", "task_created", "task_completed"] as const)("counts %s as the first preview action once, separately from a real session", async (action) => {
+  vi.resetModules();
+  const { track } = await import("./track");
+  const load = () => {
+    track("calendar_loaded", {});
+    track("tasks_state", { open: "1-9", panel: "tasks" });
+  };
+  const act = () => action === "task_created" ? track(action, { kind: "task" }) : track(action, {});
+  session.demo = true;
+  try {
+    load();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    act();
+    act();
+    expect(mocks.invoke.mock.calls).toEqual([["track", { name: "demo_used", props: {} }]]);
+  } finally {
+    session.demo = false;
+  }
+  mocks.invoke.mockClear();
+  load();
+  act();
+  expect(mocks.invoke.mock.calls).toEqual([
+    ["track", { name: "calendar_loaded", props: {} }],
+    ["track", { name: "tasks_state", props: { open: "1-9", panel: "tasks" } }],
+    ["track", { name: action, props: action === "task_created" ? { kind: "task" } : {} }],
+  ]);
+});
+
 const { answerStatsNotice, readStatsNotice, setUsageStats, track } = await import("./track");
 
 beforeEach(() => {
