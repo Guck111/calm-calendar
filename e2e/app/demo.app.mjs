@@ -111,3 +111,46 @@ test("the signed-out calendar shares examples with the widget and drops edits at
     await app.stop();
   }
 });
+
+test("an expired sign-in asks to sign in in every window, shows no examples and keeps a typed line", async () => {
+  resetAppData({ widget: true });
+  const app = await startApp({ CALM_DEMO_QUICK: "1", CALM_DEMO_AGENDA: "1" });
+  const { browser } = app;
+  const typed = "tomorrow 6am Dentist 30 min";
+  const asked = "Sign in to Google in the calendar window";
+  const showsExamples = () => browser.execute(() => document.body.innerText.includes("This is an example"));
+  try {
+    await switchToWindow(browser, "main");
+    await useEnglish(browser);
+    await waitForText(browser, "main", "Team standup");
+    await switchToWindow(browser, "quick");
+    await browser.$("input").waitForExist();
+    await browser.execute((text) => {
+      const input = document.querySelector("input");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, typed);
+
+    await switchToWindow(browser, "main");
+    await browser.execute(() => localStorage.setItem("calm.mockExpired", "true"));
+    await browser.$('input[aria-label="Quick add an event"]').setValue("tomorrow 7am Run 30 min");
+    await browser.keys("Enter");
+    await waitForText(browser, "button", "Sign in with Google");
+    assert.equal(await showsExamples(), false);
+    for (const kind of ["widget", "quick", "agenda"]) {
+      await switchToWindow(browser, kind);
+      await waitForText(browser, "body", asked);
+      assert.equal(await showsExamples(), false);
+      assert.equal(await browser.$("input").isExisting(), false);
+    }
+
+    await switchToWindow(browser, "main");
+    await browser.execute(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Sign in with Google").click());
+    await waitForText(browser, "main", "Team standup");
+    await switchToWindow(browser, "quick");
+    await browser.$("input").waitForExist();
+    assert.equal(await browser.execute(() => document.querySelector("input").value), typed);
+  } finally {
+    await app.stop();
+  }
+});

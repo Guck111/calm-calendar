@@ -73,6 +73,13 @@
   color: var(--text-3);
 }
 
+.panel > .note,
+.scroll > .note {
+  margin: 0;
+  padding-block: 12px 0;
+  padding-inline: 16px;
+}
+
 .events {
   list-style: none;
   margin: 0;

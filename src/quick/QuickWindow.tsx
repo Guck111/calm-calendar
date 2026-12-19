@@ -50,7 +50,7 @@ export const QuickWindow = () => {
   }, [ready]);
 
   return (
-    <div className={cx(g.glass, s.panel)}>
+    <div className={cx(g.glass, s.panel, isDemo(status) && s.example)}>
       {isDemo(status) && <p className={s.note}>{t.demo.label}</p>}
       {!status ? null : !signedIn ? (
         <p className={s.note}>{t.widget.signInHint}</p>
