@@ -208,6 +208,23 @@ describe("quick add", () => {
     expect(input.disabled).toBe(false);
   });
 
+  it("a line that left the screen while it is being saved comes back locked: a second Enter makes no copy", async () => {
+    let done = () => {};
+    const onCreate = vi.fn(() => new Promise<void>((r) => (done = r)));
+    const { input } = show({ onCreate });
+    type(input, "tomorrow 7pm gym");
+    fireEvent.keyDown(input, { key: "Enter" });
+    cleanup();
+    const back = show({ onCreate }).input;
+    expect(back.value).toBe("tomorrow 7pm gym");
+    expect(back.disabled).toBe(true);
+    fireEvent.keyDown(back, { key: "Enter" });
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    await act(async () => done());
+    expect(back.value).toBe("");
+    expect(back.disabled).toBe(false);
+  });
+
   it("Esc clears the line, the message and leaves the field; other keys don't", async () => {
     const { input, ref } = show();
     act(() => ref.current?.focus());

@@ -405,6 +405,16 @@ describe("errors in the widget", () => {
     });
   });
 
+  it("ask for the sign-in status again at a refresh while it could not be read", async () => {
+    authStatus.mockRejectedValueOnce(error("other", "file locked"));
+    const scope = await started();
+    expect(scope.getState($calendars)).toEqual([]);
+    await allSettled(refreshRequested, { scope });
+    expect(scope.getState($calendars).map((c) => c.googleId)).toEqual(["primary"]);
+    await allSettled(refreshRequested, { scope });
+    expect(authStatus).toHaveBeenCalledTimes(2);
+  });
+
   it("other failures do not ask for the status again", async () => {
     const scope = await started();
     allCalendars.mockRejectedValueOnce(error("network"));

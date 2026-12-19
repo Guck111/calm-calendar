@@ -11,7 +11,7 @@ export const keepWindowWhile = (busy: () => boolean): void => {
   unsaved = busy;
 };
 
-const signedIn = (status: AuthStatus): boolean => !isDemo(status) && status.accounts.some((a) => a.signedIn);
+const signedIn = (status: AuthStatus): boolean => status.accounts.some((a) => a.signedIn);
 
 export const sessionStatus = async (raw: AuthStatus): Promise<AuthStatus> => {
   const status = demoStatus(raw);

@@ -24,6 +24,7 @@ import {
   reopenSignInFx,
   signInCancelClicked,
   signInClicked,
+  sessionLost,
   signInFx,
   signInReopenClicked,
   saveClientFx,
@@ -301,6 +302,14 @@ describe("calendar access not ticked on the Google page", () => {
     expect(scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
   });
 
+  it("a sign-out that failed says why", async () => {
+    const scope = fork({
+      handlers: [[signOutFx, async () => Promise.reject({ kind: "other", message: "file locked" })], [fetchStatusFx, () => null]],
+    });
+    await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
+    expect(scope.getState($authError)).toBe("file locked");
+  });
+
   it("closing the screen brings back the button it replaced, with no error line in its place", async () => {
     const { scope, hints } = signInFailingOnce(missingScope);
     await allSettled(signInClicked, { scope });
@@ -388,6 +397,15 @@ describe("sign-in status can't be read", () => {
     fail = false;
     await allSettled(statusRetryClicked, { scope });
     expect(scope.getState($statusError)).toBeNull();
+    expect(scope.getState($signedIn)).toBe(true);
+  });
+
+  it("a status that could not be read leaves the window signed in", async () => {
+    const read = vi.fn().mockResolvedValueOnce({ clientSource: "file", accounts: [me] }).mockRejectedValue({ kind: "other", message: "file locked" });
+    const scope = fork({ handlers: [[fetchStatusFx, read]] });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(sessionLost, { scope });
+    expect(read).toHaveBeenCalledTimes(2);
     expect(scope.getState($signedIn)).toBe(true);
   });
 });

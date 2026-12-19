@@ -455,6 +455,15 @@ describe("calendar list", () => {
     expect(scope.getState($calendarsRequestId)).toBe(5);
   });
 
+  it("a sign-out that failed reads the calendars again", async () => {
+    const scope = fork({ handlers: [noRetry, [signOutFx, async () => Promise.reject({ kind: "other", message: "file locked" })],
+      [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [owner], failed: [], lost: [] })]] });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(signOutFx, { scope, params: "me@x" });
+    expect(scope.getState($calendars).map((c) => c.id)).toEqual(["owner"]);
+  });
+
   it("a calendar switched off is hidden and remembered, a calendar not in the list is switched off too", async () => {
     const scope = await loaded([owner, reader]);
     await allSettled(calendarToggled, { scope, params: "reader" });

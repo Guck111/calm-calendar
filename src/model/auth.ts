@@ -79,7 +79,7 @@ export const calendarAccessClosed = createEvent();
 export const $authError = createStore<string | null>(null)
   // cancelling sign-in is the person's decision, not an error
   .on(signInFx.failData, (prev, e) => (e.kind === "cancelled" ? prev : e.message))
-  .on(saveClientFx.failData, (_, e) => e.message)
+  .on([saveClientFx.failData, signOutFx.failData], (_, e) => e.message)
   .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed, languageChanged]);
 /** the account of the sign-in whose error is shown; null when it named none or the error is the client's */
 const $authErrorAccount = createStore<string | null>(null)

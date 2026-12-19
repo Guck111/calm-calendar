@@ -194,6 +194,7 @@ const $upcomingSettled = createStore<UpcomingRequest | null>(null, { serialize: 
 export const $loading = combine($upcomingRequest, $upcomingSettled, (request, settled) => request !== null && request !== settled);
 
 sample({ clock: [widgetStarted, authChanged], target: fetchStatusFx });
+sample({ clock: refreshRequested, source: $status, filter: (status) => !status, fn: () => undefined, target: fetchStatusFx });
 
 sample({
   clock: [statusRead, refreshRequested],

@@ -1,6 +1,6 @@
 import { useUnit } from "effector-react";
-import { forwardRef, useImperativeHandle, useRef, useState, type KeyboardEvent } from "react";
-import { $quickLine, quickRefused, quickTyped } from "../model/quick-line";
+import { forwardRef, useImperativeHandle, useRef, type KeyboardEvent } from "react";
+import { $quickLine, $quickSaving, quickRefused, quickSaving, quickTyped } from "../model/quick-line";
 import { lang, t } from "../shared/i18n";
 import { toAppError } from "../shared/api/bridge";
 import type { EventDraft } from "../shared/api/types";
@@ -25,8 +25,7 @@ export type QuickAddHandle = { focus: () => void };
 const FOCUS_KEY = "N";
 
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
-  const [{ text, sent }, setText, refused] = useUnit([$quickLine, quickTyped, quickRefused]);
-  const [busy, setBusy] = useState(false);
+  const [{ text, sent }, busy, setText, refused, setBusy] = useUnit([$quickLine, $quickSaving, quickTyped, quickRefused, quickSaving]);
   const [error, setError] = useStateFor<string>(() => lang);
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));

@@ -252,11 +252,11 @@ fn stored_refresh_token(service: &str, email: &str) -> Result<Option<String>> {
     stored(keyring_entry(service, &keyring_user(email))?.get_password())
 }
 
-/// No entry is no sign-in. A store that does not answer says nothing about the sign-in
+/// No entry or a damaged one is no sign-in. A store that does not answer says nothing about the sign-in
 #[track_caller]
 fn stored(read: keyring::Result<String>) -> Result<Option<String>> {
     match read {
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(keyring::Error::NoEntry | keyring::Error::BadEncoding(_)) => Ok(None),
         other => Ok(Some(other?)),
     }
 }
@@ -296,8 +296,11 @@ fn deleted(result: keyring::Result<()>) -> Result<()> {
 /// The token is copied, not moved: version 0.4 needs the old entry if it is still installed
 /// (they share the password store). If the email is unknown, there's nothing to attach the token to — then sign in again.
 pub fn migrate_legacy(app: &AppHandle) {
-    if config::load_accounts(app).is_some() {
+    if !config::config_dir(app).is_ok_and(|dir| config::accounts_start_anew(&dir)) {
         return;
+    }
+    if let Err(e) = config::load_accounts(app) {
+        crate::logging::command_failed("read the damaged list of accounts", &e);
     }
     let service = &app.config().identifier;
     let token = keyring_entry(service, LEGACY_KEYRING_USER).ok().and_then(|e| e.get_password().ok());
@@ -495,9 +498,9 @@ impl Auth {
     }
 
     /// Accounts in sign-in order and whether each has a valid sign-in
-    pub fn accounts(&self, app: &AppHandle) -> Vec<AccountStatus> {
-        config::load_accounts(app)
-            .unwrap_or_default()
+    pub fn accounts(&self, app: &AppHandle) -> Result<Vec<AccountStatus>> {
+        let accounts = config::load_accounts(app)?;
+        Ok(accounts
             .into_iter()
             .map(|a| {
                 let token = stored_refresh_token(&self.identifier, &a.email);
@@ -506,15 +509,12 @@ impl Auth {
                 }
                 AccountStatus { signed_in: counts_as_signed_in(&token), email: a.email, features: a.features }
             })
-            .collect()
+            .collect())
     }
 
     /// Whether the account gave the permission this feature needs
-    pub fn has_feature(&self, app: &AppHandle, account: &str, feature: Feature) -> bool {
-        config::load_accounts(app)
-            .unwrap_or_default()
-            .iter()
-            .any(|a| a.email.eq_ignore_ascii_case(account) && a.features.contains(&feature))
+    pub fn has_feature(&self, app: &AppHandle, account: &str, feature: Feature) -> Result<bool> {
+        Ok(config::load_accounts(app)?.iter().any(|a| a.email.eq_ignore_ascii_case(account) && a.features.contains(&feature)))
     }
 
     /// account — whose refresh token to delete if Google no longer accepts it
@@ -576,12 +576,9 @@ impl Auth {
             .and_then(|entry| Ok(entry.set_password(&refresh)?))
             .inspect_err(|e| crate::counted(app, crate::telemetry::Op::CredentialStore, e))?;
 
-        let accounts = config::with_account(
-            config::load_accounts(app).unwrap_or_default(),
-            &email,
-            granted_features(&granted),
-        );
-        config::save_accounts(app, &accounts).inspect_err(|e| crate::counted(app, crate::telemetry::Op::SettingsSave, e))?;
+        config::load_accounts(app)
+            .and_then(|known| config::save_accounts(app, &config::with_account(known, &email, granted_features(&granted))))
+            .inspect_err(|e| crate::counted(app, crate::telemetry::Op::SettingsSave, e))?;
 
         self.tokens.lock().await.insert(
             email.to_ascii_lowercase(),
@@ -660,8 +657,8 @@ impl Auth {
     }
 
     /// Sign out of one account; None — of all
-    pub async fn sign_out(&self, app: &AppHandle, account: Option<&str>) {
-        let all = config::load_accounts(app).unwrap_or_default();
+    pub async fn sign_out(&self, app: &AppHandle, account: Option<&str>) -> Result<()> {
+        let all = config::load_accounts(app)?;
         let leaving: Vec<Account> = match account {
             Some(email) => all.iter().filter(|a| a.email.eq_ignore_ascii_case(email)).cloned().collect(),
             None => all.clone(),
@@ -681,6 +678,7 @@ impl Auth {
         }
         let rest = leaving.iter().fold(all, |list, a| config::without_account(list, &a.email));
         save_accounts(app, &rest);
+        Ok(())
     }
 }
 
@@ -691,9 +689,11 @@ mod tests {
     const CALENDAR: &str = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events openid email";
 
     #[test]
-    fn only_a_missing_entry_of_the_credential_store_is_a_lost_sign_in() {
+    fn only_a_missing_or_damaged_entry_of_the_credential_store_is_a_lost_sign_in() {
         assert!(counts_as_signed_in(&stored(Ok("1//refresh-token".into()))));
-        assert!(!counts_as_signed_in(&stored(Err(keyring::Error::NoEntry))));
+        for lost in [keyring::Error::NoEntry, keyring::Error::BadEncoding(vec![0xff])] {
+            assert!(!counts_as_signed_in(&stored(Err(lost))));
+        }
         let refused = || keyring::Error::PlatformFailure(Box::new(std::io::Error::from_raw_os_error(5)));
         let locked = || keyring::Error::NoStorageAccess(Box::new(std::io::Error::from_raw_os_error(1312)));
         for failure in [refused(), locked()] {

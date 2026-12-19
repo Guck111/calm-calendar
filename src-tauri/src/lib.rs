@@ -61,8 +61,8 @@ pub(crate) fn save_settings(app: &AppHandle, change: impl FnOnce(&mut config::Se
 }
 
 #[tauri::command]
-async fn auth_status(app: AppHandle) -> AuthStatus {
-    let read = || AuthStatus { client_source: config::client_source(&app), accounts: app.state::<Auth>().accounts(&app) };
+async fn auth_status(app: AppHandle) -> Result<AuthStatus> {
+    let read = || Ok(AuthStatus { client_source: config::client_source(&app), accounts: app.state::<Auth>().accounts(&app)? });
     app.state::<reminders::Reminders>().auth_status(&app, read).await
 }
 
@@ -152,7 +152,7 @@ fn sign_in_cancel(auth: State<'_, Auth>) {
 /// account — which account to sign out of; without it — of all
 #[tauri::command]
 async fn sign_out(app: AppHandle, auth: State<'_, Auth>, account: Option<String>) -> Result<()> {
-    auth.sign_out(&app, account.as_deref()).await;
+    auth.sign_out(&app, account.as_deref()).await?;
     logging::lifecycle(logging::Lifecycle::SignedOut, &account.as_deref().map(logging::mask).unwrap_or_else(|| "all accounts".into()));
     Ok(())
 }
@@ -185,7 +185,7 @@ async fn upload_attachment(
     auth: State<'_, Auth>,
     account: String,
 ) -> Result<Option<drive::Uploaded>> {
-    if !auth.has_feature(&app, &account, oauth::Feature::Drive) {
+    if !auth.has_feature(&app, &account, oauth::Feature::Drive)? {
         return Err(error::Error::NoAccess);
     }
     let Some(path) = drive::pick_file(&app, &window).await else {
