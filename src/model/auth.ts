@@ -81,9 +81,9 @@ export const $authError = createStore<string | null>(null)
   .on(signInFx.failData, (prev, e) => (e.kind === "cancelled" ? prev : e.message))
   .on([saveClientFx.failData, signOutFx.failData], (_, e) => e.message)
   .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed, languageChanged]);
-/** the account of the sign-in whose error is shown; null when it named none or the error is the client's */
+/** the account of the sign-in or sign-out whose error is shown; null when it named none or the error is the client's */
 const $authErrorAccount = createStore<string | null>(null)
-  .on(signInFx.fail, (_, { params }) => params || null)
+  .on([signInFx.fail, signOutFx.fail], (_, { params }) => params || null)
   .reset(saveClientFx);
 
 /** a sign-out of this account, of all accounts, or of any when there is no account */
