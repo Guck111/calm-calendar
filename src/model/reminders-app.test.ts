@@ -168,4 +168,25 @@ describe("schedule sent to the app", () => {
     await allSettled(reloadRequested, { scope: signedOut });
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it("a new sign-in after an expired one sends the reminders again without a restart of the window", async () => {
+    const meeting = ev(30);
+    const account = { email: "me@x", features: [] };
+    let signedIn = true;
+    const send = vi.fn(async (_: { events: CalendarEvent[] }) => 1);
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: [{ ...account, signedIn }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [{ id: "c", selected: true } as Calendar], failed: [], lost: [] })],
+      [loadReminderEventsFx, async ({ id }: { id: number }) => ({ byCalendar: { c: [meeting] }, failed: [], id })],
+      [sendRemindersFx, send],
+    ] });
+    await allSettled(fetchStatusFx, { scope });
+    signedIn = false;
+    send.mockClear();
+    await allSettled(fetchStatusFx, { scope });
+    expect(send).not.toHaveBeenCalled();
+    signedIn = true;
+    await allSettled(fetchStatusFx, { scope });
+    expect(send.mock.lastCall?.[0].events).toEqual([meeting]);
+  });
 });

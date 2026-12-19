@@ -62,10 +62,8 @@ pub(crate) fn save_settings(app: &AppHandle, change: impl FnOnce(&mut config::Se
 
 #[tauri::command]
 async fn auth_status(app: AppHandle) -> AuthStatus {
-    app.state::<reminders::Reminders>().auth_status(
-        || AuthStatus { client_source: config::client_source(&app), accounts: app.state::<Auth>().accounts(&app) },
-        || desktop::close_alert(&app),
-    ).await
+    let read = || AuthStatus { client_source: config::client_source(&app), accounts: app.state::<Auth>().accounts(&app) };
+    app.state::<reminders::Reminders>().auth_status(&app, read).await
 }
 
 #[tauri::command]
@@ -86,8 +84,7 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
             telemetry::record(&steps, telemetry::Fact::SignInStep(step));
         }
     });
-    let result = auth.sign_in(&app, hint.as_deref(), report).await;
-    let result = app.state::<demo::Session>().sign_in_result(result);
+    let result = auth.sign_in(&app, hint.as_deref(), report).await.map(|signed_in| app.state::<demo::Session>().end(signed_in));
     if counted {
         let fact = match &result {
             Ok(_) => telemetry::Fact::SignInOk,
@@ -726,16 +723,6 @@ mod tests {
             let _ = super::$name;
             stringify!($name)
         }};
-    }
-
-    #[test]
-    fn auth_commands_apply_the_reminder_and_preview_transitions_natively() {
-        let lib = include_str!("lib.rs");
-        let status = function_source(lib, "\nasync fn auth_status(");
-        assert!(status.contains(".auth_status("));
-        assert!(status.contains("desktop::close_alert("));
-        let sign_in = function_source(lib, "\nasync fn sign_in(");
-        assert!(sign_in.contains(".sign_in_result(result)"));
     }
 
     #[test]

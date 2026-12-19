@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { googleRequest } from "./bridge";
 import { calendarRef, deleteOccurrence, listEvents, loadSeries, readWithCache, saveEvent } from "./calendar";
-import { createTask, listTaskLists, listTasks, moveTask } from "./tasks";
+import { clearCompleted, createTask, listTaskLists, listTasks, moveTask, patchTask } from "./tasks";
 import { orderTasks } from "../lib/tasks";
 import { addDays, fromDateKey } from "../lib/date";
 import { fromEvent } from "../../model/editor";
@@ -68,6 +68,29 @@ describe("editing examples across reads", () => {
     ]);
   });
 
+  it("renames a moved day with its series and leaves the days with their own names", async () => {
+    const draft = { ...daily("2027-01-01", 5), location: "Office" };
+    await saveEvent(draft);
+    const days = async () => (await read("2027-01-01", "2027-01-12")).map((e) => fromEvent(e, draft.recurrence));
+    const initial = await days();
+    await saveEvent({ ...initial[2], startDate: "2027-01-09", endDate: "2027-01-09" });
+    await saveEvent({ ...initial[3], title: "Own" });
+    await saveEvent({ ...initial[0], title: "Renamed" }, "following");
+    expect((await days()).map((e) => [e.startDate, e.title, e.location])).toEqual([
+      ["2027-01-01", "Renamed", "Office"], ["2027-01-02", "Renamed", "Office"], ["2027-01-04", "Own", "Office"],
+      ["2027-01-05", "Renamed", "Office"], ["2027-01-09", "Renamed", "Office"],
+    ]);
+  });
+
+  it("clears a completed task together with its completed subtask", async () => {
+    const [list] = await listTaskLists(DEMO);
+    const [parent] = await listTasks(list);
+    const child = await createTask(list, { title: "Child", parent: parent.id });
+    const completed = [await patchTask(parent, { completed: true }), await patchTask(child, { completed: true })];
+    await expect(clearCompleted(completed)).resolves.toBeUndefined();
+    expect(await listTasks(list)).toEqual([]);
+  });
+
   it("counts every occurrence before the split across 2100", async () => {
     const draft = daily("2099-12-31", 3);
     const days = async () => (await read("2099-12-30", "2100-01-05")).map((e) => fromEvent(e, draft.recurrence));
@@ -107,6 +130,9 @@ describe("signed-out preview", () => {
     expect(demoStatus({ ...status, clientSource: "none" }).accounts[0]?.email).toBe(DEMO);
     const real = { ...status, accounts: [{ email: "one", signedIn: true, features: [] }] };
     expect(demoStatus(real)).toBe(real);
+    const expired = { ...status, accounts: [{ email: "one", signedIn: false, features: [] }] };
+    expect(demoStatus(expired)).toBe(expired);
+    expect(demoStatus({ ...expired, clientSource: "none" }).accounts).toBe(expired.accounts);
   });
 
   it("starts with one labeled calendar, an example on each day a week back and ahead, and a task for today", async () => {

@@ -148,6 +148,14 @@ const withAnswers = (current: Json, body: Json): Json => {
   return { ...rest, attendees: guests.map((a) => (answers.has(a.email) ? { ...a, responseStatus: answers.get(a.email) } : a)) };
 };
 
+const OF_THE_DAY = ["start", "end"];
+
+/** A changed day keeps only what was changed on it: the rest follows its series */
+const followingSeries = (day: Json, was: Json, now: Json): Json => {
+  const follows = (key: string) => !OF_THE_DAY.includes(key) && JSON.stringify(day[key]) === JSON.stringify(was[key]);
+  return { ...day, ...Object.fromEntries(Object.entries(now).filter(([key]) => follows(key))) };
+};
+
 export const memoryEvents = (
   events: Lists, calId: string, m: RegExpMatchArray, nextId: () => string,
   method: string, q: Record<string, string>, body: Json = {},
@@ -196,7 +204,7 @@ export const memoryEvents = (
   if (method === "PATCH") {
     const next = { ...current, ...withAnswers(current, body), ...mergedProperties(current, body) };
     if (index === -1) list.push(next);
-    else list[index] = next;
+    else events[calId] = list.map((e) => (e === current ? next : e.recurringEventId === id ? followingSeries(e, current, next) : e));
     return next;
   }
   if (method === "DELETE") {

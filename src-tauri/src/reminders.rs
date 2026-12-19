@@ -7,9 +7,9 @@ use crate::sound::Sound;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_notification::NotificationExt;
-use tokio::sync::{Mutex, Notify};
+use tokio::sync::{Mutex, Notify, RwLock, RwLockReadGuard};
 
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Reminder {
@@ -60,7 +60,8 @@ pub struct Reminder {
 
 #[derive(Default)]
 pub struct Reminders {
-    preview: Mutex<bool>,
+    /// no account is added: the windows show examples, and nothing is reminded of
+    preview: RwLock<bool>,
     items: Mutex<Vec<Reminder>>,
     /// snoozed prominent reminders: a new schedule from the UI doesn't erase them
     snoozed: Mutex<Vec<Reminder>>,
@@ -154,16 +155,16 @@ fn snoozed_copy(r: &Reminder, now: i64, minutes: i64) -> Reminder {
 }
 
 impl Reminders {
-    pub(crate) async fn auth_status(&self, read: impl FnOnce() -> crate::AuthStatus, close: impl FnOnce()) -> crate::AuthStatus {
-        let mut preview = self.preview.lock().await;
+    pub(crate) async fn auth_status<R: Runtime>(&self, app: &AppHandle<R>, read: impl FnOnce() -> crate::AuthStatus) -> crate::AuthStatus {
+        let mut preview = self.preview.write().await;
         let status = read();
-        *preview = status.client_source == crate::ClientSource::None || !status.accounts.iter().any(|a| a.signed_in);
+        *preview = status.accounts.is_empty();
         if *preview {
             self.items.lock().await.clear();
             self.dismiss_all().await;
             self.snoozed.lock().await.clear();
             self.shown.lock().await.clear();
-            close();
+            crate::desktop::close_alert(app);
             self.changed.notify_one();
         }
         status
@@ -173,7 +174,7 @@ impl Reminders {
     /// they have their own setting, checked at show time.
     /// notifications — the setting as it is once the schedule is free: it may have changed while this waited
     pub async fn schedule(&self, items: Vec<Reminder>, notifications: impl FnOnce() -> bool) {
-        let preview = self.preview.lock().await;
+        let preview = self.preview.read().await;
         if *preview {
             return;
         }
@@ -222,7 +223,11 @@ impl Reminders {
     }
 
     /// Marks due reminders as shown and puts new prominent ones into the open list
-    async fn take_due(&self, now: i64, mode: AlertMode, quiet: bool, notifications_on: bool) -> Pass {
+    async fn take_due(&self, now: i64, mode: AlertMode, quiet: bool, notifications_on: bool) -> Pass<'_> {
+        let preview = self.preview.read().await;
+        if *preview {
+            return Pass { notifications: vec![], alerted: false, next: None, _preview: preview };
+        }
         let mut items = self.items.lock().await.clone();
         items.extend(self.snoozed.lock().await.iter().cloned());
         let mut notifications = Vec::new();
@@ -258,14 +263,10 @@ impl Reminders {
                 None => open.push(r),
             }
         }
-        Pass { notifications, alerted, next: items.iter().filter(|r| r.at > now).map(|r| r.at).min() }
+        Pass { notifications, alerted, next: items.iter().filter(|r| r.at > now).map(|r| r.at).min(), _preview: preview }
     }
 
     async fn fire_due(&self, app: &AppHandle) -> Option<i64> {
-        let preview = self.preview.lock().await;
-        if *preview {
-            return None;
-        }
         let settings = crate::config::load_settings(app);
         let quiet = crate::sound::windows_quiet();
         let pass = self.take_due(now_ms(), settings.alerts, quiet, settings.notifications).await;
@@ -295,10 +296,12 @@ impl Reminders {
 }
 
 /// One scheduler pass: notifications to show now, whether the prominent reminder window is needed, the next reminder time
-struct Pass {
+struct Pass<'a> {
     notifications: Vec<Reminder>,
     alerted: bool,
     next: Option<i64>,
+    /// a sign-out waits until what is due is on screen, and then takes it off
+    _preview: RwLockReadGuard<'a, bool>,
 }
 
 /// In the "hide titles" mode the notification has no event title and location
@@ -402,6 +405,7 @@ pub fn start(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{AuthStatus, ClientSource, oauth::AccountStatus};
 
     impl Reminders {
         async fn replace(&self, items: Vec<Reminder>) {
@@ -409,32 +413,112 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn preview_after_expiry_or_sign_out_discards_even_snoozed_and_late_reminders() {
-        use crate::{AuthStatus, ClientSource, oauth::AccountStatus};
+    fn app() -> tauri::App<tauri::test::MockRuntime> {
+        tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap()
+    }
 
-        let account = |signed_in| AccountStatus { email: "work@example.com".into(), signed_in, features: vec![] };
-        for accounts in [vec![account(false)], vec![]] {
-            let state = Reminders::default();
-            let sign_in = || AuthStatus { client_source: ClientSource::Build, accounts: vec![account(true)] };
-            state.auth_status(sign_in, || unreachable!()).await;
+    fn status(client_source: ClientSource, signed_in: &[bool]) -> AuthStatus {
+        let account = |signed_in: &bool| AccountStatus { email: "work@example.com".into(), signed_in: *signed_in, features: vec![] };
+        AuthStatus { client_source, accounts: signed_in.iter().map(account).collect() }
+    }
+
+    async fn reminding(app: &AppHandle<tauri::test::MockRuntime>, now: i64) -> Reminders {
+        let state = Reminders::default();
+        state.auth_status(app, || status(ClientSource::Build, &[true])).await;
+        state.replace(vec![r("private", now + MIN), alert("later", now + MIN), alert("open", now), alert("sleep", now)]).await;
+        assert!(state.take_due(now, AlertMode::All, false, true).await.alerted);
+        state.snooze("sleep", 1).await;
+        state
+    }
+
+    #[tokio::test]
+    async fn the_preview_discards_even_open_snoozed_and_late_reminders_with_and_without_a_client() {
+        for client in [ClientSource::Build, ClientSource::None] {
+            let app = app();
             let now = now_ms();
-            state.replace(vec![r("private", now + MIN), alert("later", now + MIN), alert("open", now), alert("sleep", now)]).await;
-            assert!(state.take_due(now, AlertMode::All, false, true).await.alerted);
-            state.snooze("sleep", 1).await;
-            let mut closed = false;
-            state.auth_status(|| AuthStatus { client_source: ClientSource::Build, accounts }, || closed = true).await;
-            assert!(closed);
+            let state = reminding(app.handle(), now).await;
+            state.auth_status(app.handle(), || status(client, &[])).await;
             assert!(state.open_alerts().await.is_empty());
             state.replace(vec![r("late", now + MIN)]).await;
-            let due = state.take_due(now_ms() + MIN, AlertMode::All, false, true).await;
+            state.auth_status(app.handle(), || status(ClientSource::Build, &[true])).await;
+            let due = state.take_due(now_ms() + 2 * MIN, AlertMode::All, false, true).await;
             assert!(due.notifications.is_empty());
             assert!(!due.alerted);
             assert_eq!(due.next, None);
-            state.auth_status(sign_in, || unreachable!()).await;
+            drop(due);
             state.replace(vec![r("new", now)]).await;
             assert_eq!(keys(&state.take_due(now, AlertMode::All, false, true).await.notifications), ["new"]);
         }
+    }
+
+    /// Windows asked to close while the status is read: the test runtime closes them only in its event loop
+    fn closed_by(accounts: &'static [bool]) -> Vec<String> {
+        let app = app();
+        tauri::WebviewWindowBuilder::new(&app, crate::desktop::ALERT, Default::default()).build().unwrap();
+        let closed = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+        let seen = closed.clone();
+        app.run_return(move |app, event| match event {
+            tauri::RunEvent::Ready => {
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    tauri::async_runtime::block_on(Reminders::default().auth_status(&app, || status(ClientSource::Build, accounts)));
+                    app.get_webview_window(crate::desktop::ALERT).map(|alert| alert.destroy());
+                });
+            }
+            tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { .. }, .. } => seen.lock().unwrap().push(label),
+            _ => {}
+        });
+        closed.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn the_preview_closes_the_window_of_the_reminders_and_an_expired_sign_in_does_not() {
+        assert_eq!(closed_by(&[]), [crate::desktop::ALERT]);
+        assert!(closed_by(&[false]).is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_expired_sign_in_or_a_missing_client_keeps_the_reminders() {
+        for (client, signed_in) in [(ClientSource::Build, false), (ClientSource::None, true), (ClientSource::None, false)] {
+            let app = app();
+            let now = now_ms();
+            let state = reminding(app.handle(), now).await;
+            state.auth_status(app.handle(), || status(client, &[signed_in])).await;
+            assert_eq!(keys(&state.open_alerts().await), ["open"]);
+            let due = state.take_due(now_ms() + MIN, AlertMode::All, false, true).await;
+            assert_eq!(keys(&due.notifications), ["private"]);
+            assert!(due.alerted);
+            drop(due);
+            assert!(keys(&state.open_alerts().await).contains(&"later"));
+        }
+    }
+
+    #[tokio::test]
+    async fn the_preview_shows_no_reminder_that_is_due() {
+        let app = app();
+        let state = Reminders::default();
+        state.auth_status(app.handle(), || status(ClientSource::Build, &[])).await;
+        state.items.lock().await.extend([r("due", 0), alert("window", 0), r("next", MIN)]);
+        let due = state.take_due(0, AlertMode::All, false, true).await;
+        assert!(due.notifications.is_empty());
+        assert!(!due.alerted);
+        assert_eq!(due.next, None);
+        assert!(state.open_alerts().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_sign_out_waits_for_the_reminders_being_shown_and_takes_them_off() {
+        let app = app();
+        let state = Reminders::default();
+        state.replace(vec![alert("open", 0)]).await;
+        let showing = state.take_due(0, AlertMode::All, false, true).await;
+        assert!(showing.alerted);
+        let mut sign_out = std::pin::pin!(state.auth_status(app.handle(), || status(ClientSource::Build, &[])));
+        assert!(tokio::time::timeout(Duration::from_millis(20), &mut sign_out).await.is_err());
+        assert_eq!(keys(&state.open_alerts().await), ["open"]);
+        drop(showing);
+        sign_out.await;
+        assert!(state.open_alerts().await.is_empty());
     }
 
     fn r(key: &str, at: i64) -> Reminder {

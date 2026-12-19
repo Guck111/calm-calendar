@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, statusRetryClicked } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
-import { $draft, draftOpened } from "../model/editor";
+import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "../model/editor";
 import { actionFailed, refreshRequested, reloadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
 import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
@@ -16,7 +16,7 @@ import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicke
 import type { EventDraft } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import type { ViewMode } from "../shared/lib/date";
-import { CALENDARS, appScope, renderIn } from "../ui/app-scope.test-utils";
+import { CALENDARS, ME, MINE, appScope, event, renderIn } from "../ui/app-scope.test-utils";
 import { $weekNumbers } from "../model/display";
 import { $secondZone } from "../model/zones";
 import { App } from "./App";
@@ -95,6 +95,11 @@ const signedInApp = async ({ view = "week" as ViewMode } = {}) => {
 
 const show = (scope: Scope) => renderIn(scope, <App />);
 
+const DRAFT: EventDraft = {
+  calendarId: MINE, title: "Lunch", allDay: false, startDate: "2026-11-19", endDate: "2026-11-19",
+  startTime: "12:00", endTime: "13:00", location: "", description: "", recurrence: [],
+};
+
 it.each(["header", "toolbar"])("reports a real dismissal before opening Day through %s", async (via) => {
   testMode.demo = true;
   Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
@@ -160,6 +165,36 @@ describe("the preview", () => {
     expect(intro()).toBeNull();
     press("Escape");
     expect(mocks.track.mock.calls.filter(([name]) => name === "demo_closed")).toHaveLength(1);
+  });
+
+  it("Esc closes only the card: a draft that came from quick add meanwhile stays under it", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const { EventEditor } = await vi.importActual<typeof import("../ui/EventEditor")>("../ui/EventEditor");
+    const scope = await demoApp();
+    renderIn(scope, <><App /><EventEditor /></>);
+    send("open-draft", { ...DRAFT, calendarId: "demo\u0000sample" });
+    expect(scope.getState($draft)?.title).toBe("Lunch");
+    press("Escape");
+    expect(intro()).toBeNull();
+    expect(scope.getState($draft)?.title).toBe("Lunch");
+    press("Escape");
+    expect(scope.getState($draft)).toBeNull();
+  });
+
+  it("switches off everything under the open card: the hotkeys, Ctrl+K and the focus", async () => {
+    const scope = await demoApp();
+    const calls = watch(scope, { viewChanged });
+    const { container } = show(scope);
+    const app = container.querySelector("main")!.parentElement!;
+    press("d");
+    expect(calls).toEqual([]);
+    expect(app.hasAttribute("inert")).toBe(true);
+    for (const part of ["CommandMenu", "Shortcuts"]) expect(app.textContent).not.toContain(part);
+    close();
+    press("d");
+    expect(calls).toEqual([["viewChanged", "day"]]);
+    expect(app.hasAttribute("inert")).toBe(false);
+    for (const part of ["CommandMenu", "Shortcuts"]) expect(app.textContent).toContain(part);
   });
 
   it("Esc gives up a change of the client begun on the open card", async () => {
@@ -238,6 +273,66 @@ describe("the preview", () => {
     expect(mocks.listeners.size).toBe(0);
     show(await signedInApp());
     expect(mocks.listeners.has("open-sign-in")).toBe(false);
+  });
+});
+
+describe("an expired sign-in", () => {
+  const account = (signedIn: boolean) => ({ clientSource: "build", accounts: [{ email: ME, signedIn, features: [] }] });
+  const expiringApp = async (handlers: [unknown, unknown][] = []) => {
+    let signedIn = true;
+    const scope = await appScope({ handlers: [[fetchStatusFx, async () => account(signedIn)], ...handlers] });
+    show(scope);
+    const setSignedIn = async (next: boolean) => {
+      signedIn = next;
+      await act(() => allSettled(fetchStatusFx, { scope }));
+    };
+    return { scope, setSignedIn, expire: () => (signedIn = false) };
+  };
+
+  it("asks to sign in and shows no examples", async () => {
+    const { setSignedIn } = await expiringApp();
+    await setSignedIn(false);
+    expect(screen.getByText("AuthScreen")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Sidebar")).toBeNull();
+  });
+
+  it("keeps a draft sent by quick add until the new sign-in", async () => {
+    const { scope, setSignedIn } = await expiringApp();
+    await setSignedIn(false);
+    send("open-draft", DRAFT);
+    await setSignedIn(true);
+    expect(scope.getState($draft)).toMatchObject(DRAFT);
+  });
+
+  it("the reason a move failed waits for the new sign-in", async () => {
+    const { scope, setSignedIn, expire } = await expiringApp([
+      [moveFx, async () => Promise.reject({ kind: "not_signed_in", message: "Please sign in again" })],
+    ]);
+    expire();
+    const moved = event();
+    await act(() => allSettled(eventMoved, { scope, params: { event: moved, start: moved.end, end: new Date(+moved.end + 1) } }));
+    expect(screen.getByText("AuthScreen")).toBeTruthy();
+    await setSignedIn(true);
+    expect(screen.getByRole("status").textContent).toContain("Please sign in again");
+  });
+
+  it("the reason a save failed under a closed form waits for the new sign-in", async () => {
+    let refuse = (_: unknown) => {};
+    const { scope, setSignedIn, expire } = await expiringApp([
+      [saveFx, () => new Promise((_, reject) => (refuse = reject))],
+    ]);
+    await act(() => allSettled(draftOpened, { scope, params: DRAFT }));
+    act(() => void allSettled(saveClicked, { scope }));
+    act(() => void allSettled(editorClosed, { scope }));
+    expire();
+    await act(async () => {
+      refuse({ kind: "not_signed_in", message: "Please sign in again" });
+      await allSettled(scope);
+    });
+    expect(screen.getByText("AuthScreen")).toBeTruthy();
+    await setSignedIn(true);
+    expect(screen.getByRole("status").textContent).toContain("Please sign in again");
   });
 });
 

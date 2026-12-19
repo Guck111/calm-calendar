@@ -4,6 +4,7 @@
 //! password store (on Windows it's Credential Manager), not in a file.
 
 use crate::config::{self, Account, ClientConfig};
+use crate::demo::SignedIn;
 use crate::error::{Error, Result};
 use crate::i18n::{self, Lang};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -247,8 +248,21 @@ fn keyring_entry(service: &str, user: &str) -> Result<keyring::Entry> {
     Ok(keyring::Entry::new(service, user)?)
 }
 
-fn stored_refresh_token(service: &str, email: &str) -> Option<String> {
-    keyring_entry(service, &keyring_user(email)).ok()?.get_password().ok()
+fn stored_refresh_token(service: &str, email: &str) -> Result<Option<String>> {
+    stored(keyring_entry(service, &keyring_user(email))?.get_password())
+}
+
+/// No entry is no sign-in. A store that does not answer says nothing about the sign-in
+#[track_caller]
+fn stored(read: keyring::Result<String>) -> Result<Option<String>> {
+    match read {
+        Err(keyring::Error::NoEntry) => Ok(None),
+        other => Ok(Some(other?)),
+    }
+}
+
+fn counts_as_signed_in(token: &Result<Option<String>>) -> bool {
+    !matches!(token, Ok(None))
 }
 
 /// The account's token leaves the credential store; a failure is logged and counted
@@ -485,10 +499,12 @@ impl Auth {
         config::load_accounts(app)
             .unwrap_or_default()
             .into_iter()
-            .map(|a| AccountStatus {
-                signed_in: stored_refresh_token(&self.identifier, &a.email).is_some(),
-                email: a.email,
-                features: a.features,
+            .map(|a| {
+                let token = stored_refresh_token(&self.identifier, &a.email);
+                if let Err(e) = &token {
+                    crate::failed(app, crate::telemetry::Op::CredentialStore, "read the sign-in", e);
+                }
+                AccountStatus { signed_in: counts_as_signed_in(&token), email: a.email, features: a.features }
             })
             .collect()
     }
@@ -517,7 +533,7 @@ impl Auth {
 
     /// Sign in to one more account (or again to an already added one). Returns the email.
     /// hint — the account that is asked for one more permission; report — told of each step reached
-    pub async fn sign_in(&self, app: &AppHandle, hint: Option<&str>, report: StepReporter) -> Result<String> {
+    pub(crate) async fn sign_in(&self, app: &AppHandle, hint: Option<&str>, report: StepReporter) -> Result<SignedIn> {
         let client = config::client(app)?;
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let redirect_uri = format!("http://127.0.0.1:{}", listener.local_addr()?.port());
@@ -571,7 +587,7 @@ impl Auth {
             email.to_ascii_lowercase(),
             AccessToken::issued(tokens.access_token, tokens.expires_in, Instant::now()),
         );
-        Ok(email)
+        Ok(SignedIn::new(email))
     }
 
     /// Opens the sign-in page and waits for the code. A page that did not open does not end the sign-in: its link
@@ -617,7 +633,7 @@ impl Auth {
         if let Some(t) = guard.get(&key).filter(|t| t.is_fresh(Instant::now())) {
             return Ok(t.value.clone());
         }
-        let refresh = stored_refresh_token(&self.identifier, account).ok_or(Error::NotSignedIn)?;
+        let refresh = stored_refresh_token(&self.identifier, account)?.ok_or(Error::NotSignedIn)?;
         let client = config::client(app)?;
         let tokens = self
             .post_token(
@@ -651,7 +667,7 @@ impl Auth {
             None => all.clone(),
         };
         for a in &leaving {
-            if let Some(refresh) = stored_refresh_token(&self.identifier, &a.email) {
+            if let Ok(Some(refresh)) = stored_refresh_token(&self.identifier, &a.email) {
                 // revoke access at Google; a network error is not considered fatal
                 let _ = self
                     .http
@@ -673,6 +689,19 @@ mod tests {
     use super::*;
 
     const CALENDAR: &str = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events openid email";
+
+    #[test]
+    fn only_a_missing_entry_of_the_credential_store_is_a_lost_sign_in() {
+        assert!(counts_as_signed_in(&stored(Ok("1//refresh-token".into()))));
+        assert!(!counts_as_signed_in(&stored(Err(keyring::Error::NoEntry))));
+        let refused = || keyring::Error::PlatformFailure(Box::new(std::io::Error::from_raw_os_error(5)));
+        let locked = || keyring::Error::NoStorageAccess(Box::new(std::io::Error::from_raw_os_error(1312)));
+        for failure in [refused(), locked()] {
+            let token = stored(Err(failure));
+            assert!(counts_as_signed_in(&token));
+            assert!(matches!(token, Err(Error::Other { text, .. }) if text.starts_with("Credential store: ")));
+        }
+    }
 
     #[test]
     fn nothing_to_delete_is_no_failure_of_the_credential_store() {
@@ -729,7 +758,7 @@ mod tests {
         saved.set_password("1//refresh-token-é").unwrap();
         let read = stored_refresh_token(&service, email);
         saved.delete_credential().unwrap();
-        assert_eq!(read.as_deref(), Some("1//refresh-token-é"));
+        assert_eq!(read.unwrap().as_deref(), Some("1//refresh-token-é"));
     }
 
     #[cfg(windows)]

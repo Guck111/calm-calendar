@@ -12,12 +12,14 @@ import { CALENDARS, ME, MINE, SHARED, event } from "../ui/app-scope.test-utils";
 import {
   $month,
   $now,
+  $status,
   $today,
   fetchCalendarsFx,
   fetchMonthFx,
   fetchStatusFx,
   fetchUpcomingFx,
   monthShifted,
+  refreshRequested,
   completeTaskFx,
   askTasksFx,
   widgetStarted,
@@ -968,6 +970,21 @@ describe("the compact view", () => {
     expect(mocks.startDragging).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
+});
+
+it("a line typed in quick add waits for the new sign-in when the sign-in expires", async () => {
+  const { scope } = await show({ calendars: [CALENDARS[0]] });
+  const line = () => screen.queryByRole("textbox", { name: "Quick add an event" }) as HTMLInputElement | null;
+  fireEvent.change(line()!, { target: { value: "Dentist tomorrow 10:00" } });
+  const become = async (status: AuthStatus) => {
+    await act(() => allSettled($status, { scope, params: status }));
+    await act(() => allSettled(refreshRequested, { scope }));
+  };
+  await become({ ...signedIn, accounts: [{ email: ME, signedIn: false, features: [] }] });
+  expect(line()).toBeNull();
+  expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
+  await become(signedIn);
+  expect(line()!.value).toBe("Dentist tomorrow 10:00");
 });
 
 describe("the preview", () => {
