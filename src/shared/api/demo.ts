@@ -10,6 +10,9 @@ export const demoStatus = (status: AuthStatus): AuthStatus =>
   status.clientSource !== "none" && status.accounts.some((a) => a.signedIn) ? status :
     { ...status, accounts: [{ email: DEMO, signedIn: true, features: ["tasks"] }] };
 
+/** the sign-in card over the preview was closed: it stays closed until the next sign-in */
+export const INTRO_KEY = "calm.demoIntro";
+
 type Json = Record<string, unknown>;
 type Data = { seq: number; events: Record<string, Json[]>; tasks: Record<string, Json[]> };
 

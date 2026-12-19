@@ -64,7 +64,7 @@ export const memoryTasks = (tasks: Lists, taskLists: Lists, next: () => number, 
   throw { kind: "other", message: `mock: ${method}` };
 };
 
-type Time = { demoTime?: string; timeZone?: string | null; dateTime?: string | null; date?: string | null };
+type Time = { timeZone?: string | null; dateTime?: string | null; date?: string | null };
 const time = (t: Time) => t.date ? fromDateKey(t.date) : new Date(String(t.dateTime));
 export const startOf = (e: Json) => time(e.start as Time);
 export const endOf = (e: Json) => time(e.end as Time);
@@ -75,18 +75,14 @@ const isSeries = (e: Json) => Array.isArray(e.recurrence) && e.recurrence.length
 const expand = (master: Json, before?: Date): Json[] => {
   const start = startOf(master);
   const allDay = Boolean((master.start as Time).date);
-  const { timeZone: zone, demoTime } = master.start as Time;
+  const { timeZone: zone } = master.start as Time;
   const clock = zone ? wallClock(start, zone) : start;
-  if (zone && demoTime) {
-    const [hour, minute] = demoTime.split(":").map(Number);
-    clock.setUTCHours(hour, minute);
-  }
   const lines = master.recurrence as string[];
   const { rule } = parseRecurrence(lines, clock, zone ?? undefined);
   const utcEnd = lines.map((line) => /UNTIL=(\d{8}T\d{6}Z)/i.exec(line)?.[1]).find(Boolean);
   const until = zone && before ? addCalendarDays(wallClock(before, zone), 1) : before;
   const dates = rule
-    ? occurrences(rule, zone ? startOfDay(clock) : start, until ?? new Date(8.64e15), before ? Infinity : undefined)
+    ? occurrences(rule, zone ? startOfDay(clock) : start, until ?? new Date(start.getFullYear() + 100, 0, 1), before ? Infinity : undefined)
     : [start];
   const days = Math.round((endOf(master).getTime() - start.getTime()) / 86_400_000);
   const duration = endOf(master).getTime() - start.getTime();

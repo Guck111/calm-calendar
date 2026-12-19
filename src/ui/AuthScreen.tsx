@@ -80,7 +80,9 @@ const ClientForm = () => {
   );
 };
 
-
+/** Statistics are sent from the first start, before sign-in: so the notice and the way to turn them off are right here.
+ *  Read again when the notice about an update comes or goes: its answer may have turned them off, and a read from
+ *  before it is dropped */
 const StatsLine = () => {
   const updateNotice = useUnit($statsNoticeOpen);
   const [sending, setSending] = useState(false);

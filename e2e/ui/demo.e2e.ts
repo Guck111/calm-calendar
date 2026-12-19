@@ -6,6 +6,9 @@ test("dismiss the sign-in card, edit the preview, restart and sign in", async ({
   await page.goto("/");
   const intro = page.getByRole("dialog", { name: t.auth.signIn });
   await expect(intro).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(intro).toBeHidden();
+  await page.locator("main").getByRole("button", { name: t.demo.label }).click();
   await intro.getByRole("button", { name: t.common.close }).click();
   await expect(page.locator("main")).toContainText(t.demo.label);
   await expect(page.locator("aside")).toContainText(t.demo.privacy);
@@ -41,6 +44,7 @@ test("a missing client does not prevent trying an example and can be configured 
   await intro.getByRole("button", { name: t.common.close }).click();
   await expect(page.locator("main")).toContainText(t.demo.team);
   await page.locator("aside").getByRole("button", { name: t.auth.clientTitle }).click();
+  await expect(intro.locator("textarea")).toBeFocused();
   await intro.locator("textarea").fill("client");
   await intro.getByRole("button", { name: t.common.save }).click();
   await page.locator("aside").getByRole("button", { name: t.auth.signIn, exact: true }).click();

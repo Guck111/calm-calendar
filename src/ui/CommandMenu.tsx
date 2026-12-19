@@ -60,7 +60,7 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
     text,
     new Date(),
     subject && { title: subject.title, allDay: subject.allDay, hasMeet: Boolean(subject.meeting) },
-  ).filter((command) => !demo || command.kind !== "welcome");
+  ).filter((command) => !demo || !["welcome", "meet"].includes(command.kind));
   const current = Math.min(active, Math.max(0, commands.length - 1));
 
   useEffect(() => input.current?.focus(), []);

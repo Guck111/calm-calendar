@@ -181,8 +181,6 @@ describe("trimming a series before an occurrence", () => {
 
   it("a timed rule ended by a count is judged by the series clock", () => {
     const pagoPago = (day: number) => new Date(Date.UTC(2026, 10, day + 1, 10, 30));
-    const [first, later] = [new Date("2027-03-13T07:30:00Z"), new Date("2027-03-20T06:30:00Z")];
-    expect(truncateBefore(["RRULE:FREQ=DAILY;COUNT=2"], later, false, "America/New_York", first, undefined, "02:30")).toEqual(["RRULE:FREQ=DAILY;COUNT=2"]);
     expect(truncateBefore(["RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=2"], pagoPago(11), false, "Pacific/Pago_Pago", pagoPago(4))).toEqual([
       `RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=${utcStamp(new Date(pagoPago(11).getTime() - 1000))}`,
     ]);

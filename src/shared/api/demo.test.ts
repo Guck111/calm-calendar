@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { googleRequest } from "./bridge";
-import { calendarRef, deleteOccurrence, draftToBody, listEvents, loadSeries, readWithCache, saveEvent } from "./calendar";
+import { calendarRef, deleteOccurrence, listEvents, loadSeries, readWithCache, saveEvent } from "./calendar";
 import { createTask, listTaskLists, listTasks, moveTask } from "./tasks";
 import { orderTasks } from "../lib/tasks";
 import { addDays, fromDateKey } from "../lib/date";
@@ -34,19 +34,6 @@ describe("editing examples across reads", () => {
     expect((await days()).map((e) => [e.startDate, e.title])).toEqual([
       ["2027-01-01", "Series"], ["2027-01-02", "Changed"], ["2027-01-03", "Changed"], ["2027-01-06", "Changed"],
     ]);
-  });
-
-  it.each([["delete", 2], ["rename", 2], ["delete", 4], ["rename", 4]] as const)("truncates before the actual start in the spring gap on %s (count %s)", async (action, count) => {
-    const draft = { ...daily("2027-03-13", count), allDay: false, timeZone: "America/New_York", startTime: "02:30", endTime: "03:30" };
-    await saveEvent(draft);
-    const days = async () => (await read("2027-03-12", "2027-03-19")).map((e) => fromEvent(e, draft.recurrence));
-    const gap = (await days())[1];
-    if (action === "delete") await deleteOccurrence(gap, "following");
-    else await saveEvent({ ...gap, title: "Changed" }, "following");
-    const following = action === "delete" ? [] : ["2027-03-14", "2027-03-15", "2027-03-16"].slice(0, count - 1);
-    const saved = await days();
-    expect(saved.map((e) => e.startDate)).toEqual(["2027-03-13", ...following]);
-    expect(saved.map((e) => e.startTime)).toEqual(["02:30", ...following.map((_, i) => i ? "02:30" : "03:30")]);
   });
 
   it("keeps an explicit change of time when splitting in the gap", async () => {
@@ -114,17 +101,6 @@ describe("editing examples across reads", () => {
 });
 
 describe("signed-out preview", () => {
-  it("keeps the usual time of a series with its start in the preview and sends nothing extra to Google", () => {
-    const draft = {
-      title: "Run", allDay: false, startDate: "2027-01-05", endDate: "2027-01-05", startTime: "02:30", endTime: "03:30",
-      location: "", description: "", recurrence: [],
-    };
-    const example = draftToBody({ ...draft, calendarId: calendarRef(DEMO, "sample") });
-    expect(example.start).toHaveProperty("demoTime", "02:30");
-    expect(example.end).not.toHaveProperty("demoTime");
-    expect(draftToBody({ ...draft, calendarId: calendarRef("me@example.com", "primary") }).start).not.toHaveProperty("demoTime");
-  });
-
   it("uses a separate account only before sign-in", () => {
     const status = { clientSource: "build" as const, accounts: [] };
     expect(demoStatus(status)).toEqual({ ...status, accounts: [{ email: DEMO, signedIn: true, features: ["tasks"] }] });

@@ -363,4 +363,12 @@ describe("in the preview", () => {
     expect(labels().some((label) => label?.includes(t.welcome.command))).toBe(offered);
     expect(labels().length).toBeGreaterThan(1);
   });
+
+  it.each([["demo", false], ["me@example.com", true]])("a Google Meet call is offered only after sign-in: %s", async (account, offered) => {
+    const scope = await appScope({ accounts: [account], events: [event()] });
+    block("k1");
+    renderIn(scope, <CommandMenu />);
+    ctrlK();
+    expect(labels().some((label) => label?.includes(t.editor.addMeet))).toBe(offered);
+  });
 });

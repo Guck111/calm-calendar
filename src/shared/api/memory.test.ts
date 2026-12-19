@@ -217,6 +217,7 @@ describe("events in memory", () => {
 
   it("answers as Google about an event that is not there", () => {
     const { ask } = store([day("single", 1), series("s", 2)]);
+    expect(thrown(() => ask("PATCH", "", {}, { summary: "No event named" }))).toEqual(NOT_FOUND);
     for (const id of ["none", "none_20270101", "single_20270101", "s_20270109"]) {
       expect(thrown(() => ask("PATCH", `/${id}`, {}, { summary: "Lost" }))).toEqual(NOT_FOUND);
       expect(thrown(() => ask("DELETE", `/${id}`))).toEqual({ kind: "google", message: "410: Gone" });
@@ -267,7 +268,7 @@ describe("events in memory", () => {
 
   it("refuses what Google has no such request for", () => {
     const { ask, events } = store([day("a", 1)]);
-    expect(thrown(() => ask("PUT", "/a"))).toEqual({ kind: "other", message: "mock: PUT" });
+    for (const method of ["PUT", "POST"]) expect(thrown(() => ask(method, "/a"))).toEqual({ kind: "other", message: `mock: ${method}` });
     expect(events.cal).toHaveLength(1);
   });
 });

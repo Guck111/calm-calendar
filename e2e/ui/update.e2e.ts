@@ -67,7 +67,7 @@ test.describe("a newer version was found", () => {
       await group.getByRole("button", { name: t.accounts.confirmSignOut }).click();
     }
     await page.setViewportSize({ width: 760, height: 540 });
-    const signIn = page.getByRole("button", { name: t.auth.signIn });
+    const signIn = page.getByRole("button", { name: t.auth.signIn, exact: true });
     const card = page.getByRole("complementary", { name: t.update.title("0.20.0") });
     await expect(card).toBeVisible();
     await expect(signIn).toBeInViewport();

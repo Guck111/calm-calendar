@@ -137,25 +137,71 @@ describe("the preview", () => {
     expect(intro()).toBeTruthy();
     close();
     expect(intro()).toBeNull();
-    expect(container.querySelector("main")!.textContent).toBe("ToolbarThis is an exampleTimeGrid");
+    expect(container.querySelector("main")!.textContent).toBe("ToolbarThis is an example · Sign in with GoogleTimeGrid");
     for (const part of ["Welcome", "RateCard", "CalmHint"]) expect(container.textContent).not.toContain(part);
     unmount();
     show(scope);
     expect(intro()).toBeNull();
   });
 
-  it("remembers the card was shown when the status comes after the window", async () => {
+  it("comes back from the bar above the calendar, wherever the side panel is", async () => {
+    localStorage.setItem(INTRO, "true");
+    show(await demoApp());
+    expect(intro()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "This is an example · Sign in with Google" }));
+    expect(intro()).toBeTruthy();
+  });
+
+  it("closes the card with Esc, and with no other key", async () => {
+    show(await demoApp());
+    press("Enter");
+    expect(intro()).toBeTruthy();
+    press("Escape");
+    expect(intro()).toBeNull();
+    press("Escape");
+    expect(mocks.track.mock.calls.filter(([name]) => name === "demo_closed")).toHaveLength(1);
+  });
+
+  it("Esc gives up a change of the client begun on the open card", async () => {
+    const scope = await demoApp();
+    show(scope);
+    await act(() => allSettled(clientEditRequested, { scope }));
+    press("Escape");
+    expect(scope.getState($editingClient)).toBe(false);
+    expect(mocks.track).not.toHaveBeenCalledWith("demo_closed", {});
+  });
+
+  it("focuses × unless a client is to be entered: then the first field takes the focus", async () => {
+    show(await demoApp());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));
+    cleanup();
+    localStorage.setItem(INTRO, "true");
+    const scope = await demoApp();
+    show(scope);
+    await act(() => allSettled(clientEditRequested, { scope }));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("listens to the other windows when the status comes after the window, and leaves the card for the next start until it is closed", async () => {
     const scope = fork({ handlers: [
       [fetchStatusFx, async () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
       [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
     ] as never });
+    const calls = watch(scope, { signInPanelRequested, draftOpened });
     show(scope);
     expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(localStorage.getItem(INTRO)).toBeNull();
+    const draft = { calendarId: "demo\u0000sample", title: "Lunch", startDate: "2026-11-19" } as EventDraft;
+    send("open-sign-in");
+    send("open-draft", draft);
+    expect(calls).toEqual([["signInPanelRequested", undefined], ["draftOpened", draft]]);
+    close();
     expect(localStorage.getItem(INTRO)).toBe("true");
   });
 
   it("does not use up the card for someone signed in", async () => {
     show(await signedInApp());
+    press("Escape");
     expect(localStorage.getItem(INTRO)).toBeNull();
   });
 
@@ -171,6 +217,7 @@ describe("the preview", () => {
     expect(intro()).toBeNull();
     expect(scope.getState($editingClient)).toBe(false);
     expect(calls).toHaveLength(1);
+    expect(mocks.track).not.toHaveBeenCalledWith("demo_closed", {});
   });
 
   it("closing the card with no client being changed cancels nothing", async () => {

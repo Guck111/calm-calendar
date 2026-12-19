@@ -21,7 +21,7 @@ import { $taskDrag } from "../model/task-drag";
 import { signInFx } from "../model/auth";
 import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
-import { setLang } from "../shared/i18n";
+import { setLang, t } from "../shared/i18n";
 import { formatShortDate } from "../shared/lib/date";
 import { ME, WORK, appScope, renderIn } from "./app-scope.test-utils";
 import { TaskPanel, dueText } from "./TaskPanel";
@@ -542,4 +542,11 @@ describe("the name of a day", () => {
     expect(dueText("2026-11-10", TODAY)).toBe(formatShortDate(new Date(2026, 10, 10), TODAY));
     expect(dueText("2027-01-05", TODAY)).toBe(formatShortDate(new Date(2027, 0, 5), TODAY));
   });
+});
+
+it("names the list of the preview as an example, not by its inner account", async () => {
+  const scope = await appScope({ accounts: ["demo"], calendars: [] });
+  renderIn(scope, <TaskPanel />);
+  expect(screen.getByRole("group", { name: t.demo.label }).textContent).toContain(t.demo.label);
+  expect(screen.queryByText("demo")).toBeNull();
 });

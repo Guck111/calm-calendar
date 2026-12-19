@@ -159,6 +159,9 @@
 
 .demo {
   padding: 3px 12px;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
   text-align: center;
   font-size: 12px;
   font-weight: 600;

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteArmed, deleteRequested, draftChanged, draftOpened, editorClosed, eventOpened, loadSeriesFx, rsvpFx, saveFx, slotClicked } from "../model/editor";
 import type { Calendar, CalendarEvent, EventDraft, EventTime } from "../shared/api/types";
 import { oneCopyPerMeeting } from "../shared/api/load";
-import { setLang } from "../shared/i18n";
+import { setLang, t } from "../shared/i18n";
 import { followingRecurrence } from "../shared/api/calendar";
 import { formatFullDate, formatShortDate, formatTime, localTimeZone } from "../shared/lib/date";
 import { fromZoned } from "../shared/lib/tz";
@@ -1565,4 +1565,10 @@ describe("guest and attachment fields in detail", () => {
     await act(async () => {});
     expect(saves).not.toHaveBeenCalled();
   });
+});
+
+it.each([["demo", false], [ME, true]])("a Google Meet call is offered only outside the preview: %s", async (account, offered) => {
+  await created({ accounts: [account], calendars: [calendar(`${account}\u0000primary`)] });
+  expect(dialog()).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: t.editor.addMeet }) !== null).toBe(offered);
 });

@@ -95,6 +95,8 @@ test("the signed-out calendar shares examples with the widget and drops edits at
         await browser.execute((text) => [...document.querySelectorAll("aside button")].find((b) => b.textContent === text).click(), label);
       }
     }
+    await waitForText(browser, '[role="dialog"]', "Sign in with Google");
+    await browser.execute(() => document.querySelector('[role="dialog"] button[aria-label="Close"]').click());
     await waitForText(browser, "main", "This is an example");
     await waitForText(browser, "main", "Team meeting");
     await checkSettings();

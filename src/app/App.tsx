@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { subscribe } from "../shared/api/bus";
 import { isRtl, t } from "../shared/i18n";
 import { fromDateKey } from "../shared/lib/date";
-import { DEMO } from "../shared/api/demo";
+import { DEMO, INTRO_KEY } from "../shared/api/demo";
 import { splitRef } from "../shared/api/calendar";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { track } from "../shared/telemetry";
-import { $demo, $editingClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "../model/auth";
+import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "../model/auth";
 import { $editorOpen, draftOpened } from "../model/editor";
 import { quickFocusRequested } from "../model/quick";
 import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
@@ -111,9 +111,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
       offShare();
       offOpenTasks();
     };
-  },
-  // Stryker disable next-line ArrayDeclaration: these units never change, so any list runs the effect once, like an empty one
-  [openDay, openDraft, reload, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
+  }, [openDay, openDraft, reload, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag
@@ -229,6 +227,27 @@ const StatusFailed = ({ message }: { message: string }) => {
   );
 };
 
+const SignInCard = ({ onClose }: { onClose: () => void }) => {
+  const needsClient = useUnit($needsClient);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className={s.overlay} role="dialog" aria-modal="true" aria-label={t.auth.signIn}>
+      <div className={s.signIn}>
+        <div className={s.intro}>
+          <AuthScreen />
+          <button autoFocus={!needsClient} type="button" className={s.close} aria-label={t.common.close} onClick={onClose}>×</button>
+        </div>
+        <UpdateCard />
+        <StatsNotice />
+      </div>
+    </div>
+  );
+};
+
 export const App = () => {
   const [status, statusError, signedIn, view, editorOpen, actionError, loadError, offline] = useUnit([
     $status,
@@ -241,15 +260,13 @@ export const App = () => {
     $offlineText,
   ]);
   const [demo, editing, cancelEdit] = useUnit([$demo, $editingClient, clientEditCancelled]);
-  const [dismissed, dismiss] = useState(() => readJson("calm.demoIntro", false));
+  const [dismissed, dismiss] = useState(() => readJson(INTRO_KEY, false));
   const intro = demo && (!dismissed || editing);
-  useEffect(() => {
-    if (intro) writeJson("calm.demoIntro", true);
-  }, [intro]);
   const closeIntro = () => {
     if (editing) cancelEdit();
+    else track("demo_closed", {});
     dismiss(true);
-    track("demo_closed", {});
+    writeJson(INTRO_KEY, true);
   };
   const ready = signedIn || demo;
   useAppEffects(ready, editorOpen || intro, demo);
@@ -271,7 +288,11 @@ export const App = () => {
         <Sidebar intro={intro} />
         <main className={s.main}>
           <Toolbar />
-          {demo && <div className={s.demo}>{t.demo.label}</div>}
+          {demo && (
+            <button type="button" className={s.demo} onClick={() => dismiss(false)}>
+              {t.demo.label} · {t.auth.signIn}
+            </button>
+          )}
           {actionError && <ActionErrorBar text={actionError} />}
           {loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
           <div className={s.view}>{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
@@ -282,18 +303,7 @@ export const App = () => {
         {!demo && <><Welcome /><RateCard /><CalmHint /></>}
         {!intro && <><UpdateCard /><StatsNotice /><CommandMenu /><Shortcuts /></>}
       </div>
-      {intro && (
-        <div className={s.overlay} role="dialog" aria-modal="true" aria-label={t.auth.signIn}>
-          <div className={s.signIn}>
-            <div className={s.intro}>
-              <AuthScreen />
-              <button autoFocus type="button" className={s.close} aria-label={t.common.close} onClick={closeIntro}>×</button>
-            </div>
-            <UpdateCard />
-            <StatsNotice />
-          </div>
-        </div>
-      )}
+      {intro && <SignInCard onClose={closeIntro} />}
     </>
   );
 };

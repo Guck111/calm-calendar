@@ -1,5 +1,5 @@
 import { allSettled, fork } from "effector";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ipc = vi.hoisted(() => ({ invoke: vi.fn(), broadcast: vi.fn() }));
 vi.mock("./invoke", async (real) => ({ ...(await real<object>()), inTauri: true, invoke: ipc.invoke }));
@@ -69,6 +69,84 @@ it("informs every window once when the last account expires", async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+describe("a sign-in that expires", () => {
+  const account = { email: "saved@example.com", signedIn: true, features: [] };
+  const signedIn = { clientSource: "file" as const, accounts: [account] };
+  const expired = { clientSource: "file" as const, accounts: [{ ...account, signedIn: false }] };
+  const form = {
+    calendarId: "saved@example.com\u0000primary", title: "Long typed event", allDay: false, startDate: "2027-01-05", endDate: "2027-01-05",
+    startTime: "10:00", endTime: "11:00", location: "", description: "", recurrence: [],
+  };
+  const reload = vi.fn();
+  const stored = new Map<string, string>();
+
+  beforeEach(() => {
+    vi.resetModules();
+    reload.mockClear();
+    stored.clear();
+    ipc.broadcast.mockClear();
+    ipc.invoke.mockReset().mockResolvedValue(7);
+    vi.stubGlobal("window", { location: { reload } });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+      removeItem: (key: string) => void stored.delete(key),
+    });
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it("keeps the text of an open event form through the sign-in screen and a new sign-in, and tells the other windows each time", async () => {
+    const { $draft, draftOpened, editorClosed } = await import("../../model/editor");
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedIn);
+    draftOpened(form);
+    for (const time of [1, 2]) {
+      expect(await sessionStatus(expired)).toEqual(expired);
+      expect(await sessionStatus(expired)).toEqual(expired);
+      expect(ipc.broadcast.mock.calls).toEqual(Array(time).fill(["auth-changed", { expired: true }]));
+      expect(await sessionStatus(signedIn)).toBe(signedIn);
+      expect($draft.getState()).toMatchObject(form);
+    }
+    expect(reload).not.toHaveBeenCalled();
+    editorClosed();
+    await sessionStatus(expired);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("switches to the preview once the form of an expired sign-in is gone", async () => {
+    const { draftOpened, editorClosed } = await import("../../model/editor");
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedIn);
+    draftOpened(form);
+    await sessionStatus(expired);
+    editorClosed();
+    await sessionStatus(expired);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("switches to the preview under the card of an event that is only looked at", async () => {
+    const { eventOpened } = await import("../../model/editor");
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedIn);
+    eventOpened({
+      key: "k", id: "e", calendarId: form.calendarId, account: account.email, title: "Dentist", allDay: false, recurring: false,
+      start: new Date(2027, 0, 5, 10), end: new Date(2027, 0, 5, 11),
+    });
+    await sessionStatus(expired);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("brings back the sign-in card closed before, and keeps it closed within one preview", async () => {
+    const { sessionStatus } = await import("./session");
+    stored.set("calm.demoIntro", "true");
+    await sessionStatus(expired);
+    expect(stored.has("calm.demoIntro")).toBe(true);
+    vi.resetModules();
+    await (await import("./session")).sessionStatus(signedIn);
+    expect(stored.has("calm.demoIntro")).toBe(false);
+  });
 });
 
 it("can retry a failed cleanup without exposing examples to the signed-in window", async () => {
