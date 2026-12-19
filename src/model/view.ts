@@ -1,6 +1,6 @@
 import { combine, createEvent, createStore, sample } from "effector";
 import { fromDateKey, localTimeZone, shiftCursor, startOfDay, toDateKey, viewRange, type ViewMode } from "../shared/lib/date";
-import { inDemo } from "../shared/api/session";
+import { inDemo } from "../shared/api/active-account";
 import { track } from "../shared/telemetry";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $weekStart } from "./locale";

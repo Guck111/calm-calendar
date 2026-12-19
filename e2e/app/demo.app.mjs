@@ -58,7 +58,7 @@ test("the signed-out calendar shares examples with the widget and drops edits at
     await waitForText(browser, "main", "Trial appointment");
     await browser.execute(() => document.querySelector('aside [role="tab"][aria-label="Tasks"]').click());
     await waitForText(browser, "aside", "Completed (1)");
-    await app.stop();
+    await app.stop({ restart: true });
     app = await startApp({ CALM_DEMO_QUICK: "1", CALM_DEMO_AGENDA: "1" });
     browser = app.browser;
     for (const kind of ["agenda", "quick"]) {

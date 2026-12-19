@@ -1,25 +1,24 @@
+import { current, inDemo, isDemo, setCurrent } from "./active-account";
 import { broadcast } from "./bus";
 import type { AuthStatus } from "./types";
-import { clearDemo, enterDemo, demoStatus, isDemo } from "./demo";
+import { clearDemo, enterDemo, demoStatus } from "./demo";
 
 let expirySent = false;
-let previous: AuthStatus | null = null;
-export const inDemo = () => isDemo(previous);
 
 export const sessionStatus = async (raw: AuthStatus): Promise<AuthStatus> => {
   const status = demoStatus(raw);
-  if (previous && inDemo() !== isDemo(status) && typeof window !== "undefined") {
+  if (current && inDemo() !== isDemo(status) && typeof window !== "undefined") {
     if (inDemo()) await clearDemo();
     else {
       // The window reporting expiry receives its own broadcast too.
-      if (expirySent) return previous;
+      if (expirySent) return current;
       expirySent = true;
       broadcast("auth-changed", { expired: true });
     }
     window.location.reload();
-    return previous;
+    return current;
   }
-  if (!previous && isDemo(status)) await enterDemo();
-  previous = status;
+  if (!current && isDemo(status)) await enterDemo();
+  setCurrent(status);
   return status;
 };

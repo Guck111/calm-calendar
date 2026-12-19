@@ -50,7 +50,8 @@ it("informs every window once when the last account expires", async () => {
 
 it("can retry a failed cleanup without exposing examples to the signed-in window", async () => {
   vi.resetModules();
-  const { sessionStatus, inDemo } = await import("./session");
+  const { inDemo } = await import("./active-account");
+  const { sessionStatus } = await import("./session");
   const account = { email: "saved@example.com", signedIn: true, features: [] };
   const signedIn = { clientSource: "file" as const, accounts: [account] };
   const reload = vi.fn();

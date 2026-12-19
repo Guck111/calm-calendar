@@ -13,7 +13,7 @@ vi.mock(import("../api/invoke"), async (importOriginal) => ({
 }));
 
 const session = vi.hoisted(() => ({ demo: false }));
-vi.mock("../api/session", () => ({ inDemo: () => session.demo }));
+vi.mock("../api/active-account", () => ({ inDemo: () => session.demo }));
 
 it("distinguishes preview use from account activity and sends no event details", () => {
   session.demo = true;

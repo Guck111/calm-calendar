@@ -1,11 +1,11 @@
+import { DEMO } from "./active-account";
 import type { AuthStatus } from "./types";
 import { inTauri, invoke } from "./invoke";
 import { t } from "../i18n";
 import { addDays, toDateKey } from "../lib/date";
 import { memoryEvents, memoryTasks, openTask } from "./memory";
 
-export const DEMO = "demo";
-export const isDemo = (status: AuthStatus | null) => status?.accounts[0]?.email === DEMO;
+export { DEMO, isDemo } from "./active-account";
 export const demoStatus = (status: AuthStatus): AuthStatus =>
   status.clientSource !== "none" && status.accounts.some((a) => a.signedIn) ? status :
     { ...status, accounts: [{ email: DEMO, signedIn: true, features: ["tasks"] }] };

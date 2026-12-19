@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload: unknown) => void>(),
   track: vi.fn(),
 }));
-vi.mock("../shared/api/session", () => ({ inDemo: () => testMode.demo }));
+vi.mock("../shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
 const testMode = vi.hoisted(() => ({ demo: false }));
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
 vi.mock("../shared/api/bus", async (real) => ({

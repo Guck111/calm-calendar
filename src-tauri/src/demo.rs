@@ -46,13 +46,17 @@ pub(crate) fn demo_clear(session: State<'_, Session>, generation: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tauri::Manager;
+
+    fn app() -> tauri::App<tauri::test::MockRuntime> {
+        tauri::test::mock_builder().manage(Session::default())
+            .build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap()
+    }
 
     #[test]
     fn only_a_successful_sign_in_invalidates_the_preview_before_any_window_refresh() {
         use crate::error::Error;
-        use tauri::Manager;
-        let app = tauri::test::mock_builder().manage(Session::default())
-            .build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
+        let app = app();
         let state = || app.state::<Session>();
         assert!(demo_write(state(), 0, "private".into()));
         for error in [Error::Cancelled, Error::Timeout] {
@@ -66,14 +70,19 @@ mod tests {
 
     #[test]
     fn closing_an_old_window_cannot_erase_the_next_preview() {
-        let session = Session::default();
-        *session.0.lock().unwrap() = (1, Some("private".into()), 0);
-        session.clear(Some(0));
-        assert_eq!(*session.0.lock().unwrap(), (2, None, 1));
-        *session.0.lock().unwrap() = (3, Some("next".into()), 1);
-        session.clear(Some(0));
-        assert_eq!(session.0.lock().unwrap().1.as_deref(), Some("next"));
-        session.clear(None);
-        assert_eq!(*session.0.lock().unwrap(), (4, None, 2));
+        let app = app();
+        let state = || app.state::<Session>();
+        let first = demo_generation(state());
+        assert_eq!(first, 0);
+        assert!(demo_write(state(), 0, "private".into()));
+        demo_clear(state(), first);
+        assert_eq!(demo_read(state()), (2, None, 1));
+        assert_eq!(demo_generation(state()), 1);
+        assert!(demo_write(state(), 2, "next".into()));
+        demo_clear(state(), first);
+        assert_eq!(demo_read(state()), (3, Some("next".into()), 1));
+        demo_clear(state(), 1);
+        assert_eq!(demo_read(state()), (4, None, 2));
+        assert_eq!(demo_generation(state()), 2);
     }
 }
