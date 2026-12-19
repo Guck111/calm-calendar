@@ -243,6 +243,13 @@ describe("changing", () => {
     await expect(clearCompleted([task({ id: "t2", completed: true })])).rejects.toMatchObject({ kind: "network", deleted: 0 });
   });
 
+  it("clears the subtasks before the tasks they are under, also when the task stays", async () => {
+    googleRequest.mockResolvedValue(null);
+    const done = (id: string, parent?: string) => task({ id, parent, completed: true });
+    await clearCompleted([done("t2"), done("t3", "t2"), done("t4"), done("t5", "open")]);
+    expect(googleRequest.mock.calls.map((c) => String(c[2]).split("/").at(-1))).toEqual(["t3", "t5", "t2", "t4"]);
+  });
+
   it("ids are encoded in the path", async () => {
     googleRequest.mockResolvedValue(null);
     await deleteTask(task({ id: "a/b?c" }));

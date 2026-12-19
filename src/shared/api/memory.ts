@@ -148,11 +148,9 @@ const withAnswers = (current: Json, body: Json): Json => {
   return { ...rest, attendees: guests.map((a) => (answers.has(a.email) ? { ...a, responseStatus: answers.get(a.email) } : a)) };
 };
 
-const OF_THE_DAY = ["start", "end"];
-
-/** A changed day keeps only what was changed on it: the rest follows its series */
+/** A changed day keeps its time and what was changed on it: the rest follows its series */
 const followingSeries = (day: Json, was: Json, now: Json): Json => {
-  const follows = (key: string) => !OF_THE_DAY.includes(key) && JSON.stringify(day[key]) === JSON.stringify(was[key]);
+  const follows = (key: string) => key !== "end" && JSON.stringify(day[key]) === JSON.stringify(was[key]);
   return { ...day, ...Object.fromEntries(Object.entries(now).filter(([key]) => follows(key))) };
 };
 

@@ -256,6 +256,14 @@ describe("events in memory", () => {
     expect(ask("PATCH", "/a", {}, { attendees: [{ email: "ann@example.com" }] })).toEqual(day("a", 1, { attendees: [{ email: "ann@example.com" }] }));
   });
 
+  it("makes a series longer without its changed days", () => {
+    const { ask } = store([series("s", 3)]);
+    ask("PATCH", "/s_20270101", {}, { summary: "Own" });
+    ask("PATCH", "/s", {}, { summary: "All", location: "Office", end: { date: "2027-01-03" } });
+    expect(ask("GET", "/s_20270101")).toMatchObject({ summary: "Own", location: "Office", end: { date: "2027-01-02" } });
+    expect(ask("GET", "/s_20270102")).toMatchObject({ summary: "All", location: "Office", end: { date: "2027-01-04" } });
+  });
+
   it("deletes a changed day, and a series with its own changed days only", () => {
     const { ask, ids, events } = store([series("s", 2), series("other", 2)]);
     ask("PATCH", "/s_20270101", {}, { summary: "Changed" });

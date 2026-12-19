@@ -17,18 +17,18 @@
   padding-inline: 18px;
 }
 
-.example {
+.panel:has(> .example) {
   padding-block-start: 6px;
-}
-
-.example > .note {
-  margin-block-end: 2px;
-  font-size: 11px;
-  line-height: 14px;
 }
 
 .note {
   margin: 0;
   font-size: 13.5px;
   color: var(--text-2);
+}
+
+.example {
+  margin-block-end: 2px;
+  font-size: 11px;
+  line-height: 14px;
 }

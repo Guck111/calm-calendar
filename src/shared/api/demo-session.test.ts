@@ -144,6 +144,13 @@ describe("a sign-in that ends", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it("switches a window without a form to the preview once", async () => {
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedIn);
+    for (let reads = 0; reads < 2; reads++) expect(await sessionStatus(signedOut)).toBe(signedIn);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it("is not reported by a window that shows the preview", async () => {
     const { sessionStatus } = await import("./session");
     await sessionStatus(signedOut);
