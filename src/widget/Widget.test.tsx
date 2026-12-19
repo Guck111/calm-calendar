@@ -969,3 +969,20 @@ describe("the compact view", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("the preview", () => {
+  const demo: AuthStatus = { clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] };
+  const label = () => screen.queryByRole("button", { name: /This is an example/ });
+
+  it("is labeled, and the label opens the sign-in panel of the main window", async () => {
+    await show({ status: demo });
+    fireEvent.click(label()!);
+    expect(mocks.openMain).toHaveBeenCalledWith();
+    expect(mocks.broadcast).toHaveBeenCalledWith("open-sign-in");
+  });
+
+  it("has no label once signed in", async () => {
+    await show();
+    expect(label()).toBeNull();
+  });
+});

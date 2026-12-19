@@ -339,6 +339,12 @@ describe("usage statistics: the first load of the calendar", () => {
     expect(track.mock.calls).toEqual([["calendar_loaded", {}]]);
   });
 
+  it("does not count a load with no calendars to read", async () => {
+    const scope = loading({ failed: [], lost: false });
+    await load(scope, []);
+    expect(track).not.toHaveBeenCalled();
+  });
+
   it("counts the first load of the events of this run once", async () => {
     const scope = loading({ failed: [], lost: false });
     await load(scope);

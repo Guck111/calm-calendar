@@ -29,6 +29,29 @@ it.each([true, false])("restoring a client informs other windows and ends the pr
   }
 });
 
+it("starts one preview session however often the status is read, and none for someone signed in", async () => {
+  vi.resetModules();
+  const preview = await import("./session");
+  ipc.invoke.mockReset().mockResolvedValue(7);
+  await preview.sessionStatus({ clientSource: "none", accounts: [] });
+  await preview.sessionStatus({ clientSource: "none", accounts: [] });
+  expect(ipc.invoke.mock.calls).toEqual([["demo_generation"]]);
+  vi.resetModules();
+  const real = await import("./session");
+  ipc.invoke.mockClear();
+  await real.sessionStatus({ clientSource: "file", accounts: [{ email: "saved@example.com", signedIn: true, features: [] }] });
+  expect(ipc.invoke).not.toHaveBeenCalled();
+});
+
+it("without a window takes the new status as it is", async () => {
+  vi.resetModules();
+  const { sessionStatus } = await import("./session");
+  const signedIn = { clientSource: "file" as const, accounts: [{ email: "saved@example.com", signedIn: true, features: [] }] };
+  ipc.invoke.mockReset().mockResolvedValue(7);
+  await sessionStatus({ clientSource: "none", accounts: [] });
+  expect(await sessionStatus(signedIn)).toBe(signedIn);
+});
+
 it("informs every window once when the last account expires", async () => {
   vi.resetModules();
   const { sessionStatus } = await import("./session");

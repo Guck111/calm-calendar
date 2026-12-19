@@ -17,3 +17,14 @@ it("hides sample tasks for this run only and keeps real list preferences", async
     localStorage.clear();
   }
 });
+
+it("saves the hidden lists of an account whose address starts like the name of the preview", async () => {
+  const id = "demo@example.com\u0000home";
+  vi.resetModules();
+  try {
+    (await import("./tasks")).taskListToggled(id);
+    expect(JSON.parse(localStorage.getItem(TASK_VISIBILITY_KEY)!)).toEqual({ [id]: false });
+  } finally {
+    localStorage.clear();
+  }
+});

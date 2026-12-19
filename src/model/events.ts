@@ -158,7 +158,7 @@ const firstLoad = sample({
   clock: fetchEventsFx.done,
   source: $loadCounted,
   filter: (counted, { params, result }) =>
-    !counted && !params.calendars.some((c) => c.account === DEMO) && result.failed.length < params.calendars.length && !result.lost,
+    !counted && result.failed.length < params.calendars.length && !result.lost && params.calendars[0].account !== DEMO,
 });
 $loadCounted.on(firstLoad, () => true);
 firstLoad.watch(() => track("calendar_loaded", {}));

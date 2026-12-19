@@ -24,8 +24,7 @@ const seed = (): Data => {
       start: { dateTime: start.toISOString() }, end: { dateTime: new Date(+start + 3600000).toISOString() },
     };
   });
-  const task = openTask("shopping", "", 1, { due: toDateKey(today) + "T00:00:00.000Z" });
-  delete task.title;
+  const task = openTask("shopping", undefined, 1, { due: toDateKey(today) + "T00:00:00.000Z" });
   return { seq: 100, events: { sample: events }, tasks: { sample: [task] } };
 };
 
@@ -51,7 +50,7 @@ let browserData: string | null = null;
 
 export const clearDemo = async () => {
   browserData = null;
-  if (inTauri && generation !== undefined) await invoke("demo_clear", { generation });
+  if (generation !== undefined) await invoke("demo_clear", { generation });
   generation = undefined;
 };
 

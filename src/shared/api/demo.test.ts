@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { googleRequest } from "./bridge";
-import { calendarRef, deleteOccurrence, listEvents, loadSeries, readWithCache, saveEvent } from "./calendar";
+import { calendarRef, deleteOccurrence, draftToBody, listEvents, loadSeries, readWithCache, saveEvent } from "./calendar";
 import { createTask, listTaskLists, listTasks, moveTask } from "./tasks";
 import { orderTasks } from "../lib/tasks";
 import { addDays, fromDateKey } from "../lib/date";
@@ -114,12 +114,74 @@ describe("editing examples across reads", () => {
 });
 
 describe("signed-out preview", () => {
+  it("keeps the usual time of a series with its start in the preview and sends nothing extra to Google", () => {
+    const draft = {
+      title: "Run", allDay: false, startDate: "2027-01-05", endDate: "2027-01-05", startTime: "02:30", endTime: "03:30",
+      location: "", description: "", recurrence: [],
+    };
+    const example = draftToBody({ ...draft, calendarId: calendarRef(DEMO, "sample") });
+    expect(example.start).toHaveProperty("demoTime", "02:30");
+    expect(example.end).not.toHaveProperty("demoTime");
+    expect(draftToBody({ ...draft, calendarId: calendarRef("me@example.com", "primary") }).start).not.toHaveProperty("demoTime");
+  });
+
   it("uses a separate account only before sign-in", () => {
     const status = { clientSource: "build" as const, accounts: [] };
-    expect(demoStatus(status).accounts[0].email).toBe(DEMO);
+    expect(demoStatus(status)).toEqual({ ...status, accounts: [{ email: DEMO, signedIn: true, features: ["tasks"] }] });
     expect(demoStatus({ ...status, clientSource: "none" }).accounts[0]?.email).toBe(DEMO);
     const real = { ...status, accounts: [{ email: "one", signedIn: true, features: [] }] };
     expect(demoStatus(real)).toBe(real);
+  });
+
+  it("starts with one labeled calendar, an example on each day a week back and ahead, and a task for today", async () => {
+    const original = lang;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 11, 12));
+    try {
+      setLang("en");
+      await clearDemo();
+      expect(await googleRequest(DEMO, "GET", "/calendar/v3/users/me/calendarList")).toEqual({
+        items: [{ id: "sample", summary: "This is an example", primary: true, selected: true, accessRole: "owner", backgroundColor: "#4f8ef7" }],
+      });
+      const { items } = await googleRequest<{ items: object[] }>(DEMO, "GET", "/calendar/v3/calendars/sample/events", { timeMin: "2026-10-01", timeMax: "2027-01-01" });
+      const kinds = [["Team meeting", "7", 10], ["Lunch with friends", "5", 13], ["Evening walk", "2", 17], ["Yoga", "3", 9]] as const;
+      expect(items).toHaveLength(15);
+      items.forEach((event, i) => {
+        const [summary, colorId, hour] = kinds[i % 4];
+        const id = `day${i - 7}`;
+        expect(event).toMatchObject({
+          id, iCalUID: id, summary, colorId,
+          start: { dateTime: new Date(2026, 10, 4 + i, hour).toISOString() },
+          end: { dateTime: new Date(2026, 10, 4 + i, hour + 1).toISOString() },
+        });
+      });
+      expect(await googleRequest(DEMO, "GET", "/tasks/v1/users/@me/lists")).toEqual({ items: [{ id: "sample", title: dictOf("en").tasks.title }] });
+      expect(await googleRequest(DEMO, "GET", "/tasks/v1/lists/sample/tasks")).toMatchObject({
+        items: [{ id: "shopping", title: "Buy groceries", due: "2026-11-11T00:00:00.000Z", status: "needsAction" }],
+      });
+    } finally {
+      vi.useRealTimers();
+      setLang(original);
+      await clearDemo();
+    }
+  });
+
+  it("gives every new event an id of its own", async () => {
+    const create = async () => {
+      const day = { start: { date: "2030-01-01" }, end: { date: "2030-01-02" } };
+      return (await googleRequest<{ id: string }>(DEMO, "POST", "/calendar/v3/calendars/sample/events", {}, day)).id;
+    };
+    try {
+      expect([await create(), await create()]).toEqual(["n101", "n102"]);
+    } finally {
+      await clearDemo();
+    }
+  });
+
+  it.each([
+    "/calendar/v3/freeBusy", "/calendar/v3/calendars/work/events", "/calendar/v3/calendars/sample/events/day0/move", "/x/calendar/v3/calendars/sample/events",
+  ])("refuses %s: the preview has one calendar and no guests", async (path) => {
+    await expect(googleRequest(DEMO, "POST", path)).rejects.toEqual({ kind: "no_access", message: "Unavailable in demo" });
   });
 
   it("keeps edits and tasks out of the disk cache and discards them together", async () => {

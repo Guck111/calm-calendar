@@ -88,7 +88,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
     const offDate = subscribe<{ date: string }>("open-date", ({ date }) => openDay(fromDateKey(date)));
     // Ctrl+Enter in the widget input: open the form with filled fields
     const offDraft = subscribe<EventDraft>("open-draft", (draft) => {
-      if ((splitRef(draft.calendarId ?? "").account === DEMO) !== demo) return;
+      if ((splitRef(draft.calendarId).account === DEMO) !== demo) return;
       openDay(fromDateKey(draft.startDate));
       openDraft(draft);
     });
@@ -251,11 +251,12 @@ export const App = () => {
     dismiss(true);
     track("demo_closed", {});
   };
-  useAppEffects(signedIn || demo, editorOpen || intro, demo);
-  useEventKeys(signedIn || (demo && !intro));
+  const ready = signedIn || demo;
+  useAppEffects(ready, editorOpen || intro, demo);
+  useEventKeys(ready);
 
   if (!status) return statusError ? <StatusFailed message={statusError} /> : <div className={s.splash} />;
-  if (!signedIn && !demo)
+  if (!ready)
     return (
       <div className={s.signIn}>
         <AuthScreen />

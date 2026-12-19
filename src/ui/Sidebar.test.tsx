@@ -815,3 +815,24 @@ describe("calendars or tasks", () => {
     expect(selected()).toEqual(["true", "false"]);
   });
 });
+
+describe("the panel of the preview", () => {
+  const preview: Account[] = [{ email: "demo", signedIn: true, features: [] }];
+  const signIn = () => screen.queryByRole("button", { name: "Sign in with Google" });
+
+  it("offers to sign in", async () => {
+    await show({ accounts: preview, calendars: [] });
+    expect(signIn()).toBeTruthy();
+  });
+
+  it("leaves the offer to the sign-in card while it is open", async () => {
+    await show({ accounts: preview, calendars: [], ui: <Sidebar intro /> });
+    expect(signIn()).toBeNull();
+  });
+
+  it("shows the calendars to someone signed in", async () => {
+    await show();
+    expect(signIn()).toBeNull();
+    expect(screen.getByText("Personal")).toBeTruthy();
+  });
+});

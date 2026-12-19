@@ -134,8 +134,21 @@ describe("tasks of the widget", () => {
     vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[0], { ...status.accounts[1], features: ["tasks"] }] });
     await allSettled(authChanged, { scope });
     expect(broadcast).toHaveBeenCalledWith("tasks-asked");
+    expect(scope.getState($tasks)).toEqual([today]);
     await allSettled(tasksShared, { scope, params: { tasks } });
     expect(scope.getState($tasks)).toEqual(tasks);
+  });
+
+  it("are taken from a list that also has tasks of an account not known here yet", async () => {
+    const scope = await started([today, { ...today, account: NO_TASKS, key: "second" }]);
+    expect(scope.getState($tasksWaiting)).toBe(false);
+    expect(scope.getState($tasks)).toEqual([today]);
+  });
+
+  it("are not asked when the app has no Google client: its accounts cannot be read", async () => {
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, clientSource: "none" });
+    await started(null);
+    expect(broadcast).not.toHaveBeenCalledWith("tasks-asked");
   });
 
   it("are asked once at the start, not again when they come", async () => {

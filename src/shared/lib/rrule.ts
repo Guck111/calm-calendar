@@ -275,10 +275,10 @@ const countEndsBefore = (line: string, split: Date, allDay: boolean, start?: Dat
   const rule = parseRule(line, seriesClock(start, allDay, zone), zone);
   if (!rule) return isCounted(line) && (last ?? split) < split;
   const clock = (d: Date) => seriesClock(d, allDay, zone);
-  if (rule.end.kind !== "count") return false;
   const dates = occurrences(rule, clock(start), clock(split));
-  if (dates.length !== rule.end.count) return false;
-  return !wallTime || !zone || fromZoned(toDateKey(dates[dates.length - 1]), wallTime, zone, start) < split;
+  // Stryker disable next-line ConditionalExpression: a rule with no count has no count to reach
+  const reached = rule.end.kind === "count" && dates.length === rule.end.count;
+  return reached && (!wallTime || fromZoned(toDateKey(dates[dates.length - 1]), wallTime, zone as string, start) < split);
 };
 
 /** Rule ending right before the split occurrence: that's how a series is trimmed for "this and following".

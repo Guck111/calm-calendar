@@ -10,7 +10,7 @@ import { tasksPanelRequested } from "../model/sidebar";
 import { $cursor, $view, todayClicked } from "../model/view";
 import { welcomeRequested } from "../model/welcome";
 import type { CalendarEvent } from "../shared/api/types";
-import { setLang } from "../shared/i18n";
+import { setLang, t } from "../shared/i18n";
 import { localTimeZone } from "../shared/lib/date";
 import { MINE, SHARED, appScope, event, renderIn } from "./app-scope.test-utils";
 import { CommandMenu } from "./CommandMenu";
@@ -353,5 +353,14 @@ describe("tasks", () => {
     await act(async () => void fireEvent.click(screen.getByRole("option", { name: "Tasks" })));
     expect(asked).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("in the preview", () => {
+  it.each([["demo", false], ["me@example.com", true]])("the first-start card is offered only after sign-in: %s", async (account, offered) => {
+    renderIn(await appScope({ accounts: [account] }), <CommandMenu />);
+    ctrlK();
+    expect(labels().some((label) => label?.includes(t.welcome.command))).toBe(offered);
+    expect(labels().length).toBeGreaterThan(1);
   });
 });

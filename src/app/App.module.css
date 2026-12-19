@@ -38,6 +38,7 @@
 .signIn {
   height: 100%;
   overflow-y: auto;
+  scroll-padding-block: 24px;
   display: flex;
   flex-direction: column;
   align-items: center;

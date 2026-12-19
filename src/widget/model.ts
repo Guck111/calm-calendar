@@ -296,7 +296,7 @@ const $shared = createStore<Task[] | null>(null, { serialize: "ignore" })
 export const $tasksWaiting = combine($taskAccounts, $shared, (accounts, shared) => accounts.length > 0 && shared === null);
 // A list received before the account change was confirmed did not include the new account here.
 sample({
-  clock: [tasksAsked, $taskAccounts.map((accounts) => accounts.join("\n")).updates],
+  clock: [tasksAsked, $taskAccounts.map((accounts) => String(accounts)).updates],
   source: { accounts: $taskAccounts, shows: $showsSchedule },
   filter: ({ accounts, shows }) => shows && accounts.length > 0,
   fn: ({ accounts }) => accounts,

@@ -156,3 +156,25 @@ describe("anonymous usage statistics from the interface", () => {
     expect(unhandled).not.toHaveBeenCalled();
   });
 });
+
+it("in the preview counts its use once and keeps the other events as they are", async () => {
+  session.demo = true;
+  try {
+    mocks.tauri = false;
+    vi.resetModules();
+    (await import("./track")).track("event_deleted", {});
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    mocks.tauri = true;
+    vi.resetModules();
+    const { track } = await import("./track");
+    track("demo_used", {});
+    track("demo_used", {});
+    track("settings_changed", { key: "style", from: "classic", to: "calm" });
+    expect(mocks.invoke.mock.calls).toEqual([
+      ["track", { name: "demo_used", props: {} }],
+      ["track", { name: "settings_changed", props: { key: "style", from: "classic", to: "calm" } }],
+    ]);
+  } finally {
+    session.demo = false;
+  }
+});

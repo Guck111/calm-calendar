@@ -2,6 +2,7 @@ import { allSettled, fork } from "effector";
 import { describe, expect, it, vi } from "vitest";
 import type { Account, AuthStatus } from "../shared/api/types";
 import {
+  $accounts,
   $activeAccounts,
   $authError,
   $calendarAccessFocused,
@@ -388,5 +389,13 @@ describe("sign-in status can't be read", () => {
     await allSettled(statusRetryClicked, { scope });
     expect(scope.getState($statusError)).toBeNull();
     expect(scope.getState($signedIn)).toBe(true);
+  });
+});
+
+describe("accounts", () => {
+  it("are none before the status is known and while the app has no Google client", () => {
+    const of = (status: unknown) => fork({ values: [[$status, status]] as never }).getState($accounts);
+    expect(of(null)).toEqual([]);
+    expect(of({ clientSource: "none", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })).toEqual([]);
   });
 });

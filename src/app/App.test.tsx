@@ -3,13 +3,13 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sessionLost, appStarted, fetchStatusFx, statusRetryClicked } from "../model/auth";
+import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, statusRetryClicked } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
 import { $draft, draftOpened } from "../model/editor";
 import { actionFailed, refreshRequested, reloadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
-import { tasksPanelRequested } from "../model/sidebar";
+import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
 import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
 import { retryClicked, retryFx } from "../model/sync";
 import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
@@ -118,8 +118,105 @@ it("rechecks the main session on expiry reported by another window", async () =>
   const scope = await signedInApp();
   const calls = watch(scope, { sessionLost });
   show(scope);
+  send("auth-changed");
+  send("auth-changed", {});
+  expect(calls).toEqual([]);
   send("auth-changed", { expired: true });
   expect(calls).toEqual([["sessionLost", undefined]]);
+});
+
+describe("the preview", () => {
+  const INTRO = "calm.demoIntro";
+  const demoApp = () => appScope({ accounts: ["demo"], calendars: [] });
+  const intro = () => screen.queryByRole("dialog", { name: "Sign in with Google" });
+  const close = () => fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+  it("opens under the sign-in card once and is labeled as an example", async () => {
+    const scope = await demoApp();
+    const { container, unmount } = show(scope);
+    expect(intro()).toBeTruthy();
+    close();
+    expect(intro()).toBeNull();
+    expect(container.querySelector("main")!.textContent).toBe("ToolbarThis is an exampleTimeGrid");
+    for (const part of ["Welcome", "RateCard", "CalmHint"]) expect(container.textContent).not.toContain(part);
+    unmount();
+    show(scope);
+    expect(intro()).toBeNull();
+  });
+
+  it("remembers the card was shown when the status comes after the window", async () => {
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
+    ] as never });
+    show(scope);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(localStorage.getItem(INTRO)).toBe("true");
+  });
+
+  it("does not use up the card for someone signed in", async () => {
+    show(await signedInApp());
+    expect(localStorage.getItem(INTRO)).toBeNull();
+  });
+
+  it("brings the card back to change the client, and closing it gives the change up", async () => {
+    localStorage.setItem(INTRO, "true");
+    const scope = await demoApp();
+    const calls = watch(scope, { clientEditCancelled });
+    show(scope);
+    expect(intro()).toBeNull();
+    await act(() => allSettled(clientEditRequested, { scope }));
+    expect(intro()).toBeTruthy();
+    close();
+    expect(intro()).toBeNull();
+    expect(scope.getState($editingClient)).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("closing the card with no client being changed cancels nothing", async () => {
+    const scope = await demoApp();
+    const calls = watch(scope, { clientEditCancelled });
+    show(scope);
+    close();
+    expect(calls).toEqual([]);
+  });
+
+  it("shows the sign-in panel when another window asks, and only in the preview", async () => {
+    const scope = await demoApp();
+    const calls = watch(scope, { signInPanelRequested });
+    const { unmount } = show(scope);
+    send("open-sign-in");
+    expect(calls).toEqual([["signInPanelRequested", undefined]]);
+    unmount();
+    expect(mocks.listeners.size).toBe(0);
+    show(await signedInApp());
+    expect(mocks.listeners.has("open-sign-in")).toBe(false);
+  });
+});
+
+describe("the arrow keys on the events", () => {
+  const focusFirst = () => {
+    const main = document.createElement("main");
+    const block = document.createElement("button");
+    block.dataset.eventKey = "k";
+    block.getBoundingClientRect = () => ({ width: 100, height: 40 }) as DOMRect;
+    main.append(block);
+    document.body.append(main);
+    press("ArrowDown");
+    return document.activeElement === block;
+  };
+
+  it("work in the preview and not on the sign-in screen", async () => {
+    localStorage.setItem("calm.demoIntro", "true");
+    show(await appScope({ accounts: ["demo"], calendars: [] }));
+    expect(focusFirst()).toBe(true);
+    cleanup();
+    document.body.innerHTML = "";
+    const scope = signedOut();
+    await allSettled(fetchStatusFx, { scope });
+    show(scope);
+    expect(focusFirst()).toBe(false);
+  });
 });
 
 const signedOut = () =>
@@ -328,7 +425,7 @@ describe("messages from other windows", () => {
     const calls = watch(scope, { dayOpened, draftOpened });
     show(scope);
     send("open-date", { date: "2026-11-18" });
-    const draft = { title: "Lunch", startDate: "2026-11-19" } as EventDraft;
+    const draft = { calendarId: CALENDARS[0].id, title: "Lunch", startDate: "2026-11-19" } as EventDraft;
     send("open-draft", draft);
     expect(calls).toEqual([
       ["dayOpened", new Date(2026, 10, 18)],

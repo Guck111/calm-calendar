@@ -267,3 +267,11 @@ describe("calendars of the window", () => {
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: "writer-calendar" }));
   });
 });
+
+it("the quick add window labels the examples of the preview only", async () => {
+  await show({ status: { clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] } });
+  expect(screen.getByText("This is an example")).toBeTruthy();
+  cleanup();
+  await show();
+  expect(screen.queryByText("This is an example")).toBeNull();
+});

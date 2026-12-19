@@ -5,20 +5,23 @@ import { fromZonedParts, wallClock } from "../lib/tz";
 type Json = Record<string, unknown>;
 type Lists = Record<string, Json[]>;
 
-export const openTask = (id: string, title: string, position: number, more: Json = {}): Json => ({
+const notFound = () => ({ kind: "google", message: "404: Not Found" });
+
+export const openTask = (id: string, title: string | undefined, position: number, more: Json = {}): Json => ({
   id,
   title,
   status: "needsAction",
   position: String(position).padStart(20, "0"),
   ...more,
 });
-const firstPosition = (seq: number) => "-" + String(Number.MAX_SAFE_INTEGER - seq).padStart(16, "0");
+const firstPosition = (seq: number) => `-${Number.MAX_SAFE_INTEGER - seq}`;
 
 export const memoryTasks = (tasks: Lists, taskLists: Lists, next: () => number, account: string, method: string, path: string, q: Record<string, string>, body?: Json): unknown => {
   if (path === "/tasks/v1/users/@me/lists") return { items: taskLists[account] ?? [] };
   const m = path.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?(\/move)?$/);
-  const listId = m ? decodeURIComponent(m[1]) : "";
-  if (!m || !(taskLists[account] ?? []).some((l) => l.id === listId)) throw { kind: "google", message: "404: Not Found" };
+  if (!m) throw notFound();
+  const listId = decodeURIComponent(m[1]);
+  if (!taskLists[account]?.some((l) => l.id === listId)) throw notFound();
   const list = (tasks[listId] ??= []);
   const id = m[2] ? decodeURIComponent(m[2]) : undefined;
   if (!id && method === "GET") {
@@ -39,7 +42,7 @@ export const memoryTasks = (tasks: Lists, taskLists: Lists, next: () => number, 
     return created;
   }
   const index = list.findIndex((t) => t.id === id);
-  if (index < 0) throw { kind: "google", message: "404: Not Found" };
+  if (index < 0) throw notFound();
   if (m[3] && method === "POST") {
     const { parent: _old, ...rest } = list[index];
     const after = list.find((t) => t.id === q.previous);
@@ -80,7 +83,7 @@ const expand = (master: Json, before?: Date): Json[] => {
   }
   const lines = master.recurrence as string[];
   const { rule } = parseRecurrence(lines, clock, zone ?? undefined);
-  const utcEnd = /[:;]UNTIL=(\d{8}T\d{6}Z)(?:;|$)/i.exec(lines.find((line) => /^RRULE:/i.test(line)) ?? "")?.[1];
+  const utcEnd = lines.map((line) => /UNTIL=(\d{8}T\d{6}Z)/i.exec(line)?.[1]).find(Boolean);
   const until = zone && before ? addCalendarDays(wallClock(before, zone), 1) : before;
   const dates = rule
     ? occurrences(rule, zone ? startOfDay(clock) : start, until ?? new Date(8.64e15), before ? Infinity : undefined)
@@ -107,36 +110,32 @@ const expand = (master: Json, before?: Date): Json[] => {
 /** calendar events with expanded series, including deleted occurrences */
 export const flatten = (list: Json[], before?: Date): Json[] => {
   const changed = new Map(list.filter((e) => e.recurringEventId).map((e) => [e.id, e]));
+  // a later occurrence moved to before the limit is found by its original time
+  const originals = [...changed.values()].map((e) => +time(e.originalStartTime as Time) + 1);
+  const reach = before && new Date(Math.max(+before, ...originals));
   return list.flatMap((e) => {
     if (e.recurringEventId) return [];
     if (!isSeries(e)) return [e];
-    let until = before;
-    for (const exception of changed.values()) {
-      if (!before || exception.recurringEventId !== e.id || startOf(exception) >= before) continue;
-      const original = time(exception.originalStartTime as Time);
-      if (original >= (until ?? before)) until = new Date(+original + 1);
-    }
-    return expand(e, until).map((i) => changed.get(i.id) ?? i).filter((i) => !before || startOf(i) < before);
+    return expand(e, reach).map((i) => changed.get(i.id) ?? i).filter((i) => !before || startOf(i) < before);
   });
 };
 
 // An unchanged instance exists only in its master. Its id ends in a local date or a UTC timestamp.
 const instanceById = (list: Json[], id: string) => {
-  const match = /^(.+)_(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z)?$/.exec(id);
+  const match = /(.+)_(\d{4})(\d{2})(\d{2})/.exec(id);
   if (!match) return;
-  const [, parent, year, month, day, hour, minute, second] = match;
+  const [, parent, year, month, day] = match;
   const master = list.find((e) => e.id === parent && isSeries(e));
   if (!master) return;
-  const at = hour ? Date.UTC(+year, +month - 1, +day, +hour, +minute, +second) : +new Date(+year, +month - 1, +day);
-  return expand(master, new Date(at + 1)).find((e) => e.id === id);
+  return expand(master, addDays(fromDateKey(`${year}-${month}-${day}`), 2)).find((e) => e.id === id);
 };
 
 type Properties = Record<string, Record<string, string | null>>;
 
 /** Like Google's PATCH, hidden properties merge by scope and key: a patched private property keeps the others,
  *  and one patched to null is taken off */
-const mergedProperties = (current: Json, body?: Json): Json => {
-  const patch = body?.extendedProperties as Properties | undefined;
+const mergedProperties = (current: Json, body: Json): Json => {
+  const patch = body.extendedProperties as Properties | undefined;
   if (!patch) return {};
   const was = (current.extendedProperties ?? {}) as Properties;
   const kept = (props: Record<string, string | null>) => Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null));
@@ -144,9 +143,18 @@ const mergedProperties = (current: Json, body?: Json): Json => {
   return { extendedProperties: { ...was, ...Object.fromEntries(scopes) } };
 };
 
+/** An answer to an invitation: Google changes only the answers of the listed guests, the rest of the list stays */
+const withAnswers = (current: Json, body: Json): Json => {
+  const { attendeesOmitted, ...rest } = body;
+  if (!attendeesOmitted) return body;
+  const answers = new Map((body.attendees as { email: string; responseStatus: string }[]).map((a) => [a.email, a.responseStatus]));
+  const guests = (current.attendees ?? []) as { email: string }[];
+  return { ...rest, attendees: guests.map((a) => (answers.has(a.email) ? { ...a, responseStatus: answers.get(a.email) } : a)) };
+};
+
 export const memoryEvents = (
   events: Lists, calId: string, m: RegExpMatchArray, nextId: () => string,
-  method: string, q: Record<string, string>, body?: Json,
+  method: string, q: Record<string, string>, body: Json = {},
 ): unknown => {
   const list = (events[calId] ??= []);
   const id = m[2] && decodeURIComponent(m[2]);
@@ -157,15 +165,15 @@ export const memoryEvents = (
       return { items: list.filter((e) => e.iCalUID === q.iCalUID && (q.showDeleted === "true" || e.status !== "cancelled")) };
     }
     const items = flatten(list, new Date(q.timeMax)).filter((e) => {
-      const text = !q.q || [e.summary, e.location, e.description].some((value) => String(value ?? "").toLowerCase().includes(q.q.toLowerCase()));
+      const text = !q.q || [e.summary, e.location, e.description].join("\n").toLowerCase().includes(q.q.toLowerCase());
       return text && e.status !== "cancelled" && startOf(e) < new Date(q.timeMax) && endOf(e) > new Date(q.timeMin);
     });
     // like Google: the event list includes the calendar time zone
     return { items: items.sort(byStart), timeZone: localTimeZone() };
   }
   if (method === "POST" && !id) {
-    if (list.some((e) => e.id === body?.id)) throw { kind: "google", message: "409: The requested identifier already exists." };
-    const id = body?.id ?? nextId();
+    if (list.some((e) => e.id === body.id)) throw { kind: "google", message: "409: The requested identifier already exists." };
+    const id = body.id ?? nextId();
     const created = { id, iCalUID: id, ...body };
     list.push(created);
     return created;
@@ -181,34 +189,23 @@ export const memoryEvents = (
     }
     return { items: flatten(series, before).filter((e) => e.status !== "cancelled") };
   }
-  const instance = index === -1 ? instanceById(list, id) : undefined;
-  if (index === -1 && !instance) throw { kind: "google", message: method === "DELETE" ? "410: Gone" : "404: Not Found" };
-  if (method === "GET") return list[index] ?? instance;
+  const current = index === -1 ? instanceById(list, id) : list[index];
+  if (!current) throw method === "DELETE" ? { kind: "google", message: "410: Gone" } : notFound();
+  if (method === "GET") return current;
   if (m[3] === "/move") {
     const [moved] = list.splice(index, 1);
     (events[q.destination] ??= []).push(moved);
     return moved;
   }
-  // invitation response: Google changes only the responses of the listed guests, the rest of the list stays
-  if (method === "PATCH" && body?.attendeesOmitted) {
-    const current = list[index] ?? instance;
-    const answers = new Map((body.attendees as { email: string; responseStatus: string }[]).map((a) => [a.email, a.responseStatus]));
-    const attendees = ((current?.attendees as { email: string }[] | undefined) ?? []).map((a) =>
-      answers.has(a.email) ? { ...a, responseStatus: answers.get(a.email) } : a,
-    );
-    const { attendeesOmitted: _, attendees: __, ...rest } = body;
-    body = { ...rest, attendees };
-  }
   if (method === "PATCH") {
-    const current = list[index] ?? instance;
-    const next = { ...current, ...body, ...mergedProperties(current, body) };
-    if (instance) list.push(next);
+    const next = { ...current, ...withAnswers(current, body), ...mergedProperties(current, body) };
+    if (index === -1) list.push(next);
     else list[index] = next;
     return next;
   }
   if (method === "DELETE") {
-    if (instance) list.push({ ...instance, status: "cancelled" });
-    else if (list[index].recurringEventId) list[index] = { ...list[index], status: "cancelled" };
+    if (index === -1) list.push({ ...current, status: "cancelled" });
+    else if (current.recurringEventId) list[index] = { ...current, status: "cancelled" };
     else {
       list.splice(index, 1);
       // the series' changed occurrences go away together with it

@@ -882,7 +882,7 @@ const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): Event
   const startDate = toDateKey(day);
   const length = end.getTime() - start.date.getTime();
   if (start.allDay) return { ...draft, allDay: true, startDate, endDate: toDateKey(addCalendarDays(day, daysBetween(start.date, end) - 1)) };
-  const startTime = master.start?.demoTime ?? toTimeKey(wallClock(start.date, zone));
+  const startTime = (master.start as RawTime).demoTime ?? toTimeKey(wallClock(start.date, zone));
   const ends = wallClock(new Date(fromZoned(startDate, startTime, zone).getTime() + length), zone);
   return {
     ...draft,
@@ -1513,7 +1513,7 @@ const cutElsewhere = (draft: EventDraft, scope: Scope, splitHere: boolean): AppE
 });
 
 const trimBefore = (master: FullEvent, at: Date, zone: string, last?: Date): string[] =>
-  truncateBefore(master.recurrence ?? [], at, Boolean((master.start as EventTime).date), zone, instant(master.start, zone) ?? undefined, last, master.start?.demoTime);
+  truncateBefore(master.recurrence ?? [], at, Boolean((master.start as EventTime).date), zone, instant(master.start, zone) ?? undefined, last, (master.start as RawTime).demoTime);
 
 const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string, last?: Date): boolean => {
   const lines = master.recurrence ?? [];
