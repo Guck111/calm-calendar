@@ -23,6 +23,7 @@ import {
 } from "../model/tasks";
 import { $today } from "../model/view";
 import type { Task, TaskList } from "../shared/api/tasks";
+import { DEMO } from "../shared/api/demo";
 import { t } from "../shared/i18n";
 import { titleOf } from "../shared/lib/title";
 import { addDays, formatShortDate, fromDateKey, isSameDay } from "../shared/lib/date";
@@ -354,11 +355,12 @@ export const TaskPanel = () => {
       {error && <p className={s.error}>{error}</p>}
       {accounts
         .filter((a) => a.signedIn)
+        .map((a) => ({ ...a, name: a.email === DEMO ? t.demo.label : a.email }))
         .map((a) => (
-          <div key={a.email} className={side.group} role="group" aria-label={a.email}>
+          <div key={a.email} className={side.group} role="group" aria-label={a.name}>
             <div className={side.groupHead}>
-              <span className={side.email} title={a.email}>
-                {a.email}
+              <span className={side.email} title={a.name}>
+                {a.name}
               </span>
             </div>
             {a.features.includes("tasks") ? (

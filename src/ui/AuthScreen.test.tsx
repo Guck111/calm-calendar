@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, $status, calendarAccessClosed, saveClientFx, signInFx } from "../model/auth";
+import { $authError, $editingClient, $status, calendarAccessClosed, saveClientFx, signInFx } from "../model/auth";
 import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "../model/stats-notice";
 import type { AuthStatus } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -64,6 +64,28 @@ describe("before the status is known", () => {
   it("shows nothing", async () => {
     const { view } = await show({ source: null });
     expect(view.container.innerHTML).toBe("");
+  });
+});
+
+describe("the sign-in panel of the preview", () => {
+  const panel = async (source: AuthStatus["clientSource"]) => {
+    const scope = fork({ values: [[$status, status(source)]] as never });
+    await allSettled($status, { scope, params: status(source) });
+    renderIn(scope, <AuthScreen compact />);
+    return scope;
+  };
+
+  it("has the button without the name of the app", async () => {
+    await panel("build");
+    expect(button("Sign in with Google")).toBeTruthy();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
+  it("without a client has one button that opens the client form", async () => {
+    const scope = await panel("none");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(button("Connect to Google"));
+    expect(scope.getState($editingClient)).toBe(true);
   });
 });
 

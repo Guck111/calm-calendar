@@ -1,4 +1,5 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
+import { isDemo } from "../shared/api/demo";
 import * as bridge from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import type { Account, AppError, AuthStatus, Feature } from "../shared/api/types";
@@ -44,7 +45,7 @@ sample({ clock: languageChanged, source: $statusError, filter: Boolean, fn: () =
 export const statusRetryClicked = createEvent();
 
 /** all added accounts, including those whose sign-in expired */
-export const $accounts = $status.map((s): Account[] => (s?.clientSource === "none" ? [] : (s?.accounts ?? [])));
+export const $accounts = $status.map((s): Account[] => (s?.clientSource === "none" && !isDemo(s) ? [] : (s?.accounts ?? [])));
 
 export const hasFeature = (accounts: Account[], email: string, feature: Feature): boolean =>
   accounts.some((a) => a.email.toLowerCase() === email.toLowerCase() && a.signedIn && a.features.includes(feature));
@@ -60,7 +61,8 @@ const $activeAccountsKey = $accounts.map((list) =>
 export const $activeAccounts = $activeAccountsKey.map((key) => (key ? key.split("\n") : []));
 
 // without an OAuth client the token can't be refreshed, so sign-in without a client is not considered valid
-export const $signedIn = $activeAccounts.map((list) => list.length > 0);
+export const $demo = $status.map(isDemo);
+export const $signedIn = combine($activeAccounts, $demo, (list, demo) => !demo && list.length > 0);
 
 export const $editingClient = createStore(false)
   .on(clientEditRequested, () => true)
@@ -194,4 +196,5 @@ sample({
 
 // the widget, the tray agenda and quick add live in separate windows and learn about sign-in and sign-out from here
 signInFx.done.watch(() => broadcast("auth-changed"));
+saveClientFx.done.watch(() => broadcast("auth-changed"));
 signOutFx.finally.watch(() => broadcast("auth-changed"));

@@ -1,5 +1,7 @@
 import { combine, createEvent, createStore, sample } from "effector";
 import { fromDateKey, localTimeZone, shiftCursor, startOfDay, toDateKey, viewRange, type ViewMode } from "../shared/lib/date";
+import { inDemo } from "../shared/api/active-account";
+import { track } from "../shared/telemetry";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { $weekStart } from "./locale";
 
@@ -44,6 +46,7 @@ sample({
   target: $cursorKey,
 });
 
+$view.updates.watch(() => { if (inDemo()) track("demo_used", {}); });
 $view.watch((v) => writeJson(VIEW_KEY, v));
 
 export const $range = combine($view, $cursor, $weekStart, (view, cursor) => viewRange(view, cursor));

@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- **Try the calendar before signing in**: close the sign-in card to look at the views, change sample events and tasks, and set up the widget. The examples stay on your computer, never reach Google and disappear when you sign in or quit; your settings stay. When your last account signs out or its sign-in expires, the sign-in card comes back and reminders stop. Anonymous usage statistics count closing the card and trying the examples.
+
 ## 0.20.3 — 2026-12-19
 
 ### New

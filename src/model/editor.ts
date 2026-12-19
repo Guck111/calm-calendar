@@ -1,3 +1,4 @@
+import { keepWindowWhile } from "../shared/api/session";
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
@@ -403,6 +404,8 @@ sample({
 /** The card or form is open. Components that only need this subscribe to it, not to the whole draft:
  *  every typed letter changes the draft */
 export const $editorOpen = $draft.map(Boolean);
+
+keepWindowWhile(() => $editorOpen.getState() && $mode.getState() === "edit");
 
 /** card opened with the Delete key: the delete button is already focused, Enter deletes */
 export const $deleteArmed = createStore(false)

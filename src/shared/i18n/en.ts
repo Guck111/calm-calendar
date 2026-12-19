@@ -81,6 +81,16 @@ export const en: Dict = {
       `“${title}” wasn't deleted: the series was changed from this day or an earlier one. Delete it again`,
     accountsFailed: (emails: string) => `Couldn't load the calendars of: ${emails}`,
   },
+  demo: {
+    label: "This is an example",
+    privacy: "Calendar data goes directly from your computer to Google. We have no calendar server.",
+    access: "On Google’s page, keep both calendar access boxes checked.",
+    team: "Team meeting",
+    lunch: "Lunch with friends",
+    walk: "Evening walk",
+    yoga: "Yoga",
+    shopping: "Buy groceries",
+  },
   auth: {
     clientTitle: "Connect to Google",
     clientText:
@@ -342,7 +352,7 @@ export const en: Dict = {
     logsText: "If something doesn't work, attach the files from this folder to an email to support. The log has no event titles, passwords or full email addresses.",
     openLogs: "Open log folder",
     usageStats: "Send anonymous usage statistics",
-    usageStatsText: "Shows us how many people get through sign-in and keep using the app, and what goes wrong. Sent: a random number for this install, the app version, language, Windows version, country, a few actions from a fixed list (the app was running, sign-in worked or failed, an event was created), the look you chose (style, palette, theme, quiet sounds, desktop widget: full or compact), the use of tasks (a task was created, completed, changed or deleted, and whether a new task is a subtask; the tasks panel was opened; roughly how many tasks are open: none, 1–9 or 10 or more; and whether the side panel shows tasks or calendars), a deletion waiting to be sent that met a changed series (only whether it was sent and, if not, why), the codes of failed operations and the place in the code where something failed or crashed. Never the error text and nothing from your calendar or account. Turning this off sends one last message that says so.",
+    usageStatsText: "Shows us how many people get through sign-in and keep using the app, and what goes wrong. Sent: a random number for this install, the app version, language, Windows version, country, a few actions from a fixed list (the app was running, sign-in worked or failed, an event was created, the sign-in card was closed, the demo was used), the look you chose (style, palette, theme, quiet sounds, desktop widget: full or compact), the use of tasks (a task was created, completed, changed or deleted, and whether a new task is a subtask; the tasks panel was opened; roughly how many tasks are open: none, 1–9 or 10 or more; and whether the side panel shows tasks or calendars), a deletion waiting to be sent that met a changed series (only whether it was sent and, if not, why), the codes of failed operations and the place in the code where something failed or crashed. Never the error text and nothing from your calendar or account. Turning this off sends one last message that says so.",
     trayHint: "The widget, \"always on top\" and launch at sign-in are in the tray icon menu.",
     quickHotkey: "Quick add from anywhere",
     quickHotkeyText: "Opens quick add over any window, even when the calendar is in the tray.",

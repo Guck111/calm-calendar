@@ -83,6 +83,16 @@ export const es: Dict = {
       `El evento «${title}» no se eliminó: la serie se cambió desde este día o uno anterior. Vuelve a eliminarlo`,
     accountsFailed: (emails: string) => `No se cargaron los calendarios de: ${emails}`,
   },
+  demo: {
+    label: "Esto es un ejemplo",
+    privacy: "Los datos del calendario van del ordenador directamente a Google. No tenemos servidor de calendarios.",
+    access: "En la página de Google, deja marcadas las dos casillas de acceso al calendario.",
+    team: "Reunión de equipo",
+    lunch: "Almuerzo con amigos",
+    walk: "Paseo por la tarde",
+    yoga: "Yoga",
+    shopping: "Hacer la compra",
+  },
   auth: {
     clientTitle: "Conectar con Google",
     clientText:
@@ -344,7 +354,7 @@ export const es: Dict = {
     logsText: "Si algo no funciona, adjunta los archivos de esta carpeta a un correo a soporte. El registro no contiene títulos de eventos, contraseñas ni direcciones completas.",
     openLogs: "Abrir carpeta del registro",
     usageStats: "Enviar estadísticas de uso anónimas",
-    usageStatsText: "Nos muestra cuántas personas completan el inicio de sesión y siguen usando la app, y dónde falla. Se envían: un número aleatorio de esta instalación, la versión de la app, el idioma, la versión de Windows, el país, unas pocas acciones de una lista fija (la app estuvo en funcionamiento, el inicio de sesión se completó o falló, se creó un evento), el aspecto elegido (estilo, paleta, tema, sonidos suaves, widget en el escritorio: completo o compacto), el uso de las tareas (se creó, completó, cambió o eliminó una tarea, y si una tarea nueva es una subtarea; se abrió el panel de tareas; cuántas tareas hay abiertas, aproximadamente: ninguna, 1–9 o 10 o más; y si el panel lateral muestra tareas o calendarios), una eliminación pendiente que se encontró con una serie cambiada (solo si se envió y, si no, por qué), los códigos de las operaciones fallidas y el punto del código donde algo falló o la app se cerró inesperadamente. Nunca el texto de los errores ni nada de tu calendario ni de tu cuenta. Al desactivarlas se envía un último mensaje que lo indica.",
+    usageStatsText: "Nos muestra cuántas personas completan el inicio de sesión y siguen usando la app, y dónde falla. Se envían: un número aleatorio de esta instalación, la versión de la app, el idioma, la versión de Windows, el país, unas pocas acciones de una lista fija (la app estuvo en funcionamiento, el inicio de sesión se completó o falló, se creó un evento, se cerró la tarjeta de inicio de sesión, se probó la demo), el aspecto elegido (estilo, paleta, tema, sonidos suaves, widget en el escritorio: completo o compacto), el uso de las tareas (se creó, completó, cambió o eliminó una tarea, y si una tarea nueva es una subtarea; se abrió el panel de tareas; cuántas tareas hay abiertas, aproximadamente: ninguna, 1–9 o 10 o más; y si el panel lateral muestra tareas o calendarios), una eliminación pendiente que se encontró con una serie cambiada (solo si se envió y, si no, por qué), los códigos de las operaciones fallidas y el punto del código donde algo falló o la app se cerró inesperadamente. Nunca el texto de los errores ni nada de tu calendario ni de tu cuenta. Al desactivarlas se envía un último mensaje que lo indica.",
     trayHint: "El widget, «siempre visible» y el inicio con Windows están en el menú del icono de la bandeja.",
     quickHotkey: "Creación rápida desde cualquier lugar",
     quickHotkeyText: "Abre la creación rápida sobre cualquier ventana, incluso con el calendario en la bandeja.",

@@ -36,14 +36,16 @@ export type SidebarMode = "calendars" | "tasks";
 export const sidebarModeChanged = createEvent<SidebarMode>();
 /** show the tasks, bringing the panel on screen if it is hidden (Ctrl+K, a task opened from the calendar) */
 export const tasksPanelRequested = createEvent();
+export const signInPanelRequested = createEvent();
 sample({ clock: openTaskRequested, target: tasksPanelRequested });
 
 export const $sidebarMode = createStore<SidebarMode>(readJson<unknown>(MODE_KEY, "calendars") === "tasks" ? "tasks" : "calendars")
   .on(sidebarModeChanged, (_, mode) => mode)
+  .on(signInPanelRequested, () => "calendars")
   .on(tasksPanelRequested, () => "tasks");
 $sidebarMode.updates.watch((mode) => writeJson(MODE_KEY, mode));
 
-$state.on(tasksPanelRequested, (s) => (s.narrow ? { ...s, pulledOut: true } : { ...s, pinned: true }));
+$state.on([tasksPanelRequested, signInPanelRequested], (s) => (s.narrow ? { ...s, pulledOut: true } : { ...s, pinned: true }));
 // a task is edited in the panel
 taskOpened.watch((key) => key !== null && tasksPanelRequested());
 

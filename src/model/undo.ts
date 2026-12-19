@@ -2,6 +2,7 @@
 // A deletion first only hides the event on screen and goes to Google when the "Undo" bar has disappeared,
 // the next action came or the window is closing — so undo doesn't recreate the event and doesn't email guests
 import { createEffect, createEvent, createStore, merge, sample } from "effector";
+import { DEMO } from "../shared/api/demo";
 import { t } from "../shared/i18n";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
 import { $accounts, $activeAccounts, $signOutHeld, signedInAgain, signOutClicked, signOutFx, signOutResumed } from "./auth";
@@ -310,11 +311,16 @@ const settled = merge([
   deleteFx.fail.filter({ fn: ({ error }) => !triedAgainLater(error) }).map(({ params }) => [keyOf(params)]),
 ]);
 
+const withoutKeys = (list: Change[], keys: string[]) =>
+  list.some((c) => keys.includes(keyOf(c))) ? list.filter((c) => !keys.includes(keyOf(c))) : list;
+
 $deleteJournal
-  .on(deleteStarted, (list, { next }) => [...list.filter((c) => keyOf(c) !== keyOf((next as Deleted).change)), (next as Deleted).change])
-  .on(undone, (list, p) => (p.kind === "deleted" ? list.filter((c) => keyOf(c) !== keyOf((p as Deleted).change)) : list))
-  // a response to an old deletion erases only that one, not a newer one
-  .on(settled, (list, keys) => list.filter((c) => !keys.includes(keyOf(c))));
+  .on(deleteStarted, (list, { next }) => {
+    const { change } = next as Deleted;
+    return accountsOf(change).includes(DEMO) ? list : [...withoutKeys(list, [keyOf(change)]), change];
+  })
+  .on(undone, (list, p) => p.kind === "deleted" ? withoutKeys(list, [keyOf((p as Deleted).change)]) : list)
+  .on(settled, withoutKeys);
 sample({ clock: $deleteJournal.updates, target: persistDeleteFx });
 // the log didn't reach the disk: a deletion still waiting for Google would be lost if the app closed now
 sample({

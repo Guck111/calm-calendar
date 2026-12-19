@@ -63,9 +63,10 @@ export const startApp = async (env = {}) => {
   });
   const driverArgs = [`--port=${DRIVER_PORT}`, ...(DRIVER_LOG ? ["--verbose", "--append-log", `--log-path=${DRIVER_LOG}`] : [])];
   const driver = spawn(EDGE_DRIVER, driverArgs, { stdio: ["ignore", "ignore", "inherit"] });
-  const kill = async () => {
+  const kill = async ({ restart = false } = {}) => {
     driver.kill();
-    await killTree(app.pid);
+    if (restart) app.kill();
+    else await killTree(app.pid);
     await waitFor(async () => !(await portOpen(DEBUG_PORT)), "the test app did not stop", Date.now() + 10_000);
   };
 
@@ -93,9 +94,9 @@ export const startApp = async (env = {}) => {
   };
   // a driver or app left running keeps the test process alive for good: stop them when the session can't start
   const browser = await startOrStop(session, kill);
-  const stop = async () => {
+  const stop = async (options) => {
     await browser.deleteSession().catch(() => {});
-    await kill();
+    await kill(options);
   };
   return { browser, stop };
 };

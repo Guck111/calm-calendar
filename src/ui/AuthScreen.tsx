@@ -80,9 +80,9 @@ const ClientForm = () => {
   );
 };
 
-/** Statistics are sent from the first start, before sign-in, and Settings open only after it:
- *  so the notice and the way to turn them off are right here. Read again when the notice about an update comes or goes:
- *  its answer may have turned them off, and a read from before it is dropped */
+/** Statistics are sent from the first start, before sign-in: so the notice and the way to turn them off are right here.
+ *  Read again when the notice about an update comes or goes: its answer may have turned them off, and a read from
+ *  before it is dropped */
 const StatsLine = () => {
   const updateNotice = useUnit($statsNoticeOpen);
   const [sending, setSending] = useState(false);
@@ -110,7 +110,7 @@ const StatsLine = () => {
   );
 };
 
-const SignIn = () => {
+const SignIn = ({ compact = false }: { compact?: boolean }) => {
   const [status, signingIn, error, accessMissing, signIn, editClient] = useUnit([
     $status,
     $signingIn,
@@ -121,14 +121,20 @@ const SignIn = () => {
   ]);
   const start = useRef<HTMLButtonElement>(null);
   return (
-    <div className={s.card}>
-      <img className={s.logo} src={mark} alt="" />
-      <h1 className={s.title}>Calm Calendar</h1>
+    <div className={compact ? s.compact : s.card}>
+      {!compact && (
+        <>
+          <img className={s.logo} src={mark} alt="" />
+          <h1 className={s.title}>Calm Calendar</h1>
+        </>
+      )}
       {accessMissing ? (
         <MissingCalendarAccess startButton={start} />
       ) : (
         <>
-          <p className={s.text}>{t.auth.tagline}</p>
+          {!compact && <p className={s.text}>{t.auth.tagline}</p>}
+          <p className={s.hint}>{t.demo.privacy}</p>
+          <p className={s.hint}>{t.demo.access}</p>
           {error && <p className={s.error}>{error}</p>}
           <Button ref={start} variant="primary" className={s.wide} onClick={() => signIn()} disabled={signingIn}>
             {signingIn ? t.auth.finishInBrowser : t.auth.signIn}
@@ -146,13 +152,14 @@ const SignIn = () => {
           {t.auth.changeClient}
         </button>
       )}
-      <StatsLine />
+      {!compact && <StatsLine />}
     </div>
   );
 };
 
-export const AuthScreen = () => {
-  const [status, needsClient] = useUnit([$status, $needsClient]);
+export const AuthScreen = ({ compact = false }: { compact?: boolean }) => {
+  const [status, needsClient, editClient] = useUnit([$status, $needsClient, clientEditRequested]);
   if (!status) return null;
+  if (compact) return needsClient ? <Button onClick={editClient}>{t.auth.clientTitle}</Button> : <SignIn compact />;
   return <div className={s.screen}>{needsClient ? <ClientForm /> : <SignIn />}</div>;
 };

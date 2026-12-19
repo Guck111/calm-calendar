@@ -126,6 +126,15 @@ describe("errors from Rust", () => {
 });
 
 describe("commands", () => {
+  it("does not even open the upload dialog in a preview", async () => {
+    expect(await pickAndUpload("demo")).toBeNull();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("never passes the example identity to Google as a login hint", async () => {
+    await signIn("demo");
+    expect(invoke).toHaveBeenLastCalledWith("sign_in", {});
+  });
   it("sign-in status arrives in the app's field names", async () => {
     invoke.mockResolvedValueOnce({
       client_source: "file",

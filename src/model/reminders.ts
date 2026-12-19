@@ -10,6 +10,7 @@ import { eventColor } from "../shared/lib/colors";
 import { daysBetween, formatTime, toDateKey } from "../shared/lib/date";
 import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
 import { titleOf } from "../shared/lib/title";
+import { DEMO } from "../shared/api/demo";
 import { $signedIn, signOutFx } from "./auth";
 import { $visibleCalendars } from "./calendars";
 import { reloadRequested } from "./events";
@@ -57,6 +58,7 @@ export const buildReminders = (
 ): Reminder[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
   return events.flatMap((e) => {
+    if (e.account === DEMO) return [];
     return [...new Set(minutesOf(e, defaults))].flatMap((m) => {
       const at = e.start.getTime() - m * 60_000;
       if (at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
@@ -121,6 +123,7 @@ export type Alert = Omit<Reminder, "joinLabel"> & { color: string };
 export const buildAlerts = (events: CalendarEvent[], calendars: Calendar[], now: Date): Alert[] => {
   const byId = new Map(calendars.map((c) => [c.id, c]));
   return events.flatMap((e) => {
+    if (e.account === DEMO) return [];
     const at = e.start.getTime() - ALERT_BEFORE_MS;
     if (e.allDay || at < now.getTime() - 60_000 || at > now.getTime() + WINDOW_MS) return [];
     const { joinLabel: _, ...alert } = reminder(e, ALERT_BEFORE_MS / 60_000, `${e.key}\u0000${e.start.getTime()}\u0000alert`);

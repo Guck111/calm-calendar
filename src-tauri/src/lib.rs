@@ -2,6 +2,7 @@ mod autostart;
 #[cfg(windows)]
 mod clipboard;
 mod config;
+mod demo;
 mod desktop;
 mod drive;
 mod error;
@@ -60,11 +61,11 @@ pub(crate) fn save_settings(app: &AppHandle, change: impl FnOnce(&mut config::Se
 }
 
 #[tauri::command]
-fn auth_status(app: AppHandle, auth: State<'_, Auth>) -> AuthStatus {
-    AuthStatus {
-        client_source: config::client_source(&app),
-        accounts: auth.accounts(&app),
-    }
+async fn auth_status(app: AppHandle) -> AuthStatus {
+    app.state::<reminders::Reminders>().auth_status(
+        || AuthStatus { client_source: config::client_source(&app), accounts: app.state::<Auth>().accounts(&app) },
+        || desktop::close_alert(&app),
+    ).await
 }
 
 #[tauri::command]
@@ -86,6 +87,7 @@ async fn sign_in(app: AppHandle, auth: State<'_, Auth>, hint: Option<String>) ->
         }
     });
     let result = auth.sign_in(&app, hint.as_deref(), report).await;
+    let result = app.state::<demo::Session>().sign_in_result(result);
     if counted {
         let fact = match &result {
             Ok(_) => telemetry::Fact::SignInOk,
@@ -576,6 +578,7 @@ pub fn run() {
                 .with_denylist(&[desktop::ALERT, desktop::AGENDA, quick::QUICK, settings::SETTINGS])
                 .build(),
         )
+        .manage(demo::Session::default())
         .manage(reminders::Reminders::default())
         .manage(sound::Player::default())
         .manage(desktop::TrayItems::default())
@@ -657,6 +660,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             auth_status,
+            demo::demo_generation,
+            demo::demo_read,
+            demo::demo_write,
+            demo::demo_clear,
             save_client_config,
             sign_in,
             sign_in_reopen,
@@ -719,6 +726,16 @@ mod tests {
             let _ = super::$name;
             stringify!($name)
         }};
+    }
+
+    #[test]
+    fn auth_commands_apply_the_reminder_and_preview_transitions_natively() {
+        let lib = include_str!("lib.rs");
+        let status = function_source(lib, "\nasync fn auth_status(");
+        assert!(status.contains(".auth_status("));
+        assert!(status.contains("desktop::close_alert("));
+        let sign_in = function_source(lib, "\nasync fn sign_in(");
+        assert!(sign_in.contains(".sign_in_result(result)"));
     }
 
     #[test]

@@ -83,6 +83,16 @@ export const fr: Dict = {
       `L’événement « ${title} » n’a pas été supprimé : la série a été modifiée à partir de ce jour ou d’un jour antérieur. Supprimez-le à nouveau`,
     accountsFailed: (emails: string) => `Les agendas de ce compte n’ont pas été chargés : ${emails}`,
   },
+  demo: {
+    label: "Ceci est un exemple",
+    privacy: "Les données de l’agenda vont directement de votre ordinateur à Google. Nous n’avons pas de serveur d’agenda.",
+    access: "Sur la page Google, laissez cochées les deux cases d’accès à l’agenda.",
+    team: "Réunion d’équipe",
+    lunch: "Déjeuner entre amis",
+    walk: "Promenade du soir",
+    yoga: "Yoga",
+    shopping: "Faire les courses",
+  },
   auth: {
     clientTitle: "Connexion à Google",
     clientText:
@@ -344,7 +354,7 @@ export const fr: Dict = {
     logsText: "Si quelque chose ne fonctionne pas, joignez les fichiers de ce dossier à un e-mail au support. Le journal ne contient ni titres d’événements, ni mots de passe, ni adresses complètes.",
     openLogs: "Ouvrir le dossier du journal",
     usageStats: "Envoyer des statistiques d’utilisation anonymes",
-    usageStatsText: "Elles nous montrent combien de personnes réussissent à se connecter et continuent d’utiliser l’application, et où elle rencontre des erreurs. Sont envoyés : un numéro aléatoire propre à cette installation, la version de l’application, la langue, la version de Windows, le pays, quelques actions d’une liste fixe (l’application a fonctionné, la connexion a réussi ou échoué, un événement a été créé), l’apparence choisie (style, palette, thème, sons discrets, widget sur le bureau : complet ou compact), l’usage des tâches (une tâche a été créée, cochée, modifiée ou supprimée, et si une nouvelle tâche est une sous-tâche ; le panneau des tâches a été ouvert ; environ combien de tâches sont ouvertes : aucune, 1 à 9 ou 10 et plus ; et si le panneau latéral affiche les tâches ou les agendas), une suppression en attente qui a rencontré une série modifiée (seulement si elle a été envoyée et, sinon, pourquoi), les codes des opérations qui ont échoué et l’endroit du code où s’est produit un échec ou un plantage. Jamais le texte des erreurs, ni rien de votre agenda ou de votre compte. Si vous les désactivez, un dernier message part pour le signaler.",
+    usageStatsText: "Elles nous montrent combien de personnes réussissent à se connecter et continuent d’utiliser l’application, et où elle rencontre des erreurs. Sont envoyés : un numéro aléatoire propre à cette installation, la version de l’application, la langue, la version de Windows, le pays, quelques actions d’une liste fixe (l’application a fonctionné, la connexion a réussi ou échoué, un événement a été créé, la fiche de connexion a été fermée, la démo a été essayée), l’apparence choisie (style, palette, thème, sons discrets, widget sur le bureau : complet ou compact), l’usage des tâches (une tâche a été créée, cochée, modifiée ou supprimée, et si une nouvelle tâche est une sous-tâche ; le panneau des tâches a été ouvert ; environ combien de tâches sont ouvertes : aucune, 1 à 9 ou 10 et plus ; et si le panneau latéral affiche les tâches ou les agendas), une suppression en attente qui a rencontré une série modifiée (seulement si elle a été envoyée et, sinon, pourquoi), les codes des opérations qui ont échoué et l’endroit du code où s’est produit un échec ou un plantage. Jamais le texte des erreurs, ni rien de votre agenda ou de votre compte. Si vous les désactivez, un dernier message part pour le signaler.",
     trayHint: "Le widget, « toujours au premier plan » et le lancement au démarrage sont dans le menu de l’icône de la zone de notification.",
     quickHotkey: "Ajout rapide depuis n’importe où",
     quickHotkeyText: "Ouvre l’ajout rapide par-dessus toute fenêtre, même quand l’agenda est dans la zone de notification.",

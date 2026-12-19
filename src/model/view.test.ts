@@ -1,7 +1,21 @@
 // "Today" in the main window: the minute tick doesn't redraw what depends only on the date
 import { allSettled, createWatch, fork } from "effector";
-import { describe, expect, it } from "vitest";
-import { $today, minuteTicked } from "./view";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { $today, minuteTicked, viewChanged } from "./view";
+
+const mocks = vi.hoisted(() => ({ demo: false, track: vi.fn() }));
+vi.mock("../shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => mocks.demo }));
+vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
+
+describe("changing the view", () => {
+  beforeEach(() => void mocks.track.mockClear());
+
+  it.each([[true, [["demo_used", {}]]], [false, []]])("counts as using the preview only there (%s)", async (demo, calls) => {
+    mocks.demo = demo;
+    await allSettled(viewChanged, { scope: fork(), params: "day" });
+    expect(mocks.track.mock.calls).toEqual(calls);
+  });
+});
 
 describe("today", () => {
   it("changes when the day changes, not on every minute", async () => {

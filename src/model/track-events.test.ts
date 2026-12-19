@@ -68,6 +68,22 @@ const dentist = toCalendarEvent("me@example.com\u0000primary", {
   organizer: { email: "me@example.com", self: true },
 }) as CalendarEvent;
 
+it("deleting and undoing an example leaves the existing disk journal untouched", async () => {
+  const demo = { ...dentist, calendarId: "demo\u0000sample", account: "demo" };
+  const existing = [{ draft: { ...draft, id: "real" }, scope: "this" as const }];
+  const persist = vi.fn(() => { throw new Error("storage full"); });
+  const scope = fork({
+    values: [[$events, [demo]], [$deleteJournal, existing]],
+    handlers: [[undoTimerFx, () => -1], [persistDeleteFx, persist]],
+  });
+  await allSettled(eventOpened, { scope, params: demo });
+  await allSettled(deleteClicked, { scope });
+  expect(scope.getState($events)).toHaveLength(0);
+  await allSettled(undoClicked, { scope });
+  expect(scope.getState($deleteJournal)).toEqual(existing);
+  expect(persist).not.toHaveBeenCalled();
+});
+
 const editing = () =>
   fork({
     values: [[$events, [dentist]]],
@@ -314,6 +330,20 @@ describe("usage statistics: the first load of the calendar", () => {
     fork({ handlers: [[fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], ...result, id })]] });
   const load = (scope: ReturnType<typeof loading>, list = calendars) =>
     allSettled(fetchEventsFx, { scope, params: { calendars: list, range, id: 1 } });
+
+  it("does not count the preview as the first successful load of the account", async () => {
+    const scope = loading({ failed: [], lost: false });
+    await load(scope, [{ ...calendars[0], id: "demo\u0000sample", account: "demo" }]);
+    expect(track).not.toHaveBeenCalled();
+    await load(scope);
+    expect(track.mock.calls).toEqual([["calendar_loaded", {}]]);
+  });
+
+  it("does not count a load with no calendars to read", async () => {
+    const scope = loading({ failed: [], lost: false });
+    await load(scope, []);
+    expect(track).not.toHaveBeenCalled();
+  });
 
   it("counts the first load of the events of this run once", async () => {
     const scope = loading({ failed: [], lost: false });

@@ -1,3 +1,4 @@
+import { isDemo } from "../shared/api/demo";
 import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type RefObject } from "react";
@@ -237,6 +238,7 @@ export const Widget = () => {
 
   return (
     <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={startDrag}>
+      {isDemo(status) && <button className={cx(s.note, s.demo)} onClick={() => { openMain(); broadcast("open-sign-in"); }}>{t.demo.label} · {t.widget.signInHint}</button>}
       {cornerButton}
       {compact ? (
         <>

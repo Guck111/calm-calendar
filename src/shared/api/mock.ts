@@ -2,10 +2,10 @@
 // Not included in the app build: loaded dynamically, only when there is no Tauri.
 import { lang } from "../i18n";
 import { copyText } from "../lib/clipboard";
-import { readJson } from "../lib/storage";
+import { readJson, removeJson, writeJson } from "../lib/storage";
 import type { Feature } from "./types";
 import { addDays, localTimeZone, startOfDay, startOfWeek, toDateKey } from "../lib/date";
-import { occurrences, parseRecurrence, utcStamp } from "../lib/rrule";
+import { endOf, startOf, flatten, memoryEvents, memoryTasks, openTask } from "./memory";
 
 type Json = Record<string, unknown>;
 
@@ -38,7 +38,7 @@ const ZOOM = "https://us02web.zoom.us/j/81234567890?pwd=calm";
 // two accounts: personal and work; the "work" calendar lives in the work one, the rest in the personal one
 const ME = "me@example.com";
 const WORK = "work@example.com";
-let accounts = [ME, WORK];
+let accounts: string[] = readJson("calm.mockDemo", false) ? [] : [ME, WORK];
 const FEATURES: Feature[] = ["tasks", "drive", "freebusy"];
 /** Optional Google permissions of the mock accounts: all by default; localStorage "calm.mockFeatures" starts
  *  with fewer (tests of "Give access"). A sign-in gives all of them */
@@ -239,13 +239,6 @@ const events: Record<string, Json[]> = english ? enEvents() : ruEvents();
 // Google Tasks: two lists in the personal account, one in the work one. Days are relative to this week
 // and avoid the days whose Month cell is already full of events; Google keeps a task's day as midnight UTC
 const dueOn = (day: number) => `${toDateKey(addDays(week, day))}T00:00:00.000Z`;
-const openTask = (id: string, title: string, position: number, more: Json = {}): Json => ({
-  id,
-  title,
-  status: "needsAction",
-  position: String(position).padStart(20, "0"),
-  ...more,
-});
 const taskLists: Record<string, Json[]> = english
   ? { [ME]: [{ id: "mine", title: "My Tasks" }, { id: "home", title: "Home" }], [WORK]: [{ id: "office", title: "Office" }] }
   : { [ME]: [{ id: "mine", title: "Мои задачи" }, { id: "home", title: "Дом" }], [WORK]: [{ id: "office", title: "Офис" }] };
@@ -277,108 +270,6 @@ const tasks: Record<string, Json[]> = english
       office: [openTask("w1", "Подготовить квартальный отчёт", 1, { due: dueOn(5) }), openTask("w2", "Посмотреть пул-реквесты", 2)],
     };
 
-const googleTasks = (account: string, method: string, path: string, q: Record<string, string>, body?: Json): unknown => {
-  if (path === "/tasks/v1/users/@me/lists") return { items: taskLists[account] ?? [] };
-  const m = path.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?(\/move)?$/);
-  const listId = m ? decodeURIComponent(m[1]) : "";
-  if (!m || !(taskLists[account] ?? []).some((l) => l.id === listId)) throw { kind: "google", message: "404: Not Found" };
-  const list = (tasks[listId] ??= []);
-  const id = m[2] ? decodeURIComponent(m[2]) : undefined;
-  if (!id && method === "GET") {
-    const min = q.completedMin ? new Date(q.completedMin).getTime() : 0;
-    return {
-      items: list.filter((t) =>
-        t.status === "completed"
-          ? q.showCompleted !== "false" && (q.showHidden === "true" || !t.hidden) && new Date(String(t.completed)).getTime() >= min
-          : true,
-      ),
-    };
-  }
-  if (!id && method === "POST") {
-    // a new task goes first in its list, a new subtask first under its task, as in Google
-    const created = { ...openTask(`t${++seq}`, "", 0), ...body, ...(q.parent ? { parent: q.parent } : {}), position: String(1_000_000 - seq).padStart(20, "-") };
-    list.unshift(created);
-    return created;
-  }
-  const index = list.findIndex((t) => t.id === id);
-  if (index < 0) throw { kind: "google", message: "404: Not Found" };
-  if (m[3] && method === "POST") {
-    // right after the task named "previous"; with none, first under its parent or in the list, before new tasks too
-    const { parent: _old, ...rest } = list[index];
-    const after = list.find((t) => t.id === q.previous);
-    const position = after ? `${after.position}0` : "".padStart(20, "-");
-    const next: Json = { ...rest, ...(q.parent ? { parent: q.parent } : {}), position };
-    list[index] = next;
-    return next;
-  }
-  if (method === "PATCH") {
-    const next: Json = { ...list[index], ...body };
-    for (const key of Object.keys(next)) if (next[key] === null) delete next[key];
-    if (next.status === "completed") next.completed ??= new Date().toISOString();
-    list[index] = next;
-    return next;
-  }
-  if (method === "DELETE") {
-    tasks[listId] = list.filter((t) => t.id !== id && t.parent !== id);
-    return null;
-  }
-  throw { kind: "other", message: `mock: ${method}` };
-};
-
-type Time = { dateTime?: string | null; date?: string | null };
-const time = (t: unknown) => String((t as Time).dateTime ?? (t as Time).date);
-const startOf = (e: Json) => new Date(time(e.start));
-const endOf = (e: Json) => new Date(time(e.end));
-const isSeries = (e: Json) => Array.isArray(e.recurrence) && e.recurrence.length > 0;
-
-// Series are stored as in Google: a master event with a rule, and changed and deleted occurrences as
-// separate records with recurringEventId. Occurrences are expanded on read.
-const expand = (master: Json, before: Date): Json[] => {
-  const start = startOf(master);
-  const allDay = Boolean((master.start as Time).date);
-  const { rule } = parseRecurrence(master.recurrence as string[], start);
-  const dates = rule ? occurrences(rule, start, before) : [start];
-  const days = Math.round((endOf(master).getTime() - start.getTime()) / 86_400_000);
-  const duration = endOf(master).getTime() - start.getTime();
-  const { recurrence: _, ...rest } = master;
-  return dates.map((at) => {
-    const t = (d: Date) => (allDay ? { date: toDateKey(d) } : { dateTime: d.toISOString() });
-    return {
-      ...rest,
-      id: `${master.id}_${allDay ? toDateKey(at).replaceAll("-", "") : utcStamp(at)}`,
-      recurringEventId: master.id,
-      originalStartTime: t(at),
-      start: t(at),
-      end: t(allDay ? addDays(at, days) : new Date(at.getTime() + duration)),
-    };
-  });
-};
-
-/** calendar events with expanded series, including deleted occurrences */
-const flatten = (list: Json[], before: Date): Json[] => {
-  const changed = new Map(list.filter((e) => e.recurringEventId).map((e) => [e.id, e]));
-  return list.flatMap((e) => {
-    if (e.recurringEventId) return [];
-    if (!isSeries(e)) return [e];
-    return expand(e, before).map((i) => changed.get(i.id) ?? i);
-  });
-};
-
-const FAR = new Date(2100, 0, 1);
-
-type Properties = Record<string, Record<string, string | null>>;
-
-/** Like Google's PATCH, hidden properties merge by scope and key: a patched private property keeps the others,
- *  and one patched to null is taken off */
-const mergedProperties = (current: Json, body?: Json): Json => {
-  const patch = body?.extendedProperties as Properties | undefined;
-  if (!patch) return {};
-  const was = (current.extendedProperties ?? {}) as Properties;
-  const kept = (props: Record<string, string | null>) => Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null));
-  const scopes = Object.entries(patch).map(([scope, props]) => [scope, kept({ ...was[scope], ...props })]);
-  return { extendedProperties: { ...was, ...Object.fromEntries(scopes) } };
-};
-
 /** Busy time of a person, as Google's freeBusy tells it. My own accounts are busy with their timed events;
  *  anna@example.com is busy 14:00–15:00 on weekdays; Google does not tell about people at unknown.test;
  *  everyone else is free */
@@ -388,7 +279,7 @@ const mockBusy = (id: string, from: Date, to: Date): Json => {
   if (id === ME || id === WORK) {
     for (const c of calendars.filter((x) => ownerOf(x.id) === id)) {
       for (const e of flatten(events[c.id] ?? [], to)) {
-        if (!(e.start as Time).dateTime || e.status === "cancelled" || e.transparency === "transparent") continue;
+        if (!(e.start as { dateTime?: string }).dateTime || e.status === "cancelled" || e.transparency === "transparent") continue;
         if (endOf(e) > from && startOf(e) < to) busy.push({ start: startOf(e).toISOString(), end: endOf(e).toISOString() });
       }
     }
@@ -430,7 +321,7 @@ const google = (
   if (!accounts.includes(account)) throw { kind: "not_signed_in", message: "mock" };
   const feature = needs(path);
   if (feature && !features.includes(feature)) throw { kind: "no_access", message: "mock" };
-  if (path.startsWith("/tasks/v1/")) return googleTasks(account, method, path, q, body);
+  if (path.startsWith("/tasks/v1/")) return memoryTasks(tasks, taskLists, () => ++seq, account, method, path, q, body);
   if (path.startsWith("/drive/v3/files/")) return googleDrive(method, path, body);
   if (path === "/calendar/v3/freeBusy" && method === "POST") {
     const [from, to] = [new Date(String(body?.timeMin)), new Date(String(body?.timeMax))];
@@ -462,67 +353,7 @@ const google = (
     return { items, timeZone: localTimeZone() };
   }
   if (ownerOf(calId) !== account) throw { kind: "google", message: "404: Not Found" };
-  const list = (events[calId] ??= []);
-  const id = m[2] && decodeURIComponent(m[2]);
-  const byStart = (a: Json, b: Json) => startOf(a).getTime() - startOf(b).getTime();
-
-  if (method === "GET" && !id) {
-    const items = flatten(list, new Date(q.timeMax)).filter((e) => {
-      const text = q.q ? String(e.summary ?? "").toLowerCase().includes(q.q.toLowerCase()) : true;
-      return text && e.status !== "cancelled" && startOf(e) < new Date(q.timeMax) && endOf(e) > new Date(q.timeMin);
-    });
-    // like Google: the event list includes the calendar time zone
-    return { items: items.sort(byStart), timeZone: localTimeZone() };
-  }
-  body = withMeet(body, q);
-  if (method === "POST" && !id) {
-    if (list.some((e) => e.id === body?.id)) throw { kind: "google", message: "409: The requested identifier already exists." };
-    const created = { id: `n${seq++}`, ...body };
-    list.push(created);
-    return created;
-  }
-  const index = list.findIndex((e) => e.id === id);
-  if (m[3] === "/instances") {
-    if (index === -1) throw { kind: "google", message: "mock: series not found" };
-    const items = flatten([list[index], ...list.filter((e) => e.recurringEventId === id)], new Date(q.timeMax ?? FAR));
-    return { items: q.showDeleted === "true" ? items : items.filter((e) => e.status !== "cancelled") };
-  }
-  // an occurrence not yet changed exists only in expanded form
-  const instance = index === -1 ? flatten(list, FAR).find((e) => e.id === id) : undefined;
-  if (index === -1 && !instance) throw { kind: "google", message: method === "DELETE" ? "410: Gone" : "404: Not Found" };
-  if (method === "GET") return list[index] ?? instance;
-  if (m[3] === "/move") {
-    const [moved] = list.splice(index, 1);
-    (events[q.destination] ??= []).push(moved);
-    return moved;
-  }
-  // invitation response: Google changes only the responses of the listed guests, the rest of the list stays
-  if (method === "PATCH" && body?.attendeesOmitted) {
-    const current = list[index] ?? instance;
-    const answers = new Map((body.attendees as { email: string; responseStatus: string }[]).map((a) => [a.email, a.responseStatus]));
-    const attendees = ((current?.attendees as { email: string }[] | undefined) ?? []).map((a) =>
-      answers.has(a.email) ? { ...a, responseStatus: answers.get(a.email) } : a,
-    );
-    const { attendeesOmitted: _, attendees: __, ...rest } = body;
-    body = { ...rest, attendees };
-  }
-  if (method === "PATCH") {
-    const current = list[index] ?? instance;
-    const next = { ...current, ...body, ...mergedProperties(current, body) };
-    if (instance) list.push(next);
-    else list[index] = next;
-    return next;
-  }
-  if (method === "DELETE") {
-    if (instance) list.push({ ...instance, status: "cancelled" });
-    else {
-      list.splice(index, 1);
-      // the series' changed occurrences go away together with it
-      events[calId] = list.filter((e) => e.recurringEventId !== id);
-    }
-    return null;
-  }
-  throw { kind: "other", message: `mock: ${method}` };
+  return memoryEvents(events, calId, m, () => `n${seq++}`, method, q, withMeet(body, q));
 };
 
 /** For autotests: window.calmMock.outage = "network" | "503" — Google doesn't respond, null — responds again */
@@ -619,7 +450,9 @@ const mockFeed = (url: string): string => {
 export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown> => {
   switch (cmd) {
     case "auth_status":
-      return { client_source: "file", accounts: accounts.map((email) => ({ email, signed_in: true, features })) };
+      if (readJson("calm.mockDemo", false)) accounts = [];
+      else if (!accounts.length) accounts = [ME];
+      return { client_source: readJson("calm.mockNoClient", false) ? "none" : "file", accounts: accounts.map((email) => ({ email, signed_in: true, features })) };
     case "sign_in_reopen":
       mockControl.reopened += 1;
       return null;
@@ -641,13 +474,16 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
       // sign in to the first of two accounts that isn't added yet; with a hint — to that account again
       const next = (args.hint as string | undefined) ?? [ME, WORK].find((a) => !accounts.includes(a)) ?? ME;
       accounts = [...new Set([...accounts, next])];
+      removeJson("calm.mockDemo");
       features = FEATURES;
       return delay(next, 800);
     }
     case "sign_out":
       accounts = args.account ? accounts.filter((a) => a !== args.account) : [];
+      if (!accounts.length) writeJson("calm.mockDemo", true);
       return null;
     case "save_client_config":
+      removeJson("calm.mockNoClient");
       return null;
     case "google_request":
       if (mockControl.outage === "network") throw { kind: "network", message: "mock: no network" };

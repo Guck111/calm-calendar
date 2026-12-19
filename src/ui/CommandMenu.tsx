@@ -4,6 +4,7 @@ import { useUnit } from "effector-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { t } from "../shared/i18n";
 import { titleOf } from "../shared/lib/title";
+import { $demo } from "../model/auth";
 import { $writableCalendars } from "../model/calendars";
 import { $opened, createClicked, draftOpened, eventMoved, eventPatched } from "../model/editor";
 import { $events } from "../model/events";
@@ -54,11 +55,12 @@ const CommandDialog = ({ onClose, subject }: DialogProps) => {
     searchRequested,
     searchFocusRequested,
   ]);
+  const demo = useUnit($demo);
   const commands = buildCommands(
     text,
     new Date(),
     subject && { title: subject.title, allDay: subject.allDay, hasMeet: Boolean(subject.meeting) },
-  );
+  ).filter((command) => !demo || !["welcome", "meet"].includes(command.kind));
   const current = Math.min(active, Math.max(0, commands.length - 1));
 
   useEffect(() => input.current?.focus(), []);

@@ -338,3 +338,11 @@ describe("tasks in the tray agenda", () => {
     expect(screen.getByRole("button", { name: "Pay rent" })).toBeTruthy();
   });
 });
+
+it("the tray agenda labels the examples of the preview only", async () => {
+  await show({ status: { clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] } });
+  expect(screen.getByText("This is an example")).toBeTruthy();
+  cleanup();
+  await show();
+  expect(screen.queryByText("This is an example")).toBeNull();
+});

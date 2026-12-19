@@ -32,6 +32,7 @@ import { openExternal } from "../shared/api/open";
 import { longestTravel } from "../shared/lib/conflicts";
 import { placeLink } from "../shared/lib/maps";
 import { copiesWith, declinedInAccount, draftZone, hasGuests, isDeclined, knownZone, myResponse, readableWallInstant, type ResponseStatus } from "../shared/api/calendar";
+import { DEMO } from "../shared/api/demo";
 import type { Attachment, Attendee, Calendar, CalendarEvent, EventDraft, MeetingCopy } from "../shared/api/types";
 import { addDays, formatSpan as travelSpan, formatFullDate, formatShortDate, formatTime, isSameDay, localTimeZone } from "../shared/lib/date";
 import { fromZoned, wallClock, zoneLabel } from "../shared/lib/tz";
@@ -879,7 +880,7 @@ const EventForm = () => {
         />
       </Field>
 
-      {draft.addMeet !== undefined && (
+      {draft.addMeet !== undefined && splitRef(draft.calendarId).account !== DEMO && (
         <label className={s.check}>
           <input type="checkbox" className={c.box} checked={draft.addMeet} onChange={(e) => change({ addMeet: e.target.checked })} />
           {t.editor.addMeet}

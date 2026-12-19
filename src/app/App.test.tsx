@@ -3,16 +3,16 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appStarted, fetchStatusFx, statusRetryClicked } from "../model/auth";
+import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, statusRetryClicked } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
-import { draftOpened } from "../model/editor";
+import { $draft, draftOpened } from "../model/editor";
 import { actionFailed, refreshRequested, reloadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
-import { tasksPanelRequested } from "../model/sidebar";
-import { taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
+import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
+import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
 import { retryClicked, retryFx } from "../model/sync";
-import { dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
+import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
 import type { EventDraft } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import type { ViewMode } from "../shared/lib/date";
@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload: unknown) => void>(),
   track: vi.fn(),
 }));
+vi.mock("../shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
+const testMode = vi.hoisted(() => ({ demo: false }));
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
@@ -67,6 +69,8 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
 });
 afterEach(() => {
+  testMode.demo = false;
+  vi.unstubAllGlobals();
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -90,6 +94,177 @@ const signedInApp = async ({ view = "week" as ViewMode } = {}) => {
 };
 
 const show = (scope: Scope) => renderIn(scope, <App />);
+
+it.each(["header", "toolbar"])("reports a real dismissal before opening Day through %s", async (via) => {
+  testMode.demo = true;
+  Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const { Toolbar } = await vi.importActual<typeof import("../ui/Toolbar")>("../ui/Toolbar");
+  const { TimeGrid } = await vi.importActual<typeof import("../ui/TimeGrid")>("../ui/TimeGrid");
+  const scope = fork({ handlers: [
+    [fetchStatusFx, () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
+    [fetchCalendarsFx, () => ({ calendars: [], failed: [], lost: [] })],
+  ] as never });
+  await allSettled(fetchStatusFx, { scope });
+  show(scope);
+  expect(mocks.track).not.toHaveBeenCalledWith("demo_closed", {});
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  renderIn(scope, via === "header" ? <TimeGrid /> : <Toolbar />);
+  fireEvent.click(via === "header" ? screen.getByRole("button", { name: /Today/ }) : screen.getByRole("tab", { name: "Day" }));
+  expect(mocks.track.mock.calls.filter(([name]) => name.startsWith("demo_"))).toEqual([["demo_closed", {}], ["demo_used", {}]]);
+});
+
+it("rechecks the main session on expiry reported by another window", async () => {
+  const scope = await signedInApp();
+  const calls = watch(scope, { sessionLost });
+  show(scope);
+  send("auth-changed");
+  send("auth-changed", {});
+  expect(calls).toEqual([]);
+  send("auth-changed", { expired: true });
+  expect(calls).toEqual([["sessionLost", undefined]]);
+});
+
+describe("the preview", () => {
+  const INTRO = "calm.demoIntro";
+  const demoApp = () => appScope({ accounts: ["demo"], calendars: [] });
+  const intro = () => screen.queryByRole("dialog", { name: "Sign in with Google" });
+  const close = () => fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+  it("opens under the sign-in card once and is labeled as an example", async () => {
+    const scope = await demoApp();
+    const { container, unmount } = show(scope);
+    expect(intro()).toBeTruthy();
+    close();
+    expect(intro()).toBeNull();
+    expect(container.querySelector("main")!.textContent).toBe("ToolbarThis is an example · Sign in with GoogleTimeGrid");
+    for (const part of ["Welcome", "RateCard", "CalmHint"]) expect(container.textContent).not.toContain(part);
+    unmount();
+    show(scope);
+    expect(intro()).toBeNull();
+  });
+
+  it("comes back from the bar above the calendar, wherever the side panel is", async () => {
+    localStorage.setItem(INTRO, "true");
+    show(await demoApp());
+    expect(intro()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "This is an example · Sign in with Google" }));
+    expect(intro()).toBeTruthy();
+  });
+
+  it("closes the card with Esc, and with no other key", async () => {
+    show(await demoApp());
+    press("Enter");
+    expect(intro()).toBeTruthy();
+    press("Escape");
+    expect(intro()).toBeNull();
+    press("Escape");
+    expect(mocks.track.mock.calls.filter(([name]) => name === "demo_closed")).toHaveLength(1);
+  });
+
+  it("Esc gives up a change of the client begun on the open card", async () => {
+    const scope = await demoApp();
+    show(scope);
+    await act(() => allSettled(clientEditRequested, { scope }));
+    press("Escape");
+    expect(scope.getState($editingClient)).toBe(false);
+    expect(mocks.track).not.toHaveBeenCalledWith("demo_closed", {});
+  });
+
+  it("focuses × unless a client is to be entered: then the first field takes the focus", async () => {
+    show(await demoApp());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));
+    cleanup();
+    localStorage.setItem(INTRO, "true");
+    const scope = await demoApp();
+    show(scope);
+    await act(() => allSettled(clientEditRequested, { scope }));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("listens to the other windows when the status comes after the window, and leaves the card for the next start until it is closed", async () => {
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
+    ] as never });
+    const calls = watch(scope, { signInPanelRequested, draftOpened });
+    show(scope);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(localStorage.getItem(INTRO)).toBeNull();
+    const draft = { calendarId: "demo\u0000sample", title: "Lunch", startDate: "2026-11-19" } as EventDraft;
+    send("open-sign-in");
+    send("open-draft", draft);
+    expect(calls).toEqual([["signInPanelRequested", undefined], ["draftOpened", draft]]);
+    close();
+    expect(localStorage.getItem(INTRO)).toBe("true");
+  });
+
+  it("does not use up the card for someone signed in", async () => {
+    show(await signedInApp());
+    press("Escape");
+    expect(localStorage.getItem(INTRO)).toBeNull();
+  });
+
+  it("brings the card back to change the client, and closing it gives the change up", async () => {
+    localStorage.setItem(INTRO, "true");
+    const scope = await demoApp();
+    const calls = watch(scope, { clientEditCancelled });
+    show(scope);
+    expect(intro()).toBeNull();
+    await act(() => allSettled(clientEditRequested, { scope }));
+    expect(intro()).toBeTruthy();
+    close();
+    expect(intro()).toBeNull();
+    expect(scope.getState($editingClient)).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(mocks.track).not.toHaveBeenCalledWith("demo_closed", {});
+  });
+
+  it("closing the card with no client being changed cancels nothing", async () => {
+    const scope = await demoApp();
+    const calls = watch(scope, { clientEditCancelled });
+    show(scope);
+    close();
+    expect(calls).toEqual([]);
+  });
+
+  it("shows the sign-in panel when another window asks, and only in the preview", async () => {
+    const scope = await demoApp();
+    const calls = watch(scope, { signInPanelRequested });
+    const { unmount } = show(scope);
+    send("open-sign-in");
+    expect(calls).toEqual([["signInPanelRequested", undefined]]);
+    unmount();
+    expect(mocks.listeners.size).toBe(0);
+    show(await signedInApp());
+    expect(mocks.listeners.has("open-sign-in")).toBe(false);
+  });
+});
+
+describe("the arrow keys on the events", () => {
+  const focusFirst = () => {
+    const main = document.createElement("main");
+    const block = document.createElement("button");
+    block.dataset.eventKey = "k";
+    block.getBoundingClientRect = () => ({ width: 100, height: 40 }) as DOMRect;
+    main.append(block);
+    document.body.append(main);
+    press("ArrowDown");
+    return document.activeElement === block;
+  };
+
+  it("work in the preview and not on the sign-in screen", async () => {
+    localStorage.setItem("calm.demoIntro", "true");
+    show(await appScope({ accounts: ["demo"], calendars: [] }));
+    expect(focusFirst()).toBe(true);
+    cleanup();
+    document.body.innerHTML = "";
+    const scope = signedOut();
+    await allSettled(fetchStatusFx, { scope });
+    show(scope);
+    expect(focusFirst()).toBe(false);
+  });
+});
 
 const signedOut = () =>
   fork({
@@ -252,6 +427,30 @@ describe("the bar above the calendar", () => {
 });
 
 describe("messages from other windows", () => {
+  it.each([["demo", "me@example.com"], ["me@example.com", "demo"]])("ignores delayed drafts and task completions after switching from %s to %s", async (old, current) => {
+    const task = { key: "list\u0000task", id: "task", listId: "list", account: current, title: "Call", completed: false, position: "1" };
+    const scope = await appScope({ accounts: [current], calendars: [], values: [[$tasks, [task]]] });
+    const calls = watch(scope, { dayOpened, draftOpened, taskSavedElsewhere });
+    show(scope);
+    const deliver = (account: string) => {
+      const draft = { calendarId: account + "\u0000sample", startDate: "2027-01-19", title: "Lunch" };
+      const ticked = { ...task, account, completed: true };
+      send("open-draft", draft);
+      send("tasks-changed", { from: "widget", task: ticked });
+      return { draft, ticked };
+    };
+    const cursor = scope.getState($cursor);
+    deliver(old);
+    expect(calls).toEqual([]);
+    expect(scope.getState($cursor)).toEqual(cursor);
+    expect(scope.getState($draft)).toBeNull();
+    expect(scope.getState($tasks)).toEqual([task]);
+    const { draft, ticked } = deliver(current);
+    expect(scope.getState($cursor)).toEqual(new Date(2027, 0, 19));
+    expect(scope.getState($draft)).toMatchObject(draft);
+    expect(scope.getState($tasks)).toEqual([ticked]);
+  });
+
   it("opens the day from the address", async () => {
     window.history.replaceState(null, "", "/?date=2026-11-20");
     const scope = await signedInApp();
@@ -273,7 +472,7 @@ describe("messages from other windows", () => {
     const calls = watch(scope, { dayOpened, draftOpened });
     show(scope);
     send("open-date", { date: "2026-11-18" });
-    const draft = { title: "Lunch", startDate: "2026-11-19" } as EventDraft;
+    const draft = { calendarId: CALENDARS[0].id, title: "Lunch", startDate: "2026-11-19" } as EventDraft;
     send("open-draft", draft);
     expect(calls).toEqual([
       ["dayOpened", new Date(2026, 10, 18)],
@@ -349,7 +548,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["display-changed", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });

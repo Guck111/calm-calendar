@@ -33,6 +33,8 @@ import {
 const COUNTRIES_SHOWN = 20;
 
 const SIGN_IN_STEPS = [
+  ["demo_closed", ""],
+  ["demo_used", ""],
   ["sign_in_started", ""],
   ["sign_in_step", "browser_opened"],
   ["sign_in_step", "page_reopened"],
@@ -115,7 +117,8 @@ function signIn(o: Overview, t: Texts): string {
   });
   return (
     card(t.failures.title, table(t, [t.failures.column, t.times, t.installs], failures.map((e) => [names.detail(e), e.count, e.installs]))) +
-    card(t.signInSteps.title, table(t, [t.signInSteps.column, t.times, t.installs], steps), t.signInSteps.note)
+    card(t.signInSteps.title, table(t, [t.signInSteps.column, t.times, t.installs], steps), t.signInSteps.note) +
+    card(t.demo.title, table(t, [t.signInSteps.column, t.installs], [[t.demo.joined, o.demo.joined], [t.demo.unsigned, o.demo.unsigned]]))
   );
 }
 

@@ -1,12 +1,16 @@
 import { useUnit } from "effector-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { subscribe } from "../shared/api/bus";
 import { isRtl, t } from "../shared/i18n";
 import { fromDateKey } from "../shared/lib/date";
-import { $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "../model/auth";
+import { DEMO, INTRO_KEY } from "../shared/api/demo";
+import { splitRef } from "../shared/api/calendar";
+import { readJson, writeJson } from "../shared/lib/storage";
+import { track } from "../shared/telemetry";
+import { $demo, $editingClient, $needsClient, clientEditCancelled, sessionLost, $signedIn, $status, $statusError, appStarted, statusRetryClicked } from "../model/auth";
 import { $editorOpen, draftOpened } from "../model/editor";
 import { quickFocusRequested } from "../model/quick";
-import { tasksPanelRequested } from "../model/sidebar";
+import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
 import { openTaskRequested, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
 import type { Task } from "../shared/api/tasks";
 import "../model/reminders";
@@ -51,7 +55,7 @@ const AUTO_REFRESH_MS = 5 * 60_000;
 
 
 /** Timers, refresh on returning to the window, and hotkeys */
-const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
+const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) => {
   const [start, tick, refresh] = useUnit([appStarted, minuteTicked, refreshRequested]);
   const [prev, next, today, setView, create] = useUnit([
     prevClicked,
@@ -69,6 +73,8 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
     tasksPanelRequested,
     openTaskRequested,
   ]);
+  const recheck = useUnit(sessionLost);
+  const revealSignIn = useUnit(signInPanelRequested);
   const [syncTasks, windowShown] = useUnit([tasksSyncDue, tasksWindowShown]);
 
   useEffect(() => start(), [start]);
@@ -77,22 +83,27 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
   useEffect(() => {
     const fromQuery = new URLSearchParams(window.location.search).get("date");
     if (fromQuery) openDay(fromDateKey(fromQuery));
+    const offAuth = subscribe<{ expired?: boolean }>("auth-changed", (payload) => { if (payload?.expired) recheck(); });
+    const offSignIn = demo ? subscribe("open-sign-in", () => revealSignIn()) : undefined;
     const offDate = subscribe<{ date: string }>("open-date", ({ date }) => openDay(fromDateKey(date)));
     // Ctrl+Enter in the widget input: open the form with filled fields
     const offDraft = subscribe<EventDraft>("open-draft", (draft) => {
+      if ((splitRef(draft.calendarId).account === DEMO) !== demo) return;
       openDay(fromDateKey(draft.startDate));
       openDraft(draft);
     });
     // event was created from the widget
     const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
     // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks or to show a task
-    const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p.task && savedElsewhere(p.task));
+    const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p.task && (p.task.account === DEMO) === demo && savedElsewhere(p.task));
     const offShare = subscribe("tasks-asked", () => shareTasks());
     const offOpenTasks = subscribe<{ key?: string }>("open-tasks", ({ key }) => (!key ? openTasks() : openTaskIsValid() ? openTask(key) : showOpenTask()));
     // second time zone, week numbers, holidays changed in the settings window
     const offDisplay = followDisplay();
     return () => {
       offDisplay();
+      offAuth();
+      offSignIn?.();
       offDate();
       offDraft();
       offChanged();
@@ -100,9 +111,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean) => {
       offShare();
       offOpenTasks();
     };
-  },
-  // Stryker disable next-line ArrayDeclaration: these units never change, so any list runs the effect once, like an empty one
-  [openDay, openDraft, reload, savedElsewhere, shareTasks, openTask, openTasks]);
+  }, [openDay, openDraft, reload, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag
@@ -218,6 +227,27 @@ const StatusFailed = ({ message }: { message: string }) => {
   );
 };
 
+const SignInCard = ({ onClose }: { onClose: () => void }) => {
+  const needsClient = useUnit($needsClient);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className={s.overlay} role="dialog" aria-modal="true" aria-label={t.auth.signIn}>
+      <div className={s.signIn}>
+        <div className={s.intro}>
+          <AuthScreen />
+          <button autoFocus={!needsClient} type="button" className={s.close} aria-label={t.common.close} onClick={onClose}>×</button>
+        </div>
+        <UpdateCard />
+        <StatsNotice />
+      </div>
+    </div>
+  );
+};
+
 export const App = () => {
   const [status, statusError, signedIn, view, editorOpen, actionError, loadError, offline] = useUnit([
     $status,
@@ -229,11 +259,21 @@ export const App = () => {
     $loadError,
     $offlineText,
   ]);
-  useAppEffects(signedIn, editorOpen);
-  useEventKeys(signedIn);
+  const [demo, editing, cancelEdit] = useUnit([$demo, $editingClient, clientEditCancelled]);
+  const [dismissed, dismiss] = useState(() => readJson(INTRO_KEY, false));
+  const intro = demo && (!dismissed || editing);
+  const closeIntro = () => {
+    if (editing) cancelEdit();
+    else track("demo_closed", {});
+    dismiss(true);
+    writeJson(INTRO_KEY, true);
+  };
+  const ready = signedIn || demo;
+  useAppEffects(ready, editorOpen || intro, demo);
+  useEventKeys(ready);
 
   if (!status) return statusError ? <StatusFailed message={statusError} /> : <div className={s.splash} />;
-  if (!signedIn)
+  if (!ready)
     return (
       <div className={s.signIn}>
         <AuthScreen />
@@ -243,24 +283,27 @@ export const App = () => {
     );
 
   return (
-    <div className={s.app}>
-      <Sidebar />
-      <main className={s.main}>
-        <Toolbar />
-        {actionError && <ActionErrorBar text={actionError} />}
-        {loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
-        <div className={s.view}>{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
-      </main>
-      <EventEditor />
-      <UndoToast />
-      <TaskDragLayer />
-      <Welcome />
-      <RateCard />
-      <CalmHint />
-      <UpdateCard />
-      <StatsNotice />
-      <CommandMenu />
-      <Shortcuts />
-    </div>
+    <>
+      <div className={s.app} inert={intro}>
+        <Sidebar intro={intro} />
+        <main className={s.main}>
+          <Toolbar />
+          {demo && (
+            <button type="button" className={s.demo} onClick={() => dismiss(false)}>
+              {t.demo.label} · {t.auth.signIn}
+            </button>
+          )}
+          {actionError && <ActionErrorBar text={actionError} />}
+          {loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
+          <div className={s.view}>{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
+        </main>
+        <EventEditor />
+        <UndoToast />
+        <TaskDragLayer />
+        {!demo && <><Welcome /><RateCard /><CalmHint /></>}
+        {!intro && <><UpdateCard /><StatsNotice /><CommandMenu /><Shortcuts /></>}
+      </div>
+      {intro && <SignInCard onClose={closeIntro} />}
+    </>
   );
 };

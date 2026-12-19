@@ -122,6 +122,35 @@ describe("tasks of the widget", () => {
     expect(broadcast).toHaveBeenCalledWith("tasks-asked");
   });
 
+  it("requests a fresh list when permission for a second account arrives after its tasks", async () => {
+    const scope = await started([today]);
+    const second = { ...today, account: NO_TASKS, key: "second" };
+    const tasks = [today, second];
+    vi.mocked(broadcast).mockClear();
+    await allSettled(tasksShared, { scope, params: { tasks } });
+    expect(scope.getState($tasks)).toEqual([today]);
+    await allSettled(taskCompleted, { scope, params: second.key });
+    expect(patchTask).not.toHaveBeenCalled();
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, accounts: [status.accounts[0], { ...status.accounts[1], features: ["tasks"] }] });
+    await allSettled(authChanged, { scope });
+    expect(broadcast).toHaveBeenCalledWith("tasks-asked");
+    expect(scope.getState($tasks)).toEqual([today]);
+    await allSettled(tasksShared, { scope, params: { tasks } });
+    expect(scope.getState($tasks)).toEqual(tasks);
+  });
+
+  it("are taken from a list that also has tasks of an account not known here yet", async () => {
+    const scope = await started([today, { ...today, account: NO_TASKS, key: "second" }]);
+    expect(scope.getState($tasksWaiting)).toBe(false);
+    expect(scope.getState($tasks)).toEqual([today]);
+  });
+
+  it("are not asked when the app has no Google client: its accounts cannot be read", async () => {
+    vi.mocked(getAuthStatus).mockResolvedValue({ ...status, clientSource: "none" });
+    await started(null);
+    expect(broadcast).not.toHaveBeenCalledWith("tasks-asked");
+  });
+
   it("are asked once at the start, not again when they come", async () => {
     await started();
     expect(vi.mocked(broadcast).mock.calls.filter(([name]) => name === "tasks-asked")).toHaveLength(1);
@@ -320,4 +349,29 @@ describe("ticking a task off in the widget", () => {
     expect(listAllCalendars).not.toHaveBeenCalled();
     expect(titles(scope.getState($tasks))).toContain("Today");
   });
+});
+
+it.each([true, false])("rejects foreign tasks when the main window notices expiry first: %s", async (mainFirst) => {
+  const demo = { ...today, account: "demo", key: "demo-task" };
+  const preview: AuthStatus = { clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: ["tasks"] }] };
+  const scope = await started([today]);
+  const expire = async () => {
+    vi.mocked(getAuthStatus).mockResolvedValue(preview);
+    await allSettled(authChanged, { scope });
+  };
+  if (mainFirst) {
+    await allSettled(tasksShared, { scope, params: { tasks: [demo] } });
+    expect(scope.getState($tasks)).not.toContainEqual(demo);
+    await allSettled(taskCompleted, { scope, params: demo.key });
+  }
+  await expire();
+  expect(scope.getState($tasks)).not.toContainEqual(today);
+  await allSettled(tasksShared, { scope, params: { tasks: [today] } });
+  expect(scope.getState($tasks)).toEqual([]);
+  await allSettled(taskCompleted, { scope, params: today.key });
+  expect(patchTask).not.toHaveBeenCalled();
+  await allSettled(tasksShared, { scope, params: { tasks: [demo] } });
+  expect(scope.getState($tasks)).toEqual([demo]);
+  await allSettled(tasksShared, { scope, params: { tasks: [today] } });
+  expect(scope.getState($tasks)).toEqual([demo]);
 });
