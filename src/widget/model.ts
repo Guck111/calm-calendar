@@ -4,6 +4,7 @@ import { attach, combine, createEffect, createEvent, createStore, merge, sample,
 import { $cachedCalendarsAt, $cachedEventsAt, oldest } from "../model/connection";
 import { $weekStart, languageChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
+import { DEMO, isDemo } from "../shared/api/demo";
 import { keepOfflineOf } from "../shared/api/cache";
 import { broadcast, inTauri } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars, splitRef } from "../shared/api/calendar";
@@ -54,6 +55,7 @@ const readCalendarsFx = attach({
 
 export const fetchCalendarsFx = createEffect<string[], Calendar[], AppError>(async (accounts) => {
   const { calendars } = await readCalendarsFx(accounts);
+  if (accounts.includes(DEMO)) return calendars;
   const holidays = holidayCalendar(readJson<string | null>(HOLIDAYS_KEY, null), accounts, calendars);
   const visibility = readJson<Record<string, boolean>>(VISIBILITY_KEY, {});
   const feeds = parseFeeds(readJson<unknown>(FEEDS_KEY, []));
@@ -91,7 +93,7 @@ export const $isCurrentMonth = combine($month, $today, isSameMonth);
 export const $status = createStore<AuthStatus | null>(null);
 /** accounts with valid sign-in */
 const activeAccounts = (s: AuthStatus | null): string[] =>
-  s && s.clientSource !== "none" ? s.accounts.filter((a) => a.signedIn).map((a) => a.email) : [];
+  s && (isDemo(s) || s.clientSource !== "none") ? s.accounts.filter((a) => a.signedIn).map((a) => a.email) : [];
 
 export const $accounts = $status.map(activeAccounts);
 export const $signedIn = $accounts.map((list) => list.length > 0);
@@ -273,20 +275,28 @@ sample({ clock: askTasksFx.doneData.filterMap((shared) => shared ?? undefined), 
 export const completeTaskFx = createEffect<Task, Task, AppError>((task) => patchTask(task, { completed: true }));
 
 const taskAccounts = (s: AuthStatus | null): string[] =>
-  s && s.clientSource !== "none" ? s.accounts.filter((a) => a.signedIn && a.features.includes("tasks")).map((a) => a.email) : [];
+  s && (isDemo(s) || s.clientSource !== "none") ? s.accounts.filter((a) => a.signedIn && a.features.includes("tasks")).map((a) => a.email) : [];
 const $taskAccounts = $status.map(taskAccounts);
 const noTaskAccounts = statusRead.filter({ fn: (status) => taskAccounts(status).length === 0 });
+
+// A delayed message from another session must neither replace this list nor provide a task to tick.
+const currentTasks = sample({
+  clock: tasksShared,
+  source: $taskAccounts,
+  filter: (accounts, { tasks }) => !tasks.length || tasks.some((task) => accounts.includes(task.account)),
+  fn: (accounts, { tasks }) => tasks.filter((task) => accounts.includes(task.account)),
+});
 
 /** what the main window sent last; null until it has */
 // Stryker disable next-line ObjectLiteral,StringLiteral: the widget's scope is never serialized
 const $shared = createStore<Task[] | null>(null, { serialize: "ignore" })
-  .on(tasksShared, (_, { tasks }) => tasks)
+  .on(currentTasks, (_, tasks) => tasks)
   .reset(noTaskAccounts);
 /** the main window has not sent its tasks yet: no tasks means nothing yet */
 export const $tasksWaiting = combine($taskAccounts, $shared, (accounts, shared) => accounts.length > 0 && shared === null);
-// waiting again after a sign-out seen here, the main window may have nothing new to send by itself
+// A list received before the account change was confirmed did not include the new account here.
 sample({
-  clock: [tasksAsked, $tasksWaiting.updates.filter({ fn: Boolean })],
+  clock: [tasksAsked, $taskAccounts.map((accounts) => accounts.join("\n")).updates],
   source: { accounts: $taskAccounts, shows: $showsSchedule },
   filter: ({ accounts, shows }) => shows && accounts.length > 0,
   fn: ({ accounts }) => accounts,
@@ -301,14 +311,14 @@ const $ticking = createStore<string[]>([], { serialize: "ignore" })
 // Stryker disable next-line ObjectLiteral,StringLiteral,ArrayDeclaration: the widget's scope is never serialized, and no task has the key Stryker puts in
 const $completedHere = createStore<string[]>([], { serialize: "ignore" })
   .on(completeTaskFx.done, (keys, { params }) => [...keys, params.key])
-  .on(tasksShared, (keys, { tasks }) => keys.filter((k) => tasks.some((x) => x.key === k)))
+  .on(currentTasks, (keys, tasks) => keys.filter((k) => tasks.some((x) => x.key === k)))
   .reset(noTaskAccounts);
 
 const $lastDay = $today.map((day) => toDateKey(addDays(day, 1)));
 
-export const $tasks = combine($shared, $lastDay, $ticking, $completedHere, (shared, lastDay, ticking, completed) =>
+export const $tasks = combine($shared, $lastDay, $ticking, $completedHere, $taskAccounts, (shared, lastDay, ticking, completed, accounts) =>
   // Stryker disable next-line ArrayDeclaration: what Stryker puts in is no task with a day
-  dueTasks(shared ?? [], lastDay).filter((x) => !ticking.includes(x.key) && !completed.includes(x.key)),
+  dueTasks(shared ?? [], lastDay).filter((x) => accounts.includes(x.account) && !ticking.includes(x.key) && !completed.includes(x.key)),
 );
 
 const completing = sample({
@@ -322,5 +332,5 @@ completeTaskFx.doneData.watch((task) => broadcast("tasks-changed", { from: "widg
 /** why the last tick did not reach Google: Google's message, until the next tick or the main window sends its tasks again */
 export const $taskError = createStore<string | null>(null)
   .on(completeTaskFx.failData, (_, e) => e.message)
-  .reset([taskCompleted, noTaskAccounts, tasksShared, languageChanged]);
+  .reset([taskCompleted, noTaskAccounts, currentTasks, languageChanged]);
 sample({ clock: completeTaskFx.failData, filter: (e) => e.kind === "not_signed_in", target: recheckStatusFx });

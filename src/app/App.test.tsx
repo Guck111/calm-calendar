@@ -3,16 +3,16 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appStarted, fetchStatusFx, statusRetryClicked } from "../model/auth";
+import { sessionLost, appStarted, fetchStatusFx, statusRetryClicked } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
-import { draftOpened } from "../model/editor";
+import { $draft, draftOpened } from "../model/editor";
 import { actionFailed, refreshRequested, reloadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
 import { tasksPanelRequested } from "../model/sidebar";
-import { taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
+import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
 import { retryClicked, retryFx } from "../model/sync";
-import { dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
+import { $cursor, dayOpened, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "../model/view";
 import type { EventDraft } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import type { ViewMode } from "../shared/lib/date";
@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (payload: unknown) => void>(),
   track: vi.fn(),
 }));
+vi.mock("../shared/api/session", () => ({ inDemo: () => testMode.demo }));
+const testMode = vi.hoisted(() => ({ demo: false }));
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
@@ -67,6 +69,8 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
 });
 afterEach(() => {
+  testMode.demo = false;
+  vi.unstubAllGlobals();
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -90,6 +94,33 @@ const signedInApp = async ({ view = "week" as ViewMode } = {}) => {
 };
 
 const show = (scope: Scope) => renderIn(scope, <App />);
+
+it.each(["header", "toolbar"])("reports a real dismissal before opening Day through %s", async (via) => {
+  testMode.demo = true;
+  Object.defineProperty(document, "fonts", { value: new EventTarget(), configurable: true });
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const { Toolbar } = await vi.importActual<typeof import("../ui/Toolbar")>("../ui/Toolbar");
+  const { TimeGrid } = await vi.importActual<typeof import("../ui/TimeGrid")>("../ui/TimeGrid");
+  const scope = fork({ handlers: [
+    [fetchStatusFx, () => ({ clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: [] }] })],
+    [fetchCalendarsFx, () => ({ calendars: [], failed: [], lost: [] })],
+  ] as never });
+  await allSettled(fetchStatusFx, { scope });
+  show(scope);
+  expect(mocks.track).not.toHaveBeenCalledWith("demo_closed", {});
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  renderIn(scope, via === "header" ? <TimeGrid /> : <Toolbar />);
+  fireEvent.click(via === "header" ? screen.getByRole("button", { name: /Today/ }) : screen.getByRole("tab", { name: "Day" }));
+  expect(mocks.track.mock.calls.filter(([name]) => name.startsWith("demo_"))).toEqual([["demo_closed", {}], ["demo_used", {}]]);
+});
+
+it("rechecks the main session on expiry reported by another window", async () => {
+  const scope = await signedInApp();
+  const calls = watch(scope, { sessionLost });
+  show(scope);
+  send("auth-changed", { expired: true });
+  expect(calls).toEqual([["sessionLost", undefined]]);
+});
 
 const signedOut = () =>
   fork({
@@ -252,6 +283,30 @@ describe("the bar above the calendar", () => {
 });
 
 describe("messages from other windows", () => {
+  it.each([["demo", "me@example.com"], ["me@example.com", "demo"]])("ignores delayed drafts and task completions after switching from %s to %s", async (old, current) => {
+    const task = { key: "list\u0000task", id: "task", listId: "list", account: current, title: "Call", completed: false, position: "1" };
+    const scope = await appScope({ accounts: [current], calendars: [], values: [[$tasks, [task]]] });
+    const calls = watch(scope, { dayOpened, draftOpened, taskSavedElsewhere });
+    show(scope);
+    const deliver = (account: string) => {
+      const draft = { calendarId: account + "\u0000sample", startDate: "2027-01-19", title: "Lunch" };
+      const ticked = { ...task, account, completed: true };
+      send("open-draft", draft);
+      send("tasks-changed", { from: "widget", task: ticked });
+      return { draft, ticked };
+    };
+    const cursor = scope.getState($cursor);
+    deliver(old);
+    expect(calls).toEqual([]);
+    expect(scope.getState($cursor)).toEqual(cursor);
+    expect(scope.getState($draft)).toBeNull();
+    expect(scope.getState($tasks)).toEqual([task]);
+    const { draft, ticked } = deliver(current);
+    expect(scope.getState($cursor)).toEqual(new Date(2027, 0, 19));
+    expect(scope.getState($draft)).toMatchObject(draft);
+    expect(scope.getState($tasks)).toEqual([ticked]);
+  });
+
   it("opens the day from the address", async () => {
     window.history.replaceState(null, "", "/?date=2026-11-20");
     const scope = await signedInApp();
@@ -349,7 +404,7 @@ describe("messages from other windows", () => {
 
   it("stops listening when closed", async () => {
     const { unmount } = show(await signedInApp());
-    expect([...mocks.listeners.keys()].sort()).toEqual(["display-changed", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
+    expect([...mocks.listeners.keys()].sort()).toEqual(["auth-changed", "display-changed", "events-changed", "open-date", "open-draft", "open-tasks", "tasks-asked", "tasks-changed"]);
     unmount();
     expect(mocks.listeners.size).toBe(0);
   });

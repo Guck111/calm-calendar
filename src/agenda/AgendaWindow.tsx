@@ -1,5 +1,6 @@
 // Agenda for today and tomorrow: opens on left click on the tray icon
 // (Windows 11 removed events from the taskbar clock). Data is the same model as the widget's.
+import { isDemo } from "../shared/api/demo";
 import { useUnit } from "effector-react";
 import { useEffect, type CSSProperties } from "react";
 import { invoke } from "../shared/api/invoke";
@@ -71,6 +72,7 @@ export const AgendaWindow = () => {
 
   return (
     <div className={cx(g.glass, s.panel)}>
+      {isDemo(status) && <p className={s.note}>{t.demo.label}</p>}
       <div className={s.scroll}>
         {!status ? null : !signedIn ? (
           <p className={s.note}>{t.widget.signInHint}</p>

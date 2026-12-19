@@ -103,3 +103,23 @@
   text-decoration: underline;
   align-self: center;
 }
+
+.compact {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--sheet-edge);
+  border-radius: var(--card-radius);
+}
+
+.compact .hint {
+  color: var(--text-2);
+  text-align: start;
+}
+
+.compact .wide {
+  height: auto;
+  min-height: 40px;
+  white-space: normal;
+}

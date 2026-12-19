@@ -1,3 +1,5 @@
+import { sessionStatus } from "./session";
+import { DEMO, demoRequest } from "./demo";
 import { invoke, withCallSite } from "./invoke";
 import { t } from "../i18n";
 import type { AppError, AuthStatus, Feature } from "./types";
@@ -102,10 +104,10 @@ type RawAuthStatus = {
 
 export const getAuthStatus = async (): Promise<AuthStatus> => {
   const raw = await call<RawAuthStatus>("auth_status");
-  return {
+  return sessionStatus({
     clientSource: raw.client_source,
     accounts: raw.accounts.map((a) => ({ email: a.email, signedIn: a.signed_in, features: a.features ?? [] })),
-  };
+  });
 };
 
 /** Text of an .ics calendar from a subscription link; Rust replaces webcal:// with https:// itself */
@@ -116,7 +118,7 @@ export const saveClientConfig = (clientId: string, clientSecret: string): Promis
 
 /** Sign in to one more account: Google lets you choose which. Returns its email.
  *  hint — sign in to this account again, to give it one more permission */
-export const signIn = (hint?: string): Promise<string> => call<string>("sign_in", hint ? { hint } : {});
+export const signIn = (hint?: string): Promise<string> => call<string>("sign_in", hint && hint !== DEMO ? { hint } : {});
 export const reopenSignIn = (): Promise<void> => call("sign_in_reopen");
 export const copySignInLink = (): Promise<boolean | null> => call<boolean | null>("copy_sign_in_link");
 export const cancelSignIn = (): Promise<void> => call("sign_in_cancel");
@@ -135,7 +137,7 @@ export type UploadedFile = { id: string; name: string; mime_type: string; web_vi
 /** Rust opens the system dialog and uploads the chosen file to the account's Google Drive.
  *  null — the dialog was closed without a file */
 export const pickAndUpload = (account: string): Promise<UploadedFile | null> =>
-  call<UploadedFile | null>("upload_attachment", { account });
+  account === DEMO ? Promise.resolve(null) : call<UploadedFile | null>("upload_attachment", { account });
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
@@ -146,7 +148,7 @@ export const googleRequest = <T>(
   query?: Record<string, string>,
   body?: unknown,
 ): Promise<T> =>
-  call<T>("google_request", {
+  account === DEMO ? demoRequest<T>(method, path, query, body) : call<T>("google_request", {
     account,
     method,
     path,

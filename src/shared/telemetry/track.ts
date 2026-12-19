@@ -1,6 +1,7 @@
 // Anonymous usage statistics. The window only names what happened; Rust checks the name against its list,
 // adds the app version and language, queues and sends it (src-tauri/src/telemetry/).
 // Nothing from an event or an account goes here: only the names and values below.
+import { inDemo } from "../api/session";
 import { inTauri, invoke } from "../api/invoke";
 import type { AccentId, StyleId } from "../lib/appearance";
 import { readJson, removeJson } from "../lib/storage";
@@ -12,6 +13,8 @@ const MOCK_NOTICE_KEY = "calm.mockStatsNotice";
 type NoProps = Record<string, never>;
 
 type Tracked = {
+  demo_closed: NoProps;
+  demo_used: NoProps;
   event_created: { via: "form" | "quick_add" };
   event_changed: NoProps;
   event_deleted: NoProps;
@@ -46,7 +49,18 @@ export const answerStatsNotice = async (): Promise<void> => {
   else removeJson(MOCK_NOTICE_KEY);
 };
 
+let demoUsed = false;
+
 export const track = <N extends keyof Tracked>(name: N, props: Tracked[N]): void => {
+  if (inDemo()) {
+    if (name === "tasks_state" || name === "calendar_loaded") return;
+    if (name.startsWith("task") || name.startsWith("event_") || name === "demo_used") {
+      if (demoUsed) return;
+      demoUsed = true;
+      if (inTauri) invoke("track", { name: "demo_used", props: {} }).catch(() => {});
+      return;
+    }
+  }
   // counting must never break or slow down what the person is doing
   if (inTauri) invoke("track", { name, props }).catch(() => {});
 };

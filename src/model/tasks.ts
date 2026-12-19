@@ -28,7 +28,8 @@ import { t } from "../shared/i18n";
 import { toDateKey } from "../shared/lib/date";
 import { readJson, writeJson } from "../shared/lib/storage";
 import { isTemp, lastOpenSubtask, mergeTasks, nesting } from "../shared/lib/tasks";
-import { $accounts, fetchStatusFx, sessionLost, signedInAgain, signOutFx } from "./auth";
+import { DEMO } from "../shared/api/demo";
+import { $demo, $accounts, fetchStatusFx, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { actionFailed, actionStarted } from "./events";
 import { languageChanged } from "./locale";
 import { $offlineSince } from "./connection";
@@ -37,6 +38,7 @@ import { soundPlayed } from "./ui-sound";
 
 /** read the lists and tasks again */
 export const tasksRequested = createEvent();
+sample({ clock: languageChanged, filter: $demo, target: tasksRequested });
 /** the timer checks every 5 minutes whether the hourly reading of what changed is due */
 export const tasksSyncDue = createEvent();
 /** the main window is shown or gets the focus */
@@ -304,7 +306,9 @@ export const $taskListVisibility = createStore<Record<string, boolean>>(readJson
   taskListToggled,
   (v, id) => ({ ...v, [id]: v[id] === false }),
 );
-$taskListVisibility.updates.watch((v) => writeJson(TASK_VISIBILITY_KEY, v));
+$taskListVisibility.updates.watch((v) => writeJson(TASK_VISIBILITY_KEY, Object.fromEntries(
+  Object.entries(v).filter(([id]) => !id.startsWith(DEMO + "\u0000")),
+)));
 
 /** tasks shown in Week, Day, Month and Schedule */
 export const $gridTasks = combine($tasks, $taskListVisibility, (tasks, visibility) =>

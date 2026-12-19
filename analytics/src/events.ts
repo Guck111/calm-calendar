@@ -17,6 +17,8 @@ export const EVENTS: Record<string, Record<string, Allowed>> = {
   first_launch: {},
   window_opened: {},
   calendar_loaded: {},
+  demo_closed: {},
+  demo_used: {},
   sign_in_started: {},
   sign_in_step: { step: ["browser_opened", "page_reopened", "code_received"] },
   sign_in_ok: {},

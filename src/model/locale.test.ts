@@ -8,7 +8,7 @@ import { $taskError } from "../widget/model";
 import { $authError, $status, $statusError, fetchStatusFx } from "./auth";
 import { $calendars, $visibility, $visibleCalendars, calendarToggled, fetchCalendarsFx } from "./calendars";
 import { $offlineSince, $offlineText } from "./connection";
-import { $holidayRegion } from "./display";
+import { $feeds, $holidayRegion } from "./display";
 import { $draft, $editorError, $mode, $opened, draftChanged, draftOpened, editClicked, editorClosed, eventOpened, saveClicked } from "./editor";
 import { $actionError, $events, $loadError, actionFailed, fetchEventsFx, refreshRequested } from "./events";
 import { $findTimeError, fetchBusyFx, waitFx } from "./find-time";
@@ -16,7 +16,9 @@ import { $lang, $weekStart, localeChanged } from "./locale";
 import { $reminderEvents, loadReminderEventsFx, sendRemindersFx } from "./reminders";
 import { $query, $results, $searchProblem, searchFx, searchRequested } from "./search";
 import { retryFx } from "./sync";
-import { $tasksError, fetchTasksFx } from "./tasks";
+import { googleRequest } from "../shared/api/bridge";
+import { clearDemo } from "../shared/api/demo";
+import { $tasks, $tasksError, fetchTasksFx, tasksRequested } from "./tasks";
 import { $uploadError } from "./upload";
 import { $range, dateSelected, viewChanged } from "./view";
 
@@ -71,6 +73,48 @@ afterEach(() => {
   setFormat({ weekStart: "system", timeFormat: "system" });
   setLang("ru");
   localeChanged();
+});
+
+it("excludes saved subscriptions from preview loads and restores them with the account", async () => {
+  const values: [unknown, unknown][] = [[$feeds, [{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]], [$holidayRegion, "PL"]];
+  const demo = scopeWith([...values, [$status, { clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: [] }] }]],
+    [[fetchCalendarsFx, () => ({ calendars: [{ ...calendar, id: "demo\u0000sample", account: "demo" }], failed: [], lost: [] })]]);
+  const loads = calls(demo, fetchEventsFx);
+  await allSettled(fetchCalendarsFx, { scope: demo, params: { accounts: ["demo"], id: 1 } });
+  expect(demo.getState($calendars).map((c) => c.account)).toEqual(["demo"]);
+  expect(loads).toHaveBeenCalled();
+  for (const [{ calendars }] of loads.mock.calls) expect(calendars.map((c: Calendar) => c.account)).toEqual(["demo"]);
+  const restored = scopeWith(values);
+  await allSettled(fetchCalendarsFx, { scope: restored, params: { accounts: [ME], id: 1 } });
+  expect(restored.getState($calendars).map((c) => c.googleId)).toEqual(["primary", expect.stringContaining(".polish#holiday@"), "sport"]);
+});
+
+it("updates the sample task in the open task list but keeps the new task title", async () => {
+  const scope = fork({
+    values: [[$lang, "en"], [$status, { clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: ["tasks"] }] }]] as never,
+    handlers: [[fetchCalendarsFx, () => ({ calendars: [], failed: [], lost: [] })]] as never,
+  });
+  const titles = () => scope.getState($tasks).map((task) => task.title);
+  try {
+    setLang("en");
+    await googleRequest("demo", "POST", "/tasks/v1/lists/sample/tasks", {}, { title: "Custom task" });
+    await allSettled(tasksRequested, { scope });
+    expect(titles()).toEqual(expect.arrayContaining(["Custom task", t.demo.shopping]));
+    await choose("de", scope);
+    expect(titles()).toEqual(expect.arrayContaining(["Custom task", t.demo.shopping]));
+  } finally {
+    await clearDemo();
+  }
+});
+
+it("changing the preview language reloads calendars once without scheduling reminders", async () => {
+  const scope = scopeWith([[$status, { clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: ["tasks"] }] }]]);
+  const loads = calls(scope, fetchCalendarsFx);
+  const schedules = calls(scope, loadReminderEventsFx);
+  await choose("de", scope);
+  expect(loads).toHaveBeenCalledTimes(1);
+  expect(loads).toHaveBeenCalledWith(expect.objectContaining({ accounts: ["demo"] }));
+  expect(schedules).not.toHaveBeenCalled();
 });
 
 it("a setting saved in the window reaches the stores", () => {

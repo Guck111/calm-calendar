@@ -60,6 +60,7 @@ pub struct Reminder {
 
 #[derive(Default)]
 pub struct Reminders {
+    preview: Mutex<bool>,
     items: Mutex<Vec<Reminder>>,
     /// snoozed prominent reminders: a new schedule from the UI doesn't erase them
     snoozed: Mutex<Vec<Reminder>>,
@@ -153,10 +154,29 @@ fn snoozed_copy(r: &Reminder, now: i64, minutes: i64) -> Reminder {
 }
 
 impl Reminders {
+    pub(crate) async fn auth_status(&self, read: impl FnOnce() -> crate::AuthStatus, close: impl FnOnce()) -> crate::AuthStatus {
+        let mut preview = self.preview.lock().await;
+        let status = read();
+        *preview = status.client_source == crate::ClientSource::None || !status.accounts.iter().any(|a| a.signed_in);
+        if *preview {
+            self.items.lock().await.clear();
+            self.dismiss_all().await;
+            self.snoozed.lock().await.clear();
+            self.shown.lock().await.clear();
+            close();
+            self.changed.notify_one();
+        }
+        status
+    }
+
     /// The whole new schedule from the UI. With notifications off only prominent reminders remain:
     /// they have their own setting, checked at show time.
     /// notifications — the setting as it is once the schedule is free: it may have changed while this waited
     pub async fn schedule(&self, items: Vec<Reminder>, notifications: impl FnOnce() -> bool) {
+        let preview = self.preview.lock().await;
+        if *preview {
+            return;
+        }
         let mut scheduled = self.items.lock().await;
         let notifications = notifications();
         *scheduled = items.into_iter().filter(|r| notifications || r.alert).collect();
@@ -242,6 +262,10 @@ impl Reminders {
     }
 
     async fn fire_due(&self, app: &AppHandle) -> Option<i64> {
+        let preview = self.preview.lock().await;
+        if *preview {
+            return None;
+        }
         let settings = crate::config::load_settings(app);
         let quiet = crate::sound::windows_quiet();
         let pass = self.take_due(now_ms(), settings.alerts, quiet, settings.notifications).await;
@@ -382,6 +406,34 @@ mod tests {
     impl Reminders {
         async fn replace(&self, items: Vec<Reminder>) {
             self.schedule(items, || true).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn preview_after_expiry_or_sign_out_discards_even_snoozed_and_late_reminders() {
+        use crate::{AuthStatus, ClientSource, oauth::AccountStatus};
+
+        let account = |signed_in| AccountStatus { email: "work@example.com".into(), signed_in, features: vec![] };
+        for accounts in [vec![account(false)], vec![]] {
+            let state = Reminders::default();
+            let sign_in = || AuthStatus { client_source: ClientSource::Build, accounts: vec![account(true)] };
+            state.auth_status(sign_in, || unreachable!()).await;
+            let now = now_ms();
+            state.replace(vec![r("private", now + MIN), alert("later", now + MIN), alert("open", now), alert("sleep", now)]).await;
+            assert!(state.take_due(now, AlertMode::All, false, true).await.alerted);
+            state.snooze("sleep", 1).await;
+            let mut closed = false;
+            state.auth_status(|| AuthStatus { client_source: ClientSource::Build, accounts }, || closed = true).await;
+            assert!(closed);
+            assert!(state.open_alerts().await.is_empty());
+            state.replace(vec![r("late", now + MIN)]).await;
+            let due = state.take_due(now_ms() + MIN, AlertMode::All, false, true).await;
+            assert!(due.notifications.is_empty());
+            assert!(!due.alerted);
+            assert_eq!(due.next, None);
+            state.auth_status(sign_in, || unreachable!()).await;
+            state.replace(vec![r("new", now)]).await;
+            assert_eq!(keys(&state.take_due(now, AlertMode::All, false, true).await.notifications), ["new"]);
         }
     }
 

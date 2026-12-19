@@ -120,6 +120,20 @@ const started = async () => {
 };
 
 describe("calendars of the widget", () => {
+  it("skips saved feeds and holidays until the OAuth client is restored", async () => {
+    localStorage.setItem(FEEDS_KEY, JSON.stringify([{ id: "sport", url: "https://a.test/a.ics", name: "Sport", color: "#123456" }]));
+    localStorage.setItem(HOLIDAYS_KEY, JSON.stringify("PL"));
+    const example = calendar("sample", { account: "demo", id: "demo\u0000sample" });
+    authStatus.mockResolvedValueOnce(status([{ email: "demo", signedIn: true, features: [] }], "none"));
+    allCalendars.mockResolvedValueOnce({ calendars: [example], failed: [], lost: [] });
+    const demo = await started();
+    expect(demo.getState($calendars)).toEqual([example]);
+    expect(events.mock.calls.map(([id]) => id)).toEqual([example.id, example.id]);
+    const restored = await started();
+    expect(restored.getState($calendars).map((c) => c.googleId)).toEqual(["primary", expect.stringContaining(".polish#holiday@"), "sport"]);
+    expect(events.mock.calls.map(([id]) => id)).toContain(restored.getState($calendars).find((c) => c.feed)?.id);
+  });
+
   it("are those of signed-in accounts, as enabled in the main window, with holidays and subscriptions", async () => {
     allCalendars.mockResolvedValue({
       calendars: [

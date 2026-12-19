@@ -4,7 +4,7 @@ import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed } from "../shar
 import type { AppError } from "../shared/api/types";
 import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
-import { $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
+import { $demo, $activeAccounts, sessionLost, signedInAgain, signOutFx } from "./auth";
 import { $cachedCalendarsAt, oldest } from "./connection";
 import { $feeds, $holidayRegion } from "./display";
 import { $lang } from "./locale";
@@ -54,7 +54,9 @@ const $holidayCalendar = combine($holidayRegion, $activeAccounts, $googleCalenda
   holidayCalendar(region, accounts, google),
 );
 
-export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, composeCalendars);
+export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, $demo, (google, holiday, feeds, demo) =>
+  demo ? google : composeCalendars(google, holiday, feeds),
+);
 
 /** accounts whose calendars failed to load right now */
 export const $failedAccounts = createStore<string[]>([])

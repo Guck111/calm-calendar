@@ -8,7 +8,8 @@ import type { DateRange } from "../shared/lib/date";
 import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
-import { $signedIn, sessionLost, signOutFx } from "./auth";
+import { DEMO } from "../shared/api/demo";
+import { $demo, $signedIn, sessionLost, signOutFx } from "./auth";
 import { $calendarById, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $cachedEventsAt } from "./connection";
 import { $lang, languageChanged } from "./locale";
@@ -131,8 +132,8 @@ export const $loadError = combine($eventsError, $failedAccounts, $lang, (error, 
 
 sample({
   clock: [$range.updates, $visibleCalendars.updates, reloadRequested],
-  source: { signedIn: $signedIn, calendars: $visibleCalendars, range: $range, id: $eventsRequestId },
-  filter: ({ signedIn }) => signedIn,
+  source: { demo: $demo, signedIn: $signedIn, calendars: $visibleCalendars, range: $range, id: $eventsRequestId },
+  filter: ({ signedIn, demo }) => signedIn || demo,
   fn: ({ calendars, range, id }) => ({ calendars, range, id: id + 1 }),
   target: fetchEventsFx,
 });
@@ -157,7 +158,7 @@ const firstLoad = sample({
   clock: fetchEventsFx.done,
   source: $loadCounted,
   filter: (counted, { params, result }) =>
-    !counted && result.failed.length < params.calendars.length && !result.lost,
+    !counted && !params.calendars.some((c) => c.account === DEMO) && result.failed.length < params.calendars.length && !result.lost,
 });
 $loadCounted.on(firstLoad, () => true);
 firstLoad.watch(() => track("calendar_loaded", {}));

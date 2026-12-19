@@ -100,11 +100,13 @@ pub(super) const DAILY: [&str; 2] = [LOOK, TASKS_STATE];
 
 /// Every event the app sends, with the props it must carry and their values.
 /// The same list is in analytics/src/events.ts: the server drops whatever is not on it
-static EVENTS: [(&str, &[Prop]); 27] = [
+static EVENTS: [(&str, &[Prop]); 29] = [
     ("app_started", &[("autostart", Listed(&["on", "off"])), ("launch", Listed(&["startup", "manual"]))]),
     ("first_launch", &[]),
     ("window_opened", &[]),
     ("calendar_loaded", &[]),
+    ("demo_closed", &[]),
+    ("demo_used", &[]),
     ("sign_in_started", &[]),
     ("sign_in_step", &[("step", Listed(&["browser_opened", "page_reopened", "code_received"]))]),
     ("sign_in_ok", &[]),

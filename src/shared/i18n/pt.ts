@@ -83,6 +83,16 @@ export const pt: Dict = {
       `O evento “${title}” não foi excluído: a série foi alterada a partir deste dia ou de um dia anterior. Exclua-o de novo`,
     accountsFailed: (emails: string) => `Não foi possível carregar as agendas de: ${emails}`,
   },
+  demo: {
+    label: "Este é um exemplo",
+    privacy: "Os dados da agenda vão do computador direto para o Google. Não temos servidor de agendas.",
+    access: "Na página do Google, mantenha marcadas as duas caixas de acesso à agenda.",
+    team: "Reunião de equipe",
+    lunch: "Almoço com amigos",
+    walk: "Caminhada à tarde",
+    yoga: "Ioga",
+    shopping: "Fazer compras",
+  },
   auth: {
     clientTitle: "Conectar ao Google",
     clientText:
@@ -350,7 +360,7 @@ export const pt: Dict = {
     logsText: "Se algo não funcionar, anexe os arquivos desta pasta a um e-mail para o suporte. O log não contém títulos de eventos, senhas nem endereços completos.",
     openLogs: "Abrir pasta de log",
     usageStats: "Enviar estatísticas de uso anônimas",
-    usageStatsText: "Mostram quantas pessoas concluem o login e continuam usando o app, e onde ele falha. São enviados: um número aleatório desta instalação, a versão do app, o idioma, a versão do Windows, o país, algumas ações de uma lista fixa (o app esteve em execução, o login deu certo ou falhou, um evento foi criado), a aparência escolhida (estilo, paleta, tema, sons discretos, widget na área de trabalho: completo ou compacto), o uso das tarefas (uma tarefa foi criada, concluída, alterada ou excluída, e se uma tarefa nova é uma subtarefa; o painel de tarefas foi aberto; aproximadamente quantas tarefas estão abertas: nenhuma, 1–9 ou 10 ou mais; e se o painel lateral mostra tarefas ou agendas), uma exclusão pendente que encontrou uma série alterada (apenas se foi enviada e, se não, por quê), os códigos das operações que falharam e o ponto do código onde algo falhou ou o app foi encerrado por uma falha. Nunca o texto dos erros nem nada da sua agenda ou da sua conta. Ao desativá-las, é enviada uma última mensagem informando isso.",
+    usageStatsText: "Mostram quantas pessoas concluem o login e continuam usando o app, e onde ele falha. São enviados: um número aleatório desta instalação, a versão do app, o idioma, a versão do Windows, o país, algumas ações de uma lista fixa (o app esteve em execução, o login deu certo ou falhou, um evento foi criado), a aparência escolhida (estilo, paleta, tema, sons discretos, widget na área de trabalho: completo ou compacto), o uso das tarefas (uma tarefa foi criada, concluída, alterada ou excluída, e se uma tarefa nova é uma subtarefa; o painel de tarefas foi aberto; aproximadamente quantas tarefas estão abertas: nenhuma, 1–9 ou 10 ou mais; e se o painel lateral mostra tarefas ou agendas), uma exclusão pendente que encontrou uma série alterada (apenas se foi enviada e, se não, por quê), os códigos das operações que falharam e o ponto do código onde algo falhou ou o app foi encerrado por uma falha. Nunca o texto dos erros nem nada da sua agenda ou da sua conta. Ao desativá-las, é enviada uma última mensagem informando isso. Também registramos se o cartão de login foi fechado e se a demonstração foi usada.",
     trayHint: "O widget, “sempre visível” e a inicialização com o Windows ficam no menu do ícone da bandeja.",
     quickHotkey: "Criação rápida de qualquer lugar",
     quickHotkeyText: "Abre a criação rápida sobre qualquer janela, mesmo com a agenda na bandeja.",

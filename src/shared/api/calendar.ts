@@ -1,5 +1,6 @@
 import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
+import { DEMO } from "./demo";
 import { firstFailure, googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
 import { cacheKey, markOffline, markOnline, recall, rememberResponse } from "./cache";
@@ -79,7 +80,7 @@ const remindersBody = (draft: EventDraft): { reminders?: unknown } => {
   return { reminders: { useDefault: false, overrides } };
 };
 
-type RawTime = EventTime;
+type RawTime = EventTime & { demoTime?: string };
 
 export type RawEvent = {
   id: string;
@@ -154,6 +155,7 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
 export const readWithCache = async <T>(
   account: string, path: string, query: Record<string, string>, onSaved?: (at: number) => void,
 ): Promise<T> => {
+  if (account === DEMO) return googleRequest<T>(account, "GET", path, query);
   const key = `${account}|${cacheKey(path, query)}`;
   try {
     const body = await rememberResponse(key, () => googleRequest<T>(account, "GET", path, query));
@@ -454,7 +456,10 @@ export const draftToBody = (draft: EventDraft) => {
   const time = (bound: "start" | "end", label: string): RawTime | Record<string, string | null> =>
     draft.allDay
       ? { date: bound === "start" ? draft.startDate : endDate, dateTime: null, timeZone: null }
-      : { dateTime: draftInstant(draft, bound).toISOString(), timeZone: label, date: null };
+      : {
+          dateTime: draftInstant(draft, bound).toISOString(), timeZone: label, date: null,
+          ...(bound === "start" && splitRef(draft.calendarId).account === DEMO ? { demoTime: draft.startTime } : {}),
+        };
 
   return {
     summary: draft.title.trim(),
@@ -877,7 +882,7 @@ const atSeriesTime = (draft: EventDraft, master: FullEvent, zone: string): Event
   const startDate = toDateKey(day);
   const length = end.getTime() - start.date.getTime();
   if (start.allDay) return { ...draft, allDay: true, startDate, endDate: toDateKey(addCalendarDays(day, daysBetween(start.date, end) - 1)) };
-  const startTime = toTimeKey(wallClock(start.date, zone));
+  const startTime = master.start?.demoTime ?? toTimeKey(wallClock(start.date, zone));
   const ends = wallClock(new Date(fromZoned(startDate, startTime, zone).getTime() + length), zone);
   return {
     ...draft,
@@ -937,13 +942,14 @@ export const planFollowing = (
 
 /** Where the occurrences of the series' rule were planned, deleted ones too: they count in COUNT. Dates added to the
  *  series (RDATE) do not */
-const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: string): Promise<Date[]> => {
+const ruleOccurrences = async (calendarId: string, master: FullEvent, zone: string, before: Date | null = null): Promise<Date[]> => {
   const added = new Set(rdateInstants(master.recurrence as string[], zone).map((at) => at.getTime()));
   const starts: Date[] = [];
   let pageToken: string | undefined;
   do {
     const page = await api<Page<RawEvent>>(calendarId, "GET", `${one(master.id)}/instances`, {
       showDeleted: "true",
+      ...(before && splitRef(calendarId).account === DEMO ? { timeMax: before.toISOString() } : {}),
       maxResults: "2500",
       ...(pageToken ? { pageToken } : {}),
     });
@@ -1118,7 +1124,7 @@ const saveFollowing = async (draft: EventDraft): Promise<boolean> => {
   const guestsEdited = "attendees" in changedFields(draftToBody(draft), draft.baseline);
   const from = split ?? (guestsEdited ? NO_OCCURRENCE : undefined);
   const days = from && !carriedBefore ? await changedDaysFrom(calendarId, master, from, zone) : undefined;
-  const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone) : undefined;
+  const starts = needCount || needLast ? await ruleOccurrences(calendarId, master, zone, needLast ? null : split) : undefined;
   const countBefore = needCount ? (starts as Date[]).filter((at) => at < (split as Date)).length : 0;
   const last = needLast ? lastOf(starts as Date[]) : undefined;
   const plan = planFollowing(draft, master, countBefore, days, last);
@@ -1507,7 +1513,7 @@ const cutElsewhere = (draft: EventDraft, scope: Scope, splitHere: boolean): AppE
 });
 
 const trimBefore = (master: FullEvent, at: Date, zone: string, last?: Date): string[] =>
-  truncateBefore(master.recurrence ?? [], at, Boolean((master.start as EventTime).date), zone, instant(master.start, zone) ?? undefined, last);
+  truncateBefore(master.recurrence ?? [], at, Boolean((master.start as EventTime).date), zone, instant(master.start, zone) ?? undefined, last, master.start?.demoTime);
 
 const noOccurrenceFrom = (master: FullEvent, at: Date, zone: string, last?: Date): boolean => {
   const lines = master.recurrence ?? [];
