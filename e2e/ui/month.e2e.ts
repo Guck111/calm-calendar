@@ -36,10 +36,13 @@ const expectWholeLines = async (page: Page) => {
   for (const size of WINDOWS) {
     await page.setViewportSize(size);
     const name = `${size.width}×${size.height}`;
-    await expect.poll(async () => Math.max(...(await days(page)).map((day) => day.cut)), name).toBeLessThanOrEqual(0);
-    const full = (await days(page)).filter((day) => day.more);
-    expect(Math.max(0, ...full.map((day) => day.spare)), `${name}: no room for one more line`).toBeLessThan(28);
-    overflowing += full.length;
+    await expect(async () => {
+      const shown = await days(page);
+      const full = shown.filter((day) => day.more);
+      expect(Math.max(...shown.map((day) => day.cut)), `${name}: a line is cut`).toBeLessThanOrEqual(0);
+      expect(Math.max(0, ...full.map((day) => day.spare)), `${name}: no room for one more line`).toBeLessThan(28);
+      overflowing += full.length;
+    }).toPass({ timeout: 5_000 });
   }
   expect(overflowing).toBeGreaterThan(0);
 };
