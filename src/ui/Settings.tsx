@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -328,6 +329,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [theme, setTheme] = useState(readTheme);
   const [appearance, setAppearance] = useState(readAppearance);
   const [language, setLanguage] = useState(readLangSetting);
+  const savedGlass = useRef<Partial<Record<GlassTarget, Promise<boolean>>>>({});
   const [widgetGlass, setWidgetGlass] = useState(false);
   const [glass, setGlassState] = useState(false);
   const [notify, setNotify] = useState(false);
@@ -574,18 +576,23 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
   const defaultFonts = styleFonts(appearance.style, lang);
 
-  const toggleGlass = async (target: GlassTarget, enabled: boolean) => {
+  const toggleGlass = (target: GlassTarget, enabled: boolean) => {
+    const previous = savedGlass.current[target] ?? !enabled;
     const isLatest = changeStarted(target);
     const update = target === "glass" ? setGlassState : setWidgetGlass;
     update(enabled);
     setError(null);
-    try {
-      await setGlass(enabled, target);
-    } catch {
-      if (!isLatest()) return;
-      setError(t.errors.glassFailed);
-      update(!enabled);
-    }
+    savedGlass.current[target] = setGlass(enabled, target).then(
+      () => enabled,
+      async () => {
+        const saved = await previous;
+        if (isLatest()) {
+          setError(t.errors.glassFailed);
+          update(saved);
+        }
+        return saved;
+      },
+    );
   };
 
   return (
@@ -738,7 +745,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 role="switch"
                 checked={glass}
                 disabled={!glassSupported || appearance.style === "calm"}
-                onChange={(e) => void toggleGlass("glass", e.target.checked)}
+                onChange={(e) => toggleGlass("glass", e.target.checked)}
               />
             </label>
             <label className={s.toggle}>
@@ -751,7 +758,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 role="switch"
                 checked={widgetGlass}
                 disabled={!glassSupported}
-                onChange={(e) => void toggleGlass("widget_glass", e.target.checked)}
+                onChange={(e) => toggleGlass("widget_glass", e.target.checked)}
               />
             </label>
           </section>

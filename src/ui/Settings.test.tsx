@@ -303,6 +303,42 @@ describe("Appearance", () => {
     expect(toggle("Widget glass").checked).toBe(true);
   });
 
+  it.each([
+    ["Widget glass", false],
+    ["Calendar glass", true],
+  ] as const)("restores the saved %s after two failed changes", async (label, saved) => {
+    mocks.initGlass.mockImplementationOnce((on) => (on(true, false), () => {}));
+    const failures: (() => void)[] = [];
+    mocks.setGlass.mockImplementation(() => new Promise((_, reject) => failures.push(() => reject(new Error("no")))));
+    await show();
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    const control = toggle(label);
+    fireEvent.click(control);
+    expect(control.checked).toBe(!saved);
+    fireEvent.click(control);
+    await act(async () => failures[0]());
+    expect(screen.queryByText("Couldn't change the glass effect")).toBeNull();
+    await act(async () => failures[1]());
+    await error("Couldn't change the glass effect");
+    expect(control.checked).toBe(saved);
+  });
+
+  it("a late success and a calendar save cannot replace the last widget choice", async () => {
+    let finish = () => {};
+    mocks.setGlass.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await show();
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    const control = toggle("Widget glass");
+    fireEvent.click(control);
+    fireEvent.click(control);
+    await act(async () => finish());
+    fireEvent.click(toggle("Calendar glass"));
+    mocks.setGlass.mockImplementationOnce(failing);
+    fireEvent.click(control);
+    await error("Couldn't change the glass effect");
+    expect(control.checked).toBe(false);
+  });
+
   it("Calm disables only calendar glass and preserves the choice for other styles", async () => {
     mocks.initGlass.mockImplementationOnce((on) => (on(true, false), () => {}));
     await show();
