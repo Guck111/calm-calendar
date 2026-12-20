@@ -10,7 +10,7 @@ import { t } from "../shared/i18n";
 import { $error, $upcoming, fetchStatusFx as widgetStatusFx, refreshRequested as widgetRefreshed, scheduleShown } from "../widget/model";
 import { fetchStatusFx, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
-import { $cachedEventsAt, $offlineText, savedDataText } from "./connection";
+import { $cachedEventsAt, $offlineSince, $offlineText, savedDataText } from "./connection";
 import { $events, $loadError, refreshRequested } from "./events";
 import { retryFx } from "./sync";
 import { $tasks, fetchTasksFx, tasksRetryFx } from "./tasks";
@@ -133,6 +133,19 @@ describe("tasks that could not be read", () => {
     const read = vi.fn().mockRejectedValueOnce({ kind, status: 503, message: kind }).mockImplementation(async ({ id }: { id: number }) => ({ id, lists: [], tasks: [] }));
     await opened([[fetchTasksFx, read], [tasksRetryFx, wait]]);
     expect(wait).toHaveBeenCalledTimes(times);
+  });
+});
+
+describe("saved tasks without a network", () => {
+  it("are not read again until Google answers", async () => {
+    accounts = [{ email: ME, signedIn: true, features: ["tasks"] }];
+    await opened();
+    failing[ME] = "network";
+    const wait = vi.fn(async () => Promise.reject(new Error("no second try here")));
+    const scope = fork({ values: [[$offlineSince, 1]], handlers: [[fetchStatusFx, status], [retryFx, async () => Promise.reject(new Error("no retry here"))], [tasksRetryFx, wait]] as never });
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($tasks).map((x) => x.title)).toEqual(["Bank"]);
+    expect(wait).not.toHaveBeenCalled();
   });
 });
 

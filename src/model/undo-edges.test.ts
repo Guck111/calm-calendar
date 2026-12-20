@@ -211,7 +211,8 @@ describe("deletion log edge cases", () => {
 
   it("a deletion that failed for a while goes once Google gives the calendars of its account again, and not before", async () => {
     const answers: { failed?: string[]; cachedAt?: Record<string, number> }[] = [{}, { failed: ["me@example.com"] }, { cachedAt: { "me@example.com": 5 } }, {}, {}];
-    const deleted = vi.fn<(c: Change) => Promise<undefined>>().mockRejectedValueOnce({ kind: "unavailable", message: "locked" }).mockResolvedValue(undefined);
+    const locked = { kind: "unavailable", message: "locked" };
+    const deleted = vi.fn<(c: Change) => Promise<undefined>>().mockRejectedValueOnce(locked).mockRejectedValueOnce(locked).mockResolvedValue(undefined);
     const scope = fork({
       handlers: [
         [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
@@ -223,16 +224,17 @@ describe("deletion log edge cases", () => {
       ],
     });
     await allSettled(fetchStatusFx, { scope });
-    await allSettled($deleteJournal, { scope, params: [change(dentist)] });
+    await allSettled($deleteJournal, { scope, params: [change(dentist), change(lunch)] });
     await allSettled(deleteFx, { scope, params: change(dentist) });
+    await allSettled(deleteFx, { scope, params: change(lunch) });
     await allSettled(refreshRequested, { scope });
-    await allSettled(refreshRequested, { scope });
-    expect(deleted).toHaveBeenCalledTimes(1);
     await allSettled(refreshRequested, { scope });
     expect(deleted).toHaveBeenCalledTimes(2);
+    await allSettled(refreshRequested, { scope });
+    expect(deleted).toHaveBeenCalledTimes(4);
     expect(scope.getState($deleteJournal)).toEqual([]);
     await allSettled(refreshRequested, { scope });
-    expect(deleted).toHaveBeenCalledTimes(2);
+    expect(deleted).toHaveBeenCalledTimes(4);
   });
 
   it("a deletion that failed for a while and was then refused as signed out waits for a sign-in, not for the calendars", async () => {
