@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### New
 
-- **Try the calendar before signing in**: close the sign-in card to look at the views, change sample events and tasks, and set up the widget. The examples stay on your computer, never reach Google and disappear when you sign in or quit; your settings stay. When your last account signs out, the sign-in card comes back and reminders stop. When a sign-in expires, the app asks you to sign in again and shows no examples; an open event form and the line in quick add wait for you with their text. Reminders still come for the events the app had already read, up to 48 hours ahead; if you quit and start the app again, they come back only after the new sign-in. Anonymous usage statistics count closing the card and trying the examples.
+- **Try the calendar before signing in**: close the sign-in card to look at the views, change sample events and tasks, and set up the widget. The examples stay on your computer, never reach Google and disappear when you sign in or quit; your settings stay. When your last account signs out, the sign-in card comes back and reminders stop. When a sign-in expires, the app asks you to sign in again and shows no examples; the details entered in an open event form and the line typed in quick add, also in the widget, wait for you. Reminders still come for the events the app had already read, up to 48 hours ahead; if you quit and start the app again, they come back only after the new sign-in. Anonymous usage statistics count closing the card and trying the examples.
 
 ### Fixed
 
