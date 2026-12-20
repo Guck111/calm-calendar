@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- Turn the glass effect on or off separately for the calendar and desktop widget. You can keep the calendar translucent and give the widget a solid background for better contrast. Both keep your previous setting after the update.
+
 ## 0.20.4 — 2026-12-20
 
 ### New

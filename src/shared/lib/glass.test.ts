@@ -105,12 +105,12 @@ describe("reading the settings", () => {
   it("the glass setting comes from the app, else it is off", async () => {
     const { readGlass } = await load();
     mocks.invoke.mockResolvedValue({ glass: true });
-    expect(await readGlass()).toBe(true);
+    expect(await readGlass()).toEqual({ glass: true, widget_glass: true });
     expect(mocks.invoke).toHaveBeenCalledWith("get_settings");
     fail("no app");
-    expect(await readGlass()).toBe(false);
+    expect(await readGlass()).toEqual({ glass: false, widget_glass: false });
     const browser = await load({ tauri: false });
-    expect(await browser.readGlass()).toBe(false);
+    expect(await browser.readGlass()).toEqual({ glass: false, widget_glass: false });
   });
 });
 
@@ -186,6 +186,24 @@ describe("changing the settings", () => {
 });
 
 describe("the glass effect", () => {
+  it("keeps widget glass independent at startup and after a calendar change", async () => {
+    html.dataset.window = "widget";
+    mocks.invoke.mockResolvedValue({ glass: true, widget_glass: false });
+    const onChange = vi.fn();
+    const stop = glass.initGlass(onChange);
+    try {
+      await vi.waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(html.dataset).not.toHaveProperty("glass");
+      mocks.listeners.get("glass-changed")!({ glass: false, widget_glass: true });
+      expect(html.dataset.glass).toBe("");
+      mocks.listeners.get("glass-changed")!({ glass: true, widget_glass: false });
+      expect(html.dataset).not.toHaveProperty("glass");
+    } finally {
+      stop();
+      delete html.dataset.window;
+    }
+  });
+
   it("turning it on marks the page and tells the app", async () => {
     const { setGlass } = await load();
     await setGlass(true);
@@ -193,8 +211,8 @@ describe("the glass effect", () => {
     await setGlass(false);
     expect(html.dataset).not.toHaveProperty("glass");
     expect(mocks.invoke.mock.calls).toEqual([
-      ["set_glass", { enabled: true }],
-      ["set_glass", { enabled: false }],
+      ["set_glass", { enabled: true, widget: false }],
+      ["set_glass", { enabled: false, widget: false }],
     ]);
   });
 
@@ -211,12 +229,12 @@ describe("the glass effect", () => {
     mocks.invoke.mockResolvedValue({ glass: true });
     const onChange = vi.fn();
     const stop = initGlass(onChange);
-    await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith(true));
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith(true, true));
     expect(html.dataset.glass).toBe("");
 
-    mocks.listeners.get("glass-changed")!(false);
+    mocks.listeners.get("glass-changed")!({ glass: false, widget_glass: true });
     expect(html.dataset).not.toHaveProperty("glass");
-    expect(onChange).toHaveBeenLastCalledWith(false);
+    expect(onChange).toHaveBeenLastCalledWith(false, true);
     stop();
     expect(mocks.listeners.size).toBe(0);
   });
@@ -226,7 +244,7 @@ describe("the glass effect", () => {
     mocks.invoke.mockResolvedValue({ glass: true });
     const stop = initGlass();
     await vi.waitFor(() => expect(html.dataset.glass).toBe(""));
-    mocks.listeners.get("glass-changed")!(false);
+    mocks.listeners.get("glass-changed")!({ glass: false, widget_glass: true });
     expect(html.dataset).not.toHaveProperty("glass");
     stop();
   });

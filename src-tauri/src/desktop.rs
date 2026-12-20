@@ -133,10 +133,11 @@ pub fn set_launch(app: &AppHandle, want: bool) -> bool {
 pub fn apply_glass(app: &AppHandle, settings: &Settings) {
     apply_main_glass(app, settings);
     if let Some(w) = window(app, WIDGET) {
-        set_accent_acrylic(&w, settings.glass);
+        set_accent_acrylic(&w, settings.widget_glass());
         round_corners(&w);
     }
-    let _ = app.emit("glass-changed", settings.glass);
+    let state = serde_json::json!({ "glass": settings.glass, "widget_glass": settings.widget_glass() });
+    let _ = app.emit("glass-changed", state);
 }
 
 pub fn apply_main_glass(app: &AppHandle, settings: &Settings) {

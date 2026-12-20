@@ -20,6 +20,7 @@ export type ReminderSound = "off" | "windows" | "chime" | "bell" | "marimba" | "
 
 export type AppSettings = {
   glass: boolean;
+  widget_glass?: boolean | null;
   notifications: boolean;
   private_notifications: boolean;
   alerts: AlertMode;
@@ -102,26 +103,30 @@ export const setNotifications = async (enabled: boolean): Promise<void> => {
   if (inTauri) await invoke("set_notifications", { enabled });
 };
 
-export const readGlass = async (): Promise<boolean> => {
-  if (!inTauri) return false;
-  try {
-    const s = await invoke<{ glass: boolean }>("get_settings");
-    return s.glass;
-  } catch {
-    return false;
-  }
+export type GlassTarget = "glass" | "widget_glass";
+type GlassState = Record<GlassTarget, boolean>;
+
+export const readGlass = async (): Promise<GlassState> => {
+  const { glass, widget_glass } = await readSettings();
+  return { glass, widget_glass: widget_glass ?? glass };
 };
 
-export const setGlass = async (enabled: boolean): Promise<void> => {
-  if (inTauri) await invoke("set_glass", { enabled });
-  setAttr(enabled);
+export const setGlass = async (enabled: boolean, target: GlassTarget = "glass"): Promise<void> => {
+  const widget = target === "widget_glass";
+  if (inTauri) await invoke("set_glass", { enabled, widget });
+  if (widget === (root.dataset.window === "widget")) setAttr(enabled);
 };
 
 /** Applies the current setting and watches for changes from another window */
-export const initGlass = (onChange?: (enabled: boolean) => void): (() => void) => {
-  void readGlass().then((g) => {
-    setAttr(g);
-    onChange?.(g);
+export const initGlass = (onChange?: (calendar: boolean, widget: boolean) => void): (() => void) => {
+  let pending = true;
+  const apply = ({ glass, widget_glass }: GlassState) => {
+    pending = false;
+    setAttr(root.dataset.window === "widget" ? widget_glass : glass);
+    onChange?.(glass, widget_glass);
+  };
+  void readGlass().then((state) => {
+    if (pending) apply(state);
   });
   // Acrylic in Windows fades without focus — then CSS restores an opaque background
   const onFocus = () => (root.dataset.focused = "");
@@ -129,11 +134,9 @@ export const initGlass = (onChange?: (enabled: boolean) => void): (() => void) =
   if (document.hasFocus()) onFocus();
   window.addEventListener("focus", onFocus);
   window.addEventListener("blur", onBlur);
-  const off = subscribe<boolean>("glass-changed", (g) => {
-    setAttr(g);
-    onChange?.(g);
-  });
+  const off = subscribe<GlassState>("glass-changed", apply);
   return () => {
+    pending = false;
     window.removeEventListener("focus", onFocus);
     window.removeEventListener("blur", onBlur);
     off();

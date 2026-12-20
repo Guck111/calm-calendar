@@ -380,9 +380,9 @@ fn set_autostart(app: AppHandle, enabled: bool) -> bool {
 }
 
 #[tauri::command]
-fn set_glass(app: AppHandle, enabled: bool) -> Result<()> {
+fn set_glass(app: AppHandle, enabled: bool, widget: bool) -> Result<()> {
     let settings = save_settings(&app, |s| {
-        s.glass = enabled;
+        s.set_glass(enabled, widget);
         Ok(())
     })?;
     desktop::apply_glass(&app, &settings);
@@ -811,7 +811,7 @@ mod tests {
             (lib, "\nfn set_glass(", "\n    desktop::apply_glass(&app, &settings);\n"),
             (lib, "\nfn set_tray_icon(", "\n    desktop::set_tray_palette(&app, palette);\n"),
             (desktop, "\npub fn apply_glass(", "\n    apply_main_glass(app, settings);\n"),
-            (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.glass);\n"),
+            (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.widget_glass());\n"),
             (desktop, "\npub fn apply_main_glass(", " if settings.main_glass() {\n"),
             (desktop, "\npub fn set_tray_palette(", " tray.set_icon(Some(tray_mark::image(palette, tray_px())));\n"),
         ] {

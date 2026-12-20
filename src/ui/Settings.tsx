@@ -47,6 +47,7 @@ import {
   setWidget,
   type DesktopState,
   setGlass,
+  type GlassTarget,
   setNotifications,
   setAlerts,
   setPrivateNotifications,
@@ -178,7 +179,7 @@ type Props = {
 };
 
 /** settings written through Rust, one change counter each */
-type SettingKey = "glass" | "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
+type SettingKey = GlassTarget | "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
 
 /** second time zone, week numbers, holidays are stored in the calendar window: tell it about the change */
 const displayChanged = () => broadcast("display-changed");
@@ -327,6 +328,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [theme, setTheme] = useState(readTheme);
   const [appearance, setAppearance] = useState(readAppearance);
   const [language, setLanguage] = useState(readLangSetting);
+  const [widgetGlass, setWidgetGlass] = useState(false);
   const [glass, setGlassState] = useState(false);
   const [notify, setNotify] = useState(false);
   const [privateNotify, setPrivateNotify] = useState(false);
@@ -546,7 +548,10 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   useEffect(() => followTheme(setTheme), []);
   useEffect(() => followAppearance(setAppearance), []);
   useEffect(
-    () => initGlass((enabled) => untouched("glass") && setGlassState(enabled)),
+    () => initGlass((calendar, widget) => {
+      if (untouched("glass")) setGlassState(calendar);
+      if (untouched("widget_glass")) setWidgetGlass(widget);
+    }),
     // Stryker disable next-line ArrayDeclaration: any constant list of dependencies runs the effect once, like an empty one
     [],
   );
@@ -569,16 +574,17 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   };
   const defaultFonts = styleFonts(appearance.style, lang);
 
-  const toggleGlass = async (enabled: boolean) => {
-    const isLatest = changeStarted("glass");
-    setGlassState(enabled);
+  const toggleGlass = async (target: GlassTarget, enabled: boolean) => {
+    const isLatest = changeStarted(target);
+    const update = target === "glass" ? setGlassState : setWidgetGlass;
+    update(enabled);
     setError(null);
     try {
-      await setGlass(enabled);
+      await setGlass(enabled, target);
     } catch {
       if (!isLatest()) return;
       setError(t.errors.glassFailed);
-      setGlassState(!enabled);
+      update(!enabled);
     }
   };
 
@@ -724,16 +730,28 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
               <span>
                 <b>{t.settings.glass}</b>
                 <small>
-                  {appearance.style === "calm" ? t.settings.glassTextCalm : t.settings.glassText}{" "}
-                  {glassSupported ? t.settings.glassPower : t.settings.glassWindowsOnly}
+                  {appearance.style === "calm" ? t.settings.glassTextCalm : t.settings.glassText}
                 </small>
               </span>
               <input
                 type="checkbox"
                 role="switch"
                 checked={glass}
+                disabled={!glassSupported || appearance.style === "calm"}
+                onChange={(e) => void toggleGlass("glass", e.target.checked)}
+              />
+            </label>
+            <label className={s.toggle}>
+              <span>
+                <b>{t.settings.widgetGlass}</b>
+                <small>{glassSupported ? t.settings.glassPower : t.settings.glassWindowsOnly}</small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={widgetGlass}
                 disabled={!glassSupported}
-                onChange={(e) => void toggleGlass(e.target.checked)}
+                onChange={(e) => void toggleGlass("widget_glass", e.target.checked)}
               />
             </label>
           </section>

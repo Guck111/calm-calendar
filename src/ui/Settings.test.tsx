@@ -40,8 +40,8 @@ const mocks = vi.hoisted(() => ({
       custom_sound: null,
     }),
   ),
-  initGlass: vi.fn((_on: (g: boolean) => void) => () => {}),
-  setGlass: vi.fn(async (_on: boolean) => {}),
+  initGlass: vi.fn((_on: (calendar: boolean, widget: boolean) => void) => () => {}),
+  setGlass: vi.fn(async (_on: boolean, _target: string) => {}),
   setWidget: vi.fn(async (_v: object) => {}),
   setAutostart: vi.fn(async (on: boolean) => on),
   setNotifications: vi.fn(async (_on: boolean) => {}),
@@ -201,7 +201,7 @@ describe("settings window", () => {
   it("an error goes away when another section opens", async () => {
     mocks.setGlass.mockImplementationOnce(failing);
     await show();
-    fireEvent.click(toggle("Glass effect"));
+    fireEvent.click(toggle("Widget glass"));
     await error("Couldn't change the glass effect");
     open("Calendar");
     expect(screen.queryByText("Couldn't change the glass effect")).toBeNull();
@@ -279,43 +279,52 @@ describe("Appearance", () => {
     expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "style", from: "calm", to: "paper" }]]);
   });
 
+  it("can turn off widget glass without changing the calendar", async () => {
+    mocks.initGlass.mockImplementationOnce((on) => (on(true, true), () => {}));
+    await show();
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    fireEvent.click(toggle("Widget glass"));
+    expect(toggle("Widget glass").checked).toBe(false);
+    expect(toggle("Calendar glass").checked).toBe(true);
+    fireEvent.click(toggle("Calendar glass"));
+    expect(mocks.setGlass.mock.calls).toEqual([[false, "widget_glass"], [false, "glass"]]);
+  });
+
   it("glass: turned on and off, a failure turns the switch back", async () => {
     await show();
     expect(screen.getByText(/energy saver/)).toBeTruthy();
-    fireEvent.click(toggle("Glass effect"));
-    expect(mocks.setGlass).toHaveBeenLastCalledWith(true);
-    expect(toggle("Glass effect").checked).toBe(true);
+    fireEvent.click(toggle("Widget glass"));
+    expect(mocks.setGlass).toHaveBeenLastCalledWith(true, "widget_glass");
+    expect(toggle("Widget glass").checked).toBe(true);
     mocks.setGlass.mockImplementationOnce(failing);
-    fireEvent.click(toggle("Glass effect"));
+    fireEvent.click(toggle("Widget glass"));
     await error("Couldn't change the glass effect");
-    expect(toggle("Glass effect").checked).toBe(true);
+    expect(toggle("Widget glass").checked).toBe(true);
   });
 
-  it("glass: in Calm the text speaks of the widget alone and follows the style, the switch stays as it was", async () => {
-    mocks.initGlass.mockImplementationOnce((on) => (on(true), () => {}));
+  it("Calm disables only calendar glass and preserves the choice for other styles", async () => {
+    mocks.initGlass.mockImplementationOnce((on) => (on(true, false), () => {}));
     await show();
     const styles = within(screen.getByRole("radiogroup", { name: "Style" }));
-    const inCalm = () => screen.queryByText(/^In the Calm style this changes only the desktop widget/);
-    const elsewhere = () => screen.queryByText(/^The calendar and the widget become translucent/);
-    expect([!!inCalm(), !!elsewhere()]).toEqual([true, false]);
-    expect(inCalm()?.textContent).toMatch(/blurs what is behind it\. Windows may turn the blur off/);
+    expect(toggle("Calendar glass").disabled).toBe(true);
+    expect(toggle("Widget glass").disabled).toBe(false);
+    expect(toggle("Widget glass").checked).toBe(false);
     fireEvent.click(styles.getByRole("radio", { name: "Paper" }));
-    expect([!!inCalm(), !!elsewhere()]).toEqual([false, true]);
+    expect(toggle("Calendar glass").disabled).toBe(false);
+    expect(toggle("Calendar glass").checked).toBe(true);
     fireEvent.click(styles.getByRole("radio", { name: "Calm" }));
-    expect([!!inCalm(), !!elsewhere()]).toEqual([true, false]);
-    expect(toggle("Glass effect").checked).toBe(true);
-    expect(toggle("Glass effect").disabled).toBe(false);
+    expect(toggle("Calendar glass").disabled).toBe(true);
     expect(mocks.setGlass).not.toHaveBeenCalled();
   });
 
   it("a late message about glass does not turn back a switch changed since", async () => {
-    let heard = (_on: boolean) => {};
+    let heard = (_calendar: boolean, _widget: boolean) => {};
     mocks.initGlass.mockImplementationOnce((on) => ((heard = on), () => {}));
     await show();
-    fireEvent.click(toggle("Glass effect"));
-    fireEvent.click(toggle("Glass effect"));
-    act(() => heard(true));
-    expect(toggle("Glass effect").checked).toBe(false);
+    fireEvent.click(toggle("Widget glass"));
+    fireEvent.click(toggle("Widget glass"));
+    act(() => heard(true, true));
+    expect(toggle("Widget glass").checked).toBe(false);
   });
 
   it("a late message about an earlier look does not undo the palette in the next change", async () => {
@@ -329,15 +338,15 @@ describe("Appearance", () => {
   });
 
   it("the glass state read from the system is shown", async () => {
-    mocks.initGlass.mockImplementationOnce((on) => (on(true), () => {}));
+    mocks.initGlass.mockImplementationOnce((on) => (on(false, true), () => {}));
     await show();
-    expect(toggle("Glass effect").checked).toBe(true);
+    expect(toggle("Widget glass").checked).toBe(true);
   });
 
   it("without Windows glass is off and says why", async () => {
     mocks.glassSupported = false;
     await show();
-    expect(toggle("Glass effect").disabled).toBe(true);
+    expect(toggle("Widget glass").disabled).toBe(true);
     expect(screen.getByText(/Works on Windows only/)).toBeTruthy();
   });
 });
@@ -989,8 +998,8 @@ describe("settings in detail", () => {
     }
     mocks.setAutostart.mockImplementationOnce(late);
     await show();
-    fireEvent.click(toggle("Glass effect"));
-    fireEvent.click(toggle("Glass effect"));
+    fireEvent.click(toggle("Widget glass"));
+    fireEvent.click(toggle("Widget glass"));
     open("Quick access");
     fireEvent.click(toggle("Keep the widget on top"));
     fireEvent.click(toggle("Keep the widget on top"));
@@ -1016,7 +1025,7 @@ describe("settings in detail", () => {
     expect(toggle("Keep the widget on top").checked).toBe(false);
     expect(toggle("Start with Windows").checked).toBe(false);
     open("Appearance");
-    expect(toggle("Glass effect").checked).toBe(false);
+    expect(toggle("Widget glass").checked).toBe(false);
   });
 
   it("an older launch answer arriving late doesn't override a newer one", async () => {
@@ -1034,12 +1043,12 @@ describe("settings in detail", () => {
   it("a successful change takes an old error away", async () => {
     mocks.setGlass.mockImplementationOnce(failing);
     await show();
-    fireEvent.click(toggle("Glass effect"));
+    fireEvent.click(toggle("Widget glass"));
     await error("Couldn't change the glass effect");
-    fireEvent.click(toggle("Glass effect"));
+    fireEvent.click(toggle("Widget glass"));
     expect(screen.queryByText("Couldn't change the glass effect")).toBeNull();
     mocks.setGlass.mockImplementationOnce(failing);
-    fireEvent.click(toggle("Glass effect"));
+    fireEvent.click(toggle("Widget glass"));
     await error("Couldn't change the glass effect");
     open("Reminders");
     open("Appearance");
