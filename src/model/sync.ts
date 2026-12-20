@@ -1,5 +1,6 @@
 // Connection to Google: time of the last successful load and retry when Google didn't respond.
 // Retries — after 5 seconds, 15 seconds and a minute; after that the event is reloaded by the regular refresh every 5 minutes.
+// Accounts that could not be read are tried every minute: the regular refresh runs only once the calendar is shown.
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { worthRetrying } from "../shared/api/bridge";
 import { t } from "../shared/i18n";
@@ -51,11 +52,13 @@ const $attempt = createStore(0)
   .on(retryFx.done, (n) => n + 1)
   .reset([loaded, retryClicked]);
 
+const $nextDelay = combine($attempt, $statusUnread, (attempt, unread) => retryDelay(unread ? Math.min(attempt, DELAYS.length - 1) : attempt));
+
 sample({
   clock: trouble,
-  source: { attempt: $attempt, waiting: retryFx.pending },
-  filter: ({ attempt, waiting }) => !waiting && retryDelay(attempt) !== null,
-  fn: ({ attempt }) => retryDelay(attempt) as number,
+  source: { delay: $nextDelay, waiting: retryFx.pending },
+  filter: ({ delay, waiting }) => !waiting && delay !== null,
+  fn: ({ delay }) => delay as number,
   target: retryFx,
 });
 

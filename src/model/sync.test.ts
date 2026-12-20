@@ -2,7 +2,7 @@
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppError } from "../shared/api/types";
-import { fetchStatusFx, sessionLost } from "./auth";
+import { appStarted, fetchStatusFx, sessionLost } from "./auth";
 import { $loadError, fetchEventsFx, refreshRequested } from "./events";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { connectionChanged } from "./connection";
@@ -83,6 +83,18 @@ describe("retry on failure", () => {
     expect(scope.getState($loadError)).toBeNull();
     await allSettled(refreshRequested, { scope });
     expect(read).toHaveBeenCalledTimes(4);
+  });
+
+  it("goes on reading the accounts every minute for as long as they are not read: nothing else reads them before the calendar is shown", async () => {
+    const waits: number[] = [];
+    const locked: AppError = { kind: "unavailable", message: "file locked" };
+    const read = vi.fn().mockResolvedValue({ clientSource: "file", accounts: [{ email: "me@x", signedIn: false, features: [] }] });
+    for (let i = 0; i < 6; i++) read.mockRejectedValueOnce(locked);
+    const scope = fork({ handlers: [[fetchStatusFx, read], [retryFx, async (ms: number) => void waits.push(ms)]] });
+    await allSettled(appStarted, { scope });
+    expect(waits).toEqual([5_000, 15_000, 60_000, 60_000, 60_000, 60_000]);
+    expect(read).toHaveBeenCalledTimes(7);
+    expect(scope.getState($loadError)).toBeNull();
   });
 
   it("retries a partially failed event load without changing the last sync time", async () => {
