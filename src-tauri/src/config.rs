@@ -276,6 +276,8 @@ pub enum AlertMode {
 #[serde(default)]
 pub struct Settings {
     pub glass: bool,
+    /// Older installations shared the calendar switch until the first change.
+    pub widget_glass: Option<bool>,
     pub notifications: bool,
     /// don't show the event title and location in the notification (it may be visible on the lock screen)
     pub private_notifications: bool,
@@ -324,6 +326,19 @@ pub fn pick_hotkey(chosen: &str, mut register: impl FnMut(&'static str) -> Resul
 }
 
 impl Settings {
+    pub fn widget_glass(&self) -> bool {
+        self.widget_glass.unwrap_or(self.glass)
+    }
+
+    pub fn set_glass(&mut self, enabled: bool, widget: bool) {
+        if widget {
+            self.widget_glass = Some(enabled);
+        } else {
+            self.widget_glass.get_or_insert(self.glass);
+            self.glass = enabled;
+        }
+    }
+
     pub fn main_glass(&self) -> bool {
         self.glass && !self.solid_main
     }
@@ -338,6 +353,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             glass: true,
+            widget_glass: None,
             notifications: true,
             private_notifications: false,
             language: None,
@@ -434,6 +450,20 @@ mod tests {
         let saved = serde_json::to_string(&Settings { tray_palette: Palette::Violet, ..s }).unwrap();
         let s: Settings = serde_json::from_str(&saved).unwrap();
         assert_eq!(s.tray_palette, Palette::Violet);
+    }
+
+    #[test]
+    fn old_glass_preferences_split_on_first_change_and_survive_restart() {
+        for old in [true, false] {
+            for widget in [true, false] {
+                let mut s: Settings = serde_json::from_value(serde_json::json!({ "glass": old })).unwrap();
+                assert_eq!(s.widget_glass(), old);
+                s.set_glass(!old, widget);
+                let saved: Settings = serde_json::from_value(serde_json::to_value(s).unwrap()).unwrap();
+                assert_eq!(saved.glass, if widget { old } else { !old });
+                assert_eq!(saved.widget_glass(), if widget { !old } else { old });
+            }
+        }
     }
 
     #[test]
