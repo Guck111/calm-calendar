@@ -34,9 +34,13 @@ it("starts one preview session however often the status is read, and none for so
   vi.resetModules();
   const preview = await import("./session");
   ipc.invoke.mockReset().mockResolvedValue(7);
+  const reload = vi.fn();
+  vi.stubGlobal("window", { location: { reload } });
   await preview.sessionStatus({ clientSource: "none", accounts: [] });
   await preview.sessionStatus({ clientSource: "none", accounts: [] });
-  expect(ipc.invoke.mock.calls).toEqual([["demo_generation"]]);
+  expect(ipc.invoke.mock.calls.every(([name]) => name === "demo_generation")).toBe(true);
+  expect(reload).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
   vi.resetModules();
   const real = await import("./session");
   ipc.invoke.mockClear();
@@ -128,6 +132,59 @@ describe("a sign-in that ends", () => {
     expect(await sessionStatus(signedOut)).toBe(signedOut);
     expect(reload).not.toHaveBeenCalled();
     editorClosed();
+    await sessionStatus(signedOut);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("no window shows examples while the main one keeps the form: the others hear of it, also once the form is gone", async () => {
+    const { draftOpened, editorClosed } = await import("../../model/editor");
+    const main = await import("./session");
+    const heard = () => ipc.broadcast.mock.calls.splice(0);
+    const inWindow = (search: string) => vi.stubGlobal("window", { location: { reload, search } });
+    await main.sessionStatus(signedIn);
+    draftOpened(form);
+    await main.sessionStatus(signedOut);
+    await main.sessionStatus(signedOut);
+    expect(heard().filter(([, payload]) => !payload)).toEqual([["auth-changed"]]);
+    inWindow("?window=widget");
+    vi.resetModules();
+    await import("../../model/editor");
+    const small = await import("./session");
+    expect(await small.sessionStatus(signedOut)).toBe(signedOut);
+    expect(await small.sessionStatus(signedOut)).toBe(signedOut);
+    expect(heard()).toEqual([]);
+    inWindow("");
+    editorClosed();
+    await main.sessionStatus(signedOut);
+    expect(heard()).toEqual([["auth-changed"]]);
+    inWindow("?window=widget");
+    await small.sessionStatus(signedOut);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it("a main window that starts holds nothing: a form lost with the last run does not keep the examples away", async () => {
+    stored.set("calm.formKept", "true");
+    await import("../../model/editor");
+    const { sessionStatus } = await import("./session");
+    expect((await sessionStatus(signedOut)).accounts).toHaveLength(1);
+    expect(stored.has("calm.formKept")).toBe(false);
+  });
+
+  it("a new sign-in with the form kept lets the next sign-out show the examples", async () => {
+    const { draftOpened, editorClosed } = await import("../../model/editor");
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedIn);
+    draftOpened(form);
+    await sessionStatus(signedOut);
+    await sessionStatus(signedIn);
+    expect(stored.has("calm.formKept")).toBe(false);
+    editorClosed();
+  });
+
+  it("a preview that ended and began again without this window starts over in it", async () => {
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedOut);
+    ipc.invoke.mockResolvedValue(8);
     await sessionStatus(signedOut);
     expect(reload).toHaveBeenCalledOnce();
   });

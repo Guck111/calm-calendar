@@ -80,6 +80,14 @@
   padding-inline: 16px;
 }
 
+.failed {
+  text-align: start;
+}
+
+.failed:hover {
+  text-decoration: underline;
+}
+
 .events {
   list-style: none;
   margin: 0;

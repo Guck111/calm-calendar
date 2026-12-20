@@ -1,7 +1,7 @@
 // Google did the request, but its answer never came: what is in Google after the next save of the same draft
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
-import { bodyBaseline, calendarRef, deleteOccurrence, saveEditedEvent, saveEvent } from "./calendar";
+import { bodyBaseline, calendarRef, deleteOccurrence, saveEditedEvent, saveEvent, splitRef } from "./calendar";
 import type { AppError, EventDraft, Scope } from "./types";
 
 type Stored = Record<string, unknown> & { id: string; status?: string; recurrence?: string[] };
@@ -214,6 +214,18 @@ describe("a new event whose answer is lost", () => {
     faults = [["POST home", "never sent"]];
     await saveEvent({ ...(await left(draft())), calendarId: SPORT });
     expect([titles("home"), titles("sport")]).toEqual([[], ["Dinner"]]);
+  });
+
+  it("the account of the first calendar is signed out: the event is made in the other account, not refused for good", async () => {
+    faults = [["POST home", "lost"]];
+    const second = await left(draft());
+    const answer = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    const signedOut = { kind: "not_signed_in", message: "Please sign in" };
+    const office = splitRef(ELSEWHERE).account;
+    googleRequest.mockImplementation((...args: unknown[]) => (args[0] === office ? answer(...args) : Promise.reject(signedOut)));
+    expect(await failed({ ...second, calendarId: SPORT })).toMatchObject(signedOut);
+    await saveEvent({ ...second, calendarId: ELSEWHERE });
+    expect(titles("office")).toEqual(["Dinner"]);
   });
 
   it("the first calendar cannot be cleared: nothing is made in the other one until it is", async () => {

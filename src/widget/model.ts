@@ -194,7 +194,11 @@ const $upcomingSettled = createStore<UpcomingRequest | null>(null, { serialize: 
 export const $loading = combine($upcomingRequest, $upcomingSettled, (request, settled) => request !== null && request !== settled);
 
 sample({ clock: [widgetStarted, authChanged], target: fetchStatusFx });
-sample({ clock: refreshRequested, source: $status, filter: (status) => !status, fn: () => undefined, target: fetchStatusFx });
+/** the last read of the accounts failed: what the window knows may be out of date */
+const $statusUnread = createStore(false)
+  .on(fetchStatusFx.fail, () => true)
+  .reset(fetchStatusFx.done);
+sample({ clock: refreshRequested, source: $statusUnread, filter: Boolean, fn: () => undefined, target: fetchStatusFx });
 
 sample({
   clock: [statusRead, refreshRequested],

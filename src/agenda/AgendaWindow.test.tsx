@@ -4,7 +4,7 @@ import { allSettled, fork, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../shared/api/tasks";
-import type { AuthStatus, CalendarEvent } from "../shared/api/types";
+import type { AuthStatus, CalendarEvent, Feature } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, event } from "../ui/app-scope.test-utils";
@@ -58,14 +58,14 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "" } = {}) => {
+const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "", calendars = async () => CALENDARS } = {}) => {
   const loads = vi.fn();
   const monthReads = vi.fn();
   const scope: Scope = fork({
     values: [[$now, now], [$today, at(11, 0)]] as never,
     handlers: [
       [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
-      [fetchCalendarsFx, async () => CALENDARS],
+      [fetchCalendarsFx, calendars],
       [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve({ events: upcoming }))],
       [fetchMonthFx, async ({ month }: { month: Date }) => (monthReads(), { month, events: [] })],
       [
@@ -119,6 +119,25 @@ describe("tray agenda", () => {
   it("today and tomorrow with their dates; an empty day says so", async () => {
     await show();
     expect(headings()).toEqual(["TodayWed, November 11", "TomorrowThu, November 12"]);
+    expect(screen.getAllByText("Nothing planned")).toHaveLength(2);
+  });
+
+  it.each([[[] as Feature[]], [["tasks"] as Feature[]]])("calendars that did not load are not an empty day: the window says so and tries again at a click (features: %s)", async (features) => {
+    let locked = true;
+    const calendars = async () => {
+      if (locked) throw { kind: "unavailable", message: "locked" };
+      return CALENDARS;
+    };
+    await show({ status: { clientSource: "build", accounts: [{ email: ME, signedIn: true, features }] }, calendars });
+    const retry = () => screen.queryByRole("button", { name: "Couldn't load events. Retry" });
+    expect(retry()).toBeTruthy();
+    expect(headings()).toHaveLength(2);
+    for (const text of ["Nothing planned", "Loading…"]) expect(screen.queryByText(text)).toBeNull();
+    locked = false;
+    fireEvent.click(retry()!);
+    await flush();
+    if (features.length) await send([]);
+    expect(retry()).toBeNull();
     expect(screen.getAllByText("Nothing planned")).toHaveLength(2);
   });
 

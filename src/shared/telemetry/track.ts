@@ -53,7 +53,7 @@ let demoUsed = false;
 
 export const track = <N extends keyof Tracked>(name: N, props: Tracked[N]): void => {
   if (inDemo()) {
-    if (name === "tasks_state" || name === "calendar_loaded") return;
+    if (name === "tasks_state" || name === "calendar_loaded" || name === "pending_delete") return;
     if (name.startsWith("task") || name.startsWith("event_") || name === "demo_used") {
       if (demoUsed) return;
       demoUsed = true;

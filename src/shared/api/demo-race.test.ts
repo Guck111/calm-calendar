@@ -27,7 +27,7 @@ it("does not retry a delayed write in the next session", async () => {
 });
 
 it("retains another window's concurrent changes in the same session", async () => {
-  const other = JSON.stringify({ seq: 100, events: { sample: [{ id: "other", summary: "Concurrent" }] }, tasks: { sample: [] } });
+  const other = JSON.stringify({ seq: 100, first: "2026-11-01", days: 1e6, events: { sample: [{ id: "other", summary: "Concurrent" }] }, tasks: { sample: [] } });
   invoke.mockResolvedValueOnce(1);
   await enterDemo();
   invoke.mockResolvedValueOnce([0, null, 1]).mockResolvedValueOnce(false)

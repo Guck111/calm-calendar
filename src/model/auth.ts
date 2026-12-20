@@ -40,6 +40,10 @@ export const $status = createStore<AuthStatus | null>(null).on(fetchStatusFx.don
 export const $statusError = createStore<string | null>(null)
   .on(fetchStatusFx.failData, (_, e) => bridge.toAppError(e).message)
   .reset([fetchStatusFx, fetchStatusFx.done]);
+/** the last read of the accounts failed: what the window knows may be out of date */
+export const $statusUnread = createStore(false)
+  .on(fetchStatusFx.fail, () => true)
+  .reset(fetchStatusFx.done);
 sample({ clock: languageChanged, source: $statusError, filter: Boolean, fn: () => undefined, target: fetchStatusFx });
 /** "Retry" on the splash */
 export const statusRetryClicked = createEvent();

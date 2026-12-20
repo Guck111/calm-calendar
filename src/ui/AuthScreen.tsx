@@ -7,6 +7,7 @@ import {
   $needsClient,
   $signingIn,
   $status,
+  $statusError,
   clientEditCancelled,
   clientEditRequested,
   clientSubmitted,
@@ -111,15 +112,17 @@ const StatsLine = () => {
 };
 
 const SignIn = ({ compact = false }: { compact?: boolean }) => {
-  const [status, signingIn, error, accessMissing, signIn, editClient] = useUnit([
+  const [status, signingIn, authError, statusError, accessMissing, signIn, editClient] = useUnit([
     $status,
     $signingIn,
     $authError,
+    $statusError,
     $calendarAccessMissing,
     signInClicked,
     clientEditRequested,
   ]);
   const start = useRef<HTMLButtonElement>(null);
+  const error = authError ?? statusError;
   return (
     <div className={compact ? s.compact : s.card}>
       {!compact && (

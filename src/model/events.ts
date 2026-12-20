@@ -9,7 +9,7 @@ import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
 import { DEMO } from "../shared/api/demo";
-import { $demo, $signedIn, sessionLost, signOutFx } from "./auth";
+import { $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLost, signOutFx } from "./auth";
 import { $calendarById, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $cachedEventsAt } from "./connection";
 import { $lang, languageChanged } from "./locale";
@@ -125,9 +125,10 @@ const $actionErrors = createStore<string[]>([])
   .reset(actionErrorsCleared);
 export const $actionError = $actionErrors.map((errors) => (errors.length ? errors.join(" · ") : null));
 
-/** load error; if there is none but one of the accounts didn't respond, say which */
-export const $loadError = combine($eventsError, $failedAccounts, $lang, (error, accounts) =>
-  error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
+/** why the accounts could not be read, else the load error; if there is none but one of the accounts didn't respond,
+ *  say which */
+export const $loadError = combine($statusError, $eventsError, $failedAccounts, $lang, (status, error, accounts) =>
+  status ?? error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
 );
 
 sample({
@@ -140,6 +141,7 @@ sample({
 
 // the new calendar list itself triggers event loading via $visibleCalendars
 sample({ clock: refreshRequested, target: calendarsRequested });
+sample({ clock: refreshRequested, source: $statusUnread, filter: Boolean, fn: () => undefined, target: fetchStatusFx });
 // the names of the holidays and the order of the calendars are in the app language
 sample({ clock: [languageChanged, signOutFx.fail], fn: () => undefined, target: refreshRequested });
 // "Refresh" re-downloads .ics subscriptions too, without waiting for the cached copy to expire

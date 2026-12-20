@@ -766,6 +766,9 @@ mod tests {
         (dir, list)
     }
 
+    /// The Windows credential store mixes up what several threads ask at once: its tests take turns
+    static CREDENTIALS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
     #[tokio::test]
     async fn a_list_of_accounts_that_is_not_read_stops_the_sign_in_before_the_browser() {
         let (dir, list) = unread_list("prepare");
@@ -780,6 +783,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_sign_in_and_a_sign_out_do_not_write_over_a_list_that_is_not_read() {
+        let _turn = CREDENTIALS.lock().await;
         let (dir, list) = unread_list("not-read");
         let app = telemetry::FakeApp::new("list-not-read");
         let service = format!("calm-calendar-test-not-read-{}", std::process::id());
@@ -798,6 +802,7 @@ mod tests {
     #[cfg(windows)]
     #[tokio::test]
     async fn a_signed_in_account_is_on_the_list_with_its_sign_in_until_the_sign_out() {
+        let _turn = CREDENTIALS.lock().await;
         let (dir, list) = unread_list("added");
         std::fs::write(&list, r#"[{"email":"lost@gmail.com"}]"#).unwrap();
         let app = telemetry::FakeApp::new("account-added");
@@ -815,6 +820,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn an_account_that_did_not_get_to_the_list_leaves_no_sign_in_behind() {
+        let _turn = CREDENTIALS.blocking_lock();
         let (dir, list) = unread_list("not-saved");
         std::fs::write(&list, r#"[{"email":"known@gmail.com"}]"#).unwrap();
         std::fs::create_dir(dir.join("accounts.json.tmp")).unwrap();
@@ -864,6 +870,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_sign_in_saved_by_the_version_before_the_update_is_still_read() {
+        let _turn = CREDENTIALS.blocking_lock();
         let service = format!("calm-calendar-test-keyring3-{}", std::process::id());
         let email = "Old.Install@Example.com";
         let saved = keyring3::Entry::new(&service, &keyring_user(email)).unwrap();
@@ -876,6 +883,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn signing_out_deletes_a_sign_in_saved_by_the_version_before_the_update() {
+        let _turn = CREDENTIALS.blocking_lock();
         let service = format!("calm-calendar-test-keyring3-delete-{}", std::process::id());
         let email = "Old.Install@Example.com";
         let saved = keyring3::Entry::new(&service, &keyring_user(email)).unwrap();

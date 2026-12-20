@@ -264,15 +264,37 @@ describe("events in memory", () => {
     expect(ask("GET", "/s_20270102")).toMatchObject({ summary: "All", location: "Office", end: { date: "2027-01-04" } });
   });
 
-  it("keeps the time of a renamed first day when the whole series moves to a day earlier", () => {
-    const { ask } = store([day("s", 2, { recurrence: ["RRULE:FREQ=DAILY;COUNT=3"] })]);
-    ask("PATCH", "/s_20270102", {}, { summary: "Own" });
+  it("gives a series moved to another time new days without the changes of single ones, as Google does", () => {
+    const { ask, events } = store([day("s", 2, { recurrence: ["RRULE:FREQ=DAILY;COUNT=3"] }), series("other", 2)]);
+    ask("PATCH", "/s_20270103", {}, { summary: "Own" });
+    ask("DELETE", "/s_20270104");
+    ask("PATCH", "/other_20270102", {}, { summary: "Own" });
     ask("PATCH", "/s", {}, { start: { date: "2027-01-01" }, end: { date: "2027-01-02" } });
-    expect((ask("GET", "", WEEK) as { items: Json[] }).items).toMatchObject([
-      { start: { date: "2027-01-01" }, end: { date: "2027-01-02" } },
-      { summary: "Own", start: { date: "2027-01-02" }, end: { date: "2027-01-03" } },
-      { start: { date: "2027-01-03" }, end: { date: "2027-01-04" } },
+    expect((ask("GET", "/s/instances", {}) as { items: Json[] }).items.map((e) => [(e.start as Json).date, e.summary])).toEqual([
+      ["2027-01-01", undefined], ["2027-01-02", undefined], ["2027-01-03", undefined],
     ]);
+    expect(events.cal.map((e) => e.id)).toEqual(["s", "other", "other_20270102"]);
+  });
+
+  it("gives an event that became all-day, at the same midnight, new days too", () => {
+    const at = (date: Date) => ({ dateTime: date.toISOString() });
+    const { ask, events } = store([{ ...series("s", 2), start: at(new Date(2027, 0, 1)), end: at(new Date(2027, 0, 2)) }]);
+    const [, second] = (ask("GET", "/s/instances", {}) as { items: Json[] }).items;
+    ask("PATCH", `/${second.id}`, {}, { summary: "Own" });
+    ask("PATCH", "/s", {}, { start: at(new Date(2027, 0, 1)), summary: "Same time" });
+    expect(events.cal).toHaveLength(2);
+    ask("PATCH", "/s", {}, { start: { date: "2027-01-01" }, end: { date: "2027-01-02" } });
+    expect(events.cal).toHaveLength(1);
+  });
+
+  it("forgets the changed days a shorter series no longer has: they do not come back with a longer one", () => {
+    const { ask } = store([series("s", 4)]);
+    const days = () => (ask("GET", "/s/instances", {}) as { items: Json[] }).items.map((e) => [(e.start as Json).date, e.summary]);
+    ask("PATCH", "/s_20270102", {}, { summary: "Kept" });
+    ask("PATCH", "/s_20270104", {}, { summary: "Gone" });
+    ask("PATCH", "/s", {}, { recurrence: ["RRULE:FREQ=DAILY;COUNT=2"] });
+    ask("PATCH", "/s", {}, { recurrence: ["RRULE:FREQ=DAILY;COUNT=4"] });
+    expect(days()).toEqual([["2027-01-01", undefined], ["2027-01-02", "Kept"], ["2027-01-03", undefined], ["2027-01-04", undefined]]);
   });
 
   it("deletes a changed day, and a series with its own changed days only", () => {

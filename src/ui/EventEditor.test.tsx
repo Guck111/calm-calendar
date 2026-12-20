@@ -1567,6 +1567,15 @@ describe("guest and attachment fields in detail", () => {
   });
 });
 
+it.each([["demo", false], [ME, true]])("that Google emails the guests is said only outside the preview: %s", async (account, said) => {
+  await created({ accounts: [account], calendars: [calendar(`${account}\u0000primary`)] });
+  const guest = screen.getByPlaceholderText(t.editor.addGuest);
+  fireEvent.change(guest, { target: { value: "anna@example.com" } });
+  fireEvent.keyDown(guest, { key: "Enter" });
+  expect(screen.getByText("anna@example.com")).toBeTruthy();
+  expect(screen.queryByText(t.editor.invitesNote) !== null).toBe(said);
+});
+
 it.each([["demo", false], [ME, true]])("a Google Meet call is offered only outside the preview: %s", async (account, offered) => {
   await created({ accounts: [account], calendars: [calendar(`${account}\u0000primary`)] });
   expect(dialog()).toBeTruthy();

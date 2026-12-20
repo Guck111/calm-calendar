@@ -50,6 +50,17 @@ const ctrlZ = (over: KeyboardEventInit = {}, target: Window | Element = window) 
   fireEvent.keyDown(target, { code: "KeyZ", key: "z", ctrlKey: true, ...over });
 
 describe("undo bar", () => {
+  it("Ctrl+Z does nothing while a card over the window switches it off", () => {
+    const { container } = render(<UndoToast />);
+    act(() => shown({ id: 1, kind: "deleted", title: "Dentist" }));
+    container.setAttribute("inert", "");
+    ctrlZ();
+    expect(undo.calls).toEqual([]);
+    container.removeAttribute("inert");
+    ctrlZ();
+    expect(undo.calls).toEqual(["undo"]);
+  });
+
   it("nothing to undo: an empty region, Ctrl+Z does nothing", () => {
     const { container } = render(<UndoToast />);
     expect(container.firstElementChild?.getAttribute("aria-live")).toBe("polite");

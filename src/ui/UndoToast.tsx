@@ -13,9 +13,11 @@ import s from "./UndoToast.module.css";
 export const UndoToast = () => {
   const [undo, undoIt, dismiss, pause, resume] = useUnit([$undo, undoClicked, undoDismissed, undoPaused, undoResumed]);
 
+  const region = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!undo) return;
     const onKey = (e: KeyboardEvent) => {
+      if (region.current?.closest("[inert]")) return;
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === "KeyZ" && !isTyping(e.target)) {
         e.preventDefault();
         undoIt();
@@ -49,7 +51,7 @@ export const UndoToast = () => {
   // polite announcement: a screen reader reads the bar without taking focus. Not role="status" —
   // that's the role of the error bar above the calendar
   return (
-    <div className={s.region} aria-live="polite" aria-atomic="true">
+    <div ref={region} className={s.region} aria-live="polite" aria-atomic="true">
       {undo && (
         <div
           key={undo.kind + undo.title}

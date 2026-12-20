@@ -169,6 +169,7 @@ it("in the preview counts its use once and keeps the other events as they are", 
     const { track } = await import("./track");
     track("demo_used", {});
     track("demo_used", {});
+    track("pending_delete", { outcome: "dropped_series_cut" });
     track("settings_changed", { key: "style", from: "classic", to: "calm" });
     expect(mocks.invoke.mock.calls).toEqual([
       ["track", { name: "demo_used", props: {} }],

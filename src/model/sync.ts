@@ -4,6 +4,7 @@ import { combine, createEffect, createEvent, createStore, merge, sample } from "
 import { worthRetrying } from "../shared/api/bridge";
 import { t } from "../shared/i18n";
 import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
+import { $statusUnread, fetchStatusFx } from "./auth";
 import { $retryCalendarList, calendarsFailed } from "./calendars";
 import { $displayedOfflineSince } from "./connection";
 import { eventsFailed, eventsLoaded, refreshRequested } from "./events";
@@ -18,8 +19,9 @@ export const retryClicked = createEvent();
 
 export const retryFx = createEffect<number, void>((ms) => new Promise<void>((done) => setTimeout(done, ms)));
 
-/** saved data is shown without network, or an account's calendar list still waits for Google */
-const $awaitingGoogle = combine($displayedOfflineSince, $retryCalendarList, (offline, retryList) => offline !== null || retryList);
+/** saved data is shown without network, an account's calendar list still waits for Google, or the accounts were not read */
+const $awaitingGoogle = combine($displayedOfflineSince, $retryCalendarList, $statusUnread, (offline, retryList, unread) =>
+  offline !== null || retryList || unread);
 
 /** load finished: from Google, every calendar answered or refused for good */
 const loaded = sample({
@@ -31,6 +33,7 @@ const loaded = sample({
 
 /** something failed to load or saved data is shown without network */
 const trouble = merge([
+  fetchStatusFx.fail,
   sample({
     clock: [eventsFailed, calendarsFailed],
     source: $awaitingGoogle,

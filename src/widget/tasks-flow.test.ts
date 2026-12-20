@@ -361,11 +361,11 @@ it("the example tasks are asked for, shown and ticked without a Google client to
   expect(patchTask).toHaveBeenCalledWith(example, { completed: true });
 });
 
-it.each([true, false])("rejects foreign tasks when the main window notices expiry first: %s", async (mainFirst) => {
+it.each([true, false])("rejects the tasks of the account after a switch to the preview, and of the preview before it (the main window switches first: %s)", async (mainFirst) => {
   const demo = { ...today, account: "demo", key: "demo-task" };
   const preview: AuthStatus = { clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: ["tasks"] }] };
   const scope = await started([today]);
-  const expire = async () => {
+  const signOut = async () => {
     vi.mocked(getAuthStatus).mockResolvedValue(preview);
     await allSettled(authChanged, { scope });
   };
@@ -374,7 +374,7 @@ it.each([true, false])("rejects foreign tasks when the main window notices expir
     expect(scope.getState($tasks)).not.toContainEqual(demo);
     await allSettled(taskCompleted, { scope, params: demo.key });
   }
-  await expire();
+  await signOut();
   expect(scope.getState($tasks)).not.toContainEqual(today);
   await allSettled(tasksShared, { scope, params: { tasks: [today] } });
   expect(scope.getState($tasks)).toEqual([]);

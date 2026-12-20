@@ -6,7 +6,14 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### New
 
-- **Try the calendar before signing in**: close the sign-in card to look at the views, change sample events and tasks, and set up the widget. The examples stay on your computer, never reach Google and disappear when you sign in or quit; your settings stay. When your last account signs out, the sign-in card comes back and reminders stop. When a sign-in expires, the app asks you to sign in again and shows no examples: your reminders still come, and what you were typing waits for you. Anonymous usage statistics count closing the card and trying the examples.
+- **Try the calendar before signing in**: close the sign-in card to look at the views, change sample events and tasks, and set up the widget. The examples stay on your computer, never reach Google and disappear when you sign in or quit; your settings stay. When your last account signs out, the sign-in card comes back and reminders stop. When a sign-in expires, the app asks you to sign in again and shows no examples; an open event form and the line in quick add wait for you with their text. Reminders still come for the events the app had already read, up to 48 hours ahead; if you quit and start the app again, they come back only after the new sign-in. Anonymous usage statistics count closing the card and trying the examples.
+
+### Fixed
+
+- **Reminders and calendars survive a fault of the Windows credential store**: when Windows did not give out the saved sign-in for a moment, the app took it for an expired one: the calendars of that account left the screen and its reminders could stop. Now they stay, and the app tries again, as it does without a network.
+- **Reminders of an expired account keep coming beside your other accounts**: when the sign-in of one of several accounts expired, its reminders stopped. Now they still come for the events already read, up to 48 hours ahead.
+- **A sign-out that failed changes nothing**: if the app could not sign you out, the calendars, saved data and reminders of the account were cleared all the same. Now they stay, and the error bar says why.
+- **Signing out of an expired account leaves the others on screen**: the calendars of your other accounts went away until the next refresh.
 
 ## 0.20.3 — 2026-12-19
 

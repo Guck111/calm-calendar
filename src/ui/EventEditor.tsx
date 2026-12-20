@@ -46,7 +46,7 @@ import { CardKey } from "./CardKey";
 import { ChevronRight, Close, External, MapPin, Paperclip, Video, Warning } from "./icons";
 import { MAX_ATTACHMENTS, parseDriveLink } from "../shared/lib/attachments";
 import { eventPageInAccount, fileInAccount } from "../shared/lib/meeting";
-import { $accounts, hasFeature } from "../model/auth";
+import { $accounts, $demo, hasFeature } from "../model/auth";
 import {
   $askShare,
   $uploadError,
@@ -508,6 +508,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Guests: email via Enter, comma or space; each one shows their invitation response */
 const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (guests: Attendee[]) => void }) => {
+  const demo = useUnit($demo);
   const [text, setText] = useState("");
   const [bad, setBad] = useState(false);
   const add = () => {
@@ -571,7 +572,7 @@ const GuestsField = ({ guests, onChange }: { guests: Attendee[]; onChange: (gues
         onBlur={() => add()}
       />
       {bad && <small className={s.error}>{t.editor.badEmail}</small>}
-      {hasGuests(guests) && <small className={s.hintText}>{t.editor.invitesNote}</small>}
+      {hasGuests(guests) && !demo && <small className={s.hintText}>{t.editor.invitesNote}</small>}
       <FindTime />
     </div>
   );

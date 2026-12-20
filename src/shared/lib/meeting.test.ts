@@ -107,6 +107,12 @@ describe("a Google Meet link in the event's account", () => {
   });
 });
 
+it("the links of an example name no account: it has none", () => {
+  const call = { url: "https://meet.google.com/abc-defg-hij", provider: "Google Meet" };
+  expect(inAccount(call, "demo")).toEqual(call);
+  expect(fileInAccount("https://docs.google.com/document/d/1AbC/edit", "demo")).toBe("https://docs.google.com/document/d/1AbC/edit");
+});
+
 describe("links in an older WebView2, without URL.parse (before Chromium 126)", () => {
   const parse = URL.parse;
   beforeEach(() => void Reflect.deleteProperty(URL, "parse"));

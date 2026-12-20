@@ -1295,6 +1295,11 @@ export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"):
   return notMarked && { notMarked };
 };
 
+/** Signed out of the account of the earlier try: the event it may have made cannot be taken back from another account */
+const unlessOutOfReach = (earlier: string, now: string) => (e: unknown): void => {
+  if (toAppError(e).kind !== "not_signed_in" || splitRef(earlier).account === splitRef(now).account) throw e;
+};
+
 /** @returns the event as it is now and what the next save has to know about it */
 const createFromDraft = async (
   draft: EventDraft,
@@ -1304,7 +1309,7 @@ const createFromDraft = async (
 ): Promise<{ now: Creation; creation: Creation }> => {
   const earlier = draft.creation;
   const creation = earlier?.calendarId === calendarId ? earlier : newCreation(calendarId);
-  if (earlier && earlier !== creation) await removeCreated(api, earlier, notify(draft));
+  if (earlier && earlier !== creation) await removeCreated(api, earlier, notify(draft)).catch(unlessOutOfReach(earlier.calendarId, calendarId));
   const after = triedOnce(creation, body);
   try {
     return { now: { ...after, id: await createOnce(api, creation, body, query) }, creation: after };

@@ -415,6 +415,17 @@ describe("errors in the widget", () => {
     expect(authStatus).toHaveBeenCalledTimes(2);
   });
 
+  it("read the status again at a refresh after a read that failed, also when an earlier one is known", async () => {
+    const scope = await started();
+    authStatus.mockRejectedValueOnce(error("unavailable", "file locked"));
+    await allSettled(authChanged, { scope });
+    expect(scope.getState($calendars).map((c) => c.googleId)).toEqual(["primary"]);
+    authStatus.mockClear();
+    await allSettled(refreshRequested, { scope });
+    await allSettled(refreshRequested, { scope });
+    expect(authStatus).toHaveBeenCalledTimes(1);
+  });
+
   it("other failures do not ask for the status again", async () => {
     const scope = await started();
     allCalendars.mockRejectedValueOnce(error("network"));

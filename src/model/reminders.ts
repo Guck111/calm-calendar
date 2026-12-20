@@ -173,7 +173,7 @@ const $requestId = createStore(0).on(loadReminderEventsFx, (_, r) => r.id);
  *  keeps its earlier events, so its reminders are not dropped from the schedule */
 export const $reminderEvents = createStore<Record<string, CalendarEvent[]>>({}).reset(signOutFx.done);
 /** the calendars these events are reminded of with */
-export const $remindedCalendars = createStore<Calendar[]>([]).reset(signOutFx.done);
+const $remindedCalendars = createStore<Calendar[]>([]).reset(signOutFx.done);
 
 /** An account still added that does not say what calendars it has: its sign-in expired or Google refused the list.
  *  Its events are reminded of as they were */

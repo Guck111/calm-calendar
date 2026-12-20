@@ -168,6 +168,32 @@ describe("signed-out preview", () => {
     }
   });
 
+  it("adds examples for the days that came since the app started, and no deleted one comes back", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await clearDemo();
+      const days = async () => {
+        const now = new Date();
+        const { items } = await googleRequest<{ items: { id: string; start: { dateTime: string } }[] }>(DEMO, "GET", "/calendar/v3/calendars/sample/events", {
+          timeMin: addDays(now, -30).toISOString(), timeMax: addDays(now, 30).toISOString(),
+        });
+        return items.map((e) => [e.id, new Date(e.start.dateTime).getDate()]);
+      };
+      vi.setSystemTime(new Date(2026, 10, 11, 12));
+      await days();
+      await googleRequest(DEMO, "DELETE", "/calendar/v3/calendars/sample/events/day3");
+      vi.setSystemTime(new Date(2026, 10, 14, 12));
+      const later = await days();
+      expect(later).toHaveLength(17);
+      expect(later.slice(-4)).toEqual([["day7", 18], ["day8", 19], ["day9", 20], ["day10", 21]]);
+      vi.setSystemTime(new Date(2026, 10, 1, 12));
+      expect(await days()).toEqual(later);
+    } finally {
+      vi.useRealTimers();
+      await clearDemo();
+    }
+  });
+
   it("gives every new event an id of its own", async () => {
     const create = async () => {
       const day = { start: { date: "2030-01-01" }, end: { date: "2030-01-02" } };

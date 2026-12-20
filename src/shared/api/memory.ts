@@ -148,6 +148,15 @@ const withAnswers = (current: Json, body: Json): Json => {
   return { ...rest, attendees: guests.map((a) => (answers.has(a.email) ? { ...a, responseStatus: answers.get(a.email) } : a)) };
 };
 
+const sameStart = (a: Json, b: Json) => +startOf(a) === +startOf(b) && Boolean((a.start as Time).date) === Boolean((b.start as Time).date);
+
+/** Google gives a series moved to another time new days, without the changes of single ones (checked live). A day the
+ *  series no longer has goes too */
+const daysGone = (was: Json, now: Json) => {
+  const moved = !sameStart(was, now);
+  return (day: Json): boolean => day.recurringEventId === now.id && (moved || !instanceById([now], String(day.id)));
+};
+
 /** A changed day keeps its time and what was changed on it: the rest follows its series */
 const followingSeries = (day: Json, was: Json, now: Json): Json => {
   const follows = (key: string) => key !== "start" && key !== "end" && JSON.stringify(day[key]) === JSON.stringify(was[key]);
@@ -202,7 +211,12 @@ export const memoryEvents = (
   if (method === "PATCH") {
     const next = { ...current, ...withAnswers(current, body), ...mergedProperties(current, body) };
     if (index === -1) list.push(next);
-    else events[calId] = list.map((e) => (e === current ? next : e.recurringEventId === id ? followingSeries(e, current, next) : e));
+    else {
+      const gone = daysGone(current, next);
+      events[calId] = list
+        .map((e) => (e === current ? next : e.recurringEventId === id ? followingSeries(e, current, next) : e))
+        .filter((e) => !gone(e));
+    }
     return next;
   }
   if (method === "DELETE") {
