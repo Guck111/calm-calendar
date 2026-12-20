@@ -130,13 +130,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - An Update button: when a new version is out, "Update" appears at the bottom left, next to the time of the last sync, and stays there until you update.
-> - The Microsoft Store version installs updates right from the app and opens again by itself afterwards. Updates no longer make the app crash.
-> - Recurring meetings: "This and following events" keeps cancelled and moved days, each guest's answer and changes made on other devices.
-> - Guests: a guest added in Google Calendar while you had the meeting open here stays invited, the others' notes stay when you change the list, and guests get Google's emails even when you remove all of them.
-> - The widget and the tray always show the latest calendars, and nothing from an account you signed out of.
-> - Offline: more weeks stay available, and a deletion waiting for the network no longer disappears silently or removes an event you changed since.
-> - Anonymous statistics now also count when a deletion waiting for the network meets a changed series, never the event itself. You can turn them off in Settings.
+> - Try it before signing in: close the sign-in card to look at the views, change sample events and tasks and set up the desktop widget.
+> - The examples stay on your computer and never reach Google. They disappear when you sign in or quit, and your settings stay.
+> - When a sign-in expires, the app asks you to sign in again. What you typed in an open event form or in quick add waits for you.
+> - Meanwhile, until you quit the app, reminders still come for events of the next 48 hours it had already loaded.
+> - Signing out of one account leaves the calendars and events of your other accounts in place, and its own reminders stop at once.
+> - The widget and the tray say when an account did not load, and offer to try again.
+> - Anonymous statistics now also count closing the sign-in card and trying the examples, with nothing from your calendar. You can turn them off in Settings.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -240,13 +240,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Кнопка «Обновить»: когда выходит новая версия, кнопка появляется внизу слева, рядом со временем последней синхронизации, и остаётся там до обновления.
-> - Версия из Microsoft Store ставит обновления прямо из приложения и потом сама открывается снова. Обновления больше не приводят к сбою приложения.
-> - Повторяющиеся встречи: «Это и следующие» сохраняет отменённые и перенесённые дни, ответы гостей и изменения, сделанные на других устройствах.
-> - Гости: если гостя добавили в Google Календаре, пока встреча была открыта здесь, он останется в списке; заметки других гостей сохраняются, когда вы меняете список, а письма от Google гости получают, даже если вы убрали всех.
-> - Виджет и трей всегда показывают свежие календари и ничего из аккаунта, из которого вы вышли.
-> - Без сети: доступно больше недель, а удаление, которое ждёт сети, больше не пропадает молча и не удаляет событие, которое вы потом изменили.
-> - Анонимная статистика теперь учитывает и случаи, когда удаление, которое ждёт сети, встречает изменённую серию. Само событие в неё не попадает. Её можно выключить в настройках.
+> - Можно попробовать без входа: закройте окно входа, посмотрите виды календаря, поменяйте примеры событий и задач, настройте виджет.
+> - Примеры остаются на вашем компьютере и не попадают в Google. Они исчезают, когда вы входите в аккаунт или полностью закрываете приложение, а настройки остаются.
+> - Когда вход в Google истекает, приложение просит войти снова. Набранное в открытой форме события и в быстром добавлении дождётся вас.
+> - Пока вы не вошли снова и не закрыли приложение полностью, напоминания о загруженных событиях ближайших 48 часов приходят.
+> - Выход из одного аккаунта не трогает календари и события остальных, а напоминания этого аккаунта сразу прекращаются.
+> - Виджет и трей говорят, если какой-то аккаунт не загрузился, и предлагают повторить.
+> - Анонимная статистика теперь учитывает и закрытие окна входа, и пробу примеров, без данных из календаря. Её можно выключить в настройках.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -350,13 +350,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Кнопка «Оновити»: коли виходить нова версія, кнопка з’являється внизу ліворуч, поруч із часом останньої синхронізації, і лишається там до оновлення.
-> - Версія з Microsoft Store встановлює оновлення просто із застосунку й потім сама відкривається знову. Оновлення більше не спричиняють збоїв застосунку.
-> - Повторювані зустрічі: «Цю й наступні» зберігає скасовані й перенесені дні, відповіді гостей і зміни, зроблені на інших пристроях.
-> - Гості: якщо гостя додали в Google Календарі, поки зустріч була відкрита тут, він залишиться в списку; нотатки інших гостей зберігаються, коли ви змінюєте список, а листи від Google гості отримують, навіть якщо ви прибрали всіх.
-> - Віджет і трей завжди показують свіжі календарі й нічого з облікового запису, з якого ви вийшли.
-> - Без мережі: доступно більше тижнів, а видалення, яке чекає на мережу, більше не зникає мовчки й не видаляє подію, яку ви потім змінили.
-> - Анонімна статистика тепер враховує й випадки, коли видалення, яке чекає на мережу, натрапляє на змінену серію. Сама подія до неї не потрапляє. Її можна вимкнути в налаштуваннях.
+> - Можна спробувати без входу: закрийте вікно входу, перегляньте види календаря, змініть приклади подій і завдань, налаштуйте віджет.
+> - Приклади лишаються на вашому комп’ютері й не потрапляють у Google. Вони зникають, коли ви входите в обліковий запис або повністю закриваєте застосунок, а налаштування лишаються.
+> - Коли вхід у Google спливає, застосунок просить увійти знову. Набране у відкритій формі події та у швидкому додаванні дочекається вас.
+> - Поки ви не ввійшли знову й не закрили застосунок повністю, нагадування про завантажені події найближчих 48 годин надходять.
+> - Вихід з одного облікового запису не чіпає календарів і подій інших, а його нагадування припиняються одразу.
+> - Віджет і трей повідомляють, якщо якийсь обліковий запис не завантажився, і пропонують спробувати ще раз.
+> - Анонімна статистика тепер враховує й закриття вікна входу та пробу прикладів, без даних із календаря. Її можна вимкнути в налаштуваннях.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -460,13 +460,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Кнопка «Абнавіць»: калі выходзіць новая версія, кнопка з’яўляецца ўнізе злева, побач з часам апошняй сінхранізацыі, і застаецца там да абнаўлення.
-> - Версія з Microsoft Store усталёўвае абнаўленні проста з праграмы і потым сама адкрываецца зноў. Абнаўленні больш не выклікаюць збояў праграмы.
-> - Паўторныя сустрэчы: «Гэтую і наступныя» захоўвае адмененыя і перанесеныя дні, адказы гасцей і змены, зробленыя на іншых прыладах.
-> - Госці: калі госця дадалі ў Google Календары, пакуль сустрэча была адкрытая тут, ён застанецца ў спісе; нататкі іншых гасцей захоўваюцца, калі вы мяняеце спіс, а лісты ад Google госці атрымліваюць, нават калі вы прыбралі ўсіх.
-> - Віджэт і трэй заўсёды паказваюць свежыя календары і нічога з уліковага запісу, з якога вы выйшлі.
-> - Без сеткі: даступна больш тыдняў, а выдаленне, якое чакае сеткі, больш не знікае моўчкі і не выдаляе падзею, якую вы потым змянілі.
-> - Ананімная статыстыка цяпер улічвае і выпадкі, калі выдаленне, якое чакае сеткі, сустракае змененую серыю. Сама падзея ў яе не трапляе. Яе можна выключыць у наладах.
+> - Можна паспрабаваць без уваходу: закрыйце акно ўваходу, паглядзіце віды календара, змяніце прыклады падзей і задач, наладзьце віджэт.
+> - Прыклады застаюцца на вашым камп’ютары і не трапляюць у Google. Яны знікаюць, калі вы ўваходзіце ва ўліковы запіс або цалкам закрываеце праграму, а налады застаюцца.
+> - Калі ўваход у Google заканчваецца, праграма просіць увайсці зноў. Набранае ў адкрытай форме падзеі і ў хуткім даданні дачакаецца вас.
+> - Пакуль вы не ўвайшлі зноў і не закрылі праграму цалкам, напаміны пра загружаныя падзеі бліжэйшых 48 гадзін прыходзяць.
+> - Выхад з аднаго ўліковага запісу не чапае календары і падзеі астатніх, а яго напаміны спыняюцца адразу.
+> - Віджэт і трэй паведамляюць, калі нейкі ўліковы запіс не загрузіўся, і прапануюць паўтарыць.
+> - Ананімная статыстыка цяпер улічвае і закрыццё акна ўваходу, і пробу прыкладаў, без даных з календара. Яе можна выключыць у наладах.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -570,13 +570,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Botón Actualizar: cuando sale una versión nueva, «Actualizar» aparece abajo a la izquierda, junto a la hora de la última sincronización, y se queda ahí hasta que actualizas.
-> - La versión de Microsoft Store instala las actualizaciones desde la propia app y después vuelve a abrirse sola. Las actualizaciones ya no hacen que la app falle.
-> - Reuniones periódicas: «Este y los siguientes» conserva los días cancelados y movidos, la respuesta de cada invitado y los cambios hechos en otros dispositivos.
-> - Invitados: si alguien añade un invitado en Google Calendar mientras tienes la reunión abierta aquí, sigue invitado; las notas de los demás invitados se conservan cuando cambias la lista, y los invitados reciben los correos de Google aunque los quites a todos.
-> - El widget y la bandeja muestran siempre los calendarios más recientes y nada de una cuenta en la que has cerrado sesión.
-> - Sin conexión: hay más semanas disponibles, y una eliminación que espera a la red ya no desaparece sin avisar ni borra un evento que cambiaste después.
-> - Las estadísticas anónimas cuentan ahora también cuándo una eliminación que espera a la red se encuentra con una serie cambiada, nunca el evento en sí. Puedes desactivarlas en los ajustes.
+> - Pruébala sin iniciar sesión: cierra la tarjeta de inicio de sesión para ver las vistas, cambiar eventos y tareas de ejemplo y configurar el widget.
+> - Los ejemplos se quedan en tu ordenador y nunca llegan a Google. Desaparecen al iniciar sesión o salir de la app, y tus ajustes se conservan.
+> - Cuando la sesión caduca, la app te pide volver a iniciarla. Lo que escribiste en el formulario de un evento abierto o en la adición rápida te espera.
+> - Mientras tanto, hasta que salgas de la app, siguen llegando los recordatorios de los eventos ya cargados de las próximas 48 horas.
+> - Cerrar sesión en una cuenta deja en su sitio los calendarios y eventos de las demás, y sus recordatorios paran al momento.
+> - El widget y la bandeja avisan cuando una cuenta no se ha cargado y permiten reintentar.
+> - Las estadísticas anónimas cuentan ahora también el cierre de la tarjeta de inicio y el uso de los ejemplos, sin nada de tu calendario. Puedes desactivarlas en los ajustes.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -680,13 +680,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Bouton Mettre à jour : quand une nouvelle version sort, « Mettre à jour » apparaît en bas à gauche, à côté de l’heure de la dernière synchronisation, et y reste jusqu’à la mise à jour.
-> - La version Microsoft Store installe ses mises à jour depuis l’app et se rouvre ensuite toute seule. Les mises à jour ne font plus planter l’app.
-> - Réunions périodiques : « Cet événement et les suivants » garde les jours annulés ou déplacés, la réponse de chaque invité et les modifications faites sur d’autres appareils.
-> - Invités : un invité ajouté dans Google Agenda pendant que la réunion était ouverte ici reste invité ; les notes des autres invités sont conservées quand vous modifiez la liste, et les invités reçoivent les e-mails de Google même si vous les retirez tous.
-> - Le widget et la zone de notification affichent toujours les agendas les plus récents, et plus rien d’un compte dont vous vous êtes déconnecté.
-> - Hors ligne : plus de semaines restent disponibles, et une suppression qui attend le réseau ne disparaît plus en silence et n’efface plus un événement modifié entre-temps.
-> - Les statistiques anonymes comptent désormais aussi les cas où une suppression en attente du réseau rencontre une série modifiée, jamais l’événement lui-même. Vous pouvez les désactiver dans les paramètres.
+> - Essayez avant de vous connecter : fermez la fenêtre de connexion pour parcourir les vues, modifier des événements et des tâches d’exemple et régler le widget.
+> - Les exemples restent sur votre ordinateur et ne vont jamais chez Google. Ils disparaissent à la connexion ou quand vous quittez l’app, et vos réglages restent.
+> - Quand la session expire, l’app vous demande de vous reconnecter. Ce que vous avez saisi dans un événement ouvert ou dans l’ajout rapide vous attend.
+> - En attendant, tant que vous ne quittez pas l’app, les rappels des événements déjà chargés des 48 prochaines heures continuent d’arriver.
+> - La déconnexion d’un compte laisse en place les agendas et les événements des autres, et ses rappels cessent aussitôt.
+> - Le widget et la zone de notification signalent un compte qui ne s’est pas chargé et proposent de réessayer.
+> - Les statistiques anonymes comptent aussi la fermeture de la fenêtre de connexion et l’essai des exemples, sans rien de votre agenda. Vous pouvez les désactiver dans les paramètres.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -790,13 +790,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Botão “Atualizar”: quando sai uma versão nova, ele aparece no canto inferior esquerdo, ao lado do horário da última sincronização, e fica lá até você atualizar.
-> - A versão da Microsoft Store instala as atualizações pelo próprio app e depois abre de novo sozinha. As atualizações não fazem mais o app fechar com erro.
-> - Reuniões recorrentes: “Este e os seguintes” mantém os dias cancelados e remarcados, a resposta de cada convidado e as alterações feitas em outros dispositivos.
-> - Convidados: quem foi adicionado no Google Agenda enquanto a reunião estava aberta aqui continua convidado; as observações dos outros convidados ficam quando você muda a lista, e os convidados recebem os e-mails do Google mesmo se você remover todos.
-> - O widget e a bandeja mostram sempre as agendas mais recentes e nada de uma conta da qual você saiu.
-> - Sem internet: mais semanas ficam disponíveis, e uma exclusão que espera a conexão não some mais sem aviso nem apaga um evento que você alterou depois.
-> - As estatísticas anônimas agora contam também quando uma exclusão que espera a conexão encontra uma série alterada, nunca o evento em si. Você pode desativá-las nas configurações.
+> - Experimente antes de entrar: feche o cartão de login para ver as visualizações, mudar eventos e tarefas de exemplo e ajustar o widget.
+> - Os exemplos ficam no seu computador e nunca chegam ao Google. Eles somem quando você entra ou sai do app, e as suas configurações continuam.
+> - Quando a sessão expira, o app pede para você entrar de novo. O que você digitou num evento aberto ou na adição rápida fica esperando.
+> - Enquanto isso, até você sair do app, continuam chegando os lembretes dos eventos já carregados das próximas 48 horas.
+> - Sair de uma conta mantém no lugar as agendas e os eventos das outras, e os lembretes dela param na hora.
+> - O widget e a bandeja avisam quando uma conta não carregou e oferecem tentar de novo.
+> - As estatísticas anônimas agora contam também o fechamento do cartão de login e o uso dos exemplos, sem nada da sua agenda. Você pode desativá-las nas configurações.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -900,13 +900,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Schaltfläche „Aktualisieren“: Sobald eine neue Version da ist, erscheint die Schaltfläche unten links neben der Zeit der letzten Synchronisierung und bleibt dort bis zum Update.
-> - Die Version aus dem Microsoft Store installiert Updates direkt aus der App und öffnet sich danach von selbst wieder. Updates bringen die App nicht mehr zum Absturz.
-> - Serientermine: „Dieser und alle folgenden“ behält abgesagte und verschobene Tage, die Antwort jedes Gastes und Änderungen von anderen Geräten.
-> - Gäste: Wer in Google Kalender eingeladen wurde, während der Termin hier offen war, bleibt eingeladen; die Notizen der anderen Gäste bleiben erhalten, wenn du die Liste änderst, und die Gäste bekommen die E-Mails von Google auch dann, wenn du alle entfernst.
-> - Widget und Infobereich zeigen immer die neuesten Kalender und nichts mehr aus einem Konto, von dem du dich abgemeldet hast.
-> - Offline: Mehr Wochen bleiben verfügbar, und eine Löschung, die auf das Netz wartet, geht nicht mehr unbemerkt verloren und löscht keinen Termin mehr, den du inzwischen geändert hast.
-> - Die anonyme Statistik zählt jetzt auch, wenn eine Löschung, die auf das Netz wartet, auf eine geänderte Serie trifft, nie den Termin selbst. Du kannst sie in den Einstellungen ausschalten.
+> - Erst ausprobieren, dann anmelden: Schließ die Anmeldekarte, sieh dir die Ansichten an, ändere Beispieltermine und -aufgaben und richte das Widget ein.
+> - Die Beispiele bleiben auf deinem Computer und gehen nie an Google. Sie verschwinden, sobald du dich anmeldest oder die App beendest. Deine Einstellungen bleiben.
+> - Läuft die Anmeldung ab, bittet die App dich, dich neu anzumelden. Was du in einem offenen Termin oder in der Schnelleingabe getippt hast, wartet auf dich.
+> - Bis dahin kommen die Erinnerungen an bereits geladene Termine der nächsten 48 Stunden weiter, solange du die App nicht beendest.
+> - Wenn du dich von einem Konto abmeldest, bleiben Kalender und Termine der anderen stehen, und seine Erinnerungen hören sofort auf.
+> - Widget und Infobereich sagen, wenn ein Konto nicht geladen wurde, und bieten einen neuen Versuch an.
+> - Die anonyme Statistik zählt jetzt auch das Schließen der Anmeldekarte und das Ausprobieren der Beispiele, ohne etwas aus deinem Kalender. Du kannst sie in den Einstellungen ausschalten.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1010,13 +1010,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 「更新」ボタン：新しいバージョンが出ると、左下の最終同期時刻の横にボタンが表示され、更新するまで表示され続けます。
-> - Microsoft Store 版は、アプリから直接更新をインストールし、終わると自動でまた開きます。更新でアプリがクラッシュすることもなくなりました。
-> - 繰り返しの予定：「これ以降のすべての予定」で変更しても、キャンセルした日や移動した日、ゲストごとの返答、ほかのデバイスでの変更がそのまま残ります。
-> - ゲスト：ここで予定を開いている間に Google カレンダーで追加されたゲストも、招待から外れません。リストを変更してもほかのゲストのメモは残り、ゲストを全員削除したときも Google からメールが届きます。
-> - ウィジェットとタスクトレイには常に最新のカレンダーが表示され、ログアウトしたアカウントの内容は表示されません。
-> - オフライン：表示できる週が増えました。ネットワーク待ちの削除が知らないうちに消えたり、あとで変更した予定を削除したりすることもなくなりました。
-> - 匿名の統計に、ネットワーク待ちの削除が変更された繰り返しの予定とぶつかったケースも含まれるようになりました。予定の内容は含みません。設定でオフにできます。
+> - ログイン前に試せます：ログイン画面を閉じると、各表示を確かめたり、サンプルの予定やタスクを変更したり、ウィジェットを設定したりできます。
+> - サンプルはパソコン内にとどまり、Google には送られません。ログインするかアプリを終了すると消えます。設定はそのまま残ります。
+> - ログインの有効期限が切れると、再ログインを求められます。開いていた予定の入力欄やクイック追加に入力した内容は残ります。
+> - 再ログインするまでの間も、アプリを終了しなければ、読み込み済みの今後 48 時間の予定のリマインダーは届きます。
+> - 1 つのアカウントからログアウトしても、ほかのアカウントのカレンダーと予定はそのまま残ります。ログアウトしたアカウントのリマインダーはすぐに止まります。
+> - 読み込めなかったアカウントがあると、ウィジェットとタスクトレイに表示され、再試行できます。
+> - 匿名の統計に、ログイン画面を閉じたこととサンプルを試したことも含まれるようになりました。カレンダーの内容は含みません。設定でオフにできます。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1120,13 +1120,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “更新”按钮：有新版本时，按钮会出现在左下角上次同步时间旁边，并一直保留到你更新为止。
-> - Microsoft Store 版本可直接在应用内安装更新，更新后会自动重新打开。更新时应用也不会再崩溃。
-> - 重复会议：使用“此活动和后续活动”修改时，会保留已取消和已改期的日子、每位邀请对象的答复以及在其他设备上所做的更改。
-> - 邀请对象：在这里打开会议期间，如果有人在 Google 日历中添加了邀请对象，对方仍会保留在名单中；你修改名单时，其他邀请对象的备注也会保留；即使你移除了所有邀请对象，他们也会收到 Google 的邮件。
-> - 小组件和系统托盘始终显示最新的日历，不再显示已退出登录的账号的内容。
-> - 离线时：可查看的周数更多，等待联网的删除操作不会再悄无声息地消失，也不会再删除你之后修改过的活动。
-> - 匿名统计现在也会记录等待联网的删除操作遇到已更改的重复活动的情况，但绝不记录活动本身。你可以在设置中关闭统计。
+> - 登录前即可试用：关闭登录卡片，就能浏览各个视图、修改示例活动和任务、设置桌面小组件。
+> - 示例只保存在你的电脑上，不会传到 Google。登录或退出应用后示例消失，你的设置保留。
+> - 登录过期时，应用会请你重新登录。你在打开的活动表单或快速添加中输入的内容会保留。
+> - 在重新登录之前，只要不退出应用，已读取的未来 48 小时内活动的提醒仍会送达。
+> - 退出一个账号后，其他账号的日历和活动仍然保留，该账号的提醒立即停止。
+> - 某个账号加载失败时，小组件和系统托盘会提示，并可重试。
+> - 匿名统计现在也会记录关闭登录卡片和试用示例的情况，不含日历中的任何内容。你可以在设置中关闭统计。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1230,13 +1230,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “अपडेट करें” बटन: नया वर्शन आने पर यह बटन नीचे बाईं ओर, आख़िरी सिंक के समय के पास दिखता है और अपडेट करने तक वहीं रहता है।
-> - Microsoft Store वाला वर्शन अब अपडेट सीधे ऐप से इंस्टॉल करता है और उसके बाद अपने-आप फिर खुल जाता है। अपडेट के समय ऐप अब क्रैश नहीं होता।
-> - दोहराई जाने वाली मीटिंग: “यह और इसके बाद के इवेंट” से बदलने पर रद्द किए गए और खिसकाए गए दिन, हर मेहमान का जवाब और दूसरे डिवाइस पर किए गए बदलाव बने रहते हैं।
-> - मेहमान: मीटिंग यहाँ खुली रहते हुए अगर Google Calendar में किसी मेहमान को जोड़ा गया, तो वह न्योते में बना रहता है; सूची बदलने पर दूसरे मेहमानों के नोट बने रहते हैं, और सभी मेहमानों को हटाने पर भी उन्हें Google के ईमेल मिलते हैं।
-> - विजेट और ट्रे में हमेशा कैलेंडर की ताज़ा सूची दिखती है, और जिस खाते से आपने साइन आउट किया, उसका कुछ भी नहीं दिखता।
-> - ऑफ़लाइन: ज़्यादा हफ़्ते उपलब्ध रहते हैं, और नेटवर्क के इंतज़ार में रुका डिलीट अब न चुपचाप गायब होता है, न उस इवेंट को मिटाता है जिसे आपने बाद में बदला।
-> - अनाम उपयोग के आँकड़ों में अब यह भी गिना जाता है कि नेटवर्क के इंतज़ार में रुका डिलीट किसी बदली हुई सीरीज़ से टकराया, पर इवेंट की कोई जानकारी नहीं। इन्हें सेटिंग में बंद कर सकते हैं।
+> - साइन इन से पहले आज़माएँ: साइन-इन कार्ड बंद करें, व्यू देखें, उदाहरण के इवेंट और टास्क बदलें और विजेट सेट करें।
+> - उदाहरण आपके कंप्यूटर पर ही रहते हैं, Google तक नहीं जाते। साइन इन करने या ऐप से बाहर निकलने पर वे हट जाते हैं, आपकी सेटिंग बनी रहती है।
+> - साइन-इन की अवधि खत्म होने पर ऐप फिर से साइन इन करने को कहता है। खुले इवेंट फ़ॉर्म या क्विक ऐड में लिखा हुआ बना रहता है।
+> - दोबारा साइन इन करने तक, अगर आप ऐप से बाहर नहीं निकलते, तो पहले से लोड हो चुके अगले 48 घंटों के इवेंट के रिमाइंडर आते रहते हैं।
+> - एक खाते से साइन आउट करने पर बाकी खातों के कैलेंडर और इवेंट वहीं रहते हैं, और उस खाते के रिमाइंडर तुरंत रुक जाते हैं।
+> - कोई खाता लोड न हो तो विजेट और ट्रे बताते हैं और दोबारा कोशिश करने देते हैं।
+> - अनाम आँकड़ों में अब साइन-इन कार्ड बंद करना और उदाहरण आज़माना भी गिना जाता है, आपके कैलेंडर से कुछ नहीं। इन्हें सेटिंग में बंद कर सकते हैं।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1340,13 +1340,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - زر «تحديث»: عند صدور إصدار جديد يظهر الزر في أسفل النافذة بجانب وقت آخر مزامنة، ويبقى هناك حتى تحدّث التطبيق.
-> - نسخة Microsoft Store تثبّت التحديثات من داخل التطبيق مباشرة، ثم تفتح من جديد تلقائيًا. ولم تعد التحديثات تتسبب في تعطّل التطبيق.
-> - الاجتماعات المتكررة: عند التعديل بخيار «هذا الحدث والأحداث التالية» تبقى الأيام الملغاة والمنقولة وردّ كل مدعوّ والتغييرات التي أُجريت على أجهزة أخرى.
-> - المدعوّون: إذا أُضيف مدعوّ في تقويم Google بينما كان الاجتماع مفتوحًا هنا، يبقى مدعوًّا؛ وتبقى ملاحظات المدعوّين الآخرين عند تغيير القائمة، ويتلقى المدعوّون رسائل Google حتى إذا أزلتهم جميعًا.
-> - تعرض الأداة وعلبة النظام دائمًا أحدث التقويمات، ولا تعرض شيئًا من حساب سجّلت الخروج منه.
-> - دون اتصال: تتوفر أسابيع أكثر، ولم يعد الحذف الذي ينتظر الاتصال يختفي بصمت أو يحذف حدثًا عدّلته بعد ذلك.
-> - تشمل إحصاءات الاستخدام مجهولة الهوية الآن أيضًا الحالات التي يلتقي فيها حذف ينتظر الاتصال بسلسلة تغيّرت، ولا تسجّل الحدث نفسه أبدًا. يمكنك إيقافها من الإعدادات.
+> - جرّبه قبل تسجيل الدخول: أغلق بطاقة تسجيل الدخول لتتصفّح طرق العرض وتعدّل أحداثًا ومهام تجريبية وتضبط الأداة.
+> - تبقى الأمثلة على جهازك ولا تصل إلى Google أبدًا. وتختفي عند تسجيل الدخول أو إنهاء التطبيق، وتبقى إعداداتك.
+> - عند انتهاء صلاحية تسجيل الدخول يطلب منك التطبيق تسجيل الدخول مجددًا، ويبقى ما كتبته في نموذج حدث مفتوح أو في الإضافة السريعة.
+> - وإلى أن تسجّل الدخول من جديد، وما دمت لم تُنهِ التطبيق، تستمر تذكيرات الأحداث المحمّلة سابقًا التي تقع خلال الساعات الـ48 القادمة.
+> - تسجيل الخروج من حساب واحد يُبقي تقويمات الحسابات الأخرى وأحداثها في مكانها، وتتوقف تذكيراته فورًا.
+> - تُعلمك الأداة وعلبة النظام إذا لم يُحمَّل أحد الحسابات، وتتيحان إعادة المحاولة.
+> - تحسب الإحصاءات مجهولة الهوية الآن أيضًا إغلاق بطاقة تسجيل الدخول وتجربة الأمثلة، دون أي شيء من تقويمك. يمكنك إيقافها من الإعدادات.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1450,13 +1450,13 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - “আপডেট করুন” বোতাম: নতুন সংস্করণ এলে বোতামটি নিচে বাঁ দিকে, শেষ সিঙ্কের সময়ের পাশে দেখা যায় এবং আপডেট না করা পর্যন্ত সেখানেই থাকে।
-> - Microsoft Store-এর সংস্করণ এখন অ্যাপ থেকেই আপডেট ইনস্টল করে, তারপর নিজে থেকেই আবার খোলে। আপডেটের সময় অ্যাপ আর ক্র্যাশ করে না।
-> - পুনরাবৃত্ত মিটিং: “এটি এবং পরবর্তী ইভেন্ট” দিয়ে বদলালে বাতিল ও সরানো দিন, প্রত্যেক অতিথির উত্তর আর অন্য ডিভাইসে করা পরিবর্তন থেকে যায়।
-> - অতিথি: মিটিং এখানে খোলা থাকার সময় Google Calendar-এ কোনো অতিথিকে যোগ করা হলে তিনি আমন্ত্রিতই থাকেন; তালিকা বদলালেও অন্য অতিথিদের নোট থেকে যায়, আর সব অতিথিকে বাদ দিলেও তাঁরা Google-এর ইমেল পান।
-> - উইজেট আর ট্রে সবসময় সবচেয়ে নতুন ক্যালেন্ডার দেখায়, আর যে অ্যাকাউন্ট থেকে সাইন আউট করেছেন তার কিছুই দেখায় না।
-> - অফলাইনে: আরও বেশি সপ্তাহ দেখা যায়, আর নেটওয়ার্কের অপেক্ষায় থাকা মুছে ফেলা আর চুপচাপ হারিয়ে যায় না, পরে বদলানো ইভেন্টও মুছে দেয় না।
-> - বেনামি পরিসংখ্যানে এখন এটাও গোনা হয় যে নেটওয়ার্কের অপেক্ষায় থাকা মুছে ফেলা কোনো বদলানো সিরিজের মুখে পড়েছে কি না, তবে ইভেন্টের কিছু নয়। সেটিংসে এটি বন্ধ করা যায়।
+> - সাইন ইনের আগেই চেষ্টা করুন: সাইন-ইন কার্ড বন্ধ করে ভিউগুলো দেখুন, উদাহরণের ইভেন্ট আর টাস্ক বদলান, উইজেট সাজান।
+> - উদাহরণগুলো আপনার কম্পিউটারেই থাকে, Google-এ যায় না। সাইন ইন করলে বা অ্যাপ থেকে প্রস্থান করলে সেগুলো চলে যায়, আপনার সেটিংস থাকে।
+> - সাইন ইনের মেয়াদ শেষ হলে অ্যাপ আবার সাইন ইন করতে বলে। খোলা ইভেন্ট ফর্মে বা কুইক অ্যাডে যা লিখেছেন তা থেকে যায়।
+> - আবার সাইন ইন করার আগ পর্যন্ত, অ্যাপ থেকে প্রস্থান না করলে, আগে লোড করা পরের ৪৮ ঘণ্টার ইভেন্টের রিমাইন্ডার আসতে থাকে।
+> - একটি অ্যাকাউন্ট থেকে সাইন আউট করলে অন্য অ্যাকাউন্টগুলোর ক্যালেন্ডার আর ইভেন্ট থেকে যায়, আর ওই অ্যাকাউন্টের রিমাইন্ডার সঙ্গে সঙ্গে বন্ধ হয়।
+> - কোনো অ্যাকাউন্ট লোড না হলে উইজেট আর ট্রে জানায় এবং আবার চেষ্টা করতে দেয়।
+> - বেনামি পরিসংখ্যানে এখন সাইন-ইন কার্ড বন্ধ করা আর উদাহরণ চেষ্টা করাও গোনা হয়, আপনার ক্যালেন্ডারের কিছু নয়। সেটিংসে এটি বন্ধ করা যায়।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 

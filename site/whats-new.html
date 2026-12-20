@@ -69,6 +69,25 @@
         </p>
       </header>
 
+      <section class="release" id="v0.20.4">
+        <h2>0.20.4 <time datetime="2026-12-20">20 December 2026</time></h2>
+        <h3>New</h3>
+        <ul>
+          <li><strong>Try the calendar before signing in</strong>: close the sign-in card to look at the views, change sample events and tasks, and set up the widget. The examples stay on your computer, never reach Google and disappear when you sign in or quit; your settings stay. When your last account signs out, the sign-in card comes back and reminders stop. When a sign-in expires, the app asks you to sign in again and shows no examples; the details entered in an open event form and the line typed in quick add, also in the widget, wait for you. Reminders still come for the events the app had already read, up to 48 hours ahead; if you quit and start the app again, they come back only after the new sign-in. Anonymous usage statistics count closing the card and trying the examples.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>Reminders and calendars survive a fault of the Windows credential store</strong>: when Windows did not give out the saved sign-in for a moment, the app took it for an expired one: the calendars of that account left the screen and its reminders could stop. Now its calendars, events, reminders and waiting deletions stay, the app says how old the events are, also in the tray agenda, and tries again, as it does without a network. A waiting deletion goes to Google as soon as the account answers again.</li>
+          <li><strong>Reminders of an expired account keep coming beside your other accounts</strong>: when the sign-in of one of several accounts expired, its reminders stopped. Now they still come for the events already read, up to 48 hours ahead.</li>
+          <li><strong>Signing out of one account leaves the others alone</strong>: the calendars of your other accounts could go away until the next refresh when the sign-in of that account had expired, and without a network their events left the screen. Now they stay, with their saved copy. The reminders of the account you signed out of, snoozed ones too, go at once, without waiting for Google.</li>
+          <li><strong>A sign-out happens as a whole or not at all</strong>: when Windows did not let the app delete a saved sign-in, the account could leave the list while its sign-in stayed on the computer, or the other way round. Now the account stays as it was, and the app says that it could not sign out, why, and what to do.</li>
+          <li><strong>A deletion made while another account is signing out is not lost</strong>: its &quot;Deleted&quot; line closed, and the event could stay in Google until the next start. Now it goes as usual.</li>
+          <li><strong>The widget, the tray agenda and quick add say when they could not read your accounts</strong>: at a start when Windows kept the list from the app, they stayed empty or asked to sign in. Now they say so, and a click tries again.</li>
+          <li><strong>The widget and the tray agenda say when one account did not load</strong>: with events of another account on screen, they said nothing. Now a line offers to try again.</li>
+          <li><strong>A new event left open when the sign-in expired can be saved in another account</strong>: when you signed in to a different account, the form still pointed at a calendar of the old one. Now it goes to a calendar of the account you signed in to.</li>
+        </ul>
+      </section>
+
       <section class="release" id="v0.20.3">
         <h2>0.20.3 <time datetime="2026-12-19">19 December 2026</time></h2>
         <h3>New</h3>
