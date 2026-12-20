@@ -243,8 +243,11 @@ describe("offline notice", () => {
     vi.setSystemTime(1515);
     cache.remember("home@x|k", "home", 1510);
     cache.remember("work@x|k", "work", 1500);
+    vi.setSystemTime(2010);
+    cache.remember("late@x|k", "late", 1990);
     vi.useRealTimers();
     expect(cache.recall("work@x|k")?.body).toBe("work");
+    expect(cache.recall("late@x|k")?.body).toBe("late");
   });
 
   it("saves an answer after the clock was put back even when storage refuses to forget the time of the sign-out", async () => {
