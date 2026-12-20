@@ -26,7 +26,7 @@ use url::Url;
 
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
-const REVOKE_URL: &str = "https://oauth2.googleapis.com/revoke";
+pub const REVOKE_URL: &str = "https://oauth2.googleapis.com/revoke";
 
 const CALENDAR_SCOPES: [&str; 2] = [
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
@@ -753,11 +753,7 @@ impl Auth {
     }
 
     /// The end of a sign-out, which may wait for Google: no one waits for it
-    pub async fn revoke(&self, left: Vec<SignInLeft>) {
-        self.revoke_at(REVOKE_URL, left).await;
-    }
-
-    async fn revoke_at(&self, url: &str, left: Vec<SignInLeft>) {
+    pub async fn revoke(&self, url: &str, left: Vec<SignInLeft>) {
         for (email, _) in &left {
             self.forget_access_token(email).await;
         }
@@ -925,7 +921,7 @@ mod tests {
         assert_eq!(listed(&dir), ["other@gmail.com"]);
         assert!(stored_refresh_token(&service, "me@gmail.com").unwrap().is_none());
         let (url, asked) = google_once().await;
-        auth.revoke_at(&url, left).await;
+        auth.revoke(&url, left).await;
         let asked = tokio::time::timeout(Duration::from_secs(5), asked).await.expect("the sign-in is revoked");
         assert_eq!(asked.unwrap(), "token=refresh-token");
         assert!(auth.tokens.lock().await.is_empty());

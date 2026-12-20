@@ -157,7 +157,7 @@ async fn sign_out(app: AppHandle, auth: State<'_, Auth>, reminders: State<'_, re
         desktop::alerts_changed(&app, reminders.forget_account(account).await);
     }
     let host = app.clone();
-    tauri::async_runtime::spawn(async move { host.state::<Auth>().revoke(left).await });
+    tauri::async_runtime::spawn(async move { host.state::<Auth>().revoke(oauth::REVOKE_URL, left).await });
     logging::lifecycle(logging::Lifecycle::SignedOut, &account.as_deref().map(logging::mask).unwrap_or_else(|| "all accounts".into()));
     Ok(())
 }
@@ -764,7 +764,7 @@ mod tests {
     #[test]
     fn a_sign_out_takes_off_the_reminders_and_answers_without_waiting_for_google() {
         let sign_out = function_source(include_str!("lib.rs"), "\nasync fn sign_out(");
-        let places = ["auth.sign_out(", "reminders.forget_account(", "async_runtime::spawn(async move { host.state::<Auth>().revoke("].map(|call| sign_out.find(call).expect(call));
+        let places = ["auth.sign_out(", "reminders.forget_account(", "async_runtime::spawn(async move { host.state::<Auth>().revoke(oauth::REVOKE_URL, left)"].map(|call| sign_out.find(call).expect(call));
         assert!(places.is_sorted());
     }
 
