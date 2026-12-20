@@ -97,6 +97,18 @@ describe("retry on failure", () => {
     expect(scope.getState($loadError)).toBeNull();
   });
 
+  it("a first load that fails after the accounts were read at last is tried again soon", async () => {
+    const waits: number[] = [];
+    const read = vi.fn().mockResolvedValue({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] });
+    for (let i = 0; i < 4; i++) read.mockRejectedValueOnce({ kind: "unavailable", message: "file locked" });
+    const calendars = vi.fn().mockRejectedValueOnce(network).mockResolvedValue({ calendars: [], failed: [], lost: [] });
+    const scope = fork({ handlers: [[fetchStatusFx, read], [fetchCalendarsFx, calendars], [fetchEventsFx, async ({ id }: { id: number }) => ({ ...ok, id })],
+      [retryFx, async (ms: number) => void waits.push(ms)]] });
+    await allSettled(appStarted, { scope });
+    expect(waits).toEqual([5_000, 15_000, 60_000, 60_000, 5_000]);
+    expect(calendars).toHaveBeenCalledTimes(2);
+  });
+
   it("retries a partially failed event load without changing the last sync time", async () => {
     const wait = vi.fn(async () => {});
     const scope = fork({

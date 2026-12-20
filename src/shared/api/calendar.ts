@@ -1299,10 +1299,14 @@ export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"):
 /** The event the earlier try may have made cannot be taken back once its account is signed out. With an expired sign-in
  *  it waits for the new one: otherwise there would be two */
 const takeBack = async (earlier: Creation, query?: Record<string, string>): Promise<void> => {
+  const { account } = splitRef(earlier.calendarId);
   try {
     await removeCreated(api, earlier, query);
   } catch (e) {
-    if (!isRemoved(splitRef(earlier.calendarId).account)) throw e;
+    if (isRemoved(account)) return;
+    const { kind, message } = toAppError(e);
+    // the calendar chosen now may be of an account that is signed in
+    throw kind === "not_signed_in" ? withProgress(e, {}, t.errors.copySeriesChanged(account, message)) : e;
   }
 };
 

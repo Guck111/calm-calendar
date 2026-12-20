@@ -242,7 +242,7 @@ describe("a new event whose answer is lost", () => {
     it.each([ME, ME.toUpperCase()])("its sign-in expired (%s): nothing is made in the other account until it is signed in again and the first event is taken back", async (email) => {
       const { second, signIn } = await leftWithoutAccount();
       listed(office, email);
-      expect(await failed({ ...second, calendarId: ELSEWHERE })).toMatchObject(signedOut);
+      expect(await failed({ ...second, calendarId: ELSEWHERE })).toMatchObject({ ...signedOut, message: t.errors.copySeriesChanged(ME, signedOut.message) });
       expect([titles("home"), titles("office")]).toEqual([["Dinner"], []]);
       signIn();
       await saveEvent({ ...second, calendarId: ELSEWHERE });
@@ -251,9 +251,14 @@ describe("a new event whose answer is lost", () => {
 
     it("the accounts were never read: nothing is made in the other account", async () => {
       const { second } = await leftWithoutAccount();
-      expect(await failed({ ...second, calendarId: ELSEWHERE })).toMatchObject(signedOut);
+      expect(await failed({ ...second, calendarId: ELSEWHERE })).toMatchObject({ kind: "not_signed_in" });
       expect(titles("office")).toEqual([]);
     });
+  });
+
+  it("the first calendar cannot be cleared without a network: the reason is said as it is", async () => {
+    faults = [["POST home", "lost"], ["DELETE home", "never sent"]];
+    expect(await failed({ ...(await left(draft())), calendarId: ELSEWHERE })).toMatchObject(failures["never sent"]);
   });
 
   it("the first calendar cannot be cleared: nothing is made in the other one until it is", async () => {

@@ -50,7 +50,7 @@ const trouble = merge([
 /** how many retries in a row there have been */
 const $attempt = createStore(0)
   .on(retryFx.done, (n) => n + 1)
-  .reset([loaded, retryClicked]);
+  .reset([loaded, retryClicked, sample({ clock: $statusUnread, filter: (unread) => !unread })]);
 
 const $nextDelay = combine($attempt, $statusUnread, (attempt, unread) => retryDelay(unread ? Math.min(attempt, DELAYS.length - 1) : attempt));
 
