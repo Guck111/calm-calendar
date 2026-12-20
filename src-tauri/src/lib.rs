@@ -879,7 +879,7 @@ mod tests {
         let commands: Vec<&str> = source
             .split("\n#[tauri::command]\n")
             .skip(1)
-            .map(|command| command.trim_start_matches("async ").trim_start_matches("fn ").split('(').next().unwrap())
+            .map(|command| command.trim_start_matches("async ").trim_start_matches("fn ").split(['<', '(']).next().unwrap())
             .collect();
         assert!(commands.len() > 40);
         let missing: Vec<_> = commands.iter().filter(|name| !registered.contains(name)).collect();
