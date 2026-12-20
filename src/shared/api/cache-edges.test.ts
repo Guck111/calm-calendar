@@ -171,7 +171,8 @@ describe("offline notice", () => {
   it("an answer asked for before a sign-out of another account is saved, one of the account gone is not, in any window", async () => {
     vi.stubGlobal("localStorage", storageWith());
     vi.useFakeTimers({ toFake: ["Date"] });
-    const windows = await Promise.all([1, 2].map(async () => ({ cache: await freshCache(), session: await import("./active-account") })));
+    const open = async () => ({ cache: await freshCache(), session: await import("./active-account") });
+    const windows = [await open(), await open()];
     const known = (...emails: string[]) => ({ clientSource: "file" as const, accounts: emails.map((email) => ({ email, signedIn: true, features: [] })) });
     vi.setSystemTime(1000);
     const reads = windows.flatMap(({ cache, session }, i) => {

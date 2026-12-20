@@ -79,7 +79,7 @@ export const remember = (key: string, body: unknown, now = Date.now()): void => 
   const cleared = clearedAt();
   // an account still on the list was not the one signed out of
   if (savedByLaterRequest(previous[key], now) || (isLater(cleared, now) && !isListed(key.split("|")[0]))) return;
-  if (cleared > now) forgetClear();
+  if (cleared > Date.now()) forgetClear();
   const data = { ...previous, [key]: { at: now, body } };
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
