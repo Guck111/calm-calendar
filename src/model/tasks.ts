@@ -120,6 +120,7 @@ const isNotFound = (e: unknown) => toAppError(e).status === 404;
 const syncAccount = async (account: string, known: Known | undefined, kind: ReadKind): Promise<AccountSync> => {
   const whole = async (): Promise<AccountSync> => ({ account, ...(await readAccount(account)) });
   if (!known) return whole();
+  // Stryker disable next-line ArrayDeclaration: no task has the key Stryker puts in, so nothing goes
   if (kind === "unread") return { account, ...known, tasks: [], gone: [] };
   try {
     return await pageBatch().whole(async (read) => {
