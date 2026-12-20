@@ -159,7 +159,7 @@ describe("offline note", () => {
     const connection = await import("./connection");
     const cache = await import("../shared/api/cache");
     const at = new Date(2026, 10, 4, 9, 30).getTime();
-    cache.markOffline("me@x", at);
+    cache.savedAnswerShown("me@x", at, true);
     expect(connection.$offlineSince.getState()).toBe(at);
     expect(connection.$offlineText.getState()).toBe(connection.offlineText(at));
     cache.markOnline();

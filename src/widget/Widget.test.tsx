@@ -108,6 +108,8 @@ type Setup = {
   calendars?: Calendar[];
   upcoming?: CalendarEvent[] | Error;
   month?: CalendarEvent[];
+  /** accounts that did not answer for a moment */
+  silent?: string[];
   offlineSince?: number;
   tasks?: Task[];
   /** Google refuses a tick with this message */
@@ -118,7 +120,7 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused }: Setup = {}) => {
+const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused, silent }: Setup = {}) => {
   const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn() };
   const scope: Scope = fork({
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
@@ -130,7 +132,7 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
         async () => {
           loads.upcoming();
           if (upcoming instanceof Error) throw { kind: "network", message: upcoming.message };
-          return { events: upcoming };
+          return { events: upcoming, temporarilyFailed: silent };
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
@@ -286,6 +288,13 @@ describe("upcoming events", () => {
     fireEvent.click(retry);
     await flush();
     expect(loads.upcoming.mock.calls.length).toBe(before + 1);
+  });
+
+  it.each([false, true])("beside the events of one account says that another did not load (compact: %s)", async (compact) => {
+    await show({ upcoming: [event({ title: "Standup" })], silent: ["Work"] });
+    if (compact) fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
+    expect(screen.getAllByText(/Standup/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Couldn't load events. Retry" })).toBeTruthy();
   });
 
   it("while loading it says so", async () => {

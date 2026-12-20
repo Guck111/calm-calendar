@@ -131,13 +131,13 @@ describe("offline notice", () => {
     const cache = await freshCache();
     const seen: (number | null)[] = [];
     const off = cache.onConnectionChange((at) => seen.push(at));
-    cache.markOffline("me@x", 500);
-    cache.markOffline("me@x", 700);
-    cache.markOffline("me@x", 300);
+    cache.savedAnswerShown("me@x", 500, true);
+    cache.savedAnswerShown("me@x", 700, true);
+    cache.savedAnswerShown("me@x", 300, true);
     cache.markOnline();
     cache.markOnline();
     off();
-    cache.markOffline("me@x", 100);
+    cache.savedAnswerShown("me@x", 100, true);
     expect(seen).toEqual([500, 300, null]);
   });
 
@@ -145,9 +145,9 @@ describe("offline notice", () => {
     const cache = await freshCache();
     const seen: (number | null)[] = [];
     cache.onConnectionChange((at) => seen.push(at));
-    cache.markOffline("work@x", 500);
-    cache.markOffline("home@x", 700);
-    cache.markOffline("home@x", 900);
+    cache.savedAnswerShown("work@x", 500, true);
+    cache.savedAnswerShown("home@x", 700, true);
+    cache.savedAnswerShown("home@x", 900, true);
     expect(seen).toEqual([500]);
     cache.keepOfflineOf((account) => account === "home@x");
     cache.keepOfflineOf(() => false);
@@ -162,8 +162,8 @@ describe("offline notice", () => {
     const seen: (number | null)[] = [];
     cache.onConnectionChange((at) => seen.push(at));
     cache.clearCache();
-    cache.markOffline("work@x", 500);
-    cache.markOffline("work@x", 1000);
+    cache.savedAnswerShown("work@x", 500, true);
+    cache.savedAnswerShown("work@x", 1000, true);
     vi.useRealTimers();
     expect(seen).toEqual([1000]);
   });
@@ -185,9 +185,9 @@ describe("offline notice", () => {
     answer("late");
     answerOther("late");
     await Promise.all([reading, readingOther]);
-    cache.markOffline("work@x", 500);
+    cache.savedAnswerShown("work@x", 500, true);
     expect(seen).toEqual([]);
-    cache.markOffline("home@x", 600);
+    cache.savedAnswerShown("home@x", 600, true);
     vi.useRealTimers();
     expect(seen).toEqual([600]);
     expect(savedKeys()).toEqual(["home@x|k", "home@x|late"]);
@@ -253,7 +253,7 @@ describe("offline notice", () => {
     vi.setSystemTime(1500);
     cache.remember("work@x|k", "saved", 1500);
     vi.setSystemTime(2100);
-    cache.markOffline("work@x", 1500);
+    cache.savedAnswerShown("work@x", 1500, true);
     vi.useRealTimers();
     expect(cache.recall("work@x|k")?.at).toBe(1500);
     expect(seen).toEqual([1500]);

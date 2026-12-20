@@ -71,12 +71,11 @@ export const AgendaWindow = () => {
   const color = (e: CalendarEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
   const days = agendaDays(events, now, tasks);
-  const failed = Boolean(error) && days.some((day) => !day.events.length);
 
   return (
     <div className={cx(g.glass, s.panel)}>
       {isDemo(status) && <p className={s.note}>{t.demo.label}</p>}
-      {(status ? signedIn && failed : unread) && (
+      {(status ? signedIn && error : unread) && (
         <button className={cx(s.note, s.failed)} onClick={() => refresh()}>
           {t.widget.loadFailed}
         </button>
@@ -91,7 +90,7 @@ export const AgendaWindow = () => {
                 {i === 0 ? t.common.today : t.common.tomorrow}
                 <span className={s.date}>{formatWeekdayDayMonth(day)}</span>
               </h2>
-              {!list.length && !dayTasks.length ? failed ? null : (
+              {!list.length && !dayTasks.length ? !error && (
                 <p className={s.note}>{loading || tasksWaiting ? t.common.loading : t.agenda.empty}</p>
               ) : !list.length ? null : (
                 <ul className={s.events}>

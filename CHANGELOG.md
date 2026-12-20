@@ -16,6 +16,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 - **A sign-out happens as a whole or not at all**: when Windows did not let the app delete a saved sign-in, the account could leave the list while its sign-in stayed on the computer, or the other way round. Now the account stays as it was, and the app says that it could not sign out, why, and what to do.
 - **A deletion made while another account is signing out is not lost**: its "Deleted" line closed, and the event could stay in Google until the next start. Now it goes as usual.
 - **The widget, the tray agenda and quick add say when they could not read your accounts**: at a start when Windows kept the list from the app, they stayed empty or asked to sign in. Now they say so, and a click tries again.
+- **The widget and the tray agenda say when one account did not load**: with events of another account on screen, they said nothing. Now a line offers to try again.
 - **A new event left open when the sign-in expired can be saved in another account**: when you signed in to a different account, the form still pointed at a calendar of the old one. Now it goes to a calendar of the account you signed in to.
 
 ## 0.20.3 — 2026-12-19

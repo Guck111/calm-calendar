@@ -155,7 +155,7 @@ export const markOnline = (): void => {
   offlineByAccount.clear();
   tellOldest();
 };
-export const markOffline = (account: string, at: number): void => {
+const markOffline = (account: string, at: number): void => {
   if (isLater(clearedAt(), at) && !Object.keys(current()).some(savedFor(account))) return;
   offlineByAccount.set(account, Math.min(offlineByAccount.get(account) ?? at, at));
   tellOldest();

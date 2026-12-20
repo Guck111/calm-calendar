@@ -235,7 +235,7 @@ export const Widget = () => {
       {t.widget.loadFailed}
     </button>
   );
-  const notice = !status ? unread && loadFailed : !signedIn ? signInHint : error && !upcoming.length ? loadFailed : null;
+  const notice = !status ? unread && loadFailed : !signedIn ? signInHint : error && loadFailed;
 
   return (
     <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={startDrag}>
@@ -303,7 +303,8 @@ export const Widget = () => {
 
           <div className={s.separator} />
 
-          {!status ? notice : (notice ?? (!upcoming.length ? (
+          {notice}
+          {!signedIn ? null : !upcoming.length ? !error && (
             <div className={s.note}>{loading ? t.common.loading : t.widget.noUpcoming}</div>
           ) : (
             <ul className={s.events}>
@@ -334,7 +335,7 @@ export const Widget = () => {
                 );
               })}
             </ul>
-          )))}
+          )}
 
           {signedIn && (
             <div className={s.tasks}>

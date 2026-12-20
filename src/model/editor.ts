@@ -468,9 +468,12 @@ const $formGoesTo = createStore<string | null>(null)
   .on(sample({
     clock: signInFx.doneData,
     source: { draft: $draft, active: $activeAccounts },
-    fn: ({ draft, active }, email) => (draft && !draft.id && !active.includes(splitRef(draft.calendarId).account) ? email.toLowerCase() : null),
+    fn: ({ draft, active }, email) => {
+      const account = draft && !draft.id ? splitRef(draft.calendarId).account : "";
+      return account && account.toLowerCase() !== email.toLowerCase() && !active.includes(account) ? email.toLowerCase() : null;
+    },
   }), (_, email) => email)
-  .reset([editorClosed, formMoved]);
+  .reset([editorClosed, saved, formMoved]);
 sample({
   clock: sample({
     clock: accountsListed,
