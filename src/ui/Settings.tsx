@@ -330,6 +330,8 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [appearance, setAppearance] = useState(readAppearance);
   const [language, setLanguage] = useState(readLangSetting);
   const savedGlass = useRef<Partial<Record<GlassTarget, Promise<boolean>>>>({});
+  const [glassReady, setGlassReady] = useState(false);
+  const glassDisabled = !glassSupported || !glassReady;
   const [widgetGlass, setWidgetGlass] = useState(false);
   const [glass, setGlassState] = useState(false);
   const [notify, setNotify] = useState(false);
@@ -551,6 +553,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   useEffect(() => followAppearance(setAppearance), []);
   useEffect(
     () => initGlass((calendar, widget) => {
+      setGlassReady(true);
       if (untouched("glass")) setGlassState(calendar);
       if (untouched("widget_glass")) setWidgetGlass(widget);
     }),
@@ -744,7 +747,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 type="checkbox"
                 role="switch"
                 checked={glass}
-                disabled={!glassSupported || appearance.style === "calm"}
+                disabled={glassDisabled || appearance.style === "calm"}
                 onChange={(e) => toggleGlass("glass", e.target.checked)}
               />
             </label>
@@ -757,7 +760,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
                 type="checkbox"
                 role="switch"
                 checked={widgetGlass}
-                disabled={!glassSupported}
+                disabled={glassDisabled}
                 onChange={(e) => toggleGlass("widget_glass", e.target.checked)}
               />
             </label>

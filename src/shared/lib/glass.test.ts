@@ -7,6 +7,7 @@ import { DEFAULT_QUICK_HOTKEY } from "./hotkeys";
 const mocks = vi.hoisted(() => ({
   tauri: true,
   invoke: vi.fn(async (_cmd: string, _args?: object): Promise<unknown> => undefined),
+  register: vi.fn((ready: () => void) => ready()),
   listeners: new Map<string, (payload: unknown) => void>(),
 }));
 vi.mock("../api/bus", async (real) => ({
@@ -14,8 +15,11 @@ vi.mock("../api/bus", async (real) => ({
   get inTauri() {
     return mocks.tauri;
   },
-  subscribe: (name: string, handler: (payload: unknown) => void) => {
-    mocks.listeners.set(name, handler);
+  subscribe: (name: string, handler: (payload: unknown) => void, listening?: () => void) => {
+    mocks.register(() => {
+      mocks.listeners.set(name, handler);
+      listening?.();
+    });
     return () => mocks.listeners.delete(name);
   },
 }));
@@ -102,13 +106,13 @@ describe("reading the settings", () => {
     expect(await browser.readDesktop()).toEqual({ widget: false, on_top: false, autostart: false });
   });
 
-  it("the glass setting comes from the app, else it is off", async () => {
+  it("distinguishes an unreadable glass setting from a browser with glass off", async () => {
     const { readGlass } = await load();
     mocks.invoke.mockResolvedValue({ glass: true });
     expect(await readGlass()).toEqual({ glass: true, widget_glass: true });
     expect(mocks.invoke).toHaveBeenCalledWith("get_settings");
     fail("no app");
-    expect(await readGlass()).toEqual({ glass: false, widget_glass: false });
+    expect(await readGlass()).toBeNull();
     const browser = await load({ tauri: false });
     expect(await browser.readGlass()).toEqual({ glass: false, widget_glass: false });
   });
@@ -186,6 +190,43 @@ describe("changing the settings", () => {
 });
 
 describe("the glass effect", () => {
+  it("picks up a widget change made while Tauri was registering the listener", async () => {
+    await load();
+    html.dataset.window = "widget";
+    let register = () => {};
+    mocks.register.mockImplementationOnce((ready) => (register = ready));
+    mocks.invoke.mockResolvedValue({ glass: false, widget_glass: false });
+    const changed = vi.fn();
+    const stop = glass.initGlass(changed);
+    try {
+      const saved = { glass: false, widget_glass: true };
+      mocks.invoke.mockResolvedValue(saved);
+      mocks.listeners.get("glass-changed")?.(saved);
+      register();
+      await vi.waitFor(() => expect(changed.mock.calls).toEqual([[false, true]]));
+      expect(html.dataset.glass).toBe("");
+    } finally {
+      stop();
+      delete html.dataset.window;
+    }
+  });
+
+  it("does not report a failed read as both switches off and still accepts a later change", async () => {
+    await load();
+    fail("no settings");
+    const changed = vi.fn();
+    const stop = glass.initGlass(changed);
+    try {
+      await new Promise((done) => setTimeout(done));
+      expect(changed).not.toHaveBeenCalled();
+      mocks.listeners.get("glass-changed")!({ glass: true, widget_glass: false });
+      expect(changed).toHaveBeenCalledWith(true, false);
+      expect(html.dataset.glass).toBe("");
+    } finally {
+      stop();
+    }
+  });
+
   it("keeps widget glass independent at startup and after a calendar change", async () => {
     await load();
     html.dataset.window = "widget";

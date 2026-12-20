@@ -44,14 +44,16 @@ const OFFLINE_SETTINGS: AppSettings = {
   custom_sound: null,
 };
 
-export const readSettings = async (): Promise<AppSettings> => {
+const loadSettings = async (): Promise<AppSettings | null> => {
   if (!inTauri) return OFFLINE_SETTINGS;
   try {
     return { ...OFFLINE_SETTINGS, ...(await invoke<Partial<AppSettings>>("get_settings")) };
   } catch {
-    return OFFLINE_SETTINGS;
+    return null;
   }
 };
+
+export const readSettings = async (): Promise<AppSettings> => (await loadSettings()) ?? OFFLINE_SETTINGS;
 
 /** Failed (the hotkey is taken by another program) — an exception, the previous hotkey stays */
 export const setQuickHotkey = async (hotkey: string | null): Promise<void> => {
@@ -106,8 +108,10 @@ export const setNotifications = async (enabled: boolean): Promise<void> => {
 export type GlassTarget = "glass" | "widget_glass";
 type GlassState = Record<GlassTarget, boolean>;
 
-export const readGlass = async (): Promise<GlassState> => {
-  const { glass, widget_glass } = await readSettings();
+export const readGlass = async (): Promise<GlassState | null> => {
+  const settings = await loadSettings();
+  if (!settings) return null;
+  const { glass, widget_glass } = settings;
   return { glass, widget_glass: widget_glass ?? glass };
 };
 
@@ -125,16 +129,17 @@ export const initGlass = (onChange?: (calendar: boolean, widget: boolean) => voi
     setAttr(root.dataset.window === "widget" ? widget_glass : glass);
     onChange?.(glass, widget_glass);
   };
-  void readGlass().then((state) => {
-    if (pending) apply(state);
-  });
   // Acrylic in Windows fades without focus — then CSS restores an opaque background
   const onFocus = () => (root.dataset.focused = "");
   const onBlur = () => delete root.dataset.focused;
   if (document.hasFocus()) onFocus();
   window.addEventListener("focus", onFocus);
   window.addEventListener("blur", onBlur);
-  const off = subscribe<GlassState>("glass-changed", apply);
+  const off = subscribe<GlassState>("glass-changed", apply, () => {
+    void readGlass().then((state) => {
+      if (pending && state) apply(state);
+    });
+  });
   return () => {
     pending = false;
     window.removeEventListener("focus", onFocus);
