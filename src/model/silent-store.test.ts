@@ -8,12 +8,12 @@ import { googleRequest } from "../shared/api/bridge";
 import type { AppError, Feature } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { $error, $upcoming, fetchStatusFx as widgetStatusFx, refreshRequested as widgetRefreshed, scheduleShown } from "../widget/model";
-import { fetchStatusFx, signOutFx } from "./auth";
+import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
 import { $cachedEventsAt, $offlineSince, $offlineText, savedDataText } from "./connection";
 import { $events, $loadError, refreshRequested } from "./events";
 import { retryFx } from "./sync";
-import { $tasks, fetchTasksFx, syncTasksFx, taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks";
+import { $taskLists, $tasks, fetchTasksFx, syncTasksFx, taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks";
 
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original<typeof import("../shared/api/bridge")>()), googleRequest: vi.fn() }));
 
@@ -224,6 +224,20 @@ describe("the tasks of two accounts, one of them silent", () => {
     failing = { [ME]: "network", [WORK]: "network" };
     await allSettled(signOutFx, { scope, params: WORK });
     expect(mine()).toEqual(["Bank at 14:00"]);
+  });
+});
+
+describe("the tasks of an account whose sign-in expired beside another one", () => {
+  it("leave the screen, and come back with their lists at the new sign-in", async () => {
+    const signedIn = (yes: boolean) => void (accounts = [ME, WORK].map((email) => ({ email, signedIn: yes || email === ME, features: ["tasks"] })));
+    signedIn(true);
+    const scope = await opened([[signInFx, async () => (signedIn(true), WORK)]]);
+    const shownOf = () => [$taskLists, $tasks].map((store) => scope.getState<{ account: string }[]>(store).map((x) => x.account).sort());
+    signedIn(false);
+    await allSettled(fetchStatusFx, { scope });
+    expect(shownOf()).toEqual([[ME], [ME]]);
+    await allSettled(signInFx, { scope, params: undefined });
+    expect(shownOf()).toEqual([[ME, WORK], [ME, WORK]]);
   });
 });
 

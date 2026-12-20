@@ -248,7 +248,7 @@ export const $tasks = createStore<Task[]>([])
 
 const withSynced = (lists: TaskList[], tasks: Task[], { accounts, synced }: { accounts: string[]; synced: AccountSync[] }) => {
   const of = (account: string) => synced.find((x) => x.account === account);
-  let next = tasks;
+  let next = tasks.filter((x) => accounts.includes(x.account));
   for (const read of synced) {
     next = read.gone ? mergeTasks(next, read.tasks, read.gone) : [...next.filter((x) => x.account !== read.account), ...read.tasks];
     const listIds = new Set(read.lists.map((x) => x.id));
@@ -271,8 +271,8 @@ sample({
 /** per account, Google's latest time among what was read; own changes never move it */
 const $marks = createStore<Record<string, string>>({})
   .on(tasksLoaded, (_, r) => r.marks ?? {})
-  .on(tasksSynced, (marks, { synced }) => ({
-    ...marks,
+  .on(tasksSynced, (marks, { accounts, synced }) => ({
+    ...Object.fromEntries(Object.entries(marks).filter(([account]) => accounts.includes(account))),
     ...Object.fromEntries(synced.flatMap((x) => (x.mark ? [[x.account, x.mark]] : []))),
   }))
   .on(accountGone, (marks, gone) => Object.fromEntries(Object.entries(marks).filter(([account]) => !isGone({ account }, gone))))
