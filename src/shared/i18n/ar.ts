@@ -64,6 +64,8 @@ export const ar: Dict = {
     noAccess: "لم يمنح حساب Google هذا الإذن اللازم لذلك",
     network: "تعذّر الاتصال بـ Google. تحقّق من اتصالك بالإنترنت",
     unavailable: "لم يسمح الكمبيوتر بقراءة تسجيل الدخول المحفوظ. حاول مرة أخرى بعد قليل",
+    notSaved: "لم يسمح الكمبيوتر بحفظ التغيير في حساباتك. حاول مرة أخرى بعد قليل",
+    signOutFailed: (message: string) => `تعذّر تسجيل الخروج: ${message}`,
     google: (status: number) => `أعادت Google الخطأ ${status}`,
     calendarsFailed: (names: string) => `تعذّر تحميل التقويمات: ${names}`,
     moveFailed: (message: string) => `تعذّر نقل الحدث: ${message}`,

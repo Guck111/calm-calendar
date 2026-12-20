@@ -49,6 +49,8 @@ export const fr: Dict = {
     noAccess: "Ce compte Google n’a pas donné l’autorisation pour cela",
     network: "Impossible de joindre Google. Vérifiez votre connexion internet",
     unavailable: "L’ordinateur n’a pas donné accès à votre connexion enregistrée. Réessayez un peu plus tard",
+    notSaved: "L’ordinateur n’a pas permis d’enregistrer la modification de vos comptes. Réessayez un peu plus tard",
+    signOutFailed: (message: string) => `Impossible de se déconnecter : ${message}`,
     google: (status: number) => `Google a renvoyé l’erreur ${status}`,
     calendarsFailed: (names: string) => `Impossible de charger les agendas : ${names}`,
     moveFailed: (message: string) => `Impossible de déplacer l’événement : ${message}`,

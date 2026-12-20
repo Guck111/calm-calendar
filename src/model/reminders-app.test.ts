@@ -267,6 +267,22 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([]);
   });
 
+  it("a new sign-in keeps the reminders until the calendars of the account are read", async () => {
+    const { state, scope, sent, refresh } = await twoAccounts();
+    state.expired = [WORK];
+    await allSettled(fetchStatusFx, { scope });
+    await refresh();
+    state.expired = [];
+    state.offline = true;
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(reloadRequested, { scope });
+    expect(sent()).toEqual([ME, WORK]);
+    state.offline = false;
+    state.calendars = [of(ME)];
+    await refresh();
+    expect(sent()).toEqual([ME]);
+  });
+
   it("signing out of one account offline leaves the reminders of the other", async () => {
     const { state, scope, sent } = await twoAccounts();
     state.offline = true;

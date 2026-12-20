@@ -47,6 +47,8 @@ export const hi: Dict = {
     noAccess: "इस Google खाते ने इसकी अनुमति नहीं दी है",
     network: "Google से कनेक्ट नहीं हो पा रहा। इंटरनेट कनेक्शन जाँचें",
     unavailable: "कंप्यूटर ने सहेजा गया साइन-इन पढ़ने नहीं दिया। थोड़ी देर बाद फिर कोशिश करें",
+    notSaved: "कंप्यूटर ने खातों में हुआ बदलाव सहेजने नहीं दिया। थोड़ी देर बाद फिर कोशिश करें",
+    signOutFailed: (message: string) => `साइन आउट नहीं हो सका: ${message}`,
     google: (status: number) => `Google ने त्रुटि ${status} लौटाई`,
     calendarsFailed: (names: string) => `ये कैलेंडर लोड नहीं हुए: ${names}`,
     moveFailed: (message: string) => `इवेंट नहीं खिसकाया जा सका: ${message}`,

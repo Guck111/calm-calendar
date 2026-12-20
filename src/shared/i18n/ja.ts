@@ -44,6 +44,8 @@ export const ja: Dict = {
     noAccess: "この Google アカウントでは、この操作が許可されていません",
     network: "Google に接続できません。インターネット接続を確認してください",
     unavailable: "保存されたログイン情報を読み取れませんでした。しばらくしてからもう一度お試しください",
+    notSaved: "アカウントの変更を保存できませんでした。しばらくしてからもう一度お試しください",
+    signOutFailed: (message: string) => `ログアウトできませんでした: ${message}`,
     google: (status: number) => `Google がエラー ${status} を返しました`,
     calendarsFailed: (names: string) => `カレンダーを読み込めませんでした: ${names}`,
     moveFailed: (message: string) => `予定を移動できませんでした: ${message}`,

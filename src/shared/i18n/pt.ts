@@ -49,6 +49,8 @@ export const pt: Dict = {
     noAccess: "Esta conta do Google não deu permissão para isso",
     network: "Sem conexão com o Google. Verifique sua internet",
     unavailable: "O computador não liberou o login salvo. Tente novamente daqui a pouco",
+    notSaved: "O computador não deixou salvar a mudança nas suas contas. Tente novamente daqui a pouco",
+    signOutFailed: (message: string) => `Não foi possível sair da conta: ${message}`,
     google: (status: number) => `O Google retornou o erro ${status}`,
     calendarsFailed: (names: string) => `Não foi possível carregar as agendas: ${names}`,
     moveFailed: (message: string) => `Não foi possível mover o evento: ${message}`,

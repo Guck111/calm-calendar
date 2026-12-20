@@ -8,7 +8,7 @@ import { toCalendarEvent } from "../shared/api/calendar";
 import { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, fromEvent, moveFx, patchFx, rsvpFx, saveFx, scopeChosen } from "./editor";
 import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
-import { $visibility } from "./calendars";
+import { $visibility, fetchCalendarsFx } from "./calendars";
 import { nextClicked } from "./view";
 import { fetchStatusFx, signOutClicked, signOutFx } from "./auth";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoExpired, undoPaused, undoResumed, undoTimerFx } from "./undo";
@@ -242,6 +242,9 @@ describe("undo move", () => {
 });
 
 describe("deletion is not lost", () => {
+  /** the calendars do not come: their answer would send the deletions that failed for a while again */
+  const noCalendars = [fetchCalendarsFx, async ({ accounts }: { accounts: string[] }) => ({ calendars: [], failed: accounts, lost: [] })] as const;
+
   it("signing out of an account waits until the pending deletion reaches Google", async () => {
     const order: string[] = [];
     const scope = fork({
@@ -435,6 +438,7 @@ describe("deletion is not lost", () => {
         [persistDeleteFx, () => undefined],
         [saveFx, () => undefined],
         [fetchEventsFx, () => ({ events: [], failed: [] })],
+        noCalendars,
         [fetchStatusFx, () => ({ clientSource: "file", accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
       ],
     });
@@ -704,6 +708,7 @@ describe("deletion is not lost", () => {
           [persistDeleteFx, () => undefined],
           [undoTimerFx, () => -1],
           [fetchEventsFx, async () => ({ events: [], failed: [], lost: false, id: 0 })],
+          noCalendars,
           [fetchStatusFx, signedIn],
         ],
       });

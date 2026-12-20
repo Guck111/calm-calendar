@@ -10,8 +10,8 @@ import { broadcast } from "../shared/api/bus";
 import { readJson, removeJson, saveJson } from "../shared/lib/storage";
 import { deleteFailure, deleteFx, deleteRequested, eventMoved, fromEvent, moveFx, patchFx, rsvpFx, saveFx } from "./editor";
 import { deletedCopies, laterOccurrence, moveEvent, occurrenceStart, sendsNothing, splitRef } from "../shared/api/calendar";
-import { triedAgainLater } from "../shared/api/bridge";
-import { $visibility } from "./calendars";
+import { isTransient, triedAgainLater } from "../shared/api/bridge";
+import { $visibility, accountsAnswered } from "./calendars";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
 import { $events, actionErrorsCleared, actionFailed, actionRecovered, actionStarted, eventShifted, reloadRequested, deleteKey, eventsHidden, eventsRestored, hidingEnded, hides, type Hidden } from "./events";
@@ -56,6 +56,9 @@ export const $undo = $pending.map((p) => (p ? { id: p.token, kind: p.kind, title
 
 /** deletion of one event in one calendar: key for the log, retry and hidden-on-screen */
 const keyOf = (c: Change) => deleteKey(c.draft.originalCalendarId ?? c.draft.calendarId, c.draft.id ?? "");
+
+const eventAccount = (p: Pending): string =>
+  p.kind === "moved" ? p.event.account : splitRef(p.hidden.calendarId).account;
 
 /** what to hide on screen: a single event or series occurrences from this time on */
 const hiddenFor = ({ draft, scope, event }: Change & { event: CalendarEvent }): Hidden => {
@@ -354,14 +357,22 @@ const holdEnded = merge([
   deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
   undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
 ]);
+// One that failed for a while goes once Google gives the calendars of its accounts again. A reload of the events alone
+// does not send it: every deletion that fails asks for one
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the key of no deletion
+const $failedForAWhile = createStore<string[]>([]).on(deleteFx.fail, (keys, { params, error }) => {
+  const others = keys.filter((key) => key !== keyOf(params));
+  return isTransient(error) ? [...others, keyOf(params)] : others;
+});
 const leftoverDue = sample({
-  clock: [$activeAccounts.updates, signedInAgain, holdEnded],
-  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts },
-  fn: ({ left, journal, accounts, active }) =>
+  clock: [merge([$activeAccounts.updates, signedInAgain, holdEnded]).map(() => null), accountsAnswered],
+  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $failedForAWhile },
+  fn: ({ left, journal, accounts, active, failed }, answered) =>
     left
+      .filter((c) => !answered || failed.includes(keyOf(c)))
       .filter((c) => journal.some((j) => keyOf(j) === keyOf(c)) && !heldBy(journal)(c))
       .map((c) => withoutRemovedAccounts(c, accounts.map((a) => a.email)))
-      .filter((c) => accountsOf(c).every((a) => active.includes(a))),
+      .filter((c) => accountsOf(c).every((a) => (answered ?? active).includes(a))),
 }).filter({ fn: (due) => due.length > 0 });
 $leftoverDeletes.on(leftoverDue, (left, due) => left.filter((c) => !due.some((d) => keyOf(d) === keyOf(c))));
 $resending
@@ -371,8 +382,8 @@ const replayFx = createEffect<Change[], void>(async (due) => {
   await Promise.allSettled(due.map((c) => deleteFx(c)));
 });
 sample({ clock: leftoverDue, target: replayFx });
-// didn't go through (offline, sign-in expired): waits for the next sign-in to its account. A final answer has
-// already taken the deletion out of the log
+// didn't go through (offline, sign-in expired): waits as above. A final answer has already taken the deletion out of
+// the log
 sample({
   clock: deleteFx.fail,
   source: { left: $leftoverDeletes, journal: $deleteJournal },
@@ -408,7 +419,9 @@ sample({
 
 // Signing out of an account while the "Deleted" bar is visible: first the deletion goes to Google, then the sign-out
 $signOutHeld.on($pending, (_, p) => p?.kind === "deleted");
-const $heldAccount = createStore<{ account: string | void; key: string } | null>(null);
+type HeldSignOut = { account: string | void; key: string };
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in has no key, so no deletion ever ends its wait
+const $heldSignOuts = createStore<HeldSignOut[]>([]);
 const signOutWithDelete = sample({
   clock: signOutClicked,
   source: $pending,
@@ -416,16 +429,27 @@ const signOutWithDelete = sample({
   fn: (p, account) => ({ account, key: keyOf((p as Deleted).change), pending: p }),
 });
 sample({ clock: signOutWithDelete, fn: ({ pending }) => pending, target: committed });
-$heldAccount.on(signOutWithDelete, (_, { account, key }) => ({ account, key }));
+$heldSignOuts.on(signOutWithDelete, (held, { account, key }) => [...held, { account, key }]);
 $pending.reset(signOutWithDelete);
 const resumed = sample({
   clock: deleteFx.finally,
-  source: $heldAccount,
-  filter: (held, { params }): held is { account: string | void; key: string } =>
-    held !== null && held.key === keyOf(params),
-  fn: (held) => held?.account,
-});
-sample({ clock: resumed, target: signOutResumed });
-$heldAccount.reset(resumed);
+  source: $heldSignOuts,
+  fn: (held, { params }) => held.find(({ key }) => key === keyOf(params)),
+}).filterMap((held) => held);
+sample({ clock: resumed, fn: ({ account }) => account, target: signOutResumed });
+$heldSignOuts.on(resumed, (held, gone) => held.filter((h) => h !== gone));
 
-$pending.reset(signOutFx.done);
+// The bar goes with its account. A deletion chosen while that account was signing out waits for the next sign-in to it
+const barSignedOut = sample({
+  clock: signOutFx.done,
+  source: $pending,
+  filter: (p, { params: account }) => p !== null && (!account || eventAccount(p) === account),
+  fn: (p) => p as Pending,
+});
+$pending.reset(barSignedOut);
+sample({
+  clock: barSignedOut.filterMap((p) => (p.kind === "deleted" ? p.change : undefined)),
+  source: { left: $leftoverDeletes, journal: $deleteJournal },
+  fn: ({ left, journal }, change) => [...left, ...journal.filter((c) => keyOf(c) === keyOf(change))],
+  target: $leftoverDeletes,
+});

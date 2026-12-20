@@ -11,8 +11,8 @@ import { daysBetween, formatTime, toDateKey } from "../shared/lib/date";
 import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
 import { titleOf } from "../shared/lib/title";
 import { DEMO } from "../shared/api/demo";
-import { $accounts, $signedIn, signOutFx } from "./auth";
-import { $calendarById, $failedAccounts, $visibleCalendars } from "./calendars";
+import { $accounts, $activeAccounts, $signedIn, signOutFx } from "./auth";
+import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
 import { reloadRequested } from "./events";
 import { localeChanged } from "./locale";
 
@@ -176,10 +176,15 @@ export const $reminderEvents = createStore<Record<string, CalendarEvent[]>>({});
 // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is a calendar of no account
 const $remindedCalendars = createStore<Calendar[]>([]);
 
-/** An account still added that does not say what calendars it has: its sign-in expired or Google refused the list.
- *  Its events are reminded of as they were */
-const $silentAccounts = combine($accounts, $failedAccounts, (accounts, failed) =>
-  accounts.filter((a) => !a.signedIn || failed.includes(a.email)).map((a) => a.email),
+/** accounts whose calendars came in the latest load and since their last sign-in */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is no account
+const $listedAccounts = createStore<string[]>([])
+  .on(accountsListed, (_, listed) => listed)
+  .on($activeAccounts, (listed, active) => listed.filter((a) => active.includes(a)));
+/** An account still added that does not say what calendars it has: its sign-in expired, Google refused the list, or
+ *  the list has not come yet after a new sign-in. Its events are reminded of as they were */
+const $silentAccounts = combine($accounts, $listedAccounts, (accounts, listed) =>
+  accounts.filter((a) => !listed.includes(a.email)).map((a) => a.email),
 );
 
 const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>) => ({

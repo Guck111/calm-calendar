@@ -72,6 +72,8 @@ export const uk: Dict = {
     noAccess: "Цей обліковий запис Google не надав на це дозволу",
     network: "Немає зв'язку з Google. Перевірте інтернет",
     unavailable: "Комп'ютер не дав доступу до збереженого входу. Спробуйте трохи пізніше",
+    notSaved: "Комп'ютер не дав зберегти зміну облікових записів. Спробуйте трохи пізніше",
+    signOutFailed: (message: string) => `Не вдалося вийти з облікового запису: ${message}`,
     google: (status: number) => `Google відповів помилкою ${status}`,
     calendarsFailed: (names: string) => `Не завантажилися календарі: ${names}`,
     moveFailed: (message: string) => `Не вдалося перенести подію: ${message}`,

@@ -153,7 +153,7 @@ sample({ clock: refreshRequested, source: $statusUnread, filter: Boolean, fn: ()
 sample({ clock: [languageChanged, signOutFx.fail], fn: () => undefined, target: refreshRequested });
 // "Refresh" re-downloads .ics subscriptions too, without waiting for the cached copy to expire
 refreshRequested.watch(forgetFeeds);
-sample({ clock: signOutFx.failData, fn: (e) => e.message, target: actionFailed });
+sample({ clock: signOutFx.failData, fn: (e) => t.errors.signOutFailed(e.message), target: actionFailed });
 sample({ clock: signOutFx, fn: () => undefined, target: actionStarted });
 
 sample({
