@@ -489,6 +489,23 @@ describe("calendar list", () => {
     expect(scope.getState($actionError)).toBeNull();
   });
 
+  it("a sign-out takes off the account signed out from those that failed, and all of them without one", async () => {
+    const reading = vi.fn<() => Promise<unknown>>(async () => ({ calendars: [owner], failed: ["me@x", "work@x"], lost: [] }));
+    const accounts = ["me@x", "work@x"].map((email) => ({ email, signedIn: true, features: [] }));
+    const scope = fork({ handlers: [noRetry, [signOutFx, async () => {}], [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts })],
+      [fetchCalendarsFx, reading], [fetchEventsFx, ({ id }: { id: number }) => ({ events, failed: [], lost: false, id })]] });
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($failedAccounts)).toEqual(["me@x", "work@x"]);
+    reading.mockImplementation(() => new Promise(() => {}));
+    const signOut = async (params?: string) => {
+      void allSettled(signOutFx, { scope, params });
+      await new Promise((done) => setTimeout(done));
+      return scope.getState($failedAccounts);
+    };
+    expect(await signOut("me@x")).toEqual(["work@x"]);
+    expect(await signOut()).toEqual([]);
+  });
+
   it("signing out of an account whose sign-in expired leaves the calendars of the others on screen", async () => {
     const me = { email: "me@x", signedIn: true, features: [] };
     let accounts = [me, { email: "work@x", signedIn: false, features: [] }];

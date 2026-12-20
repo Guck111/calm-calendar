@@ -177,6 +177,7 @@ describe("the preview", () => {
     press("Escape");
     expect(intro()).toBeNull();
     expect(scope.getState($draft)?.title).toBe("Lunch");
+    expect(document.activeElement).toBe(screen.getByDisplayValue("Lunch"));
     press("Escape");
     expect(scope.getState($draft)).toBeNull();
   });

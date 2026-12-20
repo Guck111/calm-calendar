@@ -61,7 +61,7 @@ export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, $d
 /** accounts whose calendars failed to load right now */
 export const $failedAccounts = createStore<string[]>([])
   .on(calendarsLoaded, (_, r) => r.failed)
-  .reset(signOutFx.done);
+  .on(signOutFx.done, (failed, { params: account }) => (account ? failed.filter((a) => a !== account) : []));
 
 export const $retryCalendarList = createStore(false)
   .on(calendarsLoaded, (_, r) => Boolean(r.temporarilyFailed?.length))

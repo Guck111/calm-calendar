@@ -1,7 +1,7 @@
 // Reminder schedule: events two days ahead → show times → Rust.
 import { invoke } from "../shared/api/invoke";
 import { t } from "../shared/i18n";
-import { combine, createEffect, createStore, sample } from "effector";
+import { combine, createEffect, createStore, merge, sample } from "effector";
 import { inTauri } from "../shared/api/bus";
 import { listEvents, readFresh } from "../shared/api/calendar";
 import { canWrite } from "../shared/api/load";
@@ -12,7 +12,7 @@ import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
 import { titleOf } from "../shared/lib/title";
 import { DEMO } from "../shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
-import { $failedAccounts, $visibleCalendars } from "./calendars";
+import { $calendarById, $failedAccounts, $visibleCalendars } from "./calendars";
 import { reloadRequested } from "./events";
 import { localeChanged } from "./locale";
 
@@ -171,10 +171,10 @@ const $requestId = createStore(0).on(loadReminderEventsFx, (_, r) => r.id);
 
 /** Events of each calendar from its last successful load. A calendar that failed now (no network, Google busy)
  *  keeps its earlier events, so its reminders are not dropped from the schedule */
-export const $reminderEvents = createStore<Record<string, CalendarEvent[]>>({}).reset(signOutFx.done);
+export const $reminderEvents = createStore<Record<string, CalendarEvent[]>>({});
 /** the calendars these events are reminded of with */
 // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is a calendar of no account
-const $remindedCalendars = createStore<Calendar[]>([]).reset(signOutFx.done);
+const $remindedCalendars = createStore<Calendar[]>([]);
 
 /** An account still added that does not say what calendars it has: its sign-in expired or Google refused the list.
  *  Its events are reminded of as they were */
@@ -182,27 +182,36 @@ const $silentAccounts = combine($accounts, $failedAccounts, (accounts, failed) =
   accounts.filter((a) => !a.signedIn || failed.includes(a.email)).map((a) => a.email),
 );
 
+const eventsOf = (calendars: Calendar[], known: Record<string, CalendarEvent[]>) => ({
+  calendars,
+  known: Object.fromEntries(calendars.flatMap((c) => (known[c.id] ? [[c.id, known[c.id]] as const] : []))),
+});
+
 const loaded = sample({
   clock: loadReminderEventsFx.done,
-  source: { latest: $requestId, known: $reminderEvents, reminded: $remindedCalendars, silent: $silentAccounts },
+  source: { latest: $requestId, known: $reminderEvents, reminded: $remindedCalendars, silent: $silentAccounts, listed: $calendarById },
   filter: ({ latest }, { params }) => params.id === latest,
-  fn: ({ known, reminded, silent }, { params, result }) => {
-    const calendars = [...params.calendars, ...reminded.filter((c) => silent.includes(c.account))];
-    // calendars no longer shown are dropped; failed ones keep what was known
-    const next = Object.fromEntries(
-      calendars.flatMap((c) => {
-        const events = result.byCalendar[c.id] ?? known[c.id];
-        return events ? [[c.id, events] as const] : [];
-      }),
-    );
-    return { calendars, known: next };
-  },
+  // calendars no longer shown are dropped; failed ones keep what was known
+  fn: ({ known, reminded, silent, listed }, { params, result }) =>
+    eventsOf(
+      [...params.calendars, ...reminded.filter((c) => silent.includes(c.account) && !listed.has(c.id))],
+      { ...known, ...result.byCalendar },
+    ),
 });
-$reminderEvents.on(loaded, (_, r) => r.known);
-$remindedCalendars.on(loaded, (_, r) => r.calendars);
+
+/** Only the events of that account go, at once: the others may have no one to ask now */
+const signedOut = sample({
+  clock: signOutFx.done,
+  source: { known: $reminderEvents, reminded: $remindedCalendars },
+  fn: ({ known, reminded }, { params: account }) => eventsOf(account ? reminded.filter((c) => c.account !== account) : [], known),
+});
+
+const changed = merge([loaded, signedOut]);
+$reminderEvents.on(changed, (_, r) => r.known);
+$remindedCalendars.on(changed, (_, r) => r.calendars);
 
 sample({
-  clock: loaded,
+  clock: changed,
   fn: ({ calendars, known }) => ({ calendars, events: Object.values(known).flat() }),
   target: sendRemindersFx,
 });

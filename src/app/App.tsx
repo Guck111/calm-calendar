@@ -269,7 +269,7 @@ export const App = () => {
   const bar = useRef<HTMLButtonElement>(null);
   const introShown = useRef(intro);
   useEffect(() => {
-    if (introShown.current && !intro) bar.current?.focus();
+    if (introShown.current && !intro) (document.querySelector<HTMLElement>("[data-event-card] input") ?? bar.current)?.focus();
     introShown.current = intro;
   }, [intro]);
   const closeIntro = () => {
