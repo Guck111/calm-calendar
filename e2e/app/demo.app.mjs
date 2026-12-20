@@ -132,9 +132,12 @@ test("an expired sign-in asks to sign in in every window, shows no examples and 
     }, typed);
 
     await switchToWindow(browser, "main");
-    await browser.execute(() => localStorage.setItem("calm.mockExpired", "true"));
     await browser.$('input[aria-label="Quick add an event"]').setValue("tomorrow 7am Run 30 min");
-    await browser.keys("Enter");
+    // in one step: any window that asks Google in between would put the sign-in screen in place of the line
+    await browser.execute(() => {
+      localStorage.setItem("calm.mockExpired", "true");
+      document.querySelector('input[aria-label="Quick add an event"]').dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
     await waitForText(browser, "button", "Sign in with Google");
     assert.equal(await showsExamples(), false);
     for (const kind of ["widget", "quick", "agenda"]) {
