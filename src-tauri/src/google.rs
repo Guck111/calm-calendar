@@ -207,6 +207,26 @@ mod tests {
         assert!(matches!(asked(&[403]).await, (Err(Error::Google { status: 403, .. }), sent) if sent.len() == 1));
     }
 
+    #[tokio::test]
+    async fn an_answer_without_a_body_is_empty_and_a_refusal_keeps_its_status() {
+        let answered = async |status: &'static str, body: &'static str| {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/", listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                crate::test_server::read_request(&mut stream).await;
+                let answer = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                tokio::io::AsyncWriteExt::write_all(&mut stream, answer.as_bytes()).await.unwrap();
+            });
+            read(reqwest::Client::builder().no_proxy().build().unwrap().get(url).send().await.unwrap()).await
+        };
+        assert_eq!(answered("200 OK", r#"{"id":"e"}"#).await.unwrap(), serde_json::json!({ "id": "e" }));
+        assert_eq!(answered("200 OK", " ").await.unwrap(), Value::Null);
+        assert_eq!(answered("204 No Content", "").await.unwrap(), Value::Null);
+        assert!(matches!(answered("410 Gone", "{}").await, Err(Error::Google { status: 410, .. })));
+        assert!(matches!(answered("200 OK", "x").await, Err(Error::Other { .. })));
+    }
+
     #[test]
     fn rejects_foreign_paths() {
         assert!(build_url("/oauth2/v1/userinfo", &[]).is_err());

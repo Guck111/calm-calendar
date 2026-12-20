@@ -883,15 +883,10 @@ mod tests {
         let url = format!("http://{}/revoke", listener.local_addr().unwrap());
         let asked = tokio::spawn(async move {
             let (mut stream, _) = listener.accept().await.unwrap();
-            let mut text = String::new();
-            let mut chunk = [0u8; 1024];
-            while !text.contains("token=") {
-                let n = stream.read(&mut chunk).await.unwrap();
-                text.push_str(&String::from_utf8_lossy(&chunk[..n]));
-            }
+            let asked = crate::test_server::read_request(&mut stream).await;
             meanwhile();
             respond(&mut stream, "200 OK", "").await;
-            text.rsplit("\r\n").next().unwrap().to_owned()
+            String::from_utf8(asked.body).unwrap()
         });
         (url, asked)
     }
