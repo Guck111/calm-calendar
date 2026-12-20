@@ -92,6 +92,17 @@ describe("schedule sent to the app", () => {
     expect(items[0]).not.toHaveProperty("privateBody");
   });
 
+  it("each reminder names the accounts its event is in, so a sign-out of them takes it off", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const inWork = { calendarId: "d", account: "work@x" };
+    const events = [ev(30, { key: "a", iCalUID: "m" }), ev(30, { key: "b", ...inWork, iCalUID: "m" }), ev(60, { key: "c", ...inWork })];
+    const calendars = [{ ...cal, accessRole: "owner" }, { ...cal, id: "d", accessRole: "owner" }] as Calendar[];
+    await allSettled(sendRemindersFx, { scope: fork(), params: { events, calendars } });
+    const { items } = vi.mocked(invoke).mock.calls[0][1] as { items: { key: string; accounts: string[] }[] };
+    expect([...new Set(items.map((i) => `${i.key.split("\u0000")[0]}: ${i.accounts}`))].sort()).toEqual(["a: me@x,work@x", "c: work@x"]);
+  });
+
   it("a meeting two accounts were invited to goes to Rust once, as the copy the calendar shows", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);

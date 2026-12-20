@@ -292,6 +292,7 @@ export const fr: Dict = {
     more: (n: number) => `${n} de plus`,
   },
   quick: {
+    loadFailed: "Impossible de charger les agendas. Réessayer",
     example: "demain 19h cours d’anglais 50 min",
     placeholder: (example: string) => `ex. : ${example}`,
     widgetPlaceholder: "+ Nouvel événement",

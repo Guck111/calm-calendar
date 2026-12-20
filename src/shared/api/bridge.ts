@@ -46,6 +46,7 @@ const localize = (e: AppError): AppError => {
     file_too_large: t.editor.uploadTooLarge,
     network: t.errors.network,
     unavailable: t.errors.unavailable,
+    not_saved: t.errors.notSaved,
   };
   // a Google error arrives as "403: Rate limit exceeded"
   const google = e.kind === "google" ? /^(\d{3}): (.*)$/s.exec(e.message) : null;

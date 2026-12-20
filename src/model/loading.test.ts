@@ -3,7 +3,8 @@ import { allSettled, createWatch, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
-import type { AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
+import type { Task } from "../shared/api/tasks";
+import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { $authError, fetchStatusFx, sessionLost, signInFx, signOutClicked, signOutFx } from "./auth";
@@ -17,7 +18,7 @@ import {
   calendarToggled,
   fetchCalendarsFx,
 } from "./calendars";
-import { $cachedCalendarsAt } from "./connection";
+import { $cachedCalendarsAt, $cachedEventsAt } from "./connection";
 import { $holidayRegion } from "./display";
 import {
   $conflicts,
@@ -38,7 +39,11 @@ import {
   reloadRequested,
   type Hidden,
 } from "./events";
+import { deleteRequested } from "./editor";
+import { $query, $results, queryChanged, searchFx } from "./search";
 import { retryFx } from "./sync";
+import { $taskDrag, taskDragStarted } from "./task-drag";
+import { $undo, persistDeleteFx, undoTimerFx } from "./undo";
 import { viewChanged } from "./view";
 
 vi.mock("../shared/api/calendar", async (original) => ({
@@ -487,6 +492,33 @@ describe("calendar list", () => {
     signOut.mockResolvedValue(undefined);
     await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
     expect(scope.getState($actionError)).toBeNull();
+  });
+
+  it("a sign-out that failed keeps the search, the task being dragged, the bar of a deletion and the age of saved events", async () => {
+    const task = { key: "k", account: "me@x" } as Task;
+    const lunch = ev("lunch", "owner", "me@x");
+    const scope = fork({
+      values: [[$events, [lunch]]],
+      handlers: [noRetry, [signOutFx, () => Promise.reject({ kind: "unavailable", message: "locked" })], [fetchStatusFx, () => null],
+        [fetchCalendarsFx, () => new Promise(() => {})],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id, cachedAt: { "me@x": 5 } })], [searchFx, async ({ id }: { id: number }) => ({ id, results: [lunch], failed: [] })],
+        [persistDeleteFx, () => undefined], [undoTimerFx, () => -1]],
+    });
+    await allSettled(queryChanged, { scope, params: "lunch" });
+    await allSettled(searchFx, { scope, params: { query: "lunch", calendars: [], id: 0 } });
+    await allSettled(taskDragStarted, { scope, params: task });
+    await allSettled(deleteRequested, { scope, params: { draft: { id: "lunch", calendarId: "owner", title: "lunch" } as EventDraft, scope: "this", event: lunch } });
+    void allSettled(fetchEventsFx, { scope, params: { calendars: [], range, id: 1 } });
+    await vi.waitFor(() => expect(scope.getState($cachedEventsAt)).toBe(5));
+    for (const params of ["me@x", undefined]) {
+      void allSettled(signOutFx, { scope, params });
+      await new Promise((done) => setTimeout(done));
+      expect(scope.getState($query)).toBe("lunch");
+      expect(scope.getState($results)).toEqual([lunch]);
+      expect(scope.getState($taskDrag)?.task).toBe(task);
+      expect(scope.getState($undo)).toMatchObject({ kind: "deleted" });
+      expect(scope.getState($cachedEventsAt)).toBe(5);
+    }
   });
 
   it("a sign-out takes off the account signed out from those that failed, and all of them without one", async () => {

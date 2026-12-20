@@ -104,7 +104,7 @@ afterEach(() => {
 const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
 
 type Setup = {
-  status?: AuthStatus;
+  status?: AuthStatus | (() => AuthStatus);
   calendars?: Calendar[];
   upcoming?: CalendarEvent[] | Error;
   month?: CalendarEvent[];
@@ -123,7 +123,7 @@ const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], m
   const scope: Scope = fork({
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
     handlers: [
-      [fetchStatusFx, async () => status],
+      [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
       [fetchCalendarsFx, async () => calendars],
       [
         fetchUpcomingFx,
@@ -257,6 +257,23 @@ describe("upcoming events", () => {
     );
     await flush();
     expect(screen.queryByText(/Sign in|No upcoming|Loading/)).toBeNull();
+  });
+
+  it.each([false, true])("accounts that could not be read the first time: the widget says so and reads them again at a click (compact: %s)", async (compact) => {
+    let locked = true;
+    await show({ status: () => {
+      if (locked) throw { kind: "unavailable", message: "locked" };
+      return signedIn;
+    } });
+    if (compact) fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
+    const name = "Couldn't load events. Retry";
+    expect(screen.queryByText(/Sign in|No upcoming|Loading/)).toBeNull();
+    locked = false;
+    fireEvent.click(screen.getByRole("button", { name }));
+    await flush();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    if (compact) fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+    expect(screen.getByText("No upcoming events")).toBeTruthy();
   });
 
   it("nothing ahead says so; a load error offers to retry", async () => {

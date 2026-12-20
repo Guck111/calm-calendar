@@ -67,7 +67,7 @@ const show = async ({
     handlers: [
       [
         fetchStatusFx,
-        () => (status === "pending" ? new Promise(() => {}) : Promise.resolve(typeof status === "function" ? status() : status)),
+        async () => (status === "pending" ? new Promise(() => {}) : typeof status === "function" ? status() : status),
       ],
       [
         fetchCalendarsFx,
@@ -100,6 +100,20 @@ describe("quick add window", () => {
     expect(view).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByText(/Sign in|Loading/)).toBeNull();
+  });
+
+  it("accounts that could not be read the first time: the window says so and reads them again at a click", async () => {
+    let locked = true;
+    await show({ status: () => {
+      if (locked) throw { kind: "unavailable", message: "locked" };
+      return signedIn;
+    } });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    locked = false;
+    fireEvent.click(screen.getByRole("button", { name: "Couldn't load the calendars. Retry" }));
+    await flush();
+    expect(line()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
   });
 
   it("signed out: a hint", async () => {

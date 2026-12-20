@@ -53,8 +53,8 @@ pub(super) const ERROR_OPS: &[&str] = &[
     "logs_open", "feed_fetch", "hotkey_register", "autostart", "notification_show",
     "update_install",
 ];
-/// Error::kind without not_signed_in and cancelled: those are part of normal use and are not sent. "unavailable" goes as
-/// "other", its operation and cause tell the rest
+/// Error::kind without not_signed_in and cancelled: those are part of normal use and are not sent. "unavailable" and
+/// "not_saved" go as "other", their operation and cause tell the rest
 pub(super) const ERROR_KINDS: &[&str] = &[
     "not_configured", "denied", "timeout", "missing_scope", "no_access", "file_too_large", "unsupported_file", "google",
     "network", "other",

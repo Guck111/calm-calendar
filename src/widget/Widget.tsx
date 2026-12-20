@@ -46,6 +46,7 @@ import {
   $now,
   $signedIn,
   $status,
+  $statusUnread,
   $tasks,
   $today,
   $upcoming,
@@ -187,8 +188,9 @@ export const Widget = () => {
   const [compact, toggleCompact] = useCompact();
   const [refresh, shift, reset] = useUnit([refreshRequested, monthShifted, monthReset]);
   const offline = useUnit($offlineText);
-  const [status, signedIn, now, today, month, isCurrent, monthEvents, allUpcoming, colors, error, loading, calendars, tasks] = useUnit([
+  const [status, unread, signedIn, now, today, month, isCurrent, monthEvents, allUpcoming, colors, error, loading, calendars, tasks] = useUnit([
     $status,
+    $statusUnread,
     $signedIn,
     $now,
     $today,
@@ -228,13 +230,12 @@ export const Widget = () => {
   const color = (e: CalendarEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
 
-  const notice = !status ? null : !signedIn ? (
-    signInHint
-  ) : error && !upcoming.length ? (
+  const loadFailed = (
     <button className={s.note} onClick={() => refresh()}>
       {t.widget.loadFailed}
     </button>
-  ) : null;
+  );
+  const notice = !status ? unread && loadFailed : !signedIn ? signInHint : error && !upcoming.length ? loadFailed : null;
 
   return (
     <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={startDrag}>
@@ -302,7 +303,7 @@ export const Widget = () => {
 
           <div className={s.separator} />
 
-          {!status ? null : (notice ?? (!upcoming.length ? (
+          {!status ? notice : (notice ?? (!upcoming.length ? (
             <div className={s.note}>{loading ? t.common.loading : t.widget.noUpcoming}</div>
           ) : (
             <ul className={s.events}>

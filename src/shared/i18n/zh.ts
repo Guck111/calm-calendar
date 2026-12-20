@@ -279,6 +279,7 @@ export const zh: Dict = {
     more: (n: number) => `还有 ${n} 项`,
   },
   quick: {
+    loadFailed: "无法加载日历。重试",
     example: "明天下午3点 英语课 50分钟",
     placeholder: (example: string) => `例如：${example}`,
     widgetPlaceholder: "+ 新建活动",

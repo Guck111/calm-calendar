@@ -279,6 +279,7 @@ export const ja: Dict = {
     more: (n: number) => `他 ${n} 件`,
   },
   quick: {
+    loadFailed: "カレンダーを読み込めませんでした。再試行",
     example: "明日19時 英会話 50分",
     placeholder: (example: string) => `例: ${example}`,
     widgetPlaceholder: "＋ 新しい予定",

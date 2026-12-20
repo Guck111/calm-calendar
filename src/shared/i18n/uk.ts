@@ -312,6 +312,7 @@ export const uk: Dict = {
     more: (n: number) => `ще ${n}`,
   },
   quick: {
+    loadFailed: "Не вдалося завантажити календарі. Повторити",
     example: "завтра 19:00 англійська 50 хв",
     placeholder: (example: string) => `Наприклад: ${example}`,
     widgetPlaceholder: "+ Нова подія",

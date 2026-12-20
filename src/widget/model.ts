@@ -196,7 +196,7 @@ export const $loading = combine($upcomingRequest, $upcomingSettled, (request, se
 
 sample({ clock: [widgetStarted, authChanged], target: fetchStatusFx });
 /** the last read of the accounts failed: what the window knows may be out of date */
-const $statusUnread = createStore(false)
+export const $statusUnread = createStore(false)
   .on(fetchStatusFx.fail, () => true)
   .reset(fetchStatusFx.done);
 sample({ clock: refreshRequested, source: $statusUnread, filter: Boolean, fn: () => undefined, target: fetchStatusFx });

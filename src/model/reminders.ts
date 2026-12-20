@@ -39,7 +39,12 @@ export type Reminder = {
   day: string;
   /** remind even while Windows keeps notifications quiet: then the reminder window opens */
   remindInQuiet?: boolean;
+  /** accounts whose calendars have the event: after a sign-out of all of them Rust forgets its snoozed and open reminders */
+  accounts: string[];
 };
+
+/** an event to remind of; remindedFor — the accounts of all its copies */
+type RemindedEvent = CalendarEvent & { remindedFor?: string[] };
 
 const before = (minutes: number): string => {
   if (minutes === 0) return t.reminders.startsNow;
@@ -52,7 +57,7 @@ const dayOfEvent = (days: number): string =>
 
 /** Pure function: from events and calendar settings to a list of reminders */
 export const buildReminders = (
-  events: CalendarEvent[],
+  events: RemindedEvent[],
   calendars: Pick<Calendar, "id" | "defaultReminders">[],
   now: Date,
 ): Reminder[] => {
@@ -76,7 +81,7 @@ const minutesOf = (e: CalendarEvent, defaults: Map<string, number[]>): number[] 
 export const remindedOnce = (
   events: CalendarEvent[],
   calendars: Pick<Calendar, "id" | "defaultReminders" | "accessRole" | "owned">[],
-): CalendarEvent[] => {
+): RemindedEvent[] => {
   const defaults = new Map(calendars.map((c) => [c.id, c.defaultReminders]));
   const writable = new Set(calendars.filter(canWrite).map((c) => c.id));
   const own = new Set(calendars.filter((c) => c.owned).map((c) => c.id));
@@ -86,11 +91,12 @@ export const remindedOnce = (
     if (hidden.has(e)) return [];
     const others = kept.get(e) ?? [];
     const reminders = [e, ...others].flatMap((c) => minutesOf(c, defaults));
-    return [{ ...e, reminders, remindInQuiet: markedInQuiet(e, others, writable) }];
+    const remindedFor = [e, ...others].map((c) => c.account);
+    return [{ ...e, reminders, remindInQuiet: markedInQuiet(e, others, writable), remindedFor }];
   });
 };
 
-const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
+const reminder = (e: RemindedEvent, minutes: number, key: string): Reminder => {
   const at = e.start.getTime() - minutes * 60_000;
   const when = e.allDay ? t.common.allDay : `${formatTime(e.start)}–${formatTime(e.end)}`;
   const lead = e.allDay ? dayOfEvent(daysBetween(new Date(at), e.start)) : before(minutes);
@@ -107,6 +113,7 @@ const reminder = (e: CalendarEvent, minutes: number, key: string): Reminder => {
     start: e.start.getTime(),
     end: e.end.getTime(),
     day: toDateKey(e.start),
+    accounts: e.remindedFor ?? [e.account],
     ...(e.meeting ? { url: e.meeting.url, joinLabel: t.meeting.join, provider: e.meeting.provider } : {}),
     ...(e.remindInQuiet && !e.allDay ? { remindInQuiet: true } : {}),
   };
@@ -120,7 +127,7 @@ const ALERT_BEFORE_MS = 60_000;
  *  the event's color lights the window's entry, as it lights the event card */
 export type Alert = Omit<Reminder, "joinLabel"> & { color: string };
 
-export const buildAlerts = (events: CalendarEvent[], calendars: Calendar[], now: Date): Alert[] => {
+export const buildAlerts = (events: RemindedEvent[], calendars: Calendar[], now: Date): Alert[] => {
   const byId = new Map(calendars.map((c) => [c.id, c]));
   return events.flatMap((e) => {
     if (e.account === DEMO) return [];

@@ -288,6 +288,7 @@ export const bn: Dict = {
     more: (n: number) => `আরও ${n}টি`,
   },
   quick: {
+    loadFailed: "ক্যালেন্ডার লোড হয়নি। আবার চেষ্টা করুন",
     example: "কাল সন্ধ্যা 7টায় ইংরেজি ক্লাস 50 মিনিট",
     placeholder: (example: string) => `যেমন: ${example}`,
     widgetPlaceholder: "+ নতুন ইভেন্ট",

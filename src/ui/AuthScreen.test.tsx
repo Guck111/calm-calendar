@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $authError, $editingClient, $status, calendarAccessClosed, saveClientFx, signInFx } from "../model/auth";
+import { $authError, $editingClient, $status, $statusError, calendarAccessClosed, saveClientFx, signInFx } from "../model/auth";
 import { $statsNoticeOpen, noticeKept, noticeTurnedOff } from "../model/stats-notice";
 import type { AuthStatus } from "../shared/api/types";
 import { setLang } from "../shared/i18n";
@@ -65,6 +65,15 @@ describe("before the status is known", () => {
     const { view } = await show({ source: null });
     expect(view.container.innerHTML).toBe("");
   });
+});
+
+it("a list of accounts that was not read is named on the sign-in card, the reason of a failed sign-in before it", async () => {
+  const { scope } = await show();
+  await act(async () => void (await allSettled($statusError, { scope, params: "The list is locked" })));
+  expect(screen.getByText("The list is locked")).toBeTruthy();
+  await act(async () => void (await allSettled($authError, { scope, params: "Access denied" })));
+  expect(screen.getByText("Access denied")).toBeTruthy();
+  expect(screen.queryByText("The list is locked")).toBeNull();
 });
 
 describe("the sign-in panel of the preview", () => {

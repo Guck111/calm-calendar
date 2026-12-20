@@ -309,6 +309,7 @@ export const ar: Dict = {
     more: (n: number) => `${n} أخرى`,
   },
   quick: {
+    loadFailed: "تعذّر تحميل التقويمات. إعادة المحاولة",
     example: "غدًا الساعة 7 مساءً درس إنجليزي 50 دقيقة",
     placeholder: (example: string) => `مثال: ${example}`,
     widgetPlaceholder: "+ حدث جديد",

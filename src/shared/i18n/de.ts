@@ -292,6 +292,7 @@ export const de: Dict = {
     more: (n: number) => `${n} weitere`,
   },
   quick: {
+    loadFailed: "Kalender konnten nicht geladen werden. Erneut versuchen",
     example: "morgen 19 Uhr Englischkurs 50 min",
     placeholder: (example: string) => `z. B. ${example}`,
     widgetPlaceholder: "+ Neuer Termin",

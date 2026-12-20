@@ -59,7 +59,7 @@ pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static 
 pub(super) fn error_cause(error: &Error) -> &'static str {
     match error {
         Error::Network { text, .. } => network_cause(text),
-        Error::Other { text, .. } | Error::Unavailable { text, .. } => match text.strip_prefix("Credential store: ") {
+        Error::Other { text, .. } | Error::Unavailable { text, .. } | Error::NotSaved { text, .. } => match text.strip_prefix("Credential store: ") {
             Some(store) => store_cause(store),
             None => os_code(text).map_or("none", os_cause),
         },

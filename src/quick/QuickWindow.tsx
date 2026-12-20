@@ -11,7 +11,7 @@ import { t } from "../shared/i18n";
 import { cx } from "../ui/Button";
 import { QuickAdd, type QuickAddHandle } from "../ui/QuickAdd";
 import g from "../ui/WindowGlass.module.css";
-import { $calendars, $signedIn, $status, $calendarsTried, refreshRequested } from "../widget/model";
+import { $calendars, $signedIn, $status, $statusUnread, $calendarsTried, refreshRequested } from "../widget/model";
 import { useSmallWindow } from "../widget/useSmallWindow";
 import s from "./Quick.module.css";
 
@@ -21,7 +21,7 @@ const hide = () => {
 
 export const QuickWindow = () => {
   const refresh = useUnit(refreshRequested);
-  const [status, signedIn, calendars, calendarsTried] = useUnit([$status, $signedIn, $calendars, $calendarsTried]);
+  const [status, unread, signedIn, calendars, calendarsTried] = useUnit([$status, $statusUnread, $signedIn, $calendars, $calendarsTried]);
   const quick = useRef<QuickAddHandle>(null);
   const writable = calendars.filter((c) => c.accessRole === "owner" || c.accessRole === "writer");
 
@@ -52,7 +52,13 @@ export const QuickWindow = () => {
   return (
     <div className={cx(g.glass, s.panel)}>
       {isDemo(status) && <p className={cx(s.note, s.example)}>{t.demo.label}</p>}
-      {!status ? null : !signedIn ? (
+      {!status ? (
+        unread && (
+          <button className={cx(s.note, s.failed)} onClick={() => refresh()}>
+            {t.quick.loadFailed}
+          </button>
+        )
+      ) : !signedIn ? (
         <p className={s.note}>{t.widget.signInHint}</p>
       ) : !ready ? (
         <p className={s.note}>{t.common.loading}</p>

@@ -319,6 +319,7 @@ export const ru = {
     more: (n: number) => `ещё ${n}`,
   },
   quick: {
+    loadFailed: "Не удалось загрузить календари. Повторить",
     example: "завтра 19:00 английский 50 мин",
     placeholder: (example: string) => `Например: ${example}`,
     widgetPlaceholder: "+ Новое событие",

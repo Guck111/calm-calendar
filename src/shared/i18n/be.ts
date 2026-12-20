@@ -360,6 +360,7 @@ export const be: Dict = {
     more: (n: number) => `яшчэ ${n}`,
   },
   quick: {
+    loadFailed: "Не ўдалося загрузіць календары. Паўтарыць",
     example: "заўтра 19:00 англійская 50 хв",
     placeholder: (example: string) => `Напрыклад: ${example}`,
     widgetPlaceholder: "+ Новая падзея",

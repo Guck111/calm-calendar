@@ -59,6 +59,7 @@ describe("errors from Rust", () => {
       ["file_too_large", t.editor.uploadTooLarge],
       ["network", t.errors.network],
       ["unavailable", t.errors.unavailable],
+      ["not_saved", t.errors.notSaved],
     ];
     for (const [kind, text] of texts) {
       failWith({ kind, message: "technical details" });

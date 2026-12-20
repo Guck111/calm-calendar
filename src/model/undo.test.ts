@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/types";
 
 type Change = { draft: EventDraft; scope: Scope };
-import { toCalendarEvent } from "../shared/api/calendar";
+import { toCalendarEvent, type AllCalendars } from "../shared/api/calendar";
 import { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, fromEvent, moveFx, patchFx, rsvpFx, saveFx, scopeChosen } from "./editor";
 import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, reloadRequested } from "./events";
 import { t } from "../shared/i18n";
@@ -243,7 +243,7 @@ describe("undo move", () => {
 
 describe("deletion is not lost", () => {
   /** the calendars do not come: their answer would send the deletions that failed for a while again */
-  const noCalendars = [fetchCalendarsFx, async ({ accounts }: { accounts: string[] }) => ({ calendars: [], failed: accounts, lost: [] })] as const;
+  const noCalendars: [typeof fetchCalendarsFx, (request: { accounts: string[] }) => Promise<AllCalendars>] = [fetchCalendarsFx, async ({ accounts }: { accounts: string[] }) => ({ calendars: [], failed: accounts, lost: [] })];
 
   it("signing out of an account waits until the pending deletion reaches Google", async () => {
     const order: string[] = [];

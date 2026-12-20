@@ -110,6 +110,21 @@ describe("tray agenda", () => {
     expect(screen.getByRole("button", { name: "Open calendar" })).toBeTruthy();
   });
 
+  it("accounts that could not be read the first time: the window says so and reads them again at a click", async () => {
+    let locked = true;
+    await show({ status: () => {
+      if (locked) throw { kind: "unavailable", message: "locked" };
+      return signedIn;
+    } });
+    expect(headings()).toEqual([]);
+    expect(screen.queryByText("Sign in to Google in the calendar window")).toBeNull();
+    locked = false;
+    fireEvent.click(screen.getByRole("button", { name: "Couldn't load events. Retry" }));
+    await flush();
+    expect(headings()).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Couldn't load events. Retry" })).toBeNull();
+  });
+
   it("signed out: a hint", async () => {
     await show({ status: { clientSource: "build", accounts: [] } });
     expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();

@@ -287,6 +287,7 @@ export const hi: Dict = {
     more: (n: number) => `${n} और`,
   },
   quick: {
+    loadFailed: "कैलेंडर लोड नहीं हुए। फिर से कोशिश करें",
     example: "कल शाम 7 बजे इंग्लिश क्लास 50 मिनट",
     placeholder: (example: string) => `जैसे: ${example}`,
     widgetPlaceholder: "+ नया इवेंट",

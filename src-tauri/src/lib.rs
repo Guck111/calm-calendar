@@ -151,8 +151,11 @@ fn sign_in_cancel(auth: State<'_, Auth>) {
 
 /// account — which account to sign out of; without it — of all
 #[tauri::command]
-async fn sign_out(app: AppHandle, auth: State<'_, Auth>, account: Option<String>) -> Result<()> {
+async fn sign_out(app: AppHandle, auth: State<'_, Auth>, reminders: State<'_, reminders::Reminders>, account: Option<String>) -> Result<()> {
     auth.sign_out(&app, account.as_deref()).await?;
+    if let Some(account) = &account {
+        desktop::alerts_changed(&app, reminders.forget_account(account).await);
+    }
     logging::lifecycle(logging::Lifecycle::SignedOut, &account.as_deref().map(logging::mask).unwrap_or_else(|| "all accounts".into()));
     Ok(())
 }
@@ -193,16 +196,9 @@ async fn upload_attachment(
     };
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     let what = format!("Drive upload ({}, {})", drive::describe(&path, size), logging::mask(&account));
-    let result = async {
-        // one retry if the token suddenly became invalid
-        let result = drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await;
-        if !matches!(result, Err(error::Error::Google { status: 401, .. })) {
-            return result;
-        }
-        auth.forget_access_token(&account).await;
-        drive::upload(auth.http(), &auth.access_token(&app, &account).await?, &path).await
-    }
-    .await;
+    let (http, path) = (auth.http(), path.as_path());
+    let upload = |token: String| async move { drive::upload(http, &token, path).await };
+    let result = google::authorized(&auth, &account, || auth.access_token(&app, &account), upload).await;
     match &result {
         Ok(_) => log::info!("{what}: done"),
         Err(e) => {

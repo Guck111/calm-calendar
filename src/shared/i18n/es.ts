@@ -292,6 +292,7 @@ export const es: Dict = {
     more: (n: number) => `${n} más`,
   },
   quick: {
+    loadFailed: "No se pudieron cargar los calendarios. Reintentar",
     example: "mañana a las 19:00 clase de inglés 50 min",
     placeholder: (example: string) => `p. ej.: ${example}`,
     widgetPlaceholder: "+ Nuevo evento",
