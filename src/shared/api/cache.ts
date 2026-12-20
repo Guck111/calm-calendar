@@ -2,8 +2,6 @@
 // and the UI says how old this data is.
 // Stored in localStorage (shared by the main window and widget); a sign-out erases those of its account.
 
-import { isListed } from "./active-account";
-
 const KEY = "calm.cache.v1";
 const CLEARED_KEY = "calm.cache.cleared";
 /** how many recent requests we remember: views over several weeks and months for all calendars */
@@ -77,8 +75,9 @@ const forgetClear = (): void => {
 export const remember = (key: string, body: unknown, now = Date.now()): void => {
   const previous = current();
   const cleared = clearedAt();
-  // an account still on the list was not the one signed out of
-  if (savedByLaterRequest(previous[key], now) || (isLater(cleared, now) && !isListed(key.split("|")[0]))) return;
+  // a sign-out erased every answer of its account, so one that still has some was not signed out of
+  const erased = isLater(cleared, now) && !Object.keys(previous).some(savedFor(key.split("|")[0]));
+  if (savedByLaterRequest(previous[key], now) || erased) return;
   if (cleared > Date.now()) forgetClear();
   const data = { ...previous, [key]: { at: now, body } };
   const keys = Object.keys(data);
