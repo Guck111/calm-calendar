@@ -142,6 +142,7 @@ describe("settings window", () => {
     expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("settings-tab-look");
     open("Reminders");
     expect(tab("Reminders").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Appearance").getAttribute("aria-selected")).toBe("false");
     expect(screen.getByRole("tabpanel").id).toBe("settings-panel-reminders");
     expect(within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }).textContent).toBe("Reminders");
   });
@@ -694,6 +695,34 @@ describe("Reminders", () => {
   const soundTexts = () => [...select("Reminder sound").options].map((o) => o.text);
   const pickSound = (value: string) => fireEvent.change(select("Reminder sound"), { target: { value } });
 
+  it("a late first read cannot replace a newly chosen sound file", async () => {
+    let read = (_s: Settings) => {};
+    mocks.readSettings.mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+    mocks.chooseReminderSound.mockResolvedValueOnce("New.wav");
+    await show();
+    open("Reminders");
+    expect(select("Reminder sound").value).toBe("windows");
+    pickSound("choose");
+    await waitFor(() => expect(select("Reminder sound").value).toBe("custom"));
+    await act(async () => read({ ...SAVED, sound: "bell", custom_sound: "Old.wav", usage_stats: false }));
+    expect(select("Reminder sound").selectedOptions[0].text).toBe("Your file: New.wav");
+    expect(soundTexts()).not.toContain("Your file: Old.wav");
+  });
+
+  it.each(["choose", "bell"])("ignores an earlier failure of %s after a new sound is saved", async (value) => {
+    let fail = () => {};
+    const save = value === "choose" ? mocks.chooseReminderSound : mocks.setReminderSound;
+    save.mockImplementationOnce(() => new Promise<never>((_, reject) => (fail = () => reject(new Error("late")))));
+    await show();
+    open("Reminders");
+    pickSound(value);
+    expect(save).toHaveBeenCalledTimes(1);
+    pickSound("chime");
+    await act(async () => fail());
+    expect(select("Reminder sound").value).toBe("chime");
+    expect(screen.queryByText("Couldn't save the setting")).toBeNull();
+  });
+
   it("the sound: the saved one is shown, a pick is saved, a failure brings the old one back", async () => {
     mocks.readSettings.mockResolvedValueOnce({ ...SAVED, sound: "bell", custom_sound: null });
     await show();
@@ -780,6 +809,18 @@ describe("Reminders", () => {
 describe("Help: anonymous usage statistics", () => {
   const stats = () => toggle("Send anonymous usage statistics");
 
+  it("starts off and keeps a choice made before the first read completes", async () => {
+    let read = (_s: Settings) => {};
+    mocks.readSettings.mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+    await show();
+    open("Help");
+    expect(stats().checked).toBe(false);
+    fireEvent.click(stats());
+    expect(mocks.setUsageStats).toHaveBeenCalledWith(true, "settings");
+    await act(async () => read({ notifications: false, private_notifications: false, alerts: "off", quick_hotkey: null, usage_stats: false, sound: "windows" }));
+    expect(stats().checked).toBe(true);
+  });
+
   it("the switch is on as saved, says what is sent, and saves a change", async () => {
     await show();
     open("Help");
@@ -802,7 +843,7 @@ describe("Help: anonymous usage statistics", () => {
     expect(stats().checked).toBe(false);
   });
 
-  it("a failure to save turns the switch back", async () => {
+  it("a failure to save turns the switch back and retrying clears the error", async () => {
     mocks.setUsageStats.mockImplementationOnce(failing);
     await show();
     open("Help");
@@ -810,6 +851,9 @@ describe("Help: anonymous usage statistics", () => {
     await error("Couldn't save the setting");
     expect(stats().checked).toBe(true);
     expect(mocks.broadcast).not.toHaveBeenCalledWith("stats-notice-answered");
+    fireEvent.click(stats());
+    expect(screen.queryByText("Couldn't save the setting")).toBeNull();
+    expect(stats().checked).toBe(false);
   });
 
   it("in a browser nothing is sent: the switch is off and locked", async () => {

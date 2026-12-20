@@ -110,9 +110,7 @@ type GlassState = Record<GlassTarget, boolean>;
 
 export const readGlass = async (): Promise<GlassState | null> => {
   const settings = await loadSettings();
-  if (!settings) return null;
-  const { glass, widget_glass } = settings;
-  return { glass, widget_glass: widget_glass ?? glass };
+  return settings && { glass: settings.glass, widget_glass: settings.widget_glass ?? settings.glass };
 };
 
 export const setGlass = async (enabled: boolean, target: GlassTarget): Promise<void> => {
