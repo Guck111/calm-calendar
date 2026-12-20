@@ -168,6 +168,30 @@ describe("offline notice", () => {
     expect(seen).toEqual([1000]);
   });
 
+  it("an answer asked for before a sign-out of another account is saved, one of the account gone is not, in any window", async () => {
+    vi.stubGlobal("localStorage", storageWith());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const windows = await Promise.all([1, 2].map(async () => ({ cache: await freshCache(), session: await import("./active-account") })));
+    const known = (...emails: string[]) => ({ clientSource: "file" as const, accounts: emails.map((email) => ({ email, signedIn: true, features: [] })) });
+    vi.setSystemTime(1000);
+    const reads = windows.flatMap(({ cache, session }, i) => {
+      session.setCurrent(known("Home@x", "work@x"));
+      return ["home@x", "work@x"].map((account) => {
+        let answer = () => {};
+        const done = cache.rememberResponse(`${account}|${i}`, () => new Promise<string>((ok) => (answer = () => ok("fresh"))));
+        return { answer: () => answer(), done };
+      });
+    });
+    vi.setSystemTime(2000);
+    windows[0].cache.clearCache("work@x");
+    windows[1].session.setCurrent(known("home@x"));
+    vi.setSystemTime(3000);
+    reads.forEach((read) => read.answer());
+    await Promise.all(reads.map((read) => read.done));
+    vi.useRealTimers();
+    expect(savedKeys().sort()).toEqual(["home@x|0", "home@x|1"]);
+  });
+
   it("a sign-out of one account forgets its answers alone, and takes the time of a copy of another saved before it", async () => {
     vi.stubGlobal("localStorage", storageWith());
     vi.useFakeTimers({ toFake: ["Date"] });

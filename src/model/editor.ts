@@ -473,7 +473,7 @@ const $formGoesTo = createStore<string | null>(null)
       return account && account.toLowerCase() !== email.toLowerCase() && !active.includes(account) ? email.toLowerCase() : null;
     },
   }), (_, email) => email)
-  .reset([editorClosed, saved, draftChanged.filter({ fn: ({ calendarId }) => calendarId !== undefined })]);
+  .reset([slotClicked, createClicked, draftOpened, editorClosed, saved, draftChanged.filter({ fn: ({ calendarId }) => calendarId !== undefined })]);
 sample({
   clock: sample({
     clock: accountsListed,
