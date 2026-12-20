@@ -50,7 +50,7 @@ export const de: Dict = {
     network: "Keine Verbindung zu Google. Prüfe deine Internetverbindung",
     unavailable: "Der Computer hat den Zugriff auf deine gespeicherte Anmeldung verweigert. Versuche es etwas später noch einmal",
     notSaved: "Der Computer hat das Speichern der Änderung an deinen Konten verweigert. Versuche es etwas später noch einmal",
-    signOutFailed: (message: string) => `Abmelden nicht möglich: ${message}`,
+    signOutFailed: (message: string) => `Abmelden nicht möglich: ${message}. Wenn das wieder passiert, starte den Computer neu`,
     google: (status: number) => `Google meldet Fehler ${status}`,
     calendarsFailed: (names: string) => `Kalender konnten nicht geladen werden: ${names}`,
     moveFailed: (message: string) => `Termin konnte nicht verschoben werden: ${message}`,

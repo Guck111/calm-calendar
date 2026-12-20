@@ -50,7 +50,7 @@ export const es: Dict = {
     network: "No hay conexión con Google. Revisa tu conexión a internet",
     unavailable: "El equipo no permitió leer tu inicio de sesión guardado. Inténtalo de nuevo en un momento",
     notSaved: "El equipo no permitió guardar el cambio en tus cuentas. Inténtalo de nuevo en un momento",
-    signOutFailed: (message: string) => `No se pudo cerrar la sesión: ${message}`,
+    signOutFailed: (message: string) => `No se pudo cerrar la sesión: ${message}. Si vuelve a pasar, reinicia el equipo`,
     google: (status: number) => `Google devolvió el error ${status}`,
     calendarsFailed: (names: string) => `No se pudieron cargar los calendarios: ${names}`,
     moveFailed: (message: string) => `No se pudo mover el evento: ${message}`,

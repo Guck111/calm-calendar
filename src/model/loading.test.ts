@@ -476,12 +476,12 @@ describe("calendar list", () => {
     expect(scope.getState($events)).toEqual(events);
   });
 
-  it("a sign-out that failed says so and why in the bar that closes, and goes once the sign-out works", async () => {
+  it("a sign-out that failed says so, why and what to do in the bar that closes, and goes once the sign-out works", async () => {
     const signOut = vi.fn().mockRejectedValue({ kind: "unavailable", message: "file locked" });
     const scope = fork({ handlers: [[signOutFx, signOut], [fetchStatusFx, () => null]] });
     const failed = async () => {
       await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
-      expect(scope.getState($actionError)).toBe(t.errors.signOutFailed("file locked"));
+      expect(scope.getState($actionError)).toBe("Не удалось выйти из аккаунта: file locked. Если это повторится, перезагрузите компьютер");
       expect(scope.getState($authError)).toBeNull();
     };
     await failed();

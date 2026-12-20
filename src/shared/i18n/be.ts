@@ -121,7 +121,7 @@ export const be: Dict = {
     network: "Няма сувязі з Google. Праверце інтэрнэт",
     unavailable: "Камп'ютар не даў доступу да захаванага ўваходу. Паспрабуйце крыху пазней",
     notSaved: "Камп'ютар не даў захаваць змену ўліковых запісаў. Паспрабуйце крыху пазней",
-    signOutFailed: (message: string) => `Не ўдалося выйсці з уліковага запісу: ${message}`,
+    signOutFailed: (message: string) => `Не ўдалося выйсці з уліковага запісу: ${message}. Калі гэта паўторыцца, перазапусціце камп'ютар`,
     google: (status: number) => `Google адказаў памылкай ${status}`,
     calendarsFailed: (names: string) => `Не загрузіліся календары: ${names}`,
     moveFailed: (message: string) => `Не ўдалося перанесці падзею: ${message}`,
