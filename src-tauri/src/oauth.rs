@@ -909,7 +909,8 @@ mod tests {
         })
         .await;
         auth.sign_out_in(&dir, &app, Some("me@gmail.com"), &url).await.unwrap();
-        assert_eq!(asked.await.unwrap(), "token=refresh-token");
+        let asked = tokio::time::timeout(Duration::from_secs(5), asked).await.expect("the sign-in is revoked");
+        assert_eq!(asked.unwrap(), "token=refresh-token");
         assert_eq!(listed(&dir), ["other@gmail.com", "new@gmail.com"]);
         assert!(stored_refresh_token(&service, "me@gmail.com").unwrap().is_none());
         assert!(auth.tokens.lock().await.is_empty());
