@@ -131,7 +131,9 @@ pub async fn request(
     let method = parse_method(method)?;
     let url = build_url(path, &query)?;
     // no request for what the account did not allow: the interface offers "Give access" instead
-    if feature_for(path).is_some_and(|f| !auth.has_feature(app, account, f)) {
+    if let Some(feature) = feature_for(path)
+        && !auth.has_feature(app, account, feature)?
+    {
         return Err(Error::NoAccess);
     }
 

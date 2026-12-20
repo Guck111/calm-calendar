@@ -141,7 +141,7 @@ sample({
 // the new calendar list itself triggers event loading via $visibleCalendars
 sample({ clock: refreshRequested, target: calendarsRequested });
 // the names of the holidays and the order of the calendars are in the app language
-sample({ clock: languageChanged, target: refreshRequested });
+sample({ clock: [languageChanged, signOutFx.fail], fn: () => undefined, target: refreshRequested });
 // "Refresh" re-downloads .ics subscriptions too, without waiting for the cached copy to expire
 refreshRequested.watch(forgetFeeds);
 

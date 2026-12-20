@@ -825,6 +825,18 @@ describe("the panel of the preview", () => {
     expect(signIn()).toBeTruthy();
   });
 
+  it("shows Update once a newer version is found, in the calendars and in the tasks", async () => {
+    await show({ accounts: preview, calendars: [], values: [[$updateVersion, "0.21.0"]] });
+    const update = () => screen.queryByRole("button", { name: "Update" });
+    expect(update()).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Tasks" }));
+    expect(update()).toBeTruthy();
+    cleanup();
+    const { container } = await show({ accounts: preview, calendars: [] });
+    expect(update()).toBeNull();
+    expect(container.querySelector("[class*=account]")).toBeNull();
+  });
+
   it("leaves the offer to the sign-in card while it is open", async () => {
     await show({ accounts: preview, calendars: [], ui: <Sidebar intro /> });
     expect(signIn()).toBeNull();

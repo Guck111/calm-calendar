@@ -262,6 +262,17 @@ const AddAccount = () => {
   );
 };
 
+const PreviewUpdate = () => {
+  const found = useUnit($updateVersion) !== null;
+  return found && (
+    <div className={s.account}>
+      <div className={s.status}>
+        <UpdateButton />
+      </div>
+    </div>
+  );
+};
+
 const Brand = () => {
   const tier = useUnit($tier);
   return (
@@ -316,7 +327,7 @@ export const Sidebar = ({ intro = false }: { intro?: boolean }) => {
             <ModeSwitch />
             {mode === "tasks" ? <TaskPanel /> : demo ? !intro && <AuthScreen compact /> : <CalendarList />}
           </div>
-          {!demo && <AddAccount />}
+          {demo ? <PreviewUpdate /> : <AddAccount />}
         </PanelHidden.Provider>
       </aside>
     </>

@@ -13,6 +13,7 @@ use crate::oauth::Feature;
 use crate::sound::Sound;
 use crate::tray_mark::Palette;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -195,9 +196,25 @@ fn client_from_input(client_id: &str, client_secret: &str) -> Result<ClientConfi
     Ok(parsed)
 }
 
-/// Accounts in sign-in order; None — no file yet (first run or an old version)
-pub fn load_accounts(app: &AppHandle) -> Option<Vec<Account>> {
-    read_json(&config_dir(app).ok()?, ACCOUNTS_FILE)
+/// Accounts in sign-in order, none without a file. A file that was not read says nothing about the accounts
+pub fn load_accounts(app: &AppHandle) -> Result<Vec<Account>> {
+    read_accounts(&config_dir(app)?)
+}
+
+fn read_accounts(dir: &Path) -> Result<Vec<Account>> {
+    match std::fs::read(dir.join(ACCOUNTS_FILE)) {
+        Ok(text) => Ok(serde_json::from_slice(&text)?),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(vec![]),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// There is no list to lose: no file yet (an old version), or a damaged one that no next read would help
+pub(crate) fn accounts_start_anew(dir: &Path) -> bool {
+    match std::fs::read(dir.join(ACCOUNTS_FILE)) {
+        Ok(text) => serde_json::from_slice::<Vec<Account>>(&text).is_err(),
+        Err(e) => e.kind() == ErrorKind::NotFound,
+    }
 }
 
 pub fn save_accounts(app: &AppHandle, accounts: &[Account]) -> Result<()> {
@@ -644,6 +661,43 @@ mod tests {
         std::fs::write(dir.join(ACCOUNTS_FILE), "{not json").unwrap();
         assert!(read_json::<Vec<Account>>(&dir, ACCOUNTS_FILE).is_none());
         assert!(write_json(&dir.join("missing"), ACCOUNTS_FILE, &[0]).is_err());
+    }
+
+    #[test]
+    fn accounts_that_were_not_read_are_not_taken_for_none() {
+        let dir = temp_dir("unread-accounts");
+        assert_eq!(read_accounts(&dir).unwrap(), []);
+        let accounts = vec![Account { email: "me@gmail.com".into(), features: vec![Feature::Tasks] }];
+        write_json(&dir, ACCOUNTS_FILE, &accounts).unwrap();
+        assert_eq!(read_accounts(&dir).unwrap(), accounts);
+        std::fs::write(dir.join(ACCOUNTS_FILE), "{not json").unwrap();
+        assert!(read_accounts(&dir).is_err());
+        std::fs::remove_file(dir.join(ACCOUNTS_FILE)).unwrap();
+        std::fs::create_dir(dir.join(ACCOUNTS_FILE)).unwrap();
+        assert!(read_accounts(&dir).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn accounts_locked_by_another_program_are_neither_none_nor_started_anew() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = temp_dir("locked-accounts");
+        write_json(&dir, ACCOUNTS_FILE, &[0; 0]).unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(0).open(dir.join(ACCOUNTS_FILE)).unwrap();
+        assert!(read_accounts(&dir).is_err());
+        assert!(!accounts_start_anew(&dir));
+        drop(lock);
+        assert!(read_accounts(&dir).is_ok());
+    }
+
+    #[test]
+    fn the_list_of_accounts_starts_anew_only_without_a_file_or_with_a_damaged_one() {
+        let dir = temp_dir("accounts-anew");
+        assert!(accounts_start_anew(&dir));
+        for (text, anew) in [("[]", false), (r#"[{"email":"me@gmail.com"}]"#, false), ("", true), ("{not json", true)] {
+            std::fs::write(dir.join(ACCOUNTS_FILE), text).unwrap();
+            assert_eq!(accounts_start_anew(&dir), anew, "{text}");
+        }
     }
 
     #[test]

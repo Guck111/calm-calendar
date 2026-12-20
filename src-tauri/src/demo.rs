@@ -4,9 +4,19 @@ use tauri::State;
 #[derive(Default)]
 pub(crate) struct Session(Mutex<(u64, Option<String>, u64)>);
 
+/// The email of a finished sign-in: only the end of the preview gives it out
+pub(crate) struct SignedIn(String);
+
+impl SignedIn {
+    pub(crate) fn new(email: String) -> Self {
+        Self(email)
+    }
+}
+
 impl Session {
-    pub(crate) fn sign_in_result(&self, result: crate::Result<String>) -> crate::Result<String> {
-        result.inspect(|_| self.clear(None))
+    pub(crate) fn end(&self, SignedIn(email): SignedIn) -> String {
+        self.clear(None);
+        email
     }
 
     fn clear(&self, generation: Option<u64>) {
@@ -54,16 +64,12 @@ mod tests {
     }
 
     #[test]
-    fn only_a_successful_sign_in_invalidates_the_preview_before_any_window_refresh() {
-        use crate::error::Error;
+    fn a_sign_in_ends_the_preview_before_any_window_refresh() {
         let app = app();
         let state = || app.state::<Session>();
         assert!(demo_write(state(), 0, "private".into()));
-        for error in [Error::Cancelled, Error::Timeout] {
-            assert!(state().sign_in_result(Err(error)).is_err());
-            assert_eq!(demo_read(state()), (1, Some("private".into()), 0));
-        }
-        assert_eq!(state().sign_in_result(Ok("work@example.com".into())).unwrap(), "work@example.com");
+        assert_eq!(demo_read(state()), (1, Some("private".into()), 0));
+        assert_eq!(state().end(SignedIn::new("work@example.com".into())), "work@example.com");
         assert!(!demo_write(state(), 1, "late".into()));
         assert_eq!(demo_read(state()), (2, None, 1));
     }

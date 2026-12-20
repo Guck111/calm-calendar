@@ -39,6 +39,7 @@ const ZOOM = "https://us02web.zoom.us/j/81234567890?pwd=calm";
 const ME = "me@example.com";
 const WORK = "work@example.com";
 let accounts: string[] = readJson("calm.mockDemo", false) ? [] : [ME, WORK];
+const expired = () => readJson("calm.mockExpired", false);
 const FEATURES: Feature[] = ["tasks", "drive", "freebusy"];
 /** Optional Google permissions of the mock accounts: all by default; localStorage "calm.mockFeatures" starts
  *  with fewer (tests of "Give access"). A sign-in gives all of them */
@@ -318,7 +319,7 @@ const google = (
   body?: Json,
 ): unknown => {
   const q = Object.fromEntries(query);
-  if (!accounts.includes(account)) throw { kind: "not_signed_in", message: "mock" };
+  if (!accounts.includes(account) || expired()) throw { kind: "not_signed_in", message: "mock" };
   const feature = needs(path);
   if (feature && !features.includes(feature)) throw { kind: "no_access", message: "mock" };
   if (path.startsWith("/tasks/v1/")) return memoryTasks(tasks, taskLists, () => ++seq, account, method, path, q, body);
@@ -452,7 +453,7 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
     case "auth_status":
       if (readJson("calm.mockDemo", false)) accounts = [];
       else if (!accounts.length) accounts = [ME];
-      return { client_source: readJson("calm.mockNoClient", false) ? "none" : "file", accounts: accounts.map((email) => ({ email, signed_in: true, features })) };
+      return { client_source: readJson("calm.mockNoClient", false) ? "none" : "file", accounts: accounts.map((email) => ({ email, signed_in: !expired(), features })) };
     case "sign_in_reopen":
       mockControl.reopened += 1;
       return null;
@@ -475,6 +476,7 @@ export const mockInvoke = async (cmd: string, args: Json = {}): Promise<unknown>
       const next = (args.hint as string | undefined) ?? [ME, WORK].find((a) => !accounts.includes(a)) ?? ME;
       accounts = [...new Set([...accounts, next])];
       removeJson("calm.mockDemo");
+      removeJson("calm.mockExpired");
       features = FEATURES;
       return delay(next, 800);
     }

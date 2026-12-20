@@ -61,7 +61,7 @@ export interface Texts {
   versionFilter: { label: string; all: string; show: string };
   packages: { title: string; column: string; names: Record<string, string> };
   windows: { title: string; column: string };
-  demo: { title: string; joined: string; unsigned: string };
+  demo: { title: string; column: string; joined: string; unsigned: string };
   signInSteps: { title: string; note: string; column: string };
   failures: { title: string; column: string };
   errors: {
@@ -228,7 +228,7 @@ const ru: Texts = {
     names: { store: "Microsoft Store", installer: "Установщик (.exe, .msi)" },
   },
   windows: { title: "Windows", column: "Выпуск" },
-  demo: { title: "Закрыли карточку входа и попробовали демо до первого входа", joined: "Затем вошли", unsigned: "Не вошли к концу периода" },
+  demo: { title: "Закрыли карточку входа и попробовали примеры до первого входа", column: "Чем закончилось", joined: "Затем вошли", unsigned: "Не вошли к концу периода" },
   signInSteps: {
     title: "Шаги входа",
     note: "Повторное открытие страницы считается при каждом нажатии, поэтому сравнивайте установки. Запрос ещё одного разрешения у уже вошедшего аккаунта не считается.",
@@ -386,7 +386,7 @@ const ru: Texts = {
     first_launch: "Первый запуск",
     window_opened: "Открыто главное окно (раз в день)",
     demo_closed: "Закрыли карточку входа",
-    demo_used: "Попробовали демо",
+    demo_used: "Попробовали примеры",
     calendar_loaded: "События загрузились впервые",
     sign_in_started: "Вход начат",
     sign_in_step: "Шаг входа",
@@ -588,7 +588,7 @@ const en: Texts = {
     names: { store: "Microsoft Store", installer: "Installer (.exe, .msi)" },
   },
   windows: { title: "Windows", column: "Release" },
-  demo: { title: "Dismissed the card and tried the demo before first sign-in", joined: "Signed in later", unsigned: "Still signed out at the end of the period" },
+  demo: { title: "Dismissed the card and tried the examples before first sign-in", column: "Outcome", joined: "Signed in later", unsigned: "Still signed out at the end of the period" },
   signInSteps: {
     title: "Sign-in steps",
     note: "Opening the page again counts every press, so compare installs. Asking a signed-in account for one more permission is not counted.",
@@ -746,7 +746,7 @@ const en: Texts = {
     first_launch: "First launch",
     window_opened: "Main window opened (once a day)",
     demo_closed: "Sign-in card dismissed",
-    demo_used: "Tried the demo",
+    demo_used: "Tried the examples",
     calendar_loaded: "Events loaded for the first time",
     sign_in_started: "Sign-in started",
     sign_in_step: "Sign-in step",

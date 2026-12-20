@@ -130,6 +130,34 @@ describe("overview", () => {
     expect((await loadOverview(env.DB, TODAY, "30")).demo).toEqual({ joined: 1, unsigned: 1 });
   });
 
+  it("counts the demo tried in the chosen period only, from its first day to today", async () => {
+    const tried = (install: string, day: string) => ["demo_closed", "demo_used"].map((name, i) => ({ install, name, day, at: 100 + i }));
+    await seed([
+      ...tried("before", "2026-10-31"),
+      ...tried("first", "2026-11-01"),
+      ...tried("week", "2026-11-24"),
+      ...tried("today", TODAY),
+      ...tried("tomorrow", "2026-12-01"),
+      { install: "first", name: "sign_in_ok", day: "2026-11-20", at: 200 },
+      { install: "week", name: "demo_closed", day: "2026-10-01", at: 1 },
+    ]);
+    const demo = async (period: "7" | "30" | "all") => (await loadOverview(env.DB, TODAY, period)).demo;
+    expect(await demo("7")).toEqual({ joined: 0, unsigned: 2 });
+    expect(await demo("30")).toEqual({ joined: 1, unsigned: 2 });
+    expect(await demo("all")).toEqual({ joined: 1, unsigned: 3 });
+  });
+
+  it("counts the demo used in the same moment the card was dismissed, and not in the moment of the sign-in", async () => {
+    await seed([
+      { install: "quick", name: "demo_closed", day: TODAY, at: 100 },
+      { install: "quick", name: "demo_used", day: TODAY, at: 100 },
+      { install: "signed", name: "demo_closed", day: TODAY, at: 100 },
+      { install: "signed", name: "demo_used", day: TODAY, at: 101 },
+      { install: "signed", name: "sign_in_ok", day: TODAY, at: 101 },
+    ]);
+    expect((await loadOverview(env.DB, TODAY, "30")).demo).toEqual({ joined: 0, unsigned: 1 });
+  });
+
   it("counts preview actions by install separately from Google sign-ins", async () => {
     await seed(["demo_closed", "demo_used", "demo_used"].map((name, i) => ({ install: "trial", name, day: TODAY, at: 100 + i })));
     expect((await loadOverview(env.DB, TODAY, "30")).signIn).toEqual(expect.arrayContaining([
@@ -161,6 +189,7 @@ describe("overview edge cases", () => {
     expect(overview.cohorts).toEqual([]);
     expect(overview.countries).toEqual([]);
     expect(overview.updates).toEqual([]);
+    expect(overview.demo).toEqual({ joined: 0, unsigned: 0 });
     expect(overview.newEvents.installs).toBe(0);
   });
 

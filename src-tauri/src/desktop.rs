@@ -269,7 +269,7 @@ pub fn show_alert(app: &AppHandle) {
     }
 }
 
-pub fn close_alert(app: &AppHandle) {
+pub fn close_alert<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = window(app, ALERT) {
         let _ = w.close();
     }

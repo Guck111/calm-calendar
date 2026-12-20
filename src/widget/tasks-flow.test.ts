@@ -351,6 +351,16 @@ describe("ticking a task off in the widget", () => {
   });
 });
 
+it("the example tasks are asked for, shown and ticked without a Google client too", async () => {
+  const example = { ...today, account: "demo", key: "demo-task" };
+  vi.mocked(getAuthStatus).mockResolvedValue({ clientSource: "none", accounts: [{ email: "demo", signedIn: true, features: ["tasks"] }] });
+  const scope = await started([example]);
+  expect(broadcast).toHaveBeenCalledWith("tasks-asked");
+  expect(scope.getState($tasks)).toEqual([example]);
+  await allSettled(taskCompleted, { scope, params: example.key });
+  expect(patchTask).toHaveBeenCalledWith(example, { completed: true });
+});
+
 it.each([true, false])("rejects foreign tasks when the main window notices expiry first: %s", async (mainFirst) => {
   const demo = { ...today, account: "demo", key: "demo-task" };
   const preview: AuthStatus = { clientSource: "build", accounts: [{ email: "demo", signedIn: true, features: ["tasks"] }] };

@@ -5,7 +5,7 @@ const ipc = vi.hoisted(() => ({ invoke: vi.fn(), broadcast: vi.fn() }));
 vi.mock("./invoke", async (real) => ({ ...(await real<object>()), inTauri: true, invoke: ipc.invoke }));
 vi.mock("./bus", async (real) => ({ ...(await real<object>()), broadcast: ipc.broadcast }));
 
-it.each([true, false])("restoring a client informs other windows and ends the preview only with a saved token (%s)", async (signedIn) => {
+it.each([true, false])("a saved account without a client is never the preview, and restoring the client informs the other windows (signed in: %s)", async (signedIn) => {
   vi.resetModules();
   const { fetchStatusFx, saveClientFx } = await import("../../model/auth");
   const { sessionStatus } = await import("./session");
@@ -15,15 +15,16 @@ it.each([true, false])("restoring a client informs other windows and ends the pr
   ipc.invoke.mockReset().mockResolvedValueOnce(7);
   ipc.broadcast.mockClear();
   try {
-    await sessionStatus({ clientSource: "none", accounts: [account] });
+    const withoutClient = { clientSource: "none" as const, accounts: [account] };
+    expect(await sessionStatus(withoutClient)).toBe(withoutClient);
     const scope = fork({ handlers: [
       [saveClientFx, async () => {}],
       [fetchStatusFx, () => sessionStatus({ clientSource: "file", accounts: [account] })],
     ] });
     await allSettled(saveClientFx, { scope, params: { clientId: "id", clientSecret: "secret" } });
     expect(ipc.broadcast).toHaveBeenCalledWith("auth-changed");
-    expect(ipc.invoke.mock.calls.filter(([name]) => name === "demo_clear")).toEqual(signedIn ? [["demo_clear", { generation: 7 }]] : []);
-    expect(reload).toHaveBeenCalledTimes(signedIn ? 1 : 0);
+    expect(ipc.invoke).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
   }
@@ -52,7 +53,7 @@ it("without a window takes the new status as it is", async () => {
   expect(await sessionStatus(signedIn)).toBe(signedIn);
 });
 
-it("informs every window once when the last account expires", async () => {
+it("informs every window once when the last account expires, and asks to sign in instead of showing examples", async () => {
   vi.resetModules();
   const { sessionStatus } = await import("./session");
   const account = { email: "saved@example.com", signedIn: true, features: [] };
@@ -60,21 +61,25 @@ it("informs every window once when the last account expires", async () => {
   vi.stubGlobal("window", { location: { reload } });
   ipc.broadcast.mockClear();
   try {
-    await sessionStatus({ clientSource: "file", accounts: [account] });
-    const expired = { clientSource: "file" as const, accounts: [{ ...account, signedIn: false }] };
-    await sessionStatus(expired);
-    await sessionStatus(expired);
+    const other = { ...account, email: "home@example.com" };
+    await sessionStatus({ clientSource: "file", accounts: [account, other] });
+    await sessionStatus({ clientSource: "file", accounts: [account, { ...other, signedIn: false }] });
+    expect(ipc.broadcast).not.toHaveBeenCalled();
+    const expired = { clientSource: "file" as const, accounts: [account, other].map((a) => ({ ...a, signedIn: false })) };
+    expect(await sessionStatus(expired)).toBe(expired);
+    expect(await sessionStatus(expired)).toBe(expired);
     expect(ipc.broadcast.mock.calls).toEqual([["auth-changed", { expired: true }]]);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
   }
 });
 
-describe("a sign-in that expires", () => {
+describe("a sign-in that ends", () => {
   const account = { email: "saved@example.com", signedIn: true, features: [] };
   const signedIn = { clientSource: "file" as const, accounts: [account] };
   const expired = { clientSource: "file" as const, accounts: [{ ...account, signedIn: false }] };
+  const signedOut = { clientSource: "file" as const, accounts: [] };
   const form = {
     calendarId: "saved@example.com\u0000primary", title: "Long typed event", allDay: false, startDate: "2027-01-05", endDate: "2027-01-05",
     startTime: "10:00", endTime: "11:00", location: "", description: "", recurrence: [],
@@ -97,7 +102,7 @@ describe("a sign-in that expires", () => {
   });
   afterEach(() => void vi.unstubAllGlobals());
 
-  it("keeps the text of an open event form through the sign-in screen and a new sign-in, and tells the other windows each time", async () => {
+  it("keeps the text of an open event form through an expired sign-in and a new one, and tells the other windows each time", async () => {
     const { $draft, draftOpened, editorClosed } = await import("../../model/editor");
     const { sessionStatus } = await import("./session");
     await sessionStatus(signedIn);
@@ -112,17 +117,18 @@ describe("a sign-in that expires", () => {
     expect(reload).not.toHaveBeenCalled();
     editorClosed();
     await sessionStatus(expired);
-    expect(reload).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
   });
 
-  it("switches to the preview once the form of an expired sign-in is gone", async () => {
+  it("keeps the form of a signed-out window and switches to the preview once the form is gone", async () => {
     const { draftOpened, editorClosed } = await import("../../model/editor");
     const { sessionStatus } = await import("./session");
     await sessionStatus(signedIn);
     draftOpened(form);
-    await sessionStatus(expired);
+    expect(await sessionStatus(signedOut)).toBe(signedOut);
+    expect(reload).not.toHaveBeenCalled();
     editorClosed();
-    await sessionStatus(expired);
+    await sessionStatus(signedOut);
     expect(reload).toHaveBeenCalledOnce();
   });
 
@@ -134,14 +140,28 @@ describe("a sign-in that expires", () => {
       key: "k", id: "e", calendarId: form.calendarId, account: account.email, title: "Dentist", allDay: false, recurring: false,
       start: new Date(2027, 0, 5, 10), end: new Date(2027, 0, 5, 11),
     });
-    await sessionStatus(expired);
+    await sessionStatus(signedOut);
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("switches a window without a form to the preview once", async () => {
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedIn);
+    for (let reads = 0; reads < 2; reads++) expect(await sessionStatus(signedOut)).toBe(signedIn);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("is not reported by a window that shows the preview", async () => {
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedOut);
+    await sessionStatus(signedOut);
+    expect(ipc.broadcast).not.toHaveBeenCalled();
   });
 
   it("brings back the sign-in card closed before, and keeps it closed within one preview", async () => {
     const { sessionStatus } = await import("./session");
     stored.set("calm.demoIntro", "true");
-    await sessionStatus(expired);
+    await sessionStatus(signedOut);
     expect(stored.has("calm.demoIntro")).toBe(true);
     vi.resetModules();
     await (await import("./session")).sessionStatus(signedIn);

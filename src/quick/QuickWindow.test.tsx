@@ -257,6 +257,41 @@ describe("quick add window", () => {
   });
 });
 
+describe("an expired sign-in", () => {
+  const expired: AuthStatus = { ...signedIn, accounts: [{ email: ME, signedIn: false, features: [] }] };
+  const raw = ({ clientSource, accounts }: AuthStatus) => ({
+    client_source: clientSource, accounts: accounts.map((a) => ({ email: a.email, signed_in: a.signedIn, features: a.features })),
+  });
+
+  it("asks to sign in: nothing typed can land in the examples", async () => {
+    mocks.invoke.mockResolvedValue(raw(expired) as never);
+    const { getAuthStatus } = await import("../shared/api/bridge");
+    await show({ status: await getAuthStatus() });
+    expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
+    expect(screen.queryByText("This is an example")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("keeps the typed line until the new sign-in, and takes it off once the event is created", async () => {
+    let status = signedIn;
+    await show({ status: () => status });
+    fireEvent.change(line(), { target: { value: "Dentist tomorrow 10:00" } });
+    const recheck = async (next: AuthStatus) => {
+      status = next;
+      act(() => mocks.listeners.get("auth-changed")?.());
+      await flush();
+    };
+    await recheck(expired);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await recheck(signedIn);
+    expect(line().value).toBe("Dentist tomorrow 10:00");
+    fireEvent.keyDown(line(), { key: "Enter" });
+    await flush();
+    expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ title: "Dentist", calendarId: MINE }));
+    expect(line().value).toBe("");
+  });
+});
+
 describe("calendars of the window", () => {
   it("a calendar shared for writing can take the event", async () => {
     const writer = { ...CALENDARS[0], id: "writer-calendar", accessRole: "writer" as const };

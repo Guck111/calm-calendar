@@ -218,7 +218,8 @@ export type ClearRefused = { deleted: number };
 export const clearCompleted = async (tasks: Task[]): Promise<void> => {
   let failure: unknown;
   let deleted = 0;
-  for (const task of tasks) {
+  const subtasksFirst = [...tasks.filter((x) => x.parent), ...tasks.filter((x) => !x.parent)];
+  for (const task of subtasksFirst) {
     try {
       await deleteTask(task);
       deleted++;
