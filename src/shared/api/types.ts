@@ -237,6 +237,7 @@ type AppErrorKind =
   | "unsupported_file"
   | "google"
   | "network"
+  | "unavailable"
   | "series_changed"
   | "other";
 

@@ -45,6 +45,7 @@ export const en: Dict = {
     missingScope: "Calendar access was not granted. Sign in again and tick both calendar boxes",
     noAccess: "This Google account has not given the permission for this",
     network: "Can't reach Google. Check your internet connection",
+    unavailable: "The computer didn't let the app read your saved sign-in. Try again a little later",
     google: (status: number) => `Google returned error ${status}`,
     calendarsFailed: (names: string) => `Couldn't load calendars: ${names}`,
     moveFailed: (message: string) => `Couldn't move the event: ${message}`,

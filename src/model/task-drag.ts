@@ -27,7 +27,7 @@ export const $taskDrag = createStore<TaskDrag | null>(null)
   .on(taskDragStarted, (_, task) => ({ task, x: 0, y: 0, drop: null }))
   // the same place keeps the same object: the calendar redraws only when the target changes
   .on(taskDragMoved, (drag, move) => drag && { ...drag, ...move, drop: sameDrop(drag.drop, move.drop) ? drag.drop : move.drop })
-  .reset([taskDragCancelled, signOutFx.finally]);
+  .reset([taskDragCancelled, signOutFx.done]);
 
 export const $taskDragging = $taskDrag.map((drag) => drag !== null);
 /** what the dragged task is over right now */

@@ -71,6 +71,7 @@ export const ru = {
     missingScope: "Не выданы права на календарь. Войдите заново и отметьте обе галочки календаря",
     noAccess: "Этот аккаунт Google не дал на это разрешение",
     network: "Нет связи с Google. Проверьте интернет",
+    unavailable: "Компьютер не дал доступ к сохранённому входу. Попробуйте чуть позже",
     google: (status: number) => `Google ответил ошибкой ${status}`,
     calendarsFailed: (names: string) => `Не загрузились календари: ${names}`,
     moveFailed: (message: string) => `Не удалось перенести событие: ${message}`,

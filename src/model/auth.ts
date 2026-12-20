@@ -40,6 +40,10 @@ export const $status = createStore<AuthStatus | null>(null).on(fetchStatusFx.don
 export const $statusError = createStore<string | null>(null)
   .on(fetchStatusFx.failData, (_, e) => bridge.toAppError(e).message)
   .reset([fetchStatusFx, fetchStatusFx.done]);
+/** the last read of the accounts failed: what the window knows may be out of date */
+export const $statusUnread = createStore(false)
+  .on(fetchStatusFx.fail, () => true)
+  .reset(fetchStatusFx.done);
 sample({ clock: languageChanged, source: $statusError, filter: Boolean, fn: () => undefined, target: fetchStatusFx });
 /** "Retry" on the splash */
 export const statusRetryClicked = createEvent();
@@ -79,11 +83,11 @@ export const calendarAccessClosed = createEvent();
 export const $authError = createStore<string | null>(null)
   // cancelling sign-in is the person's decision, not an error
   .on(signInFx.failData, (prev, e) => (e.kind === "cancelled" ? prev : e.message))
-  .on([saveClientFx.failData, signOutFx.failData], (_, e) => e.message)
+  .on(saveClientFx.failData, (_, e) => e.message)
   .reset([signInFx, saveClientFx, clientEditRequested, clientEditCancelled, calendarAccessClosed, languageChanged]);
-/** the account of the sign-in or sign-out whose error is shown; null when it named none or the error is the client's */
+/** the account of the sign-in whose error is shown; null when it named none or the error is the client's */
 const $authErrorAccount = createStore<string | null>(null)
-  .on([signInFx.fail, signOutFx.fail], (_, { params }) => params || null)
+  .on(signInFx.fail, (_, { params }) => params || null)
   .reset(saveClientFx);
 
 /** a sign-out of this account, of all accounts, or of any when there is no account */

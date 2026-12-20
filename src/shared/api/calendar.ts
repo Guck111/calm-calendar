@@ -1,5 +1,6 @@
 import { findMeeting, inAccount, type MeetingSource } from "../lib/meeting";
 // Google Calendar API v3: calendars and events
+import { isRemoved } from "./active-account";
 import { DEMO } from "./demo";
 import { firstFailure, googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
@@ -1295,6 +1296,20 @@ export const saveEditedEvent = async (draft: EventDraft, scope: Scope = "this"):
   return notMarked && { notMarked };
 };
 
+/** The event the earlier try may have made cannot be taken back once its account is signed out. With an expired sign-in
+ *  it waits for the new one: otherwise there would be two */
+const takeBack = async (earlier: Creation, query?: Record<string, string>): Promise<void> => {
+  const { account } = splitRef(earlier.calendarId);
+  try {
+    await removeCreated(api, earlier, query);
+  } catch (e) {
+    if (isRemoved(account)) return;
+    const { kind, message } = toAppError(e);
+    // the calendar chosen now may be of an account that is signed in
+    throw kind === "not_signed_in" ? withProgress(e, {}, t.errors.copySeriesChanged(account, message)) : e;
+  }
+};
+
 /** @returns the event as it is now and what the next save has to know about it */
 const createFromDraft = async (
   draft: EventDraft,
@@ -1304,7 +1319,7 @@ const createFromDraft = async (
 ): Promise<{ now: Creation; creation: Creation }> => {
   const earlier = draft.creation;
   const creation = earlier?.calendarId === calendarId ? earlier : newCreation(calendarId);
-  if (earlier && earlier !== creation) await removeCreated(api, earlier, notify(draft));
+  if (earlier && earlier !== creation) await takeBack(earlier, notify(draft));
   const after = triedOnce(creation, body);
   try {
     return { now: { ...after, id: await createOnce(api, creation, body, query) }, creation: after };

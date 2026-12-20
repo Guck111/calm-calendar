@@ -43,7 +43,7 @@ export const searchFx = createEffect<
 
 export const $query = createStore("")
   .on(queryChanged, (_, q) => q)
-  .reset([searchClosed, signOutFx.finally]);
+  .reset([searchClosed, signOutFx.done]);
 
 /** Results of the latest search together with the text they were found for;
  *  problem — the search failed, or some calendars didn't answer */
@@ -63,7 +63,7 @@ const $found = createStore<{ query: string; results: CalendarEvent[]; problem: s
   .on(searchFx.fail, (state, { params, error }) =>
     params.id === lastId ? { query: params.query, results: [], problem: t.search.failed(error.message) } : state,
   )
-  .reset([searchClosed, signOutFx.finally, languageChanged]);
+  .reset([searchClosed, signOutFx.done, languageChanged]);
 
 const $current = combine($found, $query, (found, query) =>
   found && query.trim().length >= MIN_LENGTH && found.query === query.trim() ? found : null,

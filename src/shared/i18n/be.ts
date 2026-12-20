@@ -119,6 +119,7 @@ export const be: Dict = {
     missingScope: "Не дадзены правы на каляндар. Увайдзіце зноў і адзначце абедзве птушкі календара",
     noAccess: "Гэты ўліковы запіс Google не даў на гэта дазволу",
     network: "Няма сувязі з Google. Праверце інтэрнэт",
+    unavailable: "Камп'ютар не даў доступу да захаванага ўваходу. Паспрабуйце крыху пазней",
     google: (status: number) => `Google адказаў памылкай ${status}`,
     calendarsFailed: (names: string) => `Не загрузіліся календары: ${names}`,
     moveFailed: (message: string) => `Не ўдалося перанесці падзею: ${message}`,

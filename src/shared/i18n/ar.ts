@@ -63,6 +63,7 @@ export const ar: Dict = {
     missingScope: "لم يُمنح الوصول إلى التقويم. سجّل الدخول مرة أخرى وحدّد مربعَي التقويم",
     noAccess: "لم يمنح حساب Google هذا الإذن اللازم لذلك",
     network: "تعذّر الاتصال بـ Google. تحقّق من اتصالك بالإنترنت",
+    unavailable: "لم يسمح الكمبيوتر بقراءة تسجيل الدخول المحفوظ. حاول مرة أخرى بعد قليل",
     google: (status: number) => `أعادت Google الخطأ ${status}`,
     calendarsFailed: (names: string) => `تعذّر تحميل التقويمات: ${names}`,
     moveFailed: (message: string) => `تعذّر نقل الحدث: ${message}`,

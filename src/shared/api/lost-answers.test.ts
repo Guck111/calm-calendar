@@ -1,7 +1,8 @@
 // Google did the request, but its answer never came: what is in Google after the next save of the same draft
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
-import { bodyBaseline, calendarRef, deleteOccurrence, saveEditedEvent, saveEvent } from "./calendar";
+import { setCurrent } from "./active-account";
+import { bodyBaseline, calendarRef, deleteOccurrence, saveEditedEvent, saveEvent, splitRef } from "./calendar";
 import type { AppError, EventDraft, Scope } from "./types";
 
 type Stored = Record<string, unknown> & { id: string; status?: string; recurrence?: string[] };
@@ -214,6 +215,50 @@ describe("a new event whose answer is lost", () => {
     faults = [["POST home", "never sent"]];
     await saveEvent({ ...(await left(draft())), calendarId: SPORT });
     expect([titles("home"), titles("sport")]).toEqual([[], ["Dinner"]]);
+  });
+
+  describe("the account of the first calendar does not answer any more", () => {
+    const signedOut = { kind: "not_signed_in", message: "Please sign in" };
+    const office = splitRef(ELSEWHERE).account;
+    const listed = (...emails: string[]) =>
+      setCurrent({ clientSource: "file", accounts: emails.map((email) => ({ email, signedIn: email === office, features: [] })) });
+    const leftWithoutAccount = async () => {
+      faults = [["POST home", "lost"]];
+      const second = await left(draft());
+      const answer = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+      googleRequest.mockImplementation((...args: unknown[]) => (args[0] === office ? answer(...args) : Promise.reject(signedOut)));
+      return { second, signIn: () => googleRequest.mockImplementation(answer) };
+    };
+    afterEach(() => setCurrent(null));
+
+    it("signed out: the event is made in the other account, not refused for good", async () => {
+      const { second } = await leftWithoutAccount();
+      listed(office);
+      expect(await failed({ ...second, calendarId: SPORT })).toMatchObject(signedOut);
+      await saveEvent({ ...second, calendarId: ELSEWHERE });
+      expect(titles("office")).toEqual(["Dinner"]);
+    });
+
+    it.each([ME, ME.toUpperCase()])("its sign-in expired (%s): nothing is made in the other account until it is signed in again and the first event is taken back", async (email) => {
+      const { second, signIn } = await leftWithoutAccount();
+      listed(office, email);
+      expect(await failed({ ...second, calendarId: ELSEWHERE })).toMatchObject({ ...signedOut, message: t.errors.copySeriesChanged(ME, signedOut.message) });
+      expect([titles("home"), titles("office")]).toEqual([["Dinner"], []]);
+      signIn();
+      await saveEvent({ ...second, calendarId: ELSEWHERE });
+      expect([titles("home"), titles("office")]).toEqual([[], ["Dinner"]]);
+    });
+
+    it("the accounts were never read: nothing is made in the other account", async () => {
+      const { second } = await leftWithoutAccount();
+      expect(await failed({ ...second, calendarId: ELSEWHERE })).toMatchObject({ kind: "not_signed_in" });
+      expect(titles("office")).toEqual([]);
+    });
+  });
+
+  it("the first calendar cannot be cleared without a network: the reason is said as it is", async () => {
+    faults = [["POST home", "lost"], ["DELETE home", "never sent"]];
+    expect(await failed({ ...(await left(draft())), calendarId: ELSEWHERE })).toMatchObject(failures["never sent"]);
   });
 
   it("the first calendar cannot be cleared: nothing is made in the other one until it is", async () => {

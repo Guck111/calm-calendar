@@ -48,6 +48,7 @@ export const fr: Dict = {
     missingScope: "L’accès à l’agenda n’a pas été accordé. Reconnectez-vous et cochez les deux cases de l’agenda",
     noAccess: "Ce compte Google n’a pas donné l’autorisation pour cela",
     network: "Impossible de joindre Google. Vérifiez votre connexion internet",
+    unavailable: "L’ordinateur n’a pas donné accès à votre connexion enregistrée. Réessayez un peu plus tard",
     google: (status: number) => `Google a renvoyé l’erreur ${status}`,
     calendarsFailed: (names: string) => `Impossible de charger les agendas : ${names}`,
     moveFailed: (message: string) => `Impossible de déplacer l’événement : ${message}`,

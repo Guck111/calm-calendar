@@ -7,6 +7,7 @@ use crate::config::{self, Account, ClientConfig};
 use crate::demo::SignedIn;
 use crate::error::{Error, Result};
 use crate::i18n::{self, Lang};
+use crate::telemetry;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rand::{RngExt, distr::Alphanumeric};
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,7 @@ use tauri_plugin_opener::OpenerExt;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use std::future::Future;
+use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 use url::Url;
@@ -266,7 +268,7 @@ fn counts_as_signed_in(token: &Result<Option<String>>) -> bool {
 }
 
 /// The account's token leaves the credential store; a failure is logged and counted
-fn forget_refresh_token(app: &AppHandle, service: &str, email: &str) {
+fn forget_refresh_token(app: &impl telemetry::Host, service: &str, email: &str) {
     if let Err(e) = delete_refresh_token(service, email) {
         crate::failed(app, crate::telemetry::Op::CredentialStore, "delete the sign-in", &e);
     }
@@ -296,10 +298,8 @@ fn deleted(result: keyring::Result<()>) -> Result<()> {
 /// The token is copied, not moved: version 0.4 needs the old entry if it is still installed
 /// (they share the password store). If the email is unknown, there's nothing to attach the token to — then sign in again.
 pub fn migrate_legacy(app: &AppHandle) {
-    if !config::config_dir(app).is_ok_and(|dir| config::accounts_start_anew(&dir)) {
-        return;
-    }
-    if let Err(e) = config::load_accounts(app) {
+    let Some(dir) = config::config_dir(app).ok().filter(|dir| config::accounts_start_anew(dir)) else { return };
+    if let Err(e) = config::read_accounts(&dir) {
         crate::logging::command_failed("read the damaged list of accounts", &e);
     }
     let service = &app.config().identifier;
@@ -311,12 +311,65 @@ pub fn migrate_legacy(app: &AppHandle) {
             Err(e) => crate::failed(app, crate::telemetry::Op::CredentialStore, "move the old sign-in", &e),
         }
     }
-    save_accounts(app, &accounts);
+    save_accounts(app, &dir, &accounts);
 }
 
 /// A failure to write the accounts is logged and counted
-fn save_accounts(app: &AppHandle, accounts: &[Account]) {
-    let _ = crate::checked(app, crate::telemetry::Op::SettingsSave, "save accounts", config::save_accounts(app, accounts));
+fn save_accounts(app: &impl telemetry::Host, dir: &Path, accounts: &[Account]) {
+    let _ = crate::checked(app, telemetry::Op::SettingsSave, "save accounts", config::write_accounts(dir, accounts));
+}
+
+fn accounts_in(dir: &Path, app: &impl telemetry::Host, service: &str) -> Result<Vec<AccountStatus>> {
+    Ok(config::read_accounts(dir)?
+        .into_iter()
+        .map(|a| {
+            let token = stored_refresh_token(service, &a.email);
+            if let Err(e) = &token {
+                crate::failed(app, telemetry::Op::CredentialStore, "read the sign-in", e);
+            }
+            AccountStatus { signed_in: counts_as_signed_in(&token), email: a.email, features: a.features }
+        })
+        .collect())
+}
+
+/// The sign-in goes to the credential store and the account to the list. An account that did not get to the list
+/// leaves no sign-in behind: nothing in the app could take it off
+fn add_account(dir: &Path, app: &impl telemetry::Host, service: &str, email: &str, refresh: &str, features: Vec<Feature>) -> Result<()> {
+    let known = config::read_accounts(dir)?;
+    let is_new = !known.iter().any(|a| a.email.eq_ignore_ascii_case(email));
+    keyring_entry(service, &keyring_user(email))
+        .and_then(|entry| Ok(entry.set_password(refresh)?))
+        .inspect_err(|e| crate::counted(app, telemetry::Op::CredentialStore, e))?;
+    config::write_accounts(dir, &config::with_account(known, email, features)).inspect_err(|e| {
+        crate::counted(app, telemetry::Op::SettingsSave, e);
+        if is_new {
+            forget_refresh_token(app, service, email);
+        }
+    })
+}
+
+/// What a sign-in needs before the browser opens
+struct SignInPage {
+    listener: TcpListener,
+    redirect_uri: String,
+    verifier: String,
+    state: String,
+    url: Url,
+}
+
+impl SignInPage {
+    /// The account could not be added to a list that is not read: the person finds it out here, not after the whole
+    /// sign-in at Google
+    async fn prepare(dir: &Path, client_id: &str, hl: &str, hint: Option<&str>) -> Result<Self> {
+        config::read_accounts(dir)?;
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let redirect_uri = format!("http://127.0.0.1:{}", listener.local_addr()?.port());
+        let verifier = random_string(64);
+        let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+        let state = random_string(32);
+        let url = auth_url(client_id, &redirect_uri, &challenge, &state, hl, hint)?;
+        Ok(Self { listener, redirect_uri, verifier, state, url })
+    }
 }
 
 /// Gets the email from id_token. The signature isn't checked: the token was received
@@ -499,22 +552,12 @@ impl Auth {
 
     /// Accounts in sign-in order and whether each has a valid sign-in
     pub fn accounts(&self, app: &AppHandle) -> Result<Vec<AccountStatus>> {
-        let accounts = config::load_accounts(app)?;
-        Ok(accounts
-            .into_iter()
-            .map(|a| {
-                let token = stored_refresh_token(&self.identifier, &a.email);
-                if let Err(e) = &token {
-                    crate::failed(app, crate::telemetry::Op::CredentialStore, "read the sign-in", e);
-                }
-                AccountStatus { signed_in: counts_as_signed_in(&token), email: a.email, features: a.features }
-            })
-            .collect())
+        accounts_in(&config::config_dir(app)?, app, &self.identifier)
     }
 
     /// Whether the account gave the permission this feature needs
     pub fn has_feature(&self, app: &AppHandle, account: &str, feature: Feature) -> Result<bool> {
-        Ok(config::load_accounts(app)?.iter().any(|a| a.email.eq_ignore_ascii_case(account) && a.features.contains(&feature)))
+        Ok(config::read_accounts(&config::config_dir(app)?)?.iter().any(|a| a.email.eq_ignore_ascii_case(account) && a.features.contains(&feature)))
     }
 
     /// account — whose refresh token to delete if Google no longer accepts it
@@ -535,13 +578,8 @@ impl Auth {
     /// hint — the account that is asked for one more permission; report — told of each step reached
     pub(crate) async fn sign_in(&self, app: &AppHandle, hint: Option<&str>, report: StepReporter) -> Result<SignedIn> {
         let client = config::client(app)?;
-        let listener = TcpListener::bind("127.0.0.1:0").await?;
-        let redirect_uri = format!("http://127.0.0.1:{}", listener.local_addr()?.port());
-
-        let verifier = random_string(64);
-        let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
-        let state = random_string(32);
-        let auth_url = auth_url(&client.client_id, &redirect_uri, &challenge, &state, i18n::current(app).hl(), hint)?;
+        let dir = config::config_dir(app)?;
+        let page = SignInPage::prepare(&dir, &client.client_id, i18n::current(app).hl(), hint).await?;
 
         let open = |url: &str| {
             app.opener()
@@ -550,12 +588,12 @@ impl Auth {
                 .inspect_err(|e| crate::counted(app, crate::telemetry::Op::BrowserOpen, e))
         };
         let code = self
-            .open_and_wait(auth_url.to_string(), open, wait_for_code(&listener, &state, i18n::current(app)), report.clone())
+            .open_and_wait(page.url.to_string(), open, wait_for_code(&page.listener, &page.state, i18n::current(app)), report.clone())
             .await?;
         report(SignInStep::CodeReceived);
 
         let tokens = self
-            .exchange_code(&client, &code, &verifier, &redirect_uri)
+            .exchange_code(&client, &code, &page.verifier, &page.redirect_uri)
             .await?;
 
         let granted = tokens.scope.clone().unwrap_or_default();
@@ -572,13 +610,7 @@ impl Auth {
             .as_deref()
             .and_then(email_from_id_token)
             .ok_or_else(|| Error::other("Google did not return the account email".into()))?;
-        keyring_entry(&self.identifier, &keyring_user(&email))
-            .and_then(|entry| Ok(entry.set_password(&refresh)?))
-            .inspect_err(|e| crate::counted(app, crate::telemetry::Op::CredentialStore, e))?;
-
-        config::load_accounts(app)
-            .and_then(|known| config::save_accounts(app, &config::with_account(known, &email, granted_features(&granted))))
-            .inspect_err(|e| crate::counted(app, crate::telemetry::Op::SettingsSave, e))?;
+        add_account(&dir, app, &self.identifier, &email, &refresh, granted_features(&granted))?;
 
         self.tokens.lock().await.insert(
             email.to_ascii_lowercase(),
@@ -658,7 +690,11 @@ impl Auth {
 
     /// Sign out of one account; None — of all
     pub async fn sign_out(&self, app: &AppHandle, account: Option<&str>) -> Result<()> {
-        let all = config::load_accounts(app)?;
+        self.sign_out_in(&config::config_dir(app)?, app, account).await
+    }
+
+    async fn sign_out_in(&self, dir: &Path, app: &impl telemetry::Host, account: Option<&str>) -> Result<()> {
+        let all = config::read_accounts(dir)?;
         let leaving: Vec<Account> = match account {
             Some(email) => all.iter().filter(|a| a.email.eq_ignore_ascii_case(email)).cloned().collect(),
             None => all.clone(),
@@ -677,7 +713,7 @@ impl Auth {
             self.forget_access_token(&a.email).await;
         }
         let rest = leaving.iter().fold(all, |list, a| config::without_account(list, &a.email));
-        save_accounts(app, &rest);
+        save_accounts(app, dir, &rest);
         Ok(())
     }
 }
@@ -699,7 +735,7 @@ mod tests {
         for failure in [refused(), locked()] {
             let token = stored(Err(failure));
             assert!(counts_as_signed_in(&token));
-            assert!(matches!(token, Err(Error::Other { text, .. }) if text.starts_with("Credential store: ")));
+            assert!(matches!(token, Err(Error::Unavailable { text, .. }) if text.starts_with("Credential store: ")));
         }
     }
 
@@ -708,7 +744,7 @@ mod tests {
         assert!(deleted(Ok(())).is_ok());
         assert!(deleted(Err(keyring::Error::NoEntry)).is_ok());
         let refused = deleted(Err(keyring::Error::PlatformFailure(Box::new(std::io::Error::from_raw_os_error(5)))));
-        assert!(matches!(refused, Err(Error::Other { text, .. }) if text.starts_with("Credential store: ")));
+        assert!(matches!(refused, Err(Error::Unavailable { text, .. }) if text.starts_with("Credential store: ")));
     }
 
     #[test]
@@ -717,6 +753,88 @@ mod tests {
         let legacy = deleted(refused()).unwrap_err();
         let own = deleted(refused()).unwrap_err();
         assert_ne!(legacy.place().unwrap().line(), own.place().unwrap().line());
+    }
+
+    const UNREAD: &str = "{not json";
+
+    fn unread_list(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("calm-calendar-oauth-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("accounts.json");
+        std::fs::write(&list, UNREAD).unwrap();
+        (dir, list)
+    }
+
+    /// The Windows credential store mixes up what several threads ask at once: its tests take turns
+    static CREDENTIALS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    #[tokio::test]
+    async fn a_list_of_accounts_that_is_not_read_stops_the_sign_in_before_the_browser() {
+        let (dir, list) = unread_list("prepare");
+        assert!(matches!(SignInPage::prepare(&dir, "client", "en", None).await, Err(Error::Unavailable { .. })));
+        std::fs::write(&list, "[]").unwrap();
+        let page = SignInPage::prepare(&dir, "client", "en", Some("me@gmail.com")).await.unwrap();
+        assert_eq!(query(&page.url, "redirect_uri"), Some(page.redirect_uri));
+        assert_eq!(query(&page.url, "state"), Some(page.state));
+        assert_eq!(query(&page.url, "login_hint").as_deref(), Some("me@gmail.com"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_and_a_sign_out_do_not_write_over_a_list_that_is_not_read() {
+        let _turn = CREDENTIALS.lock().await;
+        let (dir, list) = unread_list("not-read");
+        let app = telemetry::FakeApp::new("list-not-read");
+        let service = format!("calm-calendar-test-not-read-{}", std::process::id());
+        let unavailable = |result: Result<()>| assert!(matches!(result, Err(Error::Unavailable { .. })));
+        unavailable(accounts_in(&dir, &app, &service).map(drop));
+        unavailable(add_account(&dir, &app, &service, "new@gmail.com", "1//refresh-token", vec![]));
+        unavailable(Auth::new(&service).sign_out_in(&dir, &app, None).await);
+        unavailable(Auth::new(&service).sign_out_in(&dir, &app, Some("me@gmail.com")).await);
+        assert_eq!(std::fs::read_to_string(&list).unwrap(), UNREAD);
+        assert!(!app.posted(), "a list that is not read is not a failed save of the settings");
+        #[cfg(windows)]
+        assert!(stored_refresh_token(&service, "new@gmail.com").unwrap().is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_signed_in_account_is_on_the_list_with_its_sign_in_until_the_sign_out() {
+        let _turn = CREDENTIALS.lock().await;
+        let (dir, list) = unread_list("added");
+        std::fs::write(&list, r#"[{"email":"lost@gmail.com"}]"#).unwrap();
+        let app = telemetry::FakeApp::new("account-added");
+        let service = format!("calm-calendar-test-added-{}", std::process::id());
+        let shown = || accounts_in(&dir, &app, &service).unwrap().into_iter().map(|a| (a.email, a.signed_in, a.features)).collect::<Vec<_>>();
+        let lost = ("lost@gmail.com".to_owned(), false, vec![]);
+        add_account(&dir, &app, &service, "new@gmail.com", "1//refresh-token", vec![Feature::Tasks]).unwrap();
+        assert_eq!(shown(), [lost.clone(), ("new@gmail.com".to_owned(), true, vec![Feature::Tasks])]);
+        forget_refresh_token(&app, &service, "new@gmail.com");
+        Auth::new(&service).sign_out_in(&dir, &app, Some("NEW@gmail.com")).await.unwrap();
+        assert_eq!(shown(), [lost]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_account_that_did_not_get_to_the_list_leaves_no_sign_in_behind() {
+        let _turn = CREDENTIALS.blocking_lock();
+        let (dir, list) = unread_list("not-saved");
+        std::fs::write(&list, r#"[{"email":"known@gmail.com"}]"#).unwrap();
+        std::fs::create_dir(dir.join("accounts.json.tmp")).unwrap();
+        let app = telemetry::FakeApp::new("account-not-saved");
+        let service = format!("calm-calendar-test-not-saved-{}", std::process::id());
+        for email in ["new@gmail.com", "known@gmail.com"] {
+            add_account(&dir, &app, &service, email, "1//refresh-token", vec![]).unwrap_err();
+        }
+        assert!(stored_refresh_token(&service, "new@gmail.com").unwrap().is_none());
+        assert_eq!(stored_refresh_token(&service, "Known@gmail.com").unwrap().as_deref(), Some("1//refresh-token"));
+        delete_refresh_token(&service, "known@gmail.com").unwrap();
+        app.work();
+        assert_eq!(app.queued(), ["error"]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -752,6 +870,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_sign_in_saved_by_the_version_before_the_update_is_still_read() {
+        let _turn = CREDENTIALS.blocking_lock();
         let service = format!("calm-calendar-test-keyring3-{}", std::process::id());
         let email = "Old.Install@Example.com";
         let saved = keyring3::Entry::new(&service, &keyring_user(email)).unwrap();
@@ -764,6 +883,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn signing_out_deletes_a_sign_in_saved_by_the_version_before_the_update() {
+        let _turn = CREDENTIALS.blocking_lock();
         let service = format!("calm-calendar-test-keyring3-delete-{}", std::process::id());
         let email = "Old.Install@Example.com";
         let saved = keyring3::Entry::new(&service, &keyring_user(email)).unwrap();

@@ -9,7 +9,7 @@ import { findConflicts, type Conflicts } from "../shared/lib/conflicts";
 import { logError } from "../shared/lib/log";
 import { track } from "../shared/telemetry";
 import { DEMO } from "../shared/api/demo";
-import { $demo, $signedIn, sessionLost, signOutFx } from "./auth";
+import { $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLost, signOutFx } from "./auth";
 import { $calendarById, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $cachedEventsAt } from "./connection";
 import { $lang, languageChanged } from "./locale";
@@ -62,7 +62,7 @@ const $hidden = createStore<Hidden[]>([])
   .on(eventsHidden, (list, h) => [...list, h])
   .on(eventsRestored, (list, { hidden }) => list.filter((h) => h !== hidden))
   .on(hidingEnded, (list, key) => list.filter((h) => h.key !== key))
-  .reset(signOutFx.finally);
+  .reset(signOutFx.done);
 
 /** Number of the latest event request. A response to an older one is not applied: the week was already paged
  *  further, or the person signed out while it was on the way */
@@ -78,7 +78,7 @@ export const eventsLoaded = sample({
   fn: (_, r) => r,
 });
 
-$cachedEventsAt.on(eventsLoaded, (_, r) => r.cachedAt ?? null).reset(signOutFx.finally);
+$cachedEventsAt.on(eventsLoaded, (_, r) => r.cachedAt ?? null).reset(signOutFx.done);
 
 /** failure of the latest request; a late failure of an older one must not cover a week that already loaded */
 export const eventsFailed = sample({
@@ -100,7 +100,7 @@ export const $events = createStore<CalendarEvent[]>([])
   .on(loaded, (_, events) => events)
   .on(eventsHidden, (list, h) => list.filter((e) => !hides(h, e)))
   .on(eventsRestored, (list, { events }) => [...list, ...events])
-  .reset(signOutFx.finally);
+  .reset(signOutFx.done);
 
 // the holidays of another language are another calendar: the old ones go before the new ones are loaded
 $events.on(sample({ clock: languageChanged, source: $calendarById }), (list, byId) => list.filter((e) => byId.has(e.calendarId)));
@@ -114,9 +114,9 @@ const $eventsError = createStore<string | null>(null)
   .on(eventsLoaded, (_, r) => (r.failed.length ? t.errors.calendarsFailed(r.failed.join(", ")) : null))
   .on(eventsFailed, (_, e) => e.message)
   .on(calendarsFailed, (_, e) => e.message)
-  .reset([signOutFx.finally, languageChanged]);
+  .reset([signOutFx.done, languageChanged]);
 
-export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.finally, languageChanged]);
+export const actionErrorsCleared = merge([actionStarted, actionErrorClosed, $range.updates, signOutFx.done, languageChanged]);
 /** A failed action stays through the reloads and refreshes after it, until the next action starts, the bar is
  *  closed or the user moves to another period. Every failure of one action is kept, each once */
 const $actionErrors = createStore<string[]>([])
@@ -125,9 +125,10 @@ const $actionErrors = createStore<string[]>([])
   .reset(actionErrorsCleared);
 export const $actionError = $actionErrors.map((errors) => (errors.length ? errors.join(" · ") : null));
 
-/** load error; if there is none but one of the accounts didn't respond, say which */
-export const $loadError = combine($eventsError, $failedAccounts, $lang, (error, accounts) =>
-  error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
+/** why the accounts could not be read, else the load error; if there is none but one of the accounts didn't respond,
+ *  say which */
+export const $loadError = combine($statusError, $eventsError, $failedAccounts, $lang, (status, error, accounts) =>
+  status ?? error ?? (accounts.length ? t.errors.accountsFailed(accounts.join(", ")) : null),
 );
 
 sample({
@@ -140,10 +141,13 @@ sample({
 
 // the new calendar list itself triggers event loading via $visibleCalendars
 sample({ clock: refreshRequested, target: calendarsRequested });
+sample({ clock: refreshRequested, source: $statusUnread, filter: Boolean, fn: () => undefined, target: fetchStatusFx });
 // the names of the holidays and the order of the calendars are in the app language
 sample({ clock: [languageChanged, signOutFx.fail], fn: () => undefined, target: refreshRequested });
 // "Refresh" re-downloads .ics subscriptions too, without waiting for the cached copy to expire
 refreshRequested.watch(forgetFeeds);
+sample({ clock: signOutFx.failData, fn: (e) => e.message, target: actionFailed });
+sample({ clock: signOutFx, fn: () => undefined, target: actionStarted });
 
 sample({
   clock: [eventsFailed, calendarsFailed],

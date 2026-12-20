@@ -58,11 +58,18 @@ describe("errors from Rust", () => {
       ["no_access", t.errors.noAccess],
       ["file_too_large", t.editor.uploadTooLarge],
       ["network", t.errors.network],
+      ["unavailable", t.errors.unavailable],
     ];
     for (const [kind, text] of texts) {
       failWith({ kind, message: "technical details" });
       expect(await caught(getAuthStatus())).toEqual({ kind, message: text });
     }
+  });
+
+  it("a computer that does not give the sign-in out fails for a while, like the network", async () => {
+    failWith({ kind: "unavailable", message: "Credential store: locked" });
+    const error = await caught(googleRequest("me@x", "GET", "/p"));
+    expect([bridge.isTransient(error), bridge.worthRetrying(error), bridge.triedAgainLater(error)]).toEqual([true, true, true]);
   });
 
   it("a Google error keeps its details and its status code", async () => {
@@ -209,7 +216,7 @@ describe("commands", () => {
     expect(logWarn).toHaveBeenCalledTimes(1);
   });
 
-  it("signing out of one account or all of them erases saved responses, even when it fails", async () => {
+  it("signing out of one account or all of them erases saved responses, a sign-out that failed keeps them", async () => {
     invoke.mockResolvedValueOnce(null);
     remember("k", "saved");
     await signOut("me@x");
@@ -217,8 +224,11 @@ describe("commands", () => {
     expect(recall("k")).toBeUndefined();
 
     remember("k", "saved");
-    failWith({ kind: "other", message: "x" });
+    failWith({ kind: "unavailable", message: "x" });
     await caught(signOut());
+    expect(recall("k")?.body).toBe("saved");
+    invoke.mockResolvedValueOnce(null);
+    await signOut();
     expect(invoke).toHaveBeenLastCalledWith("sign_out", {});
     expect(recall("k")).toBeUndefined();
   });

@@ -6,9 +6,11 @@ import * as api from "../shared/api/calendar";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
-import { fetchStatusFx } from "./auth";
-import { fetchCalendarsFx } from "./calendars";
-import { reloadRequested } from "./events";
+import { fetchStatusFx, signOutFx } from "./auth";
+import { calendarToggled, fetchCalendarsFx } from "./calendars";
+import { refreshRequested, reloadRequested } from "./events";
+import { localeChanged } from "./locale";
+import { retryFx } from "./sync";
 import { buildAlerts, buildReminders, loadReminderEventsFx, sendRemindersFx } from "./reminders";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
@@ -188,5 +190,142 @@ describe("schedule sent to the app", () => {
     signedIn = true;
     await allSettled(fetchStatusFx, { scope });
     expect(send.mock.lastCall?.[0].events).toEqual([meeting]);
+  });
+
+  const ME = "me@x";
+  const WORK = "work@x";
+  const of = (account: string, over: Partial<Calendar> = {}) => ({ id: account, account, selected: true, ...over }) as Calendar;
+  const meetings: Record<string, CalendarEvent> = { [ME]: ev(30, { calendarId: ME }), [WORK]: ev(90, { calendarId: WORK, account: WORK }), ["home@x"]: ev(120, { calendarId: "home@x", account: "home@x" }) };
+
+  const HOME = "home@x";
+  const twoAccounts = async (...more: string[]) => {
+    const all = [ME, WORK, ...more];
+    const state = { accounts: all, expired: [] as string[], refused: [] as string[], busy: [] as string[], calendars: all.map((a) => of(a)), offline: false, held: null as Promise<void> | null, reads: 0 };
+    const listed = (account: string) => state.accounts.includes(account) && !state.expired.includes(account);
+    const send = vi.fn(async (_: { events: CalendarEvent[]; calendars: Calendar[] }) => 1);
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file", accounts: state.accounts.map((email) => ({ email, signedIn: listed(email), features: [] })) })],
+      [fetchCalendarsFx, async () => {
+        if (state.offline) throw { kind: "network", message: "offline" };
+        const failed = [...state.refused, ...state.busy];
+        return { calendars: state.calendars.filter((c) => listed(c.account) && !failed.includes(c.account)), failed, lost: [], temporarilyFailed: state.busy };
+      }],
+      [retryFx, async () => {}],
+      [loadReminderEventsFx, async ({ calendars }: { calendars: Calendar[] }) => {
+        if (state.held) {
+          state.reads++;
+          await state.held;
+        }
+        const read = calendars.filter((c) => !state.offline && !state.busy.includes(c.account));
+        return { byCalendar: Object.fromEntries(read.map((c) => [c.id, [meetings[c.account]]])), failed: [] };
+      }],
+      [sendRemindersFx, send],
+      [signOutFx, async (account: string) => {
+        if (account === "locked") throw { kind: "unavailable", message: "locked" };
+        state.accounts = account ? state.accounts.filter((a) => a !== account) : [];
+      }],
+    ] });
+    await allSettled(fetchStatusFx, { scope });
+    const sent = () => [...(send.mock.lastCall?.[0].events ?? [])].map((e) => e.account).sort();
+    const sentCalendars = () => [...(send.mock.lastCall?.[0].calendars ?? [])].map((c) => c.id).sort();
+    const refresh = () => allSettled(refreshRequested, { scope });
+    expect(sent()).toEqual([...all].sort());
+    return { state, scope, send, sent, sentCalendars, refresh };
+  };
+
+  it.each(["expired", "refused"] as const)("an account whose sign-in expired beside another one keeps its reminders until it is signed out, and so does one Google refused (%s)", async (how) => {
+    const { state, scope, sent, sentCalendars, refresh } = await twoAccounts();
+    state[how] = [WORK];
+    for (let reads = 0; reads < 2; reads++) {
+      await allSettled(fetchStatusFx, { scope });
+      await refresh();
+      expect(sent()).toEqual([ME, WORK]);
+      expect(sentCalendars()).toEqual([ME, WORK]);
+    }
+    await allSettled(localeChanged, { scope });
+    expect(sentCalendars()).toEqual([ME, WORK]);
+    await allSettled(signOutFx, { scope, params: WORK });
+    expect(sent()).toEqual([ME]);
+    await refresh();
+    expect(sent()).toEqual([ME]);
+  });
+
+  it.each(["expired", "refused", "busy"] as const)("signing out of one account leaves the reminders of another that does not answer now (%s)", async (how) => {
+    const { state, scope, sent, refresh } = await twoAccounts(HOME);
+    state[how] = [WORK];
+    await allSettled(fetchStatusFx, { scope });
+    await refresh();
+    await allSettled(signOutFx, { scope, params: HOME });
+    expect(sent()).toEqual([ME, WORK]);
+    await refresh();
+    expect(sent()).toEqual([ME, WORK]);
+    await allSettled(signOutFx, { scope, params: ME });
+    expect(sent()).toEqual([WORK]);
+    await refresh();
+    expect(sent()).toEqual([WORK]);
+    await allSettled(signOutFx, { scope, params: WORK });
+    expect(sent()).toEqual([]);
+  });
+
+  it("signing out of one account offline leaves the reminders of the other", async () => {
+    const { state, scope, sent } = await twoAccounts();
+    state.offline = true;
+    await allSettled(signOutFx, { scope, params: ME });
+    expect(sent()).toEqual([WORK]);
+  });
+
+  it("an answer on its way at the sign-out does not bring the reminders of that account back", async () => {
+    const { state, scope, sent, refresh } = await twoAccounts();
+    state.expired = [WORK];
+    await allSettled(fetchStatusFx, { scope });
+    let come = () => {};
+    state.held = new Promise<void>((done) => (come = done));
+    const reading = refresh();
+    await vi.waitFor(() => expect(state.reads).toBe(1));
+    const leaving = allSettled(signOutFx, { scope, params: ME });
+    await vi.waitFor(() => expect(sent()).toEqual([WORK]));
+    come();
+    await Promise.all([reading, leaving]);
+    expect(sent()).toEqual([WORK]);
+  });
+
+  it("signing out of all accounts leaves nothing to remind of, also after a change of the language", async () => {
+    const { scope, send } = await twoAccounts();
+    send.mockClear();
+    await allSettled(signOutFx, { scope, params: undefined as never });
+    expect(send).toHaveBeenCalled();
+    for (const [schedule] of send.mock.calls) expect(schedule).toEqual({ events: [], calendars: [] });
+    send.mockClear();
+    await allSettled(localeChanged, { scope });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("a calendar switched off while the list of its account does not load goes from the reminders", async () => {
+    const { state, scope, sent, refresh } = await twoAccounts();
+    state.busy = [WORK];
+    await refresh();
+    expect(sent()).toEqual([ME, WORK]);
+    await allSettled(calendarToggled, { scope, params: WORK });
+    expect(sent()).toEqual([ME]);
+  });
+
+  it("a calendar switched off or no longer shared goes from the reminders", async () => {
+    const { state, scope, sent, refresh } = await twoAccounts();
+    await allSettled(calendarToggled, { scope, params: WORK });
+    expect(sent()).toEqual([ME]);
+    await allSettled(calendarToggled, { scope, params: WORK });
+    expect(sent()).toEqual([ME, WORK]);
+    state.calendars = [of(ME), of(WORK, { id: "other", selected: false })];
+    await refresh();
+    expect(sent()).toEqual([ME]);
+  });
+
+  it("a sign-out that failed offline leaves the schedule as it was", async () => {
+    const { state, scope, send } = await twoAccounts();
+    state.offline = true;
+    send.mockClear();
+    void allSettled(signOutFx, { scope, params: "locked" });
+    await new Promise((done) => setTimeout(done));
+    expect(send).not.toHaveBeenCalled();
   });
 });

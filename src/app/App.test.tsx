@@ -177,8 +177,39 @@ describe("the preview", () => {
     press("Escape");
     expect(intro()).toBeNull();
     expect(scope.getState($draft)?.title).toBe("Lunch");
+    expect(document.activeElement).toBe(screen.getByDisplayValue("Lunch"));
     press("Escape");
     expect(scope.getState($draft)).toBeNull();
+  });
+
+  it("gives the keyboard the bar that brings the card back once the card closes", async () => {
+    show(await demoApp());
+    const bar = () => screen.getByRole("button", { name: "This is an example · Sign in with Google" });
+    press("Escape");
+    expect(document.activeElement).toBe(bar());
+    fireEvent.click(bar());
+    expect(document.activeElement).not.toBe(bar());
+    close();
+    expect(document.activeElement).toBe(bar());
+    cleanup();
+    show(await demoApp());
+    expect(intro()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("a sign-in from the open card takes the bar away with it", async () => {
+    let email = "demo";
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "build", accounts: [{ email, signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
+    ] as never });
+    await allSettled(fetchStatusFx, { scope });
+    show(scope);
+    expect(intro()).toBeTruthy();
+    email = "me@example.com";
+    await act(() => allSettled(fetchStatusFx, { scope }));
+    expect(intro()).toBeNull();
+    expect(screen.queryByRole("button", { name: /This is an example/ })).toBeNull();
   });
 
   it("switches off everything under the open card: the hotkeys, Ctrl+K and the focus", async () => {
@@ -315,6 +346,43 @@ describe("an expired sign-in", () => {
     expect(screen.getByText("AuthScreen")).toBeTruthy();
     await setSignedIn(true);
     expect(screen.getByRole("status").textContent).toContain("Please sign in again");
+  });
+
+  it("the form whose save was refused waits with its text and the reason for the new sign-in", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const { EventEditor } = await vi.importActual<typeof import("../ui/EventEditor")>("../ui/EventEditor");
+    const { scope, setSignedIn, expire } = await expiringApp([
+      [saveFx, async () => Promise.reject({ kind: "not_signed_in", message: "Please sign in again" })],
+    ]);
+    const form = () => screen.queryByDisplayValue("Lunch");
+    const withForm = () => renderIn(scope, <EventEditor />);
+    await act(() => allSettled(draftOpened, { scope, params: DRAFT }));
+    expire();
+    await act(() => allSettled(saveClicked, { scope }));
+    expect(screen.getByText("AuthScreen")).toBeTruthy();
+    await setSignedIn(true);
+    withForm();
+    expect(form()).toBeTruthy();
+    expect(screen.getByText("Please sign in again")).toBeTruthy();
+  });
+
+  it("says that the accounts could not be read after a new sign-in, instead of asking to sign in without a word", async () => {
+    let locked = false;
+    const { scope, setSignedIn } = await expiringApp([
+      [fetchStatusFx, async () => {
+        if (locked) throw { kind: "unavailable", message: "file locked" };
+        return account(false);
+      }],
+      [retryFx, () => new Promise(() => {})],
+    ]);
+    await setSignedIn(false);
+    expect(screen.getByText("AuthScreen")).toBeTruthy();
+    locked = true;
+    act(() => void allSettled(sessionLost, { scope }));
+    expect((await screen.findByRole("alert")).textContent).toContain("file locked");
+    locked = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("AuthScreen")).toBeTruthy();
   });
 
   it("the reason a save failed under a closed form waits for the new sign-in", async () => {

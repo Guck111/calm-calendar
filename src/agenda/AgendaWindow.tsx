@@ -15,7 +15,7 @@ import { cx } from "../ui/Button";
 import { Video } from "../ui/icons";
 import g from "../ui/WindowGlass.module.css";
 import { EVENT_COLORS } from "../shared/lib/colors";
-import { $colors, $loading, $now, $signedIn, $status, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
+import { $colors, $error, $loading, $now, $signedIn, $status, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
 import { DueTasks, TaskError } from "../widget/DueTasks";
 import { useSmallWindow } from "../widget/useSmallWindow";
 import { agendaDays, isNow, isPast } from "./agenda";
@@ -37,12 +37,13 @@ const when = (e: CalendarEvent, day: Date): string => {
 
 export const AgendaWindow = () => {
   const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
-  const [status, signedIn, now, events, colors, loading, tasks, tasksWaiting] = useUnit([
+  const [status, signedIn, now, events, colors, error, loading, tasks, tasksWaiting] = useUnit([
     $status,
     $signedIn,
     $now,
     $upcoming,
     $colors,
+    $error,
     $loading,
     $tasks,
     $tasksWaiting,
@@ -69,10 +70,16 @@ export const AgendaWindow = () => {
   const color = (e: CalendarEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
   const days = agendaDays(events, now, tasks);
+  const failed = Boolean(error) && !events.length;
 
   return (
     <div className={cx(g.glass, s.panel)}>
       {isDemo(status) && <p className={s.note}>{t.demo.label}</p>}
+      {signedIn && failed && (
+        <button className={cx(s.note, s.failed)} onClick={() => refresh()}>
+          {t.widget.loadFailed}
+        </button>
+      )}
       <div className={s.scroll}>
         {!status ? null : !signedIn ? (
           <p className={s.note}>{t.widget.signInHint}</p>
@@ -83,7 +90,7 @@ export const AgendaWindow = () => {
                 {i === 0 ? t.common.today : t.common.tomorrow}
                 <span className={s.date}>{formatWeekdayDayMonth(day)}</span>
               </h2>
-              {!list.length && !dayTasks.length ? (
+              {!list.length && !dayTasks.length ? failed ? null : (
                 <p className={s.note}>{loading || tasksWaiting ? t.common.loading : t.agenda.empty}</p>
               ) : !list.length ? null : (
                 <ul className={s.events}>

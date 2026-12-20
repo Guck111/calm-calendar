@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { localeChanged } from "../model/locale";
 import { quickTyped } from "../model/quick-line";
 import type { EventDraft } from "../shared/api/types";
 import { saveFormatSetting, saveLangSetting, setFormat, setLang, t } from "../shared/i18n";
@@ -13,6 +14,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 4, 18, 0));
   setLang("en");
+  localeChanged();
 });
 afterEach(() => {
   cleanup();
@@ -192,6 +194,19 @@ describe("quick add", () => {
     type(input, "tomorrow 7pm gym");
     fireEvent.keyDown(input, { key: "Enter" });
     expect(await screen.findByText("Couldn't create the event")).toBeTruthy();
+  });
+
+  it("the reason stays with a line that left the screen, as for a new sign-in, until the line changes", async () => {
+    const onCreate = vi.fn(async (_d: EventDraft) => Promise.reject({ kind: "not_signed_in", message: "Please sign in again" }));
+    type(show({ onCreate }).input, "tomorrow 7pm gym");
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(await screen.findByText("Please sign in again")).toBeTruthy();
+    cleanup();
+    const { input } = show();
+    expect(input.value).toBe("tomorrow 7pm gym");
+    expect(screen.getByText("Please sign in again")).toBeTruthy();
+    type(input, "tomorrow 8pm gym");
+    expect(screen.queryByText("Please sign in again")).toBeNull();
   });
 
   it("while it is being saved the line is locked and a second Enter sends nothing", async () => {

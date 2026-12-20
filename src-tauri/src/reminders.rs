@@ -154,6 +154,9 @@ fn snoozed_copy(r: &Reminder, now: i64, minutes: i64) -> Reminder {
     }
 }
 
+/// The sample of `CALM_DEMO_ALERT`, no event of an account: a key of those has the event's parts in it
+const SAMPLE_KEY: &str = "demo";
+
 impl Reminders {
     pub(crate) async fn auth_status<R: Runtime>(&self, app: &AppHandle<R>, read: impl FnOnce() -> crate::Result<crate::AuthStatus>) -> crate::Result<crate::AuthStatus> {
         let mut preview = self.preview.write().await;
@@ -161,10 +164,13 @@ impl Reminders {
         *preview = status.accounts.is_empty();
         if *preview {
             self.items.lock().await.clear();
-            self.dismiss_all().await;
             self.snoozed.lock().await.clear();
             self.shown.lock().await.clear();
-            crate::desktop::close_alert(app);
+            let mut open = self.open.lock().await;
+            open.retain(|r| r.key == SAMPLE_KEY);
+            if open.is_empty() {
+                crate::desktop::close_alert(app);
+            }
             self.changed.notify_one();
         }
         Ok(status)
@@ -361,7 +367,7 @@ async fn demo_alert(app: &AppHandle) {
     }
     let start = now_ms() + 60_000;
     let demo = Reminder {
-        key: "demo".into(),
+        key: SAMPLE_KEY.into(),
         title: "Design sync".into(),
         body: String::new(),
         private_title: None,
@@ -475,6 +481,15 @@ mod tests {
     fn the_preview_closes_the_window_of_the_reminders_and_an_expired_sign_in_does_not() {
         assert_eq!(closed_by(&[]), [crate::desktop::ALERT]);
         assert!(closed_by(&[false]).is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_preview_leaves_the_sample_of_a_development_build_on_screen() {
+        let app = app();
+        let state = reminding(app.handle(), now_ms()).await;
+        state.open.lock().await.push(alert(SAMPLE_KEY, 0));
+        state.auth_status(app.handle(), || status(ClientSource::Build, &[])).await.unwrap();
+        assert_eq!(keys(&state.open_alerts().await), [SAMPLE_KEY]);
     }
 
     #[tokio::test]

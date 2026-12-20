@@ -302,26 +302,6 @@ describe("calendar access not ticked on the Google page", () => {
     expect(scope.getState($calendarAccessMissing)).toEqual({ account: null, feature: null });
   });
 
-  it("a sign-out that failed says why", async () => {
-    const scope = fork({
-      handlers: [[signOutFx, async () => Promise.reject({ kind: "other", message: "file locked" })], [fetchStatusFx, () => null]],
-    });
-    await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
-    expect(scope.getState($authError)).toBe("file locked");
-  });
-
-  it("the reason a sign-out failed goes once that account is signed out, also after a failed sign-in of another", async () => {
-    const signOut = vi.fn().mockRejectedValueOnce({ kind: "other", message: "file locked" }).mockResolvedValue(undefined);
-    const scope = fork({
-      handlers: [[signInFx, async () => Promise.reject({ kind: "timeout", message: "late" })], [signOutFx, signOut], [fetchStatusFx, () => null]],
-    });
-    await allSettled(accessRequested, { scope, params: { account: "me@gmail.com", feature: "tasks" } });
-    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
-    expect(scope.getState($authError)).toBe("file locked");
-    await allSettled(signOutClicked, { scope, params: "work@gmail.com" });
-    expect(scope.getState($authError)).toBeNull();
-  });
-
   it("closing the screen brings back the button it replaced, with no error line in its place", async () => {
     const { scope, hints } = signInFailingOnce(missingScope);
     await allSettled(signInClicked, { scope });

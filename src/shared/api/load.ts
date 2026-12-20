@@ -18,6 +18,11 @@ export type ListedCalendars = { calendars: Calendar[]; cachedAt: Partial<Record<
 
 export const NOTHING_LISTED: ListedCalendars = { calendars: [], cachedAt: {} };
 
+export const withoutAccount = ({ calendars, cachedAt }: ListedCalendars, account: string): ListedCalendars => ({
+  calendars: calendars.filter((c) => c.account !== account),
+  cachedAt: { ...cachedAt, [account]: undefined },
+});
+
 /** An account that failed temporarily keeps its previous calendars and the age of their saved copy */
 export const keepTemporarilyFailed = (
   previous: ListedCalendars, accounts: string[], loaded: Pick<AllCalendars, "calendars" | "cachedAt" | "temporarilyFailed">,

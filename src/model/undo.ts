@@ -258,10 +258,12 @@ const retiredRetry = sample({
 });
 const retiredHolder = retiredRetry.filter({ fn: ({ holder }) => holder });
 const seriesSplit = saveFx.done.filterMap(({ params, result: { newSeries } = {} }) => (newSeries ? params.draft : undefined));
+/** the deletions of examples are in no log: only the one of the bar still waits */
+const exampleOf = (p: Pending | null): Change[] => (p?.kind === "deleted" && accountsOf(p.change).includes(DEMO) ? [p.change] : []);
 const droppedBySplit = sample({
   clock: seriesSplit,
-  source: $deleteJournal,
-  fn: (journal, splitFrom) => journal.filter(laterInSeries(splitFrom)),
+  source: { journal: $deleteJournal, pending: $pending },
+  fn: ({ journal, pending }, splitFrom) => [...journal, ...exampleOf(pending)].filter(laterInSeries(splitFrom)),
 }).filter({ fn: (dropped) => dropped.length > 0 });
 droppedBySplit.watch((dropped) => dropped.forEach(() => track("pending_delete", { outcome: "dropped_after_split" })));
 const trimmedHere = merge([deleteFx.done.filterMap(({ params }) => (spansFollowing(params) ? params.draft : undefined)), seriesSplit]);
@@ -426,4 +428,4 @@ const resumed = sample({
 sample({ clock: resumed, target: signOutResumed });
 $heldAccount.reset(resumed);
 
-$pending.reset(signOutFx.finally);
+$pending.reset(signOutFx.done);

@@ -15,9 +15,10 @@ const RATE_LIMITS = new Set<string | undefined>(["rateLimitExceeded", "userRateL
 
 const rateLimited = (e: AppError): boolean => e.status === 403 && RATE_LIMITS.has(e.reason);
 
-/** a failure that passes by itself: offline, Google overloaded or temporarily unavailable */
+/** a failure that passes by itself: offline, Google overloaded or temporarily unavailable, the computer did not give out
+ *  the saved sign-in or the list of accounts */
 export const isTransient = (e: AppError): boolean =>
-  e.kind === "network" || (e.kind === "google" && ([429, 500, 502, 503, 504].includes(e.status ?? 0) || rateLimited(e)));
+  e.kind === "network" || e.kind === "unavailable" || (e.kind === "google" && ([429, 500, 502, 503, 504].includes(e.status ?? 0) || rateLimited(e)));
 
 /** The error of a load where nothing answered: the first one, marked for a retry when another part failed only for a while */
 export const firstFailure = (errors: AppError[]): AppError =>
@@ -44,6 +45,7 @@ const localize = (e: AppError): AppError => {
     no_access: t.errors.noAccess,
     file_too_large: t.editor.uploadTooLarge,
     network: t.errors.network,
+    unavailable: t.errors.unavailable,
   };
   // a Google error arrives as "403: Rate limit exceeded"
   const google = e.kind === "google" ? /^(\d{3}): (.*)$/s.exec(e.message) : null;
@@ -123,12 +125,13 @@ export const reopenSignIn = (): Promise<void> => call("sign_in_reopen");
 export const copySignInLink = (): Promise<boolean | null> => call<boolean | null>("copy_sign_in_link");
 export const cancelSignIn = (): Promise<void> => call("sign_in_cancel");
 
-/** Sign out of one account, without account — of all. Saved responses are erased too */
-export const signOut = (account?: string): Promise<void> => {
+/** Sign out of one account, without account — of all. Saved responses are erased too, unless the sign-out failed:
+ *  then the account is still here */
+export const signOut = async (account?: string): Promise<void> => {
   const signedOut = account?.toLowerCase();
-  return call<void>("sign_out", account ? { account } : {})
-    .then(() => keepOfflineOf((other) => Boolean(signedOut) && other.toLowerCase() !== signedOut))
-    .finally(clearCache);
+  await call<void>("sign_out", account ? { account } : {});
+  keepOfflineOf((other) => Boolean(signedOut) && other.toLowerCase() !== signedOut);
+  clearCache();
 };
 
 /** the file as Google Drive saved it */

@@ -32,6 +32,10 @@ pub enum Error {
     Google { status: u16, message: String, reason: Option<String> },
     #[error("Network: {text}")]
     Network { text: String, at: Place },
+    /// what the computer keeps for the app, the saved sign-ins and the list of accounts, was not given out now:
+    /// it says nothing about the accounts, and the same may work a little later
+    #[error("{text}")]
+    Unavailable { text: String, at: Place },
     #[error("{text}")]
     Other { text: String, at: Place },
 }
@@ -43,6 +47,11 @@ impl Error {
     }
 
     #[track_caller]
+    pub fn unavailable(text: String) -> Self {
+        Error::Unavailable { text, at: Place(Location::caller()) }
+    }
+
+    #[track_caller]
     pub fn other(text: String) -> Self {
         Error::Other { text, at: Place(Location::caller()) }
     }
@@ -50,7 +59,7 @@ impl Error {
     /// Where a network or other failure came from. The other kinds are told by the operation itself
     pub fn place(&self) -> Option<&'static Location<'static>> {
         match self {
-            Error::Network { at, .. } | Error::Other { at, .. } => Some(at.0),
+            Error::Network { at, .. } | Error::Unavailable { at, .. } | Error::Other { at, .. } => Some(at.0),
             _ => None,
         }
     }
@@ -68,6 +77,7 @@ impl Error {
             Error::UnsupportedFile => "unsupported_file",
             Error::Google { .. } => "google",
             Error::Network { .. } => "network",
+            Error::Unavailable { .. } => "unavailable",
             Error::Other { .. } => "other",
         }
     }
@@ -111,7 +121,7 @@ impl From<std::io::Error> for Error {
 impl From<keyring::Error> for Error {
     #[track_caller]
     fn from(e: keyring::Error) -> Self {
-        Error::other(format!("Credential store: {e}"))
+        Error::unavailable(format!("Credential store: {e}"))
     }
 }
 
@@ -149,6 +159,7 @@ mod tests {
             (Error::UnsupportedFile, "unsupported_file"),
             (Error::Google { status: 403, message: "x".into(), reason: None }, "google"),
             (Error::network("x".into()), "network"),
+            (Error::unavailable("x".into()), "unavailable"),
             (Error::other("x".into()), "other"),
         ];
         for (error, kind) in cases {
@@ -159,7 +170,7 @@ mod tests {
     #[test]
     fn a_network_or_other_failure_knows_the_line_that_made_it() {
         let line = line!() + 1;
-        let made = [Error::other("disk full".into()), Error::network("dns error".into())];
+        let made = [Error::other("disk full".into()), Error::network("dns error".into()), Error::unavailable("locked".into())];
         for error in made {
             let at = error.place().unwrap();
             assert_eq!((at.file().replace('\\', "/"), at.line()), ("src/error.rs".to_owned(), line));

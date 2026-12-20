@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { subscribe } from "../shared/api/bus";
 import { isRtl, t } from "../shared/i18n";
 import { fromDateKey } from "../shared/lib/date";
@@ -266,6 +266,12 @@ export const App = () => {
   const [demo, editing, cancelEdit] = useUnit([$demo, $editingClient, clientEditCancelled]);
   const [dismissed, dismiss] = useState(() => readJson(INTRO_KEY, false));
   const intro = demo && (!dismissed || editing);
+  const bar = useRef<HTMLButtonElement>(null);
+  const introShown = useRef(intro);
+  useEffect(() => {
+    if (introShown.current && !intro) (document.querySelector<HTMLElement>("[data-event-card] input") ?? bar.current)?.focus();
+    introShown.current = intro;
+  }, [intro]);
   const closeIntro = () => {
     if (editing) cancelEdit();
     else track("demo_closed", {});
@@ -276,7 +282,8 @@ export const App = () => {
   useAppEffects(ready, editorOpen || intro, demo);
   useEventKeys(ready);
 
-  if (!status) return statusError ? <StatusFailed message={statusError} /> : <div className={s.splash} />;
+  if (statusError && !ready) return <StatusFailed message={statusError} />;
+  if (!status) return <div className={s.splash} />;
   if (!ready)
     return (
       <div className={s.signIn}>
@@ -293,7 +300,7 @@ export const App = () => {
         <main className={s.main}>
           <Toolbar />
           {demo && (
-            <button type="button" className={s.demo} onClick={() => dismiss(false)}>
+            <button ref={bar} type="button" className={s.demo} onClick={() => dismiss(false)}>
               {t.demo.label} · {t.auth.signIn}
             </button>
           )}

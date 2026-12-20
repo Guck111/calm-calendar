@@ -2,7 +2,8 @@
 import { allSettled, fork, type Scope } from "effector";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppError } from "../shared/api/types";
-import { fetchEventsFx } from "./events";
+import { appStarted, fetchStatusFx, sessionLost } from "./auth";
+import { $loadError, fetchEventsFx, refreshRequested } from "./events";
 import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { connectionChanged } from "./connection";
 import { isTransient } from "../shared/api/bridge";
@@ -54,6 +55,58 @@ describe("retry on failure", () => {
     await allSettled(fetchEventsFx, { scope, params: request });
     expect(waits).toEqual([5_000, 15_000, 60_000, 5_000]);
     off();
+  });
+
+  it("reads the accounts again after a read that failed, says why meanwhile and stops once they are read", async () => {
+    const account = { clientSource: "file" as const, accounts: [{ email: "me@x", signedIn: true, features: [] }] };
+    const locked: AppError = { kind: "unavailable", message: "file locked" };
+    const waits: number[] = [];
+    const retry = vi.fn<() => void>();
+    const read = vi.fn().mockResolvedValueOnce(account).mockRejectedValueOnce(locked).mockRejectedValueOnce(locked).mockResolvedValue(account);
+    const scope = fork({ handlers: [
+      [fetchStatusFx, read],
+      [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
+      [fetchEventsFx, async ({ id }: { id: number }) => ({ ...ok, id })],
+      [retryFx, (ms: number) => new Promise<void>((done) => { waits.push(ms); retry.mockImplementation(done); })],
+    ] });
+    await allSettled(fetchStatusFx, { scope });
+    expect(waits).toEqual([]);
+    const all = allSettled(sessionLost, { scope });
+    await vi.waitFor(() => expect(waits).toEqual([5_000]));
+    expect(scope.getState($loadError)).toBe("file locked");
+    retry();
+    await vi.waitFor(() => expect(waits).toEqual([5_000, 15_000]));
+    retry();
+    await all;
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(waits).toEqual([5_000, 15_000]);
+    expect(scope.getState($loadError)).toBeNull();
+    await allSettled(refreshRequested, { scope });
+    expect(read).toHaveBeenCalledTimes(4);
+  });
+
+  it("goes on reading the accounts every minute for as long as they are not read: nothing else reads them before the calendar is shown", async () => {
+    const waits: number[] = [];
+    const locked: AppError = { kind: "unavailable", message: "file locked" };
+    const read = vi.fn().mockResolvedValue({ clientSource: "file", accounts: [{ email: "me@x", signedIn: false, features: [] }] });
+    for (let i = 0; i < 6; i++) read.mockRejectedValueOnce(locked);
+    const scope = fork({ handlers: [[fetchStatusFx, read], [retryFx, async (ms: number) => void waits.push(ms)]] });
+    await allSettled(appStarted, { scope });
+    expect(waits).toEqual([5_000, 15_000, 60_000, 60_000, 60_000, 60_000]);
+    expect(read).toHaveBeenCalledTimes(7);
+    expect(scope.getState($loadError)).toBeNull();
+  });
+
+  it("a first load that fails after the accounts were read at last is tried again soon", async () => {
+    const waits: number[] = [];
+    const read = vi.fn().mockResolvedValue({ clientSource: "file", accounts: [{ email: "me@x", signedIn: true, features: [] }] });
+    for (let i = 0; i < 4; i++) read.mockRejectedValueOnce({ kind: "unavailable", message: "file locked" });
+    const calendars = vi.fn().mockRejectedValueOnce(network).mockResolvedValue({ calendars: [], failed: [], lost: [] });
+    const scope = fork({ handlers: [[fetchStatusFx, read], [fetchCalendarsFx, calendars], [fetchEventsFx, async ({ id }: { id: number }) => ({ ...ok, id })],
+      [retryFx, async (ms: number) => void waits.push(ms)]] });
+    await allSettled(appStarted, { scope });
+    expect(waits).toEqual([5_000, 15_000, 60_000, 60_000, 5_000]);
+    expect(calendars).toHaveBeenCalledTimes(2);
   });
 
   it("retries a partially failed event load without changing the last sync time", async () => {

@@ -1,13 +1,12 @@
 import { useUnit } from "effector-react";
 import { forwardRef, useImperativeHandle, useRef, type KeyboardEvent } from "react";
-import { $quickLine, $quickSaving, quickRefused, quickSaving, quickTyped } from "../model/quick-line";
-import { lang, t } from "../shared/i18n";
+import { $quickError, $quickLine, $quickSaving, quickFailed, quickRefused, quickSaving, quickTyped } from "../model/quick-line";
+import { t } from "../shared/i18n";
 import { toAppError } from "../shared/api/bridge";
 import type { EventDraft } from "../shared/api/types";
 import { hasValidQuickDate, parseQuick, quickToDraft, quickWhen, type QuickCalendar } from "../shared/lib/quick";
 import { cx } from "./Button";
 import { Sparkle } from "./icons";
-import { useStateFor } from "./useStateFor";
 import s from "./QuickAdd.module.css";
 
 type Props = {
@@ -25,8 +24,8 @@ export type QuickAddHandle = { focus: () => void };
 const FOCUS_KEY = "N";
 
 export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate, onExpand, variant = "main" }, ref) => {
-  const [{ text, sent }, busy, setText, refused, setBusy] = useUnit([$quickLine, $quickSaving, quickTyped, quickRefused, quickSaving]);
-  const [error, setError] = useStateFor<string>(() => lang);
+  const [{ text, sent }, busy, error] = useUnit([$quickLine, $quickSaving, $quickError]);
+  const [setText, refused, setBusy, setError] = useUnit([quickTyped, quickRefused, quickSaving, quickFailed]);
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 
@@ -75,7 +74,6 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
     }
     if (e.key === "Escape") {
       setText("");
-      setError(null);
       input.current?.blur();
     }
   };
@@ -88,10 +86,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, Props>(({ calendars, onCreate
           ref={input}
           className={s.input}
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setError(null);
-          }}
+          onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder={variant === "widget" ? t.quick.widgetPlaceholder : t.quick.placeholder(t.quick.example)}
           disabled={busy}

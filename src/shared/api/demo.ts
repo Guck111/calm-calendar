@@ -2,7 +2,7 @@ import { DEMO } from "./active-account";
 import type { AuthStatus } from "./types";
 import { inTauri, invoke } from "./invoke";
 import { t } from "../i18n";
-import { addDays, toDateKey } from "../lib/date";
+import { addDays, daysBetween, fromDateKey, toDateKey } from "../lib/date";
 import { memoryEvents, memoryTasks, openTask } from "./memory";
 
 export { DEMO, isDemo } from "./active-account";
@@ -13,21 +13,35 @@ export const demoStatus = (status: AuthStatus): AuthStatus =>
 export const INTRO_KEY = "calm.demoIntro";
 
 type Json = Record<string, unknown>;
-type Data = { seq: number; events: Record<string, Json[]>; tasks: Record<string, Json[]> };
+/** first: the day of the first example, days: how many days from it got one */
+type Data = { seq: number; first: string; days: number; events: Record<string, Json[]>; tasks: Record<string, Json[]> };
+
+const WEEK = 7;
+
+const example = (first: Date, i: number): Json => {
+  const start = addDays(first, i);
+  start.setHours([10, 13, 17, 9][i % 4], 0, 0, 0);
+  const id = "day" + (i - WEEK);
+  return {
+    id, iCalUID: id, colorId: ["7", "5", "2", "3"][i % 4], example: ["team", "lunch", "walk", "yoga"][i % 4],
+    start: { dateTime: start.toISOString() }, end: { dateTime: new Date(+start + 3600000).toISOString() },
+  };
+};
 
 const seed = (): Data => {
   const today = new Date();
-  const events = Array.from({ length: 15 }, (_, i) => {
-    const day = i - 7;
-    const start = addDays(today, day);
-    start.setHours([10, 13, 17, 9][i % 4], 0, 0, 0);
-    return {
-      id: "day" + day, iCalUID: "day" + day, colorId: ["7", "5", "2", "3"][i % 4], example: ["team", "lunch", "walk", "yoga"][i % 4],
-      start: { dateTime: start.toISOString() }, end: { dateTime: new Date(+start + 3600000).toISOString() },
-    };
-  });
   const task = openTask("shopping", undefined, 1, { due: toDateKey(today) + "T00:00:00.000Z" });
-  return { seq: 100, events: { sample: events }, tasks: { sample: [task] } };
+  return { seq: 100, first: toDateKey(addDays(today, -WEEK)), days: 0, events: { sample: [] }, tasks: { sample: [task] } };
+};
+
+/** An example for each day up to a week ahead: the app may run for weeks. @returns whether any was added */
+const addDaysAhead = (data: Data): boolean => {
+  const first = fromDateKey(data.first);
+  const days = daysBetween(first, new Date()) + WEEK + 1;
+  if (days <= data.days) return false;
+  for (let i = data.days; i < days; i++) data.events.sample.push(example(first, i));
+  data.days = days;
+  return true;
 };
 
 const request = (data: Data, method: string, path: string, query: Record<string, string>, body?: Json) => {
@@ -48,6 +62,9 @@ export const enterDemo = async () => {
   if (inTauri) generation = await invoke<number>("demo_generation");
 };
 
+/** The examples of this window ended, by a sign-in, and began again without it */
+export const demoMoved = async (): Promise<boolean> => inTauri && (await invoke<number>("demo_generation")) !== generation;
+
 let browserData: string | null = null;
 
 export const clearDemo = async () => {
@@ -61,8 +78,9 @@ export const demoRequest = async <T>(method: string, path: string, query = {}, b
     const [revision, saved, epoch] = inTauri ? await invoke<[number, string | null, number]>("demo_read") : [0, browserData, undefined];
     if (epoch !== generation) throw { kind: "cancelled", message: "Demo ended" };
     const data: Data = saved ? JSON.parse(saved) : seed();
+    const added = addDaysAhead(data);
     const result = method === "GET" ? null : request(data, method, path, query, body as Json | undefined);
-    if (!saved || method !== "GET") {
+    if (added || method !== "GET") {
       const encoded = JSON.stringify(data);
       if (inTauri) {
         if (!await invoke<boolean>("demo_write", { revision, data: encoded })) continue;

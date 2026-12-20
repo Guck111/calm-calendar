@@ -6,12 +6,13 @@ const track = vi.hoisted(() => vi.fn());
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track }));
 vi.mock("../shared/api/bus", async (real) => ({ ...(await real<object>()), broadcast: vi.fn() }));
 
-const { deleteClicked, deleteFx, eventMoved, eventOpened, eventPatched, fromEvent, moveFx, patchFx, saveFx } = await import("./editor");
+const { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, eventPatched, fromEvent, moveFx, patchFx, saveFx } = await import("./editor");
 const { quickCreateFx } = await import("./quick");
-const { $events, actionFailed, fetchEventsFx } = await import("./events");
-const { $deleteJournal, $leftoverDeletes, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");
+const { $actionError, $events, actionFailed, fetchEventsFx } = await import("./events");
+const { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoDismissed, undoTimerFx } = await import("./undo");
 const { fetchStatusFx } = await import("./auth");
 const { toCalendarEvent } = await import("../shared/api/calendar");
+const { t } = await import("../shared/i18n");
 
 const draft: EventDraft = {
   calendarId: "primary",
@@ -250,6 +251,29 @@ describe("usage statistics: a pending deletion meets a changed series", () => {
       ["pending_delete", { outcome: "dropped_after_split" }],
       ["pending_delete", { outcome: "dropped_after_split" }],
     ]);
+  });
+
+  it("a split of an example's series takes off the Deleted bar of a later day at once and says that the day is back", async () => {
+    const DEMO_CAL = "demo\u0000sample";
+    const inDemo = (d: EventDraft): EventDraft => ({ ...d, calendarId: DEMO_CAL, originalCalendarId: DEMO_CAL });
+    const deleted = vi.fn();
+    const scope = fork({ values: [[$events, []]], handlers: [
+      [deleteFx, deleted], [saveFx, async () => ({ newSeries: true })], [undoTimerFx, () => new Promise(() => {})], [persistDeleteFx, () => undefined],
+    ] });
+    const remove = (day: number) => void allSettled(deleteRequested, { scope, params: { draft: inDemo(yoga(day)), scope: "this", event: { ...dentist, calendarId: DEMO_CAL } } });
+    remove(20);
+    expect(scope.getState($undo)?.kind).toBe("deleted");
+    void allSettled(saveFx, { scope, params: { draft: inDemo(yoga(10)), scope: "following" } });
+    await vi.waitFor(() => expect(scope.getState($undo)).toBeNull());
+    expect(scope.getState($actionError)).toBe(t.errors.occurrenceDeleteDroppedBySplit(draft.title));
+    remove(5);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    void allSettled(saveFx, { scope, params: { draft: inDemo(yoga(10)), scope: "following" } });
+    await new Promise((done) => setTimeout(done));
+    expect(scope.getState($undo)?.kind).toBe("deleted");
+    expect(deleted).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("counts a deletion that found its series cut elsewhere, not one that failed otherwise or only in a copy", async () => {
