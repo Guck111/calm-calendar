@@ -49,6 +49,8 @@ export const de: Dict = {
     noAccess: "Dieses Google-Konto hat dafür keine Berechtigung erteilt",
     network: "Keine Verbindung zu Google. Prüfe deine Internetverbindung",
     unavailable: "Der Computer hat den Zugriff auf deine gespeicherte Anmeldung verweigert. Versuche es etwas später noch einmal",
+    notSaved: "Der Computer hat das Speichern der Änderung an deinen Konten verweigert. Versuche es etwas später noch einmal",
+    signOutFailed: (message: string) => `Abmelden nicht möglich: ${message}. Wenn das wieder passiert, starte den Computer neu`,
     google: (status: number) => `Google meldet Fehler ${status}`,
     calendarsFailed: (names: string) => `Kalender konnten nicht geladen werden: ${names}`,
     moveFailed: (message: string) => `Termin konnte nicht verschoben werden: ${message}`,
@@ -290,6 +292,7 @@ export const de: Dict = {
     more: (n: number) => `${n} weitere`,
   },
   quick: {
+    loadFailed: "Kalender konnten nicht geladen werden. Erneut versuchen",
     example: "morgen 19 Uhr Englischkurs 50 min",
     placeholder: (example: string) => `z. B. ${example}`,
     widgetPlaceholder: "+ Neuer Termin",

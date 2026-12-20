@@ -46,6 +46,8 @@ export const en: Dict = {
     noAccess: "This Google account has not given the permission for this",
     network: "Can't reach Google. Check your internet connection",
     unavailable: "The computer didn't let the app read your saved sign-in. Try again a little later",
+    notSaved: "The computer didn't let the app save the change to your accounts. Try again a little later",
+    signOutFailed: (message: string) => `Couldn't sign out: ${message}. If it happens again, restart the computer`,
     google: (status: number) => `Google returned error ${status}`,
     calendarsFailed: (names: string) => `Couldn't load calendars: ${names}`,
     moveFailed: (message: string) => `Couldn't move the event: ${message}`,
@@ -288,6 +290,7 @@ export const en: Dict = {
     more: (n: number) => `${n} more`,
   },
   quick: {
+    loadFailed: "Couldn't load the calendars. Retry",
     example: "tomorrow 7pm English class 50 min",
     placeholder: (example: string) => `e.g. ${example}`,
     widgetPlaceholder: "+ New event",

@@ -104,10 +104,12 @@ afterEach(() => {
 const signedIn: AuthStatus = { clientSource: "build", accounts: [{ email: ME, signedIn: true, features: [] }] };
 
 type Setup = {
-  status?: AuthStatus;
+  status?: AuthStatus | (() => AuthStatus);
   calendars?: Calendar[];
   upcoming?: CalendarEvent[] | Error;
   month?: CalendarEvent[];
+  /** accounts that did not answer for a moment */
+  silent?: string[];
   offlineSince?: number;
   tasks?: Task[];
   /** Google refuses a tick with this message */
@@ -118,19 +120,19 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused }: Setup = {}) => {
+const show = async ({ status = signedIn, calendars = CALENDARS, upcoming = [], month = [], offlineSince, tasks = [], tickRefused, silent }: Setup = {}) => {
   const loads = { upcoming: vi.fn(), month: vi.fn(), completed: vi.fn() };
   const scope: Scope = fork({
     values: [[$now, NOW], [$today, new Date(2026, 10, 11)], [$month, new Date(2026, 10, 1)], ...(offlineSince ? [[$offlineSince, offlineSince]] : [])] as never,
     handlers: [
-      [fetchStatusFx, async () => status],
+      [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
       [fetchCalendarsFx, async () => calendars],
       [
         fetchUpcomingFx,
         async () => {
           loads.upcoming();
           if (upcoming instanceof Error) throw { kind: "network", message: upcoming.message };
-          return { events: upcoming };
+          return { events: upcoming, temporarilyFailed: silent };
         },
       ],
       [fetchMonthFx, async ({ month: m }: { month: Date }) => (loads.month(m), { month: m, events: month })],
@@ -259,6 +261,23 @@ describe("upcoming events", () => {
     expect(screen.queryByText(/Sign in|No upcoming|Loading/)).toBeNull();
   });
 
+  it.each([false, true])("accounts that could not be read the first time: the widget says so and reads them again at a click (compact: %s)", async (compact) => {
+    let locked = true;
+    await show({ status: () => {
+      if (locked) throw { kind: "unavailable", message: "locked" };
+      return signedIn;
+    } });
+    if (compact) fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
+    const name = "Couldn't load events. Retry";
+    expect(screen.queryByText(/Sign in|No upcoming|Loading/)).toBeNull();
+    locked = false;
+    fireEvent.click(screen.getByRole("button", { name }));
+    await flush();
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    if (compact) fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+    expect(screen.getByText("No upcoming events")).toBeTruthy();
+  });
+
   it("nothing ahead says so; a load error offers to retry", async () => {
     await show();
     expect(screen.getByText("No upcoming events")).toBeTruthy();
@@ -269,6 +288,13 @@ describe("upcoming events", () => {
     fireEvent.click(retry);
     await flush();
     expect(loads.upcoming.mock.calls.length).toBe(before + 1);
+  });
+
+  it.each([false, true])("beside the events of one account says that another did not load (compact: %s)", async (compact) => {
+    await show({ upcoming: [event({ title: "Standup" })], silent: ["Work"] });
+    if (compact) fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
+    expect(screen.getAllByText(/Standup/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Couldn't load events. Retry" })).toBeTruthy();
   });
 
   it("while loading it says so", async () => {

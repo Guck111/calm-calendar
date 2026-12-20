@@ -27,6 +27,14 @@
   color: var(--text-2);
 }
 
+.failed {
+  text-align: start;
+}
+
+.failed:hover {
+  text-decoration: underline;
+}
+
 .example {
   margin-block-end: 2px;
   font-size: 11px;

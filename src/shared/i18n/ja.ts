@@ -44,6 +44,8 @@ export const ja: Dict = {
     noAccess: "この Google アカウントでは、この操作が許可されていません",
     network: "Google に接続できません。インターネット接続を確認してください",
     unavailable: "保存されたログイン情報を読み取れませんでした。しばらくしてからもう一度お試しください",
+    notSaved: "アカウントの変更を保存できませんでした。しばらくしてからもう一度お試しください",
+    signOutFailed: (message: string) => `ログアウトできませんでした: ${message}。また起きる場合は、パソコンを再起動してください`,
     google: (status: number) => `Google がエラー ${status} を返しました`,
     calendarsFailed: (names: string) => `カレンダーを読み込めませんでした: ${names}`,
     moveFailed: (message: string) => `予定を移動できませんでした: ${message}`,
@@ -277,6 +279,7 @@ export const ja: Dict = {
     more: (n: number) => `他 ${n} 件`,
   },
   quick: {
+    loadFailed: "カレンダーを読み込めませんでした。再試行",
     example: "明日19時 英会話 50分",
     placeholder: (example: string) => `例: ${example}`,
     widgetPlaceholder: "＋ 新しい予定",

@@ -53,6 +53,9 @@ pub struct Reminder {
     /// the event is marked to remind even while Windows keeps notifications quiet: the window opens instead
     #[serde(default)]
     pub remind_in_quiet: bool,
+    /// accounts whose calendars have the event: a meeting of two accounts is reminded of once
+    #[serde(default)]
+    pub accounts: Vec<String>,
     /// snoozed copy: the person asked to be reminded again, the setting is not checked
     #[serde(skip)]
     pub snoozed: bool,
@@ -198,6 +201,23 @@ impl Reminders {
             scheduled.retain(|r| r.alert);
             self.changed.notify_one();
         }
+    }
+
+    /// Signed out of one of the accounts: what was reminded of for it alone goes, the snoozed and the open ones too.
+    /// true — no more open ones
+    pub async fn forget_account(&self, account: &str) -> bool {
+        let _shown = self.preview.write().await;
+        let stays = |r: &mut Reminder| {
+            let of_accounts = !r.accounts.is_empty();
+            r.accounts.retain(|a| !a.eq_ignore_ascii_case(account));
+            !of_accounts || !r.accounts.is_empty()
+        };
+        self.items.lock().await.retain_mut(stays);
+        self.snoozed.lock().await.retain_mut(stays);
+        let mut open = self.open.lock().await;
+        open.retain_mut(stays);
+        self.changed.notify_one();
+        open.is_empty()
     }
 
     pub async fn open_alerts(&self) -> Vec<Reminder> {
@@ -384,6 +404,7 @@ async fn demo_alert(app: &AppHandle) {
         day: None,
         color: Some("#039be5".into()),
         remind_in_quiet: false,
+        accounts: vec![],
         snoozed: false,
     };
     app.state::<Reminders>().open.lock().await.push(demo);
@@ -566,8 +587,48 @@ mod tests {
             day: None,
             color: None,
             remind_in_quiet: false,
+            accounts: vec![],
             snoozed: false,
         }
+    }
+
+    fn of(accounts: &[&str], r: Reminder) -> Reminder {
+        Reminder { accounts: accounts.iter().map(|a| (*a).to_owned()).collect(), ..r }
+    }
+
+    #[tokio::test]
+    async fn signing_out_of_one_account_takes_off_what_is_reminded_of_for_it_alone() {
+        let (me, work) = ("me@gmail.com", "work@gmail.com");
+        let state = Reminders::default();
+        let alerts = |of_work, of_me, of_both, at| vec![of(&[work], alert(of_work, at)), of(&[me], alert(of_me, at)), of(&[work, me], alert(of_both, at)), alert("unnamed", at)];
+        let now = now_ms();
+        state.replace(alerts("snoozed work", "snoozed me", "snoozed both", now)).await;
+        drop(state.take_due(now, AlertMode::All, false, true).await);
+        for key in ["snoozed work", "snoozed me", "snoozed both"] {
+            state.snooze(key, 5).await;
+        }
+        state.replace(alerts("work", "me", "both", now + MIN)).await;
+        drop(state.take_due(now + MIN, AlertMode::All, false, true).await);
+        state.replace(vec![of(&[work], r("next work", now + 2 * MIN)), of(&[me], r("next me", now + 2 * MIN))]).await;
+        assert!(!state.forget_account("Work@gmail.com").await);
+        let mut open = state.open_alerts().await;
+        open.sort_by(|a, b| a.key.cmp(&b.key));
+        assert_eq!(keys(&open), ["both", "me", "unnamed"]);
+        assert_eq!(state.snoozed.lock().await.iter().map(|r| r.accounts.clone()).collect::<Vec<_>>(), [[me], [me]]);
+        assert_eq!(keys(&state.items.lock().await), ["next me"]);
+        state.dismiss("unnamed").await;
+        assert!(state.forget_account(me).await);
+    }
+
+    #[tokio::test]
+    async fn a_sign_out_of_one_account_waits_for_the_reminders_being_shown() {
+        let state = Reminders::default();
+        state.replace(vec![of(&["me@gmail.com"], alert("open", 0))]).await;
+        let showing = state.take_due(0, AlertMode::All, false, true).await;
+        let mut sign_out = std::pin::pin!(state.forget_account("me@gmail.com"));
+        assert!(tokio::time::timeout(Duration::from_millis(20), &mut sign_out).await.is_err());
+        drop(showing);
+        assert!(sign_out.await);
     }
 
     #[test]

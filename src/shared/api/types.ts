@@ -238,6 +238,7 @@ type AppErrorKind =
   | "google"
   | "network"
   | "unavailable"
+  | "not_saved"
   | "series_changed"
   | "other";
 

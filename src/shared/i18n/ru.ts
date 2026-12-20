@@ -72,6 +72,8 @@ export const ru = {
     noAccess: "Этот аккаунт Google не дал на это разрешение",
     network: "Нет связи с Google. Проверьте интернет",
     unavailable: "Компьютер не дал доступ к сохранённому входу. Попробуйте чуть позже",
+    notSaved: "Компьютер не дал сохранить изменение аккаунтов. Попробуйте чуть позже",
+    signOutFailed: (message: string) => `Не удалось выйти из аккаунта: ${message}. Если это повторится, перезагрузите компьютер`,
     google: (status: number) => `Google ответил ошибкой ${status}`,
     calendarsFailed: (names: string) => `Не загрузились календари: ${names}`,
     moveFailed: (message: string) => `Не удалось перенести событие: ${message}`,
@@ -317,6 +319,7 @@ export const ru = {
     more: (n: number) => `ещё ${n}`,
   },
   quick: {
+    loadFailed: "Не удалось загрузить календари. Повторить",
     example: "завтра 19:00 английский 50 мин",
     placeholder: (example: string) => `Например: ${example}`,
     widgetPlaceholder: "+ Новое событие",

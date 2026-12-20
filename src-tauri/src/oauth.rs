@@ -250,6 +250,14 @@ fn keyring_entry(service: &str, user: &str) -> Result<keyring::Entry> {
     Ok(keyring::Entry::new(service, user)?)
 }
 
+#[track_caller]
+fn keep_refresh_token(service: &str, email: &str, refresh: &str) -> Result<()> {
+    match keyring_entry(service, &keyring_user(email)).and_then(|entry| Ok(entry.set_password(refresh)?)) {
+        Ok(()) => Ok(()),
+        Err(e) => Err(Error::not_saved(e.to_string())),
+    }
+}
+
 fn stored_refresh_token(service: &str, email: &str) -> Result<Option<String>> {
     stored(keyring_entry(service, &keyring_user(email))?.get_password())
 }
@@ -271,6 +279,13 @@ fn counts_as_signed_in(token: &Result<Option<String>>) -> bool {
 fn forget_refresh_token(app: &impl telemetry::Host, service: &str, email: &str) {
     if let Err(e) = delete_refresh_token(service, email) {
         crate::failed(app, crate::telemetry::Op::CredentialStore, "delete the sign-in", &e);
+    }
+}
+
+/// Google no longer takes this token. The one a new sign-in saved while Google was answering stays
+fn forget_refused_token(app: &impl telemetry::Host, service: &str, email: &str, refused: &str) {
+    if stored_refresh_token(service, email).is_ok_and(|now| now.as_deref() == Some(refused)) {
+        forget_refresh_token(app, service, email);
     }
 }
 
@@ -298,25 +313,40 @@ fn deleted(result: keyring::Result<()>) -> Result<()> {
 /// The token is copied, not moved: version 0.4 needs the old entry if it is still installed
 /// (they share the password store). If the email is unknown, there's nothing to attach the token to — then sign in again.
 pub fn migrate_legacy(app: &AppHandle) {
-    let Some(dir) = config::config_dir(app).ok().filter(|dir| config::accounts_start_anew(dir)) else { return };
-    if let Err(e) = config::read_accounts(&dir) {
-        crate::logging::command_failed("read the damaged list of accounts", &e);
+    if let Ok(dir) = config::config_dir(app) {
+        start_list(&dir, app, &app.config().identifier);
     }
-    let service = &app.config().identifier;
-    let token = keyring_entry(service, LEGACY_KEYRING_USER).ok().and_then(|e| e.get_password().ok());
-    let mut accounts = Vec::new();
-    if let (Some(email), Some(token)) = (config::legacy_email(app), token) {
-        match keyring_entry(service, &keyring_user(&email)).and_then(|e| Ok(e.set_password(&token)?)) {
-            Ok(()) => accounts.push(Account { email, features: vec![] }),
-            Err(e) => crate::failed(app, crate::telemetry::Op::CredentialStore, "move the old sign-in", &e),
-        }
-    }
-    save_accounts(app, &dir, &accounts);
 }
 
-/// A failure to write the accounts is logged and counted
-fn save_accounts(app: &impl telemetry::Host, dir: &Path, accounts: &[Account]) {
-    let _ = crate::checked(app, telemetry::Op::SettingsSave, "save accounts", config::write_accounts(dir, accounts));
+/// The first list of accounts. It is not written while the credential store does not answer: the next start finds no
+/// list and moves the old sign-in then
+fn start_list(dir: &Path, app: &impl telemetry::Host, service: &str) {
+    if !config::accounts_start_anew(dir) {
+        return;
+    }
+    if let Err(e) = config::read_accounts(dir) {
+        crate::logging::command_failed("read the damaged list of accounts", &e);
+    }
+    let mut accounts = Vec::new();
+    if let Some(email) = config::read_legacy_email(dir) {
+        match copy_legacy_token(service, &email) {
+            Ok(true) => accounts.push(Account { email, features: vec![] }),
+            Ok(false) => {}
+            Err(e) => return crate::failed(app, telemetry::Op::CredentialStore, "move the old sign-in", &e),
+        }
+    }
+    let _ = crate::checked(app, telemetry::Op::SettingsSave, "save accounts", config::write_accounts(dir, &accounts));
+}
+
+/// false: the old version left no sign-in
+fn copy_legacy_token(service: &str, email: &str) -> Result<bool> {
+    let Some(token) = stored(keyring_entry(service, LEGACY_KEYRING_USER)?.get_password())? else { return Ok(false) };
+    keep_refresh_token(service, email, &token)?;
+    Ok(true)
+}
+
+fn feature_given(dir: &Path, account: &str, feature: Feature) -> Result<bool> {
+    Ok(config::read_accounts(dir)?.iter().any(|a| a.email.eq_ignore_ascii_case(account) && a.features.contains(&feature)))
 }
 
 fn accounts_in(dir: &Path, app: &impl telemetry::Host, service: &str) -> Result<Vec<AccountStatus>> {
@@ -337,15 +367,41 @@ fn accounts_in(dir: &Path, app: &impl telemetry::Host, service: &str) -> Result<
 fn add_account(dir: &Path, app: &impl telemetry::Host, service: &str, email: &str, refresh: &str, features: Vec<Feature>) -> Result<()> {
     let known = config::read_accounts(dir)?;
     let is_new = !known.iter().any(|a| a.email.eq_ignore_ascii_case(email));
-    keyring_entry(service, &keyring_user(email))
-        .and_then(|entry| Ok(entry.set_password(refresh)?))
-        .inspect_err(|e| crate::counted(app, telemetry::Op::CredentialStore, e))?;
+    keep_refresh_token(service, email, refresh).inspect_err(|e| crate::counted(app, telemetry::Op::CredentialStore, e))?;
     config::write_accounts(dir, &config::with_account(known, email, features)).inspect_err(|e| {
         crate::counted(app, telemetry::Op::SettingsSave, e);
         if is_new {
             forget_refresh_token(app, service, email);
         }
     })
+}
+
+/// Takes the account, without one every account, off the list and its sign-in out of the credential store; returns the
+/// sign-ins to revoke. When the computer does not do both, the accounts stay as they were
+fn take_off(dir: &Path, app: &impl telemetry::Host, service: &str, account: Option<&str>) -> Result<Vec<(String, Option<String>)>> {
+    let (leaving, rest): (Vec<Account>, Vec<Account>) =
+        config::read_accounts(dir)?.into_iter().partition(|a| account.is_none_or(|email| a.email.eq_ignore_ascii_case(email)));
+    let store_failed = |e: &Error| crate::counted(app, telemetry::Op::CredentialStore, e);
+    let leaving = leaving
+        .into_iter()
+        .map(|a| stored_refresh_token(service, &a.email).map(|refresh| (a.email, refresh)))
+        .collect::<Result<Vec<_>>>()
+        .inspect_err(store_failed)?;
+    leaving
+        .iter()
+        .try_for_each(|(email, _)| delete_refresh_token(service, email).inspect_err(store_failed))
+        .map_err(|e| Error::not_saved(e.to_string()))
+        .and_then(|()| config::write_accounts(dir, &rest).inspect_err(|e| crate::counted(app, telemetry::Op::SettingsSave, e)))
+        .inspect_err(|_| {
+            for (email, refresh) in &leaving {
+                if let Some(refresh) = refresh
+                    && let Err(e) = keep_refresh_token(service, email, refresh)
+                {
+                    crate::failed(app, telemetry::Op::CredentialStore, "put the sign-in back", &e);
+                }
+            }
+        })?;
+    Ok(leaving)
 }
 
 /// What a sign-in needs before the browser opens
@@ -557,7 +613,7 @@ impl Auth {
 
     /// Whether the account gave the permission this feature needs
     pub fn has_feature(&self, app: &AppHandle, account: &str, feature: Feature) -> Result<bool> {
-        Ok(config::read_accounts(&config::config_dir(app)?)?.iter().any(|a| a.email.eq_ignore_ascii_case(account) && a.features.contains(&feature)))
+        feature_given(&config::config_dir(app)?, account, feature)
     }
 
     /// account — whose refresh token to delete if Google no longer accepts it
@@ -676,7 +732,7 @@ impl Auth {
             .await
             .inspect_err(|failure| {
                 if matches!(failure, Error::NotSignedIn) {
-                    forget_refresh_token(app, &self.identifier, account);
+                    forget_refused_token(app, &self.identifier, account, &refresh);
                 }
             })?;
         let value = tokens.access_token.clone();
@@ -690,30 +746,17 @@ impl Auth {
 
     /// Sign out of one account; None — of all
     pub async fn sign_out(&self, app: &AppHandle, account: Option<&str>) -> Result<()> {
-        self.sign_out_in(&config::config_dir(app)?, app, account).await
+        self.sign_out_in(&config::config_dir(app)?, app, account, REVOKE_URL).await
     }
 
-    async fn sign_out_in(&self, dir: &Path, app: &impl telemetry::Host, account: Option<&str>) -> Result<()> {
-        let all = config::read_accounts(dir)?;
-        let leaving: Vec<Account> = match account {
-            Some(email) => all.iter().filter(|a| a.email.eq_ignore_ascii_case(email)).cloned().collect(),
-            None => all.clone(),
-        };
-        for a in &leaving {
-            if let Ok(Some(refresh)) = stored_refresh_token(&self.identifier, &a.email) {
+    async fn sign_out_in(&self, dir: &Path, app: &impl telemetry::Host, account: Option<&str>, revoke_url: &str) -> Result<()> {
+        for (email, refresh) in take_off(dir, app, &self.identifier, account)? {
+            self.forget_access_token(&email).await;
+            if let Some(refresh) = refresh {
                 // revoke access at Google; a network error is not considered fatal
-                let _ = self
-                    .http
-                    .post(REVOKE_URL)
-                    .form(&[("token", refresh.as_str())])
-                    .send()
-                    .await;
+                let _ = self.http.post(revoke_url).form(&[("token", refresh.as_str())]).send().await;
             }
-            forget_refresh_token(app, &self.identifier, &a.email);
-            self.forget_access_token(&a.email).await;
         }
-        let rest = leaving.iter().fold(all, |list, a| config::without_account(list, &a.email));
-        save_accounts(app, dir, &rest);
         Ok(())
     }
 }
@@ -790,8 +833,9 @@ mod tests {
         let unavailable = |result: Result<()>| assert!(matches!(result, Err(Error::Unavailable { .. })));
         unavailable(accounts_in(&dir, &app, &service).map(drop));
         unavailable(add_account(&dir, &app, &service, "new@gmail.com", "1//refresh-token", vec![]));
-        unavailable(Auth::new(&service).sign_out_in(&dir, &app, None).await);
-        unavailable(Auth::new(&service).sign_out_in(&dir, &app, Some("me@gmail.com")).await);
+        unavailable(Auth::new(&service).sign_out_in(&dir, &app, None, NOWHERE).await);
+        unavailable(Auth::new(&service).sign_out_in(&dir, &app, Some("me@gmail.com"), NOWHERE).await);
+        unavailable(feature_given(&dir, "me@gmail.com", Feature::Tasks).map(drop));
         assert_eq!(std::fs::read_to_string(&list).unwrap(), UNREAD);
         assert!(!app.posted(), "a list that is not read is not a failed save of the settings");
         #[cfg(windows)]
@@ -812,8 +856,154 @@ mod tests {
         add_account(&dir, &app, &service, "new@gmail.com", "1//refresh-token", vec![Feature::Tasks]).unwrap();
         assert_eq!(shown(), [lost.clone(), ("new@gmail.com".to_owned(), true, vec![Feature::Tasks])]);
         forget_refresh_token(&app, &service, "new@gmail.com");
-        Auth::new(&service).sign_out_in(&dir, &app, Some("NEW@gmail.com")).await.unwrap();
+        Auth::new(&service).sign_out_in(&dir, &app, Some("NEW@gmail.com"), NOWHERE).await.unwrap();
         assert_eq!(shown(), [lost]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    const NOWHERE: &str = "http://127.0.0.1:1/revoke";
+
+    /// The credential store takes no name this long, so it answers with an error to everything about it
+    fn refused_by_the_store() -> String {
+        format!("{}@gmail.com", "x".repeat(600))
+    }
+
+    fn written(list: &Path, accounts: &[&str]) {
+        let accounts: Vec<Account> = accounts.iter().map(|email| Account { email: (*email).to_owned(), features: vec![] }).collect();
+        std::fs::write(list, serde_json::to_string(&accounts).unwrap()).unwrap();
+    }
+
+    fn listed(dir: &Path) -> Vec<String> {
+        config::read_accounts(dir).unwrap().into_iter().map(|a| a.email).collect()
+    }
+
+    /// Answers one request and gives its body, after doing something meanwhile
+    async fn google_once(meanwhile: impl FnOnce() + Send + 'static) -> (String, tokio::task::JoinHandle<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/revoke", listener.local_addr().unwrap());
+        let asked = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let asked = crate::test_server::read_request(&mut stream).await;
+            meanwhile();
+            respond(&mut stream, "200 OK", "").await;
+            String::from_utf8(asked.body).unwrap()
+        });
+        (url, asked)
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_sign_out_revokes_the_sign_in_at_google_and_an_account_added_meanwhile_stays() {
+        let _turn = CREDENTIALS.lock().await;
+        let (dir, list) = unread_list("revoked");
+        written(&list, &["other@gmail.com"]);
+        let app = telemetry::FakeApp::new("revoked");
+        let service = format!("calm-calendar-test-revoked-{}", std::process::id());
+        add_account(&dir, &app, &service, "me@gmail.com", "refresh-token", vec![]).unwrap();
+        let auth = Auth::new(&service);
+        auth.tokens.lock().await.insert("me@gmail.com".into(), AccessToken::issued("access".into(), 3600, Instant::now()));
+        let added = dir.clone();
+        let (url, asked) = google_once(move || {
+            let list = config::with_account(config::read_accounts(&added).unwrap(), "new@gmail.com", vec![]);
+            config::write_accounts(&added, &list).unwrap();
+        })
+        .await;
+        auth.sign_out_in(&dir, &app, Some("me@gmail.com"), &url).await.unwrap();
+        let asked = tokio::time::timeout(Duration::from_secs(5), asked).await.expect("the sign-in is revoked");
+        assert_eq!(asked.unwrap(), "token=refresh-token");
+        assert_eq!(listed(&dir), ["other@gmail.com", "new@gmail.com"]);
+        assert!(stored_refresh_token(&service, "me@gmail.com").unwrap().is_none());
+        assert!(auth.tokens.lock().await.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_sign_out_the_computer_does_not_let_through_leaves_the_accounts_as_they_were() {
+        let _turn = CREDENTIALS.lock().await;
+        let (dir, list) = unread_list("stays");
+        let refused = refused_by_the_store();
+        written(&list, &["me@gmail.com", &refused]);
+        let app = telemetry::FakeApp::new("stays");
+        let service = format!("calm-calendar-test-stays-{}", std::process::id());
+        keep_refresh_token(&service, "me@gmail.com", "refresh-token").unwrap();
+        let auth = Auth::new(&service);
+        for account in [None, Some(refused.as_str())] {
+            assert!(matches!(auth.sign_out_in(&dir, &app, account, NOWHERE).await, Err(Error::Unavailable { .. })));
+        }
+        std::fs::create_dir(dir.join("accounts.json.tmp")).unwrap();
+        assert!(matches!(auth.sign_out_in(&dir, &app, Some("me@gmail.com"), NOWHERE).await, Err(Error::NotSaved { .. })));
+        assert_eq!(listed(&dir), ["me@gmail.com", &refused]);
+        let kept = stored_refresh_token(&service, "me@gmail.com").unwrap();
+        delete_refresh_token(&service, "me@gmail.com").unwrap();
+        assert_eq!(kept.as_deref(), Some("refresh-token"));
+        app.work();
+        assert_eq!(app.queued(), ["error", "error"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn google_refusing_an_old_token_leaves_the_one_a_new_sign_in_saved_meanwhile() {
+        let _turn = CREDENTIALS.blocking_lock();
+        let app = telemetry::FakeApp::new("refused-token");
+        let service = format!("calm-calendar-test-refused-{}", std::process::id());
+        keep_refresh_token(&service, "me@gmail.com", "new").unwrap();
+        forget_refused_token(&app, &service, "me@gmail.com", "old");
+        let kept = stored_refresh_token(&service, "me@gmail.com").unwrap();
+        forget_refused_token(&app, &service, "me@gmail.com", "new");
+        assert_eq!(kept.as_deref(), Some("new"));
+        assert!(stored_refresh_token(&service, "me@gmail.com").unwrap().is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_sign_in_of_the_old_version_is_moved_once_the_credential_store_answers() {
+        let _turn = CREDENTIALS.blocking_lock();
+        let (dir, list) = unread_list("moved");
+        std::fs::remove_file(&list).unwrap();
+        let app = telemetry::FakeApp::new("moved");
+        let service = format!("calm-calendar-test-moved-{}", std::process::id());
+        let legacy = keyring_entry(&service, LEGACY_KEYRING_USER).unwrap();
+        legacy.set_password("old-token").unwrap();
+        let old_account = |email: &str| std::fs::write(dir.join("account.json"), serde_json::json!({ "email": email }).to_string()).unwrap();
+        old_account(&refused_by_the_store());
+        start_list(&dir, &app, &service);
+        assert!(!list.exists());
+        old_account("me@gmail.com");
+        start_list(&dir, &app, &service);
+        let moved = stored_refresh_token(&service, "me@gmail.com").unwrap();
+        delete_refresh_token(&service, "me@gmail.com").unwrap();
+        assert_eq!((listed(&dir), moved.as_deref()), (vec!["me@gmail.com".to_owned()], Some("old-token")));
+        assert!(matches!(legacy.get_password(), Err(keyring::Error::NoEntry)));
+        std::fs::remove_file(&list).unwrap();
+        start_list(&dir, &app, &service);
+        assert!(listed(&dir).is_empty());
+        written(&list, &["kept@gmail.com"]);
+        start_list(&dir, &app, &service);
+        assert_eq!(listed(&dir), ["kept@gmail.com"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_sign_in_the_credential_store_does_not_take_is_not_saved_rather_than_not_read() {
+        let (dir, list) = unread_list("not-kept");
+        std::fs::write(&list, "[]").unwrap();
+        let app = telemetry::FakeApp::new("not-kept");
+        let added = add_account(&dir, &app, "calm-calendar-test-not-kept", &refused_by_the_store(), "refresh-token", vec![]);
+        assert!(matches!(added, Err(Error::NotSaved { text, .. }) if text.starts_with("Credential store: ")));
+        assert!(listed(&dir).is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_feature_is_given_only_by_its_own_account() {
+        let (dir, list) = unread_list("features");
+        std::fs::write(&list, r#"[{"email":"me@gmail.com","features":["tasks"]},{"email":"work@gmail.com"}]"#).unwrap();
+        let given = |account, feature| feature_given(&dir, account, feature).unwrap();
+        assert!(given("ME@gmail.com", Feature::Tasks));
+        assert!(!given("me@gmail.com", Feature::Drive));
+        assert!(!given("work@gmail.com", Feature::Tasks));
         std::fs::remove_dir_all(dir).unwrap();
     }
 

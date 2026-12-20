@@ -1,6 +1,6 @@
 import { allSettled, fork, scopeBind } from "effector";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { markOffline, markOnline } from "../shared/api/cache";
+import { markOnline, savedAnswerShown } from "../shared/api/cache";
 import type { Task, TaskList } from "../shared/api/tasks";
 
 const track = vi.hoisted(() => vi.fn());
@@ -55,7 +55,7 @@ beforeEach(() => {
 /** a saved answer stands in for Google's (a time), or Google answers again (null), as the calendar is told */
 const connection = (at: number | null) => {
   if (at === null) markOnline();
-  else markOffline("me@x", at);
+  else savedAnswerShown("me@x", at, true);
   scopeBind(connectionChanged)(at);
 };
 
@@ -217,7 +217,7 @@ describe("usage statistics: the tasks of the day", () => {
           [
             fetchTasksFx,
             async ({ id }: { id: number }) => {
-              markOffline("me@x", SAVED_AT);
+              savedAnswerShown("me@x", SAVED_AT, true);
               connection(null);
               return { lists: [list], tasks: open(3), failed: [], id };
             },

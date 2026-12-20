@@ -11,7 +11,7 @@ import { track } from "../shared/telemetry";
 import { DEMO } from "../shared/api/demo";
 import { $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLost, signOutFx } from "./auth";
 import { $calendarById, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
-import { $cachedEventsAt } from "./connection";
+import { $cachedEventsAt, oldest } from "./connection";
 import { $lang, languageChanged } from "./locale";
 import { $range } from "./view";
 
@@ -61,8 +61,7 @@ export const hidingEnded = createEvent<string>();
 const $hidden = createStore<Hidden[]>([])
   .on(eventsHidden, (list, h) => [...list, h])
   .on(eventsRestored, (list, { hidden }) => list.filter((h) => h !== hidden))
-  .on(hidingEnded, (list, key) => list.filter((h) => h.key !== key))
-  .reset(signOutFx.done);
+  .on(hidingEnded, (list, key) => list.filter((h) => h.key !== key));
 
 /** Number of the latest event request. A response to an older one is not applied: the week was already paged
  *  further, or the person signed out while it was on the way */
@@ -78,7 +77,10 @@ export const eventsLoaded = sample({
   fn: (_, r) => r,
 });
 
-$cachedEventsAt.on(eventsLoaded, (_, r) => r.cachedAt ?? null).reset(signOutFx.done);
+const $cachedAt = createStore<Partial<Record<string, number>>>({})
+  .on(eventsLoaded, (_, r) => r.cachedAt ?? {})
+  .on(signOutFx.done, (ages, { params: account }) => (account ? { ...ages, [account]: undefined } : {}));
+sample({ source: $cachedAt, fn: (ages) => oldest(...Object.values(ages)), target: $cachedEventsAt });
 
 /** failure of the latest request; a late failure of an older one must not cover a week that already loaded */
 export const eventsFailed = sample({
@@ -100,7 +102,7 @@ export const $events = createStore<CalendarEvent[]>([])
   .on(loaded, (_, events) => events)
   .on(eventsHidden, (list, h) => list.filter((e) => !hides(h, e)))
   .on(eventsRestored, (list, { events }) => [...list, ...events])
-  .reset(signOutFx.done);
+  .on(signOutFx.done, (list, { params: account }) => list.filter((e) => account && e.account !== account));
 
 // the holidays of another language are another calendar: the old ones go before the new ones are loaded
 $events.on(sample({ clock: languageChanged, source: $calendarById }), (list, byId) => list.filter((e) => byId.has(e.calendarId)));
@@ -146,7 +148,7 @@ sample({ clock: refreshRequested, source: $statusUnread, filter: Boolean, fn: ()
 sample({ clock: [languageChanged, signOutFx.fail], fn: () => undefined, target: refreshRequested });
 // "Refresh" re-downloads .ics subscriptions too, without waiting for the cached copy to expire
 refreshRequested.watch(forgetFeeds);
-sample({ clock: signOutFx.failData, fn: (e) => e.message, target: actionFailed });
+sample({ clock: signOutFx.failData, fn: (e) => t.errors.signOutFailed(e.message), target: actionFailed });
 sample({ clock: signOutFx, fn: () => undefined, target: actionStarted });
 
 sample({

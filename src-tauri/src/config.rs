@@ -62,10 +62,6 @@ pub fn with_account(mut list: Vec<Account>, email: &str, features: Vec<Feature>)
     list
 }
 
-pub fn without_account(list: Vec<Account>, email: &str) -> Vec<Account> {
-    list.into_iter().filter(|a| !a.email.eq_ignore_ascii_case(email)).collect()
-}
-
 /// Where the app keeps its settings
 pub(crate) trait ConfigHome {
     fn config_home(&self) -> tauri::Result<PathBuf>;
@@ -213,16 +209,16 @@ pub(crate) fn accounts_start_anew(dir: &Path) -> bool {
     }
 }
 
+#[track_caller]
 pub(crate) fn write_accounts(dir: &Path, accounts: &[Account]) -> Result<()> {
-    write_json(dir, ACCOUNTS_FILE, accounts)
+    match write_json(dir, ACCOUNTS_FILE, accounts) {
+        Ok(()) => Ok(()),
+        Err(e) => Err(Error::not_saved(e.to_string())),
+    }
 }
 
 /// email from the old version's account.json. The file is not deleted: version 0.4 needs it if it is run again
-pub fn legacy_email(app: &AppHandle) -> Option<String> {
-    read_legacy_email(&config_dir(app).ok()?)
-}
-
-fn read_legacy_email(dir: &Path) -> Option<String> {
+pub(crate) fn read_legacy_email(dir: &Path) -> Option<String> {
     read_json::<LegacyAccount>(dir, LEGACY_ACCOUNT_FILE)?.email
 }
 
@@ -591,7 +587,6 @@ mod tests {
             list.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(),
             ["me@gmail.com", "Work@Company.com"]
         );
-        assert_eq!(without_account(list, "work@company.com"), [Account { email: "me@gmail.com".into(), features: vec![] }]);
     }
 
     #[test]

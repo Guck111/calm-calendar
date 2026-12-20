@@ -72,6 +72,8 @@ export const uk: Dict = {
     noAccess: "Цей обліковий запис Google не надав на це дозволу",
     network: "Немає зв'язку з Google. Перевірте інтернет",
     unavailable: "Комп'ютер не дав доступу до збереженого входу. Спробуйте трохи пізніше",
+    notSaved: "Комп'ютер не дав зберегти зміну облікових записів. Спробуйте трохи пізніше",
+    signOutFailed: (message: string) => `Не вдалося вийти з облікового запису: ${message}. Якщо це повториться, перезавантажте комп'ютер`,
     google: (status: number) => `Google відповів помилкою ${status}`,
     calendarsFailed: (names: string) => `Не завантажилися календарі: ${names}`,
     moveFailed: (message: string) => `Не вдалося перенести подію: ${message}`,
@@ -310,6 +312,7 @@ export const uk: Dict = {
     more: (n: number) => `ще ${n}`,
   },
   quick: {
+    loadFailed: "Не вдалося завантажити календарі. Повторити",
     example: "завтра 19:00 англійська 50 хв",
     placeholder: (example: string) => `Наприклад: ${example}`,
     widgetPlaceholder: "+ Нова подія",

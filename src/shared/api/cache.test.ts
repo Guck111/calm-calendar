@@ -7,7 +7,7 @@ vi.mock("./bridge", () => ({
   isAppError: (e: unknown) => typeof e === "object" && e !== null && "kind" in e,
 }));
 
-const { cacheKey, clearCache, markOnline, onConnectionChange, recall, remember } = await import("./cache");
+const { cacheKey, clearCache, markOnline, onConnectionChange, recall, remember, savedAnswersShown } = await import("./cache");
 const { pageBatch, readWithCache } = await import("./calendar");
 
 const network: AppError = { kind: "network", message: "offline" };
@@ -43,8 +43,7 @@ describe("reading with a fallback", () => {
       googleRequest.mockRejectedValueOnce(network);
       await pages.whole((read) => read("me", "/events", query));
     }
-    expect(pages.age()).toEqual({ cachedAt: 1000 });
-    expect(pageBatch().age()).toStrictEqual({});
+    expect(pages.ageByAccount()).toEqual({ cachedAt: { me: 1000 } });
   });
 
   it("reports the oldest saved page of each account", async () => {
@@ -56,7 +55,6 @@ describe("reading with a fallback", () => {
       await pages.whole((read) => read(account, "/events", query));
     }
     expect(pages.ageByAccount()).toEqual({ cachedAt: { me: 1000, work: 3000 } });
-    expect(pages.age()).toEqual({ cachedAt: 1000 });
     expect(pageBatch().ageByAccount()).toStrictEqual({});
   });
 
@@ -73,7 +71,6 @@ describe("reading with a fallback", () => {
     remember(`work|${cacheKey("/events", { pageToken: "2" })}`, { items: [] }, 2000);
     await pageByPage("work");
     expect(pages.ageByAccount()).toEqual({ cachedAt: { work: 2000 } });
-    expect(pages.age()).toEqual({ cachedAt: 2000 });
   });
 
   it("remembers a live answer", async () => {
@@ -92,6 +89,21 @@ describe("reading with a fallback", () => {
     await readWithCache("me@example.com", "/calendar/v3/p", { q: "1" });
     off();
     expect(seen).toEqual([5000, null]);
+  });
+
+  it("a sign-in the computer does not give out returns the saved answer too, without saying there is no network", async () => {
+    remember(`me@example.com|${cacheKey("/calendar/v3/p", {})}`, { items: ["saved"] }, 5000);
+    const seen: (number | null)[] = [];
+    const off = onConnectionChange((at) => seen.push(at));
+    googleRequest.mockRejectedValue({ kind: "unavailable", message: "" });
+    const before = savedAnswersShown();
+    expect(await readWithCache("me@example.com", "/calendar/v3/p", {})).toEqual({ items: ["saved"] });
+    const pages = pageBatch();
+    expect(await pages.whole((read) => read("me@example.com", "/calendar/v3/p", {}))).toEqual({ items: ["saved"] });
+    off();
+    expect(pages.ageByAccount()).toEqual({ cachedAt: { "me@example.com": 5000 } });
+    expect(savedAnswersShown()).toBe(before + 2);
+    expect(seen).toEqual([]);
   });
 
   it("passes other errors and misses through", async () => {

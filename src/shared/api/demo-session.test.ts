@@ -219,6 +219,34 @@ describe("a sign-in that ends", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it("an account gone from the list while its sign-out still waits for Google leaves no saved answers, before the window starts over", async () => {
+    const { recall, remember } = await import("./cache");
+    const { sessionStatus } = await import("./session");
+    const home = { ...account, email: "home@example.com" };
+    remember("saved@example.com|k", "saved", 1);
+    remember("home@example.com|k", "home", 1);
+    await sessionStatus({ ...signedIn, accounts: [account, home] });
+    await sessionStatus({ ...signedIn, accounts: [{ ...account, signedIn: false }, home] });
+    expect(recall("saved@example.com|k")?.body).toBe("saved");
+    await sessionStatus({ ...signedIn, accounts: [home] });
+    expect(recall("saved@example.com|k")).toBeUndefined();
+    expect(recall("home@example.com|k")?.body).toBe("home");
+    expect(ipc.broadcast).not.toHaveBeenCalled();
+    let left: unknown;
+    reload.mockImplementationOnce(() => (left = recall("home@example.com|k")));
+    await sessionStatus(signedOut);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(left).toBeUndefined();
+    expect(ipc.broadcast.mock.calls).toEqual([["auth-changed"]]);
+  });
+
+  it("reading the accounts in the preview forgets no answers", async () => {
+    const { sessionStatus } = await import("./session");
+    await sessionStatus(signedOut);
+    await sessionStatus(signedOut);
+    expect(stored.has("calm.cache.cleared")).toBe(false);
+  });
+
   it("is not reported by a window that shows the preview", async () => {
     const { sessionStatus } = await import("./session");
     await sessionStatus(signedOut);

@@ -49,6 +49,8 @@ export const es: Dict = {
     noAccess: "Esta cuenta de Google no ha dado permiso para esto",
     network: "No hay conexión con Google. Revisa tu conexión a internet",
     unavailable: "El equipo no permitió leer tu inicio de sesión guardado. Inténtalo de nuevo en un momento",
+    notSaved: "El equipo no permitió guardar el cambio en tus cuentas. Inténtalo de nuevo en un momento",
+    signOutFailed: (message: string) => `No se pudo cerrar la sesión: ${message}. Si vuelve a pasar, reinicia el equipo`,
     google: (status: number) => `Google devolvió el error ${status}`,
     calendarsFailed: (names: string) => `No se pudieron cargar los calendarios: ${names}`,
     moveFailed: (message: string) => `No se pudo mover el evento: ${message}`,
@@ -290,6 +292,7 @@ export const es: Dict = {
     more: (n: number) => `${n} más`,
   },
   quick: {
+    loadFailed: "No se pudieron cargar los calendarios. Reintentar",
     example: "mañana a las 19:00 clase de inglés 50 min",
     placeholder: (example: string) => `p. ej.: ${example}`,
     widgetPlaceholder: "+ Nuevo evento",

@@ -39,6 +39,10 @@ describe("reminders", () => {
     expect(list[0].privateBody).not.toContain("Урок");
   });
 
+  it("an event without copies is of its own account", () => {
+    expect(buildReminders([ev({ account: "me@x" })], calendars, now)[0].accounts).toEqual(["me@x"]);
+  });
+
   it("notifications and the reminder window show the time in the chosen format", () => {
     setFormat({ timeFormat: "12h" });
     const [r] = buildReminders([ev({})], calendars, now);

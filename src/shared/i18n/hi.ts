@@ -47,6 +47,8 @@ export const hi: Dict = {
     noAccess: "इस Google खाते ने इसकी अनुमति नहीं दी है",
     network: "Google से कनेक्ट नहीं हो पा रहा। इंटरनेट कनेक्शन जाँचें",
     unavailable: "कंप्यूटर ने सहेजा गया साइन-इन पढ़ने नहीं दिया। थोड़ी देर बाद फिर कोशिश करें",
+    notSaved: "कंप्यूटर ने खातों में हुआ बदलाव सहेजने नहीं दिया। थोड़ी देर बाद फिर कोशिश करें",
+    signOutFailed: (message: string) => `साइन आउट नहीं हो सका: ${message}। अगर फिर ऐसा हो, तो कंप्यूटर रीस्टार्ट करें`,
     google: (status: number) => `Google ने त्रुटि ${status} लौटाई`,
     calendarsFailed: (names: string) => `ये कैलेंडर लोड नहीं हुए: ${names}`,
     moveFailed: (message: string) => `इवेंट नहीं खिसकाया जा सका: ${message}`,
@@ -285,6 +287,7 @@ export const hi: Dict = {
     more: (n: number) => `${n} और`,
   },
   quick: {
+    loadFailed: "कैलेंडर लोड नहीं हुए। फिर से कोशिश करें",
     example: "कल शाम 7 बजे इंग्लिश क्लास 50 मिनट",
     placeholder: (example: string) => `जैसे: ${example}`,
     widgetPlaceholder: "+ नया इवेंट",

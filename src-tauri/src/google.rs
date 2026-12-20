@@ -119,6 +119,27 @@ fn prepared(http: &reqwest::Client, method: &Method, url: &Url, token: &str, bod
     }
 }
 
+/// What Google answered to the request with a token of the account: one retry if the token suddenly became invalid.
+/// Google refusing the fresh one too means a new sign-in
+pub(crate) async fn authorized<T, Token, Sent>(
+    auth: &Auth,
+    account: &str,
+    token: impl Fn() -> Token,
+    send: impl Fn(String) -> Sent,
+) -> Result<T>
+where
+    Token: Future<Output = Result<String>>,
+    Sent: Future<Output = Result<T>>,
+{
+    for _ in 0..2 {
+        match send(token().await?).await {
+            Err(Error::Google { status: 401, .. }) => auth.forget_access_token(account).await,
+            answer => return answer,
+        }
+    }
+    Err(Error::NotSignedIn)
+}
+
 pub async fn request(
     app: &AppHandle,
     auth: &Auth,
@@ -137,34 +158,74 @@ pub async fn request(
         return Err(Error::NoAccess);
     }
 
-    // one retry if the token suddenly became invalid
-    for attempt in 0..2 {
-        let token = auth.access_token(app, account).await?;
-        let resp = prepared(auth.http(), &method, &url, &token, body.as_ref()).send().await?;
-        let status = resp.status();
-        if status == reqwest::StatusCode::UNAUTHORIZED && attempt == 0 {
-            auth.forget_access_token(account).await;
-            continue;
-        }
-        if !status.is_success() {
-            return Err(google_error(resp).await);
-        }
-        if status == reqwest::StatusCode::NO_CONTENT {
-            return Ok(Value::Null);
-        }
-        let text = resp.text().await?;
-        return Ok(if text.trim().is_empty() {
-            Value::Null
-        } else {
-            serde_json::from_str(&text)?
-        });
+    let send = |token: String| {
+        let request = prepared(auth.http(), &method, &url, &token, body.as_ref());
+        async { read(request.send().await?).await }
+    };
+    authorized(auth, account, || auth.access_token(app, account), send).await
+}
+
+async fn read(resp: reqwest::Response) -> Result<Value> {
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(google_error(resp).await);
     }
-    Err(Error::NotSignedIn)
+    if status == reqwest::StatusCode::NO_CONTENT {
+        return Ok(Value::Null);
+    }
+    let text = resp.text().await?;
+    Ok(if text.trim().is_empty() { Value::Null } else { serde_json::from_str(&text)? })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// the outcome when Google answers with these statuses in turn, and the tokens it was asked with
+    async fn asked(statuses: &[u16]) -> (Result<&'static str>, Vec<String>) {
+        let auth = Auth::new(String::new());
+        let given = std::cell::Cell::new(0);
+        let sent = std::cell::RefCell::new(vec![]);
+        let token = || {
+            given.set(given.get() + 1);
+            std::future::ready(Ok(format!("token {}", given.get())))
+        };
+        let send = |token: String| {
+            let status = statuses[sent.borrow().len()];
+            sent.borrow_mut().push(token);
+            std::future::ready(if status == 200 { Ok("answer") } else { Err(Error::Google { status, message: String::new(), reason: None }) })
+        };
+        let result = authorized(&auth, "me@gmail.com", token, send).await;
+        (result, sent.into_inner())
+    }
+
+    #[tokio::test]
+    async fn a_token_google_refuses_is_renewed_once_and_a_fresh_one_refused_too_asks_to_sign_in() {
+        assert!(matches!(asked(&[200]).await, (Ok("answer"), sent) if sent == ["token 1"]));
+        assert!(matches!(asked(&[401, 200]).await, (Ok("answer"), sent) if sent == ["token 1", "token 2"]));
+        assert!(matches!(asked(&[401, 401]).await, (Err(Error::NotSignedIn), sent) if sent.len() == 2));
+        assert!(matches!(asked(&[403]).await, (Err(Error::Google { status: 403, .. }), sent) if sent.len() == 1));
+    }
+
+    #[tokio::test]
+    async fn an_answer_without_a_body_is_empty_and_a_refusal_keeps_its_status() {
+        let answered = async |status: &'static str, body: &'static str| {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/", listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                crate::test_server::read_request(&mut stream).await;
+                let answer = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                tokio::io::AsyncWriteExt::write_all(&mut stream, answer.as_bytes()).await.unwrap();
+            });
+            read(reqwest::Client::builder().no_proxy().build().unwrap().get(url).send().await.unwrap()).await
+        };
+        assert_eq!(answered("200 OK", r#"{"id":"e"}"#).await.unwrap(), serde_json::json!({ "id": "e" }));
+        assert_eq!(answered("200 OK", " ").await.unwrap(), Value::Null);
+        assert_eq!(answered("204 No Content", "").await.unwrap(), Value::Null);
+        assert!(matches!(answered("410 Gone", "{}").await, Err(Error::Google { status: 410, .. })));
+        assert!(matches!(answered("200 OK", "x").await, Err(Error::Other { .. })));
+    }
 
     #[test]
     fn rejects_foreign_paths() {

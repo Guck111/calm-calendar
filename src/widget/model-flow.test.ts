@@ -10,7 +10,7 @@ import { forgetFeeds } from "../shared/api/feeds";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, monthGrid, startOfDay, startOfMonth } from "../shared/lib/date";
 import { FEEDS_KEY } from "../shared/lib/feeds";
-import { setFormat, setLang } from "../shared/i18n";
+import { setFormat, setLang, t } from "../shared/i18n";
 import { HOLIDAYS_KEY } from "../shared/lib/holidays";
 import {
   $accounts,
@@ -267,14 +267,14 @@ describe("events of the widget", () => {
   });
 
   it("keep the calendars that answered when others failed", async () => {
-    allCalendars.mockResolvedValue({ calendars: [calendar("primary"), calendar("team")], failed: [], lost: [] });
+    allCalendars.mockResolvedValue({ calendars: [calendar("primary"), calendar("team"), calendar("sport")], failed: [], lost: [] });
     events.mockImplementation(async (id) => {
-      if (id.endsWith("team")) throw error("network");
+      if (!id.endsWith("primary")) throw error("network");
       return [event("kept", id)];
     });
     const scope = await started();
     expect(titles(scope.getState($upcoming))).toEqual(["kept"]);
-    expect(scope.getState($error)).toBeNull();
+    expect(scope.getState($error)).toBe(t.errors.calendarsFailed("team, sport"));
   });
 
   it("show a meeting both accounts were invited to once, as the main window does", async () => {

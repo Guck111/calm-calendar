@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
-import { markOffline, markOnline, onConnectionChange, recall, remember } from "./cache";
+import { markOnline, onConnectionChange, recall, remember, savedAnswerShown } from "./cache";
 import { callSite } from "./invoke";
 import type { AppError } from "./types";
 
@@ -59,6 +59,7 @@ describe("errors from Rust", () => {
       ["file_too_large", t.editor.uploadTooLarge],
       ["network", t.errors.network],
       ["unavailable", t.errors.unavailable],
+      ["not_saved", t.errors.notSaved],
     ];
     for (const [kind, text] of texts) {
       failWith({ kind, message: "technical details" });
@@ -216,28 +217,31 @@ describe("commands", () => {
     expect(logWarn).toHaveBeenCalledTimes(1);
   });
 
-  it("signing out of one account or all of them erases saved responses, a sign-out that failed keeps them", async () => {
+  it("signing out of one account erases its saved responses, of all of them every one, and a sign-out that failed keeps them", async () => {
     invoke.mockResolvedValueOnce(null);
-    remember("k", "saved");
+    remember("me@x|k", "saved");
+    remember("work@x|k", "saved");
     await signOut("me@x");
     expect(invoke).toHaveBeenLastCalledWith("sign_out", { account: "me@x" });
-    expect(recall("k")).toBeUndefined();
+    expect(recall("me@x|k")).toBeUndefined();
+    expect(recall("work@x|k")?.body).toBe("saved");
 
-    remember("k", "saved");
-    failWith({ kind: "unavailable", message: "x" });
-    await caught(signOut());
-    expect(recall("k")?.body).toBe("saved");
+    for (const account of [undefined, "work@x"]) {
+      failWith({ kind: "unavailable", message: "x" });
+      await caught(signOut(account));
+      expect(recall("work@x|k")?.body).toBe("saved");
+    }
     invoke.mockResolvedValueOnce(null);
     await signOut();
     expect(invoke).toHaveBeenLastCalledWith("sign_out", {});
-    expect(recall("k")).toBeUndefined();
+    expect(recall("work@x|k")).toBeUndefined();
   });
 
   it("a sign-out without network takes only that account's saved data off the offline notice, a sign-out of all every one", async () => {
     const seen: (number | null)[] = [];
     const off = onConnectionChange((at) => seen.push(at));
-    markOffline("work@x", 800);
-    markOffline("home@x", 1000);
+    savedAnswerShown("work@x", 800, true);
+    savedAnswerShown("home@x", 1000, true);
     invoke.mockResolvedValue(null);
     await signOut("Work@x");
     failWith({ kind: "other", message: "x" });

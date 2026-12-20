@@ -21,6 +21,7 @@ import {
   saveEditedEvent,
   savedInQuiet,
   sendsNothing,
+  splitRef,
   withChosenRecurrence,
   withResponse,
   type CopyNotMarked,
@@ -43,8 +44,8 @@ import {
 } from "../shared/lib/date";
 import { buildRecurrence, followStart, parseRecurrence } from "../shared/lib/rrule";
 import { broadcast } from "../shared/api/bus";
-import { sessionLost } from "./auth";
-import { $calendarById, $writableCalendars } from "./calendars";
+import { $activeAccounts, sessionLost, signInFx } from "./auth";
+import { $calendarById, $writableCalendars, accountsListed } from "./calendars";
 import { actionFailed, actionStarted, eventShifted, reloadRequested } from "./events";
 import { languageChanged } from "./locale";
 
@@ -459,6 +460,29 @@ sample({
 });
 
 const $defaultCalendarId = $writableCalendars.map((list) => list[0]?.id ?? "");
+
+/** The form of a new event waited for a new sign-in, and it was to another account: the calendar of the expired one is
+ *  no longer in the list, so the form goes to one of the account signed in to, once its calendars are here */
+const formMoved = createEvent<Partial<EventDraft>>();
+const $formGoesTo = createStore<string | null>(null)
+  .on(sample({
+    clock: signInFx.doneData,
+    source: { draft: $draft, active: $activeAccounts },
+    fn: ({ draft, active }, email) => {
+      const account = draft && !draft.id ? splitRef(draft.calendarId).account : "";
+      return account && account.toLowerCase() !== email.toLowerCase() && !active.includes(account) ? email.toLowerCase() : null;
+    },
+  }), (_, email) => email)
+  .reset([editorClosed, saved, formMoved]);
+sample({
+  clock: sample({
+    clock: accountsListed,
+    source: { draft: $draft, goesTo: $formGoesTo, writable: $writableCalendars },
+    fn: ({ draft, goesTo, writable }) =>
+      draft && !writable.some((c) => c.id === draft.calendarId) ? writable.find((c) => c.account.toLowerCase() === goesTo) : undefined,
+  }).filterMap((calendar) => calendar && { calendarId: calendar.id }),
+  target: [formMoved, draftChanged],
+});
 
 sample({
   clock: slotClicked,

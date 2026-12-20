@@ -120,6 +120,8 @@ export const be: Dict = {
     noAccess: "Гэты ўліковы запіс Google не даў на гэта дазволу",
     network: "Няма сувязі з Google. Праверце інтэрнэт",
     unavailable: "Камп'ютар не даў доступу да захаванага ўваходу. Паспрабуйце крыху пазней",
+    notSaved: "Камп'ютар не даў захаваць змену ўліковых запісаў. Паспрабуйце крыху пазней",
+    signOutFailed: (message: string) => `Не ўдалося выйсці з уліковага запісу: ${message}. Калі гэта паўторыцца, перазапусціце камп'ютар`,
     google: (status: number) => `Google адказаў памылкай ${status}`,
     calendarsFailed: (names: string) => `Не загрузіліся календары: ${names}`,
     moveFailed: (message: string) => `Не ўдалося перанесці падзею: ${message}`,
@@ -358,6 +360,7 @@ export const be: Dict = {
     more: (n: number) => `яшчэ ${n}`,
   },
   quick: {
+    loadFailed: "Не ўдалося загрузіць календары. Паўтарыць",
     example: "заўтра 19:00 англійская 50 хв",
     placeholder: (example: string) => `Напрыклад: ${example}`,
     widgetPlaceholder: "+ Новая падзея",

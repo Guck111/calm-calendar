@@ -3,11 +3,11 @@ import { allSettled, createWatch, fork, scopeBind, type Scope as EffectorScope }
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import { broadcast } from "../shared/api/bus";
-import type { AppError, CalendarEvent, EventDraft } from "../shared/api/types";
+import type { AppError, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
-import { sessionLost } from "./auth";
-import { fetchCalendarsFx } from "./calendars";
+import { fetchStatusFx, sessionLost, signInFx } from "./auth";
+import { calendarsRequested, fetchCalendarsFx } from "./calendars";
 import {
   $askScope,
   $busy,
@@ -30,6 +30,7 @@ import {
   duplicateDraft,
   editCancelled,
   editClicked,
+  editorClosed,
   eventOpened,
   fromEvent,
   loadSeriesFx,
@@ -43,7 +44,7 @@ import {
   slotClicked,
   validate,
 } from "./editor";
-import { $actionError, actionFailed, reloadRequested } from "./events";
+import { $actionError, actionFailed, fetchEventsFx, reloadRequested } from "./events";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -738,5 +739,122 @@ describe("a save whose answer is lost", () => {
     fail();
     await saving;
     expect(scope.getState($draft)).toEqual({ ...base, title: "other" });
+  });
+});
+
+describe("a form of a new event through a new sign-in", () => {
+  const cal = (account: string, over: Partial<Calendar> = {}) =>
+    ({ id: `${account}\u0000primary`, googleId: "primary", account, name: account, accessRole: "owner", selected: true, defaultReminders: [], ...over }) as Calendar;
+  const open = async (...emails: string[]) => {
+    const state = { accounts: emails.map((email) => ({ email, signedIn: true, features: [] })), next: "", failed: [] as string[] };
+    const expire = (email: string) => (state.accounts = state.accounts.map((a) => (a.email === email ? { ...a, signedIn: false } : a)));
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: state.accounts })],
+      [fetchCalendarsFx, async ({ accounts }: { accounts: string[] }) => ({
+        calendars: accounts.filter((a) => !state.failed.includes(a))
+          .flatMap((a) => [cal(a, { id: `${a}\u0000shared`, accessRole: "reader" }), cal(a), cal(a, { id: `${a}\u0000team`, accessRole: "writer" })]), failed: state.failed, lost: [] })],
+      [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
+      [saveFx, async () => ({}) as never],
+      [signInFx, async () => {
+        state.accounts = [...state.accounts.filter((a) => a.email !== state.next), { email: state.next, signedIn: true, features: [] }];
+        return state.next;
+      }],
+    ] });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(createClicked, { scope });
+    await allSettled(draftChanged, { scope, params: { title: "Call" } });
+    const signIn = (email: string) => (state.next = email, allSettled(signInFx, { scope, params: undefined }));
+    const draft = () => [scope.getState($draft)?.title, scope.getState($draft)?.calendarId];
+    return { state, scope, expire, signIn, draft };
+  };
+
+  it("goes to the calendar of the account signed in to instead of the one expired", async () => {
+    const { scope, expire, signIn, draft } = await open("me@x");
+    expire("me@x");
+    await allSettled(fetchStatusFx, { scope });
+    expect(draft()).toEqual(["Call", "me@x\u0000primary"]);
+    await signIn("work@x");
+    expect(draft()).toEqual(["Call", "work@x\u0000primary"]);
+  });
+
+  it("goes there once its calendars come, when they do not at first", async () => {
+    const { state, scope, expire, signIn, draft } = await open("me@x");
+    expire("me@x");
+    await allSettled(fetchStatusFx, { scope });
+    state.failed = ["work@x"];
+    await signIn("work@x");
+    expect(draft()).toEqual(["Call", "me@x\u0000primary"]);
+    state.failed = [];
+    await allSettled(calendarsRequested, { scope });
+    expect(draft()).toEqual(["Call", "work@x\u0000primary"]);
+  });
+
+  it("stays in its calendar after a sign-in to its own account, to one more beside it, and when its account expires beside another", async () => {
+    const { scope, expire, signIn, draft } = await open("me@x");
+    await signIn("work@x");
+    expire("me@x");
+    await allSettled(fetchStatusFx, { scope });
+    expect(draft()).toEqual(["Call", "me@x\u0000primary"]);
+    await allSettled(draftChanged, { scope, params: { calendarId: "me@x\u0000team" } });
+    await signIn("me@x");
+    expect(draft()).toEqual(["Call", "me@x\u0000team"]);
+  });
+
+  it("moves once: the calendar chosen after it stays when its account expires beside the others", async () => {
+    const { scope, expire, signIn, draft } = await open("me@x");
+    expire("me@x");
+    await allSettled(fetchStatusFx, { scope });
+    await signIn("work@x");
+    await signIn("home@x");
+    await allSettled(draftChanged, { scope, params: { calendarId: "home@x\u0000primary" } });
+    expire("home@x");
+    await allSettled(fetchStatusFx, { scope });
+    expect(draft()).toEqual(["Call", "home@x\u0000primary"]);
+  });
+
+  it("stays in the calendar chosen after a sign-in to its own account, when the account of that one expires, also as the next form", async () => {
+    const { scope, expire, signIn, draft } = await open("me@x", "work@x");
+    const ownAgain = async () => {
+      expire("me@x");
+      await allSettled(fetchStatusFx, { scope });
+      await signIn("me@x");
+      await allSettled(draftChanged, { scope, params: { calendarId: "work@x\u0000primary" } });
+    };
+    await ownAgain();
+    expire("work@x");
+    await allSettled(fetchStatusFx, { scope });
+    expect(draft()).toEqual(["Call", "work@x\u0000primary"]);
+  });
+
+  it("stays in a calendar of a third account chosen while those of the new one do not come, and a saved form leaves nothing for the next", async () => {
+    const { state, scope, expire, signIn, draft } = await open("me@x", "home@x");
+    expire("me@x");
+    await allSettled(fetchStatusFx, { scope });
+    state.failed = ["work@x"];
+    await signIn("work@x");
+    await allSettled(draftChanged, { scope, params: { calendarId: "home@x\u0000team" } });
+    state.failed = [];
+    const saving = { draft: scope.getState($draft)!, scope: "this" } as never;
+    await allSettled(calendarsRequested, { scope });
+    expect(draft()).toEqual(["Call", "home@x\u0000team"]);
+    await allSettled(saveFx, { scope, params: saving });
+    expect(scope.getState($draft)).toBeNull();
+    await allSettled(createClicked, { scope });
+    await allSettled(draftChanged, { scope, params: { title: "Next", calendarId: "home@x\u0000primary" } });
+    expire("home@x");
+    await allSettled(fetchStatusFx, { scope });
+    expect(draft()).toEqual(["Next", "home@x\u0000primary"]);
+  });
+
+  it("an event already in Google keeps its calendar, and without a form nothing opens", async () => {
+    const { scope, expire, signIn, draft } = await open("me@x");
+    await allSettled(draftChanged, { scope, params: { id: "e1" } });
+    expire("me@x");
+    await allSettled(fetchStatusFx, { scope });
+    await signIn("work@x");
+    expect(draft()).toEqual(["Call", "me@x\u0000primary"]);
+    await allSettled(editorClosed, { scope });
+    await signIn("home@x");
+    expect(scope.getState($draft)).toBeNull();
   });
 });

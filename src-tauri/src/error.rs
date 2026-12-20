@@ -36,6 +36,9 @@ pub enum Error {
     /// it says nothing about the accounts, and the same may work a little later
     #[error("{text}")]
     Unavailable { text: String, at: Place },
+    /// the computer did not let the app write or delete what it keeps for the accounts: the change was not made
+    #[error("{text}")]
+    NotSaved { text: String, at: Place },
     #[error("{text}")]
     Other { text: String, at: Place },
 }
@@ -52,6 +55,11 @@ impl Error {
     }
 
     #[track_caller]
+    pub fn not_saved(text: String) -> Self {
+        Error::NotSaved { text, at: Place(Location::caller()) }
+    }
+
+    #[track_caller]
     pub fn other(text: String) -> Self {
         Error::Other { text, at: Place(Location::caller()) }
     }
@@ -59,7 +67,7 @@ impl Error {
     /// Where a network or other failure came from. The other kinds are told by the operation itself
     pub fn place(&self) -> Option<&'static Location<'static>> {
         match self {
-            Error::Network { at, .. } | Error::Unavailable { at, .. } | Error::Other { at, .. } => Some(at.0),
+            Error::Network { at, .. } | Error::Unavailable { at, .. } | Error::NotSaved { at, .. } | Error::Other { at, .. } => Some(at.0),
             _ => None,
         }
     }
@@ -78,6 +86,7 @@ impl Error {
             Error::Google { .. } => "google",
             Error::Network { .. } => "network",
             Error::Unavailable { .. } => "unavailable",
+            Error::NotSaved { .. } => "not_saved",
             Error::Other { .. } => "other",
         }
     }
@@ -160,6 +169,7 @@ mod tests {
             (Error::Google { status: 403, message: "x".into(), reason: None }, "google"),
             (Error::network("x".into()), "network"),
             (Error::unavailable("x".into()), "unavailable"),
+            (Error::not_saved("x".into()), "not_saved"),
             (Error::other("x".into()), "other"),
         ];
         for (error, kind) in cases {
@@ -170,7 +180,7 @@ mod tests {
     #[test]
     fn a_network_or_other_failure_knows_the_line_that_made_it() {
         let line = line!() + 1;
-        let made = [Error::other("disk full".into()), Error::network("dns error".into()), Error::unavailable("locked".into())];
+        let made = [Error::other("disk full".into()), Error::network("dns error".into()), Error::unavailable("locked".into()), Error::not_saved("full".into())];
         for error in made {
             let at = error.place().unwrap();
             assert_eq!((at.file().replace('\\', "/"), at.line()), ("src/error.rs".to_owned(), line));

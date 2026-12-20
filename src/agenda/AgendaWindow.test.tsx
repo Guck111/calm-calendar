@@ -58,7 +58,7 @@ const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
 
-const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "", calendars = async () => CALENDARS } = {}) => {
+const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upcoming = [] as CalendarEvent[], pending = false, now = NOW, tasks = [] as Task[], tickRefused = "", calendars = async () => CALENDARS, events = async (): Promise<object> => ({ events: upcoming }) } = {}) => {
   const loads = vi.fn();
   const monthReads = vi.fn();
   const scope: Scope = fork({
@@ -66,7 +66,7 @@ const show = async ({ status = signedIn as AuthStatus | (() => AuthStatus), upco
     handlers: [
       [fetchStatusFx, async () => (typeof status === "function" ? status() : status)],
       [fetchCalendarsFx, calendars],
-      [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : Promise.resolve({ events: upcoming }))],
+      [fetchUpcomingFx, () => (loads(), pending ? new Promise(() => {}) : events())],
       [fetchMonthFx, async ({ month }: { month: Date }) => (monthReads(), { month, events: [] })],
       [
         completeTaskFx,
@@ -110,6 +110,21 @@ describe("tray agenda", () => {
     expect(screen.getByRole("button", { name: "Open calendar" })).toBeTruthy();
   });
 
+  it("accounts that could not be read the first time: the window says so and reads them again at a click", async () => {
+    let locked = true;
+    await show({ status: () => {
+      if (locked) throw { kind: "unavailable", message: "locked" };
+      return signedIn;
+    } });
+    expect(headings()).toEqual([]);
+    expect(screen.queryByText("Sign in to Google in the calendar window")).toBeNull();
+    locked = false;
+    fireEvent.click(screen.getByRole("button", { name: "Couldn't load events. Retry" }));
+    await flush();
+    expect(headings()).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Couldn't load events. Retry" })).toBeNull();
+  });
+
   it("signed out: a hint", async () => {
     await show({ status: { clientSource: "build", accounts: [] } });
     expect(screen.getByText("Sign in to Google in the calendar window")).toBeTruthy();
@@ -139,6 +154,25 @@ describe("tray agenda", () => {
     if (features.length) await send([]);
     expect(retry()).toBeNull();
     expect(screen.getAllByText("Nothing planned")).toHaveLength(2);
+  });
+
+  it("says that the calendar of another account did not load also beside events on both days", async () => {
+    const both = [event({ start: at(11, 20), end: at(11, 21) }), event({ key: "k2", id: "e2", start: at(12, 9), end: at(12, 10) })];
+    await show({ events: async () => ({ events: both, failed: ["Work"], temporarilyFailed: ["Work"] }) });
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Couldn't load events. Retry" })).toBeTruthy();
+  });
+
+  it("a day without events is not called empty while the calendar of another account did not load", async () => {
+    let locked = true;
+    const { scope } = await show({ events: async () => ({ events: [event({ start: at(12, 9), end: at(12, 10) })], ...(locked ? { failed: ["Work"], temporarilyFailed: ["Work"] } : {}) }) });
+    expect(screen.queryByText("Nothing planned")).toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    locked = false;
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Couldn't load events. Retry" })));
+    await allSettled(scope);
+    expect(screen.getAllByText("Nothing planned")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Couldn't load events. Retry" })).toBeNull();
   });
 
   it("an event without a title is named by the placeholder", async () => {

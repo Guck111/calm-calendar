@@ -64,6 +64,8 @@ export const ar: Dict = {
     noAccess: "لم يمنح حساب Google هذا الإذن اللازم لذلك",
     network: "تعذّر الاتصال بـ Google. تحقّق من اتصالك بالإنترنت",
     unavailable: "لم يسمح الكمبيوتر بقراءة تسجيل الدخول المحفوظ. حاول مرة أخرى بعد قليل",
+    notSaved: "لم يسمح الكمبيوتر بحفظ التغيير في حساباتك. حاول مرة أخرى بعد قليل",
+    signOutFailed: (message: string) => `تعذّر تسجيل الخروج: ${message}. إذا تكرر ذلك، فأعد تشغيل الكمبيوتر`,
     google: (status: number) => `أعادت Google الخطأ ${status}`,
     calendarsFailed: (names: string) => `تعذّر تحميل التقويمات: ${names}`,
     moveFailed: (message: string) => `تعذّر نقل الحدث: ${message}`,
@@ -307,6 +309,7 @@ export const ar: Dict = {
     more: (n: number) => `${n} أخرى`,
   },
   quick: {
+    loadFailed: "تعذّر تحميل التقويمات. إعادة المحاولة",
     example: "غدًا الساعة 7 مساءً درس إنجليزي 50 دقيقة",
     placeholder: (example: string) => `مثال: ${example}`,
     widgetPlaceholder: "+ حدث جديد",

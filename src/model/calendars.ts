@@ -42,6 +42,13 @@ export const calendarsFailed = sample({
   fn: (_, { error }) => error,
 });
 
+/** accounts whose calendars came in the latest load, the saved ones included */
+export const accountsListed = calendarsLoaded.map(({ accounts, failed }) => accounts.filter((a) => !failed.includes(a)));
+/** accounts Google itself answered for in the latest load */
+export const accountsAnswered = calendarsLoaded.map(({ accounts, failed, cachedAt }) =>
+  accounts.filter((a) => !failed.includes(a) && cachedAt?.[a] === undefined),
+);
+
 const $listed = createStore(NOTHING_LISTED)
   .on(calendarsLoaded, (previous, loaded) => keepTemporarilyFailed(previous, loaded.accounts, loaded))
   .on(signOutFx.done, (listed, { params: account }) => (account ? withoutAccount(listed, account) : NOTHING_LISTED));
@@ -112,6 +119,19 @@ sample({
   filter: ({ accounts }) => accounts.length > 0,
   fn: ({ accounts, id }) => ({ accounts, id: id + 1 }),
   target: fetchCalendarsFx,
+});
+
+// A sign-out drops the answer on its way. An account in use that leaves changes the list above, which asks again;
+// one whose sign-in expired changes nothing there
+const $loadDropped = createStore(false)
+  .on(sample({ clock: signOutFx, source: fetchCalendarsFx.pending, filter: Boolean }), () => true)
+  .reset(fetchCalendarsFx);
+sample({
+  clock: signOutFx.done,
+  source: { accounts: $activeAccounts, dropped: $loadDropped },
+  filter: ({ accounts, dropped }, { params: account }) => dropped && Boolean(account) && !accounts.includes(account as string),
+  fn: () => undefined,
+  target: calendarsRequested,
 });
 
 // Google stopped accepting sign-in for one of the accounts: ask Rust which one and show it

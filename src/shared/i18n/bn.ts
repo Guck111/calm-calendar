@@ -45,6 +45,8 @@ export const bn: Dict = {
     noAccess: "এই Google অ্যাকাউন্ট এর অনুমতি দেয়নি",
     network: "Google-এর সাথে সংযোগ হচ্ছে না। ইন্টারনেট সংযোগ দেখুন",
     unavailable: "কম্পিউটার সংরক্ষিত সাইন-ইন পড়তে দেয়নি। একটু পরে আবার চেষ্টা করুন",
+    notSaved: "কম্পিউটার অ্যাকাউন্টের পরিবর্তন সংরক্ষণ করতে দেয়নি। একটু পরে আবার চেষ্টা করুন",
+    signOutFailed: (message: string) => `সাইন আউট করা যায়নি: ${message}। আবার এমন হলে কম্পিউটার রিস্টার্ট করুন`,
     google: (status: number) => `Google ত্রুটি ${status} ফেরত দিয়েছে`,
     calendarsFailed: (names: string) => `এই ক্যালেন্ডারগুলো লোড হয়নি: ${names}`,
     moveFailed: (message: string) => `ইভেন্টটি সরানো যায়নি: ${message}`,
@@ -286,6 +288,7 @@ export const bn: Dict = {
     more: (n: number) => `আরও ${n}টি`,
   },
   quick: {
+    loadFailed: "ক্যালেন্ডার লোড হয়নি। আবার চেষ্টা করুন",
     example: "কাল সন্ধ্যা 7টায় ইংরেজি ক্লাস 50 মিনিট",
     placeholder: (example: string) => `যেমন: ${example}`,
     widgetPlaceholder: "+ নতুন ইভেন্ট",

@@ -44,6 +44,8 @@ export const zh: Dict = {
     noAccess: "此 Google 账号尚未授予这项权限",
     network: "无法连接 Google，请检查网络连接",
     unavailable: "电脑未能读取已保存的登录信息，请稍后重试",
+    notSaved: "电脑未能保存账号的更改，请稍后重试",
+    signOutFailed: (message: string) => `无法退出登录：${message}。如果再次出现，请重启电脑`,
     google: (status: number) => `Google 返回错误 ${status}`,
     calendarsFailed: (names: string) => `无法加载日历：${names}`,
     moveFailed: (message: string) => `无法移动活动：${message}`,
@@ -277,6 +279,7 @@ export const zh: Dict = {
     more: (n: number) => `还有 ${n} 项`,
   },
   quick: {
+    loadFailed: "无法加载日历。重试",
     example: "明天下午3点 英语课 50分钟",
     placeholder: (example: string) => `例如：${example}`,
     widgetPlaceholder: "+ 新建活动",

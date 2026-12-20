@@ -4,7 +4,7 @@ import { isRemoved } from "./active-account";
 import { DEMO } from "./demo";
 import { firstFailure, googleRequest, isAppError, isTransient, toAppError, triedAgainLater, type HttpMethod } from "./bridge";
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
-import { cacheKey, markOffline, markOnline, recall, rememberResponse } from "./cache";
+import { cacheKey, markOnline, recall, rememberResponse, savedAnswerShown } from "./cache";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { FEED_ACCOUNT } from "../lib/feeds";
 import { locale, t } from "../i18n";
@@ -151,10 +151,11 @@ export const splitRef = (ref: string): { account: string; googleId: string } => 
   return at < 0 ? { account: "", googleId: ref } : { account: ref.slice(0, at), googleId: ref.slice(at + 1) };
 };
 
-/** Read with a fallback: remember the response, and without network return the last saved one.
- *  onSaved: the caller takes the saved answer's time and marks the app offline itself once it shows the answer */
+/** Read with a fallback: remember the response, and without network, or while the computer does not give out the saved
+ *  sign-in, return the last saved one.
+ *  onSaved: the caller takes the saved answer's time and tells of it itself once it shows the answer */
 export const readWithCache = async <T>(
-  account: string, path: string, query: Record<string, string>, onSaved?: (at: number) => void,
+  account: string, path: string, query: Record<string, string>, onSaved?: (at: number, offline: boolean) => void,
 ): Promise<T> => {
   if (account === DEMO) return googleRequest<T>(account, "GET", path, query);
   const key = `${account}|${cacheKey(path, query)}`;
@@ -163,10 +164,11 @@ export const readWithCache = async <T>(
     markOnline();
     return body;
   } catch (e) {
-    const saved = isAppError(e) && e.kind === "network" ? recall(key) : undefined;
+    const offline = isAppError(e) && e.kind === "network";
+    const saved = offline || (isAppError(e) && e.kind === "unavailable") ? recall(key) : undefined;
     if (!saved) throw e;
-    if (onSaved) onSaved(saved.at);
-    else markOffline(account, saved.at);
+    if (onSaved) onSaved(saved.at, offline);
+    else savedAnswerShown(account, saved.at, offline);
     return saved.body as T;
   }
 };
@@ -180,20 +182,18 @@ export const pageBatch = () => {
   const oldestByAccount: Record<string, number> = {};
   /** one read page by page: the age of its saved pages counts only when every page came, as only then it is shown */
   const whole = async <T>(load: (read: PageReader) => Promise<T>): Promise<T> => {
-    const saved: [string, number][] = [];
-    const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at) => saved.push([account, at]));
+    const saved: [string, number, boolean][] = [];
+    const read: PageReader = (account, path, query) => readWithCache(account, path, query, (at, offline) => saved.push([account, at, offline]));
     const result = await load(read);
-    for (const [account, at] of saved) {
+    for (const [account, at, offline] of saved) {
       oldestByAccount[account] = Math.min(oldestByAccount[account] ?? at, at);
-      markOffline(account, at);
+      savedAnswerShown(account, at, offline);
     }
     return result;
   };
-  const times = () => Object.values(oldestByAccount);
   return {
     whole,
-    age: () => times().length ? { cachedAt: Math.min(...times()) } : {},
-    ageByAccount: () => times().length ? { cachedAt: { ...oldestByAccount } } : {},
+    ageByAccount: () => Object.keys(oldestByAccount).length ? { cachedAt: { ...oldestByAccount } } : {},
   };
 };
 
