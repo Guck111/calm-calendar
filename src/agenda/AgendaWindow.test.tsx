@@ -9,7 +9,7 @@ import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, event } from "../ui/app-scope.test-utils";
 import { broadcast } from "../shared/api/bus";
-import { savedDataText } from "../model/connection";
+import { connectionChanged, offlineText, savedDataText } from "../model/connection";
 import { $now, $today, completeTaskFx, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
 import { AgendaWindow } from "./AgendaWindow";
 
@@ -161,6 +161,16 @@ describe("tray agenda", () => {
     const saved = at(11, 9).getTime();
     await show({ events: async () => ({ events: [event({})], cachedAt: { "me@x": saved } }) });
     expect(screen.getByText(savedDataText(saved, new Date()))).toBeTruthy();
+  });
+
+  it("says nothing about the age of the events when they are fresh, or without a sign-in", async () => {
+    await show({ upcoming: [event({})] });
+    expect(document.querySelector("p:empty")).toBeNull();
+    cleanup();
+    const { scope } = await show({ status: { clientSource: "file", accounts: [] } });
+    const saved = at(11, 9).getTime();
+    await act(async () => void (await allSettled(connectionChanged, { scope, params: saved })));
+    expect(screen.queryByText(offlineText(saved, new Date()))).toBeNull();
   });
 
   it("says that the calendar of another account did not load also beside events on both days", async () => {

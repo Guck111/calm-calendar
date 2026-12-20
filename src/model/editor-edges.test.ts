@@ -846,6 +846,18 @@ describe("a form of a new event through a new sign-in", () => {
     expect(draft()).toEqual(["Next", "home@x\u0000primary"]);
   });
 
+  it("goes to the account signed in to also when its text is changed while the calendars of that account do not come", async () => {
+    const { state, scope, expire, signIn, draft } = await open("me@x", "home@x");
+    expire("me@x");
+    await allSettled(fetchStatusFx, { scope });
+    state.failed = ["work@x"];
+    await signIn("work@x");
+    await allSettled(draftChanged, { scope, params: { title: "Lunch" } });
+    state.failed = [];
+    await allSettled(calendarsRequested, { scope });
+    expect(draft()).toEqual(["Lunch", "work@x\u0000primary"]);
+  });
+
   it("a new form opened over the waiting one stays in its calendar when that account expires later", async () => {
     const { state, scope, expire, signIn, draft } = await open("me@x", "home@x");
     expire("me@x");
