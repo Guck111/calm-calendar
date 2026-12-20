@@ -12,7 +12,6 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - **Reminders and calendars survive a fault of the Windows credential store**: when Windows did not give out the saved sign-in for a moment, the app took it for an expired one: the calendars of that account left the screen and its reminders could stop. Now they stay, and the app tries again, as it does without a network.
 - **Reminders of an expired account keep coming beside your other accounts**: when the sign-in of one of several accounts expired, its reminders stopped. Now they still come for the events already read, up to 48 hours ahead.
-- **A sign-out that failed changes nothing**: if the app could not sign you out, the calendars, saved data and reminders of the account were cleared all the same. Now they stay, and the error bar says why.
 - **Signing out of an expired account leaves the others on screen**: the calendars of your other accounts went away until the next refresh.
 
 ## 0.20.3 — 2026-12-19

@@ -196,6 +196,21 @@ describe("the preview", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it("a sign-in from the open card takes the bar away with it", async () => {
+    let email = "demo";
+    const scope = fork({ handlers: [
+      [fetchStatusFx, async () => ({ clientSource: "build", accounts: [{ email, signedIn: true, features: [] }] })],
+      [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
+    ] as never });
+    await allSettled(fetchStatusFx, { scope });
+    show(scope);
+    expect(intro()).toBeTruthy();
+    email = "me@example.com";
+    await act(() => allSettled(fetchStatusFx, { scope }));
+    expect(intro()).toBeNull();
+    expect(screen.queryByRole("button", { name: /This is an example/ })).toBeNull();
+  });
+
   it("switches off everything under the open card: the hotkeys, Ctrl+K and the focus", async () => {
     const scope = await demoApp();
     const calls = watch(scope, { viewChanged });

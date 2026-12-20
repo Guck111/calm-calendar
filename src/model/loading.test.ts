@@ -482,6 +482,7 @@ describe("calendar list", () => {
     await failed();
     await allSettled(actionErrorClosed, { scope });
     expect(scope.getState($actionError)).toBeNull();
+    await allSettled(actionFailed, { scope, params: "an older failure" });
     await failed();
     signOut.mockResolvedValue(undefined);
     await allSettled(signOutClicked, { scope, params: "me@gmail.com" });

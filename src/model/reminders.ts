@@ -173,6 +173,7 @@ const $requestId = createStore(0).on(loadReminderEventsFx, (_, r) => r.id);
  *  keeps its earlier events, so its reminders are not dropped from the schedule */
 export const $reminderEvents = createStore<Record<string, CalendarEvent[]>>({}).reset(signOutFx.done);
 /** the calendars these events are reminded of with */
+// Stryker disable next-line ArrayDeclaration: the text Stryker puts in is a calendar of no account
 const $remindedCalendars = createStore<Calendar[]>([]).reset(signOutFx.done);
 
 /** An account still added that does not say what calendars it has: its sign-in expired or Google refused the list.

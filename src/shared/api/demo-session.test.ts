@@ -162,6 +162,17 @@ describe("a sign-in that ends", () => {
     expect(reload).toHaveBeenCalledTimes(2);
   });
 
+  it("a form open over the examples does not end them", async () => {
+    const { draftOpened, editorClosed } = await import("../../model/editor");
+    const { sessionStatus } = await import("./session");
+    const examples = await sessionStatus(signedOut);
+    draftOpened({ ...form, calendarId: "demo\u0000sample" });
+    expect(await sessionStatus(signedOut)).toEqual(examples);
+    expect(reload).not.toHaveBeenCalled();
+    expect(ipc.broadcast).not.toHaveBeenCalled();
+    editorClosed();
+  });
+
   it("a main window that starts holds nothing: a form lost with the last run does not keep the examples away", async () => {
     stored.set("calm.formKept", "true");
     await import("../../model/editor");

@@ -17,6 +17,7 @@ export const UndoToast = () => {
   useEffect(() => {
     if (!undo) return;
     const onKey = (e: KeyboardEvent) => {
+      // Stryker disable next-line OptionalChaining: the region is on screen as long as the listener
       if (region.current?.closest("[inert]")) return;
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === "KeyZ" && !isTyping(e.target)) {
         e.preventDefault();

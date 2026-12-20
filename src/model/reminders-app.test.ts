@@ -198,14 +198,14 @@ describe("schedule sent to the app", () => {
   const meetings: Record<string, CalendarEvent> = { [ME]: ev(30, { calendarId: ME }), [WORK]: ev(90, { calendarId: WORK, account: WORK }) };
 
   const twoAccounts = async () => {
-    const state = { accounts: [ME, WORK], expired: [] as string[], calendars: [of(ME), of(WORK)], offline: false };
+    const state = { accounts: [ME, WORK], expired: [] as string[], refused: [] as string[], calendars: [of(ME), of(WORK)], offline: false };
     const listed = (account: string) => state.accounts.includes(account) && !state.expired.includes(account);
     const send = vi.fn(async (_: { events: CalendarEvent[]; calendars: Calendar[] }) => 1);
     const scope = fork({ handlers: [
       [fetchStatusFx, async () => ({ clientSource: "file", accounts: state.accounts.map((email) => ({ email, signedIn: listed(email), features: [] })) })],
       [fetchCalendarsFx, async () => {
         if (state.offline) throw { kind: "network", message: "offline" };
-        return { calendars: state.calendars.filter((c) => listed(c.account)), failed: state.expired, lost: state.expired };
+        return { calendars: state.calendars.filter((c) => listed(c.account) && !state.refused.includes(c.account)), failed: state.refused, lost: [] };
       }],
       [retryFx, () => new Promise(() => {})],
       [loadReminderEventsFx, async ({ calendars }: { calendars: Calendar[] }) =>
@@ -224,10 +224,11 @@ describe("schedule sent to the app", () => {
     return { state, scope, send, sent, sentCalendars, refresh };
   };
 
-  it("an account whose sign-in expired beside another one keeps its reminders until it is signed out", async () => {
+  it.each(["expired", "refused"] as const)("an account whose sign-in expired beside another one keeps its reminders until it is signed out, and so does one Google refused (%s)", async (how) => {
     const { state, scope, sent, sentCalendars, refresh } = await twoAccounts();
-    state.expired = [WORK];
+    state[how] = [WORK];
     for (let reads = 0; reads < 2; reads++) {
+      await allSettled(fetchStatusFx, { scope });
       await refresh();
       expect(sent()).toEqual([ME, WORK]);
       expect(sentCalendars()).toEqual([ME, WORK]);

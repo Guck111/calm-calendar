@@ -267,10 +267,13 @@ describe("usage statistics: a pending deletion meets a changed series", () => {
     await vi.waitFor(() => expect(scope.getState($undo)).toBeNull());
     expect(scope.getState($actionError)).toBe(t.errors.occurrenceDeleteDroppedBySplit(draft.title));
     remove(5);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     void allSettled(saveFx, { scope, params: { draft: inDemo(yoga(10)), scope: "following" } });
     await new Promise((done) => setTimeout(done));
     expect(scope.getState($undo)?.kind).toBe("deleted");
     expect(deleted).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("counts a deletion that found its series cut elsewhere, not one that failed otherwise or only in a copy", async () => {

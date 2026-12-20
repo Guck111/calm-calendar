@@ -21,7 +21,7 @@ const inMain = (): boolean => typeof window === "undefined" || !new URLSearchPar
 const formKept = (): boolean => {
   const told = readJson(KEPT_KEY, false);
   if (!inMain()) return told;
-  const kept = current !== null && !inDemo() && Boolean(unsaved?.());
+  const kept = !inDemo() && Boolean(unsaved?.());
   if (kept !== told) {
     if (kept) writeJson(KEPT_KEY, true);
     else removeJson(KEPT_KEY);

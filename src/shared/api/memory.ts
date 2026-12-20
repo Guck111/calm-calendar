@@ -148,12 +148,10 @@ const withAnswers = (current: Json, body: Json): Json => {
   return { ...rest, attendees: guests.map((a) => (answers.has(a.email) ? { ...a, responseStatus: answers.get(a.email) } : a)) };
 };
 
-const sameStart = (a: Json, b: Json) => +startOf(a) === +startOf(b) && Boolean((a.start as Time).date) === Boolean((b.start as Time).date);
-
 /** Google gives a series moved to another time new days, without the changes of single ones (checked live). A day the
  *  series no longer has goes too */
 const daysGone = (was: Json, now: Json) => {
-  const moved = !sameStart(was, now);
+  const moved = +startOf(was) !== +startOf(now);
   return (day: Json): boolean => day.recurringEventId === now.id && (moved || !instanceById([now], String(day.id)));
 };
 
