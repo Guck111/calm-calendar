@@ -880,16 +880,19 @@ describe("Quick access", () => {
     await waitFor(() => expect(toggle("Start with Windows").checked).toBe(false));
   });
 
-  const switches = ["Desktop widget", "Keep the widget on top", "Start with Windows"];
-  it.each(switches)("a failed change to %s turns back only that switch and says so", async (label) => {
-    mocks.setWidget.mockImplementationOnce(failing);
-    mocks.setAutostart.mockImplementationOnce(failing);
-    await show();
-    open("Quick access");
-    fireEvent.click(toggle(label));
-    for (const name of switches) expect(toggle(name).checked).toBe(name === label);
-    await error("Couldn't save the setting");
-    for (const name of switches) expect(toggle(name).checked).toBe(false);
+  describe.each([false, true])("with all desktop switches initially set to %s", (saved) => {
+    const switches = ["Desktop widget", "Keep the widget on top", "Start with Windows"];
+    it.each(switches)("a failed change to %s turns back only that switch and says so", async (label) => {
+      mocks.readDesktop.mockResolvedValueOnce({ widget: saved, on_top: saved, autostart: saved });
+      mocks.setWidget.mockImplementationOnce(failing);
+      mocks.setAutostart.mockImplementationOnce(failing);
+      await show();
+      open("Quick access");
+      fireEvent.click(toggle(label));
+      for (const name of switches) expect(toggle(name).checked).toBe(name === label ? !saved : saved);
+      await error("Couldn't save the setting");
+      for (const name of switches) expect(toggle(name).checked).toBe(saved);
+    });
   });
 
   it("a late answer of an older change doesn't undo a newer one", async () => {
