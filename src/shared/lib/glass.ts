@@ -111,7 +111,7 @@ export const readGlass = async (): Promise<GlassState> => {
   return { glass, widget_glass: widget_glass ?? glass };
 };
 
-export const setGlass = async (enabled: boolean, target: GlassTarget = "glass"): Promise<void> => {
+export const setGlass = async (enabled: boolean, target: GlassTarget): Promise<void> => {
   const widget = target === "widget_glass";
   if (inTauri) await invoke("set_glass", { enabled, widget });
   if (widget === (root.dataset.window === "widget")) setAttr(enabled);

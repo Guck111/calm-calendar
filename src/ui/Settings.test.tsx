@@ -287,6 +287,7 @@ describe("Appearance", () => {
     expect(toggle("Widget glass").checked).toBe(false);
     expect(toggle("Calendar glass").checked).toBe(true);
     fireEvent.click(toggle("Calendar glass"));
+    expect(toggle("Calendar glass").checked).toBe(false);
     expect(mocks.setGlass.mock.calls).toEqual([[false, "widget_glass"], [false, "glass"]]);
   });
 
@@ -306,10 +307,12 @@ describe("Appearance", () => {
     mocks.initGlass.mockImplementationOnce((on) => (on(true, false), () => {}));
     await show();
     const styles = within(screen.getByRole("radiogroup", { name: "Style" }));
+    expect(screen.getByText("The calendar stays opaque in the Calm style.")).toBeTruthy();
     expect(toggle("Calendar glass").disabled).toBe(true);
     expect(toggle("Widget glass").disabled).toBe(false);
     expect(toggle("Widget glass").checked).toBe(false);
     fireEvent.click(styles.getByRole("radio", { name: "Paper" }));
+    expect(screen.getByText("Makes the calendar translucent and blurs the background.")).toBeTruthy();
     expect(toggle("Calendar glass").disabled).toBe(false);
     expect(toggle("Calendar glass").checked).toBe(true);
     fireEvent.click(styles.getByRole("radio", { name: "Calm" }));
@@ -324,6 +327,11 @@ describe("Appearance", () => {
     fireEvent.click(toggle("Widget glass"));
     fireEvent.click(toggle("Widget glass"));
     act(() => heard(true, true));
+    expect(toggle("Calendar glass").checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    fireEvent.click(toggle("Calendar glass"));
+    act(() => heard(true, true));
+    expect(toggle("Calendar glass").checked).toBe(false);
     expect(toggle("Widget glass").checked).toBe(false);
   });
 

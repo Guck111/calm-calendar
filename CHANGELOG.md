@@ -6,7 +6,7 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 ### New
 
-- Turn the glass effect on or off separately for the calendar and desktop widget. You can keep the calendar translucent and give the widget a solid background for better contrast. Both keep your previous setting after the update.
+- Turn the glass effect on or off separately for the calendar and desktop widget. You can keep the calendar translucent and turn off the blur on the widget for better contrast. Both keep your previous setting after the update.
 
 ## 0.20.4 — 2026-12-20
 
