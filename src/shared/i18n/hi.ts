@@ -46,6 +46,7 @@ export const hi: Dict = {
     missingScope: "कैलेंडर की अनुमति नहीं मिली। फिर से साइन इन करें और कैलेंडर के दोनों बॉक्स चुनें",
     noAccess: "इस Google खाते ने इसकी अनुमति नहीं दी है",
     network: "Google से कनेक्ट नहीं हो पा रहा। इंटरनेट कनेक्शन जाँचें",
+    unavailable: "कंप्यूटर ने सहेजा गया साइन-इन पढ़ने नहीं दिया। थोड़ी देर बाद फिर कोशिश करें",
     google: (status: number) => `Google ने त्रुटि ${status} लौटाई`,
     calendarsFailed: (names: string) => `ये कैलेंडर लोड नहीं हुए: ${names}`,
     moveFailed: (message: string) => `इवेंट नहीं खिसकाया जा सका: ${message}`,

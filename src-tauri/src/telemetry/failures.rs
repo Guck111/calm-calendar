@@ -1,6 +1,6 @@
 //! Errors and crashes, by codes from fixed lists and places in our own code, never by their text
 
-use super::catalog::{ERROR_CAUSES, ERROR_REASONS, ERROR_STATUSES, FRAMES, PLACE, WINDOW_ERROR_TYPES, WINDOWS, listed};
+use super::catalog::{ERROR_CAUSES, ERROR_KINDS, ERROR_REASONS, ERROR_STATUSES, FRAMES, PLACE, WINDOW_ERROR_TYPES, WINDOWS, listed};
 use crate::error::Error;
 use crate::logging;
 use std::io::ErrorKind;
@@ -46,7 +46,7 @@ pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static 
     let place = error.place().map_or_else(|| "none".to_owned(), |at| source_place(at.file(), at.line()));
     Some([
         ("op", op.to_owned()),
-        ("kind", error.kind().to_owned()),
+        ("kind", listed(ERROR_KINDS, error.kind()).to_owned()),
         ("status", status.to_owned()),
         ("reason", reason.to_owned()),
         ("cause", error_cause(error).to_owned()),
@@ -59,7 +59,7 @@ pub(super) fn error_props(op: &'static str, error: &Error) -> Option<[(&'static 
 pub(super) fn error_cause(error: &Error) -> &'static str {
     match error {
         Error::Network { text, .. } => network_cause(text),
-        Error::Other { text, .. } => match text.strip_prefix("Credential store: ") {
+        Error::Other { text, .. } | Error::Unavailable { text, .. } => match text.strip_prefix("Credential store: ") {
             Some(store) => store_cause(store),
             None => os_code(text).map_or("none", os_cause),
         },
@@ -238,6 +238,7 @@ mod tests {
             (Error::network("dns error: me@gmail.com".into()), ["events_list", "network", "none", "none"]),
             (Error::NoAccess, ["events_list", "no_access", "none", "none"]),
             (Error::other(r"C:\Users\Arseni\a.wav".into()), ["events_list", "other", "none", "none"]),
+            (Error::unavailable(r"C:\Users\Arseni\accounts.json".into()), ["events_list", "other", "none", "none"]),
         ];
         for (error, [op, kind, status, reason]) in cases {
             let props = error_props("events_list", &error).unwrap();

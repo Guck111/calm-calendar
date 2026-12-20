@@ -426,4 +426,4 @@ const resumed = sample({
 sample({ clock: resumed, target: signOutResumed });
 $heldAccount.reset(resumed);
 
-$pending.reset(signOutFx.finally);
+$pending.reset(signOutFx.done);

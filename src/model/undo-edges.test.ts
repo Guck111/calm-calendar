@@ -197,14 +197,29 @@ describe("deletion log edge cases", () => {
     expect(scope.getState($leftoverDeletes)).toEqual([]);
   });
 
-  it("an expired sign-in or a missing client keeps the deletion for later, once", async () => {
-    for (const kind of ["not_signed_in", "not_configured"] as const) {
+  it("an expired sign-in, a missing client or a computer that does not give the sign-in out keeps the deletion for later, once", async () => {
+    for (const kind of ["not_signed_in", "not_configured", "unavailable"] as const) {
       const scope = scopeWith({ journal: [change(dentist)] }, () => Promise.reject({ kind, message: kind }));
       await allSettled(deleteFx, { scope, params: change(dentist) });
       await allSettled(deleteFx, { scope, params: change(dentist) });
       expect(ids(scope.getState($deleteJournal))).toEqual(["dentist"]);
       expect(ids(scope.getState($leftoverDeletes))).toEqual(["dentist"]);
     }
+  });
+
+  it("a deletion the computer did not let out goes at the next sign-in", async () => {
+    const deleted = vi.fn().mockRejectedValueOnce({ kind: "unavailable", message: "Credential store: locked" }).mockResolvedValue(undefined);
+    const status = async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] });
+    const scope = fork({
+      values: [[$leftoverDeletes, [change(dentist)]], [$deleteJournal, [change(dentist)]]],
+      handlers: [[deleteFx, deleted], [persistDeleteFx, () => undefined], [fetchStatusFx, status], [signInFx, async () => "me@example.com"]],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    expect(ids(scope.getState($deleteJournal))).toEqual(["dentist"]);
+    expect(ids(scope.getState($leftoverDeletes))).toEqual(["dentist"]);
+    await allSettled(signInFx, { scope, params: undefined });
+    expect(deleted).toHaveBeenCalledTimes(2);
+    expect(scope.getState($deleteJournal)).toEqual([]);
   });
 
   it("Google refusing even a fresh token while the account stays signed in doesn't resend the deletion in a loop", async () => {

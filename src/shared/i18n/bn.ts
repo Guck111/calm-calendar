@@ -44,6 +44,7 @@ export const bn: Dict = {
     missingScope: "ক্যালেন্ডারের অনুমতি দেওয়া হয়নি। আবার সাইন ইন করে ক্যালেন্ডারের দুটি বাক্সেই টিক দিন",
     noAccess: "এই Google অ্যাকাউন্ট এর অনুমতি দেয়নি",
     network: "Google-এর সাথে সংযোগ হচ্ছে না। ইন্টারনেট সংযোগ দেখুন",
+    unavailable: "কম্পিউটার সংরক্ষিত সাইন-ইন পড়তে দেয়নি। একটু পরে আবার চেষ্টা করুন",
     google: (status: number) => `Google ত্রুটি ${status} ফেরত দিয়েছে`,
     calendarsFailed: (names: string) => `এই ক্যালেন্ডারগুলো লোড হয়নি: ${names}`,
     moveFailed: (message: string) => `ইভেন্টটি সরানো যায়নি: ${message}`,

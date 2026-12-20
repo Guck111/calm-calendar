@@ -43,6 +43,7 @@ export const zh: Dict = {
     missingScope: "未授予日历访问权限。请重新登录并勾选日历的两个选项",
     noAccess: "此 Google 账号尚未授予这项权限",
     network: "无法连接 Google，请检查网络连接",
+    unavailable: "电脑未能读取已保存的登录信息，请稍后重试",
     google: (status: number) => `Google 返回错误 ${status}`,
     calendarsFailed: (names: string) => `无法加载日历：${names}`,
     moveFailed: (message: string) => `无法移动活动：${message}`,

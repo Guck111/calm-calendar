@@ -1,7 +1,7 @@
 // Reminder schedule: events two days ahead → show times → Rust.
 import { invoke } from "../shared/api/invoke";
 import { t } from "../shared/i18n";
-import { createEffect, createStore, sample } from "effector";
+import { combine, createEffect, createStore, sample } from "effector";
 import { inTauri } from "../shared/api/bus";
 import { listEvents, readFresh } from "../shared/api/calendar";
 import { canWrite } from "../shared/api/load";
@@ -11,8 +11,8 @@ import { daysBetween, formatTime, toDateKey } from "../shared/lib/date";
 import { markedInQuiet, sharedCopies } from "../shared/lib/shared-meetings";
 import { titleOf } from "../shared/lib/title";
 import { DEMO } from "../shared/api/demo";
-import { $signedIn, signOutFx } from "./auth";
-import { $visibleCalendars } from "./calendars";
+import { $accounts, $signedIn, signOutFx } from "./auth";
+import { $failedAccounts, $visibleCalendars } from "./calendars";
 import { reloadRequested } from "./events";
 import { localeChanged } from "./locale";
 
@@ -171,24 +171,34 @@ const $requestId = createStore(0).on(loadReminderEventsFx, (_, r) => r.id);
 
 /** Events of each calendar from its last successful load. A calendar that failed now (no network, Google busy)
  *  keeps its earlier events, so its reminders are not dropped from the schedule */
-export const $reminderEvents = createStore<Record<string, CalendarEvent[]>>({}).reset(signOutFx.finally);
+export const $reminderEvents = createStore<Record<string, CalendarEvent[]>>({}).reset(signOutFx.done);
+/** the calendars these events are reminded of with */
+export const $remindedCalendars = createStore<Calendar[]>([]).reset(signOutFx.done);
+
+/** An account still added that does not say what calendars it has: its sign-in expired or Google refused the list.
+ *  Its events are reminded of as they were */
+const $silentAccounts = combine($accounts, $failedAccounts, (accounts, failed) =>
+  accounts.filter((a) => !a.signedIn || failed.includes(a.email)).map((a) => a.email),
+);
 
 const loaded = sample({
   clock: loadReminderEventsFx.done,
-  source: { latest: $requestId, known: $reminderEvents },
+  source: { latest: $requestId, known: $reminderEvents, reminded: $remindedCalendars, silent: $silentAccounts },
   filter: ({ latest }, { params }) => params.id === latest,
-  fn: ({ known }, { params, result }) => {
+  fn: ({ known, reminded, silent }, { params, result }) => {
+    const calendars = [...params.calendars, ...reminded.filter((c) => silent.includes(c.account))];
     // calendars no longer shown are dropped; failed ones keep what was known
     const next = Object.fromEntries(
-      params.calendars.flatMap((c) => {
+      calendars.flatMap((c) => {
         const events = result.byCalendar[c.id] ?? known[c.id];
         return events ? [[c.id, events] as const] : [];
       }),
     );
-    return { calendars: params.calendars, known: next };
+    return { calendars, known: next };
   },
 });
 $reminderEvents.on(loaded, (_, r) => r.known);
+$remindedCalendars.on(loaded, (_, r) => r.calendars);
 
 sample({
   clock: loaded,
@@ -199,7 +209,7 @@ sample({
 // Rust keeps the texts ready to show
 sample({
   clock: localeChanged,
-  source: { calendars: $visibleCalendars, known: $reminderEvents },
+  source: { calendars: $remindedCalendars, known: $reminderEvents },
   filter: ({ known }) => Object.keys(known).length > 0,
   fn: ({ calendars, known }) => ({ calendars, events: Object.values(known).flat() }),
   target: sendRemindersFx,

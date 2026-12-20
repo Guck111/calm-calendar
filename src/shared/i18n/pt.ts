@@ -48,6 +48,7 @@ export const pt: Dict = {
     missingScope: "O acesso à agenda não foi concedido. Faça login de novo e marque as duas caixas da agenda",
     noAccess: "Esta conta do Google não deu permissão para isso",
     network: "Sem conexão com o Google. Verifique sua internet",
+    unavailable: "O computador não liberou o login salvo. Tente novamente daqui a pouco",
     google: (status: number) => `O Google retornou o erro ${status}`,
     calendarsFailed: (names: string) => `Não foi possível carregar as agendas: ${names}`,
     moveFailed: (message: string) => `Não foi possível mover o evento: ${message}`,

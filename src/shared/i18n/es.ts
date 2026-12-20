@@ -48,6 +48,7 @@ export const es: Dict = {
     missingScope: "No se dio acceso al calendario. Vuelve a iniciar sesión y marca las dos casillas del calendario",
     noAccess: "Esta cuenta de Google no ha dado permiso para esto",
     network: "No hay conexión con Google. Revisa tu conexión a internet",
+    unavailable: "El equipo no permitió leer tu inicio de sesión guardado. Inténtalo de nuevo en un momento",
     google: (status: number) => `Google devolvió el error ${status}`,
     calendarsFailed: (names: string) => `No se pudieron cargar los calendarios: ${names}`,
     moveFailed: (message: string) => `No se pudo mover el evento: ${message}`,

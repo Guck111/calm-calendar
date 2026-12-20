@@ -297,7 +297,7 @@ sample({
 /** why the tasks could not be read; a failed change goes to the error bar instead */
 export const $tasksError = createStore<string | null>(null)
   .on(tasksFailed, (_, e) => t.tasks.loadFailed(e.message))
-  .reset([tasksLoaded, tasksMerged, signOutFx.finally, languageChanged]);
+  .reset([tasksLoaded, tasksMerged, signOutFx.done, languageChanged]);
 
 const $reading = combine(fetchTasksFx.pending, syncTasksFx.pending, (whole, changes) => whole || changes);
 

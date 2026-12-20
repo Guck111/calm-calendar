@@ -43,6 +43,7 @@ export const ja: Dict = {
     missingScope: "カレンダーへのアクセスが許可されていません。もう一度ログインし、カレンダーの 2 つのチェックを入れてください",
     noAccess: "この Google アカウントでは、この操作が許可されていません",
     network: "Google に接続できません。インターネット接続を確認してください",
+    unavailable: "保存されたログイン情報を読み取れませんでした。しばらくしてからもう一度お試しください",
     google: (status: number) => `Google がエラー ${status} を返しました`,
     calendarsFailed: (names: string) => `カレンダーを読み込めませんでした: ${names}`,
     moveFailed: (message: string) => `予定を移動できませんでした: ${message}`,

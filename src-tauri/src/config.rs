@@ -197,15 +197,11 @@ fn client_from_input(client_id: &str, client_secret: &str) -> Result<ClientConfi
 }
 
 /// Accounts in sign-in order, none without a file. A file that was not read says nothing about the accounts
-pub fn load_accounts(app: &AppHandle) -> Result<Vec<Account>> {
-    read_accounts(&config_dir(app)?)
-}
-
-fn read_accounts(dir: &Path) -> Result<Vec<Account>> {
+pub(crate) fn read_accounts(dir: &Path) -> Result<Vec<Account>> {
     match std::fs::read(dir.join(ACCOUNTS_FILE)) {
-        Ok(text) => Ok(serde_json::from_slice(&text)?),
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| Error::unavailable(e.to_string())),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(vec![]),
-        Err(e) => Err(e.into()),
+        Err(e) => Err(Error::unavailable(e.to_string())),
     }
 }
 
@@ -217,8 +213,8 @@ pub(crate) fn accounts_start_anew(dir: &Path) -> bool {
     }
 }
 
-pub fn save_accounts(app: &AppHandle, accounts: &[Account]) -> Result<()> {
-    write_json(&config_dir(app)?, ACCOUNTS_FILE, accounts)
+pub(crate) fn write_accounts(dir: &Path, accounts: &[Account]) -> Result<()> {
+    write_json(dir, ACCOUNTS_FILE, accounts)
 }
 
 /// email from the old version's account.json. The file is not deleted: version 0.4 needs it if it is run again
@@ -671,10 +667,10 @@ mod tests {
         write_json(&dir, ACCOUNTS_FILE, &accounts).unwrap();
         assert_eq!(read_accounts(&dir).unwrap(), accounts);
         std::fs::write(dir.join(ACCOUNTS_FILE), "{not json").unwrap();
-        assert!(read_accounts(&dir).is_err());
+        assert!(matches!(read_accounts(&dir), Err(Error::Unavailable { .. })));
         std::fs::remove_file(dir.join(ACCOUNTS_FILE)).unwrap();
         std::fs::create_dir(dir.join(ACCOUNTS_FILE)).unwrap();
-        assert!(read_accounts(&dir).is_err());
+        assert!(matches!(read_accounts(&dir), Err(Error::Unavailable { .. })));
     }
 
     #[cfg(windows)]

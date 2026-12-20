@@ -1,6 +1,6 @@
 import { combine, createEffect, createEvent, createStore, sample } from "effector";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars, visibilityId, type AllCalendars } from "../shared/api/calendar";
-import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed } from "../shared/api/load";
+import { NOTHING_LISTED, composeCalendars, keepTemporarilyFailed, withoutAccount } from "../shared/api/load";
 import type { AppError } from "../shared/api/types";
 import { holidayCalendar, withHolidayChoice } from "../shared/lib/holidays";
 import { readJson, writeJson } from "../shared/lib/storage";
@@ -44,7 +44,7 @@ export const calendarsFailed = sample({
 
 const $listed = createStore(NOTHING_LISTED)
   .on(calendarsLoaded, (previous, loaded) => keepTemporarilyFailed(previous, loaded.accounts, loaded))
-  .reset(signOutFx.finally);
+  .on(signOutFx.done, (listed, { params: account }) => (account ? withoutAccount(listed, account) : NOTHING_LISTED));
 
 const $googleCalendars = $listed.map((listed) => listed.calendars);
 
@@ -61,11 +61,11 @@ export const $calendars = combine($googleCalendars, $holidayCalendar, $feeds, $d
 /** accounts whose calendars failed to load right now */
 export const $failedAccounts = createStore<string[]>([])
   .on(calendarsLoaded, (_, r) => r.failed)
-  .reset(signOutFx.finally);
+  .reset(signOutFx.done);
 
 export const $retryCalendarList = createStore(false)
   .on(calendarsLoaded, (_, r) => Boolean(r.temporarilyFailed?.length))
-  .reset([calendarsFailed, signOutFx.finally]);
+  .reset([calendarsFailed, signOutFx.done]);
 
 const savedVisibility = (): Record<string, boolean> => {
   const saved = readJson<Record<string, boolean>>(VISIBILITY_KEY, {});

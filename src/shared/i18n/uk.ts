@@ -71,6 +71,7 @@ export const uk: Dict = {
     missingScope: "Не надано доступ до календаря. Увійдіть знову й позначте обидва пункти календаря",
     noAccess: "Цей обліковий запис Google не надав на це дозволу",
     network: "Немає зв'язку з Google. Перевірте інтернет",
+    unavailable: "Комп'ютер не дав доступу до збереженого входу. Спробуйте трохи пізніше",
     google: (status: number) => `Google відповів помилкою ${status}`,
     calendarsFailed: (names: string) => `Не завантажилися календарі: ${names}`,
     moveFailed: (message: string) => `Не вдалося перенести подію: ${message}`,
