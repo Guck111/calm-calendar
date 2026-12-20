@@ -125,13 +125,13 @@ export const reopenSignIn = (): Promise<void> => call("sign_in_reopen");
 export const copySignInLink = (): Promise<boolean | null> => call<boolean | null>("copy_sign_in_link");
 export const cancelSignIn = (): Promise<void> => call("sign_in_cancel");
 
-/** Sign out of one account, without account — of all. Saved responses are erased too, unless the sign-out failed:
- *  then the account is still here */
+/** Sign out of one account, without account — of all. Their saved responses are erased too, unless the sign-out
+ *  failed: then the account is still here */
 export const signOut = async (account?: string): Promise<void> => {
   const signedOut = account?.toLowerCase();
   await call<void>("sign_out", account ? { account } : {});
   keepOfflineOf((other) => Boolean(signedOut) && other.toLowerCase() !== signedOut);
-  clearCache();
+  clearCache(account);
 };
 
 /** the file as Google Drive saved it */

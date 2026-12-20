@@ -1,6 +1,6 @@
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { t } from "../shared/i18n";
-import { occurrenceStart } from "../shared/api/calendar";
+import { occurrenceStart, splitRef } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
 import { loadEvents, type LoadedEvents } from "../shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
@@ -11,7 +11,7 @@ import { track } from "../shared/telemetry";
 import { DEMO } from "../shared/api/demo";
 import { $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLost, signOutFx } from "./auth";
 import { $calendarById, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
-import { $cachedEventsAt } from "./connection";
+import { $cachedEventsAt, oldest } from "./connection";
 import { $lang, languageChanged } from "./locale";
 import { $range } from "./view";
 
@@ -58,11 +58,15 @@ export const eventsRestored = createEvent<{ hidden: Hidden; events: CalendarEven
 /** the deletion reached Google (or didn't): from now on take the list as is */
 export const hidingEnded = createEvent<string>();
 
+/** What a sign-out of the account leaves; without one, of all, nothing */
+const leftBy = <T>(account: string | void, list: T[], accountOf: (x: T) => string): T[] =>
+  account ? list.filter((x) => accountOf(x) !== account) : [];
+
 const $hidden = createStore<Hidden[]>([])
   .on(eventsHidden, (list, h) => [...list, h])
   .on(eventsRestored, (list, { hidden }) => list.filter((h) => h !== hidden))
   .on(hidingEnded, (list, key) => list.filter((h) => h.key !== key))
-  .reset(signOutFx.done);
+  .on(signOutFx.done, (list, { params: account }) => leftBy(account, list, (h) => splitRef(h.calendarId).account));
 
 /** Number of the latest event request. A response to an older one is not applied: the week was already paged
  *  further, or the person signed out while it was on the way */
@@ -78,7 +82,10 @@ export const eventsLoaded = sample({
   fn: (_, r) => r,
 });
 
-$cachedEventsAt.on(eventsLoaded, (_, r) => r.cachedAt ?? null).reset(signOutFx.done);
+const $cachedAt = createStore<Partial<Record<string, number>>>({})
+  .on(eventsLoaded, (_, r) => r.cachedAt ?? {})
+  .on(signOutFx.done, (ages, { params: account }) => (account ? { ...ages, [account]: undefined } : {}));
+sample({ source: $cachedAt, fn: (ages) => oldest(...Object.values(ages)), target: $cachedEventsAt });
 
 /** failure of the latest request; a late failure of an older one must not cover a week that already loaded */
 export const eventsFailed = sample({
@@ -100,7 +107,7 @@ export const $events = createStore<CalendarEvent[]>([])
   .on(loaded, (_, events) => events)
   .on(eventsHidden, (list, h) => list.filter((e) => !hides(h, e)))
   .on(eventsRestored, (list, { events }) => [...list, ...events])
-  .reset(signOutFx.done);
+  .on(signOutFx.done, (list, { params: account }) => leftBy(account, list, (e) => e.account));
 
 // the holidays of another language are another calendar: the old ones go before the new ones are loaded
 $events.on(sample({ clock: languageChanged, source: $calendarById }), (list, byId) => list.filter((e) => byId.has(e.calendarId)));

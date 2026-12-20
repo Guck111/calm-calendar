@@ -168,6 +168,31 @@ describe("offline notice", () => {
     expect(seen).toEqual([1000]);
   });
 
+  it("a sign-out of one account forgets its answers alone, and takes the time of a copy of another saved before it", async () => {
+    vi.stubGlobal("localStorage", storageWith());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(1000);
+    const cache = await freshCache();
+    const seen: (number | null)[] = [];
+    cache.onConnectionChange((at) => seen.push(at));
+    cache.remember("work@x|k", "work", 500);
+    cache.remember("home@x|k", "home", 600);
+    let answer = (_body: string) => {};
+    const reading = cache.rememberResponse("work@x|late", () => new Promise<string>((done) => (answer = done)));
+    cache.clearCache("Work@x");
+    answer("late");
+    await reading;
+    cache.markOffline("work@x", 500);
+    expect(seen).toEqual([]);
+    cache.markOffline("home@x", 600);
+    vi.useRealTimers();
+    expect(seen).toEqual([600]);
+    expect(savedKeys()).toEqual(["home@x|k"]);
+    expect(cache.recall("work@x|k")).toBeUndefined();
+    cache.clearCache();
+    expect(stored.has(KEY)).toBe(false);
+  });
+
   it("saves no answer of a read begun before a sign-out, also after a read begun as the cache was cleared saved its own", async () => {
     vi.stubGlobal("localStorage", storageWith());
     vi.useFakeTimers({ toFake: ["Date"] });

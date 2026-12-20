@@ -1,6 +1,6 @@
 // Last Google responses to read requests. Without network the calendar and widget show them,
 // and the UI says how old this data is.
-// Stored in localStorage (shared by the main window and widget), erased at every sign-out.
+// Stored in localStorage (shared by the main window and widget); a sign-out erases those of its account.
 
 const KEY = "calm.cache.v1";
 const CLEARED_KEY = "calm.cache.cleared";
@@ -110,11 +110,18 @@ export const rememberResponse = async <T>(key: string, read: () => Promise<T>): 
   }
 };
 
-export const clearCache = (): void => {
-  overlappingReads.clear();
-  memory = {};
+/** the keys of the answers saved for an account */
+const savedFor = (account: string) => (key: string) => key.toLowerCase().startsWith(`${account.toLowerCase()}|`);
+
+/** Forgets the answers saved for the account, without one those of every account */
+export const clearCache = (account?: string): void => {
+  const goes = account === undefined ? () => true : savedFor(account);
+  for (const key of [...overlappingReads.keys()]) if (goes(key)) overlappingReads.delete(key);
+  const kept = Object.fromEntries(Object.entries(current()).filter(([key]) => !goes(key)));
+  memory = kept;
   try {
     storage()?.removeItem(KEY);
+    save(kept);
     // Stryker disable next-line OptionalChaining: without storage the call throws inside this try, which ends the same way
     storage()?.setItem(CLEARED_KEY, String(Date.now()));
   } catch {
@@ -149,11 +156,15 @@ export const markOnline = (): void => {
   tellOldest();
 };
 export const markOffline = (account: string, at: number): void => {
-  // Stryker disable next-line UpdateOperator: a read only compares it with what it was, and any step tells a saved answer came
-  savedShown++;
-  if (isLater(clearedAt(), at)) return;
+  if (isLater(clearedAt(), at) && !Object.keys(current()).some(savedFor(account))) return;
   offlineByAccount.set(account, Math.min(offlineByAccount.get(account) ?? at, at));
   tellOldest();
+};
+/** A saved answer stands in for Google's. Offline: there is no network, rather than this account alone not answering */
+export const savedAnswerShown = (account: string, at: number, offline: boolean): void => {
+  // Stryker disable next-line UpdateOperator: a read only compares it with what it was, and any step tells a saved answer came
+  savedShown++;
+  if (offline) markOffline(account, at);
 };
 export const keepOfflineOf = (signedIn: (account: string) => boolean): void => {
   for (const account of [...offlineByAccount.keys()]) if (!signedIn(account)) offlineByAccount.delete(account);

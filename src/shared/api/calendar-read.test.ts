@@ -296,7 +296,7 @@ describe("event list", () => {
       Promise.reject(path.includes("team") && q.pageToken ? denied : offline));
     const calendar = (googleId: string) => ({ id: calendarRef(ME, googleId), name: googleId }) as Calendar;
     const banner = offlineTimes();
-    expect((await loadEvents([calendar("team"), calendar("work")], range)).cachedAt).toBe(3000);
+    expect((await loadEvents([calendar("team"), calendar("work")], range)).cachedAt).toEqual({ [ME]: 3000 });
     expect(banner.stop()).toEqual([3000]);
   });
 

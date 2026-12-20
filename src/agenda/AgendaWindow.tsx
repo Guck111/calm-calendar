@@ -70,7 +70,7 @@ export const AgendaWindow = () => {
   const color = (e: CalendarEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
   const days = agendaDays(events, now, tasks);
-  const failed = Boolean(error) && !events.length;
+  const failed = Boolean(error) && days.some((day) => !day.events.length);
 
   return (
     <div className={cx(g.glass, s.panel)}>

@@ -10,7 +10,7 @@ import { forgetFeeds } from "../shared/api/feeds";
 import type { AppError, AuthStatus, Calendar, CalendarEvent } from "../shared/api/types";
 import { addDays, addMonths, monthGrid, startOfDay, startOfMonth } from "../shared/lib/date";
 import { FEEDS_KEY } from "../shared/lib/feeds";
-import { setFormat, setLang } from "../shared/i18n";
+import { setFormat, setLang, t } from "../shared/i18n";
 import { HOLIDAYS_KEY } from "../shared/lib/holidays";
 import {
   $accounts,
@@ -274,7 +274,7 @@ describe("events of the widget", () => {
     });
     const scope = await started();
     expect(titles(scope.getState($upcoming))).toEqual(["kept"]);
-    expect(scope.getState($error)).toBeNull();
+    expect(scope.getState($error)).toBe(t.errors.calendarsFailed("team"));
   });
 
   it("show a meeting both accounts were invited to once, as the main window does", async () => {

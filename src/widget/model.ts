@@ -6,6 +6,7 @@ import { $weekStart, languageChanged } from "../model/locale";
 import { getAuthStatus } from "../shared/api/bridge";
 import { DEMO, isDemo } from "../shared/api/demo";
 import { keepOfflineOf } from "../shared/api/cache";
+import { t } from "../shared/i18n";
 import { broadcast, inTauri } from "../shared/api/bus";
 import { VISIBILITY_KEY, calendarVisible, listAllCalendars, splitRef } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
@@ -62,7 +63,7 @@ export const fetchCalendarsFx = createEffect<string[], Calendar[], AppError>(asy
   return composeCalendars(calendars, holidays, feeds).filter((c) => calendarVisible(c, visibility));
 });
 
-type LoadedRange = Pick<LoadedEvents, "events" | "cachedAtByAccount">;
+type LoadedRange = Pick<LoadedEvents, "events" | "cachedAt" | "failed" | "temporarilyFailed">;
 
 /** nearest events for the list at the bottom */
 export const fetchUpcomingFx = createEffect<{ calendars: Calendar[]; today: Date }, LoadedRange, AppError>(
@@ -182,7 +183,7 @@ export const $monthEvents = createStore<CalendarEvent[]>([]).on($accounts.update
 sample({ clock: $month.updates, fn: () => [], target: $monthEvents });
 
 export const $error = createStore<string | null>(null)
-  .on(upcomingLoaded, () => null)
+  .on(upcomingLoaded, (_, r) => (r.temporarilyFailed ? t.errors.calendarsFailed(r.temporarilyFailed.join(", ")) : null))
   .on([calendarsFailed, upcomingFailed], (_, e) => e.message)
   .reset(signedOut);
 
@@ -234,10 +235,10 @@ const monthLoaded = sample({
 sample({ clock: monthLoaded, fn: (r) => r.events, target: $monthEvents });
 
 const $upcomingCachedAt = createStore<Ages>({})
-  .on(upcomingLoaded, (_, r) => r.cachedAtByAccount ?? {})
+  .on(upcomingLoaded, (_, r) => r.cachedAt ?? {})
   .on($accounts.updates, agesOfSignedIn);
 const $monthCachedAt = createStore<Ages>({})
-  .on(monthLoaded, (_, r) => r.cachedAtByAccount ?? {})
+  .on(monthLoaded, (_, r) => r.cachedAt ?? {})
   .on($accounts.updates, agesOfSignedIn)
   .reset($month.updates);
 sample({

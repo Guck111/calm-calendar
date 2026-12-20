@@ -216,21 +216,24 @@ describe("commands", () => {
     expect(logWarn).toHaveBeenCalledTimes(1);
   });
 
-  it("signing out of one account or all of them erases saved responses, a sign-out that failed keeps them", async () => {
+  it("signing out of one account erases its saved responses, of all of them every one, and a sign-out that failed keeps them", async () => {
     invoke.mockResolvedValueOnce(null);
-    remember("k", "saved");
+    remember("me@x|k", "saved");
+    remember("work@x|k", "saved");
     await signOut("me@x");
     expect(invoke).toHaveBeenLastCalledWith("sign_out", { account: "me@x" });
-    expect(recall("k")).toBeUndefined();
+    expect(recall("me@x|k")).toBeUndefined();
+    expect(recall("work@x|k")?.body).toBe("saved");
 
-    remember("k", "saved");
-    failWith({ kind: "unavailable", message: "x" });
-    await caught(signOut());
-    expect(recall("k")?.body).toBe("saved");
+    for (const account of [undefined, "work@x"]) {
+      failWith({ kind: "unavailable", message: "x" });
+      await caught(signOut(account));
+      expect(recall("work@x|k")?.body).toBe("saved");
+    }
     invoke.mockResolvedValueOnce(null);
     await signOut();
     expect(invoke).toHaveBeenLastCalledWith("sign_out", {});
-    expect(recall("k")).toBeUndefined();
+    expect(recall("work@x|k")).toBeUndefined();
   });
 
   it("a sign-out without network takes only that account's saved data off the offline notice, a sign-out of all every one", async () => {

@@ -37,9 +37,8 @@ export const keepTemporarilyFailed = (
 };
 
 export type LoadedEvents = {
-  cachedAt?: number;
   /** the age of the oldest saved copy shown, by account */
-  cachedAtByAccount?: Partial<Record<string, number>>;
+  cachedAt?: Partial<Record<string, number>>;
   events: CalendarEvent[];
   /** names of the calendars that failed to load */
   failed: string[];
@@ -71,10 +70,8 @@ export const loadEvents = async (calendars: Calendar[], range: DateRange): Promi
   const namesWhere = (test: (e: AppError) => boolean) =>
     calendars.filter((_, i) => errorByCalendar[i] !== null && test(errorByCalendar[i])).map((c) => c.name);
   const temporarilyFailed = namesWhere(isTransient);
-  const { cachedAt: cachedAtByAccount } = pages.ageByAccount();
   return {
-    ...pages.age(),
-    ...(cachedAtByAccount ? { cachedAtByAccount } : {}),
+    ...pages.ageByAccount(),
     events: oneCopyPerMeeting(all, calendars),
     failed: namesWhere(() => true),
     ...(temporarilyFailed.length ? { temporarilyFailed } : {}),
