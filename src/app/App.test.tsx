@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The main window: what it shows for each sign-in state, and its timers, bus messages and hotkeys
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { allSettled, createWatch, fork, type Scope, type Unit } from "effector";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, statusRetryClicked } from "../model/auth";
+import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, fetchStatusFx, sessionLost, $statusError, statusRetryClicked } from "../model/auth";
 import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
 import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "../model/editor";
@@ -364,6 +364,19 @@ describe("an expired sign-in", () => {
     withForm();
     expect(form()).toBeTruthy();
     expect(screen.getByText("Please sign in again")).toBeTruthy();
+  });
+
+  it("says once that the accounts could not be read: on the open sign-in card, then in the bar above the calendar", async () => {
+    testMode.demo = true;
+    const locked = async () => Promise.reject({ kind: "unavailable", message: "file locked" });
+    const scope = await appScope({ accounts: ["demo"], calendars: [], handlers: [[fetchStatusFx, locked], [retryFx, async () => Promise.reject(new Error("no retry here"))]] });
+    show(scope);
+    await act(async () => void (await allSettled(sessionLost, { scope })));
+    expect(scope.getState($statusError)).toBe("file locked");
+    expect(screen.getByRole("dialog", { name: "Sign in with Google" })).toBeTruthy();
+    expect(screen.queryByText("file locked")).toBeNull();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Sign in with Google" })).getByRole("button", { name: "Close" }));
+    expect(screen.getAllByText("file locked")).toHaveLength(1);
   });
 
   it("says that the accounts could not be read after a new sign-in, instead of asking to sign in without a word", async () => {

@@ -45,7 +45,7 @@ export const ja: Dict = {
     network: "Google に接続できません。インターネット接続を確認してください",
     unavailable: "保存されたログイン情報を読み取れませんでした。しばらくしてからもう一度お試しください",
     notSaved: "アカウントの変更を保存できませんでした。しばらくしてからもう一度お試しください",
-    signOutFailed: (message: string) => `ログアウトできませんでした: ${message}。また起きる場合は、パソコンを再起動してください`,
+    signOutFailed: "ログアウトできませんでした: パソコンからアカウントを削除できませんでした。しばらくしてからもう一度お試しください。また起きる場合は、パソコンを再起動してください",
     google: (status: number) => `Google がエラー ${status} を返しました`,
     calendarsFailed: (names: string) => `カレンダーを読み込めませんでした: ${names}`,
     moveFailed: (message: string) => `予定を移動できませんでした: ${message}`,

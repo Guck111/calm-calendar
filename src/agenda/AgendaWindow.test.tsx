@@ -9,6 +9,7 @@ import { setLang } from "../shared/i18n";
 import { formatTime } from "../shared/lib/date";
 import { CALENDARS, ME, event } from "../ui/app-scope.test-utils";
 import { broadcast } from "../shared/api/bus";
+import { savedDataText } from "../model/connection";
 import { $now, $today, completeTaskFx, fetchCalendarsFx, fetchMonthFx, fetchStatusFx, fetchUpcomingFx, widgetStarted } from "../widget/model";
 import { AgendaWindow } from "./AgendaWindow";
 
@@ -154,6 +155,12 @@ describe("tray agenda", () => {
     if (features.length) await send([]);
     expect(retry()).toBeNull();
     expect(screen.getAllByText("Nothing planned")).toHaveLength(2);
+  });
+
+  it("says how old the events are while saved ones are shown", async () => {
+    const saved = at(11, 9).getTime();
+    await show({ events: async () => ({ events: [event({})], cachedAt: { "me@x": saved } }) });
+    expect(screen.getByText(savedDataText(saved, new Date()))).toBeTruthy();
   });
 
   it("says that the calendar of another account did not load also beside events on both days", async () => {

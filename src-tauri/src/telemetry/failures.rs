@@ -239,6 +239,7 @@ mod tests {
             (Error::NoAccess, ["events_list", "no_access", "none", "none"]),
             (Error::other(r"C:\Users\Arseni\a.wav".into()), ["events_list", "other", "none", "none"]),
             (Error::unavailable(r"C:\Users\Arseni\accounts.json".into()), ["events_list", "other", "none", "none"]),
+            (Error::not_saved(r"C:\Users\Arseni\accounts.json".into()), ["events_list", "other", "none", "none"]),
         ];
         for (error, [op, kind, status, reason]) in cases {
             let props = error_props("events_list", &error).unwrap();

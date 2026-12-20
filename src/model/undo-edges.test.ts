@@ -237,6 +237,25 @@ describe("deletion log edge cases", () => {
     expect(deleted).toHaveBeenCalledTimes(4);
   });
 
+  it("a deletion Google is busy for is not sent at every refresh", async () => {
+    const deleted = vi.fn(async () => Promise.reject({ kind: "google", status: 503, message: "busy" }));
+    const scope = fork({
+      handlers: [
+        [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+        [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
+        [deleteFx, deleted],
+        [persistDeleteFx, () => undefined],
+      ],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled($deleteJournal, { scope, params: [change(dentist)] });
+    await allSettled(deleteFx, { scope, params: change(dentist) });
+    await allSettled(refreshRequested, { scope });
+    expect(deleted).toHaveBeenCalledTimes(1);
+    expect(ids(scope.getState($deleteJournal))).toEqual(["dentist"]);
+  });
+
   it("a deletion that failed for a while and was then refused as signed out waits for a sign-in, not for the calendars", async () => {
     const deleted = vi.fn<(c: Change) => Promise<undefined>>()
       .mockRejectedValueOnce({ kind: "unavailable", message: "locked" })

@@ -1,6 +1,6 @@
 import { current, inDemo, isDemo, setCurrent } from "./active-account";
 import { broadcast } from "./bus";
-import { clearCache } from "./cache";
+import { forgetOthers } from "./cache";
 import type { AuthStatus } from "./types";
 import { INTRO_KEY, clearDemo, demoMoved, enterDemo, demoStatus } from "./demo";
 import { readJson, removeJson, writeJson } from "../lib/storage";
@@ -35,8 +35,7 @@ const signedIn = (status: AuthStatus): boolean => status.accounts.some((a) => a.
 
 export const sessionStatus = async (raw: AuthStatus): Promise<AuthStatus> => {
   if (raw.accounts.length) removeJson(KEPT_KEY);
-  // a sign-out takes the account off the list first and answers once Google does: the window may start over before that
-  if (!inDemo()) current?.accounts.filter((a) => !raw.accounts.some((b) => b.email === a.email)).forEach((a) => clearCache(a.email));
+  forgetOthers(raw.accounts.map((a) => a.email));
   const status = !raw.accounts.length && formKept() ? raw : demoStatus(raw);
   const changed = inDemo() !== isDemo(status) || (isDemo(status) && await demoMoved());
   if (current && changed && typeof window !== "undefined") {

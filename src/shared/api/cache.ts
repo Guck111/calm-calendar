@@ -114,8 +114,15 @@ export const rememberResponse = async <T>(key: string, read: () => Promise<T>): 
 const savedFor = (account: string) => (key: string) => key.toLowerCase().startsWith(`${account.toLowerCase()}|`);
 
 /** Forgets the answers saved for the account, without one those of every account */
-export const clearCache = (account?: string): void => {
-  const goes = account === undefined ? () => true : savedFor(account);
+export const clearCache = (account?: string): void => forget(account === undefined ? () => true : savedFor(account));
+
+/** Forgets the answers of accounts not on the list: the app may have quit or started over before a sign-out did */
+export const forgetOthers = (accounts: string[]): void => {
+  const goes = (key: string) => !accounts.some((a) => savedFor(a)(key));
+  if (Object.keys(current()).some(goes)) forget(goes);
+};
+
+const forget = (goes: (key: string) => boolean): void => {
   for (const key of [...overlappingReads.keys()]) if (goes(key)) overlappingReads.delete(key);
   const kept = Object.fromEntries(Object.entries(current()).filter(([key]) => !goes(key)));
   memory = kept;

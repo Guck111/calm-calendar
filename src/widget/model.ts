@@ -183,7 +183,10 @@ export const $monthEvents = createStore<CalendarEvent[]>([]).on($accounts.update
 sample({ clock: $month.updates, fn: () => [], target: $monthEvents });
 
 export const $error = createStore<string | null>(null)
-  .on(upcomingLoaded, (_, r) => (r.temporarilyFailed ? t.errors.calendarsFailed(r.temporarilyFailed.join(", ")) : null))
+  .on(
+    sample({ clock: upcomingLoaded, source: $listed, fn: ({ missing = [] }, { temporarilyFailed = [] }) => [...missing, ...temporarilyFailed] }),
+    (_, names) => (names.length ? t.errors.calendarsFailed(names.join(", ")) : null),
+  )
   .on([calendarsFailed, upcomingFailed], (_, e) => e.message)
   .reset(signedOut);
 

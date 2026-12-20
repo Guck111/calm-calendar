@@ -50,7 +50,7 @@ export const fr: Dict = {
     network: "Impossible de joindre Google. Vérifiez votre connexion internet",
     unavailable: "L’ordinateur n’a pas donné accès à votre connexion enregistrée. Réessayez un peu plus tard",
     notSaved: "L’ordinateur n’a pas permis d’enregistrer la modification de vos comptes. Réessayez un peu plus tard",
-    signOutFailed: (message: string) => `Impossible de se déconnecter : ${message}. Si cela se reproduit, redémarrez l’ordinateur`,
+    signOutFailed: "Impossible de se déconnecter : l’ordinateur n’a pas permis de retirer le compte. Réessayez un peu plus tard. Si cela se reproduit, redémarrez l’ordinateur",
     google: (status: number) => `Google a renvoyé l’erreur ${status}`,
     calendarsFailed: (names: string) => `Impossible de charger les agendas : ${names}`,
     moveFailed: (message: string) => `Impossible de déplacer l’événement : ${message}`,

@@ -219,13 +219,15 @@ describe("a sign-in that ends", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it("an account gone from the list while its sign-out still waits for Google leaves no saved answers, before the window starts over", async () => {
+  it("an account gone from the list leaves no saved answers, also when the app quit before its sign-out ended, and before the window starts over", async () => {
     const { recall, remember } = await import("./cache");
     const { sessionStatus } = await import("./session");
     const home = { ...account, email: "home@example.com" };
     remember("saved@example.com|k", "saved", 1);
     remember("home@example.com|k", "home", 1);
+    remember("gone@example.com|k", "gone", 1);
     await sessionStatus({ ...signedIn, accounts: [account, home] });
+    expect(recall("gone@example.com|k")).toBeUndefined();
     await sessionStatus({ ...signedIn, accounts: [{ ...account, signedIn: false }, home] });
     expect(recall("saved@example.com|k")?.body).toBe("saved");
     await sessionStatus({ ...signedIn, accounts: [home] });

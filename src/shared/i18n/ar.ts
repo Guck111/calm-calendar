@@ -65,7 +65,7 @@ export const ar: Dict = {
     network: "تعذّر الاتصال بـ Google. تحقّق من اتصالك بالإنترنت",
     unavailable: "لم يسمح الكمبيوتر بقراءة تسجيل الدخول المحفوظ. حاول مرة أخرى بعد قليل",
     notSaved: "لم يسمح الكمبيوتر بحفظ التغيير في حساباتك. حاول مرة أخرى بعد قليل",
-    signOutFailed: (message: string) => `تعذّر تسجيل الخروج: ${message}. إذا تكرر ذلك، فأعد تشغيل الكمبيوتر`,
+    signOutFailed: "تعذّر تسجيل الخروج: لم يسمح الكمبيوتر بإزالة الحساب. حاول مرة أخرى بعد قليل، وإذا تكرر ذلك فأعد تشغيل الكمبيوتر",
     google: (status: number) => `أعادت Google الخطأ ${status}`,
     calendarsFailed: (names: string) => `تعذّر تحميل التقويمات: ${names}`,
     moveFailed: (message: string) => `تعذّر نقل الحدث: ${message}`,
