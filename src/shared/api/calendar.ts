@@ -1302,7 +1302,7 @@ const takeBack = async (earlier: Creation, query?: Record<string, string>): Prom
   try {
     await removeCreated(api, earlier, query);
   } catch (e) {
-    if (toAppError(e).kind !== "not_signed_in" || !isRemoved(splitRef(earlier.calendarId).account)) throw e;
+    if (!isRemoved(splitRef(earlier.calendarId).account)) throw e;
   }
 };
 
