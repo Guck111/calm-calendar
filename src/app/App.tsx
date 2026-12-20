@@ -305,7 +305,7 @@ export const App = () => {
             </button>
           )}
           {actionError && <ActionErrorBar text={actionError} />}
-          {loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
+          {intro ? null : loadError ? <Banner text={loadError} /> : offline && <Banner text={offline} />}
           <div className={s.view}>{view === "month" ? <MonthView /> : view === "agenda" ? <ScheduleView /> : <TimeGrid />}</div>
         </main>
         <EventEditor />

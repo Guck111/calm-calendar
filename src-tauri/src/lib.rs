@@ -152,10 +152,12 @@ fn sign_in_cancel(auth: State<'_, Auth>) {
 /// account — which account to sign out of; without it — of all
 #[tauri::command]
 async fn sign_out(app: AppHandle, auth: State<'_, Auth>, reminders: State<'_, reminders::Reminders>, account: Option<String>) -> Result<()> {
-    auth.sign_out(&app, account.as_deref()).await?;
+    let left = auth.sign_out(&app, account.as_deref())?;
     if let Some(account) = &account {
         desktop::alerts_changed(&app, reminders.forget_account(account).await);
     }
+    let host = app.clone();
+    tauri::async_runtime::spawn(async move { host.state::<Auth>().revoke(oauth::REVOKE_URL, left).await });
     logging::lifecycle(logging::Lifecycle::SignedOut, &account.as_deref().map(logging::mask).unwrap_or_else(|| "all accounts".into()));
     Ok(())
 }
@@ -757,6 +759,21 @@ mod tests {
         ] {
             assert!(function_source(lib, signature).contains(call), "{signature}");
         }
+    }
+
+    #[test]
+    fn a_sign_out_takes_off_the_reminders_and_answers_without_waiting_for_google() {
+        let sign_out = function_source(include_str!("lib.rs"), "\nasync fn sign_out(");
+        let places = ["auth.sign_out(", "reminders.forget_account(", "async_runtime::spawn(async move { host.state::<Auth>().revoke(oauth::REVOKE_URL, left)"].map(|call| sign_out.find(call).expect(call));
+        assert!(places.is_sorted());
+    }
+
+    #[test]
+    fn a_token_google_refuses_is_renewed_for_a_file_too_and_a_refused_sign_in_is_forgotten() {
+        assert!(function_source(include_str!("lib.rs"), "\nasync fn upload_attachment(").contains("google::authorized(&auth, &account, "));
+        let oauth = include_str!("oauth.rs").replace("\r\n", "\n");
+        let access_token = &oauth[oauth.find("pub async fn access_token(").unwrap()..];
+        assert!(access_token[..access_token.find("\n    }\n").unwrap()].contains("forget_refused_token(app, &self.identifier, account, &refresh)"));
     }
 
     #[test]

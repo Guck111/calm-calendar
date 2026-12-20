@@ -21,6 +21,7 @@ import {
   type FollowingPlan,
   type RawEvent,
 } from "./calendar";
+import { setCurrent } from "./active-account";
 import type { AppError, Attendee, CalendarEvent, DayAnswers, EventDraft, MeetingCopy, Scope } from "./types";
 import { t } from "../i18n";
 
@@ -1726,6 +1727,20 @@ describe("deleting a meeting two accounts are invited to", () => {
     for (const already of [gone, { kind: "google", message: "404: Not Found", status: 404 }]) {
       failing({ [WORK]: already });
       await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).resolves.toBeUndefined();
+    }
+  });
+
+  it("a copy in an account signed out meanwhile does not fail the deletion, one whose sign-in expired does", async () => {
+    const expired: AppError = { kind: "not_signed_in", message: "sign in" };
+    failing({ [WORK]: expired });
+    const known = (...emails: string[]) => setCurrent({ clientSource: "file", accounts: emails.map((email) => ({ email, signedIn: true, features: [] })) });
+    try {
+      known(ME, WORK);
+      await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).rejects.toEqual({ ...expired, account: WORK });
+      known(ME);
+      await expect(deleteOccurrence(draft({ id: "e", alsoIn: [copy] }), "this")).resolves.toBeUndefined();
+    } finally {
+      setCurrent(null);
     }
   });
 

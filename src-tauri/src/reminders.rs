@@ -239,6 +239,7 @@ impl Reminders {
     /// Snooze for minutes minutes (1 to 60); true — no more open ones
     pub async fn snooze(&self, key: &str, minutes: i64) -> bool {
         let minutes = minutes.clamp(1, 60);
+        let _account = self.preview.read().await;
         let mut open = self.open.lock().await;
         if let Some(pos) = open.iter().position(|r| r.key == key) {
             let r = open.remove(pos);
@@ -618,6 +619,16 @@ mod tests {
         assert_eq!(keys(&state.items.lock().await), ["next me"]);
         state.dismiss("unnamed").await;
         assert!(state.forget_account(me).await);
+    }
+
+    #[tokio::test]
+    async fn a_snooze_waits_for_a_sign_out_on_its_way() {
+        let state = Reminders::default();
+        let sign_out = state.preview.write().await;
+        let mut snooze = std::pin::pin!(state.snooze("open", 5));
+        assert!(tokio::time::timeout(Duration::from_millis(20), &mut snooze).await.is_err());
+        drop(sign_out);
+        assert!(snooze.await);
     }
 
     #[tokio::test]

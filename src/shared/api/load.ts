@@ -14,7 +14,8 @@ export const composeCalendars = (google: Calendar[], holiday: Calendar | null, f
   ...feeds.map(feedCalendar),
 ];
 
-export type ListedCalendars = { calendars: Calendar[]; cachedAt: Partial<Record<string, number>> };
+/** missing: accounts that failed for a while with no earlier calendars to show */
+export type ListedCalendars = { calendars: Calendar[]; cachedAt: Partial<Record<string, number>>; missing?: string[] };
 
 export const NOTHING_LISTED: ListedCalendars = { calendars: [], cachedAt: {} };
 
@@ -31,6 +32,7 @@ export const keepTemporarilyFailed = (
   if (!failed.length) return { calendars: loaded.calendars, cachedAt: loaded.cachedAt ?? {} };
   const source = (account: string) => (failed.includes(account) ? previous : loaded);
   return {
+    missing: failed.filter((account) => !previous.calendars.some((c) => c.account === account)),
     calendars: accounts.flatMap((account) => source(account).calendars.filter((c) => c.account === account)),
     cachedAt: Object.fromEntries(accounts.map((account) => [account, source(account).cachedAt?.[account]])),
   };

@@ -500,7 +500,7 @@ describe("calendar list", () => {
     const scope = fork({ handlers: [[signOutFx, signOut], [fetchStatusFx, () => null]] });
     const failed = async () => {
       await allSettled(signOutClicked, { scope, params: "me@gmail.com" });
-      expect(scope.getState($actionError)).toBe("Не удалось выйти из аккаунта: file locked. Если это повторится, перезагрузите компьютер");
+      expect(scope.getState($actionError)).toBe("Не удалось выйти из аккаунта: компьютер не дал его убрать. Попробуйте чуть позже, а если это повторится, перезагрузите компьютер");
       expect(scope.getState($authError)).toBeNull();
     };
     await failed();

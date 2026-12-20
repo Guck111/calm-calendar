@@ -8,12 +8,12 @@ import { googleRequest } from "../shared/api/bridge";
 import type { AppError, Feature } from "../shared/api/types";
 import { t } from "../shared/i18n";
 import { $error, $upcoming, fetchStatusFx as widgetStatusFx, refreshRequested as widgetRefreshed, scheduleShown } from "../widget/model";
-import { fetchStatusFx, signOutFx } from "./auth";
+import { fetchStatusFx, signInFx, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
 import { $cachedEventsAt, $offlineSince, $offlineText, savedDataText } from "./connection";
 import { $events, $loadError, refreshRequested } from "./events";
 import { retryFx } from "./sync";
-import { $tasks, fetchTasksFx, tasksRetryFx } from "./tasks";
+import { $taskLists, $tasks, fetchTasksFx, syncTasksFx, taskSavedElsewhere, tasksRefreshClicked, tasksRetryFx, tasksSyncDue } from "./tasks";
 
 vi.mock("../shared/api/bridge", async (original) => ({ ...(await original<typeof import("../shared/api/bridge")>()), googleRequest: vi.fn() }));
 
@@ -43,7 +43,12 @@ beforeEach(() => {
   markOnline();
   google.mockImplementation(answer as typeof googleRequest);
 });
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.useRealTimers();
+});
+
+const nextTurn = () => new Promise((done) => setTimeout(done));
 
 const status = async () => ({ clientSource: "file" as const, accounts });
 const opened = async (handlers: unknown[] = []) => {
@@ -89,6 +94,27 @@ describe("an account that does not answer for a moment", () => {
     expect(scope.getState($error)).toBeNull();
   });
 
+  it("with nothing saved, an account whose list of calendars did not come is named in the widget and the tray agenda until it does", async () => {
+    const scope = fork({ handlers: [[widgetStatusFx, status]] });
+    await allSettled(scheduleShown, { scope });
+    failing = { [WORK]: "unavailable" };
+    await allSettled(widgetStatusFx, { scope });
+    expect(scope.getState($upcoming).map((e) => e.account)).toEqual([ME]);
+    expect(scope.getState($error)).toBe(t.errors.calendarsFailed(WORK));
+    await allSettled(widgetRefreshed, { scope });
+    expect(scope.getState($error)).toBe(t.errors.calendarsFailed(WORK));
+    failing = {};
+    await allSettled(widgetRefreshed, { scope });
+    expect(scope.getState($error)).toBeNull();
+    google.mockImplementation((async (account: string, method: string, path: string) => {
+      if (account === WORK && path.endsWith("/calendarList")) throw { kind: "google", status: 503, message: "busy" };
+      return answer(account, method, path);
+    }) as typeof googleRequest);
+    await allSettled(widgetRefreshed, { scope });
+    expect(scope.getState($upcoming).map((e) => e.account).sort()).toEqual([ME, WORK]);
+    expect(scope.getState($error)).toBeNull();
+  });
+
   it("with nothing saved, a day without events of the others is not an empty day in the widget and the tray agenda", async () => {
     empty = [ME];
     const scope = fork({ handlers: [[widgetStatusFx, status]] });
@@ -126,13 +152,102 @@ describe("an account that does not answer for a moment", () => {
   });
 });
 
+describe("the tasks of two accounts, one of them silent", () => {
+  const asked = (account: string) => google.mock.calls.filter(([a, , path]) => a === account && path.startsWith("/tasks/")).length;
+  beforeEach(() => void (accounts = [ME, WORK].map((email) => ({ email, signedIn: true, features: ["tasks"] }))));
+
+  it("are asked of the silent one alone, five times with growing pauses, and then wait for the hourly read", async () => {
+    await opened();
+    failing[`${WORK} tasks`] = "unavailable";
+    google.mockClear();
+    google.mockImplementation((async (account: string, method: string, path: string) => {
+      if (account === ME) await new Promise((done) => setTimeout(done, 5));
+      return answer(account, method, path);
+    }) as typeof googleRequest);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.now();
+    const wait = vi.fn(async ({ after }: { after: number }) => void vi.setSystemTime(Date.now() + after));
+    const scope = await opened([[tasksRetryFx, wait]]);
+    expect(wait.mock.calls.map(([{ after }]) => after / 60_000)).toEqual([1, 2, 4, 8, 16]);
+    expect(asked(ME)).toBe(3);
+    vi.setSystemTime(start + 56 * 60_000);
+    await allSettled(tasksSyncDue, { scope });
+    expect(wait).toHaveBeenCalledTimes(10);
+    expect(asked(ME)).toBeLessThanOrEqual(4);
+    failing = {};
+    await allSettled(tasksRefreshClicked, { scope });
+    expect(scope.getState($tasks).map((x) => x.account).sort()).toEqual([ME, WORK]);
+  });
+
+  it("come from Google at the first try the silent one answers, also when the accounts are being read at that moment", async () => {
+    await opened();
+    failing[`${WORK} tasks`] = "unavailable";
+    google.mockClear();
+    let minute = () => {};
+    const wait = vi.fn(() => new Promise<void>((done) => (minute = done)));
+    let known = () => {};
+    const read = vi.fn(status).mockImplementationOnce(status).mockImplementationOnce(() => new Promise((done) => (known = () => done({ clientSource: "file", accounts }))));
+    const scope = fork({ handlers: [[fetchStatusFx, read], [retryFx, () => Promise.reject(new Error("no retry here"))], [tasksRetryFx, wait]] as never });
+    const started = allSettled(fetchStatusFx, { scope });
+    await vi.waitFor(() => expect(wait).toHaveBeenCalledTimes(1));
+    failing = {};
+    google.mockImplementation((async (account: string, method: string, path: string) =>
+      account === WORK && path.endsWith("/tasks") ? { items: [{ id: "rent", title: "Rent", status: "needsAction", position: "1", updated: "2026-12-02T10:00:00.000Z" }] } : answer(account, method, path)) as typeof googleRequest);
+    const readAgain = allSettled(fetchStatusFx, { scope });
+    minute();
+    await nextTurn();
+    known();
+    await Promise.all([started, readAgain]);
+    expect(scope.getState($tasks).map((x) => `${x.account} ${x.title}`).sort()).toEqual([`${ME} Bank`, `${WORK} Rent`]);
+    expect(asked(ME)).toBe(3);
+    expect(wait).toHaveBeenCalledTimes(1);
+  });
+
+  it("are all read when one more account signs in", async () => {
+    accounts = accounts.slice(0, 1);
+    const scope = await opened();
+    google.mockClear();
+    accounts = [ME, WORK].map((email) => ({ email, signedIn: true, features: ["tasks"] }));
+    await allSettled(fetchStatusFx, { scope });
+    expect([asked(ME), asked(WORK)]).toEqual([3, 3]);
+  });
+
+  it.each(["done", "failed"] as const)("stay as they were changed since the morning, when the other one signs out without a network (%s)", async (how) => {
+    const scope = await opened([[tasksRetryFx, () => Promise.reject(new Error("no second try here"))], [signOutFx, async (account: string) => {
+      if (how === "failed") throw { kind: "unavailable", message: "locked" };
+      const { signOut } = await import("../shared/api/bridge");
+      accounts = accounts.filter((a) => a.email !== account);
+      await signOut(account);
+    }]]);
+    const mine = () => scope.getState($tasks).filter((x) => x.account === ME).map((x) => x.title);
+    await allSettled(taskSavedElsewhere, { scope, params: { ...scope.getState($tasks).find((x) => x.account === ME)!, title: "Bank at 14:00" } });
+    failing = { [ME]: "network", [WORK]: "network" };
+    await allSettled(signOutFx, { scope, params: WORK });
+    expect(mine()).toEqual(["Bank at 14:00"]);
+  });
+});
+
+describe("the tasks of an account whose sign-in expired beside another one", () => {
+  it("leave the screen, and come back with their lists at the new sign-in", async () => {
+    const signedIn = (yes: boolean) => void (accounts = [ME, WORK].map((email) => ({ email, signedIn: yes || email === ME, features: ["tasks"] })));
+    signedIn(true);
+    const scope = await opened([[signInFx, async () => (signedIn(true), WORK)]]);
+    const shownOf = () => [$taskLists, $tasks].map((store) => scope.getState<{ account: string }[]>(store).map((x) => x.account).sort());
+    signedIn(false);
+    await allSettled(fetchStatusFx, { scope });
+    expect(shownOf()).toEqual([[ME], [ME]]);
+    await allSettled(signInFx, { scope, params: undefined });
+    expect(shownOf()).toEqual([[ME, WORK], [ME, WORK]]);
+  });
+});
+
 describe("tasks that could not be read", () => {
   it.each([["unavailable", 1], ["google", 1], ["network", 0]] as const)("are read again a minute later unless there is no network (%s)", async (kind, times) => {
     accounts = [{ email: ME, signedIn: true, features: ["tasks"] }];
-    const wait = vi.fn(async () => {});
+    const wait = vi.fn(async (_: { after: number }) => {});
     const read = vi.fn().mockRejectedValueOnce({ kind, status: 503, message: kind }).mockImplementation(async ({ id }: { id: number }) => ({ id, lists: [], tasks: [] }));
     await opened([[fetchTasksFx, read], [tasksRetryFx, wait]]);
-    expect(wait).toHaveBeenCalledTimes(times);
+    expect(wait.mock.calls).toEqual(Array(times).fill([{ after: 60_000 }]));
   });
 });
 
@@ -154,8 +269,8 @@ describe("saved tasks of one account beside a refusal of another", () => {
     accounts = [ME, WORK].map((email) => ({ email, signedIn: true, features: ["tasks"] }));
     const wait = vi.fn(async () => {});
     const answer = { lists: [], tasks: [], failed: [WORK], refusal: { kind: "google", status, message: "no" }, marks: {} };
-    const read = vi.fn(async ({ id }: { id: number }) => ({ ...answer, id, saved: wait.mock.calls.length < 2 }));
-    await opened([[fetchTasksFx, read], [tasksRetryFx, wait]]);
+    const read = vi.fn(async ({ id }: { id: number }) => ({ ...answer, synced: [], id, saved: wait.mock.calls.length < 2 }));
+    await opened([[fetchTasksFx, read], [syncTasksFx, read], [tasksRetryFx, wait]]);
     expect(wait).toHaveBeenCalledTimes(times);
   });
 });

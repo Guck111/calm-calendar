@@ -16,6 +16,7 @@ import { Video } from "../ui/icons";
 import g from "../ui/WindowGlass.module.css";
 import { EVENT_COLORS } from "../shared/lib/colors";
 import { $colors, $error, $loading, $now, $signedIn, $status, $statusUnread, $tasks, $tasksWaiting, $upcoming, minuteTicked, refreshRequested } from "../widget/model";
+import { $offlineText } from "../model/connection";
 import { DueTasks, TaskError } from "../widget/DueTasks";
 import { useSmallWindow } from "../widget/useSmallWindow";
 import { agendaDays, isNow, isPast } from "./agenda";
@@ -50,6 +51,7 @@ export const AgendaWindow = () => {
     $tasksWaiting,
   ]);
 
+  const offline = useUnit($offlineText);
   useSmallWindow({ schedule: true });
 
   useEffect(() => {
@@ -80,6 +82,7 @@ export const AgendaWindow = () => {
           {t.widget.loadFailed}
         </button>
       )}
+      {signedIn && offline && <p className={s.note}>{offline}</p>}
       <div className={s.scroll}>
         {!status ? null : !signedIn ? (
           <p className={s.note}>{t.widget.signInHint}</p>

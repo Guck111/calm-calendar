@@ -8,8 +8,9 @@ type Body = Record<string, unknown>;
 type Query = Record<string, string>;
 type Send = <T>(calendarId: string, method: HttpMethod, suffix: string, query?: Query, body?: Body) => Promise<T>;
 
-/** Google may have done the request: its answer did not come, or could not be read */
-export const answerLost = (e: AppError): boolean => isTransient(e) || e.kind === "timeout" || e.kind === "other";
+/** Google may have done the request: its answer did not come, or could not be read. Without the saved sign-in the request
+ *  never left the computer */
+export const answerLost = (e: AppError): boolean => (isTransient(e) && e.kind !== "unavailable") || e.kind === "timeout" || e.kind === "other";
 
 /** The error together with what the save has already done: the next save of the draft starts from it */
 export const withProgress = (e: unknown, draft: Partial<EventDraft>, message = toAppError(e).message): AppError =>

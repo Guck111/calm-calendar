@@ -168,6 +168,31 @@ describe("offline notice", () => {
     expect(seen).toEqual([1000]);
   });
 
+  it("an answer asked for before a sign-out of another account is saved, one of the account gone is not, also in a window that has not read the accounts since", async () => {
+    vi.stubGlobal("localStorage", storageWith());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const open = async () => ({ cache: await freshCache(), session: await import("./active-account") });
+    const windows = [await open(), await open()];
+    vi.setSystemTime(1000);
+    windows[0].cache.remember("Home@x|old", "home", 500);
+    windows[0].cache.remember("work@x|old", "work", 500);
+    const reads = windows.flatMap(({ cache, session }, i) => {
+      session.setCurrent({ clientSource: "file", accounts: ["home@x", "work@x"].map((email) => ({ email, signedIn: true, features: [] })) });
+      return ["home@x", "work@x"].map((account) => {
+        let answer = () => {};
+        const done = cache.rememberResponse(`${account}|${i}`, () => new Promise<string>((ok) => (answer = () => ok("fresh"))));
+        return { answer: () => answer(), done };
+      });
+    });
+    vi.setSystemTime(2000);
+    windows[0].cache.clearCache("work@x");
+    vi.setSystemTime(3000);
+    reads.forEach((read) => read.answer());
+    await Promise.all(reads.map((read) => read.done));
+    vi.useRealTimers();
+    expect(savedKeys()).toEqual(["Home@x|old", "home@x|0", "home@x|1"]);
+  });
+
   it("a sign-out of one account forgets its answers alone, and takes the time of a copy of another saved before it", async () => {
     vi.stubGlobal("localStorage", storageWith());
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -218,8 +243,11 @@ describe("offline notice", () => {
     vi.setSystemTime(1515);
     cache.remember("home@x|k", "home", 1510);
     cache.remember("work@x|k", "work", 1500);
+    vi.setSystemTime(2010);
+    cache.remember("late@x|k", "late", 1990);
     vi.useRealTimers();
     expect(cache.recall("work@x|k")?.body).toBe("work");
+    expect(cache.recall("late@x|k")?.body).toBe("late");
   });
 
   it("saves an answer after the clock was put back even when storage refuses to forget the time of the sign-out", async () => {

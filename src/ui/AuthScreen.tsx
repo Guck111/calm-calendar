@@ -122,7 +122,8 @@ const SignIn = ({ compact = false }: { compact?: boolean }) => {
     clientEditRequested,
   ]);
   const start = useRef<HTMLButtonElement>(null);
-  const error = authError ?? statusError;
+  // beside the calendar its bar says it
+  const error = authError ?? (compact ? null : statusError);
   return (
     <div className={compact ? s.compact : s.card}>
       {!compact && (

@@ -357,16 +357,16 @@ const holdEnded = merge([
   deleteFx.fail.filter({ fn: ({ params, error }) => spansFollowing(params) && !triedAgainLater(error) }),
   undone.filter({ fn: (p) => p.kind === "deleted" && spansFollowing((p as Deleted).change) }),
 ]);
-// One that failed for a while goes once Google gives the calendars of its accounts again. A reload of the events alone
+// One that did not reach Google goes once Google gives the calendars of its accounts again. A reload of the events alone
 // does not send it: every deletion that fails asks for one
 // Stryker disable next-line ArrayDeclaration: the text Stryker puts in is the key of no deletion
-const $failedForAWhile = createStore<string[]>([]).on(deleteFx.fail, (keys, { params, error }) => {
+const $didNotReachGoogle = createStore<string[]>([]).on(deleteFx.fail, (keys, { params, error }) => {
   const others = keys.filter((key) => key !== keyOf(params));
-  return isTransient(error) ? [...others, keyOf(params)] : others;
+  return isTransient(error) && error.kind !== "google" ? [...others, keyOf(params)] : others;
 });
 const leftoverDue = sample({
   clock: [merge([$activeAccounts.updates, signedInAgain, holdEnded]).map(() => undefined), accountsAnswered],
-  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $failedForAWhile },
+  source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $didNotReachGoogle },
   fn: ({ left, journal, accounts, active, failed }, answered) =>
     left
       .filter((c) => !answered || failed.includes(keyOf(c)))

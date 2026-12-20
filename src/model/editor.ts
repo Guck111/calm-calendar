@@ -462,8 +462,8 @@ sample({
 const $defaultCalendarId = $writableCalendars.map((list) => list[0]?.id ?? "");
 
 /** The form of a new event waited for a new sign-in, and it was to another account: the calendar of the expired one is
- *  no longer in the list, so the form goes to one of the account signed in to, once its calendars are here */
-const formMoved = createEvent<Partial<EventDraft>>();
+ *  no longer in the list, so the form goes to one of the account signed in to, once its calendars are here, unless the
+ *  person chooses one first */
 const $formGoesTo = createStore<string | null>(null)
   .on(sample({
     clock: signInFx.doneData,
@@ -473,7 +473,7 @@ const $formGoesTo = createStore<string | null>(null)
       return account && account.toLowerCase() !== email.toLowerCase() && !active.includes(account) ? email.toLowerCase() : null;
     },
   }), (_, email) => email)
-  .reset([editorClosed, saved, formMoved]);
+  .reset([slotClicked, createClicked, draftOpened, editorClosed, saved, draftChanged.filter({ fn: ({ calendarId }) => calendarId !== undefined })]);
 sample({
   clock: sample({
     clock: accountsListed,
@@ -481,7 +481,7 @@ sample({
     fn: ({ draft, goesTo, writable }) =>
       draft && !writable.some((c) => c.id === draft.calendarId) ? writable.find((c) => c.account.toLowerCase() === goesTo) : undefined,
   }).filterMap((calendar) => calendar && { calendarId: calendar.id }),
-  target: [formMoved, draftChanged],
+  target: draftChanged,
 });
 
 sample({

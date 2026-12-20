@@ -84,6 +84,12 @@ describe("the sign-in panel of the preview", () => {
     return scope;
   };
 
+  it("leaves it to the bar above the calendar to say that the accounts were not read", async () => {
+    const scope = await panel("build");
+    await act(async () => void (await allSettled($statusError, { scope, params: "The list is locked" })));
+    expect(screen.queryByText("The list is locked")).toBeNull();
+  });
+
   it("has the button without the name of the app", async () => {
     await panel("build");
     expect(button("Sign in with Google")).toBeTruthy();

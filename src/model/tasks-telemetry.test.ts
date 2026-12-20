@@ -259,7 +259,7 @@ describe("usage statistics: the tasks of the day", () => {
     const readChanges = async (scope: ReturnType<typeof fork>, accounts = ["me@gmail.com"]) => {
       await allSettled(fetchTasksFx, { scope, params: { accounts, id: 1 } });
       track.mockReset();
-      await allSettled(syncTasksFx, { scope, params: { accounts, known: {}, withLists: false, id: 2 } });
+      await allSettled(syncTasksFx, { scope, params: { accounts, known: {}, kind: "changes", id: 2 } });
       return track.mock.calls;
     };
 

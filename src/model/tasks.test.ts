@@ -18,6 +18,7 @@ import {
   createTaskFx,
   deleteTaskFx,
   fetchTasksFx,
+  syncTasksFx,
   moveTaskFx,
   patchTaskFx,
   subtaskStarted,
@@ -209,11 +210,13 @@ describe("loading", () => {
 
   it("signing out of an account without tasks reads the tasks of the others again", async () => {
     const status = statusAround([me, work], [me]);
+    const changes = vi.fn(async ({ id }: { accounts: string[]; id: number }) => ({ synced: [], failed: [], id }));
     const { asked, handler } = countedReads();
-    const scope = await started([handler, status.handler, [signOutFx, async () => status.signedOut()]]);
+    const scope = await started([handler, [syncTasksFx, changes], status.handler, [signOutFx, async () => status.signedOut()]]);
     await allSettled(signOutFx, { scope, params: WORK });
     expect(titles(scope)).toEqual(["bank", "rent", "tap"]);
-    expect(asked).toEqual([[ME], [ME]]);
+    expect(asked).toEqual([[ME]]);
+    expect(changes.mock.calls.map(([{ accounts }]) => accounts)).toEqual([[ME]]);
   });
 
   it("signing in again to an account already signed in reads its tasks again", async () => {
@@ -1408,17 +1411,17 @@ describe("reading while changes wait for Google: more cases", () => {
     const { reads, handler } = heldReads();
     const deleted = deferred<void>();
     const signedOut = deferred<void>();
-    const scope = await started([handler, [deleteTaskFx, () => deleted.promise], [signOutFx, () => signedOut.promise]], [me, work]);
+    const changes = vi.fn(async ({ id }: { id: number }) => ({ synced: [{ account: ME, lists: [mine, home], tasks: [rent, tap] }], failed: [], id }));
+    const scope = await started([handler, [syncTasksFx, changes], [deleteTaskFx, () => deleted.promise], [signOutFx, () => signedOut.promise]], [me, work]);
     const remove = allSettled(taskDeleted, { scope, params: bank.key });
     const signOut = allSettled(signOutFx, { scope, params: WORK });
     deleted.resolve();
     await nextTurn();
-    expect(reads).toHaveLength(0);
+    expect(changes).not.toHaveBeenCalled();
     signedOut.resolve();
-    await nextTurn();
-    expect(reads).toHaveLength(1);
-    reads[0]([rent, tap]);
     await Promise.all([remove, signOut]);
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(reads).toHaveLength(0);
     expect(titles(scope)).toEqual(["rent", "tap"]);
   });
 });

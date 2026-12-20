@@ -75,8 +75,10 @@ const forgetClear = (): void => {
 export const remember = (key: string, body: unknown, now = Date.now()): void => {
   const previous = current();
   const cleared = clearedAt();
-  if (savedByLaterRequest(previous[key], now) || isLater(cleared, now)) return;
-  if (cleared > now) forgetClear();
+  // a sign-out erased every answer of its account, so one that still has some was not signed out of
+  const erased = isLater(cleared, now) && !Object.keys(previous).some(savedFor(key.split("|")[0]));
+  if (savedByLaterRequest(previous[key], now) || erased) return;
+  if (cleared > Date.now()) forgetClear();
   const data = { ...previous, [key]: { at: now, body } };
   const keys = Object.keys(data);
   if (keys.length > MAX_ENTRIES) {
@@ -114,8 +116,15 @@ export const rememberResponse = async <T>(key: string, read: () => Promise<T>): 
 const savedFor = (account: string) => (key: string) => key.toLowerCase().startsWith(`${account.toLowerCase()}|`);
 
 /** Forgets the answers saved for the account, without one those of every account */
-export const clearCache = (account?: string): void => {
-  const goes = account === undefined ? () => true : savedFor(account);
+export const clearCache = (account?: string): void => forget(account === undefined ? () => true : savedFor(account));
+
+/** Forgets the answers of accounts not on the list: the app may have quit or started over before a sign-out did */
+export const forgetOthers = (accounts: string[]): void => {
+  const goes = (key: string) => !accounts.some((a) => savedFor(a)(key));
+  if (Object.keys(current()).some(goes)) forget(goes);
+};
+
+const forget = (goes: (key: string) => boolean): void => {
   for (const key of [...overlappingReads.keys()]) if (goes(key)) overlappingReads.delete(key);
   const kept = Object.fromEntries(Object.entries(current()).filter(([key]) => !goes(key)));
   memory = kept;

@@ -217,6 +217,17 @@ describe("a new event whose answer is lost", () => {
     expect([titles("home"), titles("sport")]).toEqual([[], ["Dinner"]]);
   });
 
+  it.each(["not_signed_in", "unavailable"] as const)("a save that never left the computer (%s) leaves nothing to take back, and the other account gets the event", async (kind) => {
+    const office = splitRef(ELSEWHERE).account;
+    const answer = googleRequest.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    googleRequest.mockImplementation((...args: unknown[]) => (args[0] === office ? answer(...args) : Promise.reject({ kind, message: kind })));
+    const first = draft();
+    const refused = (await failed(first)) as AppError;
+    expect(refused.kind).toBe(kind);
+    const second = await saveEvent({ ...first, ...refused.draft, calendarId: ELSEWHERE }).then(() => "saved", (e: AppError) => e.kind);
+    expect([second, titles("office")]).toEqual(["saved", ["Dinner"]]);
+  });
+
   describe("the account of the first calendar does not answer any more", () => {
     const signedOut = { kind: "not_signed_in", message: "Please sign in" };
     const office = splitRef(ELSEWHERE).account;

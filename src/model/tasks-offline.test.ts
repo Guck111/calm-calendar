@@ -84,7 +84,7 @@ describe("a start without a network", () => {
     const stop = onConnectionChange((at) => told.push(at));
     const mine = { id: `${ME}\u0000mine`, googleId: "mine", account: ME, title: "My Tasks" };
     const known = { [ME]: { lists: [mine], mark: "2026-12-15T08:00:00.000Z" } };
-    const synced = await allSettled(syncTasksFx, { scope: fork(), params: { accounts: [ME], known, withLists: true, id: 1 } });
+    const synced = await allSettled(syncTasksFx, { scope: fork(), params: { accounts: [ME], known, kind: "lists", id: 1 } });
     stop();
     expect(synced.status).toBe("fail");
     expect(told).toEqual([]);

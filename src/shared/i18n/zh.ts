@@ -45,7 +45,7 @@ export const zh: Dict = {
     network: "无法连接 Google，请检查网络连接",
     unavailable: "电脑未能读取已保存的登录信息，请稍后重试",
     notSaved: "电脑未能保存账号的更改，请稍后重试",
-    signOutFailed: (message: string) => `无法退出登录：${message}。如果再次出现，请重启电脑`,
+    signOutFailed: "无法退出登录：电脑未能移除账号。请稍后重试，如果再次出现，请重启电脑",
     google: (status: number) => `Google 返回错误 ${status}`,
     calendarsFailed: (names: string) => `无法加载日历：${names}`,
     moveFailed: (message: string) => `无法移动活动：${message}`,

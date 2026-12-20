@@ -2,7 +2,6 @@
 // to Google after; a refusal puts the screen back and says why.
 import { combine, createEffect, createEvent, createStore, merge, sample, type Effect, type Event } from "effector";
 import { isTransient, toAppError } from "../shared/api/bridge";
-import { savedAnswersShown } from "../shared/api/cache";
 import { pageBatch } from "../shared/api/calendar";
 import { broadcast } from "../shared/api/bus";
 import {
@@ -78,13 +77,12 @@ type AccountRead = { lists: TaskList[]; tasks: Task[]; mark?: string; saved?: bo
 
 /** While Google cannot be asked the saved answers are shown: then the account gets no mark and counts as not read */
 const readAccount = async (account: string): Promise<AccountRead> => {
-  const saved = savedAnswersShown();
-  const { lists, tasks } = await pageBatch().whole(async (read) => {
+  const pages = pageBatch();
+  const { lists, tasks } = await pages.whole(async (read) => {
     const lists = await listTaskLists(account, read);
     return { lists, tasks: (await Promise.all(lists.map((l) => listTasks(l, new Date(), read)))).flat() };
   });
-  const fresh = savedAnswersShown() === saved;
-  return { lists, tasks, ...(fresh ? { mark: latestOf([...lists, ...tasks].map((x) => x.updated)) } : { saved: true }) };
+  return { lists, tasks, ...(pages.ageByAccount().cachedAt ? { saved: true } : { mark: latestOf([...lists, ...tasks].map((x) => x.updated)) }) };
 };
 
 /** what each account gave, the accounts that failed and why the first did; throws when every account failed */
@@ -110,7 +108,7 @@ export const fetchTasksFx = createEffect<Request, Loaded, AppError>(async ({ acc
 
 /** what an account showed after its last reading */
 type Known = { lists: TaskList[]; mark: string };
-type SyncRequest = { accounts: string[]; known: Record<string, Known>; withLists: boolean; id: number };
+type SyncRequest = { accounts: string[]; known: Record<string, Known>; kind: ReadKind; id: number };
 /** gone, the keys of the tasks taken away, comes with the changed tasks only; without it the tasks are all the tasks of the account */
 type AccountSync = AccountRead & { account: string; gone?: string[] };
 type Synced = { synced: AccountSync[]; failed: string[]; refusal?: AppError; saved?: boolean; id: number };
@@ -119,12 +117,14 @@ const isNotFound = (e: unknown) => toAppError(e).status === 404;
 
 /** One request per list for what changed, and with the lists one more. A list new since the last reading
  *  is read whole; an account never read, or with a list deleted in Google, is read whole */
-const syncAccount = async (account: string, known: Known | undefined, withLists: boolean): Promise<AccountSync> => {
+const syncAccount = async (account: string, known: Known | undefined, kind: ReadKind): Promise<AccountSync> => {
   const whole = async (): Promise<AccountSync> => ({ account, ...(await readAccount(account)) });
   if (!known) return whole();
+  // Stryker disable next-line ArrayDeclaration: no task has the key Stryker puts in, so nothing goes
+  if (kind === "unread") return { account, ...known, tasks: [], gone: [] };
   try {
     return await pageBatch().whole(async (read) => {
-      const lists = withLists ? await listTaskLists(account, read) : known.lists;
+      const lists = kind === "lists" ? await listTaskLists(account, read) : known.lists;
       const isKnown = (list: TaskList) => known.lists.some((x) => x.id === list.id);
       const reads = await Promise.all(
         lists.map(async (list) => {
@@ -143,8 +143,8 @@ const syncAccount = async (account: string, known: Known | undefined, withLists:
   }
 };
 
-export const syncTasksFx = createEffect<SyncRequest, Synced, AppError>(async ({ accounts, known, withLists, id }) => {
-  const { read, ...failure } = await readEach(accounts, (a) => syncAccount(a, known[a], withLists));
+export const syncTasksFx = createEffect<SyncRequest, Synced, AppError>(async ({ accounts, known, kind, id }) => {
+  const { read, ...failure } = await readEach(accounts, (a) => syncAccount(a, known[a], kind));
   return { synced: read, id, ...shownSaved(read), ...failure };
 });
 
@@ -196,7 +196,7 @@ const tasksSynced = sample({
   clock: syncTasksFx.done,
   source: $requestId,
   filter: (id, { params }) => params.id === id,
-  fn: (_, { params, result }) => ({ accounts: params.accounts, withLists: params.withLists, ...result }),
+  fn: (_, { params, result }) => ({ accounts: params.accounts, withLists: params.kind === "lists", ...result }),
 });
 /** some accounts answered and the others failed: their tasks may be behind Google */
 const readPartlyFailed = merge([tasksLoaded, tasksSynced]).filterMap((r) => r.refusal);
@@ -248,7 +248,7 @@ export const $tasks = createStore<Task[]>([])
 
 const withSynced = (lists: TaskList[], tasks: Task[], { accounts, synced }: { accounts: string[]; synced: AccountSync[] }) => {
   const of = (account: string) => synced.find((x) => x.account === account);
-  let next = tasks;
+  let next = tasks.filter((x) => accounts.includes(x.account));
   for (const read of synced) {
     next = read.gone ? mergeTasks(next, read.tasks, read.gone) : [...next.filter((x) => x.account !== read.account), ...read.tasks];
     const listIds = new Set(read.lists.map((x) => x.id));
@@ -271,8 +271,8 @@ sample({
 /** per account, Google's latest time among what was read; own changes never move it */
 const $marks = createStore<Record<string, string>>({})
   .on(tasksLoaded, (_, r) => r.marks ?? {})
-  .on(tasksSynced, (marks, { synced }) => ({
-    ...marks,
+  .on(tasksSynced, (marks, { accounts, synced }) => ({
+    ...Object.fromEntries(Object.entries(marks).filter(([account]) => accounts.includes(account))),
     ...Object.fromEntries(synced.flatMap((x) => (x.mark ? [[x.account, x.mark]] : []))),
   }))
   .on(accountGone, (marks, gone) => Object.fromEntries(Object.entries(marks).filter(([account]) => !isGone({ account }, gone))))
@@ -553,9 +553,10 @@ const $readHeld = combine(
   (changing, signingOut, learningAccounts) => changing > 0 || signingOut || learningAccounts,
 );
 
-/** changes: what changed in the lists known; lists: the lists too; whole: every task again */
-type ReadKind = "changes" | "lists" | "whole";
-const KINDS: ReadKind[] = ["changes", "lists", "whole"];
+/** unread: only the accounts Google has not answered for yet; changes: what changed in the lists known; lists: the
+ *  lists too; whole: every task again */
+type ReadKind = "unread" | "changes" | "lists" | "whole";
+const KINDS: ReadKind[] = ["unread", "changes", "lists", "whole"];
 const CHANGES: ReadKind = "changes";
 const rank = (kind: ReadKind | null) => KINDS.indexOf(kind as ReadKind);
 const stronger = (waiting: ReadKind | null, kind: ReadKind): ReadKind => KINDS[Math.max(rank(waiting), rank(kind))];
@@ -563,7 +564,13 @@ const stronger = (waiting: ReadKind | null, kind: ReadKind): ReadKind => KINDS[M
 const readResumed = createEvent<ReadKind>();
 const readKindAsked = createEvent<ReadKind>();
 const readAsked = merge([
-  merge([$taskAccountsKey.updates, signedInAgain, tasksRequested]).map((): ReadKind => "whole"),
+  // an account that left changes nothing in the tasks of the others
+  sample({
+    clock: $taskAccountsKey.updates,
+    source: { accounts: $taskAccounts, marks: $marks },
+    fn: ({ accounts, marks }): ReadKind => (accounts.every((a) => marks[a]) ? CHANGES : "whole"),
+  }),
+  merge([signedInAgain, tasksRequested]).map((): ReadKind => "whole"),
   readKindAsked,
   readResumed,
 ]);
@@ -591,7 +598,7 @@ sample({
   fn: ({ lists, marks }, { accounts, id, kind }): SyncRequest => ({
     accounts,
     known: knownOf(accounts, lists, marks),
-    withLists: kind === "lists",
+    kind,
     id,
   }),
   target: syncTasksFx,
@@ -601,7 +608,7 @@ sample({
 // Stryker disable next-line StringLiteral: it is read only while a read or after one, which sets it
 const $readKind = createStore<ReadKind>("whole").on(readStarted, (_, { kind }) => kind);
 /** when the last reading started, by the computer's clock: a failed one counts too */
-const $triedAt = createStore(0).on(readStarted, () => Date.now()).reset(tasksEmptied);
+const $triedAt = createStore(0).on(readStarted, (at, { kind }) => (kind === "unread" ? at : Date.now())).reset(tasksEmptied);
 
 const readDropped = sample({ clock: merge(changeFxs), source: { reading: $reading, asked: $readKind }, filter: ({ reading }) => reading, fn: ({ asked }) => asked });
 $requestId.on(readDropped, (id) => id + 1);
@@ -612,7 +619,7 @@ $requestId.on(readDropped, (id) => id + 1);
 const $readWaiting = createStore<ReadKind | null>(null)
   .on(sample({ clock: readAsked, source: $readHeld, filter: Boolean, fn: (_, kind) => kind }), stronger)
   .on(readDropped, stronger)
-  .on(signOutFx, (waiting) => stronger(waiting, "whole"))
+  .on(signOutFx, (waiting) => stronger(waiting, CHANGES))
   .reset(readStarted);
 
 sample({
@@ -634,6 +641,8 @@ const FRESH_ON_SHOW_MS = 15 * 60_000;
 const FRESH_ON_CLICK_MS = 30_000;
 /** a refusal that passes by itself is tried once more after this */
 const RETRY_MS = 60_000;
+/** pauses of 1, 2, 4, 8 and 16 minutes, then the hourly read */
+const MAX_TRIES = 5;
 
 /** a clock set back since counts as long ago */
 const readAgo = (at: number) => {
@@ -678,33 +687,34 @@ sample({
 });
 
 /** Google busy or down (429, 5xx), or the computer did not give out the saved sign-in: the reading is tried once more a
- *  little later, once until one succeeds or the timer reads. Without a network it waits for Google to answer again */
-export const tasksRetryFx = createEffect(() => new Promise<void>((done) => setTimeout(done, RETRY_MS)));
-const $retried = createStore(false)
-  .on(tasksRetryFx, () => true)
-  .on([tasksLoaded, tasksSynced], (retried, r) => r.refusal !== undefined && retried)
+ *  little later, once until one succeeds or the timer reads. While saved tasks are shown, only their accounts are read
+ *  again, with growing pauses, MAX_TRIES times until the timer reads. Without a network it waits for Google to answer again */
+export const tasksRetryFx = createEffect(({ after }: { after: number; kind?: ReadKind }) => new Promise<void>((done) => setTimeout(done, after)));
+const $tries = createStore(0)
+  .on(tasksRetryFx, (tries) => tries + 1)
+  .on([tasksLoaded, tasksSynced], (tries, r) => (r.refusal !== undefined || r.saved ? tries : 0))
   .reset(timedRead);
 const mayAnswerSoon = (e: AppError) => e.kind !== "network" && isTransient(e);
 sample({
   clock: [readFailed, readPartlyFailed],
-  source: { retried: $retried, waiting: tasksRetryFx.pending },
-  filter: ({ retried, waiting }, e) => !retried && !waiting && mayAnswerSoon(e),
-  fn: () => undefined,
+  source: { tries: $tries, waiting: tasksRetryFx.pending },
+  filter: ({ tries, waiting }, e) => !tries && !waiting && mayAnswerSoon(e),
+  fn: () => ({ after: RETRY_MS }),
   target: tasksRetryFx,
 });
 sample({
   clock: merge([tasksLoaded, tasksSynced]),
-  source: { offlineSince: $offlineSince, waiting: tasksRetryFx.pending },
-  filter: ({ offlineSince, waiting }, { saved, refusal }) =>
-    Boolean(saved) && !(refusal && mayAnswerSoon(refusal)) && offlineSince === null && !waiting,
-  fn: () => undefined,
+  source: { offlineSince: $offlineSince, tries: $tries, waiting: tasksRetryFx.pending },
+  filter: ({ offlineSince, tries, waiting }, { saved, refusal }) =>
+    Boolean(saved) && !(refusal && mayAnswerSoon(refusal)) && offlineSince === null && tries < MAX_TRIES && !waiting,
+  fn: ({ tries }) => ({ after: RETRY_MS * 2 ** tries, kind: "unread" as const }),
   target: tasksRetryFx,
 });
 sample({
   clock: tasksRetryFx.done,
   source: { behind: $readBehind, reading: $reading, asked: $readKind },
   filter: ({ behind, reading }) => behind && !reading,
-  fn: ({ asked }) => asked,
+  fn: ({ asked }, { params }) => params.kind ?? asked,
   target: readKindAsked,
 });
 

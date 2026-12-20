@@ -47,7 +47,7 @@ export const en: Dict = {
     network: "Can't reach Google. Check your internet connection",
     unavailable: "The computer didn't let the app read your saved sign-in. Try again a little later",
     notSaved: "The computer didn't let the app save the change to your accounts. Try again a little later",
-    signOutFailed: (message: string) => `Couldn't sign out: ${message}. If it happens again, restart the computer`,
+    signOutFailed: "Couldn't sign out: the computer didn't let the app remove the account. Try again a little later. If it happens again, restart the computer",
     google: (status: number) => `Google returned error ${status}`,
     calendarsFailed: (names: string) => `Couldn't load calendars: ${names}`,
     moveFailed: (message: string) => `Couldn't move the event: ${message}`,

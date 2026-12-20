@@ -357,7 +357,7 @@ describe("the hourly reading", () => {
   it("waits a minute before the second try", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const tried = vi.fn();
-    const waiting = tasksRetryFx().then(tried);
+    const waiting = tasksRetryFx({ after: 60_000 }).then(tried);
     await vi.advanceTimersByTimeAsync(60_000 - 1);
     expect(tried).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
@@ -546,7 +546,7 @@ describe("two accounts", () => {
 
   it("a sign-out while Google refuses keeps the other account's time: it is read for its changes once Google answers", async () => {
     const scope = await bothStarted([[tasksRetryFx, async () => undefined]]);
-    api.listTaskLists.mockRejectedValue({ kind: "network", message: "offline" });
+    for (const read of [api.listTaskLists, api.listChangedTasks]) read.mockRejectedValue({ kind: "network", message: "offline" });
     await allSettled(signOutFx, { scope, params: WORK });
     bothGoogle();
     clearRequests();
