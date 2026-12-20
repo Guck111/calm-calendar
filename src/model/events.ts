@@ -1,6 +1,6 @@
 import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
 import { t } from "../shared/i18n";
-import { occurrenceStart, splitRef } from "../shared/api/calendar";
+import { occurrenceStart } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
 import { loadEvents, type LoadedEvents } from "../shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
@@ -58,15 +58,10 @@ export const eventsRestored = createEvent<{ hidden: Hidden; events: CalendarEven
 /** the deletion reached Google (or didn't): from now on take the list as is */
 export const hidingEnded = createEvent<string>();
 
-/** What a sign-out of the account leaves; without one, of all, nothing */
-const leftBy = <T>(account: string | void, list: T[], accountOf: (x: T) => string): T[] =>
-  account ? list.filter((x) => accountOf(x) !== account) : [];
-
 const $hidden = createStore<Hidden[]>([])
   .on(eventsHidden, (list, h) => [...list, h])
   .on(eventsRestored, (list, { hidden }) => list.filter((h) => h !== hidden))
-  .on(hidingEnded, (list, key) => list.filter((h) => h.key !== key))
-  .on(signOutFx.done, (list, { params: account }) => leftBy(account, list, (h) => splitRef(h.calendarId).account));
+  .on(hidingEnded, (list, key) => list.filter((h) => h.key !== key));
 
 /** Number of the latest event request. A response to an older one is not applied: the week was already paged
  *  further, or the person signed out while it was on the way */
@@ -107,7 +102,7 @@ export const $events = createStore<CalendarEvent[]>([])
   .on(loaded, (_, events) => events)
   .on(eventsHidden, (list, h) => list.filter((e) => !hides(h, e)))
   .on(eventsRestored, (list, { events }) => [...list, ...events])
-  .on(signOutFx.done, (list, { params: account }) => leftBy(account, list, (e) => e.account));
+  .on(signOutFx.done, (list, { params: account }) => list.filter((e) => account && e.account !== account));
 
 // the holidays of another language are another calendar: the old ones go before the new ones are loaded
 $events.on(sample({ clock: languageChanged, source: $calendarById }), (list, byId) => list.filter((e) => byId.has(e.calendarId)));

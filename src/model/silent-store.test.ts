@@ -136,6 +136,17 @@ describe("tasks that could not be read", () => {
   });
 });
 
+describe("saved tasks of one account beside a refusal of another", () => {
+  it.each([["a 403 stays", 403, 2], ["Google is busy", 503, 1]] as const)("are read again a minute later, for a busy Google once (%s)", async (_, status, times) => {
+    accounts = [ME, WORK].map((email) => ({ email, signedIn: true, features: ["tasks"] }));
+    const wait = vi.fn(async () => {});
+    const answer = { lists: [], tasks: [], failed: [WORK], refusal: { kind: "google", status, message: "no" }, marks: {} };
+    const read = vi.fn(async ({ id }: { id: number }) => ({ ...answer, id, saved: wait.mock.calls.length < 2 }));
+    await opened([[fetchTasksFx, read], [tasksRetryFx, wait]]);
+    expect(wait).toHaveBeenCalledTimes(times);
+  });
+});
+
 describe("signing out of one account without a network", () => {
   it("leaves the events of the others on screen, saved and dated", async () => {
     const scope = await opened([[signOutFx, async (account: string) => {

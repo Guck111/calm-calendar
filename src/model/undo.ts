@@ -365,7 +365,7 @@ const $failedForAWhile = createStore<string[]>([]).on(deleteFx.fail, (keys, { pa
   return isTransient(error) ? [...others, keyOf(params)] : others;
 });
 const leftoverDue = sample({
-  clock: [merge([$activeAccounts.updates, signedInAgain, holdEnded]).map(() => null), accountsAnswered],
+  clock: [merge([$activeAccounts.updates, signedInAgain, holdEnded]).map(() => undefined), accountsAnswered],
   source: { left: $leftoverDeletes, journal: $deleteJournal, accounts: $accounts, active: $activeAccounts, failed: $failedForAWhile },
   fn: ({ left, journal, accounts, active, failed }, answered) =>
     left
@@ -443,13 +443,7 @@ $heldSignOuts.on(resumed, (held, gone) => held.filter((h) => h !== gone));
 const barSignedOut = sample({
   clock: signOutFx.done,
   source: $pending,
-  filter: (p, { params: account }) => p !== null && (!account || eventAccount(p) === account),
-  fn: (p) => p as Pending,
-});
+  fn: (p, { params: account }) => (p && (!account || eventAccount(p) === account) ? p : undefined),
+}).filterMap((p) => p);
 $pending.reset(barSignedOut);
-sample({
-  clock: barSignedOut.filterMap((p) => (p.kind === "deleted" ? p.change : undefined)),
-  source: { left: $leftoverDeletes, journal: $deleteJournal },
-  fn: ({ left, journal }, change) => [...left, ...journal.filter((c) => keyOf(c) === keyOf(change))],
-  target: $leftoverDeletes,
-});
+$leftoverDeletes.on(barSignedOut.filterMap((p) => (p as Partial<Deleted>).change), (left, change) => [...left, change]);

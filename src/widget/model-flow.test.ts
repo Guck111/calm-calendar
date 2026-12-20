@@ -267,14 +267,14 @@ describe("events of the widget", () => {
   });
 
   it("keep the calendars that answered when others failed", async () => {
-    allCalendars.mockResolvedValue({ calendars: [calendar("primary"), calendar("team")], failed: [], lost: [] });
+    allCalendars.mockResolvedValue({ calendars: [calendar("primary"), calendar("team"), calendar("sport")], failed: [], lost: [] });
     events.mockImplementation(async (id) => {
-      if (id.endsWith("team")) throw error("network");
+      if (!id.endsWith("primary")) throw error("network");
       return [event("kept", id)];
     });
     const scope = await started();
     expect(titles(scope.getState($upcoming))).toEqual(["kept"]);
-    expect(scope.getState($error)).toBe(t.errors.calendarsFailed("team"));
+    expect(scope.getState($error)).toBe(t.errors.calendarsFailed("team, sport"));
   });
 
   it("show a meeting both accounts were invited to once, as the main window does", async () => {

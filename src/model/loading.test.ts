@@ -463,6 +463,25 @@ describe("calendar list", () => {
 
   const events = [ev("lunch", "owner", "me@x")];
 
+  it("signing out of one account leaves the events of the others and the age of their saved copy while the next load is on its way", async () => {
+    const both = [...events, ev("standup", "job", "work@x")];
+    let accounts = ["me@x", "work@x"];
+    const read = vi.fn(async ({ id }: { id: number }) => ({ events: both, failed: [], lost: false, id, cachedAt: { "me@x": 500, "work@x": 300 } }));
+    const scope = fork({ handlers: [noRetry, [signOutFx, async () => void (accounts = ["me@x"])],
+      [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: accounts.map((email) => ({ email, signedIn: true, features: [] })) })],
+      [fetchEventsFx, read],
+      [fetchCalendarsFx, async () => ({ calendars: [owner], failed: [], lost: [] })]] });
+    await allSettled(fetchStatusFx, { scope });
+    expect(scope.getState($cachedEventsAt)).toBe(300);
+    read.mockImplementation(() => new Promise(() => {}));
+    void allSettled(signOutFx, { scope, params: "work@x" });
+    await vi.waitFor(() => expect(scope.getState($events)).toEqual(events));
+    expect(scope.getState($cachedEventsAt)).toBe(500);
+    void allSettled(signOutFx, { scope, params: undefined });
+    await vi.waitFor(() => expect(scope.getState($events)).toEqual([]));
+    expect(scope.getState($cachedEventsAt)).toBeNull();
+  });
+
   it("a sign-out that failed offline keeps the calendars and events on screen and asks for them again", async () => {
     const read = vi.fn().mockResolvedValueOnce({ calendars: [owner], failed: [], lost: [] }).mockRejectedValue({ kind: "network", message: "offline" });
     const scope = fork({ handlers: [noRetry, [signOutFx, async () => Promise.reject({ kind: "unavailable", message: "file locked" })],

@@ -751,7 +751,8 @@ describe("a form of a new event through a new sign-in", () => {
     const scope = fork({ handlers: [
       [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: state.accounts })],
       [fetchCalendarsFx, async ({ accounts }: { accounts: string[] }) => ({
-        calendars: accounts.filter((a) => !state.failed.includes(a)).flatMap((a) => [cal(a, { id: `${a}\u0000shared`, accessRole: "reader" }), cal(a)]), failed: state.failed, lost: [] })],
+        calendars: accounts.filter((a) => !state.failed.includes(a))
+          .flatMap((a) => [cal(a, { id: `${a}\u0000shared`, accessRole: "reader" }), cal(a), cal(a, { id: `${a}\u0000team`, accessRole: "writer" })]), failed: state.failed, lost: [] })],
       [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
       [signInFx, async () => {
         state.accounts = [...state.accounts.filter((a) => a.email !== state.next), { email: state.next, signedIn: true, features: [] }];
@@ -793,8 +794,21 @@ describe("a form of a new event through a new sign-in", () => {
     expire("me@x");
     await allSettled(fetchStatusFx, { scope });
     expect(draft()).toEqual(["Call", "me@x\u0000primary"]);
-    await signIn("ME@x".toLowerCase());
-    expect(draft()).toEqual(["Call", "me@x\u0000primary"]);
+    await allSettled(draftChanged, { scope, params: { calendarId: "me@x\u0000team" } });
+    await signIn("me@x");
+    expect(draft()).toEqual(["Call", "me@x\u0000team"]);
+  });
+
+  it("moves once: the calendar chosen after it stays when its account expires beside the others", async () => {
+    const { scope, expire, signIn, draft } = await open("me@x");
+    expire("me@x");
+    await allSettled(fetchStatusFx, { scope });
+    await signIn("work@x");
+    await signIn("home@x");
+    await allSettled(draftChanged, { scope, params: { calendarId: "home@x\u0000primary" } });
+    expire("home@x");
+    await allSettled(fetchStatusFx, { scope });
+    expect(draft()).toEqual(["Call", "home@x\u0000primary"]);
   });
 
   it("an event already in Google keeps its calendar, and without a form nothing opens", async () => {

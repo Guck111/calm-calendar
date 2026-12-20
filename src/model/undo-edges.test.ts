@@ -8,7 +8,7 @@ import { t } from "../shared/i18n";
 import { logError } from "../shared/lib/log";
 import { fetchStatusFx, signInFx, signOutClicked, signOutFx, signOutResumed } from "./auth";
 import { deleteFx, deleteRequested, eventMoved, fromEvent, moveFx } from "./editor";
-import { $events, $actionError, actionFailed, fetchEventsFx, refreshRequested, reloadRequested } from "./events";
+import { $events, $actionError, $eventsRequestId, actionFailed, fetchEventsFx, refreshRequested, reloadRequested } from "./events";
 import { fetchCalendarsFx } from "./calendars";
 import { retryFx } from "./sync";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, restoreMoveFx, undoClicked, undoPaused, undoResumed, undoTimerFx } from "./undo";
@@ -235,6 +235,28 @@ describe("deletion log edge cases", () => {
     expect(deleted).toHaveBeenCalledTimes(2);
   });
 
+  it("a deletion that failed for a while and was then refused as signed out waits for a sign-in, not for the calendars", async () => {
+    const deleted = vi.fn<(c: Change) => Promise<undefined>>()
+      .mockRejectedValueOnce({ kind: "unavailable", message: "locked" })
+      .mockRejectedValue({ kind: "not_signed_in", message: "expired" });
+    const scope = fork({
+      handlers: [
+        [fetchStatusFx, async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] })],
+        [fetchCalendarsFx, async () => ({ calendars: [], failed: [], lost: [] })],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [], failed: [], lost: false, id })],
+        [deleteFx, deleted],
+        [persistDeleteFx, () => undefined],
+      ],
+    });
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled($deleteJournal, { scope, params: [change(dentist), change(lunch)] });
+    await allSettled(deleteFx, { scope, params: change(dentist) });
+    await allSettled(refreshRequested, { scope });
+    expect(deleted).toHaveBeenCalledTimes(2);
+    await allSettled(refreshRequested, { scope });
+    expect(deleted).toHaveBeenCalledTimes(2);
+  });
+
   it("a deletion the computer did not let out goes at the next sign-in", async () => {
     const deleted = vi.fn().mockRejectedValueOnce({ kind: "unavailable", message: "Credential store: locked" }).mockResolvedValue(undefined);
     const status = async () => ({ clientSource: "file" as const, accounts: [{ email: "me@example.com", signedIn: true, features: [] }] });
@@ -318,6 +340,7 @@ describe("sign-out during a deletion", () => {
       handlers: [
         [signOutFx, () => new Promise<void>((done) => (leave = done))],
         [fetchStatusFx, () => null],
+        [fetchEventsFx, async ({ id }: { id: number }) => ({ events: [meeting, { ...lunch, calendarId: WORK_CAL }], failed: [], lost: false, id })],
         [deleteFx, (c: Change) => void deleted.push(c)],
         [persistDeleteFx, () => undefined],
         [undoTimerFx, timers.handler],
@@ -328,7 +351,8 @@ describe("sign-out during a deletion", () => {
     leave();
     await new Promise((done) => setTimeout(done));
     expect(scope.getState($undo)).toMatchObject({ kind: "deleted", title: "meeting" });
-    expect(scope.getState($events)).toEqual([]);
+    void allSettled(fetchEventsFx, { scope, params: { id: scope.getState($eventsRequestId) + 1 } as never });
+    await vi.waitFor(() => expect(scope.getState($events).map((e) => e.id)).toEqual(["lunch"]));
     timers.end(timers.tokens().at(-1) as number);
     await allSettled(scope);
     expect(deleted.map((c) => c.draft.id)).toEqual(["meeting"]);
@@ -362,6 +386,18 @@ describe("sign-out during a deletion", () => {
     accounts = [{ email: "me@example.com", signedIn: true, features: [] }];
     await allSettled(fetchStatusFx, { scope });
     expect(deleted.map((c) => c.draft.id)).toEqual(["dentist"]);
+  });
+
+  it.each([["me@example.com", null], [undefined, null], ["work@example.com", "moved"]])("the bar of a move goes with its account (signing out of %s)", async (account, bar) => {
+    const scope = fork({
+      values: [[$events, [dentist]]],
+      handlers: [[moveFx, async () => undefined], [undoTimerFx, () => -1], [signOutFx, async () => undefined], [fetchStatusFx, () => null]],
+    });
+    await allSettled(eventMoved, { scope, params: { event: dentist, start: lunch.start, end: lunch.end } });
+    expect(scope.getState($undo)?.kind).toBe("moved");
+    await allSettled(signOutFx, { scope, params: account });
+    expect(scope.getState($undo)?.kind ?? null).toBe(bar);
+    expect(scope.getState($leftoverDeletes)).toEqual([]);
   });
 
   it("two sign-outs, each waiting for its own deletion, both happen", async () => {

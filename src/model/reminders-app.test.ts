@@ -278,6 +278,19 @@ describe("schedule sent to the app", () => {
     expect(sent()).toEqual([]);
   });
 
+  it("an account that expired and signed in again without a network in between keeps its reminders", async () => {
+    const { state, scope, sent } = await twoAccounts();
+    state.offline = true;
+    state.expired = [WORK];
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(reloadRequested, { scope });
+    expect(sent()).toEqual([ME, WORK]);
+    state.expired = [];
+    await allSettled(fetchStatusFx, { scope });
+    await allSettled(reloadRequested, { scope });
+    expect(sent()).toEqual([ME, WORK]);
+  });
+
   it("a new sign-in keeps the reminders until the calendars of the account are read", async () => {
     const { state, scope, sent, refresh } = await twoAccounts();
     state.expired = [WORK];
