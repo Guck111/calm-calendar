@@ -80,6 +80,15 @@ pub fn apply_widget(app: &AppHandle, settings: WidgetSettings) {
     }
 }
 
+#[cfg(windows)]
+fn keep_widget_on_shown_desktop(app: &AppHandle) {
+    let Some(widget) = window(app, WIDGET) else { return };
+    let kept = widget.hwnd().map_err(std::io::Error::other).and_then(|hwnd| crate::show_desktop::keep_visible(hwnd.0 as _));
+    if let Err(e) = kept {
+        log::error!("show desktop: the widget will hide with the other windows: {e}");
+    }
+}
+
 /// Widget and autostart — for the "What else it can do" card and the settings window
 #[derive(Serialize)]
 pub struct DesktopState {
@@ -392,6 +401,8 @@ pub fn setup(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     open_config_windows(app)?;
     mark_config_windows(app);
     show_at_start(app, hidden);
+    #[cfg(windows)]
+    keep_widget_on_shown_desktop(app);
     let widget = config::load_widget(app);
     apply_widget(app, widget);
     // development build only: `CALM_DEMO_AGENDA=1 npx tauri dev` opens the agenda right away,
