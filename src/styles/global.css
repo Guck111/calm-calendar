@@ -265,7 +265,6 @@
   /* the toggle knob in settings; in "Showcase" the dark theme accent is light */
   --switch-knob: #fff;
   --switch-knob-on: #fff;
-  --widget-radius: 18px;
   /* the desktop widget in the styles (Classic keeps its own colors, src/widget/Widget.module.css) */
   --widget-bg: color-mix(in srgb, var(--surface) 94%, transparent);
   --widget-ring: var(--border);
