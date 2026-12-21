@@ -40,7 +40,7 @@ const mocks = vi.hoisted(() => ({
       custom_sound: null,
     }),
   ),
-  initGlass: vi.fn((_on: (calendar: boolean, widget: boolean) => void) => () => {}),
+  initGlass: vi.fn((on: (calendar: boolean, widget: boolean) => void) => (on(false, false), () => {})),
   setGlass: vi.fn(async (_on: boolean, _target: string) => {}),
   setWidget: vi.fn(async (_v: object) => {}),
   setAutostart: vi.fn(async (on: boolean) => on),
@@ -142,6 +142,7 @@ describe("settings window", () => {
     expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("settings-tab-look");
     open("Reminders");
     expect(tab("Reminders").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Appearance").getAttribute("aria-selected")).toBe("false");
     expect(screen.getByRole("tabpanel").id).toBe("settings-panel-reminders");
     expect(within(screen.getByRole("tabpanel")).getByRole("heading", { level: 3 }).textContent).toBe("Reminders");
   });
@@ -279,6 +280,30 @@ describe("Appearance", () => {
     expect(mocks.track.mock.calls).toEqual([["settings_changed", { key: "style", from: "calm", to: "paper" }]]);
   });
 
+  it("waits for the saved glass settings before accepting clicks and rolls back a failed save", async () => {
+    let loaded = (_calendar: boolean, _widget: boolean) => {};
+    mocks.initGlass.mockImplementationOnce((on) => ((loaded = on), () => {}));
+    await show();
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    const calendar = toggle("Calendar glass");
+    const widget = toggle("Widget glass");
+    for (const control of [calendar, widget]) {
+      expect(control.checked).toBe(false);
+      expect(control.disabled).toBe(true);
+      control.click();
+    }
+    expect(mocks.setGlass).not.toHaveBeenCalled();
+    act(() => loaded(true, true));
+    expect(calendar.disabled).toBe(false);
+    expect(widget.disabled).toBe(false);
+    mocks.setGlass.mockImplementationOnce(failing);
+    fireEvent.click(widget);
+    expect(mocks.setGlass).toHaveBeenCalledWith(false, "widget_glass");
+    await error("Couldn't change the glass effect");
+    expect(widget.checked).toBe(true);
+    expect(calendar.checked).toBe(true);
+  });
+
   it("can turn off widget glass without changing the calendar", async () => {
     mocks.initGlass.mockImplementationOnce((on) => (on(true, true), () => {}));
     await show();
@@ -303,6 +328,42 @@ describe("Appearance", () => {
     expect(toggle("Widget glass").checked).toBe(true);
   });
 
+  it.each([
+    ["Widget glass", false],
+    ["Calendar glass", true],
+  ] as const)("restores the saved %s after two failed changes", async (label, saved) => {
+    mocks.initGlass.mockImplementationOnce((on) => (on(true, false), () => {}));
+    const failures: (() => void)[] = [];
+    mocks.setGlass.mockImplementation(() => new Promise((_, reject) => failures.push(() => reject(new Error("no")))));
+    await show();
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    const control = toggle(label);
+    fireEvent.click(control);
+    expect(control.checked).toBe(!saved);
+    fireEvent.click(control);
+    await act(async () => failures[0]());
+    expect(screen.queryByText("Couldn't change the glass effect")).toBeNull();
+    await act(async () => failures[1]());
+    await error("Couldn't change the glass effect");
+    expect(control.checked).toBe(saved);
+  });
+
+  it("a late success and a calendar save cannot replace the last widget choice", async () => {
+    let finish = () => {};
+    mocks.setGlass.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await show();
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    const control = toggle("Widget glass");
+    fireEvent.click(control);
+    fireEvent.click(control);
+    await act(async () => finish());
+    fireEvent.click(toggle("Calendar glass"));
+    mocks.setGlass.mockImplementationOnce(failing);
+    fireEvent.click(control);
+    await error("Couldn't change the glass effect");
+    expect(control.checked).toBe(false);
+  });
+
   it("Calm disables only calendar glass and preserves the choice for other styles", async () => {
     mocks.initGlass.mockImplementationOnce((on) => (on(true, false), () => {}));
     await show();
@@ -324,6 +385,7 @@ describe("Appearance", () => {
     let heard = (_calendar: boolean, _widget: boolean) => {};
     mocks.initGlass.mockImplementationOnce((on) => ((heard = on), () => {}));
     await show();
+    act(() => heard(false, false));
     fireEvent.click(toggle("Widget glass"));
     fireEvent.click(toggle("Widget glass"));
     act(() => heard(true, true));
@@ -354,6 +416,8 @@ describe("Appearance", () => {
   it("without Windows glass is off and says why", async () => {
     mocks.glassSupported = false;
     await show();
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    expect(toggle("Calendar glass").disabled).toBe(true);
     expect(toggle("Widget glass").disabled).toBe(true);
     expect(screen.getByText(/Works on Windows only/)).toBeTruthy();
   });
@@ -631,6 +695,34 @@ describe("Reminders", () => {
   const soundTexts = () => [...select("Reminder sound").options].map((o) => o.text);
   const pickSound = (value: string) => fireEvent.change(select("Reminder sound"), { target: { value } });
 
+  it("a late first read cannot replace a newly chosen sound file", async () => {
+    let read = (_s: Settings) => {};
+    mocks.readSettings.mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+    mocks.chooseReminderSound.mockResolvedValueOnce("New.wav");
+    await show();
+    open("Reminders");
+    expect(select("Reminder sound").value).toBe("windows");
+    pickSound("choose");
+    await waitFor(() => expect(select("Reminder sound").value).toBe("custom"));
+    await act(async () => read({ ...SAVED, sound: "bell", custom_sound: "Old.wav", usage_stats: false }));
+    expect(select("Reminder sound").selectedOptions[0].text).toBe("Your file: New.wav");
+    expect(soundTexts()).not.toContain("Your file: Old.wav");
+  });
+
+  it.each(["choose", "bell"])("ignores an earlier failure of %s after a new sound is saved", async (value) => {
+    let fail = () => {};
+    const save = value === "choose" ? mocks.chooseReminderSound : mocks.setReminderSound;
+    save.mockImplementationOnce(() => new Promise<never>((_, reject) => (fail = () => reject(new Error("late")))));
+    await show();
+    open("Reminders");
+    pickSound(value);
+    expect(save).toHaveBeenCalledTimes(1);
+    pickSound("chime");
+    await act(async () => fail());
+    expect(select("Reminder sound").value).toBe("chime");
+    expect(screen.queryByText("Couldn't save the setting")).toBeNull();
+  });
+
   it("the sound: the saved one is shown, a pick is saved, a failure brings the old one back", async () => {
     mocks.readSettings.mockResolvedValueOnce({ ...SAVED, sound: "bell", custom_sound: null });
     await show();
@@ -717,6 +809,18 @@ describe("Reminders", () => {
 describe("Help: anonymous usage statistics", () => {
   const stats = () => toggle("Send anonymous usage statistics");
 
+  it("starts off and keeps a choice made before the first read completes", async () => {
+    let read = (_s: Settings) => {};
+    mocks.readSettings.mockImplementationOnce(() => new Promise((resolve) => (read = resolve)));
+    await show();
+    open("Help");
+    expect(stats().checked).toBe(false);
+    fireEvent.click(stats());
+    expect(mocks.setUsageStats).toHaveBeenCalledWith(true, "settings");
+    await act(async () => read({ notifications: false, private_notifications: false, alerts: "off", quick_hotkey: null, usage_stats: false, sound: "windows" }));
+    expect(stats().checked).toBe(true);
+  });
+
   it("the switch is on as saved, says what is sent, and saves a change", async () => {
     await show();
     open("Help");
@@ -739,7 +843,7 @@ describe("Help: anonymous usage statistics", () => {
     expect(stats().checked).toBe(false);
   });
 
-  it("a failure to save turns the switch back", async () => {
+  it("a failure to save turns the switch back and retrying clears the error", async () => {
     mocks.setUsageStats.mockImplementationOnce(failing);
     await show();
     open("Help");
@@ -747,6 +851,9 @@ describe("Help: anonymous usage statistics", () => {
     await error("Couldn't save the setting");
     expect(stats().checked).toBe(true);
     expect(mocks.broadcast).not.toHaveBeenCalledWith("stats-notice-answered");
+    fireEvent.click(stats());
+    expect(screen.queryByText("Couldn't save the setting")).toBeNull();
+    expect(stats().checked).toBe(false);
   });
 
   it("in a browser nothing is sent: the switch is off and locked", async () => {
@@ -817,16 +924,19 @@ describe("Quick access", () => {
     await waitFor(() => expect(toggle("Start with Windows").checked).toBe(false));
   });
 
-  it("each failed switch turns back and says so", async () => {
-    await show();
-    open("Quick access");
-    for (const label of ["Desktop widget", "Keep the widget on top", "Start with Windows"]) {
+  describe.each([false, true])("with all desktop switches initially set to %s", (saved) => {
+    const switches = ["Desktop widget", "Keep the widget on top", "Start with Windows"];
+    it.each(switches)("a failed change to %s turns back only that switch and says so", async (label) => {
+      mocks.readDesktop.mockResolvedValueOnce({ widget: saved, on_top: saved, autostart: saved });
       mocks.setWidget.mockImplementationOnce(failing);
       mocks.setAutostart.mockImplementationOnce(failing);
+      await show();
+      open("Quick access");
       fireEvent.click(toggle(label));
-      await waitFor(() => expect(toggle(label).checked).toBe(false));
-    }
-    expect(screen.getByText("Couldn't save the setting")).toBeTruthy();
+      for (const name of switches) expect(toggle(name).checked).toBe(name === label ? !saved : saved);
+      await error("Couldn't save the setting");
+      for (const name of switches) expect(toggle(name).checked).toBe(saved);
+    });
   });
 
   it("a late answer of an older change doesn't undo a newer one", async () => {

@@ -379,9 +379,22 @@ fn set_autostart(app: AppHandle, enabled: bool) -> bool {
     desktop::set_launch(&app, enabled)
 }
 
+trait GlassStore {
+    fn save_glass(&self, change: impl FnOnce(&mut config::Settings) -> Result<()>) -> Result<config::Settings>;
+}
+
+impl GlassStore for AppHandle {
+    fn save_glass(&self, change: impl FnOnce(&mut config::Settings) -> Result<()>) -> Result<config::Settings> {
+        save_settings(self, change)
+    }
+}
+
 #[tauri::command]
-fn set_glass(app: AppHandle, enabled: bool, widget: bool) -> Result<()> {
-    let settings = save_settings(&app, |s| {
+fn set_glass<R: tauri::Runtime>(app: AppHandle<R>, enabled: bool, widget: bool) -> Result<()>
+where
+    AppHandle<R>: GlassStore,
+{
+    let settings = app.save_glass(|s| {
         s.set_glass(enabled, widget);
         Ok(())
     })?;
@@ -808,7 +821,6 @@ mod tests {
         let (lib, desktop) = (include_str!("lib.rs"), include_str!("desktop.rs"));
         for (file, function, call) in [
             (lib, "\nfn set_solid_main(", "\n    if changed {\n        desktop::apply_main_glass(&app, &settings);\n"),
-            (lib, "\nfn set_glass(", "\n    desktop::apply_glass(&app, &settings);\n"),
             (lib, "\nfn set_tray_icon(", "\n    desktop::set_tray_palette(&app, palette);\n"),
             (desktop, "\npub fn apply_glass(", "\n    apply_main_glass(app, settings);\n"),
             (desktop, "\npub fn apply_glass(", "\n        set_accent_acrylic(&w, settings.widget_glass());\n"),
@@ -867,7 +879,7 @@ mod tests {
         let commands: Vec<&str> = source
             .split("\n#[tauri::command]\n")
             .skip(1)
-            .map(|command| command.trim_start_matches("async ").trim_start_matches("fn ").split('(').next().unwrap())
+            .map(|command| command.trim_start_matches("async ").trim_start_matches("fn ").split(['<', '(']).next().unwrap())
             .collect();
         assert!(commands.len() > 40);
         let missing: Vec<_> = commands.iter().filter(|name| !registered.contains(name)).collect();
@@ -882,7 +894,8 @@ mod tests {
     #[test]
     fn quick_changes_of_the_notifications_the_reminder_sound_and_the_glass_are_saved_in_the_order_they_were_made() {
         let source = include_str!("lib.rs").replace("\r\n", "\n");
-        for name in [command!(set_notifications), command!(set_reminder_sound), command!(set_glass), command!(set_solid_main)] {
+        assert!(source.contains("\n#[tauri::command]\nfn set_glass<"));
+        for name in [command!(set_notifications), command!(set_reminder_sound), command!(set_solid_main)] {
             assert!(source.contains(&format!("\n#[tauri::command]\nfn {name}(")), "{name}");
         }
     }

@@ -466,6 +466,35 @@ mod tests {
         }
     }
 
+    impl crate::GlassStore for AppHandle<tauri::test::MockRuntime> {
+        fn save_glass(&self, change: impl FnOnce(&mut Settings) -> Result<()>) -> Result<Settings> {
+            update_settings_in(&self.state::<PathBuf>(), change)
+        }
+    }
+
+    #[test]
+    fn the_glass_command_broadcasts_and_saves_independent_window_choices() {
+        use tauri::Listener;
+
+        let dir = temp_dir("glass");
+        std::fs::write(dir.join(SETTINGS_FILE), r#"{"glass":true}"#).unwrap();
+        let app = tauri::test::mock_app();
+        app.manage(dir.clone());
+        let (send, events) = std::sync::mpsc::channel();
+        app.listen("glass-changed", move |event| {
+            send.send(serde_json::from_str::<serde_json::Value>(event.payload()).unwrap()).unwrap();
+        });
+
+        crate::set_glass(app.handle().clone(), false, true).unwrap();
+        assert_eq!(events.try_recv().unwrap(), serde_json::json!({ "glass": true, "widget_glass": false }));
+        crate::set_glass(app.handle().clone(), false, false).unwrap();
+        let saved = read_settings(&dir);
+        assert_eq!((saved.glass, saved.widget_glass), (false, Some(false)));
+        assert_eq!(events.try_recv().unwrap(), serde_json::json!({ "glass": false, "widget_glass": false }));
+        crate::set_glass(app.handle().clone(), true, true).unwrap();
+        assert_eq!(events.try_recv().unwrap(), serde_json::json!({ "glass": false, "widget_glass": true }));
+    }
+
     #[test]
     fn the_main_window_has_glass_only_when_it_is_on_and_the_style_is_not_solid() {
         let glass = |glass, solid_main| Settings { glass, solid_main, ..Settings::default() }.main_glass();

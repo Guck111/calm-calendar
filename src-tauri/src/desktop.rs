@@ -130,7 +130,7 @@ pub fn set_launch(app: &AppHandle, want: bool) -> bool {
 /// Main window — system Acrylic (fades without focus, the UI substitutes an opaque background), not under Calm.
 /// The widget is almost always unfocused, so it needs the "old" Acrylic via the accent policy:
 /// it doesn't turn off for an inactive window. The Blur effect gives a black background on new Windows 11 builds.
-pub fn apply_glass(app: &AppHandle, settings: &Settings) {
+pub fn apply_glass(app: &AppHandle<impl Runtime>, settings: &Settings) {
     apply_main_glass(app, settings);
     if let Some(w) = window(app, WIDGET) {
         set_accent_acrylic(&w, settings.widget_glass());
@@ -140,7 +140,7 @@ pub fn apply_glass(app: &AppHandle, settings: &Settings) {
     let _ = app.emit("glass-changed", state);
 }
 
-pub fn apply_main_glass(app: &AppHandle, settings: &Settings) {
+pub fn apply_main_glass(app: &AppHandle<impl Runtime>, settings: &Settings) {
     if let Some(w) = window(app, MAIN) {
         let _ = if settings.main_glass() {
             w.set_effects(
