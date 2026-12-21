@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect, openApp } from "./fixtures";
 import { STYLES } from "../../src/shared/lib/appearance";
 
@@ -17,10 +17,9 @@ const look = async (page: Page, marks: Record<string, string>) => {
   });
 };
 
-const opacity = async (page: Page) => {
-  const card = page.locator("#root > *").first();
+const opacity = async (card: Locator) => {
   const png = (await card.screenshot({ omitBackground: true })).toString("base64");
-  return page.evaluate(async (data) => {
+  return card.page().evaluate(async (data) => {
     const image = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
     await image.decode();
     const { width, height } = image;
@@ -45,15 +44,24 @@ for (const style of STYLES) {
       else expect(focused[1]).toBe("rgba(0, 0, 0, 0) none");
     });
 
-    for (const theme of ["light", "dark"]) {
-      test(`the ${theme} widget is opaque unless glass is on`, async ({ page }) => {
-        await page.goto("/?window=widget");
-        await expect(page.locator("#root > *").first()).toBeVisible();
-        expect(await page.locator("html").getAttribute("data-style")).toBe(style === "classic" ? null : style);
-        await look(page, { theme });
-        expect(await opacity(page)).toBe(1);
-        await look(page, { theme, glass: "" });
-        expect(await opacity(page)).toBeLessThan(0.9);
+    for (const widgetCompact of [false, true]) {
+      test.describe(widgetCompact ? "compact" : "full", () => {
+        test.use({ storage: { appearance: { style }, widgetCompact } });
+
+        for (const theme of ["light", "dark"]) {
+          test(`glass changes the ${theme} widget's opacity but keeps its corners`, async ({ page, t }) => {
+            await page.goto("/?window=widget");
+            const card = page.locator("#root > *").first();
+            await expect(card.getByRole("button", { name: widgetCompact ? t.widget.expand : t.widget.collapse })).toBeVisible();
+            expect(await page.locator("html").getAttribute("data-style")).toBe(style === "classic" ? null : style);
+            await look(page, { theme });
+            expect(await opacity(card)).toBe(1);
+            await expect(card).toHaveCSS("border-radius", "8px");
+            await look(page, { theme, glass: "" });
+            expect(await opacity(card)).toBeLessThan(0.9);
+            await expect(card).toHaveCSS("border-radius", "8px");
+          });
+        }
       });
     }
   });
