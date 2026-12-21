@@ -88,7 +88,6 @@
   --seg-radius: 999px;
   --seg-item-radius: 999px;
   --create-radius: 999px;
-  --widget-radius: 20px;
   --clock-weight: 500;
 
   --accent-glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 6px light-dark(rgb(60 40 20 / 0.18), rgb(0 0 0 / 0.4));
@@ -175,7 +174,6 @@
   --seg-radius: 12px;
   --seg-item-radius: 9px;
   --create-radius: 12px;
-  --widget-radius: 24px;
 
   --glass-bg: linear-gradient(
     180deg,
@@ -306,7 +304,6 @@
   --seg-active-fg: var(--accent-text);
   --switch-knob-on: var(--accent-text);
   --create-radius: 14px;
-  --widget-radius: 28px;
   --clock-weight: 600;
 
   --glass-bg: var(--surface-2);
@@ -406,7 +403,6 @@
   --seg-active-bg: var(--text);
   --seg-active-fg: var(--bg);
   --create-radius: 4px;
-  --widget-radius: 6px;
   --clock-weight: 500;
 
   --glass-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
@@ -577,7 +573,6 @@
 
 /* the desktop widget in Calm: glass over the wallpaper, a lamp-like clock, keys of the accent glass */
 :root[data-style="calm"] {
-  --widget-radius: 22px;
   --widget-bg: linear-gradient(
     180deg,
     color-mix(in srgb, var(--calm-base1) 78%, transparent),
