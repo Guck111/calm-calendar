@@ -1,27 +1,37 @@
 use std::os::windows::io::{FromRawHandle, OwnedHandle};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use windows::ApplicationModel::Package;
 use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows_sys::Win32::System::Threading::CreateMutexW;
-use windows_sys::Win32::UI::WindowsAndMessaging::{IDRETRY, MB_ICONERROR, MB_RETRYCANCEL, MB_RTLREADING, MessageBoxW};
+use windows_sys::Win32::UI::WindowsAndMessaging::{IDRETRY, MB_ICONERROR, MB_RETRYCANCEL, MB_RTLREADING};
 
-pub fn ready() -> bool {
+pub fn ready(
+    mut version: impl FnMut() -> Option<String>,
+    package: impl Fn() -> Option<PathBuf>,
+    mut launch: impl FnMut(Command),
+    mut show: impl FnMut(&[u16], u32) -> i32,
+) -> bool {
+    let lock = if cfg!(test) { r"Local\com.arseni.calmcalendar.webview2.startup.test" } else { r"Local\com.arseni.calmcalendar.webview2" };
     prepare(
-        || tauri::webview_version().is_ok_and(|version| !version.is_empty() && version != "0.0.0.0"),
-        install,
-        retry,
+        lock,
+        || version().as_deref().is_some_and(usable),
+        || {
+            if let Some(setup) = package().as_deref().and_then(bootstrapper) {
+                launch(setup);
+            }
+        },
+        || retry(crate::i18n::system_lang(), &mut show),
     )
 }
 
-fn prepare(mut available: impl FnMut() -> bool, install: impl FnMut(), mut retry: impl FnMut() -> bool) -> bool {
-    let name = if cfg!(test) {
-        windows_sys::w!("Local\\com.arseni.calmcalendar.webview2.test")
-    } else {
-        windows_sys::w!("Local\\com.arseni.calmcalendar.webview2")
-    };
+fn usable(version: &str) -> bool {
+    !version.is_empty() && version != "0.0.0.0"
+}
+
+fn prepare(lock: &str, mut available: impl FnMut() -> bool, install: impl FnMut(), mut retry: impl FnMut() -> bool) -> bool {
     while !available() {
-        let handle = unsafe { CreateMutexW(std::ptr::null(), 0, name) };
+        let name: Vec<u16> = lock.encode_utf16().chain([0]).collect();
+        let handle = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
         if !handle.is_null() {
             let already_running = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
             let _guard = unsafe { OwnedHandle::from_raw_handle(handle) };
@@ -56,40 +66,88 @@ fn bootstrapper(package: &Path) -> Option<Command> {
     Some(setup)
 }
 
-fn install() {
-    let path = Package::Current().and_then(|package| package.InstalledLocation()).and_then(|folder| folder.Path());
-    if let Ok(path) = path
-        && let Some(mut setup) = bootstrapper(Path::new(&path.to_os_string()))
-    {
-        let _ = setup.status();
-    }
-}
-
-fn retry() -> bool {
-    let lang = crate::i18n::system_lang();
+fn retry(lang: crate::i18n::Lang, show: impl FnOnce(&[u16], u32) -> i32) -> bool {
     let message: Vec<u16> = crate::i18n::webview2_failed(lang).encode_utf16().chain([0]).collect();
     let rtl = if lang.dir() == "rtl" { MB_RTLREADING } else { 0 };
-    unsafe {
-        MessageBoxW(
-            std::ptr::null_mut(),
-            message.as_ptr(),
-            windows_sys::w!("Calm Calendar"),
-            MB_ICONERROR | MB_RETRYCANCEL | rtl,
-        ) == IDRETRY
-    }
+    show(&message, MB_ICONERROR | MB_RETRYCANCEL | rtl) == IDRETRY
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::Lang;
+    use windows_sys::Win32::UI::WindowsAndMessaging::IDCANCEL;
+
+    #[test]
+    fn startup_probes_the_runtime_runs_packaged_setup_if_missing_and_honors_cancel() {
+        let version = Some("142.0.3595.94".to_owned());
+        assert!(ready(|| version.clone(), || panic!(), |_| panic!(), |_, _| panic!()));
+        for installed in [true, false] {
+            let package = Path::new(r"C:\Program Files\WindowsApps\Calm Calendar");
+            let mut versions = [None, None, if installed { version.clone() } else { None }].into_iter();
+            let mut installs = 0;
+            let mut dialogs = 0;
+            let started = ready(
+                || versions.next().unwrap(),
+                || Some(package.to_owned()),
+                |command| {
+                    assert_eq!(command.get_program(), package.join("MicrosoftEdgeWebView2Setup.exe"));
+                    installs += 1;
+                },
+                |_, _| {
+                    dialogs += 1;
+                    IDCANCEL
+                },
+            );
+            assert_eq!(started, installed);
+            assert_eq!(installs, 1);
+            assert_eq!(dialogs, usize::from(!installed));
+        }
+    }
+
+    #[test]
+    fn only_a_real_version_counts_as_installed() {
+        assert!(usable("142.0.3595.94"));
+        assert!(!usable(""));
+        assert!(!usable("0.0.0.0"));
+    }
+
+    #[test]
+    fn the_native_error_offers_retry_and_cancel_in_the_language_of_windows() {
+        for (lang, flags) in [(Lang::En, MB_ICONERROR | MB_RETRYCANCEL), (Lang::Ar, MB_ICONERROR | MB_RETRYCANCEL | MB_RTLREADING)] {
+            for (choice, expected) in [(IDRETRY, true), (IDCANCEL, false), (0, false)] {
+                let retrying = retry(lang, |message, style| {
+                    assert_eq!(style, flags);
+                    assert_eq!(message.last(), Some(&0));
+                    assert_eq!(String::from_utf16(&message[..message.len() - 1]).unwrap(), crate::i18n::webview2_failed(lang));
+                    choice
+                });
+                assert_eq!(retrying, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn if_windows_cannot_create_the_lock_retry_checks_again_and_cancel_stops() {
+        for choice in [true, false] {
+            let mut probes = [false, true].into_iter();
+            let mut prompts = 0;
+            let ready = prepare(r"Local\invalid\name", || probes.next().unwrap(), || panic!(), || { prompts += 1; choice });
+            assert_eq!(ready, choice);
+            assert_eq!(prompts, 1);
+        }
+    }
 
     #[test]
     fn a_second_launch_cannot_start_setup_or_show_a_dialog_and_cancel_releases_the_lock() {
+        const LOCK: &str = r"Local\com.arseni.calmcalendar.webview2.test";
         let (started, wait) = std::sync::mpsc::channel();
         let (resume, paused) = std::sync::mpsc::channel();
         let first = std::thread::spawn(move || {
+            let mut probes = [false; 3].into_iter();
             prepare(
-                || false,
+                LOCK,
+                || probes.next().unwrap(),
                 || {
                     started.send(()).unwrap();
                     paused.recv().unwrap();
@@ -99,15 +157,16 @@ mod tests {
         });
         wait.recv().unwrap();
         let mut calls = 0;
-        assert!(!prepare(|| false, || calls += 1, || panic!()));
+        assert!(!prepare(LOCK, || false, || calls += 1, || panic!()));
         resume.send(()).unwrap();
         assert!(!first.join().unwrap());
         assert_eq!(calls, 0);
 
-        assert!(!prepare(|| false, || calls += 1, || false));
+        let mut probes = [false; 3].into_iter();
+        assert!(!prepare(LOCK, || probes.next().unwrap(), || calls += 1, || false));
         assert_eq!(calls, 1);
         let mut probes = [false, true].into_iter();
-        assert!(prepare(|| probes.next().unwrap(), || panic!(), || panic!()));
+        assert!(prepare(LOCK, || probes.next().unwrap(), || panic!(), || panic!()));
     }
 
     #[test]
@@ -135,9 +194,10 @@ mod tests {
 
     #[test]
     fn cancel_stops_startup_if_the_runtime_is_still_missing() {
+        let mut probes = [false; 2].into_iter();
         let mut installs = 0;
         let mut prompts = 0;
-        assert!(!ensure(|| false, || installs += 1, || { prompts += 1; false }));
+        assert!(!ensure(|| probes.next().unwrap(), || installs += 1, || { prompts += 1; false }));
         assert_eq!((installs, prompts), (1, 1));
     }
 

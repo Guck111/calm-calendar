@@ -305,7 +305,7 @@ pub fn current(app: &AppHandle) -> Lang {
         .unwrap_or_else(system_lang)
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 pub fn webview2_failed(lang: Lang) -> &'static str {
     lang.texts().webview2_failed
 }
@@ -357,7 +357,7 @@ mod tests {
     #[test]
     fn every_webview2_failure_message_names_the_required_runtime() {
         for &lang in ALL {
-            assert!(lang.texts().webview2_failed.contains("Microsoft Edge WebView2 Runtime"), "{lang:?}");
+            assert!(webview2_failed(lang).contains("Microsoft Edge WebView2 Runtime"), "{lang:?}");
         }
     }
 

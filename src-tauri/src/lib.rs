@@ -564,11 +564,26 @@ async fn schedule_reminders(
     Ok(())
 }
 
+#[cfg(windows)]
+fn webview2_ready() -> bool {
+    use windows::ApplicationModel::Package;
+    use windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW;
+
+    webview2::ready(
+        || tauri::webview_version().ok(),
+        || Some(Package::Current().ok()?.InstalledLocation().ok()?.Path().ok()?.to_os_string().into()),
+        |mut setup| { let _ = setup.status(); },
+        |message, style| unsafe {
+            MessageBoxW(std::ptr::null_mut(), message.as_ptr(), windows_sys::w!("Calm Calendar"), style)
+        },
+    )
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     logging::install_panic_hook();
     #[cfg(windows)]
-    if store::is_store_build() && !webview2::ready() {
+    if store::is_store_build() && !webview2_ready() {
         return;
     }
     tauri::Builder::default()
@@ -826,7 +841,11 @@ mod tests {
     fn only_a_store_launch_checks_webview2_before_tauri_caches_the_runtime_state() {
         let run = run_source();
         let (before_builder, _) = run.split_once("tauri::Builder::default()").unwrap();
-        assert!(before_builder.contains("#[cfg(windows)]\n    if store::is_store_build() && !webview2::ready() {\n        return;\n    }"));
+        assert!(before_builder.contains("#[cfg(windows)]\n    if store::is_store_build() && !webview2_ready() {\n        return;\n    }"));
+        let windows = function_source(include_str!("lib.rs"), "fn webview2_ready()");
+        for call in ["webview2::ready(", "tauri::webview_version()", "Package::Current().ok()?.InstalledLocation()", "setup.status()", "MessageBoxW("] {
+            assert!(windows.contains(call), "{call}");
+        }
     }
 
     #[test]
