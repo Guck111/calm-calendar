@@ -14,7 +14,7 @@ Limits: short description and description up to 10,000 characters, product featu
 | Website | https://calmcalendar.co.uk/ |
 | Support contact info | support@calmcalendar.co.uk |
 | Product declarations | Uncheck "This app has been tested to meet accessibility guidelines" unless tested; leave the rest unchecked |
-| System requirements | Minimum: Windows 10 version 1809, x64. Internet connection required for sign-in and sync |
+| System requirements | Minimum: Windows 10 version 1809, x64. Internet connection required for sign-in, sync and automatic installation of Microsoft Edge WebView2 Runtime if missing |
 
 ## Age ratings questionnaire
 
@@ -40,6 +40,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Calm Calendar requires Microsoft Edge WebView2 Runtime. If it’s missing, the app downloads and installs it automatically at startup. This requires an internet connection.
+>
 > Calm Calendar puts your Google Calendar and Google Tasks on the Windows desktop, with no ads and no browser tab to keep open. See your plans by day, week, month or as a list of the next four weeks.
 >
 > YOUR TASKS IN YOUR WEEK
@@ -152,6 +154,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Для работы календаря нужен Microsoft Edge WebView2 Runtime. Если его нет, приложение при запуске автоматически скачает и установит его. Для этого нужен интернет.
+>
 > Calm Calendar переносит ваш Google Календарь и Google Задачи на рабочий стол Windows: без рекламы и без вкладки браузера, которую надо держать открытой. Планы видны по дням, неделям, месяцам или списком на четыре недели вперёд.
 >
 > ЗАДАЧИ ПРЯМО В КАЛЕНДАРЕ
@@ -262,6 +266,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Для роботи календаря потрібен Microsoft Edge WebView2 Runtime. Якщо його немає, застосунок під час запуску автоматично завантажить і встановить його. Для цього потрібне підключення до інтернету.
+>
 > Calm Calendar переносить ваш Google Календар і Google Завдання на робочий стіл Windows: без реклами й без вкладки браузера, яку треба тримати відкритою. Плани видно за днями, тижнями, місяцями або списком на чотири тижні вперед.
 >
 > ЗАВДАННЯ ПРОСТО В КАЛЕНДАРІ
@@ -372,6 +378,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Для працы календара патрэбны Microsoft Edge WebView2 Runtime. Калі яго няма, праграма пры запуску аўтаматычна спампуе і ўсталюе яго. Для гэтага патрэбнае злучэнне з інтэрнэтам.
+>
 > Calm Calendar пераносіць ваш Google Каляндар і Google Задачы на працоўны стол Windows: без рэкламы і без укладкі браўзера, якую трэба трымаць адкрытай. Планы відаць па днях, тыднях, месяцах або спісам на чатыры тыдні наперад.
 >
 > ЗАДАЧЫ ПРОСТА Ў КАЛЕНДАРЫ
@@ -482,6 +490,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Calm Calendar necesita Microsoft Edge WebView2 Runtime. Si falta, la aplicación lo descarga e instala automáticamente al iniciarse. Para ello se necesita conexión a Internet.
+>
 > Calm Calendar lleva tu Google Calendar y Google Tasks al escritorio de Windows, sin anuncios y sin una pestaña del navegador que mantener abierta. Consulta tus planes por día, semana o mes, o en una lista de las próximas cuatro semanas.
 >
 > TUS TAREAS EN TU SEMANA
@@ -592,6 +602,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Calm Calendar nécessite Microsoft Edge WebView2 Runtime. S’il manque, l’application le télécharge et l’installe automatiquement au démarrage. Une connexion Internet est alors nécessaire.
+>
 > Calm Calendar affiche votre Google Agenda et Google Tasks sur le bureau Windows, sans publicité et sans onglet de navigateur à garder ouvert. Consultez votre emploi du temps par jour, semaine ou mois, ou sous forme de liste des quatre prochaines semaines.
 >
 > VOS TÂCHES DANS VOTRE SEMAINE
@@ -702,6 +714,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> O Calm Calendar precisa do Microsoft Edge WebView2 Runtime. Se ele não estiver instalado, o aplicativo faz o download e a instalação automaticamente ao iniciar. Para isso, é preciso ter conexão com a internet.
+>
 > O Calm Calendar leva o seu Google Agenda e o Google Tarefas para a área de trabalho do Windows, sem anúncios e sem uma aba do navegador que precisa ficar aberta. Veja seus planos por dia, semana ou mês, ou em uma lista das próximas quatro semanas.
 >
 > SUAS TAREFAS NA SUA SEMANA
@@ -812,6 +826,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Calm Calendar benötigt Microsoft Edge WebView2 Runtime. Fehlt diese Komponente, lädt die App sie beim Start automatisch herunter und installiert sie. Dafür ist eine Internetverbindung erforderlich.
+>
 > Calm Calendar holt deinen Google Kalender und Google Tasks auf den Windows-Desktop, ohne Werbung und ohne Browser-Tab, den du offen halten musst. Sieh dir deine Pläne nach Tag, Woche oder Monat an oder als Liste der nächsten vier Wochen.
 >
 > DEINE AUFGABEN IN DEINER WOCHE
@@ -922,6 +938,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Calm Calendar には Microsoft Edge WebView2 Runtime が必要です。未インストールの場合は、アプリの起動時に自動でダウンロードしてインストールします。その際はインターネット接続が必要です。
+>
 > Calm Calendar は、Google カレンダーと Google ToDo リストを Windows のデスクトップで使えるようにするアプリです。広告はなく、ブラウザーのタブを開いたままにしておく必要もありません。予定は日・週・月、または今後 4 週間のリストで確認できます。
 >
 > 【タスクも週の予定に】
@@ -1032,6 +1050,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Calm Calendar 需要 Microsoft Edge WebView2 Runtime。如果尚未安装，应用将在启动时自动下载并安装该组件。此过程需要连接互联网。
+>
 > Calm Calendar 把你的 Google 日历和 Google Tasks 搬到 Windows 桌面上，没有广告，也不用一直开着浏览器标签页。按日、周、月查看安排，或者用列表查看接下来四周。
 >
 > 【把任务排进你的一周】
@@ -1142,6 +1162,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Calm Calendar के लिए Microsoft Edge WebView2 Runtime ज़रूरी है। अगर यह पहले से इंस्टॉल नहीं है, तो ऐप खुलते ही इसे अपने आप डाउनलोड और इंस्टॉल कर देता है। इसके लिए इंटरनेट कनेक्शन ज़रूरी है।
+>
 > Calm Calendar आपके Google Calendar और Google Tasks को Windows डेस्कटॉप पर ले आता है, बिना विज्ञापन के और बिना ब्राउज़र टैब खुला रखे। अपनी योजनाएँ दिन, हफ़्ते या महीने के हिसाब से देखें, या अगले चार हफ़्तों की सूची में।
 >
 > आपके टास्क, आपके हफ़्ते में
@@ -1252,6 +1274,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> يتطلب Calm Calendar وجود Microsoft Edge WebView2 Runtime. إذا لم يكن مثبّتًا، ينزّله التطبيق ويثبّته تلقائيًا عند بدء التشغيل. تتطلب هذه العملية اتصالًا بالإنترنت.
+>
 > ينقل Calm Calendar تقويم Google ومهام Google إلى سطح مكتب Windows، بلا إعلانات وبلا علامة تبويب في المتصفح عليك أن تبقيها مفتوحة. اعرض خططك حسب اليوم أو الأسبوع أو الشهر، أو كقائمة للأسابيع الأربعة القادمة.
 >
 > مهامك في أسبوعك
@@ -1362,6 +1386,8 @@ Expected rating: 3+ / Everyone.
 
 **Description:**
 
+> Calm Calendar চালাতে Microsoft Edge WebView2 Runtime প্রয়োজন। এটি ইনস্টল করা না থাকলে অ্যাপ চালু হওয়ার সময় নিজে থেকেই ডাউনলোড ও ইনস্টল হয়ে যায়। এর জন্য ইন্টারনেট সংযোগ প্রয়োজন।
+>
 > Calm Calendar আপনার Google Calendar আর Google Tasks-কে Windows ডেস্কটপে নিয়ে আসে, বিজ্ঞাপন ছাড়া এবং ব্রাউজারের ট্যাব খুলে রাখার ঝামেলা ছাড়া। আপনার পরিকল্পনা দিন, সপ্তাহ বা মাস ধরে দেখুন, অথবা পরের চার সপ্তাহের তালিকায়।
 >
 > আপনার টাস্ক, আপনার সপ্তাহে

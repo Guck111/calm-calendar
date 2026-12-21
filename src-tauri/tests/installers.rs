@@ -8,6 +8,17 @@ fn manifest_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
+#[test]
+fn each_store_description_opens_with_the_webview2_dependency() {
+    let listing = include_str!("../../docs/store-listing.md");
+    let descriptions = listing.split("**Description:**").skip(1);
+    assert_eq!(descriptions.clone().count(), 13);
+    for description in descriptions {
+        let first = description.trim_start().lines().next().unwrap();
+        assert!(first.contains("Microsoft Edge WebView2 Runtime"), "{first}");
+    }
+}
+
 fn bundle_windows() -> serde_json::Value {
     let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
     config["bundle"]["windows"].clone()
@@ -76,6 +87,9 @@ fn the_installers_are_checked_when_a_pull_request_changes_what_they_are_made_of(
         "src-tauri/tauri.conf.json",
         "package-lock.json",
         "scripts/installer-checks.ps1",
+        "scripts/build-msix.ps1",
+        "src-tauri/msix/AppxManifest.xml",
+        "src-tauri/src/webview2.rs",
         ".github/workflows/installers.yml",
     ];
     for path in ours.iter().map(String::as_str).chain(made_of) {
@@ -84,6 +98,7 @@ fn the_installers_are_checked_when_a_pull_request_changes_what_they_are_made_of(
     assert!(!changes.is_match("src-tauri/src/updater.rs"));
 
     assert!(workflow.contains("./scripts/installer-checks.ps1"));
+    assert!(workflow.contains("./scripts/build-msix.ps1"));
     assert!(manifest_dir().join("../scripts/installer-checks.ps1").is_file());
 }
 

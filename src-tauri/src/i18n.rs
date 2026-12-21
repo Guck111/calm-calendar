@@ -44,6 +44,7 @@ pub struct Texts {
     tray: TrayText,
     signed_in: &'static str,
     sign_in_failed: &'static str,
+    webview2_failed: &'static str,
 }
 
 impl Lang {
@@ -63,6 +64,7 @@ impl Lang {
                 },
                 signed_in: "Done. You can close this tab and go back to the app.",
                 sign_in_failed: "Sign-in failed. Go back to the app and try again.",
+                webview2_failed: "Calm Calendar couldn’t install Microsoft Edge WebView2 Runtime. Check your internet connection and try again.",
             },
             Lang::Ru => Texts {
                 code: "ru",
@@ -78,6 +80,7 @@ impl Lang {
                 },
                 signed_in: "Готово. Эту вкладку можно закрыть и вернуться в приложение.",
                 sign_in_failed: "Вход не выполнен. Вернитесь в приложение и попробуйте ещё раз.",
+                webview2_failed: "Не удалось установить Microsoft Edge WebView2 Runtime. Проверьте подключение к интернету и попробуйте ещё раз.",
             },
             Lang::Uk => Texts {
                 code: "uk",
@@ -93,6 +96,7 @@ impl Lang {
                 },
                 signed_in: "Готово. Цю вкладку можна закрити й повернутися до застосунку.",
                 sign_in_failed: "Не вдалося увійти. Поверніться до застосунку й спробуйте ще раз.",
+                webview2_failed: "Не вдалося встановити Microsoft Edge WebView2 Runtime. Перевірте підключення до інтернету й спробуйте ще раз.",
             },
             Lang::Be => Texts {
                 code: "be",
@@ -108,6 +112,7 @@ impl Lang {
                 },
                 signed_in: "Гатова. Гэтую ўкладку можна закрыць і вярнуцца ў праграму.",
                 sign_in_failed: "Не ўдалося ўвайсці. Вярніцеся ў праграму і паспрабуйце яшчэ раз.",
+                webview2_failed: "Не ўдалося ўсталяваць Microsoft Edge WebView2 Runtime. Праверце злучэнне з інтэрнэтам і паспрабуйце яшчэ раз.",
             },
             Lang::Es => Texts {
                 code: "es",
@@ -123,6 +128,7 @@ impl Lang {
                 },
                 signed_in: "Listo. Puedes cerrar esta pestaña y volver a la aplicación.",
                 sign_in_failed: "No se pudo iniciar sesión. Vuelve a la aplicación e inténtalo de nuevo.",
+                webview2_failed: "No se pudo instalar Microsoft Edge WebView2 Runtime. Comprueba tu conexión a Internet e inténtalo de nuevo.",
             },
             Lang::Fr => Texts {
                 code: "fr",
@@ -138,6 +144,7 @@ impl Lang {
                 },
                 signed_in: "C’est fait. Vous pouvez fermer cet onglet et revenir à l’application.",
                 sign_in_failed: "La connexion a échoué. Revenez à l’application et réessayez.",
+                webview2_failed: "Impossible d’installer Microsoft Edge WebView2 Runtime. Vérifiez votre connexion Internet et réessayez.",
             },
             Lang::Pt => Texts {
                 code: "pt",
@@ -153,6 +160,7 @@ impl Lang {
                 },
                 signed_in: "Pronto. Você pode fechar esta aba e voltar ao aplicativo.",
                 sign_in_failed: "Não foi possível fazer login. Volte ao aplicativo e tente de novo.",
+                webview2_failed: "Não foi possível instalar o Microsoft Edge WebView2 Runtime. Verifique sua conexão com a internet e tente novamente.",
             },
             Lang::De => Texts {
                 code: "de",
@@ -168,6 +176,7 @@ impl Lang {
                 },
                 signed_in: "Fertig. Du kannst diesen Tab schließen und zur App zurückkehren.",
                 sign_in_failed: "Anmeldung fehlgeschlagen. Kehre zur App zurück und versuche es erneut.",
+                webview2_failed: "Microsoft Edge WebView2 Runtime konnte nicht installiert werden. Prüfe deine Internetverbindung und versuche es erneut.",
             },
             Lang::Ja => Texts {
                 code: "ja",
@@ -183,6 +192,7 @@ impl Lang {
                 },
                 signed_in: "完了しました。このタブを閉じてアプリに戻ってください。",
                 sign_in_failed: "ログインできませんでした。アプリに戻ってもう一度お試しください。",
+                webview2_failed: "Microsoft Edge WebView2 Runtime をインストールできませんでした。インターネット接続を確認して、もう一度お試しください。",
             },
             Lang::Zh => Texts {
                 code: "zh",
@@ -198,6 +208,7 @@ impl Lang {
                 },
                 signed_in: "完成。你可以关闭此标签页并返回应用。",
                 sign_in_failed: "登录失败。请返回应用后重试。",
+                webview2_failed: "无法安装 Microsoft Edge WebView2 Runtime。请检查网络连接，然后重试。",
             },
             Lang::Hi => Texts {
                 code: "hi",
@@ -213,6 +224,7 @@ impl Lang {
                 },
                 signed_in: "हो गया। यह टैब बंद करके ऐप पर लौटें।",
                 sign_in_failed: "साइन इन नहीं हो सका। ऐप पर लौटकर फिर से कोशिश करें।",
+                webview2_failed: "Microsoft Edge WebView2 Runtime इंस्टॉल नहीं हो सका। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।",
             },
             Lang::Ar => Texts {
                 code: "ar",
@@ -228,6 +240,7 @@ impl Lang {
                 },
                 signed_in: "تم. يمكنك إغلاق علامة التبويب هذه والعودة إلى التطبيق.",
                 sign_in_failed: "تعذّر تسجيل الدخول. ارجع إلى التطبيق وحاول مرة أخرى.",
+                webview2_failed: "تعذّر تثبيت Microsoft Edge WebView2 Runtime. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.",
             },
             Lang::Bn => Texts {
                 code: "bn",
@@ -243,6 +256,7 @@ impl Lang {
                 },
                 signed_in: "হয়ে গেছে। এই ট্যাবটি বন্ধ করে অ্যাপে ফিরে যান।",
                 sign_in_failed: "সাইন ইন হয়নি। অ্যাপে ফিরে আবার চেষ্টা করুন।",
+                webview2_failed: "Microsoft Edge WebView2 Runtime ইনস্টল করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
             },
         }
     }
@@ -272,7 +286,7 @@ impl Lang {
 
 /// Windows UI language if there is a translation for it, otherwise English
 #[cfg(windows)]
-fn system_lang() -> Lang {
+pub fn system_lang() -> Lang {
     let id = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
     Lang::from_langid(id).unwrap_or(Lang::En)
 }
@@ -289,6 +303,11 @@ pub fn current(app: &AppHandle) -> Lang {
         .as_deref()
         .and_then(Lang::parse)
         .unwrap_or_else(system_lang)
+}
+
+#[cfg(any(windows, test))]
+pub fn webview2_failed(lang: Lang) -> &'static str {
+    lang.texts().webview2_failed
 }
 
 pub fn tray(lang: Lang) -> TrayText {
@@ -332,6 +351,13 @@ mod tests {
     fn only_arabic_is_right_to_left() {
         for &l in ALL {
             assert_eq!(l.dir(), if l == Lang::Ar { "rtl" } else { "ltr" });
+        }
+    }
+
+    #[test]
+    fn every_webview2_failure_message_names_the_required_runtime() {
+        for &lang in ALL {
+            assert!(webview2_failed(lang).contains("Microsoft Edge WebView2 Runtime"), "{lang:?}");
         }
     }
 

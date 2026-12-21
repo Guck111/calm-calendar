@@ -34,6 +34,8 @@ exclude_re = [
   '^src/session_end\.rs:.*(replace|in) watch( |$)',
   '^src/system_menu\.rs:.*(replace|in) plugin( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
+  # MB_ICONERROR, MB_RETRYCANCEL and MB_RTLREADING have disjoint bits
+  '^src/webview2\.rs:.*replace \| with \^ in retry$',
   # GitHub's latest.json, the installer and the main window: what the updater plugin does with the running app
   '^src/updater\.rs:.*(replace|in) (now|start|updater|prepare_exit|save_windows|install|install_found|install_msi|restarted_after_update|started_again)( |$)',
   # a test build is a debug build, so only the answer "off" can be seen in a test
