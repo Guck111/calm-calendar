@@ -106,13 +106,21 @@ describe("reading the settings", () => {
     expect(await browser.readDesktop()).toEqual({ widget: false, on_top: false, autostart: false });
   });
 
-  it("distinguishes an unreadable glass setting from a browser with glass off", async () => {
+  it("inherits the calendar glass setting when the widget has no override", async () => {
     const { readGlass } = await load();
     mocks.invoke.mockResolvedValue({ glass: true });
     expect(await readGlass()).toEqual({ glass: true, widget_glass: true });
     expect(mocks.invoke).toHaveBeenCalledWith("get_settings");
+  });
+
+  it("returns null when the app rejects the glass settings read", async () => {
+    const { readGlass } = await load();
     fail("no app");
     expect(await readGlass()).toBeNull();
+    expect(mocks.invoke).toHaveBeenCalledWith("get_settings");
+  });
+
+  it("reports glass off for both windows in a browser", async () => {
     const browser = await load({ tauri: false });
     expect(await browser.readGlass()).toEqual({ glass: false, widget_glass: false });
   });
