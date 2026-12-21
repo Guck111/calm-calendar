@@ -820,6 +820,20 @@ mod tests {
     }
 
     #[test]
+    fn the_development_build_has_its_own_icons_that_differ_from_the_release_ones() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.dev.conf.json")).unwrap();
+        let icons = config["bundle"]["icon"].as_array().unwrap();
+        assert!(!icons.is_empty());
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for icon in icons {
+            let icon = icon.as_str().unwrap();
+            let dev = std::fs::read(root.join(icon)).unwrap();
+            let release = std::fs::read(root.join(icon.replace("icons/dev/", "icons/"))).unwrap();
+            assert_ne!(dev, release, "{icon} is the release icon");
+        }
+    }
+
+    #[test]
     fn the_app_profile_decides_whether_the_build_client_is_used() {
         let app_with = |identifier: &str| {
             let mut context = tauri::test::mock_context(tauri::test::noop_assets());
