@@ -307,6 +307,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - An own sound file picked through the Windows dialog. Claude: the file name goes into the dialog with WM_SETTEXT.
 
 ### Desktop widget
+- The full and compact widget are opaque with glass off and translucent with it on, with 8px corners in both cases. Check every style in light and dark themes. Auto: `e2e/ui/glass.e2e.ts`.
 - Clock, month, next events and quick add. Auto: `e2e/ui/app.e2e.ts` "clock, month, the next events and quick add", `e2e/app/main.app.mjs` "the widget window shows the clock, the month and the next events".
 - Countdown. Auto: `src/widget/countdown.test.ts`.
 - Tasks under events, three at most. Auto: `src/widget/tasks.test.ts`.
@@ -333,6 +334,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Calm palettes. Auto: `e2e/ui/calm-style.e2e.ts` "starts on Calm in yellow, a palette is picked and kept".
 - A new install starts on Calm, an update keeps the old style. Auto: `e2e/ui/calm-style.e2e.ts` "a new install", `src-tauri/src/config.rs` "a_new_install_starts_solid_as_calm_and_an_update_keeps_the_glass_until_a_style_is_sent".
 - Windows contrast themes. Auto: `e2e/ui/contrast.e2e.ts`, `e2e/ui/panels.e2e.ts` "in forced colors the glass keys keep an edge".
+- Separate glass switches inherit the old setting and keep independent choices after restart. Auto: `src-tauri/src/config.rs` "old_glass_preferences_split_on_first_change_and_survive_restart", `src/shared/lib/glass.test.ts` "keeps widget glass independent", `src/ui/Settings.test.tsx` "can turn off widget glass", `src/ui/Settings.test.tsx` "Calm disables only calendar glass".
 - Glass on and off. Auto: `src/ui/Settings.test.tsx` "glass: turned on and off", `src-tauri/src/config.rs` "the_main_window_has_glass_only_when_it_is_on_and_the_style_is_not_solid".
 - Right to left for Arabic. Auto: `e2e/ui/app.e2e.ts` "Arabic, right to left".
 - Nothing moves at rest. Auto: `e2e/ui/idle.e2e.ts`.
@@ -402,6 +404,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The statistics server gets the release's batches. User: the dashboard after the release.
 
 ### Installation and updates
+- The Store build checks for WebView2 before Tauri starts, installs it if missing and opens the calendar when ready. A failed installation offers Retry or Cancel. Auto: `src-tauri/src/webview2.rs`, `src-tauri/tests/installers.rs` "each_store_description_opens_with_the_webview2_dependency". User: pending a private Store flight on Windows 10 without WebView2. Check online setup, offline startup after setup, Retry after reconnecting and Cancel offline as described in "WebView2 at startup" in `docs/msix.md`.
 - Installers. Auto: `src-tauri/tests/installers.rs`.
 - Update check timing. Auto: `src-tauri/src/updater.rs` "the_first_check_waits_a_minute_after_the_start", `src-tauri/src/updater.rs` "a_failed_check_is_tried_again_in_an_hour_not_a_day".
 - The Store build asks only the Store. Auto: `src-tauri/src/updater.rs` "the_app_installed_from_the_store_asks_only_the_store".
@@ -427,5 +430,6 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 
 ## Added by release
 
+- 0.20.5: separate glass settings for the calendar and desktop widget (Look and feel), opacity and corners (Desktop widget), automatic WebView2 installation in the Store build (Installation and updates).
 - 0.20.4: the preview with examples before the first sign-in and the expired sign-in that is not a preview; a sign-in or a list of accounts the computer does not give out; a sign-out of one account (Google accounts and sign-in, with lines in Recurring events, Tasks, Quick add, Reminders, Desktop widget, Tray, Usage statistics, and Installation and updates).
 - 0.20.3: this plan; live Google checks of recurring series (`e2e/live/series.live.ts`) and their safety fence; the live-google workflow and the script for its secret. Lines for the changes of the release: "Update" next to the time of the last sync, the Store update from the app and the corner it takes, opening again after a package update, the order of the exit work (Installation and updates); the Rust tests in the release workflow; the 403 rate limit, retries of loads that failed in part or for good (Views); failed deletes retired by a confirmed change, the rate limit keeping a delete, moves of one event in order (Events); pending deletes meeting a split or a series cut elsewhere, a count kept by "this and following", only edited fields sent and the days changed one by one carried to the new series, at their place or on their date and with cleared fields, a delete waiting for a split, retries of a carried day, emails to guests outside Google, a save again after an unconfirmed trim, all-day series ended by a count and counted rules the app cannot follow against Google (Recurring events); the guests' notes and extra guests, their answers given while the form was open and the guests added or removed elsewhere meanwhile, emails to removed guests and to guests added elsewhere when the form lists none, a copy of a cut meeting named once (Guests and shared meetings); the latest calendar list and the sign-out in the widget windows (Desktop widget); the age of offline data, older answers and reads for reminders (Offline); how a pending delete met a changed series (Usage statistics); the secret script (Privacy and permissions).

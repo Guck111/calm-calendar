@@ -132,13 +132,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Try it before signing in: close the sign-in card to look at the views, change sample events and tasks and set up the desktop widget.
-> - The examples stay on your computer and never reach Google. They disappear when you sign in or quit, and your settings stay.
-> - When a sign-in expires, the app asks you to sign in again. What you typed in an open event form or in quick add waits for you.
-> - Meanwhile, until you quit the app, reminders still come for events of the next 48 hours it had already loaded.
-> - Signing out of one account leaves the calendars and events of your other accounts in place, and its own reminders stop at once.
-> - The widget and the tray say when an account did not load, and offer to try again.
-> - Anonymous statistics now also count closing the sign-in card and trying the examples, with nothing from your calendar. You can turn them off in Settings.
+> - You can now turn the glass effect on or off separately for the calendar and desktop widget. After the update, both switches start with your previous setting.
+> - In the Calm style, the calendar stays opaque and only the widget glass can be changed.
+> - With glass off, the widget is now fully opaque. Its corners stay the same in every style, with glass on or off.
+> - If Microsoft Edge WebView2 Runtime is missing, the app installs it over the internet at startup and opens the calendar automatically. If installation fails, you can retry or cancel.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -244,13 +241,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Можно попробовать без входа: закройте окно входа, посмотрите виды календаря, поменяйте примеры событий и задач, настройте виджет.
-> - Примеры остаются на вашем компьютере и не попадают в Google. Они исчезают, когда вы входите в аккаунт или полностью закрываете приложение, а настройки остаются.
-> - Когда вход в Google истекает, приложение просит войти снова. Набранное в открытой форме события и в быстром добавлении дождётся вас.
-> - Пока вы не вошли снова и не закрыли приложение полностью, напоминания о загруженных событиях ближайших 48 часов приходят.
-> - Выход из одного аккаунта не трогает календари и события остальных, а напоминания этого аккаунта сразу прекращаются.
-> - Виджет и трей говорят, если какой-то аккаунт не загрузился, и предлагают повторить.
-> - Анонимная статистика теперь учитывает и закрытие окна входа, и пробу примеров, без данных из календаря. Её можно выключить в настройках.
+> - Теперь эффект стекла можно включать и выключать отдельно для календаря и виджета на рабочем столе. После обновления оба переключателя сохранят прежнюю настройку.
+> - В стиле Calm календарь остаётся непрозрачным, а эффект стекла можно менять только у виджета.
+> - Без эффекта стекла виджет теперь полностью непрозрачный. Во всех стилях скругление углов остаётся одинаковым и не меняется при переключении эффекта.
+> - Если Microsoft Edge WebView2 Runtime не установлен, приложение при запуске скачает и установит его, затем само откроет календарь. Если установка не удалась, её можно повторить или отменить.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -356,13 +350,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Можна спробувати без входу: закрийте вікно входу, перегляньте види календаря, змініть приклади подій і завдань, налаштуйте віджет.
-> - Приклади лишаються на вашому комп’ютері й не потрапляють у Google. Вони зникають, коли ви входите в обліковий запис або повністю закриваєте застосунок, а налаштування лишаються.
-> - Коли вхід у Google спливає, застосунок просить увійти знову. Набране у відкритій формі події та у швидкому додаванні дочекається вас.
-> - Поки ви не ввійшли знову й не закрили застосунок повністю, нагадування про завантажені події найближчих 48 годин надходять.
-> - Вихід з одного облікового запису не чіпає календарів і подій інших, а його нагадування припиняються одразу.
-> - Віджет і трей повідомляють, якщо якийсь обліковий запис не завантажився, і пропонують спробувати ще раз.
-> - Анонімна статистика тепер враховує й закриття вікна входу та пробу прикладів, без даних із календаря. Її можна вимкнути в налаштуваннях.
+> - Тепер ефект скла можна вмикати й вимикати окремо для календаря та віджета на робочому столі. Після оновлення обидва перемикачі збережуть попереднє налаштування.
+> - У стилі Calm календар залишається непрозорим, а ефект скла можна змінювати лише для віджета.
+> - Без ефекту скла віджет тепер повністю непрозорий. Заокруглення кутів однакове в усіх стилях і не змінюється, коли ви вмикаєте чи вимикаєте ефект.
+> - Якщо Microsoft Edge WebView2 Runtime не встановлено, застосунок під час запуску завантажить і встановить його, а потім автоматично відкриє календар. Якщо встановлення не вдасться, можна повторити спробу або скасувати його.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -468,13 +459,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Можна паспрабаваць без уваходу: закрыйце акно ўваходу, паглядзіце віды календара, змяніце прыклады падзей і задач, наладзьце віджэт.
-> - Прыклады застаюцца на вашым камп’ютары і не трапляюць у Google. Яны знікаюць, калі вы ўваходзіце ва ўліковы запіс або цалкам закрываеце праграму, а налады застаюцца.
-> - Калі ўваход у Google заканчваецца, праграма просіць увайсці зноў. Набранае ў адкрытай форме падзеі і ў хуткім даданні дачакаецца вас.
-> - Пакуль вы не ўвайшлі зноў і не закрылі праграму цалкам, напаміны пра загружаныя падзеі бліжэйшых 48 гадзін прыходзяць.
-> - Выхад з аднаго ўліковага запісу не чапае календары і падзеі астатніх, а яго напаміны спыняюцца адразу.
-> - Віджэт і трэй паведамляюць, калі нейкі ўліковы запіс не загрузіўся, і прапануюць паўтарыць.
-> - Ананімная статыстыка цяпер улічвае і закрыццё акна ўваходу, і пробу прыкладаў, без даных з календара. Яе можна выключыць у наладах.
+> - Цяпер эфект шкла можна ўключаць і выключаць асобна для календара і віджэта на працоўным стале. Пасля абнаўлення абодва пераключальнікі захаваюць ранейшую наладу.
+> - У стылі Calm каляндар застаецца непразрыстым, а эфект шкла можна змяняць толькі для віджэта.
+> - Без эфекту шкла віджэт цяпер цалкам непразрысты. Закругленне вуглоў аднолькавае ва ўсіх стылях і не змяняецца пры ўключэнні ці выключэнні эфекту.
+> - Калі Microsoft Edge WebView2 Runtime не ўсталяваны, праграма пры запуску спампуе і ўсталюе яго, а затым аўтаматычна адкрые каляндар. Калі ўсталяваць не ўдасца, можна паўтарыць спробу або скасаваць усталяванне.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -580,13 +568,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Pruébala sin iniciar sesión: cierra la tarjeta de inicio de sesión para ver las vistas, cambiar eventos y tareas de ejemplo y configurar el widget.
-> - Los ejemplos se quedan en tu ordenador y nunca llegan a Google. Desaparecen al iniciar sesión o salir de la app, y tus ajustes se conservan.
-> - Cuando la sesión caduca, la app te pide volver a iniciarla. Lo que escribiste en el formulario de un evento abierto o en la adición rápida te espera.
-> - Mientras tanto, hasta que salgas de la app, siguen llegando los recordatorios de los eventos ya cargados de las próximas 48 horas.
-> - Cerrar sesión en una cuenta deja en su sitio los calendarios y eventos de las demás, y sus recordatorios paran al momento.
-> - El widget y la bandeja avisan cuando una cuenta no se ha cargado y permiten reintentar.
-> - Las estadísticas anónimas cuentan ahora también el cierre de la tarjeta de inicio y el uso de los ejemplos, sin nada de tu calendario. Puedes desactivarlas en los ajustes.
+> - Ahora puedes activar o desactivar el efecto de cristal por separado para el calendario y el widget de escritorio. Tras la actualización, ambos conservarán tu ajuste anterior.
+> - En el estilo Calm, el calendario permanece opaco y solo puedes cambiar el efecto de cristal del widget.
+> - Sin el efecto de cristal, el widget ahora es totalmente opaco. Las esquinas mantienen la misma forma en todos los estilos, con o sin el efecto.
+> - Si falta Microsoft Edge WebView2 Runtime, la aplicación lo descarga e instala al iniciarse y abre el calendario automáticamente. Si la instalación falla, puedes reintentarla o cancelarla.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -692,13 +677,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Essayez avant de vous connecter : fermez la fenêtre de connexion pour parcourir les vues, modifier des événements et des tâches d’exemple et régler le widget.
-> - Les exemples restent sur votre ordinateur et ne vont jamais chez Google. Ils disparaissent à la connexion ou quand vous quittez l’app, et vos réglages restent.
-> - Quand la session expire, l’app vous demande de vous reconnecter. Ce que vous avez saisi dans un événement ouvert ou dans l’ajout rapide vous attend.
-> - En attendant, tant que vous ne quittez pas l’app, les rappels des événements déjà chargés des 48 prochaines heures continuent d’arriver.
-> - La déconnexion d’un compte laisse en place les agendas et les événements des autres, et ses rappels cessent aussitôt.
-> - Le widget et la zone de notification signalent un compte qui ne s’est pas chargé et proposent de réessayer.
-> - Les statistiques anonymes comptent aussi la fermeture de la fenêtre de connexion et l’essai des exemples, sans rien de votre agenda. Vous pouvez les désactiver dans les paramètres.
+> - Vous pouvez désormais activer ou désactiver l’effet de verre séparément pour le calendrier et le widget de bureau. Après la mise à jour, les deux conserveront votre réglage précédent.
+> - Avec le style Calm, le calendrier reste opaque et seul l’effet de verre du widget est réglable.
+> - Sans l’effet de verre, le widget est désormais complètement opaque. Les coins gardent le même arrondi dans tous les styles, avec ou sans cet effet.
+> - Si Microsoft Edge WebView2 Runtime manque, l’application le télécharge et l’installe au démarrage, puis ouvre automatiquement le calendrier. En cas d’échec, vous pouvez réessayer ou annuler l’installation.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -804,13 +786,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Experimente antes de entrar: feche o cartão de login para ver as visualizações, mudar eventos e tarefas de exemplo e ajustar o widget.
-> - Os exemplos ficam no seu computador e nunca chegam ao Google. Eles somem quando você entra ou sai do app, e as suas configurações continuam.
-> - Quando a sessão expira, o app pede para você entrar de novo. O que você digitou num evento aberto ou na adição rápida fica esperando.
-> - Enquanto isso, até você sair do app, continuam chegando os lembretes dos eventos já carregados das próximas 48 horas.
-> - Sair de uma conta mantém no lugar as agendas e os eventos das outras, e os lembretes dela param na hora.
-> - O widget e a bandeja avisam quando uma conta não carregou e oferecem tentar de novo.
-> - As estatísticas anônimas agora contam também o fechamento do cartão de login e o uso dos exemplos, sem nada da sua agenda. Você pode desativá-las nas configurações.
+> - Agora você pode ativar ou desativar o efeito de vidro separadamente no calendário e no widget da área de trabalho. Após a atualização, ambos manterão a configuração anterior.
+> - No estilo Calm, o calendário permanece opaco e você só pode alterar o efeito de vidro do widget.
+> - Com o efeito de vidro desativado, o widget agora fica totalmente opaco. Os cantos mantêm o mesmo formato em todos os estilos, com ou sem o efeito.
+> - Se o Microsoft Edge WebView2 Runtime não estiver instalado, o aplicativo baixa e instala esse componente ao iniciar e abre o calendário automaticamente. Se a instalação falhar, você pode tentar de novo ou cancelar.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -916,13 +895,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Erst ausprobieren, dann anmelden: Schließ die Anmeldekarte, sieh dir die Ansichten an, ändere Beispieltermine und -aufgaben und richte das Widget ein.
-> - Die Beispiele bleiben auf deinem Computer und gehen nie an Google. Sie verschwinden, sobald du dich anmeldest oder die App beendest. Deine Einstellungen bleiben.
-> - Läuft die Anmeldung ab, bittet die App dich, dich neu anzumelden. Was du in einem offenen Termin oder in der Schnelleingabe getippt hast, wartet auf dich.
-> - Bis dahin kommen die Erinnerungen an bereits geladene Termine der nächsten 48 Stunden weiter, solange du die App nicht beendest.
-> - Wenn du dich von einem Konto abmeldest, bleiben Kalender und Termine der anderen stehen, und seine Erinnerungen hören sofort auf.
-> - Widget und Infobereich sagen, wenn ein Konto nicht geladen wurde, und bieten einen neuen Versuch an.
-> - Die anonyme Statistik zählt jetzt auch das Schließen der Anmeldekarte und das Ausprobieren der Beispiele, ohne etwas aus deinem Kalender. Du kannst sie in den Einstellungen ausschalten.
+> - Du kannst den Glaseffekt jetzt für den Kalender und das Desktop-Widget getrennt ein- und ausschalten. Nach dem Update übernehmen beide deine bisherige Einstellung.
+> - Im Stil Calm bleibt der Kalender undurchsichtig und du kannst den Glaseffekt nur für das Widget ändern.
+> - Ohne Glaseffekt ist das Widget jetzt vollständig undurchsichtig. Die Ecken sind in allen Stilen gleich abgerundet, mit und ohne Glaseffekt.
+> - Fehlt Microsoft Edge WebView2 Runtime, lädt die App diese Komponente beim Start herunter, installiert sie und öffnet automatisch den Kalender. Schlägt die Installation fehl, kannst du sie wiederholen oder abbrechen.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1028,13 +1004,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - ログイン前に試せます：ログイン画面を閉じると、各表示を確かめたり、サンプルの予定やタスクを変更したり、ウィジェットを設定したりできます。
-> - サンプルはパソコン内にとどまり、Google には送られません。ログインするかアプリを終了すると消えます。設定はそのまま残ります。
-> - ログインの有効期限が切れると、再ログインを求められます。開いていた予定の入力欄やクイック追加に入力した内容は残ります。
-> - 再ログインするまでの間も、アプリを終了しなければ、読み込み済みの今後 48 時間の予定のリマインダーは届きます。
-> - 1 つのアカウントからログアウトしても、ほかのアカウントのカレンダーと予定はそのまま残ります。ログアウトしたアカウントのリマインダーはすぐに止まります。
-> - 読み込めなかったアカウントがあると、ウィジェットとタスクトレイに表示され、再試行できます。
-> - 匿名の統計に、ログイン画面を閉じたこととサンプルを試したことも含まれるようになりました。カレンダーの内容は含みません。設定でオフにできます。
+> - カレンダーとデスクトップウィジェットのガラス効果を個別にオン・オフできるようになりました。アップデート後は、両方にこれまでの設定が引き継がれます。
+> - Calm スタイルではカレンダーは不透明のままで、ガラス効果を変更できるのはウィジェットだけです。
+> - ガラス効果をオフにすると、ウィジェットが完全に不透明になります。どのスタイルでも角の丸みは同じで、効果のオン・オフを切り替えても変わりません。
+> - Microsoft Edge WebView2 Runtime がない場合は、起動時にアプリがダウンロードしてインストールし、自動でカレンダーを開きます。インストールに失敗した場合は、再試行またはキャンセルできます。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1140,13 +1113,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 登录前即可试用：关闭登录卡片，就能浏览各个视图、修改示例活动和任务、设置桌面小组件。
-> - 示例只保存在你的电脑上，不会传到 Google。登录或退出应用后示例消失，你的设置保留。
-> - 登录过期时，应用会请你重新登录。你在打开的活动表单或快速添加中输入的内容会保留。
-> - 在重新登录之前，只要不退出应用，已读取的未来 48 小时内活动的提醒仍会送达。
-> - 退出一个账号后，其他账号的日历和活动仍然保留，该账号的提醒立即停止。
-> - 某个账号加载失败时，小组件和系统托盘会提示，并可重试。
-> - 匿名统计现在也会记录关闭登录卡片和试用示例的情况，不含日历中的任何内容。你可以在设置中关闭统计。
+> - 现在可以分别开启或关闭日历和桌面小组件的玻璃效果。更新后，两者都会沿用原来的设置。
+> - 在 Calm 风格下，日历保持不透明，只能调整小组件的玻璃效果。
+> - 关闭玻璃效果后，小组件现在会完全不透明。所有风格的圆角大小都相同，开关玻璃效果也不会改变圆角。
+> - 如果尚未安装 Microsoft Edge WebView2 Runtime，应用会在启动时自动下载并安装该组件，然后打开日历。安装失败时，你可以重试或取消。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1252,13 +1222,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - साइन इन से पहले आज़माएँ: साइन-इन कार्ड बंद करें, व्यू देखें, उदाहरण के इवेंट और टास्क बदलें और विजेट सेट करें।
-> - उदाहरण आपके कंप्यूटर पर ही रहते हैं, Google तक नहीं जाते। साइन इन करने या ऐप से बाहर निकलने पर वे हट जाते हैं, आपकी सेटिंग बनी रहती है।
-> - साइन-इन की अवधि खत्म होने पर ऐप फिर से साइन इन करने को कहता है। खुले इवेंट फ़ॉर्म या क्विक ऐड में लिखा हुआ बना रहता है।
-> - दोबारा साइन इन करने तक, अगर आप ऐप से बाहर नहीं निकलते, तो पहले से लोड हो चुके अगले 48 घंटों के इवेंट के रिमाइंडर आते रहते हैं।
-> - एक खाते से साइन आउट करने पर बाकी खातों के कैलेंडर और इवेंट वहीं रहते हैं, और उस खाते के रिमाइंडर तुरंत रुक जाते हैं।
-> - कोई खाता लोड न हो तो विजेट और ट्रे बताते हैं और दोबारा कोशिश करने देते हैं।
-> - अनाम आँकड़ों में अब साइन-इन कार्ड बंद करना और उदाहरण आज़माना भी गिना जाता है, आपके कैलेंडर से कुछ नहीं। इन्हें सेटिंग में बंद कर सकते हैं।
+> - अब आप कैलेंडर और डेस्कटॉप विजेट के लिए काँच का प्रभाव अलग-अलग चालू या बंद कर सकते हैं। अपडेट के बाद दोनों में आपकी पिछली सेटिंग बनी रहेगी।
+> - Calm शैली में कैलेंडर अपारदर्शी रहता है और आप सिर्फ़ विजेट के लिए काँच का प्रभाव बदल सकते हैं।
+> - काँच का प्रभाव बंद करने पर विजेट अब पूरी तरह अपारदर्शी रहता है। सभी शैलियों में कोनों की गोलाई एक जैसी रहती है और प्रभाव चालू या बंद करने पर नहीं बदलती।
+> - अगर Microsoft Edge WebView2 Runtime इंस्टॉल नहीं है, तो ऐप शुरू होते ही इसे डाउनलोड करके इंस्टॉल करता है और कैलेंडर अपने आप खुल जाता है। इंस्टॉल न होने पर आप फिर से कोशिश कर सकते हैं या इंस्टॉलेशन रद्द कर सकते हैं।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1364,13 +1331,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - جرّبه قبل تسجيل الدخول: أغلق بطاقة تسجيل الدخول لتتصفّح طرق العرض وتعدّل أحداثًا ومهام تجريبية وتضبط الأداة.
-> - تبقى الأمثلة على جهازك ولا تصل إلى Google أبدًا. وتختفي عند تسجيل الدخول أو إنهاء التطبيق، وتبقى إعداداتك.
-> - عند انتهاء صلاحية تسجيل الدخول يطلب منك التطبيق تسجيل الدخول مجددًا، ويبقى ما كتبته في نموذج حدث مفتوح أو في الإضافة السريعة.
-> - وإلى أن تسجّل الدخول من جديد، وما دمت لم تُنهِ التطبيق، تستمر تذكيرات الأحداث المحمّلة سابقًا التي تقع خلال الساعات الـ48 القادمة.
-> - تسجيل الخروج من حساب واحد يُبقي تقويمات الحسابات الأخرى وأحداثها في مكانها، وتتوقف تذكيراته فورًا.
-> - تُعلمك الأداة وعلبة النظام إذا لم يُحمَّل أحد الحسابات، وتتيحان إعادة المحاولة.
-> - تحسب الإحصاءات مجهولة الهوية الآن أيضًا إغلاق بطاقة تسجيل الدخول وتجربة الأمثلة، دون أي شيء من تقويمك. يمكنك إيقافها من الإعدادات.
+> - يمكنك الآن تشغيل تأثير الزجاج أو إيقافه لكل من التقويم وأداة سطح المكتب على حدة. بعد التحديث، سيحتفظ كلاهما بإعدادك السابق.
+> - في نمط Calm، يبقى التقويم معتمًا ولا يمكنك تغيير تأثير الزجاج إلا لأداة سطح المكتب.
+> - عند إيقاف تأثير الزجاج تصبح أداة سطح المكتب معتمة تمامًا. تبقى استدارة الزوايا كما هي في جميع الأنماط، سواء كان التأثير مفعّلًا أم لا.
+> - إذا لم يكن Microsoft Edge WebView2 Runtime مثبّتًا، ينزّله التطبيق ويثبّته عند بدء التشغيل ثم يفتح التقويم تلقائيًا. إذا تعذّر التثبيت، يمكنك إعادة المحاولة أو إلغاؤه.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1476,13 +1440,10 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - সাইন ইনের আগেই চেষ্টা করুন: সাইন-ইন কার্ড বন্ধ করে ভিউগুলো দেখুন, উদাহরণের ইভেন্ট আর টাস্ক বদলান, উইজেট সাজান।
-> - উদাহরণগুলো আপনার কম্পিউটারেই থাকে, Google-এ যায় না। সাইন ইন করলে বা অ্যাপ থেকে প্রস্থান করলে সেগুলো চলে যায়, আপনার সেটিংস থাকে।
-> - সাইন ইনের মেয়াদ শেষ হলে অ্যাপ আবার সাইন ইন করতে বলে। খোলা ইভেন্ট ফর্মে বা কুইক অ্যাডে যা লিখেছেন তা থেকে যায়।
-> - আবার সাইন ইন করার আগ পর্যন্ত, অ্যাপ থেকে প্রস্থান না করলে, আগে লোড করা পরের ৪৮ ঘণ্টার ইভেন্টের রিমাইন্ডার আসতে থাকে।
-> - একটি অ্যাকাউন্ট থেকে সাইন আউট করলে অন্য অ্যাকাউন্টগুলোর ক্যালেন্ডার আর ইভেন্ট থেকে যায়, আর ওই অ্যাকাউন্টের রিমাইন্ডার সঙ্গে সঙ্গে বন্ধ হয়।
-> - কোনো অ্যাকাউন্ট লোড না হলে উইজেট আর ট্রে জানায় এবং আবার চেষ্টা করতে দেয়।
-> - বেনামি পরিসংখ্যানে এখন সাইন-ইন কার্ড বন্ধ করা আর উদাহরণ চেষ্টা করাও গোনা হয়, আপনার ক্যালেন্ডারের কিছু নয়। সেটিংসে এটি বন্ধ করা যায়।
+> - এখন ক্যালেন্ডার ও ডেস্কটপ উইজেটের জন্য কাচের প্রভাব আলাদাভাবে চালু বা বন্ধ করতে পারবেন। আপডেটের পর দুটিতেই আপনার আগের সেটিং বজায় থাকবে।
+> - Calm স্টাইলে ক্যালেন্ডার অস্বচ্ছ থাকে এবং শুধু উইজেটের জন্য কাচের প্রভাব পরিবর্তন করা যায়।
+> - কাচের প্রভাব বন্ধ করলে উইজেট এখন পুরোপুরি অস্বচ্ছ থাকে। সব স্টাইলেই কোণগুলো সমান গোল থাকে, কাচের প্রভাব চালু বা বন্ধ করলেও তা বদলায় না।
+> - Microsoft Edge WebView2 Runtime ইনস্টল করা না থাকলে অ্যাপ চালু হওয়ার সময় এটি ডাউনলোড ও ইনস্টল করে এবং ক্যালেন্ডার নিজে থেকেই খুলে যায়। ইনস্টল করা না গেলে আবার চেষ্টা করতে পারেন বা ইনস্টলেশন বাতিল করতে পারেন।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
