@@ -157,6 +157,8 @@ describe("the tasks of two accounts, one of them silent", () => {
   beforeEach(() => void (accounts = [ME, WORK].map((email) => ({ email, signedIn: true, features: ["tasks"] }))));
 
   it("are asked of the silent one alone, five times with growing pauses, and then wait for the hourly read", async () => {
+    const start = new Date(2026, 11, 20, 12).getTime();
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
     await opened();
     failing[`${WORK} tasks`] = "unavailable";
     google.mockClear();
@@ -164,8 +166,6 @@ describe("the tasks of two accounts, one of them silent", () => {
       if (account === ME) await new Promise((done) => setTimeout(done, 5));
       return answer(account, method, path);
     }) as typeof googleRequest);
-    vi.useFakeTimers({ toFake: ["Date"] });
-    const start = Date.now();
     const wait = vi.fn(async ({ after }: { after: number }) => void vi.setSystemTime(Date.now() + after));
     const scope = await opened([[tasksRetryFx, wait]]);
     expect(wait.mock.calls.map(([{ after }]) => after / 60_000)).toEqual([1, 2, 4, 8, 16]);
