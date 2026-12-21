@@ -52,6 +52,14 @@ if ($Register) {
     return
 }
 
+$setup = Join-Path $layout 'MicrosoftEdgeWebView2Setup.exe'
+Invoke-WebRequest -UseBasicParsing -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+$signature = Get-AuthenticodeSignature -LiteralPath $setup
+if ($signature.Status -ne 'Valid' -or
+    $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Microsoft Corporation') {
+    throw 'WebView2 bootstrapper signature is missing, invalid or not from Microsoft Corporation'
+}
+
 $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
     Sort-Object FullName -Descending | Select-Object -First 1
 if (-not $makeappx) { throw 'No makeappx.exe: install the Windows SDK' }

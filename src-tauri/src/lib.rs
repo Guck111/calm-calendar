@@ -33,6 +33,8 @@ mod test_server;
 mod toast;
 mod tray_mark;
 mod updater;
+#[cfg(windows)]
+mod webview2;
 mod windowing;
 
 use config::ClientSource;
@@ -565,6 +567,10 @@ async fn schedule_reminders(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     logging::install_panic_hook();
+    #[cfg(windows)]
+    if store::is_store_build() && !webview2::ready() {
+        return;
+    }
     tauri::Builder::default()
         // the log plugin goes first so that errors of other plugins get into it too
         .plugin(logging::plugin())
@@ -814,6 +820,13 @@ mod tests {
 
     fn run_source() -> String {
         function_source(include_str!("lib.rs"), "pub fn run()")
+    }
+
+    #[test]
+    fn only_a_store_launch_checks_webview2_before_tauri_caches_the_runtime_state() {
+        let run = run_source();
+        let (before_builder, _) = run.split_once("tauri::Builder::default()").unwrap();
+        assert!(before_builder.contains("#[cfg(windows)]\n    if store::is_store_build() && !webview2::ready() {\n        return;\n    }"));
     }
 
     #[test]

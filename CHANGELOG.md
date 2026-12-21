@@ -8,6 +8,10 @@ What changed in each version of Calm Calendar, newest first. The section of a ve
 
 - Turn the glass effect on or off separately for the calendar and desktop widget. You can keep the calendar translucent and turn off the blur on the widget for better contrast. Both keep your previous setting after the update.
 
+### Fixed
+
+- On PCs missing Microsoft Edge WebView2 Runtime, the Microsoft Store version now installs it over the internet and opens the calendar automatically. If installation fails, you can retry or cancel.
+
 ## 0.20.4 — 2026-12-20
 
 ### New
