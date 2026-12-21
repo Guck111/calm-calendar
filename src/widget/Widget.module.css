@@ -12,7 +12,7 @@
   box-shadow: inset 0 0 0 1px var(--w-ring), var(--widget-shadow);
   overflow: hidden;
   cursor: default;
-  --w-bg: light-dark(rgba(250, 250, 248, 0.9), rgba(28, 28, 30, 0.86));
+  --w-bg: light-dark(#fafaf8, #1c1c1e);
   --w-fg: light-dark(#1d1d1f, #ededed);
   --w-ring: light-dark(rgba(0, 0, 0, 0.06), transparent);
   --w-hi: currentColor;
@@ -403,7 +403,7 @@ button.note:hover {
    (styles/styles.css). :root[…] is stronger than the rules above, so it's at the end of the file */
 :global(:root[data-style]) .card {
   border-radius: var(--widget-radius);
-  --w-bg: var(--widget-bg);
+  --w-bg: var(--surface);
   --w-fg: var(--text);
   --w-ring: var(--widget-ring);
   --w-hi: var(--widget-hi);
@@ -418,6 +418,10 @@ button.note:hover {
   --join-bg: var(--accent-glass-bg);
   --join-fg: var(--accent-glass-fg);
   --join-shadow: var(--accent-glass-shadow);
+}
+
+:global(:root[data-style="calm"]) .card {
+  --w-bg: var(--widget-bg), var(--surface);
 }
 
 :global(:root[data-style]) .num {
