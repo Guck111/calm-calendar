@@ -17,7 +17,7 @@ The MSIX build needs internet access to download the [Evergreen Bootstrapper](ht
 
 Only a Store-signed package runs the check in `src-tauri/src/webview2.rs`. Tauri caches runtime availability during initialization, so the app probes WebView2 before it starts Tauri. If WebView2 is unavailable, the app runs `MicrosoftEdgeWebView2Setup.exe /install` from the package, waits and checks again. The installer can show progress. The runtime check decides whether startup continues, even if another installer finished the job. The failure dialog uses the Windows UI language. A local `-Register` package skips both the download and this startup check.
 
-Test a private Store flight on a disposable Windows 10 VM without WebView2. Keep a snapshot from before the first launch.
+Test a private Store flight on a disposable Windows 10 VM without WebView2. Keep a snapshot from before the first launch. Give the flight package a version that will never be released: the Store keeps the full name of every uploaded package, a flight's included, even after the flight is deleted, and refuses a release package with the same name and other contents (0.20.5.0 had to become 0.20.6.0 on 2026-12-21).
 
 1. Launch online. Check that the installer runs from the package and the calendar opens without a second launch.
 2. Quit completely and launch offline with WebView2 installed. Check that the window opens without a WebView2 download or installer.

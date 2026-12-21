@@ -104,7 +104,7 @@ npm run tauri dev      # development mode
 npm run tauri build    # installers in src-tauri\target\release\bundle\
 ```
 
-`npm run dev:app` runs the app as `com.arseni.calmcalendar.dev`, with its own settings folder, web view data and Credential Manager entries. It runs next to the installed app and signs in through its own Google client from `%APPDATA%\com.arseni.calmcalendar.dev\google-client.json`, so development sign-ins stay out of the release client's statistics. A build without the CLI: `npm run build`, then in `src-tauri` `TAURI_CONFIG='{"identifier":"com.arseni.calmcalendar.dev"}' cargo build --features tauri/custom-protocol`.
+`npm run dev:app` runs the app as `com.arseni.calmcalendar.dev`, with its own settings folder, web view data and Credential Manager entries. It runs next to the installed app and signs in through its own Google client from `%APPDATA%\com.arseni.calmcalendar.dev\google-client.json`, so development sign-ins stay out of the release client's statistics. Its window, taskbar button and exe carry a different icon (white tile, black C, red glow, `src-tauri/icons/dev/`, set in `src-tauri/tauri.dev.conf.json`), so it is not taken for the real app; the `cargo build` line below sets only the identifier and keeps the release icon. A build without the CLI: `npm run build`, then in `src-tauri` `TAURI_CONFIG='{"identifier":"com.arseni.calmcalendar.dev"}' cargo build --features tauri/custom-protocol`.
 
 ### UI development in the browser
 
