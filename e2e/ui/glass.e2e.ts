@@ -17,6 +17,21 @@ const look = async (page: Page, marks: Record<string, string>) => {
   });
 };
 
+const opacity = async (page: Page) => {
+  const card = page.locator("#root > *").first();
+  const png = (await card.screenshot({ omitBackground: true })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
+    await image.decode();
+    const { width, height } = image;
+    const canvas = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d") as CanvasRenderingContext2D;
+    canvas.drawImage(image, 0, 0);
+    const inset = 32;
+    const alpha = canvas.getImageData(inset, inset, width - 2 * inset, height - 2 * inset).data.filter((_, i) => i % 4 === 3);
+    return alpha.reduce((sum, a) => sum + a, 0) / alpha.length / 255;
+  }, png);
+};
+
 for (const style of STYLES) {
   test.describe(style, () => {
     test.use({ storage: { appearance: { style } } });
@@ -29,28 +44,17 @@ for (const style of STYLES) {
       if (style === "calm") expect(focused).toEqual(plain);
       else expect(focused[1]).toBe("rgba(0, 0, 0, 0) none");
     });
+
+    for (const theme of ["light", "dark"]) {
+      test(`the ${theme} widget is opaque unless glass is on`, async ({ page }) => {
+        await page.goto("/?window=widget");
+        await expect(page.locator("#root > *").first()).toBeVisible();
+        expect(await page.locator("html").getAttribute("data-style")).toBe(style === "classic" ? null : style);
+        await look(page, { theme });
+        expect(await opacity(page)).toBe(1);
+        await look(page, { theme, glass: "" });
+        expect(await opacity(page)).toBeLessThan(0.9);
+      });
+    }
   });
 }
-
-test("in Calm the glass reaches the widget: its card lets the desktop through more", async ({ page }) => {
-  await page.goto("/?window=widget");
-  await expect(page.locator("html")).toHaveAttribute("data-style", "calm");
-  const card = page.locator("#root > *").first();
-  await expect(card).toBeVisible();
-  const opacity = async (marks: Record<string, string>) => {
-    await look(page, marks);
-    const png = (await card.screenshot({ omitBackground: true })).toString("base64");
-    return page.evaluate(async (data) => {
-      const image = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
-      await image.decode();
-      const { width, height } = image;
-      const canvas = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d") as CanvasRenderingContext2D;
-      canvas.drawImage(image, 0, 0);
-      const alpha = canvas.getImageData(0, 0, width, height).data.filter((_, i) => i % 4 === 3);
-      return alpha.reduce((sum, a) => sum + a, 0) / alpha.length / 255;
-    }, png);
-  };
-  const plain = await opacity({});
-  const glass = await opacity({ glass: "" });
-  expect(glass).toBeLessThan(plain - 0.1);
-});
