@@ -95,10 +95,12 @@ test("Settings → Quick access: on top and the widget switch change widget.json
     timeoutMsg: "Settings do not show the widget as on",
   });
 
-  await flip(browser, "Keep the widget on top");
-  await browser.waitUntil(async () => widgetSettings()?.on_top === true, { timeout: 5_000, timeoutMsg: "on top not saved" });
-  await flip(browser, "Keep the widget on top");
-  await browser.waitUntil(async () => widgetSettings()?.on_top === false, { timeout: 5_000, timeoutMsg: "on top not off" });
+  await browser.$('select[aria-label="Widget position"]').selectByAttribute("value", "on_top");
+  await browser.waitUntil(async () => widgetSettings()?.position === "on_top", { timeout: 5_000, timeoutMsg: "on top not saved" });
+  await browser.$('select[aria-label="Widget position"]').selectByAttribute("value", "on_desktop");
+  await browser.waitUntil(async () => widgetSettings()?.position === "on_desktop", { timeout: 5_000, timeoutMsg: "on desktop not saved" });
+  await browser.$('select[aria-label="Widget position"]').selectByAttribute("value", "normal");
+  await browser.waitUntil(async () => widgetSettings()?.position === "normal", { timeout: 5_000, timeoutMsg: "normal not saved" });
 });
 
 test("Settings → Quick access: launch with Windows writes and removes the Run entry", { skip: hadRunEntry && "the computer already has a Calm Calendar launch entry" }, async () => {

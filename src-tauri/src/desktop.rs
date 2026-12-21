@@ -74,7 +74,7 @@ pub(crate) fn show_at_start(app: &impl MainWindow, hidden: bool) {
 }
 
 pub fn apply_widget(app: &AppHandle, settings: WidgetSettings) {
-    // reparenting to and from the desktop only works on the window's own thread;
+    // pinning to and from the desktop only works on the window's own thread;
     // a settings command arrives on another one, and there the detach silently fails
     let app = app.clone();
     let _ = app.clone().run_on_main_thread(move || apply_widget_here(&app, settings));
@@ -111,9 +111,10 @@ fn apply_widget_here(app: &AppHandle, settings: WidgetSettings) {
 
 /// The widget pinned to the desktop, behind other windows and still there after Win+D.
 /// It stays a normal top-level window (so dragging, clicking and switching back keep
-/// working), but owned by the desktop shell host and subclassed to stay at the bottom
-/// and refuse the off-screen move Show Desktop makes. When Explorer restarts, the
-/// TaskbarCreated message re-attaches the new desktop host.
+/// working), subclassed to stay at the bottom and refuse the off-screen move Show
+/// Desktop makes. The owner is what keeps Show Desktop from hiding it, and Windows
+/// destroys owned windows with their owner, so the subclass rescues the widget on
+/// WM_DESTROY when Explorer goes away; TaskbarCreated re-pins it when Explorer is back.
 #[cfg(windows)]
 mod desktop_layer {
     use std::ptr::null_mut;
@@ -123,7 +124,7 @@ mod desktop_layer {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, FindWindowExW, FindWindowW, GWLP_HWNDPARENT, HWND_BOTTOM, IsWindow, RegisterWindowMessageW,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WINDOWPOS,
-        WM_NCDESTROY, WM_WINDOWPOSCHANGING,
+        WM_DESTROY, WM_NCDESTROY, WM_WINDOWPOSCHANGING,
     };
 
     const SUBCLASS_ID: usize = 0x4341_4C4D; // "CALM"
@@ -186,10 +187,13 @@ mod desktop_layer {
                 return false;
             }
             ensure_taskbar_message();
+            if SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0) == 0 {
+                log::error!("widget on desktop: subclass refused");
+                return false;
+            }
             SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, owner as isize);
-            SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0);
             send_to_bottom(hwnd);
-            log::info!("widget on desktop: owner {owner:p}");
+            log::info!("widget on desktop");
             true
         }
     }
@@ -222,6 +226,13 @@ mod desktop_layer {
                 if pos.flags & SWP_NOMOVE == 0 && pos.x <= MINIMIZED_COORD && pos.y <= MINIMIZED_COORD {
                     pos.flags |= SWP_NOMOVE | SWP_NOSIZE;
                 }
+            } else if msg == WM_DESTROY {
+                // Explorer is going away and Windows destroys owned windows with
+                // their owner: drop the owner and refuse the destroy, the widget
+                // re-pins itself on TaskbarCreated
+                SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
+                log::info!("widget rescued from desktop owner destroy");
+                return 0;
             } else if msg == WM_NCDESTROY {
                 RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
             } else {
