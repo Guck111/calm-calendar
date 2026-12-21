@@ -97,13 +97,13 @@ describe("reading the settings", () => {
 
   it("the desktop state comes from the app, else everything is off", async () => {
     const { readDesktop } = await load();
-    mocks.invoke.mockResolvedValue({ widget: true, on_top: true, autostart: false });
-    expect(await readDesktop()).toEqual({ widget: true, on_top: true, autostart: false });
+    mocks.invoke.mockResolvedValue({ widget: true, position: "on_desktop", autostart: false });
+    expect(await readDesktop()).toEqual({ widget: true, position: "on_desktop", autostart: false });
     expect(mocks.invoke).toHaveBeenCalledWith("get_desktop");
     fail("no app");
-    expect(await readDesktop()).toEqual({ widget: false, on_top: false, autostart: false });
+    expect(await readDesktop()).toEqual({ widget: false, position: "normal", autostart: false });
     const browser = await load({ tauri: false });
-    expect(await browser.readDesktop()).toEqual({ widget: false, on_top: false, autostart: false });
+    expect(await browser.readDesktop()).toEqual({ widget: false, position: "normal", autostart: false });
   });
 
   it("inherits the calendar glass setting when the widget has no override", async () => {
@@ -135,7 +135,7 @@ describe("changing the settings", () => {
     await glass.setAlerts("all");
     await glass.setPrivateNotifications(true);
     await glass.setWidget({ visible: true });
-    await glass.setWidget({ onTop: false });
+    await glass.setWidget({ position: "on_desktop" });
     await glass.setNotifications(false);
     expect(await glass.setAutostart(true)).toBe(true);
     expect(mocks.invoke.mock.calls).toEqual([
@@ -143,8 +143,8 @@ describe("changing the settings", () => {
       ["set_quick_hotkey", { hotkey: null }],
       ["set_alerts", { mode: "all" }],
       ["set_private_notifications", { enabled: true }],
-      ["set_widget", { visible: true, onTop: undefined }],
-      ["set_widget", { visible: undefined, onTop: false }],
+      ["set_widget", { visible: true, position: undefined }],
+      ["set_widget", { visible: undefined, position: "on_desktop" }],
       ["set_notifications", { enabled: false }],
       ["set_autostart", { enabled: true }],
     ]);

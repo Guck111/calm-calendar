@@ -45,9 +45,10 @@ test("Quick access: the shortcut, the widget and launch with Windows, with the n
   const quick = settings.getByRole("tabpanel", { name: t.settings.groupQuick });
   await expect(quick.getByLabel(t.settings.quickHotkey)).toBeVisible();
   // they need the app: in the browser they are there but off
-  for (const name of [t.welcome.widget, t.settings.onTop, t.welcome.autostart]) {
+  for (const name of [t.welcome.widget, t.welcome.autostart]) {
     await expect(quick.getByRole("switch", { name })).toBeDisabled();
   }
+  await expect(quick.getByRole("combobox", { name: t.settings.widgetPosition })).toBeDisabled();
   await expect(quick).toContainText(t.settings.trayHint);
 });
 

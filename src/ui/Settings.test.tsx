@@ -8,6 +8,7 @@ import { $uiSound, uiSoundToggled } from "../model/ui-sound";
 import { $secondZoneSetting } from "../model/zones";
 import { readLangSetting, readTimeFormatSetting, readWeekStartSetting, setFormat, setLang, t } from "../shared/i18n";
 import { APP_VERSION, WHATS_NEW_URL } from "../shared/lib/version";
+import type { WidgetPosition } from "../shared/lib/glass";
 import { renderRedrawn } from "./redraw.test-utils";
 import { SettingsDialog } from "./Settings";
 
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   openLogsFolder: vi.fn(async () => {}),
   downloadFeed: vi.fn(async (_url: string): Promise<{ name?: string }> => ({ name: "Matches" })),
   dropFeedCache: vi.fn(),
-  readDesktop: vi.fn(async () => ({ widget: false, on_top: false, autostart: false })),
+  readDesktop: vi.fn(async () => ({ widget: false, position: "normal" as WidgetPosition, autostart: false })),
   readSettings: vi.fn(
     async (): Promise<{
       notifications: boolean;
@@ -899,17 +900,17 @@ describe("Quick access", () => {
   });
 
   it("widget, on top and launch with Windows show what the app reports and change it", async () => {
-    mocks.readDesktop.mockResolvedValueOnce({ widget: true, on_top: false, autostart: true });
+    mocks.readDesktop.mockResolvedValueOnce({ widget: true, position: "normal", autostart: true });
     await show();
     open("Quick access");
     expect(toggle("Desktop widget").checked).toBe(true);
-    expect(toggle("Keep the widget on top").checked).toBe(false);
+    expect(select("Widget position").value).toBe("normal");
     expect(toggle("Start with Windows").checked).toBe(true);
     fireEvent.click(toggle("Desktop widget"));
     expect(mocks.setWidget).toHaveBeenLastCalledWith({ visible: false });
-    fireEvent.click(toggle("Keep the widget on top"));
-    expect(mocks.setWidget).toHaveBeenLastCalledWith({ onTop: true });
-    expect(toggle("Keep the widget on top").checked).toBe(true);
+    fireEvent.change(select("Widget position"), { target: { value: "on_desktop" } });
+    expect(mocks.setWidget).toHaveBeenLastCalledWith({ position: "on_desktop" });
+    expect(select("Widget position").value).toBe("on_desktop");
     fireEvent.click(toggle("Start with Windows"));
     expect(mocks.setAutostart).toHaveBeenLastCalledWith(false);
     await waitFor(() => expect(toggle("Start with Windows").checked).toBe(false));
@@ -925,9 +926,9 @@ describe("Quick access", () => {
   });
 
   describe.each([false, true])("with all desktop switches initially set to %s", (saved) => {
-    const switches = ["Desktop widget", "Keep the widget on top", "Start with Windows"];
+    const switches = ["Desktop widget", "Start with Windows"];
     it.each(switches)("a failed change to %s turns back only that switch and says so", async (label) => {
-      mocks.readDesktop.mockResolvedValueOnce({ widget: saved, on_top: saved, autostart: saved });
+      mocks.readDesktop.mockResolvedValueOnce({ widget: saved, position: saved ? "on_top" : "normal", autostart: saved });
       mocks.setWidget.mockImplementationOnce(failing);
       mocks.setAutostart.mockImplementationOnce(failing);
       await show();
@@ -937,6 +938,16 @@ describe("Quick access", () => {
       await error("Couldn't save the setting");
       for (const name of switches) expect(toggle(name).checked).toBe(saved);
     });
+  });
+
+  it("a failed widget position change turns back and says so", async () => {
+    mocks.setWidget.mockImplementationOnce(failing);
+    await show();
+    open("Quick access");
+    fireEvent.change(select("Widget position"), { target: { value: "on_desktop" } });
+    expect(select("Widget position").value).toBe("on_desktop");
+    await error("Couldn't save the setting");
+    expect(select("Widget position").value).toBe("normal");
   });
 
   it("a late answer of an older change doesn't undo a newer one", async () => {
@@ -961,10 +972,10 @@ describe("Quick access", () => {
     open("Quick access");
     fireEvent.click(toggle("Desktop widget"));
     fireEvent.change(select("Quick add from anywhere"), { target: { value: "alt+shift+space" } });
-    await act(async () => read({ widget: false, on_top: true, autostart: false }));
+    await act(async () => read({ widget: false, position: "on_top", autostart: false }));
     await act(async () => settings({ notifications: true, private_notifications: false, alerts: "off", quick_hotkey: "ctrl+alt+space" }));
     expect(toggle("Desktop widget").checked).toBe(true);
-    expect(toggle("Keep the widget on top").checked).toBe(true);
+    expect(select("Widget position").value).toBe("on_top");
     expect(select("Quick add from anywhere").value).toBe("alt+shift+space");
     open("Reminders");
     expect(toggle("Event notifications").checked).toBe(true);
@@ -975,7 +986,8 @@ describe("Quick access", () => {
     await show();
     open("Quick access");
     expect(select("Quick add from anywhere").disabled).toBe(true);
-    for (const label of ["Desktop widget", "Keep the widget on top", "Start with Windows"]) expect(toggle(label).disabled).toBe(true);
+    for (const label of ["Desktop widget", "Start with Windows"]) expect(toggle(label).disabled).toBe(true);
+    expect(select("Widget position").disabled).toBe(true);
   });
 });
 
@@ -1080,7 +1092,8 @@ describe("settings in detail", () => {
     expect(toggle("Hide titles").checked).toBe(false);
     expect(select("Hard-to-miss alert").value).toBe("off");
     open("Quick access");
-    for (const label of ["Desktop widget", "Keep the widget on top", "Start with Windows"]) expect(toggle(label).checked).toBe(false);
+    for (const label of ["Desktop widget", "Start with Windows"]) expect(toggle(label).checked).toBe(false);
+    expect(select("Widget position").value).toBe("normal");
   });
 
   it("changes made before the first read are kept for every setting", async () => {
@@ -1090,20 +1103,20 @@ describe("settings in detail", () => {
     mocks.readSettings.mockImplementationOnce(() => new Promise((r) => (settings = r)));
     await show();
     open("Quick access");
-    fireEvent.click(toggle("Keep the widget on top"));
+    fireEvent.change(select("Widget position"), { target: { value: "on_desktop" } });
     fireEvent.click(toggle("Start with Windows"));
     open("Reminders");
     fireEvent.click(toggle("Event notifications"));
     fireEvent.click(toggle("Hide titles"));
     fireEvent.change(select("Hard-to-miss alert"), { target: { value: "all" } });
-    await act(async () => read({ widget: true, on_top: false, autostart: false }));
+    await act(async () => read({ widget: true, position: "normal", autostart: false }));
     await act(async () => settings({ notifications: false, private_notifications: false, alerts: "calls", quick_hotkey: "ctrl+alt+space" }));
     expect(toggle("Event notifications").checked).toBe(true);
     expect(toggle("Hide titles").checked).toBe(true);
     expect(select("Hard-to-miss alert").value).toBe("all");
     open("Quick access");
     expect(toggle("Desktop widget").checked).toBe(true);
-    expect(toggle("Keep the widget on top").checked).toBe(true);
+    expect(select("Widget position").value).toBe("on_desktop");
     expect(toggle("Start with Windows").checked).toBe(true);
   });
 
@@ -1119,8 +1132,8 @@ describe("settings in detail", () => {
     fireEvent.click(toggle("Widget glass"));
     fireEvent.click(toggle("Widget glass"));
     open("Quick access");
-    fireEvent.click(toggle("Keep the widget on top"));
-    fireEvent.click(toggle("Keep the widget on top"));
+    fireEvent.change(select("Widget position"), { target: { value: "on_desktop" } });
+    fireEvent.change(select("Widget position"), { target: { value: "normal" } });
     fireEvent.click(toggle("Start with Windows"));
     fireEvent.click(toggle("Start with Windows"));
     fireEvent.change(select("Quick add from anywhere"), { target: { value: "alt+shift+space" } });
@@ -1140,7 +1153,7 @@ describe("settings in detail", () => {
     open("Quick access");
     expect(select("Quick add from anywhere").value).toBe("ctrl+shift+space");
     expect(screen.queryByText(/Another app already uses/)).toBeNull();
-    expect(toggle("Keep the widget on top").checked).toBe(false);
+    expect(select("Widget position").value).toBe("normal");
     expect(toggle("Start with Windows").checked).toBe(false);
     open("Appearance");
     expect(toggle("Widget glass").checked).toBe(false);

@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## Unreleased
+
+### New
+
+- **The widget can wait on the desktop**: in Settings → Quick access, "Widget position" now offers Normal, "Keep the widget on top" and "On the desktop". On the desktop it stays behind other windows instead of covering them, so it is there when you show the desktop. The tray menu has the same two checks.
+
 ## 0.20.6 — 2026-12-21
 
 ### Fixed

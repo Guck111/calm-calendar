@@ -11,7 +11,7 @@ import { Welcome } from "./Welcome";
 
 const mocks = vi.hoisted(() => ({
   tauri: true,
-  readDesktop: vi.fn(async () => ({ widget: false, on_top: false, autostart: false })),
+  readDesktop: vi.fn(async () => ({ widget: false, position: "normal", autostart: false })),
   readSettings: vi.fn(
     async (): Promise<{ alerts: string; quick_hotkey: string | null; usage_stats?: boolean }> => ({ alerts: "off", quick_hotkey: "ctrl+alt+space" }),
   ),
@@ -101,7 +101,7 @@ describe("what else Calm Calendar can do", () => {
   });
 
   it("the switches show what the app reports; a turned-off shortcut has no tip", async () => {
-    mocks.readDesktop.mockResolvedValueOnce({ widget: true, on_top: false, autostart: true });
+    mocks.readDesktop.mockResolvedValueOnce({ widget: true, position: "normal", autostart: true });
     mocks.readSettings.mockResolvedValueOnce({ alerts: "all", quick_hotkey: null });
     await show();
     expect(toggle("Desktop widget").checked).toBe(true);

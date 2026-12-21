@@ -2,7 +2,7 @@
 //! The main window hides on close, the app keeps living in the tray and in the widget.
 
 use crate::autostart;
-use crate::config::{self, Settings, WidgetSettings};
+use crate::config::{self, Settings, WidgetPosition, WidgetSettings};
 use crate::i18n;
 use crate::tray_mark;
 use crate::windowing::{self, AGENDA_SIZE};
@@ -74,17 +74,180 @@ pub(crate) fn show_at_start(app: &impl MainWindow, hidden: bool) {
 }
 
 pub fn apply_widget(app: &AppHandle, settings: WidgetSettings) {
+    // reparenting to and from the desktop only works on the window's own thread;
+    // a settings command arrives on another one, and there the detach silently fails
+    let app = app.clone();
+    let _ = app.clone().run_on_main_thread(move || apply_widget_here(&app, settings));
+}
+
+fn apply_widget_here(app: &AppHandle, settings: WidgetSettings) {
     if let Some(w) = window(app, WIDGET) {
-        let _ = w.set_always_on_top(settings.on_top);
+        let hwnd = w.hwnd().map(|h| h.0 as _).unwrap_or(std::ptr::null_mut());
+        match settings.position {
+            WidgetPosition::Normal => {
+                desktop_layer::detach(hwnd);
+                let _ = w.set_always_on_top(false);
+                let _ = w.set_always_on_bottom(false);
+            }
+            WidgetPosition::OnTop => {
+                desktop_layer::detach(hwnd);
+                let _ = w.set_always_on_bottom(false);
+                let _ = w.set_always_on_top(true);
+            }
+            WidgetPosition::OnDesktop => {
+                let _ = w.set_always_on_top(false);
+                let _ = w.set_always_on_bottom(false);
+                // pinned to the desktop itself; always on bottom is only the fallback,
+                // as Win+D hides a bottom window with the rest
+                if !desktop_layer::attach(hwnd) {
+                    let _ = w.set_always_on_bottom(true);
+                }
+            }
+        }
         let _ = if settings.visible { w.show() } else { w.hide() };
     }
+}
+
+
+/// The widget pinned to the desktop, behind other windows and still there after Win+D.
+/// It stays a normal top-level window (so dragging, clicking and switching back keep
+/// working), but owned by the desktop shell host and subclassed to stay at the bottom
+/// and refuse the off-screen move Show Desktop makes. When Explorer restarts, the
+/// TaskbarCreated message re-attaches the new desktop host.
+#[cfg(windows)]
+mod desktop_layer {
+    use std::ptr::null_mut;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, FindWindowExW, FindWindowW, GWLP_HWNDPARENT, HWND_BOTTOM, IsWindow, RegisterWindowMessageW,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WINDOWPOS,
+        WM_NCDESTROY, WM_WINDOWPOSCHANGING,
+    };
+
+    const SUBCLASS_ID: usize = 0x4341_4C4D; // "CALM"
+    /// Show Desktop moves windows to (-32000, -32000); -30000 avoids false positives
+    /// on secondary monitors left of or above the primary one
+    const MINIMIZED_COORD: i32 = -30_000;
+    static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain([0]).collect()
+    }
+
+    fn ensure_taskbar_message() {
+        if TASKBAR_CREATED.load(Ordering::Relaxed) == 0 {
+            let msg = unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) };
+            if msg != 0 {
+                TASKBAR_CREATED.store(msg, Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// The desktop shell window hosting the icons: Progman on Windows 11 24H2+,
+    /// a WorkerW on older Windows
+    fn desktop_owner() -> HWND {
+        unsafe extern "system" fn find_host(hwnd: HWND, found: LPARAM) -> i32 {
+            unsafe {
+                if !FindWindowExW(hwnd, null_mut(), wide("SHELLDLL_DefView").as_ptr(), null_mut()).is_null() {
+                    *(found as *mut HWND) = hwnd;
+                    return 0;
+                }
+                1
+            }
+        }
+        unsafe {
+            let progman = FindWindowW(wide("Progman").as_ptr(), null_mut());
+            if !progman.is_null()
+                && !FindWindowExW(progman, null_mut(), wide("SHELLDLL_DefView").as_ptr(), null_mut()).is_null()
+            {
+                return progman;
+            }
+            let mut owner: HWND = null_mut();
+            EnumWindows(Some(find_host), &mut owner as *mut HWND as LPARAM);
+            if owner.is_null() { progman } else { owner }
+        }
+    }
+
+    fn send_to_bottom(hwnd: HWND) {
+        unsafe {
+            SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+
+    pub fn attach(hwnd: HWND) -> bool {
+        unsafe {
+            if hwnd.is_null() || IsWindow(hwnd) == 0 {
+                return false;
+            }
+            let owner = desktop_owner();
+            if owner.is_null() {
+                return false;
+            }
+            ensure_taskbar_message();
+            SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, owner as isize);
+            SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0);
+            send_to_bottom(hwnd);
+            log::info!("widget on desktop: owner {owner:p}");
+            true
+        }
+    }
+
+    pub fn detach(hwnd: HWND) {
+        unsafe {
+            if hwnd.is_null() || IsWindow(hwnd) == 0 {
+                return;
+            }
+            RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
+            SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
+            log::info!("widget off desktop");
+        }
+    }
+
+    unsafe extern "system" fn subclass_proc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _id: usize,
+        _data: usize,
+    ) -> LRESULT {
+        unsafe {
+            if msg == WM_WINDOWPOSCHANGING && lparam != 0 {
+                let pos = &mut *(lparam as *mut WINDOWPOS);
+                if pos.flags & SWP_NOZORDER == 0 {
+                    pos.hwndInsertAfter = HWND_BOTTOM;
+                }
+                if pos.flags & SWP_NOMOVE == 0 && pos.x <= MINIMIZED_COORD && pos.y <= MINIMIZED_COORD {
+                    pos.flags |= SWP_NOMOVE | SWP_NOSIZE;
+                }
+            } else if msg == WM_NCDESTROY {
+                RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
+            } else {
+                let taskbar = TASKBAR_CREATED.load(Ordering::Relaxed);
+                if taskbar != 0 && msg == taskbar {
+                    attach(hwnd);
+                }
+            }
+            DefSubclassProc(hwnd, msg, wparam, lparam)
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod desktop_layer {
+    pub fn attach(_hwnd: *mut core::ffi::c_void) -> bool {
+        false
+    }
+    pub fn detach(_hwnd: *mut core::ffi::c_void) {}
 }
 
 /// Widget and autostart — for the "What else it can do" card and the settings window
 #[derive(Serialize)]
 pub struct DesktopState {
     pub widget: bool,
-    pub on_top: bool,
+    pub position: WidgetPosition,
     pub autostart: bool,
 }
 
@@ -92,7 +255,7 @@ pub fn desktop_state(app: &AppHandle) -> DesktopState {
     let widget = config::load_widget(app);
     DesktopState {
         widget: widget.visible,
-        on_top: widget.on_top,
+        position: widget.position,
         autostart: autostart::is_enabled(app),
     }
 }
@@ -112,7 +275,8 @@ pub fn set_widget(app: &AppHandle, settings: WidgetSettings) {
     apply_widget(app, settings);
     if let Some(items) = tray_items(app) {
         let _ = items.widget.set_checked(settings.visible);
-        let _ = items.on_top.set_checked(settings.on_top);
+        let _ = items.on_top.set_checked(settings.position == WidgetPosition::OnTop);
+        let _ = items.on_desktop.set_checked(settings.position == WidgetPosition::OnDesktop);
     }
 }
 
@@ -418,6 +582,7 @@ pub struct TrayItems(Mutex<Option<CheckItems>>);
 struct CheckItems {
     widget: CheckMenuItem<Wry>,
     on_top: CheckMenuItem<Wry>,
+    on_desktop: CheckMenuItem<Wry>,
     launch: CheckMenuItem<Wry>,
 }
 
@@ -426,15 +591,17 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let widget = config::load_widget(app);
     let open = MenuItem::with_id(app, "open", text.open, true, None::<&str>)?;
     let show_widget = CheckMenuItem::with_id(app, "widget", text.widget, true, widget.visible, None::<&str>)?;
-    let on_top = CheckMenuItem::with_id(app, "on_top", text.on_top, true, widget.on_top, None::<&str>)?;
+    let on_top = CheckMenuItem::with_id(app, "on_top", text.on_top, true, widget.position == WidgetPosition::OnTop, None::<&str>)?;
+    let on_desktop =
+        CheckMenuItem::with_id(app, "on_desktop", text.on_desktop, true, widget.position == WidgetPosition::OnDesktop, None::<&str>)?;
     let launch =
         CheckMenuItem::with_id(app, "autostart", text.autostart, true, autostart::is_enabled(app), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", text.quit, true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let separator2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &separator, &show_widget, &on_top, &launch, &separator2, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &separator, &show_widget, &on_top, &on_desktop, &launch, &separator2, &quit])?;
     if let Ok(mut items) = app.state::<TrayItems>().0.lock() {
-        *items = Some(CheckItems { widget: show_widget, on_top, launch });
+        *items = Some(CheckItems { widget: show_widget, on_top, on_desktop, launch });
     }
     Ok(menu)
 }
@@ -451,13 +618,21 @@ fn on_menu(app: &AppHandle, id: &str) {
     match (id, items) {
         ("open", _) => show_main(app, None),
         ("quit", _) => app.exit(0),
-        ("widget" | "on_top", Some(items)) => {
-            let settings = WidgetSettings {
-                visible: items.widget.is_checked().unwrap_or(true),
-                on_top: items.on_top.is_checked().unwrap_or(false),
+        ("widget" | "on_top" | "on_desktop", Some(items)) => {
+            // the two position checks exclude each other: the one just checked wins, none checked is normal
+            let position = if id == "on_top" && items.on_top.is_checked().unwrap_or(false) {
+                WidgetPosition::OnTop
+            } else if id == "on_desktop" && items.on_desktop.is_checked().unwrap_or(false) {
+                WidgetPosition::OnDesktop
+            } else if id == "widget" && items.on_top.is_checked().unwrap_or(false) {
+                WidgetPosition::OnTop
+            } else if id == "widget" && items.on_desktop.is_checked().unwrap_or(false) {
+                WidgetPosition::OnDesktop
+            } else {
+                WidgetPosition::Normal
             };
-            save_widget(app, settings);
-            apply_widget(app, settings);
+            let settings = WidgetSettings { visible: items.widget.is_checked().unwrap_or(true), position };
+            set_widget(app, settings);
             crate::telemetry::record(app, crate::telemetry::Fact::WidgetChanged);
         }
         ("autostart", Some(items)) => {

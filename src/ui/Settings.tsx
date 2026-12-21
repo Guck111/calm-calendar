@@ -47,6 +47,7 @@ import {
   setAutostart,
   setWidget,
   type DesktopState,
+  type WidgetPosition,
   setGlass,
   type GlassTarget,
   setNotifications,
@@ -180,7 +181,7 @@ type Props = {
 };
 
 /** settings written through Rust, one change counter each */
-type SettingKey = GlassTarget | "widget" | "on_top" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
+type SettingKey = GlassTarget | "widget" | "widget_position" | "autostart" | "hotkey" | "alerts" | "private" | "notify" | "stats" | "sound";
 
 /** second time zone, week numbers, holidays are stored in the calendar window: tell it about the change */
 const displayChanged = () => broadcast("display-changed");
@@ -343,7 +344,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
   const [hotkey, setHotkeyState] = useState<string>(DEFAULT_QUICK_HOTKEY);
   const [hotkeyError, setHotkeyError] = useStateFor<string>(() => lang);
   // widget, always on top and autostart — the same as in the tray menu; the checkboxes there follow
-  const [desktop, setDesktop] = useState<DesktopState>({ widget: false, on_top: false, autostart: false });
+  const [desktop, setDesktop] = useState<DesktopState>({ widget: false, position: "normal", autostart: false });
   const [error, setError] = useStateFor<string>(() => lang);
   const [section, setSection] = useState<SectionId>("look");
   const openSection = (id: SectionId) => {
@@ -392,7 +393,7 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
     void readDesktop().then((read) =>
       setDesktop((d) => ({
         widget: untouched("widget") ? read.widget : d.widget,
-        on_top: untouched("on_top") ? read.on_top : d.on_top,
+        position: untouched("widget_position") ? read.position : d.position,
         autostart: untouched("autostart") ? read.autostart : d.autostart,
       })),
     );
@@ -409,14 +410,15 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
       setError(t.errors.settingFailed);
     }
   };
-  const toggleOnTop = async (onTop: boolean) => {
-    const isLatest = changeStarted("on_top");
-    setDesktop((d) => ({ ...d, on_top: onTop }));
+  const pickWidgetPosition = async (position: WidgetPosition) => {
+    const isLatest = changeStarted("widget_position");
+    const previous = desktop.position;
+    setDesktop((d) => ({ ...d, position }));
     try {
-      await setWidget({ onTop });
+      await setWidget({ position });
     } catch {
       if (!isLatest()) return;
-      setDesktop((d) => ({ ...d, on_top: !onTop }));
+      setDesktop((d) => ({ ...d, position: previous }));
       setError(t.errors.settingFailed);
     }
   };
@@ -967,19 +969,19 @@ export const SettingsDialog = ({ onClose, onReschedule, onHeadDrag }: Props) => 
           </section>
 
           <section className={s.section}>
-            <label className={s.toggle}>
-              <span>
-                <b>{t.settings.onTop}</b>
-                <small>{t.settings.onTopText}</small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                checked={desktop.on_top}
-                disabled={!inTauri}
-                onChange={(e) => void toggleOnTop(e.target.checked)}
-              />
-            </label>
+            <h4>{t.settings.widgetPosition}</h4>
+            <select
+              className={s.select}
+              aria-label={t.settings.widgetPosition}
+              value={desktop.position}
+              disabled={!inTauri}
+              onChange={(e) => void pickWidgetPosition(e.target.value as WidgetPosition)}
+            >
+              <option value="normal">{t.settings.widgetPositionNormal}</option>
+              <option value="on_top">{t.settings.onTop}</option>
+              <option value="on_desktop">{t.settings.widgetPositionDesktop}</option>
+            </select>
+            <small className={s.sectionText}>{t.settings.widgetPositionText}</small>
           </section>
 
           <section className={s.section}>

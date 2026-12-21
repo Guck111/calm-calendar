@@ -78,10 +78,13 @@ export const setPrivateNotifications = async (enabled: boolean): Promise<void> =
   if (inTauri) await invoke("set_private_notifications", { enabled });
 };
 
-/** Desktop widget and autostart: live in Rust (widget window, registry or StartupTask) */
-export type DesktopState = { widget: boolean; on_top: boolean; autostart: boolean };
+/** Where the widget sits: a normal window, above all windows, or on the desktop behind them */
+export type WidgetPosition = "normal" | "on_top" | "on_desktop";
 
-const OFFLINE_DESKTOP: DesktopState = { widget: false, on_top: false, autostart: false };
+/** Desktop widget and autostart: live in Rust (widget window, registry or StartupTask) */
+export type DesktopState = { widget: boolean; position: WidgetPosition; autostart: boolean };
+
+const OFFLINE_DESKTOP: DesktopState = { widget: false, position: "normal", autostart: false };
 
 export const readDesktop = async (): Promise<DesktopState> => {
   if (!inTauri) return OFFLINE_DESKTOP;
@@ -93,8 +96,8 @@ export const readDesktop = async (): Promise<DesktopState> => {
 };
 
 /** whatever isn't passed stays as it was; the tray menu checkboxes follow */
-export const setWidget = async (change: { visible?: boolean; onTop?: boolean }): Promise<void> => {
-  if (inTauri) await invoke("set_widget", { visible: change.visible, onTop: change.onTop });
+export const setWidget = async (change: { visible?: boolean; position?: WidgetPosition }): Promise<void> => {
+  if (inTauri) await invoke("set_widget", { visible: change.visible, position: change.position });
 };
 
 /** Returns what actually happened: autostart can be disabled in Task Manager */

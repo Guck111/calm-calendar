@@ -231,23 +231,65 @@ fn never_ran(dir: &Path) -> bool {
     [ACCOUNTS_FILE, LEGACY_ACCOUNT_FILE].iter().all(|file| matches!(dir.join(file).try_exists(), Ok(false)))
 }
 
-/// Widget window settings: whether it's shown and whether it stays on top
-#[derive(Clone, Copy, Serialize, Deserialize)]
+/// Where the widget sits among the other windows: a normal window, above all of them,
+/// or on the desktop behind all of them, waiting there
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WidgetPosition {
+    #[default]
+    Normal,
+    OnTop,
+    OnDesktop,
+}
+
+/// Widget window settings: whether it's shown and where it sits
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WidgetSettings {
     pub visible: bool,
-    pub on_top: bool,
+    pub position: WidgetPosition,
 }
 
 impl WidgetSettings {
     /// What the UI changes; whatever isn't passed stays as it was
-    pub fn changed(self, visible: Option<bool>, on_top: Option<bool>) -> Self {
-        Self { visible: visible.unwrap_or(self.visible), on_top: on_top.unwrap_or(self.on_top) }
+    pub fn changed(self, visible: Option<bool>, position: Option<WidgetPosition>) -> Self {
+        Self { visible: visible.unwrap_or(self.visible), position: position.unwrap_or(self.position) }
     }
 }
 
 impl Default for WidgetSettings {
     fn default() -> Self {
-        Self { visible: true, on_top: false }
+        Self { visible: true, position: WidgetPosition::Normal }
+    }
+}
+
+/// Saved with the old on_top next to the position, so an older version still reads the file;
+/// read from either: files from before the position have only on_top
+impl Serialize for WidgetSettings {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut saved = serializer.serialize_struct("WidgetSettings", 3)?;
+        saved.serialize_field("visible", &self.visible)?;
+        saved.serialize_field("position", &self.position)?;
+        saved.serialize_field("on_top", &(self.position == WidgetPosition::OnTop))?;
+        saved.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for WidgetSettings {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Stored {
+            visible: bool,
+            position: Option<WidgetPosition>,
+            on_top: Option<bool>,
+        }
+        let stored = Stored::deserialize(deserializer)?;
+        let position = stored.position.unwrap_or(if stored.on_top == Some(true) {
+            WidgetPosition::OnTop
+        } else {
+            WidgetPosition::Normal
+        });
+        Ok(Self { visible: stored.visible, position })
     }
 }
 
@@ -845,11 +887,22 @@ mod tests {
 
     #[test]
     fn widget_change_keeps_what_was_not_passed() {
-        let w = WidgetSettings { visible: true, on_top: false };
+        let w = WidgetSettings { visible: true, position: WidgetPosition::Normal };
         let hidden = w.changed(Some(false), None);
-        assert!(!hidden.visible && !hidden.on_top);
-        let on_top = w.changed(None, Some(true));
-        assert!(on_top.visible && on_top.on_top);
+        assert!(!hidden.visible && hidden.position == WidgetPosition::Normal);
+        let on_desktop = w.changed(None, Some(WidgetPosition::OnDesktop));
+        assert!(on_desktop.visible && on_desktop.position == WidgetPosition::OnDesktop);
+    }
+
+    #[test]
+    fn widget_position_is_read_from_old_and_new_files() {
+        let old: WidgetSettings = serde_json::from_str(r#"{"visible":true,"on_top":true}"#).unwrap();
+        assert_eq!(old.position, WidgetPosition::OnTop);
+        let old: WidgetSettings = serde_json::from_str(r#"{"visible":false,"on_top":false}"#).unwrap();
+        assert_eq!(old, WidgetSettings { visible: false, position: WidgetPosition::Normal });
+        let saved = serde_json::to_string(&WidgetSettings { visible: true, position: WidgetPosition::OnDesktop }).unwrap();
+        assert_eq!(saved, r#"{"visible":true,"position":"on_desktop","on_top":false}"#);
+        assert_eq!(serde_json::from_str::<WidgetSettings>(&saved).unwrap().position, WidgetPosition::OnDesktop);
     }
 
     #[test]
@@ -868,7 +921,7 @@ mod tests {
     #[test]
     fn first_run_defaults() {
         let w = WidgetSettings::default();
-        assert!(w.visible && !w.on_top);
+        assert!(w.visible && w.position == WidgetPosition::Normal);
         let s: Settings = serde_json::from_str("{}").unwrap();
         assert!(s.glass && s.notifications && !s.private_notifications);
         assert_eq!(s.language, None);

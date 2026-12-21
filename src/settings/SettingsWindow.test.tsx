@@ -22,7 +22,7 @@ vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ startDragg
 vi.mock("../shared/lib/glass", async (real) => ({
   ...(await real<object>()),
   initGlass: () => () => {},
-  readDesktop: async () => ({ widget: false, on_top: false, autostart: false }),
+  readDesktop: async () => ({ widget: false, position: "normal", autostart: false }),
   readSettings: async () => ({ notifications: false, private_notifications: false, alerts: "off", quick_hotkey: null }),
   setNotifications: async () => {},
 }));

@@ -368,11 +368,11 @@ fn get_desktop(app: AppHandle) -> desktop::DesktopState {
     desktop::desktop_state(&app)
 }
 
-/// visible, on_top: what to change; whatever isn't passed stays as it was
+/// visible, position: what to change; whatever isn't passed stays as it was
 #[tauri::command]
-fn set_widget(app: AppHandle, visible: Option<bool>, on_top: Option<bool>) {
+fn set_widget(app: AppHandle, visible: Option<bool>, position: Option<config::WidgetPosition>) {
     telemetry::record(&app, telemetry::Fact::WidgetChanged);
-    desktop::set_widget(&app, config::load_widget(&app).changed(visible, on_top));
+    desktop::set_widget(&app, config::load_widget(&app).changed(visible, position));
 }
 
 /// Returns whether autostart is on after the attempt
