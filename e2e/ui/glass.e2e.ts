@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect, openApp } from "./fixtures";
 import { STYLES } from "../../src/shared/lib/appearance";
 
@@ -17,6 +17,20 @@ const look = async (page: Page, marks: Record<string, string>) => {
   });
 };
 
+const opacity = async (card: Locator) => {
+  const png = (await card.screenshot({ omitBackground: true })).toString("base64");
+  return card.page().evaluate(async (data) => {
+    const image = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
+    await image.decode();
+    const { width, height } = image;
+    const canvas = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d") as CanvasRenderingContext2D;
+    canvas.drawImage(image, 0, 0);
+    const inset = 32;
+    const alpha = canvas.getImageData(inset, inset, width - 2 * inset, height - 2 * inset).data.filter((_, i) => i % 4 === 3);
+    return alpha.reduce((sum, a) => sum + a, 0) / alpha.length / 255;
+  }, png);
+};
+
 for (const style of STYLES) {
   test.describe(style, () => {
     test.use({ storage: { appearance: { style } } });
@@ -29,28 +43,26 @@ for (const style of STYLES) {
       if (style === "calm") expect(focused).toEqual(plain);
       else expect(focused[1]).toBe("rgba(0, 0, 0, 0) none");
     });
+
+    for (const widgetCompact of [false, true]) {
+      test.describe(widgetCompact ? "compact" : "full", () => {
+        test.use({ storage: { appearance: { style }, widgetCompact } });
+
+        for (const theme of ["light", "dark"]) {
+          test(`glass changes the ${theme} widget's opacity but keeps its corners`, async ({ page, t }) => {
+            await page.goto("/?window=widget");
+            const card = page.locator("#root > *").first();
+            await expect(card.getByRole("button", { name: widgetCompact ? t.widget.expand : t.widget.collapse })).toBeVisible();
+            expect(await page.locator("html").getAttribute("data-style")).toBe(style === "classic" ? null : style);
+            await look(page, { theme });
+            expect(await opacity(card)).toBe(1);
+            await expect(card).toHaveCSS("border-radius", "8px");
+            await look(page, { theme, glass: "" });
+            expect(await opacity(card)).toBeLessThan(0.9);
+            await expect(card).toHaveCSS("border-radius", "8px");
+          });
+        }
+      });
+    }
   });
 }
-
-test("in Calm the glass reaches the widget: its card lets the desktop through more", async ({ page }) => {
-  await page.goto("/?window=widget");
-  await expect(page.locator("html")).toHaveAttribute("data-style", "calm");
-  const card = page.locator("#root > *").first();
-  await expect(card).toBeVisible();
-  const opacity = async (marks: Record<string, string>) => {
-    await look(page, marks);
-    const png = (await card.screenshot({ omitBackground: true })).toString("base64");
-    return page.evaluate(async (data) => {
-      const image = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
-      await image.decode();
-      const { width, height } = image;
-      const canvas = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d") as CanvasRenderingContext2D;
-      canvas.drawImage(image, 0, 0);
-      const alpha = canvas.getImageData(0, 0, width, height).data.filter((_, i) => i % 4 === 3);
-      return alpha.reduce((sum, a) => sum + a, 0) / alpha.length / 255;
-    }, png);
-  };
-  const plain = await opacity({});
-  const glass = await opacity({ glass: "" });
-  expect(glass).toBeLessThan(plain - 0.1);
-});

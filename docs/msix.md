@@ -11,6 +11,18 @@ The package goes to `src-tauri\target\msix\`. Manifest template: `src-tauri\msix
 
 Next to the `.msix` the script makes the Store upload `CalmCalendar_<version>.0_x64.msixupload`: a zip of the `.msix` and `CalmCalendar_<version>.0_x64.appxsym`, which is a zip of `calm_calendar.pdb`. The symbols are meant to let Partner Center → Health show stack traces of crashes instead of "Uncategorized". Not checked yet: needs the first release uploaded as `.msixupload` and a crash in Health. Microsoft does not say whether this works for a full-trust Win32 app, and its docs speak of public symbols, while we upload the full PDB with line tables. The release profile (`src-tauri/Cargo.toml`) writes line tables into that PDB; the exe itself carries no debug info. Format: [Packaging MSIX apps → Create your app package upload file manually](https://learn.microsoft.com/en-us/windows/msix/package/packaging-uwp-apps), [App package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements).
 
+## WebView2 at startup
+
+The MSIX build needs internet access to download the [Evergreen Bootstrapper](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) from Microsoft. The build stops unless Windows verifies the Authenticode signature and the signer is Microsoft Corporation. The installers workflow also builds a test MSIX and checks that it includes the bootstrapper.
+
+Only a Store-signed package runs the check in `src-tauri/src/webview2.rs`. Tauri caches runtime availability during initialization, so the app probes WebView2 before it starts Tauri. If WebView2 is unavailable, the app runs `MicrosoftEdgeWebView2Setup.exe /install` from the package, waits and checks again. The installer can show progress. The runtime check decides whether startup continues, even if another installer finished the job. The failure dialog uses the Windows UI language. A local `-Register` package skips both the download and this startup check.
+
+Test a private Store flight on a disposable Windows 10 VM without WebView2. Keep a snapshot from before the first launch.
+
+1. Launch online. Check that the installer runs from the package and the calendar opens without a second launch.
+2. Quit completely and launch offline with WebView2 installed. Check that the window opens without a WebView2 download or installer.
+3. Restore the snapshot and launch offline. After installation fails, reconnect and choose Retry. The calendar should open. Repeat offline and choose Cancel. The app should exit without a Tauri error.
+
 ## Local testing
 
 Turn on Developer Mode (Settings → System → For developers), then:
