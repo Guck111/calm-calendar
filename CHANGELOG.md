@@ -2,6 +2,12 @@
 
 What changed in each version of Calm Calendar, newest first. The section of a version goes to its page on GitHub Releases, so write for people who use the app. Before a release, move "Unreleased" under the new version number and date.
 
+## 0.20.6 — 2026-12-21
+
+### Fixed
+
+- Nothing new compared with 0.20.5. This version only renumbers the package so that Microsoft Store can publish the same update.
+
 ## 0.20.5 — 2026-12-21
 
 ### New
