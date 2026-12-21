@@ -1,5 +1,7 @@
 # Regression plan
 
+- 0.20.6: no new checks; the package of 0.20.5 renumbered for Microsoft Store.
+- 0.20.5: separate glass settings for the calendar and desktop widget (Look and feel), opacity and corners (Desktop widget), automatic WebView2 installation in the Store build (Installation and updates).
 Every check the app must pass before a release, grouped by feature. Each check says how it runs.
 
 ## Rules
@@ -307,6 +309,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - An own sound file picked through the Windows dialog. Claude: the file name goes into the dialog with WM_SETTEXT.
 
 ### Desktop widget
+- The full and compact widget are opaque with glass off and translucent with it on, with 8px corners in both cases. Check every style in light and dark themes. Auto: `e2e/ui/glass.e2e.ts`.
 - Clock, month, next events and quick add. Auto: `e2e/ui/app.e2e.ts` "clock, month, the next events and quick add", `e2e/app/main.app.mjs` "the widget window shows the clock, the month and the next events".
 - Countdown. Auto: `src/widget/countdown.test.ts`.
 - Tasks under events, three at most. Auto: `src/widget/tasks.test.ts`.
@@ -333,6 +336,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - Calm palettes. Auto: `e2e/ui/calm-style.e2e.ts` "starts on Calm in yellow, a palette is picked and kept".
 - A new install starts on Calm, an update keeps the old style. Auto: `e2e/ui/calm-style.e2e.ts` "a new install", `src-tauri/src/config.rs` "a_new_install_starts_solid_as_calm_and_an_update_keeps_the_glass_until_a_style_is_sent".
 - Windows contrast themes. Auto: `e2e/ui/contrast.e2e.ts`, `e2e/ui/panels.e2e.ts` "in forced colors the glass keys keep an edge".
+- Separate glass switches inherit the old setting and keep independent choices after restart. Auto: `src-tauri/src/config.rs` "old_glass_preferences_split_on_first_change_and_survive_restart", `src/shared/lib/glass.test.ts` "keeps widget glass independent", `src/ui/Settings.test.tsx` "can turn off widget glass", `src/ui/Settings.test.tsx` "Calm disables only calendar glass".
 - Glass on and off. Auto: `src/ui/Settings.test.tsx` "glass: turned on and off", `src-tauri/src/config.rs` "the_main_window_has_glass_only_when_it_is_on_and_the_style_is_not_solid".
 - Right to left for Arabic. Auto: `e2e/ui/app.e2e.ts` "Arabic, right to left".
 - Nothing moves at rest. Auto: `e2e/ui/idle.e2e.ts`.
@@ -402,6 +406,7 @@ A new live check: a test in `e2e/live/*.live.ts` with the helpers of `e2e/live/k
 - The statistics server gets the release's batches. User: the dashboard after the release.
 
 ### Installation and updates
+- The Store build checks for WebView2 before Tauri starts, installs it if missing and opens the calendar when ready. A failed installation offers Retry or Cancel. Auto: `src-tauri/src/webview2.rs`, `src-tauri/tests/installers.rs` "each_store_description_opens_with_the_webview2_dependency". User: checked on 2026-12-21 on a clean Windows 10 without WebView2, from a private Store flight. Check online setup, offline startup after setup, Retry after reconnecting and Cancel offline as described in "WebView2 at startup" in `docs/msix.md`.
 - Installers. Auto: `src-tauri/tests/installers.rs`.
 - Update check timing. Auto: `src-tauri/src/updater.rs` "the_first_check_waits_a_minute_after_the_start", `src-tauri/src/updater.rs` "a_failed_check_is_tried_again_in_an_hour_not_a_day".
 - The Store build asks only the Store. Auto: `src-tauri/src/updater.rs` "the_app_installed_from_the_store_asks_only_the_store".
