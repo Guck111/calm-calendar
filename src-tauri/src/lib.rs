@@ -840,6 +840,14 @@ mod tests {
         assert!(function_source(include_str!("desktop.rs"), "\npub fn setup(").contains("\n    keep_widget_on_shown_desktop(app);\n"));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_widget_switched_on_top_is_put_there_after_the_window_library_did_its_part() {
+        let apply = function_source(include_str!("desktop.rs"), "\npub fn apply_widget(");
+        let (_, after) = apply.split_once("set_always_on_top(settings.on_top);").unwrap();
+        assert!(after.contains("\n        if settings.on_top {\n            put_widget_on_top(app);\n"));
+    }
+
     fn run_source() -> String {
         function_source(include_str!("lib.rs"), "pub fn run()")
     }

@@ -76,7 +76,26 @@ pub(crate) fn show_at_start(app: &impl MainWindow, hidden: bool) {
 pub fn apply_widget(app: &AppHandle, settings: WidgetSettings) {
     if let Some(w) = window(app, WIDGET) {
         let _ = w.set_always_on_top(settings.on_top);
+        #[cfg(windows)]
+        if settings.on_top {
+            put_widget_on_top(app);
+        }
         let _ = if settings.visible { w.show() } else { w.hide() };
+    }
+}
+
+/// On the main thread, right after the window library has changed the window there
+#[cfg(windows)]
+fn put_widget_on_top(app: &AppHandle) {
+    let handle = app.clone();
+    let put = app.run_on_main_thread(move || {
+        let Some(widget) = window(&handle, WIDGET) else { return };
+        if let Err(e) = widget.hwnd().map_err(std::io::Error::other).and_then(|hwnd| crate::show_desktop::put_on_top(hwnd.0 as _)) {
+            log::error!("widget: Windows refused to keep it on top: {e}");
+        }
+    });
+    if let Err(e) = put {
+        log::error!("widget: not kept on top: {e}");
     }
 }
 

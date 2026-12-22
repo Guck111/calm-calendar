@@ -7,11 +7,12 @@ use std::cell::{Cell, RefCell};
 use std::io::Error;
 use std::ptr::null_mut;
 use std::time::{Duration, Instant};
-use windows_sys::Win32::Foundation::{ERROR_SUCCESS, HWND, LPARAM, SetLastError};
+use windows_sys::Win32::Foundation::{ERROR_SUCCESS, HWND, LPARAM, RECT, SetLastError};
+use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, EVENT_OBJECT_REORDER, EnumWindows, FindWindowExW, GWL_EXSTYLE, GetDesktopWindow, GetWindowLongW,
-    HWND_TOP, IsIconic, IsWindowVisible, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowLongW, SetWindowPos,
+    CreateWindowExW, EVENT_OBJECT_REORDER, EnumWindows, FindWindowExW, GWL_EXSTYLE, GetDesktopWindow, GetForegroundWindow,
+    GetWindowLongW, GetWindowRect, HWND_TOP, HWND_TOPMOST, IsIconic, IsWindowVisible, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowLongW, SetWindowPos,
     WINEVENT_OUTOFCONTEXT, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows_sys::core::{BOOL, PCWSTR, w};
@@ -24,39 +25,50 @@ struct Watch {
     /// a window never shown or moved: the desktop is above it only while Show Desktop lasts
     mark: HWND,
     desktop: fn() -> Option<HWND>,
+    active: fn() -> HWND,
     show: Cell<Show>,
-    cover: Cell<Cover>,
+    before: Cell<Settled>,
 }
 
 #[derive(Clone, Copy)]
 enum Show {
     Never,
     Lasts,
-    Ended(Instant),
+    Ended { at: Instant, widget_back: Option<Instant> },
 }
 
 /// How long Windows takes to minimize the other windows before it lifts the desktop, and to bring them back after
 const SETTLING: Duration = Duration::from_millis(500);
 
-/// The window right in front of the widget, without the changes Show Desktop itself makes to it on its way
+/// The pause between the last window Windows brings back and the first one a person can bring forward
+const PAUSE: Duration = Duration::from_millis(150);
+
+/// The nearest windows that share a part of the screen with the widget
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Neighbours {
+    cover: Option<HWND>,
+    covered: Option<HWND>,
+}
+
+/// The neighbours of the widget without the changes Show Desktop itself makes to them on its way
 #[derive(Clone, Copy)]
-struct Cover {
-    settled: Option<HWND>,
-    latest: Option<HWND>,
+struct Settled {
+    settled: Neighbours,
+    latest: Neighbours,
     since: Instant,
 }
 
-impl Cover {
-    fn new(cover: Option<HWND>, now: Instant) -> Self {
-        Self { settled: cover, latest: cover, since: now }
+impl Settled {
+    fn new(neighbours: Neighbours, now: Instant) -> Self {
+        Self { settled: neighbours, latest: neighbours, since: now }
     }
 
-    fn settled_at(self, now: Instant) -> Option<HWND> {
+    fn at(self, now: Instant) -> Neighbours {
         if now.duration_since(self.since) >= SETTLING { self.latest } else { self.settled }
     }
 
-    fn seen(self, cover: Option<HWND>, now: Instant) -> Self {
-        if cover == self.latest { self } else { Self { settled: self.settled_at(now), latest: cover, since: now } }
+    fn seen(self, neighbours: Neighbours, now: Instant) -> Self {
+        if neighbours == self.latest { self } else { Self { settled: self.at(now), latest: neighbours, since: now } }
     }
 }
 
@@ -67,11 +79,11 @@ pub fn keep_visible(widget: HWND) -> Result<(), Error> {
     if desktop().is_none() {
         log::warn!("show desktop: no desktop window yet, the widget may hide with the other windows");
     }
-    watch(widget, desktop)
+    watch(widget, desktop, || unsafe { GetForegroundWindow() })
 }
 
-fn watch(widget: HWND, desktop: fn() -> Option<HWND>) -> Result<(), Error> {
-    let watch = Watch::new(widget, desktop)?;
+fn watch(widget: HWND, desktop: fn() -> Option<HWND>, active: fn() -> HWND) -> Result<(), Error> {
+    let watch = Watch::new(widget, desktop, active)?;
     watch.follow(Instant::now());
     WATCH.set(Some(watch));
     let hook = unsafe {
@@ -94,9 +106,9 @@ unsafe extern "system" fn reordered(_: HWINEVENTHOOK, _: u32, parent: HWND, _: i
 }
 
 impl Watch {
-    fn new(widget: HWND, desktop: fn() -> Option<HWND>) -> Result<Self, Error> {
-        let cover = cover_of(widget, &windows_in_order());
-        Ok(Self { widget, mark: mark()?, desktop, show: Cell::new(Show::Never), cover: Cell::new(Cover::new(cover, Instant::now())) })
+    fn new(widget: HWND, desktop: fn() -> Option<HWND>, active: fn() -> HWND) -> Result<Self, Error> {
+        let before = Settled::new(neighbours(widget, &windows_in_order()), Instant::now());
+        Ok(Self { widget, mark: mark()?, desktop, active, show: Cell::new(Show::Never), before: Cell::new(before) })
     }
 
     fn follow(&self, now: Instant) {
@@ -112,13 +124,13 @@ impl Watch {
             None => self.stand_among(&order, now),
         };
         if let Err(e) = stood {
-            log::error!("show desktop: Windows refused to move the widget: {e}");
+            log::warn!("show desktop: Windows refused to move the widget: {e}");
         }
     }
 
     fn stand_on(&self, in_front_of_desktop: &[HWND], now: Instant) -> Result<(), Error> {
         if !matches!(self.show.replace(Show::Lasts), Show::Lasts) {
-            self.cover.set(Cover::new(self.cover.get().settled_at(now), now));
+            self.before.set(Settled::new(self.before.get().at(now), now));
         }
         clicked_without_leaving_the_desktop(self.widget, true)?;
         if in_front_of_desktop.contains(&self.widget) {
@@ -129,28 +141,49 @@ impl Watch {
 
     fn stand_among(&self, order: &[HWND], now: Instant) -> Result<(), Error> {
         if let Show::Lasts = self.show.get() {
-            self.show.set(Show::Ended(now));
+            self.show.set(Show::Ended { at: now, widget_back: None });
             clicked_without_leaving_the_desktop(self.widget, false)?;
         }
-        match self.show.get() {
-            Show::Ended(at) if now.duration_since(at) < SETTLING => self.return_behind_cover(order),
-            _ => {
-                self.cover.set(self.cover.get().seen(cover_of(self.widget, order), now));
-                Ok(())
+        if let Show::Ended { at, widget_back } = self.show.get() {
+            let over = widget_back.is_some_and(|back| now.duration_since(back) >= PAUSE);
+            if !over && now.duration_since(at) < SETTLING {
+                let widget_back = self.return_among(order)?.then_some(now);
+                self.show.set(Show::Ended { at, widget_back });
+                return Ok(());
             }
+            self.show.set(Show::Never);
         }
+        self.before.set(self.before.get().seen(neighbours(self.widget, order), now));
+        Ok(())
     }
 
-    fn return_behind_cover(&self, order: &[HWND]) -> Result<(), Error> {
-        match self.cover.get().latest {
-            Some(cover) if covers(cover) && !is_on_top(self.widget) && cover_of(self.widget, order) != Some(cover) => place_behind(self.widget, cover),
-            _ => Ok(()),
+    /// Whether the widget is where it was, as far as its neighbours are back
+    fn return_among(&self, order: &[HWND]) -> Result<bool, Error> {
+        let Neighbours { cover, covered } = self.before.get().latest;
+        if is_on_top(self.widget) {
+            return Ok(true);
         }
+        if let Some(cover) = cover.filter(|&cover| overlap(cover, self.widget)) {
+            if neighbours(self.widget, order).cover != Some(cover) {
+                place_behind(self.widget, cover)?;
+            }
+            return Ok(true);
+        }
+        let in_front = order.iter().take_while(|&&hwnd| hwnd != self.widget);
+        let chosen_by_person = (self.active)();
+        if let Some(at) = in_front.clone().position(|&hwnd| Some(hwnd) == covered && hwnd != chosen_by_person && overlap(hwnd, self.widget)) {
+            place_behind(self.widget, in_front.take(at).last().copied().unwrap_or(HWND_TOP))?;
+        }
+        Ok(cover.is_none())
     }
 }
 
-fn cover_of(widget: HWND, order: &[HWND]) -> Option<HWND> {
-    order.iter().take_while(|&&hwnd| hwnd != widget).copied().filter(|&hwnd| covers(hwnd)).last()
+fn neighbours(widget: HWND, order: &[HWND]) -> Neighbours {
+    let near = |hwnd: &&HWND| overlap(**hwnd, widget);
+    order.iter().position(|&hwnd| hwnd == widget).map_or_else(Neighbours::default, |at| Neighbours {
+        cover: order[..at].iter().rev().find(near).copied(),
+        covered: order[at + 1..].iter().find(near).copied(),
+    })
 }
 
 /// Windows ends Show Desktop once a window with a place in Alt+Tab is activated, and the windows it minimized do not
@@ -162,8 +195,21 @@ fn clicked_without_leaving_the_desktop(widget: HWND, on: bool) -> Result<(), Err
     if style == wanted { Ok(()) } else { set_ex_style(widget, wanted) }
 }
 
-fn covers(hwnd: HWND) -> bool {
-    unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 && !is_on_top(hwnd) }
+fn overlap(hwnd: HWND, widget: HWND) -> bool {
+    let seen = unsafe { IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 } && !is_cloaked(hwnd) && !is_on_top(hwnd);
+    seen && rect(hwnd).zip(rect(widget)).is_some_and(|(a, b)| a.left.max(b.left) < a.right.min(b.right) && a.top.max(b.top) < a.bottom.min(b.bottom))
+}
+
+fn rect(hwnd: HWND) -> Option<RECT> {
+    let mut rect = RECT::default();
+    (unsafe { GetWindowRect(hwnd, &mut rect) } != 0).then_some(rect)
+}
+
+/// On another virtual desktop, or an app from the Store Windows has put to sleep
+fn is_cloaked(hwnd: HWND) -> bool {
+    let mut cloaked = 0u32;
+    unsafe { DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as _, size_of::<u32>() as u32) };
+    cloaked != 0
 }
 
 fn is_on_top(hwnd: HWND) -> bool {
@@ -183,8 +229,15 @@ fn set_ex_style(hwnd: HWND, style: u32) -> Result<(), Error> {
     if previous != 0 || error.raw_os_error() == Some(ERROR_SUCCESS as i32) { Ok(()) } else { Err(error) }
 }
 
+/// The switch turned on: Windows may raise only the windows the widget owns and leave the widget itself
+pub fn put_on_top(widget: HWND) -> Result<(), Error> {
+    place_behind(widget, HWND_TOPMOST)?;
+    if is_on_top(widget) { Ok(()) } else { Err(Error::other("the widget is not on top")) }
+}
+
+/// Without the windows it owns: one of them left on top makes Windows skip the move and still report success
 fn place_behind(hwnd: HWND, front: HWND) -> Result<(), Error> {
-    let moved = unsafe { SetWindowPos(hwnd, front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+    let moved = unsafe { SetWindowPos(hwnd, front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER) };
     if moved == 0 { Err(Error::last_os_error()) } else { Ok(()) }
 }
 
@@ -212,10 +265,11 @@ fn icon_holder(classes: &[PCWSTR]) -> Option<HWND> {
 mod tests {
     use super::*;
     use std::sync::{Mutex, MutexGuard};
-    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::Foundation::TRUE;
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        DefWindowProcW, DestroyWindow, DispatchMessageW, GetWindowRect, HWND_TOPMOST, MSG, PM_REMOVE, PeekMessageW, RegisterClassW, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, ShowWindow, WNDCLASSW,
+        DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, RegisterClassW, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, SWP_NOZORDER, ShowWindow, WNDCLASSW,
         WS_CHILD, WS_EX_NOACTIVATE, WS_POPUP, WS_VISIBLE,
     };
 
@@ -245,8 +299,7 @@ mod tests {
         }
 
         fn place(&self) -> [i32; 4] {
-            let mut place = RECT::default();
-            assert!(unsafe { GetWindowRect(self.0, &mut place) } != 0);
+            let place = rect(self.0).unwrap();
             [place.left, place.top, place.right, place.bottom]
         }
 
@@ -262,6 +315,7 @@ mod tests {
     }
 
     thread_local!(static DESKTOP: Cell<Option<HWND>> = const { Cell::new(None) });
+    thread_local!(static ACTIVE: Cell<HWND> = const { Cell::new(null_mut()) });
 
     /// One order of windows for the whole computer: the tests take turns
     static ORDER: Mutex<()> = Mutex::new(());
@@ -287,7 +341,7 @@ mod tests {
         fn new() -> Self {
             let turn = ORDER.lock().unwrap_or_else(|e| e.into_inner());
             let (behind, widget, cover, desktop) = (Window::app(), Window::widget(), Window::app(), Window::app());
-            let watch = Watch::new(widget.0, || DESKTOP.get()).unwrap();
+            let watch = Watch::new(widget.0, || DESKTOP.get(), || ACTIVE.get()).unwrap();
             DESKTOP.set(Some(desktop.0));
             put_in_order(&[cover.0, widget.0, behind.0, watch.mark, desktop.0]);
             let screen = Self { widget, cover, behind, desktop, watch, now: Cell::new(Instant::now()), _turn: turn };
@@ -398,6 +452,63 @@ mod tests {
         assert_eq!(screen.order(), "wbcD");
     }
 
+    /// Show Desktop is over: Windows restores what it minimized in front of what it left alone
+    fn restore_in_front_of_widget(screen: &Screen, windows: [HWND; 2]) {
+        put_in_order(&[screen.watch.mark, screen.desktop.0]);
+        put_in_order(&[windows[0], windows[1], screen.widget.0]);
+        screen.follow_after(Duration::ZERO);
+    }
+
+    #[test]
+    fn a_window_nobody_sees_or_beside_the_widget_does_not_cover_it() {
+        let cloak = |window: &Window| unsafe { DwmSetWindowAttribute(window.0, DWMWA_CLOAK as u32, &TRUE as *const _ as _, 4) };
+        let resize = |window: &Window, [x, y, width, height]: [i32; 4]| {
+            assert!(unsafe { SetWindowPos(window.0, null_mut(), OFF_SCREEN + x, OFF_SCREEN + y, width, height, SWP_NOZORDER | SWP_NOACTIVATE) } != 0);
+        };
+        for place in [None, Some([10, 0, 10, 10]), Some([0, 10, 10, 10]), Some([-10, 0, 10, 10]), Some([0, -10, 10, 10]), Some([5, 5, 0, 0]), Some([5, 0, 0, 10]), Some([0, 5, 10, 0])] {
+            let screen = Screen::new();
+            let unseen = Window::app();
+            match place {
+                Some(place) => resize(&unseen, place),
+                None => assert_eq!(cloak(&unseen), 0),
+            }
+            put_in_order(&[screen.cover.0, unseen.0, screen.widget.0]);
+            screen.follow_after(SETTLING);
+            screen.show_desktop();
+            restore_in_front_of_widget(&screen, [screen.cover.0, screen.behind.0]);
+            assert_eq!(screen.order(), "cwbD", "{place:?}");
+        }
+    }
+
+    #[test]
+    fn a_widget_nothing_covered_returns_in_front_of_the_window_it_covered() {
+        let screen = Screen::new();
+        put_in_order(&[screen.widget.0, screen.behind.0, screen.cover.0]);
+        screen.follow_after(SETTLING);
+        for (active, order) in [(null_mut(), "wbcD"), (screen.behind.0, "bcwD")] {
+            screen.show_desktop();
+            ACTIVE.set(active);
+            restore_in_front_of_widget(&screen, [screen.behind.0, screen.cover.0]);
+            assert_eq!(screen.order(), order);
+        }
+    }
+
+    #[test]
+    fn a_click_right_after_the_desktop_went_down_brings_the_widget_in_front() {
+        let screen = Screen::new();
+        screen.show_desktop();
+        screen.hide_desktop();
+        put_in_order(&[screen.widget.0, screen.cover.0]);
+        screen.follow_after(PAUSE - Duration::from_millis(1));
+        assert_eq!(screen.order(), "cwbD");
+
+        for _ in 0..2 {
+            put_in_order(&[screen.widget.0, screen.cover.0]);
+            screen.follow_after(PAUSE);
+            assert_eq!(screen.order(), "wcbD");
+        }
+    }
+
     #[test]
     fn a_widget_nothing_covered_or_covered_by_a_window_closed_since_stays_in_front() {
         let screen = Screen::new();
@@ -447,6 +558,35 @@ mod tests {
         assert!(ex_style(screen.widget.0) & WS_EX_TOPMOST != 0);
     }
 
+    /// WebView2 gives the widget hidden windows for text input, and Windows may leave them on top without the widget
+    fn input_window_left_on_top(owner: &Window) -> Window {
+        let input = Window(unsafe {
+            CreateWindowExW(0, w!("STATIC"), null_mut(), WS_POPUP, 0, 0, 0, 0, owner.0, null_mut(), null_mut(), null_mut())
+        });
+        assert!(unsafe { SetWindowPos(input.0, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER) } != 0);
+        assert!(is_on_top(input.0) && !is_on_top(owner.0));
+        input
+    }
+
+    #[test]
+    fn an_input_window_left_on_top_does_not_hold_the_widget_behind_the_desktop() {
+        let screen = Screen::new();
+        let _input = input_window_left_on_top(&screen.widget);
+        screen.show_desktop();
+        assert_eq!(screen.order(), "wDcb");
+        restore_in_front_of_widget(&screen, [screen.cover.0, screen.behind.0]);
+        assert_eq!(screen.order(), "cwbD");
+    }
+
+    #[test]
+    fn an_input_window_left_on_top_does_not_keep_the_widget_from_going_on_top() {
+        let screen = Screen::new();
+        let _input = input_window_left_on_top(&screen.widget);
+        put_on_top(screen.widget.0).unwrap();
+        assert!(is_on_top(screen.widget.0));
+        assert!(put_on_top(null_mut()).is_err());
+    }
+
     #[test]
     fn a_hidden_widget_stays_hidden() {
         let screen = Screen::new();
@@ -474,7 +614,7 @@ mod tests {
     #[test]
     fn windows_tells_about_the_shown_desktop_by_itself() {
         let screen = Screen::new();
-        watch(screen.widget.0, || DESKTOP.get()).unwrap();
+        watch(screen.widget.0, || DESKTOP.get(), || ACTIVE.get()).unwrap();
         let mark = WATCH.with_borrow(|watch| watch.as_ref().unwrap().mark);
         put_in_order(&[screen.behind.0, mark, screen.desktop.0]);
         screen.lift_desktop();
