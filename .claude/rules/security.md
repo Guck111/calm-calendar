@@ -4,6 +4,7 @@ paths:
   - "analytics/**"
   - ".github/**"
   - "src/shared/api/**"
+  - "src/shared/telemetry/**"
   - "src/shared/lib/feeds.ts"
   - "src/shared/lib/ics.ts"
   - "src/shared/lib/rrule.ts"

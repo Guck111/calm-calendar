@@ -20,19 +20,13 @@ A Google Calendar app for Windows: Tauri 2 (Rust), React, TypeScript, Effector. 
 
 ## Rules
 
-- Only the main window reads from Google; the other windows get the data from it.
-- "Could not read" is never "empty" and never a sign-out.
-- Two writes of one event never run at the same time, and a repeated save is safe.
-- Account data disappears everywhere when that account signs out.
-- Data from outside is untrusted: limit its size and the work it causes.
-- Tokens, event content and full links never go to logs or statistics.
 - Look for an existing helper before writing a new one. New logic goes into a module of its own rather than into `src/shared/api/calendar.ts`.
 - Moving code and changing behavior are separate PRs.
 - A second serious bug in the same place: stop patching, explain which design allows it and propose a change.
 
 ## Changing the rules
 
-- Rules for one part of the code are in `.claude/rules/`. A change that makes a rule untrue updates it in the same PR.
+- One rule, one place: what holds for all code is here, what holds for one part of it is in `.claude/rules/`. A change that makes a rule untrue updates it in the same PR.
 - A new rule only for a mistake that repeated, two lines per release at most. First try to replace an old line; a file stays under 40 lines. What CI checks needs no rule.
 
 ## Documents

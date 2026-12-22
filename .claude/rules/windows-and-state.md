@@ -20,4 +20,3 @@ paths:
 - A new source of an event draft fills every field the form reads (guests, Meet, attachments, time zone): a missing field silently hides its part of the form.
 - A new layer (dialog, menu, card): Escape closes only the top one, and the calendar's keys do not work under it. Test it over the open event form: typed text must stay.
 - New text goes into all 13 dictionaries in `src/shared/i18n`. Check a doubtful translation yourself, there is nobody to pass it to.
-- A changed or new feature updates `docs/features.md`, a line in `docs/regression.md` and "Unreleased" in `CHANGELOG.md` in the same PR.

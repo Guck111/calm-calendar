@@ -2,6 +2,7 @@
 paths:
   - "src/shared/api/**"
   - "src/model/**"
+  - "src/widget/**"
   - "e2e/live/**"
 ---
 
