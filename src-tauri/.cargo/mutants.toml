@@ -32,6 +32,10 @@ exclude_re = [
   '^src/clipboard\.rs:.*(replace|in) (copy_privately|copy_link|sequence|take_off|holds|<impl Drop for Copied>::drop|<impl crate::oauth::CopiedLink for Copied>::take_off_now|open|empty|id|put)( |$)',
   # tao's window on the app's own thread and the exit of the running app
   '^src/session_end\.rs:.*(replace|in) watch( |$)',
+  # the widget of the running app and the desktop of Explorer
+  '^src/show_desktop\.rs:.*(replace|in) (keep_visible|desktop)( |$)',
+  # SWP_NOMOVE, SWP_NOSIZE and SWP_NOACTIVATE have disjoint bits
+  '^src/show_desktop\.rs:.*replace \| with \^ in place_behind$',
   '^src/system_menu\.rs:.*(replace|in) plugin( |$)',
   '^src/toast\.rs:.*(replace|in) (app_id|show)( |$)',
   # MB_ICONERROR, MB_RETRYCANCEL and MB_RTLREADING have disjoint bits

@@ -21,6 +21,8 @@ mod restart;
 #[cfg(windows)]
 mod session_end;
 mod settings;
+#[cfg(windows)]
+mod show_desktop;
 mod sound;
 mod store;
 mod system_menu;
@@ -831,6 +833,19 @@ mod tests {
         let source = file.replace("\r\n", "\n");
         let function = &source[source.find(signature).unwrap_or_else(|| panic!("{signature}"))..];
         function[..function.find("\n}\n").unwrap()].to_owned()
+    }
+
+    #[test]
+    fn the_widget_stays_on_the_shown_desktop_from_the_start_of_the_app() {
+        assert!(function_source(include_str!("desktop.rs"), "\npub fn setup(").contains("\n    keep_widget_on_shown_desktop(app);\n"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_widget_switched_on_top_is_put_there_after_the_window_library_did_its_part() {
+        let apply = function_source(include_str!("desktop.rs"), "\npub fn apply_widget(");
+        let (_, after) = apply.split_once("set_always_on_top(settings.on_top);").unwrap();
+        assert!(after.contains("\n        if settings.on_top {\n            put_widget_on_top(app);\n"));
     }
 
     fn run_source() -> String {
