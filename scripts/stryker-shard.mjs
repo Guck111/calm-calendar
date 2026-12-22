@@ -24,7 +24,12 @@ export const sourceFiles = (root = ".") =>
     .map((file) => posix.join("src", file.replaceAll("\\", "/")))
     .filter((file) => /\.tsx?$/.test(file));
 
-export const mutatedFiles = (mutate) => sourceFiles().filter((file) => isMutated(file, mutate));
+// Node reads a glob anew for every file: a third of a second for the whole list on a CI runner, asked for once per shard
+const found = new WeakMap();
+export function mutatedFiles(mutate) {
+  if (!found.has(mutate)) found.set(mutate, sourceFiles().filter((file) => isMutated(file, mutate)));
+  return found.get(mutate);
+}
 
 export function shardOptions(base, shard, count = SHARDS.length) {
   if (!(shard >= 0 && shard < count && count <= SHARDS.length)) throw new Error(`No Stryker shard ${shard} of ${count}`);
