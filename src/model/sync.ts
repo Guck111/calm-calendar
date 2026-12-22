@@ -9,7 +9,7 @@ import { t } from "../shared/i18n";
 import { formatShortDate, formatTime, isSameDay } from "../shared/lib/date";
 import { $statusUnread, fetchStatusFx } from "./auth";
 import { $retryCalendarList, calendarsFailed } from "./calendars";
-import { $displayedOfflineSince } from "./connection";
+import { $displayedOfflineSince, oldest } from "./connection";
 import { eventsFailed, eventsLoaded, refreshRequested } from "./events";
 
 const DELAYS = [5_000, 15_000, 60_000];
@@ -36,7 +36,8 @@ const loaded = sample({
   clock: eventsLoaded,
   source: $awaitingGoogle,
   filter: (awaiting, r) => !awaiting.length && !r.temporarilyFailed?.length,
-  fn: () => Date.now(),
+  // a calendar not asked this time is as old as its answer
+  fn: (_, { answers = {} }) => oldest(Date.now(), ...Object.values(answers).map((a) => a?.at)) as number,
 });
 
 /** something failed to load or saved data is shown without network; empty: nothing to wait for, so no retry */

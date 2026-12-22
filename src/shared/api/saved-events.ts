@@ -42,11 +42,15 @@ const amendEvents = (change: (calendar: string) => { goes: (e: RawEvent) => bool
     return { ...(body as Page<RawEvent>), items: comes && isAsked(new URLSearchParams(query))(comes) ? [...rest, comes] : rest };
   });
 
-export const forgetSaved = (calendar: string, goes: (e: RawEvent) => boolean): void =>
-  amendEvents((other) => (other === calendar ? { goes } : undefined));
+/** the same calendar, maybe of another account: the keys are "account|path" */
+const isSame = (a: string, b: string): boolean => a.slice(a.indexOf("|")) === b.slice(b.indexOf("|"));
 
-/** The event as Google answered with it; its copies in other calendars go to its time. Of a series only Google can tell
- *  the days, so they stay as they were; one that lost its rule is a single event */
+export const forgetSaved = (calendar: string, goes: (e: RawEvent) => boolean): void =>
+  amendEvents((other) => (isSame(other, calendar) ? { goes } : undefined));
+
+/** The event as Google answered with it, but for the reminders, which each account has its own; its copies in other
+ *  calendars go to its time. Of a series only Google can tell the days, so they stay as they were; one that lost its
+ *  rule is a single event */
 export const keepWritten = (raw: RawEvent, calendar: string, from = calendar): void => {
   if (raw.recurrence?.length) return;
   const saved = savedAnswers().flatMap(([key, { body }]) => eventsIn(body).map((event) => ({ calendar: key.split("?")[0], event })));
@@ -59,7 +63,10 @@ export const keepWritten = (raw: RawEvent, calendar: string, from = calendar): v
   const comes = { ...raw, attendees: guestsAfter(raw, old?.attendees) };
   amendEvents((other) => {
     if (other === calendar) return { goes: isIt, comes };
-    if (other === from) return { goes: isIt };
+    if (isSame(other, calendar)) {
+      return { goes: isIt, comes: { ...comes, reminders: saved.find((s) => s.calendar === other && s.event.id === raw.id)?.event.reminders } };
+    }
+    if (isSame(other, from)) return { goes: isIt };
     const copy = saved.find((s) => s.calendar === other && isCopy(s.event))?.event;
     return copy && { goes: wasSeries ? isMeeting : isCopy, comes: { ...copy, start: raw.start, end: raw.end } };
   });

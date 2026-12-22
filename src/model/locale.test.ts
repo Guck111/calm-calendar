@@ -13,7 +13,8 @@ import { $draft, $editorError, $mode, $opened, draftChanged, draftOpened, editCl
 import { $actionError, $events, $loadError, actionFailed, fetchEventsFx, refreshRequested } from "./events";
 import { $findTimeError, fetchBusyFx, waitFx } from "./find-time";
 import { $lang, $weekStart, localeChanged } from "./locale";
-import { $reminderEvents, loadReminderEventsFx, sendRemindersFx } from "./reminders";
+import { $reminderEvents } from "./events";
+import { loadReminderEventsFx, sendRemindersFx } from "./reminders";
 import { $query, $results, $searchProblem, searchFx, searchRequested } from "./search";
 import { retryFx } from "./sync";
 import { googleRequest } from "../shared/api/bridge";

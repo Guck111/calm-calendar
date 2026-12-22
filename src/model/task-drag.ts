@@ -9,7 +9,7 @@ import { t } from "../shared/i18n";
 import { calendarForTask, eventFromTask, sameDrop, type Drop } from "../shared/lib/task-drop";
 import { sessionLost, signOutFx } from "./auth";
 import { $calendars } from "./calendars";
-import { actionFailed, actionStarted, reloadRequested } from "./events";
+import { actionFailed, actionStarted, rereadRequested } from "./events";
 import { taskChanged, taskScheduled } from "./tasks";
 import { soundPlayed } from "./ui-sound";
 
@@ -77,7 +77,7 @@ sample({
   target: taskScheduled,
 });
 const mayBeInGoogle = merge([scheduleTaskFx.done, scheduleTaskFx.failData.filter({ fn: (e) => Boolean(e.draft) })]);
-sample({ clock: mayBeInGoogle, fn: () => undefined, target: reloadRequested });
+sample({ clock: mayBeInGoogle, fn: () => undefined, target: rereadRequested });
 mayBeInGoogle.watch(() => broadcast("events-changed", { from: "main" }));
 
 sample({

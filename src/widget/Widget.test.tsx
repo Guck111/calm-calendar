@@ -466,7 +466,7 @@ describe("quick add in the widget", () => {
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: MINE, title: "Gym" }));
     expect(loads.upcoming.mock.calls.length).toBe(n + 1);
-    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "widget" });
+    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "widget", calendarId: MINE });
     expect(track.mock.calls).toEqual([["event_created", { via: "quick_add" }]]);
   });
 

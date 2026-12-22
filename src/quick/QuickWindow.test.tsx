@@ -145,7 +145,7 @@ describe("quick add window", () => {
     fireEvent.keyDown(line(), { key: "Enter" });
     await flush();
     expect(mocks.saveEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: MINE, title: "Gym" }));
-    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "quick" });
+    expect(mocks.broadcast).toHaveBeenCalledWith("events-changed", { from: "quick", calendarId: MINE });
     expect(mocks.track).toHaveBeenCalledWith("event_created", { via: "quick_add" });
     expect(mocks.invoke).toHaveBeenCalledWith("hide_quick");
   });

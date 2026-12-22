@@ -7,7 +7,7 @@ import { $editingClient, appStarted, clientEditCancelled, clientEditRequested, f
 import { fetchCalendarsFx } from "../model/calendars";
 import { connectionChanged, offlineText } from "../model/connection";
 import { $draft, draftOpened, editorClosed, eventMoved, moveFx, saveClicked, saveFx } from "../model/editor";
-import { actionFailed, eventWritten, refreshRequested, reloadRequested } from "../model/events";
+import { actionFailed, calendarsTouched, eventWritten, refreshRequested, reloadRequested, rereadRequested } from "../model/events";
 import { quickFocusRequested } from "../model/quick";
 import { signInPanelRequested, tasksPanelRequested } from "../model/sidebar";
 import { $tasks, taskOpened, taskSavedElsewhere, tasksShareAsked, tasksSyncDue, tasksWindowShown } from "../model/tasks";
@@ -659,15 +659,21 @@ describe("messages from other windows", () => {
 
   it("reloads events changed elsewhere, but not its own changes", async () => {
     const scope = await signedInApp();
-    const calls = watch(scope, { reloadRequested });
+    const calls = watch(scope, { reloadRequested, rereadRequested, calendarsTouched });
     show(scope);
     send("events-changed", { from: "main" });
     expect(calls).toEqual([]);
-    send("events-changed", { from: "widget" });
+    send("events-changed", { from: "settings" });
     send("events-changed");
     expect(calls).toEqual([
       ["reloadRequested", undefined],
       ["reloadRequested", undefined],
+    ]);
+    calls.length = 0;
+    send("events-changed", { from: "widget", calendarId: "work" });
+    expect(calls).toEqual([
+      ["calendarsTouched", { calendarIds: ["work"] }],
+      ["rereadRequested", undefined],
     ]);
   });
 

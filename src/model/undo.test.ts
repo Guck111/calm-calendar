@@ -6,7 +6,7 @@ import type { AppError, CalendarEvent, EventDraft, Scope } from "../shared/api/t
 type Change = { draft: EventDraft; scope: Scope };
 import { toCalendarEvent, type AllCalendars } from "../shared/api/calendar";
 import { deleteClicked, deleteFx, deleteRequested, eventMoved, eventOpened, fromEvent, moveFx, patchFx, rsvpFx, saveFx, scopeChosen } from "./editor";
-import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, reloadRequested } from "./events";
+import { $events, $actionError, actionErrorClosed, actionFailed, actionStarted, fetchEventsFx, rereadRequested } from "./events";
 import { t } from "../shared/i18n";
 import { $visibility, fetchCalendarsFx } from "./calendars";
 import { nextClicked } from "./view";
@@ -1223,7 +1223,7 @@ describe("series deletion and undo: more precisely", () => {
   it("'Undo' doesn't bring back events of a calendar that was hidden meanwhile, and reloads the list", async () => {
     const { scope } = setup();
     const reloads: number[] = [];
-    createWatch({ unit: reloadRequested, scope, fn: () => void reloads.push(1) });
+    createWatch({ unit: rereadRequested, scope, fn: () => void reloads.push(1) });
     await remove(scope, dentist);
     await allSettled($visibility, { scope, params: { [dentist.calendarId]: false } });
     await allSettled(undoClicked, { scope });

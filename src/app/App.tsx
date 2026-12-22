@@ -17,7 +17,7 @@ import "../model/reminders";
 import "../model/look";
 import "../model/tasks-telemetry";
 import type { EventDraft } from "../shared/api/types";
-import { $actionError, $loadError, $loading, actionErrorClosed, eventWritten, refreshRequested, reloadRequested } from "../model/events";
+import { $actionError, $loadError, $loading, actionErrorClosed, calendarsTouched, eventWritten, refreshRequested, reloadRequested, rereadRequested } from "../model/events";
 import { retryClicked } from "../model/sync";
 import { followDisplay } from "../model/display";
 import { $offlineText } from "../model/connection";
@@ -65,7 +65,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
     quickFocusRequested,
   ]);
 
-  const [openDay, openDraft, reload, written] = useUnit([dayOpened, draftOpened, reloadRequested, eventWritten]);
+  const [openDay, openDraft, reload, reread, touched, written] = useUnit([dayOpened, draftOpened, reloadRequested, rereadRequested, calendarsTouched, eventWritten]);
   const [savedElsewhere, shareTasks, openTask, openTasks, showOpenTask] = useUnit([
     taskSavedElsewhere,
     tasksShareAsked,
@@ -92,8 +92,13 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
       openDay(fromDateKey(draft.startDate));
       openDraft(draft);
     });
-    // event was created from the widget
-    const offChanged = subscribe<{ from?: string }>("events-changed", (p) => p?.from !== "main" && reload());
+    // an event was created from the widget or quick add, or the settings that change what is loaded
+    const offChanged = subscribe<{ from?: string; calendarId?: string }>("events-changed", (p) => {
+      if (p?.from === "main") return;
+      if (!p?.calendarId) return reload();
+      touched({ calendarIds: [p.calendarId] });
+      reread();
+    });
     const offWritten = subscribe<WrittenEvent>("event-written", written);
     // a task was ticked off in the widget or the tray agenda, or one of them asks for its tasks or to show a task
     const offTasks = subscribe<{ task?: Task }>("tasks-changed", (p) => p.task && (p.task.account === DEMO) === demo && savedElsewhere(p.task));
@@ -113,7 +118,7 @@ const useAppEffects = (signedIn: boolean, editorOpen: boolean, demo: boolean) =>
       offShare();
       offOpenTasks();
     };
-  }, [openDay, openDraft, reload, written, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
+  }, [openDay, openDraft, reload, reread, touched, written, savedElsewhere, shareTasks, openTask, openTasks, showOpenTask, demo, revealSignIn, recheck]);
 
   useEffect(() => {
     // tick exactly at the minute boundary so the "now" line doesn't lag

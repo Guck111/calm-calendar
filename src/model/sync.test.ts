@@ -302,6 +302,16 @@ describe("time of the last load", () => {
     expect(scope.getState($lastSynced)).toBe(new Date(2026, 10, 11, 10, 42).getTime());
   });
 
+  it("is of the calendar read the longest ago, as a change reads only its own", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const [older, now] = [new Date(2026, 10, 11, 10, 40), new Date(2026, 10, 11, 10, 42)].map((d) => d.getTime());
+    vi.setSystemTime(now);
+    const answers = { a: { range: request.range, events: [], at: now }, b: { range: request.range, events: [], at: older } };
+    const scope = fork({ handlers: [[fetchEventsFx, async () => ({ ...ok, answers })]] });
+    await allSettled(fetchEventsFx, { scope, params: request });
+    expect(scope.getState($lastSynced)).toBe(older);
+  });
+
   it("today — only time, earlier — date and time", () => {
     const now = new Date(2026, 10, 11, 12, 0);
     expect(syncedText(new Date(2026, 10, 11, 10, 42).getTime(), now)).toBe(t.sync.updated("10:42"));

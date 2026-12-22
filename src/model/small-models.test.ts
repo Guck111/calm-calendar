@@ -188,12 +188,12 @@ describe("offline note", () => {
 describe("quick add model", () => {
   it("saves through the API, reloads, tells the other windows; an expired sign-in ends the session", async () => {
     const quick = await import("./quick");
-    const { reloadRequested } = await import("./events");
+    const { rereadRequested } = await import("./events");
     const { sessionLost } = await import("./auth");
     const draft = { title: "x" } as EventDraft;
     const scope = fork();
     const reloads = vi.fn();
-    createWatch({ unit: reloadRequested, fn: reloads, scope });
+    createWatch({ unit: rereadRequested, fn: reloads, scope });
     await allSettled(quick.quickCreateFx, { scope, params: draft });
     expect(vi.mocked(api.saveEvent)).toHaveBeenCalledWith(draft);
     expect(reloads).toHaveBeenCalledTimes(1);
@@ -210,14 +210,14 @@ describe("quick add model", () => {
   it("the calendar is read again when the event of a failed save may be in Google, not after a refusal", async () => {
     const { quickCreateFx } = await import("./quick");
     const { scheduleTaskFx } = await import("./task-drag");
-    const { reloadRequested } = await import("./events");
+    const { rereadRequested } = await import("./events");
     const event = { title: "x" } as EventDraft;
     for (const [fx, params] of [[quickCreateFx, event], [scheduleTaskFx, { draft: event, task: {}, day: "2026-11-11" }]] as const) {
       for (const [left, times] of [[{ draft: {} }, 1], [{}, 0]] as const) {
         vi.mocked(broadcast).mockClear();
         const scope = fork({ handlers: [[fx, () => Promise.reject({ kind: "network", message: "offline", ...left })]] as never });
         const reloads = vi.fn();
-        createWatch({ unit: reloadRequested, fn: reloads, scope });
+        createWatch({ unit: rereadRequested, fn: reloads, scope });
         await allSettled(fx as typeof quickCreateFx, { scope, params: params as never });
         expect(reloads).toHaveBeenCalledTimes(times);
         expect(vi.mocked(broadcast).mock.calls).toEqual(Array(times).fill(["events-changed", { from: "main" }]));
