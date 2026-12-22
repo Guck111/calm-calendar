@@ -253,6 +253,15 @@ describe("without a network after a change", () => {
     }
   });
 
+  it("a new end without an offset and a zone is in the zone of the start, also in the copy", async () => {
+    const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [WORK]: [raw("copy", 10, 9, { iCalUID: "a@g" })] });
+    amendSaved((key, body) => ({ ...(body as object), timeZone: key.includes("/mine/") ? "Pacific/Kiritimati" : "Asia/Tokyo" }));
+    const zone = "Pacific/Pago_Pago";
+    await change(() => moveEvent(draftOf(event("a"))), { PATCH: raw("a", 11, 9, { start: { ...offsetFree(11, 9, zone), timeZone: zone }, end: offsetFree(11, 10, zone) }) });
+    expect([await shown(MINE), await shown(WORK)]).toEqual([["a 11/9"], ["copy 11/9"]]);
+    for (const calendar of [MINE, WORK]) expect((await listEvents(calendar, weeks[0]))[0].end).toEqual(new Date(2026, 10, 11, 10));
+  });
+
   it("a new time with an offset but no zone leaves the copy in the zone of its own calendar", async () => {
     const { event, change, shown } = await saved({ [MINE]: [raw("a", 10, 9)], [WORK]: [raw("copy", 10, 9, { iCalUID: "a@g" })] });
     amendSaved((key, body) => ({ ...(body as object), timeZone: key.includes("/mine/") ? "Europe/London" : "Asia/Tokyo" }));
