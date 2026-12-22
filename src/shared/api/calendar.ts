@@ -8,6 +8,7 @@ import { cacheKey, markOnline, recall, rememberResponse, savedAnswerShown } from
 import { readJoined } from "./joined-reads";
 import { forgetSaved, keepWritten, recallLonger } from "./saved-events";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
+import { eventTimes, knownZone, parseTime } from "./event-time";
 import { FEED_ACCOUNT } from "../lib/feeds";
 import { locale, t } from "../i18n";
 import type {
@@ -27,7 +28,7 @@ import type {
   Scope,
 } from "./types";
 import { addCalendarDays, addDays, combineDateTime, daysBetween, fromDateKey, localTimeZone, toDateKey, toTimeKey, type DateRange } from "../lib/date";
-import { fromZoned, fromZonedParts, isTimeZone, wallClock } from "../lib/tz";
+import { fromZoned, fromZonedParts, wallClock } from "../lib/tz";
 import { isColorId } from "../lib/colors";
 import { logError } from "../lib/log";
 
@@ -310,41 +311,17 @@ export const listAllCalendars = async (accounts: string[]): Promise<AllCalendars
   };
 };
 
-const OFFSET_FREE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/i;
-
-/** a zone name the system doesn't know (newer than its time zone data) is treated as absent */
-export const knownZone = (zone: string | undefined): string | undefined => (isTimeZone(zone) ? zone : undefined);
-
-const parseTime = (t: RawTime | undefined, fallbackZone?: string): { date: Date; allDay: boolean } | null => {
-  if (t?.dateTime) {
-    const zone = knownZone(t.timeZone) ?? fallbackZone;
-    const local = OFFSET_FREE.exec(t.dateTime);
-    if (local && isTimeZone(zone)) {
-      const [, y, mo, d, h, mi, s = "0", fraction = ""] = local;
-      const date = fromZonedParts(+y, +mo, +d, +h, +mi, +s, zone);
-      date.setUTCMilliseconds(Number(fraction.padEnd(3, "0").slice(0, 3)));
-      return { date, allDay: false };
-    }
-    return { date: new Date(t.dateTime), allDay: false };
-  }
-  if (t?.date) return { date: fromDateKey(t.date), allDay: true };
-  return null;
-};
-
 const eventKey = (calendarId: string, id: string): string => `${calendarId}\u0000${id}`;
 
 /** the event after a move to another calendar of its account */
 export const movedTo = (e: CalendarEvent, calendarId: string): CalendarEvent =>
   e.calendarId === calendarId ? e : { ...e, calendarId, key: eventKey(calendarId, e.id) };
 
-/** calendarZone — the calendar's time zone: an event without its own time zone is in it */
 export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?: string): CalendarEvent | null => {
   if (raw.status === "cancelled") return null;
-  const start = parseTime(raw.start, calendarZone);
-  if (!start) return null;
-  const fallbackEnd = start.allDay ? addDays(start.date, 1) : start.date;
-  const timeZone = start.allDay ? undefined : (knownZone(raw.start?.timeZone) ?? knownZone(calendarZone));
-  const end = parseTime(raw.end, timeZone);
+  const times = eventTimes(raw, calendarZone);
+  if (!times) return null;
+  const timeZone = times.allDay ? undefined : (knownZone((raw.start as EventTime).timeZone) ?? knownZone(calendarZone));
   const endZone = knownZone(raw.end?.timeZone);
   const endTimeZone = endZone && endZone !== timeZone ? endZone : undefined;
   return {
@@ -355,11 +332,9 @@ export const toCalendarEvent = (calendarId: string, raw: RawEvent, calendarZone?
     iCalUID: raw.iCalUID,
     free: raw.transparency === "transparent",
     title: raw.summary?.trim() ?? "",
-    start: start.date,
-    end: end && end.date > start.date ? end.date : fallbackEnd,
-    allDay: start.allDay,
+    ...times,
     ...(timeZone ? { timeZone } : {}),
-    ...(endTimeZone && !start.allDay ? { endTimeZone } : {}),
+    ...(endTimeZone && !times.allDay ? { endTimeZone } : {}),
     location: raw.location,
     description: raw.description,
     htmlLink: raw.htmlLink,
