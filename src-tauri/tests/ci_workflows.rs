@@ -338,8 +338,10 @@ fn a_texts_only_pull_request_skips_the_mutation_shards_and_their_checks_still_pa
 #[test]
 fn every_full_mutation_run_saves_its_results_under_a_key_of_its_own_that_ends_with_the_commit() {
     let workflow = workflow("mutation.yml");
-    let shards = job(&workflow, "ts-shard");
-    assert!(shards.contains(&"key: stryker-results-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}"));
+    let save = "uses: actions/cache/save@";
+    let check = job(&workflow, "ts");
+    assert!(check.iter().any(|line| line.starts_with(save)));
+    assert!(check.contains(&"key: stryker-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}"));
     assert!(!workflow.contains("cache-hit"));
 }
 

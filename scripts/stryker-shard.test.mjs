@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isMutated, mutatedFiles, SHARDS, shardOf, shardOptions } from "./stryker-shard.mjs";
+import { isMutated, mutatedFiles, PULL_REQUEST_SHARDS, SHARDS, shardOf, shardOptions } from "./stryker-shard.mjs";
 
 const BASE = JSON.parse(readFileSync("stryker.config.json", "utf8"));
 
@@ -39,6 +39,13 @@ describe("stryker shard", () => {
     expect(new Set(shards).size).toBe(SHARDS.length);
   });
 
+  it("tests every mutated file in exactly one of the fewer shards of a pull request, whole batches together", () => {
+    const shards = Array.from({ length: PULL_REQUEST_SHARDS }, (_, shard) => shardOptions(BASE, shard, PULL_REQUEST_SHARDS).mutate);
+
+    expect(shards.flat().toSorted()).toEqual(mutatedFiles(BASE.mutate).toSorted());
+    for (const batch of SHARDS) expect(shards.filter((files) => batch.some((file) => files.includes(file)))).toHaveLength(1);
+  });
+
   it("lists no file twice", () => {
     expect(new Set(SHARDS.flat()).size).toBe(SHARDS.flat().length);
   });
@@ -55,5 +62,7 @@ describe("stryker shard", () => {
   it("refuses a shard that does not exist", () => {
     expect(() => shardOptions(BASE, SHARDS.length)).toThrow();
     expect(() => shardOptions(BASE, Number.NaN)).toThrow();
+    expect(() => shardOptions(BASE, 6, 6)).toThrow();
+    expect(() => shardOptions(BASE, 0, Number.NaN)).toThrow();
   });
 });

@@ -24,7 +24,7 @@ const run = (reportsByFolder) => {
   return { status, stdout, stderr };
 };
 
-const check = (...reports) => run(reports.map((shardReport, shard) => [`stryker-report-${shard}`, shardReport]));
+const check = (...reports) => run(reports.map((shardReport, shard) => [`stryker-report-${shard}-of-${SHARDS.length}`, shardReport]));
 
 describe("mutation score", () => {
   it("counts killed and timed out mutants as caught out of all valid mutants of every report", () => {
@@ -52,12 +52,18 @@ describe("mutation score", () => {
     expect(check(own(0, "Killed", "Killed"), own(1, "Killed"), own(2, "Survived"), ...others(3)).status).toBe(1);
   });
 
+  it("reads the fewer reports of a pull request as well, each with the files of several batches", () => {
+    const reports = [0, 1, 2].map((shard) => [`stryker-report-${shard}-of-3`, { files: { ...own(shard, "Killed").files, ...own(shard + 3, "Survived").files } }]);
+
+    expect(run(reports).stdout).toContain("Overall mutation score 50.00");
+  });
+
   it("fails without a report of every shard", () => {
     expect(check(own(0, "Killed"), ...others(1).slice(0, -1)).status).toBe(1);
   });
 
   it("does not take a mutation.json outside a shard folder for a shard report", () => {
-    const shardReports = others(0).slice(0, -1).map((shardReport, shard) => [`stryker-report-${shard}`, shardReport]);
+    const shardReports = others(0).slice(0, -1).map((shardReport, shard) => [`stryker-report-${shard}-of-${SHARDS.length}`, shardReport]);
 
     const { status, stderr } = run([...shardReports, ["mutation", own(SHARDS.length - 1, "Killed")]]);
 

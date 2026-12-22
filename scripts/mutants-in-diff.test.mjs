@@ -108,8 +108,8 @@ describe("mutants in the diff, run as the ts check runs it", () => {
   const check = (reportsByShard) => {
     const folder = mkdtempSync(join(tmpdir(), "mutants-in-diff-"));
     for (const [shard, shardReport] of Object.entries(reportsByShard)) {
-      mkdirSync(join(folder, `stryker-report-${shard}`));
-      writeFileSync(join(folder, `stryker-report-${shard}`, "mutation.json"), JSON.stringify(shardReport));
+      mkdirSync(join(folder, `stryker-report-${shard}-of-${SHARDS.length}`));
+      writeFileSync(join(folder, `stryker-report-${shard}-of-${SHARDS.length}`, "mutation.json"), JSON.stringify(shardReport));
     }
     writeFileSync(join(folder, "pr.diff"), DIFF);
     const script = fileURLToPath(new URL("./mutants-in-diff.mjs", import.meta.url));

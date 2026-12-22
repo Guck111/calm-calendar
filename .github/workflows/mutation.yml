@@ -12,6 +12,7 @@ on:
       - "stryker.shard.config.mjs"
       - "scripts/stryker-shard.mjs"
       - "scripts/stryker-shards.json"
+      - "scripts/shard-results.mjs"
       - "scripts/seed-shards.mjs"
       - "scripts/mutation-plan.mjs"
       - "scripts/mutation-score.mjs"
@@ -65,10 +66,10 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: |
           [ "$EVENT" != pull_request ] || git diff --unified=0 "origin/$BASE...HEAD" -- src-tauri > rust.diff
-          node scripts/mutation-plan.mjs rust.diff | tee -a "$GITHUB_OUTPUT"
+          node scripts/mutation-plan.mjs "$EVENT" rust.diff | tee -a "$GITHUB_OUTPUT"
 
-  # Only for the change from 4 shards to 18: the results the old ones saved, given to the new ones by file.
-  # Once a run on main has saved the results of all 18, delete: this job, "seed" in "needs" and "if" of ts-shard, the step
+  # Only for the change from the 4 old shards: their saved results as the one file the runs start from now.
+  # Once a run on main has saved its results, delete: this job, "seed" in "needs" and "if" of ts-shard, the step
   # "Start from the results of the old shards", scripts/seed-shards.mjs with its test and its line in "paths" above
   seed:
     needs: changes
@@ -113,20 +114,21 @@ jobs:
             git -c core.quotePath=false diff --unified=0 "${key##*-}...HEAD" -- src > changes.diff
             node scripts/forget-stale-results.mjs "reports/stryker-incremental-$shard.json" changes.diff
           done
-      - run: node scripts/seed-shards.mjs reports seeds
+      - run: node scripts/seed-shards.mjs reports stryker-results.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: stryker-seeds
-          path: seeds
+          path: stryker-results.json
           if-no-files-found: ignore
           retention-days: 1
 
-  # The files of each shard are in scripts/stryker-shards.json, balanced for a full run of about an hour or less each
+  # A full run has 18 shards, balanced in scripts/stryker-shards.json for about an hour or less each. Other runs have 6,
+  # each with the files of three of them: every shard first runs almost all the tests, and 18 would take three turns at that
   ts-shard:
     needs: [changes, seed]
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' && needs.seed.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -134,7 +136,8 @@ jobs:
         shard: ${{ fromJSON(needs.changes.outputs.ts) }}
     env:
       STRYKER_SHARD: ${{ matrix.shard }}
-      INCREMENTAL_FILE: reports/stryker-results-${{ matrix.shard }}.json
+      STRYKER_SHARDS: ${{ strategy.job-total }}
+      INCREMENTAL_FILE: reports/stryker-incremental.json
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -147,14 +150,13 @@ jobs:
 
       - run: npm ci
 
-      # Incremental mode re-tests only mutants in changed code and reuses the rest from the last main run of the same shard.
-      # The run and its attempt make the key new each time, or the save would be skipped; the commit stays last for the step below
+      # Incremental mode re-tests only mutants in changed code and reuses the rest from the last main run
       - id: incremental
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ${{ env.INCREMENTAL_FILE }}
-          key: stryker-results-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
-          restore-keys: stryker-results-${{ matrix.shard }}-
+          path: stryker-results.json
+          key: stryker-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          restore-keys: stryker-results-
 
       # "pattern", unlike "name", passes when the old results are gone: then every mutant is tested
       - name: Start from the results of the old shards
@@ -162,8 +164,9 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: stryker-seeds
-          path: reports
           merge-multiple: true
+
+      - run: mkdir -p reports && node scripts/shard-results.mjs pick stryker-results.json "$INCREMENTAL_FILE"
 
       # Stryker reuses a mutant that survived or had no test when no new test covers it, and a test that kills a mutant
       # only while its module loads never counts as covering it. Such results of the changed files are tested again:
@@ -183,25 +186,11 @@ jobs:
         shell: bash
         run: npx stryker run stryker.shard.config.mjs --incremental --incrementalFile "$INCREMENTAL_FILE" ${{ github.event_name == 'schedule' && '--force' || '' }}
 
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ${{ env.INCREMENTAL_FILE }}
-          key: ${{ steps.incremental.outputs.cache-primary-key }}
-
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: stryker-report-${{ matrix.shard }}
+          name: stryker-report-${{ matrix.shard }}-of-${{ strategy.job-total }}
           path: reports/mutation
-
-      # GitHub deletes the oldest caches when the repository is over its limit
-      - name: Keep a copy of the results in case the cache is lost
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: stryker-results-${{ matrix.shard }}
-          path: ${{ env.INCREMENTAL_FILE }}
-          retention-days: 30
 
   # The one check to require for main: every shard passed, the score of all shards together reaches thresholds.break,
   # and on a pull request no mutant in its changed lines survived. A texts-only pull request passes with no shards
@@ -225,6 +214,26 @@ jobs:
         with:
           pattern: stryker-report-*
           path: reports
+
+      # The start of the next runs, saved before the checks below can fail. The run and its attempt make the key new each
+      # time, or the save would be skipped; the commit is last for the step "Forget results"
+      - if: needs.ts-shard.result == 'success'
+        run: node scripts/shard-results.mjs merge reports stryker-results.json
+
+      - if: needs.ts-shard.result == 'success'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: stryker-results.json
+          key: stryker-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+
+      # GitHub deletes the oldest caches when the repository is over its limit
+      - name: Keep a copy of the results in case the cache is lost
+        if: needs.ts-shard.result == 'success' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stryker-results
+          path: stryker-results.json
+          retention-days: 30
 
       - if: needs.ts-shard.result == 'success'
         run: node scripts/mutation-score.mjs reports
