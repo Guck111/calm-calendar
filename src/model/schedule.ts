@@ -1,7 +1,7 @@
 // The events of the widget and the tray agenda. Google limits the requests of a user a minute, so only this window, the
 // main one, reads them, and only while one of those windows is on screen. It sends them whenever they change and when
 // a small window asks; quick add gets its calendars the same way.
-import { combine, createEffect, createEvent, createStore, merge, sample, type Store } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample, type Store, type Unit } from "effector";
 import { worthRetrying } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
 import { changeEvents, covers, isIn, isRecent, loadEvents, withoutAnswersOf, oneCopyPerMeeting, type CalendarAnswers, type LoadedEvents, type Reading } from "../shared/api/load";
@@ -48,18 +48,25 @@ const keptEvents = ($period: Store<DateRange | null>, $shown: Store<boolean>, $n
   const $latest = createStore<Request | null>(null).on(fetchFx, (_, request) => request).reset([signOutFx, noAccounts]);
   const $answers = createStore<CalendarAnswers>({});
 
+  const mayHaveChanged = merge([$visibleCalendars.updates, reloadRequested]);
+  const toRead = merge([mayHaveChanged, rereadRequested, $period.updates]);
+  const whileHidden = <T>(clock: Unit<T>) => createStore(false).on(sample({ clock, source: $shown, filter: (shown) => !shown }), () => true).reset(fetchFx);
+  /** something was to be read again while no window showed the events, and the read on its way began before that */
+  const $overdue = whileHidden(toRead);
+  /** so was everything: what that read brings does not count as new */
+  const $allOverdue = whileHidden(mayHaveChanged);
+
   const loaded = sample({
     clock: fetchFx.done,
-    source: { latest: $latest, changes: changesDuring(fetchFx, $answers.map(eventsIn)), affected: affectedDuring(fetchFx) },
+    source: { latest: $latest, changes: changesDuring(fetchFx, $answers.map(eventsIn)), affected: affectedDuring(fetchFx), allOverdue: $allOverdue },
     filter: ({ latest }, { params }) => params === latest,
-    fn: ({ changes, affected }, { result }) => ({ ...result, answers: outdated(changes.reduce(changed, result.answers ?? {}), affected) }),
+    fn: ({ changes, affected, allOverdue }, { result }) => {
+      const answers = changes.reduce(changed, result.answers ?? {});
+      return { ...result, answers: outdated(answers, allOverdue ? Object.keys(answers) : affected) };
+    },
   });
   const failed = sample({ clock: fetchFx.fail, source: $latest, filter: (latest, { params }) => params === latest, fn: (_, { error }) => error });
 
-  const mayHaveChanged = merge([$visibleCalendars.updates, reloadRequested]);
-  const toRead = merge([mayHaveChanged, rereadRequested, $period.updates]);
-  /** something was to be read again while no window showed the events, and the read on its way began before that */
-  const $overdue = createStore(false).on(sample({ clock: toRead, source: $shown, filter: (shown) => !shown }), () => true).reset(fetchFx);
   $answers
     .on(mayHaveChanged, (answers) => outdated(answers, Object.keys(answers)))
     .on(loaded, (_, r) => r.answers)
