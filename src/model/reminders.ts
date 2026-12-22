@@ -5,6 +5,7 @@ import { combine, createEffect, createStore, merge, sample } from "effector";
 import { inTauri } from "../shared/api/bus";
 import { listEvents, readFresh } from "../shared/api/calendar";
 import { canWrite } from "../shared/api/load";
+import { inEach } from "../shared/api/written";
 import type { Calendar, CalendarEvent } from "../shared/api/types";
 import { eventColor } from "../shared/lib/colors";
 import { daysBetween, formatTime, toDateKey } from "../shared/lib/date";
@@ -13,7 +14,7 @@ import { titleOf } from "../shared/lib/title";
 import { DEMO } from "../shared/api/demo";
 import { $accounts, $signedIn, signOutFx } from "./auth";
 import { $calendarById, $visibleCalendars, accountsListed } from "./calendars";
-import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, reloadRequested, rereadRequested, withoutHidden } from "./events";
+import { $hidden, $reminderEvents, affected, affectedDuring, changeSaved, changesDuring, daysKept, reloadRequested, rereadRequested, withoutHidden } from "./events";
 import { localeChanged } from "./locale";
 
 const WINDOW_MS = 48 * 60 * 60_000;
@@ -228,7 +229,8 @@ const signedOut = sample({
 const changed = merge<ReturnType<typeof eventsOf>>([loaded, signedOut]);
 $reminderEvents
   .on(changed, (_, r) => r.known)
-  .on(changeSaved, (known, change) => change(known));
+  .on(changeSaved, (known, change) => change(known))
+  .on(daysKept, inEach);
 $remindedCalendars.on(changed, (_, r) => r.calendars);
 
 // an event whose deletion still waits for Google is not on screen: no reminder of it either

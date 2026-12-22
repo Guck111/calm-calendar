@@ -4,14 +4,14 @@
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store } from "effector";
 import { worthRetrying } from "../shared/api/bridge";
 import { broadcast } from "../shared/api/bus";
-import { covers, isIn, isRecent, loadEvents, withoutAnswersOf, oneCopyPerMeeting, type CalendarAnswers, type LoadedEvents, type Reading } from "../shared/api/load";
+import { changeEvents, covers, isIn, isRecent, loadEvents, withoutAnswersOf, oneCopyPerMeeting, type CalendarAnswers, type LoadedEvents, type Reading } from "../shared/api/load";
 import { gridOf, schedulePeriod, shownPart, type ScheduleAsked, type SharedSchedule } from "../shared/api/schedule";
 import type { AppError, Calendar } from "../shared/api/types";
 import { fromDateKey, type DateRange } from "../shared/lib/date";
 import { $activeAccounts, sessionLost, signOutFx } from "./auth";
 import { $missingAccounts, $visibleCalendars, accountsListed, calendarsFailed } from "./calendars";
 import { $cachedCalendarsAt, $offlineSince, oldest } from "./connection";
-import { $hidden, affected, affectedDuring, changeSaved, changed, changesDuring, eventsIn, outdated, reloadRequested, rereadRequested, withoutHidden } from "./events";
+import { $hidden, affected, affectedDuring, changeSaved, daysKept, changed, changesDuring, eventsIn, outdated, reloadRequested, rereadRequested, withoutHidden } from "./events";
 import { $weekStart } from "./locale";
 import { $today } from "./view";
 
@@ -65,6 +65,7 @@ const keptEvents = ($period: Store<DateRange | null>, $shown: Store<boolean>, $n
     .on(loaded, (_, r) => r.answers)
     .on(changeSaved, changed)
     .on(affected, outdated)
+    .on(daysKept, changeEvents)
     .on(signOutFx.done, (answers, { params }) => withoutAnswersOf(answers, params))
     .reset(noAccounts);
 

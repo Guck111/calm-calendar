@@ -1,7 +1,8 @@
 // What every window reads the same way: which calendars it shows and their events in a range.
 // The main window and the small ones (widget, tray agenda, quick add) keep their own state on top of it.
 import { firstFailure, isTransient, pauseOf, toAppError } from "./bridge";
-import { listEvents, listSavedPart, pageBatch, readAndRemember, savedAnswerHelps, savedAt, splitRef, type AllCalendars } from "./calendar";
+import { listEvents, pageBatch, readAndRemember, savedAnswerHelps, splitRef, type AllCalendars } from "./calendar";
+import { listSavedPart, savedAt } from "./saved-parts";
 import type { AppError, Calendar, CalendarEvent } from "./types";
 import type { DateRange } from "../lib/date";
 import { feedCalendar, type Feed } from "../lib/feeds";
@@ -18,6 +19,9 @@ export const composeCalendars = (google: Calendar[], holiday: Calendar | null, f
 export type ListedCalendars = { calendars: Calendar[]; cachedAt: Partial<Record<string, number>>; missing?: string[] };
 
 export const NOTHING_LISTED: ListedCalendars = { calendars: [], cachedAt: {} };
+
+export const changeEvents = (answers: CalendarAnswers, change: (events: CalendarEvent[]) => CalendarEvent[]): CalendarAnswers =>
+  Object.fromEntries(Object.entries(answers as Record<string, CalendarRange>).map(([id, a]) => [id, { ...a, events: change(a.events) }]));
 
 /** the answers of the calendars left after a sign-out; no account: a sign-out of all */
 export const withoutAnswersOf = (answers: CalendarAnswers, account: string | void): CalendarAnswers =>

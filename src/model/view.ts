@@ -30,6 +30,13 @@ const $cursorKey = createStore(toDateKey(new Date()))
 export const $systemZone = createStore(localTimeZone())
   .on([minuteTicked, todayClicked, dateSelected, dayOpened, prevClicked, nextClicked, viewChanged], localTimeZone);
 
+/** the zone before the one Windows has now */
+export const systemZoneChanged = sample({
+  clock: $systemZone.updates,
+  source: createStore({ now: $systemZone.getState(), before: $systemZone.getState() }).on($systemZone, ({ now }, next) => ({ now: next, before: now })),
+  fn: ({ before }) => before,
+});
+
 export const $cursor = combine($cursorKey, $systemZone, (key) => fromDateKey(key));
 
 sample({

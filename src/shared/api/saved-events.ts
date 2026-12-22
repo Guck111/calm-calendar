@@ -34,7 +34,12 @@ export const recallNewest = (pathKey: string, query: Record<string, string>): Ca
     return !query.pageToken && isWhole(answer) && timeMin <= query.timeMin && timeMax >= query.timeMax;
   };
   const answers = recallAll(pathKey);
-  const [own, longer] = [isOwn, hasItsPeriod].map((fits) => answers.find(fits)?.saved);
+  const hasNextPages = ({ saved }: SavedAnswer): boolean => {
+    const token = (saved.body as Page<RawEvent> | undefined)?.nextPageToken;
+    const next = answers.find(({ asked }) => asked.get("pageToken") === token);
+    return !token || (next !== undefined && hasNextPages(next));
+  };
+  const [own, longer] = [(a: SavedAnswer) => isOwn(a) && hasNextPages(a), hasItsPeriod].map((fits) => answers.find(fits)?.saved);
   if (!longer || (own && own.at >= longer.at)) return own;
   return { at: longer.at, body: partOf(longer.body as Page<RawEvent>, query) };
 };

@@ -6,7 +6,7 @@ import { firstFailure, pauseOf, googleRequest, isAppError, isTransient, toAppErr
 import { answerLost, createOnce, newCreation, removeCreated, triedOnce, withProgress } from "./create-once";
 import { cacheKey, markOnline, rememberResponse, savedAnswerShown } from "./cache";
 import { readJoined } from "./joined-reads";
-import { forgetSaved, keepWritten, recallNewest, savedPeriods } from "./saved-events";
+import { forgetSaved, keepWritten, recallNewest } from "./saved-events";
 import { listFeedEvents, searchFeedEvents } from "./feeds";
 import { eventTimes, knownZone, parseTime } from "./event-time";
 import { FEED_ACCOUNT } from "../lib/feeds";
@@ -369,7 +369,7 @@ export const onEventWritten = (listener: (written: WrittenEvent) => void): (() =
 };
 
 /** the start of the keys of a calendar's saved answers */
-const savedOf = (calendar: string): string => {
+export const savedOf = (calendar: string): string => {
   const { account, googleId } = splitRef(calendar);
   return `${account}|${eventsPath(googleId)}`;
 };
@@ -423,32 +423,13 @@ const api = async <T = unknown>(
 /** path of a single event relative to the calendar's events */
 const one = (eventId: string) => `/${enc(eventId)}`;
 
-const eventsQuery = ({ start, end }: DateRange): Record<string, string> => ({
+export const eventsQuery = ({ start, end }: DateRange): Record<string, string> => ({
   singleEvents: "true",
   orderBy: "startTime",
   timeMin: start.toISOString(),
   timeMax: end.toISOString(),
   maxResults: "2500",
 });
-
-/** when Google gave the saved answer that has the events of the period */
-export const savedAt = (calendarId: string, range: DateRange): number | undefined => recallNewest(savedOf(calendarId), eventsQuery(range))?.at;
-
-/** The events the saved answers have of the range from its start, or else from the day needed; undefined: none of that day */
-export const listSavedPart = async (
-  calendarId: string, range: DateRange, needed: Date, read: PageReader,
-): Promise<{ range: DateRange; events: CalendarEvent[] } | undefined> => {
-  const partFrom = (start: Date) =>
-    savedPeriods(savedOf(calendarId), eventsQuery({ ...range, start })).map(({ timeMin, timeMax, at }) => ({ start: new Date(timeMin), end: new Date(timeMax), at }));
-  const parts = [range.start, needed].map(partFrom).find((periods) => periods.some(({ end }) => end > needed));
-  if (!parts) return undefined;
-  // an event over the end of one period is in the next one too, and the newer answer knows its time
-  const events = await Promise.all([...parts].sort((a, b) => a.at - b.at).map((period) => listEvents(calendarId, period, read)));
-  return {
-    range: { start: parts[0].start, end: parts[parts.length - 1].end },
-    events: [...new Map(events.flat().map((e) => [e.id, e])).values()],
-  };
-};
 
 export const listEvents = async (calendarId: string, range: DateRange, read?: PageReader): Promise<CalendarEvent[]> => {
   const { account, googleId } = splitRef(calendarId);

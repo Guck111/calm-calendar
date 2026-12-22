@@ -1,8 +1,9 @@
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store, type Unit } from "effector";
 import { t } from "../shared/i18n";
 import { keepInSaved, occurrenceStart, onCalendarsTouched, onEventWritten, sameCalendar, type TouchedCalendars, type WrittenEvent } from "../shared/api/calendar";
+import { onSameDays } from "../shared/api/event-time";
 import { forgetFeeds } from "../shared/api/feeds";
-import { covers, eventsFor, hasEventsFor, isIn, isRecent, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "../shared/api/load";
+import { changeEvents, covers, eventsFor, hasEventsFor, isIn, isRecent, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "../shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
 import { affectedBy, inEach, isSeries, withWritten, type EventsByCalendar } from "../shared/api/written";
 import { addDays, type DateRange } from "../shared/lib/date";
@@ -15,7 +16,7 @@ import { $demo, $signedIn, $statusError, $statusUnread, fetchStatusFx, sessionLo
 import { $calendarById, $calendars, $failedAccounts, $visibleCalendars, calendarsFailed, calendarsRequested, fetchCalendarsFx } from "./calendars";
 import { $cachedEventsAt, oldest } from "./connection";
 import { $lang, languageChanged } from "./locale";
-import { $range, $systemZone, $view } from "./view";
+import { $range, $view, systemZoneChanged } from "./view";
 
 /** reload calendars and events ("refresh" button, returning to the window) */
 export const refreshRequested = createEvent();
@@ -132,6 +133,10 @@ export const changed = (answers: CalendarAnswers, change: SavedChange): Calendar
 export const outdated = (answers: CalendarAnswers, ids: string[]): CalendarAnswers =>
   Object.fromEntries(entriesOf(answers).map(([id, a]) => [id, ids.includes(id) ? { ...a, at: undefined } : a]));
 
+/** without a network nothing new comes after a change of the zone: what was read is put right */
+export const daysKept = systemZoneChanged.map(onSameDays);
+$answers.on(daysKept, changeEvents);
+
 export const $hidden = createStore<Hidden[]>([])
   // a deletion sent again hides the same events
   .on(eventsHidden, (list, hidden) => [...list.filter(({ key }) => !hidden.some((h) => h.key === key)), ...hidden])
@@ -213,6 +218,7 @@ const turnedToKept = sample({
 
 export const $events = createStore<CalendarEvent[]>([])
   .on(eventShifted, shifted)
+  .on(daysKept, (list, keep) => keep(list))
   .on([loaded, turnedToKept], (_, events) => events)
   // no answer came to replace the events of a calendar hidden meanwhile
   .on(sample({ clock: eventsFailed, source: $visibleCalendars }), (list, visible) => list.filter((e) => visible.some(({ id }) => id === e.calendarId)))
@@ -300,8 +306,7 @@ sample({
   fn: ({ calendars, range, id, earlier }) => ({ calendars, range, id: id + 1, earlier }),
   target: fetchEventsFx,
 });
-// an all-day event is at the midnights of the zone it was read in
-sample({ clock: $systemZone.updates, fn: () => undefined, target: reloadRequested });
+sample({ clock: systemZoneChanged, fn: () => undefined, target: reloadRequested });
 sample({ clock: copiesDue, fn: () => undefined, target: rereadRequested });
 sample({
   clock: rereadRequested,

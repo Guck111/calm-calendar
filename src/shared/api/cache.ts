@@ -20,11 +20,15 @@ const storage = (): Storage | null => {
 
 // in-memory copy: storage may be unavailable, and parsing JSON every time is expensive
 let memory: Stored | null = null;
+/** what the storage held when it was parsed or written last */
+let text: string | null = null;
 
 const load = (): Stored => {
   if (memory) return memory;
   try {
-    memory = JSON.parse(storage()?.getItem(KEY) ?? "{}") as Stored;
+    // Stryker disable next-line OptionalChaining: without storage the call throws inside this try, which ends the same way
+    text = storage()?.getItem(KEY) ?? null;
+    memory = JSON.parse(text ?? "{}") as Stored;
   } catch {
     memory = {};
   }
@@ -35,11 +39,15 @@ const save = (data: Stored): void => {
   memory = data;
   const store = storage();
   if (!store) return;
+  // until it is written, the storage has something else
+  text = null;
   let entries = Object.entries(data);
   // didn't fit — drop the older half and try again
   while (entries.length) {
     try {
-      store.setItem(KEY, JSON.stringify(Object.fromEntries(entries)));
+      const written = JSON.stringify(Object.fromEntries(entries));
+      store.setItem(KEY, written);
+      text = written;
       return;
     } catch {
       entries = entries.sort(([, a], [, b]) => b.at - a.at).slice(0, Math.floor(entries.length / 2));
@@ -54,7 +62,8 @@ export const cacheKey = (path: string, query?: Record<string, string>): string =
 /** Storage as it is now. Every window keeps its own copy in memory, and another window may have written fresh
  *  responses or cleared the cache since: a write on top of an old copy would erase them or bring data back */
 const current = (): Stored => {
-  if (storage()) memory = null;
+  const store = storage();
+  if (store && store.getItem(KEY) !== text) memory = null;
   return load();
 };
 
