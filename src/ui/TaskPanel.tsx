@@ -198,8 +198,8 @@ const TaskCard = ({ task, listTitle, onEdit, onClose }: { task: Task; listTitle?
         {listTitle && <p className={s.cardMeta}>{listTitle}</p>}
         {task.notes && <p className={s.cardNotes}>{task.notes}</p>}
         <div className={s.cardActions}>
-          <button type="button" className={s.textButton} onClick={() => { toggle(task.key); onClose(); }}>
-            {t.tasks.done(titleOf(task))}
+          <button type="button" className={cx(s.textButton, s.cardDone)} aria-label={t.tasks.done(titleOf(task))} onClick={() => { toggle(task.key); onClose(); }}>
+            {t.common.done}
           </button>
           <ConfirmButton label={t.tasks.delete} question={t.tasks.confirmDelete} onConfirm={() => { remove(task.key); onClose(); }} className={cx(s.textButton, s.danger)} askingClassName={s.danger} />
           <button type="button" className={cx(s.textButton, s.save)} onClick={onEdit}>{t.editor.edit}</button>

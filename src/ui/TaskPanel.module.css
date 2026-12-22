@@ -416,3 +416,8 @@
 .card .field {
   border-radius: 8px;
 }
+
+.cardDone {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
