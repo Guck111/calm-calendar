@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { mutationScore } from "./mutation-score.mjs";
+import { SHARDS } from "./stryker-shard.mjs";
 
 const mutants = (...statuses) => ({ mutants: statuses.map((status) => ({ status })) });
 const report = (...statuses) => ({ files: { "src/a.ts": mutants(...statuses) } });
-const FILE_OF_SHARD = ["src/ui/a.ts", "src/model/a.ts", "src/widget/a.ts", "src/shared/api/a.ts"];
-const own = (shard, ...statuses) => ({ files: { [FILE_OF_SHARD[shard]]: mutants(...statuses) } });
+const own = (shard, ...statuses) => ({ files: { [SHARDS[shard][0]]: mutants(...statuses) } });
+const others = (from) => SHARDS.slice(from).map((_, i) => own(from + i));
 
 const run = (reportsByFolder) => {
   const folder = mkdtempSync(join(tmpdir(), "mutation-score-"));
@@ -41,41 +42,38 @@ describe("mutation score", () => {
     expect(mutationScore([report("Ignored")])).toBeNaN();
   });
 
-  it("passes the reports of all four shards together at the break threshold of stryker.config.json", () => {
+  it("passes the reports of all shards together at the break threshold of stryker.config.json", () => {
     const score87 = own(0, ...Array(87).fill("Killed"), ...Array(13).fill("Survived"));
 
-    expect(check(score87, own(1), own(2), own(3)).status).toBe(0);
+    expect(check(score87, ...others(1)).status).toBe(0);
   });
 
   it("fails under the break threshold", () => {
-    expect(check(own(0, "Killed", "Killed"), own(1, "Killed"), own(2), own(3, "Survived")).status).toBe(1);
+    expect(check(own(0, "Killed", "Killed"), own(1, "Killed"), own(2, "Survived"), ...others(3)).status).toBe(1);
   });
 
   it("fails without a report of every shard", () => {
-    expect(check(own(0, "Killed"), own(1, "Killed"), own(2, "Killed")).status).toBe(1);
+    expect(check(own(0, "Killed"), ...others(1).slice(0, -1)).status).toBe(1);
   });
 
   it("does not take a mutation.json outside a shard folder for a shard report", () => {
-    const shardReports = [own(0, "Killed"), own(1, "Killed"), own(2, "Killed")].map((shardReport, shard) => [
-      `stryker-report-${shard}`,
-      shardReport,
-    ]);
+    const shardReports = others(0).slice(0, -1).map((shardReport, shard) => [`stryker-report-${shard}`, shardReport]);
 
-    const { status, stderr } = run([...shardReports, ["mutation", own(3, "Killed")]]);
+    const { status, stderr } = run([...shardReports, ["mutation", own(SHARDS.length - 1, "Killed")]]);
 
     expect(status).toBe(1);
-    expect(stderr).toContain("Expected 4 Stryker reports");
+    expect(stderr).toContain(`Expected ${SHARDS.length} Stryker reports`);
   });
 
   it("fails when no report holds a file of its own shard", () => {
-    expect(check(own(1, "Killed"), own(0, "Killed"), own(3, "Killed"), own(2, "Killed")).status).toBe(1);
+    expect(check(own(1, "Killed"), own(0, "Killed"), ...others(2)).status).toBe(1);
   });
 
   it("counts a file only from the report of the shard that owns it, not the stale copies in the other reports", () => {
     const staleCopy = own(1, "Survived", "Survived").files;
     const withStaleCopy = (shard) => ({ files: { ...own(shard, "Killed").files, ...staleCopy } });
 
-    const { status, stdout } = check(withStaleCopy(0), own(1, "Killed"), withStaleCopy(2), withStaleCopy(3));
+    const { status, stdout } = check(withStaleCopy(0), own(1, "Killed"), withStaleCopy(2), ...others(3));
 
     expect(stdout).toContain("Overall mutation score 100.00");
     expect(status).toBe(0);
