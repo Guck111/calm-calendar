@@ -239,7 +239,8 @@ describe("the accounts of a small window", () => {
   });
 
   it("all signed out leave nothing, also for the next sign-in", async () => {
-    const scope = await started({ events: [event("Mine")], failed: true, offlineSince: 1, calendarsSavedAt: 2, eventsSavedAt: 3 });
+    const scope = await started({ events: [event("Mine")], failed: true, offlineSince: 1, calendarsSavedAt: 2, eventsSavedAt: 3, monthSavedAt: 4 });
+    await allSettled(monthShown, { scope });
     authStatus.mockResolvedValue(status());
     await allSettled(authChanged, { scope });
     expect(now(scope)).toEqual({ calendars: [], upcoming: [], dots: [] });
@@ -313,6 +314,15 @@ describe("the age of the data in a small window", () => {
     expect(text()).toBe(savedDataText(at));
     await allSettled(scheduleShared, { scope, params: schedule({ accounts: [ME] }) });
     expect(text()).toBeNull();
+  });
+
+  it("counts the month the widget is turned to, the older of the two; the tray agenda shows no month", async () => {
+    const scope = await started({ eventsSavedAt: at + 3_600_000, monthSavedAt: at });
+    expect(scope.getState($offlineText)).toBe(savedDataText(at + 3_600_000));
+    await allSettled(monthShown, { scope });
+    expect(scope.getState($offlineText)).toBe(savedDataText(at));
+    await allSettled(scheduleShared, { scope, params: schedule({ accounts: [ME], monthSavedAt: at }) });
+    expect(scope.getState($offlineText)).toBe(savedDataText(at));
   });
 });
 

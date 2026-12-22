@@ -11,5 +11,6 @@ export const schedule = (over: Partial<SharedSchedule> = {}): SharedSchedule => 
   offlineSince: null,
   calendarsSavedAt: null,
   eventsSavedAt: null,
+  monthSavedAt: null,
   ...over,
 });

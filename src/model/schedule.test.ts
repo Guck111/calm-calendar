@@ -294,6 +294,46 @@ describe("a month the widget is turned to", () => {
     await run(answer);
   });
 
+  it("has the age of its own saved data, until another month is shown", async () => {
+    const LOCKED: AppError = { kind: "unavailable", message: "no credentials" };
+    const ages = () => [last().eventsSavedAt, last().monthSavedAt];
+    const scope = await started();
+    const turnedTo = (month: string) => run(() => scopeBind(scheduleAsked, { scope })({ month }));
+    const refreshed = () => run(() => scopeBind(refreshRequested, { scope })());
+    await turnedTo(FEBRUARY.month);
+    expect(ages()).toEqual([null, null]);
+    vi.setSystemTime(+NOW + 60_000);
+    refused.month = LOCKED;
+    await refreshed();
+    expect(ages()).toEqual([null, +NOW]);
+    await turnedTo("2027-04-01");
+    expect(ages()).toEqual([null, null]);
+    await turnedTo(FEBRUARY.month);
+    expect(ages()).toEqual([null, +NOW]);
+    const { answer } = held();
+    scopeBind(refreshRequested, { scope })();
+    await settle();
+    await turnedTo("2026-11-01");
+    expect(ages()).toEqual([null, null]);
+    await run(answer);
+    expect(ages()).toEqual([null, null]);
+  });
+
+  it("loses the age of the saved data of an account signed out", async () => {
+    signedIn.accounts = ["work@x", "home@x"];
+    const scope = await started();
+    await run(() => scopeBind(scheduleAsked, { scope })(FEBRUARY));
+    vi.setSystemTime(+NOW + 60_000);
+    refused["home@x month"] = { kind: "unavailable", message: "no credentials" };
+    await run(() => scopeBind(refreshRequested, { scope })());
+    expect(last().monthSavedAt).toBe(+NOW);
+    const { answer } = held();
+    signedIn.accounts = ["work@x"];
+    await run(() => void scopeBind(signOutFx, { scope })("home@x"));
+    expect(last()).toMatchObject({ accounts: ["work@x"], monthSavedAt: null });
+    await run(answer);
+  });
+
   it("stays when another window asks, and is not read for the tray agenda alone", async () => {
     const scope = await started();
     await run(() => scopeBind(scheduleAsked, { scope })(FEBRUARY));
