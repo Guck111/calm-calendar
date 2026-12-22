@@ -1,13 +1,13 @@
 // Loading calendars and events: the real request handlers over a fake API, and how the stores react
 import { allSettled, createWatch, fork, scopeBind, type EventCallable, type Scope } from "effector";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as api from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
 import { FEED_ACCOUNT } from "../shared/lib/feeds";
 import type { Task } from "../shared/api/tasks";
 import type { AuthStatus, Calendar, CalendarEvent, EventDraft } from "../shared/api/types";
 import { t } from "../shared/i18n";
-import type { DateRange } from "../shared/lib/date";
+import { localTimeZone, type DateRange } from "../shared/lib/date";
 import { logError } from "../shared/lib/log";
 import { $authError, fetchStatusFx, sessionLost, signInFx, signOutClicked, signOutFx } from "./auth";
 import {
@@ -50,7 +50,7 @@ import { $query, $results, queryChanged, searchFx } from "./search";
 import { retryFx } from "./sync";
 import { $taskDrag, taskDragStarted } from "./task-drag";
 import { $deleteJournal, $leftoverDeletes, $undo, persistDeleteFx, undoTimerFx } from "./undo";
-import { $now, $range, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
+import { $now, $range, minuteTicked, nextClicked, prevClicked, todayClicked, viewChanged } from "./view";
 
 vi.mock("../shared/api/calendar", async (original) => ({
   ...(await original<typeof import("../shared/api/calendar")>()),
@@ -619,6 +619,37 @@ describe("turning the pages", () => {
     return { scope, next, prev, reload, wait, right, slow: (ms: number) => void (latency = ms), asked: () => listEvents.mock.calls.length };
   };
   afterEach(() => void vi.useRealTimers());
+
+  it("an all-day event read a moment before Windows changed its time zone is on its own day after a step back", async () => {
+    // without TZ, Node on Windows does not go back to the zone of the computer
+    const zone = localTimeZone();
+    onTestFinished(() => void vi.stubEnv("TZ", zone));
+    vi.stubEnv("TZ", "Europe/Berlin");
+    const { scope, next, prev, wait } = await opened(team.slice(0, 1));
+    listEvents.mockImplementation(async (id, range) => {
+      const [start, end] = [new Date(2026, 10, 11), new Date(2026, 10, 12)];
+      return start < range.end && end > range.start ? [ev("holiday", id, "me@x", 0, { start, end, allDay: true })] : [];
+    });
+    next();
+    await wait(1_000);
+    vi.stubEnv("TZ", "America/New_York");
+    scopeBind(minuteTicked, { scope })(new Date());
+    await wait(1_000);
+    prev();
+    await wait(1_000);
+    expect(scope.getState($events).map((e) => [e.start, e.end])).toEqual([[new Date(2026, 10, 11), new Date(2026, 10, 12)]]);
+  });
+
+  it("a week read just before the clock of the computer was set back is read again", async () => {
+    const { next, prev, wait, asked } = await opened(team.slice(0, 1));
+    next();
+    await wait(1_000);
+    expect(asked()).toBe(1);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    prev();
+    await wait(1_000);
+    expect(asked()).toBe(2);
+  });
 
   it.each([0, 1_500])("60 weeks, one a second, with 20 calendars stay below the 600 requests Google allows a minute (an answer takes %s ms)", async (ms) => {
     const { next, wait, right, slow, asked } = await opened();

@@ -20,6 +20,7 @@ import type { ViewMode } from "../shared/lib/date";
 import { CALENDARS, ME, MINE, appScope, event, renderIn } from "../ui/app-scope.test-utils";
 import { $weekNumbers } from "../model/display";
 import { $secondZone } from "../model/zones";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { App } from "./App";
 
 vi.hoisted(() => {
@@ -34,7 +35,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("../shared/api/active-account", async (real) => ({ ...(await real<object>()), inDemo: () => testMode.demo }));
-const testMode = vi.hoisted(() => ({ demo: false }));
+const testMode = vi.hoisted(() => ({ demo: false, broken: false }));
 vi.mock("../shared/telemetry", async (real) => ({ ...(await real<object>()), track: mocks.track }));
 vi.mock("../shared/api/bus", async (real) => ({
   ...(await real<object>()),
@@ -52,7 +53,12 @@ vi.mock("../shared/api/bus", async (real) => ({
 vi.mock("../ui/AuthScreen", () => ({ AuthScreen: () => "AuthScreen" }));
 vi.mock("../ui/Sidebar", () => ({ Sidebar: () => "Sidebar" }));
 vi.mock("../ui/Toolbar", () => ({ Toolbar: () => "Toolbar" }));
-vi.mock("../ui/TimeGrid", () => ({ TimeGrid: () => "TimeGrid" }));
+vi.mock("../ui/TimeGrid", () => ({
+  TimeGrid: () => {
+    if (testMode.broken) throw new Error("broken view");
+    return "TimeGrid";
+  },
+}));
 vi.mock("../ui/MonthView", () => ({ MonthView: () => "MonthView" }));
 vi.mock("../ui/ScheduleView", () => ({ ScheduleView: () => "ScheduleView" }));
 vi.mock("../ui/EventEditor", () => ({ EventEditor: () => "EventEditor" }));
@@ -75,6 +81,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   testMode.demo = false;
+  testMode.broken = false;
   mocks.tauri = true;
   vi.unstubAllGlobals();
   cleanup();
@@ -688,6 +695,28 @@ describe("messages from other windows", () => {
     expect(calls).toEqual([
       ["windowsShown", { widget: true, agenda: false, number: 1 }],
       ["scheduleAsked", { month: "2026-12-01" }],
+      ["refreshRequested", undefined],
+    ]);
+  });
+
+  it("goes on for the small windows when the calendar fails to draw: reads again, sends them the events, takes their changes", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const scope = await signedInApp();
+    testMode.broken = true;
+    renderIn(scope, <ErrorBoundary><App /></ErrorBoundary>);
+    expect(screen.getByRole("alert").textContent).toContain("Restart window");
+    const calls = watch(scope, { windowsShown, scheduleAsked, refreshRequested, eventWritten, viewChanged });
+    send("windows-shown", { widget: true, agenda: false, number: 1 });
+    send("events-asked", {});
+    const written = { calendarId: MINE, raw: { id: "e" } };
+    send("event-written", written);
+    act(() => void vi.advanceTimersByTime(5 * 60_000));
+    fireEvent.keyDown(document.body, { code: "KeyM", key: "m" });
+    expect(calls).toEqual([
+      ["windowsShown", { widget: true, agenda: false, number: 1 }],
+      ["scheduleAsked", {}],
+      ["eventWritten", written],
       ["refreshRequested", undefined],
     ]);
   });
