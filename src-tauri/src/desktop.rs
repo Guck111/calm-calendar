@@ -82,6 +82,25 @@ pub fn apply_widget(app: &AppHandle, settings: WidgetSettings) {
         }
         let _ = if settings.visible { w.show() } else { w.hide() };
     }
+    tell_shown(app);
+}
+
+/// Which of the windows with events are on screen. The main window reads the events for them, and only for the ones
+/// shown; a page cannot tell that its window is hidden
+#[derive(Clone, Serialize)]
+struct ShownWindows {
+    widget: bool,
+    agenda: bool,
+}
+
+fn shown_windows<R: Runtime>(app: &AppHandle<R>) -> ShownWindows {
+    let shown = |label| window(app, label).is_some_and(|w| w.is_visible().unwrap_or(false));
+    ShownWindows { widget: shown(WIDGET), agenda: shown(AGENDA) }
+}
+
+/// To the main window: after each change, and when it asks at its start
+pub fn tell_shown<R: Runtime>(app: &AppHandle<R>) {
+    let _ = app.emit_to(MAIN, "windows-shown", shown_windows(app));
 }
 
 /// On the main thread, right after the window library has changed the window there
@@ -326,6 +345,7 @@ pub fn hide_agenda(app: &AppHandle) {
         if let Ok(mut at) = app.state::<AgendaHidden>().0.lock() {
             *at = Some(std::time::Instant::now());
         }
+        tell_shown(app);
     }
 }
 
@@ -380,6 +400,7 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     };
     if w.is_visible().unwrap_or(false) {
         let _ = w.hide();
+        tell_shown(app);
         return;
     }
     if let Some(pos) = agenda_position(app, x, y) {
@@ -387,6 +408,7 @@ fn toggle_agenda(app: &AppHandle, x: f64, y: f64) {
     }
     let _ = app.emit_to(AGENDA, "agenda-shown", ());
     let _ = w.show();
+    tell_shown(app);
     let _ = w.set_focus();
 }
 
@@ -547,6 +569,24 @@ mod tests {
     fn identifier(config: &str) -> String {
         let config: serde_json::Value = serde_json::from_str(config).unwrap();
         config["identifier"].as_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn the_main_window_is_told_which_windows_with_events_are_on_screen() {
+        use tauri::Listener;
+        let app = tauri::test::mock_app();
+        let build = |label: &str| WebviewWindowBuilder::new(&app, label, Default::default()).build().unwrap();
+        let (tell, told) = std::sync::mpsc::channel();
+        build(MAIN).listen("windows-shown", move |event| tell.send(event.payload().to_owned()).unwrap());
+        tell_shown(app.handle());
+        assert_eq!(told.try_recv().unwrap(), r#"{"widget":false,"agenda":false}"#);
+        // a window of the test app is always visible
+        build(WIDGET);
+        tell_shown(app.handle());
+        assert_eq!(told.try_recv().unwrap(), r#"{"widget":true,"agenda":false}"#);
+        build(AGENDA);
+        tell_shown(app.handle());
+        assert_eq!(told.try_recv().unwrap(), r#"{"widget":true,"agenda":true}"#);
     }
 
     #[test]

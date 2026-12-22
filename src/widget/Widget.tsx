@@ -3,7 +3,7 @@ import { useUnit } from "effector-react";
 import { t } from "../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { openMain, inTauri } from "../shared/api/bus";
-import type { CalendarEvent } from "../shared/api/types";
+import type { ShownEvent } from "../shared/api/schedule";
 import {
   formatDayNumber,
   addDays,
@@ -38,8 +38,8 @@ import { $offlineText } from "../model/connection";
 import {
   $calendars,
   $colors,
-  $error,
   $isCurrentMonth,
+  $loadFailed,
   $loading,
   $month,
   $monthEvents,
@@ -60,15 +60,14 @@ import { useSmallWindow } from "./useSmallWindow";
 import { MAX_EVENTS, MAX_TASKS } from "./limits";
 import s from "./Widget.module.css";
 
-const REFRESH_MS = 5 * 60_000;
 const WIDTH = 300;
 const PLACE_KEY = "calm.widgetPlace";
 
 /** the day an event is listed under: one that started earlier is today's */
 // Stryker disable next-line EqualityOperator: an event that starts at midnight today is today's either way
-const shownDay = (e: CalendarEvent, today: Date): Date => (e.start < today ? today : e.start);
+const shownDay = (e: ShownEvent, today: Date): Date => (e.start < today ? today : e.start);
 
-const whenLabel = (e: CalendarEvent, today: Date): string => {
+const whenLabel = (e: ShownEvent, today: Date): string => {
   const day = shownDay(e, today);
   const dayLabel = isSameDay(day, today)
     ? t.common.today
@@ -78,15 +77,10 @@ const whenLabel = (e: CalendarEvent, today: Date): string => {
   return e.allDay || e.start < today ? dayLabel : `${dayLabel} ${formatTime(e.start)}`;
 };
 
-/** timers, refresh on events from other windows and fitting the window height to the content */
+/** the clock, the messages of the main window and fitting the window height to the content */
 const useWidgetEffects = (cardRef: RefObject<HTMLDivElement | null>) => {
-  const [tick, refresh] = useUnit([minuteTicked, refreshRequested]);
-  useSmallWindow({ schedule: true, visibility: true, month: true });
-
-  useEffect(() => {
-    const interval = window.setInterval(() => refresh(), REFRESH_MS);
-    return () => window.clearInterval(interval);
-  }, [refresh]);
+  const tick = useUnit(minuteTicked);
+  useSmallWindow({ schedule: true, month: true });
 
   useEffect(() => {
     let interval: number | undefined;
@@ -164,7 +158,7 @@ const Clock = ({ now }: { now: Date }) => {
 };
 
 /** the next or current event with its countdown; "Join" goes under it, so the title keeps the width */
-const NextEvent = ({ events, now }: { events: CalendarEvent[]; now: Date }) => {
+const NextEvent = ({ events, now }: { events: ShownEvent[]; now: Date }) => {
   const soon = countdown(events, now);
   if (!soon) return null;
   const join = soon.event.meeting && isJoinable(soon.event.start, soon.event.end, now) ? soon.event.meeting : undefined;
@@ -188,7 +182,7 @@ export const Widget = () => {
   const [compact, toggleCompact] = useCompact();
   const [refresh, shift, reset] = useUnit([refreshRequested, monthShifted, monthReset]);
   const offline = useUnit($offlineText);
-  const [status, unread, signedIn, now, today, month, isCurrent, monthEvents, allUpcoming, colors, error, loading, calendars, tasks] = useUnit([
+  const [status, unread, signedIn, now, today, month, isCurrent, monthEvents, allUpcoming, colors, failed, loading, calendars, tasks] = useUnit([
     $status,
     $statusUnread,
     $signedIn,
@@ -199,7 +193,7 @@ export const Widget = () => {
     $monthEvents,
     $upcoming,
     $colors,
-    $error,
+    $loadFailed,
     $loading,
     $calendars,
     $tasks,
@@ -227,7 +221,7 @@ export const Widget = () => {
     .sort((a, b) => a.start.getTime() - b.start.getTime() || Number(b.allDay) - Number(a.allDay))
     .slice(0, MAX_EVENTS);
 
-  const color = (e: CalendarEvent) =>
+  const color = (e: ShownEvent) =>
     ({ "--c": (e.colorId && EVENT_COLORS[e.colorId]) || colors[e.calendarId] || "var(--accent)" }) as CSSProperties;
 
   const loadFailed = (
@@ -235,7 +229,7 @@ export const Widget = () => {
       {t.widget.loadFailed}
     </button>
   );
-  const notice = !status ? unread && loadFailed : !signedIn ? signInHint : error && loadFailed;
+  const notice = !status ? unread && loadFailed : !signedIn ? signInHint : failed && loadFailed;
 
   return (
     <div className={cx(s.card, compact && s.compact)} ref={cardRef} onMouseDown={startDrag}>
@@ -304,7 +298,7 @@ export const Widget = () => {
           <div className={s.separator} />
 
           {notice}
-          {!signedIn ? null : !upcoming.length ? !error && (
+          {!signedIn ? null : !upcoming.length ? !failed && (
             <div className={s.note}>{loading ? t.common.loading : t.widget.noUpcoming}</div>
           ) : (
             <ul className={s.events}>
@@ -353,10 +347,8 @@ export const Widget = () => {
             variant="widget"
             calendars={writable}
             onCreate={async (draft) => {
-              await createAndShow(draft, () => {
-                refresh();
-                broadcast("events-changed", { from: "widget", calendarId: draft.calendarId });
-              });
+              // the main window reads the calendar again and sends what it got
+              await createAndShow(draft, () => (inTauri ? broadcast("events-changed", { calendarId: draft.calendarId }) : refresh()));
               track("event_created", { via: "quick_add" });
             }}
             onExpand={(draft) => {

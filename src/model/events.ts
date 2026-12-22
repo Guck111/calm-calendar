@@ -1,6 +1,6 @@
 import { combine, createEffect, createEvent, createStore, merge, sample, type Store, type Unit } from "effector";
 import { t } from "../shared/i18n";
-import { occurrenceStart, onCalendarsTouched, onEventWritten, sameCalendar, type TouchedCalendars, type WrittenEvent } from "../shared/api/calendar";
+import { keepInSaved, occurrenceStart, onCalendarsTouched, onEventWritten, sameCalendar, type TouchedCalendars, type WrittenEvent } from "../shared/api/calendar";
 import { forgetFeeds } from "../shared/api/feeds";
 import { covers, eventsFor, hasEventsFor, isIn, loadEvents, type CalendarAnswers, type CalendarRange, type LoadedEvents, type Reading } from "../shared/api/load";
 import type { AppError, Calendar, CalendarEvent } from "../shared/api/types";
@@ -75,6 +75,7 @@ export const deletionSaved = createEvent<Hidden>();
 /** Google has taken a new event or a change of one, made in any window */
 export const eventWritten = createEvent<WrittenEvent>();
 onEventWritten(eventWritten);
+eventWritten.watch(keepInSaved);
 /** Google was asked to change something in these calendars, and no event came back */
 export const calendarsTouched = createEvent<TouchedCalendars>();
 onCalendarsTouched(calendarsTouched);
@@ -82,7 +83,7 @@ onCalendarsTouched(calendarsTouched);
 /** what each calendar gave last, with the changes Google has taken since: shown while Google refuses the calendar for a while */
 const $answers = createStore<CalendarAnswers>({});
 const entriesOf = (answers: CalendarAnswers) => Object.entries(answers as Record<string, CalendarRange>);
-const eventsIn = (answers: CalendarAnswers): EventsByCalendar => Object.fromEntries(entriesOf(answers).map(([id, a]) => [id, a.events]));
+export const eventsIn = (answers: CalendarAnswers): EventsByCalendar => Object.fromEntries(entriesOf(answers).map(([id, a]) => [id, a.events]));
 const $answeredEvents = $answers.map(eventsIn);
 /** Events of each calendar for the reminders, from its last successful load (model/reminders.ts) */
 export const $reminderEvents = createStore<EventsByCalendar>({});
@@ -122,13 +123,13 @@ export const changeSaved = merge<SavedChange>([
 export const changesDuring = (read: Unit<unknown>, $known: Store<EventsByCalendar>) =>
   collectedDuring(sample({ clock: changeSaved, source: $known, fn: (shown, change): SavedChange => (known) => change(known, shown) }), read);
 
-const changed = (answers: CalendarAnswers, change: SavedChange): CalendarAnswers => {
+export const changed = (answers: CalendarAnswers, change: SavedChange): CalendarAnswers => {
   const now = change(eventsIn(answers));
   return Object.fromEntries(entriesOf(answers).map(([id, a]) => [id, { ...a, events: now[id].filter((e) => a.events.includes(e) || isIn(a.range)(e)) }]));
 };
 
 /** something may have changed in the calendars: until they are read again, their answers are only better than none */
-const outdated = (answers: CalendarAnswers, ids: string[]): CalendarAnswers =>
+export const outdated = (answers: CalendarAnswers, ids: string[]): CalendarAnswers =>
   Object.fromEntries(entriesOf(answers).map(([id, a]) => [id, ids.includes(id) ? { ...a, at: undefined } : a]));
 
 export const $hidden = createStore<Hidden[]>([])
