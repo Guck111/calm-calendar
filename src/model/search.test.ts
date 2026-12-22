@@ -105,13 +105,13 @@ describe("search while Google asked the app to wait", () => {
   };
 
   it.each([
-    ["no calendar was searched", { home: PAUSED, work: PAUSED }, []],
-    ["one was not searched", { work: PAUSED } as Record<string, AppError>, [found]],
-  ])("says so and goes again by itself after the wait: %s", async (_, refusals: Record<string, AppError>, atFirst) => {
+    ["no calendar was searched", { home: PAUSED, work: PAUSED }, [], t.search.failed(PAUSED.message)],
+    ["one was not searched", { work: PAUSED } as Record<string, AppError>, [found], t.search.partial("work")],
+  ])("says so and goes again by itself after the wait: %s", async (_, refusals: Record<string, AppError>, atFirst, problem) => {
     const { search, scope, wait } = await searched(refusals);
     expect(search).toHaveBeenCalledTimes(2);
     expect(scope.getState($results)).toEqual(atFirst);
-    expect(scope.getState($searchProblem)).not.toBeNull();
+    expect(scope.getState($searchProblem)).toBe(problem);
     for (const id of Object.keys(refusals)) delete refusals[id];
     await wait(1);
     expect(search).toHaveBeenCalledTimes(4);
@@ -132,6 +132,12 @@ describe("search while Google asked the app to wait", () => {
     start();
     await wait(1_000);
     expect(search).toHaveBeenCalledTimes(4);
+  });
+
+  it("gives the 40 best results", async () => {
+    vi.mocked(searchEvents).mockReset().mockResolvedValue({ events: Array.from({ length: 50 }, (_, i) => ({ ...found, key: `${i}`, id: `${i}` })) });
+    const { results } = await searchFx({ query: "dentist", calendars: calendars.slice(0, 1), id: 1 });
+    expect(results).toHaveLength(40);
   });
 
   it("does not go again by itself after another failure", async () => {

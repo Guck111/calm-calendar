@@ -581,9 +581,31 @@ describe("a start without a network", () => {
     expect(last().failed).toBe(true);
   });
 
-  it("shows no events, only that they did not load, when nothing was saved of the days from today on", async () => {
+  it("has an event once, at the time the newer answer gives, though an older one has it on another day", async () => {
     listed();
-    save("team", { start: addDays(today, 2), end: addDays(today, 60) }, [raw("Later", at(20))], NOW);
+    save("team", grid, [raw("moved", at(12))], NOW);
+    save("team", { ...comingDays(today), end: addDays(today, 60) }, [raw("moved", at(20, 11)), raw("Late", at(20, 11))], new Date(+NOW - DAY));
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(received(JSON.parse(JSON.stringify(last()))).events?.map((e) => [e.title, e.start]).sort()).toEqual([["Late", at(20, 11)], ["moved", at(12)]]);
+    expect(last().failed).toBe(false);
+  });
+
+  it("does not take a page of an answer for all of it, but an older whole one", async () => {
+    listed();
+    save("team", { start: today, end: addDays(today, 30) }, [raw("Whole", at(13))], new Date(+NOW - DAY));
+    const { start, end } = comingDays(today);
+    const query = { singleEvents: "true", orderBy: "startTime", timeMin: start.toISOString(), timeMax: end.toISOString(), maxResults: "2500" };
+    remember(`work@x|${cacheKey("/calendar/v3/calendars/team/events", query)}`, { items: [raw("A page", at(12))], nextPageToken: "2" }, +NOW);
+    await offlineAt(new Date(+NOW + 60_000));
+    expect(titles(last().events)).toEqual(["Whole"]);
+  });
+
+  it.each([
+    ["later ones", { start: addDays(today, 2), end: addDays(today, 60) }],
+    ["those before today", { start: grid.start, end: today }],
+  ])("shows no events, only that they did not load, when only %s were saved", async (_, period) => {
+    listed();
+    save("team", period, [raw("Another day", at(20)), raw("Past", at(2))], NOW);
     await offlineAt(new Date(+NOW + 60_000));
     expect(last()).toMatchObject({ events: null, failed: true });
   });

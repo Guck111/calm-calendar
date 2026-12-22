@@ -369,12 +369,18 @@ describe("deletion log edge cases", () => {
       });
     });
 
-    it("an event refused again and again is kept once among the hidden ones", async () => {
-      const { scope, remove, refresh } = await google({ events: [dentist, lunch], answers: [limit, limit, limit] });
+    it("an event refused again and again is kept once among the hidden ones, and hides no other one's place there", async () => {
+      const walk = event("walk", 18);
+      const offline: AppError = { kind: "network", message: "offline" };
+      const { scope, remove, shown, refresh } = await google({ events: [dentist, lunch, walk], answers: [limit, limit, offline, limit, limit] });
       await remove(dentist);
+      await remove(lunch);
+      expect(shown()).toEqual(["walk"]);
+      await remove(walk);
+      expect(shown()).toEqual(["walk"]);
       await refresh();
-      await refresh();
-      expect(scope.getState($hidden).map((h) => h.key)).toEqual([dentist.key]);
+      expect(scope.getState($hidden).map((h) => h.key).sort()).toEqual([dentist.key, lunch.key, walk.key]);
+      expect(shown()).toEqual([]);
     });
 
     it("an event whose calendar was changed in the form is hidden where it is, and a later save of it keeps it", async () => {
