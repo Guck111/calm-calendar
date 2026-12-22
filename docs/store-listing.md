@@ -132,10 +132,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - You can now turn the glass effect on or off separately for the calendar and desktop widget. After the update, both switches start with your previous setting.
-> - In the Calm style, the calendar stays opaque and only the widget glass can be changed.
-> - With glass off, the widget is now fully opaque. Its corners stay the same in every style, with glass on or off.
-> - If Microsoft Edge WebView2 Runtime is missing, the app installs it over the internet at startup and opens the calendar automatically. If installation fails, you can retry or cancel.
+> - The desktop widget now stays on the desktop when you press Win+D or minimize all windows. You can click it, drag it and add events there.
+> - “Keep the widget on top” no longer fails to turn on at times after you type in the widget.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -241,10 +239,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Теперь эффект стекла можно включать и выключать отдельно для календаря и виджета на рабочем столе. После обновления оба переключателя сохранят прежнюю настройку.
-> - В стиле Calm календарь остаётся непрозрачным, а эффект стекла можно менять только у виджета.
-> - Без эффекта стекла виджет теперь полностью непрозрачный. Во всех стилях скругление углов остаётся одинаковым и не меняется при переключении эффекта.
-> - Если Microsoft Edge WebView2 Runtime не установлен, приложение при запуске скачает и установит его, затем само откроет календарь. Если установка не удалась, её можно повторить или отменить.
+> - Виджет больше не пропадает с рабочего стола, когда вы нажимаете Win+D или сворачиваете все окна. Его можно нажимать, перетаскивать и добавлять в нём события.
+> - Настройка «Виджет поверх окон» теперь включается и после ввода текста в виджете. Раньше она иногда не срабатывала.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -350,10 +346,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Тепер ефект скла можна вмикати й вимикати окремо для календаря та віджета на робочому столі. Після оновлення обидва перемикачі збережуть попереднє налаштування.
-> - У стилі Calm календар залишається непрозорим, а ефект скла можна змінювати лише для віджета.
-> - Без ефекту скла віджет тепер повністю непрозорий. Заокруглення кутів однакове в усіх стилях і не змінюється, коли ви вмикаєте чи вимикаєте ефект.
-> - Якщо Microsoft Edge WebView2 Runtime не встановлено, застосунок під час запуску завантажить і встановить його, а потім автоматично відкриє календар. Якщо встановлення не вдасться, можна повторити спробу або скасувати його.
+> - Віджет більше не зникає з робочого стола, коли ви натискаєте Win+D або згортаєте всі вікна. Його можна натискати, перетягувати й додавати в ньому події.
+> - Налаштування «Віджет поверх вікон» тепер вмикається й після введення тексту у віджеті. Раніше воно іноді не спрацьовувало.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -459,10 +453,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Цяпер эфект шкла можна ўключаць і выключаць асобна для календара і віджэта на працоўным стале. Пасля абнаўлення абодва пераключальнікі захаваюць ранейшую наладу.
-> - У стылі Calm каляндар застаецца непразрыстым, а эфект шкла можна змяняць толькі для віджэта.
-> - Без эфекту шкла віджэт цяпер цалкам непразрысты. Закругленне вуглоў аднолькавае ва ўсіх стылях і не змяняецца пры ўключэнні ці выключэнні эфекту.
-> - Калі Microsoft Edge WebView2 Runtime не ўсталяваны, праграма пры запуску спампуе і ўсталюе яго, а затым аўтаматычна адкрые каляндар. Калі ўсталяваць не ўдасца, можна паўтарыць спробу або скасаваць усталяванне.
+> - Віджэт больш не знікае з працоўнага стала, калі вы націскаеце Win+D або згортваеце ўсе вокны. Яго можна націскаць, перацягваць і дадаваць у ім падзеі.
+> - Налада «Віджэт паверх вокнаў» цяпер уключаецца і пасля ўводу тэксту ў віджэце. Раней яна часам не спрацоўвала.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -568,10 +560,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Ahora puedes activar o desactivar el efecto de cristal por separado para el calendario y el widget de escritorio. Tras la actualización, ambos conservarán tu ajuste anterior.
-> - En el estilo Calm, el calendario permanece opaco y solo puedes cambiar el efecto de cristal del widget.
-> - Sin el efecto de cristal, el widget ahora es totalmente opaco. Las esquinas mantienen la misma forma en todos los estilos, con o sin el efecto.
-> - Si falta Microsoft Edge WebView2 Runtime, la aplicación lo descarga e instala al iniciarse y abre el calendario automáticamente. Si la instalación falla, puedes reintentarla o cancelarla.
+> - El widget ya no desaparece del escritorio al pulsar Win+D o minimizar todas las ventanas. Puedes hacer clic en él, arrastrarlo y añadir eventos.
+> - «Widget siempre visible» ahora se activa también después de escribir en el widget. Antes, a veces no funcionaba.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -677,10 +667,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Vous pouvez désormais activer ou désactiver l’effet de verre séparément pour le calendrier et le widget de bureau. Après la mise à jour, les deux conserveront votre réglage précédent.
-> - Avec le style Calm, le calendrier reste opaque et seul l’effet de verre du widget est réglable.
-> - Sans l’effet de verre, le widget est désormais complètement opaque. Les coins gardent le même arrondi dans tous les styles, avec ou sans cet effet.
-> - Si Microsoft Edge WebView2 Runtime manque, l’application le télécharge et l’installe au démarrage, puis ouvre automatiquement le calendrier. En cas d’échec, vous pouvez réessayer ou annuler l’installation.
+> - Le widget ne disparaît plus du bureau quand vous appuyez sur Win+D ou réduisez toutes les fenêtres. Vous pouvez cliquer dessus, le déplacer et y ajouter des événements.
+> - « Widget toujours au premier plan » s’active désormais aussi après une saisie dans le widget. Auparavant, l’option restait parfois sans effet.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -786,10 +774,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Agora você pode ativar ou desativar o efeito de vidro separadamente no calendário e no widget da área de trabalho. Após a atualização, ambos manterão a configuração anterior.
-> - No estilo Calm, o calendário permanece opaco e você só pode alterar o efeito de vidro do widget.
-> - Com o efeito de vidro desativado, o widget agora fica totalmente opaco. Os cantos mantêm o mesmo formato em todos os estilos, com ou sem o efeito.
-> - Se o Microsoft Edge WebView2 Runtime não estiver instalado, o aplicativo baixa e instala esse componente ao iniciar e abre o calendário automaticamente. Se a instalação falhar, você pode tentar de novo ou cancelar.
+> - O widget não desaparece mais da área de trabalho quando você pressiona Win+D ou minimiza todas as janelas. Você pode clicar nele, arrastá-lo e adicionar eventos.
+> - “Widget sempre visível” agora também é ativado depois que você digita no widget. Antes, às vezes não funcionava.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -895,10 +881,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - Du kannst den Glaseffekt jetzt für den Kalender und das Desktop-Widget getrennt ein- und ausschalten. Nach dem Update übernehmen beide deine bisherige Einstellung.
-> - Im Stil Calm bleibt der Kalender undurchsichtig und du kannst den Glaseffekt nur für das Widget ändern.
-> - Ohne Glaseffekt ist das Widget jetzt vollständig undurchsichtig. Die Ecken sind in allen Stilen gleich abgerundet, mit und ohne Glaseffekt.
-> - Fehlt Microsoft Edge WebView2 Runtime, lädt die App diese Komponente beim Start herunter, installiert sie und öffnet automatisch den Kalender. Schlägt die Installation fehl, kannst du sie wiederholen oder abbrechen.
+> - Das Widget verschwindet nicht mehr vom Desktop, wenn du Win+D drückst oder alle Fenster minimierst. Du kannst es dort anklicken, verschieben und Termine hinzufügen.
+> - „Widget immer im Vordergrund“ lässt sich jetzt auch nach einer Eingabe im Widget zuverlässig einschalten. Bisher blieb die Einstellung manchmal ohne Wirkung.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1004,10 +988,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - カレンダーとデスクトップウィジェットのガラス効果を個別にオン・オフできるようになりました。アップデート後は、両方にこれまでの設定が引き継がれます。
-> - Calm スタイルではカレンダーは不透明のままで、ガラス効果を変更できるのはウィジェットだけです。
-> - ガラス効果をオフにすると、ウィジェットが完全に不透明になります。どのスタイルでも角の丸みは同じで、効果のオン・オフを切り替えても変わりません。
-> - Microsoft Edge WebView2 Runtime がない場合は、起動時にアプリがダウンロードしてインストールし、自動でカレンダーを開きます。インストールに失敗した場合は、再試行またはキャンセルできます。
+> - Win+D を押したり、すべてのウィンドウを最小化したりしても、ウィジェットがデスクトップから消えなくなりました。そのままクリック、ドラッグ、予定の追加ができます。
+> - ウィジェットに文字を入力した後、「ウィジェットを常に手前に表示」がオンにならないことがある問題を修正しました。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1113,10 +1095,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - 现在可以分别开启或关闭日历和桌面小组件的玻璃效果。更新后，两者都会沿用原来的设置。
-> - 在 Calm 风格下，日历保持不透明，只能调整小组件的玻璃效果。
-> - 关闭玻璃效果后，小组件现在会完全不透明。所有风格的圆角大小都相同，开关玻璃效果也不会改变圆角。
-> - 如果尚未安装 Microsoft Edge WebView2 Runtime，应用会在启动时自动下载并安装该组件，然后打开日历。安装失败时，你可以重试或取消。
+> - 按 Win+D 或最小化所有窗口时，小组件不再从桌面上消失。你可以在桌面上点击、拖动小组件，还可以添加活动。
+> - 修复了在小组件中输入文字后，“小组件始终置顶”有时无法开启的问题。
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1222,10 +1202,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - अब आप कैलेंडर और डेस्कटॉप विजेट के लिए काँच का प्रभाव अलग-अलग चालू या बंद कर सकते हैं। अपडेट के बाद दोनों में आपकी पिछली सेटिंग बनी रहेगी।
-> - Calm शैली में कैलेंडर अपारदर्शी रहता है और आप सिर्फ़ विजेट के लिए काँच का प्रभाव बदल सकते हैं।
-> - काँच का प्रभाव बंद करने पर विजेट अब पूरी तरह अपारदर्शी रहता है। सभी शैलियों में कोनों की गोलाई एक जैसी रहती है और प्रभाव चालू या बंद करने पर नहीं बदलती।
-> - अगर Microsoft Edge WebView2 Runtime इंस्टॉल नहीं है, तो ऐप शुरू होते ही इसे डाउनलोड करके इंस्टॉल करता है और कैलेंडर अपने आप खुल जाता है। इंस्टॉल न होने पर आप फिर से कोशिश कर सकते हैं या इंस्टॉलेशन रद्द कर सकते हैं।
+> - Win+D दबाने या सभी विंडो छोटी करने पर विजेट अब डेस्कटॉप से गायब नहीं होता। आप वहीं उस पर क्लिक कर सकते हैं, उसे खींच सकते हैं और इवेंट जोड़ सकते हैं।
+> - विजेट में टाइप करने के बाद “विजेट हमेशा ऊपर रखें” अब ठीक से चालू होता है। पहले यह कभी-कभी काम नहीं करता था।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1331,10 +1309,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - يمكنك الآن تشغيل تأثير الزجاج أو إيقافه لكل من التقويم وأداة سطح المكتب على حدة. بعد التحديث، سيحتفظ كلاهما بإعدادك السابق.
-> - في نمط Calm، يبقى التقويم معتمًا ولا يمكنك تغيير تأثير الزجاج إلا لأداة سطح المكتب.
-> - عند إيقاف تأثير الزجاج تصبح أداة سطح المكتب معتمة تمامًا. تبقى استدارة الزوايا كما هي في جميع الأنماط، سواء كان التأثير مفعّلًا أم لا.
-> - إذا لم يكن Microsoft Edge WebView2 Runtime مثبّتًا، ينزّله التطبيق ويثبّته عند بدء التشغيل ثم يفتح التقويم تلقائيًا. إذا تعذّر التثبيت، يمكنك إعادة المحاولة أو إلغاؤه.
+> - لم تعد الأداة تختفي من سطح المكتب عند الضغط على Win+D أو تصغير جميع النوافذ. يمكنك النقر عليها وسحبها وإضافة الأحداث منها.
+> - أصبح خيار «إبقاء الأداة فوق النوافذ» يعمل أيضًا بعد الكتابة في الأداة. في السابق لم يكن يعمل أحيانًا.
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
@@ -1440,10 +1416,8 @@ Expected rating: 3+ / Everyone.
 
 **What's new in this version:**
 
-> - এখন ক্যালেন্ডার ও ডেস্কটপ উইজেটের জন্য কাচের প্রভাব আলাদাভাবে চালু বা বন্ধ করতে পারবেন। আপডেটের পর দুটিতেই আপনার আগের সেটিং বজায় থাকবে।
-> - Calm স্টাইলে ক্যালেন্ডার অস্বচ্ছ থাকে এবং শুধু উইজেটের জন্য কাচের প্রভাব পরিবর্তন করা যায়।
-> - কাচের প্রভাব বন্ধ করলে উইজেট এখন পুরোপুরি অস্বচ্ছ থাকে। সব স্টাইলেই কোণগুলো সমান গোল থাকে, কাচের প্রভাব চালু বা বন্ধ করলেও তা বদলায় না।
-> - Microsoft Edge WebView2 Runtime ইনস্টল করা না থাকলে অ্যাপ চালু হওয়ার সময় এটি ডাউনলোড ও ইনস্টল করে এবং ক্যালেন্ডার নিজে থেকেই খুলে যায়। ইনস্টল করা না গেলে আবার চেষ্টা করতে পারেন বা ইনস্টলেশন বাতিল করতে পারেন।
+> - Win+D চাপলে বা সব উইন্ডো মিনিমাইজ করলে উইজেট আর ডেস্কটপ থেকে হারিয়ে যায় না। সেখানেই উইজেটে ক্লিক করতে, এটি টেনে সরাতে এবং ইভেন্ট যোগ করতে পারবেন।
+> - উইজেটে টাইপ করার পরেও এখন “উইজেট সব উইন্ডোর ওপরে রাখুন” চালু হয়। আগে কখনও কখনও এটি কাজ করত না।
 
 **Copyright and trademark info:** © 2026 Hushwhale™
 
